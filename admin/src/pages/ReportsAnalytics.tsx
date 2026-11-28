@@ -1,3 +1,4 @@
+import { serviceLabel } from "../domain/serviceNames";
 import { useEffect, useMemo, useState } from "react";
 import {
   BarChart,
@@ -39,7 +40,7 @@ const monthStart = (key: string) => new Date(Number(key.slice(0, 4)), Number(key
 /** Booking date used for demand metrics (when it was booked). */
 const bookedOn = (b: Booking) => toDate(b.createdAt) ?? (b.date ? toDate(b.date) : null);
 const isPaid = (b: Booking) => b.payment === "Paid" || b.paymentStatus === "Paid";
-const serviceOf = (b: Booking) => (b.service || b.serviceType || "Unspecified").trim() || "Unspecified";
+const serviceOf = (b: Booking) => serviceLabel((b.service || b.serviceType || "Unspecified").trim() || "Unspecified");
 const vendorName = (v: Vendor) => v.companyName || (v as Vendor & { business?: { businessName?: string } }).business?.businessName || v.name || v.id;
 
 interface PeriodStats {

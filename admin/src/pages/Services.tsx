@@ -17,9 +17,9 @@ interface Row { key: string; label: string; hint: string; type: string }
 const ROWS: Row[] = [
   { key: "oneWay", label: "One Way", hint: "A cab from the pickup to the drop; pay only for the way", type: "One Way Taxi" },
   { key: "roundTrip", label: "Round Trip", hint: "Out and back: 5-hour, 8-hour, full-day, next-day and multi-day packages", type: "Outstation Cab" },
-  { key: "airport", label: "Airport Taxi", hint: "Airport pickups and drops", type: "Airport Taxi" },
-  { key: "rental", label: "Local Rental", hint: "A cab and driver by the hour inside a city", type: "Local Rental" },
-  { key: "pickupDrop", label: "Pickup & Drop", hint: "A trip from one place to another inside one city", type: "Local Pickup & Drop" },
+  { key: "airport", label: "Airport", hint: "Airport pickups and drops", type: "Airport Taxi" },
+  { key: "rental", label: "Rental", hint: "A cab and driver by the hour inside a city", type: "Local Rental" },
+  { key: "pickupDrop", label: "Local", hint: "A trip from one place to another inside one city", type: "Local Pickup & Drop" },
   { key: "multicity", label: "Multicity", hint: "One cab through several cities", type: "Multicity" },
 ];
 const FIELD: Record<Channel, "onlineBookingEnabled" | "adminBookingEnabled"> = { online: "onlineBookingEnabled", admin: "adminBookingEnabled" };

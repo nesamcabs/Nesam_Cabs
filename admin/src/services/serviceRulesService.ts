@@ -3,6 +3,7 @@
  * adjustments and fare limits scoped to a state / city / area and a pickup schedule. The booking
  * server (functions/src/serviceRules.ts) applies the enabled rules to every quote and booking.
  */
+import { serviceLabel } from "../domain/serviceNames";
 import { parentOf } from "../domain/placeZones";
 import { collection, onSnapshot, type Timestamp } from "firebase/firestore";
 import { db } from "./firebase";
@@ -48,7 +49,7 @@ export function subscribeServiceRules(cb: (rows: ServiceRule[]) => void, onError
 export const summary = (r: Omit<ServiceRule, "id">) =>
   r.kind === "availability" ? r.availability ?? "Available"
   : r.kind === "categories" ? (r.categories ?? []).join(" · ")
-  : r.kind === "pricing" ? `Customer ${adjText(r.customer)} · Partner ${adjText(r.partner)}${r.fareService ? ` · ${r.fareService === "Local Rental" ? "Hourly Rental" : r.fareService}` : " · all services"}${r.packages?.length ? ` · ${r.packages.length} package${r.packages.length === 1 ? "" : "s"}` : ""}`
+  : r.kind === "pricing" ? `Customer ${adjText(r.customer)} · Partner ${adjText(r.partner)}${r.fareService ? ` · ${serviceLabel(r.fareService)}` : " · all services"}${r.packages?.length ? ` · ${r.packages.length} package${r.packages.length === 1 ? "" : "s"}` : ""}`
   : r.limit ? `${r.limit.target} ₹${r.limit.min}–₹${r.limit.max}` : "";
 
 export const adjText = (a?: Adjustment) => (!a || a.mode === "Normal" ? "normal" : `${a.mode === "Increase" ? "+" : "−"}${a.percent}%`);

@@ -1,3 +1,4 @@
+import { serviceLabel } from "../../domain/serviceNames";
 import DateTime12Input from "../DateTime12Input";
 import { useEffect, useId, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import type { MasterLocation, TravelService, VehicleCategory } from "../../types";
@@ -125,9 +126,9 @@ export const TRIP_SERVICES: { key: string; tripType: QuickTrip["tripType"]; labe
   { key: "Round Trip", tripType: "Round Trip", label: "Round Trip" },
   // Multicity is priced from the Round Trip rates (the tariff inherits them), so it uses that trip type.
   { key: "Multicity", tripType: "Round Trip", label: "Multicity", multicity: true },
-  { key: "Local Rental", tripType: "Local Rental", label: "Hourly Rental" },
-  { key: "Pickup & Drop", tripType: "One Way", label: "Pickup & Drop", local: true },
-  { key: "Airport Taxi", tripType: "Airport Taxi", label: "Airport Transfer" },
+  { key: "Local Rental", tripType: "Local Rental", label: "Rental" },
+  { key: "Pickup & Drop", tripType: "One Way", label: "Local", local: true },
+  { key: "Airport Taxi", tripType: "Airport Taxi", label: "Airport" },
 ];
 /** The service record (Services page) behind each built-in trip type. */
 const SERVICE_RECORD_TYPE: Record<string, string> = { "One Way": "One Way Taxi", "Round Trip": "Outstation Cab", Multicity: "Multicity", "Local Rental": "Local Rental", "Pickup & Drop": "Local Pickup & Drop", "Airport Taxi": "Airport Taxi" };
@@ -179,7 +180,7 @@ const straightKm = (a: { lat: number; lng: number }, b: { lat: number; lng: numb
 export function validateTrip(t: QuickTrip): string | null {
   if (!t.pickup) return "Select the locations and calculate the route, or record an authorised manual distance with a reason.";
   if (!t.drop) return "Select the locations and calculate the route, or record an authorised manual distance with a reason.";
-  if (t.local && t.tripType === "One Way" && straightKm(t.pickup, t.drop) > 40) return "Pickup & Drop is for trips inside one city. For a longer trip choose Outstation.";
+  if (t.local && t.tripType === "One Way" && straightKm(t.pickup, t.drop) > 40) return "Local is for trips inside one city. For a longer trip choose Outstation.";
   if (!t.date || !t.time) return "Choose the pickup date and time.";
   const at = tripPickupDate(t);
   if (!at || at.getTime() < Date.now() + 30 * 60000) return "Pickup must be at least 30 minutes from now.";
@@ -559,7 +560,7 @@ export function TripFields({ trip, set, data, compact, idPrefix, action, allowed
           {others.length > 0 && (
             <select className="ds-select qf-other" data-on={trip.serviceId ? "true" : undefined} aria-label="Other services" value={others.some((s) => s.id === trip.serviceId) ? trip.serviceId : ""} onChange={(e) => pickOther(e.target.value)}>
               <option value="">More services…</option>
-              {others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {others.map((s) => <option key={s.id} value={s.id}>{serviceLabel(s.name)}</option>)}
             </select>
           )}
           {airportAt && (

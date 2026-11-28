@@ -251,7 +251,7 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
       if (strikeDirty) await saveTariffSection({ section: "displayMarkup", expectedVersion: tariff?.version ?? 0, reason: reason.trim(), brand, service: "Local Rental", data: { percent: strike || null } });
       discard();
       setReason("");
-      setBanner({ ok: true, text: `Saved ${mode === "pickup_drop" ? "Local Pickup & Drop" : "Hourly Rental (1–15h)"} rules for ${district}. Confirmed bookings keep their saved fares.` });
+      setBanner({ ok: true, text: `Saved ${mode === "pickup_drop" ? "Local" : "Rental (1–15h)"} rules for ${district}. Confirmed bookings keep their saved fares.` });
     } catch (err) {
       fail(err instanceof ActionError ? err.message : "The fare rules were not saved. Please try again.");
     } finally {
@@ -281,10 +281,10 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
 
       <LocationBar state={state} district={district} zoneId={shownZone} areaKey={area?.key ?? ""} pin={area?.pin ?? filter} geo={geo} byDistrict={stateData?.areas ?? {}} listed={listed} pins={pinOptions}
         areaLabel={areaLabel} loading={!stateData && !placesError} coverage={resolveCoverage(all, brand)} canEdit={canEdit}
-        rental={!ride} title={{ name: ride ? "Local Pickup & Drop" : "Hourly Rental", sub: `${BRAND_NAME[brand]} · ${district} district` }}
+        rental={!ride} title={{ name: ride ? "Local" : "Rental", sub: `${BRAND_NAME[brand]} · ${district} district` }}
         lead={(
           <div className="lfx-switch self-start" role="group" aria-label="Local service">
-            {([["pickup_drop", "Local Pickup & Drop"], ["hourly_rental", "Hourly Rental (1–15h)"]] as const).map(([id, label]) => (
+            {([["pickup_drop", "Local"], ["hourly_rental", "Rental (1–15h)"]] as const).map(([id, label]) => (
               <button key={id} type="button" aria-pressed={mode === id} disabled={busy} onClick={() => onModeChange(id)}>{label}</button>
             ))}
           </div>
@@ -307,7 +307,7 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
 
       <div className="lf-main">
         <div className="space-y-4 min-w-0">
-          <section className="lfx-card" aria-label={ride ? "Pickup and Drop rates" : "Hourly rental packages"}>
+          <section className="lfx-card" aria-label={ride ? "Local rates" : "Rental packages"}>
             <div className="lfx-tabs" role="tablist" aria-label="Rate level">
               {tabs.map((t) => (
                 <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
@@ -371,7 +371,7 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
         )}
         <div className="lf-between gap-3">
           <div className="text-xs">
-            <p className="lfx-savebar__title">{BRAND_NAME[brand]} · {ride ? "Pickup & Drop" : "Hourly Rental"} · {district}</p>
+            <p className="lfx-savebar__title">{BRAND_NAME[brand]} · {ride ? "Local" : "Rental"} · {district}</p>
             {dirty && <p className="text-[11px] font-semibold text-amber-300">Unsaved changes</p>}
           </div>
           <div className="flex items-center gap-2.5 flex-1 justify-end flex-wrap lf-save">

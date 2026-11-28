@@ -1,3 +1,4 @@
+import { serviceLabel } from "../domain/serviceNames";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   CustomerReview,
@@ -612,7 +613,7 @@ export default function Reviews() {
                           {rev.bookingId}
                         </div>
                         <div className="text-xs text-gray-600">
-                          {rev.serviceName || "Taxi Ride"}
+                          {serviceLabel(rev.serviceName || "Taxi Ride")}
                         </div>
                       </td>
 
@@ -801,7 +802,7 @@ export default function Reviews() {
                     </div>
                     <div>
                       <span className="font-semibold">Service:</span>{" "}
-                      {selectedReview.serviceName || "N/A"}
+                      {serviceLabel(selectedReview.serviceName || "N/A")}
                     </div>
                     <div>
                       <span className="font-semibold">Date:</span>{" "}

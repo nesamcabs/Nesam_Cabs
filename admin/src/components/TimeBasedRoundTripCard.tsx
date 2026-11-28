@@ -327,7 +327,7 @@ export default function TimeBasedRoundTripCard({ vehicles, fuel = "petrol" }: { 
   const titled = (name: string, std: string, label: string) => (name.trim() && name.trim() !== std ? `${name.trim()} (${label})` : label);
   const hoursKm = (key: string, hours: string, onHours: (v: string) => void, km: string, onKm: (v: string) => void, opts: { hoursStep?: string } = {}) => [
     numRow(`${key}-hours`, "Hours allowed", "hours", hours, onHours, { min: opts.hoursStep ? 0.5 : 1, max: opts.hoursStep ? undefined : 23, step: opts.hoursStep ?? "1", hours: true }),
-    numRow(`${key}-km`, "Round-trip km limit", "km", km, onKm),
+    numRow(`${key}-km`, "Round Trip km limit", "km", km, onKm),
   ];
 
   // The hour packages (5-hour, 8-hour and the added slabs) are listed together, shortest first.
@@ -372,7 +372,7 @@ export default function TimeBasedRoundTripCard({ vehicles, fuel = "petrol" }: { 
 
   const fuelName = fuel === "cng" ? "CNG" : "Diesel / Petrol";
   return (
-    <SettingCard title={`Time-based round trip · ${fuelName}`}
+    <SettingCard title={`Time-based Round Trip · ${fuelName}`}
       description={`Customers choose days, not a return time. Package fares include driver allowance. These amounts are for ${fuelName}; change Fuel to set the other. Hours, km limits and names are the same for both.${fuel === "cng" ? " CNG is offered on a package only when its CNG amounts are filled." : ""}`}
       footer={<SaveBar reason={reason} onReason={setReason} onSave={save} busy={busy} disabled={!changed || !!settingsError || !!anyClassError || !canEdit} message={message} note="Save keeps both fuels. Morning Return is optional: fill all three boxes or none." />}>
       <fieldset disabled={!canEdit || busy} className="min-w-0">
@@ -395,7 +395,7 @@ export default function TimeBasedRoundTripCard({ vehicles, fuel = "petrol" }: { 
       </fieldset>
       {cards.length === 0
         ? <CardBody><p className="fm-sub">{fuel === "cng" && allCards.length ? "No vehicle has CNG turned on. Turn it on in Vehicle categories." : "Save the Round Trip rates for a vehicle first; these packages sit on top of them."}</p></CardBody>
-        : <RateTable label={`Time-based round trip packages by vehicle, ${fuelName}`} disabled={!canEdit || busy} columns={columns} groups={groups} />}
+        : <RateTable label={`Time-based Round Trip packages by vehicle, ${fuelName}`} disabled={!canEdit || busy} columns={columns} groups={groups} />}
       <Problems items={problems} />
     </SettingCard>
   );

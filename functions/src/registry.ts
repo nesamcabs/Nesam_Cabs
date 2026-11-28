@@ -165,6 +165,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   sendNotification: fns.sendNotification,
   sendNoticeCampaign: fns.sendNoticeCampaign,
   retryFailedDeliveries: fns.retryFailedDeliveries,
+  saveNotificationSounds: fns.saveNotificationSounds,
   // enquiries & multicity quotes
   submitMulticityEnquiry: fns.submitMulticityEnquiry,
   acceptEnquiryQuote: fns.acceptEnquiryQuote,

@@ -187,7 +187,7 @@ export const marginOf = (b: Booking, payout = agreedPayoutOf(b)): number | null 
 
 export type ServiceKey = "ONEWAY" | "ROUND" | "MULTI" | "AIRPORT" | "RENTAL";
 export const SERVICE_KEYS: ServiceKey[] = ["ONEWAY", "ROUND", "MULTI", "AIRPORT", "RENTAL"];
-export const SERVICE_NAME: Record<ServiceKey, string> = { ONEWAY: "One Way", ROUND: "Round Trip", MULTI: "Multicity", AIRPORT: "Airport Taxi", RENTAL: "Hourly Rental" };
+export const SERVICE_NAME: Record<ServiceKey, string> = { ONEWAY: "One Way", ROUND: "Round Trip", MULTI: "Multicity", AIRPORT: "Airport", RENTAL: "Rental" };
 /** A Pickup & Drop inside one city is a One Way trip stored as "Local", so it is counted under ONEWAY. */
 export function serviceKeyOf(b: Booking): ServiceKey {
   switch (tripTabOf(b)) {
@@ -336,7 +336,7 @@ export function buildDutySlip(b: Booking, ctx: SlipContext): string {
   } else {
     lines.push(`*${brand.toUpperCase()} — DRIVER DUTY SLIP*`, `Booking ID: *${b.bookingId || b.id}*`);
   }
-  lines.push(`Service: ${b.service || b.serviceType || displayTripType(b.tripType || "")}`, `Pickup: *${ctx.pickupText}*`, `Route: *${b.pickup} → ${b.drop}*`, `Customer: ${customer}`);
+  lines.push(`Service: ${displayTripType(b.service || b.serviceType || b.tripType || "")}`, `Pickup: *${ctx.pickupText}*`, `Route: *${b.pickup} → ${b.drop}*`, `Customer: ${customer}`);
   lines.push(`Driver: *${b.assignedDriverName || b.driver || "To be updated by vendor"}*${b.driverPhone ? ` (${e164(String(b.driverPhone)) || b.driverPhone})` : ""}`);
   lines.push(`Cab: *${b.assignedVehicleNumber || b.vehicleCategory || b.vehicle || "To be updated"}*`, collect);
   if (b.assignedVendorName && ctx.payout) lines.push(`Vendor agreed amount: *${rupee(ctx.payout)}*`);

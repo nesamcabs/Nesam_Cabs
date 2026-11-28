@@ -4,12 +4,16 @@ import type { NearbyDot, NearbyKind } from '@/lib/nearbyDrivers';
 
 const SVG: Record<NearbyKind, string> = {
   cab:
+    // NESAM Cabs: logo-red body, charcoal roof with a gold N.
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 36" width="17" height="31" aria-hidden="true">' +
-    '<rect x="1.5" y="1.5" width="17" height="33" rx="6" fill="#fff" stroke="#14171c" stroke-width="1.4"/>' +
-    '<path d="M4 10.5Q10 7 16 10.5L15 15Q10 13.4 5 15Z" fill="#1e293b"/>' +
-    '<rect x="5" y="16.5" width="10" height="9" rx="2" fill="#f9dcdd"/>' +
-    '<path d="M5 28Q10 30 15 28L15.6 31Q10 33 4.4 31Z" fill="#1e293b"/>' +
-    '<rect x="3.2" y="2.6" width="3" height="1.6" rx=".8" fill="#fcd34d"/><rect x="13.8" y="2.6" width="3" height="1.6" rx=".8" fill="#fcd34d"/>' +
+    '<path d="M2.6 12.2.6 13.6M17.4 12.2l2 1.4" stroke="#c8181f" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<path d="M10 1.4C14.6 1.4 17.1 3.2 17.4 7L17.8 12V29.2C17.8 32.7 15.2 34.6 10 34.6S2.2 32.7 2.2 29.2V12L2.6 7C2.9 3.2 5.4 1.4 10 1.4Z" fill="#c8181f" stroke="#fff" stroke-width="1.5"/>' +
+    '<path d="M4.2 11.6Q10 8.2 15.8 11.6L14.8 15.6Q10 14.2 5.2 15.6Z" fill="#14171c"/>' +
+    '<rect x="5" y="16.4" width="10" height="9.6" rx="2.6" fill="#14171c" stroke="#e5b95c" stroke-width=".7"/>' +
+    '<path d="M7.7 23.9V18.5L12.3 23.9V18.5" fill="none" stroke="#e5b95c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path d="M5.2 27Q10 28.4 14.8 27L15.5 29.9Q10 32 4.5 29.9Z" fill="#14171c"/>' +
+    '<rect x="4" y="3.4" width="3.2" height="1.7" rx=".85" fill="#fde68a"/><rect x="12.8" y="3.4" width="3.2" height="1.7" rx=".85" fill="#fde68a"/>' +
+    '<rect x="4.1" y="32.1" width="2.8" height="1.2" rx=".6" fill="#ff8a80"/><rect x="13.1" y="32.1" width="2.8" height="1.2" rx=".6" fill="#ff8a80"/>' +
     '</svg>',
   auto:
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 32" width="17" height="27" aria-hidden="true">' +

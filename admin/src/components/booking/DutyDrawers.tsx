@@ -1,3 +1,4 @@
+import { serviceLabel } from "../../domain/serviceNames";
 import DateTime12Input from "../DateTime12Input";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
@@ -22,7 +23,7 @@ export function DutyCard({ b, extra }: { b: Booking; extra?: ReactNode }) {
     <div className="ds-sheet-card">
       <span>{p ? refDateTime(p) : `${b.date} · ${b.time}`}</span>
       <strong>{routeLabel(b)}</strong>
-      <small>{extra ?? `${code(b)} · ${tripTypeOf(b)} · ${b.vehicleCategory || b.vehicle}`}</small>
+      <small>{extra ?? `${code(b)} · ${serviceLabel(tripTypeOf(b))} · ${b.vehicleCategory || b.vehicle}`}</small>
     </div>
   );
 }
@@ -124,7 +125,7 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
     >
       <form id="publish-duty-form" onSubmit={submit} noValidate>
         <ErrorLine text={error} />
-        <DutyCard b={booking} extra={<>{code(booking)} · {tripTypeOf(booking)} · {booking.vehicleCategory || booking.vehicle}<br />Customer {booking.customer || "Not supplied"} · {booking.phone || "Not supplied"}</>} />
+        <DutyCard b={booking} extra={<>{code(booking)} · {serviceLabel(tripTypeOf(booking))} · {booking.vehicleCategory || booking.vehicle}<br />Customer {booking.customer || "Not supplied"} · {booking.phone || "Not supplied"}</>} />
         <div className="ds-seg mb-4" role="group" aria-label="Publication mode">
           <button type="button" aria-pressed={mode === "fixed"} onClick={() => setMode("fixed")}>{mode === "fixed" && <Icon name="check" size={14} />}Fixed payout</button>
           <button type="button" aria-pressed={mode === "bid"} onClick={() => setMode("bid")}><Icon name="chart-no-axes-combined" size={14} />Bidding</button>

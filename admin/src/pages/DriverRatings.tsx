@@ -1,3 +1,4 @@
+import { serviceLabel } from "../domain/serviceNames";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useDrivers } from "../hooks/useOfficeData";
 import { useCanDo } from "../components/AccessContext";
@@ -199,7 +200,7 @@ function RatingsTable({ rows, onOpen, onDriver }: { rows: DriverRating[]; onOpen
         <tr key={r.id} className="ds-row-stripe" data-tone={r.low && (r.followUp === "New" || r.followUp === "In review") ? "red" : undefined}>
           <td><strong>{when(r.createdAt)}</strong><small>{r.tripCode}{r.source === "local_taxi" ? " · Local Taxi" : ""}</small></td>
           <td><button type="button" className="ds-link" onClick={() => r.driverId && onDriver(r.driverId)}><strong>{r.driverName || "Unassigned"}</strong></button><small>{r.vehicleNumber}</small></td>
-          <td><strong>{r.customerName || "Customer"}</strong><small>{r.serviceName}</small></td>
+          <td><strong>{r.customerName || "Customer"}</strong><small>{serviceLabel(r.serviceName)}</small></td>
           <td><Stars value={r.stars} label={`${r.stars} out of 5 stars`} /></td>
           <td>{r.low ? <><span className="ds-cell-clip"><strong>{r.reason || "No reason given"}</strong></span><span className="ds-cell-clip">{r.feedback}</span></> : <span className="ds-cell-clip">{[r.tags.join(", "), r.comment].filter(Boolean).join(" — ") || <small>No comment</small>}</span>}</td>
           <td>{r.low ? <Badge tone={FOLLOW_TONE[r.followUp]}>{r.followUp === "None" ? "New" : r.followUp}</Badge> : <small>Not needed</small>}</td>
@@ -270,7 +271,7 @@ function RatingSheet({ rating: r, canAct, onOpenBooking, onClose, onDone }: { ra
     >
       <dl className="ds-facts" data-cols={2}>
         <div><dt>Rating</dt><dd><Stars value={r.stars} label={`${r.stars} out of 5 stars`} /></dd></div>
-        <div><dt>Service</dt><dd>{r.serviceName || "—"}</dd></div>
+        <div><dt>Service</dt><dd>{serviceLabel(r.serviceName || "—")}</dd></div>
         <div><dt>Driver</dt><dd>{r.driverName || "—"}{r.vehicleNumber ? ` · ${r.vehicleNumber}` : ""}</dd></div>
         <div><dt>Customer</dt><dd>{r.customerName || "—"}{r.customerPhone ? ` · ${r.customerPhone}` : ""}</dd></div>
         {r.low ? (

@@ -1,3 +1,4 @@
+import { serviceLabel } from "../domain/serviceNames";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { MasterLocation } from "../types";
 import { subscribeLocations } from "../services/adminFirestoreService";
@@ -145,8 +146,8 @@ export default function LocalFares({ initialTab = "Rental packages", initialCity
 
   return (
     <div className="grid gap-4">
-      <p className="text-[12px] text-muted">Fixed local fares. Rental packages and Pickup &amp; Drop are priced separately from each other and from Outstation. A new fare changes new quotes only; confirmed bookings keep their fare.</p>
-      {!only && <StageBar label="Local fares" tabs={TABS.map((t) => ({ id: t, label: t }))} value={tab} onChange={setTab} />}
+      <p className="text-[12px] text-muted">Fixed local fares. Rental packages and Local fares are priced separately from each other and from Outstation. A new fare changes new quotes only; confirmed bookings keep their fare.</p>
+      {!only && <StageBar label="Local fares" tabs={TABS.map((t) => ({ id: t, label: serviceLabel(t) }))} value={tab} onChange={setTab} />}
       {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />Saved fares could not be loaded: {error}. Check your pricing access and reload.</div>}
       {tariff === undefined && !error && <p className="text-[12px] text-muted" role="status">Loading saved fares…</p>}
       {!canEdit && ready && <p className="text-[12px] text-muted">You can view these fares. Changing them needs pricing access.</p>}
@@ -189,8 +190,8 @@ export default function LocalFares({ initialTab = "Rental packages", initialCity
       )}
 
       {ready && tab === "Pickup & Drop" && (
-        <section aria-label="Local Pickup and Drop" className="space-y-4">
-          <SettingCard title="Local Pickup & Drop"
+        <section aria-label="Local" className="space-y-4">
+          <SettingCard title="Local"
             description="Choose a city, then set the rates for the whole city or for one of its zones. Zone rates are used for trips that start in that zone and stay in the city; a vehicle without zone rates uses the city rates.">
             <CardBody>
               <div className="fm-place-picker">
@@ -394,7 +395,7 @@ function PickupDropMatrix({ place, cityName, cityFares, vehicles, canEdit, onToa
       }
       setDrafts({});
       setReason("");
-      onToast(`Pickup & Drop fares saved for ${name}: ${done.join(", ")}.`);
+      onToast(`Local fares saved for ${name}: ${done.join(", ")}.`);
     } catch (err) {
       const why = err instanceof ActionError ? err.message : "Not saved. Please try again.";
       setMessage({ ok: false, text: done.length ? `Saved for ${done.join(", ")}. ${why}` : why });
@@ -405,13 +406,13 @@ function PickupDropMatrix({ place, cityName, cityFares, vehicles, canEdit, onToa
 
   const configured = (c: TariffClass) => validLocalFare(tariff?.localPickupDrop?.[city.id]?.classes?.[c]);
   return (
-    <SettingCard title={`Pickup & Drop · ${name}`}
+    <SettingCard title={`Local · ${name}`}
       description={isZone
         ? `Rates for trips that start in this zone and stay in ${cityName}. Grey numbers are the city rates, used by any vehicle whose zone rates are off.`
         : "Fare = the greater of the road distance and the minimum billable km, times the price per km. The 130 km Outstation minimum does not apply."}
       footer={canEdit ? <SaveBar reason={reason} onReason={setReason} onSave={save} busy={busy} disabled={!changed.length || problems.length > 0} message={message}
         note={isZone ? "Fill every box of a vehicle and switch on Use zone rates to price it here." : "Fill every box of a vehicle to save it. Switch it on to quote it."} /> : null}>
-      <RateTable label={`Pickup and Drop fares in ${name}`} disabled={!canEdit || busy}
+      <RateTable label={`Local fares in ${name}`} disabled={!canEdit || busy}
         columns={(() => {
           const statusOf = (c: TariffClass) => errorOf(c) ? { tone: "warn" as const, text: "Check", title: errorOf(c) }
             : !configured(c) && !dirtyOf(c) ? { tone: "off" as const, text: isZone ? "City rates" : "Not set" } : undefined;

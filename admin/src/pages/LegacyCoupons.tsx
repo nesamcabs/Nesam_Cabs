@@ -1,3 +1,4 @@
+import { serviceLabel } from "../domain/serviceNames";
 import { useState, useEffect, useMemo } from "react";
 import { isCampaignCoupon } from "../domain/couponWorkspace";
 import {
@@ -489,12 +490,12 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
               {services.length > 0
                 ? services.map((s) => (
                     <option key={s.id} value={s.name}>
-                      {s.name}
+                      {serviceLabel(s.name)}
                     </option>
                   ))
                 : ["Airport Taxi", "Outstation Cab", "One Way Taxi", "Local Rental", "Tour Package"].map((srv) => (
                     <option key={srv} value={srv}>
-                      {srv}
+                      {serviceLabel(srv)}
                     </option>
                   ))}
             </select>
@@ -607,7 +608,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                 <option value="All">All Services</option>
                 {services.map((s) => (
                   <option key={s.id} value={s.name}>
-                    {s.name}
+                    {serviceLabel(s.name)}
                   </option>
                 ))}
               </select>
@@ -684,7 +685,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                           <div className="flex flex-wrap gap-1">
                             {c.serviceNames.map((s) => (
                               <span key={s} className="px-1.5 py-0.5 text-[10px] bg-gray-100 rounded text-gray-700">
-                                {s}
+                                {serviceLabel(s)}
                               </span>
                             ))}
                           </div>
@@ -1020,7 +1021,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                               }}
                               className="accent-brand"
                             />
-                            <span className="text-ink font-medium">{srv.name}</span>
+                            <span className="text-ink font-medium">{serviceLabel(srv.name)}</span>
                           </label>
                         ))
                       )}

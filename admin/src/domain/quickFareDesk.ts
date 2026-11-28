@@ -319,7 +319,7 @@ export function slabLabelOf(tab: DeskTab, p: PricingLike | null | undefined, day
       return `Rental • ${h ? hrs(h) : "Package"}${km ? ` / ${km} km` : ""}`;
     }
     case "airport_transfer":
-      return `Airport Transfer${p.minKmPerDay ? ` (${p.minKmPerDay} km incl.)` : ""}`;
+      return `Airport${p.minKmPerDay ? ` (${p.minKmPerDay} km incl.)` : ""}`;
     case "local_pickup_drop":
       return "Local • Standard Rate";
     case "fixed_route":

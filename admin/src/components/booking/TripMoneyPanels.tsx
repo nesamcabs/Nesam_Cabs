@@ -15,17 +15,17 @@ const when = (v: any): string => {
 const msg = (e: unknown, f: string) => (e instanceof ActionError ? e.message : f);
 
 const MODEL_LABEL: Record<string, string> = {
-  one_way_standard: "Standard one-way tariff",
-  round_trip_calendar: "Round trip — Indian calendar days",
+  one_way_standard: "Standard One Way tariff",
+  round_trip_calendar: "Round Trip — Indian calendar days",
   city_drop_package: "Local city drop package",
-  rental_time: "Local rental (time)",
-  local_pickup_drop: "Local Pickup & Drop (city fare)",
-  rental_package: "Local rental package",
+  rental_time: "Rental (time)",
+  local_pickup_drop: "Local (city fare)",
+  rental_package: "Rental package",
   fixed_route: "Fixed route fare",
-  airport_transfer: "Airport transfer (base fare + extra KM)",
+  airport_transfer: "Airport (base fare + extra KM)",
   business_contract_per_km: "Business contract (per KM)",
   legacy_category: "Vehicle category fares (older booking)",
-  round_trip_time_based: "Round trip (time-based package)",
+  round_trip_time_based: "Round Trip (time-based package)",
 };
 
 /** How the quote was built and what the final invoice is, from the locked snapshot on the booking. */

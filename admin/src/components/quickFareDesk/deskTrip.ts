@@ -59,12 +59,12 @@ export const quoteKeyOf = (t: QuickTrip, brand: DeskBrand) => {
 const placeName = (p: { name?: string; address?: string } | null, text: string) => p?.name || text.trim() || p?.address || "";
 const round4 = (n?: number) => (typeof n === "number" ? n.toFixed(4) : "-");
 
-/** Route label of a trip, in order ("Local Rental • Coimbatore" for a rental). */
+/** Route label of a trip, in order ("Rental • Coimbatore" for a rental). */
 export function routeOf(t: QuickTrip): string {
   const a = activeTrip(t);
   const p = placeName(a.pickup, a.pickupText);
   const d = placeName(a.drop, a.dropText);
-  if (a.tripType === "Local Rental") return `Local Rental • ${p}`;
+  if (a.tripType === "Local Rental") return `Rental • ${p}`;
   const stops = (a.stops ?? []).map((s) => placeName(s.point, s.text)).filter(Boolean);
   if (a.tripType === "Round Trip" && !a.multicity) return stops.length ? `${p} → ${stops.join(" → ")} → ${d} → ${p}` : `${p} ⇄ ${d}`;
   return stops.length ? `${p} → ${stops.join(" → ")} → ${d}` : `${p} → ${d}`;

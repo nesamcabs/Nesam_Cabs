@@ -39,7 +39,7 @@ type Tab = "running" | "planned" | "closed" | "all";
 const dateOf = (v: unknown): Date | null => (v && typeof (v as Timestamp).toDate === "function" ? (v as Timestamp).toDate() : null);
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-const SERVICE_LABEL: Record<string, string> = { rental: "Hourly Rental", pickup_drop: "Pickup & Drop" };
+const SERVICE_LABEL: Record<string, string> = { rental: "Rental", pickup_drop: "Local" };
 
 function mapDuty(id: string, d: Record<string, unknown>): Duty {
   const st = (d.stats && typeof d.stats === "object" ? d.stats : {}) as Record<string, unknown>;

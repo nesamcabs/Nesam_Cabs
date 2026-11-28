@@ -180,8 +180,8 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
 
       <Accordion open={open === "night"} onToggle={() => toggle("night")} icon={<Moon className="w-4 h-4 text-slate-500" />} title="Night allowance">
         <fieldset disabled={!canEdit} className="px-5 pb-4 pt-3 text-xs min-w-0">
-          <label className="flex flex-wrap items-center gap-3" title="Pickup & Drop only. At 0%, the common ₹ night allowance applies; rentals always use the common one.">
-            <span className="text-slate-600">Pickup &amp; Drop, 10:00 PM – 05:00 AM</span>
+          <label className="flex flex-wrap items-center gap-3" title="Local only. At 0%, the common ₹ night allowance applies; rentals always use the common one.">
+            <span className="text-slate-600">Local, 10:00 PM – 05:00 AM</span>
             <NumberBox label="Night allowance percent" className="w-16" max={100} value={night.percent} onChange={(n) => onChange({ ...settings, night: { percent: n } })} />
             <span className="text-slate-500">% extra</span>
           </label>

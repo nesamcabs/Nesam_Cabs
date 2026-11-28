@@ -8,9 +8,9 @@ import { Notice, inputCls, primaryBtn } from "./FormKit";
 /** The services a platform fee can be set for. Keep in step with functions/src/domain/platformFee.ts. */
 const SERVICES = [
   { id: "outstation", label: "Outstation", hint: "One Way and Round Trip" },
-  { id: "local", label: "Local Pickup & Drop", hint: "Trips inside one city" },
-  { id: "rental", label: "Local Rental", hint: "Hourly packages" },
-  { id: "airport", label: "Airport Taxi", hint: "Airport transfers" },
+  { id: "local", label: "Local", hint: "Trips inside one city" },
+  { id: "rental", label: "Rental", hint: "Hourly packages" },
+  { id: "airport", label: "Airport", hint: "Airport transfers" },
   { id: "multicity", label: "Multicity", hint: "Tours through several cities" },
 ] as const;
 type ServiceId = (typeof SERVICES)[number]["id"];

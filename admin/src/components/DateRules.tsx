@@ -207,7 +207,7 @@ function Details({ rule, own, placeText, phase, onClose }: { rule: ServiceRule; 
     ["Rule", rule.name],
     ["Type", KIND_LABEL[rule.kind]],
     ["Place", `${placeText(rule.scope)} · ${rule.scope.side ?? "Pickup or drop"}`],
-    ["Service", rule.fareService ? serviceLabel(rule.fareService) : rule.service || "All services"],
+    ["Service", rule.fareService ? serviceLabel(rule.fareService) : rule.service ? serviceLabel(rule.service) : "All services"],
     ["Brand", rule.brand ? BRAND_LABELS[rule.brand as keyof typeof BRAND_LABELS] ?? rule.brand : "All brands (shared)"],
     ["Value", rule.kind === "availability" ? rule.availability ?? "Available" : rule.kind === "categories" ? (rule.categories ?? []).join(" · ") : `Customer ${adjText(rule.customer)} · Partner ${adjText(rule.partner)}`],
     ["When", rule.schedule.mode === "Always" ? "Always" : `${dateText(rule.schedule.from) || "Now"} → ${dateText(rule.schedule.to) || "open end"}`],

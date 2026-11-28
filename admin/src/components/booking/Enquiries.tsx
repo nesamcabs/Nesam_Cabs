@@ -1,3 +1,4 @@
+import { serviceLabel } from "../../domain/serviceNames";
 import DateTime12Input from "../DateTime12Input";
 import { categoryTitle } from "../../domain/categoryLabel";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -27,7 +28,7 @@ export function quoteText(e: Enquiry): string {
     `${e.pickup} → ${e.drop}`,
     stopsText,
     e.pickupAt ? refDateTime(e.pickupAt) : "",
-    `${e.tripType || "One Way"} · ${e.vehicle || ""}`,
+    `${serviceLabel(e.tripType || "One Way")} · ${e.vehicle || ""}`,
     `Estimated total: ${rupee(e.estimate ?? null)}`,
     e.includedKm ? `${e.includedKm} km included` : "",
     e.extraKmRate ? `Extra km: ${rupee(e.extraKmRate)}` : "",
@@ -179,7 +180,7 @@ function QuoteDetails({ e, onBack, onConvert, onCopy, onSent, onHandler }: { e: 
               <span className="text-[11px] text-faint">Created {e.createdAt ? refDateTime(e.createdAt) : "just now"}</span>
             </div>
             <h2 className="text-[18px] font-bold text-ink">{e.pickup} → {e.drop}</h2>
-            <p className="text-[12px] text-muted mt-1">{e.pickupAt ? refDateTime(e.pickupAt) : "Pickup not set"} · {e.tripType || "One Way"} · {e.vehicle || "—"}</p>
+            <p className="text-[12px] text-muted mt-1">{e.pickupAt ? refDateTime(e.pickupAt) : "Pickup not set"} · {serviceLabel(e.tripType || "One Way")} · {e.vehicle || "—"}</p>
             {e.stops && e.stops.length > 0 && (
               <div className="mt-3 p-3 bg-sunken rounded border border-line">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-muted mb-2">Multicity Itinerary ({e.stops.length} intermediate stops)</span>

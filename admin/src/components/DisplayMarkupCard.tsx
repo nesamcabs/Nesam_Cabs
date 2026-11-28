@@ -1,3 +1,4 @@
+import { serviceLabel } from "../domain/serviceNames";
 import { useEffect, useState } from "react";
 import { saveTariffSection } from "../services/bookingOpsService";
 import { ActionError } from "../services/callables";
@@ -29,7 +30,7 @@ export default function DisplayMarkupCard({ scope }: { scope: FareWorkspaceScope
   /** Brands with their own percentage for this service: a new shared one replaces it unless unticked. */
   const ownBrands = scope.brand === "common" ? BRANDS.filter((b) => tariff?.displayMarkup?.[b.id]?.[scope.service]) : [];
   const example = pct && !invalid ? Math.round(1000 / (1 - pct / 100)) : null;
-  const where = `${scope.brand === "common" ? "All brands" : BRAND_LABELS[scope.brand]} → ${scope.service}`;
+  const where = `${scope.brand === "common" ? "All brands" : BRAND_LABELS[scope.brand]} → ${serviceLabel(scope.service)}`;
 
   const save = async () => {
     if (!canEdit || busy || invalid || !changed) return;

@@ -4,6 +4,7 @@
  * office sees. Everything is derived from the stored booking (and its marketplace record); nothing
  * here writes data.
  */
+import { serviceLabel } from "./serviceNames";
 import type { Booking, MarketplaceTrip } from "../types";
 import { bookingPickupDate, toDate, type DateLike } from "../utils/time";
 import { fulfilmentOf } from "./bookingFlow";
@@ -80,8 +81,8 @@ export function tripTypeOf(b: Pick<Booking, "service" | "serviceType" | "tripTyp
 /** The trip-type tabs on Bookings. */
 export const TRIP_TABS = ["All trips", "One Way", "Round Trip", "Local Rental", "Pickup & Drop", "Multicity", "Airport Taxi"] as const;
 export type TripTab = (typeof TRIP_TABS)[number];
-/** What the office sees on a tab or trip type: the stored "Local Rental" is the Hourly Rental of the customer sites. */
-export const displayTripType = (t: string): string => (t === "Local Rental" ? "Hourly Rental" : t === "Local Pickup & Drop" ? "Pickup & Drop" : t);
+/** What the office sees on a tab or trip type. */
+export const displayTripType = (t: string): string => serviceLabel(t);
 
 /** Which trip-type tab a booking belongs to. A Multicity tour is stored as a Round Trip tagged Multicity, so that is checked first. */
 export function tripTabOf(b: Pick<Booking, "service" | "serviceType" | "tripType">): Exclude<TripTab, "All trips"> {

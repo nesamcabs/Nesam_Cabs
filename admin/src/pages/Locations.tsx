@@ -1,3 +1,4 @@
+import { serviceLabel } from "../domain/serviceNames";
 import { useState, useEffect, useMemo } from "react";
 import { MasterLocation, LocationType, TravelService, TourPackage } from "../types";
 import { subscribeLocations, subscribeServices, subscribeTourPackages } from "../services/adminFirestoreService";
@@ -1077,8 +1078,8 @@ export default function Locations() {
                               }}
                               className="accent-brand"
                             />
-                            <span className="text-ink font-medium">{srv.name}</span>
-                            <span className="text-[10px] text-muted">({srv.serviceType})</span>
+                            <span className="text-ink font-medium">{serviceLabel(srv.name)}</span>
+                            {serviceLabel(srv.serviceType) !== serviceLabel(srv.name) && <span className="text-[10px] text-muted">({serviceLabel(srv.serviceType)})</span>}
                           </label>
                         ))
                       )}

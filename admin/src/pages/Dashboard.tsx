@@ -1,3 +1,4 @@
+import { serviceLabel } from "../domain/serviceNames";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   AreaChart,
@@ -358,7 +359,7 @@ function MasterDashboard({
                           <span className="text-[11px] font-bold text-[#991B1B]">{r.b.bookingId || r.b.id}</span>
                           <BookingSourceBadge booking={r.b} size="sm" />
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">
-                            {r.b.service || r.b.serviceType || "Taxi"}
+                            {serviceLabel(r.b.service || r.b.serviceType || "Taxi")}
                           </span>
                         </div>
                         <p className="text-xs font-bold text-slate-900 mt-1 truncate">
@@ -668,7 +669,7 @@ function MasterDashboard({
                           {r.b.customer || r.b.customerName || "Customer"}
                         </td>
                         <td className="py-3 px-4 text-slate-600">
-                          {r.b.service || r.b.serviceType || "Taxi"}
+                          {serviceLabel(r.b.service || r.b.serviceType || "Taxi")}
                         </td>
                         <td className="py-3 px-4">
                           <p className="font-medium text-slate-900">{r.b.pickup}</p>
@@ -775,7 +776,7 @@ function MasterDashboard({
                         : "bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/80"
                     }`}
                   >
-                    {p}
+                    {serviceLabel(p)}
                   </button>
                 ))}
               </div>
@@ -837,7 +838,7 @@ function MasterDashboard({
                           {r.b.customer || r.b.customerName || "Customer"}
                         </td>
                         <td className="py-3 px-4 text-slate-600">
-                          {r.b.service || r.b.serviceType || "Taxi"}
+                          {serviceLabel(r.b.service || r.b.serviceType || "Taxi")}
                         </td>
                         <td className="py-3 px-4">
                           <p className="font-medium text-slate-900">{r.b.pickup}</p>
@@ -971,7 +972,7 @@ function MasterDashboard({
                   return (
                     <div key={cat} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-slate-800">{cat}</span>
+                        <span className="font-semibold text-slate-800">{serviceLabel(cat)}</span>
                         <span className="font-bold text-slate-900">{bookingsReady ? `${count} trips (${pct}%)` : pendingText}</span>
                       </div>
                       <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">

@@ -1,3 +1,4 @@
+import { serviceLabel } from "../../domain/serviceNames";
 import DateTime12Input from "../DateTime12Input";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import type { Booking } from "../../types";
@@ -57,7 +58,7 @@ export function AlertsTable({ rows, onOpenBooking, own, empty }: { rows: AlertRo
               <tr key={r.b.id} className="ds-row-stripe" data-tone={r.urgent ? "red" : "amber"}>
                 <td><strong>{refDate(r.pickup)}</strong><small>{refTime(r.pickup).toLowerCase()}</small></td>
                 <td><button type="button" className="text-left" onClick={() => onOpenBooking(r.b.id)}><strong className="ds-cell-clip">{r.b.pickup} → {r.b.drop}</strong></button><small>{r.b.bookingId || r.b.id}</small></td>
-                <td><strong>{tripTypeOf(r.b)}</strong><small>{r.b.vehicleCategory || r.b.vehicle}</small></td>
+                <td><strong>{serviceLabel(tripTypeOf(r.b))}</strong><small>{r.b.vehicleCategory || r.b.vehicle}</small></td>
                 <td>{r.accepted ? <><strong>{r.b.assignedVendorName || vendor?.companyName || vendor?.name}</strong><small>Vendor</small></> : <><strong>Not accepted</strong><small>Partner allocation pending</small></>}</td>
                 <td>
                   <Badge tone={r.missed ? "red" : r.status === "New booking" ? "blue" : "amber"}>{r.missed ? "Deadline missed" : r.status}</Badge>

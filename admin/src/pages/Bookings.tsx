@@ -1,3 +1,4 @@
+import { serviceLabel } from "../domain/serviceNames";
 import { Fragment, useMemo, useState } from "react";
 import type { Booking } from "../types";
 import { AdminBookingError, normalizePhone, updateBookingContact, emailError } from "../services/adminBookingService";
@@ -173,7 +174,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
     const headers = ["Booking ID", "Stage", "Pickup date", "Pickup time", "Pickup", "Drop", "Trip type", "Vehicle", "Customer", "Mobile", "Customer group", "Customer fare", "Vendor payout", "Payment status"];
     const rows = filtered.map((b) => {
       const p = bookingPickupDate(b);
-      return [b.bookingId || b.id, officeStatusLabel(b, data.marketById.get(b.id)), p ? formatDate(p) : b.date, p ? formatTime12(p) : b.time, b.pickup, b.drop, b.service, b.vehicleCategory || b.vehicle, b.customer, b.phone || "", groups.get(b.id) ?? "", fareOf(b), agreedPayoutOf(b) || "", paymentOf(b).status];
+      return [b.bookingId || b.id, officeStatusLabel(b, data.marketById.get(b.id)), p ? formatDate(p) : b.date, p ? formatTime12(p) : b.time, b.pickup, b.drop, serviceLabel(b.service), b.vehicleCategory || b.vehicle, b.customer, b.phone || "", groups.get(b.id) ?? "", fareOf(b), agreedPayoutOf(b) || "", paymentOf(b).status];
     });
     const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));

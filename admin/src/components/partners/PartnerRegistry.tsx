@@ -1,3 +1,4 @@
+import { serviceLabel } from "../../domain/serviceNames";
 import DateTime12Input from "../DateTime12Input";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
@@ -440,7 +441,7 @@ function DutiesTab({ row, duties, onOpenBooking, onPanel }: { row: PartnerRow; d
             <tr key={b.id}>
               <td>{refDateTime(bookingPickupDate(b))}<small>{b.bookingId || b.id}</small></td>
               <td><strong>{b.pickup} → {b.drop}</strong><small>{b.pricing?.includedKm ? `${b.pricing.includedKm} km included` : ""}</small></td>
-              <td><strong>{tripTypeOf(b)}</strong><small>{b.vehicleCategory || b.vehicle} · Payout {rupee(Number(b.vendorPayout || b.driverPayout) || null)}</small></td>
+              <td><strong>{serviceLabel(tripTypeOf(b))}</strong><small>{b.vehicleCategory || b.vehicle} · Payout {rupee(Number(b.vendorPayout || b.driverPayout) || null)}</small></td>
               <td>{refDateTime((b as Booking & { acceptedAt?: never }).acceptedAt) || "Not recorded"}</td>
               <td><strong>{b.assignedDriverName || "Driver pending"}</strong><small>{b.assignedVehicleNumber || "Cab pending"}</small></td>
               <td className="ds-actions"><div><Button size="sm" onClick={() => onOpenBooking(b.id)}>View duty</Button></div></td>

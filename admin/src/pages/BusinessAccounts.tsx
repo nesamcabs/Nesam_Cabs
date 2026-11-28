@@ -173,7 +173,7 @@ function BusinessProfile({ a, bookings, onClose, onEdit, onQuote, onToast }: { a
               <tbody>{(a.contractRates ?? []).map((r) => (
                 <tr key={r.id}>
                   <td><strong>{r.pickupZone} → {r.dropZone}</strong></td>
-                  <td><strong>{r.service}</strong><small>{r.category}</small></td>
+                  <td><strong>{serviceLabel(r.service)}</strong><small>{r.category}</small></td>
                   <td><strong>{rupee(r.customerRate)}{r.contractType === "Per km" ? " / km" : ""}</strong><small>{r.contractType} · {r.priceEntered}</small></td>
                   <td>{rupee(r.partnerPayout)}</td>
                   <td><Badge tone={r.active ? "green" : "neutral"}>{r.active ? "Active" : "Inactive"}</Badge>{r.peak && <small>Peak adjustment</small>}</td>
@@ -262,7 +262,7 @@ function BusinessBookings({ rows, onNew }: { rows: Booking[]; onNew?: () => void
             <tr key={b.id}>
               <td>{refDateTime(bookingPickupDate(b))}</td>
               <td><strong>{b.bookingId || b.id}</strong><small>{b.pickup} → {b.drop}</small></td>
-              <td><strong>{b.service}</strong><small>{b.vehicleCategory || b.vehicle}</small></td>
+              <td><strong>{serviceLabel(b.service)}</strong><small>{b.vehicleCategory || b.vehicle}</small></td>
               <td><strong>{bizOf(b).businessBilledTo || "Company pays"}</strong><small>{rupee(fareOf(b))}</small></td>
               <td><Badge tone={toneForStatus(b.status)}>{b.status}</Badge></td>
             </tr>
@@ -380,7 +380,7 @@ function RateForm({ a, onClose, onSaved }: { a: BusinessAccount; onClose: () => 
         {error && <div className="ds-error" role="alert" data-span="2">{error}</div>}
         <label className="ds-field"><span>Pickup zone</span><select className="ds-select" value={r.pickupZone} onChange={(e) => set({ pickupZone: e.target.value })}><option value="">Choose zone</option>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
         <label className="ds-field"><span>Drop zone</span><select className="ds-select" value={r.dropZone} onChange={(e) => set({ dropZone: e.target.value })}><option value="">Choose zone</option>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
-        <label className="ds-field"><span>Service</span><select className="ds-select" value={r.service} onChange={(e) => set({ service: e.target.value })}>{["One Way", "Round Trip", "Airport", "Multicity", "Local Rental", "Local Pickup & Drop", ...services.map((s) => s.name)].filter((v, i, x) => x.indexOf(v) === i).map((s) => <option key={s} value={s}>{serviceLabel(s)}</option>)}</select></label>
+        <label className="ds-field"><span>Service</span><select className="ds-select" value={r.service} onChange={(e) => set({ service: e.target.value })}>{["One Way", "Round Trip", "Airport", "Multicity", "Local Rental", "Local Pickup & Drop", ...services.map((s) => s.name)].filter((v, i, x) => v === r.service || (serviceLabel(v) !== serviceLabel(r.service) && x.findIndex((y) => serviceLabel(y) === serviceLabel(v)) === i)).filter((v, i, x) => x.indexOf(v) === i).map((s) => <option key={s} value={s}>{serviceLabel(s)}</option>)}</select></label>
         <label className="ds-field"><span>Car category</span><select className="ds-select" value={r.category} onChange={(e) => set({ category: e.target.value })}><option value="">Choose category</option>{cats.map((c) => <option key={c.id}>{c.name}</option>)}</select></label>
         <label className="ds-field"><span>Contract type</span><select className="ds-select" value={r.contractType} onChange={(e) => set({ contractType: e.target.value as ContractRate["contractType"] })}><option>Fixed fare</option><option>Per km</option></select></label>
         <label className="ds-field"><span>Price entered</span><select className="ds-select" value={r.priceEntered} onChange={(e) => set({ priceEntered: e.target.value as ContractRate["priceEntered"] })}><option>Including GST</option><option>Excluding GST</option></select></label>
