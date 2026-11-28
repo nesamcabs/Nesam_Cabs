@@ -41,6 +41,7 @@ import { useRiderPings } from '../services/riderVisibility';
 import { goToPlace, useDrivePrefs } from '../services/drivePrefs';
 import { useOwnPosition } from '../hooks/useOwnPosition';
 import { isOnTheWay } from '../utils/goTo';
+import { isTripInHand } from '../utils/dispatch';
 import { useDutySince } from '../services/dutyClock';
 import { useNow } from '../hooks/useNow';
 import { tripName } from '../utils/tripName';
@@ -53,6 +54,8 @@ interface DriverDataValue {
   bookingsLoaded: boolean;
   bookingsError: string;
   activeTrip: TripDetails | null;
+  /** A trip is under way or about to begin, so no new requests are offered. */
+  requestsPaused: boolean;
   /** Every assigned / ongoing trip, earliest pickup first. */
   upcomingTrips: TripDetails[];
   /** The trip already in progress, else the earliest pickup; null when nothing is assigned. */
@@ -213,8 +216,10 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       ),
     [],
   );
-  // The live duties (on-demand local/rental) is only shown while the driver can take a trip right now.
-  const canBrowse = presence === 'Online' && !activeTrip;
+  // The live duties (on-demand local/rental) is only shown while the driver can take a trip right now: on duty, with no
+  // trip in hand. (A booking for later also marks the driver "On Trip", so the status alone cannot tell.)
+  const requestsPaused = bookings.some((b) => isTripInHand(b, clock));
+  const canBrowse = presence !== 'Offline' && !requestsPaused;
 
   const [myTripRequests, setMyTripRequests] = useState<DriverTripRequest[]>([]);
   useEffect(() => subscribeToMyOpenTripRequests(driverId, setMyTripRequests), [driverId]);
@@ -256,6 +261,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       bookingsLoaded,
       bookingsError,
       activeTrip,
+      requestsPaused,
       upcomingTrips,
       nextTrip,
       completedTrips,
@@ -280,7 +286,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       shiftsLoaded,
       refreshShifts,
     };
-  }, [account, clock, dutySince, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, categoryNames, typesOff, heading, here, offersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts]);
+  }, [account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, categoryNames, typesOff, heading, here, offersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

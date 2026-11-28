@@ -262,3 +262,14 @@ export function dutyMinutes(startedAtMs: number | null, endedAtMs: number | null
   const openBreak = pausedAtMs && !endedAtMs ? Math.max(0, nowMs - pausedAtMs) : 0;
   return Math.max(0, Math.round((end - startedAtMs - Math.max(0, breakMs) - openBreak) / 60000));
 }
+
+/**
+ * A local booking (Hourly Rental, or a Pickup & Drop inside one city): it is released to drivers without waiting for the
+ * office. Decided by the trip type, pricing model and distance, because `service` holds whatever the admin named the
+ * service ("Pickup & Drop", "One Way Taxi" …), not a fixed word.
+ */
+export const isLocalBooking = (b: BookingLike): boolean => {
+  const mode = localModeOf(b);
+  if (mode === 'rental') return b.tripType === 'Local Rental';
+  return mode === 'pickup_drop' && b.tripType === 'One Way' && !(num(b.distanceKm) > LOCAL_PICKUP_DROP_MAX_KM);
+};

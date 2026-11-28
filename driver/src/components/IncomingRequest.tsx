@@ -34,7 +34,8 @@ export function IncomingRequest() {
   const { driver, vehicle } = account;
   const prefs = useDrivePrefs(driver.id);
   const owner = !driver.vendorId;
-  const online = driver.presenceStatus === 'Online';
+  // "On Trip" is also what a driver with only a later booking shows; DriverData offers nothing while a trip is in hand.
+  const online = driver.presenceStatus !== 'Offline';
   const now = useNow(1000);
   const here = useOwnPosition(owner && online);
   const headingThere = !!goToPlace(prefs);

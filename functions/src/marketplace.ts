@@ -16,6 +16,7 @@ import { db } from './admin';
 import { auditInTx } from './audit';
 import { mapCategory } from './domain/pricing';
 import { awaitingFulfilment } from './domain/advanceBooking';
+import { isLocalBooking } from './domain/localShift';
 import { PAYOUT_NOT_SET, CommissionPolicy, partnerPayoutFor, resolveCommission } from './domain/finance';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { loadCommissionPolicy } from './commission';
@@ -228,7 +229,7 @@ function marketOfferBase(bookingId: string, b: DocumentData, category: ReturnTyp
 /** A customer's Local Pickup & Drop or Hourly Rental booking: released to partners without waiting for the office. */
 export const LOCAL_INSTANT_MINUTES = 15;
 export const LOCAL_RELEASE_MINUTES = 30;
-export const isLocalBooking = (b: DocumentData): boolean => b.tripType === 'Local Rental' || (b.tripType === 'One Way' && b.service === 'Local');
+export { isLocalBooking };
 
 /**
  * Approves (when still pending) and publishes (when not yet open) an unassigned local booking, then tells every online

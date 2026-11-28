@@ -75,7 +75,7 @@ export function DriveHome() {
   const navigation = useNavigation();
   const focused = useIsFocused();
   const { notify } = useShell();
-  const { account, nextTrip, activeTrip, unreadCount, dutySince } = useDriverData();
+  const { account, nextTrip, activeTrip, requestsPaused, unreadCount, dutySince } = useDriverData();
   // On the narrowest phones Go-To keeps only its icon, so the top line still fits.
   const narrow = useWindowDimensions().width < 360;
   const { driver } = account;
@@ -297,7 +297,7 @@ export function DriveHome() {
         overlay={overlay}
         floating={floating}
       >
-        {activeTrip ? (
+        {activeTrip && requestsPaused !== false ? (
           <>
             <View style={styles.readyRow}>
               <View style={{ flex: 1, minWidth: 0 }}>

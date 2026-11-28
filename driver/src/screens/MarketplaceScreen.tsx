@@ -23,7 +23,7 @@ import { goTab } from '../navigation/navItems';
 export default function MarketplaceScreen() {
   const navigation = useNavigation();
   const { notify } = useShell();
-  const { account, activeTrip, offersError, myBookingsOffers, pendingTripRequestBookingIds } = useDriverData();
+  const { account, activeTrip, requestsPaused, offersError, myBookingsOffers, pendingTripRequestBookingIds } = useDriverData();
   const { driver, vehicle } = account;
   const presence = usePresence(notify);
   const { mode } = useLayout();
@@ -61,7 +61,7 @@ export default function MarketplaceScreen() {
     <Strip icon="car" text="Local and Rental orders run from Local Duty." action="Open" onPress={() => goTab('Local')} />
   ) : !presence.online ? (
     <Strip icon="power" text="You’re offline. Go online to see local duties." action="Go online" busy={presence.busy} onPress={goOnline} />
-  ) : activeTrip ? (
+  ) : activeTrip && requestsPaused !== false ? (
     <Strip icon="trip" text="Local duties return after your current trip." action="Open trip" onPress={openTrip} />
   ) : null;
 
@@ -80,7 +80,7 @@ export default function MarketplaceScreen() {
     body = <NxEmpty icon="trip" title="No Round Trips open to request" message="A Round Trip your fleet has not yet assigned appears here. Request it and your fleet decides." />;
   } else if (!presence.online) {
     body = <NxEmpty icon="power" title="You’re offline" message="Go online to view, bid on and accept duties in real time. Your assigned trips stay available." action={<NxButton title="Go online" trailingIcon="arrow" loading={presence.busy} onPress={goOnline} />} />;
-  } else if (activeTrip) {
+  } else if (activeTrip && requestsPaused !== false) {
     body = <NxEmpty icon="trip" title="Finish your current trip" message="Open duties appear here again once your active trip is complete." action={<NxButton title="Open current trip" trailingIcon="arrow" onPress={openTrip} />} />;
   } else if (heading) {
     body = <NoDuties title={`No duties towards ${heading.name} right now`} message="Duties on your way appear here automatically. Stop Go-To to see every open duty." live={!offersError} action={<NxButton title="Stop Go-To" variant="secondary" compact onPress={stopGoTo} />} />;

@@ -38,7 +38,7 @@ jest.mock('../src/services/notificationService', () => ({ startRinging: () => mo
 jest.mock('expo-font', () => ({ useFonts: () => [true, null], isLoaded: () => true, isLoading: () => false, loadAsync: jest.fn(), processFontFamily: (f: string) => f }));
 
 import { IncomingRequest } from '../src/components/IncomingRequest';
-import { isWantedNow, ringsNow } from '../src/utils/dispatch';
+import { isTripInHand, isWantedNow, ringsNow } from '../src/utils/dispatch';
 
 describe('which duty rings, and when', () => {
   it('rings only local and rental duties whose pickup is near', () => {
@@ -159,5 +159,24 @@ describe('the incoming request on screen', () => {
       expect(mockRing).not.toHaveBeenCalled();
       act(() => tree!.unmount());
     }
+  });
+});
+
+describe('the admin’s own service names and later bookings', () => {
+  it('rings a Pickup & Drop whatever the admin called the service', () => {
+    for (const service of ['Pickup & Drop', 'One Way Taxi', 'Local']) expect(isWantedNow(offer({ service }), NOW)).toBe(true);
+    expect(isWantedNow(offer({ service: 'Pickup & Drop', distanceKm: 140 }), NOW)).toBe(false);
+  });
+
+  it('pauses requests only for a trip in hand, not for a booking later on', () => {
+    const trip = (minutes: number, over = {}) => ({ status: 'Assigned' as const, subStatus: 'Not Started' as const, pickupAt: new Date(NOW + minutes * MIN), ...over });
+    expect(isTripInHand(trip(24 * 60), NOW)).toBe(false);
+    expect(isTripInHand(trip(90), NOW)).toBe(false);
+    expect(isTripInHand(trip(45), NOW)).toBe(true);
+    expect(isTripInHand(trip(-20), NOW)).toBe(true);
+    // Left behind long after its pickup and never started.
+    expect(isTripInHand(trip(-24 * 60), NOW)).toBe(false);
+    expect(isTripInHand(trip(24 * 60, { status: 'Ongoing' }), NOW)).toBe(true);
+    expect(isTripInHand(trip(0, { status: 'Completed' }), NOW)).toBe(false);
   });
 });
