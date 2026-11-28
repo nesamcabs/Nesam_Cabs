@@ -79,7 +79,7 @@ export function tripTypeOf(b: Pick<Booking, "service" | "serviceType" | "tripTyp
 }
 
 /** The trip-type tabs on Bookings. */
-export const TRIP_TABS = ["All trips", "One Way", "Round Trip", "Local Rental", "Pickup & Drop", "Multicity", "Airport Taxi"] as const;
+export const TRIP_TABS = ["All trips", "Pickup & Drop", "Local Rental", "One Way", "Round Trip", "Multicity", "Airport Taxi"] as const;
 export type TripTab = (typeof TRIP_TABS)[number];
 /** What the office sees on a tab or trip type. */
 export const displayTripType = (t: string): string => serviceLabel(t);

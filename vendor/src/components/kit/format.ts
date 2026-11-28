@@ -44,8 +44,8 @@ export function tripTypeLabel(raw: string): string {
   if (/multi/.test(s)) return 'Multicity';
   if (/round/.test(s)) return 'Round Trip';
   if (/airport/.test(s)) return 'Airport';
-  if (/rental|hour|package/.test(s)) return 'Local Rental';
-  if (/local|pickup\s*&|pickup and drop/.test(s)) return 'Pickup & Drop';
+  if (/rental|hour|package/.test(s)) return 'Rental';
+  if (/local|pickup\s*&|pickup and drop/.test(s)) return 'Local';
   if (/one|drop|outstation/.test(s)) return 'One Way';
   return raw || 'Trip';
 }

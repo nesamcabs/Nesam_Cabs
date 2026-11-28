@@ -1,5 +1,5 @@
 // Local duty ("continuous moving") for the fleet partner: put a driver + vehicle on local duty for a city and a time window
-// (Hourly Rental and / or Pickup & Drop), follow it live, change its end time or services, and end it. The duty record is
+// (Local and / or Rental), follow it live, change its end time or services, and end it. The duty record is
 // read-only here (local_shifts, firestore.rules); every change is a server call (functions/src/localShifts.ts).
 import { collection, getDocs, limit, onSnapshot, query, where, type DocumentData } from 'firebase/firestore';
 import { db } from '../config/firebase';
@@ -7,7 +7,7 @@ import { callFunction } from './callables';
 import { num, str, toDate } from '../utils/format';
 
 export type LocalMode = 'rental' | 'pickup_drop';
-export const LOCAL_MODE_LABEL: Record<LocalMode, string> = { rental: 'Hourly Rental', pickup_drop: 'Pickup & Drop' };
+export const LOCAL_MODE_LABEL: Record<LocalMode, string> = { pickup_drop: 'Local', rental: 'Rental' };
 export type LocalShiftStatus = 'Scheduled' | 'Active' | 'Ended' | 'Cancelled' | 'Missed';
 
 export interface LocalShiftStats {

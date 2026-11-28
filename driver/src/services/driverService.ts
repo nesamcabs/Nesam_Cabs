@@ -1,3 +1,4 @@
+import { tripName } from '../utils/tripName';
 import { callBackend, settleBooking, settlePayout } from './backend';
 import { ActionError, callFunction } from './callables';
 // Driver data layer. Copied from driver/web/src/services/driverFirestoreService.ts
@@ -831,7 +832,7 @@ export function mapBooking(id: string, data: DocumentData): TripDetails {
     viaPlaces: viaPlacesOf(data),
     distanceKm: parseAmount(data.distanceKm),
     vehicleType: str(data.categoryName || data.vehicleCategory || data.vehicle),
-    serviceType: str(data.service).replace(/^rental$/i, 'Hourly Rental').replace(/^local$/i, 'Pickup & Drop'),
+    serviceType: tripName(data),
     fareAmount: fare,
     driverEarnings: payout,
     payoutRecorded,

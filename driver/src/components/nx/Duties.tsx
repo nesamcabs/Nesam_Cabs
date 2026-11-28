@@ -1,6 +1,7 @@
 // Open duties (reference "Available duties"): the duty card, the pickup-date filter and the accept / bid dialog.
 // Home and the Duties page share these, so accepting or bidding behaves the same everywhere. The server decides every
 // acceptance (acceptMarketplaceTrip) and every bid (submitDutyBid / withdrawDutyBid); the app only presents them.
+import { byTripOrder, tripName } from '../../utils/tripName';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
@@ -38,8 +39,8 @@ export function useDutyFeed(showAll: boolean, dateFilter: string, typeFilter = '
     [myBookingsOffers, showAll, offers, matching],
   );
   const dates = useMemo(() => [...new Set(pool.map((o) => offerWhen(o).key).filter(Boolean))], [pool]);
-  const types = useMemo(() => [...new Set(pool.map((o) => o.tripType).filter(Boolean))], [pool]);
-  const visible = pool.filter((o) => (dateFilter === 'all' || offerWhen(o).key === dateFilter) && (typeFilter === 'all' || o.tripType === typeFilter));
+  const types = useMemo(() => [...new Set(pool.map((o) => tripName(o)).filter(Boolean))].sort(byTripOrder), [pool]);
+  const visible = pool.filter((o) => (dateFilter === 'all' || offerWhen(o).key === dateFilter) && (typeFilter === 'all' || tripName(o) === typeFilter));
   return { pool, dates, types, visible, otherCategories: offers.length - matching.length };
 }
 
@@ -135,7 +136,7 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
         eta={at ? (untilMs > 0 ? untilText(untilMs) : 'due now') : undefined}
         time={at ? formatTime12(at) : w.time}
         date={at ? dayOf(at) : w.date}
-        service={offer.tripType || offer.service || 'Duty'}
+        service={tripName(offer) || 'Duty'}
         duration={offer.duration || undefined}
         distance={kmText(offer.distanceKm) || undefined}
         vehicle={offer.carName || offer.vehicleCategory || vehicleType || 'Any vehicle'}
@@ -358,7 +359,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
         visible={offer !== null && !policyOpen}
         onClose={onClose}
         eyebrow={offer?.bookingId || 'Duty details'}
-        title={requestOnly ? 'Round trip request' : bid ? 'Duty bidding' : 'Available duty'}
+        title={requestOnly ? 'Round Trip request' : bid ? 'Duty bidding' : 'Available duty'}
         locked={accepting || busy}
         footer={
           bid ? (

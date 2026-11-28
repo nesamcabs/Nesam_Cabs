@@ -84,7 +84,7 @@ export async function signUpAdmin(
     await updateProfile(user, { displayName });
   }
   // Store the account in the `admins` collection as a pending request; a
-  // super admin approves it (with a role) from Staff & Roles.
+  // super admin approves it (with a role) from Staff & Access.
   await setDoc(doc(db, ADMINS_COLLECTION, user.uid), {
     uid: user.uid,
     name: displayName,

@@ -11,3 +11,11 @@ const NAMES: Record<string, string> = {
 
 export const serviceLabel = (service: string | null | undefined): string =>
   typeof service === "string" ? NAMES[service.trim().toLowerCase()] ?? service : "";
+
+/** The order the office lists them in. Names that are not one of the six come after, keeping their own order. */
+const ORDER = ["Local", "Rental", "One Way", "Round Trip", "Multicity", "Airport"];
+export const serviceRank = (service: string | null | undefined): number => {
+  const i = ORDER.indexOf(serviceLabel(service));
+  return i < 0 ? ORDER.length : i;
+};
+export const byServiceOrder = (a: string | null | undefined, b: string | null | undefined): number => serviceRank(a) - serviceRank(b);

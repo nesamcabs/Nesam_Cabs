@@ -12,7 +12,7 @@ import { goSection } from '../../navigation/navigationRef';
 import { DutyDialogs, DutyRow, OPEN_BID, useNow, type DutyAction } from './parts';
 import { useLayout } from '../../theme/responsive';
 
-const TYPES = ['All', 'One Way', 'Round Trip', 'Airport', 'Multicity', 'Local Rental', 'Pickup & Drop'];
+const TYPES = ['All', 'Local', 'Rental', 'One Way', 'Round Trip', 'Multicity', 'Airport'];
 
 export function TripsScreen() {
   const navigation = useNavigation();

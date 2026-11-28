@@ -36,7 +36,7 @@ export function normalizeBrand(raw?: string): DeskBrand {
 }
 
 /** The desk's six trip types, in tab order. */
-export const DESK_TABS = ["One Way", "Round Trip", "Multicity", "Airport", "Rental", "Local"] as const;
+export const DESK_TABS = ["Local", "Rental", "One Way", "Round Trip", "Multicity", "Airport"] as const;
 export type DeskTab = (typeof DESK_TABS)[number];
 
 export type QueueFilter = "all" | "due" | "upcoming" | "booked" | "lost";

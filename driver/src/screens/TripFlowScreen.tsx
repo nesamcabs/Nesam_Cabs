@@ -496,7 +496,7 @@ function TripFlow({ trip }: { trip: TripDetails }) {
     content = (
       <NxPanel>
         <NxStatusLine>Customer on board · OTP verified</NxStatusLine>
-        <Text style={[nxText.heading, { marginTop: 18 }]}>{trip.localMode === 'rental' ? 'Hourly rental in progress' : 'Trip in progress'}</Text>
+        <Text style={[nxText.heading, { marginTop: 18 }]}>{trip.localMode === 'rental' ? 'Rental in progress' : 'Trip in progress'}</Text>
         {trip.localMode === 'rental' ? (
           // An hourly rental has no destination: the car stays with the customer for the booked hours.
           <>
@@ -671,7 +671,7 @@ function TripFlow({ trip }: { trip: TripDetails }) {
       {!pendingCancel ? statusCard : null}
       {trip.localMode === 'rental' && !finished && !cancelled && sub !== 'Trip Started' && closing === 'trip' ? (
         <NxPanel>
-          <Text style={styles.cardTitle}>Hourly rental package</Text>
+          <Text style={styles.cardTitle}>Rental package</Text>
           <RentalClock trip={trip} />
         </NxPanel>
       ) : null}

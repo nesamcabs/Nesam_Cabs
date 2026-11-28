@@ -109,9 +109,9 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   notifications: { title: "Notifications", breadcrumb: ["Office", "Communication"] },
   reviews: { title: "Reviews & Ratings", breadcrumb: ["Office", ""] },
   "driver-ratings": { title: "Driver Ratings", breadcrumb: ["Office", ""] },
-  staff: { title: "Staff & Roles", breadcrumb: ["Office", "Staff & Access"] },
+  staff: { title: "Staff & Access", breadcrumb: ["Office", "Staff & Access"] },
   settings: { title: "Settings", breadcrumb: ["Office", ""] },
-  security: { title: "Security & Audit", breadcrumb: ["Office", "Staff activity"] },
+  security: { title: "Security & Audit", breadcrumb: ["Office", "Security & Audit"] },
   legal: { title: "Terms, Privacy & Consent", breadcrumb: ["Office", "Terms & Privacy"] },
   support: { title: "Help & support", breadcrumb: ["Office", "Support"] },
 };
@@ -467,7 +467,7 @@ export default function App() {
       session.role === "pending" && session.status === "rejected"
         ? ["Request declined", `Your request for staff access was declined${session.rejectionReason ? `: ${session.rejectionReason}` : "."}`]
         : session.role === "pending"
-          ? ["Awaiting approval", "Your staff access request has been received. A super admin will assign your role from Staff & Roles."]
+          ? ["Awaiting approval", "Your staff access request has been received. A super admin will assign your role from Staff & Access."]
           : session.role === "admin" && session.access.accountStatus === "Invited"
             ? ["Awaiting activation", "Your Staff ID has been created. The Master account will activate it before you can open the workspace."]
           : session.role === "admin" && session.access.accountStatus === "Suspended"

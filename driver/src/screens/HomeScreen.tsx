@@ -99,10 +99,10 @@ function LocalTaxiEntry({ shift }: { shift: ReturnType<typeof currentShift> }) {
   const planned = shift?.status === 'Scheduled';
   const title = running ? `On local duty · ${shift!.cityName}` : planned ? `Local duty planned · ${shift!.cityName}` : 'Local Taxi';
   const sub = running
-    ? 'Take the next Hourly Rental or Pickup & Drop order near you.'
+    ? 'Take the next Local or Rental order near you.'
     : planned
       ? 'Do the photo check and slide to start.'
-      : 'Go on local duty: Hourly Rental and Pickup & Drop orders, one after another.';
+      : 'Go on local duty: Local and Rental orders, one after another.';
   return (
     <Pressable
       onPress={() => goTab('Local')}

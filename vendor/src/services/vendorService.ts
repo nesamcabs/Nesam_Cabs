@@ -379,11 +379,11 @@ export function tripTypeOf(d: DocumentData): string {
   // A Multicity tour is stored as a Round Trip through its cities, so it is recognised first.
   if (/multi/.test(raw)) return 'Multicity';
   if (/round/.test(raw)) return 'Round Trip';
-  if (/rental|hour/.test(raw)) return 'Hourly Rental';
+  if (/rental|hour/.test(raw)) return 'Rental';
   if (/multi/.test(raw)) return 'Multicity';
   if (/airport/.test(raw)) return 'Airport';
   // A pickup and drop inside one city is stored as a One Way trip named "Local".
-  if (/local|pickup\s*&/.test(raw)) return 'Pickup & Drop';
+  if (/local|pickup\s*&/.test(raw)) return 'Local';
   if (/one|drop|outstation/.test(raw)) return 'One Way';
   return str(d.tripType) || str(d.service);
 }

@@ -40,7 +40,7 @@ import { mapsDirections } from './TripFlowScreen';
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ActionError ? e.message : describeError(e, fallback));
 const EARLY_START_MS = 30 * 60000;
-const MODES: LocalMode[] = ['rental', 'pickup_drop'];
+const MODES: LocalMode[] = ['pickup_drop', 'rental'];
 const dayText = (d: Date | null) => (d ? d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short' }) : '');
 const windowText = (s: LocalShift) => (s.startsAt && s.endsAt ? `${formatTime12(s.startsAt)} – ${formatTime12(s.endsAt)}` : '—');
 const isToday = (d: Date | null, now: number) => !!d && dayText(d) === dayText(new Date(now));
@@ -77,7 +77,7 @@ function HowItWorks() {
   const steps: [NxIconName, string, string][] = [
     ['camera', 'One photo check', 'Selfie and vehicle photos once at the start of the duty — not for every order.'],
     ['map', 'Orders around you', 'Nearby orders on the map, closest first. Take one, finish it, take the next.'],
-    ['clock', 'Hourly rentals', 'The rental clock runs from boarding. Stay with the customer for the booked hours.'],
+    ['clock', 'Rental', 'The rental clock runs from boarding. Stay with the customer for the booked hours.'],
     ['wallet', 'Everything added up', 'Orders, kilometres, fares and cash in hand are totalled for you and your fleet.'],
   ];
   return (
@@ -112,7 +112,7 @@ function UpcomingDuties({ list }: { list: LocalShift[] }) {
               {s.cityName} · {dayText(s.startsAt)}
             </Text>
             <Text style={nxText.small} numberOfLines={1}>
-              {windowText(s)} · {s.vehicleNumber} · {s.services.map((m) => LOCAL_MODE_LABEL[m]).join(' + ')}
+              {windowText(s)} · {s.vehicleNumber} · {MODES.filter((m) => s.services.includes(m)).map((m) => LOCAL_MODE_LABEL[m]).join(' + ')}
             </Text>
           </View>
         </View>
@@ -270,7 +270,7 @@ function Duty({ shift, trips, upcoming, now, initialTab }: { shift: LocalShift; 
   );
 
   const mapAndList = closed ? null : notInDuty ? (
-    <NxEmpty icon="info" title={`${LOCAL_MODE_LABEL[tab]} is not part of this duty`} message={`Your fleet partner set today’s duty for ${shift.services.map((m) => LOCAL_MODE_LABEL[m]).join(' + ')}.`} />
+    <NxEmpty icon="info" title={`${LOCAL_MODE_LABEL[tab]} is not part of this duty`} message={`Your fleet partner set today’s duty for ${MODES.filter((m) => shift.services.includes(m)).map((m) => LOCAL_MODE_LABEL[m]).join(' + ')}.`} />
   ) : (
     <>
       <LiveMap data={mapData} height={phone ? 270 : 400} onSelect={(id) => (id.startsWith('trip:') ? undefined : setSelected(id))} label={`${LOCAL_MODE_LABEL[tab]} map`} />
@@ -449,7 +449,7 @@ function DutyCard({
         <Fact icon="pin" label="Area" value={`${shift.radiusKm} km around ${shift.centre ? 'the city' : 'your start'}`} />
       </View>
       <View style={styles.chips}>
-        {shift.services.map((m) => (
+        {MODES.filter((m) => shift.services.includes(m)).map((m) => (
           <View key={m} style={styles.chip}>
             <NxIcon name={m === 'rental' ? 'clock' : 'navigate'} size={12} color={nx.ink} />
             <Text style={styles.chipText}>{LOCAL_MODE_LABEL[m]}</Text>
@@ -686,7 +686,7 @@ function BoardSection({
   return (
     <View style={{ marginTop: 20 }}>
       <NxSectionHeading
-        title={`Nearby ${mode === 'rental' ? 'rentals' : 'pickup & drop orders'}`}
+        title={`Nearby ${mode === 'rental' ? 'Rental' : 'Local'} orders`}
         caption={open ? `Closest first${ago != null ? ` · updated ${ago < 10 ? 'just now' : ago < 60 ? `${ago}s ago` : `${Math.round(ago / 60)} min ago`}` : ''}` : undefined}
         right={open ? <NxButton title={loading ? 'Refreshing' : 'Refresh'} icon="refresh" variant="secondary" compact loading={loading} onPress={onRefresh} /> : null}
       />
@@ -750,7 +750,7 @@ function DutySummary({ shift, totals, done, now, onOpen }: { shift: LocalShift; 
   if (shift.status === 'Scheduled') return null;
   const rows: [string, string, boolean?][] = [
     ['Orders completed', `${totals.done}${totals.inHand ? ` · ${totals.inHand} in hand` : ''}`],
-    ['Hourly rentals · Pickup & Drop', `${totals.rental} · ${totals.pickupDrop}`],
+    ['Local · Rental', `${totals.pickupDrop} · ${totals.rental}`],
     ['Kilometres', `${totals.km} km`],
     ['Time on duty', spanText(dutyMinutes(shift, now))],
     ['Fare billed', formatINR(totals.fare)],

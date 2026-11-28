@@ -30,7 +30,7 @@ export function DriverTripRequestsScreen() {
   const decided = d.tripRequests.filter((r) => !requestIsOpen(r)).slice(0, 20);
 
   return (
-    <Page title="Round trip requests" subtitle="Drivers who asked to take an Outstation Round Trip directly, before it is assigned.">
+    <Page title="Round Trip requests" subtitle="Drivers who asked to take a Round Trip directly, before it is assigned.">
       {d.errors.tripRequests ? <Feedback tone="error" message={d.errors.tripRequests} /> : null}
       {error ? <Feedback tone="error" message={error} /> : null}
       <SectionLine title="Waiting for your decision" meta={`${open.length} ${open.length === 1 ? 'request' : 'requests'}`} />
@@ -53,7 +53,7 @@ export function DriverTripRequestsScreen() {
           ))}
         </Grid>
       ) : (
-        <Empty icon="checkmark-done-outline" title="No requests waiting" text="A driver's round-trip request appears here until you approve or decline it." />
+        <Empty icon="checkmark-done-outline" title="No requests waiting" text="A driver's Round Trip request appears here until you approve or decline it." />
       )}
       {decided.length ? (
         <>

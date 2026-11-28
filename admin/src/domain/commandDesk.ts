@@ -76,7 +76,7 @@ export const isOpenStage = (s: DeskStage) => s !== "completed" && s !== "cancell
 // ── Filters ────────────────────────────────────────────────────────────────
 
 export type StageFilter = "all" | DeskStage;
-export const SERVICE_PILLS = ["All Trips", "One Way", "Round Trip", "Hourly Rental", "Pickup & Drop", "Multicity", "Airport"] as const;
+export const SERVICE_PILLS = ["All Trips", "Pickup & Drop", "Hourly Rental", "One Way", "Round Trip", "Multicity", "Airport"] as const;
 export type ServicePill = (typeof SERVICE_PILLS)[number];
 
 const PILL_OF_TAB: Record<Exclude<TripTab, "All trips">, ServicePill> = {
@@ -186,7 +186,7 @@ export const collectedValue = (b: Booking): number => { const p = paymentOf(b); 
 export const marginOf = (b: Booking, payout = agreedPayoutOf(b)): number | null => (payout > 0 ? Math.round((bookingTaxable(b) - payout) * 100) / 100 : null);
 
 export type ServiceKey = "ONEWAY" | "ROUND" | "MULTI" | "AIRPORT" | "RENTAL";
-export const SERVICE_KEYS: ServiceKey[] = ["ONEWAY", "ROUND", "MULTI", "AIRPORT", "RENTAL"];
+export const SERVICE_KEYS: ServiceKey[] = ["RENTAL", "ONEWAY", "ROUND", "MULTI", "AIRPORT"];
 export const SERVICE_NAME: Record<ServiceKey, string> = { ONEWAY: "One Way", ROUND: "Round Trip", MULTI: "Multicity", AIRPORT: "Airport", RENTAL: "Rental" };
 /** A Pickup & Drop inside one city is a One Way trip stored as "Local", so it is counted under ONEWAY. */
 export function serviceKeyOf(b: Booking): ServiceKey {

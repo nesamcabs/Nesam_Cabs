@@ -19,7 +19,7 @@ import { payoutOf, STAGE_BADGE, stageOf, type Stage } from './logic';
 import { colors } from '../../theme';
 import { useWindowWidth } from '../../theme/responsive';
 
-const SERVICES = ['All', 'One Way', 'Round Trip', 'Airport', 'Multicity', 'Local Rental', 'Pickup & Drop'];
+const SERVICES = ['All', 'Local', 'Rental', 'One Way', 'Round Trip', 'Multicity', 'Airport'];
 const TABS: Stage[] = ['Accepted', 'Upcoming', 'On Trip', 'Completed', 'Cancelled'];
 /** Each stage's heading, and what its empty list says. */
 const SECTION: Record<Stage, { title: string; empty: string; hint: string }> = {
@@ -60,7 +60,7 @@ export function BookingsScreen() {
       <StageRail value={tab} counts={counts} onChange={setTab} />
       {d.openTripRequests.length ? (
         <View style={{ marginBottom: 14 }}>
-          <Strip icon="hand-right-outline" title={`${d.openTripRequests.length} round trip ${d.openTripRequests.length === 1 ? 'request' : 'requests'} from your drivers`}
+          <Strip icon="hand-right-outline" title={`${d.openTripRequests.length} Round Trip ${d.openTripRequests.length === 1 ? 'request' : 'requests'} from your drivers`}
             sub="Approve or decline before the pickup window closes." onPress={() => navigation.navigate('DriverTripRequests')} />
         </View>
       ) : null}

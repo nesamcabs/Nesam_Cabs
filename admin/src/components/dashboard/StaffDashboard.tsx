@@ -84,7 +84,9 @@ export default function StaffDashboard({ access, badges, onNavigate, workspace }
     { desk: "finance", page: "accounts", label: "Payout requests", value: finance.payouts, note: "Requested by partners", icon: "receipt-indian-rupee" },
     { desk: "support", page: "support", label: "Open support tickets", value: count(b?.support), note: "Waiting for a reply", icon: "headset" },
     { desk: "support", page: "notifications", label: "Unread notifications", value: count(b?.notifications), note: "Office alerts", icon: "bell-ring" },
-  ].filter((t) => can(t.page)) as Tile[];
+  ].filter((t) => can(t.page))
+    // The board below already counts and opens these two, so they are not repeated above it.
+    .filter((t) => !(workspace && (t.label === "New bookings" || t.label === "Assignment pending"))) as Tile[];
 
   const shortcuts: { page: string; label: string; icon: IconName; tab?: string }[] = [
     { page: "bookings", label: "Bookings", icon: "calendar-check-2" },

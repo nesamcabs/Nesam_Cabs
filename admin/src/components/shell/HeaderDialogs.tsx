@@ -356,7 +356,7 @@ export function ProfileDialog({ access, name, email, onClose, onNavigate, onSign
         {access.isSuper ? "Company operations, staff permissions, bookings, people, finance and communications." : access.permissions.map((p) => PERMISSION_INFO[p].label).join(", ")}
       </p>
       <div className="flex flex-wrap gap-2 mt-5">
-        {access.isSuper && <Button icon="shield-user" onClick={() => { onClose(); onNavigate("staff"); }}>Staff &amp; access</Button>}
+        {access.isSuper && <Button icon="shield-user" onClick={() => { onClose(); onNavigate("staff"); }}>Staff &amp; Access</Button>}
         <Button icon="settings" onClick={() => { onClose(); onNavigate("settings"); }}>Company settings</Button>
         <Button variant="ghost" icon="log-out" onClick={onSignOut}>Sign out</Button>
       </div>

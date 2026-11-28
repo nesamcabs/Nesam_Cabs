@@ -20,7 +20,7 @@ export class CategoryActionError extends Error {}
 
 export type BrandImageKey = "nesam" | "people_taxi" | "onewaycarrentals";
 export const BRAND_IMAGE_BRANDS: { id: BrandImageKey; name: string }[] = [
-  { id: "nesam", name: "NESAM" },
+  { id: "nesam", name: "Nesam Cabs" },
   { id: "people_taxi", name: "People Taxi" },
   { id: "onewaycarrentals", name: "One Way Car Rentals" },
 ];

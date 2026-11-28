@@ -52,7 +52,7 @@ export default function MarketplaceScreen() {
 
   // Why on-demand duties are missing from the list, with the way to get them.
   const gate = vendorDriver ? (
-    <Strip icon="car" text="Local pickups and hourly rentals run from Local Duty." action="Open" onPress={() => goTab('Local')} />
+    <Strip icon="car" text="Local and Rental orders run from Local Duty." action="Open" onPress={() => goTab('Local')} />
   ) : !presence.online ? (
     <Strip icon="power" text="You’re offline. Go online to see local duties." action="Go online" busy={presence.busy} onPress={goOnline} />
   ) : activeTrip ? (
@@ -71,7 +71,7 @@ export default function MarketplaceScreen() {
   } else if (filtered && feed.pool.length) {
     body = <NoDuties title="No duties match your filters" message="Choose another trip type or pickup date." live={false} action={<NxButton title="Clear filters" variant="secondary" compact onPress={clear} />} />;
   } else if (vendorDriver) {
-    body = <NxEmpty icon="trip" title="No round trips open to request" message="An Outstation Round Trip your fleet has not yet assigned appears here. Request it and your fleet decides." />;
+    body = <NxEmpty icon="trip" title="No Round Trips open to request" message="A Round Trip your fleet has not yet assigned appears here. Request it and your fleet decides." />;
   } else if (!presence.online) {
     body = <NxEmpty icon="power" title="You’re offline" message="Go online to view, bid on and accept duties in real time. Your assigned trips stay available." action={<NxButton title="Go online" trailingIcon="arrow" loading={presence.busy} onPress={goOnline} />} />;
   } else if (activeTrip) {
@@ -81,7 +81,7 @@ export default function MarketplaceScreen() {
   }
 
   return (
-    <NxScreen subtitle={vendorDriver ? `${feed.visible.length} round trip${feed.visible.length === 1 ? '' : 's'} open to request.` : `${feed.visible.length} open dut${feed.visible.length === 1 ? 'y' : 'ies'} for you.`}>
+    <NxScreen subtitle={vendorDriver ? `${feed.visible.length} Round Trip${feed.visible.length === 1 ? '' : 's'} open to request.` : `${feed.visible.length} open dut${feed.visible.length === 1 ? 'y' : 'ies'} for you.`}>
       {/* One toolbar: trip type, pickup date and My bids, so the first duty starts near the top. */}
       <View style={[styles.toolbar, phone && styles.toolbarPhone]}>
         <ToolSelect icon={phone ? undefined : 'list'} label={typeFilter === 'all' ? 'All trips' : typeFilter} accessibilityLabel="Filter duties by trip type" onPress={() => setTypeOpen(true)} style={phone ? styles.fill : styles.wide} />

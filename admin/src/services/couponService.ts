@@ -9,7 +9,7 @@ import { auth, db } from "./firebase";
 import type { MasterCoupon } from "../types";
 import { getEffectiveCouponStatus, normalizeCouponCode } from "./couponEngine";
 
-export const COUPON_SERVICES = ["One Way", "Round Trip", "Airport", "Multicity", "Local Rental", "Local Pickup & Drop"] as const;
+export const COUPON_SERVICES = ["Local Pickup & Drop", "Local Rental", "One Way", "Round Trip", "Multicity", "Airport"] as const;
 export const AUDIENCES = ["All", "New", "Returning", "Regular"] as const;
 export type Audience = (typeof AUDIENCES)[number];
 export type CouponScope = "Any" | "Pickup city" | "Exact route";

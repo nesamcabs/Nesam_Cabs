@@ -20,7 +20,7 @@ import { StageBar } from "./ui/ListKit";
 import { CardBody, Problems, RateTable, SaveBar, SettingCard, vehicleColumns, type VehicleCol } from "./RateTable";
 
 type Tab = "Rental packages" | "Pickup & Drop";
-const TABS: Tab[] = ["Rental packages", "Pickup & Drop"];
+const TABS: Tab[] = ["Pickup & Drop", "Rental packages"];
 
 const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
 const lc = (s?: string) => (s ?? "").trim().toLowerCase();

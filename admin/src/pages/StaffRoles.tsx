@@ -57,6 +57,9 @@ const AUDIT_LABEL: Record<string, string> = {
   staff_profile_created: "Staff ID created", staff_profile_updated: "Profile & access changed", staff_status_changed: "Status changed",
   staff_password_reset: "Password reset", role_created: "Role created", role_updated: "Role changed", role_deleted: "Role deleted",
   admin_request_approved: "Access request approved", admin_request_rejected: "Access request declined",
+  admin_approved: "Access request approved", admin_rejected: "Access request declined", admin_access_changed: "Admin access changed",
+  staff_session_ended: "Session ended", staff_sessions_revoked: "All sessions revoked",
+  legacy_admins_migrated: "Old admin accounts updated", ledger_rebuilt: "Wallet ledger rebuilt",
 };
 const isDev = import.meta.env.DEV;
 
@@ -283,7 +286,7 @@ export default function StaffRoles() {
   const shownAudit = audit.filter((e) => activityStaffFilter === "all" || e.actorId === activityStaffFilter || e.targetId === activityStaffFilter);
   const handleExportAudit = () => {
     const rows = shownAudit.map((e) => `[${e.at ? formatDateTime12(e.at) : "—"}] ${e.actorName || nameOf(e.actorId) || e.actorId || "Unknown"} — ${AUDIT_LABEL[e.action] ?? e.action} — ${nameOf(e.targetId) || e.targetId}`);
-    void copy(`*NESAM CABS — Staff audit trail*\n\n${rows.join("\n")}`, "Audit report copied.");
+    void copy(`*NESAM CABS — Staff account history*\n\n${rows.join("\n")}`, "Account history copied.");
   };
 
   const masters = staff.filter((s) => s.isSuper);
@@ -292,7 +295,7 @@ export default function StaffRoles() {
   const tabs: { id: MainTab; label: string; icon: Parameters<typeof Icon>[0]["name"] }[] = [
     { id: "directory", label: `Staff IDs (${staffIds.length})`, icon: "users" },
     { id: "attendance", label: "Login, Logout & Working Hours", icon: "clock" },
-    { id: "activity", label: "Staff Activity & Number Reveal Log", icon: "history" },
+    { id: "activity", label: "Number Views & Account History", icon: "history" },
     { id: "admins", label: `All Admin Accounts (${staff.length})`, icon: "shield-check" },
   ];
 
@@ -304,7 +307,7 @@ export default function StaffRoles() {
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-[22rem]">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl leading-8 font-bold tracking-tight text-slate-900">Staff &amp; Access Control</h1>
+            <h1 className="text-xl leading-8 font-bold tracking-tight text-slate-900">Staff &amp; Access</h1>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-crimson-50 text-[#991B1B] border border-crimson-200">
               <Icon name="shield-check" size={12} />Owner only
             </span>
@@ -508,7 +511,7 @@ export default function StaffRoles() {
           <div role="tabpanel" className="p-4 sm:p-5 space-y-5 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="text-sm font-bold text-slate-900">Staff activity &amp; customer number reveals</h3>
+                <h3 className="text-sm font-bold text-slate-900">Customer number views &amp; account history</h3>
                 <p className="text-xs text-slate-500">Reveals are logged by the server with the signed-in staff member, booking, reason and time.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -522,7 +525,7 @@ export default function StaffRoles() {
                   {staff.map((s) => <option key={s.uid} value={s.uid}>{s.name || s.email}{s.profile ? ` (${s.profile.staffCode})` : ""}</option>)}
                 </select>
                 <button type="button" onClick={handleExportAudit} className={`${ACTION_BASE} h-9 bg-slate-900 text-white hover:bg-slate-800`}>
-                  <Icon name="copy" size={14} />Copy audit report
+                  <Icon name="copy" size={14} />Copy account history
                 </button>
               </div>
             </div>
@@ -555,9 +558,9 @@ export default function StaffRoles() {
             </div>
 
             <div className="space-y-2.5 min-w-0">
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Security &amp; access audit trail ({shownAudit.length})</h4>
+              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Account history ({shownAudit.length})</h4>
               <ul className="border border-slate-200/90 rounded-2xl divide-y divide-slate-100 overflow-hidden bg-white shadow-xs">
-                {shownAudit.length === 0 ? <li className="p-6 text-center text-slate-500 text-xs">No audit events yet.</li> : shownAudit.slice(0, 50).map((e) => (
+                {shownAudit.length === 0 ? <li className="p-6 text-center text-slate-500 text-xs">No account changes yet.</li> : shownAudit.slice(0, 50).map((e) => (
                   <li key={e.id} className="p-3.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">

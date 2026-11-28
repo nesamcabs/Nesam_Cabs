@@ -1,3 +1,4 @@
+import { byServiceOrder } from "../domain/serviceNames";
 import { useEffect, useMemo, useState } from "react";
 import { collection, limit, onSnapshot, orderBy, query, type Timestamp } from "firebase/firestore";
 import { db } from "../services/firebase";
@@ -39,7 +40,7 @@ type Tab = "running" | "planned" | "closed" | "all";
 const dateOf = (v: unknown): Date | null => (v && typeof (v as Timestamp).toDate === "function" ? (v as Timestamp).toDate() : null);
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-const SERVICE_LABEL: Record<string, string> = { rental: "Rental", pickup_drop: "Local" };
+const SERVICE_LABEL: Record<string, string> = { pickup_drop: "Local", rental: "Rental" };
 
 function mapDuty(id: string, d: Record<string, unknown>): Duty {
   const st = (d.stats && typeof d.stats === "object" ? d.stats : {}) as Record<string, unknown>;
@@ -143,7 +144,7 @@ export default function LocalDuties() {
                   <small>{d.vendorName}</small>
                   {d.driverPhone && <small>{d.driverPhone}</small>}
                 </td>
-                <td><strong>{d.vehicleNumber}</strong><small>{d.vehicleCategory}</small><small>{d.services.map((x) => SERVICE_LABEL[x] ?? x).join(" + ")} · {d.radiusKm} km</small></td>
+                <td><strong>{d.vehicleNumber}</strong><small>{d.vehicleCategory}</small><small>{d.services.map((x) => SERVICE_LABEL[x] ?? x).sort(byServiceOrder).join(" + ")} · {d.radiusKm} km</small></td>
                 <td>
                   <strong>{d.stats.completed} done{d.stats.active ? ` · ${d.stats.active} in hand` : ""}</strong>
                   <small>{Math.round(d.stats.km * 10) / 10} km{d.releases ? ` · ${d.releases} handed back` : ""}</small>

@@ -15,7 +15,7 @@ type Place = { state: string; city: string; area: string };
 type Edit = { cust?: string; part?: string; packages?: string[] };
 type NewRow = { key: string; place: Place; service: string; packages: string[]; cust: string; part: string };
 
-const SERVICES = ["One Way", "Round Trip", "Airport Taxi", "Local Rental", "Multicity"] as const;
+const SERVICES = ["Local Rental", "One Way", "Round Trip", "Multicity", "Airport Taxi"] as const;
 const ALL = "";
 const norm = (s?: string) => (s ?? "").trim().toLowerCase();
 const signed = (a?: Adjustment) => (!a || a.mode === "Normal" ? "0" : `${a.mode === "Decrease" ? "-" : ""}${a.percent}`);

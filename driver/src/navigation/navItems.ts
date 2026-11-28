@@ -33,10 +33,10 @@ export const navItemsFor = (fleet: boolean) => NAV_ITEMS.filter((i) => !(fleet &
 
 /** Page heading and caption for each page (the reference's `titles` table). */
 export const PAGE_TITLES: Record<string, [string, string]> = {
-  Tabs: ['Drive', 'Local Pickup & Drop and Hourly Rental, one after another.'],
+  Tabs: ['Drive', 'Local and Rental orders, one after another.'],
   Home: ['Overview', 'Your day at a glance.'],
   Marketplace: ['Bookings', 'Available duties for your vehicle.'],
-  Local: ['Drive', 'Local Pickup & Drop and Hourly Rental, one after another.'],
+  Local: ['Drive', 'Local and Rental orders, one after another.'],
   Trip: ['My Trips', 'Your accepted and assigned journeys.'],
   Earnings: ['Earnings', 'What was credited, and what is under settlement review.'],
   Wallet: ['Wallet', 'Balance, payouts and your payout account.'],

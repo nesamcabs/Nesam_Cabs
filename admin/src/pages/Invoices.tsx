@@ -34,7 +34,7 @@ const actionError = (e: unknown) =>
 
 const invoiceTime = (inv: Invoice) => new Date(inv.invoiceDate || 0).getTime() || 0;
 
-const SERVICES = ["One Way", "Round Trip", "Airport", "Multicity", "Local Rental", "Local Pickup & Drop"] as const;
+const SERVICES = ["Local Pickup & Drop", "Local Rental", "One Way", "Round Trip", "Multicity", "Airport"] as const;
 interface TaxPolicyEntry {
   services: Record<string, { classification: "Passenger transportation" | "Vehicle rental"; sac: string }>;
   approved: boolean;

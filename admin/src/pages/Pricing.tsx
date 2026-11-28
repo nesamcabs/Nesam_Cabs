@@ -306,7 +306,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       <label className="fs-nav__field">
         <span>Service</span>
         <select className="ds-select" value={pickupDrop ? PICKUP_DROP : fareScope.service} onChange={(e) => selectService(e.target.value)}>
-          {availableServices.flatMap((service) => (service === "Local Rental" ? [service, PICKUP_DROP] : [service])).map((service) => <option key={service} value={service}>{serviceLabel(service)}</option>)}
+          {availableServices.flatMap((service) => (service === "Local Rental" ? [PICKUP_DROP, service] : [service])).map((service) => <option key={service} value={service}>{serviceLabel(service)}</option>)}
         </select>
       </label>
       {tab === "Brand & service fares" && !pickupDrop && fuelApplies && (

@@ -122,12 +122,12 @@ const locLabel = (l: MasterLocation) => [l.name, l.area && l.area !== l.name ? l
 
 /** The built-in services: the platform's trip types, offered before any configured service. */
 export const TRIP_SERVICES: { key: string; tripType: QuickTrip["tripType"]; label: string; multicity?: boolean; local?: boolean }[] = [
+  { key: "Pickup & Drop", tripType: "One Way", label: "Local", local: true },
+  { key: "Local Rental", tripType: "Local Rental", label: "Rental" },
   { key: "One Way", tripType: "One Way", label: "One Way" },
   { key: "Round Trip", tripType: "Round Trip", label: "Round Trip" },
   // Multicity is priced from the Round Trip rates (the tariff inherits them), so it uses that trip type.
   { key: "Multicity", tripType: "Round Trip", label: "Multicity", multicity: true },
-  { key: "Local Rental", tripType: "Local Rental", label: "Rental" },
-  { key: "Pickup & Drop", tripType: "One Way", label: "Local", local: true },
   { key: "Airport Taxi", tripType: "Airport Taxi", label: "Airport" },
 ];
 /** The service record (Services page) behind each built-in trip type. */
@@ -143,7 +143,7 @@ const TYPE_ICON: Record<string, IconName> = { "One Way": "arrow-right", "Round T
 /** A configured service's name reduced to the trip type it only renames ("Outstation Round Trip" -> roundtrip). */
 const TRIP_TYPE_WORDS = new Set(["oneway", "roundtrip", "multicity", "rental", "pickupdrop", "airport"]);
 export const isTripTypeAlias = (name: string) => TRIP_TYPE_WORDS.has(name.toLowerCase().replace(/[^a-z]/g, "").replace(/(outstation|taxi|transfer|tour|cabs?|hourly|local|service)/g, ""));
-export const tripServiceLabel = (t: Pick<QuickTrip, "tripType" | "multicity" | "local">) => TRIP_SERVICES.find((x) => x.tripType === t.tripType && !!x.multicity === !!t.multicity && !!x.local === !!t.local)?.label ?? TRIP_SERVICES[0].label;
+export const tripServiceLabel = (t: Pick<QuickTrip, "tripType" | "multicity" | "local">) => TRIP_SERVICES.find((x) => x.tripType === t.tripType && !!x.multicity === !!t.multicity && !!x.local === !!t.local)?.label ?? "One Way";
 export const tripOptionKey = (t: Pick<QuickTrip, "tripType" | "multicity" | "local">) => (t.multicity ? "Multicity" : t.local && t.tripType === "One Way" ? "Pickup & Drop" : t.tripType);
 
 /** Local rentals are priced to a city-disposal point beside the pickup, as the customer apps book them. */

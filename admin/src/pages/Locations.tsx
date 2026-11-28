@@ -1,4 +1,4 @@
-import { serviceLabel } from "../domain/serviceNames";
+import { serviceLabel, byServiceOrder } from "../domain/serviceNames";
 import { useState, useEffect, useMemo } from "react";
 import { MasterLocation, LocationType, TravelService, TourPackage } from "../types";
 import { subscribeLocations, subscribeServices, subscribeTourPackages } from "../services/adminFirestoreService";
@@ -1065,7 +1065,7 @@ export default function Locations() {
                       {services.length === 0 ? (
                         <div className="text-[11px] text-muted">No travel services configured yet.</div>
                       ) : (
-                        services.map((srv) => (
+                        [...services].sort((a, b) => byServiceOrder(a.name, b.name)).map((srv) => (
                           <label key={srv.id} className="flex items-center gap-2 cursor-pointer text-xs">
                             <input
                               type="checkbox"

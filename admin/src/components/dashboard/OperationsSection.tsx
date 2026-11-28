@@ -61,13 +61,11 @@ function TripColumn({ title, subtitle, rows, now, thresholds, loading, onSelect 
 export default function OperationsSection({ bookings, penalties, now, thresholds, loading, onNavigate, onSelectBooking }: Props) {
   const data = useMemo(() => {
     const today: Booking[] = [], tomorrow: Booking[] = [], unassigned: { b: Booking; sev: "warning" | "critical" }[] = [];
-    let pending = 0, approved = 0, ongoing = 0, completedToday = 0, paymentsDue = 0, paymentsDueAmount = 0, refundsPending = 0, refundsPendingAmount = 0;
+    let approved = 0, completedToday = 0,paymentsDue = 0, paymentsDueAmount = 0, refundsPending = 0, refundsPendingAmount = 0;
     for (const b of bookings) {
       const p = bookingPickupDate(b);
       const offset = p ? dayOffsetIST(p, now) : null;
-      if (b.status === "Pending") pending++;
       if (b.status === "Approved") approved++;
-      if (b.status === "Ongoing") ongoing++;
       if (b.status === "Completed" && p && dayOffsetIST(p, now) === 0) completedToday++;
       if (OPEN.includes(b.status) && p) {
         if (offset === 0) today.push(b);
@@ -84,18 +82,14 @@ export default function OperationsSection({ bookings, penalties, now, thresholds
     tomorrow.sort(byPickup);
     unassigned.sort((x, y) => (x.sev === y.sev ? byPickup(x.b, y.b) : x.sev === "critical" ? -1 : 1));
     const penaltiesOpen = penalties.filter((p) => ["Pending", "Disputed", "Acknowledged"].includes(penaltyStatusOf(p.status))).length;
-    return { today, tomorrow, unassigned, pending, approved, ongoing, completedToday, paymentsDue, paymentsDueAmount, refundsPending, refundsPendingAmount, penaltiesOpen };
+    return { today, tomorrow, unassigned, approved, completedToday,paymentsDue, paymentsDueAmount, refundsPending, refundsPendingAmount, penaltiesOpen };
   }, [bookings, penalties, now, thresholds]);
 
   const rupees = (n: number) => { const v = Math.round(n * 100) / 100; return `₹${v.toLocaleString("en-IN", Number.isInteger(v) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
   const critical = data.unassigned.filter((u) => u.sev === "critical").length;
   const cards: { label: string; value: string; sub?: string; tone: "red" | "amber" | "blue" | "green" | "neutral"; go: string }[] = [
-    { label: "Today’s trips", value: String(data.today.length), tone: "blue", go: "bookings" },
-    { label: "Tomorrow’s trips", value: String(data.tomorrow.length), tone: "blue", go: "bookings" },
-    { label: "Pending approval", value: String(data.pending), sub: data.pending ? "Needs review" : undefined, tone: data.pending ? "amber" : "neutral", go: "bookings" },
     { label: "Approved", value: String(data.approved), sub: "Open to partners", tone: "neutral", go: "bookings" },
     { label: "Unassigned trips", value: String(data.unassigned.length), sub: critical ? `${critical} urgent` : undefined, tone: critical ? "red" : data.unassigned.length ? "amber" : "neutral", go: "bookings" },
-    { label: "Ongoing trips", value: String(data.ongoing), tone: "green", go: "trips" },
     { label: "Completed today", value: String(data.completedToday), tone: "green", go: "bookings" },
     { label: "Pending payments", value: String(data.paymentsDue), sub: data.paymentsDue ? rupees(data.paymentsDueAmount) : undefined, tone: data.paymentsDue ? "amber" : "neutral", go: "payments" },
     { label: "Pending refunds", value: String(data.refundsPending), sub: data.refundsPending ? rupees(data.refundsPendingAmount) : undefined, tone: data.refundsPending ? "amber" : "neutral", go: "bookings" },
@@ -105,7 +99,7 @@ export default function OperationsSection({ bookings, penalties, now, thresholds
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         {cards.map((c) => (
           <button key={c.label} type="button" onClick={() => onNavigate(c.go)} className={`text-left rounded-xl border p-3.5 hover:shadow-md transition-shadow focus:outline-none focus:ring-2 focus:ring-brand ${tone[c.tone]}`}>
             <div className="text-2xl font-extrabold leading-tight">{loading ? "…" : c.value}</div>

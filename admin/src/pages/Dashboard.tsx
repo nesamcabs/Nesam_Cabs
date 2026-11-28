@@ -463,20 +463,9 @@ function MasterDashboard({
             onManage={onSelectBooking}
           />
 
-          {/* D · Quick Operational Strip (To Publish · booking sources) */}
+          {/* D · Quick Operational Strip (booking sources) */}
           <section className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white border border-slate-200/90 text-xs shadow-2xs">
             <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={() => handleStageCardClick("publish")}
-                className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-800 font-semibold border border-blue-200/80 hover:bg-blue-100 flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <span>To Publish</span>
-                <span className="px-1.5 py-0.2 rounded-full bg-blue-600 text-white text-[10px] font-bold">
-                  {shown(stageC.publish)}
-                </span>
-              </button>
-              <span className="text-slate-300">|</span>
               <span className="text-slate-600 font-medium">
                 Sources: <strong className="text-[#991B1B]">Nesam Cabs ({shown(srcC.nesam)})</strong> •{" "}
                 <strong className="text-emerald-700">PeopleTaxi.in ({shown(srcC.people_taxi)})</strong> •{" "}
@@ -959,10 +948,10 @@ function MasterDashboard({
               <h3 className="text-sm font-bold text-slate-900">Booking Types Split</h3>
               <div className="space-y-3">
                 {[
-                  "Airport Taxi",
-                  "Outstation Cab",
-                  "One Way Taxi",
                   "Local Rental",
+                  "One Way Taxi",
+                  "Outstation Cab",
+                  "Airport Taxi",
                   "Tour Package",
                 ].map((cat) => {
                   const count = scopedBookings.filter((b) => (b.service || b.serviceType || "").includes(cat)).length;

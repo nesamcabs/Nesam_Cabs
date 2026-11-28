@@ -37,7 +37,7 @@ export function startStaffSession(staffCode: string): () => void {
     id = `${u.uid}_${Date.now().toString(36)}`;
     sessionStorage.setItem(KEY, id);
     setDoc(doc(db, "staff_sessions", id), { ...u, staffCode, ...deviceOf(), status: "Online", startedAt: serverTimestamp(), lastActiveAt: serverTimestamp() })
-      .then(() => logActivity("Login", "Staff activity", id!))
+      .then(() => logActivity("Login", "Staff sign-in", id!))
       .catch(() => undefined);
   }
   const ref = doc(db, "staff_sessions", id!);
@@ -57,7 +57,7 @@ export function startStaffSession(staffCode: string): () => void {
 export async function endStaffSession(): Promise<void> {
   const id = sessionStorage.getItem(KEY);
   if (id) {
-    logActivity("Logout", "Staff activity", id);
+    logActivity("Logout", "Staff sign-in", id);
     await updateDoc(doc(db, "staff_sessions", id), { status: "Logged out", endedAt: serverTimestamp() }).catch(() => undefined);
     sessionStorage.removeItem(KEY);
   }

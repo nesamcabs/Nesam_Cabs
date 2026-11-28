@@ -373,7 +373,7 @@ function RequestPanel({ offer, left, busy, onDecline, onAccept, onDetails }: { o
       <View style={styles.reqTop}>
         <View style={styles.reqTitle}>
           <NxIcon name={rental ? 'clock' : 'pin'} size={15} color={nx.red} />
-          <Text style={styles.reqTitleText}>{rental ? 'Hourly Rental' : 'Local Pickup & Drop'}</Text>
+          <Text style={styles.reqTitleText}>{rental ? 'Rental' : 'Local'}</Text>
         </View>
         <Text style={styles.reqTimer}>{left}s</Text>
       </View>

@@ -34,7 +34,7 @@ import { formatINR, formatPhone } from '../../utils/format';
 import { describeDataError } from '../../utils/retry';
 import { colors, fontFamily } from '../../theme';
 
-const MODES: LocalMode[] = ['rental', 'pickup_drop'];
+const MODES: LocalMode[] = ['pickup_drop', 'rental'];
 const HOURS = [4, 6, 8, 10, 12, 14];
 const RADII = [5, 10, 15, 25, 40];
 const OPEN = (s: LocalShift) => s.status === 'Scheduled' || s.status === 'Active';
@@ -87,7 +87,7 @@ export function dutyTotals(orders: VendorBooking[]): DutyTotals {
   const t: DutyTotals = { done: 0, inHand: 0, rental: 0, pickupDrop: 0, km: 0, fare: 0, payout: 0, cashInHand: 0, paidOnline: 0, balanceDue: 0, overtimeMinutes: 0 };
   for (const b of orders) {
     if (b.status === 'Cancelled' || b.status === 'Rejected') continue;
-    if (b.tripType === 'Hourly Rental') t.rental += 1;
+    if (b.tripType === 'Rental') t.rental += 1;
     else t.pickupDrop += 1;
     if (b.status === 'Assigned' || b.status === 'Ongoing') t.inHand += 1;
     if (b.status !== 'Completed') continue;
@@ -129,7 +129,7 @@ export function LocalDutyTab({ onPlan }: { onPlan: () => void }) {
         tone="blue"
         icon="navigate-circle-outline"
         title="Local duty: one driver, many local orders"
-        text="Put a driver on local duty for a city and hours. They do one photo check, then take Hourly Rental and Pickup & Drop orders one after another — your own local orders and open NESAM duties nearby. Every order, kilometre, fare and the cash they collect is added up here."
+        text="Put a driver on local duty for a city and hours. They do one photo check, then take Local and Rental orders one after another — your own local orders and open NESAM duties nearby. Every order, kilometre, fare and the cash they collect is added up here."
         style={{ marginBottom: 16 }}
       />
       {error ? <Feedback tone="error" message={error} /> : null}
@@ -170,7 +170,7 @@ function ShiftCard({ shift, orders, now }: { shift: LocalShift; orders: VendorBo
         </View>
       </View>
       <Inline style={{ marginTop: 12 }}>
-        {shift.services.map((m) => <Badge key={m} label={LOCAL_MODE_LABEL[m]} />)}
+        {MODES.filter((m) => shift.services.includes(m)).map((m) => <Badge key={m} label={LOCAL_MODE_LABEL[m]} />)}
         {shift.status === 'Scheduled' ? <Badge label={shift.verified ? 'Photo check done' : 'Photo check pending'} tone={shift.verified ? 'green' : 'amber'} /> : null}
       </Inline>
       {shift.status !== 'Scheduled' ? (
@@ -231,7 +231,7 @@ export function LocalDutySheet({ onClose, driverId: initialDriver }: { onClose: 
   const [cities, setCities] = useState<DutyCity[]>(DEFAULT_DUTY_CITIES);
   const [cityId, setCityId] = useState('erode');
   const [cityName, setCityName] = useState('Erode');
-  const [services, setServices] = useState<LocalMode[]>(['rental', 'pickup_drop']);
+  const [services, setServices] = useState<LocalMode[]>(['pickup_drop', 'rental']);
   const [startNow, setStartNow] = useState(true);
   const [startAt, setStartAt] = useState(() => {
     const d = new Date(Date.now() + 86400000);
@@ -288,7 +288,7 @@ export function LocalDutySheet({ onClose, driverId: initialDriver }: { onClose: 
     if (!driver) return setError('Choose the driver.');
     if (!vehicleId) return setError('Choose the vehicle.');
     if (!cityLabel) return setError('Choose the city.');
-    if (!services.length) return setError('Choose Hourly Rental, Pickup & Drop or both.');
+    if (!services.length) return setError('Choose Local, Rental or both.');
     setBusy(true);
     setError('');
     try {
@@ -411,7 +411,7 @@ export function LocalDutySheet({ onClose, driverId: initialDriver }: { onClose: 
         <Ionicons name="navigate-circle-outline" size={20} color={colors.primary} />
         <Text style={styles.summaryText}>
           {driver ? driver.name : 'Driver'} · {vehicleId ? plate(vehicles.find((v) => v.id === vehicleId)?.vehicleNumber ?? '') : 'vehicle'} · {cityLabel || 'city'} ·{' '}
-          {startNow ? `now – ${time(new Date(Date.now() + hours * 3600000))}` : `${day(startAt)} ${time(startAt)} – ${time(new Date(endMs))}`} · {services.map((m) => LOCAL_MODE_LABEL[m]).join(' + ') || 'no service'}
+          {startNow ? `now – ${time(new Date(Date.now() + hours * 3600000))}` : `${day(startAt)} ${time(startAt)} – ${time(new Date(endMs))}`} · {MODES.filter((m) => services.includes(m)).map((m) => LOCAL_MODE_LABEL[m]).join(' + ') || 'no service'}
         </Text>
       </View>
       <Feedback tone="error" message={error} />
@@ -439,14 +439,14 @@ function ChangeDutySheet({ shift, onClose }: { shift: LocalShift; onClose: () =>
   const shiftEnd = (h: number) => setEnd((d) => new Date(d.getTime() + h * 3600000));
   const toggle = (m: LocalMode) => setServices((list) => (list.includes(m) ? list.filter((x) => x !== m) : MODES.filter((x) => x === m || list.includes(x))));
   const save = async () => {
-    if (!services.length) return setError('Choose Hourly Rental, Pickup & Drop or both.');
+    if (!services.length) return setError('Choose Local, Rental or both.');
     setBusy(true);
     setError('');
     try {
       const r = await updateLocalShift({
         shiftId: shift.id,
         ...(end.getTime() !== shift.endsAt?.getTime() ? { endsAt: end.getTime() } : {}),
-        ...(services.join() !== shift.services.join() ? { services } : {}),
+        ...([...services].sort().join() !== [...shift.services].sort().join() ? { services } : {}),
         ...(radius !== shift.radiusKm ? { radiusKm: radius } : {}),
       });
       flash(r.changed ? 'Local duty updated. The driver has been notified.' : 'Nothing changed.');
@@ -546,7 +546,7 @@ export function LocalShiftScreen() {
           </View>
         </View>
         <Inline style={{ marginTop: 12 }}>
-          {shift.services.map((m) => <Badge key={m} label={LOCAL_MODE_LABEL[m]} />)}
+          {MODES.filter((m) => shift.services.includes(m)).map((m) => <Badge key={m} label={LOCAL_MODE_LABEL[m]} />)}
           <Badge label={shift.verified ? (shift.verificationFlagged ? 'Photos under review' : 'Photo check done') : 'Photo check pending'} tone={shift.verified ? (shift.verificationFlagged ? 'amber' : 'green') : 'amber'} />
         </Inline>
         <KV
@@ -575,11 +575,11 @@ export function LocalShiftScreen() {
           orders.map((b, i) => (
             <Pressable key={b.id} onPress={() => navigation.navigate('Booking', { id: b.id })} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.order, i === orders.length - 1 && { borderBottomWidth: 0 }, hovered && { backgroundColor: colors.bg }]} accessibilityRole="button" accessibilityLabel={`Open ${b.bookingId}`}>
               <View style={[styles.orderIcon, b.status === 'Completed' && { backgroundColor: colors.successSoft }]}>
-                <Ionicons name={b.tripType === 'Hourly Rental' ? 'time-outline' : 'navigate-outline'} size={16} color={b.status === 'Completed' ? colors.success : colors.muted} />
+                <Ionicons name={b.tripType === 'Rental' ? 'time-outline' : 'navigate-outline'} size={16} color={b.status === 'Completed' ? colors.success : colors.muted} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.orderTitle} numberOfLines={1}>
-                  {b.tripType === 'Hourly Rental' ? `${b.pickupAddress.split(',')[0]} · ${b.rentalHours || ''} h rental` : `${b.pickupAddress.split(',')[0]} → ${b.dropAddress.split(',')[0]}`}
+                  {b.tripType === 'Rental' ? `${b.pickupAddress.split(',')[0]} · ${b.rentalHours || ''} h rental` : `${b.pickupAddress.split(',')[0]} → ${b.dropAddress.split(',')[0]}`}
                 </Text>
                 <Small lines={2}>
                   {b.bookingId} · {b.status === 'Completed' ? 'Completed' : b.status === 'Ongoing' ? 'On trip' : b.status === 'Assigned' ? 'Heading to pickup' : b.status}
@@ -611,7 +611,7 @@ export function LocalShiftScreen() {
         <KV
           rows={[
             ['Orders completed', `${t.done}${t.inHand ? ` · ${t.inHand} in hand` : ''}`],
-            ['Rentals · Pickup & Drop', `${t.rental} · ${t.pickupDrop}`],
+            ['Local · Rental', `${t.pickupDrop} · ${t.rental}`],
             ['Kilometres', `${t.km} km`],
             ['Time on duty', spanText(worked)],
             ['Fare billed', formatINR(t.fare)],

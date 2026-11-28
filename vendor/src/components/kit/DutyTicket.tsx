@@ -4,7 +4,7 @@
 //   │ ● Kanyakumari                               [295 km] [⌛ 2 Days] │  distance and how long it is booked for
 //   │ [▦] 11:00 AM • 28 Nov 2026                  [◷ in 1 hr 15 min] │  pickup, and the time left to it
 //   │ [▣] Innova Crysta SUV                        [⛽ Diesel / Petrol] │
-//   │ [⌖] Cumbum Road Junction, Theni        [~3 km away] [➤ Map] │  pickup point, how far it is and the map
+//   │ [⌖] [Pickup location │ ~3 km]                        [➤ Map]   │  how far the pickup is, and the map
 //   │ [● Driver Bata Included]  [● Toll, Parking & State Tax Extra]  │  what the payout covers
 //   ├ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -┤
 //   │ [● VENDOR PAYOUT  ₹5,420]                     [✓ Accept duty]  │  or [Place bid] [✓ Accept ₹1,650]
@@ -26,7 +26,7 @@ export interface TicketAction {
   onPress: () => void;
   icon?: IconName;
   tone?: 'accept' | 'bid';
-  /** On Accept, the payout in a yellow tag (a bidding duty, whose foot has no payout box). */
+  /** On Accept, the payout in a white tag (a bidding duty, whose foot has no payout box). */
   amount?: string;
 }
 
@@ -86,7 +86,7 @@ function Pill({ text, tone = 'grey', dot, caps, icon, tag }: { text: string; ton
   return (
     <View style={[k.pill, tag && k.pillTag, { backgroundColor: t.bg, borderColor: t.line }]}>
       {dot ? <View style={[k.pillDot, { backgroundColor: t.fg }]} /> : null}
-      {icon ? <Ionicons name={icon} size={12} color={t.fg} /> : null}
+      {icon ? <Ionicons name={icon} size={10} color={t.fg} /> : null}
       <Text style={[k.pillText, caps && k.pillCaps, tag && k.pillTagText, { color: t.fg }]} numberOfLines={tag ? 2 : 1}>{caps ? text.toUpperCase() : text}</Text>
     </View>
   );
@@ -103,7 +103,7 @@ function FuelBadge({ fuel }: { fuel: string }) {
   const t = cng ? FUEL.cng : FUEL.diesel;
   return (
     <View style={[k.fuel, { backgroundColor: t.bg, borderColor: t.line }]}>
-      {cng ? <Ionicons name="leaf-outline" size={14} color={t.fg} /> : <MaterialCommunityIcons name="gas-station-outline" size={15} color={t.fg} />}
+      {cng ? <Ionicons name="leaf-outline" size={11} color={t.fg} /> : <MaterialCommunityIcons name="gas-station-outline" size={12} color={t.fg} />}
       <Text style={[k.fuelText, { color: t.fg }]} numberOfLines={1}>{fuel}</Text>
     </View>
   );
@@ -112,17 +112,17 @@ function FuelBadge({ fuel }: { fuel: string }) {
 function Tile({ icon, tone }: { icon: IconName; tone: 'blue' | 'grey' }) {
   return (
     <View style={[k.tile, tone === 'blue' ? k.tileBlue : k.tileGrey]}>
-      <Ionicons name={icon} size={14} color={tone === 'blue' ? colors.info : '#334155'} />
+      <Ionicons name={icon} size={11} color={tone === 'blue' ? colors.info : '#334155'} />
     </View>
   );
 }
 
-function FootButton({ a, bare, pair }: { a: TicketAction; bare: boolean; pair: boolean }) {
+function FootButton({ a, bare, width }: { a: TicketAction; bare: boolean; /** Set beside a payout box; without it the buttons share the foot. */ width?: number }) {
   const bid = a.tone === 'bid';
   return (
-    <Pressable onPress={a.onPress} accessibilityRole="button" accessibilityLabel={a.amount ? `${a.label} ${a.amount}` : a.label}
-      style={({ pressed, hovered }: Hover) => [k.btn, pair && k.btnPair, a.amount ? k.btnWide : null, bid ? k.bid : k.accept, hovered && (bid ? k.bidHover : k.acceptHover), pressed && k.pressed]}>
-      {a.icon && !bare ? <Ionicons name={a.icon} size={15} color={bid ? colors.info : colors.white} /> : null}
+    <Pressable onPress={a.onPress} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="button" accessibilityLabel={a.amount ? `${a.label} ${a.amount}` : a.label}
+      style={({ pressed, hovered }: Hover) => [k.btn, width ? [k.btnHalf, { width }] : k.btnPair, a.amount ? k.btnWide : null, bid ? k.bid : k.accept, hovered && (bid ? k.bidHover : k.acceptHover), pressed && k.pressed]}>
+      {a.icon && !bare ? <Ionicons name={a.icon} size={11} color={bid ? colors.info : colors.white} /> : null}
       <Text style={[k.btnText, { color: bid ? colors.info : colors.white }]} numberOfLines={1}>{a.label}</Text>
       {a.amount ? <View style={k.btnAmount}><Text style={k.btnAmountText} numberOfLines={1}>{a.amount}</Text></View> : null}
     </Pressable>
@@ -138,7 +138,7 @@ function fitDateRow(cardWidth: number, p: DutyTicketProps) {
   if (cardWidth >= 470) return { compact: false, tile: true, date: full };
   const short = full.replace(/ [0-9]{4}$/, '');
   const eta = p.eta ? p.eta.length * 6.4 + 34 : 0;
-  const needs = (date: string, tile: boolean) => 36 + (tile ? 28 : 0) + (date === full ? 138 : 106) + eta;
+  const needs = (date: string, tile: boolean) => 36 + (tile ? 22 : 0) + (date === full ? 138 : 106) + eta;
   if (needs(full, true) <= cardWidth) return { compact: true, tile: true, date: full };
   if (needs(short, true) <= cardWidth) return { compact: true, tile: true, date: short };
   return { compact: true, tile: false, date: short };
@@ -146,24 +146,26 @@ function fitDateRow(cardWidth: number, p: DutyTicketProps) {
 
 /** Whether a stop's tags fit beside its place name; when they do not, they go on their own line under it. */
 function tagsFit(cardWidth: number, name: string, tags: { text?: string; extra: number }[]) {
-  const width = tags.reduce((sum, t) => (t.text ? sum + t.text.length * 6.8 + t.extra + 5 : sum), 0);
+  const width = tags.reduce((sum, t) => (t.text ? sum + t.text.length * 5.8 + t.extra + 4 : sum), 0);
   // The card less its borders, padding, the route dot and the gap before the tags.
-  return name.length * (name.length >= 15 ? 7.6 : 8.6) <= cardWidth - 68 - width;
+  return name.length * (name.length >= 15 ? 6.4 : 7.2) <= cardWidth - 56 - width;
 }
 
 export function DutyTicket(p: DutyTicketProps) {
   const { width } = useWindowDimensions();
   // The date row is always one line: time and date, then the time left to pickup. The card's own width sets how tight it is.
   const [measured, setMeasured] = React.useState(0);
-  const cardWidth = measured || width - 28;
+  const cardWidth = measured || Math.min(width - 28, CARD_MAX_WIDTH);
   const dateRow = fitDateRow(cardWidth, p);
   // Narrow phones drop the button icons so every label stays whole.
   const bare = width < 380;
   // A long one-word town (Thiruvananthapuram) is set a little smaller on phones, so it is not broken in two.
   const placeSize = (name: string) => (width < 380 && name.split(' ').some((word) => word.length >= 15) ? k.placeLong : null);
   const payBox = !p.actions.some((a) => a.amount);
-  const topBelow = !tagsFit(cardWidth, p.from, [{ text: p.service, extra: 24 }, { text: p.region, extra: 16 }]);
-  const endBelow = !tagsFit(cardWidth, p.to || '—', [{ text: p.distance, extra: 14 }, { text: p.duration, extra: 30 }]);
+  // The card less its borders, the foot's padding and the gap, halved: the two controls reach the same edges as the rows above.
+  const footWidth = Math.floor((cardWidth - 2 - 2 * EDGE - FOOT_GAP) / 2);
+  const topBelow = !tagsFit(cardWidth, p.from, [{ text: p.service, extra: 20 }, { text: p.region, extra: 12 }]);
+  const endBelow = !tagsFit(cardWidth, p.to || '—', [{ text: p.distance, extra: 12 }, { text: p.duration, extra: 24 }]);
   // Top of the route: the trip type with the states to its right. Bottom: the distance and how long the duty is booked for.
   const topTags = (
     <>
@@ -186,7 +188,7 @@ export function DutyTicket(p: DutyTicketProps) {
         {/* The route: pickup and drop on a line from green to red, the states and the time to pickup beside them. */}
         <View style={k.route}>
           {/* The line ends at the drop's dot, also when the drop's tags sit under it. */}
-          <View style={[k.routeLine, endBelow && endTags ? { bottom: 44 } : null]} />
+          <View style={[k.routeLine, endBelow && endTags ? { bottom: 28 } : null]} />
           <View style={k.stop}>
             <View style={[k.dot, k.dotFrom]} />
             <Text style={[k.place, placeSize(p.from)]} numberOfLines={2}>{p.from}</Text>
@@ -224,25 +226,30 @@ export function DutyTicket(p: DutyTicketProps) {
           {p.fuel ? <FuelBadge fuel={p.fuel} /> : null}
         </View>
 
-        <View style={[k.box, k.boxBlue]}>
+        {/* The pickup: its pin, then its label and how far it is, joined as one control that shares the room between them,
+            then the map. On narrow cards the icons inside the controls are left out so the words stay whole; the pin stays. */}
+        <View style={[k.box, k.boxBlue, k.pickBox]}>
           <Tile icon="location-outline" tone="blue" />
-          <Text style={[k.point, k.grow]} numberOfLines={2}>{p.point}</Text>
-          {p.away ? (
-            <View style={k.away} accessible accessibilityLabel={p.away.accessibilityLabel}>
-              <Text style={k.awayText} numberOfLines={1}>{p.away.distance}</Text>
-              {bare ? null : <Text style={k.awayWord} numberOfLines={1}>away</Text>}
+          <View style={k.pick}>
+            <View style={[k.pickHalf, k.pickName]}>
+              <Text style={k.pickLabel} numberOfLines={1}>Pickup location</Text>
             </View>
-          ) : p.onShowAway ? (
-            <Pressable onPress={p.onShowAway} accessibilityRole="link" accessibilityLabel="Show how far the pickup is from you" hitSlop={6}
-              style={({ hovered }: Hover) => [k.away, k.awayAsk, hovered && { opacity: 0.88 }]}>
-              <Ionicons name="locate-outline" size={12} color={colors.white} />
-              <Text style={k.awayText} numberOfLines={1}>{width < 340 ? 'km' : 'Show km'}</Text>
-            </Pressable>
-          ) : null}
+            {p.away ? (
+              <View style={[k.pickHalf, k.pickKm]} accessible accessibilityLabel={p.away.accessibilityLabel}>
+                <Text style={k.pickKmText} numberOfLines={1}>{p.away.distance}</Text>
+              </View>
+            ) : p.onShowAway ? (
+              <Pressable onPress={p.onShowAway} accessibilityRole="link" accessibilityLabel="Show how far the pickup is from you" hitSlop={6}
+                style={({ hovered }: Hover) => [k.pickHalf, k.pickKm, hovered && { opacity: 0.88 }]}>
+                {cardWidth < 300 ? null : <Ionicons name="locate-outline" size={11} color={colors.white} />}
+                <Text style={k.pickKmText} numberOfLines={1}>Show km</Text>
+              </Pressable>
+            ) : null}
+          </View>
           {p.pointAction ? (
             <Pressable onPress={p.pointAction.onPress} accessibilityRole="link" accessibilityLabel={`Pickup on the map: ${p.point}`} hitSlop={6}
               style={({ hovered }: Hover) => [k.mapBtn, hovered && { backgroundColor: colors.infoSoft }]}>
-              {bare && (p.away || p.onShowAway) ? null : <Ionicons name="navigate" size={13} color={colors.info} />}
+              {cardWidth < 300 ? null : <Ionicons name="navigate" size={11} color={colors.info} />}
               <Text style={k.mapText}>{p.pointAction.label}</Text>
             </Pressable>
           ) : null}
@@ -260,21 +267,21 @@ export function DutyTicket(p: DutyTicketProps) {
       {/* The tear line, with a notch cut into each side. */}
       <View style={k.tear}>
         <View style={k.dashes}>{Array.from({ length: 60 }, (_, i) => <View key={i} style={k.dash} />)}</View>
-        <View style={[k.notch, { left: -7 }]} />
-        <View style={[k.notch, { right: -7 }]} />
+        <View style={[k.notch, { left: -4 }]} />
+        <View style={[k.notch, { right: -4 }]} />
       </View>
 
-      <View style={k.foot}>
+      <View style={[k.foot, payBox && k.footCentre]}>
+        {/* The payout and the button beside it share one width whatever the amount; on the narrowest cards the payout's label sits above it. */}
         {payBox ? (
-          <View style={k.pay} accessible accessibilityLabel={`${p.payoutLabel} ${p.payout}`}>
-            <View style={k.payHead}>
-              <View style={k.payDot} />
+          <View style={[k.pay, { width: footWidth }, footWidth < 106 && k.payStacked]} accessible accessibilityLabel={`${p.payoutLabel} ${p.payout}`}>
+            <View style={[k.payHead, footWidth < 106 && k.payHeadStacked]}>
               <Text style={k.payLabel} numberOfLines={1}>{p.payoutLabel.toUpperCase()}</Text>
             </View>
             <View style={k.payAmount}><Text style={k.payText} numberOfLines={1}>{p.payout}</Text></View>
           </View>
         ) : null}
-        {p.actions.map((a) => <FootButton key={a.label} a={a} bare={bare} pair={!payBox} />)}
+        {p.actions.map((a) => <FootButton key={a.label} a={a} bare={bare} width={payBox ? footWidth : undefined} />)}
       </View>
     </View>
   );
@@ -282,77 +289,92 @@ export function DutyTicket(p: DutyTicketProps) {
 
 const shadow = Platform.select({ web: { boxShadow: '0 8px 24px rgba(22,32,51,0.07)' } as object, default: { shadowColor: '#162033', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 2 } });
 
+/** The ticket stays this narrow, centred in a wider column. */
+const CARD_MAX_WIDTH = 320;
+const PICK_HEIGHT = 22;
+// The foot's controls: one height, width, border and corner, so the payout and the button beside it look alike.
+const FOOT_HEIGHT = 25;
+/** The space between the card's border and its rows, the same on every row and the foot. */
+const EDGE = 5;
+const FOOT_GAP = 6;
+
 const k = StyleSheet.create({
-  card: { backgroundColor: colors.white, borderRadius: 15, borderWidth: 1, borderColor: '#E4E7EC', overflow: 'hidden', ...shadow },
-  top: { paddingHorizontal: 8, paddingTop: 8, paddingBottom: 1, gap: 6 },
+  card: { width: '100%', maxWidth: CARD_MAX_WIDTH, alignSelf: 'center', backgroundColor: colors.white, borderRadius: 13, borderWidth: 1, borderColor: '#E4E7EC', overflow: 'hidden', ...shadow },
+  top: { paddingHorizontal: EDGE, paddingTop: 4, paddingBottom: 0, gap: 2 },
   // route
-  route: { paddingVertical: 7, paddingHorizontal: 10, borderRadius: 11, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: colors.white },
-  routeTags: { flexDirection: 'row', justifyContent: 'flex-end', gap: 6, marginTop: 6 },
-  routeLine: { position: 'absolute', left: 14, top: 18, bottom: 18, width: 2, borderRadius: 1, backgroundColor: '#F2B8C1' },
-  stop: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 22 },
-  dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+  route: { paddingVertical: 2, paddingHorizontal: 7, borderRadius: 8, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: colors.white },
+  routeTags: { flexDirection: 'row', justifyContent: 'flex-end', gap: 4, marginTop: 3 },
+  routeLine: { position: 'absolute', left: 11, top: 10, bottom: 10, width: 2, borderRadius: 1, backgroundColor: '#F2B8C1' },
+  stop: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 16 },
+  dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 2 },
   dotFrom: { backgroundColor: '#16A34A', borderColor: '#D3F5E0' },
   dotTo: { backgroundColor: colors.primary, borderColor: '#FDDDE2' },
-  place: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '700', color: colors.ink, letterSpacing: -0.2 },
-  placeLong: { fontSize: 12.5, letterSpacing: -0.4 },
-  routeRule: { height: 1, backgroundColor: '#EEF0F4', marginLeft: 19, marginVertical: 4 },
+  place: { flex: 1, minWidth: 0, fontSize: 11, fontWeight: '700', color: colors.ink, letterSpacing: -0.2 },
+  placeLong: { fontSize: 10, letterSpacing: -0.4 },
+  routeRule: { height: 1, backgroundColor: '#EEF0F4', marginLeft: 16, marginVertical: 0 },
   // rows
-  box: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 38, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 11, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
+  box: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 24, paddingVertical: 1, paddingHorizontal: 5, borderRadius: 8, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
   boxBlue: { backgroundColor: '#F5F8FF', borderColor: '#DBE4FA' },
   // The date row wraps its tags under the time on a narrow phone instead of squeezing them.
-  wrap: { flexWrap: 'wrap', rowGap: 5 },
+  wrap: { flexWrap: 'wrap', rowGap: 2 },
   lead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexGrow: 1, flexShrink: 1, minWidth: 0 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 5, marginLeft: 'auto', flexShrink: 1 },
   grow: { flex: 1, minWidth: 0 },
-  tile: { width: 24, height: 24, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 18, height: 18, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
   tileBlue: { backgroundColor: '#E8EFFF' },
   tileGrey: { backgroundColor: '#EEF1F5' },
-  whenText: { flexShrink: 1, fontSize: 12.5 },
+  whenText: { flexShrink: 1, fontSize: 10 },
   dateBox: { gap: 4, paddingHorizontal: 6 },
   leadCompact: { gap: 6 },
   pillsCompact: { gap: 4, flexWrap: 'nowrap', flexShrink: 0 },
-  whenCompact: { fontSize: 12 },
-  strong: { fontSize: 12.5, fontWeight: '700', color: colors.ink },
-  muted: { fontSize: 11.5, fontWeight: '500', color: colors.muted },
-  point: { fontSize: 12.5, fontWeight: '600', color: '#1F2937' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 20, paddingHorizontal: 7, borderRadius: 7, borderWidth: 1, flexShrink: 0 },
-  pillDot: { width: 6, height: 6, borderRadius: 3 },
-  pillText: { fontSize: 10.5, fontWeight: '600' },
-  pillCaps: { fontSize: 9.5, fontWeight: '700', letterSpacing: 0.5 },
-  pillTag: { flexGrow: 1, justifyContent: 'center', gap: 4, paddingHorizontal: 5, minHeight: 22, borderRadius: 7 },
-  pillTagText: { fontSize: 9.5, flexShrink: 1, textAlign: 'center' },
-  fuel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 94, minHeight: 27, paddingHorizontal: 10, borderRadius: 9, borderWidth: 1.5, flexShrink: 0 },
-  fuelText: { fontSize: 12, fontWeight: '700' },
-  away: { flexDirection: 'row', alignItems: 'baseline', gap: 3, minHeight: 22, paddingHorizontal: 7, paddingTop: 3, borderRadius: 7, backgroundColor: colors.primary, flexShrink: 0 },
-  awayAsk: { alignItems: 'center', gap: 4, paddingTop: 0, minHeight: 25 },
-  awayText: { fontSize: 11, fontWeight: '700', color: colors.white },
-  awayWord: { fontSize: 9, fontWeight: '600', color: '#FFD6DC' },
-  mapBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 25, paddingHorizontal: 9, borderRadius: 8, borderWidth: 1, borderColor: '#BFD1F8', backgroundColor: colors.white, flexShrink: 0 },
-  mapText: { fontSize: 11.5, fontWeight: '700', color: colors.info },
-  tags: { flexDirection: 'row', alignItems: 'stretch', gap: 5 },
+  whenCompact: { fontSize: 10 },
+  strong: { fontSize: 10, fontWeight: '700', color: colors.ink },
+  muted: { fontSize: 9, fontWeight: '500', color: colors.muted },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 15, paddingHorizontal: 4, borderRadius: 5, borderWidth: 1, flexShrink: 0 },
+  pillDot: { width: 5, height: 5, borderRadius: 3 },
+  pillText: { fontSize: 8.5, fontWeight: '600' },
+  pillCaps: { fontSize: 8, fontWeight: '700', letterSpacing: 0.5 },
+  pillTag: { flexGrow: 1, justifyContent: 'center', gap: 4, paddingHorizontal: 3, minHeight: 15, borderRadius: 5 },
+  pillTagText: { fontSize: 8, flexShrink: 1, textAlign: 'center' },
+  fuel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minWidth: 72, minHeight: 18, paddingHorizontal: 6, borderRadius: 6, borderWidth: 1.5, flexShrink: 0 },
+  fuelText: { fontSize: 9, fontWeight: '700' },
+  // The pickup chip and the Map button share one height and one text size.
+  pickBox: { gap: 5 },
+  pick: { flex: 1, minWidth: 0, flexDirection: 'row', height: PICK_HEIGHT, borderRadius: 7, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.white, overflow: 'hidden' },
+  pickHalf: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 6 },
+  pickName: { flexShrink: 0 },
+  pickLabel: { flexShrink: 1, fontSize: 9.5, fontWeight: '700', color: colors.ink },
+  pickKm: { backgroundColor: colors.primary },
+  pickKmText: { flexShrink: 1, fontSize: 9.5, fontWeight: '700', color: colors.white },
+  mapBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: PICK_HEIGHT, paddingHorizontal: 8, borderRadius: 7, borderWidth: 1.5, borderColor: '#BFD1F8', backgroundColor: colors.white, flexShrink: 0 },
+  mapText: { fontSize: 9.5, fontWeight: '700', color: colors.info },
+  tags: { flexDirection: 'row', alignItems: 'stretch', gap: 4 },
   tag: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
   // tear
-  tear: { height: 14, justifyContent: 'center', marginTop: 2 },
+  tear: { height: 7, justifyContent: 'center', marginTop: 1 },
   dashes: { flexDirection: 'row', gap: 5, marginHorizontal: 14, height: 2, overflow: 'hidden' },
   dash: { width: 7, height: 2, borderRadius: 1, backgroundColor: '#D9DEE5', flexShrink: 0 },
-  notch: { position: 'absolute', top: 0, width: 14, height: 14, borderRadius: 7, backgroundColor: colors.bg, borderWidth: 1, borderColor: '#E4E7EC' },
+  notch: { position: 'absolute', top: 0, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.bg, borderWidth: 1, borderColor: '#E4E7EC' },
   // foot
-  foot: { flexDirection: 'row', alignItems: 'stretch', gap: 7, paddingHorizontal: 8, paddingTop: 2, paddingBottom: 8 },
-  pay: { flexGrow: 0, flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 6, rowGap: 3, minHeight: 40, paddingVertical: 4, paddingLeft: 9, paddingRight: 6, borderRadius: 10, borderWidth: 1, borderColor: '#BFE9D0', backgroundColor: '#ECFBF2' },
-  payHead: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  payDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#16A34A' },
-  payLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 0.4, color: '#15803D' },
-  payAmount: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, borderWidth: 1, borderColor: '#CDEBD9', backgroundColor: colors.white },
-  payText: { fontSize: 14, fontWeight: '700', color: colors.ink, letterSpacing: -0.3 },
-  btn: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 120, minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1 },
+  foot: { flexDirection: 'row', alignItems: 'stretch', gap: FOOT_GAP, paddingHorizontal: EDGE, paddingTop: 1, paddingBottom: EDGE },
+  footCentre: { justifyContent: 'center' },
+  pay: { flexDirection: 'row', height: FOOT_HEIGHT, borderRadius: 7, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.white, overflow: 'hidden' },
+  payStacked: { flexDirection: 'column' },
+  payHead: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5, flexShrink: 0 },
+  payHeadStacked: { height: 9 },
+  payLabel: { fontSize: 8, fontWeight: '700', letterSpacing: 0.4, color: colors.ink },
+  payAmount: { flex: 1, alignSelf: 'stretch', minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: colors.primary },
+  payText: { fontSize: 10.5, fontWeight: '700', color: colors.white, letterSpacing: -0.3 },
+  btn: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 134, height: FOOT_HEIGHT, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 5, borderRadius: 7, borderWidth: 1.5 },
+  btnHalf: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minWidth: 0 },
   btnWide: { flexGrow: 1.4 },
   btnPair: { minWidth: 0 },
-  accept: { backgroundColor: '#177A43', borderColor: '#177A43' },
-  acceptHover: { backgroundColor: '#126436', borderColor: '#126436' },
+  accept: { backgroundColor: '#0E8540', borderColor: '#0E8540' },
+  acceptHover: { backgroundColor: '#0B6E35', borderColor: '#0B6E35' },
   bid: { backgroundColor: '#EFF5FF', borderColor: '#C6D6FA' },
   bidHover: { backgroundColor: '#E3EDFF' },
   pressed: { opacity: 0.92, transform: [{ scale: 0.985 }] },
-  btnText: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
-  btnAmount: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 7, backgroundColor: '#FDE68A', flexShrink: 0 },
-  btnAmountText: { fontSize: 12.5, fontWeight: '700', color: '#713F12' },
+  btnText: { fontSize: 10.5, fontWeight: '700', flexShrink: 1 },
+  btnAmount: { paddingHorizontal: 6, paddingVertical: 0, borderRadius: 6, backgroundColor: colors.white, flexShrink: 0 },
+  btnAmountText: { fontSize: 10, fontWeight: '700', color: colors.primaryDark },
 });

@@ -1,4 +1,4 @@
-import { serviceLabel } from "../domain/serviceNames";
+import { serviceLabel, byServiceOrder } from "../domain/serviceNames";
 import { useEffect, useMemo, useState } from "react";
 import {
   BarChart,
@@ -136,7 +136,7 @@ export default function ReportsAnalytics() {
       else row.lastMonth += 1;
       m.set(name, row);
     }
-    return [...m.values()].sort((a, b) => b.thisMonth - a.thisMonth || b.lastMonth - a.lastMonth);
+    return [...m.values()].sort((a, b) => byServiceOrder(a.name, b.name) || b.thisMonth - a.thisMonth || b.lastMonth - a.lastMonth);
   }, [bookings, period, prevPeriod]);
 
   const revenueTrend = useMemo(() => {

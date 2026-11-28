@@ -165,7 +165,7 @@ export function DriverScreen() {
   const side = (
     <Panel style={{ paddingVertical: 8 }}>
       <MenuItem icon="car-outline" title="Pair vehicle" sub={x.assignedVehicleNumber ? plate(x.assignedVehicleNumber) : 'No paired vehicle'} onPress={() => setPair(true)} />
-      {!suspended && x.approvalStatus === 'Approved' ? <MenuItem icon="navigate-outline" title="Local duty" sub="Hourly Rental · Pickup & Drop, one after another" onPress={() => setLocalDuty(true)} /> : null}
+      {!suspended && x.approvalStatus === 'Approved' ? <MenuItem icon="navigate-outline" title="Local duty" sub="Local · Rental, one after another" onPress={() => setLocalDuty(true)} /> : null}
       <MenuItem icon={suspended ? 'play-circle-outline' : 'pause-circle-outline'} title={suspended ? 'Resume duties' : 'Suspend driver'} sub={suspended ? 'Allow assignments again' : 'Stop new assignments'} danger={!suspended} last onPress={toggle} />
     </Panel>
   );

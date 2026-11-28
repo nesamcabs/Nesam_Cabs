@@ -1,3 +1,4 @@
+import { byServiceOrder } from '../../domain/serviceNames';
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { serviceLabel } from "../../services/tariffService";
 import { isCampaignCoupon } from "../../domain/couponWorkspace";
@@ -59,7 +60,7 @@ export default function CouponsPanel({ canEdit, canSeeUsage, includeLegacy = fal
             {list.map((c) => {
               const d = draftOf(c, cats.map((x) => x.id));
               const state: CouponState = couponState(c);
-              const services = !c.serviceNames?.length ? "All services" : c.serviceNames.map(serviceLabel).join(" · ");
+              const services = !c.serviceNames?.length ? "All services" : [...c.serviceNames].sort(byServiceOrder).map(serviceLabel).join(" · ");
               const area = !c.scope || c.scope === "Any" ? "All configured areas" : `${c.city}${c.scope === "Exact route" ? ` → ${c.dropCity}` : " pickups"}`;
               return (
                 <tr key={c.id}>

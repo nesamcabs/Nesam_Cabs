@@ -167,9 +167,8 @@ export default function OfficeDashboard({ onNavigate, onSelectBooking }: {
       </Section>
 
       <div className="ds-chip-row">
-        <Button icon="send" onClick={() => onNavigate("bookings", "To publish")}>To publish · {loadingBookings ? pendingText : toPublish.length}</Button>
         {canOpen("pricing") && <Button icon="sliders-horizontal" onClick={() => onNavigate("pricing")}>Service &amp; Fare Settings</Button>}
-        {canOpen("security") && <Button icon="history" onClick={() => onNavigate("security")}>Staff activity</Button>}
+        {canOpen("security") && <Button icon="history" onClick={() => onNavigate("security")}>Security &amp; Audit</Button>}
         {canOpen("full-final") && <Button icon="copy" onClick={() => onNavigate("full-final")}>F&amp;F records</Button>}
       </div>
 

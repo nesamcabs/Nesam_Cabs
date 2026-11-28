@@ -64,19 +64,19 @@ export interface ExtraCharges { version?: number; freeWaitingMinutes?: number; w
 /** Brand identifier used across booking portals and admin. */
 export type BrandId = "nesam" | "people_taxi" | "onewaycarrentals";
 export const BRANDS: { id: BrandId; name: string; tag: string }[] = [
-  { id: "nesam", name: "NESAM", tag: "Company Core" },
+  { id: "nesam", name: "Nesam Cabs", tag: "Company Core" },
   { id: "people_taxi", name: "People Taxi", tag: "Blue Transit" },
   { id: "onewaycarrentals", name: "One Way Car Rentals", tag: "Emerald Drops" },
 ];
 
 export const BRAND_LABELS: Record<BrandId, string> = {
-  nesam: "NESAM",
+  nesam: "Nesam Cabs",
   people_taxi: "People Taxi",
   onewaycarrentals: "One Way Car Rentals",
 };
 
 /** Services with their own rates in the fare workspace. */
-export const WORKSPACE_SERVICES = ["One Way", "Round Trip", "Airport Taxi", "Local Rental", "Multicity"] as const;
+export const WORKSPACE_SERVICES = ["Local Rental", "One Way", "Round Trip", "Multicity", "Airport Taxi"] as const;
 /** The "Pickup & Drop" choice of the Service list: city-wise fares, not a rate card of its own (see Pricing). */
 export const PICKUP_DROP = "Pickup & Drop";
 export { serviceLabel };
@@ -84,9 +84,9 @@ export type WorkspaceService = (typeof WORKSPACE_SERVICES)[number];
 export type FareWorkspaceScope = { brand: BrandId | "common"; service: WorkspaceService };
 
 export const BRAND_SUPPORTED_SERVICES: Record<BrandId, readonly WorkspaceService[]> = {
-  nesam: ["One Way", "Round Trip", "Airport Taxi", "Local Rental", "Multicity"],
-  people_taxi: ["One Way", "Round Trip", "Airport Taxi", "Local Rental", "Multicity"],
-  onewaycarrentals: ["One Way", "Round Trip", "Airport Taxi", "Local Rental", "Multicity"],
+  nesam: ["Local Rental", "One Way", "Round Trip", "Multicity", "Airport Taxi"],
+  people_taxi: ["Local Rental", "One Way", "Round Trip", "Multicity", "Airport Taxi"],
+  onewaycarrentals: ["Local Rental", "One Way", "Round Trip", "Multicity", "Airport Taxi"],
 };
 
 export interface BrandFareOverride {

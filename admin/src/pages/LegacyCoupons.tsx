@@ -1,4 +1,4 @@
-import { serviceLabel } from "../domain/serviceNames";
+import { serviceLabel, byServiceOrder } from "../domain/serviceNames";
 import { useState, useEffect, useMemo } from "react";
 import { isCampaignCoupon } from "../domain/couponWorkspace";
 import {
@@ -488,12 +488,12 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
               className="w-full p-2 border border-line rounded-xl bg-white text-xs focus:border-brand focus:outline-none"
             >
               {services.length > 0
-                ? services.map((s) => (
+                ? [...services].sort((a, b) => byServiceOrder(a.name, b.name)).map((s) => (
                     <option key={s.id} value={s.name}>
                       {serviceLabel(s.name)}
                     </option>
                   ))
-                : ["Airport Taxi", "Outstation Cab", "One Way Taxi", "Local Rental", "Tour Package"].map((srv) => (
+                : ["Local Rental", "One Way Taxi", "Outstation Cab", "Airport Taxi", "Tour Package"].map((srv) => (
                     <option key={srv} value={srv}>
                       {serviceLabel(srv)}
                     </option>
@@ -606,7 +606,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                 className="px-3 py-2 border border-line rounded-xl text-xs bg-white text-ink focus:outline-none focus:border-brand"
               >
                 <option value="All">All Services</option>
-                {services.map((s) => (
+                {[...services].sort((a, b) => byServiceOrder(a.name, b.name)).map((s) => (
                   <option key={s.id} value={s.name}>
                     {serviceLabel(s.name)}
                   </option>
@@ -683,7 +683,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                       <td className="py-3 px-3 text-muted">
                         {c.serviceNames && c.serviceNames.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
-                            {c.serviceNames.map((s) => (
+                            {[...c.serviceNames].sort(byServiceOrder).map((s) => (
                               <span key={s} className="px-1.5 py-0.5 text-[10px] bg-gray-100 rounded text-gray-700">
                                 {serviceLabel(s)}
                               </span>
@@ -1008,7 +1008,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                       {services.length === 0 ? (
                         <div className="text-[11px] text-muted">No travel services configured yet.</div>
                       ) : (
-                        services.map((srv) => (
+                        [...services].sort((a, b) => byServiceOrder(a.name, b.name)).map((srv) => (
                           <label key={srv.id} className="flex items-center gap-2 cursor-pointer text-xs">
                             <input
                               type="checkbox"
