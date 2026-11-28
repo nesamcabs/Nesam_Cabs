@@ -29,6 +29,7 @@ import {
   TrustStrip,
 } from './HomeSections';
 import { type Corridor, type Destination, type Service } from './content';
+import { useT } from '@/i18n';
 
 export type BookStep = 'plan' | 'choose' | 'review';
 
@@ -49,7 +50,8 @@ const writeOutstation = (t: 'One Way' | 'Round Trip') => {
 };
 
 function HeroCopy({ service, trip }: { service: ServiceId; trip: 'One Way' | 'Round Trip' }) {
-  const [headline, subtitle] = serviceSlogan(service, trip);
+  const t = useT();
+  const [headline, subtitle] = serviceSlogan(service, trip).map((s) => t(s));
   // While the logo shows in the hero the header leaves its own logo out; once the page scrolls past it, the header takes over.
   const logo = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -69,7 +71,9 @@ function HeroCopy({ service, trip }: { service: ServiceId; trip: 'One Way' | 'Ro
   return (
     <div className="hero-copy">
       <div className="hero-logo" ref={logo}>
-        <img className="people-wordmark" src="/nesam/logo.webp" alt="NESAM Cabs" width={2191} height={718} />
+        <span className="logo-anim">
+          <img className="people-wordmark" src="/nesam/logo.webp" alt="NESAM Cabs" width={760} height={249} />
+        </span>
       </div>
       {headline || subtitle ? (
         <h1 key={`${service}-${trip}`} className={service === 'multicity' ? 'multicity-slogan' : service === 'outstation' || service === 'airport' ? 'journey-slogan' : undefined} aria-live="polite" style={{ textTransform: 'none' }}>
@@ -95,6 +99,11 @@ function Home({ defaultService }: { defaultService?: ServiceId }) {
   const navigate = useNavigate();
   const isDesktop = useMinWidth(900);
   const [pinTarget, setPinTarget] = useState<'pickup' | 'drop'>('pickup');
+
+  // "Ride now" belongs to the phone Local / Rental sheet. A trip planned on this form uses its own date and time.
+  useEffect(() => {
+    if (draft.pickupWhen) update({ pickupWhen: '' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // On phones and narrow screens, Local Rentals opens the full-screen map sheet; on desktop it stays anchored in the hero.
   useEffect(() => {
@@ -251,7 +260,6 @@ function Home({ defaultService }: { defaultService?: ServiceId }) {
           )}
           <BookingForm
             service={service}
-            onService={onService}
             outstationTrip={outstationTrip}
             onOutstationTrip={onOutstationTrip}
           />

@@ -12,18 +12,72 @@ import { useBooking, useBookingQuote } from '@/state/Booking';
 import { useOnline } from '@/lib/hooks';
 import { categoryGroup, categoryName, categoryPhoto, isLocalOnlyCategory, localOnlyTrip, type CategoryGroup } from '@/lib/categories';
 import { tripTypeLabel } from '@/lib/services';
-import { CabIcon, FuelPick, type FuelChoice } from '@/components/CabParts';
+import type { FuelChoice } from '@/components/CabParts';
+import { draftFuelOf, fuelOfDraft, lowestTaxable, quoteForFuel, quoteMatchesFuel, type Fuel } from '@/lib/fuelQuote';
 import { FareDialog, FlowBar, PromoControl } from './parts';
-import { RoundVehiclePackage } from './RoundVehiclePackage';
+import { ACCENTS, RoundVehiclePackage, vehicleTabLabel } from './RoundVehiclePackage';
 import { EditTripDialog } from './EditTripDialog';
 import './tripSummary.css';
+import './choosePage.css';
+import './cabSelect.css';
 import { packageClock, packageDay } from '@core/utils/timePackages';
+import { msg, richText, useT } from '@/i18n';
 
 const TOO_FAR_KM = 1500;
 type Sort = 'recommended' | 'low' | 'high';
 
+/** Crisp 1.75px outline glyphs for this screen only (pencil, fuel pump, leaf, road). */
+const LINE_GLYPHS = {
+  pencil: <path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4" />,
+  pump: <path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 8h4M14 10h2a2 2 0 0 1 2 2v4.5a1.5 1.5 0 0 0 3 0V8.5L18 5.5" />,
+  // CNG: a main leaf rising to the right and a smaller leaf opening left, joined by one short curved stem.
+  leaf: (
+    <>
+      <path d="M10.3 15.6C9.6 10.1 13 5.4 20.2 3.8c.6 7.1-3.3 11.3-9.9 11.8Z" />
+      <path d="M10.3 15.6c2.2-3.4 4.4-6 6.9-8.3" />
+      <path d="M9.3 18.4C8.7 14.8 6.1 12.5 2.5 12.8c-.2 3.6 2.7 6 6.8 5.6Z" />
+      <path d="M8.3 17.3C7.3 16.1 6.2 15.2 4.9 14.6" />
+      <path d="M8.4 21.2c.6-1.5 1.1-3.3 1.9-5.6" />
+    </>
+  ),
+  road: <path d="M8 3 4 21M16 3l4 18M12 4v2.5M12 10.5v3M12 17.5V20" />,
+  calendar: <path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V6.5A1.5 1.5 0 0 1 5 5ZM3.5 10h17M8 3v4M16 3v4" />,
+  clock: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7.5V12l3 2" />,
+  pin: <path d="M12 21.5s-6.5-6.2-6.5-11.5a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11.5-6.5 11.5ZM12 12.25a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5Z" />,
+} as const;
+function LineIcon({ name, size = 16 }: { name: keyof typeof LINE_GLYPHS; size?: number }) {
+  return (
+    <svg className="cs-ico" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {LINE_GLYPHS[name]}
+    </svg>
+  );
+}
+
+/** The booking's one fuel: Diesel / CNG as a compact segmented control (radio buttons), above the cab list. */
+function SharedFuel({ value, onChange }: { value: Fuel; onChange: (v: Fuel) => void }) {
+  const t = useT();
+  const opts: { id: Fuel; label: string; icon: keyof typeof LINE_GLYPHS }[] = [
+    { id: 'diesel', label: msg('Diesel'), icon: 'pump' },
+    { id: 'cng', label: 'CNG', icon: 'leaf' },
+  ];
+  return (
+    <div className="cs-sfuel">
+      <div className="cs-sfuel__seg" role="radiogroup" aria-label={t('Fuel')}>
+        {opts.map((o) => (
+          <label key={o.id} className={`cs-sfuel__opt cs-sfuel__opt--${o.id} ${value === o.id ? 'is-on' : ''}`}>
+            <input type="radio" name="booking-fuel" value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} />
+            <LineIcon name={o.icon} size={18} />
+            <span>{t(o.label)}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function ChooseStep() {
   const navigate = useNavigate();
+  const t = useT();
   const { draft, update, route, routeStatus, retryRoute, categories, categoryStatus, adjustment } = useBooking();
   const q = useBookingQuote();
   const { online } = useOnline();
@@ -35,8 +89,9 @@ export function ChooseStep() {
   // The fuel chosen on each card. CNG is offered only on the cab types the admin enabled it for (and that have CNG rates saved).
   const [fuelPick, setFuelPick] = useState<Record<string, FuelChoice>>({});
   const { pickup, drop, tripType, scheduledAt, categoryId } = draft;
-  // A Round Trip always ends back at the pickup: the drop is simply the last place visited. A Multicity tour does not: it ends at its own final drop.
+  // A Round Trip always ends back at the pickup: the drop is simply the last place visited.
   const sameAsPickup = !!pickup && !!drop && Math.abs(pickup.lat - drop.lat) < 0.0001 && Math.abs(pickup.lng - drop.lng) < 0.0001;
+  // A Multicity tour does not return to the pickup: it ends at its own final drop.
   const returnsToPickup = tripType === 'Round Trip' && !draft.multicity;
   const roundVia = draft.multicity ? draft.stops : returnsToPickup ? [...draft.stops, ...(sameAsPickup || !drop ? [] : [drop])] : [];
 
@@ -44,48 +99,73 @@ export function ChooseStep() {
   // Auto / Bike appear only once the server has priced them for this trip (local ride or hourly rental).
   const localTrip = localOnlyTrip({ tripType, multicity: draft.multicity, distanceKm: route?.distanceKm });
   const visible = useMemo(() => categories.filter((c) => !q.hidden.has(c.id) && (!isLocalOnlyCategory(c) || (localTrip && q.entries.get(c.id)?.ok === true))), [categories, q.hidden, q.entries, localTrip]);
+  // With CNG chosen for the booking, only cabs with a CNG fare are listed: a cab type with CNG turned off (or with no CNG
+  // rates) is left out. Until the server has answered, every cab stays listed. (A Round Trip chooses fuel per cab.)
+  const cngView = draft.fuelType === 'cng' && !(tripType === 'Round Trip' && !draft.multicity);
+  const listed = useMemo(() => (cngView ? visible.filter((c) => !q.entries.has(c.id) || !!q.entries.get(c.id)?.cng) : visible), [cngView, visible, q.entries]);
   const groups = useMemo(() => {
-    const present = new Set(visible.map(categoryGroup));
+    const present = new Set(listed.map(categoryGroup));
     return (['Sedan', 'SUV', 'Innova', 'Van & bus'] as CategoryGroup[]).filter((g) => present.has(g));
-  }, [visible]);
+  }, [listed]);
 
   const shown = useMemo(() => {
-    const list = visible.filter((c) => group === 'All' || categoryGroup(c) === group);
+    const list = listed.filter((c) => group === 'All' || categoryGroup(c) === group);
     if (sort === 'recommended') return list;
     const price = (c: RideCategory) => q.quotes.get(c.id)?.total ?? (sort === 'low' ? Infinity : -Infinity);
     return [...list].sort((a, b) => (sort === 'low' ? price(a) - price(b) : price(b) - price(a)));
-  }, [visible, group, sort, q.quotes]);
+  }, [listed, group, sort, q.quotes]);
+
+  // Choosing CNG moves the selection off a cab that is no longer listed; with no CNG cab at all the booking returns to Diesel.
+  useEffect(() => {
+    if (!cngView || !visible.length || !q.entries.size) return;
+    if (!listed.length) {
+      update({ fuelType: '' });
+      return;
+    }
+    if (listed.some((c) => c.id === categoryId)) return;
+    const next = listed.find((c) => !q.unavailable.has(c.id)) ?? listed[0];
+    if (next) update({ categoryId: next.id });
+  }, [cngView, visible, listed, categoryId, q.entries, q.unavailable, update]);
 
   // If the chosen cab type is one that is now hidden, move to the first one still offered.
   useEffect(() => {
     // (An Auto / Bike chosen earlier is also moved off when this trip cannot list it.)
     if (!categoryId || !(q.hidden.has(categoryId) || (!localTrip && categories.some((c) => c.id === categoryId && isLocalOnlyCategory(c))))) return;
     const next = visible.find((c) => !q.unavailable.has(c.id)) ?? visible[0];
-    if (next) update({ categoryId: next.id, fuelType: '' });
+    if (next) update({ categoryId: next.id });
   }, [categoryId, q.hidden, q.unavailable, visible, update, localTrip, categories]);
 
-  // CNG is offered only on a cab with a CNG fare. A CNG choice carried over from another trip or cab would have no switch
-  // left to turn it off (and the server refuses it), so it is cleared.
-  const staleCng = draft.fuelType === 'cng' && !!q.entries.get(categoryId)?.ok && !q.entries.get(categoryId)?.cng;
+  // A Round Trip shows its fuel choice only on a cab that has a CNG fare. A CNG choice carried over from another trip or
+  // cab would otherwise stay on the booking with no way to switch it off (and the server refuses it), so it is cleared.
+  const roundWithoutCng = tripType === 'Round Trip' && !draft.multicity && draft.fuelType === 'cng' && !!q.entries.get(categoryId)?.ok && !q.entries.get(categoryId)?.cng;
   useEffect(() => {
-    if (staleCng) update({ fuelType: '' });
-  }, [staleCng, update]);
+    if (roundWithoutCng) update({ fuelType: '' });
+  }, [roundWithoutCng, update]);
 
   if (!pickup || !drop) return null;
 
   const tooFar = !!route && route.distanceKm > TOO_FAR_KM;
   const selected = q.category;
-  const roundPick = tripType === 'Round Trip' && !draft.multicity;
   const quote = q.quote;
-  const canContinue = q.authoritative && !!quote && !tooFar && !!selected && !q.unavailable.has(selected.id);
+  const roundPick = tripType === 'Round Trip' && !draft.multicity;
   const cngOf = (c: RideCategory) => q.entries.get(c.id)?.cng ?? null;
+  // One fuel for the whole booking (draft.fuelType). Every listed cab card shows the server's quote on that fuel, never the
+  // other fuel's fare; on CNG, cabs without a CNG quote are not listed.
+  const sharedFuel: Fuel = fuelOfDraft(draft.fuelType);
+  const fuelQuote = (c: RideCategory) => quoteForFuel(q.entries.get(c.id), sharedFuel);
+  const offersCng = sharedFuel === 'cng' || visible.some((c) => !!cngOf(c));
+  const chooseSharedFuel = (f: Fuel) => update({ fuelType: draftFuelOf(f) });
+  // Continue: a quoted cab, and the booking's current quote must be that cab's quote on the chosen fuel.
+  const canContinue = q.authoritative && !!quote && !tooFar && !!selected && !q.unavailable.has(selected.id) && (roundPick || quoteMatchesFuel(quote, q.entries.get(selected.id), sharedFuel));
+  // Round trips keep their own per-vehicle fuel choice inside the Vehicle & Package view (package fares are per vehicle).
   const fuelOf = (c: RideCategory): FuelChoice => (cngOf(c) ? fuelPick[c.id] ?? (c.id === categoryId && draft.fuelType === 'cng' ? 'cng' : 'diesel') : 'diesel');
-  const chooseCategory = (c: RideCategory) => update({ categoryId: c.id, fuelType: fuelOf(c) === 'cng' ? 'cng' : '' });
+  const chooseCategory = (c: RideCategory) => (roundPick ? update({ categoryId: c.id, fuelType: fuelOf(c) === 'cng' ? 'cng' : '' }) : update({ categoryId: c.id }));
   const chooseFuel = (c: RideCategory, f: FuelChoice) => {
     setFuelPick((p) => ({ ...p, [c.id]: f }));
     update({ categoryId: c.id, fuelType: f === 'cng' ? 'cng' : '' });
   };
   const breakupFor = (c: RideCategory) => {
+    if (!roundPick) return fuelQuote(c)?.breakup ?? (fuelQuote(c) ? breakupFromFare(fuelQuote(c)!.fare) : null);
     const alt = fuelOf(c) === 'cng' ? cngOf(c) : null;
     if (alt) return alt.breakup;
     // The server's own breakup for this vehicle: it carries the night allowance and the platform fee when they apply.
@@ -96,41 +176,54 @@ export function ChooseStep() {
     return f ? breakupFromFare(f) : null;
   };
 
+  // "Lowest fare": only among the cabs quoted on the chosen fuel, and only when there is a real difference.
+  const lowestFare = lowestTaxable(shown.filter((c) => !q.unavailable.has(c.id)).map(fuelQuote)) ?? -1;
+
   const handleNext = () => {
     if (canContinue) navigate('/book/confirm');
   };
 
   return (
-    <div className="flow-page flow-page--choose">
+    <div className="flow-page flow-page--choose flow-page--cabs">
       <div className="wrap flow-page__wrap">
         <div className="choose">
           <div className="choose__main">
-            <section className="trip-sum trip-sum--compact" aria-label="Trip summary">
-              <h1 className="sr-only">Choose your vehicle</h1>
-              <div className="trip-sum__body">
-                <div className="trip-sum__headrow">
-                  <div className="trip-sum__routebox">
-                    <p className="route-title">
-                      <span>{pickup.name}</span>
-                      <Icon name="arrow-right" size={14} />
-                      <span>{returnsToPickup ? pickup.name : drop.id === 'place-local-disposal' ? 'Local City Disposal' : drop.name}</span>
-                    </p>
-                    {roundVia.length ? <p className="trip-sum__via"><Icon name="route" size={13} /> Via {roundVia.map((stop) => stop.name).join(' → ')}</p> : null}
+            <section className="trip-sum trip-sum--compact" aria-label={t('Trip summary')}>
+              <h1 className="sr-only">{t('Choose your vehicle')}</h1>
+              <div className="trip-sum__body ts2">
+                {scheduledAt ? (
+                  <div className="ts2__when">
+                    <span><LineIcon name="calendar" size={18} /> {formatDate(scheduledAt)}</span>
+                    <span><LineIcon name="clock" size={18} /> {formatTime(scheduledAt)}</span>
+                  </div>
+                ) : null}
+                <div className="ts2__mid">
+                  <div className="ts2__route">
+                    <p className="ts2__stop ts2__stop--from"><span className="ts2__dot" aria-hidden="true" /><span className="sr-only">{t('From')} </span><strong>{pickup.name}</strong></p>
+                    <span className="ts2__line" aria-hidden="true" />
+                    <p className="ts2__stop ts2__stop--to"><span className="ts2__pin" aria-hidden="true"><LineIcon name="pin" size={18} /></span><span className="sr-only">{t('To')} </span><strong>{returnsToPickup ? pickup.name : drop.id === 'place-local-disposal' ? t('Local City Disposal') : drop.name}</strong></p>
+                    {roundVia.length ? <p className="trip-sum__via ts2__via"><LineIcon name="road" size={14} /> {t('Via {places}', { places: roundVia.map((stop) => stop.name).join(' → ') })}</p> : null}
+                    {roundPick && q.selectedPackage ? (
+                      <p className="trip-sum__via ts2__via"><LineIcon name="clock" size={14} /> {q.selectedPackage.days === 1 ? t('1 calendar day') : t('{n} calendar days', { n: q.selectedPackage.days })} · {t('Return by {when}', { when: `${packageDay(new Date(q.selectedPackage.endAt))}, ${packageClock(new Date(q.selectedPackage.endAt))}` })}</p>
+                    ) : null}
                   </div>
                   {tripType !== 'Local Rental' ? (
-                    <button type="button" className="trip-sum__edit" onClick={() => setEditOpen(true)} aria-label="Edit pickup date, time and trip days">
-                      <Icon name="edit" size={13} /> Edit
+                    <button type="button" className="trip-sum__edit ts2__edit" onClick={() => setEditOpen(true)} aria-label={t('Modify pickup date, time and trip days')}>
+                      <LineIcon name="pencil" size={16} /> {t('Modify')}
                     </button>
                   ) : null}
                 </div>
-                <p className="trip-sum__meta">
-                  <span className="ts-chip ts-chip--type">{tripTypeLabel(draft.multicity ? 'Multicity' : tripType)}</span>
-                  {scheduledAt ? <span className="ts-chip trip-sum__when"><Icon name="calendar" size={14} /> {formatDate(scheduledAt)}, {formatTime(scheduledAt)}</span> : null}
-                  {tripType === 'Round Trip' && !draft.multicity && q.selectedPackage ? (
-                    <span className="ts-chip trip-sum__when"><Icon name="clock" size={14} /> {q.selectedPackage.days} calendar {q.selectedPackage.days === 1 ? 'day' : 'days'} · Return by {packageDay(new Date(q.selectedPackage.endAt))}, {packageClock(new Date(q.selectedPackage.endAt))}</span>
+                <div className="ts2__strip">
+                  <span className="ts2__type">{t(tripTypeLabel(draft.multicity ? 'Multicity' : tripType))}</span>
+                  {route && tripType !== 'Local Rental' ? (
+                    <>
+                      <span className="ts2__sep" aria-hidden="true" />
+                      <span className="ts2__fact ts2__fact--km"><LineIcon name="road" size={16} /> <b>{formatDistance(q.trip?.distanceKm ?? route.totalDistanceKm ?? route.distanceKm)}</b></span>
+                      <span className="ts2__sep" aria-hidden="true" />
+                      <span className="ts2__fact ts2__fact--time"><LineIcon name="clock" size={16} /> <span>{t('about {time}', { time: formatDuration(q.trip?.durationMin ?? route.totalDurationMin ?? route.durationMin) })}</span></span>
+                    </>
                   ) : null}
-                  {route && tripType !== 'Local Rental' ? <span className="ts-chip"><Icon name="route" size={14} /> {formatDistance(q.trip?.distanceKm ?? route.totalDistanceKm ?? route.distanceKm)} · about {formatDuration(q.trip?.durationMin ?? route.totalDurationMin ?? route.durationMin)}</span> : null}
-                </p>
+                </div>
               </div>
             </section>
             {editOpen ? <EditTripDialog onClose={() => setEditOpen(false)} /> : null}
@@ -139,9 +232,9 @@ export function ChooseStep() {
               <aside className="hillnote" role="status">
                 <span className="hillnote__icon" aria-hidden="true"><Icon name="mountain" size={20} /></span>
                 <div className="hillnote__text">
-                  <strong>Hill station · {q.hillStations.map((h) => h.name).join(', ')}</strong>
-                  <span>A hill station charge is added to your fare{q.breakup?.lines.some((l) => l.key === 'hillStation') ? '.' : ' and confirmed by our team.'}</span>
-                  {tripType === 'Round Trip' ? <span>5-hour and 8-hour packages do not apply.</span> : null}
+                  <strong>{t('Hill station')} · {q.hillStations.map((h) => h.name).join(', ')}</strong>
+                  <span>{q.breakup?.lines.some((l) => l.key === 'hillStation') ? t('A hill station charge is added to your fare.') : t('A hill station charge is added to your fare and confirmed by our team.')}</span>
+                  {tripType === 'Round Trip' ? <span>{t('5-hour and 8-hour packages do not apply.')}</span> : null}
                 </div>
               </aside>
             ) : null}
@@ -149,7 +242,7 @@ export function ChooseStep() {
             <div className="choose__notices">
               {!online ? (
                 <Notice variant="error" icon="warning">
-                  You are offline right now. Vehicle prices will update automatically once connection is restored.
+                  {t('You are offline right now. Vehicle prices will update automatically once connection is restored.')}
                 </Notice>
               ) : null}
 
@@ -159,28 +252,27 @@ export function ChooseStep() {
                   icon="warning"
                   action={
                     <Button variant="secondary" size="sm" onClick={retryRoute}>
-                      Retry Route
+                      {t('Retry Route')}
                     </Button>
                   }
                 >
-                  We couldn't get highway routing right now. Fares use direct distance until road routing reconnects.
+                  {t('We couldn’t get highway routing right now. Fares use direct distance until road routing reconnects.')}
                 </Notice>
               ) : null}
 
               {tooFar ? (
                 <Notice variant="warning" icon="warning">
-                  Journeys over {TOO_FAR_KM} km require a custom multi-day itinerary.{' '}
-                  <a href={`tel:${SUPPORT_PHONE}`}>Call {SUPPORT_PHONE_DISPLAY}</a> to plan with dispatch.
+                  {richText(t('Journeys over {km} km require a custom multi-day itinerary. {call} to plan with dispatch.'), { km: TOO_FAR_KM, call: <a key="call" href={`tel:${SUPPORT_PHONE}`}>{t('Call {phone}', { phone: SUPPORT_PHONE_DISPLAY })}</a> })}
                 </Notice>
               ) : null}
 
               {categoryStatus === 'error' ? (
                 <Notice variant="error" icon="warning">
-                  We couldn't load the available vehicles. Please check your connection and refresh the page.
+                  {t('We couldn’t load the available vehicles. Please check your connection and refresh the page.')}
                 </Notice>
               ) : categoryStatus === 'unavailable' ? (
                 <Notice variant="warning" icon="warning">
-                  No vehicles are configured for online booking right now. Please call <a href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE_DISPLAY}</a>.
+                  {richText(t('No vehicles are configured for online booking right now. Please call {phone}.'), { phone: <a key="call" href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE_DISPLAY}</a> })}
                 </Notice>
               ) : null}
 
@@ -188,9 +280,9 @@ export function ChooseStep() {
                 <Notice
                   variant="error"
                   icon="warning"
-                  action={<Button variant="secondary" size="sm" onClick={q.retryQuote}>Retry Fare</Button>}
+                  action={<Button variant="secondary" size="sm" onClick={q.retryQuote}>{t('Retry Fare')}</Button>}
                 >
-                  {q.quoteError}
+                  {t(q.quoteError)}
                 </Notice>
               ) : null}
             </div>
@@ -198,63 +290,8 @@ export function ChooseStep() {
 
             {q.customQuote ? (
               <Notice variant="warning" icon="info">
-                Round trips of {draft.tripDays} days are quoted individually, so the fare is not shown here. Please{' '}
-                <a href={`tel:${SUPPORT_PHONE}`}>call {SUPPORT_PHONE_DISPLAY}</a> for a custom quote, or choose fewer days.
+                {richText(t('Round trips of {n} days are quoted individually, so the fare is not shown here. Please {call} for a custom quote, or choose fewer days.'), { n: draft.tripDays, call: <a key="call" href={`tel:${SUPPORT_PHONE}`}>{t('call {phone}', { phone: SUPPORT_PHONE_DISPLAY })}</a> })}
               </Notice>
-            ) : null}
-
-
-            {!roundPick && q.packages.length ? (
-              <section className="pkgs" aria-labelledby="pkgs-title">
-                <h2 id="pkgs-title" className="pkgs__title">Choose your round-trip package</h2>
-                {q.autoDays ? (
-                  <p className="pkgs__auto">
-                    <Icon name="clock" size={15} /> No same-day package fits this pickup time and trip, so it is planned as a {q.packages[0]?.days ?? 2}-day trip.
-                  </p>
-                ) : null}
-                <div className="pkgs__list" role="radiogroup" aria-label="Round-trip packages">
-                  {q.packages.map((p) => {
-                    const on = p.id === q.selectedPackage?.id;
-                    const end = new Date(p.endAt);
-                    const sameDay = scheduledAt ? packageDay(end) === packageDay(scheduledAt) : true;
-                    const dayLabel = p.days === 1 ? 'Same day' : `${p.days} calendar days`;
-                    const split = p.dayKm && p.dayKm.length > 1
-                      ? ` (First day: ${p.dayKm[0]} km + ${p.dayKm.length === 2 ? 'Next day' : `Each next day`}: ${p.dayKm[1]} km)`
-                      : '';
-                    const detail = p.kind === 'morning'
-                      ? 'Overnight · back by 9:00 AM (strict)'
-                      : p.hours
-                        ? `Up to ${p.hours} hours`
-                        : p.kind === 'next_day'
-                          ? `${dayLabel}${split}`
-                          : 'Full day';
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        className={`pkg ${on ? 'is-selected' : ''}`}
-                        onClick={() => update({ timePackage: p.id })}
-                      >
-                        <span className="pkg__tick" aria-hidden="true">{on ? <Icon name="check" size={13} /> : null}</span>
-                        <span className="pkg__body">
-                          <strong>{p.label}</strong>
-                          <small>{detail} · {p.includedKm} km included</small>
-                          <small><b>Return by {sameDay ? '' : `${packageDay(end)}, `}{packageClock(end)}</b> · Driver bata included · Extra {formatINR(p.extraKmRate)}/km</small>
-                          {p.upgrade ? <small className="pkg__note">Still running after {packageClock(new Date(p.morningCutoffAt ?? p.endAt))}? It upgrades to {p.upgrade.label} (+{formatINR(p.upgrade.increase)}, {p.upgrade.includedKm} km included).</small> : null}
-                        </span>
-                        <span className="pkg__price">
-                          {p.strikeTotal && p.fare.total > 0 ? <StrikeOffer was={Math.round((p.fare.taxableAmount * p.strikeTotal) / p.fare.total)} now={p.fare.taxableAmount} /> : null}
-                          <b>{formatINR(p.fare.taxableAmount)}</b>
-                          {p.fare.gst > 0 ? <small>+ {formatINR(p.fare.gst)} GST</small> : null}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="pkgs__fine">Driver bata is included. Toll, parking and state permit / entry tax are extra. Your package is the minimum charge; a longer or farther trip moves to the next package.</p>
-              </section>
             ) : null}
 
             {roundPick ? (
@@ -278,93 +315,114 @@ export function ChooseStep() {
               />
             ) : null}
 
-            {roundPick ? null : <div className="cabs" role="radiogroup" aria-label="Available cabs">
+            {roundPick || !offersCng ? null : <SharedFuel value={sharedFuel} onChange={chooseSharedFuel} />}
+
+            {roundPick ? null : <div className="fcabs" role="radiogroup" aria-label={t('Available cabs')}>
               {categoryStatus === 'loading' && categories.length === 0 ? (
                 <>
-                  <div className="skeleton cab-skel" />
-                  <div className="skeleton cab-skel" />
-                  <div className="skeleton cab-skel" />
+                  <div className="skeleton fcab-skel" />
+                  <div className="skeleton fcab-skel" />
+                  <div className="skeleton fcab-skel" />
                 </>
               ) : null}
 
               {shown.map((c, index) => {
                 const isSelected = c.id === categoryId;
-                const cngAlt = fuelOf(c) === 'cng' ? cngOf(c) : null;
-                const fare = cngAlt ? cngAlt.fare : q.quotes.get(c.id);
+                const fq = fuelQuote(c);
+                const fare = fq?.fare;
                 const unavailable = q.unavailable.has(c.id);
                 const disabled = unavailable || tooFar;
                 const photo = categoryPhoto(c);
                 const name = categoryName(c);
-                const b = breakupFor(c);
                 const entry = q.entries.get(c.id);
-                const strikeTotal = (cngAlt ? cngAlt.strikeTotal : entry?.strikeTotal) ?? 0;
+                const strikeTotal = fq?.strikeTotal ?? 0;
                 const strike = fare && strikeTotal > 0 && fare.total > 0 ? Math.round((fare.taxableAmount * strikeTotal) / fare.total) : 0;
+                const cheapest = !!fare && fare.taxableAmount === lowestFare;
+                // The kilometres this fare includes, as the server quoted them for this fuel (never the route estimate).
+                const includedKm = fq?.includedKm ?? 0;
 
                 return (
                   <div
                     key={c.id}
-                    className={`cab ${isSelected ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}`}
+                    className={`fcab ${isSelected ? 'is-on' : ''} ${disabled ? 'is-disabled' : ''}`}
+                    data-acc={ACCENTS[index % ACCENTS.length]}
                     onClick={() => !disabled && chooseCategory(c)}
                     role="radio"
                     aria-checked={isSelected}
+                    aria-disabled={disabled || undefined}
                     tabIndex={disabled ? -1 : 0}
                     onKeyDown={(e) => {
-                      if ((e.key === ' ' || e.key === 'Enter') && !disabled) {
+                      if ((e.key === ' ' || e.key === 'Enter') && !disabled && e.target === e.currentTarget) {
                         e.preventDefault();
                         chooseCategory(c);
                       }
                     }}
                   >
-                    <span className="cab__tick" aria-hidden="true">
-                      {isSelected ? <Icon name="check" size={13} /> : null}
-                    </span>
-
-                    <div className="cab__photo">
-                      <img src={photo} alt={c.name} loading={index < 4 ? 'eager' : 'lazy'} decoding="async" fetchPriority={index < 2 ? 'high' : 'auto'} />
+                    {cheapest ? <span className="fcab__badge"><Icon name="star" size={11} /> {t('Lowest fare')}</span> : null}
+                    <div className="fcab__top">
+                      <span className="fcab__photo">
+                        <img src={photo} alt={c.name} loading={index < 4 ? 'eager' : 'lazy'} decoding="async" fetchPriority={index < 2 ? 'high' : 'auto'} />
+                      </span>
+                      <span className="fcab__ttl">
+                        <strong>{c.iconUrl ? <img className="fcab__icon" src={c.iconUrl} alt="" width={22} height={22} loading="lazy" /> : null}{name}</strong>
+                        <small>{vehicleTabLabel(c.name)}</small>
+                      </span>
+                      <span className="fcab__tick" aria-hidden="true">{isSelected ? <Icon name="check" size={14} /> : null}</span>
                     </div>
 
-                    <div className="cab__info">
-                      <div className="cab__header">
-                        <h3 className="cab__name">{c.iconUrl ? <img className="cab__category-icon" src={c.iconUrl} alt="" width={24} height={24} loading="lazy" /> : null}{name}</h3>
-                        <ul className="cabx-facts">
-                          <li><CabIcon kind="seat" size={20} /> {c.seats} seats</li>
-                          <li><CabIcon kind="ac" size={20} /> AC</li>
-                          <li><CabIcon kind="bag" size={20} /> {((c as any).luggage ?? (c.seats >= 6 ? 4 : 2))} bags</li>
-                        </ul>
+                    <ul className="fcab__facts">
+                      <li><Icon name="seats" size={14} /> <span>{richText(t(c.seats === 1 ? '{n} seat' : '{n} seats'), { n: <b key="n">{c.seats}</b> })}</span></li>
+                      {isLocalOnlyCategory(c) ? null : <li><Icon name="snowflake" size={14} /> <span>{richText(t('{ac} cab'), { ac: <b key="ac">AC</b> })}</span></li>}
+                      <li><Icon name="trolley-bag" size={14} /> <span>{richText(t('{n} bags'), { n: <b key="n">{(c as any).luggage ?? (c.seats >= 6 ? 4 : 2)}</b> })}</span></li>
+                    </ul>
+
+                    {fq ? (
+                      <p className="cs-strip">
+                        <span className={`cs-strip__fuel cs-strip__fuel--${sharedFuel}`}>
+                          <span className="cs-well"><LineIcon name={sharedFuel === 'cng' ? 'leaf' : 'pump'} size={14} /></span>
+                          {sharedFuel === 'cng' ? 'CNG' : t('Diesel')}
+                        </span>
+                        {includedKm ? (
+                          <>
+                            <span className="cs-strip__sep" aria-hidden="true" />
+                            <span className="cs-strip__km">
+                              <span className="cs-well cs-well--blue"><LineIcon name="road" size={14} /></span>
+                              <b>{+includedKm.toFixed(1)} km</b> <small>{t('included')}</small>
+                            </span>
+                          </>
+                        ) : null}
+                      </p>
+                    ) : null}
+
+                    <div className="fcab__foot">
+                      <div className="fcab__foot-price">
+                          <span className="fcab__price">
+                            {fare ? (
+                              <>
+                                <StrikeOffer was={strike} now={fare.taxableAmount} />
+                                <b>{formatINR(fare.taxableAmount)}</b>
+                                {fare.gst > 0 ? <small>+ {formatINR(fare.gst)} GST</small> : null}
+                              </>
+                            ) : unavailable ? (
+                              <span className="fcab__na">{t(q.unavailable.get(c.id) || 'Unavailable for this route')}</span>
+                            ) : (
+                              <span className="fcab__price-skel skeleton" />
+                            )}
+                          </span>
+                        {fare && fare.discount > 0 ? <span className="fcab__saving"><Icon name="tag" size={13} /> {t('Save {amount}', { amount: formatINR(fare.discount) })}</span> : null}
                       </div>
-
-                      {cngOf(c) ? <FuelPick name={`fuel-${c.id}`} value={fuelOf(c)} onChange={(f) => !disabled && chooseFuel(c, f)} /> : null}
-
                       {fare ? (
                         <button
                           type="button"
-                          className="cab__breakup-btn"
+                          className="fcab__details"
                           onClick={(e) => {
                             e.stopPropagation();
                             setFareFor(c);
                           }}
                         >
-                          <Icon name="info" size={12} /> Fare details
+                          <Icon name="receipt" size={14} /> {t('Fare details')}
                         </button>
                       ) : null}
-
-                    </div>
-
-                    <div className="cab__price">
-                      {fare ? (
-                        <>
-                          <StrikeOffer was={strike} now={fare.taxableAmount} />
-                          <strong>{formatINR(fare.taxableAmount)}</strong>
-                          {fare.gst > 0 ? <small className="cab__tax">+ {formatINR(fare.gst)} GST</small> : null}
-                          {fare.discount > 0 ? (
-                            <span className="cab__saving">Save {formatINR(fare.discount)}</span>
-                          ) : null}
-                        </>
-                      ) : unavailable ? (
-                        <span className="cab__na">{q.unavailable.get(c.id) || 'Unavailable for this route'}</span>
-                      ) : (
-                        <span className="cab__price-skel skeleton" />
-                      )}
                     </div>
                   </div>
                 );
@@ -372,14 +430,14 @@ export function ChooseStep() {
 
               {shown.length === 0 && categoryStatus === 'ready' ? (
                 <EmptyState
-                  title="No vehicles match this filter"
+                  title={t('No vehicles match this filter')}
                   action={
                     <Button variant="secondary" onClick={() => setGroup('All')}>
-                      Show All Vehicles
+                      {t('Show All Vehicles')}
                     </Button>
                   }
                 >
-                  Try selecting "All Vehicles" to browse our complete driver fleet.
+                  {t('Try selecting “All Vehicles” to browse our complete driver fleet.')}
                 </EmptyState>
               ) : null}
             </div>}
@@ -388,34 +446,34 @@ export function ChooseStep() {
           <aside className="choose__aside">
             <div className="sel-card">
               <div className="sel-card__top">
-                <span className="sel-card__eyebrow">Trip Summary</span>
-                <Badge variant="blue">{tripTypeLabel(draft.multicity ? 'Multicity' : tripType)}</Badge>
+                <span className="sel-card__eyebrow">{t('Trip Summary')}</span>
+                <Badge variant="blue">{t(tripTypeLabel(draft.multicity ? 'Multicity' : tripType))}</Badge>
               </div>
 
               {selected ? (
                 <div className="sel-card__car">
                   <div>
                     <strong>{categoryName(selected)}</strong>
-                    <small className="muted">{selected.seats} seats · AC</small>
+                    <small className="muted">{t(selected.seats === 1 ? '{n} seat' : '{n} seats', { n: selected.seats })}{isLocalOnlyCategory(selected) ? '' : ' · AC'}</small>
                   </div>
                   <img src={categoryPhoto(selected)} alt={selected.name} decoding="async" />
                 </div>
               ) : (
-                <div className="sel-card__placeholder muted">Please choose a vehicle category from the list.</div>
+                <div className="sel-card__placeholder muted">{t('Please choose a vehicle category from the list.')}</div>
               )}
 
               <dl className="sel-card__trip">
                 <div>
-                  <dt>Pickup Point</dt>
+                  <dt>{t('Pickup Point')}</dt>
                   <dd>{pickup.name}</dd>
                 </div>
                 <div>
-                  <dt>Destination</dt>
-                  <dd>{drop.id === 'place-local-disposal' ? 'Within City Disposal' : drop.name}</dd>
+                  <dt>{t('Destination')}</dt>
+                  <dd>{drop.id === 'place-local-disposal' ? t('Within City Disposal') : drop.name}</dd>
                 </div>
                 {scheduledAt ? (
                   <div>
-                    <dt>Pickup Schedule</dt>
+                    <dt>{t('Pickup Schedule')}</dt>
                     <dd>{formatDate(scheduledAt)}, {formatTime(scheduledAt)}</dd>
                   </div>
                 ) : null}
@@ -432,9 +490,9 @@ export function ChooseStep() {
                 <>
                   <div className="sel-card__total">
                     <div>
-                      <span>Estimated Upfront Fare</span>
+                      <span>{t('Estimated Upfront Fare')}</span>
                       {quote.discount > 0 ? (
-                        <p className="sel-card__saving">Promo applied: -{formatINR(quote.discount)}</p>
+                        <p className="sel-card__saving">{t('Promo applied: -{amount}', { amount: formatINR(quote.discount) })}</p>
                       ) : null}
                     </div>
                     <strong>{formatINR(quote.total)}</strong>
@@ -452,12 +510,12 @@ export function ChooseStep() {
                     onClick={handleNext}
                     iconTrailing="arrow-right"
                   >
-                    Book Now
+                    {t('Book Now')}
                   </Button>
                 </>
               ) : (
                 <Button variant="primary" size="lg" block disabled>
-                  Select a Cab
+                  {t('Select a Cab')}
                 </Button>
               )}
             </div>
@@ -467,13 +525,14 @@ export function ChooseStep() {
 
       <FlowBar
         onNext={handleNext}
-        nextLabel="Continue"
+        nextLabel={t('Continue')}
+        nextIcon="arrow-right"
         nextDisabled={!canContinue}
         total={quote?.total}
         hideFare
-        onBack={() => navigate(tripType === 'Local Rental' ? '/local-rentals?mode=hourly' : draft.multicity ? '/book?service=multicity' : '/book')}
-        backLabel="Back"
-        onHome={() => navigate('/')}
+        onBack={() => navigate(tripType === 'Local Rental' ? '/local-rentals?mode=hourly' : draft.pickupWhen ? '/local-rentals?mode=pickup' : draft.multicity ? '/book?service=multicity' : '/book')}
+        backLabel={t('Back')}
+        backText
       />
 
       {fareFor && breakupFor(fareFor) ? (

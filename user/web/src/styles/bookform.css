@@ -1108,16 +1108,6 @@
   color: var(--danger, #c8181f);
 }
 
-/* Local Rentals: Hourly Rental and Pickup & Drop sit on one line each. */
-.bf .bf-journey.bf-journey--local.tabs {
-  max-width: 100%;
-}
-.bf .bf-journey.bf-journey--local.tabs .tab {
-  padding-inline: 18px;
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-}
-
 /* Round trip: the number of days and the day the trip ends, on one compact line. */
 .bf-days { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 10px; }
 .bf-days__select { display: inline-flex; align-items: center; gap: 8px; }
@@ -1198,8 +1188,9 @@
   text-align: center;
 }
 
-/* Round trip: a pickup after 6:45 PM is an overnight trip (the days stepper starts at 2). */
-.bf-days__tag { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--brand-soft, #f6f6f7); color: var(--brand-ink, #b3141a); font-size: 0.62rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; }
+/* Overnight tag on the Days field (6:46 PM – 12:59 AM pickups are at least 2 days). */
+.bf-days__tag { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--brand-soft, #f6f6f7); font-size: 0.62rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; color: var(--brand-ink, #b3141a); }
+.bf-row--trio .bf-days__tag, .bf .bf-form .bf-row.bf-row--round-schedule .bf-days__tag { display: none; }
 
 /* A service the admin has switched off: greyed out and labelled, not selectable. */
 .bf-service.is-off { opacity: .55; cursor: not-allowed; }

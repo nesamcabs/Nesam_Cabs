@@ -183,3 +183,16 @@ h2,
 }
 
 .hero-copy h1 { text-transform: none; }
+
+/* The header stays flat and white across the full width (header-icons.css, loaded later, would give its inner row a box of its own). */
+html body .shell .topbar {
+  background: #fff;
+}
+html body .shell .topbar .topbar__inner {
+  background: transparent;
+}
+
+/* The language row uses the brand colour like the rows around it. */
+.setting--lang.setting--blue {
+  --tone: var(--brand);
+}

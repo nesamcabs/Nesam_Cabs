@@ -42,7 +42,7 @@ describe('aiChatLead', () => {
 
   it('builds structured AI lead submission payloads per brand', () => {
     const payload = buildAiLeadSubmission({
-      brandId: 'people_taxi',
+      brandId: 'nesam',
       draft: { name: 'Meena', phone: '+91 98765 43210', notes: 'Need 2 Innovas for Munnar weekend trip' },
       lang: 'en',
       aiQuestion: 'Can I book 2 Innovas with roof carriers for Munnar?',
@@ -55,7 +55,7 @@ describe('aiChatLead', () => {
         { role: 'assistant', content: 'Please share your details for our travel desk.' },
       ],
     });
-    expect(payload.brand).toBe('people_taxi');
+    expect(payload.brand).toBe('nesam');
     expect(payload.source).toBe('ai-chat');
     expect(payload.category).toBe('AI assistant lead');
     expect(payload.aiLead.tripContext).toEqual({ service: 'Round Trip', pickup: 'Theni', drop: 'Munnar' });

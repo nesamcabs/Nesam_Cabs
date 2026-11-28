@@ -8,6 +8,7 @@ import { reverseGeocode } from '@core/services/geoService';
 import { isValidLatLng } from '@core/utils/geo';
 import { Spinner } from './ui';
 import { Icon } from './Icon';
+import { LocateIcon } from '@/components/CabParts';
 import type { PickerConfig } from './LocationPicker';
 import { PinDialog } from './PinDialog';
 import { PlaceIcon } from './placeSearch/PlaceIcon';
@@ -17,6 +18,7 @@ import { usePlaceSuggestions } from './placeSearch/usePlaceSuggestions';
 import type { TreeRow } from './placeSearch/model';
 import { useDeviceLocation, useMediaQuery } from '@/lib/hooks';
 import { LOCATION_HELP } from '@/lib/schedule';
+import { msg, useT } from '@/i18n';
 
 /** Phones (and short touch screens, such as a phone held sideways) search on a separate page. */
 const PAGE_QUERY = '(max-width: 899.98px), (pointer: coarse) and (max-height: 599.98px)';
@@ -54,6 +56,7 @@ const MIN_W = 360;
 
 export function PlaceField({ value, config, saved, recent, onSelect, placeholder, inputClassName = '', inputId, inputRef, ariaLabelledBy, ariaDescribedBy, invalid, showLocate, anchorSelector = '[data-pf-anchor]' }: PlaceFieldProps) {
   const uid = useId();
+  const t = useT();
   const listId = `${uid}-list`;
   const rootRef = useRef<HTMLDivElement>(null);
   const inputEl = useRef<HTMLInputElement | null>(null);
@@ -70,6 +73,8 @@ export function PlaceField({ value, config, saved, recent, onSelect, placeholder
   const [locTried, setLocTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const { error: locError, permission, locating, locate } = useDeviceLocation(false);
+  // Bumped on every newer intent (a pick, typing, opening the page or map) so a slow current-location lookup can't overwrite it.
+  const intent = useRef(0);
 
   const dropdown = open && !onPage;
   const query = dirty ? text : '';
@@ -82,6 +87,7 @@ export function PlaceField({ value, config, saved, recent, onSelect, placeholder
   // ── The search page ─────────────────────────────────────────────────────
   const openPage = useCallback((notice = '') => {
     // Rendered during the tap itself, so the phone raises the keyboard for the page's search box.
+    intent.current += 1;
     flushSync(() => setPage((p) => p ?? { notice }));
   }, []);
   const closePage = useCallback(() => {
@@ -169,6 +175,7 @@ export function PlaceField({ value, config, saved, recent, onSelect, placeholder
       return;
     }
     setReject('');
+    intent.current += 1;
     close();
     inputEl.current?.blur();
     onSelect(picked);
@@ -187,16 +194,20 @@ export function PlaceField({ value, config, saved, recent, onSelect, placeholder
       if (onPage) openPage(why);
       else setOpen(true);
     };
+    const mine = ++intent.current;
     try {
       const at = await locate();
+      if (mine !== intent.current) return;
       if (!at) {
-        failed('We couldn’t get your current location. Allow location access, or search for the place instead.');
+        failed(msg('We couldn’t get your current location. Allow location access, or search for the place instead.'));
         return;
       }
       const found = await reverseGeocode(at);
+      if (mine !== intent.current) return;
       choose({ ...found, type: 'current' });
     } catch {
-      const why = 'We couldn’t read your address. Please search for it instead.';
+      if (mine !== intent.current) return;
+      const why = msg('We couldn’t read your address. Please search for it instead.');
       if (!onPage) setReject(why);
       failed(why);
     } finally {
@@ -247,7 +258,7 @@ export function PlaceField({ value, config, saved, recent, onSelect, placeholder
   const locNote = locError ? LOCATION_HELP[locError.kind] : permission === 'denied' || permission === 'blocked' ? LOCATION_HELP.blocked : '';
   const shown = dropdown && dirty ? text : value?.name ?? '';
   const shortcuts: Shortcut[] = config.pinMode
-    ? [{ id: 'map', title: 'Choose on map', subtitle: 'Drop a pin on the exact spot', onClick: () => { setOpen(false); setMapMode(true); } }]
+    ? [{ id: 'map', title: msg('Choose on map'), subtitle: msg('Drop a pin on the exact spot'), onClick: () => { intent.current += 1; setOpen(false); setMapMode(true); } }]
     : [];
 
   const popup =
@@ -274,12 +285,12 @@ export function PlaceField({ value, config, saved, recent, onSelect, placeholder
                 <>
                   {reject ? (
                     <p className="ps-note ps-note--error" role="alert">
-                      <Icon name="warning" size={16} /> {reject}
+                      <Icon name="warning" size={16} /> {t(reject)}
                     </p>
                   ) : null}
                   {locTried && locNote && !busy && !locating ? (
                     <p className="ps-note" role="status">
-                      <Icon name="info" size={16} /> {locNote}
+                      <Icon name="info" size={16} /> {t(locNote)}
                     </p>
                   ) : null}
                 </>
@@ -316,9 +327,10 @@ export function PlaceField({ value, config, saved, recent, onSelect, placeholder
         className={`pf__input ${inputClassName}`}
         value={shown}
         readOnly={onPage}
-        placeholder={config.placeholder ?? placeholder ?? 'City, area or landmark'}
+        placeholder={config.placeholder ?? placeholder ?? t('City, area or landmark')}
         autoComplete="off"
         autoCorrect="off"
+        autoCapitalize="none"
         spellCheck={false}
         enterKeyHint="search"
         title={value ? [value.name, value.address !== value.name ? value.address : ''].filter(Boolean).join(', ') : undefined}
@@ -334,6 +346,7 @@ export function PlaceField({ value, config, saved, recent, onSelect, placeholder
         }}
         onChange={(e) => {
           if (onPage) return;
+          intent.current += 1;
           setDirty(true);
           setText(e.target.value);
           setReject('');
@@ -350,7 +363,7 @@ export function PlaceField({ value, config, saved, recent, onSelect, placeholder
         }}
       />
       {dropdown && dirty && text ? (
-        <button type="button" className="pf__btn pf__btn--clear" aria-label="Clear" onMouseDown={(e) => e.preventDefault()} onClick={() => { setText(''); setDirty(true); inputEl.current?.focus(); }}>
+        <button type="button" className="pf__btn pf__btn--clear" aria-label={t('Clear')} onMouseDown={(e) => e.preventDefault()} onClick={() => { setText(''); setDirty(true); inputEl.current?.focus(); }}>
           <Icon name="close" size={15} />
         </button>
       ) : null}
@@ -358,13 +371,13 @@ export function PlaceField({ value, config, saved, recent, onSelect, placeholder
         <button
           type="button"
           className={`pf__btn pf__btn--locate ${busy || locating ? 'is-busy' : ''}`}
-          aria-label="Use my current location"
-          title="Use my current location"
+          aria-label={t('Use my current location')}
+          title={t('Use my current location')}
           disabled={busy || locating}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => void detectCurrent()}
         >
-          {busy || locating ? <Spinner /> : <Icon name="my-location" size={22} />}
+          {busy || locating ? <Spinner /> : <LocateIcon size={20} />}
         </button>
       ) : null}
       {popup}
@@ -373,6 +386,8 @@ export function PlaceField({ value, config, saved, recent, onSelect, placeholder
         <PinDialog
           title={config.title}
           mode={config.pinMode ?? 'pickup'}
+          initial={value}
+          check={config.check}
           onBack={() => setMapMode(false)}
           onConfirm={(p) => {
             setMapMode(false);

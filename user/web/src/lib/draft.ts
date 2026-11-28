@@ -10,6 +10,9 @@ export interface BookingDraft {
   tripType: TripType;
   /** Pickup instant. Required to continue: every booking is an advance booking. */
   scheduledAt: Date | null;
+  /** True only when the rider chose that pickup time. A time the form filled in itself (30 minutes from now) is worked
+   *  out again each time a form opens, so it never stays behind the clock. */
+  scheduleByRider: boolean;
   /** Round trips only: when the trip ends (billing counts Indian calendar dates from pickup to here). */
   tripEndAt: Date | null;
   /** Round trips: how many calendar days the trip lasts. The return time is never asked; the package decides it. */
@@ -44,6 +47,11 @@ export interface BookingDraft {
   rentalHours: number | null;
   /** A Multicity tour: a Round Trip through several cities (the stops), priced from the Multicity rates. */
   multicity: boolean;
+  /**
+   * Local / Rental on the phone map sheet: 'now' = ride now (the pickup is kept at the earliest time the server accepts),
+   * 'later' = a scheduled date and time. '' everywhere else (the other forms always ask for a date and time).
+   */
+  pickupWhen: '' | 'now' | 'later';
 }
 
 /** Local Rental packages the booking server offers (each car shows which it can book). */
@@ -55,6 +63,7 @@ export const EMPTY_DRAFT: BookingDraft = {
   stops: [],
   tripType: 'One Way',
   scheduledAt: null,
+  scheduleByRider: false,
   tripEndAt: null,
   tripDays: 1,
   daysAuto: false,
@@ -77,6 +86,7 @@ export const EMPTY_DRAFT: BookingDraft = {
   flight: '',
   rentalHours: null,
   multicity: false,
+  pickupWhen: '',
 };
 
 const STORAGE_KEY = 'nesam.booking.v1';
@@ -113,11 +123,12 @@ export function loadDraft(): BookingDraft {
         : 'One Way',
       // A schedule that has already passed is dropped rather than kept as a blocker.
       scheduledAt: scheduled,
+      scheduleByRider: !!scheduled && d.scheduleByRider === true,
       // The end only makes sense after a still-valid pickup.
-      tripEndAt: scheduled && endAt && !Number.isNaN(endAt.getTime()) && endAt.getTime() >= scheduled.getTime() ? endAt : null,
-      daysAuto: d.daysAuto === true,
       tripDays: typeof d.tripDays === 'number' && Number.isInteger(d.tripDays) && d.tripDays >= 1 && d.tripDays <= 60 ? d.tripDays : 1,
+      daysAuto: d.daysAuto === true,
       timePackage: typeof d.timePackage === 'string' && /^(same:(five|eight|full|h([1-9]|1\d|2[0-3]))|next|morning)$/.test(d.timePackage) ? d.timePackage : '',
+      tripEndAt: scheduled && endAt && !Number.isNaN(endAt.getTime()) && endAt.getTime() >= scheduled.getTime() ? endAt : null,
       categoryId: typeof d.categoryId === 'string' ? d.categoryId : '',
       payment: d.payment === 'UPI' ? 'UPI' : 'Cash',
       fuelType: d.fuelType === 'cng' ? 'cng' : '',
@@ -136,6 +147,7 @@ export function loadDraft(): BookingDraft {
       flight: typeof d.flight === 'string' ? d.flight.slice(0, 12) : '',
       rentalHours: typeof d.rentalHours === 'number' && RENTAL_PACKAGE_HOURS.includes(d.rentalHours) ? d.rentalHours : null,
       multicity: d.multicity === true && d.tripType === 'Round Trip',
+      pickupWhen: d.pickupWhen === 'now' || d.pickupWhen === 'later' ? d.pickupWhen : '',
     };
   } catch {
     return EMPTY_DRAFT;

@@ -1,4 +1,4 @@
-/* Choose Payment Option — three radio cards (pay later / pay part now / pay in full now). Blue accent, as in the design. */
+/* Choose Payment Option — three radio cards (pay later / pay part now / pay in full now). Uses the site's own brand colour. */
 .pc {
   --pc-blue: #1d63e6;
   --pc-blue-dark: #1450c4;

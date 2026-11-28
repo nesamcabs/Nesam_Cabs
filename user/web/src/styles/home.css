@@ -514,7 +514,7 @@
   scroll-snap-type: x proximity;
   scroll-padding-inline: var(--gutter);
   scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) var(--sunken);
+  scrollbar-color: var(--brand) var(--sunken);
 }
 .vehicle {
   --wash: var(--brand-soft);
@@ -1933,6 +1933,16 @@
   font-size: 1.35rem;
   font-weight: 800;
 }
+.timepick__note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  color: var(--brand-ink, var(--brand));
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
 
 /* ── Location picker ────────────────────────────────────────── */
 .picker {
@@ -2106,7 +2116,7 @@
 }
 
 
-/* ── Separated route layout (One Way Car Rentals style, NESAM Cabs theme) ── */
+/* ── Separated route layout (One Way Car Rentals style, People Taxi theme) ── */
 .jd-route-separated {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

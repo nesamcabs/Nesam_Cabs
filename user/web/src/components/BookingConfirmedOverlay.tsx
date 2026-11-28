@@ -1,22 +1,25 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
+import { playSuccessChime } from '@/lib/confirmChime';
+import { useT } from '@/i18n';
 import './bookingConfirmed.css';
 
-// The full-screen "Booking confirmed" moment shown right after a booking is made. The whole screen turns the site's
-// accent colour, the brand logo drops in on a white badge, a white disc pops with a tick that draws itself and bursts
-// into sparkles, confetti rains, the headline rises word by word, a cab drives in along the road and the booking ID and
-// the next steps settle into place. Shared by NESAM, One Way Car Rentals and NESAM Cabs (each passes its own logo;
-// the colour comes from the site's own accent), so it imports nothing from any site.
+// The full-screen "Booking confirmed" moment, shown right after a booking is made. A calm midnight backdrop with soft
+// drifting light. A glowing ring draws itself while a small cab drives once around it; when the loop closes, the cab
+// fades into the centre, a white disc with a green tick appears, a soft glow pulses out, tiny golden lights drift up
+// and a gentle three-note chime plays. The headline comes into focus and a frosted ticket (booking ID, from → to,
+// date and cab) slides up. With reduced motion everything is simply in place (the chime still plays once).
 
-const FALLING = 44;
-const BURST = 26;
-const BURST_COLOURS = ['#ffffff', '#ffd23f', '#ff7aa2', '#7cf0c2', '#8ec5ff'];
+/** When the loop closes (ms): the tick appears and the chime plays. Matches the CSS timing. */
+const LOOP_MS = 1600;
+const LIGHTS = 14;
 
 export function BookingConfirmedOverlay({
   logo,
   code,
-  title = 'Booking confirmed!',
+  title = 'Booking confirmed',
   message,
+  trip,
   primaryLabel,
   onPrimary,
   secondaryLabel,
@@ -26,12 +29,16 @@ export function BookingConfirmedOverlay({
   code?: string;
   title?: string;
   message: string;
+  /** Shown on the frosted ticket. */
+  trip?: { from: string; to: string; when?: string; car?: string };
   primaryLabel: string;
   onPrimary: () => void;
   secondaryLabel: string;
   onClose: () => void;
 }) {
   const primary = useRef<HTMLButtonElement>(null);
+  const uid = useId().replace(/:/g, '');
+  const t = useT();
 
   useEffect(() => {
     primary.current?.focus({ preventScroll: true });
@@ -47,102 +54,125 @@ export function BookingConfirmedOverlay({
     };
   }, [onClose]);
 
-  const words = title.split(' ');
+  // The chime, as the loop closes (right away when motion is reduced).
+  useEffect(() => {
+    const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const timer = window.setTimeout(playSuccessChime, still ? 150 : LOOP_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return createPortal(
-    <div className="bcx" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="bcx__rings" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-        <span />
-      </div>
-
-      <div className="bcx__confetti" aria-hidden="true">
-        {Array.from({ length: FALLING }, (_, i) => (
-          <i
-            key={i}
-            className={`bcx__bit bcx__bit--${i % 5} ${i % 3 === 0 ? 'is-round' : ''}`}
-            style={
-              {
-                '--x': `${(i * 37) % 100}%`,
-                '--d': `${((i * 53) % 110) / 100 + 0.9}s`,
-                '--t': `${2.4 + ((i * 29) % 18) / 10}s`,
-                '--r': `${((i * 71) % 720) - 360}deg`,
-                '--s': `${7 + ((i * 13) % 8)}px`,
-              } as CSSProperties
-            }
-          />
-        ))}
+    <div className="bcx" role="dialog" aria-modal="true" aria-labelledby={`${uid}-title`}>
+      {/* Midnight backdrop: soft drifting lights, a fine dot grid fading out from the centre, and faint gold and blue
+          light trails gliding past at the top and bottom, like taxis on a road at night */}
+      <div className="bcx__bg" aria-hidden="true">
+        <i className="bcx__glow bcx__glow--a" />
+        <i className="bcx__glow bcx__glow--b" />
+        <i className="bcx__glow bcx__glow--c" />
+        <i className="bcx__trail bcx__trail--1" />
+        <i className="bcx__trail bcx__trail--2" />
+        <i className="bcx__trail bcx__trail--3" />
+        <i className="bcx__trail bcx__trail--4" />
       </div>
 
       <div className="bcx__stage">
         {logo ? (
           <div className="bcx__logo">
-            <img src={logo.src} alt={logo.alt} height={52} />
+            <img src={logo.src} alt={logo.alt} height={46} />
           </div>
         ) : null}
 
-        <div className="bcx__check" aria-hidden="true">
-          <span className="bcx__halo" />
-          <span className="bcx__halo bcx__halo--2" />
-          <div className="bcx__burst">
-            {Array.from({ length: BURST }, (_, i) => (
-              <i
-                key={i}
-                className={i % 3 === 0 ? 'is-star' : i % 3 === 1 ? 'is-dot' : 'is-bar'}
-                style={
-                  {
-                    '--a': `${(360 / BURST) * i}deg`,
-                    '--dist': `${96 + ((i * 17) % 5) * 16}px`,
-                    '--c': BURST_COLOURS[i % BURST_COLOURS.length],
-                    '--z': `${6 + ((i * 7) % 6)}px`,
-                  } as CSSProperties
-                }
-              />
-            ))}
-          </div>
-          <svg viewBox="0 0 120 120" focusable="false">
-            <circle className="bcx__disc" cx="60" cy="60" r="52" />
-            <path className="bcx__tick" d="M36 62l16 16 32-36" pathLength="100" />
+        {/* The loop: ring + orbiting cab, then the tick */}
+        <div className="bcx__loop" aria-hidden="true">
+          <svg className="bcx__ring" viewBox="0 0 160 160" focusable="false">
+            <defs>
+              <linearGradient id={`${uid}-ring`} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#c8181f" />
+                <stop offset="0.55" stopColor="#a78bfa" />
+                <stop offset="1" stopColor="#fcd34d" />
+              </linearGradient>
+            </defs>
+            <circle className="bcx__track" cx="80" cy="80" r="66" />
+            <circle className="bcx__arc" cx="80" cy="80" r="66" stroke={`url(#${uid}-ring)`} pathLength="100" />
           </svg>
+          <span className="bcx__orbit">
+            {/* Seen from above (nose to the right), so it looks right at every point of the loop */}
+            <span className="bcx__cab">
+              <svg viewBox="0 0 52 26" focusable="false">
+                <rect className="bcx__cab-body" x="2" y="3" width="48" height="20" rx="7" />
+                <path className="bcx__cab-glass" d="M33 6.5l5.5 2.2v8.6L33 19.5z" />
+                <path className="bcx__cab-glass" d="M13 6.5l-4.5 2.2v8.6l4.5 2.2z" />
+                <rect className="bcx__cab-sign" x="20.5" y="10" width="8" height="6" rx="1.6" />
+                <rect className="bcx__cab-lamp" x="47" y="5.5" width="2.6" height="3.6" rx="1" />
+                <rect className="bcx__cab-lamp" x="47" y="16.9" width="2.6" height="3.6" rx="1" />
+              </svg>
+            </span>
+          </span>
+          <span className="bcx__pulse" />
+          <span className="bcx__disc">
+            <svg viewBox="0 0 24 24" focusable="false">
+              <path d="m6.2 12.6 3.8 3.8 7.8-8.6" pathLength="100" />
+            </svg>
+          </span>
+          {Array.from({ length: LIGHTS }, (_, i) => (
+            <i
+              key={i}
+              className="bcx__light"
+              style={
+                {
+                  '--x': `${((i * 47) % 100) - 50}px`,
+                  '--rise': `${70 + ((i * 29) % 60)}px`,
+                  '--delay': `${1.6 + ((i * 13) % 10) / 14}s`,
+                  '--size': `${3 + (i % 3)}px`,
+                } as CSSProperties
+              }
+            />
+          ))}
         </div>
 
-        <h2 className="bcx__title">
-          {words.map((w, i) => (
-            <span key={i} className="bcx__word" style={{ '--i': i } as CSSProperties}>
-              {w}
-            </span>
-          ))}
+        <h2 id={`${uid}-title`} className="bcx__title">
+          {t(title)}
         </h2>
+        <p className="bcx__msg">{t(message)}</p>
 
-        {code ? (
-          <p className="bcx__code">
-            <span>Booking ID</span>
-            <strong>{code}</strong>
-          </p>
-        ) : null}
-        <p className="bcx__msg">{message}</p>
-
-        <div className="bcx__road" aria-hidden="true">
-          <span className="bcx__line" />
-          <svg className="bcx__car" viewBox="0 0 120 52" focusable="false">
-            <path className="bcx__car-body" d="M6 36c0-4 2-6 6-7l14-3 14-14c2-2 4-3 7-3h26c4 0 7 1 9 4l11 13 12 3c4 1 6 3 6 7v4c0 2-2 4-4 4h-8a11 11 0 0 0-22 0H46a11 11 0 0 0-22 0H10c-2 0-4-2-4-4Z" />
-            <path className="bcx__car-glass" d="M40 26l9-10c1-1 2-2 4-2h22c2 0 3 1 4 2l8 10Z" />
-            <circle className="bcx__wheel" cx="35" cy="42" r="8.5" />
-            <circle className="bcx__wheel" cx="95" cy="42" r="8.5" />
-            <circle className="bcx__hub" cx="35" cy="42" r="3" />
-            <circle className="bcx__hub" cx="95" cy="42" r="3" />
-          </svg>
+        {/* Frosted ticket */}
+        <div className="bcx__card">
+          {code ? (
+            <div className="bcx__id">
+              <small>{t('Booking ID')}</small>
+              <strong className="num">{code}</strong>
+            </div>
+          ) : null}
+          {trip ? (
+            <>
+              <div className="bcx__trip">
+                <span>
+                  <small>{t('From')}</small>
+                  <b>{trip.from}</b>
+                </span>
+                <i className="bcx__trip-line" aria-hidden="true" />
+                <span className="bcx__trip-to">
+                  <small>{t('To')}</small>
+                  <b>{trip.to}</b>
+                </span>
+              </div>
+              {trip.when || trip.car ? (
+                <p className="bcx__meta">
+                  {trip.when ? <span>{trip.when}</span> : null}
+                  {trip.car ? <span>{trip.car}</span> : null}
+                </p>
+              ) : null}
+            </>
+          ) : null}
         </div>
       </div>
 
       <div className="bcx__actions">
         <button ref={primary} type="button" className="bcx__btn bcx__btn--primary" onClick={onPrimary}>
-          {primaryLabel}
+          {t(primaryLabel)}
         </button>
         <button type="button" className="bcx__btn bcx__btn--ghost" onClick={onClose}>
-          {secondaryLabel}
+          {t(secondaryLabel)}
         </button>
       </div>
     </div>,

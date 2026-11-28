@@ -1,8 +1,8 @@
 // The booking form on the NESAM Cabs home page: service, route, schedule and "Search Cabs".
 // Places are real coordinates (search, device location, saved/recent places, map pin); the
 // schedule follows the booking server's rules; fares are only ever priced by the server.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import type { GeoPlace } from '@core/types';
 import { useCustomerData } from '@/state/customer';
 import { reverseGeocode } from '@core/services/geoService';
@@ -14,20 +14,23 @@ import { Icon } from '@/components/Icon';
 import type { PickerConfig } from '@/components/LocationPicker';
 import { PlaceField } from '@/components/PlaceField';
 import { TimePicker, formatTime12 } from '@/components/TimePicker';
+import { DatePicker, opensDatePicker } from '@/components/DatePicker';
 import { useBooking } from '@/state/Booking';
 import { UNAVAILABLE_TEXT, useServiceAvailability, type ServiceKey } from '@/lib/serviceAvailability';
 import { useAuth } from '@/state/Auth';
 import { setPendingReturn } from '@/lib/pendingReturn';
 import { saveDraft, RENTAL_PACKAGE_HOURS } from '@/lib/draft';
-import { useDeviceLocation, useLivePickupDefault, useOnline } from '@/lib/hooks';
+import { useDeviceLocation, useLivePickupDefault, useOnline, useToday } from '@/lib/hooks';
 import { ClockIcon, SwapIcon } from '@/components/CabParts';
-import { combineDateTime, defaultPickup, latestPickup, toDateInput, toTimeInput, addDaysISO } from '@/lib/schedule';
+import { combineDateTime, defaultPickup, latestPickup, quickDaySwitch, timeForDay, toDateInput } from '@/lib/schedule';
 import { isOvernightPickup } from '@core/utils/timePackages';
 import { ServiceNote } from '@/components/ServiceNote';
-import { LOCAL_RENTALS_LABEL, SERVICES, SERVICE_TITLE, isLocalRentals, type ServiceId } from '@/lib/services';
+import { SERVICE_TITLE, isLocalRentals, type ServiceId } from '@/lib/services';
 import { AIRPORTS, QUICK_CITIES, isAirportPlace } from './content';
 import { MulticityForm } from './MulticityForm';
-import { ServiceIcon } from '@/components/ServiceIcon';
+import { FindCabLabel } from './FindCabLabel';
+import { SERVICE_BAR, isBarActive, useActiveService } from '@/components/serviceBar';
+import { dateLocale, msg, translate, useLanguage, useT } from '@/i18n';
 
 type Field = 'pickup' | 'drop' | 'stops' | 'hours' | 'date' | 'time' | 'retDate' | 'retTime' | 'form';
 type Errors = Partial<Record<Field, string>>;
@@ -43,6 +46,13 @@ const disposalFor = (pickup: GeoPlace): GeoPlace => ({
   type: 'other',
 });
 
+/** True when `drop` is the disposal placeholder built for this exact pickup (not one left over from an earlier pickup). */
+const isDisposalFor = (drop: GeoPlace | null, pickup: GeoPlace): boolean => {
+  if (!drop || drop.id !== 'place-local-disposal') return false;
+  const want = disposalFor(pickup);
+  return drop.lat === want.lat && drop.lng === want.lng && drop.address === want.address;
+};
+
 /** Airport direction follows the draft: whichever end is an airport. */
 const directionOf = (pickup: GeoPlace | null, drop: GeoPlace | null): AirportDirection => (isAirportPlace(pickup) && !isAirportPlace(drop) ? 'from' : 'to');
 
@@ -53,30 +63,41 @@ const dayHint = (iso: string): string => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const diff = Math.round((d.getTime() - today.getTime()) / 86400000);
-  return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : d.toLocaleDateString('en-IN', { weekday: 'long' });
+  return diff === 0 ? translate('Today') : diff === 1 ? translate('Tomorrow') : d.toLocaleDateString(dateLocale(), { weekday: 'long' });
 };
+
+/** No recent-place suggestions in the booking form (see `recent` below). */
+const NO_RECENT: GeoPlace[] = [];
 
 /** Round trips are booked for up to this many days (the server's roundTrip.maxDays). */
 const RT_MAX_DAYS = 30;
+/** The calendar date `n` days after a YYYY-MM-DD date (plain calendar arithmetic). */
+const addDaysISO = (iso: string, n: number): string => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return toDateInput(new Date(y!, m! - 1, d! + n));
+};
+
 export function BookingForm({
   service,
-  onService,
   outstationTrip,
   onOutstationTrip,
 }: {
   service: ServiceId;
-  onService: (s: ServiceId) => void;
   outstationTrip: 'One Way' | 'Round Trip';
   onOutstationTrip: (t: 'One Way' | 'Round Trip') => void;
 }) {
   const navigate = useNavigate();
+  const t = useT();
+  useLanguage(); // dayHint() and the schedule texts read the language directly: re-render when it changes
   const { draft, update } = useBooking();
   const { state: auth, openLoginModal } = useAuth();
-  const { trips, savedPlaces } = useCustomerData();
+  const { savedPlaces } = useCustomerData();
   const { position } = useDeviceLocation(true, true);
   const { online } = useOnline();
+  // The selected service for the five-service selector (the same reading the phone bottom bar uses).
+  const activeService = useActiveService();
   const avail = useServiceAvailability();
-  const { pickup, drop, scheduledAt, tripEndAt, tripType } = draft;
+  const { pickup, drop, scheduledAt, scheduleByRider, tripEndAt, tripType } = draft;
   const isRound = service === 'outstation' && tripType === 'Round Trip';
   // Services the admin has switched off (Admin → Services) show as "Currently unavailable" and cannot be searched.
   const keyOf = (id: ServiceId, trip: 'One Way' | 'Round Trip' = tripType === 'Round Trip' ? 'Round Trip' : 'One Way'): ServiceKey | null =>
@@ -92,6 +113,7 @@ export function BookingForm({
 
   const [addingStop, setAddingStop] = useState(false);
   const [timeFor, setTimeFor] = useState<'pickup' | null>(null);
+  const [dateOpen, setDateOpen] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [direction, setDirection] = useState<AirportDirection>(() => directionOf(pickup, drop));
   const refs = useRef<Partial<Record<Field, HTMLElement | null>>>({});
@@ -113,17 +135,27 @@ export function BookingForm({
     });
   }, [position, pickup, update, service]);
 
-  // Rentals drive within the pickup city: the destination is the city-disposal placeholder.
+  // Rentals drive within the pickup city: the destination is the city-disposal placeholder, rebuilt whenever the pickup changes.
   useEffect(() => {
-    if (service === 'rental' && pickup && (!drop || drop.id !== 'place-local-disposal')) update({ drop: disposalFor(pickup) });
-  }, [service, pickup?.lat, pickup?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (service === 'rental' && pickup && isValidLatLng(pickup) && !isDisposalFor(drop, pickup)) update({ drop: disposalFor(pickup) });
+  }, [service, pickup?.lat, pickup?.lng, pickup?.name, drop?.id, drop?.lat, drop?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Schedule (local date + time inputs mirrored into the draft) ─────────
-  // By default: today, 30 minutes from now. A time already chosen earlier is kept while it can still be booked.
-  const keptSchedule = scheduledAt && !scheduleProblem(scheduledAt) ? scheduledAt : null;
-  const scheduleTouched = useRef(keptSchedule !== null);
-  const [date, setDate] = useState(() => (keptSchedule ? toDateInput(keptSchedule) : defaultPickup().date));
-  const [time, setTime] = useState(() => (keptSchedule ? toTimeInput(keptSchedule) : defaultPickup().time));
+  // Every time the form opens the pickup starts at today, 30 minutes from now (rounded up to 5 minutes); a time chosen on
+  // an earlier visit is not brought back. While the rider changes nothing it keeps following the clock.
+  const scheduleTouched = useRef(false);
+  // Re-renders at midnight, so the "Today" / "Tomorrow" tag on the date follows the calendar.
+  useToday();
+  const [date, setDate] = useState(() => defaultPickup().date);
+  const [time, setTime] = useState(() => defaultPickup().time);
+  // The quick day button above the date, and what it does: move the date only (the time is kept while it can be booked).
+  const quickDay = date ? quickDaySwitch(date) : null;
+  const switchDay = (to: string) => {
+    scheduleTouched.current = true;
+    setDate(to);
+    setTime((t) => timeForDay(to, t));
+    setErrors((x) => ({ ...x, date: '', time: '' }));
+  };
   // Until the rider picks a date or time, the default keeps following the clock (always 30 minutes from now).
   useLivePickupDefault(scheduleTouched, (next) => {
     setDate(next.date);
@@ -131,8 +163,9 @@ export function BookingForm({
   });
   useEffect(() => {
     const d = combineDateTime(date, time);
-    if ((d?.getTime() ?? null) !== (scheduledAt?.getTime() ?? null)) update({ scheduledAt: d });
-  }, [date, time]); // eslint-disable-line react-hooks/exhaustive-deps
+    const byRider = scheduleTouched.current;
+    if ((d?.getTime() ?? null) !== (scheduledAt?.getTime() ?? null) || byRider !== scheduleByRider) update({ scheduledAt: d, scheduleByRider: byRider });
+  }, [date, time, timeFor]); // eslint-disable-line react-hooks/exhaustive-deps
   // Round trip: the customer chooses how many days the trip lasts. It ends on the last day, at the pickup time.
   const [days, setDays] = useState<number>(() => {
     if (!tripEndAt || !scheduledAt) return 1;
@@ -159,31 +192,22 @@ export function BookingForm({
     if (Object.keys(patch).length) update(patch);
   }, [date, time, days, isRound]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const recent = useMemo(() => {
-    const seen = new Set<string>();
-    const out: GeoPlace[] = [];
-    for (const t of trips) {
-      for (const p of [t.drop, t.pickup]) {
-        if (!isValidLatLng(p) || seen.has(p.name) || p.id === 'place-local-disposal') continue;
-        seen.add(p.name);
-        out.push({ ...p, id: `recent-${t.id}-${p.id}`, type: 'recent' });
-      }
-    }
-    return out.slice(0, 6);
-  }, [trips]);
+  // Recent places (from past trips) are not suggested in the booking form: the place list shows saved places,
+  // popular cities and what the rider types. The constant keeps one stable empty list across renders.
+  const recent = NO_RECENT;
 
   const airportField: 'pickup' | 'drop' = direction === 'to' ? 'drop' : 'pickup';
   const pickerConfig = (f: 'pickup' | 'drop'): PickerConfig => {
     const airportOnly = service === 'airport' && f === airportField;
     return {
-      title: f === 'pickup' ? (service === 'rental' ? 'Choose your pickup location' : 'Pickup location') : 'Drop location',
+      title: t(f === 'pickup' ? (service === 'rental' ? 'Choose your pickup location' : 'Pickup location') : 'Drop location'),
       allowCurrent: !airportOnly,
       popular: airportOnly ? AIRPORTS : QUICK_CITIES,
-      popularLabel: airportOnly ? 'Airports' : service === 'rental' && f === 'pickup' ? 'Your city' : 'Popular locations',
+      popularLabel: t(airportOnly ? 'Airports' : service === 'rental' && f === 'pickup' ? 'Your city' : 'Popular locations'),
       near: f === 'drop' ? (pickup ?? position) : position,
       pinMode: airportOnly ? undefined : f,
-      ...(airportOnly ? { resultFilter: isAirportPlace, subtitle: 'Search for an airport.', placeholder: 'Search airport', emptyText: 'No airports found. Try the airport or city name.' } : {}),
-      check: airportOnly ? (p) => (isAirportPlace(p) ? '' : 'Choose an airport for this transfer.') : service === 'airport' ? (p) => (isAirportPlace(p) ? 'The other end of an airport transfer should be your city address, not an airport.' : '') : undefined,
+      ...(airportOnly ? { resultFilter: isAirportPlace, subtitle: t('Search for an airport.'), placeholder: t('Search airport'), emptyText: t('No airports found. Try the airport or city name.') } : {}),
+      check: airportOnly ? (p) => (isAirportPlace(p) ? '' : t('Choose an airport for this transfer.')) : service === 'airport' ? (p) => (isAirportPlace(p) ? t('The other end of an airport transfer should be your city address, not an airport.') : '') : undefined,
     };
   };
 
@@ -203,25 +227,31 @@ export function BookingForm({
   // ── Validation ──────────────────────────────────────────────────────────
   const validate = (): Errors => {
     const e: Errors = {};
-    if (!online) e.form = 'You’re offline. Reconnect to see fares.';
+    if (!online) e.form = msg('You’re offline. Reconnect to see fares.');
     else if (currentOff) e.form = `${currentKey} is currently unavailable. Please choose another service.`;
-    if (!pickup) e.pickup = service === 'airport' && airportField === 'pickup' ? 'Choose the airport.' : 'Choose your pickup location.';
-    if (service !== 'rental' && !drop) e.drop = service === 'airport' && airportField === 'drop' ? 'Choose the airport.' : 'Choose your drop location.';
-    if (service === 'rental' && !draft.rentalHours) e.hours = 'Select the rental hours.';
-    if (service === 'pickup' && pickup && drop && haversineKm(pickup, drop) > 40) e.drop = 'Pickup & Drop is for trips inside one city. For a longer trip choose Outstation.';
+    if (!pickup) e.pickup = service === 'airport' && airportField === 'pickup' ? msg('Choose the airport.') : msg('Choose your pickup location.');
+    else if (!isValidLatLng(pickup)) e.pickup = msg('We couldn’t read this pickup’s position. Please choose it again.');
+    if (service !== 'rental' && !drop) e.drop = service === 'airport' && airportField === 'drop' ? msg('Choose the airport.') : msg('Choose your drop location.');
+    else if (service !== 'rental' && drop && !isValidLatLng(drop)) e.drop = msg('We couldn’t read this drop’s position. Please choose it again.');
+    if (isRound && draft.stops.some((st) => !isValidLatLng(st))) e.stops = msg('A stop’s position couldn’t be read. Please choose it again.');
+    // Distance rules only run on real coordinates.
+    const pickupOk = !!pickup && isValidLatLng(pickup);
+    const dropOk = !!drop && isValidLatLng(drop);
+    if (service === 'rental' && !draft.rentalHours) e.hours = msg('Select the rental hours.');
+    if (service === 'pickup' && pickupOk && dropOk && haversineKm(pickup, drop) > 40) e.drop = msg('Pickup & Drop is for trips inside one city. For a longer trip choose Outstation.');
     if (service === 'airport') {
       const ap = airportField === 'pickup' ? pickup : drop;
-      if (ap && !isAirportPlace(ap)) e[airportField] = 'Choose an airport for this transfer.';
+      if (ap && !isAirportPlace(ap)) e[airportField] = msg('Choose an airport for this transfer.');
     }
-    if (pickup && drop && service !== 'rental' && !(service === 'outstation' && tripType === 'Round Trip') && haversineKm(pickup, drop) < 0.2) e.drop = 'Pickup and drop are too close together.';
+    if (pickupOk && dropOk && service !== 'rental' && !(service === 'outstation' && tripType === 'Round Trip') && haversineKm(pickup, drop) < 0.2) e.drop = msg('Pickup and drop are too close together.');
     if (tripType === 'Round Trip' && service === 'outstation') {
-      const points = [pickup, ...draft.stops, drop].filter((p): p is GeoPlace => p !== null);
-      if (points.some((p, index) => index > 0 && haversineKm(points[index - 1]!, p) < 0.2)) e.stops = 'Consecutive itinerary locations cannot be the same.';
+      const points = [pickup, ...draft.stops, drop].filter((p): p is GeoPlace => p !== null && isValidLatLng(p));
+      if (points.some((p, index) => index > 0 && haversineKm(points[index - 1]!, p) < 0.2)) e.stops = msg('Consecutive itinerary locations cannot be the same.');
     }
     if (isRound && (!days || days < 1 || days > RT_MAX_DAYS)) e.retDate = `Choose 1 to ${RT_MAX_DAYS} days.`;
     const at = combineDateTime(date, time);
-    if (!date) e.date = 'Choose a pickup date.';
-    else if (!time) e.time = 'Choose a pickup time.';
+    if (!date) e.date = msg('Choose a pickup date.');
+    else if (!time) e.time = msg('Choose a pickup time.');
     else {
       const p = scheduleProblem(at);
       if (p) e.time = p;
@@ -230,7 +260,7 @@ export function BookingForm({
   };
 
   const search = () => {
-    if (service === 'rental' && pickup && (!drop || drop.id !== 'place-local-disposal')) update({ drop: disposalFor(pickup) });
+    if (service === 'rental' && pickup && isValidLatLng(pickup) && !isDisposalFor(drop, pickup)) update({ drop: disposalFor(pickup) });
     const e = validate();
     setErrors(e);
     const first = (['pickup', 'stops', 'drop', 'hours', 'date', 'time', 'retDate', 'retTime'] as Field[]).find((f) => e[f]);
@@ -254,19 +284,19 @@ export function BookingForm({
       saveDraft({ ...draft, multicity: false });
       setPendingReturn('/book/ride');
       openLoginModal({
-        title: 'Sign in to compare fares',
-        subtitle: 'Verify your mobile number to continue with your saved trip.',
+        title: msg('Sign in to compare fares'),
+        subtitle: msg('Verify your mobile number to continue with your saved trip.'),
       });
       return;
     }
     navigate('/book/ride');
   };
 
-  const title = service === 'outstation' ? `${outstationTrip} Outstation` : SERVICE_TITLE[service];
+  const title = service === 'outstation' ? t(outstationTrip === 'Round Trip' ? 'Round Trip Outstation' : 'One Way Outstation') : t(SERVICE_TITLE[service]);
   const fieldErr = (f: Field) =>
     errors[f] ? (
       <p className="bf-error" id={`bf-${f}-err`} role="alert">
-        {errors[f]}
+        {t(errors[f]!)}
       </p>
     ) : null;
 
@@ -299,7 +329,7 @@ export function BookingForm({
     );
   };
 
-  const stopConfig = (title: string): PickerConfig => ({ title, allowCurrent: true, popular: QUICK_CITIES, popularLabel: 'Popular locations', near: pickup ?? position, pinMode: 'drop' });
+  const stopConfig = (title: string): PickerConfig => ({ title, allowCurrent: true, popular: QUICK_CITIES, popularLabel: t('Popular locations'), near: pickup ?? position, pinMode: 'drop' });
   const putStop = (index: number | 'new', place: GeoPlace) => {
     update((d) => ({ stops: index === 'new' ? [...d.stops, place] : d.stops.map((stop, n) => (n === index ? place : stop)) }));
     setErrors((e) => ({ ...e, stops: '', form: '' }));
@@ -311,10 +341,10 @@ export function BookingForm({
     return (
       <div className="bf-field bf-stop-field" key={index === 'new' ? 'new-stop' : `${stop?.id}-${index}`} data-pf-anchor>
         <div className="bf-field__main">
-          <label className="bf-label" id={`${id}-label`} htmlFor={`${id}-input`}>Stop {n}</label>
-          <PlaceField inputId={`${id}-input`} inputClassName="bf-trigger" value={stop} config={{ ...stopConfig(`Stop ${n}`), placeholder: 'Add an itinerary stop' }} saved={savedPlaces} recent={recent} onSelect={(place) => putStop(index, place)} />
+          <label className="bf-label" id={`${id}-label`} htmlFor={`${id}-input`}>{t('Stop {n}', { n })}</label>
+          <PlaceField inputId={`${id}-input`} inputClassName="bf-trigger" value={stop} config={{ ...stopConfig(t('Stop {n}', { n })), placeholder: t('Add an itinerary stop') }} saved={savedPlaces} recent={recent} onSelect={(place) => putStop(index, place)} />
         </div>
-        <button type="button" className="bf-stop-remove" aria-label={`Delete stop ${n}`} title={`Delete stop ${n}`} onClick={() => (index === 'new' ? setAddingStop(false) : update((d) => ({ stops: d.stops.filter((_, i) => i !== index) })))}><Icon name="trash" size={17} /></button>
+        <button type="button" className="bf-stop-remove" aria-label={t('Delete stop {n}', { n })} title={t('Delete stop {n}', { n })} onClick={() => (index === 'new' ? setAddingStop(false) : update((d) => ({ stops: d.stops.filter((_, i) => i !== index) })))}><Icon name="trash" size={17} /></button>
       </div>
     );
   };
@@ -324,40 +354,44 @@ export function BookingForm({
     <section className="bf" id="book-console" aria-labelledby="bf-title">
       <div className="bf-head">
         <h2 id="bf-title">{title}</h2>
-        <p>{service === 'multicity' ? 'Plan multi-stop itineraries with transparent upfront package quotes.' : 'Verified drivers. Upfront fares. Pay at drop.'}</p>
+        <p>{service === 'multicity' ? t('Plan multi-stop itineraries with transparent upfront package quotes.') : t('Verified drivers. Upfront fares. Pay at drop.')}</p>
       </div>
 
-      <div className="bf-services" role="group" aria-label="Services">
-        {SERVICES.filter((s) => s.id !== 'local' && s.id !== 'pickup').map((s) => {
-          // The rental slot is the "Local Rentals" button: it holds both the hourly rental and the pickup & drop.
-          const grouped = s.id === 'rental';
-          const active = grouped ? isLocalRentals(service) : service === s.id;
-          const off = serviceOff(s.id);
-          return (
-            <button key={s.id} type="button" className={`bf-service ${active ? 'is-active' : ''} ${off ? 'is-off' : ''}`} aria-pressed={active} aria-disabled={off || undefined} disabled={off} title={off ? UNAVAILABLE_TEXT : undefined} aria-controls="bf-form" onClick={() => (grouped && isLocalRentals(service) ? undefined : onService(s.id))}>
+      {/* Tablets and desktops (900px and wider; phones use the bottom bar instead, so only one selector shows): the same
+          five services as the phone bottom bar, in its order, with its illustrated icons, routes and selected state. */}
+      <nav className="bf-services bf-services--five" aria-label={t('Services')}>
+        {SERVICE_BAR.map((s) => {
+          const active = isBarActive(s.id, activeService);
+          const key = keyOf(s.id);
+          const off = s.id === 'outstation' ? serviceOff('outstation') : !!key && avail.off(key);
+          const face = (
+            <>
               <span className="bf-service__icon">
-                <ServiceIcon id={s.id} size={30} />
+                <img src={s.image} alt="" width={s.size} height={s.size} draggable={false} />
               </span>
-              <span>{grouped ? LOCAL_RENTALS_LABEL : s.label}</span>
-              {off ? <small className="bf-service__off">{UNAVAILABLE_TEXT}</small> : null}
-            </button>
+              <span>{t(s.label)}</span>
+              {off ? <small className="bf-service__off">{t(UNAVAILABLE_TEXT)}</small> : null}
+            </>
+          );
+          return off ? (
+            <span key={s.id} className="bf-service is-off" aria-disabled="true" title={`${t(s.full)}: ${t(UNAVAILABLE_TEXT)}`}>
+              {face}
+            </span>
+          ) : (
+            <Link key={s.id} to={s.to} className={`bf-service ${active ? 'is-active' : ''}`} aria-label={t(s.full)} aria-current={active ? 'page' : undefined} title={t(s.full)}>
+              {face}
+            </Link>
           );
         })}
-      </div>
+      </nav>
 
-      {isLocalRentals(service) ? (
-        <Tabs
-          className="bf-journey bf-journey--local"
-          active={service}
-          onChange={(v) => {
-            onService(v as ServiceId);
-            setErrors({});
-          }}
-          items={[
-            { id: 'rental', label: 'Hourly Rental', disabled: avail.off('Local Rental'), note: UNAVAILABLE_TEXT },
-            { id: 'pickup', label: 'Pickup & Drop', disabled: avail.off('Pickup & Drop'), note: UNAVAILABLE_TEXT },
-          ]}
-        />
+      {/* The running service note sits above the trip switch (One Way / Round Trip). Local and Rental are picked in the selector above. */}
+      {service === 'outstation' ? (
+        <ServiceNote kind={outstationTrip === 'Round Trip' ? 'roundtrip' : 'oneway'} />
+      ) : service === 'multicity' ? (
+        <ServiceNote kind="multicity" />
+      ) : isLocalRentals(service) ? (
+        <ServiceNote kind={service === 'rental' ? 'rental' : 'local'} />
       ) : null}
 
       {service === 'outstation' ? (
@@ -369,8 +403,8 @@ export function BookingForm({
             setErrors({});
           }}
           items={[
-            { id: 'One Way', label: 'One Way', disabled: avail.off('One Way'), note: UNAVAILABLE_TEXT },
-            { id: 'Round Trip', label: 'Round Trip', disabled: avail.off('Round Trip'), note: UNAVAILABLE_TEXT },
+            { id: 'One Way', label: msg('One Way'), disabled: avail.off('One Way'), note: UNAVAILABLE_TEXT },
+            { id: 'Round Trip', label: msg('Round Trip'), disabled: avail.off('Round Trip'), note: UNAVAILABLE_TEXT },
           ]}
         />
       ) : service === 'airport' ? (
@@ -379,18 +413,10 @@ export function BookingForm({
           active={direction}
           onChange={(v) => changeDirection(v as AirportDirection)}
           items={[
-            { id: 'to', label: 'To airport' },
-            { id: 'from', label: 'From airport' },
+            { id: 'to', label: msg('To airport') },
+            { id: 'from', label: msg('From airport') },
           ]}
         />
-      ) : null}
-
-      {service === 'outstation' ? (
-        <ServiceNote kind={outstationTrip === 'Round Trip' ? 'roundtrip' : 'oneway'} />
-      ) : service === 'multicity' ? (
-        <ServiceNote kind="multicity" />
-      ) : isLocalRentals(service) ? (
-        <ServiceNote kind={service === 'rental' ? 'rental' : 'local'} />
       ) : null}
 
       {service === 'multicity' ? (
@@ -407,15 +433,15 @@ export function BookingForm({
         >
           <div className={`bf-route ${service === 'rental' ? 'bf-route--single' : ''} ${service === 'outstation' && outstationTrip === 'Round Trip' ? 'bf-route--round' : ''}`}>
             <div className="bf-route__cell">
-              {locationField('pickup', service === 'rental' ? 'Pickup location' : service === 'airport' && direction === 'from' ? 'Pickup airport' : 'Pickup location')}
+              {locationField('pickup', t(service === 'airport' && direction === 'from' ? 'Pickup airport' : 'Pickup location'))}
               {fieldErr('pickup')}
             </div>
             {(service === 'outstation' && outstationTrip !== 'Round Trip') || service === 'local' || service === 'pickup' ? (
               <button
                 type="button"
                 className="bf-swap"
-                aria-label="Swap pickup and drop"
-                title="Swap route"
+                aria-label={t('Swap pickup and drop')}
+                title={t('Swap route')}
                 disabled={!pickup && !drop}
                 onClick={() => {
                   update((d) => ({ pickup: d.drop, drop: d.pickup, stops: d.tripType === 'Round Trip' ? [...d.stops].reverse() : d.stops }));
@@ -427,12 +453,12 @@ export function BookingForm({
             ) : null}
             {service === 'outstation' && outstationTrip === 'Round Trip' ? <>{draft.stops.map(stopField)}{addingStop ? stopRow(null, 'new') : null}
                 <div className="bf-route__tools">
-                  {draft.stops.length < 8 && !addingStop ? <button type="button" className="bf-round-stop-add" onClick={() => setAddingStop(true)}><Icon name="plus" size={16} /> Add stop</button> : null}
+                  {draft.stops.length < 8 && !addingStop ? <button type="button" className="bf-round-stop-add" onClick={() => setAddingStop(true)}><Icon name="plus" size={16} /> {t('Add stop')}</button> : null}
                   <button
                     type="button"
                     className="bf-swap"
-                    aria-label="Swap pickup and drop"
-                    title="Swap route"
+                    aria-label={t('Swap pickup and drop')}
+                    title={t('Swap route')}
                     disabled={!pickup && !drop}
                     onClick={() => {
                       update((d) => ({ pickup: d.drop, drop: d.pickup, stops: d.tripType === 'Round Trip' ? [...d.stops].reverse() : d.stops }));
@@ -445,9 +471,9 @@ export function BookingForm({
                 {fieldErr('stops')}</> : null}
             {service !== 'rental' ? (
               <div className="bf-route__cell">
-                {locationField('drop', service === 'airport' && direction === 'to' ? 'Drop airport' : 'Drop location')}
+                {locationField('drop', t(service === 'airport' && direction === 'to' ? 'Drop airport' : 'Drop location'))}
                 {fieldErr('drop')}
-                {service === 'local' ? <p className="bf-hint">Local Taxi is for a pickup and drop inside the same city.</p> : null}
+                {service === 'local' ? <p className="bf-hint">{t('Local Taxi is for a pickup and drop inside the same city.')}</p> : null}
               </div>
             ) : null}
           </div>
@@ -455,10 +481,10 @@ export function BookingForm({
             <>
           <div className="bf-row bf-row--single">
             <div className="bf-cell">
-              <label className="bf-label bf-label--out" htmlFor="bf-rental-hours">Rental hours</label>
+              <label className="bf-label bf-label--out" htmlFor="bf-rental-hours">{t('Rental hours')}</label>
               <select id="bf-rental-hours" className="input bf-input" value={draft.rentalHours ?? ''} onChange={(e) => update({ rentalHours: e.target.value ? Number(e.target.value) : null })}>
-                <option value="">Select hours</option>
-                {RENTAL_PACKAGE_HOURS.map((h) => <option key={h} value={h}>{h} hours</option>)}
+                <option value="">{t('Select hours')}</option>
+                {RENTAL_PACKAGE_HOURS.map((h) => <option key={h} value={h}>{t('{n} hours', { n: h })}</option>)}
               </select>
               {fieldErr('hours')}
             </div>
@@ -469,7 +495,7 @@ export function BookingForm({
           <div className={isRound ? 'bf-row bf-row--round-schedule' : 'bf-row'}>
             <div className="bf-cell bf-cell--schedule">
               <label className="bf-label bf-label--out" htmlFor="bf-date">
-                Pickup date
+                {t('Pickup date')}
               </label>
               <div className="bf-datewrap">
                 <input
@@ -479,32 +505,27 @@ export function BookingForm({
                   id="bf-date"
                   className="input bf-input"
                   type="date"
+                  autoComplete="off"
                   value={date}
                   min={toDateInput(new Date())}
                   max={toDateInput(latestPickup())}
                   aria-invalid={!!errors.date || undefined}
                   aria-describedby={errors.date ? 'bf-date-err' : undefined}
-                  onClick={(e) => {
-                    // With the native arrow gone, tapping anywhere on the field opens the calendar.
-                    try {
-                      e.currentTarget.showPicker?.();
-                    } catch {
-                      /* the browser opens it itself */
-                    }
-                  }}
-                  onChange={(e) => {
-                    scheduleTouched.current = true;
-                    setDate(e.target.value);
-                    setErrors((x) => ({ ...x, date: '', time: '' }));
-                  }}
+                  {...opensDatePicker(() => setDateOpen(true))}
                 />
-                {date ? <span className="bf-chip">{dayHint(date)}</span> : null}
+                {/* Quick day button: "Tomorrow" (or "Today" when the date is tomorrow). It changes only the date; the
+                    calendar opens only from the date box itself. */}
+                {quickDay ? (
+                  <button type="button" className="bf-chip bf-chip--switch" aria-label={t('Change the pickup date to {day}', { day: t(quickDay.label) })} onClick={() => switchDay(quickDay.to)}>
+                    {t(quickDay.label)}
+                  </button>
+                ) : null}
               </div>
               {fieldErr('date')}
             </div>
             <div className="bf-cell bf-cell--schedule">
               <span className="bf-label bf-label--out" id="bf-time-label">
-                Pickup time
+                {t('Pickup time')}
               </span>
               <button
                 ref={(el) => {
@@ -524,37 +545,31 @@ export function BookingForm({
             </div>
             {isRound ? (
               <div className="bf-cell bf-round-days">
-                <span className="bf-label bf-label--out" id="bf-days-label">{overnight ? 'Trip days' : 'Days'}{overnight ? <small className="bf-days__tag">Overnight</small> : null}</span>
-                {/* Plus and minus buttons choose how many days the trip lasts (1 to RT_MAX_DAYS). */}
-                <div className="bf-days__stepper" role="group" aria-labelledby="bf-days-label">
-                  <button
-                    type="button"
-                    aria-label="One day less"
-                    disabled={days <= minDays}
-                    onClick={() => {
-                      setAutoOvernight(false);
-                      setDays((d) => Math.max(minDays, d - 1));
-                      setErrors((x) => ({ ...x, retDate: '' }));
-                    }}
-                  >
-                    −
-                  </button>
-                  <output id="bf-days" aria-live="polite" aria-invalid={!!errors.retDate || undefined}>
-                    {days} {days === 1 ? 'day' : 'days'}
-                  </output>
-                  <button
-                    type="button"
-                    aria-label="One day more"
-                    disabled={days >= RT_MAX_DAYS}
-                    onClick={() => {
-                      setAutoOvernight(false);
-                      setDays((d) => Math.min(RT_MAX_DAYS, d + 1));
-                      setErrors((x) => ({ ...x, retDate: '' }));
-                    }}
-                  >
-                    +
-                  </button>
+                <label className="bf-label bf-label--out" htmlFor="bf-days">
+                  {overnight ? t('Trip days') : t('Days')}{overnight ? <small className="bf-days__tag">{t('Overnight')}</small> : null}
+                </label>
+                <div className="bf-duration-stepper" role="group" aria-label={t('Trip duration')}>
+                  <button type="button" aria-label={t('Decrease trip days')} disabled={days <= minDays} onClick={() => { setAutoOvernight(false); setDays((n) => Math.max(minDays, n - 1)); setErrors((x) => ({ ...x, retDate: '' })); }}>−</button>
+                <select
+                  id="bf-days"
+                  className="bf-days__input"
+                  value={days}
+                  aria-invalid={!!errors.retDate || undefined}
+                  onChange={(e) => {
+                    setAutoOvernight(false);
+                    setDays(Math.max(minDays, Number(e.target.value)));
+                    setErrors((x) => ({ ...x, retDate: '' }));
+                  }}
+                >
+                  {Array.from({ length: RT_MAX_DAYS - minDays + 1 }, (_, i) => i + minDays).map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? t('1 day') : t('{n} days', { n })}
+                    </option>
+                  ))}
+                </select>
+                  <button type="button" aria-label={t('Increase trip days')} disabled={days >= RT_MAX_DAYS} onClick={() => { setAutoOvernight(false); setDays((n) => Math.min(RT_MAX_DAYS, n + 1)); setErrors((x) => ({ ...x, retDate: '' })); }}>+</button>
                 </div>
+                <span className="bf-days__end">{date ? (days === 1 ? t('Same day') : t('Last day {day}', { day: dayHint(addDaysISO(date, days - 1)) })) : t('Pick a date')}</span>
                 {fieldErr('retDate')}
               </div>
             ) : null}
@@ -563,27 +578,43 @@ export function BookingForm({
 
           {errors.form ? (
             <p className="bf-error bf-error--form" role="alert">
-              {errors.form}
+              {t(errors.form)}
             </p>
           ) : null}
-          <Button type="submit" size="lg" block className="bf-submit">
-            {service === 'local' ? 'See fares' : 'Let’s Go !'}
+          <Button type="submit" size="lg" block className={`bf-submit ${service === 'local' ? '' : 'bf-submit--findcab'}`}>
+            {service === 'local' ? t('See fares') : <FindCabLabel />}
           </Button>
         </form>
       )}
 
+      {dateOpen ? (
+        <DatePicker
+          title={t('Pickup date')}
+          value={date}
+          min={toDateInput(new Date())}
+          max={toDateInput(latestPickup())}
+          onClose={() => setDateOpen(false)}
+          onSelect={(iso) => {
+            scheduleTouched.current = true;
+            setDate(iso);
+            setErrors((x) => ({ ...x, date: '', time: '' }));
+            setDateOpen(false);
+          }}
+        />
+      ) : null}
       {timeFor ? (
         <TimePicker
-          title="Pickup time"
+          title={t('Pickup time')}
           date={date}
           value={time}
           validate="pickup"
           notBefore={null}
           onClose={() => setTimeFor(null)}
-          onConfirm={(t) => {
+          onConfirm={(t, day) => {
             scheduleTouched.current = true;
+            if (day && day !== date) setDate(day);
             setTime(t);
-            setErrors((x) => ({ ...x, time: '' }));
+            setErrors((x) => ({ ...x, date: '', time: '' }));
             setTimeFor(null);
           }}
         />

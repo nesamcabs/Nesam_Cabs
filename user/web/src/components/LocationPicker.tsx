@@ -19,17 +19,20 @@ export interface PickerConfig {
 
 export function LocationPicker({
   config,
+  value = null,
   saved,
   recent,
   onSelect,
   onClose,
 }: {
   config: PickerConfig;
+  /** The field's current place: marked in the list, and "Choose on map" opens on it. */
+  value?: GeoPlace | null;
   saved: LocationItem[];
   recent: GeoPlace[];
   onSelect: (p: GeoPlace) => void;
   onClose: () => void;
 }) {
-  return <PlaceSearchPage config={config} saved={saved} recent={recent} onSelect={onSelect} onClose={onClose} />;
+  return <PlaceSearchPage config={config} value={value} saved={saved} recent={recent} onSelect={onSelect} onClose={onClose} />;
 }
 export default LocationPicker;

@@ -1,5 +1,5 @@
 /* Booking flow: choose your cab, review & book, confirmation; shared map, fare and flow bar.
-   NESAM Cabs — corporate red, white surfaces, slate text, Inter type. */
+   NESAM Cabs — cobalt blue, taxi-yellow warmth, soft sky paper, friendly rounded curves, Nunito type. */
 
 .flow-page {
   min-height: 60vh;
@@ -1361,28 +1361,3 @@
 .fare .addl__group { padding: 8px; }
 .fare .addl__chips { margin: 0; gap: 6px; }
 .fare .addl__chip { min-height: 34px; padding: 4px 8px; }
-
-
-/* ── Time-based round trip: package picker (Choose step) ───────────────── */
-.pkgs { margin: 0 0 18px; padding: 16px; border: 1px solid var(--line, #e3e6ec); border-radius: 14px; background: var(--surface, #fff); }
-.pkgs__title { margin: 0 0 12px; font-size: 1.05rem; font-weight: 700; }
-.pkgs__auto { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; padding: 9px 12px; border-radius: 10px; background: #fff7e6; color: #7a4b00; font-size: .85rem; }
-.pkgs__list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.pkg { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; width: 100%; padding: 12px; text-align: left; cursor: pointer; border: 1.5px solid var(--line, #e3e6ec); border-radius: 12px; background: inherit; color: inherit; font: inherit; }
-.pkg:hover { border-color: #c8102e; }
-.pkg:focus-visible { outline: 2px solid #c8102e; outline-offset: 2px; }
-.pkg.is-selected { border-color: #c8102e; background: rgba(200, 16, 46, .05); box-shadow: 0 0 0 1px #c8102e inset; }
-.pkg__tick { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-top: 2px; border: 1.5px solid #9aa3b2; border-radius: 50%; }
-.pkg.is-selected .pkg__tick { border-color: #c8102e; background: #c8102e; color: #fff; }
-.pkg__body { display: grid; gap: 2px; min-width: 0; }
-.pkg__body strong { font-size: .98rem; }
-.pkg__body small { color: var(--muted, #5b6472); font-size: .78rem; line-height: 1.35; }
-.pkg__note { color: #7a4b00 !important; }
-.pkg__price { display: grid; justify-items: end; gap: 1px; white-space: nowrap; }
-.pkg__price b { font-size: 1.05rem; }
-.pkg__price s { color: #8a93a3; font-size: .78rem; }
-.pkg__price small { color: var(--muted, #5b6472); font-size: .72rem; }
-@media (max-width: 520px) { .pkgs { padding: 12px; } .pkgs__list { grid-template-columns: 1fr; } }
-@media (prefers-color-scheme: dark) { .pkgs__auto { background: #3a2a0a; color: #ffd78a; } .pkg__note { color: #ffd78a !important; } }
-
-/* Round-trip "Choose vehicle & package" styles live in pages/book/roundVehicle.css. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scheduleProblem } from '@core/utils/bookingRules';
-import { OVERNIGHT_AFTER_MIN, addDaysISO, combineDateTime, earliestPickup, earliestSlot, latestPickup, pickupMinutes, pickupTimeOptions, toDateInput, toTimeInput } from './schedule';
+import { combineDateTime, earliestPickup, earliestSlot, latestPickup, pickerSlots, pickupTimeOptions, quickDaySwitch, leadMinutesFrom, maxAdvanceDaysFrom, ridenowBookingTime, ridenowPickup, ridenowStale, timeForDay, toDateInput, toTimeInput } from './schedule';
 
 describe('pickup scheduling', () => {
   it('round-trips the date and time inputs', () => {
@@ -50,20 +50,108 @@ describe('pickup time options', () => {
   });
 });
 
-describe('overnight round-trip helpers', () => {
-  it('reads an hh:mm time as minutes after midnight, or -1', () => {
-    expect(pickupMinutes('18:45')).toBe(1125);
-    expect(pickupMinutes('00:05')).toBe(5);
-    expect(pickupMinutes('')).toBe(-1);
-    expect(pickupMinutes('6:45 PM')).toBe(-1);
+describe('pickerSlots: the times the picker offers', () => {
+  // 28 Nov 2026, 1:49 PM local time.
+  const now = new Date(2026, 10, 28, 13, 49).getTime();
+
+  it('offers only PM times today once the morning has gone', () => {
+    const slots = pickerSlots('2026-11-28', now);
+    expect(slots[0]).toBe('14:20');
+    expect(slots[1]).toBe('14:25');
+    expect(slots.at(-1)).toBe('23:55');
+    expect(slots.every((s) => s >= '12:00')).toBe(true);
   });
-  it('treats a pickup after 6:45 PM (not at it) as overnight', () => {
-    expect(OVERNIGHT_AFTER_MIN).toBe(1125);
-    expect(OVERNIGHT_AFTER_MIN < pickupMinutes('18:45')).toBe(false);
-    expect(OVERNIGHT_AFTER_MIN < pickupMinutes('18:46')).toBe(true);
+
+  it('offers the whole day, AM and PM, tomorrow', () => {
+    const slots = pickerSlots('2026-11-29', now);
+    expect(slots).toHaveLength(288);
+    expect(slots[0]).toBe('00:00');
   });
-  it('adds calendar days across a month end', () => {
-    expect(addDaysISO('2026-11-30', 1)).toBe('2026-12-01');
-    expect(addDaysISO('2026-11-16', 0)).toBe('2026-11-16');
+
+  it('has nothing late at night or on a day that has passed', () => {
+    expect(pickerSlots('2026-11-28', new Date(2026, 10, 28, 23, 40).getTime())).toEqual([]);
+    expect(pickerSlots('2026-11-27', now)).toEqual([]);
+  });
+});
+
+describe('quick day button above the pickup date', () => {
+  const noon = new Date(2026, 10, 26, 14, 0).getTime();
+  const night = new Date(2026, 10, 26, 23, 50).getTime();
+
+  it('offers Tomorrow, and Today back while today can still be booked', () => {
+    expect(quickDaySwitch('2026-11-26', noon)).toEqual({ label: 'Tomorrow', to: '2026-11-27' });
+    expect(quickDaySwitch('2026-11-27', noon)).toEqual({ label: 'Today', to: '2026-11-26' });
+    expect(quickDaySwitch('2026-11-30', noon)).toEqual({ label: 'Tomorrow', to: '2026-11-27' });
+    // 11:50 PM: nothing can be booked today any more, so a date of tomorrow gets no button.
+    expect(quickDaySwitch('2026-11-27', night)).toBeNull();
+  });
+
+  it('keeps the time when it fits the new day, else uses the earliest slot that day', () => {
+    expect(timeForDay('2026-11-27', '09:00', noon)).toBe('09:00');
+    expect(timeForDay('2026-11-26', '18:00', noon)).toBe('18:00');
+    // 9:00 AM today has gone at 2 PM: the earliest slot today (2:30 PM).
+    expect(timeForDay('2026-11-26', '09:00', noon)).toBe('14:30');
+  });
+});
+
+describe('ride now (Local / Rental)', () => {
+  const now = new Date(2026, 10, 27, 18, 2, 0).getTime();
+
+  it('books the earliest slot, a minute clear of the 30-minute minimum, on a 5-minute step', () => {
+    const at = ridenowPickup(now);
+    const leadMin = (at.getTime() - now) / 60000;
+    expect(leadMin).toBeGreaterThanOrEqual(31);
+    expect(leadMin).toBeLessThan(36);
+    expect(at.getMinutes() % 5).toBe(0);
+    expect(scheduleProblem(at, now)).toBe('');
+  });
+
+  it('is fresh when just set, and stale once it drifts under the margin or is missing', () => {
+    const at = ridenowPickup(now);
+    expect(ridenowStale(at, now)).toBe(false);
+    expect(ridenowStale(null, now)).toBe(true);
+    // Five minutes later the same pickup is under 31 minutes away: it must move to the next slot.
+    expect(ridenowStale(at, now + 5 * 60000)).toBe(true);
+    expect(ridenowStale(ridenowPickup(now + 5 * 60000), now + 5 * 60000)).toBe(false);
+  });
+});
+
+describe('ride now follows the server minimum notice', () => {
+  const now = new Date(2026, 10, 27, 19, 21, 30).getTime();
+
+  it('reads the advance-booking limit the way the server does', () => {
+    expect(maxAdvanceDaysFrom({ bookingMaxAdvanceDays: 365 })).toBe(365);
+    expect(maxAdvanceDaysFrom({ bookingMaxAdvanceDays: 90 })).toBe(90);
+    expect(maxAdvanceDaysFrom({ bookingMaxAdvanceDays: 0 })).toBe(30);
+    expect(maxAdvanceDaysFrom({ bookingMaxAdvanceDays: 400 })).toBe(30);
+    expect(maxAdvanceDaysFrom(null)).toBe(30);
+  });
+
+  it('reads settings/operations the way the server does', () => {
+    expect(leadMinutesFrom({ bookingMinLeadMinutes: 0 })).toBe(0);
+    expect(leadMinutesFrom({ bookingMinLeadMinutes: 15 })).toBe(15);
+    expect(leadMinutesFrom({ bookingMinLeadMinutes: -5 })).toBe(30);
+    expect(leadMinutesFrom({ bookingMinLeadMinutes: '0' })).toBe(30);
+    expect(leadMinutesFrom(null)).toBe(30);
+  });
+
+  it('with no minimum notice, prices a steady slot a few minutes ahead and books the current time', () => {
+    const priced = ridenowPickup(now, 0);
+    const ahead = priced.getTime() - now;
+    expect(ahead).toBeGreaterThanOrEqual(60000);
+    expect(ahead).toBeLessThanOrEqual(6 * 60000);
+    expect(priced.getMinutes() % 5).toBe(0);
+    expect(ridenowStale(priced, now, 0)).toBe(false);
+    // Booked at 7:21:30 PM → pickup 7:23 PM: the next minute after a one-minute margin, so it is still in the future at the server.
+    const booked = ridenowBookingTime(priced, now, 0);
+    expect(booked.getHours()).toBe(19);
+    expect(booked.getMinutes()).toBe(23);
+    expect(booked.getSeconds()).toBe(0);
+  });
+
+  it('with a minimum notice, books the priced earliest pickup', () => {
+    const priced = ridenowPickup(now, 30);
+    expect(ridenowBookingTime(priced, now, 30)).toBe(priced);
+    expect((priced.getTime() - now) / 60000).toBeGreaterThanOrEqual(31);
   });
 });

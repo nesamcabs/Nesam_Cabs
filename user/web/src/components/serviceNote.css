@@ -1,21 +1,149 @@
 /* The service note under the tabs, and its Details dialog: a neat card with a round icon, a title, a short line (wraps, never cut off) and a Details pill. */
-.svc-note { display: flex; align-items: center; gap: 10px; margin: 8px 0 10px; padding: 9px 10px 9px 11px; border: 1px solid var(--brand-line, var(--line, #e3e7ee)); border-radius: 14px; background: color-mix(in srgb, var(--brand, #c8181f) 4%, var(--surface, #fff)); }
-.svc-note__icon { flex: none; box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 50%; background: color-mix(in srgb, var(--brand, #c8181f) 12%, #fff); color: var(--brand-ink, var(--brand, #c8181f)); }
+.svc-note { position: relative; display: flex; align-items: center; gap: 10px; margin: 8px 0 10px; padding: 9px 10px 9px 14px; overflow: hidden; border: 1px solid var(--brand-line, var(--line, #e3e7ee)); border-radius: 14px; background: color-mix(in srgb, var(--brand, #c8181f) 4%, var(--surface, #fff)); box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--brand, #c8181f) 55%, transparent), 0 1px 0 #fff inset; }
+.svc-note::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: linear-gradient(180deg, var(--brand, #c8181f), color-mix(in srgb, var(--brand, #c8181f) 55%, #fff)); }
+.svc-note__icon { flex: none; box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 50%; background: color-mix(in srgb, var(--brand, #c8181f) 12%, #fff); color: var(--brand-ink, var(--brand, #c8181f)); box-shadow: 0 4px 10px -3px color-mix(in srgb, var(--brand, #c8181f) 65%, transparent); }
 .svc-note__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .svc-note__text strong { color: var(--ink, #14171c); font-size: 0.84rem; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
 .svc-note__text span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted, #5b6472); font-size: 0.74rem; font-weight: 500; line-height: 1.35; }
-.svc-note__more { flex: none; align-self: center; min-height: 30px; padding: 0 13px; border: 1px solid var(--brand-line, #dcdfe4); border-radius: 999px; background: var(--surface, #fff); color: var(--brand-ink, var(--brand, #c8181f)); font: inherit; font-size: 0.74rem; font-weight: 800; cursor: pointer; transition: background 140ms ease, border-color 140ms ease; }
-.svc-note__more:hover { background: var(--brand-soft, #f6f6f7); border-color: var(--brand, #c8181f); }
+.svc-note__more { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 2px; min-height: 30px; padding: 0 9px 0 13px; border: 1px solid var(--brand-line, #dcdfe4); border-radius: 999px; background: var(--surface, #fff); color: var(--brand-ink, var(--brand, #c8181f)); font: inherit; font-size: 0.74rem; font-weight: 800; cursor: pointer; box-shadow: 0 3px 8px -4px color-mix(in srgb, var(--brand, #c8181f) 60%, transparent); transition: background 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms ease; }
+.svc-note__more svg { transition: transform 140ms ease; }
+.svc-note__more:hover { background: var(--brand-soft, #f6f6f7); border-color: var(--brand, #c8181f); color: #fff; }
+.svc-note__more:hover svg { transform: translateX(2px); }
+.svc-note__more:active { transform: scale(0.97); }
 .svc-note__more:focus-visible { outline: 2px solid var(--brand, #c8181f); outline-offset: 2px; }
 @media (max-width: 359.98px) { .svc-note { gap: 8px; padding-inline: 8px; } .svc-note__icon { display: none; } }
 
+/* Ticker look: a deep-blue strip, like a station departure board. A white info badge sits still on the left while the points
+   run right to left behind a soft fade, each after a glowing dot. Tap anywhere on it for the full details; it pauses while
+   touched or hovered, and stands still (wrapping instead) for people who prefer less motion. */
+.svc-note.svc-note--ticker {
+  width: 100%;
+  min-height: 38px;
+  gap: 0;
+  padding: 4px 0;
+  border: 1.5px solid var(--brand, #c8181f);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 6px 14px -10px rgb(20 23 28 / 0.6);
+  color: var(--brand, #c8181f);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.svc-note.svc-note--ticker::before { display: none; }
+.svc-note.svc-note--ticker:focus-visible { outline: 2px solid var(--brand, #c8181f); outline-offset: 2px; }
+.svc-tick__badge {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff;
+  color: #c8181f;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.18), 0 3px 8px -2px rgb(0 0 0 / 0.3);
+}
+.svc-tick__view {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+  mask: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+}
+.svc-tick__track {
+  display: flex;
+  width: max-content;
+  animation: svc-tick-run 16s linear infinite;
+}
+.svc-note--ticker:hover .svc-tick__track,
+.svc-note--ticker:active .svc-tick__track,
+.svc-note--ticker:focus-visible .svc-tick__track { animation-play-state: paused; }
+.svc-tick__run { display: flex; flex: none; }
+.svc-tick__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px 0 10px;
+  color: #111111;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.svc-tick__item.is-lead { font-weight: 800; letter-spacing: 0.01em; }
+.svc-tick__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand, #c8181f);
+  box-shadow: 0 0 0 3px rgb(20 23 28 / 0.15);
+}
+@keyframes svc-tick-run {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .svc-tick__track { width: auto; animation: none; }
+  .svc-tick__run { flex-wrap: wrap; row-gap: 6px; padding-block: 4px; }
+  .svc-tick__run + .svc-tick__run { display: none; }
+  .svc-note.svc-note--ticker { border-radius: 18px; }
+}
+
 .svc-dialog { max-width: 440px; }
-.svc-dialog__intro { margin: 0 0 14px; color: var(--muted, #5b6472); font-size: 0.875rem; line-height: 1.5; }
-.svc-dialog__list { list-style: none; display: grid; gap: 14px; margin: 0; padding: 0; }
-.svc-dialog__list li { display: flex; gap: 12px; align-items: flex-start; }
+.svc-dialog__intro { margin: 0 0 14px; padding: 10px 12px; border-left: 4px solid var(--brand, #c8181f); border-radius: 10px; background: linear-gradient(135deg, color-mix(in srgb, var(--brand, #c8181f) 9%, #fff), color-mix(in srgb, var(--brand, #c8181f) 2%, #fff)); color: var(--muted, #5b6472); font-size: 0.875rem; font-weight: 600; line-height: 1.5; }
+.svc-dialog__list { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.svc-dialog__list li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line, #e3e7ee); border-radius: 12px; background: var(--surface, #fff); }
 .svc-dialog__list strong { display: block; color: var(--ink, #14171c); font-size: 0.875rem; font-weight: 800; }
 .svc-dialog__list p { margin: 2px 0 0; color: var(--muted, #5b6472); font-size: 0.8125rem; line-height: 1.5; }
 .svc-dialog__mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: #e7f5ec; color: #1a7a3f; }
 .svc-dialog__mark.is-no { background: var(--danger-soft, #fef1f0); color: var(--danger-ink, #b42318); }
-.svc-dialog__ok { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: var(--brand, #c8181f); color: #fff; font: inherit; font-size: 1rem; font-weight: 800; cursor: pointer; }
+.svc-dialog__ok { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: var(--brand, #c8181f); box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--brand, #c8181f) 70%, transparent); color: #fff; font: inherit; font-size: 1rem; font-weight: 800; cursor: pointer; }
 .svc-dialog__ok:hover { background: var(--brand-hover, #b3141a); }
+
+/* ── Details popup: corporate terms sheet ────────────────────────────────────────────────────────────────────────
+   Centred title; a quiet summary with a navy edge; a numbered list (01, 02 …) split by hairlines, each clause with a
+   small status tag; "Additional charges" closes the sheet as a navy band with a gold label. */
+html body .dialog.svc-dialog .dialog__head { position: relative; justify-content: center; padding-inline: 52px; }
+html body .dialog.svc-dialog .dialog__head > div { flex: 1; min-width: 0; text-align: center; }
+html body .dialog.svc-dialog .dialog__head > .icon-btn { position: absolute; top: 50%; right: 10px; translate: 0 -40%; }
+
+html body .svc-dialog .svc-dialog__intro {
+  margin: 0 0 12px; padding: 11px 16px 12px; border: 0; border-top: 3px solid #14171c; border-radius: 0 0 14px 14px; background: #fdf1f1; text-align: center;
+}
+.svc-dialog__intro small { display: block; margin-bottom: 3px; color: #8a6d1d; font-size: .6rem; font-weight: 900; letter-spacing: .18em; text-transform: uppercase; }
+.svc-dialog__intro p { margin: 0; color: #14171c; font-size: .86rem; font-weight: 700; line-height: 1.45; }
+
+html body .svc-dialog .svc-dialog__list {
+  display: block; list-style: none; margin: 0; padding: 0; overflow: hidden; border: 1px solid #dfe5ef; border-radius: 16px; background: #fff; counter-reset: svc-clause;
+}
+html body .svc-dialog .svc-dialog__list li {
+  position: relative; display: block; margin: 0; padding: 10px 14px 10px 48px; border: 0; border-radius: 0; background: none; counter-increment: svc-clause;
+}
+html body .svc-dialog .svc-dialog__list li + li { border-top: 1px solid #e8ecf4; }
+html body .svc-dialog .svc-dialog__list li::before {
+  content: counter(svc-clause, decimal-leading-zero); position: absolute; top: 11px; left: 14px;
+  color: #aab6cc; font-size: 1.02rem; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums;
+}
+.svc-dialog__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+html body .svc-dialog .svc-dialog__list strong { color: #14171c; font-size: .7rem; font-weight: 900; letter-spacing: .09em; text-transform: uppercase; }
+html body .svc-dialog .svc-dialog__list p { margin: 4px 0 0; color: #475569; font-size: .8rem; font-weight: 600; line-height: 1.45; }
+html body .svc-dialog .svc-dialog__mark {
+  display: inline-block; flex: none; width: auto; height: auto; margin: 0; padding: 2px 7px; border: 1px solid; border-radius: 6px;
+  font-size: .56rem; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap;
+}
+html body .svc-dialog .svc-dialog__mark.is-ok { border-color: #b7e4c7; background: #effaf3; color: #14713c; }
+html body .svc-dialog .svc-dialog__mark.is-no { border-color: #f6c6cd; background: #fdf1f3; color: #a81e35; }
+html body .svc-dialog .svc-dialog__mark.is-extra { border-color: #f1dba3; background: #fdf8e9; color: #86620a; }
+
+html body .svc-dialog .svc-dialog__list li.is-band { border-top: 3px solid #d4a72c; padding: 11px 14px 13px; background: #14171c; text-align: center; }
+html body .svc-dialog .svc-dialog__list li.is-band::before { content: none; }
+html body .svc-dialog .svc-dialog__list li.is-band .svc-dialog__row { justify-content: center; }
+html body .svc-dialog .svc-dialog__list li.is-band strong { color: #f4cf6a; font-size: .6rem; letter-spacing: .18em; }
+html body .svc-dialog .svc-dialog__list li.is-band p { color: #fff; font-size: .95rem; font-weight: 900; letter-spacing: .01em; }
+
+html body .svc-dialog .svc-dialog__ok,
+html body .svc-dialog .svc-dialog__ok:hover { min-height: 48px; border: 0; border-radius: 12px; background: #14171c; box-shadow: 0 12px 22px -14px rgb(20 23 28 / .85); color: #fff; letter-spacing: .03em; }
+html body .svc-dialog .svc-dialog__ok:hover { background: #14171c; }

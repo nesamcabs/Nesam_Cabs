@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { msg, translate } from '@/i18n';
 import './cabParts.css';
 
 // Colourful icons and the fuel picker used on the vehicle cards of all three customer sites. Plain React and inline SVG only,
@@ -87,17 +88,17 @@ export type FuelChoice = 'cng' | 'diesel';
 export function FuelPick({ name, value, onChange }: { name: string; value: FuelChoice; onChange: (v: FuelChoice) => void }) {
   const opts: { id: FuelChoice; label: string }[] = [
     { id: 'cng', label: 'CNG' },
-    { id: 'diesel', label: 'Diesel' },
+    { id: 'diesel', label: msg('Diesel') },
   ];
   return (
-    <div className="cabx-fuel" role="radiogroup" aria-label="Fuel type" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <span className="cabx-fuel__title">Select fuel type</span>
+    <div className="cabx-fuel" role="radiogroup" aria-label={translate('Fuel type')} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <span className="cabx-fuel__title">{translate('Select fuel type')}</span>
       <div className="cabx-fuel__opts">
         {opts.map((o) => (
           <label key={o.id} className={`cabx-fuel__opt cabx-fuel__opt--${o.id} ${value === o.id ? 'is-on' : ''}`}>
             <input type="radio" name={name} value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} />
             <CabIcon kind={o.id} size={22} />
-            <span>{o.label}</span>
+            <span>{translate(o.label)}</span>
           </label>
         ))}
       </div>
@@ -108,26 +109,38 @@ export function FuelPick({ name, value, onChange }: { name: string; value: FuelC
 /** "Fuel type" above the cab list: Diesel / Petrol or CNG, as two buttons. */
 export function FuelBar({ value, onChange }: { value: FuelChoice; onChange: (v: FuelChoice) => void }) {
   const opts: { id: FuelChoice; label: string }[] = [
-    { id: 'diesel', label: 'Diesel / Petrol' },
+    { id: 'diesel', label: msg('Diesel / Petrol') },
     { id: 'cng', label: 'CNG' },
   ];
   return (
-    <div className="cabx-fuelbar" role="radiogroup" aria-label="Fuel type">
+    <div className="cabx-fuelbar" role="radiogroup" aria-label={translate('Fuel type')}>
       {opts.map((o) => (
         <button key={o.id} type="button" role="radio" aria-checked={value === o.id} className={`cabx-fuelbar__btn cabx-fuelbar__btn--${o.id} ${value === o.id ? 'is-on' : ''}`} onClick={() => onChange(o.id)}>
           <CabIcon kind={o.id} size={20} />
-          <span>{o.label}</span>
+          <span>{translate(o.label)}</span>
         </button>
       ))}
     </div>
   );
 }
 
-/** Up and down arrows side by side: the swap pickup / drop button. */
+/** Up and down arrows side by side: the swap pickup / drop button. Same line weight as `LocateIcon`, in the button's colour. */
 export function SwapIcon({ size = 20 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" />
+    <svg className="swap-icon" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path className="swap-up" d="M8 19.5v-15M4.5 8 8 4.5 11.5 8" />
+      <path className="swap-down" d="M16 4.5v15M12.5 16l3.5 3.5 3.5-3.5" />
+    </svg>
+  );
+}
+
+/** "Use my current location": a GPS target (ring, centre dot, four ticks) in the button's colour. */
+export function LocateIcon({ size = 22 }: { size?: number }) {
+  return (
+    <svg className="locate-icon" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="7" />
+      <circle cx="12" cy="12" r="2.75" fill="currentColor" stroke="none" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
     </svg>
   );
 }
@@ -146,7 +159,7 @@ export function ClockIcon({ size = 24 }: { size?: number }) {
 export function PinIcon({ size = 20 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false">
-      <path d="M12 2.2c-4 0-7.2 3.1-7.2 7.1 0 5.2 7.2 12.5 7.2 12.5s7.2-7.3 7.2-12.5c0-4-3.2-7.1-7.2-7.1Z" fill="#c8181f" />
+      <path d="M12 2.2c-4 0-7.2 3.1-7.2 7.1 0 5.2 7.2 12.5 7.2 12.5s7.2-7.3 7.2-12.5c0-4-3.2-7.1-7.2-7.1Z" fill="#e8344c" />
       <circle cx="12" cy="9.3" r="2.8" fill="#fff" />
     </svg>
   );

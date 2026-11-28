@@ -7,6 +7,7 @@ import { reverseGeocode } from '@core/services/geoService';
 import { isValidLatLng } from '@core/utils/geo';
 import { useDeviceLocation } from '@/lib/hooks';
 import { LOCATION_HELP } from '@/lib/schedule';
+import { msg, useT } from '@/i18n';
 import { Icon } from '../Icon';
 import type { PickerConfig } from '../LocationPicker';
 import { PinDialog } from '../PinDialog';
@@ -57,6 +58,7 @@ export function PlaceSearchPage({ config, saved, recent, value, notice, onSelect
   const listId = `${uid}-list`;
   const inputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const t = useT();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(-1);
   const [reject, setReject] = useState('');
@@ -67,6 +69,14 @@ export function PlaceSearchPage({ config, saved, recent, value, notice, onSelect
   const { error: locError, permission, locating, locate } = useDeviceLocation(false);
   const model = usePlaceSuggestions({ config, query, saved, recent, enabled: true });
   const area = useVisibleArea();
+  // Bumped on every newer intent (a pick, typing, opening the map, leaving the page) so a slow current-location lookup can't overwrite it.
+  const intent = useRef(0);
+  useEffect(
+    () => () => {
+      intent.current += 1;
+    },
+    [],
+  );
 
   useBackEntry(() => {
     if (mapMode) {
@@ -108,6 +118,7 @@ export function PlaceSearchPage({ config, saved, recent, value, notice, onSelect
       if (bodyRef.current) bodyRef.current.scrollTop = 0;
       return;
     }
+    intent.current += 1;
     inputRef.current?.blur();
     onSelect(picked);
     onClose();
@@ -118,16 +129,24 @@ export function PlaceSearchPage({ config, saved, recent, value, notice, onSelect
     setMessage('');
     setLocTried(true);
     setBusy(true);
+    const mine = ++intent.current;
     try {
       const pos = await locate();
-      if (!pos) return;
+      if (!pos || mine !== intent.current) return;
       const found = await reverseGeocode(pos);
+      if (mine !== intent.current) return;
       choose({ ...found, type: 'current' });
     } catch {
-      setMessage('We couldn’t read your address. Please search for it instead.');
+      if (mine !== intent.current) return;
+      setMessage(msg('We couldn’t read your address. Please search for it instead.'));
     } finally {
       setBusy(false);
     }
+  };
+
+  const openMap = () => {
+    intent.current += 1;
+    setMapMode(true);
   };
 
   if (mapMode)
@@ -135,6 +154,8 @@ export function PlaceSearchPage({ config, saved, recent, value, notice, onSelect
       <PinDialog
         title={config.title}
         mode={config.pinMode ?? 'pickup'}
+        initial={value}
+        check={config.check}
         onBack={() => setMapMode(false)}
         onConfirm={(p) => {
           setMapMode(false);
@@ -145,8 +166,8 @@ export function PlaceSearchPage({ config, saved, recent, value, notice, onSelect
 
   const shortcuts: Shortcut[] = [];
   const finding = busy || locating;
-  if (config.allowCurrent) shortcuts.push({ id: 'current', title: finding ? 'Finding you…' : 'My location', subtitle: 'Use device GPS', busy: finding, onClick: () => void useCurrent() });
-  if (config.pinMode) shortcuts.push({ id: 'map', title: 'Choose on map', subtitle: 'Drop an exact pin', onClick: () => setMapMode(true) });
+  if (config.allowCurrent) shortcuts.push({ id: 'current', title: finding ? msg('Finding you…') : msg('My location'), subtitle: msg('Use device GPS'), busy: finding, onClick: () => void useCurrent() });
+  if (config.pinMode) shortcuts.push({ id: 'map', title: msg('Choose on map'), subtitle: msg('Drop an exact pin'), onClick: openMap });
 
   const locNote = locTried && !finding ? (locError ? LOCATION_HELP[locError.kind] : permission === 'denied' || permission === 'blocked' ? LOCATION_HELP.blocked : '') : '';
   const compact = area.height < 520;
@@ -193,10 +214,10 @@ export function PlaceSearchPage({ config, saved, recent, value, notice, onSelect
         <header className="ps-bar">
           <div className="ps-bar__title">
             <h2 id={titleId}>{config.title}</h2>
-            <p>{config.subtitle ?? 'Search a city, area or landmark'}</p>
+            <p>{config.subtitle ?? t('Search a city, area or landmark')}</p>
           </div>
           <div className="ps-bar__row">
-            <button type="button" className="ps-back" aria-label="Back to booking" onClick={onClose}>
+            <button type="button" className="ps-back" aria-label={t('Back to booking')} onClick={onClose}>
               <PlaceIcon kind="back" size={22} />
             </button>
             <div className="ps-search" data-no-reveal>
@@ -213,13 +234,14 @@ export function PlaceSearchPage({ config, saved, recent, value, notice, onSelect
                 aria-activedescendant={active >= 0 ? `${uid}-opt-${active}` : undefined}
                 aria-label={config.title}
                 value={query}
-                placeholder={config.placeholder ?? 'City, area or landmark'}
+                placeholder={config.placeholder ?? t('City, area or landmark')}
                 autoComplete="off"
                 autoCorrect="off"
-                autoCapitalize="words"
+                autoCapitalize="none"
                 spellCheck={false}
                 enterKeyHint="search"
                 onChange={(e) => {
+                  intent.current += 1;
                   setQuery(e.target.value);
                   setReject('');
                   setMessage('');
@@ -229,7 +251,7 @@ export function PlaceSearchPage({ config, saved, recent, value, notice, onSelect
                 <button
                   type="button"
                   className="ps-search__clear"
-                  aria-label="Clear"
+                  aria-label={t('Clear')}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
                     setQuery('');
@@ -246,7 +268,7 @@ export function PlaceSearchPage({ config, saved, recent, value, notice, onSelect
           ref={bodyRef}
           id={listId}
           role="listbox"
-          aria-label="Suggestions"
+          aria-label={t('Suggestions')}
           className="ps-body"
           // Tapping a suggestion keeps the keyboard where it is, so the list does not jump under the finger.
           onMouseDown={(e) => e.preventDefault()}
@@ -265,19 +287,19 @@ export function PlaceSearchPage({ config, saved, recent, value, notice, onSelect
               <>
                 {reject ? (
                   <p className="ps-note ps-note--error" role="alert">
-                    <Icon name="warning" size={16} /> {reject}
+                    <Icon name="warning" size={16} /> {t(reject)}
                   </p>
                 ) : null}
                 {message || locNote ? (
                   <p className="ps-note" role="status">
-                    <Icon name="info" size={16} /> {message || locNote}
+                    <Icon name="info" size={16} /> {t(message || locNote)}
                   </p>
                 ) : null}
               </>
             }
           />
           {query.trim() && config.pinMode && !model.searching ? (
-            <button type="button" className="ps-footmap" onClick={() => setMapMode(true)}>
+            <button type="button" className="ps-footmap" onClick={openMap}>
               <PlaceIcon kind="map" size={18} /> Can’t find it? Choose on map
             </button>
           ) : null}
