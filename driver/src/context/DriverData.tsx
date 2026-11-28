@@ -1,0 +1,266 @@
+// Live data for an approved driver, subscribed once per session (mirrors
+// driver/web/src/DriverWorkspace.tsx). Screens read from here; every listener
+// is torn down on sign-out because the provider is keyed by uid.
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  DriverAccount,
+  DriverEarningsSummary,
+  DriverNotification,
+  DriverPenalty,
+  DriverWallet,
+  LedgerEntry,
+  LocalShift,
+  MarketplaceOffer,
+  PayoutRequest,
+  TripDetails,
+} from '../types/driver';
+import {
+  setDriverPresence,
+  subscribeToDriverBookings,
+  subscribeToDriverLedger,
+  subscribeToDriverNotifications,
+  subscribeToDriverPenalties,
+  subscribeToDriverWallet,
+  subscribeToOpenMarketplace,
+  subscribeToCategoryNames,
+  type CategoryNames,
+  subscribeToPayoutRequests,
+  subscribeToTripRules,
+  subscribeToMyOpenTripRequests,
+  isScheduledOffer,
+  type DriverTripRequest,
+  type TripRules,
+} from '../services/driverService';
+import { EMPTY_WALLET, summarizeEarnings } from '../utils/ledger';
+import { describeError } from '../utils/retry';
+import { describeSignals, runDeviceChecks } from '../services/deviceSecurity';
+import { registerForPush } from '../services/notificationService';
+import { DEFAULT_POLICY, subscribeToCancellationPolicy, subscribeToDriverCancellations, type CancellationPolicy, type DriverCancellation } from '../services/partnerRequests';
+import { subscribeToMyShifts } from '../services/localDutyService';
+import { useRiderPings } from '../services/riderVisibility';
+
+interface DriverDataValue {
+  account: DriverAccount;
+  bookings: TripDetails[];
+  bookingsLoaded: boolean;
+  bookingsError: string;
+  activeTrip: TripDetails | null;
+  /** Every assigned / ongoing trip, earliest pickup first. */
+  upcomingTrips: TripDetails[];
+  /** The trip already in progress, else the earliest pickup; null when nothing is assigned. */
+  nextTrip: TripDetails | null;
+  completedTrips: TripDetails[];
+  cancelledTrips: TripDetails[];
+  /** On-demand local/rental offers right now — only while online, with no active trip (the "Duties" feed). */
+  offers: MarketplaceOffer[];
+  offersError: string;
+  /** Advance/scheduled offers (Outstation One-Way, Round Trip, Multicity, a dated Hourly Rental) — visible regardless of online status. A vendor driver only ever receives Outstation Round Trip here (firestore.rules). */
+  myBookingsOffers: MarketplaceOffer[];
+  /** This vendor driver's own round-trip requests still awaiting their vendor's decision (requestRoundTripDuty), by booking id. */
+  pendingTripRequestBookingIds: Set<string>;
+  payouts: PayoutRequest[];
+  notifications: DriverNotification[];
+  penalties: DriverPenalty[];
+  /** Plain-language warning when this phone shows signs of being unsafe for trips; empty otherwise. */
+  deviceWarning: string;
+  unreadCount: number;
+  /** Earnings the server has credited (wallet_ledger). */
+  earnings: DriverEarningsSummary;
+  /** The server wallet (wallets/driver_{uid}); the app never computes a balance. */
+  wallet: DriverWallet;
+  ledger: LedgerEntry[];
+  walletError: string;
+  /** Server limits for trip steps; null when they could not be read. */
+  rules: TripRules | null;
+  /** Owner-driver duty cancellation requests and the policy that prices them. */
+  cancellations: DriverCancellation[];
+  cancelPolicy: CancellationPolicy;
+  /** Local duties the fleet partner planned for this driver (fleet drivers only), newest first. */
+  shifts: LocalShift[];
+  shiftsLoaded: boolean;
+  refreshShifts: () => void;
+}
+
+const Ctx = createContext<DriverDataValue | null>(null);
+const NO_SHIFTS: LocalShift[] = [];
+
+export function useDriverData(): DriverDataValue {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('DriverDataProvider is missing');
+  return v;
+}
+
+export function DriverDataProvider({ account, children }: { account: DriverAccount; children: React.ReactNode }) {
+  const driverId = account.driver.id;
+  const presence = account.driver.presenceStatus;
+  // An online driver is shown on riders' maps, whichever page is open.
+  useRiderPings(presence !== 'Offline');
+  const [bookings, setBookings] = useState<TripDetails[]>([]);
+  const [bookingsLoaded, setBookingsLoaded] = useState(false);
+  const [bookingsError, setBookingsError] = useState('');
+  const [rawOffers, setOffers] = useState<MarketplaceOffer[]>([]);
+  const [offersError, setOffersError] = useState('');
+  const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
+  const [notifications, setNotifications] = useState<DriverNotification[]>([]);
+  const [penalties, setPenalties] = useState<DriverPenalty[]>([]);
+  const [deviceWarning, setDeviceWarning] = useState('');
+  const [wallet, setWallet] = useState<DriverWallet>(EMPTY_WALLET);
+  const [ledger, setLedger] = useState<LedgerEntry[]>([]);
+  const [walletError, setWalletError] = useState('');
+  const [rules, setRules] = useState<TripRules | null>(null);
+
+  useEffect(
+    () =>
+      subscribeToDriverBookings(
+        driverId,
+        (b) => {
+          setBookings(b);
+          setBookingsLoaded(true);
+          setBookingsError('');
+        },
+        (e) => {
+          setBookingsLoaded(true);
+          setBookingsError(describeError(e, 'We couldn’t load your trips.'));
+        },
+      ),
+    [driverId],
+  );
+  useEffect(() => subscribeToPayoutRequests(driverId, setPayouts), [driverId]);
+  useEffect(() => subscribeToTripRules(setRules), []);
+  const [cancellations, setCancellations] = useState<DriverCancellation[]>([]);
+  const [cancelPolicy, setCancelPolicy] = useState<CancellationPolicy>(DEFAULT_POLICY);
+  useEffect(() => subscribeToDriverCancellations(driverId, setCancellations), [driverId]);
+  useEffect(() => subscribeToCancellationPolicy(setCancelPolicy), []);
+  useEffect(
+    () =>
+      subscribeToDriverWallet(
+        driverId,
+        (w) => {
+          setWallet(w);
+          setWalletError('');
+        },
+        (e) => setWalletError(describeError(e, 'We couldn’t load your wallet.')),
+      ),
+    [driverId],
+  );
+  useEffect(() => subscribeToDriverLedger(driverId, setLedger, (e) => setWalletError(describeError(e, 'We couldn’t load your earnings.'))), [driverId]);
+  useEffect(() => subscribeToDriverNotifications(driverId, setNotifications), [driverId]);
+  useEffect(() => subscribeToDriverPenalties(driverId, setPenalties), [driverId]);
+  // Local duty is planned by a fleet partner, so only a fleet driver has any.
+  const fleetDriver = true; // every driver can run local duty (fleet drivers for their partner, owner-drivers for themselves)
+  const [fleetShifts, setShifts] = useState<LocalShift[]>([]);
+  const [fleetShiftsLoaded, setShiftsLoaded] = useState(false);
+  const shifts = fleetDriver ? fleetShifts : NO_SHIFTS;
+  const shiftsLoaded = fleetDriver ? fleetShiftsLoaded : true;
+  const [shiftsKey, setShiftsKey] = useState(0);
+  // Stable on purpose: screens call this from an effect that depends on it, so a new function per change would loop forever.
+  const refreshShifts = useCallback(() => setShiftsKey((k) => k + 1), []);
+  useEffect(() => {
+    if (!fleetDriver) return undefined;
+    return subscribeToMyShifts(
+      driverId,
+      (list) => {
+        setShifts(list);
+        setShiftsLoaded(true);
+      },
+      () => setShiftsLoaded(true),
+    );
+  }, [driverId, fleetDriver, shiftsKey]);
+
+  // Once per session: register this phone for push, log device signals, refresh the Play Integrity verdict.
+  useEffect(() => {
+    void registerForPush(driverId, 'driver');
+    void runDeviceChecks()
+      .then((r) => setDeviceWarning(describeSignals(r.signals) || (r.integrity === 'failed' ? 'This phone or app could not be verified as secure. Install NESAM Driver from Google Play on an unmodified phone.' : '')))
+      .catch(() => undefined);
+  }, [driverId]);
+
+  const activeTrip = useMemo(
+    () => bookings.find((b) => b.status === 'Ongoing') ?? bookings.find((b) => b.status === 'Assigned' && b.subStatus !== 'Not Started') ?? bookings.find((b) => b.status === 'Assigned') ?? null,
+    [bookings],
+  );
+
+  const [categoryNames, setCategoryNames] = useState<CategoryNames>({ byId: {}, byName: {} });
+  useEffect(() => subscribeToCategoryNames(setCategoryNames), []);
+
+  // Open duties this driver may read at all (firestore.rules): every Open duty for an owner-driver,
+  // Outstation Round Trip only for a vendor driver (the one trip it may request from its vendor).
+  // Subscribed regardless of presence so advance bookings stay listed while offline; only the live duties below are presence-gated.
+  useEffect(
+    () =>
+      subscribeToOpenMarketplace(
+        (o) => {
+          setOffers(o);
+          setOffersError('');
+        },
+        (e) => setOffersError(describeError(e, 'Open trips are unavailable right now.')),
+      ),
+    [],
+  );
+  // The live duties (on-demand local/rental) is only shown while the driver can take a trip right now.
+  const canBrowse = presence === 'Online' && !activeTrip;
+
+  const [myTripRequests, setMyTripRequests] = useState<DriverTripRequest[]>([]);
+  useEffect(() => subscribeToMyOpenTripRequests(driverId, setMyTripRequests), [driverId]);
+
+  // Presence follows the trip: On Trip while one is active, Online after.
+  // Written only when the trip state flips, never on every snapshot.
+  const hasTrip = !!activeTrip;
+  const lastSynced = useRef<string>('');
+  useEffect(() => {
+    if (!bookingsLoaded) return;
+    const want = hasTrip && presence !== 'On Trip' ? 'On Trip' : !hasTrip && presence === 'On Trip' ? 'Online' : null;
+    if (!want || lastSynced.current === want) return;
+    lastSynced.current = want;
+    setDriverPresence(driverId, want).catch(() => {
+      lastSynced.current = '';
+    });
+  }, [hasTrip, presence, driverId, bookingsLoaded]);
+
+  const value = useMemo<DriverDataValue>(() => {
+    const completedTrips = bookings
+      .filter((b) => b.status === 'Completed')
+      .sort((a, b) => (b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0));
+    const earnings = summarizeEarnings(ledger);
+    const byPickup = (a: TripDetails, b: TripDetails) => (a.pickupAt?.getTime() ?? Infinity) - (b.pickupAt?.getTime() ?? Infinity);
+    const upcomingTrips = bookings.filter((b) => b.status === 'Assigned' || b.status === 'Ongoing').sort(byPickup);
+    const nextTrip = upcomingTrips.find((t) => t.subStatus !== 'Not Started' || t.verificationSubmitted) ?? upcomingTrips[0] ?? null;
+    const cancelledTrips = bookings.filter((b) => b.status === 'Cancelled' || b.status === 'Rejected').sort(byPickup);
+    // Each duty carries the car name the admin gave its category, falling back to the one it was published with.
+    const namedOffers = rawOffers.map((o) => ({ ...o, carName: categoryNames.byId[o.vehicleCategoryId ?? ''] || categoryNames.byName[o.vehicleCategory.trim().toLowerCase()] || o.carName }));
+    const liveOffers = namedOffers.filter((o) => !isScheduledOffer(o));
+    const myBookingsOffers = namedOffers.filter((o) => isScheduledOffer(o));
+    return {
+      account,
+      bookings,
+      bookingsLoaded,
+      bookingsError,
+      activeTrip,
+      upcomingTrips,
+      nextTrip,
+      completedTrips,
+      cancelledTrips,
+      offers: canBrowse ? liveOffers : [],
+      offersError: canBrowse ? offersError : '',
+      myBookingsOffers,
+      pendingTripRequestBookingIds: new Set(myTripRequests.map((r) => r.bookingId)),
+      payouts,
+      notifications,
+      penalties,
+      deviceWarning,
+      unreadCount: notifications.filter((n) => !n.read).length,
+      earnings,
+      wallet,
+      ledger,
+      walletError,
+      rules,
+      cancellations,
+      cancelPolicy,
+      shifts,
+      shiftsLoaded,
+      refreshShifts,
+    };
+  }, [account, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, categoryNames, offersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
