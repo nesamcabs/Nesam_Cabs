@@ -16,6 +16,8 @@ import { useMyBids } from '../hooks/useMyBids';
 import { usePresence } from '../hooks/usePresence';
 import type { MarketplaceOffer } from '../types/driver';
 import { isVendorDriver } from '../utils/driverRole';
+import { goToPlace, updateDrivePrefs, useDrivePrefs } from '../services/drivePrefs';
+import { byTripOrder } from '../utils/tripName';
 import { goTab } from '../navigation/navItems';
 
 export default function MarketplaceScreen() {
@@ -27,6 +29,10 @@ export default function MarketplaceScreen() {
   const { mode } = useLayout();
   const phone = mode !== 'sidebar' && mode !== 'rail';
   const vendorDriver = isVendorDriver(driver);
+  const prefs = useDrivePrefs(driver.id);
+  const typesOff = prefs.off;
+  const heading = vendorDriver ? null : goToPlace(prefs);
+  const stopGoTo = () => void updateDrivePrefs(driver.id, (p) => ({ ...p, goTo: '' }));
   const [showAll, setShowAll] = useState(false);
   const [dateFilter, setDateFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -76,27 +82,32 @@ export default function MarketplaceScreen() {
     body = <NxEmpty icon="power" title="You’re offline" message="Go online to view, bid on and accept duties in real time. Your assigned trips stay available." action={<NxButton title="Go online" trailingIcon="arrow" loading={presence.busy} onPress={goOnline} />} />;
   } else if (activeTrip) {
     body = <NxEmpty icon="trip" title="Finish your current trip" message="Open duties appear here again once your active trip is complete." action={<NxButton title="Open current trip" trailingIcon="arrow" onPress={openTrip} />} />;
+  } else if (heading) {
+    body = <NoDuties title={`No duties towards ${heading.name} right now`} message="Duties on your way appear here automatically. Stop Go-To to see every open duty." live={!offersError} action={<NxButton title="Stop Go-To" variant="secondary" compact onPress={stopGoTo} />} />;
   } else {
     body = <NoDuties title="No duties available at present" message="New duties will appear here automatically. Please keep the app open and stay online." live={!offersError} />;
   }
 
   return (
     <NxScreen subtitle={vendorDriver ? `${feed.visible.length} Round Trip${feed.visible.length === 1 ? '' : 's'} open to request.` : `${feed.visible.length} open dut${feed.visible.length === 1 ? 'y' : 'ies'} for you.`}>
-      {/* One toolbar: trip type, pickup date and My bids, so the first duty starts near the top. */}
-      <View style={[styles.toolbar, phone && styles.toolbarPhone]}>
-        <ToolSelect icon={phone ? undefined : 'list'} label={typeFilter === 'all' ? 'All trips' : typeFilter} accessibilityLabel="Filter duties by trip type" onPress={() => setTypeOpen(true)} style={phone ? styles.fill : styles.wide} />
-        <ToolSelect icon={phone ? undefined : 'calendar'} label={dateFilter === 'all' ? 'All dates' : dateFilter} accessibilityLabel="Filter duties by pickup date" onPress={() => setFilterOpen(true)} style={phone ? styles.fill : styles.wide} />
-        {phone ? null : <View style={{ flex: 1 }} />}
+      {/* Equal blocks on one track: trip type, pickup date and My bids, each label centred. A chosen filter is outlined. */}
+      <View style={[styles.bar, phone ? styles.barPhone : styles.barWide]}>
+        <ToolSelect on={typeFilter !== 'all'} label={typeFilter === 'all' ? 'All trips' : typeFilter} accessibilityLabel="Filter duties by trip type" onPress={() => setTypeOpen(true)} />
+        <ToolSelect on={dateFilter !== 'all'} label={dateFilter === 'all' ? 'All dates' : dateFilter} accessibilityLabel="Filter duties by pickup date" onPress={() => setFilterOpen(true)} />
         {/* A vendor driver only requests trips; bidding is for owner-drivers. */}
         {vendorDriver ? null : (
-          <Pressable onPress={() => setBidsOpen(true)} accessibilityRole="button" style={(s) => [styles.control, isHovered(s) && styles.controlHover]}>
-            <Text style={styles.controlText} numberOfLines={1}>{`My bids${myBids.pending.length ? ` (${myBids.pending.length})` : ''}`}</Text>
+          <Pressable onPress={() => setBidsOpen(true)} accessibilityRole="button" accessibilityLabel={myBids.pending.length ? `My bids, ${myBids.pending.length}` : 'My bids'} hitSlop={4}
+            style={(s) => [styles.segment, styles.bids, s.pressed && { opacity: 0.85 }]}>
+            <Text style={styles.bidsText} numberOfLines={1}>My bids</Text>
+            {myBids.pending.length ? <View style={styles.count}><Text style={styles.countText}>{myBids.pending.length > 99 ? '99+' : myBids.pending.length}</Text></View> : null}
           </Pressable>
         )}
       </View>
       {filtered ? <View style={styles.link}><NxTextButton title="Clear filters" onPress={clear} /></View> : null}
       {gate && (vendorDriver || feed.visible.length) ? gate : null}
       {offersError ? <NxInfo tone="red" style={{ marginTop: 0, marginBottom: 14 }}>{offersError}</NxInfo> : null}
+      {heading && feed.visible.length ? <Strip icon="home" text={`Go-To ${heading.name} is on. Only duties on your way are shown.`} action="Stop" onPress={stopGoTo} /> : null}
+      {typesOff.length ?<NxInfo style={{ marginTop: 0, marginBottom: 14 }}>{`Not showing ${[...typesOff].sort(byTripOrder).join(', ')} trips. Change this with the car button on the Drive page.`}</NxInfo> : null}
       {body}
       {/* Duties for other vehicle categories stay one tap away. */}
       {!vendorDriver && feed.otherCategories > 0 ? (
@@ -123,14 +134,13 @@ export default function MarketplaceScreen() {
   );
 }
 
-/** A slim toolbar field that opens its pick-one list. Phones drop the icon. */
-function ToolSelect({ icon, label, onPress, accessibilityLabel, style }: { icon?: NxIconName; label: string; onPress: () => void; accessibilityLabel: string; style: object }) {
+/** A block of the toolbar that opens its pick-one list: the label and its chevron centred together. */
+function ToolSelect({ label, on, onPress, accessibilityLabel }: { label: string; on: boolean; onPress: () => void; accessibilityLabel: string }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${accessibilityLabel}: ${label}`} style={(s) => [styles.control, style, isHovered(s) && styles.controlHover]}>
-      {icon ? <NxIcon name={icon} size={15} color={nx.muted} /> : null}
-      <Text style={[styles.controlText, styles.grow]} numberOfLines={1}>{label}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${accessibilityLabel}: ${label}`} style={(s) => [styles.segment, (on || isHovered(s)) && styles.segmentOn]}>
+      <Text style={styles.segmentText} numberOfLines={1}>{label}</Text>
       <View style={{ transform: [{ rotate: '90deg' }] }}>
-        <NxIcon name="chevron" size={12} color={nx.muted} />
+        <NxIcon name="chevron" size={10} color={nx.muted} />
       </View>
     </Pressable>
   );
@@ -170,15 +180,17 @@ function NoDuties({ title, message, live, action }: { title: string; message: st
 }
 
 const styles = StyleSheet.create({
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
-  // The page pads 18 above its content on phones; the toolbar sits close under the header.
-  toolbarPhone: { marginTop: -10 },
-  fill: { flex: 1, minWidth: 0 },
-  wide: { width: 170 },
-  grow: { flex: 1, minWidth: 0 },
-  control: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 11, borderRadius: 10, borderWidth: 1, borderColor: nx.line, backgroundColor: nx.white },
-  controlHover: { backgroundColor: nx.page },
-  controlText: { fontSize: 12.5, fontWeight: '600', color: nx.ink },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4, marginBottom: 8, borderRadius: 13, backgroundColor: '#E9ECF2' },
+  // The page pads 18 above its content on phones; 8 is enough above the toolbar.
+  barPhone: { marginTop: -10 },
+  barWide: { width: '100%', maxWidth: 440 },
+  segment: { flex: 1, flexBasis: 0, minWidth: 0, height: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 6, borderWidth: 1.5, borderColor: nx.white, borderRadius: 9, backgroundColor: nx.white },
+  segmentOn: { borderColor: nx.red, backgroundColor: nx.redSoft },
+  segmentText: { flexShrink: 1, fontSize: 11.5, lineHeight: 16, fontWeight: '700', color: nx.ink, textAlign: 'center', includeFontPadding: false },
+  bids: { gap: 5, borderColor: nx.red, backgroundColor: nx.red },
+  bidsText: { fontSize: 11.5, lineHeight: 16, fontWeight: '700', color: nx.white, textAlign: 'center', includeFontPadding: false },
+  count: { minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.white },
+  countText: { fontSize: 9.5, lineHeight: 13, fontWeight: '700', color: nx.red, textAlign: 'center', includeFontPadding: false },
   link: { alignItems: 'flex-end', marginTop: -4, marginBottom: 8 },
   strip: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 6, paddingLeft: 11, paddingRight: 6, marginBottom: 10, borderRadius: 10, borderWidth: 1, borderColor: nx.line, backgroundColor: nx.white },
   stripText: { flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: 17, color: nx.muted },

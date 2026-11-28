@@ -19,6 +19,7 @@ import { RatingCard } from '../components/RatingCard';
 import { TripReceipt } from '../components/TripReceipt';
 import { PayOnline } from '../components/PayOnline';
 import { FareLines, tripFareLines } from '../components/FareLines';
+import { useTripGst } from '../hooks/useTripGst';
 import { SafetySheet, shareTrip } from '../components/SafetySheet';
 import { subscribeToBoardingOtp, subscribeToBooking } from '../services/rideService';
 import { playConfirmationSound, isConfirmationSoundOn, setConfirmationSound } from '../services/confirmationSound';
@@ -43,6 +44,7 @@ export function ActiveRideScreen({ route, navigation }: Props) {
   const { profile } = useCustomerData();
   const { dismiss, undismiss } = useRideFocus();
   const [trip, setTrip] = useState<TripRecord | null>(null);
+  const gst = useTripGst(trip);
   const [pending, setPending] = useState(!!unconfirmed);
   const [loadError, setLoadError] = useState('');
   const [vanished, setVanished] = useState(false);
@@ -130,7 +132,7 @@ export function ActiveRideScreen({ route, navigation }: Props) {
   const destination = trip.tripType === 'Local Rental' ? 'Local Rental' : trip.drop.name;
   const ref = trip.bookingId || trip.id.slice(0, 8).toUpperCase();
   const paidTotal = trip.paid?.totalPaid ?? 0;
-  const balance = trip.paid ? trip.paid.balanceDue : trip.fare + trip.tollCharges + (trip.extraCharges ?? 0);
+  const balance = trip.paid ? trip.paid.balanceDue : trip.fare + trip.tollCharges + (trip.tollGst ?? 0) + (trip.extraCharges ?? 0);
   const payTone: BadgeTone = trip.paid?.status === 'Paid' || trip.paymentStatus === 'Paid' ? 'success' : paidTotal > 0 ? 'warning' : 'neutral';
   const payBadge = isCancelled
     ? trip.refund ? `Refund ${trip.refund.status.toLowerCase()}` : trip.cancellationFee > 0 ? 'Fee applies' : 'No charge'
@@ -241,7 +243,7 @@ export function ActiveRideScreen({ route, navigation }: Props) {
         {/* Fare details */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Fare details</Text>
-          <FareLines lines={tripFareLines(trip)} total={trip.fareBreakdown?.total ?? trip.fare} tolls={trip.tollCharges} />
+          <FareLines lines={tripFareLines(trip)} total={trip.fareBreakdown?.total ?? trip.fare} tolls={trip.tollCharges + (trip.tollGst ?? 0)} gst={gst} />
           {trip.couponCode ? <Text style={styles.notes}>{`Promo ${trip.couponCode} applied.`}</Text> : null}
         </View>
 

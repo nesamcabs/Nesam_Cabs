@@ -52,6 +52,12 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   createBookingPaymentLink: fns.createBookingPaymentLink,
   reconcile,
   generateGstDocuments: fns.generateGstDocuments,
+  issueGstInvoice: fns.issueGstInvoice,
+  voidGstInvoice: fns.voidGstInvoice,
+  issueGstCreditNote: fns.issueGstCreditNote,
+  verifyGstin: fns.verifyGstin,
+  saveGstRegistrations: fns.saveGstRegistrations,
+  getGstStatus: fns.getGstStatus,
   // trips
   getCustomerContact: fns.getCustomerContact,
   getCustomerDirectory: fns.getCustomerDirectory,

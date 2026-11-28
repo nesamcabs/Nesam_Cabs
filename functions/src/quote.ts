@@ -7,8 +7,8 @@ import { cityByPincode, zoneByPincode, type PinCity } from './domain/pincodeLook
 import { loadNightAllowance } from './nightAllowanceConfig';
 import { withPlatformFee, type PlatformFeeConfig } from './domain/platformFee';
 import { loadPlatformFee } from './platformFeeConfig';
-import { fareBoardingState, recipientAddressState, recipientGstState } from './fareGstContext';
-import { applyFareGst, fareGstFor, fareGstForScope, gstPricingInput, isDefaultFareGst } from './fareGstPricing';
+import { fareBoardingState, loadSupplierProfile, recipientInput, supplierInput } from './fareGstContext';
+import { applyFareGst, balanceQuote, fareGstFor, fareGstForScope, gstPricingInput, isDefaultFareGst } from './fareGstPricing';
 import { fareServiceKey } from './fareScope';
 // One pricing path for every booking source: customer app/web, Admin manual booking, the
 // quote preview and the final invoice all go through priceBooking(). Every price comes from the
@@ -262,6 +262,14 @@ export interface PriceInput {
   boardingState?: string;
   recipientState?: string;
   recipientAddressState?: string;
+  /** A GSTIN is on the customer's record but not verified yet, so it is not used. */
+  recipientGstinPending?: boolean;
+  /** The supplying registration (never chosen by the trip); see gstSupplier.ts. */
+  supplierState?: string;
+  supplierGstin?: string;
+  supplierRegistrationId?: string;
+  /** India date the GST rules are read for; today when absent. */
+  asOf?: string;
   category: RideCategory & { tariffClass?: unknown; dutyClass?: unknown };
   route: RouteInfo;
   tripType: TripType;
@@ -359,7 +367,7 @@ export function priceBooking(i: PriceInput): PriceResult {
   const priced = withHillCharge(night, charge);
   const add = addOnRatesOf(i);
   const withAddOns = withBookingAddOns(priced, i.addOns, { carrierCharge: add.carrier }, add.pet, add.partnerPet);
-  const result = withPlatformFee(withAddOns, i.platformFee, i.multicity);
+  const result = balanceQuote(withPlatformFee(withAddOns, i.platformFee, i.multicity));
   return matches.length ? { ...result, hill: { stations: distinctHillStations(matches), matches, charged: !!charge } } : result;
 }
 
@@ -423,11 +431,12 @@ function withDiscounts(i: PriceInput, run: (discount: number) => QuoteResult): Q
 
 function priceDistrictTrip(i: PriceInput, plan: DistrictPlan): PriceResult {
   const ctx = i.localFare!, s = ctx.settings;
-  // This page's GST rate and mode price district fares; a saved GST rule still says who supplies and how the tax is split.
+  // A saved GST rule applies to district price lists like to every other price list. Until one is saved for the service, the
+  // district page's own rate and mode keep working (the admin GST screen reports this as needing a central rule).
   const saved = fareGstFor(i);
-  const tax: GstSnapshot = {
+  const tax: GstSnapshot = saved && !isDefaultFareGst(saved) ? saved : {
     ...(saved ?? { classification: plan.kind === 'rental' ? 'rental' as const : 'passenger' as const, supplierState: '', boardingState: '', placeOfSupply: '', split: 'Pending verification' as const }),
-    rate: s.gst.percent / 100, mode: s.gst.mode,
+    rate: s.gst.percent / 100, mode: s.gst.mode, source: 'district_legacy',
   };
   const input = gstPricingInput(i, tax, tariffClassOf(i.category));
   const rate = plan.kind === 'ride' ? plan.rule : plan.row;
@@ -521,10 +530,11 @@ function priceMulticityTour(i: PriceInput): PriceResult {
   const endMs = i.tripEndAt ? i.tripEndAt.getTime() : pickupMs;
   const days = calendarDays(pickupMs, endMs);
   if (days === null) throw new HttpsError('failed-precondition', 'The tour end must be on or after pickup and within the supported tour duration.');
-  const tax = fareGstForScope({ tariff, brand, service: 'Multicity', boardingState: i.boardingState, recipientState: i.recipientState, recipientAddressState: i.recipientAddressState });
+  const tax = fareGstForScope({ ...i, tariff, brand, service: 'Multicity' });
   const q = quoteMulticity({ rates, totalKm: i.route.distanceKm, days, gstRate: tax ? tax.rate : tariff.gstRate, gstIncluded: tax?.mode === 'included' });
   const amounts = multicityBookingAmounts(q, { tariffVersion: tariff.version, tariffClass: cls, brand, pickupMs, endMs, durationMin: Math.round(i.route.durationMin), gst: tax, fuel: i.fuel });
-  const discount = Math.max(0, i.discount ?? 0);
+  // Multicity discounts come off the taxable value; a "final price" basis is converted to it.
+  const discount = tax?.discountBasis === 'final_price' ? r2(Math.max(0, i.discount ?? 0) / (1 + tax.rate)) : Math.max(0, i.discount ?? 0);
   let fare = amounts.fare;
   if (i.adjustment || discount > 0) {
     if (i.adjustment) {
@@ -567,7 +577,7 @@ function priceBookingCore(i: PriceInput): PriceResult {
     }));
     if (i.businessContract?.perKm) {
       const c=i.businessContract;
-      q.pricing={...q.pricing,model:'business_contract_per_km',businessCustomerRatePaise:paise(c.customerRate),businessGstMode:c.rule.gstMode,extraKmRatePaise:paise(c.customerRate/(c.rule.gstMode==='included'?1+q.pricing.gstRate:1)),partner:{...q.pricing.partner!,minKm:q.pricing.quotedKm,ratePaise:paise(c.partnerRate)},brand:i.brand,brandScoped:!!(i.brand&&i.tariff?.brandOverrides?.[i.brand])};
+      q.pricing={...q.pricing,model:'business_contract_per_km',businessCustomerRatePaise:paise(c.customerRate),businessGstMode:c.gstMode??c.rule.gstMode,extraKmRatePaise:paise(c.customerRate/((c.gstMode??c.rule.gstMode)==='included'?1+q.pricing.gstRate:1)),partner:{...q.pricing.partner!,minKm:q.pricing.quotedKm,ratePaise:paise(c.partnerRate)},brand:i.brand,brandScoped:!!(i.brand&&i.tariff?.brandOverrides?.[i.brand])};
     }
     return { fare: q.fare, pricing: { ...q.pricing, brand: i.brand, brandScoped: !!(i.brand && i.tariff?.brandOverrides?.[i.brand]) }, service, outstation, breakup: buildTariffFareBreakup(q.fare, outstation, q.pricing), usesCommissionPolicy: false };
   }
@@ -819,6 +829,7 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
   const operationsRead = settled(db.doc('settings/operations').get());
   const routeLookup = settled(routeThrough(itinerary));
   const customerRead = settled(uid ? db.doc(`customers/${uid}`).get() : Promise.resolve(null));
+  const supplierRead = settled(loadSupplierProfile());
   const catalogue = settled(
     Promise.all([
       db.collection('vehicle_categories').where('status', '==', 'Active').get(),
@@ -851,8 +862,9 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
   // A coupon is only checked for an existing customer account.
   const coupons = customerId ? couponsRead : null;
   const history = customerId ? historyRead : null;
-  const boardingState = await fareBoardingState(tariff, pickup, input.pickup?.id);
-  const recipientState = recipientGstState(customer?.data());
+  const supplier = supplierInput(await supplierRead, brand, multicity ? 'Multicity' : fareServiceKey(tripType));
+  const boardingState = await fareBoardingState(pickup, input.pickup?.id);
+  const recipient = recipientInput(customer?.data());
   // Display only: the % shown as a higher struck-out price above each fare. The fare itself is never changed by it.
   const strikePercent = displayMarkupPercent(tariff, brand, multicity ? 'Multicity' : fareServiceKey(tripType));
   // The fare is shown as exactly this % off the struck-out price (the % the office set is the % the customer sees).
@@ -872,7 +884,7 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
     .map(({ d, c }) => {
       const category = { ...c, tariffClass: d.data().tariffClass, dutyClass: d.data().dutyClass };
       const matched = matchAuthoritativeService(onlineMasters, { tripType, categoryId: c.id, distanceKm: route.distanceKm, pickupType: pickup.type, dropType: drop.type, context: 'customer' });
-      const base = { addOns: bookingAddOnsOf(input.addOns), boardingState, recipientState, recipientAddressState: recipientAddressState(customer?.data()), category, route: pricingRoute, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, rentalHours: tripType === 'Local Rental' ? rentalHoursOf(input.rentalHours) : null, brand, fixedRoutes, localCityId, localZoneId, localFare, serviceId: matched?.id ?? '', multicity, platformFee, nightAllowance, tripDays, customerChannel: true, stops, timePackage: typeof input.timePackage === 'string' ? input.timePackage : undefined };
+      const base = { addOns: bookingAddOnsOf(input.addOns), boardingState, ...supplier, ...recipient, category, route: pricingRoute, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, rentalHours: tripType === 'Local Rental' ? rentalHoursOf(input.rentalHours) : null, brand, fixedRoutes, localCityId, localZoneId, localFare, serviceId: matched?.id ?? '', multicity, platformFee, nightAllowance, tripDays, customerChannel: true, stops, timePackage: typeof input.timePackage === 'string' ? input.timePackage : undefined };
       try {
         assertCatalogAvailable(onlineMasters,tripType,category.id);
         assertBookable(rules, category.name);

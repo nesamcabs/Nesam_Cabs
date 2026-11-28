@@ -30,10 +30,11 @@ export function openNotificationTarget(page: string, { tripId, fleet }: Notifica
       if (tripId) return navigationRef.navigate('TripFlow', { bookingId: tripId });
       return goTab('Trip');
     case 'earnings':
+      return goTab(fleet ? 'Home' : 'Earnings');
     case 'wallet':
     case 'payouts':
-      // Earnings & Wallet is one page.
-      return goTab(fleet ? 'Home' : 'Earnings');
+      // The wallet is part of the Profile page.
+      return goTab(fleet ? 'Home' : 'Profile');
     case 'profile':
     case 'penalties':
     case 'documents':

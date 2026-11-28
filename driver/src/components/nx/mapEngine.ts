@@ -98,6 +98,8 @@ window.__nesamMapEngine = function (L, host, config, send) {
   map.on('dragstart', function () { if (following) setFollowing(false); });
   map.on('zoomstart', function () { zooming = true; });
   map.on('zoomend', function () { zooming = false; if (following) setTimeout(function () { recentre(true); }, 0); });
+  // A place picker is told the point under the centre (where the app draws its pin) whenever the map comes to rest.
+  map.on('moveend', function () { if (alive && data && data.pick) { var c = map.getCenter(); send({ type: 'centre', lat: c.lat, lng: c.lng }); } });
 
   function points() {
     var list = [];

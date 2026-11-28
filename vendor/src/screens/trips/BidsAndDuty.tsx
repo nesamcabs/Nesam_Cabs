@@ -33,7 +33,7 @@ export function MyBidsScreen() {
       <Tabs value={tab} onChange={setTab} items={(['All', 'Open', 'Allocated', 'Closed'] as BidTab[]).map((id) => ({ id, label: id, count: count(id) }))} />
       {d.errors.bids ? <Notice tone="red" title="Bids could not load" text={d.errors.bids} /> : null}
       {list.length === 0 ? (
-        <Empty icon="document-text-outline" title="No bids here" text="Place a bid from an available duty on Trips." action={<Btn kind="secondary" icon="arrow-back" title="Go to Trips" onPress={() => goSection('Trips')} />} />
+        <Empty icon="document-text-outline" title="No bids here" text="Place a bid from an available duty on Bookings." action={<Btn kind="secondary" icon="arrow-back" title="Go to Bookings" onPress={() => goSection('Trips')} />} />
       ) : (
         <Grid>
           {list.map((b) => {
@@ -75,7 +75,7 @@ export function DutyScreen() {
       <Page title="Duty details">
         <Empty icon="map-outline" title={booking ? 'This duty is in your bookings' : 'Duty unavailable'}
           text={booking ? 'It has been allocated to your business.' : 'It may have been taken by another partner or withdrawn by NESAM.'}
-          action={booking ? <Btn title="Open booking" icon="ticket-outline" onPress={() => navigation.navigate('Booking', { id: booking.id })} /> : <Btn kind="secondary" icon="arrow-back" title="Back to Trips" onPress={() => goSection('Trips')} />} />
+          action={booking ? <Btn title="Open booking" icon="ticket-outline" onPress={() => navigation.navigate('Booking', { id: booking.id })} /> : <Btn kind="secondary" icon="arrow-back" title="Back to Bookings" onPress={() => goSection('Trips')} />} />
       </Page>
     );
   }

@@ -1,6 +1,8 @@
 // The trip names a duty is shown with, in the order they are listed: Local, Rental, One Way, Round Trip, Multicity, Airport.
 // Display only — stored values ("Local Rental", "Airport Taxi", ...) and the rules that read them stay as they are.
 const ORDER = ['Local', 'Rental', 'One Way', 'Round Trip', 'Multicity', 'Airport'];
+/** The six trip types, in that order. */
+export const TRIP_NAMES: readonly string[] = ORDER;
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 

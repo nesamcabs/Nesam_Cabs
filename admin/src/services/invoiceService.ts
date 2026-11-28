@@ -1,25 +1,15 @@
-import { gstSplit, splitGst, stateOfGstin, type GstSplit } from '../domain/gstStates';
-import { doc, getDoc, runTransaction, serverTimestamp } from "firebase/firestore";
-import { db } from "./firebase";
-import { COLLECTIONS, describeDataError } from "./adminFirestoreService";
-import { bookingGst, GST_RATE, parseAmount } from "../utils/analytics";
+import { splitGst, type GstSplit } from "../domain/gstStates";
+import { isValidGstin } from "../domain/gstin";
+import { passThroughTax } from "../domain/passThrough";
+import { parseAmount } from "../utils/analytics";
 import type { Booking, CompanySnapshot, CustomerSnapshot, Invoice, InvoiceItem } from "../types";
 
 export class InvoiceActionError extends Error {}
 
 /** SAC for passenger transport by motor vehicle (rented / contract carriage). */
 export const PASSENGER_TRANSPORT_SAC = "9964";
-const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
-const COUNTER_DOC = "invoice_sequence"; // settings/invoice_sequence
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
-/** Today's date in India. */
-const todayIso = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
-/** "26-27" for any date from 1 Apr 2026 to 31 Mar 2027. */
-export function financialYear(isoDate: string): string {
-  const start = Number(isoDate.slice(0, 4)) - (Number(isoDate.slice(5, 7)) >= 4 ? 0 : 1);
-  return `${String(start % 100).padStart(2, "0")}-${String((start + 1) % 100).padStart(2, "0")}`;
-}
 
 /** Company identity from settings/config; null fields mean "not configured". */
 export function companyFromSettings(s: Record<string, unknown>): CompanySnapshot {
@@ -38,17 +28,20 @@ export function companyFromSettings(s: Record<string, unknown>): CompanySnapshot
 export function companyProblems(c: CompanySnapshot): string[] {
   const out: string[] = [];
   if (!c.name) out.push("company name");
-  if (!GSTIN_RE.test(c.gstin)) out.push("a valid GSTIN");
+  if (!isValidGstin(c.gstin)) out.push("a valid GSTIN (check the number)");
   if (!c.address) out.push("registered address");
   return out;
 }
+
+/** The trip's own bill: a pro forma and the notes against a bill are not one. */
+export const isTripBill = (i: Pick<Invoice, "documentType">) => !["Pro forma", "Debit note", "Credit note"].includes(i.documentType ?? "");
 
 /** Only completed trips can be invoiced, once each. */
 export function invoiceBlocker(b: Booking & { invoiceId?: string }, invoices: Invoice[]): string {
   if (b.status !== "Completed") return "Only completed trips can be invoiced.";
   if (!(parseAmount(b.fare) > 0)) return "The booking has no fare.";
   const active = invoices.find(
-    (i) => i.invoiceStatus !== "Cancelled" && (i.bookingDocumentId === b.id || (!i.bookingDocumentId && i.bookingId === b.id)),
+    (i) => i.invoiceStatus !== "Cancelled" && isTripBill(i) && (i.bookingDocumentId === b.id || (!i.bookingDocumentId && i.bookingId === b.id)),
   );
   if (active) return `Invoice ${active.invoiceNumber} already exists for this trip.`;
   return "";
@@ -70,17 +63,15 @@ export interface InvoiceLines {
 }
 
 /**
- * Invoice lines for a completed trip. The server's fare breakdown is used
- * exactly when present (it priced the booking); otherwise the GST-inclusive
- * fare is split at the standard rate. Tolls are reimbursements collected with
- * the fare and are shown as a separate non-taxable line.
+ * A preview of a trip's bill lines, from the booking's saved figures only (the server builds the real document). A booking
+ * with no saved GST amount or split shows none: nothing is assumed.
  */
 export function buildInvoiceLines(b: Booking): InvoiceLines {
   const fare = parseAmount(b.fare);
   const fb = (b.fareBreakdown ?? {}) as Record<string, unknown>;
   const addons = fb.addOns && typeof fb.addOns === "object" ? fb.addOns as Record<string, unknown> : {};
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-  const gst = round2(bookingGst(b));
+  const gst = round2(num(fb.gst));
   const taxable = round2(fare - gst);
   const discount = round2(num(fb.discount) || Number(b.discount || 0));
   const subtotal = round2(taxable + discount);
@@ -115,10 +106,12 @@ export function buildInvoiceLines(b: Booking): InvoiceLines {
         }))
       : [{ description: trip, sacCode: PASSENGER_TRANSPORT_SAC, quantity: 1, rate: subtotal, amount: subtotal }];
 
-  const tolls = round2(Number(b.tollCharges || 0) > 0 ? Number(b.tollCharges) : 0);
+  const pass = passThroughTax(b as unknown as Record<string, unknown>);
+  const tolls = pass.untaxed;
   if (tolls > 0) {
     items.push({ description: "Toll charges (reimbursement, not taxable)", quantity: 1, rate: tolls, amount: tolls });
   }
+  if (pass.taxable > 0) items.push({ description: "Toll and parking recoveries", sacCode: PASSENGER_TRANSPORT_SAC, quantity: 1, rate: pass.taxable, amount: pass.taxable });
   // Extra usage the office approved (waiting / hill / roof carrier): the amounts are the server's, from the rates saved on this booking.
   // With GST the extras join the taxable value and the tax; without, they are a separate non-taxable line.
   const ec = b.extraCharges?.status === "approved" ? b.extraCharges : null;
@@ -137,19 +130,19 @@ export function buildInvoiceLines(b: Booking): InvoiceLines {
   }
   const taxableExtras = taxableExtra ? extraNet : 0;
   const nonTaxableExtras = taxableExtra ? 0 : extraNet;
-  const totalGst = round2(gst + extraGst);
-  const details = fb.gstDetails as { split?: GstSplit } | undefined;
-  const taxes = splitGst(totalGst, details?.split === 'IGST' || details?.split === 'CGST + UTGST' ? details.split : 'CGST + SGST');
+  const totalGst = round2(gst + extraGst + pass.gst);
+  const split = (fb.gstDetails as { split?: string } | undefined)?.split;
+  const taxes = split === "IGST" || split === "CGST + SGST" || split === "CGST + UTGST" ? splitGst(totalGst, split as GstSplit) : { cgst: 0, sgst: 0, utgst: 0, igst: 0 };
   return {
     items,
-    subtotal: round2(subtotal + taxableExtras),
+    subtotal: round2(subtotal + taxableExtras + pass.taxable),
     discount,
-    taxableAmount: round2(taxable + taxableExtras),
-    gstRate: typeof fb.gstRate === "number" ? fb.gstRate : GST_RATE,
+    taxableAmount: round2(taxable + taxableExtras + pass.taxable),
+    gstRate: num(fb.gstRate),
     ...taxes,
     totalTax: totalGst,
     tolls,
-    grandTotal: round2(fare + tolls + taxableExtras + extraGst + nonTaxableExtras),
+    grandTotal: round2(fare + tolls + pass.taxable + pass.gst + taxableExtras + extraGst + nonTaxableExtras),
   };
 }
 
@@ -169,163 +162,50 @@ export interface BillingDetails {
 }
 
 export function validateBilling(d: BillingDetails): string {
-  if (d.gstin && !GSTIN_RE.test(d.gstin.trim().toUpperCase())) return "Customer GSTIN is not valid (15 characters, e.g. 33ABCDE1234F1Z5).";
+  if (d.gstin && !isValidGstin(d.gstin)) return "Customer GSTIN is not valid. Check the number (for example 33ABCDE1234F1Z7).";
   if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) return "Customer email is not valid.";
   return "";
 }
 
-/**
- * Issues a GST invoice for a completed booking in one transaction:
- * the yearly sequence gives a unique gap-free number, and the booking's
- * `invoiceId` guarantees at most one active invoice per trip.
- */
-export async function createInvoice(params: {
-  booking: Booking;
-  company: CompanySnapshot;
-  billing: BillingDetails;
-  actorId: string;
-  /** Document type, place of supply and tax split chosen in the Master Admin "Create invoice" sheet. */
-  extra?: { documentType?: string; recipientState?: string; boardingState?: string; placeOfSupply?: string; taxSplit?: GstSplit; sac?: string; classification?: string; taxPolicyState?: string; taxPolicyReference?: string };
-}): Promise<{ id: string; invoiceNumber: string }> {
-  const { booking, company, billing, actorId, extra } = params;
-  const missing = companyProblems(company);
-  if (missing.length) throw new InvoiceActionError(`Add ${missing.join(", ")} in Settings → Company before issuing invoices.`);
-  const billingError = validateBilling(billing);
+/** Loaded when first used, so the line-building helpers stay usable without the server client. */
+const callFunction = async <Req, Res>(name: string, data: Req): Promise<Res> => (await import("./callables")).callFunction<Req, Res>(name, data);
+const serverError = (e: unknown) => (e instanceof InvoiceActionError ? e : new InvoiceActionError(e instanceof Error ? e.message : "The server could not complete the request."));
+
+export interface IssueOptions {
+  documentType?: "Tax invoice" | "Pro forma";
+  billing?: BillingDetails;
+  /** The staff member checked the entered customer GSTIN. */
+  gstinConfirmed?: boolean;
+  /** Bill an unverified GSTIN's customer as unregistered. */
+  billWithoutGstin?: boolean;
+  /** Only where the booking saved no place of supply. */
+  confirmedPlaceOfSupply?: string;
+  confirmationReason?: string;
+}
+
+/** Asks the server to issue the bill: it takes every amount from the booking's saved fare and numbers it. */
+export async function createInvoice(params: { booking: Booking } & IssueOptions): Promise<{ id: string; invoiceNumber: string; documentType: string }> {
+  const { booking, billing, ...options } = params;
+  const billingError = billing ? validateBilling(billing) : "";
   if (billingError) throw new InvoiceActionError(billingError);
-  // The same series as the server's automatic invoices (functions/src/domain/gstInvoice.ts): one counter per financial
-  // year and a serial number of at most 16 characters (CGST Rule 46(b)).
-  const year = financialYear(todayIso());
   try {
-    return await runTransaction(db, async (tx) => {
-      const bookingRef = doc(db, COLLECTIONS.BOOKINGS, booking.id);
-      const counterRef = doc(db, "settings", COUNTER_DOC);
-      const [bSnap, counter] = await Promise.all([tx.get(bookingRef), tx.get(counterRef)]);
-      if (!bSnap.exists()) throw new InvoiceActionError("This booking no longer exists.");
-      const b = { ...(bSnap.data() as Booking), id: booking.id } as Booking & { invoiceId?: string; customerEmail?: string };
-      if (b.status !== "Completed") throw new InvoiceActionError("Only completed trips can be invoiced.");
-      if (b.invoiceId) {
-        const prior = await tx.get(doc(db, COLLECTIONS.INVOICES, b.invoiceId));
-        if (prior.exists() && prior.data().invoiceStatus !== "Cancelled") {
-          throw new InvoiceActionError(`Invoice ${prior.data().invoiceNumber} already exists for this trip.`);
-        }
-      }
-      const last = counter.exists() && counter.data()[year] ? Number(counter.data()[year]) : 0;
-      const seq = last + 1;
-      const invoiceNumber = `NES/${year}/${String(seq).padStart(6, "0")}`;
-      const invoiceRef = doc(db, COLLECTIONS.INVOICES, invoiceNumber.replace(/\//g, "-"));
-      const lines = buildInvoiceLines(b);
-      const gstDetails = (b.fareBreakdown as { gstDetails?: { supplierState?: string; placeOfSupply?: string } } | undefined)?.gstDetails;
-      if (gstDetails?.supplierState && gstDetails.supplierState !== stateOfGstin(company.gstin)) throw new InvoiceActionError('Supplier GSTIN state differs from the booked GST registration. Review the booking before invoicing.');
-      const savedPlace = gstDetails?.placeOfSupply;
-      const invoiceSplit = savedPlace ? gstSplit(stateOfGstin(company.gstin) ?? '', savedPlace) : extra?.taxSplit;
-      if (extra?.taxSplit && invoiceSplit && extra.taxSplit !== invoiceSplit) throw new InvoiceActionError('Invoice tax jurisdiction differs from the booked GST. Review the recipient and boarding state.');
-      if (gstDetails && !savedPlace && !extra?.taxSplit) throw new InvoiceActionError('Verify the place of supply in Invoices before issuing this GST invoice.');
-      if (invoiceSplit) Object.assign(lines, splitGst(lines.totalTax, invoiceSplit));
-        if (extra?.sac) {
-          if (!/^\d{6,8}$/.test(extra.sac)) throw new InvoiceActionError("Review the approved service SAC before issuing this invoice.");
-          lines.items = lines.items.map(item => item.sacCode ? { ...item, sacCode: extra.sac } : item);
-        }
-      const iso = todayIso();
-      const paid = isBookingPaid(b);
-      const customer: CustomerSnapshot = {
-        name: billing.name.trim() || b.customerName || b.customer || "Customer",
-        phone: b.customerPhone || b.phone || "",
-        email: billing.email.trim() || b.customerEmail || "",
-        address: billing.address.trim(),
-        gstin: billing.gstin.trim().toUpperCase(),
-      };
-      const invoice: Omit<Invoice, "id"> & Record<string, unknown> = {
-        invoiceNumber,
-        bookingId: b.bookingId || booking.id,
-        bookingDocumentId: booking.id,
-        customerId: b.customerId || "",
-        invoiceDate: iso,
-        dueDate: iso,
-        companySnapshot: extra?.sac ? { ...company, sacCode: extra.sac } : company,
-        customerSnapshot: customer,
-        tripSnapshot: {
-          service: b.service || "",
-          pickup: b.pickupAddress || b.pickup || "",
-          drop: b.dropAddress || b.drop || "",
-          travelDate: b.date || "",
-          travelTime: b.time || "",
-          vehicle: b.vehicle || b.vehicleCategory || "",
-          vehicleCategory: b.vehicleCategory || "",
-          vehicleNumber: b.assignedVehicleNumber || "",
-          driverName: b.assignedDriverName || b.driver || "",
-          distanceKm: Number(b.distanceKm || 0),
-        },
-        ...lines,
-        ...(invoiceSplit ? { taxSplit: invoiceSplit } : {}),
-        paidAmount: paid ? lines.grandTotal : 0,
-        balanceAmount: paid ? 0 : lines.grandTotal,
-        paymentStatus: paid ? "Paid" : "Pending",
-        invoiceStatus: "Issued",
-        terms: extra?.sac ? `Computer-generated tax invoice. ${extra.classification || "Service"} under SAC ${extra.sac}.` : "Computer-generated tax invoice. GST on passenger transport under SAC 9964.",
-        createdBy: actorId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-      if (extra) {
-        Object.assign(invoice, Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined && v !== "")));
-        // Inter-state supply: the whole GST is IGST.
-        if (extra.taxSplit) Object.assign(invoice, splitGst(lines.totalTax, extra.taxSplit));
-      }
-      tx.set(invoiceRef, { ...invoice, id: invoiceRef.id });
-      tx.set(counterRef, { [year]: seq, updatedAt: serverTimestamp() }, { merge: true });
-      tx.update(bookingRef, { invoiceId: invoiceRef.id, invoiceNumber, updatedAt: serverTimestamp() });
-      return { id: invoiceRef.id, invoiceNumber };
-    });
-  } catch (err) {
-    if (err instanceof InvoiceActionError) throw err;
-    throw new InvoiceActionError(describeDataError(err));
-  }
+    return await callFunction<unknown, { id: string; invoiceNumber: string; documentType: string }>("issueGstInvoice", { bookingId: booking.id, ...options, ...(billing ? { billing } : {}) });
+  } catch (e) { throw serverError(e); }
 }
 
-/** Issues an invoice from anywhere (e.g. booking details) using the saved company settings. */
-export async function issueInvoiceForBooking(booking: Booking, actorId: string) {
-  let settings: Record<string, unknown> = {};
-  try {
-    const snap = await getDoc(doc(db, "settings", "config"));
-    settings = snap.exists() ? snap.data() : {};
-  } catch (err) {
-    throw new InvoiceActionError(describeDataError(err));
-  }
-  return createInvoice({
-    booking,
-    company: companyFromSettings(settings),
-    billing: { name: "", gstin: "", address: "", email: "" },
-    actorId,
-  });
+/** Issues an invoice from anywhere (e.g. booking details). */
+export const issueInvoiceForBooking = (booking: Booking) => createInvoice({ booking });
+
+/** Voids an invoice on the server (kept for tax records; its number is never reused). */
+export async function voidInvoice(inv: Invoice, reason: string): Promise<void> {
+  if (reason.trim().length < 5) throw new InvoiceActionError("Enter the reason for voiding this invoice (at least 5 characters).");
+  try { await callFunction("voidGstInvoice", { invoiceId: inv.id, reason: reason.trim() }); } catch (e) { throw serverError(e); }
 }
 
-/** Voids an invoice (never deleted — tax records are kept) and frees the trip for re-issue. */
-export async function voidInvoice(inv: Invoice, reason: string, actorId: string): Promise<void> {
-  if (!reason.trim()) throw new InvoiceActionError("Enter the reason for voiding this invoice.");
-  try {
-    await runTransaction(db, async (tx) => {
-      const ref = doc(db, COLLECTIONS.INVOICES, inv.id);
-      const snap = await tx.get(ref);
-      if (!snap.exists()) throw new InvoiceActionError("This invoice no longer exists.");
-      if (snap.data().invoiceStatus === "Cancelled") throw new InvoiceActionError("This invoice is already void.");
-      const bookingId = snap.data().bookingDocumentId as string | undefined;
-      const bookingRef = bookingId ? doc(db, COLLECTIONS.BOOKINGS, bookingId) : null;
-      const bSnap = bookingRef ? await tx.get(bookingRef) : null;
-      tx.update(ref, {
-        invoiceStatus: "Cancelled",
-        voidReason: reason.trim().slice(0, 300),
-        voidedBy: actorId,
-        voidedAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      if (bookingRef && bSnap?.exists() && bSnap.data().invoiceId === inv.id) {
-        tx.update(bookingRef, { invoiceId: "", invoiceNumber: "", updatedAt: serverTimestamp() });
-      }
-    });
-  } catch (err) {
-    if (err instanceof InvoiceActionError) throw err;
-    throw new InvoiceActionError(describeDataError(err));
-  }
+/** A credit note for the whole invoice, or for part of its taxable supply. */
+export async function issueCreditNote(inv: Invoice, input: { full: boolean; amount?: number; reason: string }): Promise<{ invoiceNumber: string }> {
+  if (input.reason.trim().length < 5) throw new InvoiceActionError("Enter the reason for the credit note (at least 5 characters).");
+  try { return await callFunction<unknown, { invoiceNumber: string }>("issueGstCreditNote", { invoiceId: inv.id, ...input, reason: input.reason.trim() }); } catch (e) { throw serverError(e); }
 }
 
 /** Indian-English amount in words, e.g. "Rupees One Thousand Two Hundred Only". */

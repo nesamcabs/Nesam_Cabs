@@ -1,5 +1,6 @@
-// My Profile (reference "My Profile"): a short page: who the driver is, a menu of profile pages that each open on their own
-// screen (details, contact & payout, documents, licence & ID, penalties) and the help / account actions.
+// My Profile: everything about the driver on one page. Who they are, with the duty switch, Notifications and Help (there is
+// no header on phones); the owner-driver's wallet; then the menu of profile pages (details, contact & payout, documents,
+// licence & ID, penalties) and the account actions.
 import React, { useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
@@ -8,12 +9,13 @@ import { Text } from '../components/nx/Text';
 import { useDriverData } from '../context/DriverData';
 import { useSignOut } from '../navigation/signOut';
 import type { ProfileSection } from '../navigation/types';
-import { NxScreen, useShell } from '../components/nx/Shell';
+import { NxScreen, NxStatusPill, useShell } from '../components/nx/Shell';
+import { WalletSections } from './EarningsScreen';
 import { NxTwoPane, useLayout } from '../components/nx/layout';
 import { Avatar } from '../components/nx/AppFrame';
 import { PolicyDialog } from '../components/nx/Cancellation';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
-import { NxBadge, NxPanel, isHovered } from '../components/nx/primitives';
+import { NxBadge, NxButton, NxPanel, isHovered } from '../components/nx/primitives';
 import { requestAccountDeletion } from '../services/partnerRequests';
 import { formatINR } from '../utils/format';
 import { COPYRIGHT_HOLDER, SUPPORT_EMAIL } from '../config/constants';
@@ -36,8 +38,8 @@ export function ProfileScreen() {
   const navigation = useNavigation();
   const signOut = useSignOut();
   const { openSupport } = useShell();
-  const { wide } = useLayout();
-  const { account, cancelPolicy, penalties } = useDriverData();
+  const { wide, narrow } = useLayout();
+  const { account, cancelPolicy, penalties, unreadCount } = useDriverData();
   const { driver } = account;
   const fleet = !!driver.vendorId;
   const [policyOpen, setPolicyOpen] = useState(false);
@@ -75,12 +77,27 @@ export function ProfileScreen() {
   const docSub = driver.docStatus === 'Approved' ? 'All documents approved' : driver.docStatus === 'Rejected' ? 'Action needed: upload again' : 'Under review by NESAM';
 
   const left = (
-    <NxPanel style={styles.overview}>
-      <Avatar name={driver.name} photoUrl={driver.photoUrl} size={64} />
-      <Text style={styles.name}>{driver.name}</Text>
-      <Text style={styles.role}>{fleet ? `Fleet driver · ${driver.vendorName || 'Fleet operator'}` : 'Single vehicle owner / driver'}</Text>
-      <NxBadge label={driver.approvalStatus === 'Approved' ? 'Verified driver' : driver.approvalStatus} tone="green" icon="shield" style={{ alignSelf: 'center' }} />
-    </NxPanel>
+    <>
+      <NxPanel style={styles.overview}>
+        <View style={styles.who}>
+          <Avatar name={driver.name} photoUrl={driver.photoUrl} size={46} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.name} numberOfLines={1}>{driver.name}</Text>
+            <Text style={styles.role} numberOfLines={2}>{fleet ? `Fleet driver · ${driver.vendorName || 'Fleet operator'}` : 'Single vehicle owner / driver'}</Text>
+          </View>
+          <NxBadge label={driver.approvalStatus === 'Approved' ? 'Verified driver' : driver.approvalStatus} tone="green" icon="shield" />
+        </View>
+        <View style={styles.duty}>
+          <Text style={styles.dutyLabel}>Duty status</Text>
+          <NxStatusPill labelled />
+        </View>
+        <View style={styles.quick}>
+          <NxButton title={`${narrow ? 'Alerts' : 'Notifications'}${unreadCount ? ` (${unreadCount > 99 ? '99+' : unreadCount})` : ''}`} icon="bell" variant="secondary" compact onPress={() => navigation.navigate('Notifications')} style={styles.quickButton} />
+          <NxButton title="Help & SOS" icon="phone" variant="secondary" compact onPress={() => openSupport()} style={styles.quickButton} />
+        </View>
+      </NxPanel>
+      <WalletSections />
+    </>
   );
 
   const right = (
@@ -96,7 +113,6 @@ export function ProfileScreen() {
 
       <Text style={styles.group}>Help & account</Text>
       <NxPanel style={styles.menu}>
-        <ActionRow icon="help" title="Help & SOS" sub="Call the NESAM office or the police" onPress={() => openSupport()} />
         {fleet ? null : <ActionRow icon="shield" title="Cancellation policy" sub="Charges and waivers for duty cancellations" onPress={() => setPolicyOpen(true)} />}
         <ActionRow icon="document" title="Email NESAM" sub={SUPPORT_EMAIL} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
         <ActionRow icon="trash" title={deleting ? 'Sending request…' : 'Delete my account'} sub="NESAM verifies and settles before deleting" onPress={confirmDeletion} />
@@ -117,9 +133,14 @@ export function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  overview: { alignItems: 'center', paddingVertical: 24, paddingHorizontal: 22 },
-  name: { fontSize: 20, fontWeight: '700', letterSpacing: -0.6, color: nx.ink, marginTop: 12, textAlign: 'center' },
-  role: { fontSize: 12, color: nx.muted, marginTop: 4, marginBottom: 12, textAlign: 'center' },
+  overview: { padding: 16, marginBottom: 18 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  name: { fontSize: 17, fontWeight: '700', letterSpacing: -0.4, color: nx.ink },
+  role: { fontSize: 11.5, color: nx.muted, marginTop: 2 },
+  duty: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: nx.line },
+  dutyLabel: { fontSize: 12.5, fontWeight: '600', color: nx.ink },
+  quick: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  quickButton: { flex: 1 },
   group: { fontSize: 12, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase', color: nx.muted, marginTop: 4, marginBottom: 8, marginLeft: 4 },
   menu: { paddingVertical: 4, paddingHorizontal: 18, marginBottom: 18 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: nx.line },

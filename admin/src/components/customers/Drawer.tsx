@@ -1,3 +1,5 @@
+import GstinVerify from "../GstinVerify";
+import { isGstinVerified } from "../../domain/gstin";
 import { useEffect, useState } from "react";
 import type { Booking } from "../../types";
 import Icon from "../ui/Icon";
@@ -114,7 +116,8 @@ export function CustomerDrawer(p: DrawerProps) {
             <div><p className={LABEL}>Mobile Number</p><div className="mt-0.5"><PhoneLine c={c} phone={p.phone} canReveal={p.canReveal} onReveal={p.onReveal} size="drawer" /></div></div>
             <div className="min-w-0"><p className={LABEL}>Email Address</p><p className={`${VALUE} truncate`} title={emailOf(c)}>{emailOf(c) || "Not supplied"}</p></div>
             <div><p className={LABEL}>Home City &amp; Lead Source</p><p className={VALUE}>{[c.city, c.leadSource].filter(Boolean).join(" • ") || "Not recorded"}</p></div>
-            <div><p className={LABEL}>GST / Company</p><p className={VALUE}>{joinCompanyGstin(c.company, c.gstin) || "Individual Rider"}</p></div>
+            <div><p className={LABEL}>GST / Company</p><p className={VALUE}>{joinCompanyGstin(c.company, c.gstin) || "Individual Rider"}</p>
+              <GstinVerify key={`${c.id}-${c.gstin}`} kind="customer" id={c.id} gstin={c.gstin} verified={!!(c as { gstinVerified?: boolean }).gstinVerified || isGstinVerified(c as never)} /></div>
             <div><p className={LABEL}>Preferred Cab &amp; Driver</p><p className={VALUE}>{`${c.preferredCab || "Any Cab"}${c.preferredDriver ? ` • ${c.preferredDriver}` : ""}`}</p></div>
             <div>
               <p className={LABEL}>Pending Credit Due</p>

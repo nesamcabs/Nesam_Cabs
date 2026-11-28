@@ -1,5 +1,5 @@
-// The approved-vendor workspace: one stack of pages inside the responsive NESAM Partner shell (header + sidebar on wide
-// screens, header + bottom bar on phones), plus the notification popups and the penalty acknowledgement that cannot be skipped.
+// The approved-vendor workspace: one stack of pages inside the responsive NESAM Partner shell (sidebar on wide screens,
+// bottom bar on phones), plus the notification popups and the penalty acknowledgement that cannot be skipped.
 import React, { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -13,6 +13,7 @@ import { useInbox } from '../context/Inbox';
 import { markNotificationRead } from '../services/partnerNotifications';
 import { onPushOpened } from '../services/notificationService';
 import { openPage } from './openPage';
+import { HOME } from './navigationRef';
 import { SignOutCtx } from './signOut';
 import { colors } from '../theme';
 import { TripsScreen } from '../screens/trips/TripsScreen';
@@ -27,7 +28,6 @@ import { LocalShiftScreen } from '../screens/fleet/LocalDuty';
 import { FleetAddScreen } from '../screens/fleet/FleetAddScreen';
 import { DocumentsScreen } from '../screens/fleet/LinkingAndDocs';
 import { EarningsScreen } from '../screens/money/EarningsScreen';
-import { WalletScreen } from '../screens/money/WalletScreen';
 import { PenaltyScreen } from '../screens/money/PenaltyScreen';
 import { AccountScreen } from '../screens/account/AccountScreen';
 import { AgreementsScreen, AlertsScreen, BusinessScreen } from '../screens/account/InfoScreens';
@@ -37,7 +37,7 @@ export { useSignOut } from './signOut';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 const TITLES: Record<keyof RootStackParamList, string> = {
-  Trips: 'Duties', Bookings: 'My Trips', Fleet: 'Fleet', Earnings: 'Earnings', Wallet: 'Wallet', MyBids: 'My bids', Duty: 'Duty details',
+  Trips: 'Bookings', Bookings: 'My Trips', Fleet: 'Fleet', Earnings: 'Earnings', MyBids: 'My bids', Duty: 'Duty details',
   Booking: 'Booking details', Assign: 'Assign driver', DriverTripRequests: 'Round Trip requests', FleetAdd: 'Add to fleet', Vehicle: 'Vehicle details', Driver: 'Driver details', LocalShift: 'Local duty',
   Documents: 'Documents & verification', Penalty: 'Penalty notice', Account: 'Profile',
   Business: 'Business & contact', Agreements: 'Agreements', Alerts: 'Notifications',
@@ -66,19 +66,18 @@ export function MainNavigator({ onSignOut, locked = null }: { onSignOut: () => v
     <SignOutCtx.Provider value={onSignOut}>
       <AppShell lock={locked ? <VerificationLock record={locked} onSignOut={onSignOut} /> : null}>
         <Stack.Navigator
-          initialRouteName="Bookings"
+          initialRouteName={HOME}
           screenOptions={({ route }) => ({
             headerShown: false,
             title: `${TITLES[route.name]} · NESAM Partner`,
             contentStyle: { backgroundColor: colors.bg },
-            animation: Platform.OS === 'web' ? 'none' : ['Trips', 'Bookings', 'Fleet', 'Earnings', 'Wallet', 'Account'].includes(route.name) ? 'fade' : 'slide_from_right',
+            animation: Platform.OS === 'web' ? 'none' : ['Trips', 'Bookings', 'Fleet', 'Earnings', 'Account'].includes(route.name) ? 'fade' : 'slide_from_right',
           })}
         >
           <Stack.Screen name="Trips" component={TripsScreen} />
           <Stack.Screen name="Bookings" component={BookingsScreen} />
           <Stack.Screen name="Fleet" component={FleetScreen} />
           <Stack.Screen name="Earnings" component={EarningsScreen} />
-          <Stack.Screen name="Wallet" component={WalletScreen} />
           <Stack.Screen name="MyBids" component={MyBidsScreen} />
           <Stack.Screen name="Duty" component={DutyScreen} />
           <Stack.Screen name="Booking" component={BookingDetailScreen} />

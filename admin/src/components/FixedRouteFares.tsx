@@ -3,6 +3,7 @@ import type { FareRule, MasterLocation, VehicleCategory } from "../types";
 import { subscribeFareRules, subscribeLocations, subscribeVehicleCategories } from "../services/adminFirestoreService";
 import { saveFixedRouteFare } from "../services/bookingOpsService";
 import { saveLocation, deriveLocationCode, type LocationForm } from "../services/locationService";
+import { localOnlyClassOf } from "../domain/localPricing";
 import { auth } from "../services/firebase";
 import { CITIES_BY_STATE } from "../domain/placeDirectory";
 import { GST_STATES } from "../domain/gstStates";
@@ -63,7 +64,8 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
   const setFare = (id: string, p: Partial<Fares[string]>) => { setMessage(null); setFares((all) => ({ ...all, [id]: { ...(all[id] ?? { fare: "", payout: "" }), ...p } })); };
 
   const columns: RateColumn[] = useMemo(() => categories
-    .filter((c) => (editing ? c.id === editing.vehicleCategoryId : c.status === "Active"))
+    // A route fare is a One Way between two places, so Auto and Bike (local vehicles) get no column; a saved one can still be edited.
+    .filter((c) => (editing ? c.id === editing.vehicleCategoryId : c.status === "Active" && !localOnlyClassOf(c.name)))
     .sort((a, b) => (a.displayOrder || 99) - (b.displayOrder || 99))
     .map((c) => ({ key: c.id, name: c.name })), [categories, editing]);
 

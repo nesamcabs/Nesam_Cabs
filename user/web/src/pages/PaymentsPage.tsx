@@ -98,7 +98,7 @@ export function PaymentsPage() {
               const tr = tx;
               const when = t.completedAt ?? t.cancelledAt ?? t.createdAt;
               const completed = t.status === 'Completed';
-              const total = completed ? (t.fareBreakdown?.total ?? t.fare) + t.tollCharges + (t.extraCharges ?? 0) : t.cancellationFee;
+              const total = completed ? (t.fareBreakdown?.total ?? t.fare) + t.tollCharges + (t.tollGst ?? 0) + (t.extraCharges ?? 0) : t.cancellationFee;
               return (
                 <li key={t.id}>
                   <Link className="pay-row" to={`/trips/${t.id}`}>

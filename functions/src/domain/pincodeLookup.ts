@@ -52,6 +52,19 @@ export function pinsOfCity(city: unknown, state?: unknown): Set<string> | null {
   return code ? byState.get(code) ?? null : null;
 }
 
+// The state(s) a pincode is delivered in (India Post): almost always exactly one.
+let pinStates: Map<string, Set<string>> | null = null;
+export function stateCodesOfPin(pin: string): ReadonlySet<string> {
+  if (!pinStates) {
+    pinStates = new Map();
+    for (const [key, pins] of Object.entries(PINCODES_BY_CITY)) {
+      const code = key.slice(0, key.indexOf('|'));
+      for (const p of pins.split(' ')) (pinStates.get(p) ?? pinStates.set(p, new Set()).get(p)!).add(code);
+    }
+  }
+  return pinStates.get(pin) ?? new Set<string>();
+}
+
 export interface PinCity { id: string; /** name and city as saved, any case */ names: string[]; state: string; /** pincodes saved on the record itself */ pincodes?: string[] }
 export interface PinZone { id: string; parentId: string; pincodes: string[] }
 

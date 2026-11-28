@@ -13,6 +13,8 @@
 // rates charge for it, and it refuses (returns `blocked` reasons) whenever a rule the business has not decided is missing.
 
 /** One side's rates, in rupees. Absent = not configured. */
+import { gstPaiseFor } from './gst';
+
 export interface ExtraChargeSide {
   /** Per hour of chargeable waiting. */
   waitingPerHour?: number;
@@ -216,8 +218,6 @@ export interface ExtraComputation {
   partner: SideAmounts | null;
 }
 
-/** GST on a taxable amount in paise, half-up — the same integer arithmetic as gstOn in the tariff module. */
-const gstPaiseOn = (taxablePaise: number, rate: number) => Math.floor((taxablePaise * Math.round(rate * 10000) + 5000) / 10000);
 const perHour = (minutes: number, ratePaise: number) => Math.round((minutes * ratePaise) / 60);
 
 /**
@@ -233,6 +233,8 @@ export function computeExtraCharges(
   snapshot: ExtraChargesSnapshot, partner: ExtraChargeSidePaise | undefined, usage: ExtraUsage, gstRate: number, legacyCustomerWaitingPerHourPaise?: number,
   /** Waiting already covered by a minimum fare (district local fares), taken off each side's waiting amount. */
   waitingCredit?: { customerPaise: number; partnerPaise: number },
+  /** The booking's GST split, so the tax on the extras keeps CGST equal to SGST / UTGST. */
+  split?: string,
 ): ExtraComputation {
   const blocked: string[] = [];
   const need = (cond: boolean, reason: string) => { if (!cond && !blocked.includes(reason)) blocked.push(reason); };
@@ -273,7 +275,7 @@ export function computeExtraCharges(
   };
   const customer = side('customer', snapshot.customer);
   const partnerAmounts = side('partner', partner);
-  const customerGstPaise = customer && snapshot.taxTreatment ? (snapshot.taxTreatment === 'tariff_gst' ? gstPaiseOn(customer.subtotalPaise, gstRate) : 0) : null;
+  const customerGstPaise = customer && snapshot.taxTreatment ? (snapshot.taxTreatment === 'tariff_gst' ? gstPaiseFor(customer.subtotalPaise, gstRate, split) : 0) : null;
   return {
     blocked, waiting, customer, customerGstPaise,
     customerTotalPaise: customer && customerGstPaise !== null ? customer.subtotalPaise + customerGstPaise : null,

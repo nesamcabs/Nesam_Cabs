@@ -198,16 +198,30 @@ describe('Local Taxi page', () => {
     expect(text).toContain('Verified');
     expect(text).toContain('GO');
     expect(text).toContain('Bookings and assigned trips are available while offline.');
-    // GO only goes online: the duty form is its own dialog, opened by Start Local Duty.
+    // GO only goes online: it never opens the duty form.
     expect(text).not.toContain('Go on local duty');
   });
 
-  it('offers Start Local Duty on the Drive page to fleet and owner drivers, which brings local orders', () => {
+  it('shows one top line on the Drive page (trip types, duty slider, Go-To) and no panel while off duty', () => {
+    const text = textOfScreen();
+    expect(text).toContain('OFF DUTY');
+    expect(text).toContain('Go-To');
+    expect(text).not.toContain('TN33AB1234');
+    expect(text).not.toContain('Start Local Duty');
+  });
+
+  it('lists every trip type under the car button for fleet and owner drivers, with nothing below the list', () => {
     for (const fleet of [true, false]) {
       mockAccountFleet = fleet;
-      const text = textOfScreen();
-      expect(text).toContain('Start Local Duty');
-      expect(text).toContain('Local Duty brings nearby local orders to you.');
+      textOfScreen();
+      const tree = trees[trees.length - 1]!;
+      act(() => {
+        tree.root.findAll((n) => n.props.accessibilityLabel === 'Trip types' && typeof n.props.onPress === 'function')[0]!.props.onPress();
+      });
+      const text = JSON.stringify(tree.toJSON());
+      for (const name of ['Local', 'Rental', 'One Way', 'Round Trip', 'Multicity', 'Airport']) expect(text).toContain(name);
+      expect(text).not.toContain('Start Local Duty');
+      expect(text).not.toContain('are not shown on this phone');
     }
   });
 

@@ -16,33 +16,35 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   });
 }
 
-export const SECTIONS: Section[] = ['Bookings', 'Fleet', 'Trips', 'Earnings', 'Wallet'];
+/** The sidebar and bottom bar order: Fleet · My Trips (route Bookings) · Bookings (route Trips) · Earnings · Account. */
+export const SECTIONS: Section[] = ['Fleet', 'Bookings', 'Trips', 'Earnings', 'Account'];
 
-/** Which section (or header page) a route belongs to, for highlighting the sidebar / bottom bar. */
-export function sectionOf(route: string | undefined): Section | 'Account' | '' {
+/** The page the app opens on, and the one Back returns to: Bookings (open duties). */
+export const HOME = 'Trips' satisfies Section;
+
+/** Which section a route belongs to, for highlighting the sidebar / bottom bar. */
+export function sectionOf(route: string | undefined): Section | '' {
   switch (route) {
     case 'Trips': case 'MyBids': case 'Duty': return 'Trips';
     case 'Bookings': case 'Booking': case 'Assign': return 'Bookings';
     case 'Fleet': case 'FleetAdd': case 'Vehicle': case 'Driver': case 'Documents': return 'Fleet';
     case 'Earnings': return 'Earnings';
-    case 'Wallet': case 'Penalty': return 'Wallet';
-    case 'Account': case 'Business': case 'Agreements': case 'Alerts': return 'Account';
+    case 'Account': case 'Penalty': case 'Business': case 'Agreements': case 'Alerts': return 'Account';
     default: return '';
   }
 }
 
 /**
- * Open a top-level page. The history becomes [Bookings, page] so Back (and the Android back button) returns to Bookings,
- * the reference's "Home".
+ * Open a top-level page. The history becomes [HOME, page] so Back (and the Android back button) returns to HOME.
  */
-export function goSection<T extends Section | 'Account'>(name: T, params?: RootStackParamList[T]): void {
+export function goSection<T extends Section>(name: T, params?: RootStackParamList[T]): void {
   if (!navigationRef.isReady()) return;
-  const routes = name === 'Bookings' ? [{ name: 'Bookings' as const }] : [{ name: 'Bookings' as const }, { name, params }];
+  const routes = name === HOME ? [{ name: HOME }] : [{ name: HOME }, { name, params }];
   navigationRef.dispatch(CommonActions.reset({ index: routes.length - 1, routes }));
 }
 
 export function goHome(): void {
-  goSection('Bookings');
+  goSection(HOME);
 }
 
 export function goBack(): void {

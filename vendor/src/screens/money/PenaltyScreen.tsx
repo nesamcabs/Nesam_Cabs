@@ -35,7 +35,7 @@ export function PenaltyScreen() {
   const [open, setOpen] = useState(false);
   const p = penalties.find((x) => x.id === params.id);
   if (!p) {
-    return <Page title="Penalty notice"><Empty icon="warning-outline" title="Notice unavailable" text="Open a notice from Wallet → Penalties." action={<Btn kind="secondary" icon="arrow-back" title="Wallet" onPress={() => goSection('Wallet', { tab: 'Penalties' })} />} /></Page>;
+    return <Page title="Penalty notice"><Empty icon="warning-outline" title="Notice unavailable" text="Open a notice from Account → Penalties." action={<Btn kind="secondary" icon="arrow-back" title="Account" onPress={() => goSection('Account', { tab: 'Penalties' })} />} /></Page>;
   }
   const b = bookings.find((x) => x.id === p.bookingId);
   const needsAck = p.status === 'Pending' && !p.acknowledged;

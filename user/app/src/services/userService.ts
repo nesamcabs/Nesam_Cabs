@@ -47,6 +47,7 @@ export function mapProfile(uid: string, d: DocumentData): UserProfile {
     emergencyContact: str(d.emergencyContact),
     language: str(d.language) || 'English',
     status: str(d.status),
+    gstin: str(d.gstin || d.gstNumber || d.gst),
   };
 }
 

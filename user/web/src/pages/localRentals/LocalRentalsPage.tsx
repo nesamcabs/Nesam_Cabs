@@ -16,6 +16,8 @@ import { formatINR, localMobile } from '@core/utils/format';
 import { haversineKm, isValidLatLng } from '@core/utils/geo';
 import { describeError } from '@core/utils/retry';
 import { breakupFromFare } from '@core/utils/fareBreakup';
+import { gstViewOfFare } from '@core/utils/gst';
+import { GstBreakdown } from '@/components/GstBreakdown';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/ui';
 import { LocationPicker } from '@/components/LocationPicker';
@@ -794,11 +796,14 @@ function LocalRentalsSheet() {
         navigate('/trips', { replace: true });
       }
     } catch (e: unknown) {
-      const err = e as { code?: string; fare?: FareBreakdown };
-      if (err.code === 'fare-changed') {
-        if (err.fare) {
-          setFareOverride({ key: tripKey, fare: err.fare });
-          setError(`The fare for this ride is now ${formatINR(err.fare.total)}. Tap Book again to confirm.`);
+      // The server sends the new fare when the price or its GST changed since this screen was quoted.
+      const err = e as { code?: string; details?: { fare?: FareBreakdown } };
+      const fresh = err.details?.fare;
+      if (err.code === 'fare-changed' || fresh) {
+        if (fresh) {
+          setFareOverride({ key: tripKey, fare: fresh });
+          q.retryQuote();
+          setError(`The fare for this ride is now ${formatINR(fresh.total)}. Tap Book again to confirm.`);
         } else {
           q.retryQuote();
           setError(msg('The fare for this trip has just updated. Check the new amount and tap Book again.'));
@@ -1275,6 +1280,7 @@ function LocalRentalsSheet() {
             )}
 
             {cabList}
+            {canBook && bookFare?.gstDetails ? <GstBreakdown view={gstViewOfFare(bookFare)!} /> : null}
             </div>
             <div className="lr-foot">
               {error ? <p className="lr-warn" role="alert">{t(error)}</p> : null}
@@ -1292,6 +1298,7 @@ function LocalRentalsSheet() {
         <FareDialog
           title={`${categoryName(cabs.find((c) => c.id === fareFor) ?? { name: 'Cab' })} · ${t('Fare breakdown')}`}
           fare={fareOf(fareFor)!.breakup ?? breakupFromFare(fareOf(fareFor)!.fare)}
+          gst={gstViewOfFare(fareOf(fareFor)!.fare)}
           onClose={() => setFareFor(null)}
         />
       ) : null}

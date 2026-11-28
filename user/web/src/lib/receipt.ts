@@ -3,6 +3,7 @@ import type { TripRecord } from '@core/types';
 import { COMPANY_NAME, GST_RATE } from '@core/config/constants';
 import { escapeHtml, formatDateTime, formatDistance, formatDuration } from '@core/utils/format';
 import { tripFareLines } from './fareLines';
+import { GST_LINE_KEYS, gstReceiptHtml, gstViewOfFare, type GstView } from '@core/utils/gst';
 import { payableAmount } from './tripMoney';
 
 const money = (n: number) => `${n < 0 ? '−' : ''}₹${Math.abs(Math.round(n * 100) / 100).toLocaleString('en-IN', Number.isInteger(Math.round(Math.abs(n) * 100) / 100) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -10,12 +11,12 @@ const money = (n: number) => `${n < 0 ? '−' : ''}₹${Math.abs(Math.round(n * 
 const policyUrl = (id: string) => `${window.location.origin}/legal#${id}`;
 
 /** Receipt HTML — every interpolated value is escaped. */
-export function receiptHtml(trip: TripRecord, customerName: string): string {
+export function receiptHtml(trip: TripRecord, customerName: string, gst: GstView | null = gstViewOfFare(trip.fareBreakdown)): string {
   const f = trip.fareBreakdown;
   const lines = tripFareLines(trip);
   const rows = [
-    ...lines.filter((l) => l.treatment === 'included' && l.amount !== null).map((l) => [l.label, l.amount ?? 0] as [string, number]),
-    ...(trip.tollCharges ? [['Tolls & parking', trip.tollCharges] as [string, number]] : []),
+    ...lines.filter((l) => l.treatment === 'included' && l.amount !== null && !(gst && GST_LINE_KEYS.includes(l.key))).map((l) => [l.label, l.amount ?? 0] as [string, number]),
+    ...(trip.tollCharges ? [['Tolls & parking', trip.tollCharges + (trip.tollGst ?? 0)] as [string, number]] : []),
     ...(trip.extraCharges ? [['Waiting / hill / roof carrier (approved)', trip.extraCharges] as [string, number]] : []),
   ]
     .map(([label, amount]) => `<tr><td>${escapeHtml(label)}</td><td class="r">${escapeHtml(money(amount))}</td></tr>`)
@@ -29,7 +30,8 @@ export function receiptHtml(trip: TripRecord, customerName: string): string {
         .map((e) => `${escapeHtml(e.label)} ${e.amount ? escapeHtml(money(e.amount)) : '(at actuals)'} — ${escapeHtml(e.detail)}`)
         .join('<br>')}</div>`
     : '';
-  const gstNote = f
+  const gstBox = gst ? gstReceiptHtml(gst) : '';
+  const gstNote = gst ? '' : f
     ? `GST @ ${Math.round(f.gstRate * 100)}% on taxable value ${escapeHtml(money(f.taxableAmount))}.`
     : `Fare inclusive of GST @ ${Math.round(GST_RATE * 100)}%.`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipt ${escapeHtml(trip.bookingId)}</title>
@@ -48,14 +50,14 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:6px 0;border
 ${trip.driver ? `<b>Driver:</b> ${escapeHtml(trip.driver.name)} · ${escapeHtml(trip.driver.vehicleNumber)}<br>` : ''}
 <b>Payment:</b> ${escapeHtml(trip.paymentMethod)} (${escapeHtml(trip.paymentStatus)})</div>
 <table>${rows}<tr class="total"><td>Total</td><td class="r">${escapeHtml(money(payableAmount(trip)))}</td></tr></table>
-${paidRows}${extrasBox}
+${gstBox}${paidRows}${extrasBox}
 <p class="muted">${gstNote} Upfront fare based on ${escapeHtml(formatDistance(trip.distanceKm))} / ${escapeHtml(formatDuration(trip.durationMin))} estimated. Thank you for riding with NESAM Cabs.</p>
 <p class="muted">Fare &amp; Payment Policy: ${escapeHtml(policyUrl('payment'))} · Refund Policy: ${escapeHtml(policyUrl('refund'))}</p>
 </body></html>`;
 }
 
 /** Opens the print dialog for the receipt without leaving the page. */
-export function printReceipt(trip: TripRecord, customerName: string): void {
+export function printReceipt(trip: TripRecord, customerName: string, gst?: GstView | null): void {
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
@@ -67,7 +69,7 @@ export function printReceipt(trip: TripRecord, customerName: string): void {
     throw new Error('Printing is not available in this browser.');
   }
   doc.open();
-  doc.write(receiptHtml(trip, customerName));
+  doc.write(receiptHtml(trip, customerName, gst ?? undefined));
   doc.close();
   const cleanup = () => window.setTimeout(() => frame.remove(), 1000);
   win.addEventListener('afterprint', cleanup);

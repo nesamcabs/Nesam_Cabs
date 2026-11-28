@@ -6,6 +6,7 @@
  * Only erasable TypeScript here so the parity test can load it directly.
  */
 
+import { passThroughTax } from "./passThrough";
 export const BOOKING_TABS = ["Pending", "Approved", "Confirmed", "Ongoing", "Completed"] as const;
 export type BookingTab = (typeof BOOKING_TABS)[number];
 
@@ -68,8 +69,8 @@ export interface PaymentSummary {
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(String(v ?? "").replace(/[^\d.-]/g, "")) || 0);
 
-export function amountDueFor(b: { fare?: unknown; tollCharges?: unknown; status?: unknown; extraCharges?: unknown }): number {
-  return r2(Math.max(0, num(b.fare)) + (b.status === "Completed" ? Math.max(0, num(b.tollCharges)) + approvedExtraCharges(b.extraCharges) : 0));
+export function amountDueFor(b: { fare?: unknown; tollCharges?: unknown; status?: unknown; extraCharges?: unknown; fareBreakdown?: unknown; tolls?: unknown }): number {
+  return r2(Math.max(0, num(b.fare)) + (b.status === "Completed" ? Math.max(0, num(b.tollCharges)) + passThroughTax(b).added + approvedExtraCharges(b.extraCharges) : 0));
 }
 
 /** The customer's approved extra charges (waiting / hill / roof carrier, incl. any GST), in rupees; 0 until the office approves them. */

@@ -61,6 +61,7 @@ export function BusinessScreen() {
         <Panel style={{ flexGrow: 1 }}>
           <H2>Business</H2>
           <KV rows={[['Business name', profile.companyName || '—'], ['Owner / representative', profile.contactPerson || b?.vendorName || '—'], ['Registered mobile', formatPhone(profile.phone)], ['GSTIN', profile.gstin || '—'], ['PAN', profile.panNumber || '—'], ['Fleet size (declared)', String(profile.totalFleetSize || '—')], b?.operatingCity ? ['Operating city', b.operatingCity] : null]} />
+          <Small style={{ marginTop: 10 }}>To change business details, please contact NESAM support.</Small>
         </Panel>
         <Panel style={{ flexGrow: 1 }}>
           <Between><H2>Contact</H2>{!editing ? <TextLink title="Edit" icon="create-outline" onPress={() => setEditing(true)} /> : null}</Between>

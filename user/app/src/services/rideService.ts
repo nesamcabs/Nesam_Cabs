@@ -7,7 +7,7 @@ import { callFunction } from './callables';
 // Customer updates remain constrained by firestore.rules. Live location comes
 // from the assigned driver's driverLocation field on the booking.
 
-import { collection, doc, onSnapshot, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, serverTimestamp, where, writeBatch, getDoc } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import {
   FREE_CANCEL_AFTER_ASSIGN_MS,
@@ -33,6 +33,7 @@ import type {
   UserProfile,
 } from '../types';
 import { formatDate, formatTime, num, str, toDate } from '../utils/format';
+import { gstSignature, gstViewOfInvoice, mapGstDetails, tollGstAdded, type GstView } from '../utils/gst';
 import { isValidLatLng } from '../utils/geo';
 import { isLocalBooking, localCancellation } from '../utils/localTrip';
 import { withTimeout, errorCode } from '../utils/retry';
@@ -104,7 +105,7 @@ function place(prefix: 'pickup' | 'drop', d: Record<string, unknown>): GeoPlace 
 function mapFareBreakdown(v: unknown, adjustment?: unknown): FareBreakdown | null {
   if (!v || typeof v !== 'object') return null;
   const f = v as Record<string, unknown>;
-  const keys: Exclude<keyof FareBreakdown, 'subtotalBeforeAdjustment' | 'globalAdjustment' | 'discountDetail' | 'addOns'>[] = [
+  const keys: Exclude<keyof FareBreakdown, 'subtotalBeforeAdjustment' | 'globalAdjustment' | 'discountDetail' | 'addOns' | 'gstDetails'>[] = [
     'baseFare', 'distanceFare', 'timeFare', 'nightCharge', 'driverAllowance', 'minimumFareAdjustment', 'adminAdjustment',
     'subtotal', 'discount', 'taxableAmount', 'gstRate', 'gst', 'total', 'distanceKm', 'durationMin',
     'perKmRate', 'perMinuteRate',
@@ -115,6 +116,8 @@ function mapFareBreakdown(v: unknown, adjustment?: unknown): FareBreakdown | nul
     out.addOns = { roofCarrier: a.roofCarrier === true, pets: a.pets === true, carrierCharge: num(a.carrierCharge), petCharge: num(a.petCharge) };
   }
   for (const k of keys) out[k] = num(f[k]);
+  const gstDetails = mapGstDetails(f.gstDetails);
+  if (gstDetails) out.gstDetails = gstDetails;
   // Older bookings stored the applied % adjustment beside the breakdown only.
   const a = (f.globalAdjustment ?? adjustment) as Record<string, unknown> | null | undefined;
   if (a && typeof a === 'object' && typeof a.amount === 'number' && a.amount !== 0) {
@@ -197,6 +200,7 @@ export function mapBooking(id: string, d: Record<string, unknown>): TripRecord {
     fare: num(d.fare),
     fareBreakdown: mapFareBreakdown(d.fareBreakdown, d.globalAdjustmentApplied),
     fareLines: mapFareLines(d.fareBreakup),
+    invoiceId: str(d.invoiceId),
     paid:
       d.paymentSummary && typeof d.paymentSummary === 'object'
         ? (() => {
@@ -209,6 +213,7 @@ export function mapBooking(id: string, d: Record<string, unknown>): TripRecord {
         ? { status: str((d.refund as Record<string, unknown>).status), amount: num((d.refund as Record<string, unknown>).amount) }
         : null,
     tollCharges: num(d.tollCharges),
+    tollGst: tollGstAdded(d),
     extraCharges: extras?.status === 'approved' ? num(extraCustomer?.totalPaise) / 100 : 0,
     couponCode: str(d.couponCode),
     paymentMethod: str(d.paymentMethod) || 'Cash',
@@ -368,6 +373,7 @@ export async function createRideRequest(input: RideRequestInput): Promise<RideRe
   // An advance booking request: it waits for NESAM's review and is not offered to any partner until then.
   await callBackend('createBooking', { requestId, pickup: input.pickup, drop: input.drop, stops: input.tripType === 'Round Trip' ? input.stops ?? [] : [], termsAccepted: input.termsAccepted === true, ...(input.morningCutoffAccepted === true ? { morningCutoffAccepted: true } : {}), ...(input.awaitPayment === true ? { awaitPayment: true } : {}), ...(input.paymentOption ? { paymentOption: input.paymentOption } : {}),
     categoryId: input.category.id, tripType: input.multicity && input.tripType === 'Round Trip' ? 'Multicity' : input.tripType, expectedFare: input.fare.total,
+    ...(input.fare.gstDetails ? { expectedGst: gstSignature(input.fare) } : {}),
     addOns: input.addOns, paymentMethod: input.paymentMethod, couponCode: input.couponCode, notes: input.notes, fuelType: input.fuelType === 'cng' ? 'cng' : undefined,
     whatsapp: input.whatsapp, email: input.email || undefined,
     scheduledAt: input.scheduledAt.toISOString(), tripEndAt: input.tripType === 'Round Trip' ? input.tripEndAt?.toISOString() : undefined,
@@ -380,6 +386,13 @@ export async function createRideRequest(input: RideRequestInput): Promise<RideRe
   pendingBookingIds.delete(key);
   return { id: requestId, unconfirmed: false };
 }
+/** The GST breakdown on the trip's invoice (the rider may read only their own); null when there is none or it was voided. */
+export async function fetchInvoiceGst(invoiceId: string): Promise<GstView | null> {
+  if (!invoiceId) return null;
+  const snap = await getDoc(doc(db, 'invoices', invoiceId));
+  return snap.exists() ? gstViewOfInvoice(snap.data()) : null;
+}
+
 // ── Cancel ──────────────────────────────────────────────────────────────────
 
 export interface CancellationQuote {

@@ -1,6 +1,7 @@
 import { serviceLabel } from "../../domain/serviceNames";
 import DateTime12Input from "../DateTime12Input";
 import { categoryTitle } from "../../domain/categoryLabel";
+import { localOnlyClassOf } from "../../domain/localPricing";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Modal, Toast, useToast } from "../Feedback";
 import { Badge, Button, EmptyState, Icon, PageHeader, toneForStatus } from "../ui";
@@ -293,7 +294,8 @@ function MulticityPricer({ e }: { e: Enquiry }) {
   const [pickupLocationId, setPickupLocationId] = useState(e.pickupPoint?.id || '');
   useEffect(() => subscribeLocations(setLocations), []);
   const matchingPickups = locations.filter(l => l.status === 'Active' && e.pickupPoint && Number.isFinite(l.lat) && Number.isFinite(l.lng) && Math.abs(l.lat! - e.pickupPoint.lat) <= 0.0001 && Math.abs(l.lng! - e.pickupPoint.lng) <= 0.0001);
-  useEffect(() => subscribeVehicleCategories((list) => setCategories(list.filter((c) => c.status === "Active"))), []);
+  // Multicity is never offered on Auto or Bike (local vehicles).
+  useEffect(() => subscribeVehicleCategories((list) => setCategories(list.filter((c) => c.status === "Active" && !localOnlyClassOf(c.name)))), []);
   const run = async (save: boolean) => {
     if (!categoryId) return setError("Choose the vehicle category to quote.");
     setBusy(true); setError(null); setSaved(false);

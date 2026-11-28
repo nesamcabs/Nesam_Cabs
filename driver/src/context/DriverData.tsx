@@ -38,9 +38,17 @@ import { registerForPush } from '../services/notificationService';
 import { DEFAULT_POLICY, subscribeToCancellationPolicy, subscribeToDriverCancellations, type CancellationPolicy, type DriverCancellation } from '../services/partnerRequests';
 import { subscribeToMyShifts } from '../services/localDutyService';
 import { useRiderPings } from '../services/riderVisibility';
+import { goToPlace, useDrivePrefs } from '../services/drivePrefs';
+import { useOwnPosition } from '../hooks/useOwnPosition';
+import { isOnTheWay } from '../utils/goTo';
+import { useDutySince } from '../services/dutyClock';
+import { useNow } from '../hooks/useNow';
+import { tripName } from '../utils/tripName';
 
 interface DriverDataValue {
   account: DriverAccount;
+  /** When the current duty began on this phone (ms); null while off duty. */
+  dutySince: number | null;
   bookings: TripDetails[];
   bookingsLoaded: boolean;
   bookingsError: string;
@@ -93,6 +101,7 @@ export function useDriverData(): DriverDataValue {
 export function DriverDataProvider({ account, children }: { account: DriverAccount; children: React.ReactNode }) {
   const driverId = account.driver.id;
   const presence = account.driver.presenceStatus;
+  const dutySince = useDutySince(driverId, presence !== 'Offline');
   // An online driver is shown on riders' maps, whichever page is open.
   useRiderPings(presence !== 'Offline');
   const [bookings, setBookings] = useState<TripDetails[]>([]);
@@ -180,6 +189,13 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     [bookings],
   );
 
+  // Ticks so a booked-ahead local duty moves from Bookings to live when its pickup comes near.
+  const clock = useNow(15000);
+  const drivePrefs = useDrivePrefs(driverId);
+  const typesOff = drivePrefs.off;
+  // Go-To narrows an owner-driver's open duties to the ones on the way; a fleet driver's trips come from the fleet.
+  const heading = account.driver.vendorId ? null : goToPlace(drivePrefs);
+  const here = useOwnPosition(!!heading);
   const [categoryNames, setCategoryNames] = useState<CategoryNames>({ byId: {}, byName: {} });
   useEffect(() => subscribeToCategoryNames(setCategoryNames), []);
 
@@ -228,10 +244,14 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     const cancelledTrips = bookings.filter((b) => b.status === 'Cancelled' || b.status === 'Rejected').sort(byPickup);
     // Each duty carries the car name the admin gave its category, falling back to the one it was published with.
     const namedOffers = rawOffers.map((o) => ({ ...o, carName: categoryNames.byId[o.vehicleCategoryId ?? ''] || categoryNames.byName[o.vehicleCategory.trim().toLowerCase()] || o.carName }));
-    const liveOffers = namedOffers.filter((o) => !isScheduledOffer(o));
-    const myBookingsOffers = namedOffers.filter((o) => isScheduledOffer(o));
+    // A trip type the driver switched off (Drive page → car button) is not offered; a request already sent stays listed.
+    const requested = new Set(myTripRequests.map((r) => r.bookingId));
+    const wanted = namedOffers.filter((o) => requested.has(o.bookingId) || (!typesOff.includes(tripName(o)) && (!heading || isOnTheWay(o, heading, here))));
+    const liveOffers = wanted.filter((o) => !isScheduledOffer(o, clock));
+    const myBookingsOffers = wanted.filter((o) => isScheduledOffer(o, clock));
     return {
       account,
+      dutySince,
       bookings,
       bookingsLoaded,
       bookingsError,
@@ -260,7 +280,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       shiftsLoaded,
       refreshShifts,
     };
-  }, [account, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, categoryNames, offersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts]);
+  }, [account, clock, dutySince, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, categoryNames, typesOff, heading, here, offersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

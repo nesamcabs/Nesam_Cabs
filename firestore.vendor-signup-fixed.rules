@@ -1058,9 +1058,10 @@ service cloud.firestore {
       allow update, delete: if can('engagement');
     }
 
+    // GST documents are written only by the server (see firestore.rules).
     match /invoices/{invoiceId} {
       allow read: if canReadFinance() || (isSignedIn() && resource.data.customerId == uid());
-      allow write: if can('finance');
+      allow write: if false;
     }
 
     // ── Admin-managed collections ───────────────────────────────────────────
@@ -1114,8 +1115,8 @@ service cloud.firestore {
 
     match /settings/{docId} {
       allow read: if isSignedIn();
-      // The invoice number counter advances with every invoice finance issues.
-      allow write: if can('system') || (docId in ['invoice_sequence', 'tax_policy'] && can('finance'));
+      // The invoice number counter advances only on the server, with the document it numbers.
+      allow write: if (can('system') && docId != 'invoice_sequence') || (docId == 'tax_policy' && can('finance'));
     }
     // Explicitly approved public catalog and moderated testimonial fields only.
     match /public_content/{id} {

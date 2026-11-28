@@ -17,7 +17,10 @@ import {
 } from "recharts";
 import type { Booking, Vendor } from "../types";
 import { subscribeBookings, subscribeVendors } from "../services/adminFirestoreService";
-import { formatINR, formatPct, GST_RATE, monthlyGstSummary, parseAmount, pctChange } from "../utils/analytics";
+import { formatINR, formatPct, parseAmount, pctChange } from "../utils/analytics";
+import { monthlyGst } from "../domain/gstLedger";
+import { subscribeInvoices } from "../services/adminFirestoreService";
+import type { Invoice } from "../types";
 import { subscribeLedger, summarizePartner, tripDate, type LedgerEntry } from "../services/earningsService";
 import { toDate } from "../services/paymentService";
 import { normalizeVendorStatus, VENDOR_STATUS_META } from "../utils/vendorStatus";
@@ -175,7 +178,9 @@ export default function ReportsAnalytics() {
       .map(([reason, count]) => ({ reason, count, pct: cancelled.length ? `${Math.round((count / cancelled.length) * 100)}%` : "0%" }));
   }, [bookings, period]);
 
-  const gstRows = useMemo(() => monthlyGstSummary(bookings), [bookings]);
+  const [gstDocuments, setGstDocuments] = useState<Invoice[]>([]);
+  useEffect(() => subscribeInvoices(setGstDocuments, () => setGstDocuments([])), []);
+  const gstRows = useMemo(() => monthlyGst(gstDocuments), [gstDocuments]);
 
   const monthOptions = useMemo(() => {
     const keys = new Set<string>([monthKey(new Date())]);
@@ -196,7 +201,7 @@ export default function ReportsAnalytics() {
     } else if (activeTab === "cancellations") {
       downloadCsv(`nesam_cancellations_${period}.csv`, ["Cancellation Reason", "Bookings", "Share"], cancellationReasons.map((c) => [c.reason, c.count, c.pct]));
     } else {
-      downloadCsv("nesam_gst_summary.csv", ["Month", "Completed Trips", "Taxable Value", "GST Rate", "GST Collected", "Gross (incl. GST)"], gstRows.map((g) => [g.month, g.trips, g.taxable, `${GST_RATE * 100}%`, g.gst, g.total]));
+      downloadCsv("nesam_gst_summary.csv", ["Month", "Documents", "Taxable Value", "CGST", "SGST", "UTGST", "IGST", "Total GST", "Gross billed", "Net of GST"], gstRows.map((g) => [g.month, g.documents, g.taxable, g.cgst, g.sgst, g.utgst, g.igst, g.totalTax, g.gross, g.net]));
     }
   };
 
@@ -382,32 +387,29 @@ export default function ReportsAnalytics() {
       {activeTab === "gst" && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-line">
-            <h3 className="text-[14px] font-bold text-ink">GST on Completed Trips (SAC 9964)</h3>
-            <p className="text-[12px] text-muted">Output GST contained in completed trip fares, using each booking's server fare breakdown. Filing is done outside the platform.</p>
+            <h3 className="text-[14px] font-bold text-ink">GST by month · issued documents</h3>
+            <p className="text-[12px] text-muted">Stored figures of tax invoices, bills of supply and debit notes, less credit notes, by document date. Filing is done outside the platform.</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px]">
+            <table className="w-full min-w-[900px]">
               <thead>
                 <tr className="bg-surface-2 border-b border-line">
-                  {["Month", "Completed Trips", "Taxable Value", "GST Rate", "GST Collected", "Gross (incl. GST)"].map((h) => (
+                  {["Month", "Documents", "Taxable Value", "CGST", "SGST", "UTGST", "IGST", "Total GST", "Gross billed", "Net of GST"].map((h) => (
                     <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold text-faint uppercase tracking-wide">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {gstRows.map((r) => (
-                  <tr key={r.month} className="border-b border-hover last:border-0 text-[12px] hover:bg-surface-2">
+                  <tr key={r.key} className="border-b border-hover last:border-0 text-[12px] hover:bg-surface-2">
                     <td className="px-4 py-3 font-semibold text-ink">{r.month}</td>
-                    <td className="px-4 py-3">{r.trips}</td>
-                    <td className="px-4 py-3">₹{r.taxable.toLocaleString("en-IN")}</td>
-                    <td className="px-4 py-3 font-semibold text-brand">{GST_RATE * 100}%</td>
-                    <td className="px-4 py-3 font-bold">₹{r.gst.toLocaleString("en-IN")}</td>
-                    <td className="px-4 py-3 font-bold">₹{r.total.toLocaleString("en-IN")}</td>
+                    <td className="px-4 py-3">{r.documents}</td>
+                    {[r.taxable, r.cgst, r.sgst, r.utgst, r.igst, r.totalTax, r.gross, r.net].map((v, i) => <td key={i} className="px-4 py-3">₹{v.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</td>)}
                   </tr>
                 ))}
               </tbody>
             </table>
-            {gstRows.length === 0 && <Empty text="No completed trips yet, so there is no GST to report." />}
+            {gstRows.length === 0 && <Empty text="No GST documents have been issued yet." />}
           </div>
         </div>
       )}

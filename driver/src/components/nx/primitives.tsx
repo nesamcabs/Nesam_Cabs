@@ -246,12 +246,12 @@ export function NxSelectButton({ label, onPress, disabled, icon = 'calendar', ac
 // ── Fields ──────────────────────────────────────────────────────────────────
 
 /** Labelled text field in the reference's dialog/form style (1px #D8DFE9 border, 10px radius, 46px high). */
-export function NxField({ label, hint, suffix, style, ...input }: TextInputProps & { label: string; hint?: string; suffix?: string }) {
+export function NxField({ label, hint, suffix, style, compact, ...input }: TextInputProps & { label: string; hint?: string; suffix?: string; /** A shorter field for a small dialog. */ compact?: boolean }) {
   return (
-    <View style={[{ marginTop: 16 }, style as StyleProp<ViewStyle>]}>
+    <View style={[{ marginTop: compact ? 10 : 16 }, style as StyleProp<ViewStyle>]}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <View style={[styles.fieldWrap, input.multiline && { alignItems: 'flex-start', minHeight: 96 }]}>
-        <TextInput placeholderTextColor="#8A909B" accessibilityLabel={label} style={[styles.fieldInput, input.multiline && { minHeight: 80, textAlignVertical: 'top' }]} {...input} />
+      <View style={[styles.fieldWrap, compact && styles.fieldWrapCompact, input.multiline && { alignItems: 'flex-start', minHeight: 96 }]}>
+        <TextInput placeholderTextColor="#8A909B" accessibilityLabel={label} style={[styles.fieldInput, compact && styles.fieldInputCompact, input.multiline && { minHeight: 80, textAlignVertical: 'top' }]} {...input} />
         {suffix ? <Text style={styles.fieldSuffix}>{suffix}</Text> : null}
       </View>
       {hint ? <Text style={[nxText.small, { marginTop: 6 }]}>{hint}</Text> : null}
@@ -541,6 +541,8 @@ const styles = StyleSheet.create({
   fieldLabel: { fontSize: 12, fontWeight: '600', color: nx.tripInk },
   fieldWrap: { flexDirection: 'row', alignItems: 'center', minHeight: 46, marginTop: 7, borderWidth: 1, borderColor: nx.fieldLine, borderRadius: 10, backgroundColor: nx.white, paddingHorizontal: 12 },
   fieldInput: { flex: 1, minWidth: 0, fontSize: 15, color: nx.ink, paddingVertical: 10 },
+  fieldWrapCompact: { minHeight: 38, marginTop: 4, borderRadius: 9, paddingHorizontal: 10 },
+  fieldInputCompact: { fontSize: 13, paddingVertical: 7 },
   fieldSuffix: { fontSize: 14, color: nx.muted, marginLeft: 8 },
   formError: { fontSize: 12, lineHeight: 19, color: nx.red, marginTop: 10 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 15, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: nx.line },

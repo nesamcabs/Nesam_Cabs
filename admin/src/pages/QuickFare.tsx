@@ -28,6 +28,7 @@ import {
 import {
   useQuickData,
   estimateAll,
+  vehiclesForTrip,
   emptyTrip,
   validateTrip,
   withPickup,
@@ -394,7 +395,7 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
           <TripForm trip={trip} set={set} data={data} tabs={tabs} notice={notice} busy={busy} swapping={swapping} nowMs={nowMs}
             rentalKm={!stale ? rentalKm : null}
             onTab={pickTab} onPickPoint={pickPoint} onSwap={swap} onPin={setPinFor} onRental={() => setRentalOpen(true)} onClear={clear} onSubmit={getFare} />
-          <FareResults view={fareView} extras={extras} categories={data.categories} canBook={canBook}
+          <FareResults view={fareView} extras={extras} categories={vehiclesForTrip(quote?.trip ?? activeTrip(trip), data.categories)} canBook={canBook}
             onFuel={(f) => set({ fuel: f ?? undefined })}
             onAddOn={(k) => set(k === "pets" ? { pets: !trip.pets } : { carrier: !trip.carrier })}
             onFollowUp={(line) => quote && !stale && setFuTarget({ line, quote })}

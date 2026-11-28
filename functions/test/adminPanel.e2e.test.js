@@ -62,9 +62,11 @@ test('business receipts are atomic, retry-safe and reject invalid amounts',async
 test('invoice issuance is linked to its booking and duplicate issuance is refused',async()=>{
   const I = load('src/services/invoiceService.ts');
   const id='audit-invoice-'+Date.now();
-  const b={id,bookingId:id,status:'Completed',fare:1000,tollCharges:0,customerId:'audit-customer',customerName:'Audit Customer',pickup:'Theni',drop:'Madurai',payment:'Paid',vehicle:'Sedan',distanceKm:80};
+  const b={id,bookingId:id,status:'Completed',fare:1000,tollCharges:0,customerId:'audit-customer',customerName:'Audit Customer',pickup:'Theni',drop:'Madurai',payment:'Paid',vehicle:'Sedan',distanceKm:80,service:'One Way',fareBreakdown:{total:1000,taxableAmount:952.38,gst:47.62,gstRate:0.05,gstDetails:{supplierState:'33',boardingState:'33',placeOfSupply:'33',split:'CGST + SGST',rate:0.05,mode:'included',classification:'passenger'}}};
   await H.db.doc(`bookings/${id}`).set(b);
-  const company=I.companyFromSettings({companyName:'Audit Company',gst:'33ABCDE1234F1Z5',address:'Test address, Tamil Nadu',phone:'9000000000',email:'audit@example.test'});
+  await H.db.doc('settings/config').set({companyName:'Audit Company',gst:'33ABCDE1234F1Z7',address:'Test address, Tamil Nadu'},{merge:true});
+  await H.db.doc('settings/tax_policy').set({approved:true,reference:'Audit policy'},{merge:true});
+  const company=I.companyFromSettings({companyName:'Audit Company',gst:'33ABCDE1234F1Z7',address:'Test address, Tamil Nadu',phone:'9000000000',email:'audit@example.test'});
   const params={booking:b,company,billing:{name:'Audit Customer',gstin:'',address:'Test address',email:''},actorId:uid};
   const inv=await I.createInvoice(params);
   assert.equal((await H.db.doc(`bookings/${id}`).get()).data().invoiceId,inv.id);

@@ -18,7 +18,7 @@ test.before(async () => {
   await H.db.doc(`customers/${NOBODY}`).set({ name: 'Plain Customer', phone: '+91 90000 11111', status: 'Approved', role: 'customer' });
   // Legacy record: stale counters, "N/A" email, phone written without formatting.
   await H.db.doc('customers/legacy1').set({ name: 'Legacy Rider', phone: RAW, email: 'N/A', status: 'Approved', bookings: 77, spent: 999999, notes: 'old note' });
-  await H.db.doc('customers/corp1').set({ name: 'Sri Tex', phone: '+919842277890', status: 'Active', isCorporate: true, gstin: '33AABCS8890K1Z2', company: 'Sri Tex Exports', leadSource: 'Corporate B2B' });
+  await H.db.doc('customers/corp1').set({ name: 'Sri Tex', phone: '+919842277890', status: 'Active', isCorporate: true, gstin: '33AABCS8890K1ZV', company: 'Sri Tex Exports', leadSource: 'Corporate B2B' });
   await H.db.doc('bookings/b1').set({ customerId: 'corp1', brand: 'people_taxi', status: 'Completed', createdAt: H.TS.now() });
   await H.db.doc('bookings/b2').set({ phone: '9876543210', status: 'Completed', createdAt: H.TS.now() });           // unlinked legacy booking, no brand
   await H.db.doc('booking_contacts/b3').set({ phone: '+91 98422 77890', name: 'x', customerId: '' });
@@ -159,7 +159,7 @@ test('create: validated, normalised, and one customer per mobile in every spelli
   const doc = (await H.db.doc(`customers/${made.data.id}`).get()).data();
   assert.equal(doc.phone, '+91 91111 11111');
   assert.equal(doc.status, 'Active');
-  assert.equal(doc.gstin, '33AABCN1234F1Z5');
+  assert.equal(doc.gstin, '33AABCN1234F1Z3');
   assert.equal(doc.isCorporate, true);
   assert.equal(doc.createdBy, STAFF);
   assert.equal(doc.city, 'Madurai');
@@ -194,7 +194,7 @@ test('edit: the number cannot change; block uses Active/Blocked; VIP keeps GST a
   const after = (await H.db.doc('customers/corp1').get()).data();
   assert.equal(after.isVip, true);
   assert.equal(after.isCorporate, true, 'corporate membership kept');
-  assert.equal(after.gstin, '33AABCS8890K1Z2', 'GST kept');
+  assert.equal(after.gstin, '33AABCS8890K1ZV', 'GST kept');
   assert.equal(after.company, 'Sri Tex Exports');
 
   assert.ok((await H.call(STAFF, 'saveCustomerProfile', { customerId: 'corp1', leadSource: 'Corporate B2B', notes: 'Monthly invoice', preferredCab: 'Innova Crysta', preferredDriver: 'Anand K' })).ok, 'an unchanged historical lead source stays editable');

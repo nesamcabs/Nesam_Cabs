@@ -76,19 +76,21 @@ interface Props {
   onSelect?: (id: string) => void;
   /** The camera started or stopped following the driver. */
   onFollowChange?: (on: boolean) => void;
+  /** A place picker's map (data.pick) came to rest with this point under its centre. */
+  onCentre?: (at: { lat: number; lng: number }) => void;
   label?: string;
 }
 
-function LiveMapView({ data, height = 300, fill, inset, onSelect, onFollowChange, label = 'Map' }: Props) {
+function LiveMapView({ data, height = 300, fill, inset, onSelect, onFollowChange, onCentre, label = 'Map' }: Props) {
   const host = useRef<HTMLDivElement | null>(null);
   const api = useRef<MapApi | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
   const payload = JSON.stringify(inset ? { ...data, inset } : data);
-  const handlers = useRef({ onSelect, onFollowChange });
+  const handlers = useRef({ onSelect, onFollowChange, onCentre });
   useEffect(() => {
-    handlers.current = { onSelect, onFollowChange };
-  }, [onSelect, onFollowChange]);
+    handlers.current = { onSelect, onFollowChange, onCentre };
+  }, [onSelect, onFollowChange, onCentre]);
 
   useEffect(() => {
     let alive = true;
@@ -98,6 +100,7 @@ function LiveMapView({ data, height = 300, fill, inset, onSelect, onFollowChange
         api.current = create(leaflet, host.current, MAP_CONFIG, (message) => {
           if (message.type === 'select' && message.id) handlers.current.onSelect?.(message.id);
           else if (message.type === 'follow') handlers.current.onFollowChange?.(message.on === true);
+          else if (message.type === 'centre' && typeof message.lat === 'number' && typeof message.lng === 'number') handlers.current.onCentre?.({ lat: message.lat, lng: message.lng });
         });
         setState('ready');
       })

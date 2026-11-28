@@ -104,11 +104,13 @@ function ManualQuote({ categories, onUse }: { categories: VehicleCategory[]; onU
   const [fare, setFare] = useState("");
   const [km, setKm] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // The list follows the trip type, so a vehicle no longer in it gives way to the first one.
+  const picked = categories.find((c) => c.id === catId) ?? categories[0];
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const amount = Number(fare.replace(/[,\s₹]/g, ""));
     const dist = km.trim() ? Number(km) : null;
-    const cat = categories.find((c) => c.id === catId);
+    const cat = picked;
     const name = cat ? vehicleLabelsOf(cat).vehicle : vehicle.trim();
     if (!name) return setError("Choose or type the vehicle.");
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) return setError("Enter the fare in rupees.");
@@ -132,7 +134,7 @@ function ManualQuote({ categories, onUse }: { categories: VehicleCategory[]; onU
         <div>
           <label htmlFor="mqVehicle" className="block text-[10px] font-medium text-slate-500 mb-1">Vehicle</label>
           {categories.length ? (
-            <select id="mqVehicle" className={INPUT} value={catId} onChange={(e) => setCatId(e.target.value)}>
+            <select id="mqVehicle" className={INPUT} value={picked?.id ?? ""} onChange={(e) => setCatId(e.target.value)}>
               {categories.map((c) => {
                 const l = vehicleLabelsOf(c);
                 return <option key={c.id} value={c.id}>{l.classBadge ? `${l.vehicle} (${l.classBadge})` : l.vehicle}</option>;

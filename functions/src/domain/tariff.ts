@@ -5,7 +5,7 @@ import { withLocalPassThroughFare, type LocalSnapshot } from './localCharges';
 import { rideFare, rideParts, type LocalRule, type RentalRow, type RideQuote } from './localPricing';
 import { withHillChargeFare } from './hillCharge';
 import { HillStationConfig, parseHillStationConfig } from './hillStations';
-import { gstComponents, withFareGst, validGstRule, type FareGstPolicies, type GstSnapshot } from './gst';
+import { gstComponents, withFareGst, validGstRule, type FareGstPolicies, type GstSnapshot, balanceGst, DEFAULT_GST_RATE } from './gst';
 // Confirmed customer tariffs and normal partner rates (Tariff & Operations v2.0, 09 Oct 2026).
 //
 // Everything is computed in integer PAISE, so 13.50/km or 12.60/km never accumulate
@@ -169,7 +169,8 @@ function parseFareGst(value: unknown): FareGstPolicies | undefined {
       const policy = services[service];
       if (!policy) continue;
       const states = Object.fromEntries(Object.entries(policy.states ?? {}).filter(([code, rule]) => /^[0-9]{2}$/.test(code) && validGstRule(rule)));
-      const entry = { ...(validGstRule(policy.default) ? { default: policy.default } : {}), ...(Object.keys(states).length ? { states } : {}) };
+      const scheduled = (Array.isArray(policy.scheduled) ? policy.scheduled : []).filter((s) => !!s && /^([0-9]{2})?$/.test(s.state) && validGstRule(s.rule) && !!s.rule.effectiveFrom);
+      const entry = { ...(validGstRule(policy.default) ? { default: policy.default } : {}), ...(Object.keys(states).length ? { states } : {}), ...(scheduled.length ? { scheduled } : {}) };
       if (Object.keys(entry).length) (result[brand] ??= {})[service] = entry;
     }
   }
@@ -646,7 +647,7 @@ export function parseTariffConfig(d: Record<string, any> | undefined | null): Ta
   return {
     version: typeof d.version === 'number' ? d.version : 0,
     ...(isNum(d.petCharge) && d.petCharge <= 100000 ? { petCharge: d.petCharge } : {}),
-    gstRate: isNum(d.gstRate) && d.gstRate < 1 ? d.gstRate : 0.05,
+    gstRate: isNum(d.gstRate) && d.gstRate < 1 ? d.gstRate : DEFAULT_GST_RATE,
     oneWay: { minKm: isNum(d.oneWay?.minKm) && d.oneWay.minKm > 0 ? d.oneWay.minKm : 130, classes: sanitizeCng(rateMap<OneWayRates>(d.oneWay?.classes, ['customerRate', 'customerBata', 'partnerRate', 'partnerBata'])) },
     roundTrip: {
       maxDays: isNum(d.roundTrip?.maxDays) && d.roundTrip.maxDays >= 1 ? Math.floor(d.roundTrip.maxDays) : 30,
@@ -1592,7 +1593,9 @@ export function finalizeFare(i: FinalInput): FinalResult {
   const hillPartner = (i.pricing.partner?.hillPaise ?? 0) + (i.pricing.partner?.nightPaise ?? 0) + (i.pricing.partner?.petPaise ?? 0);
   const partnerPaise = result.partnerPaise !== null && result.timeBased && hillPartner > 0 ? result.partnerPaise + hillPartner : result.partnerPaise;
   const base = withLocalPassThroughFare(result.fare, i.pricing.localFare);
-  return { ...result, partnerPaise, fare: withPlatformFeeFare(withNightAllowanceFare(withHillChargeFare(withBookedAddOnFare(base, i.pricing.bookingAddOns), i.pricing.hillStation), i.pricing.nightAllowance), i.pricing.platformFee) };
+  // Bookings priced by the central GST engine keep CGST equal to SGST / UTGST; earlier bookings are billed as quoted.
+  const even = <T extends Parameters<typeof balanceGst>[0]>(fare: T): T => (i.pricing.gst?.source ? balanceGst(fare) : fare);
+  return { ...result, partnerPaise, fare: even(withPlatformFeeFare(withNightAllowanceFare(withHillChargeFare(withBookedAddOnFare(base, i.pricing.bookingAddOns), i.pricing.hillStation), i.pricing.nightAllowance), i.pricing.platformFee)) };
 }
 
 function finalizeFareWithoutAddOns(i: FinalInput): FinalResult {
@@ -1640,7 +1643,8 @@ function finalizeFareWithoutAddOns(i: FinalInput): FinalResult {
   const local = p.localFare;
   const localRule = local?.kind === 'ride' ? local.rule : undefined;
   const extraKmPaise = businessTotal!==null
-    ? Math.max(0,(p.businessGstMode==='included'?taxableFromInclusivePaise(businessTotal,p.gstRate):businessTotal)-packagePaise)
+    // A contract entered including GST is stored with gstInFare; bookings saved before that mode was kept are read from it too.
+    ? Math.max(0,(p.businessGstMode==='included'||p.gstInFare===true?taxableFromInclusivePaise(businessTotal,p.gstRate):businessTotal)-packagePaise)
     // A district Pickup & Drop ride is "never below the minimum fare": extra distance first uses up what the minimum already covered.
     : localRule ? paise(rideFare(localRule, Math.max(totalKm, p.quotedKm))) - paise(rideFare(localRule, p.quotedKm))
     : kmAmountPaise(extraKm, p.extraKmRatePaise);

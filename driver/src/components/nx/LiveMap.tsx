@@ -19,10 +19,12 @@ interface Props {
   onSelect?: (id: string) => void;
   /** The camera started or stopped following the driver. */
   onFollowChange?: (on: boolean) => void;
+  /** A place picker's map (data.pick) came to rest with this point under its centre. */
+  onCentre?: (at: { lat: number; lng: number }) => void;
   label?: string;
 }
 
-function LiveMapView({ data, height = 300, fill, inset, onSelect, onFollowChange, label = 'Map' }: Props) {
+function LiveMapView({ data, height = 300, fill, inset, onSelect, onFollowChange, onCentre, label = 'Map' }: Props) {
   const ref = useRef<WebView>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -51,6 +53,7 @@ function LiveMapView({ data, height = 300, fill, inset, onSelect, onFollowChange
       else if (msg.type === 'error') setState('failed');
       else if (msg.type === 'select' && msg.id) onSelect?.(msg.id);
       else if (msg.type === 'follow') onFollowChange?.(msg.on === true);
+      else if (msg.type === 'centre' && typeof msg.lat === 'number' && typeof msg.lng === 'number') onCentre?.({ lat: msg.lat, lng: msg.lng });
     } catch {
       /* not ours */
     }

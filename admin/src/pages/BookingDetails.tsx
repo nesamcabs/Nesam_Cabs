@@ -189,7 +189,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
     try { await fn(); show(ok); } catch (e) { show(e instanceof ActionError || e instanceof Error ? e.message : "The action failed.", "error"); } finally { setBusy(null); }
   };
   const approve = () => run("approve", () => approveBooking(booking.id, ""), "Booking approved. Set fixed payout or bidding, then publish.");
-  const issueInvoice = () => run("invoice", () => issueInvoiceForBooking(booking, auth.currentUser?.uid || "").then((r) => show(`Tax invoice ${r.invoiceNumber} issued — see Finance › Invoices.`)), "Invoice issued.").catch(() => undefined);
+  const issueInvoice = () => run("invoice", () => issueInvoiceForBooking(booking).then((r) => show(`Tax invoice ${r.invoiceNumber} issued — see Finance › Invoices.`)), "Invoice issued.").catch(() => undefined);
   const approveTolls = () => run("tolls", async () => { await updateDoc(doc(db, "bookings", booking.id), { tollsApproved: true, updatedAt: serverTimestamp() }); settleBooking(booking.id); }, "Toll receipts approved.");
 
   const commsCard = (

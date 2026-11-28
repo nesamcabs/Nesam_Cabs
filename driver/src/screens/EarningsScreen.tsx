@@ -5,6 +5,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Text } from '../components/nx/Text';
+import { useNavigation } from '@react-navigation/native';
 import { useDriverData } from '../context/DriverData';
 import { NxScreen, useShell } from '../components/nx/Shell';
 import { useLayout } from '../components/nx/layout';
@@ -65,11 +66,7 @@ function weekRange(now = new Date()): string {
 }
 
 /** Earnings: what was credited (7-day chart and totals), what is under settlement review, and the trip activity. */
-export const EarningsScreen = () => <MoneyScreen mode="earnings" />;
-/** Wallet: the balance and payout action, the payout account, and the payout / ledger activity. */
-export const WalletScreen = () => <MoneyScreen mode="wallet" />;
-
-function MoneyScreen({ mode }: { mode: 'earnings' | 'wallet' }) {
+export function EarningsScreen() {
   const { account, wallet, walletError } = useDriverData();
   const { dashboard } = useLayout();
 
@@ -81,6 +78,7 @@ function MoneyScreen({ mode }: { mode: 'earnings' | 'wallet' }) {
     );
   }
 
+  const openWallet = <NxButton title="Open wallet" icon="wallet" variant="secondary" trailingIcon="arrow" onPress={() => goTab('Profile')} />;
   return (
     <NxScreen>
       {walletError ? (
@@ -88,54 +86,55 @@ function MoneyScreen({ mode }: { mode: 'earnings' | 'wallet' }) {
           {walletError}
         </NxInfo>
       ) : null}
-      {mode === 'wallet' ? <BalanceCard /> : null}
-      {mode === 'wallet' ? (
-        <>
-          <DuesCard />
-          <DepositCard />
-        </>
-      ) : null}
       {wallet.available < 0 ? (
         <NxInfo tone="amber" style={styles.pageNote}>
           Cash fares you collected exceed your earnings; upcoming earnings settle this first.
         </NxInfo>
       ) : null}
-      {mode === 'earnings' ? (
-        dashboard ? (
-          <View style={styles.columns}>
-            <View style={styles.mainCol}>
-              <EarningsCard />
-              <ActivityCard />
-            </View>
-            <View style={styles.sideCol}>
-              <ReviewCard />
-              <NxButton title="Open wallet" icon="wallet" variant="secondary" trailingIcon="arrow" onPress={() => goTab('Wallet')} />
-            </View>
-          </View>
-        ) : (
-          <>
-            <EarningsCard />
-            <ReviewCard />
-            <ActivityCard />
-            <NxButton title="Open wallet" icon="wallet" variant="secondary" trailingIcon="arrow" onPress={() => goTab('Wallet')} />
-          </>
-        )
-      ) : dashboard ? (
+      {dashboard ? (
         <View style={styles.columns}>
           <View style={styles.mainCol}>
-            <AccountCard />
+            <EarningsCard />
+            <ActivityCard />
           </View>
           <View style={styles.sideCol}>
             <ReviewCard />
+            {openWallet}
           </View>
         </View>
       ) : (
         <>
-          <AccountCard />
+          <EarningsCard />
           <ReviewCard />
+          <ActivityCard />
+          {openWallet}
         </>
       )}
     </NxScreen>
+  );
+}
+
+/** The owner-driver's wallet on the Profile page: balance and payout, dues, deposit and the payout account. */
+export function WalletSections() {
+  const { account, wallet, walletError } = useDriverData();
+  if (account.driver.vendorId) return null;
+  return (
+    <View>
+      {walletError ? (
+        <NxInfo tone="red" style={styles.pageNote}>
+          {walletError}
+        </NxInfo>
+      ) : null}
+      <BalanceCard />
+      <DuesCard />
+      <DepositCard />
+      {wallet.available < 0 ? (
+        <NxInfo tone="amber" style={styles.pageNote}>
+          Cash fares you collected exceed your earnings; upcoming earnings settle this first.
+        </NxInfo>
+      ) : null}
+      <AccountCard />
+    </View>
   );
 }
 
@@ -281,11 +280,12 @@ function ReviewCard() {
 // ── Payout account ──────────────────────────────────────────────────────────
 
 function AccountCard() {
+  const navigation = useNavigation();
   const { account } = useDriverData();
   const { bank } = account;
   return (
     <NxPanel style={styles.card}>
-      <NxCardHeading title="Payout account" caption="NESAM pays only to this saved account" right={<NxTextButton title="Manage" trailingIcon="chevron" onPress={() => goTab('Profile')} />} />
+      <NxCardHeading title="Payout account" caption="NESAM pays only to this saved account" right={<NxTextButton title="Manage" trailingIcon="chevron" onPress={() => navigation.navigate('ProfileSection', { section: 'contact' })} />} />
       <NxRow label="Account holder" value={bank.accountHolder || 'No account on file'} />
       {bank.accountNumber ? <NxRow label="Account no." value={`••••${bank.accountNumber.slice(-4)}`} /> : null}
       {bank.ifsc ? <NxRow label="IFSC" value={`${bank.ifsc}${bank.bankName ? ` · ${bank.bankName}` : ''}`} /> : null}

@@ -17,16 +17,15 @@ export interface NavItem {
   fleetOnly?: boolean;
 }
 
-// The Driver 2.0 workspace: Drive · Bookings · My Trips · Earnings · Wallet. Profile opens from the avatar; Overview (the
-// old dashboard, which carries the account alerts and the day's figures) stays in the sidebar only.
+// The Driver workspace: Drive · Bookings · My Trips · Earnings · Profile. Profile holds the wallet, notifications and help
+// (phones have no header); Overview (the old dashboard, with the account alerts and the day's figures) stays in the sidebar only.
 export const NAV_ITEMS: NavItem[] = [
-  { id: 'Local', label: 'Drive', icon: 'locate', phone: true },
-  { id: 'Marketplace', label: 'Bookings', icon: 'map', phone: true },
-  { id: 'Trip', label: 'My Trips', icon: 'trip', phone: true },
-  { id: 'Earnings', label: 'Earnings', icon: 'chart', phone: true, ownerOnly: true },
-  { id: 'Wallet', label: 'Wallet', icon: 'wallet', phone: false, ownerOnly: true },
+  { id: 'Local', label: 'Drive', icon: 'car', phone: true },
+  { id: 'Marketplace', label: 'Bookings', icon: 'clipboard', phone: true },
+  { id: 'Trip', label: 'My Trips', icon: 'routePins', phone: true },
+  { id: 'Earnings', label: 'Earnings', icon: 'wallet', phone: true, ownerOnly: true },
   { id: 'Home', label: 'Overview', icon: 'home', phone: false },
-  { id: 'Profile', label: 'Profile', icon: 'user', phone: false },
+  { id: 'Profile', label: 'Profile', icon: 'userCircle', phone: true },
 ];
 
 export const navItemsFor = (fleet: boolean) => NAV_ITEMS.filter((i) => !(fleet && i.ownerOnly) && !(!fleet && i.fleetOnly));
@@ -39,7 +38,6 @@ export const PAGE_TITLES: Record<string, [string, string]> = {
   Local: ['Drive', 'Local and Rental orders, one after another.'],
   Trip: ['My Trips', 'Your accepted and assigned journeys.'],
   Earnings: ['Earnings', 'What was credited, and what is under settlement review.'],
-  Wallet: ['Wallet', 'Balance, payouts and your payout account.'],
   Profile: ['My Profile', 'Your vehicle, documents & preferences.'],
   TripFlow: ['Trip Details', 'Start, navigate, board and close your trip.'],
   PreTrip: ['Trip photos', 'Live trip-start photographs.'],
@@ -53,7 +51,7 @@ export function navOwner(route: string): TabName | null {
   if (route === 'Tabs') return 'Local';
   if (route === 'TripFlow' || route === 'PreTrip') return 'Trip';
   if (route === 'UpdateDocuments' || route === 'ProfileSection') return 'Profile';
-  return (['Home', 'Marketplace', 'Local', 'Trip', 'Earnings', 'Wallet', 'Profile'] as string[]).includes(route) ? (route as TabName) : null;
+  return (['Home', 'Marketplace', 'Local', 'Trip', 'Earnings', 'Profile'] as string[]).includes(route) ? (route as TabName) : null;
 }
 
 const readRoute = () => (navigationRef.isReady() ? (navigationRef.getCurrentRoute()?.name ?? 'Local') : 'Local');

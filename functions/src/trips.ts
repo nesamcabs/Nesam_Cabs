@@ -1,3 +1,5 @@
+import { DEFAULT_GST_RATE } from './domain/gst';
+import { passThroughTax } from './domain/passThrough';
 import { gstComponents } from './domain/gst';
 // Driver trip workflow, validated on the server:
 //   Reached Pickup Location  →  Trip Started  →  Trip Ended
@@ -127,7 +129,7 @@ export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | nul
     } else {
       const fb = b.fareBreakdown ?? {};
       const f = finalizeLegacyFare({
-        total: Number(b.fare) || 0, taxable: Number(fb.taxableAmount) || 0, gstRate: typeof fb.gstRate === 'number' ? fb.gstRate : 0.05, discount: Number(fb.discount) || 0,
+        total: Number(b.fare) || 0, taxable: Number(fb.taxableAmount) || 0, gstRate: typeof fb.gstRate === 'number' ? fb.gstRate : DEFAULT_GST_RATE, discount: Number(fb.discount) || 0,
         quotedKm: pricing.quotedKm, extraKmRate: pricing.extraKmRatePaise / 100, totalKm,
       });
       const record = { schema: 1, totalKm, quotedKm: pricing.quotedKm, includedKm: pricing.includedKm, extraKm: f.extraKm, days: 1, extraDays: 0, quotedFare: b.fare, at: Timestamp.now() };
@@ -407,7 +409,7 @@ export function closeSummaryOf(b: DocumentData, f: Record<string, unknown>) {
     totalKm: ff?.totalKm ?? (typeof f.totalKm === 'number' ? f.totalKm : null), quotedKm: ff?.quotedKm ?? null, includedKm: ff?.includedKm ?? null,
     extraKm, extraKmRate: rate, extraKmAmount: rate !== null ? r2c(extraKm * rate) : null,
     tollCharges, tolls: ((f.tolls ?? b.tolls ?? []) as TollIn[]).map((t) => ({ name: t.name, amount: t.amount })),
-    amountDue: r2c(fare + tollCharges), fareReview: Boolean(f.fareReview ?? b.fareReview),
+    amountDue: r2c(fare + tollCharges + passThroughTax({ ...b, ...f }).added), fareReview: Boolean(f.fareReview ?? b.fareReview),
   };
 }
 

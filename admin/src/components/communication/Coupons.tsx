@@ -16,7 +16,7 @@ import { agreedPayoutOf, fareOf, refDate, refDateTime, refTime, rupee } from "..
 import { Modal, Toast, useToast } from "../Feedback";
 import TimeSelect12 from "../TimeSelect12";
 import { Badge, Button, DataTable, EmptyState, Icon, PageHeader } from "../ui";
-import { TripFields, emptyTrip, estimateFacts, tripPickupDate, tripToForm, useQuickData, validateTrip, type QuickTrip } from "../booking/QuickFare";
+import { TripFields, emptyTrip, estimateFacts, tripPickupDate, tripToForm, useQuickData, validateTrip, vehiclesForTrip, type QuickTrip } from "../booking/QuickFare";
 
 const FILTERS = ["All", "Active", "Scheduled", "Ended", "Disabled", "Archived"] as const;
 const stamp = (v: string) => (Number.isFinite(istAt(v)) ? `${refDate(new Date(istAt(v)))} · ${refTime(new Date(istAt(v)))}`.toUpperCase() : "—");
@@ -263,20 +263,23 @@ function TestSheet({ c, cats, onClose }: { c: Coupon; cats: VehicleCategory[]; o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ check: CouponCheck; quote: FareQuote } | null>(null);
+  // Auto and Bike are listed for Local and Rental trips only.
+  const tripCats = vehiclesForTrip(trip, cats);
+  const chosenId = tripCats.some((x) => x.id === categoryId) ? categoryId : tripCats[0]?.id ?? "";
   const run = async (e: FormEvent) => {
     e.preventDefault();
     const err = validateTrip(trip);
     if (err) return setError(err);
-    if (!categoryId) return setError("Choose the car category.");
+    if (!chosenId) return setError("Choose the car category.");
     setBusy(true);
     setError(null);
     setResult(null);
     try {
-      const quote = await quoteAdminBooking(tripToForm(trip, categoryId), newRequestId());
+      const quote = await quoteAdminBooking(tripToForm(trip, chosenId), newRequestId());
       const f = quote.quote;
       const service = data.services.find((s) => s.id === trip.serviceId)?.name || quote.service || trip.tripType;
       const check = checkCoupon(c, {
-        service, categoryId, pickupAt: tripPickupDate(trip)?.getTime() ?? Date.now(), pickupText: `${trip.pickup?.name ?? ""} ${trip.pickup?.address ?? ""}`, dropText: `${trip.drop?.name ?? ""} ${trip.drop?.address ?? ""}`,
+        service, categoryId: chosenId, pickupAt: tripPickupDate(trip)?.getTime() ?? Date.now(), pickupText: `${trip.pickup?.name ?? ""} ${trip.pickup?.address ?? ""}`, dropText: `${trip.drop?.name ?? ""} ${trip.drop?.address ?? ""}`,
         group, base: f.subtotal, total: f.total, taxable: f.taxableAmount || f.subtotal, peakAdjusted: f.globalAdjustment?.direction === "increase",
       });
       setResult({ check, quote });
@@ -293,7 +296,7 @@ function TestSheet({ c, cats, onClose }: { c: Coupon; cats: VehicleCategory[]; o
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
         <TripFields trip={trip} set={(p) => setTrip((t) => ({ ...t, ...p }))} data={data} idPrefix="coupon-test" compact />
         <div className="ds-form-grid">
-          <label className="ds-field"><span>Car category</span><select className="ds-select" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>{cats.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+          <label className="ds-field"><span>Car category</span><select className="ds-select" value={chosenId} onChange={(e) => setCategoryId(e.target.value)}>{tripCats.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
           <label className="ds-field"><span>Sample customer group</span><select className="ds-select" value={group} onChange={(e) => setGroup(e.target.value as typeof group)}><option>New</option><option>Returning</option><option>Regular</option></select></label>
         </div>
         <div><Button variant="primary" type="submit" icon="flask-conical" loading={busy}>Test coupon</Button></div>

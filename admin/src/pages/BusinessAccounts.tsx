@@ -1,3 +1,5 @@
+import GstinVerify from "../components/GstinVerify";
+import { isGstinVerified } from "../domain/gstin";
 import { byServiceOrder } from '../domain/serviceNames';
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { serviceLabel } from "../services/tariffService";
@@ -14,6 +16,7 @@ import { Badge, Button, DataTable, EmptyState, PageHeader, Tabs, TableSkeleton, 
 import { StageBar } from "../components/ui/ListKit";
 import { Initials } from "../components/ui/RecordKit";
 import { exportRows } from "../utils/exportData";
+import { localOnlyClassOf } from "../domain/localPricing";
 import { fareOf, refDateTime, rupee } from "../domain/officeStage";
 import { bookingPickupDate, isoDateIST } from "../utils/time";
 
@@ -153,6 +156,7 @@ function BusinessProfile({ a, bookings, onClose, onEdit, onQuote, onToast }: { a
               ["Booking reserves", rupee(reserved)], ["Available for new company-paid booking", rupee(available)],
             ] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
+          {a.gstin && <p className="text-[12px] mt-3">GSTIN {a.gstin} <GstinVerify key={`${a.id}-${a.gstin}`} kind="business" id={a.id} gstin={a.gstin} verified={isGstinVerified(a as never)} /></p>}
           <div className="flex flex-wrap gap-2 mt-5">
             <Button icon="pencil" onClick={onEdit}>Edit account</Button>
             <Button icon="calculator" onClick={onQuote}>Quote for business</Button>
@@ -363,6 +367,9 @@ function RateForm({ a, onClose, onSaved }: { a: BusinessAccount; onClose: () => 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (p: Partial<typeof r>) => setR({ ...r, ...p });
+  // Auto and Bike are local vehicles: offered for the Local and Rental services only.
+  const isLocalService = (s: string) => /local|rental|hourly|pickup\s*&\s*drop/i.test(s);
+  const rateCats = isLocalService(r.service) ? cats : cats.filter((c) => !localOnlyClassOf(c.name));
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!r.pickupZone || !r.dropZone || !r.category) return setError("Choose the pickup zone, drop zone and car category.");
@@ -381,8 +388,8 @@ function RateForm({ a, onClose, onSaved }: { a: BusinessAccount; onClose: () => 
         {error && <div className="ds-error" role="alert" data-span="2">{error}</div>}
         <label className="ds-field"><span>Pickup zone</span><select className="ds-select" value={r.pickupZone} onChange={(e) => set({ pickupZone: e.target.value })}><option value="">Choose zone</option>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
         <label className="ds-field"><span>Drop zone</span><select className="ds-select" value={r.dropZone} onChange={(e) => set({ dropZone: e.target.value })}><option value="">Choose zone</option>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
-        <label className="ds-field"><span>Service</span><select className="ds-select" value={r.service} onChange={(e) => set({ service: e.target.value })}>{["Local Pickup & Drop", "Local Rental", "One Way", "Round Trip", "Multicity", "Airport", ...services.map((s) => s.name)].filter((v, i, x) => v === r.service || (serviceLabel(v) !== serviceLabel(r.service) && x.findIndex((y) => serviceLabel(y) === serviceLabel(v)) === i)).filter((v, i, x) => x.indexOf(v) === i).sort(byServiceOrder).map((s) => <option key={s} value={s}>{serviceLabel(s)}</option>)}</select></label>
-        <label className="ds-field"><span>Car category</span><select className="ds-select" value={r.category} onChange={(e) => set({ category: e.target.value })}><option value="">Choose category</option>{cats.map((c) => <option key={c.id}>{c.name}</option>)}</select></label>
+        <label className="ds-field"><span>Service</span><select className="ds-select" value={r.service} onChange={(e) => set({ service: e.target.value, ...(!isLocalService(e.target.value) && localOnlyClassOf(r.category) ? { category: "" } : {}) })}>{["Local Pickup & Drop", "Local Rental", "One Way", "Round Trip", "Multicity", "Airport", ...services.map((s) => s.name)].filter((v, i, x) => v === r.service || (serviceLabel(v) !== serviceLabel(r.service) && x.findIndex((y) => serviceLabel(y) === serviceLabel(v)) === i)).filter((v, i, x) => x.indexOf(v) === i).sort(byServiceOrder).map((s) => <option key={s} value={s}>{serviceLabel(s)}</option>)}</select></label>
+        <label className="ds-field"><span>Car category</span><select className="ds-select" value={r.category} onChange={(e) => set({ category: e.target.value })}><option value="">Choose category</option>{rateCats.map((c) => <option key={c.id}>{c.name}</option>)}</select></label>
         <label className="ds-field"><span>Contract type</span><select className="ds-select" value={r.contractType} onChange={(e) => set({ contractType: e.target.value as ContractRate["contractType"] })}><option>Fixed fare</option><option>Per km</option></select></label>
         <label className="ds-field"><span>Price entered</span><select className="ds-select" value={r.priceEntered} onChange={(e) => set({ priceEntered: e.target.value as ContractRate["priceEntered"] })}><option>Including GST</option><option>Excluding GST</option></select></label>
         <label className="ds-field"><span>{r.contractType === "Fixed fare" ? "Customer fixed fare · ₹" : "Customer rate · ₹ / km"}</span><input className="ds-input" type="number" min={1} value={r.customerRate || ""} onChange={(e) => set({ customerRate: Number(e.target.value) })} /></label>

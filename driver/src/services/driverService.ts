@@ -1,4 +1,5 @@
 import { tripName } from '../utils/tripName';
+import { INSTANT_MS, isLocalOrRental } from '../utils/dispatch';
 import { callBackend, settleBooking, settlePayout } from './backend';
 import { ActionError, callFunction } from './callables';
 // Driver data layer. Copied from driver/web/src/services/driverFirestoreService.ts
@@ -563,10 +564,11 @@ export function timePackageOf(raw: unknown): TimePackageInfo | null {
 /** A duty booked well ahead, not for right now. */
 const SCHEDULED_AHEAD_MS = 3 * 60 * 60 * 1000;
 
-/** Advance/scheduled work (Outstation One-Way, Round Trip, Multicity, a dated Hourly Rental) — the Bookings page lists these regardless of online status; an on-demand local offer is not one. */
+/** Advance/scheduled work (Outstation One-Way, Round Trip, Multicity, a local or rental duty more than 15 minutes ahead) — the Bookings page lists these regardless of online status; an on-demand local offer is not one. */
 export function isScheduledOffer(o: Pick<MarketplaceOffer, 'service' | 'tripType' | 'pickupMs'>, nowMs = Date.now()): boolean {
   if (o.service === 'Outstation' || o.tripType === 'Round Trip' || o.tripType === 'Multicity') return true;
-  return o.pickupMs > 0 && o.pickupMs - nowMs > SCHEDULED_AHEAD_MS;
+  // A local or rental duty is booked ahead until its last 15 minutes, when it starts ringing (utils/dispatch).
+  return o.pickupMs > 0 && o.pickupMs - nowMs > (isLocalOrRental(o) ? INSTANT_MS : SCHEDULED_AHEAD_MS);
 }
 
 export function subscribeToOpenMarketplace(callback: (offers: MarketplaceOffer[]) => void, onError?: (e: unknown) => void) {

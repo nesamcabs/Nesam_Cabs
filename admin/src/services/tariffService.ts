@@ -128,8 +128,13 @@ export interface BrandFareOverride {
 }
 
 /** business_config/tariff_v2 as stored. Anything absent is "not configured" — never zero. */
-export interface FareGstRule { supplierState: string; rate: number; mode: 'included' | 'excluded'; classification: 'passenger' | 'rental'; reference: string }
-export interface FareGstPolicy { default?: FareGstRule; states?: Record<string, FareGstRule> }
+export interface FareGstRule {
+  supplierState: string; rate: number; mode: 'included' | 'excluded'; classification: 'passenger' | 'rental'; reference: string;
+  supplyType?: 'taxable' | 'exempt' | 'non_gst'; itcOption?: 'not_set' | 'restricted' | 'full'; discountBasis?: 'before_gst' | 'final_price';
+  tollTax?: 'not_taxable' | 'taxable_included' | 'taxable_added'; parkingTax?: 'not_taxable' | 'taxable_included' | 'taxable_added';
+  policyBasis?: string; effectiveFrom?: string;
+}
+export interface FareGstPolicy { default?: FareGstRule; states?: Record<string, FareGstRule>; scheduled?: { state: string; rule: FareGstRule }[] }
 export interface Tariff {
   rental?: { classes?: Partial<Record<TariffClass, { firstHour?: number; laterHour?: number; partnerPerHour?: number }>> };
   petCharge?: number;

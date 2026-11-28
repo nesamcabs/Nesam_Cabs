@@ -17,7 +17,11 @@ import { EXTRA_CATEGORY_ID, ExtraChargeRow, ExtraChargeSide, ExtraChargesConfig,
 import { TARIFF_DOC } from './quote';
 import { requirePermission, text, requireAction } from './shared';
 import { BRAND_SUPPORTED_SERVICES, BrandId, SUPPORTED_BRANDS } from './brandContext';
-import { gstState, validGstRule, type FareGstRule } from './domain/gst';
+import { gstState, type FareGstRule } from './domain/gst';
+import { changeGstPolicy, gstRuleFromInput } from './domain/gstPolicyEdit';
+import { supplierFor } from './domain/gstSupplier';
+import { istDate } from './domain/tariff';
+import { loadSupplierProfile } from './fareGstContext';
 
 const MAX_AMOUNT = 1_000_000;
 const bad = (m: string) => new HttpsError('invalid-argument', m);
@@ -708,22 +712,23 @@ export const saveTariffSection = onCall(async (request) => {
       const d = obj(input.data, 'GST settings');
       const state = d.state === '' ? '' : gstState(d.state);
       if (d.state !== '' && !state) throw bad('Choose a valid pickup state for the GST override.');
+      // The supplier is the registration that bills this brand and service, whatever the screen sent and whichever state this is for.
+      const supplier = supplierFor(await loadSupplierProfile(tx), brand === 'common' ? undefined : brand, service);
+      let rule: FareGstRule | null = null;
+      if (input.clearOverride !== true) {
+        try { rule = gstRuleFromInput(obj(d.rule, 'GST settings'), supplier?.state ?? '', state); }
+        catch (e) { throw bad((e as Error).message); }
+      }
       const fareGst = { ...base.fareGst };
       const services = { ...fareGst[brand] };
-      const policy = { ...services[service], states: { ...services[service]?.states } };
-      if (input.clearOverride === true) {
-        if (state) delete policy.states[state]; else delete policy.default;
-      } else {
-        if (!validGstRule(d.rule)) throw bad('Choose the supplier state, included/excluded mode, classification, a GST rate from 0 to 40%, and an approval reference.');
-        const raw = d.rule;
-        const rule: FareGstRule = { supplierState: gstState(raw.supplierState), rate: Math.round(raw.rate * 10000) / 10000, mode: raw.mode, classification: raw.classification, reference: text(raw.reference, 300) };
-        if (state) policy.states[state] = rule; else policy.default = rule;
-      }
-      if (!Object.keys(policy.states).length) delete (policy as { states?: unknown }).states;
-      if (!policy.default && !policy.states) delete services[service]; else services[service] = policy;
+      const changed = changeGstPolicy(services[service], state, rule, istDate(Date.now()));
+      if (changed.policy) services[service] = changed.policy; else delete services[service];
       if (!Object.keys(services).length) delete fareGst[brand]; else fareGst[brand] = services;
       next = { ...base, fareGst };
-      meta = { section, brand, service, state: state || 'all', clear: input.clearOverride === true };
+      const change = { brand, service, state: state || 'all', clear: input.clearOverride === true, previous: changed.previous, next: rule };
+      meta = { section, ...change };
+      // The configuration history shown on the GST screen: written with the change, never edited.
+      tx.create(db.collection('gst_config_history').doc(), { ...change, reason, version: (before?.version ?? 0) + 1, byUid: actor.uid, byName: actor.name, at: FieldValue.serverTimestamp() });
     } else if (section === 'brandOverride') {
       const cls = classOf(input.class);
       const brand = text(input.brand, 50);

@@ -34,7 +34,10 @@ import {
   subscribeCustomers,
   subscribePenalties,
   subscribeMarketplace,
+  subscribeInvoices,
 } from "../services/adminFirestoreService";
+import { documentCounts, gstTotals } from "../domain/gstLedger";
+import type { Invoice } from "../types";
 import { approveBooking } from "../services/bookingOpsService";
 import {
   formatINR,
@@ -141,6 +144,11 @@ function MasterDashboard({
   const [liveCustomers, setLiveCustomers] = useState<Customer[]>([]);
   const [livePenalties, setLivePenalties] = useState<PenaltyRecord[]>([]);
   const [liveMarketplace, setLiveMarketplace] = useState<MarketplaceTrip[]>([]);
+
+  // The GST card reads the issued documents themselves; staff without finance access simply cannot read them.
+  const [gstDocuments, setGstDocuments] = useState<Invoice[] | null>(null);
+  const [gstDenied, setGstDenied] = useState(false);
+  useEffect(() => subscribeInvoices((d) => { setGstDocuments(d); setGstDenied(false); }, () => setGstDenied(true)), [retryKey]);
 
   useEffect(() => {
     setLoadError(null);
@@ -974,12 +982,12 @@ function MasterDashboard({
             </div>
           </div>
 
-          {/* GST Breakdown & Tax Compliance Card */}
+          {/* GST from the issued documents of the period: stored figures only, split as each document records it. */}
           <section className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">GST Compliance &amp; Tax Summary (5% Standard)</h3>
-                <p className="text-[11px] text-slate-500">Government GST collection on transport passenger services (CGST 2.5% + SGST 2.5%)</p>
+                <h3 className="text-sm font-bold text-slate-900">GST summary · issued documents</h3>
+                <p className="text-[11px] text-slate-500">Tax invoices, bills of supply and debit notes dated in this period, less credit notes. Pro formas and voided documents are left out.</p>
               </div>
               <button
                 type="button"
@@ -991,30 +999,27 @@ function MasterDashboard({
             </div>
 
             {(() => {
-              const totalGross = anSummary.booked;
-              const taxable = Math.round(totalGross / 1.05);
-              const totalGst = totalGross - taxable;
-              const cgst = Math.round(totalGst / 2);
-              const sgst = totalGst - cgst;
+              if (gstDenied) return <p className="text-xs text-slate-500">Invoices can be read only with finance, reports or compliance access.</p>;
+              if (!gstDocuments) return <p className="text-xs text-slate-500">Loading invoices…</p>;
+              const inPeriod = (i: Invoice) => { const at = Date.parse(`${i.invoiceDate}T12:00:00+05:30`); return at >= anWin.start && at < anWin.end; };
+              const t = gstTotals(gstDocuments, inPeriod);
+              const rupees = (v: number) => "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              const cards: [string, number][] = [["Taxable value", t.taxable], ["CGST", t.cgst], ["SGST", t.sgst], ["UTGST", t.utgst], ["IGST", t.igst], ["Total GST", t.totalTax], ["Gross billed", t.gross], ["Net of GST", t.net]];
               return (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">Gross Taxable Value</p>
-                    <p className="text-lg font-extrabold text-slate-900 mt-1">{money(taxable)}</p>
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                    {cards.map(([label, value]) => (
+                      <div key={label} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase">{label}</p>
+                        <p className="text-lg font-extrabold text-slate-900 mt-1">{rupees(value)}</p>
+                      </div>
+                    ))}
                   </div>
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">CGST (2.5%)</p>
-                    <p className="text-lg font-extrabold text-slate-900 mt-1">{money(cgst)}</p>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase">SGST (2.5%)</p>
-                    <p className="text-lg font-extrabold text-slate-900 mt-1">{money(sgst)}</p>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200/80">
-                    <p className="text-[10px] font-bold text-emerald-700 uppercase">Total GST Output (5%)</p>
-                    <p className="text-lg font-extrabold text-emerald-800 mt-1">{money(totalGst)}</p>
-                  </div>
-                </div>
+                  <p className="text-[11px] text-slate-500">
+                    {documentCounts(gstDocuments, inPeriod).map((c) => `${c.label}: ${c.count}`).join(" · ") || "No documents in this period."}
+                    {t.unsplitTax ? ` · ${rupees(t.unsplitTax)} of tax has no recorded split: check those documents.` : ""}
+                  </p>
+                </>
               );
             })()}
           </section>

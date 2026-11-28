@@ -1,6 +1,7 @@
 import { LOCAL_INSTANT_MINUTES, isLocalBooking, releaseLocalBooking } from './marketplace';
 import { bookingAddOnsOf } from './domain/bookingAddOns';
-import { fareBoardingState, recipientAddressState, recipientGstState } from './fareGstContext';
+import { fareBoardingState, loadSupplierProfile, recipientInput, supplierInput } from './fareGstContext';
+import { gstSignature } from './domain/gst';
 import { fareServiceKey } from './fareScope';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { assertCatalogAvailable, matchAuthoritativeService, ServiceMasterDoc } from './onlineCatalog';
@@ -123,13 +124,15 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
   // Hill stations are found by pincode: one written in the place's address costs nothing; a bare pin is looked up (only for One Way / Round Trip with hill stations on).
   const hillEnabled = !multicity && (tripType === 'One Way' || tripType === 'Round Trip') ? hillRatesConfigured(await loadTariffConfig()) : false;
   ({ pickup, drop, stops } = await withTripPincodes({ hillEnabled, tripType, multicity, pickup, drop, stops }));
+  // The pickup's state is looked up (master location or Google) before the transaction: no network call runs inside it.
+  const boardingState = await fareBoardingState(pickup, input.pickup?.id);
   const pushes: { id: string; input: NotifyInput }[] = [];
   const serviceRules = await serviceRulesRead;
   // The coupon list and the customer's earlier bookings are only needed to check a coupon.
   const wantsCoupon = Boolean(normalizeCode(text(input.couponCode, 50)));
   const result = await db.runTransaction(async (tx) => {
     pushes.length = 0; // the callback can retry; only the committed attempt may push
-    const [previous, customer, categories, coupons, history, policy, adjustmentDoc, tariff, servicesSnap, platformFee, nightAllowance, payChoices, payGateway] = await Promise.all([
+    const [previous, customer, categories, coupons, history, policy, adjustmentDoc, tariff, servicesSnap, platformFee, nightAllowance, payChoices, payGateway, supplierProfile] = await Promise.all([
       tx.get(ref), tx.get(db.doc(`customers/${uid}`)),
       tx.get(db.collection('vehicle_categories').where('status', '==', 'Active')),
       wantsCoupon ? tx.get(db.collection('coupons')) : Promise.resolve(null),
@@ -142,6 +145,7 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
       loadNightAllowance(tx),
       payOption ? loadPaymentChoices(tx) : Promise.resolve(null),
       payOption && payOption !== 'later' ? tx.get(db.doc('settings/payments')) : Promise.resolve(null),
+      loadSupplierProfile(tx),
     ]);
     if (!customer.exists || !approved(customer.data()!.status)) throw new HttpsError('permission-denied', 'Your account is not active.');
     if (previous.exists) {
@@ -176,11 +180,10 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
     let rules = evalRules();
     assertBookable(rules, category.name);
     let adjustment = rules.customer ?? effectiveAdjustment(adjustmentDoc, now);
-    const boardingState = await fareBoardingState(tariff, pickup, input.pickup?.id);
-    const recipientState = recipientGstState(customer.data());
+    const recipient = recipientInput(customer.data());
     const fuel = input.fuelType === 'cng' ? ('cng' as const) : undefined;
     if (fuel && category.cngEnabled !== true) throw new HttpsError('failed-precondition', 'CNG is not offered on this vehicle.');
-    const priceInput = { addOns: bookingAddOnsOf(input.addOns ?? input.tripExtras), fuel, boardingState, recipientState, recipientAddressState: recipientAddressState(customer.data()), category, route: pricingRoute, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, rentalHours: tripType === 'Local Rental' ? rentalHoursOf(input.rentalHours) : null, brand: bookingBrand, fixedRoutes, localCityId, localZoneId, localFare, serviceId, multicity, platformFee, nightAllowance, tripDays, customerChannel: true, stops, timePackage: typeof input.timePackage === 'string' ? input.timePackage : undefined };
+    const priceInput = { addOns: bookingAddOnsOf(input.addOns ?? input.tripExtras), fuel, boardingState, ...supplierInput(supplierProfile, bookingBrand, multicity ? 'Multicity' : fareServiceKey(tripType)), ...recipient, category, route: pricingRoute, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, rentalHours: tripType === 'Local Rental' ? rentalHoursOf(input.rentalHours) : null, brand: bookingBrand, fixedRoutes, localCityId, localZoneId, localFare, serviceId, multicity, platformFee, nightAllowance, tripDays, customerChannel: true, stops, timePackage: typeof input.timePackage === 'string' ? input.timePackage : undefined };
     let beforeDiscount = priceBooking(priceInput);
     // A Round Trip price change may be limited to some time-based packages: once the package is known, price it with exactly its rules.
     if (serviceRules.some((r) => r.packages?.length) && beforeDiscount.pricing.timeBased) {
@@ -223,6 +226,10 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
     const fare = priced.fare, breakup = priced.breakup;
     if (!Number.isFinite(input.expectedFare) || fare.total !== input.expectedFare) {
       throw new HttpsError('failed-precondition', `The current fare is ₹${fare.total}. Review the updated fare and book again.`, { fare, breakup, pricing: splitPricing(priced.pricing).pub });
+    }
+    // Same total but a different GST split (the pickup state, a GSTIN or the billing profile changed): the rider reviews it first.
+    if (typeof input.expectedGst === 'string' && input.expectedGst !== gstSignature(fare)) {
+      throw new HttpsError('failed-precondition', 'The GST on this fare has changed. Review the updated fare and book again.', { fare, breakup, pricing: splitPricing(priced.pricing).pub });
     }
     // The payment option is checked here again, with the office's current settings: a hidden option can never be booked.
     let paymentPlan: ReturnType<typeof planFor> = null;

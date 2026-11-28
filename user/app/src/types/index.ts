@@ -18,6 +18,8 @@ export interface UserProfile {
   emergencyContact: string;
   language: string;
   status: string;
+  /** The customer's GSTIN when the office has saved one: fares are priced for its state. */
+  gstin?: string;
 }
 
 export interface LatLng {
@@ -98,6 +100,8 @@ export interface FareBreakdown {
   taxableAmount: number;
   gstRate: number;
   gst: number;
+  /** The server's GST determination (place of supply and CGST / SGST / UTGST / IGST); absent on older records. */
+  gstDetails?: GstDetails;
   total: number;
   distanceKm: number;
   durationMin: number;
@@ -109,6 +113,21 @@ export type PaymentMethod = 'Cash' | 'UPI' | 'Wallet' | 'Card';
 export type TripType = 'One Way' | 'Round Trip' | 'Local Rental' | 'Airport Taxi';
 
 export type BookingStatus = 'Pending' | 'Approved' | 'Confirmed' | 'Assigned' | 'Ongoing' | 'Completed' | 'Cancelled' | 'Rejected';
+
+export interface GstDetails {
+  /** GST state codes; '' while not determined. */
+  supplierState: string;
+  boardingState: string;
+  placeOfSupply: string;
+  split: 'CGST + SGST' | 'CGST + UTGST' | 'IGST' | 'Pending verification';
+  supplyType?: 'taxable' | 'exempt' | 'non_gst';
+  rate: number;
+  mode: 'included' | 'excluded';
+  cgst: number;
+  sgst: number;
+  utgst: number;
+  igst: number;
+}
 
 /** One line of the fare breakup the booking server stores (functions/src/domain/fareBreakup.ts). */
 export interface FareLine {
@@ -190,11 +209,15 @@ export interface TripRecord {
   fareBreakdown: FareBreakdown | null;
   /** The server's breakup (included / extra lines); empty on bookings made before it existed. */
   fareLines: FareLine[];
+  /** The trip's issued GST invoice, once there is one. */
+  invoiceId?: string;
   /** Server-derived payment picture; null on bookings from before payments were recorded one by one. */
   paid: { totalPaid: number; balanceDue: number; status: string } | null;
   /** Refund recorded on a cancelled booking (status Pending / Processing / Completed …). */
   refund: { status: string; amount: number } | null;
   tollCharges: number;
+  /** GST added on the toll / parking receipts, when the booking's GST rule says so. */
+  tollGst?: number;
   /** Extra charges (waiting / hill / roof carrier) the office approved for this trip, incl. any GST, in rupees; 0 until then. */
   extraCharges?: number;
   couponCode: string;

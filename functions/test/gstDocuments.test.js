@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const G = require('../lib/domain/gstInvoice');
 
-const company = G.companyFromSettings({ companyName: 'Nesam', gst: '33abcde1234f1z5', address: 'Erode' });
+const company = G.companyFromSettings({ companyName: 'Nesam', gst: '33abcde1234f1z7', address: 'Erode' });
 const policy = { approved: true, reference: 'CA/1', services: { 'One Way': { classification: 'Passenger transportation', sac: '996412' } } };
 const nobody = { name: 'Customer', phone: '', email: '', address: '', gstin: '', state: '' };
 
@@ -30,7 +30,7 @@ test('tax is determined from the boarding state, or the GSTIN of a registered cu
   const base = { company, policy, service: 'One Way', recipient: nobody, boardingState: '33' };
   assert.equal(G.determineTax(base).tax.split, 'CGST + SGST');
   assert.equal(G.determineTax({ ...base, boardingState: '29' }).tax.split, 'IGST');
-  const registered = G.determineTax({ ...base, recipient: { ...nobody, gstin: '29ABCDE1234F1Z5' } });
+  const registered = G.determineTax({ ...base, recipient: { ...nobody, gstin: '29ABCDE1234F1ZW' } });
   assert.equal(registered.tax.placeOfSupply, '29');
 });
 
@@ -48,7 +48,7 @@ test('an automatic invoice has the same lines as one issued by hand in the admin
   const admin = load('src/services/invoiceService.ts');
   const booking = {
     fare: 1990, pickup: 'Chennai', drop: 'Pondicherry', service: 'One Way', tollCharges: 120,
-    fareBreakdown: { baseFare: 1400, driverAllowance: 100, taxableAmount: 1500, gst: 75, gstRate: 0.05, addOns: {} },
+    fareBreakdown: { baseFare: 1400, driverAllowance: 100, taxableAmount: 1500, gst: 75, gstRate: 0.05, addOns: {}, gstDetails: { rate: 0.05, split: 'CGST + SGST' } },
     extraCharges: { status: 'approved', taxTreatment: 'tariff_gst', customer: { waitingPaise: 20000, hillPaise: 0, carrierPaise: 0, subtotalPaise: 20000, gstPaise: 1000 } },
   };
   booking.fare = 1575;

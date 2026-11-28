@@ -1,5 +1,6 @@
+import { DEFAULT_GST_RATE } from './domain/gst';
 import { bookingAddOnsOf } from './domain/bookingAddOns';
-import { fareBoardingState, recipientAddressState, recipientGstState } from './fareGstContext';
+import { fareBoardingState, loadSupplierProfile, recipientInput, supplierInput } from './fareGstContext';
 import { fareServiceKey } from './fareScope';
 // Admin (phone / walk-in) bookings. Priced by the same server fare engine as
 // customer bookings. The admin never types the base fare: it is calculated from
@@ -192,6 +193,8 @@ export const createAdminBooking = onCall({ timeoutSeconds: 60 }, async (request)
     if (typeof advanceIn.amount !== 'number' || !(advanceIn.amount > 0) || advanceIn.amount > MAX_FARE) throw new HttpsError('invalid-argument', 'Enter the advance amount.');
     if (advanceIn.method !== 'Cash' && text(advanceIn.reference, 120).length < 4) throw new HttpsError('invalid-argument', `Enter the ${advanceIn.method === 'UPI' ? 'UPI transaction' : 'transfer'} reference for the advance.`);
   }
+  // The pickup's state is looked up (master location or Google) before the transaction: no network call runs inside it.
+  const boardingState = await fareBoardingState(pickup);
   const pushes: { id: string; input: NotifyInput }[] = [];
   const serviceRules = await loadServiceRules();
   const businessId=text(input.businessAccountId,128);
@@ -279,11 +282,12 @@ export const createAdminBooking = onCall({ timeoutSeconds: 60 }, async (request)
     catch(e){throw new HttpsError('failed-precondition',(e as Error).message);}
 
 
-    const boardingState = await fareBoardingState(tariff, pickup);
-    const recipientState = recipientGstState(business?.data() ?? customer?.data());
+    const supplierProfile = await loadSupplierProfile(tx);
+    // Who receives the service: the company when it pays, otherwise the passenger.
+    const billedTo = (input.businessBilledTo !== 'Passenger pays' ? business?.data() : undefined) ?? customer?.data();
     // District local fares of the pickup, exactly as a customer booking reads them.
     const localFare = tripType === 'Airport Taxi' ? null : await loadLocalContext({ brand: bookingChannel, tripType, pickup, drop, distanceKm: route.distanceKm });
-    const priceInput = { addOns: bookingAddOnsOf(input.addOns ?? input.tripExtras), fuel, boardingState, recipientState, recipientAddressState: recipientAddressState(business?.data() ?? customer?.data()), category, route, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, adminDiscount: discountIn, localCityId, localZoneId, localFare, rentalHours, fixedRoutes, serviceId, businessContract:contract, brand: bookingChannel, platformFee, nightAllowance, tripDays, timePackage, stops, multicity };
+    const priceInput = { addOns: bookingAddOnsOf(input.addOns ?? input.tripExtras), fuel, boardingState, ...supplierInput(supplierProfile, bookingChannel, multicity ? 'Multicity' : fareServiceKey(tripType)), ...recipientInput(billedTo), category, route, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, adminDiscount: discountIn, localCityId, localZoneId, localFare, rentalHours, fixedRoutes, serviceId, businessContract:contract, brand: bookingChannel, platformFee, nightAllowance, tripDays, timePackage, stops, multicity };
     // Coupon: the same server checks as customer checkout (validity, usage limits, minimum fare,
     // category / service, audience) against the fare before discount; then the booking is priced with it.
     let couponDiscount = 0;
@@ -490,7 +494,7 @@ function baseBreakdown(b: FirebaseFirestore.DocumentData): FareBreakdown {
   const km = Number(b.distanceKm);
   return {
     baseFare: 0, distanceFare: 0, timeFare: 0, nightCharge: 0, driverAllowance: 0, minimumFareAdjustment: 0, adminAdjustment: 0,
-    subtotal: 0, discount: 0, taxableAmount: 0, gstRate: 0.05, gst: 0, total: 0,
+    subtotal: 0, discount: 0, taxableAmount: 0, gstRate: DEFAULT_GST_RATE, gst: 0, total: 0,
     distanceKm: Number.isFinite(km) ? km : 0, durationMin: 0, perKmRate: 0, perMinuteRate: 0,
   };
 }

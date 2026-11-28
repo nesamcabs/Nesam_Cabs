@@ -25,6 +25,7 @@ import { amountDue, isPaid, payableAmount, upiLink } from '@/lib/tripMoney';
 import { PayOnline } from '@/components/PayOnline';
 import { buildTripShareText, shareText } from '@/lib/share';
 import { printReceipt } from '@/lib/receipt';
+import { useTripGst } from '@core/hooks/useTripGst';
 import { useDeviceLocation, useOnline } from '@/lib/hooks';
 import { useSeo } from '@/lib/seo';
 import { useToasts } from '@/state/Toasts';
@@ -120,6 +121,7 @@ export function RidePage() {
   const [showSafety, setShowSafety] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [printing, setPrinting] = useState('');
+  const gst = useTripGst(trip);
   const [tripRoute, setTripRoute] = useState<{ key: string; info: RouteInfo } | null>(null);
 
   useSeo({ title: t(trip ? titleOf(trip) : 'Your ride'), noindex: true });
@@ -291,7 +293,7 @@ export function RidePage() {
   };
   const doPrint = () => {
     try {
-      printReceipt(trip, profile?.name || 'Customer');
+      printReceipt(trip, profile?.name || 'Customer', gst);
     } catch {
       setPrinting(msg('We couldn’t open the print dialog. Please try again.'));
     }
@@ -458,7 +460,7 @@ export function RidePage() {
       {phase === 'completed' ? (
         <>
           {printing ? <Notice tone="error">{t(printing)}</Notice> : null}
-          <FareBreakdown lines={tripFareLines(trip)} total={total} tolls={trip.tollCharges} policies={['payment', 'refund']} />
+          <FareBreakdown lines={tripFareLines(trip)} total={total} tolls={trip.tollCharges + (trip.tollGst ?? 0)} policies={['payment', 'refund']} gst={gst} />
           {trip.paid && trip.paid.totalPaid > 0 ? (
             <p className="muted small">
               {t('Paid so far {paid} · Balance {due}', { paid: formatINR(trip.paid.totalPaid), due: formatINR(trip.paid.balanceDue) })}

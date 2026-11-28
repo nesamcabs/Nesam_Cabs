@@ -2,6 +2,7 @@
 // driver assigned, trip updates, receipts). Each channel is attempted
 // independently; one failing never blocks another, and every attempt is logged
 // in notification_deliveries with its status.
+import { passThroughTax } from './domain/passThrough';
 import { DocumentData } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { deliveryRow } from './notify';
@@ -116,6 +117,7 @@ export function composeCustomerMessage(kind: CustomerMessageKind, b: DocumentDat
         title: 'Thank you for travelling with us',
         paragraphs: [`Your trip is complete. Here is your summary.`],
         rows: [...trip, ['Fare', rupees(b.fare)], ...(Number(b.tollCharges) > 0 ? [['Tolls & parking', rupees(b.tollCharges)] as [string, string]] : []),
+          ...(passThroughTax(b).added > 0 ? [['GST on tolls & parking', rupees(passThroughTax(b).added)] as [string, string]] : []),
           ['Paid', rupees(b.paymentSummary?.totalPaid)], ['Balance due', rupees(b.paymentSummary?.balanceDue)]],
         note: 'Your tax invoice is issued by the office. Reply to this email if anything on the trip needs a correction.',
       });

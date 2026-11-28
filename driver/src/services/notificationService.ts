@@ -11,7 +11,7 @@
  * open the in-app popups show the notification and play the tone themselves, so the
  * system banner is suppressed.
  */
-import { Platform } from 'react-native';
+import { Platform, Vibration } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
@@ -114,6 +114,32 @@ export function playTone(tone: NotificationSound, times = 1): void {
   } catch {
     /* audio unavailable */
   }
+}
+
+/** The tone is under a second long, so a ringing request repeats it. */
+const RING_EVERY_MS = 1500;
+
+/** Rings and vibrates until the returned function is called (a live request on screen). Never throws. */
+export function startRinging(): () => void {
+  const ring = () => {
+    playTone('new_booking');
+    try {
+      Vibration.vibrate([0, 400, 200, 400]);
+    } catch {
+      /* no vibrator */
+    }
+  };
+  ring();
+  const timer = setInterval(ring, RING_EVERY_MS);
+  return () => {
+    clearInterval(timer);
+    try {
+      Vibration.cancel();
+      players.new_booking?.pause();
+    } catch {
+      /* nothing to stop */
+    }
+  };
 }
 
 /** Calls back with the page a tapped push points to (only pushes for this app's audience). Returns an unsubscribe. */

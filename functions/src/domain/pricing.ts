@@ -1,8 +1,8 @@
-import { gstComponents } from './gst';
+import { gstComponents, balanceGst, DEFAULT_GST_RATE } from './gst';
 import { taxableFromInclusivePaise } from './tariff';
 // Authoritative fare policy. Client calculations are previews only.
 import { AppliedCoupon, Coupon, DiscountDetail, FareBreakdown, GeoPlace, RideCategory, RouteInfo, TripType } from './types';
-const GST_RATE = 0.05, NIGHT_END_HOUR = 6, NIGHT_START_HOUR = 22, OUTSTATION_THRESHOLD_KM = 40;
+const GST_RATE = DEFAULT_GST_RATE, NIGHT_END_HOUR = 6, NIGHT_START_HOUR = 22, OUTSTATION_THRESHOLD_KM = 40;
 /** The GST rate of the vehicle-category engine, for fixed prices quoted while no tariff is saved. */
 export const CATEGORY_GST_RATE = GST_RATE;
 const str = (v: unknown): string => typeof v === 'string' ? v : '';
@@ -98,12 +98,17 @@ export function splitGstInclusive(total: number): { taxableAmount: number; gst: 
  * still adds up to the charged total.
  */
 export function applyFareOverride(calculated: FareBreakdown, total: number): FareBreakdown {
-  const rate = calculated.gstRate;
-  const taxableAmount = calculated.gstDetails ? taxableFromInclusivePaise(Math.round(total * 100), rate) / 100 : splitGstInclusive(total).taxableAmount;
+  // The booking's own saved rate, never today's default (an older fare saved at another rate keeps it).
+  const rate = Number.isFinite(calculated.gstRate) && calculated.gstRate >= 0 ? calculated.gstRate : GST_RATE;
+  const taxableAmount = !calculated.gstDetails && rate === GST_RATE ? splitGstInclusive(total).taxableAmount : taxableFromInclusivePaise(Math.round(total * 100), rate) / 100;
   const gst = Math.round((total - taxableAmount) * 100) / 100;
   const subtotal = taxableAmount + calculated.discount;
   const computedSubtotal = calculated.subtotal - (calculated.adminAdjustment ?? 0);
-  return { ...calculated, ...(calculated.gstDetails ? { gstDetails: { ...calculated.gstDetails, ...gstComponents(gst, calculated.gstDetails.split) } } : {}), adminAdjustment: subtotal - computedSubtotal, subtotal, taxableAmount, gst, total };
+  const fare = { ...calculated, ...(calculated.gstDetails ? { gstDetails: { ...calculated.gstDetails, ...gstComponents(gst, calculated.gstDetails.split) } } : {}), adminAdjustment: subtotal - computedSubtotal, subtotal, taxableAmount, gst, total };
+  // The agreed total stands; on a central-engine booking the odd paisa moves to the taxable value so CGST equals SGST / UTGST.
+  if (!fare.gstDetails?.source) return fare;
+  const even = balanceGst({ ...fare, gstDetails: { ...fare.gstDetails, mode: 'included' as const } });
+  return { ...even, gstDetails: { ...even.gstDetails!, mode: calculated.gstDetails!.mode } };
 }
 
 // ── Coupons ─────────────────────────────────────────────────────────────────

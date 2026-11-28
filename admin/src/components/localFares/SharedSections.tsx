@@ -191,6 +191,7 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
       <Accordion open={open === "display"} onToggle={() => toggle("display")} icon={<Tag className="w-4 h-4 text-slate-500" />} title={`Price display & GST (${gst.percent}%${gst.mode === "included" ? " included" : ""})`}>
         <fieldset disabled={!canEdit} className="px-5 pb-4 pt-3 space-y-3 text-xs min-w-0">
           <div className="flex flex-wrap items-center gap-3">
+            <p className="w-full text-slate-500">Used only while no rule is saved on <strong>GST &amp; tax</strong> for Local Rental (Hourly Rental) or One Way (Pickup &amp; Drop). A saved rule there wins.</p>
             <span className="text-slate-600 w-28">GST</span>
             <NumberBox label="GST percent" className="w-16" max={40} value={gst.percent} onChange={(n) => onChange({ ...settings, gst: { ...gst, percent: n } })} />
             <span className="text-slate-500">%</span>

@@ -375,7 +375,8 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       {tab === "Payment options" && <PaymentOptionsCard />}
       {tab === "Booking rules & penalties" && <BookingRulesCard />}
       {tab === "GST calculation" && <div>
-        <FareGstSettings key={fareScope.brand + ":" + fareScope.service} scope={fareScope} onDirtyChange={value => { gstDirty.current = value; }} onBusyChange={value => { gstBusy.current = value; }} />
+        <FareGstSettings key={fareScope.brand + ":" + fareScope.service} scope={fareScope} onDirtyChange={value => { gstDirty.current = value; }} onBusyChange={value => { gstBusy.current = value; }}
+          rules={rules.filter(inFareScope)} onCompanySettings={() => onNavigate("settings")} onCoverage={() => changeTab("Booking availability")} />
       </div>}
       {isRuleTab && (
         tab === "Cab types" && cabSection === "Vehicle categories" ? (

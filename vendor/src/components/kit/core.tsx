@@ -376,7 +376,7 @@ export function SearchBox({ value, onChange, placeholder, style }: { value: stri
 export interface Option<T extends string> { value: T; label: string; hint?: string }
 
 /** A select box: tapping opens its option list right under the field (above it when there is no room below). */
-export function Dropdown<T extends string>({ value, options, onChange, label, icon, style, compact }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; icon?: IconName; style?: StyleProp<ViewStyle>; /** The slim field of a page toolbar. */ compact?: boolean }) {
+export function Dropdown<T extends string>({ value, options, onChange, label, icon, style, compact, bare }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; icon?: IconName; style?: StyleProp<ViewStyle>; /** The slim field of a page toolbar. */ compact?: boolean; /** A borderless segment inside a toolbar capsule. */ bare?: boolean }) {
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const trigger = useRef<View>(null);
@@ -406,10 +406,10 @@ export function Dropdown<T extends string>({ value, options, onChange, label, ic
 
   return (
     <>
-      <Pressable ref={trigger} onPress={show} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}: ${current?.label ?? ''}`} style={({ pressed }) => [s.select, compact && s.selectCompact, open && s.selectOpen, pressed && { opacity: 0.85 }, style]}>
-        {icon ? <Ionicons name={icon} size={16} color="#4B5563" /> : null}
-        <Text style={[s.selectText, compact && s.selectTextCompact]} numberOfLines={1}>{current?.label ?? label}</Text>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={compact ? 13 : 15} color="#4B5563" />
+      <Pressable ref={trigger} onPress={show} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}: ${current?.label ?? ''}`} style={({ pressed }) => [s.select, compact && s.selectCompact, !bare && open && s.selectOpen, bare && s.selectBare, pressed && { opacity: 0.85 }, style, bare && open && s.selectBareOpen]}>
+        {icon ? <Ionicons name={icon} size={bare ? 13 : 16} color={bare ? colors.primary : '#4B5563'} /> : null}
+        <Text style={[s.selectText, compact && s.selectTextCompact, bare && s.selectTextBare]} numberOfLines={1}>{current?.label ?? label}</Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={bare ? 11 : compact ? 13 : 15} color={bare ? colors.muted : '#4B5563'} />
       </Pressable>
       {open && menu ? (
         <Modal visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
@@ -642,6 +642,10 @@ export const s = StyleSheet.create({
   selectOpen: { borderColor: colors.primary },
   selectCompact: { minHeight: 34, gap: 5, borderRadius: 10, paddingHorizontal: 10 },
   selectTextCompact: { fontSize: 12.5 },
+  selectBare: { minHeight: 32, height: 32, justifyContent: 'center', paddingHorizontal: 6, paddingVertical: 0, gap: 4, marginBottom: 0, borderWidth: 1.5, borderColor: colors.white, borderRadius: 9, backgroundColor: colors.white },
+  selectBareOpen: { backgroundColor: colors.primarySoft },
+  // The label and its chevron sit together in the middle of the block.
+  selectTextBare: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', fontSize: 11.5, lineHeight: 16, fontWeight: '700', textAlign: 'center', includeFontPadding: false },
   dropMenu: { position: 'absolute', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 12, overflow: 'hidden', shadowColor: '#171B24', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.14, shadowRadius: 22, elevation: 12 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8 },
   optionText: { fontSize: 14, color: colors.ink, fontFamily },

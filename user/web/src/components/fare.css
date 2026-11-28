@@ -209,3 +209,14 @@ html body .fare .fare__hero-badge {
   color: #fff; font-size: .7rem; font-weight: 700; letter-spacing: .02em;
 }
 html body .fare .fare__hero-badge svg { width: 16px; height: 16px; color: #22c55e; }
+
+/* GST details: taxable value, the split and the place of supply (Fare details, Checkout, Invoice). */
+.gstbox { margin: 12px 0 0; padding: 12px 16px; border: 1px solid var(--line, #e3e8f1); border-radius: 16px; background: #fff; color: var(--ink, #14171c); }
+.gstbox h4 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; margin: 0 0 4px; font-size: .9rem; font-weight: 800; }
+.gstbox h4 small { color: #64748b; font-size: .72rem; font-weight: 600; }
+.gstbox dl { margin: 0; }
+.gstbox dl div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: .84rem; font-weight: 600; }
+.gstbox dt { color: #475569; }
+.gstbox dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gstbox .gstbox__total { border-top: 1px dashed var(--line-strong, #cbd5e1); }
+.gstbox p { margin: 4px 0 0; color: #64748b; font-size: .74rem; font-weight: 600; line-height: 1.5; }

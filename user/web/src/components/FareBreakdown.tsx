@@ -2,6 +2,8 @@ import type { FareLine } from '@core/types';
 import { formatINR } from '@core/utils/format';
 import { PolicyLinks, type PolicyId } from '@/pages/PolicySections';
 import { AdditionalCharges } from '@/components/AdditionalCharges';
+import { GstBreakdown } from '@/components/GstBreakdown';
+import { GST_LINE_KEYS, type GstView } from '@core/utils/gst';
 import { useT, type Translate } from '@/i18n';
 import './fare.css';
 
@@ -11,7 +13,7 @@ const money = (n: number) => (n < 0 ? `−${formatINR(-n)}` : formatINR(n));
 function detailText(l: FareLine, t: Translate): string {
   const d = (l.detail ?? '').trim();
   if (!d) return '';
-  if (l.key === 'gst') return t('Included in total'); // the total shown is always the amount payable, GST included
+  if (GST_LINE_KEYS.includes(l.key)) return t('Included in total'); // the total shown is always the amount payable, GST included
   if (/(^|—\s*)included in the fare$/i.test(d)) return '';
   if (l.key === 'distance') {
     const m = /^(.+?) KM (included|billable) \((?:local )?minimum (.+?) KM(.*?)\)(?: at .+)?$/i.exec(d);
@@ -26,11 +28,13 @@ function detailText(l: FareLine, t: Translate): string {
  * payable separately (at a rate or at actuals) and what does not apply. The total is
  * always the package total — extras are never silently added to it.
  */
-export function FareBreakdown({ lines, total, tolls = 0, estimated = false, policies = ['payment'], footnote }: { lines: FareLine[]; total: number; tolls?: number; estimated?: boolean; policies?: PolicyId[]; footnote?: string }) {
+export function FareBreakdown({ lines, total, tolls = 0, estimated = false, policies = ['payment'], footnote, gst }: { lines: FareLine[]; total: number; tolls?: number; estimated?: boolean; policies?: PolicyId[]; footnote?: string; gst?: GstView | null }) {
   const included = lines.filter((l) => l.treatment === 'included');
   const extra = lines.filter((l) => l.treatment === 'extra');
   const na = lines.filter((l) => l.treatment === 'not_applicable');
-  const gstIncluded = included.some((l) => l.key === 'gst' && (l.amount ?? 0) > 0);
+  const gstIncluded = included.some((l) => GST_LINE_KEYS.includes(l.key) && (l.amount ?? 0) > 0);
+  // With the server's GST breakdown, it is shown in its own block in place of the single GST rows.
+  const rows = gst ? included.filter((l) => !GST_LINE_KEYS.includes(l.key)) : included;
   const t = useT();
   return (
     <div className="fare">
@@ -49,7 +53,7 @@ export function FareBreakdown({ lines, total, tolls = 0, estimated = false, poli
 
       <h3 className="fare__heading">{t('Fare breakup')}</h3>
       <ul className="fare__rows">
-        {included.map((l) => (
+        {rows.map((l) => (
           <li key={l.key} className="fare__row">
             <div>
               <span className="fare__label">{t(l.label)}</span>
@@ -68,6 +72,7 @@ export function FareBreakdown({ lines, total, tolls = 0, estimated = false, poli
           </li>
         ) : null}
       </ul>
+      {gst ? <GstBreakdown view={gst} /> : null}
       {extra.length ? <AdditionalCharges lines={extra} policy={<PolicyLinks ids={['terms']} newTab />} footnote={footnote} /> : null}
       {na.length ? <p className="fare__na">{t('Not applicable: {items}.', { items: na.map((l) => t(l.label)).join(', ') })}</p> : null}
       {extra.length ? null : (

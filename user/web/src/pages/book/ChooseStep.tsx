@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { RideCategory } from '@core/types';
 import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
 import { breakupFromFare } from '@core/utils/fareBreakup';
+import { gstViewOfFare } from '@core/utils/gst';
 import { formatDate, formatDistance, formatDuration, formatINR, formatTime } from '@core/utils/format';
 import { BackButton, Badge, Button, EmptyState, Notice } from '@/components/ui';
 import { Icon } from '@/components/Icon';
@@ -174,6 +175,13 @@ export function ChooseStep() {
     if (c.id === selected?.id && q.breakup) return q.breakup;
     const f = q.quotes.get(c.id);
     return f ? breakupFromFare(f) : null;
+  };
+
+  /** The fare behind that breakup: its GST details are shown with it. */
+  const gstFareFor = (c: RideCategory) => {
+    if (!roundPick) return fuelQuote(c)?.fare;
+    const alt = fuelOf(c) === 'cng' ? cngOf(c) : null;
+    return alt?.fare ?? q.entries.get(c.id)?.fare ?? q.quotes.get(c.id);
   };
 
   // "Lowest fare": only among the cabs quoted on the chosen fuel, and only when there is a real difference.
@@ -536,7 +544,7 @@ export function ChooseStep() {
       />
 
       {fareFor && breakupFor(fareFor) ? (
-        <FareDialog fare={breakupFor(fareFor)!} onClose={() => setFareFor(null)} />
+        <FareDialog fare={breakupFor(fareFor)!} gst={gstViewOfFare(gstFareFor(fareFor))} onClose={() => setFareFor(null)} />
       ) : null}
     </div>
   );

@@ -111,7 +111,8 @@ export function buildGstPdf(inv: Invoice, signature?: Signature | null): jsPDF {
     r.gstin ? `GSTIN: ${r.gstin}` : "GSTIN: Unregistered", r.gstin && stateLabel(r.gstin.slice(0, 2)) && `State: ${stateLabel(r.gstin.slice(0, 2))}`,
   ]);
   const b = column(M + 94, "SUPPLY DETAILS", [
-    place && `Place of supply: ${place}`, !isPaymentReceipt && "Tax payable on reverse charge: No",
+    place && `Place of supply: ${place}`, !isPaymentReceipt && inv.documentType !== "Bill of supply" && `Tax payable on reverse charge: ${(inv as Invoice & { reverseCharge?: string }).reverseCharge || "No"}`,
+    inv.documentType === "Pro forma" && "Pro forma only: not a tax invoice.",
     inv.originalInvoiceNumber && `Against: ${inv.originalInvoiceNumber}${inv.originalInvoiceDate ? ` dated ${inv.originalInvoiceDate}` : ""}`,
     t.service && `Service: ${t.service}${t.vehicle ? ` (${t.vehicle})` : ""}`, (t.pickup || t.drop) && `Route: ${t.pickup || "-"} -> ${t.drop || "-"}`,
     t.travelDate && `Travel: ${t.travelDate} ${t.travelTime || ""}`, t.vehicleNumber && `Vehicle no: ${t.vehicleNumber}`,
@@ -154,13 +155,16 @@ export function buildGstPdf(inv: Invoice, signature?: Signature | null): jsPDF {
   const rows: [string, string][] = [];
   if (!isPaymentReceipt) {
     if (inv.discount > 0) rows.push(["Subtotal", money(inv.subtotal)], ["Discount", "- " + money(inv.discount)]);
-    rows.push(["Taxable value", money(inv.taxableAmount)]);
-    if (inv.taxSplit === "IGST" || (inv.igst ?? 0) > 0) rows.push([`IGST @ ${pct(rate)}`, money(inv.igst)]);
+    const exempt = inv.documentType === "Bill of supply";
+    rows.push([exempt ? "Value of supply" : "Taxable value", money(inv.taxableAmount)]);
+    if (exempt) { /* a bill of supply carries no tax rows */ }
+    else if (inv.taxSplit === "IGST" || (inv.igst ?? 0) > 0) rows.push([`IGST @ ${pct(rate)}`, money(inv.igst)]);
+    else if (inv.totalTax > 0 && !(inv.cgst || inv.sgst || inv.utgst)) rows.push([`GST @ ${pct(rate)}`, money(inv.totalTax)]);
     else {
       const ut = inv.taxSplit === "CGST + UTGST" || (inv.utgst ?? 0) > 0;
       rows.push([`CGST @ ${pct(rate / 2)}`, money(inv.cgst)], [`${ut ? "UTGST" : "SGST"} @ ${pct(rate / 2)}`, money(ut ? inv.utgst : inv.sgst)]);
     }
-    rows.push(["Total tax", money(inv.totalTax)]);
+    if (!exempt) rows.push(["Total tax", money(inv.totalTax)]);
     if (Math.abs(other) >= 0.01) rows.push(["Non-taxable charges", money(other)]);
   }
   room(rows.length * 5 + 30);

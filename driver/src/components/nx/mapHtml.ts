@@ -59,9 +59,11 @@ export interface MapData {
   /** What to show when there is nothing to frame (no position yet). */
   view?: LatLng & { zoom: number };
   inset?: MapInset;
+  /** A place picker: the map reports the point under its centre each time it stops moving ({ type: 'centre', lat, lng }). */
+  pick?: boolean;
 }
 
-export type MapMessage = { type?: string; id?: string; on?: boolean };
+export type MapMessage = { type?: string; id?: string; on?: boolean; lat?: number; lng?: number };
 
 export const MAP_TILE_URL = (process.env.EXPO_PUBLIC_MAP_TILE_URL ?? '').trim() || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const MAP_TILE_ATTRIBUTION = (process.env.EXPO_PUBLIC_MAP_TILE_ATTRIBUTION ?? '').trim() || '&copy; OpenStreetMap contributors';

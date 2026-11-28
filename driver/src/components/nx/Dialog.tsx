@@ -14,10 +14,14 @@ interface Props {
   footer?: React.ReactNode;
   /** Blocks back-button / backdrop / ✕ dismissal while something is saving. */
   locked?: boolean;
+  /** No heading or ✕: the title only names the dialog to screen readers, so the footer must have its own way to close. */
+  hideHeader?: boolean;
+  /** A smaller card with tighter spacing, for a short form. */
+  compact?: boolean;
 }
 
 /** The reference's modal: eyebrow + title + round ✕ over a scrollable body and a footer, on a dimmed backdrop. */
-export function NxDialog({ visible, onClose, eyebrow, title, children, footer, locked = false }: Props) {
+export function NxDialog({ visible, onClose, eyebrow, title, children, footer, locked = false, hideHeader = false, compact = false }: Props) {
   const close = () => {
     if (!locked) onClose();
   };
@@ -29,19 +33,21 @@ export function NxDialog({ visible, onClose, eyebrow, title, children, footer, l
       <KeyboardAvoid>
         <View style={styles.fill}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close dialog" accessibilityRole="button" />
-        <View style={styles.card} accessibilityViewIsModal>
-          <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
-              <Text style={styles.title} accessibilityRole="header">
-                {title}
-              </Text>
+        <View style={[styles.card, compact && styles.cardCompact]} accessibilityViewIsModal accessibilityLabel={hideHeader ? title : undefined}>
+          {hideHeader ? null : (
+            <View style={[styles.header, compact && styles.headerCompact]}>
+              <View style={{ flex: 1 }}>
+                {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
+                <Text style={[styles.title, compact && styles.titleCompact]} accessibilityRole="header">
+                  {title}
+                </Text>
+              </View>
+              <Pressable style={[styles.close, locked && { opacity: 0.4 }]} onPress={close} accessibilityRole="button" accessibilityLabel="Close dialog" hitSlop={6}>
+                <NxIcon name="close" size={17} color={nx.ink} />
+              </Pressable>
             </View>
-            <Pressable style={[styles.close, locked && { opacity: 0.4 }]} onPress={close} accessibilityRole="button" accessibilityLabel="Close dialog" hitSlop={6}>
-              <NxIcon name="close" size={17} color={nx.ink} />
-            </Pressable>
-          </View>
-          <ScrollView style={styles.body} contentContainerStyle={{ paddingHorizontal: 22, paddingVertical: 20 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+          )}
+          <ScrollView style={styles.body} contentContainerStyle={compact ? styles.contentCompact : styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             {children}
           </ScrollView>
           {footer ? <View style={styles.footer}>{footer}</View> : null}
@@ -62,5 +68,10 @@ const styles = StyleSheet.create({
   close: { width: 33, height: 33, borderRadius: 17, backgroundColor: nx.page, alignItems: 'center', justifyContent: 'center' },
   // flexShrink lets the body give up height (and scroll) when the card hits maxHeight, so the footer is never clipped.
   body: { flexGrow: 0, flexShrink: 1 },
+  content: { paddingHorizontal: 22, paddingVertical: 20 },
+  cardCompact: { maxWidth: 340, borderRadius: 18 },
+  headerCompact: { alignItems: 'center', paddingHorizontal: 16, paddingTop: 11, paddingBottom: 10 },
+  titleCompact: { fontSize: 15, letterSpacing: -0.2 },
+  contentCompact: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
   footer: { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 20, borderTopWidth: 1, borderTopColor: nx.line, gap: 10 },
 });

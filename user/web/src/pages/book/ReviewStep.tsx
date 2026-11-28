@@ -1,10 +1,11 @@
 // Step 3 — "Complete your booking": contact & passenger details, add-ons, payment, coupon, terms and submission.
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { FareBreakdown as Fare } from '@core/types';
 import { useCustomerData } from '@/state/customer';
 import { createRideRequest } from '@core/services/rideService';
 import { breakupFromFare } from '@core/utils/fareBreakup';
+import { gstViewOfFare } from '@core/utils/gst';
+import { GstBreakdown } from '@/components/GstBreakdown';
 import { packageClock, packageDay, requestedTripDays } from '@core/utils/timePackages';
 import { scheduleProblem } from '@core/utils/bookingRules';
 import { formatDate, formatDistance, formatDuration, formatINR, formatTime, isValidEmail, isValidIndianMobile } from '@core/utils/format';
@@ -34,7 +35,7 @@ export function ReviewStep() {
   const t = useT();
   const { profile } = useCustomerData();
   const { openLoginModal } = useAuth();
-  const { draft, update, reset, route, adjustment } = useBooking();
+  const { draft, update, reset, route } = useBooking();
   const liveQ = useBookingQuote();
   // Changing an add-on or coupon re-prices on the server, and the quote is empty while that loads. Keep showing the
   // last confirmed quote meanwhile (the form must not vanish); it is not authoritative, so booking stays blocked until the new fare arrives.
@@ -51,7 +52,6 @@ export function ReviewStep() {
   // Morning Return: the strict 9:00 AM cutoff and the automatic upgrade are accepted on their own, per package.
   const [cutoffFor, setCutoffFor] = useState('');
   const [tried, setTried] = useState(false);
-  const [serverQuote, setServerQuote] = useState<{ key: string; fare: Fare } | null>(null);
   const [showFare, setShowFare] = useState(false);
   const [justSignedIn, setJustSignedIn] = useState(false);
   const [couponText, setCouponText] = useState('');
@@ -147,21 +147,8 @@ export function ReviewStep() {
 
   // Display only: a higher struck-out price above the fare (set in admin → Pricing → Base rates).
   const strikeOf = (draft.fuelType === 'cng' ? q.entries.get(category.id)?.cng?.strikeTotal : q.entries.get(category.id)?.strikeTotal) ?? 0;
-  const priceKey = JSON.stringify([
-    pickup.lat,
-    pickup.lng,
-    drop.lat,
-    drop.lng,
-    tripType,
-    scheduledAt?.toISOString() ?? null,
-    category.id,
-    draft.roofCarrier,
-    draft.pets,
-    q.coupon?.code,
-    adjustment?.id,
-    adjustment?.percent,
-  ]);
-  const quote = serverQuote?.key === priceKey ? serverQuote.fare : q.quote;
+  const quote = q.quote;
+  const gst = gstViewOfFare(quote);
   const breakup = q.breakup ?? breakupFromFare(quote);
   const airport = tripType === 'Airport Taxi';
 
@@ -268,9 +255,9 @@ export function ReviewStep() {
         : null;
       navigate(`/book/done/${res.id}`, { replace: true, state: { confirmed: true, payment: payResult, online: payOnline } });
     } catch (e: unknown) {
-      const err = e as { code?: string; fare?: Fare };
-      if (err.code === 'fare-changed' && err.fare) {
-        setServerQuote({ key: priceKey, fare: err.fare });
+      // The server sends the new fare when the price or its GST changed since this page was quoted: ask for the quote again.
+      if ((e as { details?: { fare?: unknown } }).details?.fare) {
+        q.retryQuote();
         setSubmitError(msg('The fare for this route has updated. Review the updated amount and tap Confirm Booking to proceed.'));
         return;
       }
@@ -465,6 +452,7 @@ export function ReviewStep() {
         ) : null}
 
         <section className="cb__section" aria-label={t('Payment')}>
+          {gst ? <GstBreakdown view={gst} /> : null}
           <PaymentChoice choices={payChoices} value={payChoice.id} onChange={setPayPick} total={quote.total} disabled={submitting} />
 
           {applied ? (
@@ -543,7 +531,7 @@ export function ReviewStep() {
         </div>
       </div>
 
-      {showFare ? <FareDialog fare={breakup} onClose={() => setShowFare(false)} /> : null}
+      {showFare ? <FareDialog fare={breakup} gst={gst} onClose={() => setShowFare(false)} /> : null}
     </div>
   );
 }

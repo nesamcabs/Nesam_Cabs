@@ -32,7 +32,7 @@ export function AssignScreen() {
   if (!b || !canChange(b)) {
     return (
       <Page title="Assign driver">
-        <Empty icon="person-add-outline" title="Assignment unavailable" text="Open an accepted or upcoming booking that has not started." action={<Btn kind="secondary" icon="arrow-back" title="Bookings" onPress={() => goSection('Bookings')} />} />
+        <Empty icon="person-add-outline" title="Assignment unavailable" text="Open an accepted or upcoming booking that has not started." action={<Btn kind="secondary" icon="arrow-back" title="My Trips" onPress={() => goSection('Bookings')} />} />
       </Page>
     );
   }

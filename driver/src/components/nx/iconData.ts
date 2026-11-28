@@ -1,6 +1,6 @@
 // GENERATED from driver/web/src/components/nx/icons.ts — the reference's SVG symbols (first 23) plus the matching extras
 // (alert, logout, camera, edit, trash, plus, bank). Same 24-unit grid; drawn with 1.8 round strokes by Icon.tsx.
-export type NxIconName = 'home' | 'trip' | 'chart' | 'wallet' | 'user' | 'bell' | 'arrow' | 'chevron' | 'calendar' | 'clock' | 'pin' | 'car' | 'check' | 'shield' | 'help' | 'close' | 'refresh' | 'power' | 'info' | 'copy' | 'phone' | 'document' | 'distance' | 'alert' | 'logout' | 'camera' | 'edit' | 'trash' | 'plus' | 'bank' | 'marketplace' | 'taxi' | 'navigate' | 'pause' | 'play' | 'map' | 'list' | 'locate';
+export type NxIconName = 'home' | 'trip' | 'chart' | 'wallet' | 'user' | 'bell' | 'arrow' | 'chevron' | 'calendar' | 'clock' | 'pin' | 'car' | 'check' | 'shield' | 'help' | 'close' | 'refresh' | 'power' | 'info' | 'copy' | 'phone' | 'document' | 'distance' | 'alert' | 'logout' | 'camera' | 'edit' | 'trash' | 'plus' | 'bank' | 'marketplace' | 'taxi' | 'navigate' | 'pause' | 'play' | 'map' | 'list' | 'locate' | 'sliders' | 'steering' | 'search' | 'clipboard' | 'rupee' | 'userCircle' | 'routePins';
 
 export interface IconEl {
   tag: 'path' | 'circle' | 'rect' | 'line' | 'polyline';
@@ -45,5 +45,14 @@ export const ICON_DATA: Record<NxIconName, { viewBox: string; els: IconEl[] }> =
   play: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M7 4.5v15l12-7.5z"}}] },
   map: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"}},{"tag":"path","a":{"d":"M9 4v13.5m6-11V20"}}] },
   locate: { viewBox: '0 0 24 24', els: [{"tag":"circle","a":{"cx":"12","cy":"12","r":"7"}},{"tag":"circle","a":{"cx":"12","cy":"12","r":"2"}},{"tag":"path","a":{"d":"M12 2v3m0 14v3M2 12h3m14 0h3"}}] },
+  // Added by hand (not in the generated reference set): trip-type settings, the duty knob, and address search.
+  sliders: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M4 8h8m7 0h1M4 16h1m7 0h8"}},{"tag":"circle","a":{"cx":"15.5","cy":"8","r":"3"}},{"tag":"circle","a":{"cx":"8.5","cy":"16","r":"3"}}] },
+  steering: { viewBox: '0 0 24 24', els: [{"tag":"circle","a":{"cx":"12","cy":"12","r":"9"}},{"tag":"circle","a":{"cx":"12","cy":"12","r":"2"}},{"tag":"path","a":{"d":"M12 14v7m-2-9-6.8-2m10.8 2 6.8-2"}}] },
+  search: { viewBox: '0 0 24 24', els: [{"tag":"circle","a":{"cx":"11","cy":"11","r":"7"}},{"tag":"path","a":{"d":"m20 20-4-4"}}] },
+  // The phone bottom bar: Bookings, Earnings, Profile.
+  clipboard: { viewBox: '0 0 24 24', els: [{"tag":"rect","a":{"x":"5","y":"4","width":"14","height":"17","rx":"2"}},{"tag":"rect","a":{"x":"9","y":"2","width":"6","height":"4","rx":"1"}},{"tag":"path","a":{"d":"M8.5 10.5h.01M8.5 14h.01M8.5 17.5h.01M11.5 10.5h4M11.5 14h4M11.5 17.5h4"}}] },
+  routePins: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M17.5 2a3 3 0 0 0-3 3c0 2.3 3 5 3 5s3-2.7 3-5a3 3 0 0 0-3-3Z"}},{"tag":"circle","a":{"cx":"17.5","cy":"5","r":"0.9"}},{"tag":"path","a":{"d":"M7 11a3.5 3.5 0 0 0-3.5 3.5C3.5 17.2 7 20.5 7 20.5s3.5-3.3 3.5-6A3.5 3.5 0 0 0 7 11Z"}},{"tag":"circle","a":{"cx":"7","cy":"14.5","r":"1"}},{"tag":"path","a":{"d":"M11.5 21.5h1M15 20.5l.6-.7M16.3 17.3l-.4-.9M17.5 13.5v.5"}}] },
+  rupee: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M6 4h12M6 9h12M9 4a5 5 0 0 1 0 10H6l8 7"}}] },
+  userCircle: { viewBox: '0 0 24 24', els: [{"tag":"circle","a":{"cx":"12","cy":"12","r":"9"}},{"tag":"circle","a":{"cx":"12","cy":"10","r":"3"}},{"tag":"path","a":{"d":"M6.2 18.4a7 7 0 0 1 11.6 0"}}] },
   list: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M9 6h11M9 12h11M9 18h11M4.5 6h.1m-.1 6h.1m-.1 6h.1"}}] },
 };

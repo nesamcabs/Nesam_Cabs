@@ -29,7 +29,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 // ── Sidebar / rail ──────────────────────────────────────────────────────────
 
 function Sidebar({ rail, width, route }: { rail: boolean; width: number; route: string }) {
-  const { account, upcomingTrips } = useDriverData();
+  const { account, upcomingTrips, unreadCount } = useDriverData();
   const { openSupport } = useShell();
   const { driver } = account;
   const items = navItemsFor(!!driver.vendorId);
@@ -47,7 +47,7 @@ function Sidebar({ rail, width, route }: { rail: boolean; width: number; route: 
         {rail ? null : <Text style={styles.caption}>YOUR WORKSPACE</Text>}
         <View style={styles.nav} accessibilityRole="tablist" accessibilityLabel="Main navigation">
           {items.map((item) => (
-            <SideButton key={item.id} item={item} active={owner === item.id} rail={rail} count={item.id === 'Trip' ? upcomingTrips.length : undefined} />
+            <SideButton key={item.id} item={item} active={owner === item.id} rail={rail} count={item.id === 'Trip' ? upcomingTrips.length : item.id === 'Profile' && unreadCount ? unreadCount : undefined} />
           ))}
         </View>
         <View style={{ flex: 1, minHeight: 24 }} />
@@ -135,31 +135,33 @@ export function Avatar({ name, photoUrl, size = 53 }: { name: string; photoUrl?:
 // ── Phone bottom bar ────────────────────────────────────────────────────────
 
 function BottomNav({ route }: { route: string }) {
-  const { account, upcomingTrips } = useDriverData();
+  const { account, upcomingTrips, unreadCount } = useDriverData();
   const insets = useSafeAreaInsets();
   const items = navItemsFor(!!account.driver.vendorId).filter((i) => i.phone);
-  // Wallet, Overview and Profile have no slot on phones; they open from the Earnings page, the sidebar and the avatar.
+  // Overview has no slot on phones. The wallet and the notifications are on the Profile page, which shows their unread count.
   const owner = navOwner(route);
   return (
-    <View style={[styles.bottom, { paddingBottom: 8 + insets.bottom, paddingLeft: 8 + insets.left, paddingRight: 8 + insets.right }]} accessibilityRole="tablist" accessibilityLabel="Mobile pages">
+    <View style={[styles.bottom, { paddingBottom: 8 + insets.bottom, paddingLeft: 10 + insets.left, paddingRight: 10 + insets.right }]}>
+      {/* The tabs sit in one white card with a red outline all the way round. */}
+      <View style={styles.bottomCard} accessibilityRole="tablist" accessibilityLabel="Mobile pages">
       {items.map((item) => {
         const active = owner === item.id;
         const color = active ? nx.red : nx.muted;
+        const count = item.id === 'Trip' ? upcomingTrips.length : item.id === 'Profile' ? unreadCount : 0;
         return (
           <Pressable
             key={item.id}
             onPress={() => goTab(item.id)}
-            style={styles.bottomItem}
+            style={({ pressed }) => [styles.bottomItem, pressed && { opacity: 0.7 }]}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={item.id === 'Trip' && upcomingTrips.length ? `${item.label}, ${upcomingTrips.length}` : item.label}
+            accessibilityLabel={count ? `${item.label}, ${count}` : item.label}
           >
-            {active ? <View style={styles.bottomIndicator} /> : null}
             <View>
-              <NxIcon name={item.icon} size={21} color={color} strokeWidth={active ? 2 : 1.8} />
-              {item.id === 'Trip' && upcomingTrips.length ? (
+              <NxIcon name={item.icon} size={25} color={color} strokeWidth={2} />
+              {count ? (
                 <View style={styles.bottomBadge}>
-                  <Text style={styles.bottomBadgeText}>{upcomingTrips.length > 9 ? '9+' : upcomingTrips.length}</Text>
+                  <Text style={styles.bottomBadgeText}>{count > 9 ? '9+' : count}</Text>
                 </View>
               ) : null}
             </View>
@@ -169,6 +171,7 @@ function BottomNav({ route }: { route: string }) {
           </Pressable>
         );
       })}
+      </View>
     </View>
   );
 }
@@ -201,10 +204,10 @@ const styles = StyleSheet.create({
   profileRole: { fontSize: 11, color: nx.muted, marginTop: 1 },
   avatar: { backgroundColor: '#F6E9E6', borderColor: nx.white, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', shadowColor: '#F0E3DE', shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 0, height: 0 } },
   avatarText: { fontWeight: '700', color: '#824B3F' },
-  bottom: { flexDirection: 'row', backgroundColor: nx.white, borderTopWidth: 1, borderTopColor: nx.line, paddingTop: 8 },
-  bottomItem: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4, paddingTop: 6, paddingBottom: 4, minHeight: 50 },
-  bottomIndicator: { position: 'absolute', top: -9, width: 24, height: 3, borderBottomLeftRadius: 4, borderBottomRightRadius: 4, backgroundColor: nx.red },
-  bottomLabel: { fontSize: 11, fontWeight: '600' },
-  bottomBadge: { position: 'absolute', top: -6, right: -10, minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8, backgroundColor: nx.red, borderWidth: 1.5, borderColor: nx.white, alignItems: 'center', justifyContent: 'center' },
-  bottomBadgeText: { fontSize: 9, fontWeight: '700', color: nx.white },
+  bottom: { backgroundColor: nx.page, paddingTop: 6 },
+  bottomCard: { flexDirection: 'row', backgroundColor: nx.white, borderWidth: 1.5, borderColor: nx.red, borderRadius: 18, paddingHorizontal: 4, paddingTop: 9, paddingBottom: 8 },
+  bottomItem: { flex: 1, minWidth: 0, alignItems: 'center', gap: 5, minHeight: 50 },
+  bottomLabel: { fontSize: 11.5, fontWeight: '700' },
+  bottomBadge: { position: 'absolute', top: -6, right: -11, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: nx.muted, borderWidth: 1.5, borderColor: nx.white, alignItems: 'center', justifyContent: 'center' },
+  bottomBadgeText: { fontSize: 9.5, fontWeight: '800', color: nx.white },
 });

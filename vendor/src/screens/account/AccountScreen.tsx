@@ -1,34 +1,37 @@
-// Profile — My Business and account settings (reference vBusiness): the partner profile beside the account menu
-// (bank details, business & contact, agreements, documents, linking, alerts, penalties, help, deletion, sign out).
+// Profile — everything about the partner on one page: who is signed in with Notifications and Call support, the wallet, the
+// account menu (business, bank, documents, agreements), support and sign out, then the wallet's transaction history.
 import React, { useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
-import Constants from 'expo-constants';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
 import { useInbox } from '../../context/Inbox';
 import { useSignOut } from '../../navigation/signOut';
 import { Page } from '../../components/shell/Page';
 import { Sheet, TextField } from '../../components/ui';
-import { Badge, Btn, Feedback, H2, KV, MenuItem, Panel, Small } from '../../components/kit/core';
+import { ActionButton, Badge, Btn, Eyebrow, Feedback, H2, KV, MenuItem, Panel, Small } from '../../components/kit/core';
+import { initials } from '../../components/kit/format';
+import { WalletActivity, WalletOverview } from '../money/WalletScreen';
+import type { RootStackParamList } from '../../navigation/types';
 import { flash } from '../../components/kit/flash';
-import { goSection } from '../../navigation/navigationRef';
 import { requestAccountDeletion, requestBankChange } from '../../services/partnerOps';
-import { COMPANY_LEGAL_NAME, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
-import { formatPhone } from '../../utils/format';
-import { Ionicons } from '@expo/vector-icons';
+import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../../config/constants';
 import { colors, fontFamily } from '../../theme';
 import { useLayout } from '../../theme/responsive';
 
 export function AccountScreen() {
   const navigation = useNavigation();
+  const asked = useRoute<RouteProp<RootStackParamList, 'Account'>>().params?.tab;
   const signOut = useSignOut();
-  const { profile, record, actionLinks, requests } = useVendorData();
+  const { profile, record, requests } = useVendorData();
   const { unreadCount, unacknowledged } = useInbox();
-  const { sideBySide } = useLayout();
+  const { sideBySide, width } = useLayout();
+  const narrow = width < 360; // the two buttons keep their whole label on the smallest phones
   const [bank, setBank] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const b = record.business;
+  const alerts = Math.max(unreadCount, unacknowledged.length);
+  const name = profile.companyName || 'Fleet partner';
+  const vendorId = `NSM-VN-${profile.id.slice(0, 6).toUpperCase()}`;
   const bankPending = requests.find((r) => r.type === 'bank_change' && r.status === 'Pending');
 
   const confirmSignOut = () => Alert.alert('Log out?', 'You will need to verify your phone number again to log back in.', [
@@ -49,48 +52,59 @@ export function AccountScreen() {
     },
   ]);
 
-  const business = (
-    <Panel style={{ flex: sideBySide ? 1 : undefined }}>
+  // What the header used to hold: who is signed in, Notifications and the office call.
+  const identity = (
+    <Panel style={{ padding: 16 }}>
       <View style={styles.head}>
-        <View style={styles.icon}><Ionicons name="business-outline" size={24} color={colors.primary} /></View>
+        <View style={styles.avatar}><Text style={styles.avatarText} maxFontSizeMultiplier={1.1}>{initials(name)}</Text></View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <H2 style={{ fontSize: 18 }}>{profile.companyName || 'Fleet partner'}</H2>
-          <Small>NSM-VN-{profile.id.slice(0, 6).toUpperCase()}</Small>
+          <H2 style={{ fontSize: 17 }}>{name}</H2>
+          <Small>{vendorId}</Small>
         </View>
         <Badge label="Verified" tone="green" />
       </View>
-      <KV rows={[
-        ['Vendor ID', `NSM-VN-${profile.id.slice(0, 6).toUpperCase()}`],
-        ['Business name', profile.companyName || '—'],
-        ['Authorised representative', profile.contactPerson || b?.vendorName || '—'],
-        ['Mobile number', formatPhone(profile.phone)],
-        ['Email', b?.email || profile.email || '—'],
-        profile.gstin ? ['GSTIN', profile.gstin] : null,
-        ['Account type', 'Fleet vendor'],
-        ['Declared fleet size', profile.totalFleetSize ? String(profile.totalFleetSize) : '—'],
-      ]} />
-      <Btn kind="secondary" icon="call-outline" title="Request edit" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} style={{ marginTop: 16, alignSelf: 'flex-start' }} />
+      <View style={styles.quick}>
+        <ActionButton icon="notifications-outline" label={narrow ? 'Alerts' : 'Notifications'} count={alerts || undefined} onPress={() => navigation.navigate('Alerts')} />
+        <ActionButton icon="call-outline" label={narrow ? 'Call' : 'Call support'} onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
+      </View>
     </Panel>
   );
 
   const menu = (
-    <View style={{ flex: sideBySide ? 1 : undefined, gap: 16 }}>
-      <Panel style={{ paddingVertical: 6 }}>
-        <MenuItem icon="card-outline" title="Bank details" sub={record.payoutSummary?.bankLast4 ? `Account ending ${record.payoutSummary.bankLast4}${bankPending ? ' · change under review' : ''}` : 'Not added'} onPress={() => setBank(true)} />
-        <MenuItem icon="document-text-outline" title="Agreement & accepted copy" onPress={() => navigation.navigate('Agreements')} />
-        <MenuItem icon="shield-checkmark-outline" title="Documents & verification" onPress={() => navigation.navigate('Documents')} last />
-      </Panel>
-      <Panel style={{ paddingVertical: 6 }}>
-        <MenuItem icon="call-outline" title="Nesam office" value={SUPPORT_PHONE_DISPLAY} onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
-        <MenuItem icon="mail-outline" title="Email NESAM" value={SUPPORT_EMAIL} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
-        <MenuItem icon="log-out-outline" title="Log out" danger last onPress={confirmSignOut} />
-      </Panel>
+    <View style={{ gap: 16 }}>
+      <View style={styles.section}>
+        <Eyebrow>ACCOUNT</Eyebrow>
+        <Panel style={styles.menuPanel}>
+          <MenuItem icon="business-outline" title="Business details" onPress={() => navigation.navigate('Business')} />
+          <MenuItem icon="card-outline" title="Bank details" sub={record.payoutSummary?.bankLast4 ? `Account ending ${record.payoutSummary.bankLast4}${bankPending ? ' · Change under review' : ''}` : 'Not added'} onPress={() => setBank(true)} />
+          <MenuItem icon="shield-checkmark-outline" title="Documents & verification" onPress={() => navigation.navigate('Documents')} />
+          <MenuItem icon="document-text-outline" title="Agreements" onPress={() => navigation.navigate('Agreements')} last />
+        </Panel>
+      </View>
+      <View style={styles.section}>
+        <Eyebrow>SUPPORT & SECURITY</Eyebrow>
+        <Panel style={styles.menuPanel}>
+          <MenuItem icon="mail-outline" title="Email support" sub={SUPPORT_EMAIL} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
+          <MenuItem icon="trash-outline" title={deleting ? 'Sending request…' : 'Delete account'} onPress={confirmDeletion} />
+          <MenuItem icon="log-out-outline" title="Log out" danger last onPress={confirmSignOut} />
+        </Panel>
+      </View>
     </View>
   );
 
+  // A link or notification that asks for a wallet tab shows the activity straight under the balance.
+  const activity = <WalletActivity asked={asked} />;
+  const money = <><WalletOverview />{asked ? activity : null}</>;
+  const account = <>{menu}{asked ? null : activity}</>;
+
   return (
     <Page title="Profile">
-      {sideBySide ? <View style={{ flexDirection: 'row', gap: 22, alignItems: 'flex-start' }}>{business}{menu}</View> : <View style={{ gap: 16 }}>{business}{menu}</View>}
+      {sideBySide ? (
+        <View style={{ flexDirection: 'row', gap: 22, alignItems: 'flex-start' }}>
+          <View style={styles.column}>{identity}{money}</View>
+          <View style={styles.column}>{account}</View>
+        </View>
+      ) : <View style={{ gap: 16 }}>{identity}{money}{account}</View>}
       {bank ? <BankSheet onClose={() => setBank(false)} pending={bankPending?.accountLast4 ?? ''} summary={record.payoutSummary} /> : null}
     </Page>
   );
@@ -145,6 +159,10 @@ export function BankSheet({ onClose, pending, summary }: { onClose: () => void; 
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 13 },
-  icon: { width: 48, height: 48, borderRadius: 13, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  version: { fontFamily, fontSize: 11, color: colors.faint, textAlign: 'center', marginTop: 22 },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily, fontSize: 14, fontWeight: '700', color: colors.white, letterSpacing: 0.4 },
+  quick: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  column: { flex: 1, minWidth: 0, gap: 16 },
+  section: { gap: 8 },
+  menuPanel: { paddingVertical: 2, paddingHorizontal: 14 },
 });

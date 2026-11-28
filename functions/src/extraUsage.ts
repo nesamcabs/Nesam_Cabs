@@ -142,7 +142,7 @@ export const reviewExtraUsage = onCall(async (request) => {
     const billingSnapshot = hillPrepaid ? { ...prepaid, customer: { ...prepaid.customer, hillPaise: 0 } } : prepaid;
     const billingPartner = hillPrepaid && snapshot.partner ? { ...snapshot.partner, hillPaise: 0 } : snapshot.partner;
     const waitingCredit = localWaitingCredit(whole.pricing as PricingSnapshot | undefined, Number(b.totalKm) || 0);
-    const calc = computeExtraCharges(billingSnapshot, billingPartner, usage, gstRate, pricing?.waitingPerHourPaise, waitingCredit);
+    const calc = computeExtraCharges(billingSnapshot, billingPartner, usage, gstRate, pricing?.waitingPerHourPaise, waitingCredit, b.fareBreakdown?.gstDetails?.source ? b.fareBreakdown.gstDetails.split : undefined);
     if (calc.blocked.length || !calc.customer || !calc.partner || calc.customerGstPaise === null || calc.customerTotalPaise === null) {
       throw new HttpsError('failed-precondition', `These extra charges cannot be posted yet: ${calc.blocked.join(' ')}`, { code: 'extra-posting-blocked', reasons: calc.blocked });
     }

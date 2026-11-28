@@ -9,8 +9,7 @@ export type TabParamList = {
   Trip: { tab?: 'upcoming' | 'active' | 'completed' | 'cancelled' } | undefined;
   /** One page for money: balance, credited earnings, settlement review, payout account and activity. */
   Earnings: undefined;
-  /** The owner-driver's balance, payout account and payout activity (split from Earnings, as in the Driver 2.0 reference). */
-  Wallet: undefined;
+  /** Who the driver is, notifications, help, the owner-driver's wallet and the account menu. */
   Profile: undefined;
 };
 

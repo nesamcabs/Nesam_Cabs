@@ -1,33 +1,33 @@
-// The Drive page with no local duty running: a full-screen map with the driver's car on it, the next assigned duty, and a
-// bottom sheet with the duty status switch. Going online (the same duty status as everywhere else) shows live local
-// requests in the sheet with a 15 second timer — Accept takes the duty
-// (claimMarketplaceDuty, decided by the server), Decline moves to the next one. A fleet driver stays online for the fleet,
+// The Drive page with no local duty running: a full-screen map with the driver's car on it. One line on top holds the car
+// button (trip types on / off), the duty slider (the same duty status as everywhere else) and Go-To
+// (heading somewhere: only duties on the way are offered, and a card under the line says so). A panel opens from the bottom only for a trip in progress; a live local or
+// rental request takes over the whole screen instead (components/IncomingRequest). A fleet driver stays online for the fleet,
 // which assigns trips; a planned or running local duty opens the duty card instead (LocalTaxiScreen). An online driver is shown
-// on riders' maps (services/riderVisibility.ts), and the line under the switch says whether they are.
+// on riders' maps (services/riderVisibility.ts), and the line under the slider says whether they are.
 // The map follows the car until the driver drags it away; "Re-centre" brings it back. With no GPS fix it shows the region and
 // no car, and says what is wrong with the location and how to put it right (it also looks again by itself).
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, AppState, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { Text } from './Text';
 import { NxIcon } from './Icon';
 import { NxMapScreen, useShell } from './Shell';
-import { DutyDialog } from './Duties';
-import { StartDutyDialog } from './StartDutyDialog';
+import { DutySlider, TOP_HEIGHT, TOP_PILL_WIDTH } from './DutySlider';
+import { spanText } from '../../utils/localDuty';
+import { TripTypesDialog } from './TripTypesDialog';
+import { GoToDialog, placeIcon } from './GoToDialog';
+import { goToPlace, updateDrivePrefs, useDrivePrefs } from '../../services/drivePrefs';
+import { haversineKm, ROAD_FACTOR } from '../../utils/geo';
+import { TRIP_NAMES } from '../../utils/tripName';
 import { LiveMap, type MapData } from './LiveMap';
-import { NxBadge, NxButton, NxRouteStack, placeName } from './primitives';
+import { NxButton, placeName } from './primitives';
 import { tripIsActive } from './tripFormat';
 import { useDriverData } from '../../context/DriverData';
 import { useNow } from '../../hooks/useNow';
 import { usePresence } from '../../hooks/usePresence';
-import { acceptMarketplaceTrip, DriverActionError } from '../../services/driverService';
-import { categoryMatches } from '../../utils/earnings';
 import { useRiderVisibility } from '../../services/riderVisibility';
-import { formatINR } from '../../utils/format';
-import { describeError } from '../../utils/retry';
-import { timePackageLine } from '../../utils/timePackage';
 import { getCurrentPosition, getLocationPermission, watchPosition, type DevicePosition, type LocationErrorKind } from '../../services/locationService';
-import type { DocumentStatus, MarketplaceOffer, TripDetails } from '../../types/driver';
+import type { DocumentStatus, TripDetails } from '../../types/driver';
 import { formatTime12 } from '../../utils/time';
 import { nx } from '../../theme/nx';
 
@@ -65,23 +65,20 @@ export function dutyLine(t: TripDetails): string {
   return [time, to ? `${from} → ${to}` : from].filter(Boolean).join(' · ');
 }
 
-const REQUEST_SECONDS = 15;
-type Service = 'all' | 'pickup' | 'rental';
-/** A live offer is an Hourly Rental or a local Pickup & Drop. */
-const serviceOf = (o: MarketplaceOffer): Service => (o.tripType === 'Local Rental' ? 'rental' : 'pickup');
-
 const DOC: Record<DocumentStatus, { label: string; color: string; bg: string; icon: 'shield' | 'clock' | 'alert' }> = {
   Approved: { label: 'Verified', color: nx.green, bg: nx.greenSoft, icon: 'shield' },
   Pending: { label: 'In review', color: nx.amber, bg: nx.amberSoft, icon: 'clock' },
   Rejected: { label: 'Action needed', color: nx.red, bg: nx.redSoft, icon: 'alert' },
 };
 
-export function DriveHome({ onRefresh }: { onRefresh: () => void }) {
+export function DriveHome() {
   const navigation = useNavigation();
   const focused = useIsFocused();
   const { notify } = useShell();
-  const { account, nextTrip, activeTrip, offers } = useDriverData();
-  const { driver, vehicle } = account;
+  const { account, nextTrip, activeTrip, unreadCount, dutySince } = useDriverData();
+  // On the narrowest phones Go-To keeps only its icon, so the top line still fits.
+  const narrow = useWindowDimensions().width < 360;
+  const { driver } = account;
   const presence = usePresence(notify);
   const riders = useRiderVisibility();
   const fleet = !!driver.vendorId;
@@ -92,47 +89,15 @@ export function DriveHome({ onRefresh }: { onRefresh: () => void }) {
   const [gpsAttempt, setGpsAttempt] = useState(0);
   const [following, setFollowing] = useState(true);
   const [locating, setLocating] = useState(false);
-  const [skipped, setSkipped] = useState<string[]>([]);
-  const [detail, setDetail] = useState<MarketplaceOffer | null>(null);
-  const [accepting, setAccepting] = useState(false);
-  const [planning, setPlanning] = useState(false);
-
-  // The request in front of the driver: the first live offer for their vehicle and chosen service they have not skipped.
-  const request = fleet || !presence.online ? null : offers.find((o) => !skipped.includes(o.id) && categoryMatches(o.vehicleCategory, vehicle.vehicleType)) ?? null;
-  const requestId = request?.id ?? '';
-  // The 15 second countdown restarts for each request (and after the details dialog closes); state is derived while rendering.
-  const timerKey = `${requestId}|${detail ? 1 : 0}`;
-  const [timer, setTimer] = useState({ key: '', at: 0 });
-  if (timer.key !== timerKey) setTimer({ key: timerKey, at: now });
-  const left = request && !detail ? Math.max(0, REQUEST_SECONDS - Math.floor((now - timer.at) / 1000)) : REQUEST_SECONDS;
-  useEffect(() => {
-    if (!requestId || detail) return undefined;
-    const t = setTimeout(() => {
-      setSkipped((l) => [...l, requestId]);
-      notify('ok', 'Request expired. You are still online.');
-    }, REQUEST_SECONDS * 1000);
-    return () => clearTimeout(t);
-  }, [requestId, detail, notify]);
+  const [panel, setPanel] = useState<'types' | 'goto' | null>(null);
+  const prefs = useDrivePrefs(driver.id);
+  const typesOff = prefs.off;
+  const heading = fleet ? null : goToPlace(prefs);
 
   const toggleOnline = () => {
-    setSkipped([]);
     if (presence.locked) return notify('error', 'Finish your current trip before changing your duty status.');
     return void presence.toggle().then(() => undefined);
   };
-  const accept = async (o: MarketplaceOffer) => {
-    if (accepting) return;
-    setAccepting(true);
-    try {
-      await acceptMarketplaceTrip(driver, vehicle.vehicleNumber, o);
-      notify('ok', 'Duty assigned. Take the vehicle photos before you head to the pickup.');
-      navigation.navigate('TripFlow', { bookingId: o.bookingId || o.id });
-    } catch (e) {
-      notify('error', e instanceof DriverActionError ? e.message : describeError(e, 'This duty is no longer available.'));
-    } finally {
-      setAccepting(false);
-    }
-  };
-
   // The car follows the phone while this page is on screen.
   useEffect(() => {
     if (!focused) return undefined;
@@ -192,18 +157,75 @@ export function DriveHome({ onRefresh }: { onRefresh: () => void }) {
     }
   };
 
-  const doc = DOC[driver.docStatus] ?? DOC.Approved;
-  const model = [vehicle.make, vehicle.model].filter(Boolean).join(' ');
-  // The car's name in capitals ("TOYOTA ETIOS"), like the plate beside it.
-  const carName = model ? model.toUpperCase() : (vehicle.vehicleType || '').toUpperCase() || (driver.vendorId ? 'Assigned by your fleet' : 'Vehicle not added');
-  const carClass = (model ? vehicle.vehicleType : '') || (vehicle.vehicleNumber ? 'Your vehicle' : 'Add it in your profile');
+  const doc = driver.docStatus === 'Approved' ? null : DOC[driver.docStatus] ?? null;
 
   // A passing loss of signal after a good fix is not worth a banner: the last position stays on the map.
   const problem = gps && !(fix && (gps === 'unavailable' || gps === 'timeout')) ? GPS_NOTICE[gps] : null;
   const searching = !fix && !gps;
 
-  const overlay = problem || searching || nextTrip ? (
+  // Under the top line while online: who assigns the trips, or whether riders can see the car.
+  const status = !presence.online || activeTrip ? null
+    : fleet ? { text: `${driver.vendorName || 'Your fleet'} assigns your trips. They appear in My Trips.`, color: nx.muted }
+    : { text: riders.state === 'visible' ? 'Riders nearby can see your vehicle.' : riders.state === 'hidden' ? `Riders cannot see you. ${riders.reason}` : 'Sharing your location with riders…', color: riders.state === 'visible' ? nx.green : riders.state === 'hidden' ? nx.amber : nx.muted };
+
+  const overlay = (
     <>
+      {/* One size for all: two round buttons (trip types, notifications) and two equal pills (duty switch, Go-To). */}
+      <View style={styles.topBar}>
+        <Pressable onPress={() => setPanel('types')} style={({ pressed }) => [styles.card, styles.carButton, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={typesOff.length ? `Trip types, ${TRIP_NAMES.length - typesOff.length} of ${TRIP_NAMES.length} on` : 'Trip types'}>
+          <NxIcon name="sliders" size={18} color={nx.white} strokeWidth={2.2} />
+          {typesOff.length ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{TRIP_NAMES.length - typesOff.length}</Text>
+            </View>
+          ) : null}
+        </Pressable>
+        <DutySlider on={presence.online} onTrip={!!activeTrip} busy={presence.busy} onToggle={toggleOnline} time={presence.online && dutySince ? spanText(Math.floor((now - dutySince) / 60000)) : ''} />
+        <View style={styles.topEnd}>
+          {/* White while off, blue while heading somewhere. */}
+          <Pressable onPress={() => setPanel('goto')} style={({ pressed }) => [styles.card, styles.goTo, narrow && { width: TOP_HEIGHT }, heading && styles.goToOn, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={heading ? `Go-To on, heading to ${heading.name}` : 'Go-To saved locations'}>
+            <NxIcon name={heading ? placeIcon(heading.name) : 'home'} size={18} color={heading ? nx.white : nx.ink} strokeWidth={2.2} />
+            {narrow ? null : <Text style={[styles.goToText, heading && { color: nx.white }]} numberOfLines={1}>Go-To</Text>}
+          </Pressable>
+          <Pressable onPress={() => navigation.navigate('Notifications')} style={({ pressed }) => [styles.card, styles.bell, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
+            <NxIcon name="bell" size={18} color={nx.ink} strokeWidth={2.2} />
+            {unreadCount ? (
+              <View style={[styles.badge, { backgroundColor: nx.red }]}>
+                <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
+      </View>
+      {heading ? (
+        <View style={[styles.card, styles.route]} accessibilityLiveRegion="polite">
+          <View style={styles.routeRail}>
+            <View style={styles.routeFrom} />
+            <View style={styles.routeDash} />
+            <View style={styles.routeTo} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.routeTitle} numberOfLines={1}>Heading to {heading.name}</Text>
+            <Text style={styles.routeText} numberOfLines={2}>
+              Only duties on your way{fix ? ` · about ${Math.max(1, Math.round(haversineKm(fix, heading) * ROAD_FACTOR))} km left` : ''}
+            </Text>
+          </View>
+          <Pressable onPress={() => void updateDrivePrefs(driver.id, (p) => ({ ...p, goTo: '' }))} hitSlop={6} style={({ pressed }) => [styles.routeStop, pressed && { opacity: 0.8 }]} accessibilityRole="button" accessibilityLabel="Stop Go-To">
+            <Text style={styles.routeStopText}>Stop</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {status ? (
+        <View style={[styles.card, styles.note]} accessibilityLiveRegion="polite">
+          <Text style={[styles.noteText, { color: status.color }]}>{status.text}</Text>
+        </View>
+      ) : null}
+      {doc ? (
+        <View style={[styles.card, styles.note, { backgroundColor: doc.bg }]}>
+          <NxIcon name={doc.icon} size={13} color={doc.color} />
+          <Text style={[styles.noteText, { color: doc.color }]}>Documents: {doc.label}</Text>
+        </View>
+      ) : null}
       {problem ? (
         <View style={[styles.card, styles.gps]} accessibilityRole="alert">
           <View style={styles.gpsIcon}>
@@ -252,7 +274,7 @@ export function DriveHome({ onRefresh }: { onRefresh: () => void }) {
         </Pressable>
       ) : null}
     </>
-  ) : undefined;
+  );
 
   const centred = following && live;
   const floating = (
@@ -268,45 +290,13 @@ export function DriveHome({ onRefresh }: { onRefresh: () => void }) {
     </Pressable>
   );
 
-  // Under the switch: what the sheet can fold away to show more map.
-  const more = activeTrip || request ? undefined : (
-    <>
-      {presence.online && fleet ? <Text style={styles.footnote}>{`${driver.vendorName || 'Your fleet'} assigns your trips. They appear in My Trips.`}</Text> : null}
-      {!presence.online ? <Text style={styles.footnote}>Bookings and assigned trips are available while offline.</Text> : null}
-      {driver.fleetSuspended ? null : (
-        <>
-          <NxButton title="Start Local Duty" variant="secondary" onPress={() => setPlanning(true)} style={{ marginTop: 10 }} />
-          <Text style={styles.footnote}>Local Duty brings nearby local orders to you.</Text>
-        </>
-      )}
-    </>
-  );
-
   return (
     <>
       <NxMapScreen
         map={({ inset }) => <LiveMap data={data} inset={inset} onFollowChange={setFollowing} fill label="Drive map" />}
         overlay={overlay}
         floating={floating}
-        more={more}
-        status={false}
       >
-        <View style={styles.vehicleRow}>
-          {/* The registration in the style of a number plate. */}
-          <View style={styles.plateBox}>
-            <Text style={styles.plateText} numberOfLines={1}>{vehicle.vehicleNumber || (driver.vendorId ? 'FLEET' : 'NO VEHICLE')}</Text>
-          </View>
-          {/* The car in two lines: its name, and the category it is booked as. */}
-          <View style={styles.vehicleText}>
-            <Text style={styles.carName} numberOfLines={1}>{carName}</Text>
-            <Text style={styles.carClass} numberOfLines={1}>{carClass}</Text>
-          </View>
-          <View style={[styles.docChip, { backgroundColor: doc.bg }]}>
-            <NxIcon name={doc.icon} size={13} color={doc.color} />
-            <Text style={[styles.verifiedText, { color: doc.color }]}>{doc.label}</Text>
-          </View>
-        </View>
-
         {activeTrip ? (
           <>
             <View style={styles.readyRow}>
@@ -320,83 +310,13 @@ export function DriveHome({ onRefresh }: { onRefresh: () => void }) {
             </View>
             <NxButton title="Resume duty" trailingIcon="arrow" onPress={() => navigation.navigate('TripFlow', { bookingId: activeTrip.id })} style={{ marginTop: 16 }} />
           </>
-        ) : request ? (
-          <RequestPanel
-            offer={request}
-            left={left}
-            busy={accepting}
-            onDecline={() => {
-              setSkipped((l) => [...l, request.id]);
-              notify('ok', 'Request declined. You are still online.');
-            }}
-            onAccept={() => (request.mode === 'bid_review' ? setDetail(request) : void accept(request))}
-            onDetails={() => setDetail(request)}
-          />
-        ) : (
-          <>
-            {/* The duty status: what the driver is now, and a switch to change it. */}
-            <Pressable
-              onPress={toggleOnline}
-              disabled={presence.busy}
-              style={({ pressed }) => [styles.status, presence.online && styles.statusOn, (pressed || presence.busy) && { opacity: 0.88 }]}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: presence.online, disabled: presence.busy }}
-              accessibilityLabel={presence.online ? 'On duty. Go offline' : 'Off duty. Go online'}
-            >
-              <View style={[styles.statusIcon, presence.online && styles.statusIconOn]}>
-                <NxIcon name="power" size={20} color={presence.online ? nx.white : '#64748B'} />
-              </View>
-              <Text style={[styles.statusTitle, { flex: 1 }]} numberOfLines={1}>{presence.busy ? 'Updating…' : presence.online ? 'Online' : 'Offline'}</Text>
-              <View style={[styles.swTrack, presence.online && styles.swTrackOn]}>
-                <View style={[styles.swThumb, presence.online && styles.swThumbOn]} />
-              </View>
-            </Pressable>
-            {presence.online ? (
-              <Text style={[styles.footnote, riders.state === 'visible' && { color: nx.green }, riders.state === 'hidden' && { color: nx.amber }]} accessibilityLiveRegion="polite">
-                {riders.state === 'visible' ? 'Riders nearby can see your vehicle.' : riders.state === 'hidden' ? `Riders cannot see you. ${riders.reason}` : 'Sharing your location with riders…'}
-              </Text>
-            ) : null}
-          </>
-        )}
+        ) : null}
       </NxMapScreen>
-      {planning ? <StartDutyDialog onClose={() => setPlanning(false)} onCreated={onRefresh} /> : null}
-      <DutyDialog offer={detail} onClose={() => setDetail(null)} onAccepted={(o) => navigation.navigate('TripFlow', { bookingId: o.bookingId || o.id })} />
+      {panel === 'types' ? (
+        <TripTypesDialog driverId={driver.id} onClose={() => setPanel(null)} />
+      ) : null}
+      {panel === 'goto' ? <GoToDialog driverId={driver.id} canHead={!fleet} onClose={() => setPanel(null)} /> : null}
     </>
-  );
-}
-
-function RequestPanel({ offer, left, busy, onDecline, onAccept, onDetails }: { offer: MarketplaceOffer; left: number; busy: boolean; onDecline: () => void; onAccept: () => void; onDetails: () => void }) {
-  const rental = serviceOf(offer) === 'rental';
-  const bid = offer.mode === 'bid_review';
-  return (
-    <View>
-      <View style={styles.reqTop}>
-        <View style={styles.reqTitle}>
-          <NxIcon name={rental ? 'clock' : 'pin'} size={15} color={nx.red} />
-          <Text style={styles.reqTitleText}>{rental ? 'Rental' : 'Local'}</Text>
-        </View>
-        <Text style={styles.reqTimer}>{left}s</Text>
-      </View>
-      <View style={styles.track}>
-        <View style={[styles.trackFill, { width: `${Math.min(100, (left / REQUEST_SECONDS) * 100)}%` }]} />
-      </View>
-      <View style={styles.reqPrice}>
-        <View>
-          <Text style={styles.reqSmall}>{bid ? 'NESAM offer' : 'Your payout'}</Text>
-          <Text style={styles.reqAmount}>{formatINR(offer.offeredPayout)}</Text>
-        </View>
-        <NxBadge label={offer.vehicleCategory || 'Any vehicle'} tone="neutral" icon="car" />
-      </View>
-      <NxRouteStack pickup={offer.pickup.address} drop={rental ? '' : offer.drop.address} compact />
-      {offer.timePackage ? <NxBadge label={timePackageLine(offer.timePackage)} tone="neutral" icon="clock" style={{ marginTop: 6 }} /> : null}
-      <Pressable onPress={onDetails} hitSlop={6} accessibilityRole="button" style={{ alignSelf: 'flex-end', marginTop: 4 }}>
-        <Text style={styles.reqMore}>Details</Text>
-      </Pressable>
-      <View style={styles.reqActions}>
-        <NxButton title="Decline" variant="secondary" onPress={onDecline} style={{ flex: 1 }} />
-        <NxButton title={bid ? 'Place bid' : `Accept ${rental ? 'rental' : 'ride'}`} trailingIcon="arrow" loading={busy} onPress={onAccept} style={{ flex: 2 }} />
-      </View>
-    </View>
   );
 }
 
@@ -410,17 +330,6 @@ const styles = StyleSheet.create({
   service: { paddingHorizontal: 9, minHeight: 35, borderRadius: 7, borderWidth: 1, borderColor: nx.line, alignItems: 'center', justifyContent: 'center' },
   serviceOn: { backgroundColor: nx.redSoft, borderColor: '#EFD3DC' },
   serviceText: { fontSize: 11, fontWeight: '600', color: '#4B5563' },
-  reqTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  reqTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  reqTitleText: { fontSize: 11.5, fontWeight: '700', color: nx.ink },
-  reqTimer: { fontSize: 11.5, fontWeight: '800', color: nx.red },
-  track: { height: 3, borderRadius: 3, backgroundColor: nx.redSoft, overflow: 'hidden', marginBottom: 14 },
-  trackFill: { height: '100%', backgroundColor: nx.red },
-  reqPrice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  reqSmall: { fontSize: 9.5, color: nx.muted },
-  reqAmount: { fontSize: 32, fontWeight: '800', letterSpacing: -1, color: nx.ink },
-  reqMore: { fontSize: 10.5, fontWeight: '700', color: nx.red },
-  reqActions: { flexDirection: 'row', gap: 9, marginTop: 10 },
   duty: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16 },
   dutyIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: nx.redSoft, alignItems: 'center', justifyContent: 'center' },
   dutyLabel: { fontSize: 10.5, color: nx.muted },
@@ -436,41 +345,29 @@ const styles = StyleSheet.create({
   gpsButtonText: { fontSize: 12.5, fontWeight: '700', color: nx.white },
   searching: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 40, paddingHorizontal: 14, borderRadius: 20 },
   searchingText: { fontSize: 12.5, fontWeight: '600', color: nx.ink },
-  // Plate, car and document status: three blocks of one height (40), on one line.
-  vehicleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 40 },
-  carName: { fontSize: 13.5, lineHeight: 18, fontWeight: '800', color: nx.ink, letterSpacing: 0.4 },
-  carClass: { fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 1, color: '#64748B', textTransform: 'uppercase' },
-  docChip: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 40, paddingHorizontal: 12, borderRadius: 8 },
-  vehicleText: { flex: 1, minWidth: 0, height: 40, justifyContent: 'center' },
-  plate: { fontSize: 13.5, fontWeight: '700', color: nx.ink, letterSpacing: -0.1 },
-  vehicleLine: { fontSize: 12, color: '#4B5563' },
-  verified: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  verifiedText: { fontSize: 12.5, fontWeight: '700' },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  topEnd: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bell: { width: TOP_HEIGHT, height: TOP_HEIGHT, borderRadius: TOP_HEIGHT / 2, alignItems: 'center', justifyContent: 'center' },
+  // The trip-types button: a round red button with the settings sliders.
+  carButton: { width: TOP_HEIGHT, height: TOP_HEIGHT, borderRadius: TOP_HEIGHT / 2, backgroundColor: nx.red, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -6, right: -6, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, borderWidth: 1.5, borderColor: nx.white, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.ink },
+  badgeText: { fontSize: 10, lineHeight: 14, fontWeight: '800', color: nx.white },
+  goTo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, width: TOP_PILL_WIDTH, height: TOP_HEIGHT, borderRadius: TOP_HEIGHT / 2 },
+  goToOn: { backgroundColor: BLUE },
+  goToText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.3, color: nx.ink },
+  // The card while Go-To is on: a small route from the driver to the place, and the way to stop.
+  route: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 9, paddingLeft: 14, paddingRight: 9, borderRadius: 16, backgroundColor: nx.ink },
+  routeRail: { alignItems: 'center' },
+  routeFrom: { width: 8, height: 8, borderRadius: 4, borderWidth: 2, borderColor: nx.white },
+  routeDash: { height: 14, borderLeftWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)', marginVertical: 2 },
+  routeTo: { width: 8, height: 8, borderRadius: 2, backgroundColor: '#60A5FA' },
+  routeTitle: { fontSize: 13, fontWeight: '700', color: nx.white },
+  routeText: { fontSize: 11, lineHeight: 16, color: 'rgba(255,255,255,0.72)', marginTop: 1 },
+  routeStop: { minWidth: 56, minHeight: 34, paddingHorizontal: 12, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.white },
+  routeStopText: { fontSize: 12, fontWeight: '800', color: nx.ink },
+  note: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
+  noteText: { flexShrink: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' },
   readyRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16 },
   ready: { fontSize: 25, lineHeight: 31, fontWeight: '800', color: nx.ink, letterSpacing: -0.8 },
   readyNote: { fontSize: 12.5, lineHeight: 18, color: nx.muted, marginTop: 6 },
-  road: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 64, marginTop: 10, paddingHorizontal: 6, borderRadius: 32, backgroundColor: '#121212' },
-  roadOn: { paddingLeft: 20 },
-  roadLabel: { flexShrink: 1, minWidth: 0 },
-  roadTitle: { fontSize: 15.5, fontWeight: '800', color: nx.white, letterSpacing: -0.3 },
-  roadNote: { fontSize: 11, fontWeight: '600', color: '#A9AEB8', marginTop: 1 },
-  lanes: { flex: 1, minWidth: 0, flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center', overflow: 'hidden' },
-  lane: { width: 10, height: 3, borderRadius: 2, backgroundColor: nx.red },
-  knob: { width: 52, height: 52, borderRadius: 26, backgroundColor: nx.red, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: 'rgba(255,255,255,0.18)' },
-  knobOn: { backgroundColor: nx.green },
-  knobText: { fontSize: 16, fontWeight: '800', color: nx.white, letterSpacing: 0.5 },
-  footnote: { fontSize: 11, color: '#4B5563', textAlign: 'center', marginTop: 8 },
-  plateBox: { height: 40, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 8, borderWidth: 1.5, borderColor: '#1F2937', backgroundColor: '#FFF6CC' },
-  plateText: { fontSize: 13.5, fontWeight: '800', color: '#111827', letterSpacing: 1.2 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 13, marginTop: 12, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: nx.line, backgroundColor: '#F8FAFC' },
-  statusOn: { borderColor: '#BBE5CC', backgroundColor: '#F2FBF5' },
-  statusIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8ECF1' },
-  statusIconOn: { backgroundColor: nx.green },
-  statusEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1, color: '#64748B' },
-  statusTitle: { fontSize: 17, fontWeight: '800', color: nx.ink, letterSpacing: -0.3 },
-  statusNote: { fontSize: 11.5, color: '#64748B', marginTop: 1 },
-  swTrack: { width: 52, height: 30, borderRadius: 15, padding: 3, backgroundColor: '#CBD2DC', justifyContent: 'center' },
-  swTrackOn: { backgroundColor: nx.green },
-  swThumb: { width: 24, height: 24, borderRadius: 12, backgroundColor: nx.white, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
-  swThumbOn: { alignSelf: 'flex-end' },
 });

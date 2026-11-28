@@ -7,6 +7,8 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import type { TripRecord } from '../types';
 import { FareLines, tripFareLines } from './FareLines';
+import { useTripGst } from '../hooks/useTripGst';
+import { GST_LINE_KEYS, gstReceiptHtml, gstViewOfFare, type GstView } from '../utils/gst';
 import { COMPANY_NAME, COMPANY_UPI_ID, CUSTOMER_PAYMENTS_ENABLED, GST_RATE } from '../config/constants';
 import { escapeHtml, formatDateTime, formatDistance, formatDuration, formatINR } from '../utils/format';
 import { Button, Card, Notice } from './ui';
@@ -14,12 +16,12 @@ import { colors, fonts, space, type } from '../theme';
 
 export function payableAmount(trip: TripRecord): number {
   const base = trip.fareBreakdown?.total ?? trip.fare;
-  return Math.round(base + trip.tollCharges + (trip.extraCharges ?? 0));
+  return Math.round(base + trip.tollCharges + (trip.tollGst ?? 0) + (trip.extraCharges ?? 0));
 }
 
 /** What is still owed: the server's balance once payments are recorded, else the full amount. */
 export function amountDue(trip: TripRecord): number {
-  return trip.paid ? Math.max(0, Math.round(trip.paid.balanceDue)) : payableAmount(trip);
+  return trip.paid ? Math.max(0, Math.round(trip.paid.balanceDue * 100) / 100) : payableAmount(trip);
 }
 
 export function upiLink(trip: TripRecord): string {
@@ -36,13 +38,13 @@ export function upiLink(trip: TripRecord): string {
 }
 
 /** Receipt HTML — every interpolated value is escaped. */
-export function receiptHtml(trip: TripRecord, customerName: string): string {
+export function receiptHtml(trip: TripRecord, customerName: string, gst: GstView | null = gstViewOfFare(trip.fareBreakdown)): string {
   const f = trip.fareBreakdown;
   const money = (n: number) => `${n < 0 ? '−' : ''}₹${Math.abs(Math.round(n * 100) / 100).toLocaleString('en-IN', Number.isInteger(Math.round(Math.abs(n) * 100) / 100) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const lines = tripFareLines(trip);
   const rows = [
-    ...lines.filter((l) => l.treatment === 'included' && l.amount !== null).map((l) => [l.label, l.amount ?? 0] as [string, number]),
-    ...(trip.tollCharges ? [['Tolls & parking', trip.tollCharges] as [string, number]] : []),
+    ...lines.filter((l) => l.treatment === 'included' && l.amount !== null && !(gst && GST_LINE_KEYS.includes(l.key))).map((l) => [l.label, l.amount ?? 0] as [string, number]),
+    ...(trip.tollCharges ? [['Tolls & parking', trip.tollCharges + (trip.tollGst ?? 0)] as [string, number]] : []),
   ]
     .map(([label, amount]) => `<tr><td>${escapeHtml(label)}</td><td class="r">${escapeHtml(money(amount))}</td></tr>`)
     .join('');
@@ -53,7 +55,8 @@ export function receiptHtml(trip: TripRecord, customerName: string): string {
   const extrasBox = extras.length
     ? `<div class="box"><b>Not included in the fare — payable separately:</b><br>${extras.map((e) => `${escapeHtml(e.label)} ${e.amount ? escapeHtml(money(e.amount)) : '(at actuals)'} — ${escapeHtml(e.detail)}`).join('<br>')}</div>`
     : '';
-  const gstNote = f ? `GST @ ${Math.round(f.gstRate * 100)}% on taxable value ${escapeHtml(money(f.taxableAmount))}.` : `Fare inclusive of GST @ ${Math.round(GST_RATE * 100)}%.`;
+  const gstBox = gst ? gstReceiptHtml(gst) : '';
+  const gstNote = gst ? '' : f ? `GST @ ${Math.round(f.gstRate * 100)}% on taxable value ${escapeHtml(money(f.taxableAmount))}.` : `Fare inclusive of GST @ ${Math.round(GST_RATE * 100)}%.`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${escapeHtml(trip.bookingId)}</title>
 <style>
 body{font-family:Helvetica,Arial,sans-serif;margin:32px;color:#111}
@@ -70,7 +73,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:6px 0;border
 ${trip.driver ? `<b>Driver:</b> ${escapeHtml(trip.driver.name)} · ${escapeHtml(trip.driver.vehicleNumber)}<br>` : ''}
 <b>Payment:</b> ${escapeHtml(trip.paymentMethod)} (${escapeHtml(trip.paymentStatus)})</div>
 <table>${rows}<tr class="total"><td>Total</td><td class="r">${escapeHtml(money(payableAmount(trip)))}</td></tr></table>
-${paidRows}${extrasBox}
+${gstBox}${paidRows}${extrasBox}
 <p class="muted">${gstNote} Upfront fare based on ${escapeHtml(formatDistance(trip.distanceKm))} / ${escapeHtml(formatDuration(trip.durationMin))} estimated. Thank you for riding with NESAM.</p>
 </body></html>`;
 }
@@ -78,6 +81,7 @@ ${paidRows}${extrasBox}
 export function TripReceipt({ trip, customerName }: { trip: TripRecord; customerName: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const gst = useTripGst(trip);
   const total = payableAmount(trip);
   const amount = amountDue(trip);
   const paid = trip.paymentStatus === 'Paid' || (trip.paid !== null && trip.paid.totalPaid > 0 && amount === 0);
@@ -88,10 +92,10 @@ export function TripReceipt({ trip, customerName }: { trip: TripRecord; customer
     try {
       if (Platform.OS === 'web') {
         // No file system in a browser: open the print dialog, which also offers "Save as PDF".
-        await Print.printAsync({ html: receiptHtml(trip, customerName) });
+        await Print.printAsync({ html: receiptHtml(trip, customerName, gst) });
         return;
       }
-      const { uri } = await Print.printToFileAsync({ html: receiptHtml(trip, customerName) });
+      const { uri } = await Print.printToFileAsync({ html: receiptHtml(trip, customerName, gst) });
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Receipt ${trip.bookingId}`, UTI: 'com.adobe.pdf' });
       } else {
@@ -111,7 +115,7 @@ export function TripReceipt({ trip, customerName }: { trip: TripRecord; customer
           <Text style={type.h3}>Receipt</Text>
           <Text style={type.small}>{trip.bookingId}</Text>
         </View>
-        <FareLines lines={tripFareLines(trip)} total={trip.fareBreakdown?.total ?? trip.fare} tolls={trip.tollCharges} />
+        <FareLines lines={tripFareLines(trip)} total={trip.fareBreakdown?.total ?? trip.fare} tolls={trip.tollCharges + (trip.tollGst ?? 0)} gst={gst} />
         {trip.paid && trip.paid.totalPaid > 0 ? (
           <View style={[styles.head, { marginTop: space.sm }]}>
             <Text style={type.small}>Paid so far {formatINR(trip.paid.totalPaid)}</Text>

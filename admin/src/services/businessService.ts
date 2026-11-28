@@ -3,6 +3,7 @@
  * and corporate booking desks. The account holds billing terms and contract rates; bookings made
  * for a business keep their own billing snapshot.
  */
+import { gstinProblem } from "../domain/gstin";
 import { addDoc, arrayUnion, collection, doc, onSnapshot, runTransaction, serverTimestamp, Timestamp, updateDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { describeDataError } from "./adminFirestoreService";
@@ -93,7 +94,7 @@ export function validateBusiness(b: BusinessInput): string | null {
   if (b.contactName.trim().length < 2) return "Enter the authorised contact.";
   if (!/^[6-9]\d{9}$/.test(b.phone.replace(/\D/g, "").slice(-10))) return "Enter a valid 10-digit contact mobile.";
   if (b.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(b.email.trim())) return "Enter a valid business email.";
-  if (b.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(b.gstin.trim().toUpperCase())) return "Enter a valid 15-character GSTIN or leave it blank.";
+  if (b.gstin.trim() && gstinProblem(b.gstin)) return `${gstinProblem(b.gstin)} Or leave it blank.`;
   if (b.paymentTerms === "Credit" && !(b.creditLimit > 0)) return "Enter the approved credit limit.";
   if (b.billingAddress.trim().length < 5) return "Enter the billing address.";
   if ((b.reason ?? "").trim().length < 3) return "Record the reason / approval reference.";

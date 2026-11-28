@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Invoice } from "../types";
 import { subscribeInvoices, subscribeSettings } from "../services/adminFirestoreService";
 import { companyFromSettings } from "../services/invoiceService";
+import { documentCounts, documentKind, gstTotals, isSalesDocument, signOf } from "../domain/gstLedger";
+import { isValidGstin } from "../domain/gstin";
 import { addRegisterEntry, subscribeRegister, today, type RegisterEntry } from "../services/accountsService";
 import { useBookings } from "../hooks/useOfficeData";
 import { useCan } from "../components/AccessContext";
@@ -45,7 +47,7 @@ export default function ReportsGst({ initialTab, onNavigate }: { initialTab?: st
   const { toast, show } = useToast(6000);
   useEffect(() => { const u = [subscribeInvoices(setInvoices, () => undefined), subscribeRegister(setRegister, () => undefined), subscribeSettings((s) => setSettings(s || {}))]; return () => u.forEach((x) => x()); }, []);
   const company = companyFromSettings(settings);
-  const gstinOk = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(company.gstin);
+  const gstinOk = isValidGstin(company.gstin);
   const fys = Array.from({ length: 4 }, (_, i) => { const s = Number(fyOf(now).slice(0, 4)) - 2 + i; return `${s}-${String((s + 1) % 100).padStart(2, "0")}`; });
 
   // Months in the generated period.
@@ -57,39 +59,40 @@ export default function ReportsGst({ initialTab, onNavigate }: { initialTab?: st
   }, [period]);
   const periodLabel = period.cycle === "Monthly" ? period.month : `${period.fy} ${period.quarter}`;
   const inPeriod = (iso: string) => periodMonths.some((m) => iso.startsWith(m));
-  const sales = invoices.filter((i) => i.invoiceStatus === "Issued" && inPeriod(i.invoiceDate || ""));
+  const sales = invoices.filter((i) => isSalesDocument(i) && inPeriod(i.invoiceDate || ""));
   const purchases = register.filter((r) => (r.kind === "expense" || r.kind === "supplier_bill") && inPeriod(r.date));
-  const utgstOf = (i: Invoice) => i.utgst || 0;
-  const igstOf = (i: Invoice) => Number((i as Invoice & { igst?: number }).igst) || 0;
-  const totals = sales.reduce((s, i) => ({ taxable: s.taxable + (i.taxableAmount || 0), cgst: s.cgst + (i.cgst || 0), sgst: s.sgst + (i.sgst || 0), utgst: s.utgst + utgstOf(i), igst: s.igst + igstOf(i) }), { taxable: 0, cgst: 0, sgst: 0, utgst: 0, igst: 0 });
+  const totals = gstTotals(sales);
+  const signed = (i: Invoice, v: number | undefined) => signOf(i) * (Number(v) || 0);
   const itc = purchases.filter((r) => r.itcStatus === "Eligible").reduce((s, r) => s + (r.tax ?? 0), 0);
-  const outputTax = totals.cgst + totals.sgst + totals.utgst + totals.igst;
+  const outputTax = totals.totalTax;
   const gstPaid = register.filter((r) => r.kind === "tax" && r.taxType === "GST" && periodMonths.includes(r.period ?? ""));
   const discharged = gstPaid.filter((r) => r.purpose === "Liability discharged").reduce((s, r) => s + (r.liabilitySettled ?? r.amount), 0);
   const filings = register.filter((r) => r.kind === "filing" && r.period === periodLabel);
   const filed = (f: string) => filings.find((r) => r.description === f);
 
-  const salesRows: Cell[][] = sales.map((i) => [i.invoiceNumber, i.invoiceDate, i.customerSnapshot?.name ?? "", i.customerSnapshot?.gstin ?? "", i.taxableAmount, i.cgst, i.sgst, utgstOf(i), igstOf(i), i.grandTotal]);
+  const salesRows: Cell[][] = sales.map((i) => [i.invoiceNumber, documentKind(i), i.invoiceDate, i.customerSnapshot?.name ?? "", i.customerSnapshot?.gstin ?? "", signed(i, i.taxableAmount), signed(i, i.cgst), signed(i, i.sgst), signed(i, i.utgst), signed(i, i.igst), signed(i, i.grandTotal)]);
+  const salesHeaders = ["Document", "Type", "Date", "Customer", "GSTIN", "Taxable", "CGST", "SGST", "UTGST", "IGST", "Total"];
   const purchaseRows: Cell[][] = purchases.map((r) => [r.reference ?? "", r.date, r.payee ?? "", r.gstin ?? "", r.taxable ?? r.amount, r.tax ?? 0, r.amount, r.itcStatus ?? "Unreviewed"]);
   const workingRows: Cell[][] = [
-    ["Outward taxable supplies", totals.taxable], ["Output CGST", totals.cgst], ["Output SGST", totals.sgst], ["Output UTGST", totals.utgst], ["Output IGST", totals.igst],
+    ["Outward taxable supplies (net of credit notes)", totals.taxable], ["Output CGST", totals.cgst], ["Output SGST", totals.sgst], ["Output UTGST", totals.utgst], ["Output IGST", totals.igst], ["Total output GST", totals.totalTax], ["Gross billed", totals.gross], ["Net of GST", totals.net],
+    ...(totals.unsplitTax ? [["Tax with no recorded split (check these documents)", totals.unsplitTax] as Cell[]] : []),
     ["Eligible ITC (reviewed)", itc], ["Net tax payable", Math.max(0, outputTax - itc)], ["Liability discharged (recorded)", discharged],
   ];
   const exportGst = (fmt: "xlsx" | "csv" | "print") => {
     if (inner === "Purchases & ITC") return exportRows(`Purchases ITC ${periodLabel}`, ["Document", "Date", "Supplier", "GSTIN", "Taxable", "Tax", "Total", "ITC review"], purchaseRows, fmt);
     if (inner === "GSTR working") return exportRows(`${form} working ${periodLabel}`, ["Line", "Amount"], workingRows, fmt);
-    exportRows(`Sales register ${periodLabel}`, ["Document", "Date", "Customer", "GSTIN", "Taxable", "CGST", "SGST", "UTGST", "IGST", "Total"], salesRows, fmt);
+    exportRows(`Sales register ${periodLabel}`, salesHeaders, salesRows, fmt);
   };
 
   // Income Tax (financial year)
-  const fyInvoices = invoices.filter((i) => i.invoiceStatus === "Issued" && fyOf(i.invoiceDate || "1900-01-01") === period.fy);
+  const fyInvoices = invoices.filter((i) => isSalesDocument(i) && fyOf(i.invoiceDate || "1900-01-01") === period.fy);
   const fyExpenses = register.filter((r) => (r.kind === "expense" || r.kind === "supplier_bill") && fyOf(r.date) === period.fy);
   const fyPayouts = bookings.filter((b) => b.status === "Completed" && fyOf(isoDateIST(bookingPickupDate(b) ?? new Date())) === period.fy);
   const fyTax = register.filter((r) => r.kind === "tax" && fyOf(r.date) === period.fy);
   const docs = register.filter((r) => r.fileName && fyOf(r.date) === period.fy);
   const payoutOf = (b: (typeof bookings)[number]) => (typeof b.finance?.partnerPayout === "number" ? b.finance.partnerPayout : Number(b.vendorPayout || b.driverPayout) || 0);
   const itSpec: Record<Exclude<ItTab, "Overview" | "Documents & reconciliation">, { headers: string[]; rows: Cell[][] }> = {
-    Revenue: { headers: ["Invoice", "Date", "Customer", "Taxable", "Tax", "Total"], rows: fyInvoices.map((i) => [i.invoiceNumber, i.invoiceDate, i.customerSnapshot?.name ?? "", i.taxableAmount, i.totalTax, i.grandTotal]) },
+    Revenue: { headers: ["Invoice", "Date", "Customer", "Taxable", "Tax", "Total"], rows: fyInvoices.map((i) => [i.invoiceNumber, i.invoiceDate, i.customerSnapshot?.name ?? "", signed(i, i.taxableAmount), signed(i, i.totalTax), signed(i, i.grandTotal)]) },
     Expenses: { headers: ["Date", "Payee", "Category", "Bill reference", "Taxable", "Tax recorded", "Total", "ITC review"], rows: fyExpenses.map((r) => [r.date, r.payee ?? "", r.category ?? "", r.reference ?? "", r.taxable ?? r.amount, r.tax ?? 0, r.amount, r.itcStatus ?? ""]) },
     "Partner payouts": { headers: ["Booking", "Bill date", "Partner ID", "Partner", "Agreed payout", "Driver collected", "NESAM advance"], rows: fyPayouts.map((b) => [b.bookingId || b.id, isoDateIST(bookingPickupDate(b) ?? new Date()), (b.assignedVendorId || b.assignedDriverId || "").slice(0, 12), b.assignedVendorName || b.assignedDriverName || "", payoutOf(b), paymentOf(b).partnerCashHeld, paymentOf(b).advancePaid]) },
     "Tax payments": { headers: ["Tax / period", "Payment date", "Amount", "Liability settled", "Reference"], rows: fyTax.map((r) => [`${r.taxType} ${r.period}`, r.date, r.amount, r.liabilitySettled ?? 0, r.reference ?? ""]) },
@@ -148,7 +151,10 @@ export default function ReportsGst({ initialTab, onNavigate }: { initialTab?: st
             {([["Taxable value", totals.taxable], ["CGST", totals.cgst], ["SGST", totals.sgst], ["UTGST", totals.utgst], ["IGST", totals.igst]] as const).map(([k, v]) => <div key={k} className="ds-kpi"><span className="ds-kpi-label">{k}</span><span className="ds-kpi-value">{rupee(v)}</span></div>)}
           </div>
           <StageBar label="GST report" tabs={(["Sales register", "Purchases & ITC", "GSTR working", "Filing record"] as const).map((t) => ({ id: t, label: t }))} value={inner} onChange={setInner} />
-          {inner === "Sales register" && table(["Document", "Date", "Customer", "GSTIN", "Taxable", "CGST", "SGST", "UTGST", "IGST", "Total"], salesRows, 4)}
+          {inner === "Sales register" && <>
+            <p className="text-[11px] text-faint mb-2">{documentCounts(invoices, (i) => inPeriod(i.invoiceDate || "")).map((c) => `${c.label}: ${c.count}`).join(" · ") || "No documents in this period."} · Total GST {rupee(totals.totalTax)} · Net of GST {rupee(totals.net)}. Advances on receipt vouchers are not included.</p>
+            {table(salesHeaders, salesRows, 5)}
+          </>}
           {inner === "Purchases & ITC" && table(["Document", "Date", "Supplier", "GSTIN", "Taxable", "Tax", "Total", "ITC review"], purchaseRows.map((r) => [...r.slice(0, 7), String(r[7])]), 4)}
           {inner === "GSTR working" && (
             <>

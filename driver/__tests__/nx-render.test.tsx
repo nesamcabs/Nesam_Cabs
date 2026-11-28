@@ -106,7 +106,7 @@ import { ProfileSectionScreen } from '../src/screens/ProfileSectionScreen';
 import MarketplaceScreen from '../src/screens/MarketplaceScreen';
 import { TripsScreen } from '../src/screens/TripsScreen';
 import { TripFlowScreen } from '../src/screens/TripFlowScreen';
-import { EarningsScreen, WalletScreen } from '../src/screens/EarningsScreen';
+import { EarningsScreen } from '../src/screens/EarningsScreen';
 import { ProfileScreen } from '../src/screens/ProfileScreen';
 import { NotificationsScreen } from '../src/screens/NotificationsScreen';
 import { NxSwipe } from '../src/components/nx/Swipe';
@@ -176,8 +176,8 @@ describe('tab screens render', () => {
     expect(text).toContain('Cancelled (1)');
   });
 
-  it('Earnings, Wallet, Profile and Notifications render their sections', () => {
-    // Driver 2.0 splits money in two: Earnings (credited, settlement review, activity) and Wallet (balance, payout account).
+  it('Earnings, Profile (with the wallet) and Notifications render their sections', () => {
+    // Money is split in two: Earnings (credited, settlement review, activity) and the wallet on Profile (balance, payout account).
     const money = textOf(mount(<EarningsScreen />));
     expect(money).toContain('Credited earnings');
     expect(money).toContain('Under settlement review');
@@ -185,12 +185,12 @@ describe('tab screens render', () => {
     expect(money).toContain('Payouts (');
     expect(money).toContain('Open wallet');
     expect(money).not.toContain('AVAILABLE BALANCE');
-    const wallet = textOf(mount(<WalletScreen />));
+    const wallet = textOf(mount(<ProfileScreen />));
     expect(wallet).toContain('AVAILABLE BALANCE');
     expect(wallet).toContain('₹8,450');
     expect(wallet).toContain('Payout account');
-    expect(textOf(mount(<ProfileScreen />))).toContain('Document verification');
-    expect(textOf(mount(<ProfileScreen />))).toContain('Contact & payout account');
+    // what the header used to hold, and the account actions, are on the same page
+    for (const t of ['Document verification', 'Contact & payout account', 'Duty status', 'Notifications', 'Help & SOS', 'Delete my account']) expect(wallet).toContain(t);
     expect(textOf(mount(<NotificationsScreen />))).toContain('New duty');
   });
 
@@ -208,7 +208,6 @@ describe('tab screens render', () => {
     for (const t of ['Personal & vehicle', 'Contact & payout account', 'Document verification', 'Licence & ID', 'Penalties', 'Sign out']) expect(menu).toContain(t);
     // the long detail rows live on their own pages now
     expect(menu).not.toContain('Registration');
-    expect(menu).not.toContain('Account holder');
     const page = (section: 'details' | 'contact' | 'documents' | 'licence' | 'penalties') =>
       textOf(mount(<ProfileSectionScreen {...({ route: { params: { section } } } as unknown as React.ComponentProps<typeof ProfileSectionScreen>)} />));
     expect(page('details')).toContain('Registration');
@@ -225,9 +224,10 @@ describe('tab screens render', () => {
   });
 
   it('navigation: owner-drivers get every page, fleet drivers only theirs; trip pages highlight My Trips', () => {
-    // Driver 2.0: Drive · Bookings · My Trips · Earnings · Wallet (+ the sidebar-only Overview and Profile).
-    expect(navItemsFor(false).map((i) => i.id)).toEqual(['Local', 'Marketplace', 'Trip', 'Earnings', 'Wallet', 'Home', 'Profile']);
-    expect(navItemsFor(false).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Bookings', 'My Trips', 'Earnings']);
+    // Drive · Bookings · My Trips · Earnings · Profile (+ the sidebar-only Overview).
+    expect(navItemsFor(false).map((i) => i.id)).toEqual(['Local', 'Marketplace', 'Trip', 'Earnings', 'Home', 'Profile']);
+    expect(navItemsFor(false).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Bookings', 'My Trips', 'Earnings', 'Profile']);
+    expect(navItemsFor(true).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Bookings', 'My Trips', 'Profile']);
     expect(navItemsFor(true).map((i) => i.id)).toEqual(['Local', 'Marketplace', 'Trip', 'Home', 'Profile']);
     expect(navOwner('TripFlow')).toBe('Trip');
     expect(navOwner('PreTrip')).toBe('Trip');

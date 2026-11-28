@@ -4,18 +4,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, PanResponder, Platform, Pressable, RefreshControlProps, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
 import { Text } from './Text';
 import { KeyboardAvoid, useKeyboardHeight } from '../KeyboardAvoid';
-import { useDriverData } from '../../context/DriverData';
 import { usePresence } from '../../hooks/usePresence';
 import { COPYRIGHT_HOLDER, EMERGENCY_NUMBER, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
-import { PAGE_TITLES, goTab, useCurrentRoute } from '../../navigation/navItems';
+import { PAGE_TITLES, useCurrentRoute } from '../../navigation/navItems';
 import { nx, nxRadius, nxShadow } from '../../theme/nx';
-import { NxBrand } from './Brand';
 import { NxDialog } from './Dialog';
-import { NxIcon, type NxIconName } from './Icon';
-import { NxStrip } from './NxStrip';
+import { NxIcon } from './Icon';
 import { useLayout } from './layout';
 import { NxButton, isHovered } from './primitives';
 
@@ -131,12 +127,13 @@ function HelpChoice({ icon, title, sub, onPress, danger }: { icon: 'alert' | 'do
 
 // ── Online / offline pill (reference `.header-status`) ──────────────────────
 
-export function NxStatusPill() {
+export function NxStatusPill({ labelled }: { /** Always show the word beside the switch. */ labelled?: boolean }) {
   const { notify } = useShell();
   const presence = usePresence(notify);
   const { narrow } = useLayout();
   // On smaller phones the switch alone shows the duty status, which leaves the logo room to stay readable.
-  const compact = useWindowDimensions().width < 380 && presence.status !== 'On Trip';
+  const small = useWindowDimensions().width < 380;
+  const compact = !labelled && small && presence.status !== 'On Trip';
   const on = presence.online;
   return (
     <Pressable
@@ -156,47 +153,15 @@ export function NxStatusPill() {
   );
 }
 
-// ── Top bar ─────────────────────────────────────────────────────────────────
+// ── Page heading ────────────────────────────────────────────────────────────
 
-export function NxTopbar({ title, subtitle, gutter, status = true }: { title: string; subtitle: string; gutter: number; /** The duty-status switch. The Drive page has its own, on the map. */ status?: boolean }) {
-  const navigation = useNavigation();
-  const { unreadCount, account } = useDriverData();
-  const { openSupport } = useShell();
-  const { phone, narrow } = useLayout();
-  const name = account.driver.name || 'Driver';
-  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'D';
-  // The header of NESAM Partner and NESAM Driver is the same: the brand, then one capsule holding Notifications, Call and
-  // the profile, always in that order. Pages with the duty switch show it just before the capsule.
-  const actions = (
-    <View style={[styles.actions, narrow && { gap: 5 }]}>
-      {status ? <NxStatusPill /> : null}
-      <View style={styles.dock}>
-        <DockButton icon="bell" label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'} dot={unreadCount > 0} onPress={() => navigation.navigate('Notifications')} />
-        <View style={styles.dockRule} />
-        <DockButton icon="phone" label="Support and emergency help" color={nx.red} onPress={() => openSupport()} />
-        <View style={styles.dockRule} />
-        {/* The avatar opens the profile and account type. */}
-        <Pressable
-          onPress={() => goTab('Profile')}
-          accessibilityRole="button"
-          accessibilityLabel={`${name}, open profile`}
-          hitSlop={4}
-          style={(s) => [styles.dockAvatar, s.pressed && { opacity: 0.85 }]}
-        >
-          <Text style={styles.dockInitials} maxFontSizeMultiplier={1.1}>{initials}</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-  if (phone) {
-    return (
-      <View style={[styles.phoneBar, { paddingHorizontal: gutter }]}>
-        <NxBrand size={narrow ? 'small' : 'regular'} />
-        {actions}
-        <NxStrip height={2.5} style={styles.barStrip} />
-      </View>
-    );
-  }
+/**
+ * The page's title on wide screens. Phones have no header at all: Notifications, Help, the duty switch and the profile are
+ * on the Profile page (and the Drive page keeps its own switch on the map).
+ */
+export function NxTopbar({ title, subtitle, gutter }: { title: string; subtitle: string; gutter: number }) {
+  const { phone } = useLayout();
+  if (phone) return null;
   return (
     <View style={[styles.wideBar, { paddingHorizontal: gutter }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -207,26 +172,14 @@ export function NxTopbar({ title, subtitle, gutter, status = true }: { title: st
           {subtitle}
         </Text>
       </View>
-      {actions}
     </View>
-  );
-}
-
-/** One round button inside the header capsule. */
-function DockButton({ icon, label, onPress, dot, color = nx.ink }: { icon: NxIconName; label: string; onPress: () => void; dot?: boolean; color?: string }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}
-      style={(s) => [styles.dockBtn, isHovered(s) && { backgroundColor: nx.white }, s.pressed && { opacity: 0.75 }]}>
-      <NxIcon name={icon} size={19} color={color} />
-      {dot ? <View style={styles.dockDot} /> : null}
-    </Pressable>
   );
 }
 
 // ── Screen frame ────────────────────────────────────────────────────────────
 
 /**
- * Top bar + scrollable page on the reference's background. Phones show only the brand bar: no page heading under it.
+ * Scrollable page on the reference's background, under the page heading on wide screens.
  */
 export function NxScreen({
   children,
@@ -295,17 +248,15 @@ export function NxMapScreen({
   floating,
   title,
   subtitle,
-  status = true,
 }: {
   map: (opts: { fill: true; inset: { top: number; bottom: number } }) => React.ReactNode;
-  children: React.ReactNode;
+  /** Nothing (and no `more`) means no panel: the map has the whole screen. */
+  children?: React.ReactNode;
   more?: React.ReactNode;
   overlay?: React.ReactNode;
   floating?: React.ReactNode;
   title?: string;
   subtitle?: string;
-  /** Show the duty-status switch in the top bar. */
-  status?: boolean;
 }) {
   const frame = useFrame();
   const insets = useSafeAreaInsets();
@@ -316,7 +267,8 @@ export function NxMapScreen({
   const [sheetHeight, setSheetHeight] = useState(0);
   const [overlayHeight, setOverlayHeight] = useState(0);
   const top = overlay ? overlayHeight : 0;
-  const bottom = frame.dashboard ? 0 : sheetHeight;
+  const panel = !!children || !!more;
+  const bottom = frame.dashboard || !panel ? 0 : sheetHeight;
   const inset = useMemo(() => ({ top, bottom }), [top, bottom]);
   // A swipe on the handle folds the sheet down or opens it; a tap does the same.
   const swipe = useMemo(() => PanResponder.create({
@@ -333,7 +285,7 @@ export function NxMapScreen({
   ) : null;
   return (
     <SafeAreaView style={styles.root} edges={frame.sideNav ? ['top', 'right'] : ['top', 'left', 'right']}>
-      <NxTopbar title={title ?? routeTitle} subtitle={subtitle ?? routeSubtitle} gutter={frame.gutter} status={status} />
+      <NxTopbar title={title ?? routeTitle} subtitle={subtitle ?? routeSubtitle} gutter={frame.gutter} />
       {frame.dashboard ? (
         <View style={[styles.mapSplit, { paddingHorizontal: frame.gutter, paddingBottom: insets.bottom + 20 }]}>
           <View style={styles.mapPane}>
@@ -345,10 +297,12 @@ export function NxMapScreen({
               </View>
             ) : null}
           </View>
-          <ScrollView style={styles.sidePane} contentContainerStyle={{ paddingVertical: 18, paddingLeft: 20 }} keyboardShouldPersistTaps="handled">
-            {children}
-            {more}
-          </ScrollView>
+          {panel ? (
+            <ScrollView style={styles.sidePane} contentContainerStyle={{ paddingVertical: 18, paddingLeft: 20 }} keyboardShouldPersistTaps="handled">
+              {children}
+              {more}
+            </ScrollView>
+          ) : null}
         </View>
       ) : (
         <View style={{ flex: 1 }}>
@@ -360,7 +314,7 @@ export function NxMapScreen({
                 {floating}
               </View>
             ) : null}
-            <View style={[styles.sheet, { maxHeight: height * 0.6 }]} onLayout={(e) => setSheetHeight(Math.round(e.nativeEvent.layout.height))}>
+            {!panel ? <View style={{ height: frame.bottomNav ? 4 : insets.bottom + 6 }} /> : <View style={[styles.sheet, { maxHeight: height * 0.6 }]} onLayout={(e) => setSheetHeight(Math.round(e.nativeEvent.layout.height))}>
               {more ? (
                 <View {...swipe.panHandlers} style={Platform.OS === 'web' ? ({ touchAction: 'none' } as object) : undefined}>
                   <Pressable onPress={() => setFolded((v) => !v)} style={styles.grabZone} accessibilityRole="button"
@@ -373,7 +327,7 @@ export function NxMapScreen({
                 {children}
                 {folded ? null : more}
               </ScrollView>
-            </View>
+            </View>}
           </View>
         </View>
       )}
@@ -394,18 +348,9 @@ const styles = StyleSheet.create({
   grabSpace: { height: 14 },
   grabber: { width: 40, height: 4, borderRadius: 2, backgroundColor: nx.fieldLine },
   sheet: { backgroundColor: nx.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, borderColor: nx.line, shadowColor: '#162033', shadowOpacity: 0.1, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 14 },
-  phoneBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 66, paddingTop: 11, paddingBottom: 13, backgroundColor: nx.white },
-  barStrip: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  dock: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 42, paddingHorizontal: 3, borderRadius: 21, backgroundColor: '#F7F8FA', borderWidth: 1, borderColor: '#E4E7EC', flexShrink: 0 },
-  dockRule: { width: 1, height: 18, backgroundColor: '#E1E5EB' },
-  dockBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  dockDot: { position: 'absolute', top: 7, right: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: nx.red, borderWidth: 2, borderColor: nx.white },
-  dockAvatar: { width: 34, height: 34, borderRadius: 17, marginLeft: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.ink },
-  dockInitials: { fontSize: 11.5, fontWeight: '700', color: nx.white, letterSpacing: 0.4 },
   wideBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingTop: 26, paddingBottom: 18, backgroundColor: nx.page },
   pageTitle: { fontSize: 27, lineHeight: 34, fontWeight: '700', letterSpacing: -0.9, color: nx.ink },
   pageSubtitle: { fontSize: 12.5, color: nx.muted, marginTop: 3 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 0 },
   status: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40, paddingVertical: 7, paddingHorizontal: 9, borderRadius: 24, backgroundColor: nx.statusBg, borderWidth: 1, borderColor: nx.statusBorder },
   statusOff: { backgroundColor: '#F0F1F3', borderColor: '#E2E4E8' },
   statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: nx.statusGreen },

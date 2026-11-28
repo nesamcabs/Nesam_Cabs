@@ -1,5 +1,6 @@
 // Customer Multicity itinerary enquiry & office quote lifecycle.
 // Server-authoritative validation, idempotent submission, customer ownership and quote acceptance.
+import { balanceGst } from './domain/gst';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './admin';
@@ -12,7 +13,7 @@ import { bookingWindowFrom, parsePickupInstant, pickupWindowProblem } from './do
 import { GeoPlace } from './domain/types';
 import { assertServiceSupported, resolveAndValidateBrand } from './brandContext';
 import { createHash } from 'crypto';
-import { fareBoardingState, recipientAddressState, recipientGstState } from './fareGstContext';
+import { fareBoardingState, loadSupplierProfile, recipientInput, supplierInput } from './fareGstContext';
 import { fareGstForScope } from './fareGstPricing';
 import { multicityBookingAmounts, multicityFingerprint } from './domain/multicitySnapshot';
 import { scopedExtraChargesSnapshot } from './domain/scopedExtraCharges';
@@ -402,9 +403,10 @@ export const priceMulticityEnquiry = onCall({ timeoutSeconds: 60 }, async (reque
   const rules = evaluateRules(serviceRules, points[0], points[points.length - 1], when, 'Multicity', brand, 'Multicity', points);
 
   const verifiedPickup = { ...points[0], id: text(input.pickupLocationId, 150) || points[0].id };
-  const boardingState = await fareBoardingState(tariff, verifiedPickup);
+  const supplier = supplierInput(await loadSupplierProfile(), brand, 'Multicity');
+  const boardingState = await fareBoardingState(verifiedPickup);
   const customer = e.customerId ? (await db.doc(`customers/${e.customerId}`).get()).data() : undefined;
-  const tax = fareGstForScope({ tariff, brand, service: 'Multicity', boardingState, recipientState: recipientGstState(customer), recipientAddressState: recipientAddressState(customer) });
+  const tax = fareGstForScope({ tariff, brand, service: 'Multicity', boardingState, ...supplier, ...recipientInput(customer) });
   const q = quoteMulticity({ rates, totalKm, days, gstRate: tax ? tax.rate : tariff.gstRate, gstIncluded: tax?.mode === 'included' });
   const durationMin = legs.reduce((sum, leg) => sum + leg.durationMin, 0);
   const amounts = multicityBookingAmounts(q, { tariffVersion: tariff.version, tariffClass: cls, brand, pickupMs, endMs, durationMin, gst: tax });
@@ -415,6 +417,8 @@ export const priceMulticityEnquiry = onCall({ timeoutSeconds: 60 }, async (reque
     amounts.fare = { ...finalizeFare({ pricing: amounts.pricing, totalKm, endMs }).fare, durationMin };
     if (amounts.fare.globalAdjustment) amounts.fare.globalAdjustment = { ...amounts.fare.globalAdjustment, id: adjustment.id, name: adjustment.name };
   }
+  // The same CGST = SGST rounding as every other quote, so the final bill matches this one.
+  if (amounts.fare.gstDetails?.source) amounts.fare = balanceGst({ ...amounts.fare, gstDetails: amounts.fare.gstDetails });
   amounts.pricing = adjustPartner(amounts.pricing, rules);
   assertWithinLimits(rules, { categoryName: cat.name, customerFare: amounts.fare.total, partnerPayout: amounts.pricing.partner ? amounts.pricing.partner.basePaise / 100 : null });
   const extras = scopedExtraChargesSnapshot(tariff, brand, 'Multicity', cls, categoryId);

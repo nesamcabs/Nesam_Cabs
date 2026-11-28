@@ -17,6 +17,7 @@ import { useBookingDraft } from '../context/BookingDraft';
 import { getRoute } from '../services/geoService';
 import { isOutstation } from '../services/pricingService';
 import { breakupFromFare } from '../utils/fareBreakup';
+import { gstViewOfFare } from '../utils/gst';
 import { earliestSlot, scheduleProblem } from '../utils/bookingRules';
 import { categoryLabel } from '../utils/categoryLabel';
 import { GST_RATE, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/constants';
@@ -354,7 +355,7 @@ export function ChooseRideScreen() {
       <Sheet visible={!!fareSheet} onClose={() => setFareFor(null)} title={fareSheet ? `${fareSheet.name} fare` : 'Fare'} subtitle="Prices include GST.">
         {fareSheet && fareSheetQuote ? (
           <>
-            <FareLines lines={(entryOf(fareSheet.id)?.breakup ?? breakupFromFare(fareSheetQuote)).lines} total={fareSheetQuote.total} />
+            <FareLines lines={(entryOf(fareSheet.id)?.breakup ?? breakupFromFare(fareSheetQuote)).lines} total={fareSheetQuote.total} gst={gstViewOfFare(fareSheetQuote)} />
             <Text style={styles.note}>Toll, parking and state tax are paid separately against receipts. The cab assigned may differ in model from the photo.</Text>
           </>
         ) : null}

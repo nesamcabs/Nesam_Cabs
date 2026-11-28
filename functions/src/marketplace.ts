@@ -1,3 +1,4 @@
+import { DEFAULT_GST_RATE } from './domain/gst';
 import { bookingAddOnsOf } from './domain/bookingAddOns';
 // Admin fulfilment actions for an approved booking. Approval alone never reaches
 // partners; an admin deliberately chooses ONE route:
@@ -78,7 +79,7 @@ export function resolvePayout(b: DocumentData, policy: CommissionPolicy | null, 
     return { amount: Math.round(normal.basePaise) / 100, source: purpose === 'offer' ? 'offered' : 'tariff', commission: null };
   }
   const fb = b.fareBreakdown && typeof b.fareBreakdown === 'object' ? b.fareBreakdown : null;
-  const taxableAmount = fb && Number.isFinite(fb.taxableAmount) ? fb.taxableAmount : Math.round((fareTotal / 1.05) * 100) / 100;
+  const taxableAmount = fb && Number.isFinite(fb.taxableAmount) ? fb.taxableAmount : Math.round((fareTotal / (1 + (typeof fb?.gstRate === 'number' ? fb.gstRate : DEFAULT_GST_RATE))) * 100) / 100;
   const stored = b.commission && typeof b.commission.rate === 'number' ? b.commission : null;
   const commission = stored ?? resolveCommission(policy, { serviceId: text(b.serviceId), categoryId: text(b.vehicleCategoryId) });
   if (!commission) throw new HttpsError('failed-precondition', PAYOUT_NOT_SET);

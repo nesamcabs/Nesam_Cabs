@@ -25,7 +25,7 @@ type Msg = { tone: 'info' | 'success' | 'error' | 'warning'; text: string } | nu
 
 /** What is still owed: the server's balance once payments are recorded, else the full fare with tolls and approved extras. */
 export function bookingAmountDue(trip: TripRecord): number {
-  return trip.paid ? Math.max(0, Math.round(trip.paid.balanceDue)) : Math.round((trip.fareBreakdown?.total ?? trip.fare) + trip.tollCharges + (trip.extraCharges ?? 0));
+  return trip.paid ? Math.max(0, Math.round(trip.paid.balanceDue * 100) / 100) : Math.round(((trip.fareBreakdown?.total ?? trip.fare) + trip.tollCharges + (trip.tollGst ?? 0) + (trip.extraCharges ?? 0)) * 100) / 100;
 }
 
 export function PayOnline({ trip, prefill, autoStart = false, advance = false, onAutoStarted, onPaid }: { trip: TripRecord; /** The first payment opened automatically is only the advance the rider chose ("Pay 25% now"). */ advance?: boolean; prefill?: CheckoutLabels['prefill']; /** Open the payment straight away (the rider chose "Pay online now" when booking). */ autoStart?: boolean; onAutoStarted?: () => void; /** Called once the server has verified the payment as received. */ onPaid?: () => void }) {

@@ -24,7 +24,7 @@ export function openPage(page: string, bookingId?: string): void {
       return navigationRef.navigate('DriverTripRequests');
     case 'wallet':
     case 'payouts':
-      return goSection('Wallet');
+      return goSection('Account');
     case 'earnings':
     case 'statements':
       return goSection('Earnings');
@@ -45,7 +45,7 @@ export function openPage(page: string, bookingId?: string): void {
     case 'account':
       return goSection('Account');
     case 'penalties':
-      return goSection('Wallet', { tab: 'Penalties' });
+      return goSection('Account', { tab: 'Penalties' });
     default:
       return navigationRef.navigate('Alerts');
   }

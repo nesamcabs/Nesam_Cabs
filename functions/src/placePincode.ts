@@ -6,6 +6,7 @@
 //      for long). When none of these gives a pincode the place is simply not a hill-station place — nothing is guessed.
 import type { GeoPlace } from './domain/types';
 import { placePincode, validPincode } from './domain/hillStations';
+import { gstState } from './domain/gst';
 
 const key = () => (process.env.GOOGLE_MAPS_SERVER_API_KEY ?? '').trim();
 const cache = new Map<string, string>();
@@ -40,6 +41,33 @@ async function reversePincode(p: { lat: number; lng: number }): Promise<string> 
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
   cache.set(keyOf(p), pin);
   return pin;
+}
+
+const stateCache = new Map<string, string>();
+
+/** Google reverse geocode of a point → GST state code ('' without a server key, outside India or when unavailable). */
+export async function reverseGstState(p: { lat: number; lng: number }): Promise<string> {
+  const k = key();
+  if (!k) return '';
+  // About 10 m: two sides of a state border never share an answer.
+  const at = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
+  const memo = stateCache.get(at);
+  if (memo !== undefined) return memo;
+  let state = '';
+  try {
+    const params = new URLSearchParams({ latlng: `${p.lat},${p.lng}`, key: k, language: 'en', region: 'in', result_type: 'administrative_area_level_1' });
+    const response = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?${params}`, { signal: AbortSignal.timeout(3500) });
+    if (!response.ok) return '';
+    const data = (await response.json()) as { status?: string; results?: Array<{ address_components?: Array<{ long_name?: string; types?: string[] }> }> };
+    if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') return ''; // quota or key trouble is not remembered
+    const parts = (data.results ?? []).flatMap((r) => r.address_components ?? []);
+    state = gstState(parts.find((c) => c.types?.includes('administrative_area_level_1'))?.long_name);
+  } catch {
+    return ''; // not cached: a later quote may succeed
+  }
+  if (stateCache.size >= CACHE_MAX) stateCache.delete(stateCache.keys().next().value as string);
+  stateCache.set(at, state);
+  return state;
 }
 
 /** The place with its pincode filled in (unchanged when it cannot be told). */

@@ -281,7 +281,9 @@ service cloud.firestore {
       allow create: if isOwner(id)
                        && request.resource.data.role == 'customer'
                        && request.resource.data.status == 'Approved'
-                       && request.resource.data.get('walletBalance', 0) == 0;
+                       && request.resource.data.get('walletBalance', 0) == 0
+                       // Tax identity is recorded and verified by the office only (it decides the place of supply).
+                       && !request.resource.data.keys().hasAny(['gstin', 'gstNumber', 'gst', 'gstinVerification', 'billingState', 'state']);
       allow read: if isOwner(id) || isSuperAdmin() || (isAdmin() && isLegacyStaff());
       // Customers edit their own contact details only — never status, role
       // or wallet balance.
@@ -659,7 +661,8 @@ service cloud.firestore {
     // fields (payment, paymentStatus, paymentSummary, paidAt, refund) are written
     // only by the recordPayment / updateRefund functions.
     function financeBookingKeys() {
-      return ['tollsApproved', 'invoiceId', 'invoiceNumber'];
+      // invoiceId / invoiceNumber are written only by the server when it issues or voids a GST document.
+      return ['tollsApproved'];
     }
     // Price and partner money: written only by the booking / marketplace /
     // ledger functions (partners' own claims are checked above).
@@ -970,7 +973,9 @@ service cloud.firestore {
     // staff read them to book for a business. Codes come from counters/business_accounts.
     match /business_accounts/{accountId} {
       allow read: if can('people') || can('operations') || canReadFinance();
-      allow create, update: if can('people');
+      // GSTIN verification is recorded by the server (verifyGstin), never typed by a client.
+      allow create: if can('people') && !request.resource.data.keys().hasAny(['gstinVerification']);
+      allow update: if can('people') && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['gstinVerification']);
       allow delete: if false;
       match /api_credentials/{credId} {
         allow read: if can('people') || can('system');
@@ -1144,9 +1149,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // GST documents are immutable to every client: issuing, voiding and credit notes go through the server functions
+    // (functions/src/gstActions.ts), which check the staff right, keep the numbers consecutive and write the audit log.
     match /invoices/{invoiceId} {
       allow read: if canReadFinance() || (isSignedIn() && resource.data.customerId == uid());
-      allow write: if can('finance');
+      allow write: if false;
     }
     // Receipt vouchers, payment receipts, refund vouchers and the "needs attention" list — written only by the server
     // (functions/src/gstDocuments.ts).
@@ -1165,6 +1172,12 @@ service cloud.firestore {
       allow write: if can('finance')
                    && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 80
                    && request.resource.data.get('image', '') is string && request.resource.data.get('image', '').size() <= 300000;
+    }
+
+    // GST configuration history (who changed which rule or registration, and why). Server-written, append-only.
+    match /gst_config_history/{entryId} {
+      allow read: if can('pricing') || canReadFinance();
+      allow write: if false;
     }
 
     // ── Admin-managed collections ───────────────────────────────────────────
@@ -1225,8 +1238,8 @@ service cloud.firestore {
 
     match /settings/{docId} {
       allow read: if isSignedIn();
-      // The invoice number counter advances with every invoice finance issues.
-      allow write: if can('system') || (docId in ['invoice_sequence', 'tax_policy'] && can('finance'))
+      // The invoice number counter advances only on the server, with the document it numbers.
+      allow write: if (can('system') && docId != 'invoice_sequence') || (docId == 'tax_policy' && can('finance'))
                    // The vendor security-deposit policy (Security Deposit page): a flag, a whole-rupee amount within the limit, a short note.
                    || (docId == 'security_deposit' && can('finance')
                        && request.resource.data.vendorRequired is bool

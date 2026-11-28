@@ -1,48 +1,89 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { fareServiceKey } from './fareScope';
-import { gstSplit, gstState, withFareGst, type GstSnapshot } from './domain/gst';
-import { gstOn, istDate, matchFixedRoute, paise, r2, scopedTariffForBrand, taxableFromInclusivePaise, type TariffConfig } from './domain/tariff';
+import { DEFAULT_GST_RATE, balanceGst, gstPlaceOfSupply, gstSplit, gstState, withFareGst, type FareGstRule, type GstSnapshot, type GstSource } from './domain/gst';
+import { hasStateRules, resolveGstRule } from './domain/gstConfig';
+import { istDate, matchFixedRoute, paise, r2, scopedTariffForBrand, taxableFromInclusivePaise, type TariffConfig } from './domain/tariff';
+import type { FareBreakup } from './domain/fareBreakup';
+import type { FareBreakdown } from './domain/types';
 import type { PriceInput, PriceResult } from './quote';
 
 export function fareGstFor(i: PriceInput): GstSnapshot | null {
   return fareGstForScope({ ...i, service: fareServiceKey(i.tripType) });
 }
 
-/** Shared by ordinary bookings and travel-desk Multicity quotes. */
-export function fareGstForScope(i: { tariff: PriceInput['tariff']; brand?: string; service: string; boardingState?: string; recipientState?: string; recipientAddressState?: string }): GstSnapshot | null {
-  const service = i.service;
-  const common = i.tariff?.fareGst?.common?.[service], brand = i.brand ? i.tariff?.fareGst?.[i.brand]?.[service] : undefined;
-  if (!common && !brand) return defaultFareGst(i.tariff);
+export interface GstScope {
+  tariff: PriceInput['tariff']; brand?: string; service: string; boardingState?: string; recipientState?: string; recipientAddressState?: string;
+  recipientGstinPending?: boolean;
+  /**
+   * The supplying registration, resolved by the server (see gstSupplier.ts). '' = no usable registration, so the split
+   * stays pending. Absent only for callers that predate registrations: the saved rule then names the supplier.
+   */
+  supplierState?: string; supplierGstin?: string; supplierRegistrationId?: string;
+  /** India date the rules are read for; today when absent. */
+  asOf?: string;
+}
+
+/** The one place a trip's GST settings are chosen, for every service. */
+export function fareGstForScope(i: GstScope): GstSnapshot | null {
+  const asOf = i.asOf ?? istDate(Date.now());
+  const all = i.tariff?.fareGst;
   const boardingState = gstState(i.boardingState);
-  if (!boardingState && (Object.keys(common?.states ?? {}).length || Object.keys(brand?.states ?? {}).length)) {
+  if (!boardingState && hasStateRules(all, i.brand, i.service, asOf)) {
     throw new HttpsError('failed-precondition', 'State-specific GST requires a verified pickup state. Select a master location or contact the booking desk.');
   }
-  const rule = brand?.states?.[boardingState] ?? brand?.default ?? common?.states?.[boardingState] ?? common?.default;
-  if (!rule) return defaultFareGst(i.tariff);
-  // Passenger transport: registered recipient's state, otherwise embarkation. Rental: recipient
-  // location on record, otherwise supplier location (domestic general place-of-supply rule).
-  const placeOfSupply = gstState(i.recipientState) || (rule.classification === 'rental' ? gstState(i.recipientAddressState) || rule.supplierState : boardingState);
-  const { reference: _internalReference, ...publicRule } = rule;
-  return { ...publicRule, boardingState, placeOfSupply, split: gstSplit(rule.supplierState, placeOfSupply) };
+  const found = resolveGstRule(all, i.brand, i.service, boardingState, asOf);
+  if (!found) return defaultFareGst(i);
+  const rule = found.rule;
+  // The supplier is whoever bills, never the pickup state.
+  const supplierState = i.supplierState !== undefined ? gstState(i.supplierState)
+    : gstState(resolveGstRule(all, i.brand, i.service, '', asOf)?.rule.supplierState) || gstState(rule.supplierState);
+  return snapshotOf(i, rule, found.source, supplierState, boardingState);
+}
+
+function jurisdiction(i: GstScope, classification: GstSnapshot['classification'], supplierState: string, boardingState: string) {
+  const recipientState = gstState(i.recipientState);
+  const placeOfSupply = gstPlaceOfSupply({ classification, recipientState, recipientAddressState: gstState(i.recipientAddressState), boardingState, supplierState });
+  return {
+    supplierState, boardingState, placeOfSupply, recipientState, split: gstSplit(supplierState, placeOfSupply),
+    ...(i.supplierGstin ? { supplierGstin: i.supplierGstin } : {}), ...(i.supplierRegistrationId ? { supplierRegistrationId: i.supplierRegistrationId } : {}),
+    ...(i.recipientGstinPending ? { recipientGstinPending: true } : {}),
+  };
+}
+
+/** The customer-visible part of a rule; internal references and notes stay with the office. */
+function snapshotOf(i: GstScope, rule: FareGstRule, source: GstSource, supplierState: string, boardingState: string): GstSnapshot {
+  const exempt = !!rule.supplyType && rule.supplyType !== 'taxable';
+  return {
+    rate: exempt ? 0 : rule.rate, mode: rule.mode, classification: rule.classification, source,
+    ...(rule.supplyType ? { supplyType: rule.supplyType } : {}), ...(rule.discountBasis ? { discountBasis: rule.discountBasis } : {}),
+    ...(rule.tollTax ? { tollTax: rule.tollTax } : {}), ...(rule.parkingTax ? { parkingTax: rule.parkingTax } : {}),
+    ...(rule.effectiveFrom ? { effectiveFrom: rule.effectiveFrom } : {}),
+    ...jurisdiction(i, rule.classification, supplierState, boardingState),
+  };
 }
 
 /**
  * With no GST rule saved for a service, the tariff's own rate (5%) is still INCLUDED in the fare: the amount worked out
  * from the rates is what the customer pays, and the GST inside it is shown, never added on top. A rule saved in the admin
- * Fare GST settings (included or excluded, per state) always wins over this. Only for tariff pricing; the old category
- * engine used while no tariff is saved keeps its own arithmetic.
+ * GST settings always wins over this. Only for tariff pricing; the old category engine used while no tariff is saved keeps
+ * its own arithmetic. With a supplier registration the GST is also split for the trip's place of supply. A 0% or exempt
+ * supply needs a saved, approved rule: a stray 0 in the tariff never removes GST.
  */
-const DEFAULT_GST = new WeakSet<GstSnapshot>();
-function defaultFareGst(tariff: PriceInput['tariff']): GstSnapshot | null {
+function defaultFareGst(i: GstScope): GstSnapshot | null {
+  const tariff = i.tariff;
   if (!tariff) return null;
-  const snapshot: GstSnapshot = { rate: tariff.gstRate > 0 ? tariff.gstRate : 0.05, mode: 'included', classification: 'passenger', supplierState: '', boardingState: '', placeOfSupply: '', split: 'Pending verification' };
-  DEFAULT_GST.add(snapshot);
-  return snapshot;
+  const supplier = gstState(i.supplierState);
+  const classification = supplier && i.service === 'Local Rental' ? 'rental' as const : 'passenger' as const;
+  return {
+    rate: tariff.gstRate > 0 ? tariff.gstRate : DEFAULT_GST_RATE, mode: 'included', classification, source: 'default',
+    ...(supplier ? jurisdiction(i, classification, supplier, gstState(i.boardingState))
+      : { supplierState: '', boardingState: '', placeOfSupply: '', split: 'Pending verification' as const, ...(i.recipientGstinPending ? { recipientGstinPending: true } : {}) }),
+  };
 }
 
-/** True when no Fare GST rule was saved for the trip, so the tariff's default (GST included) is in use. */
+/** True when no GST rule was saved for the trip, so the built-in default (GST included) is in use. */
 export function isDefaultFareGst(tax: GstSnapshot): boolean {
-  return DEFAULT_GST.has(tax);
+  return tax.source === 'default';
 }
 
 /** Calculate the entered amounts once, then extract included tax. Never change partner payouts. */
@@ -61,12 +102,16 @@ export function gstPricingInput(i: PriceInput, tax: GstSnapshot, klass: Paramete
   });
   const fixed = i.businessContract || (i.tripType === 'One Way' && i.pickup.id !== 'pin' && i.drop.id !== 'pin' && i.fixedRoutes?.length
     ? matchFixedRoute(i.fixedRoutes, { originId: i.pickup.id, destinationId: i.drop.id, categoryId: i.category.id, serviceId: i.serviceId ?? '', brand: i.brand, fareService: fareServiceKey(i.tripType), date: istDate(i.pickupAt.getTime()) }) : null);
-  const multiplier = tax.mode === 'included' && !fixed ? 1 + tax.rate : 1;
+  // What a rupee of discount is worth on the amounts being calculated: inclusive rates here, or taxable amounts (explicit
+  // contracts and GST-added rules). The rule's discount basis says whether it comes off the taxable value or the final price.
+  const inclusiveAmounts = tax.mode === 'included' && !fixed;
+  const multiplier = tax.discountBasis === 'final_price' ? (inclusiveAmounts ? 1 : 1 / (1 + tax.rate)) : inclusiveAmounts ? 1 + tax.rate : 1;
   return { ...i, tariff,
     ...(i.discount !== undefined ? { discount: r2(i.discount * multiplier) } : {}),
     ...(i.adminDiscount?.type === 'fixed' ? { adminDiscount: { ...i.adminDiscount, value: r2(i.adminDiscount.value * multiplier) } } : {}),
     fixedRoutes: i.fixedRoutes?.map(normalizeRule),
-    businessContract: i.businessContract ? { ...i.businessContract, rule: normalizeRule(i.businessContract.rule) } : i.businessContract,
+    // The per-km rate and the mode it was entered in are kept: the final bill applies them once to the driven distance.
+    businessContract: i.businessContract ? { ...i.businessContract, gstMode: i.businessContract.gstMode ?? i.businessContract.rule.gstMode, rule: normalizeRule(i.businessContract.rule) } : i.businessContract,
   };
 }
 
@@ -84,7 +129,15 @@ export function applyFareGst(r: PriceResult, tax: GstSnapshot): PriceResult {
     pricing.discount = fare.discount;
     pricing.adminAdjustment = fare.adminAdjustment ?? 0;
   }
-  if (pricing.businessGstMode === 'included' && pricing.businessCustomerRatePaise !== undefined) pricing.businessCustomerRatePaise = taxableFromInclusivePaise(pricing.businessCustomerRatePaise, tax.rate);
-  if (pricing.businessGstMode) pricing.businessGstMode = 'excluded';
   return { ...r, fare, pricing };
+}
+
+const GST_LINES = ['gst', 'cgst', 'sgst', 'utgst', 'igst'];
+/** Equal CGST and SGST / UTGST on a finished quote, with the same figures in its breakup lines. */
+export function balanceQuote<T extends { fare: FareBreakdown; breakup: FareBreakup }>(r: T): T {
+  if (!r.fare.gstDetails) return r;
+  const fare = balanceGst(r.fare as FareBreakdown & { gstDetails: NonNullable<FareBreakdown['gstDetails']> });
+  const g = fare.gstDetails!;
+  const lines = r.breakup.lines.map((l) => (GST_LINES.includes(l.key) ? { ...l, amount: l.key === 'gst' ? fare.gst : g[l.key as 'cgst' | 'sgst' | 'utgst' | 'igst'] } : l));
+  return { ...r, fare, breakup: { ...r.breakup, lines, packageTotal: fare.total } };
 }

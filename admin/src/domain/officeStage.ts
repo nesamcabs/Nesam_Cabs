@@ -169,7 +169,7 @@ export function suggestedPayoutOf(b: Booking): number | null {
   const c = b.commission;
   if (c && typeof c.rate === "number") {
     const total = fareOf(b);
-    const taxable = typeof b.fareBreakdown?.taxableAmount === "number" ? b.fareBreakdown.taxableAmount : total / 1.05;
+    const taxable = typeof b.fareBreakdown?.taxableAmount === "number" ? b.fareBreakdown.taxableAmount : total / (1 + (typeof b.fareBreakdown?.gstRate === "number" ? b.fareBreakdown.gstRate : 0.05));
     const base = c.base === "total" ? total : taxable;
     return Math.round(base * (1 - c.rate / 100));
   }

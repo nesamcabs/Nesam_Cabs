@@ -1,3 +1,4 @@
+import { gstinProblem } from "../domain/gstin";
 import { useState, useEffect } from "react";
 import OperationsSettingsCard from "../components/OperationsSettingsCard";
 import DispatchRulesCard from "../components/DispatchRulesCard";
@@ -33,7 +34,6 @@ const EMPTY_SETTINGS: Record<string, string | boolean> = {
   upi: "",
 };
 
-const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 export default function Settings() {
   const [activeTab, setActiveTab] = useState("Company");
@@ -56,9 +56,9 @@ export default function Settings() {
     if (saving) return;
     setError(null);
     const gst = String(formData.gst || "").trim().toUpperCase();
-    if (gst && !GSTIN_RE.test(gst)) {
+    if (gst && gstinProblem(gst)) {
       setActiveTab("Company");
-      setError("Enter a valid 15-character GSTIN (e.g. 33ABCDE1234F1Z5).");
+      setError(gstinProblem(gst));
       return;
     }
     if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(formData.email).trim())) {

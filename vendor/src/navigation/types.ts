@@ -1,5 +1,6 @@
-// Every NESAM Partner page. The five sections (Bookings · Fleet · Trips · Earnings · Wallet) sit in the sidebar on wide
-// screens and the bottom bar on phones; Helpdesk and Profile sit in the header.
+// Every NESAM Partner page. The five sections (Fleet · My Trips · Bookings · Earnings · Account) sit in the sidebar on wide
+// screens and the bottom bar on phones. My Trips is the route "Bookings" and Bookings (open duties) the route "Trips".
+// Account also holds the wallet, notifications and the office call.
 export type FleetTab = 'Vehicles' | 'Drivers' | 'Local duty';
 export type BookingTab = 'Accepted' | 'Upcoming' | 'On Trip' | 'Completed' | 'Cancelled';
 export type WalletTab = 'All' | 'Trips' | 'Payments' | 'Penalties' | 'Payouts';
@@ -10,7 +11,6 @@ export type RootStackParamList = {
   /** `swap` is a timestamp: opening the Fleet page with it set opens the Swap panel (a new value reopens it). */
   Fleet: { tab?: FleetTab; swap?: number } | undefined;
   Earnings: undefined;
-  Wallet: { tab?: WalletTab } | undefined;
 
   MyBids: undefined;
   Duty: { id: string };
@@ -26,14 +26,15 @@ export type RootStackParamList = {
   Documents: undefined;
 
   Penalty: { id: string };
-  Account: undefined;
+  /** `tab` opens the wallet's activity on that tab, directly under the balance. */
+  Account: { tab?: WalletTab } | undefined;
   Business: undefined;
   Agreements: undefined;
   Alerts: undefined;
 };
 
 export type RouteName = keyof RootStackParamList;
-export type Section = 'Bookings' | 'Fleet' | 'Trips' | 'Earnings' | 'Wallet';
+export type Section = 'Bookings' | 'Fleet' | 'Trips' | 'Earnings' | 'Account';
 
 declare global {
   // React Navigation's documented global typing hook.

@@ -13,6 +13,7 @@
  * Ongoing   → the driver has started the trip
  * Completed | Cancelled | Rejected are final.
  */
+import { passThroughTax } from './passThrough';
 export const BOOKING_STATUSES = ['Pending', 'Approved', 'Confirmed', 'Assigned', 'Ongoing', 'Completed', 'Cancelled', 'Rejected'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
@@ -179,9 +180,10 @@ export const countsAsPaid = (t: PaymentTxn) => (t.status === undefined || t.stat
 export const receivedByPartner = (t: Pick<PaymentTxn, 'collectorType'>) => t.collectorType === 'driver' || t.collectorType === 'vendor';
 
 /** The payable amount of a booking. Tolls are added once the trip has ended. */
-export function amountDueFor(b: { fare?: unknown; tollCharges?: unknown; status?: unknown; extraCharges?: unknown }): number {
+export function amountDueFor(b: { fare?: unknown; tollCharges?: unknown; status?: unknown; extraCharges?: unknown; fareBreakdown?: unknown; tolls?: unknown }): number {
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0);
-  return r2(Math.max(0, num(b.fare)) + (b.status === 'Completed' ? Math.max(0, num(b.tollCharges)) + approvedExtraCharges(b.extraCharges) : 0));
+  // passThroughTax(b).added is 0 unless the booking's GST rule adds tax on toll / parking receipts.
+  return r2(Math.max(0, num(b.fare)) + (b.status === 'Completed' ? Math.max(0, num(b.tollCharges)) + passThroughTax(b).added + approvedExtraCharges(b.extraCharges) : 0));
 }
 
 /** The customer's approved extra charges (waiting / hill / roof carrier, incl. any GST), in rupees; 0 until the office approves them. */

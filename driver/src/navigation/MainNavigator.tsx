@@ -12,7 +12,7 @@ import MarketplaceScreen from '../screens/MarketplaceScreen';
 import { TripsScreen } from '../screens/TripsScreen';
 import { LocalTaxiScreen } from '../screens/LocalTaxiScreen';
 import { TripFlowScreen } from '../screens/TripFlowScreen';
-import { EarningsScreen, WalletScreen } from '../screens/EarningsScreen';
+import { EarningsScreen } from '../screens/EarningsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { ProfileSectionScreen, PROFILE_SECTION_TITLES } from '../screens/ProfileSectionScreen';
 import { PreTripScreen } from '../screens/PreTripScreen';
@@ -21,6 +21,7 @@ import { UpdateDocumentsScreen } from '../screens/UpdateDocumentsScreen';
 import { useTripLocationSharing } from '../hooks/useTripLocationSharing';
 import { NotificationPopups } from '../components/NotificationPopups';
 import { PenaltyAckModal } from '../components/PenaltyAckModal';
+import { IncomingRequest } from '../components/IncomingRequest';
 import { markNotificationRead } from '../services/driverService';
 import { onPushOpened } from '../services/notificationService';
 import { openNotificationTarget } from './openNotification';
@@ -47,7 +48,6 @@ function Pages() {
       <Tab.Screen name="Marketplace" component={MarketplaceScreen} />
       <Tab.Screen name="Trip" component={TripsScreen} />
       {fleet ? null : <Tab.Screen name="Earnings" component={EarningsScreen} />}
-      {fleet ? null : <Tab.Screen name="Wallet" component={WalletScreen} />}
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
@@ -153,6 +153,8 @@ export function MainNavigator({ onSignOut }: { onSignOut: () => void }) {
         <TripAutoFocus />
         <LocationSharing />
         <WorkspaceOverlays />
+        {/* A live local or rental request rings over whichever page is open. */}
+        <IncomingRequest />
       </ShellProvider>
     </SignOutCtx.Provider>
   );

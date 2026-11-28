@@ -11,6 +11,7 @@ import {
   companyProblems,
   createInvoice,
   invoiceBlocker,
+  issueCreditNote,
   livePaymentStatus,
   voidInvoice,
   type BillingDetails,
@@ -23,7 +24,9 @@ import { ConfirmDialog, ErrorBanner, Modal, Toast, useToast } from "../component
 import { useCan } from "../components/AccessContext";
 import { Badge, Button, DataTable, EmptyState, Icon, PageHeader } from "../components/ui";
 import MenuButton from "../components/ui/MenuButton";
-import { GST_STATES, stateOfGstin, gstSplit } from "../domain/gstStates";
+import { GST_STATES, stateOfGstin, gstStateLabel } from "../domain/gstStates";
+import { isValidGstin } from "../domain/gstin";
+import GstStateOptions from "../components/GstStateOptions";
 
 function formatCurrency(n: number): string {
   return "₹" + (n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -89,6 +92,7 @@ export default function Invoices() {
   const [voidReason, setVoidReason] = useState("");
   const [voiding, setVoiding] = useState(false);
   const [voidError, setVoidError] = useState<string | null>(null);
+  const [creditTarget, setCreditTarget] = useState<Invoice | null>(null);
   const [view, setView] = useState<View>("invoices");
   const [month, setMonth] = useState("");
   const [receipts, setReceipts] = useState<Invoice[]>([]);
@@ -208,7 +212,7 @@ export default function Invoices() {
     setVoiding(true);
     setVoidError(null);
     try {
-      await voidInvoice(voidTarget, voidReason, auth.currentUser?.uid || "");
+      await voidInvoice(voidTarget, voidReason);
       show(`Invoice ${voidTarget.invoiceNumber} voided. The trip can be invoiced again.`);
       setVoidTarget(null);
     } catch (e) {
@@ -275,13 +279,16 @@ export default function Invoices() {
             <tr key={r.key} className={r.document === "Voided" ? "opacity-60" : undefined}>
               <td><strong>{r.number}</strong><small>{r.date || "Not issued"}</small></td>
               <td><strong>{r.billTo}</strong><small>{r.booking}</small></td>
-              <td><Badge tone={r.document === "Issued" ? "blue" : r.document === "Draft" ? "amber" : "neutral"}>{r.document}</Badge>{r.inv?.documentType === "Debit note" && <small>Debit note</small>}</td>
+              <td><Badge tone={r.document === "Issued" ? "blue" : r.document === "Draft" ? "amber" : "neutral"}>{r.document}</Badge>{r.inv?.documentType && r.inv.documentType !== "Tax invoice" && <small>{r.inv.documentType}</small>}</td>
               <td><Badge tone={r.payment === "Paid" ? "green" : r.payment === "Part paid" ? "amber" : "red"}>{r.payment}</Badge></td>
               <td className="ds-num"><strong>{formatCurrency(r.total)}</strong><small>Balance {formatCurrency(r.balance)}</small></td>
               <td className="ds-actions"><div>
                 {r.inv && <><Button size="sm" icon="download" onClick={() => pdf(asOfNow(r.inv!))}>Download PDF</Button><Button size="sm" onClick={() => setSelectedInvoice(r.inv!)}>View</Button></>}
                 {r.draft && canFinance && <Button size="sm" variant="primary" onClick={() => setCreate(r.draft!)}>Continue draft</Button>}
-                {r.inv && r.document === "Issued" && canFinance && <MenuButton iconOnly label={`More for ${r.number}`} items={[{ label: "Void invoice", icon: "ban", danger: true, onSelect: () => { setVoidReason(""); setVoidError(null); setVoidTarget(r.inv!); } }]} />}
+                {r.inv && r.document === "Issued" && canFinance && <MenuButton iconOnly label={`More for ${r.number}`} items={[
+                  ...(["Tax invoice", "Debit note"].includes(r.inv.documentType || "Tax invoice") ? [{ label: "Issue credit note", icon: "files" as const, onSelect: () => setCreditTarget(r.inv!) }] : []),
+                  { label: "Void invoice", icon: "ban" as const, danger: true, onSelect: () => { setVoidReason(""); setVoidError(null); setVoidTarget(r.inv!); } },
+                ]} />}
                 {r.draft && canFinance && <MenuButton iconOnly label="More for draft" items={[{ label: "Discard draft", icon: "trash-2", danger: true, onSelect: () => deleteDoc(doc(db, "invoice_drafts", r.draft!.id)).then(() => show("Draft discarded.")) }]} />}
               </div></td>
             </tr>
@@ -303,12 +310,13 @@ export default function Invoices() {
         />
       )}
       {showPolicy && <TaxPolicyDialog policy={policy} onClose={() => setShowPolicy(false)} onSaved={() => { setShowPolicy(false); show("Approved tax policy saved."); }} />}
+      {creditTarget && <CreditNoteDialog invoice={creditTarget} onClose={() => setCreditTarget(null)} onDone={(text) => { setCreditTarget(null); show(text); }} />}
       {voidTarget && (
         <ConfirmDialog
           title={`Void invoice ${voidTarget.invoiceNumber}?`}
           message={
             <div className="space-y-2">
-              <p>Voided invoices are kept for tax records and cannot be reissued under the same number. The trip can then be invoiced again.</p>
+              <p>Voided invoices are kept for tax records and cannot be reissued under the same number. The trip can then be invoiced again. If the invoice has already been reported in a GST return, issue a credit note instead.</p>
               <label className="ds-field"><span>Reason *</span><textarea rows={2} value={voidReason} onChange={(e) => setVoidReason(e.target.value)} maxLength={300} className="ds-input" /></label>
             </div>
           }
@@ -336,11 +344,12 @@ function CreateInvoiceModal({ bookings, invoices, draft, companyReady, company, 
   onDone: (text: string) => void;
 }) {
   const [bookingId, setBookingId] = useState(draft?.bookingId ?? "");
-  const [docType, setDocType] = useState(draft?.documentType ?? "Tax invoice");
+  const [docType, setDocType] = useState<"Tax invoice" | "Pro forma">(draft?.documentType === "Pro forma" ? "Pro forma" : "Tax invoice");
   const [billing, setBilling] = useState<BillingDetails>({ name: draft?.name ?? "", gstin: draft?.gstin ?? "", address: draft?.address ?? "", email: draft?.email ?? "" });
-  const [recipientState, setRecipientState] = useState(draft?.recipientState ?? "");
-  const [boardingState, setBoardingState] = useState(draft?.boardingState ?? "");
-  const [verified, setVerified] = useState(false);
+  const [place, setPlace] = useState(draft?.boardingState ?? "");
+  const [placeReason, setPlaceReason] = useState("");
+  const [gstinConfirmed, setGstinConfirmed] = useState(false);
+  const [withoutGstin, setWithoutGstin] = useState(false);
   const [busy, setBusy] = useState<"draft" | "issue" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const eligible = useMemo(() => bookings.filter((b) => !invoiceBlocker(b, invoices)).sort((a, b) => String(b.bookingId || b.id).localeCompare(String(a.bookingId || a.id))), [bookings, invoices]);
@@ -348,29 +357,30 @@ function CreateInvoiceModal({ bookings, invoices, draft, companyReady, company, 
   const lines = booking ? buildInvoiceLines(booking) : null;
   const serviceName = (booking?.service || "").trim().toLowerCase();
   const svc = SERVICES.find(service => service.toLowerCase() === serviceName)
-    ?? (serviceName === "airport taxi" ? "Airport" : serviceName === "one way drop" ? "One Way" : undefined);
+    ?? (serviceName === "airport taxi" ? "Airport" : serviceName === "one way drop" ? "One Way" : undefined)
+    // As the server does: an unrecognised service name is classified by the booking's trip type.
+    ?? SERVICES.find((service) => service === (booking?.tripType === "Airport Taxi" ? "Airport" : booking?.tripType));
   const supplierState = stateOfGstin(company.gstin) ?? "";
   const effectivePolicy = effectiveTaxPolicy(policy, supplierState);
   const rule = svc ? effectivePolicy.services[svc] : undefined;
-  const registered = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(billing.gstin.trim().toUpperCase());
-  const recipientCode = registered ? stateOfGstin(billing.gstin) ?? recipientState : recipientState;
-  // Passenger transport (IGST Act 12(9)): registered recipient's state, else where the passenger boards.
-  const placeOfSupply = rule?.classification === "Vehicle rental" ? recipientCode || supplierState : registered ? recipientCode : boardingState;
-  const taxSplit = gstSplit(supplierState, placeOfSupply);
-  const name = (code: string) => GST_STATES.find(([c]) => c === code)?.[1] ?? "Not determined";
+  // What the fare was priced with. The server builds the document from exactly these figures.
+  const booked = (booking?.fareBreakdown as { gst?: number; gstDetails?: { boardingState?: string; placeOfSupply?: string; recipientState?: string; split?: string; supplierGstin?: string } } | undefined);
+  const g = booked?.gstDetails;
+  const needsPlace = !!booking && !g?.placeOfSupply && !g?.boardingState;
+  const enteredGstin = billing.gstin.trim();
   const problems = [
     !effectivePolicy.approved && "Approve the applicable state / common service classification and SAC in Tax automation.",
-    (!rule || !/^\d{6,8}$/.test(rule.sac)) && "Review the approved service SAC in Tax automation.",
-    !company.gstin && "Review the supplier GSTIN, registered state and billing address.",
-    !placeOfSupply && "Select the recipient / boarding state to determine the place of supply.",
-    booking && booking.status !== "Completed" && "Issue is enabled only after the final trip bill is ready.",
+    booking && typeof booked?.gst !== "number" && "This booking has no saved GST amount: confirm its fare with an office override first.",
+    enteredGstin && !isValidGstin(enteredGstin) && "The customer GSTIN is not valid.",
+    enteredGstin && isValidGstin(enteredGstin) && !gstinConfirmed && "Confirm that the entered GSTIN was verified.",
+    booking && docType === "Tax invoice" && booking.status !== "Completed" && "Issue is enabled only after the final trip bill is ready.",
   ].filter(Boolean) as string[];
 
   const saveDraft = async () => {
     if (!booking) return setError("Choose the completed booking.");
     setBusy("draft");
     try {
-      await setDoc(doc(db, "invoice_drafts", draft?.id ?? `draft-${booking.id}`), { bookingId: booking.id, documentType: docType, ...billing, recipientState, boardingState, createdBy: auth.currentUser?.uid ?? "", updatedAt: serverTimestamp() });
+      await setDoc(doc(db, "invoice_drafts", draft?.id ?? `draft-${booking.id}`), { bookingId: booking.id, documentType: docType, ...billing, recipientState: "", boardingState: place, createdBy: auth.currentUser?.uid ?? "", updatedAt: serverTimestamp() });
       onDone("Invoice draft saved.");
     } catch {
       setError("The draft was not saved.");
@@ -380,55 +390,89 @@ function CreateInvoiceModal({ bookings, invoices, draft, companyReady, company, 
   const issue = async () => {
     if (!booking) return setError("Choose the completed booking.");
     if (problems.length) return setError(problems[0]);
-    if (!verified) return setError("Confirm the office verified the customer / supplier locations and tax determination.");
+    if (place && needsPlace && placeReason.trim().length < 5) return setError("Say how the place of supply was checked.");
     setBusy("issue");
     setError(null);
     try {
-      const { invoiceNumber } = await createInvoice({ booking, company, billing, actorId: auth.currentUser?.uid || "", extra: { documentType: docType, recipientState: name(recipientCode), boardingState: name(boardingState), placeOfSupply: name(placeOfSupply), taxSplit, sac: rule?.sac, classification: rule?.classification, taxPolicyState: policy.stateOverrides?.[supplierState] ? supplierState : "common", taxPolicyReference: effectivePolicy.reference } });
+      const r = await createInvoice({
+        booking, billing, documentType: docType,
+        ...(enteredGstin ? { gstinConfirmed } : {}), ...(withoutGstin ? { billWithoutGstin: true } : {}),
+        ...(needsPlace && place ? { confirmedPlaceOfSupply: place, confirmationReason: placeReason.trim() } : {}),
+      });
       if (draft) await deleteDoc(doc(db, "invoice_drafts", draft.id)).catch(() => undefined);
-      onDone(`${docType} ${invoiceNumber} issued.`);
+      onDone(`${r.documentType} ${r.invoiceNumber} issued.`);
     } catch (e) {
       setError(actionError(e));
       setBusy(null);
     }
   };
-  const stateSelect = (value: string, set: (v: string) => void, placeholder: string) => (
-    <select className="ds-select" value={value} onChange={(e) => set(e.target.value)}><option value="">{placeholder}</option>{GST_STATES.map(([c, n]) => <option key={c} value={c}>{n} ({c})</option>)}</select>
-  );
 
   return (
-    <Modal title="Create invoice" onClose={onClose} busy={!!busy} size="lg" footNote="Document status and payment status are tracked separately." footer={<><Button onClick={saveDraft} loading={busy === "draft"} disabled={!!busy}>Save draft</Button><Button variant="primary" onClick={issue} loading={busy === "issue"} disabled={!!busy || !companyReady}>Issue invoice</Button></>}>
+    <Modal title="Create invoice" onClose={onClose} busy={!!busy} size="lg" footNote="Amounts come from the booking's saved fare. The server numbers and records the document." footer={<><Button onClick={saveDraft} loading={busy === "draft"} disabled={!!busy}>Save draft</Button><Button variant="primary" onClick={issue} loading={busy === "issue"} disabled={!!busy || !companyReady}>Issue {docType === "Pro forma" ? "pro forma" : "invoice"}</Button></>}>
       <div className="ds-form-grid">
         {error && <div className="ds-error" role="alert" data-span="2"><Icon name="circle-alert" />{error}</div>}
         <label className="ds-field" data-span="2"><span>Completed booking</span>
-          <select className="ds-select" value={bookingId} onChange={(e) => setBookingId(e.target.value)}>
+          <select className="ds-select" value={bookingId} onChange={(e) => { setBookingId(e.target.value); setPlace(""); }}>
             <option value="">{eligible.length ? "Choose a completed trip without an invoice" : "No completed trips are waiting for an invoice"}</option>
             {eligible.map((b) => <option key={b.id} value={b.id}>{b.bookingId || b.id} · {b.pickup} → {b.drop}</option>)}
           </select>
         </label>
-        <label className="ds-field"><span>Document type</span><select className="ds-select" value={docType} onChange={(e) => setDocType(e.target.value)}><option>Tax invoice</option><option>Bill</option><option>Pro forma</option></select></label>
+        <label className="ds-field"><span>Document type</span><select className="ds-select" value={docType} onChange={(e) => setDocType(e.target.value as "Tax invoice" | "Pro forma")}><option value="Tax invoice">Tax invoice (bill of supply if exempt)</option><option value="Pro forma">Pro forma (not a tax document)</option></select></label>
         <label className="ds-field"><span>Bill to · Customer / Company</span><input className="ds-input" value={billing.name} placeholder={booking?.customer} onChange={(e) => setBilling({ ...billing, name: e.target.value })} /></label>
-        <label className="ds-field"><span>Customer GSTIN · If registered</span><input className="ds-input" maxLength={15} value={billing.gstin} onChange={(e) => setBilling({ ...billing, gstin: e.target.value.toUpperCase() })} /></label>
+        <label className="ds-field"><span>Customer GSTIN · only to change the saved one</span><input className="ds-input" maxLength={15} value={billing.gstin} onChange={(e) => { setBilling({ ...billing, gstin: e.target.value.toUpperCase() }); setGstinConfirmed(false); }} /></label>
         <label className="ds-field"><span>Billing email</span><input className="ds-input" value={billing.email} onChange={(e) => setBilling({ ...billing, email: e.target.value })} /></label>
         <label className="ds-field" data-span="2"><span>Billing address</span><input className="ds-input" value={billing.address} onChange={(e) => setBilling({ ...billing, address: e.target.value })} /></label>
-        <label className="ds-field"><span>Recipient state · Address on record</span>{stateSelect(recipientState, setRecipientState, "Select state")}</label>
-        <label className="ds-field"><span>Outward boarding state</span>{stateSelect(boardingState, setBoardingState, "Verify boarding state")}</label>
+        {enteredGstin && <label className="ds-check" data-span="2"><input type="checkbox" checked={gstinConfirmed} onChange={(e) => setGstinConfirmed(e.target.checked)} />I verified this GSTIN (for example on the GST portal's search)</label>}
+        {!enteredGstin && <label className="ds-check" data-span="2"><input type="checkbox" checked={withoutGstin} onChange={(e) => setWithoutGstin(e.target.checked)} />If the saved GSTIN is not verified, bill as an unregistered customer</label>}
+        {needsPlace && <>
+          <label className="ds-field"><span>Place of supply · the booking saved none</span><select className="ds-select" value={place} onChange={(e) => setPlace(e.target.value)}><option value="">Let the server check (master location / Google)</option><GstStateOptions /></select></label>
+          <label className="ds-field"><span>How was it checked?{place ? " *" : ""}</span><input className="ds-input" value={placeReason} maxLength={300} onChange={(e) => setPlaceReason(e.target.value)} /></label>
+        </>}
         <section className="ds-panel ds-panel-pad" data-span="2">
-          <div className="flex items-center justify-between mb-2"><strong className="text-[13px] text-ink">Automatic tax determination</strong><Badge tone={problems.length ? "amber" : "green"}>{problems.length ? "Review required" : "Ready"}</Badge></div>
+          <div className="flex items-center justify-between mb-2"><strong className="text-[13px] text-ink">Saved on the booking</strong><Badge tone={problems.length ? "amber" : "green"}>{problems.length ? "Review required" : "Ready"}</Badge></div>
           <dl className="ds-facts" data-cols={3}>
             <div><dt>Classification / SAC</dt><dd>{rule?.classification ?? "—"} · {effectivePolicy.approved ? rule?.sac : "Pending approval"}</dd></div>
-            <div><dt>Policy scope</dt><dd>{policy.stateOverrides?.[supplierState] ? name(supplierState) : "Common default"} · {effectivePolicy.reference || "No review reference"}</dd></div>
-            <div><dt>Supplier state</dt><dd>{supplierState ? `${name(supplierState)} (${supplierState})` : "Not determined"}</dd></div>
-            <div><dt>Recipient GST status</dt><dd>{registered ? "Registered" : "Unregistered"}</dd></div>
-            <div><dt>Place of supply</dt><dd>{placeOfSupply ? `${name(placeOfSupply)} (${placeOfSupply})` : "Not determined"}</dd></div>
-            <div><dt>Tax split</dt><dd>{taxSplit}</dd></div>
-            <div><dt>Saved fare / GST</dt><dd>{lines ? `${formatCurrency(lines.taxableAmount)} / ${formatCurrency(lines.totalTax)}` : "—"}</dd></div>
+            <div><dt>Supplier GSTIN</dt><dd>{g?.supplierGstin || company.gstin || "Not configured"}</dd></div>
+            <div><dt>Place of supply</dt><dd>{g?.placeOfSupply ? gstStateLabel(g.placeOfSupply) : g?.boardingState ? gstStateLabel(g.boardingState) : "To be determined"}</dd></div>
+            <div><dt>Tax split</dt><dd>{g?.split ?? "To be determined"}</dd></div>
+            <div><dt>Taxable value / GST</dt><dd>{lines ? `${formatCurrency(lines.taxableAmount)} / ${formatCurrency(lines.totalTax)}` : "—"}</dd></div>
+            <div><dt>Policy reference</dt><dd>{effectivePolicy.reference || "No review reference"}</dd></div>
           </dl>
           {problems.length > 0 && <ul className="text-[11px] text-warn mt-3 list-disc ml-4">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
         </section>
         {booking && lines && <p className="text-[11px] text-muted" data-span="2">Invoice total {formatCurrency(lines.grandTotal)} · {amountInWords(lines.grandTotal)}</p>}
-        <label className="ds-check" data-span="2"><input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} />Office verified the customer / supplier locations and tax determination</label>
-        <p className="text-[11px] text-faint" data-span="2">Save a draft while details are being checked. Issue is enabled only after the final trip bill and approved tax determination are ready.</p>
+      </div>
+    </Modal>
+  );
+}
+
+function CreditNoteDialog({ invoice, onClose, onDone }: { invoice: Invoice; onClose: () => void; onDone: (text: string) => void }) {
+  const [full, setFull] = useState(true);
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const issue = async () => {
+    if (busy) return;
+    if (!full && !(Number(amount) > 0)) return setError("Enter the amount to credit.");
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await issueCreditNote(invoice, { full, ...(full ? {} : { amount: Number(amount) }), reason });
+      onDone(`Credit note ${r.invoiceNumber} issued against ${invoice.invoiceNumber}.`);
+    } catch (e) {
+      setError(actionError(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={`Credit note · ${invoice.invoiceNumber}`} onClose={onClose} busy={busy} footer={<Button variant="primary" onClick={issue} loading={busy} disabled={busy}>Issue credit note</Button>}>
+      <div className="space-y-3">
+        {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
+        <p className="text-[12px] text-muted">Invoice total {formatCurrency(invoice.grandTotal)} · GST {formatCurrency(invoice.totalTax)}. A credit note reduces the supply and its tax; the original invoice is not changed. Confirm the time limit for reporting it with the accountant.</p>
+        <label className="ds-check"><input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} />Credit the whole invoice</label>
+        {!full && <label className="ds-field"><span>Amount to credit, including GST (₹)</span><input className="ds-input" type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>}
+        <label className="ds-field"><span>Reason *</span><textarea className="ds-input" rows={2} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       </div>
     </Modal>
   );
@@ -476,7 +520,7 @@ export function TaxPolicyDialog({ policy, onClose, onSaved }: { policy: TaxPolic
   return (
       <Modal title="Tax automation · Approved policy" onClose={onClose} busy={busy} size="lg" footer={<Button variant="primary" loading={busy} disabledReason={canFinance || canSystem ? undefined : "Saving tax policy needs finance or system access."} onClick={save}>Save approved policy</Button>}>
       <p className="text-[12px] text-muted mb-3">Classify passenger transportation and vehicle rental separately. The engine uses the approved classification, supplier location, recipient GST status and boarding / return locations.</p>
-      <label className="ds-field mb-3"><span>Policy scope · Supplier registration state</span><select className="ds-select" value={scope} disabled={busy} onChange={e => changeScope(e.target.value)}><option value="">Common default · All states without an override</option>{GST_STATES.map(([code, name]) => <option key={code} value={code}>{name} ({code}){policy.stateOverrides?.[code] ? " · Configured" : ""}</option>)}</select></label>
+      <label className="ds-field mb-3"><span>Policy scope · Supplier registration state</span><select className="ds-select" value={scope} disabled={busy} onChange={e => changeScope(e.target.value)}><option value="">Common default · All states without an override</option><GstStateOptions suffix={(code) => (policy.stateOverrides?.[code] ? " · Configured" : "")} /></select></label>
       <p className="text-[12px] text-muted mb-3">{scope ? `Editing ${GST_STATES.find(([code]) => code === scope)?.[1]}. ${savedEntry ? "This state's saved policy is loaded." : "Common classifications are copied as a starting point; this state needs its own approval before saving."}` : "Editing the shared fallback. Existing state overrides remain unchanged."} New invoices select this policy using the supplier GSTIN state. Issued invoices keep their saved details.</p>
       {error && <div className="ds-error" role="alert">{error}</div>}
       <DataTable label="Service classification" minWidth={600} hideTools>
@@ -536,7 +580,7 @@ function SignatureDialog({ saved, onClose, onSaved }: { saved: Signature | null;
 }
 
 function InvoicePreview({ invoice: inv, payment, onDownload, onClose }: { invoice: Invoice; payment: string; onDownload: () => void; onClose: () => void }) {
-  const ratePct = ((inv.gstRate > 1 ? inv.gstRate / 100 : (Number.isFinite(inv.gstRate) ? inv.gstRate : 0.05)) * 100) / 2;
+  const ratePct = ((inv.gstRate > 1 ? inv.gstRate / 100 : Number(inv.gstRate) || 0) * 100) / 2;
   const tolls = (inv.items || []).filter((i) => !i.sacCode).reduce((s, i) => s + (i.amount || 0), 0);
   const paid = payment === "Paid";
   return (
@@ -573,7 +617,7 @@ function InvoicePreview({ invoice: inv, payment, onDownload, onClose }: { invoic
               <div className="text-[13px] font-mono font-bold text-brand mt-2">{inv.invoiceNumber}</div>
               <div className="text-[11px] text-gray-600 mt-0.5">Date: {inv.invoiceDate}</div>
               <div className="text-[11px] text-gray-600">Booking: {inv.bookingId}</div>
-              {inv.placeOfSupply && <div className="text-[11px] text-gray-600">Place of supply: {inv.placeOfSupply} · Reverse charge: No</div>}
+              {inv.placeOfSupply && <div className="text-[11px] text-gray-600">Place of supply: {inv.placeOfSupply} · Reverse charge: {(inv as Invoice & { reverseCharge?: string }).reverseCharge || "No"}</div>}
               {inv.originalInvoiceNumber && <div className="text-[11px] text-gray-600">Against: {inv.originalInvoiceNumber}</div>}
               <div className="mt-2">
                 <span className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold border ${paid ? "bg-green-100 text-green-800 border-green-200" : "bg-amber-100 text-amber-800 border-amber-200"}`}>

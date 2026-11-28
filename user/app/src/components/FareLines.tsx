@@ -3,7 +3,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { FareLine, TripRecord } from '../types';
 import { linesFromBreakdown } from '../utils/fareBreakup';
 import { formatINR } from '../utils/format';
+import { GST_LINE_KEYS, type GstView } from '../utils/gst';
 import { Badge } from './ui';
+import { GstBox } from './GstBox';
 import { colors, fonts, space } from '../theme';
 
 /** The lines to show for a booked trip: the server's breakup, else one rebuilt from the stored fare. */
@@ -19,8 +21,9 @@ const money = (n: number) => (n < 0 ? `−${formatINR(-n)}` : formatINR(n));
  * what is payable separately (at a rate or at actuals), and what does not apply.
  * The total is always the package total — extras are never silently added to it.
  */
-export function FareLines({ lines, total, tolls = 0, estimated = false }: { lines: FareLine[]; total: number; tolls?: number; estimated?: boolean }) {
-  const included = lines.filter((l) => l.treatment === 'included');
+export function FareLines({ lines, total, tolls = 0, estimated = false, gst }: { lines: FareLine[]; total: number; tolls?: number; estimated?: boolean; gst?: GstView | null }) {
+  // With the server's GST breakdown, it is shown in its own block in place of the single GST rows.
+  const included = lines.filter((l) => l.treatment === 'included' && !(gst && GST_LINE_KEYS.includes(l.key)));
   const extra = lines.filter((l) => l.treatment === 'extra');
   const na = lines.filter((l) => l.treatment === 'not_applicable');
   return (
@@ -48,6 +51,8 @@ export function FareLines({ lines, total, tolls = 0, estimated = false }: { line
         <Text style={styles.totalText}>{estimated ? 'Estimated total' : 'Total'}</Text>
         <Text style={styles.totalText}>{formatINR(total + tolls)}</Text>
       </View>
+
+      {gst ? <GstBox view={gst} /> : null}
 
       {extra.length ? (
         <>

@@ -41,8 +41,8 @@ export function usePaymentChoices(signedIn: boolean, ctx: PaymentContext): { cho
 }
 
 /** What is still owed: the server's balance once payments are recorded, else the full fare with tolls and approved extras. */
-export function bookingAmountDue(trip: Pick<TripRecord, 'paid' | 'fareBreakdown' | 'fare' | 'tollCharges' | 'extraCharges'>): number {
-  return trip.paid ? Math.max(0, Math.round(trip.paid.balanceDue)) : Math.round((trip.fareBreakdown?.total ?? trip.fare) + (trip.tollCharges ?? 0) + (trip.extraCharges ?? 0));
+export function bookingAmountDue(trip: Pick<TripRecord, 'paid' | 'fareBreakdown' | 'fare' | 'tollCharges' | 'tollGst' | 'extraCharges'>): number {
+  return trip.paid ? Math.max(0, Math.round(trip.paid.balanceDue * 100) / 100) : Math.round(((trip.fareBreakdown?.total ?? trip.fare) + (trip.tollCharges ?? 0) + (trip.tollGst ?? 0) + (trip.extraCharges ?? 0)) * 100) / 100;
 }
 
 export async function payBookingOnline(

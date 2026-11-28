@@ -2,6 +2,7 @@
 // per-trip financial snapshot and the partner ledger / wallet arithmetic.
 // Pure functions only — the single source of truth for every web app, which
 // read the results the server stores (never recompute them).
+import { DEFAULT_GST_RATE } from './gst';
 import { FareBreakdown } from './types';
 
 // ── Commission policy ─────────────────────────────────────────────────────
@@ -162,7 +163,7 @@ export function buildFinanceSnapshot(b: Record<string, any>): FinanceSnapshot | 
   if (!partner) return null;
   const fb = b.fareBreakdown && typeof b.fareBreakdown === 'object' ? b.fareBreakdown : null;
   const fareTotal = money(b.fare);
-  const gst = fb && Number.isFinite(fb.gst) ? fb.gst : Math.round((fareTotal - fareTotal / 1.05) * 100) / 100;
+  const gst = fb && Number.isFinite(fb.gst) ? fb.gst : Math.round((fareTotal - fareTotal / (1 + (typeof fb?.gstRate === 'number' ? fb.gstRate : DEFAULT_GST_RATE))) * 100) / 100;
   const taxableAmount = Math.round((fareTotal - gst) * 100) / 100;
   const rawPayout = partner.type === 'vendor' ? b.vendorPayout : b.driverPayout;
   const partnerPayout = typeof rawPayout === 'number' && Number.isFinite(rawPayout) && rawPayout >= 0 ? rawPayout : null;

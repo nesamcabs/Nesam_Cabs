@@ -32,7 +32,7 @@ export function BookingDetailScreen() {
       <Page title="Booking details" subtitle={req?.bookingCode ?? params.id}>
         <Empty icon="ticket-outline" title={req?.status === 'Approved' ? 'Duty cancelled by NESAM' : 'Booking not found'}
           text={req?.status === 'Approved' ? `${req.adminReason || 'The office approved the cancellation.'} Charge: ${rupees(req.finalPenalty ?? 0)}.` : 'This booking is no longer assigned to your business.'}
-          action={<Btn kind="secondary" icon="arrow-back" title="Bookings" onPress={() => goSection('Bookings')} />} />
+          action={<Btn kind="secondary" icon="arrow-back" title="My Trips" onPress={() => goSection('Bookings')} />} />
       </Page>
     );
   }

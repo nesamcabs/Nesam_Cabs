@@ -11,8 +11,8 @@ import { colors, fontFamily } from '../../theme';
 import { useLayout } from '../../theme/responsive';
 import { COPYRIGHT_HOLDER } from '../../config/constants';
 
-// Pages that show no back arrow: the five sections plus the pages opened from the header and menus. Only record detail pages keep one.
-const SECTION_PAGES = ['Trips', 'Bookings', 'Fleet', 'Earnings', 'Wallet', 'Helpdesk', 'Account', 'Alerts', 'Business', 'Agreements', 'Documents', 'MyBids', 'FleetAdd', 'Duty'];
+// Pages that show no back arrow. Detail pages keep one, and so do the pages opened from Profile (there is no header to leave them by).
+const SECTION_PAGES = ['Trips', 'Bookings', 'Fleet', 'Earnings', 'Helpdesk', 'Account', 'MyBids', 'FleetAdd', 'Duty'];
 
 export function Page({
   title,
@@ -48,7 +48,7 @@ export function Page({
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} colors={[colors.primary]} tintColor={colors.primary} /> : undefined}
       >
-        <View style={[styles.inner, { paddingHorizontal: gutter, paddingTop: wide ? 6 : 16 }]}>
+        <View style={[styles.inner, { paddingHorizontal: gutter, paddingTop: wide ? 20 : 12 }]}>
           {title ? <PageHeading title={title} subtitle={subtitle} action={action} back={controls && !SECTION_PAGES.includes(route.name)} /> : null}
           <View style={maxWidth ? { maxWidth, width: '100%' } : undefined}>{children}</View>
           <View style={[styles.footer, !wide && { justifyContent: 'center' }]}>

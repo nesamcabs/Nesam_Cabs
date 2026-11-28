@@ -34,7 +34,7 @@ describe('validators', () => {
     expect(toDate({ toDate: () => new Date(0) })?.getTime()).toBe(0);
   });
   it('formats rupees', () => {
-    expect(formatINR(125000.4)).toBe('₹1,25,000');
+    expect(formatINR(125000.4)).toBe('₹1,25,000.40');
   });
 });
 

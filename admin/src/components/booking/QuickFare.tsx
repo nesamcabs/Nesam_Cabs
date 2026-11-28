@@ -1,4 +1,5 @@
 import { serviceLabel } from "../../domain/serviceNames";
+import { localOnlyClassOf } from "../../domain/localPricing";
 import DateTime12Input from "../DateTime12Input";
 import { useEffect, useId, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import type { MasterLocation, TravelService, VehicleCategory } from "../../types";
@@ -192,10 +193,15 @@ export function validateTrip(t: QuickTrip): string | null {
   return null;
 }
 
+/** Auto and Bike are local vehicles: listed for Local and Rental only, never for One Way, Round Trip, Multicity or Airport. */
+export const vehiclesForTrip = (t: Pick<QuickTrip, "tripType" | "multicity" | "local">, categories: VehicleCategory[]) =>
+  t.tripType === "Local Rental" || (t.tripType === "One Way" && t.local && !t.multicity) ? categories : categories.filter((c) => !localOnlyClassOf(c.name));
+
 /** One quote per bookable category, in parallel. Each category that cannot be priced carries its error. */
 export async function estimateAll(t: QuickTrip, categories: VehicleCategory[], channel?: "nesam" | "people_taxi" | "onewaycarrentals"): Promise<CategoryEstimate[]> {
   // On CNG only the cab types with CNG turned on are priced and listed; the others are left out, not shown as "unavailable".
-  const offered = t.fuel === "cng" ? categories.filter((c) => c.cngEnabled === true) : categories;
+  const forTrip = vehiclesForTrip(t, categories);
+  const offered = t.fuel === "cng" ? forTrip.filter((c) => c.cngEnabled === true) : forTrip;
   return Promise.all(
     offered.map(async (category) => {
       try {

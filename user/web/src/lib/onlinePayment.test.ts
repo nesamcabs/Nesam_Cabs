@@ -93,7 +93,7 @@ describe('bookingAmountDue', () => {
     expect(bookingAmountDue(base)).toBe(1000);
   });
   it("is the server's balance once payments are recorded, never below zero", () => {
-    expect(bookingAmountDue({ ...base, paid: { totalPaid: 900, balanceDue: 272.4, status: 'Partially Paid' } })).toBe(272);
+    expect(bookingAmountDue({ ...base, paid: { totalPaid: 900, balanceDue: 272.4, status: 'Partially Paid' } })).toBe(272.4);
     expect(bookingAmountDue({ ...base, paid: { totalPaid: 1172, balanceDue: -3, status: 'Paid' } })).toBe(0);
   });
 });

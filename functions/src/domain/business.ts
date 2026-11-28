@@ -1,6 +1,11 @@
+import { passThroughTax } from './passThrough';
 import type { FixedRouteFare } from './tariff';
 const norm = (v: unknown) => String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
-export interface BusinessContract { rule: FixedRouteFare; perKm: boolean; customerRate: number; partnerRate: number }
+export interface BusinessContract {
+  rule: FixedRouteFare; perKm: boolean; customerRate: number; partnerRate: number;
+  /** How the contract price was entered; set by the pricing engine when it works on amounts without GST. */
+  gstMode?: 'included' | 'excluded';
+}
 /** Exact canonical place/city matches only; a partial address never selects a contract. */
 export function businessContract(account: Record<string, any>, i: { pickup: Record<string, any>; drop: Record<string, any>; service: string; tripType: string; category: string; km: number }): BusinessContract | null {
   const aliases = [i.service, i.tripType, ...(i.tripType === 'Airport Taxi' ? ['Airport'] : []), ...(i.tripType === 'One Way' ? ['One Way Taxi'] : [])].map(norm);
@@ -17,7 +22,7 @@ export function businessContract(account: Record<string, any>, i: { pickup: Reco
 /** Posted charges plus open reservations, less verified business receipts. */
 export function availableBusinessCredit(account: Record<string, any>, bookings: Record<string, any>[], receipts: Record<string, any>[]): number {
   const money=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?Math.max(0,v):0;
-  const charges=bookings.filter(b=>b.businessBilledTo!=='Passenger pays').reduce((sum,b)=>sum+(b.status==='Completed'||['Pending','Approved','Confirmed','Assigned','Ongoing'].includes(b.status)?money(b.fare)+money(b.tollCharges):b.status==='Cancelled'?money(b.cancellation?.charge ?? b.cancellationFee):0),0);
+  const charges=bookings.filter(b=>b.businessBilledTo!=='Passenger pays').reduce((sum,b)=>sum+(b.status==='Completed'||['Pending','Approved','Confirmed','Assigned','Ongoing'].includes(b.status)?money(b.fare)+money(b.tollCharges)+(b.status==='Completed'?passThroughTax(b).added:0):b.status==='Cancelled'?money(b.cancellation?.charge ?? b.cancellationFee):0),0);
   const paid=receipts.reduce((sum,r)=>sum+money(r.amount),0);
   return Math.round(((account.paymentTerms==='Credit'?money(account.creditLimit):0)+paid-charges)*100)/100;
 }

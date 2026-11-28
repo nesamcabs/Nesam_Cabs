@@ -9,6 +9,20 @@ export const GST_STATES: ReadonlyArray<readonly [string, string]> = [
   ["37", "Andhra Pradesh"], ["38", "Ladakh"],
 ];
 
+/** Listed first in state dropdowns: Tamil Nadu, Kerala, Karnataka, Puducherry, Andhra Pradesh, Telangana. */
+export const PRIORITY_GST_STATES: readonly string[] = ["33", "32", "29", "34", "37", "36"];
+/** The dropdown groups: the priority states in that order, then every other state and union territory by name. */
+export function gstStateGroups(): [string, (readonly [string, string])[]][] {
+  const first = PRIORITY_GST_STATES.map((code) => GST_STATES.find(([c]) => c === code)!);
+  const rest = GST_STATES.filter(([code]) => !PRIORITY_GST_STATES.includes(code)).sort((a, b) => a[1].localeCompare(b[1]));
+  return [["South India", first], ["All other states and union territories", rest]];
+}
+/** "Tamil Nadu (33)", or "Not determined". */
+export function gstStateLabel(code: string | null | undefined): string {
+  const name = GST_STATES.find(([c]) => c === code)?.[1];
+  return name ? `${name} (${code})` : "Not determined";
+}
+
 /** State code of a GSTIN ("33ABCDE…" → "33"), or null when it is not a valid code. */
 export function stateOfGstin(gstin: string | undefined | null): string | null {
   const c = (gstin ?? "").trim().slice(0, 2);

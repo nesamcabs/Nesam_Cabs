@@ -8,7 +8,7 @@ const run = `g${Date.now().toString(36)}`;
 const now = Date.now();
 const booking = (over = {}) => ({
   bookingId: over.bookingId ?? `B-${Math.random().toString(36).slice(2, 8)}`, status: 'Completed', service: 'One Way', customer: 'Kumar', customerName: 'Kumar', customerId: `${run}_c`,
-  pickup: 'Erode', pickupAddress: 'Erode, Tamil Nadu 638001, India', drop: 'Salem', fare: 1050, fareBreakdown: { baseFare: 1000, taxableAmount: 1000, gst: 50, gstRate: 0.05, total: 1050 },
+  pickup: 'Erode', pickupAddress: 'Erode, Tamil Nadu 638001, India', drop: 'Salem', fare: 1050, fareBreakdown: { baseFare: 1000, taxableAmount: 1000, gst: 50, gstRate: 0.05, total: 1050, gstDetails: { supplierState: '', boardingState: '33', placeOfSupply: '', split: 'Pending verification', rate: 0.05, mode: 'excluded', classification: 'passenger' } },
   completedAt: TS.fromMillis(now - 3600000), ...over,
 });
 const make = async (id, over, payments = []) => {
@@ -24,7 +24,7 @@ test('a trip is held until company and tax approval exist, then billed once by t
   assert.equal(held.invoices + held.receipts, 0);
   assert.match((await db.doc(`gst_review/${run}_a`).get()).data().reason, /Settings → Company/);
 
-  await db.doc('settings/config').set({ companyName: 'Nesam Cabs', gst: '33ABCDE1234F1Z5', address: 'Erode, Tamil Nadu' });
+  await db.doc('settings/config').set({ companyName: 'Nesam Cabs', gst: '33ABCDE1234F1Z7', address: 'Erode, Tamil Nadu' });
   await db.doc('settings/tax_policy').set({ approved: true, reference: 'CA/26', services: { 'One Way': { classification: 'Passenger transportation', sac: '996412' }, 'Local Pickup & Drop': { classification: 'Passenger transportation', sac: '996412' } } });
   await sweepGstReview();
   const [inv] = await invoicesOf(`${run}_a`);

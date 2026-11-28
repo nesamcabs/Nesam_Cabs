@@ -68,7 +68,7 @@ export function LocalTaxiScreen() {
     );
   }
   // No duty yet: the map-first Drive home, where GO sets one up.
-  if (!shift) return <DriveHome onRefresh={refreshShifts} />;
+  if (!shift) return <DriveHome />;
   // Keyed so dialogs and selections never leak from one duty into the next.
   return <Duty key={shift.id} shift={shift} trips={bookings} upcoming={upcoming} now={now} initialTab={route.params?.tab} />;
 }

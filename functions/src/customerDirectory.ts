@@ -8,6 +8,7 @@
 //   • getCustomerNumberViews – the reveal ledger. Master sees every entry; anyone else sees only their own.
 //   • saveCustomerProfile   – create / edit with mobile normalisation and uniqueness enforced in a transaction.
 //   • exportCustomerNumbers – Master only: full numbers for a bulk export, with a mandatory reason, logged.
+import { gstinProblem, recordGstin } from './domain/gstin';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { DocumentData, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './admin';
@@ -35,7 +36,6 @@ const BOOKING_SCAN = 1000;
 const DEFAULT_REVEAL_SECONDS = 60;
 const GENDERS = ['', 'Male', 'Female', 'Other'];
 const LEAD_SOURCES = ['Google Search', 'WhatsApp Direct', 'Repeat / Referral', 'Justdial', 'Airport Walk-in'];
-const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type BrandKey = 'nesam' | 'people_taxi' | 'onewaycarrentals';
@@ -111,6 +111,7 @@ export function projectCustomer(id: string, d: DocumentData) {
     isCorporate: d.isCorporate === true,
     company: text(d.company, 120),
     gstin: text(d.gstin, 20),
+    gstinVerified: !!recordGstin(d).verified,
     preferredCab: text(d.preferredCab, 60),
     preferredDriver: text(d.preferredDriver, 60),
     brands: explicitBrand ? [explicitBrand] : [] as BrandKey[],
@@ -374,7 +375,9 @@ export const saveCustomerProfile = onCall({ timeoutSeconds: 30 }, async (request
   if (has('company')) patch.company = clean(input.company, 120);
   if (has('gstin')) {
     const g = clean(input.gstin, 20).toUpperCase();
-    if (g && !GSTIN.test(g)) throw new HttpsError('invalid-argument', 'Enter a valid 15-character GSTIN.');
+    const problem = g ? gstinProblem(g) : '';
+    if (problem) throw new HttpsError('invalid-argument', problem);
+    // A changed number is unverified again: verification names the exact GSTIN it checked.
     patch.gstin = g;
   }
   if (has('isVip')) patch.isVip = input.isVip === true;

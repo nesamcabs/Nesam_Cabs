@@ -21,6 +21,8 @@ import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { isOutstation, serviceName, validateCoupon } from '../services/pricingService';
 import { createRideRequest } from '../services/rideService';
 import { breakupFromFare } from '../utils/fareBreakup';
+import { gstViewOfFare } from '../utils/gst';
+import { GstBox } from '../components/GstBox';
 import { categoryLabel } from '../utils/categoryLabel';
 import type { AppliedCoupon, FareBreakdown, PaymentMethod } from '../types';
 import { formatDate, formatINR, formatPhone, formatTime, isValidIndianMobile } from '../utils/format';
@@ -389,6 +391,8 @@ export function ConfirmBookingScreen() {
           {CUSTOMER_PAYMENTS_ENABLED ? 'Online advance payment isn’t available yet. ' : 'Nothing is charged now; you pay after the trip. '}Toll, parking and state tax are extra, paid separately against receipts.
         </Text>
 
+        {quote.gstDetails ? <GstBox view={gstViewOfFare(quote)!} /> : null}
+
         <View style={styles.rule} />
         <Disclosure title="Cancellation policy">
           <Text style={styles.policy}>
@@ -419,7 +423,7 @@ export function ConfirmBookingScreen() {
       </View>
 
       <Sheet visible={fareOpen} onClose={() => setFareOpen(false)} title="Fare details" subtitle="Prices include GST.">
-        <FareLines lines={fareBreakup.lines} total={quote.total} />
+        <FareLines lines={fareBreakup.lines} total={quote.total} gst={gstViewOfFare(quote)} />
         <Text style={[styles.small, { marginTop: space.md }]}>Toll, parking and state tax are paid separately against receipts.</Text>
       </Sheet>
     </KeyboardAvoid>

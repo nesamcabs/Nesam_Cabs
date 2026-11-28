@@ -28,9 +28,11 @@ async function read(): Promise<OwnPosition | null> {
   }
 }
 
-export function useOwnPosition(): OwnPosition | null {
+/** `enabled`: pass false while nothing on screen needs the position; the phone is then not asked for it. */
+export function useOwnPosition(enabled = true): OwnPosition | null {
   const [position, setPosition] = useState<OwnPosition | null>(null);
   useEffect(() => {
+    if (!enabled) return undefined;
     let alive = true;
     const look = () => {
       // A reading that found nothing is not kept for the full minute: GPS may have just been switched on.
@@ -51,6 +53,6 @@ export function useOwnPosition(): OwnPosition | null {
       alive = false;
       clearInterval(timer);
     };
-  }, []);
-  return position;
+  }, [enabled]);
+  return enabled ? position : null;
 }

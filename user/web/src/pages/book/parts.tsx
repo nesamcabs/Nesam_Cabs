@@ -5,6 +5,7 @@ import { formatINR } from '@core/utils/format';
 import { Button, Dialog } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { FareBreakdown } from '@/components/FareBreakdown';
+import type { GstView } from '@core/utils/gst';
 import { richText, useT } from '@/i18n';
 
 export function PromoControl({
@@ -80,6 +81,7 @@ export function FareDialog({
   fare,
   estimated,
   note,
+  gst,
   onClose,
 }: {
   title?: string;
@@ -88,6 +90,7 @@ export function FareDialog({
   fare?: FareBreakup | Fare | null;
   estimated?: boolean;
   note?: ReactNode;
+  gst?: GstView | null;
   onClose: () => void;
 }) {
   const t = useT();
@@ -96,7 +99,7 @@ export function FareDialog({
   return (
     <Dialog title={typeof title === 'string' ? t(title) : title} onClose={onClose} variant="sheet" className="fare-sheet">
       {note ? <p className="fare-note">{note}</p> : null}
-      <FareBreakdown lines={finalLines} total={finalTotal} estimated={estimated} />
+      <FareBreakdown lines={finalLines} total={finalTotal} estimated={estimated} gst={gst} />
     </Dialog>
   );
 }
