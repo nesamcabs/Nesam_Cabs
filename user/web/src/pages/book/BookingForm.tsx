@@ -238,7 +238,7 @@ export function BookingForm({
     const pickupOk = !!pickup && isValidLatLng(pickup);
     const dropOk = !!drop && isValidLatLng(drop);
     if (service === 'rental' && !draft.rentalHours) e.hours = msg('Select the rental hours.');
-    if (service === 'pickup' && pickupOk && dropOk && haversineKm(pickup, drop) > 40) e.drop = msg('Pickup & Drop is for trips inside one city. For a longer trip choose Outstation.');
+    if (service === 'pickup' && pickupOk && dropOk && haversineKm(pickup, drop) > 40) e.drop = msg('Local is for trips inside one city. For a longer trip choose Outstation.');
     if (service === 'airport') {
       const ap = airportField === 'pickup' ? pickup : drop;
       if (ap && !isAirportPlace(ap)) e[airportField] = msg('Choose an airport for this transfer.');

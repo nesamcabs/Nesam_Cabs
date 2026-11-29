@@ -45,11 +45,23 @@ describe('which duty rings, and when', () => {
     expect(isWantedNow(offer(), NOW)).toBe(true);
     expect(isWantedNow(offer({ tripType: 'Local Rental', service: 'Rental' }), NOW)).toBe(true);
     expect(isWantedNow(offer({ pickupMs: 0 }), NOW)).toBe(true);
-    // Booked more than 15 minutes ahead: it waits on the Bookings page.
-    expect(isWantedNow(offer({ pickupMs: NOW + 16 * MIN }), NOW)).toBe(false);
+    // Booked well ahead: it waits on the Bookings page until 15 minutes before pickup.
+    expect(isWantedNow(offer({ publishedMs: NOW - 60 * MIN, pickupMs: NOW + 16 * MIN }), NOW)).toBe(false);
+    // A "Ride now" (booked about 35 minutes ahead by the customer app) is wanted at once.
+    expect(isWantedNow(offer({ publishedMs: NOW, pickupMs: NOW + 35 * MIN }), NOW)).toBe(true);
+    expect(isWantedNow(offer({ publishedMs: NOW, pickupMs: NOW + 45 * MIN }), NOW)).toBe(false);
     expect(isWantedNow(offer({ tripType: 'Airport Taxi', service: 'Airport' }), NOW)).toBe(false);
     expect(isWantedNow(offer({ service: 'Outstation' }), NOW)).toBe(false);
     expect(isWantedNow(offer({ tripType: 'Round Trip', service: 'Outstation' }), NOW)).toBe(false);
+  });
+
+  it('keeps a scheduled Rental on Bookings, and trusts the server on whether a booking was a Ride now', () => {
+    const rental = { tripType: 'Local Rental', service: 'Rental' };
+    expect(isWantedNow(offer({ ...rental, publishedMs: NOW - 60 * MIN, pickupMs: NOW + 10 * MIN }), NOW)).toBe(false);
+    expect(isWantedNow(offer({ publishedMs: NOW - 60 * MIN, pickupMs: NOW + 10 * MIN }), NOW)).toBe(true);
+    // A booking made for later but released late (published close to its pickup) is still a scheduled one.
+    expect(isWantedNow(offer({ ...rental, rideNow: false, publishedMs: NOW, pickupMs: NOW + 30 * MIN }), NOW)).toBe(false);
+    expect(isWantedNow(offer({ ...rental, rideNow: true, publishedMs: NOW - 60 * MIN, pickupMs: NOW + 30 * MIN }), NOW)).toBe(true);
   });
 
   it('gives the nearby drivers the first two minutes, then everyone', () => {
@@ -71,10 +83,17 @@ describe('which duty rings, and when', () => {
 
   it('lists booked-ahead local duties on the Bookings page until their last 15 minutes', () => {
     const { isScheduledOffer } = jest.requireActual('../src/services/driverService') as typeof import('../src/services/driverService');
-    expect(isScheduledOffer(offer({ pickupMs: NOW + 40 * MIN }), NOW)).toBe(true);
-    expect(isScheduledOffer(offer({ pickupMs: NOW + 15 * MIN }), NOW)).toBe(false);
+    expect(isScheduledOffer(offer({ publishedMs: NOW - 60 * MIN, pickupMs: NOW + 40 * MIN }), NOW)).toBe(true);
+    expect(isScheduledOffer(offer({ publishedMs: NOW - 60 * MIN, pickupMs: NOW + 15 * MIN }), NOW)).toBe(false);
+    expect(isScheduledOffer(offer({ publishedMs: NOW, pickupMs: NOW + 35 * MIN }), NOW)).toBe(false);
     expect(isScheduledOffer(offer({ service: 'Outstation', pickupMs: NOW + 5 * MIN }), NOW)).toBe(true);
-    expect(isScheduledOffer(offer({ tripType: 'Airport Taxi', service: 'Airport', pickupMs: NOW + 60 * MIN }), NOW)).toBe(false);
+    // Airport, Multicity, Round Trip and a non-local One Way are Bookings duties even when wanted right now.
+    for (const other of [{ tripType: 'Airport Taxi', service: 'Airport' }, { tripType: 'Multicity', service: 'Outstation' }, { tripType: 'Round Trip', service: 'Outstation' }, { tripType: 'One Way', service: 'Outstation' }]) {
+      expect(isScheduledOffer(offer({ ...other, publishedMs: NOW, pickupMs: NOW + 20 * MIN }), NOW)).toBe(true);
+    }
+    // A scheduled Rental stays on Bookings right up to its pickup; an immediate one does not.
+    expect(isScheduledOffer(offer({ tripType: 'Local Rental', service: 'Rental', publishedMs: NOW - 60 * MIN, pickupMs: NOW + 5 * MIN }), NOW)).toBe(true);
+    expect(isScheduledOffer(offer({ tripType: 'Local Rental', service: 'Rental', publishedMs: NOW, pickupMs: NOW + 35 * MIN }), NOW)).toBe(false);
   });
 });
 
@@ -149,8 +168,31 @@ describe('the incoming request on screen', () => {
     expect(text()).toContain('New local ride');
   });
 
-  it('stays quiet while offline, for a fleet driver and for a duty booked ahead', () => {
-    for (const set of [() => { mockOnline = false; }, () => { mockVendor = 'v1'; }, () => { mockOffers = [offer({ pickupMs: NOW + 60 * MIN })]; }]) {
+  it('rings a vendor driver only for a Drivers-only duty, which they accept directly', async () => {
+    mockVendor = 'v1';
+    mockOffers = [offer({ audience: 'drivers', vehicleCategory: 'SUV' })];
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(<IncomingRequest />);
+    });
+    expect(mockRing).toHaveBeenCalled();
+    const accept = tree.root.findAll((n) => typeof n.props.onPress === 'function' && /^Accept/.test(String(n.props.title ?? '')))[0];
+    await act(async () => {
+      accept.props.onPress();
+    });
+    expect(mockAccept).toHaveBeenCalled();
+    await act(async () => tree.unmount());
+    mockVendor = '';
+  });
+
+  it('rings for a vendor driver on a duty they may accept', () => {
+    mockVendor = 'v1';
+    show();
+    expect(mockRing).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays quiet while offline, for a vendor driver on a Vendors-only duty and for a duty booked ahead', () => {
+    for (const set of [() => { mockOnline = false; }, () => { mockVendor = 'v1'; mockOffers = [offer({ audience: 'vendors' as never })]; }, () => { mockOffers = [offer({ pickupMs: NOW + 60 * MIN })]; }]) {
       mockOnline = true;
       mockVendor = '';
       mockOffers = [offer()];
@@ -165,7 +207,11 @@ describe('the incoming request on screen', () => {
 describe('the admin’s own service names and later bookings', () => {
   it('rings a Pickup & Drop whatever the admin called the service', () => {
     for (const service of ['Pickup & Drop', 'One Way Taxi', 'Local']) expect(isWantedNow(offer({ service }), NOW)).toBe(true);
-    expect(isWantedNow(offer({ service: 'Pickup & Drop', distanceKm: 140 }), NOW)).toBe(false);
+    // The published distance is the billed one (a minimum can make 8 km read 130): the server's mark, else the two ends, decide.
+    expect(isWantedNow(offer({ service: 'Pickup & Drop', distanceKm: 130, localDuty: true }), NOW)).toBe(true);
+    expect(isWantedNow(offer({ service: 'Pickup & Drop', distanceKm: 130 }), NOW)).toBe(true);
+    expect(isWantedNow(offer({ service: 'One Way Taxi', drop: { address: 'Salem', ...FAR } }), NOW)).toBe(false);
+    expect(isWantedNow(offer({ service: 'Outstation Cab' }), NOW)).toBe(false);
   });
 
   it('pauses requests only for a trip in hand, not for a booking later on', () => {

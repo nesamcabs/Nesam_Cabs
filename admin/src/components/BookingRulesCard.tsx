@@ -7,6 +7,10 @@ import { saveBookingRules } from "../services/bookingOpsService";
 import { ActionError } from "../services/callables";
 import { useOperationsSettings, type OperationsSettings } from "../hooks/useOperationsSettings";
 import { MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, gracePreview } from "../domain/bookingRules";
+import {
+  AUDIENCE_LABEL, AUTO_PUBLISH_TRIP_LABEL, AUTO_PUBLISH_TRIP_TYPES, BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, MODE_LABEL,
+  automationSummary, toggleTripType, type AutoPublishRule,
+} from "../domain/publishing";
 
 /**
  * Service & Fare Settings → Booking rules & penalties. What the server does with a booking from New Bookings to Completed:
@@ -15,6 +19,7 @@ import { MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, gracePreview } f
  */
 interface Form {
   autoApprove: boolean;
+  autoPublish: AutoPublishRule;
   autoCancelUnclaimed: boolean;
   grace: string;
   republishOnFailure: boolean;
@@ -33,7 +38,7 @@ const str = (n: number | null | undefined) => (n === null || n === undefined ? "
 function formOf(s: OperationsSettings): Form {
   const r = s.rules, p = s.partnerCancellation;
   return {
-    autoApprove: r.autoApprove, autoCancelUnclaimed: r.autoCancelUnclaimed, grace: String(r.graceMinutes), republishOnFailure: r.republishOnFailure,
+    autoApprove: r.autoApprove, autoPublish: { ...r.autoPublish, tripTypes: [...r.autoPublish.tripTypes] }, autoCancelUnclaimed: r.autoCancelUnclaimed, grace: String(r.graceMinutes), republishOnFailure: r.republishOnFailure,
     windowHours: r.vendorAssignment.configured ? String(r.vendorAssignment.windowHours) : "", beforeHours: r.vendorAssignment.configured ? String(r.vendorAssignment.beforePickupHours) : "",
     driverWait: str(r.driverNoShowWaitMinutes), customerWait: str(r.customerNoShowWaitMinutes),
     vamOn: r.penalties.vendorAssignmentMissed.enabled, vamAmount: str(r.penalties.vendorAssignmentMissed.amount),
@@ -49,6 +54,7 @@ const num = (v: string) => Number(v.trim());
 const hoursOk = (v: string) => v.trim() !== "" && Number.isFinite(num(v)) && num(v) >= 0 && num(v) <= 72;
 
 function problemOf(f: Form): string | null {
+  if (f.autoPublish.enabled && !f.autoPublish.tripTypes.length) return "Auto Publish: choose at least one trip type.";
   if (!whole(f.grace) || num(f.grace) > MAX_GRACE_MINUTES) return `Grace period: whole minutes from 0 to ${MAX_GRACE_MINUTES}.`;
   const anyHours = f.windowHours.trim() !== "" || f.beforeHours.trim() !== "";
   if (anyHours && (!hoursOk(f.windowHours) || !hoursOk(f.beforeHours) || num(f.windowHours) <= 0)) return "Vendor assignment deadline: enter both hour values (0–72; the window after accepting must be above 0).";
@@ -76,6 +82,57 @@ function Switch({ checked, onChange, disabled, label }: { checked: boolean; onCh
         <Icon name={checked ? "check" : "x"} size={13} strokeWidth={3} />
       </span>
     </button>
+  );
+}
+
+/** A row of choices; the chosen one is filled dark (Nesam red stays for the page's primary action). */
+function Chips<T extends string>({ label, options, selected, onPick, disabled, single }: {
+  label: string; options: readonly (readonly [T, string])[]; selected: readonly string[]; onPick: (v: T) => void; disabled?: boolean; single?: boolean;
+}) {
+  return (
+    <div role={single ? "radiogroup" : "group"} aria-label={label} className="flex flex-wrap gap-2">
+      {options.map(([value, text]) => {
+        const on = selected.includes(value);
+        return (
+          <button key={value} type="button" role={single ? "radio" : undefined} aria-checked={single ? on : undefined} aria-pressed={single ? undefined : on} disabled={disabled} onClick={() => onPick(value)}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60 ${on ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-body hover:bg-[#f8fafc]"}`}>
+            {on && <Icon name="check" size={13} strokeWidth={3} />}{text}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The three Auto Publish choices, shown under the switch only while it is on. */
+function AutoPublishFields({ rule, onChange, disabled }: { rule: AutoPublishRule; onChange: (r: AutoPublishRule) => void; disabled?: boolean }) {
+  const field = (n: number, title: string, help: string, control: ReactNode) => (
+    <div className="grid gap-2 md:grid-cols-[150px_minmax(0,1fr)] md:gap-4">
+      <div className="text-[13px] font-semibold text-ink">{n}. {title}</div>
+      <div className="min-w-0">{control}<p className="mt-1.5 text-[12px] leading-relaxed text-muted">{help}</p></div>
+    </div>
+  );
+  return (
+    <div className="grid gap-4 border-t border-line bg-[#fbfcfd] px-5 py-4" aria-label="Auto Publish settings">
+      {field(1, "Apply to", "The trip types published automatically. Others wait in To publish.",
+        <Chips label="Apply to" disabled={disabled} selected={rule.tripTypes}
+          options={(["all", ...AUTO_PUBLISH_TRIP_TYPES] as const).map((t) => [t, AUTO_PUBLISH_TRIP_LABEL[t]] as const)}
+          onPick={(t) => onChange({ ...rule, tripTypes: toggleTripType(rule.tripTypes, t) })} />)}
+      {field(2, "Publish mode",
+        rule.mode === "fixed"
+          ? "Uses the payout saved on the booking and the standard duty terms (Driver bata included; Toll, Parking, State tax and Night allowance at actuals; receipt required)."
+          : `Opens bidding from the saved payout: maximum ${Math.round((BID_CEILING_FACTOR - 1) * 100)}% higher (never above the customer fare), closing ${BID_CLOSE_BEFORE_PICKUP_MINUTES / 60} hours before pickup. The winning bid is chosen from View dispatch or Vendor bids.`,
+        <Chips single label="Publish mode" disabled={disabled} selected={[rule.mode]} options={[["fixed", MODE_LABEL.fixed], ["bid", MODE_LABEL.bid]] as const} onPick={(mode) => onChange({ ...rule, mode })} />)}
+      {field(3, "Publish to",
+        rule.audience === "drivers"
+          ? "Owner and vendor drivers see it in the Driver app; the Vendor app does not. Fixed payout follows Driver priority when that is on for the service."
+          : "Only vendors see it, in the Vendor app. Owner drivers cannot take it.",
+        <Chips single label="Publish to" disabled={disabled} selected={[rule.audience]} options={[["drivers", AUDIENCE_LABEL.drivers], ["vendors", AUDIENCE_LABEL.vendors]] as const} onPick={(audience) => onChange({ ...rule, audience })} />)}
+      <p className="flex items-start gap-2 rounded-lg border border-line bg-white px-3 py-2 text-[12px] leading-relaxed text-muted">
+        <Icon name="info" size={14} className="mt-0.5 shrink-0" />
+        <span>Applies only to bookings approved after you save. Bookings already in To publish stay for the office. A booking without a payout or a usable bidding setup stays in To publish with the reason.</span>
+      </p>
+    </div>
   );
 }
 
@@ -178,7 +235,7 @@ export default function BookingRulesCard() {
     const amount = (v: string) => (v.trim() === "" ? null : num(v));
     try {
       await saveBookingRules({
-        autoApprove: form.autoApprove, autoCancelUnclaimed: form.autoCancelUnclaimed, graceMinutes: num(form.grace), republishOnFailure: form.republishOnFailure,
+        autoApprove: form.autoApprove, autoPublish: form.autoPublish, autoCancelUnclaimed: form.autoCancelUnclaimed, graceMinutes: num(form.grace), republishOnFailure: form.republishOnFailure,
         vendorAssignment: configured ? { windowHours: num(form.windowHours), beforePickupHours: num(form.beforeHours) } : null,
         driverNoShowWaitMinutes: amount(form.driverWait), customerNoShowWaitMinutes: amount(form.customerWait),
         penalties: {
@@ -222,13 +279,14 @@ export default function BookingRulesCard() {
       </section>
       {!ops.loaded && <Notice tone="info">Loading the saved rules…</Notice>}
 
-      <Group icon="send" title="Approve & publish" sub="How a new booking reaches drivers and vendors.">
+      <Group icon="send" title="Booking automation" sub="How a new booking is approved and reaches drivers or vendors. The two switches work separately.">
         <Row title="Auto Approve New Bookings" help="On: a new booking with a checked fare moves to To Publish by itself. Off: the office approves it.">
           <Switch label="Auto Approve New Bookings" checked={form.autoApprove} disabled={off} onChange={(v) => set({ autoApprove: v })} />
         </Row>
-        <Row title="Publish" help="The office presses Publish. Only then do drivers and vendors see the duty.">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-[#f8fafc] px-3 py-1.5 text-[12px] font-bold text-body"><Icon name="user-round-check" size={13} />Manual</span>
+        <Row title="Auto Publish" help="On: an approved booking that matches is published by itself. Off: the office publishes it from To publish.">
+          <Switch label="Auto Publish" checked={form.autoPublish.enabled} disabled={off} onChange={(v) => set({ autoPublish: { ...form.autoPublish, enabled: v } })} />
         </Row>
+        {form.autoPublish.enabled && <AutoPublishFields rule={form.autoPublish} disabled={off} onChange={(autoPublish) => set({ autoPublish })} />}
       </Group>
 
       <Group icon="alarm-clock" title="Unclaimed bookings" sub="When no driver or vendor takes a booking, or a partner drops it.">
@@ -304,6 +362,7 @@ export default function BookingRulesCard() {
 
       {msg && <Notice tone={msg.tone === "ok" ? "ok" : "error"}>{msg.text}</Notice>}
       <div className="sticky bottom-3 z-10 rounded-2xl border border-line bg-white/95 px-5 py-3 shadow-lg backdrop-blur">
+        <p className="mb-2 flex items-start gap-1.5 text-[12.5px] font-semibold text-ink" aria-live="polite"><Icon name="send" size={13} className="mt-0.5 shrink-0" />{automationSummary(form.autoApprove, form.autoPublish)}</p>
         {problem && dirty && <p className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-red-700" role="alert"><Icon name="triangle-alert" size={14} />{problem}</p>}
         <div className="flex flex-wrap items-center gap-3">
           {canEdit ? (

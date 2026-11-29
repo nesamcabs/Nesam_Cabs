@@ -1,4 +1,4 @@
-import { LOCAL_INSTANT_MINUTES, isLocalBooking, releaseLocalBooking } from './marketplace';
+import { LOCAL_INSTANT_MINUTES, releaseLocalBooking } from './marketplace';
 import { bookingAddOnsOf } from './domain/bookingAddOns';
 import { fareBoardingState, loadSupplierProfile, recipientInput, supplierInput } from './fareGstContext';
 import { gstSignature } from './domain/gst';
@@ -10,9 +10,9 @@ import { randomInt } from 'crypto';
 import { db } from './admin';
 import { auditInTx } from './audit';
 import { optionalEmail, whatsappContact } from './bookingBuild';
-import { bookingWindowFrom, parsePickupInstant, pickupWindowProblem } from './domain/advanceBooking';
+import { bookingWindowFrom, parsePickupInstant, pickupWindowProblem, rideNowAsked, rideNowWindow } from './domain/advanceBooking';
 import { dutyClassOf } from './domain/eligibility';
-import { isOutstation, mapCategory, mapCoupon, normalizeCode, validateCoupon } from './domain/pricing';
+import { isOutstation, mapCategory, mapCoupon, normalizeCode, serviceName, validateCoupon } from './domain/pricing';
 import { resolveCommission } from './domain/finance';
 import { formatDate, formatDateTime12, formatTime12 } from './domain/time';
 import { GeoPlace, TripType } from './domain/types';
@@ -39,6 +39,7 @@ import { loadPaymentChoices } from './paymentChoices';
 import { PAY_OPTION_IDS, isChoiceOffered, planFor, type PayOptionId } from './domain/paymentChoices';
 import { hillRatesConfigured } from './domain/scopedExtraCharges';
 import { autoApproveIfEnabled } from './bookingOps';
+import { bookedFuelOf } from './domain/fuel';
 
 function place(v: any): GeoPlace {
   if (!v || !inIndia(v.lat, v.lng)) throw new HttpsError('invalid-argument', 'Choose valid pickup and drop locations in India.');
@@ -74,16 +75,18 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
   const serviceRulesRead = settled(loadServiceRules());
   // Customers must have accepted the current published Terms & Privacy Policy (none published → no block).
   await legalCheck;
-  // NESAM takes advance bookings only. The pickup must be an unambiguous instant
-  // (ISO-8601 with "Z" or an offset) inside the booking window; there is no
-  // "now" and no default pickup time.
+  // The pickup must be an unambiguous instant (ISO-8601 with "Z" or an offset) inside
+  // the booking window; there is no default pickup time. Only a Local / Rental
+  // "Ride now" may be for the current time (domain/advanceBooking.ts rideNowWindow).
   if (input.termsAccepted !== true) throw new HttpsError('failed-precondition', 'Accept the NESAM terms and cancellation policy to submit a booking request.');
   const now = new Date();
   const scheduled = parsePickupInstant(input.scheduledAt);
   const window = bookingWindowFrom((await operationsRead).data());
-  const scheduleProblem = pickupWindowProblem(scheduled, now, window);
+  const rideNow = rideNowAsked(input.pickupChoice, input.tripType);
+  const scheduleProblem = pickupWindowProblem(scheduled, now, rideNow ? rideNowWindow(window) : window);
   if (scheduleProblem || !scheduled) throw new HttpsError('invalid-argument', scheduleProblem || 'Choose the pickup date and time.');
-  const when = scheduled;
+  // A "Ride now" that took a moment to arrive is for now, never for a time already gone.
+  const when = rideNow && scheduled < now ? now : scheduled;
   const rawStops = Array.isArray(input.stops) ? input.stops : [];
   if (rawStops.length > 8) throw new HttpsError('invalid-argument', 'Add no more than 8 intermediate stops.');
   if (rawStops.length && input.tripType !== 'Round Trip' && !multicity) throw new HttpsError('invalid-argument', 'Intermediate stops are available for round trips only.');
@@ -107,6 +110,11 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
       : input.tripType === 'Airport Taxi'
       ? 'Airport Taxi'
       : 'One Way';
+  // A One Way that turns out to leave the city keeps the ordinary minimum notice.
+  if (rideNow && tripType === 'One Way' && serviceName(pickup, drop, route.distanceKm, tripType) !== 'Local') {
+    const tooSoon = pickupWindowProblem(when, now, window);
+    if (tooSoon) throw new HttpsError('invalid-argument', tooSoon);
+  }
   // A Multicity tour is billed on the whole itinerary, even when it ends where it began.
   const pricingRoute = multicity ? route : await roundTripPricingRoute(route, tripType, pickup, drop, stops.length);
   assertServiceSupported(bookingBrand, multicity ? 'Multicity' : tripType);
@@ -182,6 +190,8 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
     let adjustment = rules.customer ?? effectiveAdjustment(adjustmentDoc, now);
     const recipient = recipientInput(customer.data());
     const fuel = input.fuelType === 'cng' ? ('cng' as const) : undefined;
+    // `fuel` picks the rate card (only CNG has its own); what is saved is the choice the request states, if it states one.
+    const bookedFuel = bookedFuelOf(input.fuelType, category.name);
     if (fuel && category.cngEnabled !== true) throw new HttpsError('failed-precondition', 'CNG is not offered on this vehicle.');
     const priceInput = { addOns: bookingAddOnsOf(input.addOns ?? input.tripExtras), fuel, boardingState, ...supplierInput(supplierProfile, bookingBrand, multicity ? 'Multicity' : fareServiceKey(tripType)), ...recipient, category, route: pricingRoute, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, rentalHours: tripType === 'Local Rental' ? rentalHoursOf(input.rentalHours) : null, brand: bookingBrand, fixedRoutes, localCityId, localZoneId, localFare, serviceId, multicity, platformFee, nightAllowance, tripDays, customerChannel: true, stops, timePackage: typeof input.timePackage === 'string' ? input.timePackage : undefined };
     let beforeDiscount = priceBooking(priceInput);
@@ -255,6 +265,9 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
     const bookingSource = bookingBrand;
     // The booking keeps the customer side of the pricing snapshot; the partner side goes to booking_pricing_private in this same transaction.
     const storedPricing = storePricingInTx(tx, requestId, uid, priced.pricing);
+    // A local trip (an Hourly Rental, or a Pickup & Drop inside one city). Judged from the road distance and the places:
+    // the saved `service` is the admin's own service name and the saved `distanceKm` the billed kilometres.
+    const localDuty = tripType === 'Local Rental' || (tripType === 'One Way' && serviceName(pickup, drop, route.distanceKm, tripType) === 'Local');
     tx.create(ref, {
       id: requestId, bookingId: bookingCode, customerId: uid, customer: text(c.name), phoneMasked: maskPhone(phone),
       pickup: pickup.name, pickupAddress: pickup.address, pickupLat: pickup.lat, pickupLng: pickup.lng, pickupLatitude: pickup.lat, pickupLongitude: pickup.lng, pickupType: pickup.type,
@@ -269,8 +282,12 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
       discountDetails: fare.discountDetail ?? null, globalAdjustmentApplied: fare.globalAdjustment ?? null,
       routeEstimated: false, couponCode, discount, notes: text(input.notes), payment: 'Pending', paymentStatus: 'Unpaid',
       paymentMethod: input.paymentMethod === 'UPI' ? 'UPI' : 'Cash',
-      ...(fuel ? { fuelType: fuel } : {}),
+      // The fuel the customer booked, kept on the booking itself (domain/fuel.ts).
+      ...(bookedFuel ? { fuelType: bookedFuel } : {}),
       rideTiming: 'scheduled', bookingType: 'advance', scheduledAt: Timestamp.fromDate(when), pickupAt: Timestamp.fromDate(when),
+      // What the customer chose, "Ride now" or "Schedule" (absent from apps that do not send it). Decides whether a local duty
+      // is immediate (domain/localShift.ts rideNowOf).
+      ...(input.pickupChoice === 'now' || input.pickupChoice === 'scheduled' ? { pickupChoice: input.pickupChoice } : {}),
       termsAccepted: true, termsAcceptedAt: stamp,
       ...(priced.pricing.timeBased?.kind === 'morning' ? { morningCutoffAccepted: true, morningCutoffAcceptedAt: stamp } : {}),
       // The rider chose "Pay online now": the booking is confirmed to them only once the online payment is recorded.
@@ -279,13 +296,13 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
       ...(payOption ? { paymentOption: payOption } : {}),
       date, time, status: 'Pending', tripSubStatus: 'Not Started', source: bookingSource, bookingSource, brand: bookingSource, ...availabilityFields(rules), createdAt: stamp, updatedAt: stamp,
       // Local Pickup & Drop / Hourly Rental: released to partners automatically (marketplace.ts releaseLocalBooking).
-      ...(isLocalBooking({ tripType, service, distanceKm: route.distanceKm }) ? { autoReleaseEligible: true } : {}),
+      ...(localDuty ? { autoReleaseEligible: true } : {}),
     });
     // Raw contact details live in booking_contacts (staff + the customer); partners get the masked number only.
     createContactInTx(tx, requestId, { customerId: uid, name: text(c.name), phone, whatsapp, email });
     tx.create(db.doc(`booking_secrets/${requestId}`), { customerId: uid, otp: String(randomInt(1000, 10000)), createdAt: stamp });
-    // No marketplace record is created here. A booking reaches partners only when an admin
-    // approves it and then deliberately publishes, or directly assigns, it.
+    // No marketplace record is created here. A local booking is released straight after this transaction (below); any other
+    // reaches partners only when an admin approves it and then deliberately publishes, or directly assigns, it.
     tx.create(ref.collection('events').doc(), { type: 'created', actorId: uid, actorRole: 'customer', at: stamp });
     auditInTx(tx, { action: 'booking_created', entity: 'booking', entityId: requestId, performedBy: uid, performedByName: text(c.name), role: 'customer', bookingId: requestId, next: { bookingCode, fare: fare.total, adjustment: fare.globalAdjustment, discount: fare.discountDetail } });
     if (usedCoupon) tx.update(usedCoupon.ref, { usedCount: FieldValue.increment(1) });
@@ -316,10 +333,14 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
       bookingId: requestId, bookingCode, cta: { label: 'View trip', page: 'trips', bookingId: requestId }, push: true, sentBy: uid,
     };
     if (!awaitOnline) pushes.push({ id: notifyInTx(tx, toCustomer), input: toCustomer });
-    return { id: requestId, fare: fare.total, created: true as const, instant: isLocalBooking({ tripType, service, distanceKm: route.distanceKm }) && !awaitOnline && rules.availability !== 'Limited' && when.getTime() - Date.now() <= LOCAL_INSTANT_MINUTES * 60000 };
+    // A local booking goes to the drivers by itself. One still to be paid online waits for the payment (payments.ts), and one
+    // the office has to confirm waits for the office.
+    const release = localDuty && !awaitOnline && rules.availability !== 'Limited';
+    return { id: requestId, fare: fare.total, created: true as const, release, instant: when.getTime() - Date.now() <= LOCAL_INSTANT_MINUTES * 60000 };
   });
-  // A local trip wanted within 15 minutes is approved and sent to nearby drivers straight away (no office approval).
-  if ('instant' in result && result.instant) await releaseLocalBooking(result.id, 'instant');
+  // A local trip is approved and opened to drivers as soon as it is booked (no office approval), however far ahead the pickup
+  // is: a later one waits on their Bookings page and rings when it is near.
+  if ('release' in result && result.release) await releaseLocalBooking(result.id, result.instant ? 'instant' : 'booked');
   // Auto Approve New Bookings (Booking Rules & Penalties): an eligible new booking goes to To Publish. No-op while it is off.
   else if ('created' in result) await autoApproveIfEnabled(result.id);
   // Both swallow their own failures (a booking is never failed by a notification), so they run side by side.

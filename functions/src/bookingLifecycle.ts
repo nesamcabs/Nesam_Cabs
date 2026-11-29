@@ -20,11 +20,13 @@ import {
   ATTENTION_LABEL, BookingRules, CommitmentSource, FAILURE_LABEL, FailureKind, PartnerCommitment, bookingRulesOf, claimCutoffMs, commitmentFor, cutoffPassed,
   lifecycleActionOf, millisOf,
 } from './domain/bookingRules';
-import { announceToPartners, money } from './marketplace';
+import { announceToPartners, money, prioritiseRepublished } from './marketplace';
+import { closeVendorAssignment } from './vendorReliability';
 import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { cancellationPolicyOf } from './partnerOps';
 import { reconcileBooking } from './reconcile';
 import { text } from './shared';
+import { offerAudienceOf } from './domain/publishing';
 
 const code = (b: DocumentData, id: string) => text(b.bookingId) || id;
 type Pushes = { id: string; input: NotifyInput }[];
@@ -91,6 +93,7 @@ export function releaseAfterFailureInTx(tx: Transaction, c: FailureContext, push
     assignedAt: FieldValue.delete(), assignBy: FieldValue.delete(), driverResponse: FieldValue.delete(), partnerCommitment: FieldValue.delete(),
     lastAssignment: { action: 'remove', by: c.actor.uid, byName: c.actor.name, reason: `${label}: ${c.detail}`.slice(0, 300), at: Timestamp.now() },
     lastFailure: failure, failures: FieldValue.arrayUnion(failure), assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
+    ...closeVendorAssignment(b, text(b.assignedVendorId), c.failure, c.nowMs),
     ...(c.extra ?? {}),
   };
   const code_ = code(b, c.bookingId);
@@ -112,6 +115,8 @@ export function releaseAfterFailureInTx(tx: Transaction, c: FailureContext, push
     tx.update(c.market.ref, {
       status: 'Open', assignedDriverId: FieldValue.delete(), assignedDriverName: FieldValue.delete(), assignedVendorId: FieldValue.delete(), assignedVendorName: FieldValue.delete(),
       acceptedBidId: FieldValue.delete(), acceptedAt: FieldValue.delete(), republishedAt: stamp, republishCount: FieldValue.increment(1), excludedPartners: FieldValue.arrayUnion(c.partyId), updatedAt: stamp,
+      // The same audience as before.
+      audience: offerAudienceOf(m),
     });
   } else {
     Object.assign(release, { status: 'Approved', fulfilmentRoute: FieldValue.delete(), needsAttention: { reason: 'reassign', label: `${label}: reassign`, since: Timestamp.fromMillis(c.nowMs) } });
@@ -239,7 +244,10 @@ export async function settleOverdueBooking(bookingId: string, nowMs = Date.now()
   });
   await pushAfterCommit(pushes);
   const a = announce as { b: DocumentData; offer: DocumentData } | null;
-  if (a) await announceToPartners(bookingId, a.b, a.offer, 'all', 4.5, `republish_${Date.now()}`).catch((err) => console.warn('republish announce failed', err));
+  // With Driver Priority on, the republished duty is dispatched again; otherwise everyone it is for is told.
+  if (a && !(await prioritiseRepublished(bookingId).catch((err) => { console.warn('republish priority failed', err); return false; }))) {
+    await announceToPartners(bookingId, a.b, a.offer, 'all', 4.5, `republish_${Date.now()}`).catch((err) => console.warn('republish announce failed', err));
+  }
   const cb = closed as DocumentData | null;
   if (cb) {
     await sendCustomerMessage(bookingId, cb, 'booking_cancelled', { reason: closedReason }).catch((err) => console.warn('customer message failed', err));

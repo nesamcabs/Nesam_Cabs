@@ -50,4 +50,4 @@ export function VehicleGlyph({ cls }: { cls: string }) {
 
 export const rupees = (n: number): string => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 export const hourLabel = (h: number): string => `${String(h % 12 === 0 ? 12 : h % 12).padStart(2, "0")}:00 ${h % 24 < 12 ? "AM" : "PM"}`;
-export const selectClass = "w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#991B1B]";
+export const selectClass = "w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[var(--lfx-accent,#991B1B)]";

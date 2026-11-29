@@ -2,6 +2,7 @@
 // dashboard/interior, all taken with the in-app camera. There is no gallery picker. For every photo the server issues a
 // random instruction and code; the photo is uploaded to the path it names and checked there. A retake is a new
 // instruction and a new upload. (Reference "Trip checks" / camera pages; the server session flow is unchanged.)
+// A local duty asks only for the driver's camera selfie: no instruction or code is shown and no odometer is entered.
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/nx/Text';
@@ -102,8 +103,10 @@ export function PreTripScreen({ route, navigation }: Props) {
     );
   }
 
-  const allTaken = SLOTS.every((s) => photos[s.slot]);
+  const slots = shift ? SLOTS.filter((s) => s.slot === 'selfie') : SLOTS;
+  const allTaken = slots.every((s) => photos[s.slot]);
   const readingNum = Number(reading);
+  const ready = allTaken && (!!shift || readingNum > 0);
 
   const start = async () => {
     setError('');
@@ -120,12 +123,12 @@ export function PreTripScreen({ route, navigation }: Props) {
 
   const finish = async () => {
     if (!session) return;
-    if (!allTaken) return setError('Take all four photos first.');
-    if (!(readingNum > 0)) return setError('Enter the starting odometer reading.');
+    if (!allTaken) return setError(shift ? 'Take your selfie first.' : 'Take all four photos first.');
+    if (!shift && !(readingNum > 0)) return setError('Enter the starting odometer reading.');
     setError('');
     setBusy(true);
     try {
-      await finalizeVehicleVerification(session.sessionId, readingNum);
+      await finalizeVehicleVerification(session.sessionId, shift ? undefined : readingNum);
       if (shift) navigation.navigate('Tabs', { screen: 'Local' });
       else navigation.navigate('TripFlow', { bookingId: trip!.id });
     } catch (e) {
@@ -135,7 +138,7 @@ export function PreTripScreen({ route, navigation }: Props) {
     return undefined;
   };
 
-  const capturingIndex = capturing ? SLOTS.findIndex((s) => s.slot === capturing) : -1;
+  const capturingIndex = capturing ? slots.findIndex((s) => s.slot === capturing) : -1;
 
   return (
     <NxScreen maxWidth={600} phoneHeading={false}>
@@ -144,16 +147,16 @@ export function PreTripScreen({ route, navigation }: Props) {
       <Text style={nxText.routeTitle}>{shift ? 'Start-of-duty check' : 'Before you start'}</Text>
       <Text style={[nxText.copy, { marginTop: 8 }]}>
         {shift
-          ? 'Take your live selfie and the vehicle photos once, then enter the odometer reading. Every order you take on today’s duty uses this check — no photos are needed per order.'
+          ? 'Take your selfie once. Every order you take on today’s duty uses it — no photos are needed per order.'
           : 'Take your live selfie and the vehicle photos, one at a time, then enter the starting odometer reading. This safety check is required before the trip can start.'}
       </Text>
-      <NxInfo tone="amber" icon="camera">Take each photo now with the camera, following the instruction shown. Photos from the gallery or screenshots are not accepted, and every photo is checked by NESAM.</NxInfo>
+      <NxInfo tone="amber" icon="camera">{shift ? 'Take the selfie now with the camera. Photos from the gallery are not accepted.' : 'Take each photo now with the camera, following the instruction shown. Photos from the gallery or screenshots are not accepted, and every photo is checked by NESAM.'}</NxInfo>
 
       <NxPanel style={{ marginTop: 18 }}>
         <View style={styles.panelTop}>
           <NxBadge label={shift ? 'Local duty' : 'Confirmed duty'} tone="green" icon="check" />
           <Text style={nxText.small}>
-            {Object.keys(photos).length} of {SLOTS.length} photos
+            {Object.keys(photos).length} of {slots.length} {slots.length === 1 ? 'photo' : 'photos'}
           </Text>
         </View>
         <View style={styles.pickupSummary}>
@@ -163,15 +166,15 @@ export function PreTripScreen({ route, navigation }: Props) {
             <Text style={styles.pickupAddr}>{shift ? `${shift.cityName} · ${shift.vehicleNumber}` : trip!.pickup.address || '—'}</Text>
           </View>
         </View>
-        {SLOTS.map((s, i) => (
+        {slots.map((s, i) => (
           <View style={styles.check} key={s.slot}>
             <View style={styles.thumb}>
               {photos[s.slot] ? <Image source={{ uri: photos[s.slot] }} style={styles.thumbImg} accessibilityLabel={`${s.label} photo`} /> : <NxIcon name={SLOT_ICON[s.slot]} size={22} color={nx.muted} />}
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.step}>STEP {i + 1}</Text>
+              {slots.length > 1 ? <Text style={styles.step}>STEP {i + 1}</Text> : null}
               <Text style={styles.title}>{s.label}</Text>
-              <Text style={[nxText.small, photos[s.slot] && { color: nx.green }]}>{photos[s.slot] ? 'Captured live' : s.hint}</Text>
+              <Text style={[nxText.small, photos[s.slot] && { color: nx.green }]}>{photos[s.slot] ? (shift ? 'Photo taken' : 'Captured live') : s.hint}</Text>
             </View>
             {session ? (
               <Pressable
@@ -193,28 +196,34 @@ export function PreTripScreen({ route, navigation }: Props) {
 
         {!session ? (
           <>
-            <Text style={[nxText.copy, { marginTop: 16 }]}>
-              For each photo the app shows a short instruction and a 4-digit code that expire after a few minutes. Take the photo straight away.
-            </Text>
+            {!shift ? (
+              <Text style={[nxText.copy, { marginTop: 16 }]}>
+                For each photo the app shows a short instruction and a 4-digit code that expire after a few minutes. Take the photo straight away.
+              </Text>
+            ) : null}
             <NxFormError message={error} />
             <NxButton title={busy ? 'Starting…' : 'Start photo check'} icon="camera" loading={busy} onPress={() => void start()} style={{ marginTop: 16 }} />
           </>
         ) : (
           <>
-            <NxField
-              label="Starting odometer reading"
-              value={reading}
-              onChangeText={(t) => setReading(t.replace(/\D/g, '').slice(0, 7))}
-              keyboardType="number-pad"
-              placeholder="e.g. 48210"
-              suffix="km"
-              hint="Read it from the dashboard photo you just took."
-            />
-            <Text style={[nxText.small, { marginTop: 10 }]}>
-              Photos captured: {Object.keys(photos).length} of {SLOTS.length}
-            </Text>
+            {!shift ? (
+              <>
+                <NxField
+                  label="Starting odometer reading"
+                  value={reading}
+                  onChangeText={(t) => setReading(t.replace(/\D/g, '').slice(0, 7))}
+                  keyboardType="number-pad"
+                  placeholder="e.g. 48210"
+                  suffix="km"
+                  hint="Read it from the dashboard photo you just took."
+                />
+                <Text style={[nxText.small, { marginTop: 10 }]}>
+                  Photos captured: {Object.keys(photos).length} of {slots.length}
+                </Text>
+              </>
+            ) : null}
             <NxFormError message={error} />
-            <NxButton title={busy ? 'Submitting…' : 'Submit verification'} trailingIcon="check" loading={busy} disabled={!allTaken || !(readingNum > 0)} onPress={() => void finish()} style={{ marginTop: 14 }} />
+            <NxButton title={busy ? 'Submitting…' : 'Submit verification'} trailingIcon="check" loading={busy} disabled={!ready} onPress={() => void finish()} style={{ marginTop: 14 }} />
           </>
         )}
         <View style={styles.cameraOnly}>
@@ -229,6 +238,7 @@ export function PreTripScreen({ route, navigation }: Props) {
           session={session}
           slot={capturing}
           index={capturingIndex}
+          simple={!!shift}
           onClose={() => setCapturing(null)}
           onDone={(slot, uri) => {
             setPhotos((p) => ({ ...p, [slot]: uri }));
@@ -240,7 +250,8 @@ export function PreTripScreen({ route, navigation }: Props) {
   );
 }
 
-function CaptureModal({ session, slot, index, onClose, onDone }: { session: CaptureSession; slot: Slot; index: number; onClose: () => void; onDone: (slot: Slot, uri: string) => void }) {
+/** `simple` (local duty): a plain camera selfie. The server's upload path is fetched on capture and nothing about it is shown. */
+function CaptureModal({ session, slot, index, simple, onClose, onDone }: { session: CaptureSession; slot: Slot; index: number; simple: boolean; onClose: () => void; onDone: (slot: Slot, uri: string) => void }) {
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
@@ -263,7 +274,7 @@ function CaptureModal({ session, slot, index, onClose, onDone }: { session: Capt
   };
 
   useEffect(() => {
-    if (!permission?.granted) return undefined;
+    if (simple || !permission?.granted) return undefined;
     let alive = true;
     getSlotChallenge(session.sessionId, slot)
       .then((c) => alive && setChallenge(c))
@@ -271,7 +282,7 @@ function CaptureModal({ session, slot, index, onClose, onDone }: { session: Capt
     return () => {
       alive = false;
     };
-  }, [permission?.granted, session.sessionId, slot]);
+  }, [simple, permission?.granted, session.sessionId, slot]);
 
   useEffect(() => {
     if (!challenge) return undefined;
@@ -284,21 +295,22 @@ function CaptureModal({ session, slot, index, onClose, onDone }: { session: Capt
   const expired = !!challenge && secondsLeft === 0;
 
   const shoot = async () => {
-    if (!challenge || !camera.current || busy || expired) return;
+    if (!camera.current || busy || (!simple && (!challenge || expired))) return;
     setError('');
     setBusy(true);
     try {
       setStatus('Taking photo…');
+      const target = simple ? await getSlotChallenge(session.sessionId, slot) : challenge!;
       const pic = await camera.current.takePictureAsync({ quality: 0.7, skipProcessing: false, shutterSound: false, imageType: 'jpg' });
       const capturedAt = Date.now();
       setStatus('Uploading…');
-      await uploadCapture(challenge, session.sessionId, pic.uri);
+      await uploadCapture(target, session.sessionId, pic.uri);
       setStatus('Checking…');
       const here = await getCurrentPosition(6000).catch(() => null);
       await submitCapturePhoto({
         sessionId: session.sessionId,
         slot,
-        storagePath: challenge.storagePath,
+        storagePath: target.storagePath,
         capturedAt,
         gps: here ? { lat: here.lat, lng: here.lng, accuracy: here.accuracy } : null,
       });
@@ -307,7 +319,7 @@ function CaptureModal({ session, slot, index, onClose, onDone }: { session: Capt
       setError(message(e, 'That photo could not be sent. Please take it again.'));
       // The instruction is single-use: a retry needs a fresh one.
       setChallenge(null);
-      void loadChallenge();
+      if (!simple) void loadChallenge();
     } finally {
       setBusy(false);
       setStatus('');
@@ -322,22 +334,24 @@ function CaptureModal({ session, slot, index, onClose, onDone }: { session: Capt
             <NxIcon name="back" size={16} color={nx.muted} />
             <Text style={styles.backText}>Trip checks</Text>
           </Pressable>
-          <View style={styles.top}>
-            <Text style={nxText.eyebrow}>
-              STEP {index + 1} OF {SLOTS.length}
-            </Text>
-            <View style={styles.live}>
-              <View style={styles.liveDot} />
-              <Text style={styles.liveText}>Live camera</Text>
+          {!simple ? (
+            <View style={styles.top}>
+              <Text style={nxText.eyebrow}>
+                STEP {index + 1} OF {SLOTS.length}
+              </Text>
+              <View style={styles.live}>
+                <View style={styles.liveDot} />
+                <Text style={styles.liveText}>Live camera</Text>
+              </View>
             </View>
-          </View>
-          <Text style={nxText.routeTitle}>{selfie ? 'Take a live selfie' : `Capture ${SUBJECT[slot]}`}</Text>
+          ) : null}
+          <Text style={nxText.routeTitle}>{simple ? 'Take your selfie' : selfie ? 'Take a live selfie' : `Capture ${SUBJECT[slot]}`}</Text>
           <Text style={[nxText.copy, { marginTop: 8 }]}>{label.hint}</Text>
 
           {!permission ? null : !permission.granted ? (
             <View style={styles.permission}>
               <NxIcon name="camera" size={34} color={nx.muted} />
-              <Text style={[nxText.copy, { textAlign: 'center' }]}>NESAM Driver needs the camera to take your selfie and the vehicle photos.</Text>
+              <Text style={[nxText.copy, { textAlign: 'center' }]}>{simple ? 'NESAM Driver needs the camera to take your selfie.' : 'NESAM Driver needs the camera to take your selfie and the vehicle photos.'}</Text>
               <NxButton title={permission.canAskAgain ? 'Allow camera' : 'Camera is blocked in Settings'} disabled={!permission.canAskAgain} onPress={() => void requestPermission()} />
             </View>
           ) : (
@@ -351,7 +365,7 @@ function CaptureModal({ session, slot, index, onClose, onDone }: { session: Capt
                   </View>
                 ) : null}
               </View>
-              {challenge ? (
+              {simple ? null : challenge ? (
                 <Text style={styles.instruction}>
                   {challenge.instruction} · {expired ? 'Instruction expired' : `${secondsLeft}s left`}
                 </Text>
@@ -360,10 +374,10 @@ function CaptureModal({ session, slot, index, onClose, onDone }: { session: Capt
               )}
               <NxFormError message={error} />
               {status ? <Text style={[nxText.small, { textAlign: 'center' }]}>{status}</Text> : null}
-              {expired || (!challenge && error) ? (
+              {!simple && (expired || (!challenge && error)) ? (
                 <NxButton title="Get a new instruction" variant="secondary" onPress={() => void loadChallenge()} style={{ marginTop: 14 }} />
               ) : (
-                <NxButton title={busy ? status || 'Working…' : `Capture ${SUBJECT[slot]}`} icon="camera" disabled={!ready || !challenge} loading={busy} onPress={() => void shoot()} style={{ marginTop: 14 }} />
+                <NxButton title={busy ? status || 'Working…' : `Capture ${SUBJECT[slot]}`} icon="camera" disabled={!ready || (!simple && !challenge)} loading={busy} onPress={() => void shoot()} style={{ marginTop: 14 }} />
               )}
             </>
           )}

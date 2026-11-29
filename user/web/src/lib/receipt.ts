@@ -5,6 +5,7 @@ import { escapeHtml, formatDateTime, formatDistance, formatDuration } from '@cor
 import { tripFareLines } from './fareLines';
 import { GST_LINE_KEYS, gstReceiptHtml, gstViewOfFare, type GstView } from '@core/utils/gst';
 import { payableAmount } from './tripMoney';
+import { tripLabel } from '@core/utils/tripLabel';
 
 const money = (n: number) => `${n < 0 ? '−' : ''}₹${Math.abs(Math.round(n * 100) / 100).toLocaleString('en-IN', Number.isInteger(Math.round(Math.abs(n) * 100) / 100) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -45,7 +46,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:6px 0;border
 <h1>${escapeHtml(COMPANY_NAME)}</h1><div class="muted">Ride receipt · Booking ${escapeHtml(trip.bookingId)}</div>
 <div class="box"><b>Customer:</b> ${escapeHtml(customerName)}<br>
 <b>Trip:</b> ${escapeHtml(trip.pickup.name)} → ${escapeHtml(trip.drop.name)}<br>
-<b>Service:</b> ${escapeHtml(trip.service)} · ${escapeHtml(trip.tripType)} · ${escapeHtml(trip.categoryName)}<br>
+<b>Service:</b> ${escapeHtml(tripLabel(trip))} · ${escapeHtml(trip.categoryName)}<br>
 <b>Started:</b> ${escapeHtml(formatDateTime(trip.startedAt))} · <b>Completed:</b> ${escapeHtml(formatDateTime(trip.completedAt))}<br>
 ${trip.driver ? `<b>Driver:</b> ${escapeHtml(trip.driver.name)} · ${escapeHtml(trip.driver.vehicleNumber)}<br>` : ''}
 <b>Payment:</b> ${escapeHtml(trip.paymentMethod)} (${escapeHtml(trip.paymentStatus)})</div>

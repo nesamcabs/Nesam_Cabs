@@ -18,6 +18,7 @@ import { mailNewBooking } from './commerce';
 import type { PricingSnapshot } from './domain/tariff';
 import { notifyInTx, pushAfterCommit, type NotifyInput } from './notify';
 import { tariffClassOf } from './quote';
+import { convertedFuelOf } from './domain/fuel';
 
 /** Only a server-created, unexpired quote can be converted. One enquiry -> one booking atomically. */
 export const convertMulticityEnquiry = onCall(async request => {
@@ -81,8 +82,9 @@ export const convertMulticityEnquiry = onCall(async request => {
       vehicle: cat.name, vehicleCategory: cat.name, vehicleCategoryId: quote.categoryId, passengerSeatsRequired: seats,
       dutyClass: dutyClassOf(cat) || '', tariffClass: pricing.tariffClass || '',
       fare: quote.fare.total, fareBreakdown: quote.fare, fareBreakup: quote.breakup, pricing: publicPricing, fareVerified: true,
-      // A tour priced on the CNG card is a CNG booking: duty cards, messages and invoices read the booking's own fuel.
-      ...(pricing.fuelType === 'cng' ? { fuelType: 'cng' } : {}),
+      // A tour priced on the CNG card is a CNG booking: duty cards, messages and invoices read the booking's own fuel. A
+      // Diesel choice recorded on the enquiry (its own field, or the Quick Fare desk's saved trip) is carried over.
+      ...(convertedFuelOf(pricing, e, cat.name) ? { fuelType: convertedFuelOf(pricing, e, cat.name) } : {}),
       distanceKm: quote.fare.distanceKm, durationMin: quote.fare.durationMin, billableDays: pricing.days,
       scheduledAt: quote.pickupAt, pickupAt: quote.pickupAt, tripEndAt: quote.tripEndAt, endDate: pricing.endDate,
       date: formatDate(when), time: formatTime12(when), rideTiming: 'scheduled', bookingType: 'advance', status: 'Pending', tripSubStatus: 'Not Started',

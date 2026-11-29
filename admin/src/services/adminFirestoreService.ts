@@ -1,3 +1,4 @@
+import { byCategoryOrder } from "../domain/categoryLabel";
 import {
   collection,
   doc,
@@ -218,7 +219,7 @@ export const subscribeVehicles = (cb: (data: Vehicle[]) => void, onError?: (mess
   subscribeToCollection<Vehicle>(COLLECTIONS.VEHICLES, cb, onError);
 
 export const subscribeVehicleCategories = (cb: (data: VehicleCategory[]) => void, onError?: (message: string) => void) =>
-  subscribeToCollection<VehicleCategory>(COLLECTIONS.VEHICLE_CATEGORIES, cb, onError);
+  subscribeToCollection<VehicleCategory>(COLLECTIONS.VEHICLE_CATEGORIES, (rows) => cb([...rows].sort(byCategoryOrder)), onError);
 
 export const subscribeVendors = (cb: (data: Vendor[]) => void, onError?: (message: string) => void) =>
   subscribeToCollection<Vendor>(COLLECTIONS.VENDORS, cb, onError);

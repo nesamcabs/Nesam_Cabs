@@ -21,6 +21,13 @@
     "api/razorpay-webhook.js": {
       "maxDuration": 30,
       "includeFiles": "lib/**"
+    },
+    "api/queues/priority-dispatch.js": {
+      "maxDuration": 60,
+      "includeFiles": "lib/**",
+      "experimentalTriggers": [
+        { "type": "queue/v2beta", "topic": "priority-dispatch", "retryAfterSeconds": 5, "maxDeliveries": 20 }
+      ]
     }
   },
   "headers": [

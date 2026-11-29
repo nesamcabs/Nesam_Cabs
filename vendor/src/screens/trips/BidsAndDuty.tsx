@@ -92,7 +92,7 @@ function DutyDetail({ t, action, setAction }: { t: MarketTrip; action: DutyActio
   const { sideBySide } = useLayout();
   const bid = d.bids.find((b) => b.tripId === t.id && b.status === OPEN_BID);
   const pickup = marketPickup(t);
-  const opensAt = opensToVendorsAt(t, d.ops.vendorReleaseSeconds, now);
+  const opensAt = t.priority ? 0 : opensToVendorsAt(t, d.ops.vendorReleaseSeconds, now);
   const accept = canAccept(t) && !opensAt;
   const bidOpen = canBid(t, now) && !opensAt;
   const payout = t.offeredPayout > 0 ? rupees(t.offeredPayout) : 'Your quote';

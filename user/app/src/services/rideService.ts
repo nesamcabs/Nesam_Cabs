@@ -37,6 +37,7 @@ import { gstSignature, gstViewOfInvoice, mapGstDetails, tollGstAdded, type GstVi
 import { isValidLatLng } from '../utils/geo';
 import { isLocalBooking, localCancellation } from '../utils/localTrip';
 import { withTimeout, errorCode } from '../utils/retry';
+import { storedTripLabel } from '../utils/tripLabel';
 
 export const BOOKINGS = 'bookings';
 const SECRETS = 'booking_secrets';
@@ -192,6 +193,7 @@ export function mapBooking(id: string, d: Record<string, unknown>): TripRecord {
     service: str(d.service) || 'Local',
     ...(Array.isArray(d.itinerary) ? { itinerary: d.itinerary.filter((p: any) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng)).map((p: any) => ({ id: str(p.id), name: str(p.name), address: str(p.address), lat: p.lat, lng: p.lng, type: 'other' as const })) } : {}),
     tripType: (d.tripType === 'Round Trip' || d.tripType === 'Local Rental' || d.tripType === 'Airport Taxi' ? d.tripType : 'One Way') as TripType,
+    serviceLabel: storedTripLabel({ tripType: d.tripType, service: d.service, tourType: d.tourType, distanceKm: num(d.distanceKm) }),
     categoryId: str(d.vehicleCategoryId),
     categoryName: (str(d.vehicleCategory || d.vehicle) || 'Cab') + (d.fuelType === 'cng' ? ' (CNG)' : ''),
     status,
@@ -350,8 +352,10 @@ export interface RideRequestInput {
   source?: string;
   bookingSource?: string;
   rentalHours?: number | null;
-  /** 'cng' books the trip on the vehicle's CNG rate card (One Way and Round Trip). */
-  fuelType?: 'cng';
+  /** The fuel the rider picked: 'cng' books on the vehicle's CNG rate card, 'diesel' on the standard one. Absent: none picked. */
+  fuelType?: 'cng' | 'diesel';
+  /** Ride Now, or a time the rider scheduled: a scheduled Rental stays on drivers' Bookings however near its pickup is. */
+  pickupChoice?: 'now' | 'scheduled';
   brand?: string;
 }
 
@@ -367,14 +371,15 @@ export async function createRideRequest(input: RideRequestInput): Promise<RideRe
   if (!input.scheduledAt || !Number.isFinite(input.scheduledAt.getTime())) throw new Error('Choose your pickup date and time.');
   if (input.tripType === 'Round Trip' && !input.tripDays && (!input.tripEndAt || !Number.isFinite(input.tripEndAt.getTime()))) throw new Error('Choose how many days your round trip runs.');
   const bSource = input.bookingSource || input.source || input.brand || '';
-  const key = JSON.stringify([input.profile.uid, input.pickup.lat, input.pickup.lng, ...(input.stops ?? []).flatMap((p) => [p.lat, p.lng]), input.drop.lat, input.drop.lng, input.category.id, input.tripType, input.multicity === true, input.scheduledAt?.toISOString(), input.tripEndAt?.toISOString(), input.tripDays ?? '', input.timePackage ?? '', input.couponCode, bSource, input.rentalHours ?? null, input.addOns?.roofCarrier === true, input.addOns?.pets === true]);
+  const key = JSON.stringify([input.profile.uid, input.pickup.lat, input.pickup.lng, ...(input.stops ?? []).flatMap((p) => [p.lat, p.lng]), input.drop.lat, input.drop.lng, input.category.id, input.tripType, input.multicity === true, input.scheduledAt?.toISOString(), input.tripEndAt?.toISOString(), input.tripDays ?? '', input.timePackage ?? '', input.couponCode, bSource, input.rentalHours ?? null, input.addOns?.roofCarrier === true, input.addOns?.pets === true, input.fuelType ?? '', input.pickupChoice ?? '']);
   const requestId = pendingBookingIds.get(key) ?? doc(collection(db, BOOKINGS)).id;
   pendingBookingIds.set(key, requestId);
   // An advance booking request: it waits for NESAM's review and is not offered to any partner until then.
   await callBackend('createBooking', { requestId, pickup: input.pickup, drop: input.drop, stops: input.tripType === 'Round Trip' ? input.stops ?? [] : [], termsAccepted: input.termsAccepted === true, ...(input.morningCutoffAccepted === true ? { morningCutoffAccepted: true } : {}), ...(input.awaitPayment === true ? { awaitPayment: true } : {}), ...(input.paymentOption ? { paymentOption: input.paymentOption } : {}),
     categoryId: input.category.id, tripType: input.multicity && input.tripType === 'Round Trip' ? 'Multicity' : input.tripType, expectedFare: input.fare.total,
     ...(input.fare.gstDetails ? { expectedGst: gstSignature(input.fare) } : {}),
-    addOns: input.addOns, paymentMethod: input.paymentMethod, couponCode: input.couponCode, notes: input.notes, fuelType: input.fuelType === 'cng' ? 'cng' : undefined,
+    addOns: input.addOns, paymentMethod: input.paymentMethod, couponCode: input.couponCode, notes: input.notes, fuelType: input.fuelType,
+    pickupChoice: input.pickupChoice,
     whatsapp: input.whatsapp, email: input.email || undefined,
     scheduledAt: input.scheduledAt.toISOString(), tripEndAt: input.tripType === 'Round Trip' ? input.tripEndAt?.toISOString() : undefined,
     tripDays: input.tripType === 'Round Trip' && !input.multicity && input.tripDays ? input.tripDays : undefined,

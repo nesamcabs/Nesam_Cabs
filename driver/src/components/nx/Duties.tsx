@@ -2,12 +2,14 @@
 // Home and the Duties page share these, so accepting or bidding behaves the same everywhere. The server decides every
 // acceptance (acceptMarketplaceTrip) and every bid (submitDutyBid / withdrawDutyBid); the app only presents them.
 import { byTripOrder, tripName } from '../../utils/tripName';
+import { isLocalOrRental } from '../../utils/dispatch';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { useDriverData } from '../../context/DriverData';
 import { usePresence } from '../../hooks/usePresence';
-import { acceptMarketplaceTrip, DriverActionError, requestRoundTripDuty, submitDutyBid, withdrawBid, withdrawDutyBid, type DriverBid } from '../../services/driverService';
+import { acceptMarketplaceTrip, declineDispatchOffer, DriverActionError, requestRoundTripDuty, submitDutyBid, withdrawBid, withdrawDutyBid, type DriverBid } from '../../services/driverService';
+import { useNow } from '../../hooks/useNow';
 import type { DutyTerms, MarketplaceOffer, TermValue } from '../../types/driver';
 import { useOwnPosition } from '../../hooks/useOwnPosition';
 import { formatTime12 } from '../../utils/time';
@@ -31,9 +33,13 @@ import { timePackageLine } from '../../utils/timePackage';
  * types among them, the ones matching the filters, and how many live duties are for other categories.
  */
 export function useDutyFeed(showAll: boolean, dateFilter: string, typeFilter = 'all') {
-  const { offers, myBookingsOffers, account } = useDriverData();
+  const { offers: live, myBookingsOffers, account } = useDriverData();
   const vehicleType = account.vehicle.vehicleType;
-  const matching = useMemo(() => offers.filter((o) => categoryMatches(o.vehicleCategory, vehicleType)), [offers, vehicleType]);
+  // A vendor driver's car is their vendor's (not on their profile), so the server checks the class when they accept.
+  const fleet = !!account.driver.vendorId;
+  // Immediate Local and Rental orders run from Local Duty (and ring), not from Bookings, for every driver.
+  const offers = useMemo(() => live.filter((o) => !isLocalOrRental(o)), [live]);
+  const matching = useMemo(() => offers.filter((o) => fleet || categoryMatches(o.vehicleCategory, vehicleType)), [offers, vehicleType, fleet]);
   const pool = useMemo(
     () => [...myBookingsOffers, ...(showAll ? offers : matching)].sort((a, b) => (a.pickupMs || Infinity) - (b.pickupMs || Infinity)),
     [myBookingsOffers, showAll, offers, matching],
@@ -87,8 +93,17 @@ export type DutyIntent = 'accept' | 'bid';
  */
 export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: MarketplaceOffer; onOpen: (intent?: DutyIntent) => void; pending?: boolean; requestOnly?: boolean }) {
   const { account } = useDriverData();
+  const { notify } = useShell();
   const vehicleType = account.vehicle.vehicleType;
   const here = useOwnPosition();
+  const declinePriority = async () => {
+    try {
+      await declineDispatchOffer(offer);
+      notify('ok', 'Duty declined. It will not be offered to you again.');
+    } catch (e) {
+      notify('error', e instanceof DriverActionError ? e.message : describeError(e, 'This offer is no longer open.'));
+    }
+  };
   // The time to pickup counts down while the list stays open.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -114,9 +129,14 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
   const actions: TicketAction[] = pending
     ? [{ label: 'View request', icon: 'time-outline', tone: 'quiet', onPress: () => onOpen() }]
     : requestOnly ? [{ label: 'Request trip', icon: 'checkmark-done', tone: 'accept', onPress: () => onOpen('accept') }]
-    : offer.mode === 'bid_review' ? [
+    : offer.mode === 'bid_review' && !account.driver.vendorId ? [
       { label: 'Place bid', icon: 'trending-up', tone: 'bid', onPress: () => onOpen('bid') },
       { label: 'Accept', icon: 'checkmark-done', tone: 'accept', amount: pay, onPress: () => onOpen('accept') },
+    ]
+    : offer.priority ? [
+      // A priority offer: Decline tells the server (it is not offered again this cycle); Accept is the ordinary accept.
+      { label: 'Decline', icon: 'close', tone: 'quiet', onPress: () => void declinePriority() },
+      { label: 'Accept duty', icon: 'checkmark-done', tone: 'accept', onPress: () => onOpen('accept') },
     ]
     : [{ label: 'Accept duty', icon: 'checkmark-done', tone: 'accept', onPress: () => onOpen('accept') }];
   const lines = [
@@ -152,12 +172,26 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
         onPress={() => onOpen()}
         accessibilityLabel={`${from} to ${to}, ${pay}. Open duty`}
       >
+        {offer.priority ? <PriorityLine endsAtMs={offer.priority.stage === 1 ? offer.priority.endsAtMs : 0} /> : null}
         {lines.length ? (
           <View style={styles.lines}>
             {lines.map((line) => <Text key={line} style={[styles.line, line === 'Pending approval' && { color: nx.amber }]} numberOfLines={2}>{line}</Text>)}
           </View>
         ) : null}
       </DutyTicket>
+    </View>
+  );
+}
+
+/** A priority offer's tag: the first group's countdown to the server deadline, then "Open to all drivers". */
+function PriorityLine({ endsAtMs }: { endsAtMs: number }) {
+  const now = useNow(1000);
+  const left = endsAtMs ? Math.ceil((endsAtMs - now) / 1000) : 0;
+  return (
+    <View style={styles.lines}>
+      <Text style={[styles.line, { color: nx.red, fontWeight: '700' }]} accessibilityLiveRegion="polite">
+        {left > 0 ? `Priority duty for you · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} before it opens to other drivers` : 'Priority duty · now open to other drivers too'}
+      </Text>
     </View>
   );
 }
@@ -291,7 +325,8 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
     setError('');
   }
   // A bidding duty opens its bid form, unless "Accept duty" was chosen: then it is taken at the current offer.
-  const bid = !requestOnly && offer?.mode === 'bid_review' && intent !== 'accept';
+  // Bidding is for owner-drivers; a vendor driver takes a Drivers-only duty at its offer.
+  const bid = !requestOnly && !driver.vendorId && offer?.mode === 'bid_review' && intent !== 'accept';
   const blocked = scheduled ? '' : !presence.online ? (bid ? 'Go online to bid' : 'Go online to accept') : activeTrip ? 'Finish your active trip first' : '';
 
   const accept = async () => {

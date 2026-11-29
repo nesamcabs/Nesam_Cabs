@@ -14,7 +14,7 @@ import { dayText, dayTime, marketFrom, marketPickup, marketTo, marketType, place
 import { flash } from '../../components/kit/flash';
 import { NesamStrip } from '../../components/kit/NesamStrip';
 import { missedPenaltyOf, missedPenaltyText } from '../../services/partnerOps';
-import { acceptOfferedRate, isEligibleVehicle, submitCounterBid, withdrawBid } from '../../services/vendorService';
+import { acceptOfferedRate, declinePriorityOffer, isEligibleVehicle, submitCounterBid, withdrawBid } from '../../services/vendorService';
 import type { DutyTerms, FleetDriver, FleetVehicle, MarketTrip, TermValue, VendorBid } from '../../types/operations';
 import { colors, fontFamily } from '../../theme';
 
@@ -127,20 +127,29 @@ function openPickup(t: MarketTrip) {
 export function DutyRow({ trip: t, bid, onAction, list }: { trip: MarketTrip; bid?: VendorBid; onAction: (a: DutyAction) => void; list?: boolean }) {
   const navigation = useNavigation();
   const { ops } = useVendorData();
-  const now = useNow();
+  // A priority countdown ticks every second.
+  const now = useNow(t.priority ? 1000 : 15000);
   const here = useOwnPosition();
   const away = distanceAway(here.position, t.pickup);
   const hasPoint = t.pickup.lat != null && t.pickup.lng != null;
   const pickup = marketPickup(t);
-  const opensAt = opensToVendorsAt(t, ops.vendorReleaseSeconds, now);
+  // A priority offer is open to this vendor at once: release waves are for ordinary posts.
+  const opensAt = t.priority ? 0 : opensToVendorsAt(t, ops.vendorReleaseSeconds, now);
   const accept = canAccept(t) && !opensAt;
   const bidOpen = canBid(t, now) && !opensAt;
+  const secondsLeft = t.priority?.stage === 1 ? Math.max(0, Math.ceil((t.priority.endsAtMs - now) / 1000)) : 0;
+  const decline = () => {
+    void declinePriorityOffer(t)
+      .then(() => flash('Duty declined. It will not be offered to you again.'))
+      .catch((e) => flash((e as Error).message, 'error'));
+  };
   const untilMs = pickup ? pickup.getTime() - now : 0;
   const payout = t.offeredPayout > 0 ? rupees(t.offeredPayout) : 'Your quote';
   const tags = dutyTags(t);
   const addOns = [t.addOns?.roofCarrier ? 'Roof carrier' : '', t.addOns?.pets ? 'Pet travel' : ''].filter(Boolean).join(' · ');
   // One line saying where this duty stands for this vendor (nothing when it is simply open).
-  const status = opensAt ? `Opens to vendors at ${timeText(new Date(opensAt))}`
+  const status = t.priority ? (secondsLeft > 0 ? `Priority duty for you · ${secondsLeft} s before it opens to other partners` : 'Priority duty offered to you')
+    : opensAt ? `Opens to vendors at ${timeText(new Date(opensAt))}`
     : isBidding(t) && !bidOpen ? 'Bidding closed'
     : '';
 
@@ -148,6 +157,7 @@ export function DutyRow({ trip: t, bid, onAction, list }: { trip: MarketTrip; bi
   const actions: TicketAction[] = [];
   if (bid) actions.push({ label: `My bid ${rupees(bid.vendorCounterRate)}`, icon: 'create-outline', tone: 'bid', onPress: () => onAction({ kind: 'bid-detail', bid }) });
   else if (bidOpen) actions.push({ label: 'Place bid', icon: 'trending-up', tone: 'bid', onPress: () => onAction({ kind: 'bid', trip: t }) });
+  if (t.priority) actions.push({ label: 'Decline', icon: 'close', tone: 'bid', onPress: decline });
   if (accept) {
     const pair = actions.length > 0;
     actions.push({ label: pair ? 'Accept' : 'Accept duty', icon: 'checkmark-done', tone: 'accept', amount: pair ? payout : undefined, onPress: () => onAction({ kind: 'accept', trip: t }) });

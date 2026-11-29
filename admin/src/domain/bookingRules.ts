@@ -2,6 +2,7 @@
 // every action; this copy makes the Bookings tabs, Dashboard cards and Needs Attention list agree with what the server will do.
 // Keep the two files the same below this header.
 import { tripSubStatusOf } from './bookingFlow';
+import { autoPublishRuleOf, type AutoPublishRule } from './publishing';
 
 export const DEFAULT_GRACE_MINUTES = 30;
 export const MAX_GRACE_MINUTES = 720;
@@ -17,6 +18,8 @@ export interface PenaltyRule { enabled: boolean; amount: number | null }
 
 export interface BookingRules {
   autoApprove: boolean;
+  /** Auto Publish: separate from Auto Approve, off until the office switches it on. */
+  autoPublish: AutoPublishRule;
   autoCancelUnclaimed: boolean;
   graceMinutes: number;
   republishOnFailure: boolean;
@@ -73,6 +76,7 @@ export function bookingRulesOf(ops: Doc | null | undefined): BookingRules {
   const charge = (v: Doc | undefined): PenaltyRule => ({ enabled: v?.enabled !== false, amount: null });
   return {
     autoApprove: bool(r.autoApprove, false),
+    autoPublish: autoPublishRuleOf(r.autoPublish),
     autoCancelUnclaimed: bool(r.autoCancelUnclaimed, true),
     graceMinutes: wholeMinutes(r.graceMinutes, 0, MAX_GRACE_MINUTES) ?? DEFAULT_GRACE_MINUTES,
     republishOnFailure: bool(r.republishOnFailure, true),
@@ -230,14 +234,16 @@ export function lifecycleActionOf(b: Doc, rules: BookingRules, nowMs: number): L
   if (!b.assignedDriverId) return nowMs >= pickup + grace ? { kind: 'attention', reason: 'not_started' } : null;
 
   if (step === 'Not Started') {
+    // A "Ride now" is booked for the moment it was made: whoever takes it later gets the full wait and grace from then.
+    const due = b.pickupChoice === 'now' && c ? Math.max(pickup, c.atMs) : pickup;
     const wait = terms ? terms.driverNoShowWaitMinutes : rules.driverNoShowWaitMinutes;
-    if (wait !== null && wait !== undefined && nowMs >= pickup + wait * 60000) {
+    if (wait !== null && wait !== undefined && nowMs >= due + wait * 60000) {
       if (!c) return { kind: 'attention', reason: 'no_commitment' };
       // An owner-driver who accepted is liable; a vendor's driver is the vendor's commitment, so the office decides.
       if (c.party !== 'driver' || c.partyId !== b.assignedDriverId || b.assignedVendorId) return { kind: 'attention', reason: 'driver_no_show_review' };
       return { kind: 'failure', failure: 'driver_no_show', commitment: c, penalty: terms!.noShowPenalty };
     }
-    return nowMs >= pickup + grace ? { kind: 'attention', reason: 'not_started' } : null;
+    return nowMs >= due + grace ? { kind: 'attention', reason: 'not_started' } : null;
   }
 
   // Reached Pickup: a customer no-show needs the recorded arrival and the full configured wait after it.

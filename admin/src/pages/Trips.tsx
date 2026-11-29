@@ -14,6 +14,7 @@ import { useOperationsSettings } from "../hooks/useOperationsSettings";
 import { agreedPayoutOf, assignmentDeadline } from "../domain/officeStage";
 import { bookingPickupDate, isoDateIST } from "../utils/time";
 import LiveTrips from "./LiveTrips";
+import { DateField } from "../components/DateTimePicker";
 
 const TRIP_TABS = ["Assigned", "Unassigned", "On trip", "Completed", "Cancelled", "Deadline missed"] as const;
 type TripTab = (typeof TRIP_TABS)[number];
@@ -95,8 +96,8 @@ export default function Trips({ onOpenBooking, initialTab }: { onOpenBooking: (i
         </label>
         {date === "Date range" && (
           <>
-            <label className="ds-field"><span>From</span><input type="date" className="ds-input" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-            <label className="ds-field"><span>To</span><input type="date" className="ds-input" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            <label className="ds-field"><span>From</span><DateField label="From" value={from} onChange={setFrom} /></label>
+            <label className="ds-field"><span>To</span><DateField label="To" value={to} onChange={setTo} /></label>
           </>
         )}
       </div>

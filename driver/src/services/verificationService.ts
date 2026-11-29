@@ -56,5 +56,6 @@ export const submitCapturePhoto = (args: { sessionId: string; slot: Slot; storag
     120000,
   );
 
-export const finalizeVehicleVerification = (sessionId: string, odometerReading: number) =>
+/** A trip needs the odometer reading; a local duty (selfie only) sends none. */
+export const finalizeVehicleVerification = (sessionId: string, odometerReading?: number) =>
   callFunction<unknown, { ok: boolean; flagged: boolean }>('finalizeVehicleVerification', { sessionId, odometerReading });

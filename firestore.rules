@@ -218,8 +218,8 @@ service cloud.firestore {
     function isApprovedIndependentDriver() {
       return isApprovedDriver() && get(docPath('drivers', uid())).data.get('vendorId', '') == '';
     }
-    // A vendor driver otherwise gets duties only from its vendor; it may browse (never claim
-    // directly — see requestRoundTripDuty) Outstation Round Trip offers to request one.
+    // A vendor driver browses the Drivers-only and All-partners offers and accepts them through claimMarketplaceDuty (the
+    // vendor is paid); a Vendors-only duty reaches them only once their vendor assigns it.
     function isApprovedVendorDriver() {
       return isApprovedDriver() && get(docPath('drivers', uid())).data.get('vendorId', '') != '';
     }
@@ -750,20 +750,24 @@ service cloud.firestore {
     // ── Marketplace ─────────────────────────────────────────────────────────
     // Doc id == booking id. Partners see offers still open to them and the
     // trips they won — never other partners' assigned trips.
+    // `audience` (all / drivers / vendors) limits who sees an open offer. An owner-driver and a vendor's (fleet) driver read
+    // 'all' and 'drivers' — never a 'vendors' offer; a vendor reads 'all' and 'vendors'. A partner's list query must filter on
+    // `audience`, or the rules refuse it.
     match /marketplace_trips/{tripId} {
       allow read: if staffFlag('sensitive', 'vendorPayout')
                   || (isApprovedVendor()
-                      && (resource.data.status in ['Open', 'Bidding']
-                          || resource.data.get('assignedVendorId', '') == uid()))
+                      && (resource.data.get('assignedVendorId', '') == uid()
+                          || (resource.data.status in ['Open', 'Bidding'] && resource.data.audience in ['all', 'vendors'])))
                   || (isApprovedIndependentDriver()
-                      && (resource.data.status == 'Open'
-                          || resource.data.get('assignedDriverId', '') == uid()))
-                  || (isApprovedVendorDriver() && resource.data.status == 'Open'
-                      && resource.data.get('service', '') == 'Outstation' && resource.data.get('tripType', '') == 'Round Trip');
+                      && (resource.data.get('assignedDriverId', '') == uid()
+                          || (resource.data.status in ['Open', 'Bidding'] && resource.data.audience in ['all', 'drivers'])))
+                  || (isApprovedVendorDriver()
+                      && (resource.data.get('assignedDriverId', '') == uid()
+                          || (resource.data.status in ['Open', 'Bidding'] && resource.data.audience in ['all', 'drivers'])));
       // Created, priced, claimed and escalated only by the marketplace functions. The one client
       // write left is the customer withdrawing the offer when cancelling their own booking.
       allow create: if false;
-      allow update: if (can('operations') && !changedKeys().hasAny(['offeredPayout', 'escalation', 'mode', 'status', 'assignedVendorId', 'assignedDriverId']))
+      allow update: if (can('operations') && !changedKeys().hasAny(['offeredPayout', 'escalation', 'mode', 'status', 'audience', 'assignedVendorId', 'assignedDriverId']))
                     || (isSignedIn()
                         && booking(tripId).customerId == uid()
                         && request.resource.data.status == 'Closed'
@@ -778,6 +782,39 @@ service cloud.firestore {
                     || (isVendor() && resource.data.get('vendorId', '') == uid())
                     || (isDriver() && resource.data.get('driverId', '') == uid());
       }
+    }
+
+    // ── Driver Priority Dispatch (functions/src/priorityDispatch.ts) ──────────
+    // A duty being dispatched is marketplace status 'Dispatching' (not readable through the Open feed). Each offered
+    // partner (a driver, or on an All-partners duty a vendor) reads only their own offer; every write is the server's.
+    match /dispatch_offers/{offerId} {
+      allow read: if staffFlag('sensitive', 'vendorPayout')
+                  || (isDriver() && resource.data.get('driverId', '') == uid())
+                  || (isApprovedVendor() && resource.data.get('vendorPartyId', '') == uid());
+      allow write: if false;
+    }
+    // The ranking with scores, the first group, declines and the dispatch history: office only.
+    match /priority_dispatch/{bookingId} {
+      allow read: if can('operations');
+      allow write: if false;
+      match /events/{eventId} {
+        allow read: if can('operations');
+        allow write: if false;
+      }
+    }
+    // Settings are saved by savePriorityDispatchSettings (validated, versioned, audited).
+    match /dispatch_config/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /dispatch_config_history/{entryId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    // Login / online / active-duty / trip time, counted on the server from the driver app's heartbeats.
+    match /driver_activity/{driverId} {
+      allow read: if can('people') || can('operations');
+      allow write: if false;
     }
 
     // Collection-group reads of bids (admin review queue, vendor "my bids").

@@ -81,8 +81,12 @@ describe('Start Local Duty', () => {
 });
 
 describe('running duty position', () => {
+  // The board is the server's; the position ping travels beside it.
+  const answer = (ping: () => Promise<unknown>) => mockCall.mockImplementation((name: string) =>
+    name === 'localShiftBoard' ? Promise.resolve({ open: true, reason: '', orders: [], serverTime: 1, radiusKm: 15, centre: null }) : ping());
+
   it('sends the position with the duty id on each board refresh', async () => {
-    mockCall.mockResolvedValue({ ok: true });
+    answer(() => Promise.resolve({ ok: true }));
     const location = { lat: 10.0104, lng: 77.4768, accuracy: 12 };
     await expect(fetchBoard('shift-42', location)).resolves.toMatchObject({ shareProblem: '' });
     expect(mockCall).toHaveBeenCalledWith('localShiftPing', { shiftId: 'shift-42', location }, 15000);
@@ -90,15 +94,16 @@ describe('running duty position', () => {
 
   it('reports a position the server did not save, refused or ignored', async () => {
     const location = { lat: 10.0104, lng: 77.4768, accuracy: 12 };
-    mockCall.mockRejectedValue(new ActionError('This local duty is not assigned to you.'));
+    answer(() => Promise.reject(new ActionError('This local duty is not assigned to you.')));
     await expect(fetchBoard('shift-42', location)).resolves.toMatchObject({ shareProblem: 'This local duty is not assigned to you.' });
-    mockCall.mockResolvedValue({ ok: false });
+    answer(() => Promise.resolve({ ok: false }));
     await expect(fetchBoard('shift-42', location)).resolves.toMatchObject({ shareProblem: 'The server did not save your position.' });
   });
 
-  it('sends nothing when there is no position', async () => {
+  it('sends no position when there is none', async () => {
+    answer(() => Promise.resolve({ ok: true }));
     await fetchBoard('shift-42', null);
-    expect(mockCall).not.toHaveBeenCalled();
+    expect(mockCall.mock.calls.map((c) => c[0])).toEqual(['localShiftBoard']);
   });
 });
 

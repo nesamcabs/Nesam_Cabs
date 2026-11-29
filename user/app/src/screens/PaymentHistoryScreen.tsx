@@ -62,7 +62,7 @@ export function PaymentHistoryScreen() {
                 <Text style={styles.route} numberOfLines={2}>
                   {t.pickup.name}
                   <Text style={styles.arrow}>{'  →  '}</Text>
-                  {t.tripType === 'Local Rental' ? 'Local Rental' : t.drop.name}
+                  {t.tripType === 'Local Rental' ? 'Rental' : t.drop.name}
                 </Text>
                 <Badge label={t.status === 'Completed' ? pay.text : t.status} tone={tone} />
               </View>

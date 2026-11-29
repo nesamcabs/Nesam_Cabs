@@ -6,6 +6,8 @@ import {
   routeLabel, serviceFamilyOf, suggestedPayoutOf, tripTypeOf, type CustomerGroup,
 } from "../../domain/officeStage";
 import { bookingPickupDate, toDate } from "../../utils/time";
+import { FUEL_NOT_SPECIFIED, differingVehicleFuel, requestedFuelOf } from "../../domain/fuel";
+import { autoPublishNotice, samePayout } from "../../domain/publishing";
 import { Badge, Button, Icon } from "../ui";
 import { BookingSourceBadge } from "./BookingBadges";
 
@@ -32,14 +34,38 @@ export function RouteCell({ b }: { b: Booking }) {
         {tour ? routeLabel(b) : `${from.city || b.pickup} → ${to.city || b.drop}`}
       </strong>
       {tour && <small>{(b.itinerary?.length ?? 0) - 2} stop{(b.itinerary?.length ?? 0) - 2 === 1 ? "" : "s"} between pickup and drop</small>}
-      <small title={b.bookingId || b.id}>
-        {b.bookingId || b.id} <i>{bookingSourceLabel(b)}</i>
-      </small>
-      {/* Which customer website the booking came from (One Way Car Rentals / People Taxi). */}
-      <BookingSourceBadge booking={b} size="sm" className="mt-1" />
-      {areas && <small>{areas}</small>}
+      {/* Secondary facts on one compact line; the rest is in Details and in search. */}
+      <div className="ds-route-meta">
+        <small title={b.bookingId || b.id} style={{ marginTop: 0 }}>
+          {b.bookingId || b.id} <i>{bookingSourceLabel(b)}</i>{areas ? ` · ${areas}` : ""}
+        </small>
+        {/* Which customer website the booking came from (One Way Car Rentals / People Taxi). */}
+        <BookingSourceBadge booking={b} size="sm" />
+        <PriorityTag b={b} />
+      </div>
+      <AutoPublishHold b={b} />
     </div>
   );
+}
+
+/** Why Auto Publish left an approved booking in To publish ("Payout review required", …). */
+export function AutoPublishHold({ b }: { b: Booking }) {
+  const n = autoPublishNotice(b);
+  return n ? <span className="ds-hold" data-tone={n.tone} title={n.detail}>{n.title}</span> : null;
+}
+
+/** The fuel the customer booked, as a small neutral label. */
+export function FuelTag({ b }: { b: Booking }) {
+  const fuel = requestedFuelOf(b);
+  return <span className="ds-fuel" data-unknown={fuel === FUEL_NOT_SPECIFIED ? "true" : undefined} title="Fuel the customer booked">{fuel}</span>;
+}
+
+/** Driver priority state of a booking that is (or was) dispatched to priority drivers; "Unassigned" when the cutoff passed. */
+function PriorityTag({ b }: { b: Booking }) {
+  const p = (b as Booking & { priorityDispatch?: { state?: string; groupSize?: number } }).priorityDispatch;
+  if (!p?.state || !["first_stage", "open_to_all", "unassigned"].includes(p.state)) return null;
+  const label = p.state === "first_stage" ? `Driver priority · first ${p.groupSize ?? ""}` : p.state === "open_to_all" ? "Driver priority · open to all" : "Unassigned";
+  return <Badge tone={p.state === "unassigned" ? "red" : "amber"} className="mt-1">{label}</Badge>;
 }
 
 export function TripTypeCell({ b }: { b: Booking }) {
@@ -56,6 +82,7 @@ export function VehicleCell({ b, data }: { b: Booking; data: OfficeData }) {
   return (
     <>
       <strong>{b.vehicleCategory || b.vehicle}</strong>
+      <div><FuelTag b={b} /></div>
       {v?.model && <small>{v.model}</small>}
     </>
   );
@@ -66,7 +93,7 @@ export function CustomerCell({ b, group }: { b: Booking; group: CustomerGroup })
   return (
     <>
       <strong className="ds-cell-clip">{name || "Not supplied"}</strong>
-      <small>{b.phone || b.customerPhone || "Contact not supplied"}</small>
+      {/* The mobile number is in Details, and search still finds the booking by it. */}
       <div className="mt-1"><Badge tone={GROUP_TONE[group]}>{group}</Badge></div>
     </>
   );
@@ -81,7 +108,7 @@ export function FareCell({ b }: { b: Booking }) {
   );
 }
 
-/** Vendor payout: suggested before publishing, the live offer while published, then the agreed amount. */
+/** Partner payout: suggested before publishing, the live offer while published, then the agreed amount. */
 export function PayoutCell({ b, market, stage }: { b: Booking; market?: MarketplaceTrip; stage: string }) {
   const agreed = agreedPayoutOf(b);
   if (agreed) {
@@ -96,10 +123,15 @@ export function PayoutCell({ b, market, stage }: { b: Booking; market?: Marketpl
     const offer = Number(market.offeredPayout) || 0;
     const bidding = market.mode === "bid_review" || Boolean(market.escalation?.enabled);
     const max = market.ceiling ?? (market.escalation?.ceilingPaise ? market.escalation.ceilingPaise / 100 : undefined);
+    const tariff = suggestedPayoutOf(b);
+    // When the office published a different amount from the tariff's, both are named.
+    const differs = tariff !== null && offer > 0 && !samePayout(offer, tariff);
     return (
       <div className="ds-money-cell">
         <strong>{rupee(offer)}</strong>
-        <small>{bidding ? `Bidding${max ? ` · Max ${rupee(max)}` : ""}` : "Fixed payout"}</small>
+        <small>{differs ? "Publish payout" : bidding ? "Bidding" : "Fixed payout"}</small>
+        {differs && <small>Suggested payout {rupee(tariff)}</small>}
+        {bidding && <small>{differs ? "Bidding" : ""}{differs && max ? " · " : ""}{max ? `Max ${rupee(max)}` : ""}</small>}
         {market.escalation?.enabled && <small className="text-warn">+ 5% hourly</small>}
       </div>
     );
@@ -171,6 +203,7 @@ export function BookingExpand({ b, data, onOpen }: { b: Booking; data: OfficeDat
   const d = b.assignedDriverId ? data.driverById.get(b.assignedDriverId) : undefined;
   const v = b.assignedVehicleId ? data.vehicleById.get(b.assignedVehicleId) : undefined;
   const at = toDate((b as { acceptedAt?: never }).acceptedAt) ?? toDate((b as { assignedVendorAt?: never }).assignedVendorAt);
+  const otherFuel = differingVehicleFuel(b, v);
   const phone = b.phone || b.customerPhone || "";
   const whats = b.customerWhatsapp?.e164 || phone;
   const pickup = bookingPickupDate(b);
@@ -204,6 +237,8 @@ export function BookingExpand({ b, data, onOpen }: { b: Booking; data: OfficeDat
             {row("Driving licence", d?.licenseNumber || d?.license || "Not assigned")}
             {row("Mobile", b.driverPhone || d?.phone || "Contact not available")}
             {row("Car", b.assignedVehicleNumber ? `${b.assignedVehicleNumber}${v?.model ? ` · ${v.model}` : ""}` : "Not assigned")}
+            {row("Requested fuel", requestedFuelOf(b))}
+            {otherFuel ? row("Assigned vehicle fuel", <strong>{otherFuel}</strong>) : null}
             {row("Assignment", <Badge tone={b.assignedDriverId ? "green" : "amber"}>{b.assignedDriverId ? "Assigned" : "Assignment pending"}</Badge>)}
           </dl>
         </section>
@@ -222,7 +257,7 @@ export function BookingExpand({ b, data, onOpen }: { b: Booking; data: OfficeDat
         </section>
       </div>
       <div className="ds-expand-foot">
-        <span>Pickup {pickup ? refDateTime(pickup) : `${b.date} · ${b.time}`} · {b.bookingId || b.id}</span>
+        <span>Pickup {pickup ? refDateTime(pickup) : `${b.date} · ${b.time}`} · {b.bookingId || b.id} · Source: {bookingSourceLabel(b)}</span>
         <Button size="sm" variant="ghost" onClick={onOpen}>Open booking ↗</Button>
       </div>
     </>

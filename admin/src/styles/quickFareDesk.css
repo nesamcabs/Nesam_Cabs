@@ -20,7 +20,6 @@
    Inside the desk those rules step aside (`revert-layer`), so the desk's own Tailwind sizes apply, responsive ones included. */
 :is(.qfd-root, .qfd-layer) :is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\]) { font-size: revert-layer; line-height: revert-layer; }
 :is(.qfd-root, .qfd-layer) :is(input, select, textarea):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) { font-size: revert-layer; line-height: revert-layer; color: revert-layer; }
-:is(.qfd-root, .qfd-layer) input[type='date'] { min-height: revert-layer; }
 :is(.qfd-root, .qfd-layer) :is(.text-red-600, .text-red-700) { font-weight: revert-layer; }
 :is(.qfd-root, .qfd-layer) ::placeholder { color: #94a3b8; }
 
@@ -40,9 +39,6 @@
   .fade-slide-in, .swap-spin { animation: none !important; }
   .qfd-root .animate-ping, .qfd-root .animate-pulse { animation: none !important; }
 }
-
-/* The whole date box opens the native date picker. */
-.qfd-date-native::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
 /* ── Place search (components/booking/QuickFare.tsx PlaceField, "desk" variant) ── */
 .dk-place { position: static; }

@@ -6,6 +6,7 @@ import { useCan, useCanDo } from "./AccessContext";
 import { Button } from "./ui";
 import { CardBody, Problems, RateTable, SaveBar, SettingCard, vehicleColumns, type RateGroup, type RateRow, type VehicleCol } from "./RateTable";
 import { cngColumns } from "./FareMatrix";
+import { TimeField } from "./DateTimePicker";
 
 /**
  * Time-based Round Trip (Customer UX v8, 16 Nov 2026). Customers choose trip DAYS, never a return time:
@@ -300,7 +301,7 @@ export default function TimeBasedRoundTripCard({ vehicles, fuel = "petrol" }: { 
     ...allCards.map((c) => classError(c) ? `${nameOf(c)}: ${classError(c)}` : "").filter(Boolean),
     ...(settingsError ? [settingsError] : []),
   ];
-  const timeField = (label: string, k: keyof typeof times) => <label className="fm-mini"><span>{label}</span><input className="ds-input" type="time" value={times[k]} onChange={(e) => setTimes({ ...times, [k]: e.target.value })} /></label>;
+  const timeField = (label: string, k: keyof typeof times) => <label className="fm-mini"><span>{label}</span><TimeField label={label} step={1} value={times[k]} onChange={(v) => setTimes({ ...times, [k]: v })} /></label>;
   const setSlab = (key: string, patch: Partial<SlabDraft>) => setSlabs((s) => s.map((x) => {
     if (x.key !== key) return x;
     const next = { ...x, ...patch };
@@ -323,7 +324,7 @@ export default function TimeBasedRoundTripCard({ vehicles, fuel = "petrol" }: { 
         onFocus={o.hours ? () => setTypingHours(true) : undefined} onBlur={o.hours ? () => setTypingHours(false) : undefined} />
     </div>, unit);
   const timeRow = (key: string, label: string, k: keyof typeof times) => sharedRow(key, label,
-    <div className="fm-shared"><input type="time" className="fm-input fm-input--text" style={{ width: 140 }} value={times[k]} aria-label={label} onChange={(e) => setTimes({ ...times, [k]: e.target.value })} /></div>);
+    <div className="fm-shared"><TimeField className="fm-input fm-input--text" style={{ width: 140 }} step={1} value={times[k]} label={label} onChange={(v) => setTimes({ ...times, [k]: v })} /></div>);
   const titled = (name: string, std: string, label: string) => (name.trim() && name.trim() !== std ? `${name.trim()} (${label})` : label);
   const hoursKm = (key: string, hours: string, onHours: (v: string) => void, km: string, onKm: (v: string) => void, opts: { hoursStep?: string } = {}) => [
     numRow(`${key}-hours`, "Hours allowed", "hours", hours, onHours, { min: opts.hoursStep ? 0.5 : 1, max: opts.hoursStep ? undefined : 23, step: opts.hoursStep ?? "1", hours: true }),

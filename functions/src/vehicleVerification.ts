@@ -12,6 +12,7 @@
 // a photo for admin review; none of them proves a photo is genuine or fake.
 // Exact reuse of a file from another trip is refused outright.
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { getApp } from 'firebase-admin/app';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getDownloadURL, getStorage } from 'firebase-admin/storage';
 import exifr from 'exifr';
@@ -21,10 +22,27 @@ import { notify } from './notify';
 import { assertDeviceTrusted, logSecurityEvent, requestIp } from './security';
 import { tripSubStatusOf } from './domain/bookingFlow';
 import {
-  CAPTURE_SESSION_MS, INSTRUCTION_MS, MAX_CAPTURE_TO_UPLOAD_MS, MAX_FILE_BYTES, NEAR_DUPLICATE_DISTANCE, RiskSignal, SLOT_FIELD, SLOT_LABEL, VEHICLE_SLOTS,
+  CAPTURE_SESSION_MS, INSTRUCTION_MS, MAX_CAPTURE_TO_UPLOAD_MS, MAX_FILE_BYTES, NEAR_DUPLICATE_DISTANCE, RiskSignal, SHIFT_SLOTS, SLOT_FIELD, SLOT_LABEL, VEHICLE_SLOTS,
   VehicleSlot, analyzeImage, hammingDistance, isVehicleSlot, looksLikeScreenshot, perceptualHash, randomInstruction, randomVerificationCode, scoreSignals, sha256Hex,
 } from './domain/verification';
 import { approved, inIndia, text } from './shared';
+
+/**
+ * A photo the app uploaded. The apps upload to the project's `.firebasestorage.app` bucket; a server whose default bucket
+ * is set to another name would report every upload as missing, so that bucket is checked too.
+ */
+async function uploadedFile(path: string) {
+  const configured = getStorage().bucket();
+  const first = configured.file(path);
+  if ((await first.exists())[0]) return first;
+  const projectId = getApp().options.projectId ?? process.env.GCLOUD_PROJECT;
+  const appBucket = `${projectId}.firebasestorage.app`;
+  if (!projectId || configured.name === appBucket) return null;
+  const second = getStorage().bucket(appBucket).file(path);
+  if (!(await second.exists())[0]) return null;
+  console.warn(`Photo found in ${appBucket}, not in the configured bucket ${configured.name}. Check the storage bucket setting.`);
+  return second;
+}
 
 const docId = (v: unknown, what: string): string => {
   if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(v)) throw new HttpsError('invalid-argument', `Invalid ${what}.`);
@@ -57,7 +75,7 @@ const sessionPhotoPath = (uid: string, s: FirebaseFirestore.DocumentData, sessio
 /** The verification record key of a local duty (vehicle_verifications/shift_{id}); a booking id never starts with it. */
 export const shiftVerificationKey = (shiftId: string) => `shift_${shiftId}`;
 
-/** A capture session for a local duty: the selfie and vehicle photos once for the whole duty. */
+/** A capture session for a local duty: the driver's selfie, once for the whole duty. */
 async function createShiftSession(driver: { uid: string; name: string }, shiftId: string, platform: string) {
   const key = shiftVerificationKey(shiftId);
   const shiftRef = db.doc(`local_shifts/${shiftId}`);
@@ -82,7 +100,7 @@ async function createShiftSession(driver: { uid: string; name: string }, shiftId
     });
     return {
       sessionId: sessionRef.id, expiresAtMs: now + CAPTURE_SESSION_MS,
-      slots: VEHICLE_SLOTS.map((x) => ({ slot: x, label: SLOT_LABEL[x] })), vehicleNumber: text(s.vehicleNumber),
+      slots: SHIFT_SLOTS.map((x) => ({ slot: x, label: SLOT_LABEL[x] })), vehicleNumber: text(s.vehicleNumber),
     };
   });
 }
@@ -177,9 +195,8 @@ export const submitCapturePhoto = onCall({ timeoutSeconds: 120, memory: '1GiB' }
   if (ch.used === true) throw new HttpsError('failed-precondition', 'This instruction was already used. Request a new one to retake the photo.');
   if (ch.expiresAtMs < Date.now()) throw new HttpsError('failed-precondition', 'The instruction for this photo expired. Request a new one and capture again.');
 
-  const file = getStorage().bucket().file(path);
-  const [exists] = await file.exists();
-  if (!exists) throw new HttpsError('failed-precondition', 'The photo has not finished uploading. Try again.');
+  const file = await uploadedFile(path);
+  if (!file) throw new HttpsError('failed-precondition', 'The photo has not finished uploading. Try again.');
   const [meta] = await file.getMetadata();
   const size = Number(meta.size ?? 0);
   if (meta.contentType !== 'image/jpeg') await reject('invalid_capture_session', 'Only camera photos in JPEG format are accepted.');
@@ -281,10 +298,10 @@ export const submitCapturePhoto = onCall({ timeoutSeconds: 120, memory: '1GiB' }
 export const finalizeVehicleVerification = onCall(async (request) => {
   const driver = await activeDriver(request.auth?.uid);
   const sessionId = docId(request.data?.sessionId, 'session');
+  const { ref: sessionRef, s } = await loadSession(sessionId, driver.uid);
+  if (typeof s.shiftId === 'string' && s.shiftId) return finalizeShiftVerification(driver, sessionRef, s);
   const reading = request.data?.odometerReading;
   if (!Number.isSafeInteger(reading) || reading <= 0 || reading > 5000000) throw new HttpsError('invalid-argument', 'Enter the starting odometer reading in kilometres.');
-  const { ref: sessionRef, s } = await loadSession(sessionId, driver.uid);
-  if (typeof s.shiftId === 'string' && s.shiftId) return finalizeShiftVerification(driver, sessionRef, s, reading);
   const bookingId: string = s.bookingId;
   const verRef = db.doc(`vehicle_verifications/${bookingId}`);
   const bookingRef = db.doc(`bookings/${bookingId}`);
@@ -321,7 +338,7 @@ export const finalizeVehicleVerification = onCall(async (request) => {
 });
 
 /** Completes a local duty's photo check: the evidence is stored on the duty and every order taken on it uses it. */
-async function finalizeShiftVerification(driver: { uid: string; name: string }, sessionRef: FirebaseFirestore.DocumentReference, s: FirebaseFirestore.DocumentData, reading: number) {
+async function finalizeShiftVerification(driver: { uid: string; name: string }, sessionRef: FirebaseFirestore.DocumentReference, s: FirebaseFirestore.DocumentData) {
   const shiftId = String(s.shiftId);
   const key = shiftVerificationKey(shiftId);
   const verRef = db.doc(`vehicle_verifications/${key}`);
@@ -330,23 +347,23 @@ async function finalizeShiftVerification(driver: { uid: string; name: string }, 
     const [ver, shift] = await Promise.all([tx.get(verRef), tx.get(shiftRef)]);
     const v = ver.data();
     if (!ver.exists || !v || v.sessionId !== sessionRef.id || v.driverId !== driver.uid) throw new HttpsError('failed-precondition', 'No photos were captured in this session.');
-    const missing = VEHICLE_SLOTS.filter((slot) => !v.photos?.[slot]);
-    if (missing.length) throw new HttpsError('failed-precondition', `Capture all the photos first. Missing: ${missing.map((m) => SLOT_LABEL[m]).join(', ')}.`, { missing });
+    const missing = SHIFT_SLOTS.filter((slot) => !v.photos?.[slot]);
+    if (missing.length) throw new HttpsError('failed-precondition', 'Take your selfie first.', { missing });
     const d = shift.data();
     if (!shift.exists || !d || d.driverId !== driver.uid || !['Scheduled', 'Active'].includes(d.status)) throw new HttpsError('permission-denied', 'This local duty is no longer assigned to you.');
-    const scores = VEHICLE_SLOTS.map((slot) => v.photos[slot].riskScore as number);
+    const scores = SHIFT_SLOTS.map((slot) => v.photos[slot].riskScore as number);
     const score = Math.min(100, Math.max(...scores) + (scores.filter((x) => x >= 25).length > 1 ? 15 : 0));
     const level = score >= 60 ? 'high' : score >= 25 ? 'medium' : 'low';
     const flagged = level !== 'low';
     const stamp = FieldValue.serverTimestamp();
-    tx.update(verRef, { status: 'Submitted', odometerReading: reading, riskScore: score, riskLevel: level, flagged, submittedAt: stamp, updatedAt: stamp });
+    tx.update(verRef, { status: 'Submitted', riskScore: score, riskLevel: level, flagged, submittedAt: stamp, updatedAt: stamp });
     tx.update(sessionRef, { status: 'completed', completedAt: stamp });
     tx.update(shiftRef, {
       verification: {
-        status: 'Submitted', sessionId: sessionRef.id, riskScore: score, riskLevel: level, flagged, odometerReading: reading, submittedAt: Timestamp.now(),
-        photos: { selfie: v.driverSelfiePhoto ?? '', front: v.vehicleFrontPhoto ?? '', rear: v.vehicleRearPhoto ?? '', interior: v.vehicleInteriorPhoto ?? '' },
+        status: 'Submitted', sessionId: sessionRef.id, riskScore: score, riskLevel: level, flagged, submittedAt: Timestamp.now(),
+        photos: { selfie: v.driverSelfiePhoto ?? '', front: '', rear: '', interior: '' },
       },
-      startOdometer: reading, updatedAt: stamp,
+      updatedAt: stamp,
     });
     return { level, score, flagged, city: text(d.cityName), vehicle: text(d.vehicleNumber) };
   });
@@ -380,7 +397,8 @@ export const customerDriverPhotos = onCall(async (request) => {
   const link = async (path: string): Promise<string> => {
     if (!path.startsWith(own) || path.includes('..')) return '';
     try {
-      return await getDownloadURL(getStorage().bucket().file(path));
+      const file = await uploadedFile(path);
+      return file ? await getDownloadURL(file) : '';
     } catch {
       return '';
     }

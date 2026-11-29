@@ -199,7 +199,8 @@ export function ConfirmBookingScreen() {
         tripType,
         paymentMethod: CUSTOMER_PAYMENTS_ENABLED ? payment : 'Cash',
         // Only a code the server applied to this fare is sent; a rejected code would make the booking fail.
-        fuelType: draft.fuelType === 'cng' ? 'cng' : undefined,
+        fuelType: draft.fuelType || undefined,
+        pickupChoice: draft.pickupChoice ?? 'scheduled',
         couponCode: authoritativeEntry?.couponApplied ? promoCode : '',
         notes: composeBookingNotes({
           customerName: someoneElse ? profile?.name : '',
@@ -267,7 +268,7 @@ export function ConfirmBookingScreen() {
           <Text style={styles.route} accessibilityRole="header">
             {pickup.name}
             <Text style={styles.arrow}>{'  →  '}</Text>
-            {tripType === 'Local Rental' ? 'Local Rental' : drop.name}
+            {tripType === 'Local Rental' ? 'Rental' : drop.name}
           </Text>
           <Text style={styles.when}>{`${whenText}${endText}`}</Text>
           <View style={styles.catRow}>

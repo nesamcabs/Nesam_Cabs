@@ -1,8 +1,10 @@
+import { categoryTitle } from "../domain/categoryLabel";
 import FareGstSettings from '../components/FareGstSettings';
 import FareAdjustmentCard from '../components/FareAdjustmentCard';
 import PlatformFeeCard from '../components/PlatformFeeCard';
 import PaymentOptionsCard from '../components/PaymentOptionsCard';
 import BookingRulesCard from '../components/BookingRulesCard';
+import PriorityDispatchSettings from '../components/priority/PriorityDispatchSettings';
 import NightAllowanceCard from '../components/NightAllowanceCard';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MasterLocation, TravelService, VehicleCategory } from "../types";
@@ -32,7 +34,7 @@ import DisplayMarkupCard from "../components/DisplayMarkupCard";
 import TimeBasedRoundTripCard from "../components/TimeBasedRoundTripCard";
 import { refDateTime } from "../domain/officeStage";
 
-type Tab = "Brand & service fares" | "Booking availability" | "Cab types" | "Pricing rules" | "GST calculation" | "Platform fee" | "Payment options" | "Booking rules & penalties";
+type Tab = "Brand & service fares" | "Booking availability" | "Cab types" | "Pricing rules" | "GST calculation" | "Platform fee" | "Payment options" | "Booking rules & penalties" | "Driver priority";
 type Sel = { state: string; city: string; area: string };
 const locationKey = (value: string) => value.trim().toLocaleLowerCase();
 const stateKey = (value: string) => {
@@ -225,6 +227,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       { key: "platformFee", label: "Platform fee", hint: "A common fee on bookings, by service", icon: "wallet", on: !inlineKind && tab === "Platform fee", go: () => changeTab("Platform fee") },
       { key: "paymentOptions", label: "Payment options", hint: "Pay later, pay part now, pay in full: show, hide, dates and districts", icon: "indian-rupee", on: !inlineKind && tab === "Payment options", go: () => changeTab("Payment options") },
       { key: "bookingLifecycle", label: "Booking rules & penalties", hint: "Auto approve, 30-minute auto-cancel, republish, deadlines, no-show waits and partner penalties", icon: "alarm-clock", on: !inlineKind && tab === "Booking rules & penalties", go: () => changeTab("Booking rules & penalties") },
+      { key: "driverPriority", label: "Driver priority", hint: "Who gets a drivers-only duty first: first group, seconds, score weights, preview ranking", icon: "user-round-check", on: !inlineKind && tab === "Driver priority", go: () => changeTab("Driver priority") },
     ] },
     { title: "Vehicles", items: [
       { key: "categories", label: "Vehicle categories", hint: "Names, seats, photos and CNG", icon: "car", on: !inlineKind && tab === "Cab types" && cabSection === "Vehicle categories", go: () => { setCabSection("Vehicle categories"); changeTab("Cab types"); } },
@@ -245,7 +248,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   // Auto and Bike are local only: they get rows on Pickup & Drop / Hourly Rental and no column in any other fare table.
   const carCats = activeCats.filter((c) => !localOnlyClassOf(c.name));
   const vehicleChoices: { key: string; label: string; cls: TariffClass; shared: boolean; cng: boolean }[] = carCats.length
-    ? carCats.map((c) => ({ key: c.id, label: c.name, cls: tariffClassOfCategory(c), cng: c.cngEnabled === true, shared: carCats.filter((o) => tariffClassOfCategory(o) === tariffClassOfCategory(c)).length > 1 }))
+    ? carCats.map((c) => ({ key: c.id, label: categoryTitle(c), cls: tariffClassOfCategory(c), cng: c.cngEnabled === true, shared: carCats.filter((o) => tariffClassOfCategory(o) === tariffClassOfCategory(c)).length > 1 }))
     : TARIFF_CLASSES.map((cls) => ({ key: cls, label: CLASS_LABEL[cls], cls, shared: false, cng: false }));
   // Every active vehicle category (from Firestore, in display order) is one column in every fare table. Prices are saved per
   // rate class, so when several categories are priced as the same class (Hatchback → Sedan rates), one of them edits the rates
@@ -283,7 +286,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   const matrixCards = vehicleCards.map((card) => ({ cls: card.cls, name: card.name, categoryId: activeCats.length ? card.categoryId : undefined, cng: card.cng }));
 
   // The platform fee and payment options are not set per brand or service, so the brand / service picker is not shown for them.
-  const showScope = inlineKind !== "history" && !(tab === "Cab types" && cabSection === "Vehicle categories" && !inlineKind) && !((tab === "Platform fee" || tab === "Payment options" || tab === "Booking rules & penalties") && !inlineKind);
+  const showScope = inlineKind !== "history" && !(tab === "Cab types" && cabSection === "Vehicle categories" && !inlineKind) && !((tab === "Platform fee" || tab === "Payment options" || tab === "Booking rules & penalties" || tab === "Driver priority") && !inlineKind);
   // Where a setting applies (brand, service, fuel, vehicle) is chosen in the side menu; the page itself only repeats the rule in one line.
   const scopeFields = showScope ? (
     <>
@@ -374,6 +377,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       {tab === "Platform fee" && <PlatformFeeCard />}
       {tab === "Payment options" && <PaymentOptionsCard />}
       {tab === "Booking rules & penalties" && <BookingRulesCard />}
+      {tab === "Driver priority" && <PriorityDispatchSettings />}
       {tab === "GST calculation" && <div>
         <FareGstSettings key={fareScope.brand + ":" + fareScope.service} scope={fareScope} onDirtyChange={value => { gstDirty.current = value; }} onBusyChange={value => { gstBusy.current = value; }}
           rules={rules.filter(inFareScope)} onCompanySettings={() => onNavigate("settings")} onCoverage={() => changeTab("Booking availability")} />

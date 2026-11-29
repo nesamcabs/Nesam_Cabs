@@ -21,6 +21,7 @@ import { normalizeVendorStatus, VENDOR_STATUS_META } from "../utils/vendorStatus
 import { formatINR, parseAmount } from "../utils/analytics";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import PayoutActionModal from "../components/PayoutActionModal";
+import { DateField } from "../components/DateTimePicker";
 
 type Preset = "this-month" | "last-month" | "last-30" | "all" | "custom";
 type VendorDoc = Vendor & {
@@ -232,8 +233,8 @@ export default function VendorFinance() {
             </select>
             {preset === "custom" && (
               <>
-                <input type="date" aria-label="From" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="px-2 py-1.5 text-[12px] border border-line rounded-lg" />
-                <input type="date" aria-label="To" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="px-2 py-1.5 text-[12px] border border-line rounded-lg" />
+                <DateField label="From" value={customFrom} onChange={setCustomFrom} className="px-2 py-1.5 text-[12px] border border-line rounded-lg" />
+                <DateField label="To" value={customTo} onChange={setCustomTo} className="px-2 py-1.5 text-[12px] border border-line rounded-lg" />
               </>
             )}
             {rangeError && <span className="text-[11px] text-red-600">{rangeError}</span>}

@@ -82,6 +82,7 @@ export function TripsScreen() {
       {filtered ? <View style={{ marginTop: -4, marginBottom: 8, alignItems: 'flex-end' }}><TextLink title="Clear filters" icon="close" onPress={clear} /></View> : null}
 
       {d.errors.market ? <Feedback tone="error" message={d.errors.market} /> : null}
+      {d.takenPriority.length ? <Feedback tone="error" message={`Duty already taken · ${d.takenPriority.map((t) => t.bookingId).join(', ')}`} /> : null}
       {groups.length === 0 ? (
         <Empty icon="map-outline" title={filtered ? 'No duties for this selection' : 'No duties available right now'}
           text={filtered ? 'Choose another trip type or pickup date.' : 'New duties appear here as soon as NESAM publishes them. You will also get a notification.'}

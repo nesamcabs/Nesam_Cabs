@@ -1,6 +1,6 @@
 // Bookings, laid out like NESAM Partner's duty list: one toolbar (trip type, pickup date, My bids), then every open duty
 // as a ticket, earliest pickup first. Advance bookings are listed online or offline; on-demand local duties join them
-// only while the driver can take one. A vendor driver sees the Outstation Round Trips they may request from their fleet.
+// only while the driver can take one. A vendor driver sees the same duties and accepts them for their fleet.
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/nx/Text';
@@ -15,7 +15,7 @@ import { DateFilterDialog, DutyCard, DutyDialog, MyBidsDialog, TypeFilterDialog,
 import { useMyBids } from '../hooks/useMyBids';
 import { usePresence } from '../hooks/usePresence';
 import type { MarketplaceOffer } from '../types/driver';
-import { isVendorDriver } from '../utils/driverRole';
+import { isVendorDriver, takesDirectly } from '../utils/driverRole';
 import { goToPlace, updateDrivePrefs, useDrivePrefs } from '../services/drivePrefs';
 import { byTripOrder } from '../utils/tripName';
 import { goTab } from '../navigation/navItems';
@@ -23,7 +23,7 @@ import { goTab } from '../navigation/navItems';
 export default function MarketplaceScreen() {
   const navigation = useNavigation();
   const { notify } = useShell();
-  const { account, activeTrip, requestsPaused, offersError, myBookingsOffers, pendingTripRequestBookingIds } = useDriverData();
+  const { account, activeTrip, requestsPaused, offersError, myBookingsOffers, pendingTripRequestBookingIds, takenPriority } = useDriverData();
   const { driver, vehicle } = account;
   const presence = usePresence(notify);
   const { mode } = useLayout();
@@ -57,27 +57,29 @@ export default function MarketplaceScreen() {
   const openTrip = () => { if (activeTrip) navigation.navigate('TripFlow', { bookingId: activeTrip.id }); };
 
   // Why on-demand duties are missing from the list, with the way to get them.
-  const gate = vendorDriver ? (
-    <Strip icon="car" text="Local and Rental orders run from Local Duty." action="Open" onPress={() => goTab('Local')} />
+  const localDutyStrip = <Strip icon="car" text="Local and Rental orders run from Local Duty." action="Open" onPress={() => goTab('Local')} />;
+  const tripPauses = !!activeTrip && requestsPaused !== false;
+  const gate = vendorDriver && presence.online ? (
+    localDutyStrip
   ) : !presence.online ? (
     <Strip icon="power" text="You’re offline. Go online to see local duties." action="Go online" busy={presence.busy} onPress={goOnline} />
-  ) : activeTrip && requestsPaused !== false ? (
+  ) : tripPauses ? (
     <Strip icon="trip" text="Local duties return after your current trip." action="Open trip" onPress={openTrip} />
-  ) : null;
+  ) : localDutyStrip;
 
   let body: React.ReactNode;
   if (feed.visible.length) {
     body = (
       <NxGrid columns={phone ? 1 : 2} gap={14}>
         {feed.visible.map((o) => (
-          <DutyCard key={o.id} offer={o} pending={pendingTripRequestBookingIds.has(o.id)} requestOnly={vendorDriver} onOpen={(i) => openDuty(o, i)} />
+          <DutyCard key={o.id} offer={o} pending={pendingTripRequestBookingIds.has(o.id)} requestOnly={!takesDirectly(driver, o)} onOpen={(i) => openDuty(o, i)} />
         ))}
       </NxGrid>
     );
   } else if (filtered && feed.pool.length) {
     body = <NoDuties title="No duties match your filters" message="Choose another trip type or pickup date." live={false} action={<NxButton title="Clear filters" variant="secondary" compact onPress={clear} />} />;
   } else if (vendorDriver) {
-    body = <NxEmpty icon="trip" title="No Round Trips open to request" message="A Round Trip your fleet has not yet assigned appears here. Request it and your fleet decides." />;
+    body = <NxEmpty icon="trip" title="No duties open right now" message="Duties you can accept for your fleet appear here." />;
   } else if (!presence.online) {
     body = <NxEmpty icon="power" title="You’re offline" message="Go online to view, bid on and accept duties in real time. Your assigned trips stay available." action={<NxButton title="Go online" trailingIcon="arrow" loading={presence.busy} onPress={goOnline} />} />;
   } else if (activeTrip && requestsPaused !== false) {
@@ -89,7 +91,7 @@ export default function MarketplaceScreen() {
   }
 
   return (
-    <NxScreen subtitle={vendorDriver ? `${feed.visible.length} Round Trip${feed.visible.length === 1 ? '' : 's'} open to request.` : `${feed.visible.length} open dut${feed.visible.length === 1 ? 'y' : 'ies'} for you.`}>
+    <NxScreen subtitle={`${feed.visible.length} open dut${feed.visible.length === 1 ? 'y' : 'ies'} for you.`}>
       {/* Equal blocks on one track: trip type, pickup date and My bids, each label centred. A chosen filter is outlined. */}
       <View style={[styles.bar, phone ? styles.barPhone : styles.barWide]}>
         <ToolSelect on={typeFilter !== 'all'} label={typeFilter === 'all' ? 'All trips' : typeFilter} accessibilityLabel="Filter duties by trip type" onPress={() => setTypeOpen(true)} />
@@ -104,8 +106,9 @@ export default function MarketplaceScreen() {
         )}
       </View>
       {filtered ? <View style={styles.link}><NxTextButton title="Clear filters" onPress={clear} /></View> : null}
-      {gate && (vendorDriver || feed.visible.length) ? gate : null}
+      {vendorDriver || feed.visible.length || (presence.online && !tripPauses) ? gate : null}
       {offersError ? <NxInfo tone="red" style={{ marginTop: 0, marginBottom: 14 }}>{offersError}</NxInfo> : null}
+      {takenPriority?.length ? <NxInfo style={{ marginTop: 0, marginBottom: 14 }}>{`Duty already taken · ${takenPriority.map((t) => t.bookingId).join(', ')}`}</NxInfo> : null}
       {heading && feed.visible.length ? <Strip icon="home" text={`Go-To ${heading.name} is on. Only duties on your way are shown.`} action="Stop" onPress={stopGoTo} /> : null}
       {typesOff.length ?<NxInfo style={{ marginTop: 0, marginBottom: 14 }}>{`Not showing ${[...typesOff].sort(byTripOrder).join(', ')} trips. Change this with the car button on the Drive page.`}</NxInfo> : null}
       {body}
@@ -120,12 +123,12 @@ export default function MarketplaceScreen() {
       ) : null}
       <DutyDialog
         offer={detail}
-        scheduled={vendorDriver || scheduled}
-        requestOnly={vendorDriver}
+        scheduled={(!!detail && !takesDirectly(driver, detail)) || scheduled}
+        requestOnly={!!detail && !takesDirectly(driver, detail)}
         pending={detail ? pendingTripRequestBookingIds.has(detail.id) : false}
         intent={intent}
         onClose={() => setDetail(null)}
-        onAccepted={vendorDriver ? undefined : (o) => navigation.navigate('TripFlow', { bookingId: o.bookingId || o.id })}
+        onAccepted={detail && !takesDirectly(driver, detail) ? undefined : (o) => navigation.navigate('TripFlow', { bookingId: o.bookingId || o.id })}
       />
       <TypeFilterDialog visible={typeOpen} onClose={() => setTypeOpen(false)} types={feed.types} value={typeFilter} onChange={setTypeFilter} />
       <MyBidsDialog visible={bidsOpen} onClose={() => setBidsOpen(false)} bids={myBids.bids} loaded={myBids.loaded} />

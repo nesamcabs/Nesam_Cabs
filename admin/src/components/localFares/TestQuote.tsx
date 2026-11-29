@@ -43,7 +43,7 @@ export default function TestQuote({ service, district, fares, brand, geo, settin
   return (
     <aside className="lf-aside lfx-slip" aria-label="Test quote">
       <div className="lfx-slip__head">
-        <Calculator className="w-4 h-4 text-red-300" />
+        <Calculator className="w-4 h-4 text-[var(--lfx-bright,#fca5a5)]" />
         <h2 className="text-sm font-bold">Test quote</h2>
         {unsaved && <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-300 text-slate-900">Includes unsaved changes</span>}
       </div>
@@ -75,7 +75,7 @@ export default function TestQuote({ service, district, fares, brand, geo, settin
           <div>
             <div className="flex items-center justify-between gap-1 mb-1">
               <span className="lf-label lf-label--flat">Day &amp; time</span>
-              <button type="button" onClick={() => setDayOffset(dayOffset === 0 ? 1 : 0)} className="text-[10px] font-bold text-[#991B1B] hover:underline whitespace-nowrap">
+              <button type="button" onClick={() => setDayOffset(dayOffset === 0 ? 1 : 0)} className="text-[10px] font-bold text-[var(--lfx-accent-dark,#991B1B)] hover:underline whitespace-nowrap">
                 {dayOffset === 0 ? "Today" : dayOffset === 1 ? "Tomorrow" : "Later"} ({weekday})
               </button>
             </div>
@@ -104,7 +104,7 @@ export default function TestQuote({ service, district, fares, brand, geo, settin
       <dl className="pt-3 border-t border-slate-100 space-y-1.5 text-xs">
         <div className="flex justify-between gap-3"><dt className="text-slate-500">Pickup schedule</dt><dd className="font-bold text-slate-800 text-right">{dateText} ({weekday})</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-slate-500">Matched area</dt><dd className="font-bold text-slate-900 text-right">{area ? `${area.name} (${area.pin})` : "—"}</dd></div>
-        <div className="flex justify-between gap-3"><dt className="text-slate-500">Applied rate</dt><dd className="font-bold text-[#991B1B] text-right">{result?.ok ? result.rateLabel : "—"}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-slate-500">Applied rate</dt><dd className="font-bold text-[var(--lfx-accent-dark,#991B1B)] text-right">{result?.ok ? result.rateLabel : "—"}</dd></div>
       </dl>
 
       <div className="lfx-receipt space-y-2 text-xs" aria-live="polite">

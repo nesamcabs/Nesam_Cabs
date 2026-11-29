@@ -1,3 +1,4 @@
+import { categoryTitle } from "../domain/categoryLabel";
 import { serviceLabel, byServiceOrder } from "../domain/serviceNames";
 import { useState, useEffect, useMemo } from "react";
 import { isCampaignCoupon } from "../domain/couponWorkspace";
@@ -26,6 +27,7 @@ import {
   getEffectiveCouponStatus,
   validateAndCalculateCoupon,
 } from "../services/couponEngine";
+import { DateField } from "../components/DateTimePicker";
 
 const STATUS_BADGES: Record<CouponStatus, { bg: string; text: string; border: string }> = {
   Active: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
@@ -933,12 +935,12 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                       <label className="block text-[11px] font-semibold text-ink mb-1">
                         Valid From Date *
                       </label>
-                      <input
-                        type="date"
+                      <DateField
+                        label="Valid From Date"
+                        clearable={false}
                         value={formData.validFrom}
-                        onChange={(e) => setFormData({ ...formData, validFrom: e.target.value })}
+                        onChange={(validFrom) => setFormData({ ...formData, validFrom })}
                         className="w-full p-2.5 border border-line rounded-xl text-xs focus:border-brand focus:outline-none"
-                        required
                       />
                     </div>
 
@@ -946,12 +948,12 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                       <label className="block text-[11px] font-semibold text-ink mb-1">
                         Valid Until Date *
                       </label>
-                      <input
-                        type="date"
+                      <DateField
+                        label="Valid Until Date"
+                        clearable={false}
                         value={formData.validUntil}
-                        onChange={(e) => setFormData({ ...formData, validUntil: e.target.value })}
+                        onChange={(validUntil) => setFormData({ ...formData, validUntil })}
                         className="w-full p-2.5 border border-line rounded-xl text-xs focus:border-brand focus:outline-none"
-                        required
                       />
                     </div>
 
@@ -1047,7 +1049,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                             }}
                             className="accent-brand"
                           />
-                          <span className="text-ink font-medium">{cat.name}</span>
+                          <span className="text-ink font-medium">{categoryTitle(cat)}</span>
                         </label>
                       ))}
                     </div>

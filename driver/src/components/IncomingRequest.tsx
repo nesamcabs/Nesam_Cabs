@@ -13,12 +13,13 @@ import { useDriverData } from '../context/DriverData';
 import { useNow } from '../hooks/useNow';
 import { useOwnPosition } from '../hooks/useOwnPosition';
 import { navigationRef } from '../navigation/navigationRef';
-import { acceptMarketplaceTrip, DriverActionError } from '../services/driverService';
+import { acceptMarketplaceTrip, declineDispatchOffer, DriverActionError } from '../services/driverService';
 import { goToPlace, useDrivePrefs } from '../services/drivePrefs';
 import { startRinging } from '../services/notificationService';
 import type { MarketplaceOffer } from '../types/driver';
-import { ringsNow } from '../utils/dispatch';
+import { INSTANT_MS, isWantedNow, ringsNow } from '../utils/dispatch';
 import { categoryMatches } from '../utils/earnings';
+import { takesDirectly } from '../utils/driverRole';
 import { formatINR } from '../utils/format';
 import { haversineKm, isValidLatLng } from '../utils/geo';
 import { describeError } from '../utils/retry';
@@ -37,7 +38,9 @@ export function IncomingRequest() {
   // "On Trip" is also what a driver with only a later booking shows; DriverData offers nothing while a trip is in hand.
   const online = driver.presenceStatus !== 'Offline';
   const now = useNow(1000);
-  const here = useOwnPosition(owner && online);
+  // Only duties this driver may accept themselves ring.
+  const direct = offers.filter((o) => takesDirectly(driver, o));
+  const here = useOwnPosition(online && (owner || direct.length > 0));
   const headingThere = !!goToPlace(prefs);
 
   const [skipped, setSkipped] = useState<string[]>([]);
@@ -48,7 +51,10 @@ export function IncomingRequest() {
   // Going offline forgets what was declined.
   if (!online && skipped.length) setSkipped([]);
 
-  const ringing = owner && online ? offers.filter((o) => !skipped.includes(o.id) && categoryMatches(o.vehicleCategory, vehicle.vehicleType) && ringsNow(o, { now, here, headingThere })) : [];
+  // `skipped` holds the id of a declined duty, and id + stage of one that rang unanswered: that one rings again when it is due.
+  const missKey = (o: MarketplaceOffer) => `${o.id}:${o.pickupMs && o.pickupMs - now > INSTANT_MS ? 'early' : 'due'}`;
+  // A priority offer was chosen for this driver by the server (class, area, online): it rings as soon as it is wanted, with no nearby head start.
+  const ringing = online ? direct.filter((o) => !skipped.includes(o.id) && !skipped.includes(missKey(o)) && (o.priority ? isWantedNow(o, now) : (!owner || categoryMatches(o.vehicleCategory, vehicle.vehicleType)) && ringsNow(o, { now, here, headingThere }))) : [];
   // The request on screen stays until it is answered or gone; a newer duty waits its turn.
   const request = ringing.find((o) => o.id === shownId) ?? ringing[0] ?? null;
   const requestId = request?.id ?? '';
@@ -56,7 +62,7 @@ export function IncomingRequest() {
   const asking = !!request && !detail;
 
   // The countdown restarts for each request (and after the details dialog closes); state is derived while rendering.
-  const timerKey = asking ? requestId : '';
+  const timerKey = asking && request ? missKey(request) : '';
   const [timer, setTimer] = useState({ key: '', at: 0 });
   if (timer.key !== timerKey) setTimer({ key: timerKey, at: now });
   const left = Math.max(0, REQUEST_SECONDS - Math.floor((now - timer.at) / 1000));
@@ -94,6 +100,9 @@ export function IncomingRequest() {
   const decline = (o: MarketplaceOffer) => {
     setSkipped((l) => [...l, o.id]);
     notify('ok', 'Request declined. You are still online.');
+    // A priority offer is declined on the server too: it is not offered again in this cycle, and when the whole first group
+    // declines the duty opens to the other drivers at once.
+    if (o.priority) void declineDispatchOffer(o).catch(() => undefined);
   };
 
   return (
@@ -107,7 +116,7 @@ export function IncomingRequest() {
               away={isValidLatLng(here) && isValidLatLng(request.pickup) ? haversineKm(here, request.pickup) : null}
               busy={accepting}
               onDecline={() => decline(request)}
-              onAccept={() => (request.mode === 'bid_review' ? setDetail(request) : void accept(request))}
+              onAccept={() => (request.mode === 'bid_review' && owner ? setDetail(request) : void accept(request))}
               onDetails={() => setDetail(request)}
             />
           </View>

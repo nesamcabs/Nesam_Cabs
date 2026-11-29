@@ -222,7 +222,8 @@ export function fulfilmentOf(
   }
   if (b.assignedDriverId) return "driver_assigned";
   if (b.assignedVendorId) return "vendor_assigned";
-  const open = marketStatus ? ["Open", "Bidding"].includes(marketStatus) : b.fulfilmentRoute === "marketplace";
+  // "Dispatching": being offered to priority drivers (functions/src/priorityDispatch.ts) — published, not on the public feed.
+  const open = marketStatus ? ["Open", "Bidding", "Dispatching"].includes(marketStatus) : b.fulfilmentRoute === "marketplace";
   return open ? "published" : "awaiting_fulfilment";
 }
 

@@ -2,7 +2,7 @@
 //
 // The driver's fleet partner puts them on local duty for a city and a time window (Hourly Rental, Pickup & Drop or both).
 // Here the driver:
-//   1. does the selfie + vehicle photo check once for the whole duty and starts it (slide);
+//   1. takes a selfie once for the whole duty and starts it (slide);
 //   2. sees, per tab (Hourly Rental · Pickup & Drop), the order in hand on the map — with the rental clock running for an
 //      hourly rental — and every nearby order, closest first, on the map and in a list;
 //   3. takes the next order and moves on, one after another (a current order plus one next order; a rental keeps the car);
@@ -22,6 +22,7 @@ import { useLayout } from '../components/nx/layout';
 import { LiveMap, type MapData, type MapLine, type MapMarker } from '../components/nx/LiveMap';
 import { RentalClock } from '../components/nx/RentalClock';
 import { DriveHome } from '../components/nx/DriveHome';
+import { StartLocalDuty } from '../components/nx/StartLocalDuty';
 import { tripStageLabel } from '../components/nx/tripFormat';
 import { useDriverData } from '../context/DriverData';
 import { useLocalBoard } from '../hooks/useLocalBoard';
@@ -75,7 +76,7 @@ export function LocalTaxiScreen() {
 
 function HowItWorks() {
   const steps: [NxIconName, string, string][] = [
-    ['camera', 'One photo check', 'Selfie and vehicle photos once at the start of the duty — not for every order.'],
+    ['camera', 'One selfie', 'A selfie once at the start of the duty — not for every order.'],
     ['map', 'Orders around you', 'Nearby orders on the map, closest first. Take one, finish it, take the next.'],
     ['clock', 'Rental', 'The rental clock runs from boarding. Stay with the customer for the booked hours.'],
     ['wallet', 'Everything added up', 'Orders, kilometres, fares and cash in hand are totalled for you and your fleet.'],
@@ -314,7 +315,7 @@ function Duty({ shift, trips, upcoming, now, initialTab }: { shift: LocalShift; 
           </View>
           <View style={{ flex: 1, minWidth: 0, maxWidth: 420 }}>
             {dutyCard}
-            {closed ? null : summary}
+            {closed ? <StartLocalDuty style={{ marginBottom: 16 }} /> : summary}
             {upcoming.length ? <UpcomingDuties list={upcoming} /> : null}
           </View>
         </View>
@@ -324,7 +325,10 @@ function Duty({ shift, trips, upcoming, now, initialTab }: { shift: LocalShift; 
           {planned ? (
             <HowItWorks />
           ) : closed ? (
-            summary
+            <>
+              <StartLocalDuty style={{ marginBottom: 16 }} />
+              {summary}
+            </>
           ) : (
             <>
               {tabs}
@@ -460,8 +464,8 @@ function DutyCard({
 
       {scheduled ? (
         <View style={{ marginTop: 16 }}>
-          <Step n={1} done={shift.verified} title="Start-of-duty photo check" text={shift.verified ? 'Submitted. Every order today uses it.' : 'Selfie and vehicle photos, once for the whole duty.'}>
-            {!shift.verified ? <NxButton title="Start photo check" icon="camera" compact onPress={onPhotoCheck} style={{ marginTop: 10, alignSelf: 'flex-start' }} /> : null}
+          <Step n={1} done={shift.verified} title="Start-of-duty selfie" text={shift.verified ? 'Submitted. Every order today uses it.' : 'Your selfie, once for the whole duty.'}>
+            {!shift.verified ? <NxButton title="Take selfie" icon="camera" compact onPress={onPhotoCheck} style={{ marginTop: 10, alignSelf: 'flex-start' }} /> : null}
           </Step>
           <Step n={2} done={false} title="Start the duty" text={tooEarly ? `You can start from ${formatTime12(new Date(opensAt))}.` : 'Your location sets the duty area and nearby orders appear.'} last />
           <NxSwipe key="start-duty" label="Slide to Start Duty" disabled={!shift.verified || tooEarly} busy={busy} onCommit={onStart} />

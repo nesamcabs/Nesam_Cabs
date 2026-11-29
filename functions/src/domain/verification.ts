@@ -10,6 +10,8 @@ import * as jpeg from 'jpeg-js';
 // with the in-app camera; the selfie slot is what Tariff & Operations v2 p.11 requires before departure.
 export const VEHICLE_SLOTS = ['selfie', 'front', 'rear', 'interior'] as const;
 export type VehicleSlot = (typeof VEHICLE_SLOTS)[number];
+/** A local duty's check is the driver's camera selfie alone: no vehicle photos and no odometer reading. */
+export const SHIFT_SLOTS: readonly VehicleSlot[] = ['selfie'];
 
 export const SLOT_FIELD: Record<VehicleSlot, 'driverSelfiePhoto' | 'vehicleFrontPhoto' | 'vehicleRearPhoto' | 'vehicleInteriorPhoto'> = {
   selfie: 'driverSelfiePhoto',

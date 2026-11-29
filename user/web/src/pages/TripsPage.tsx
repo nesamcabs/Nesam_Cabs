@@ -18,6 +18,7 @@ import { useBooking } from '@/state/Booking';
 import { CancelDialog } from './ride/dialogs';
 
 import { msg, useT } from '@/i18n';
+import { tripLabel } from '@core/utils/tripLabel';
 
 const TABS: TripTab[] = ['Upcoming', 'Completed', 'Cancelled'];
 const PAGE = 12;
@@ -83,7 +84,7 @@ function TripRow({ trip, onCancel }: { trip: TripRecord; onCancel: (t: TripRecor
           <img className="bk__art" src={tripCategoryPhoto(categories, trip)} alt="" width={52} height={34} loading="lazy" decoding="async" />
           <span className="bk__cab">
             <strong>{tripCategoryName(categories, trip)}</strong>
-            <small>{t(trip.tripType)}</small>
+            <small>{t(tripLabel(trip))}</small>
           </span>
           <span className="bk__fare">
             <strong className="num">{total > 0 || trip.status === 'Completed' ? formatINR(total) : ''}</strong>

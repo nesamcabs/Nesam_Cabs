@@ -7,10 +7,126 @@
 
 export type LocalMode = 'rental' | 'pickup_drop';
 export const LOCAL_MODES: readonly LocalMode[] = ['rental', 'pickup_drop'];
-export const LOCAL_MODE_LABEL: Record<LocalMode, string> = { rental: 'Hourly Rental', pickup_drop: 'Pickup & Drop' };
+export const LOCAL_MODE_LABEL: Record<LocalMode, string> = { rental: 'Rental', pickup_drop: 'Local' };
 
 /** A Pickup & Drop order is a one-way trip inside one city; anything longer is outstation (customer app CITY_LIMIT_KM). */
 export const LOCAL_PICKUP_DROP_MAX_KM = 40;
+
+/** A "Ride now" is booked with at most this much notice (the customer app sets those about 35 minutes ahead by default). */
+export const RIDE_NOW_NOTICE_MS = 40 * 60000;
+/** "Ride now" books the office's minimum notice plus a few minutes; this much beyond that notice still counts. */
+const RIDE_NOW_SLACK_MS = 10 * 60000;
+/** The longest notice a "Ride now" can carry under the office's minimum notice before pickup (Booking Rules). */
+export const rideNowNoticeMs = (minLeadMinutes: number): number => Math.max(RIDE_NOW_NOTICE_MS, minLeadMinutes * 60000 + RIDE_NOW_SLACK_MS);
+/** A scheduled Pickup & Drop is wanted now from this long before its pickup. */
+export const INSTANT_PICKUP_MS = 15 * 60000;
+
+/**
+ * Whether a published local duty belongs on Local Duty now; otherwise it waits on Bookings (the driver app's
+ * utils/dispatch.ts isWantedNow is the same rule). Immediate = a "Ride now" (`rideNow` on the offer, from the booking's
+ * notice; older offers: published that close to the pickup) or no pickup time. A scheduled Pickup & Drop moves to Local
+ * Duty in its last 15 minutes; a scheduled Rental stays on Bookings.
+ */
+export function immediateDuty(mode: LocalMode, rideNow: unknown, publishedMs: number | null, pickupMs: number | null, nowMs: number): boolean {
+  if (!pickupMs) return true;
+  const quick = typeof rideNow === 'boolean' ? rideNow : !!publishedMs && pickupMs - publishedMs <= RIDE_NOW_NOTICE_MS;
+  return quick || (mode === 'pickup_drop' && pickupMs - nowMs <= INSTANT_PICKUP_MS);
+}
+
+/**
+ * Whether the booking was a "Ride now". The customer's own choice (`pickupChoice`, sent by the booking apps) decides: a trip
+ * they scheduled stays scheduled however near its pickup is. A "now" choice still needs a pickup within the notice a Ride
+ * now can carry. Without a choice (office and older bookings) the notice between booking and pickup decides; undefined when
+ * that cannot be told.
+ */
+export function rideNowOf(b: { pickupChoice?: unknown; createdAt?: unknown }, pickupMs: number | null, minLeadMinutes: number): boolean | undefined {
+  if (b.pickupChoice === 'scheduled') return false;
+  const created = (b.createdAt as { toMillis?: () => number } | null | undefined)?.toMillis?.();
+  if (!pickupMs || typeof created !== 'number') return b.pickupChoice === 'now' ? true : undefined;
+  return pickupMs - created <= rideNowNoticeMs(minLeadMinutes);
+}
+
+/** How long past its pickup a "Ride now" stays open when its offer froze no claim cutoff. */
+export const RIDE_NOW_OPEN_MS = 30 * 60000;
+
+/**
+ * Whether a published duty's pickup time rules it out of Local Duty. A scheduled one closes at its pickup. A "Ride now" is
+ * booked for the moment it was made, so it stays open until its claim cutoff.
+ */
+export function pickupGone(rideNow: unknown, pickupMs: number, claimCutoffMs: number | null, nowMs: number): boolean {
+  if (pickupMs > nowMs) return false;
+  return !(rideNow === true && nowMs < (claimCutoffMs || pickupMs + RIDE_NOW_OPEN_MS));
+}
+
+/** Straight-line distance × this estimates the road (the driver app's utils/geo.ts ROAD_FACTOR). */
+const ROAD_FACTOR = 1.3;
+
+/** What Local Duty needs to know about a booking or a published duty. */
+export interface DutyFacts {
+  tripType?: unknown;
+  service?: unknown;
+  distanceKm?: unknown;
+  pricing?: { model?: unknown } | null;
+  /** The server's own mark of a local booking, judged from the road distance when it was booked. */
+  localDuty?: boolean;
+  from?: unknown;
+  to?: unknown;
+}
+type AnyDoc = Record<string, any>;
+export const bookingDutyFacts = (b: AnyDoc): DutyFacts => ({
+  tripType: b.tripType, service: b.service, distanceKm: b.distanceKm, pricing: b.pricing, localDuty: b.autoReleaseEligible === true,
+  from: { lat: Number(b.pickupLat), lng: Number(b.pickupLng) }, to: { lat: Number(b.dropLat), lng: Number(b.dropLng) },
+});
+export const offerDutyFacts = (o: AnyDoc): DutyFacts => ({
+  tripType: o.tripType, service: o.service, distanceKm: o.distanceKm, localDuty: o.localDuty === true, from: o.pickup, to: o.drop,
+});
+
+/**
+ * localModeOf for a live duty, read the same way as the driver app (utils/dispatch.ts isLocalOrRental): the server's local mark,
+ * else the two ends decide, because the saved distance is the billed one (a minimum can make 8 km read 130).
+ */
+export function dutyLocalMode(d: DutyFacts): LocalMode | null {
+  const mode = localModeOf(d);
+  if (mode === 'rental') return 'rental';
+  if (str(d.tripType) !== 'One Way') return mode;
+  if (d.localDuty) return 'pickup_drop';
+  if (/airport|outstation|multicity/i.test(str(d.service)) || str(d.pricing?.model) === 'airport_transfer') return null;
+  if (isPoint(d.from) && isPoint(d.to)) return kmBetween(d.from, d.to) * ROAD_FACTOR <= LOCAL_PICKUP_DROP_MAX_KM ? 'pickup_drop' : null;
+  return mode === 'pickup_drop' && !(num(d.distanceKm) > LOCAL_PICKUP_DROP_MAX_KM) ? 'pickup_drop' : null;
+}
+
+/** The local mode of a duty that is wanted now (it belongs to Local Duty), or null (it belongs to Bookings). */
+export function immediateLocalModeOf(d: DutyFacts, rideNow: unknown, publishedMs: number | null, pickupMs: number | null, nowMs: number): LocalMode | null {
+  const mode = dutyLocalMode(d);
+  return mode && immediateDuty(mode, rideNow, publishedMs, pickupMs, nowMs) ? mode : null;
+}
+
+/** How far a published pickup (rounded to about a kilometre) may seem outside the duty area and still count. */
+export const DUTY_AREA_TOLERANCE_KM = 2;
+
+/**
+ * Why this running Local Duty cannot serve an immediate order, or ''. The one rule for the ring, the push, the priority
+ * ranking and the accept: a running duty that serves the order type, in a vehicle of a suitable category, with the pickup in
+ * the duty area and before the duty ends. (Whether the driver is online is checked by the caller.)
+ */
+export function localDutyProblem(
+  shift: AnyDoc | null | undefined,
+  need: { mode: LocalMode; classes: readonly string[]; pickup: unknown; pickupMs: number | null },
+  nowMs: number,
+): string {
+  if (!shift || shift.status !== 'Active') return 'Start Local Duty to take immediate Local and Rental orders.';
+  if (shift.endRequestedAt) return 'Your duty is ending. No new orders can be taken.';
+  if (shift.paused) return 'You are on a break. Resume the duty to take orders.';
+  const endMs: number = shift.endsAt?.toMillis?.() ?? 0;
+  if (endMs <= nowMs) return 'Your duty time is over. Finish the orders in hand.';
+  if (!servicesOf(shift.services).includes(need.mode)) return `This order is not part of today’s duty (${servicesOf(shift.services).map((m) => LOCAL_MODE_LABEL[m]).join(' + ')}).`;
+  const vehicleClass = str(shift.vehicleClass);
+  if (need.classes.length && vehicleClass && !need.classes.includes(vehicleClass)) return 'Your duty vehicle’s category cannot serve this order.';
+  if (!isPoint(shift.centre) || !isPoint(need.pickup)) return 'This pickup cannot be checked against your duty area.';
+  if (kmBetween(need.pickup, shift.centre) > radiusOf(shift.radiusKm) + DUTY_AREA_TOLERANCE_KM) return 'This pickup is outside your duty area.';
+  if (need.pickupMs && need.pickupMs > endMs) return 'This pickup is after your duty ends.';
+  return '';
+}
 
 /** Shift window limits. */
 export const SHIFT_MIN_MS = 60 * 60000;
@@ -262,14 +378,3 @@ export function dutyMinutes(startedAtMs: number | null, endedAtMs: number | null
   const openBreak = pausedAtMs && !endedAtMs ? Math.max(0, nowMs - pausedAtMs) : 0;
   return Math.max(0, Math.round((end - startedAtMs - Math.max(0, breakMs) - openBreak) / 60000));
 }
-
-/**
- * A local booking (Hourly Rental, or a Pickup & Drop inside one city): it is released to drivers without waiting for the
- * office. Decided by the trip type, pricing model and distance, because `service` holds whatever the admin named the
- * service ("Pickup & Drop", "One Way Taxi" …), not a fixed word.
- */
-export const isLocalBooking = (b: BookingLike): boolean => {
-  const mode = localModeOf(b);
-  if (mode === 'rental') return b.tripType === 'Local Rental';
-  return mode === 'pickup_drop' && b.tripType === 'One Way' && !(num(b.distanceKm) > LOCAL_PICKUP_DROP_MAX_KM);
-};

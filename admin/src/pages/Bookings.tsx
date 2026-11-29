@@ -8,13 +8,15 @@ import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { Field, inputCls } from "../components/FormKit";
 import { PaymentBadge, getBookingSource } from "../components/booking/BookingBadges";
 import { AssignDriverModal, AssignVendorModal, CancelBookingModal, RejectDialog } from "../components/booking/BookingActions";
-import { AcceptedByCell, AssignmentCell, BookingExpand, CustomerCell, DateCell, FareCell, PayoutCell, RouteCell, TripTypeCell, VehicleCell } from "../components/booking/OfficeCells";
+import { AcceptedByCell, AssignmentCell, BookingExpand, CustomerCell, DateCell, FareCell, FuelTag, PayoutCell, RouteCell, TripTypeCell, VehicleCell } from "../components/booking/OfficeCells";
+import { REQUESTED_FUELS, requestedFuelOf, type RequestedFuel } from "../domain/fuel";
+import { approvalOutcome } from "../domain/publishing";
 import { AssignOnBehalfDrawer, PublishDutyDrawer, PublishedDutyDrawer } from "../components/booking/DutyDrawers";
 import Enquiries from "../components/booking/Enquiries";
 import { paymentOf } from "../domain/bookingFlow";
 import { cancelTag, officeCancelReason } from "../domain/cancellation";
 import {
-  OFFICE_STAGES, TRIP_TABS, displayTripType, agreedPayoutOf, assignmentDeadline, bookingTabOf, customerGroups, fareOf, matchesTripType, officeStageOf, officeStatusLabel, refDate, refTime, tripTabOf, type OfficeStage, type TripTab,
+  OFFICE_STAGES, TRIP_TABS, displayTripType, tripTypeOf, agreedPayoutOf, assignmentDeadline, bookingTabOf, customerGroups, fareOf, matchesTripType, officeStageOf, officeStatusLabel, refDate, refTime, tripTabOf, type OfficeStage, type TripTab,
 } from "../domain/officeStage";
 import { useCan } from "../components/AccessContext";
 import { Badge, Button, DataTable, EmptyState, Icon, PageHeader, TableSkeleton, toneForStatus } from "../components/ui";
@@ -27,6 +29,7 @@ import { useOperationsSettings } from "../hooks/useOperationsSettings";
 import { useOfficeData } from "../hooks/useOfficeData";
 import { ATTENTION_LABEL, attentionOf, nextDeadlineMs } from "../domain/bookingRules";
 import { bookingPickupDate, formatDate, formatTime12, isoDateIST } from "../utils/time";
+import { DateField } from "../components/DateTimePicker";
 
 const STAGE_META: Record<OfficeStage, { icon: IconName; tone: TabTone }> = {
   "New bookings": { icon: "bell-ring", tone: "orange" },
@@ -62,8 +65,10 @@ interface Filters {
   category: string;
   payment: string;
   channel: "" | "nesam" | "onewaycarrentals" | "people_taxi";
+  /** The fuel the customer booked. */
+  fuel: "" | RequestedFuel;
 }
-const NO_FILTERS: Filters = { search: "", date: "All", from: "", to: "", type: "All", group: "All", category: "", payment: "", channel: "" };
+const NO_FILTERS: Filters = { search: "", date: "All", from: "", to: "", type: "All", group: "All", category: "", payment: "", channel: "", fuel: "" };
 
 interface ContactForm { customer: string; phone: string; email: string; notes: string }
 
@@ -129,6 +134,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
       if (f.category && (b.vehicleCategory || b.vehicle) !== f.category) return false;
       if (f.payment && paymentOf(b).status !== f.payment) return false;
       if (f.channel && getBookingSource(b) !== f.channel) return false;
+      if (f.fuel && requestedFuelOf(b) !== f.fuel) return false;
       return true;
     });
     const pickup = (b: Booking) => bookingPickupDate(b)?.getTime() ?? 0;
@@ -150,7 +156,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
 
   const paging = usePaging(filtered, [stage, f, sort, tripTab]);
   const filtersActive = JSON.stringify(f) !== JSON.stringify(NO_FILTERS);
-  const hiddenActive = Boolean(f.category || f.payment || f.channel);
+  const hiddenActive = Boolean(f.category || f.payment || f.channel || f.fuel);
 
   const done = (text: string) => {
     setSheet(null);
@@ -160,9 +166,9 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
   const approve = async (b: Booking) => {
     setApprovingId(b.id);
     try {
-      await approveBooking(b.id, "");
-      setStage("To publish");
-      showToast("Booking approved. Set fixed payout or bidding, then publish.");
+      const outcome = approvalOutcome(await approveBooking(b.id, ""));
+      setStage(outcome.stage);
+      showToast(outcome.text);
     } catch (e) {
       showToast(e instanceof ActionError ? e.message : "The booking was not approved.", "error");
     } finally {
@@ -171,10 +177,10 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
   };
 
   const exportCsv = () => {
-    const headers = ["Booking ID", "Stage", "Pickup date", "Pickup time", "Pickup", "Drop", "Trip type", "Vehicle", "Customer", "Mobile", "Customer group", "Customer fare", "Vendor payout", "Payment status"];
+    const headers = ["Booking ID", "Stage", "Pickup date", "Pickup time", "Pickup", "Drop", "Trip type", "Vehicle", "Fuel", "Customer", "Mobile", "Customer group", "Customer fare", "Vendor payout", "Payment status"];
     const rows = filtered.map((b) => {
       const p = bookingPickupDate(b);
-      return [b.bookingId || b.id, officeStatusLabel(b, data.marketById.get(b.id)), p ? formatDate(p) : b.date, p ? formatTime12(p) : b.time, b.pickup, b.drop, serviceLabel(b.service), b.vehicleCategory || b.vehicle, b.customer, b.phone || "", groups.get(b.id) ?? "", fareOf(b), agreedPayoutOf(b) || "", paymentOf(b).status];
+      return [b.bookingId || b.id, officeStatusLabel(b, data.marketById.get(b.id)), p ? formatDate(p) : b.date, p ? formatTime12(p) : b.time, b.pickup, b.drop, serviceLabel(b.service), b.vehicleCategory || b.vehicle, requestedFuelOf(b), b.customer, b.phone || "", groups.get(b.id) ?? "", fareOf(b), agreedPayoutOf(b) || "", paymentOf(b).status];
     });
     const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -213,23 +219,31 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
     return items;
   };
 
+  /** The one action a row's status calls for; everything else is in its ⋯ menu. */
   const primaryAction = (b: Booking) => {
     const s = stageOf(b);
+    // Past its cutoff or deadline: approving or publishing would be refused, so the office reviews the booking first.
+    if (tabOf(b) === "Needs attention") return <Button size="sm" variant="primary" onClick={() => onSelectBooking(b.id)}>Review</Button>;
     if (s === "New bookings") return <Button size="sm" variant="primary" loading={approvingId === b.id} onClick={() => approve(b)}>Approve</Button>;
     if (s === "To publish") return <Button size="sm" variant="primary" onClick={() => setSheet({ kind: "publish", b })}>Publish</Button>;
-    if (s === "Published") return <Button size="sm" onClick={() => setSheet({ kind: "published", b })}>Manage</Button>;
-    if (s === "Accepted" && b.assignedVendorId) return <Button size="sm" variant={b.assignedDriverId ? "secondary" : "primary"} onClick={() => setSheet({ kind: "assign", b })}>{b.assignedDriverId ? "Manage" : "Assign"}</Button>;
-    return null;
+    if (s === "Published") return <Button size="sm" variant="primary" onClick={() => setSheet({ kind: "published", b })}>View dispatch</Button>;
+    if (s === "Accepted" && b.assignedVendorId && !b.assignedDriverId) return <Button size="sm" variant="primary" onClick={() => setSheet({ kind: "assign", b })}>Assign</Button>;
+    return <Button size="sm" onClick={() => onSelectBooking(b.id)}>View booking</Button>;
   };
 
   const actions = (b: Booking) => {
-    const more = moreFor(b);
+    const open = expanded === b.id;
+    const items: MenuItem[] = [
+      { label: open ? "Hide details" : "Details", icon: open ? "chevron-up" : "chevron-down", onSelect: () => setExpanded(open ? null : b.id) },
+      { label: "Open full booking", icon: "arrow-right", onSelect: () => onSelectBooking(b.id) },
+      ...(stageOf(b) === "Accepted" && b.assignedVendorId && b.assignedDriverId && tabOf(b) !== "Needs attention"
+        ? [{ label: "Change on behalf", icon: "user-round-cog" as const, onSelect: () => setSheet({ kind: "assign", b }) }] : []),
+      ...moreFor(b),
+    ];
     return (
       <div>
-        <Button size="sm" variant="ghost" icon={expanded === b.id ? "chevron-up" : "chevron-down"} aria-expanded={expanded === b.id} onClick={() => setExpanded(expanded === b.id ? null : b.id)}>Details</Button>
-        <Button size="sm" onClick={() => onSelectBooking(b.id)} aria-label="Open full booking" title="Open full booking">Open ↗</Button>
         {primaryAction(b)}
-        {more.length > 0 && <MenuButton iconOnly label={`More actions for booking ${b.bookingId || b.id}`} items={more} />}
+        <MenuButton iconOnly label={`More actions for booking ${b.bookingId || b.id}`} items={items} />
       </div>
     );
   };
@@ -309,13 +323,14 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
         <Button variant="ghost" icon="rotate-ccw" onClick={() => setF(NO_FILTERS)} disabled={!filtersActive}>Clear</Button>
         {f.date === "Date range" && (
           <div className="ds-filterbar" style={{ flexBasis: "100%", marginBottom: 0 }}>
-            <label className="ds-field"><span>From</span><input type="date" className="ds-input" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
-            <label className="ds-field"><span>To</span><input type="date" className="ds-input" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+            <label className="ds-field"><span>From</span><DateField label="From" value={f.from} onChange={(from) => setF({ ...f, from })} /></label>
+            <label className="ds-field"><span>To</span><DateField label="To" value={f.to} onChange={(to) => setF({ ...f, to })} /></label>
           </div>
         )}
         {(moreFilters || hiddenActive) && (
           <div className="ds-filterbar" style={{ flexBasis: "100%", marginBottom: 0 }}>
             <label className="ds-field"><span>Vehicle</span><select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} className="ds-select"><option value="">All categories</option>{categoriesInUse.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label className="ds-field"><span>Fuel type</span><select value={f.fuel} onChange={(e) => setF({ ...f, fuel: e.target.value as Filters["fuel"] })} className="ds-select" aria-label="Fuel type"><option value="">All fuel types</option>{REQUESTED_FUELS.map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className="ds-field"><span>Payment</span><select value={f.payment} onChange={(e) => setF({ ...f, payment: e.target.value })} className="ds-select"><option value="">All statuses</option>{["Unpaid", "Partially Paid", "Paid", "Refund Pending", "Refunded"].map((s) => <option key={s}>{s}</option>)}</select></label>
             <label className="ds-field"><span>Website / portal</span><select value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value as Filters["channel"] })} className="ds-select"><option value="">All portals</option><option value="nesam">Nesam Travels</option><option value="onewaycarrentals">One Way Car Rentals</option><option value="people_taxi">People Taxi</option></select></label>
           </div>
@@ -338,11 +353,11 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
       )}
 
       {paging.slice.length > 0 && (
-        <div className="hidden lg:block">
-          <DataTable label="Bookings table; scroll horizontally for more columns" minWidth={columns.reduce((s, c) => s + COL[c].w, 0) + 236} fixed hasActions>
+        <div className="ds-bookings-table hidden xl:block">
+          <DataTable label="Bookings table; scroll horizontally for more columns" minWidth={columns.reduce((s, c) => s + COL[c].w, 0) + ACTIONS_W} fixed hasActions>
             <colgroup>
               {columns.map((c) => <col key={c} style={{ width: COL[c].w }} />)}
-              <col style={{ width: 236 }} />
+              <col style={{ width: ACTIONS_W }} />
             </colgroup>
             <thead>
               <tr>
@@ -355,7 +370,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
                 <Fragment key={b.id}>
                   <tr className="ds-row-stripe" data-tone={rowTone(b, stageOf(b), groups.get(b.id))}>
                     {columns.map((c) => <td key={c}>{cell(c, b)}</td>)}
-                    <td className="ds-actions" style={{ width: 236, minWidth: 236 }}>{actions(b)}</td>
+                    <td className="ds-actions" style={{ width: ACTIONS_W, minWidth: ACTIONS_W }}>{actions(b)}</td>
                   </tr>
                   {expanded === b.id && (
                     <tr className="ds-expand-row">
@@ -370,7 +385,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
       )}
 
       {paging.slice.length > 0 && (
-        <ul className="grid gap-3 lg:hidden" aria-label="Bookings">
+        <ul className="grid content-start gap-3 md:grid-cols-2 xl:hidden" aria-label="Bookings">
           {paging.slice.map((b) => {
             const p = bookingPickupDate(b);
             return (
@@ -381,9 +396,14 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
                 </div>
                 <RouteCell b={b} />
                 {(b.status === "Cancelled" || b.status === "Rejected") && <CancelNote b={b} />}
-                <div className="text-body">{b.customer || "Not supplied"} · {b.phone || b.phoneMasked || "Contact not supplied"}</div>
-                <div className="flex flex-wrap items-center gap-2"><TripTypeCell b={b} /></div>
-                <div className="pt-1 flex flex-wrap gap-1.5">{actions(b)}</div>
+                <div className="flex items-start justify-between gap-3 border-t border-line pt-2">
+                  <div className="min-w-0">
+                    <div><strong>{b.vehicleCategory || b.vehicle}</strong> <FuelTag b={b} /></div>
+                    <div className="text-xs text-muted mt-1">{displayTripType(tripTypeOf(b))} · {b.customer || "Customer not supplied"}</div>
+                  </div>
+                  <div className="shrink-0">{stageOf(b) === "New bookings" ? <FareCell b={b} /> : <PayoutCell b={b} market={data.marketById.get(b.id)} stage={stageOf(b) ?? ""} />}</div>
+                </div>
+                <div className="ds-card-actions">{actions(b)}</div>
                 {expanded === b.id && <BookingExpand b={b} data={data} onOpen={() => onSelectBooking(b.id)} />}
               </li>
             );
@@ -435,27 +455,30 @@ function CancelNote({ b }: { b: Booking }) {
 }
 
 type Col = "date" | "route" | "type" | "vehicle" | "customer" | "fare" | "payout" | "accepted" | "assignment" | "status";
+/** One primary button and the ⋯ menu. */
+const ACTIONS_W = 170;
+// The usual columns add up to what a 1280px screen shows beside the sidebar; below that the rows are cards.
 const COL: Record<Col, { label: string; w: number }> = {
-  date: { label: "PICKUP DATE / TIME", w: 120 },
-  route: { label: "ROUTE", w: 250 },
+  date: { label: "PICKUP", w: 114 },
+  route: { label: "ROUTE", w: 226 },
+  vehicle: { label: "VEHICLE / FUEL", w: 122 },
   type: { label: "TRIP TYPE", w: 100 },
-  vehicle: { label: "VEHICLE", w: 96 },
-  customer: { label: "CUSTOMER", w: 190 },
-  fare: { label: "CUSTOMER FARE", w: 126 },
-  payout: { label: "VENDOR PAYOUT", w: 126 },
-  accepted: { label: "ACCEPTED BY / TIME", w: 200 },
-  assignment: { label: "ASSIGNMENT / DEADLINE", w: 190 },
-  status: { label: "STATUS", w: 130 },
+  customer: { label: "CUSTOMER", w: 124 },
+  fare: { label: "CUSTOMER FARE", w: 128 },
+  payout: { label: "PAYOUT", w: 128 },
+  accepted: { label: "ACCEPTED BY", w: 150 },
+  assignment: { label: "ASSIGNMENT", w: 146 },
+  status: { label: "STATUS", w: 124 },
 };
 
 function columnsFor(stage: OfficeStage): Col[] {
   switch (stage) {
-    case "New bookings": return ["date", "route", "type", "vehicle", "customer", "fare"];
+    case "New bookings": return ["date", "route", "vehicle", "type", "customer", "fare"];
     case "To publish":
-    case "Published": return ["date", "route", "type", "vehicle", "customer", "payout"];
-    case "Accepted": return ["date", "route", "type", "vehicle", "payout", "accepted", "assignment"];
-    case "Needs attention": return ["date", "route", "type", "vehicle", "accepted", "assignment", "status"];
-    default: return ["date", "route", "type", "vehicle", "customer", "payout", "status"];
+    case "Published": return ["date", "route", "vehicle", "type", "customer", "payout"];
+    case "Accepted": return ["date", "route", "vehicle", "type", "payout", "accepted", "assignment"];
+    case "Needs attention": return ["date", "route", "vehicle", "type", "accepted", "assignment", "status"];
+    default: return ["date", "route", "vehicle", "type", "customer", "payout", "status"];
   }
 }
 

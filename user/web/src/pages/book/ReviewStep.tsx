@@ -220,7 +220,9 @@ export function ReviewStep() {
       const res = await createRideRequest({
         awaitPayment: payOnline,
         paymentOption: payChoice.id,
-        fuelType: draft.fuelType === 'cng' ? 'cng' : undefined,
+        fuelType: draft.fuelType || undefined,
+        // The Local / Rental sheet's "Ride now"; any date and time the rider set is a scheduled one.
+        pickupChoice: draft.pickupWhen === 'now' ? 'now' : 'scheduled',
         profile,
         pickup,
         drop,

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { BellRing, Calculator, CircleAlert } from "lucide-react";
+import { BellRing, CircleAlert } from "lucide-react";
 import "../styles/quickFareDesk.css";
 import {
   DESK_BRANDS,
@@ -247,7 +247,7 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
   // ── Fuel bar and add-ons: priced by the server (CNG rate card, pet and roof-carrier charges) ──
   const pricedRates = quote?.estimates ?? [];
   const extras: FareExtras = {
-    fuel: trip.fuel === "cng" ? "cng" : null,
+    fuel: trip.fuel ?? null,
     addOns: { pets: trip.pets === true, carrier: trip.carrier === true },
     petRate: addOnRateLabel(pricedRates.map((e) => e.quote?.addOnRates?.petCharge)),
     carrierRate: addOnRateLabel(pricedRates.map((e) => e.quote?.addOnRates?.carrierCharge)),
@@ -283,7 +283,7 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
     if (!quote?.lines.length) return false;
     return copyText(fareEstimateText({
       brandName: DESK_BRANDS[quote.brand].name, route: routeOf(quote.trip), date: ddmmyyyy(quote.trip.date), time: clock12(quote.trip.time),
-      fuel: quote.trip.fuel === "cng" ? "cng" : null,
+      fuel: quote.trip.fuel ?? null,
       addOns: manual ? [] : deskAddOnLabels({ pets: quote.trip.pets === true, carrier: quote.trip.carrier === true }),
       lines: quote.lines, coverage: manual ? { includes: [], excludes: [] } : coverage,
     }));
@@ -369,34 +369,21 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
   const caller = (r: DeskQueueRow) => r.name || "Enquiry Caller";
   return (
     <div className="qfd-root w-full min-h-full bg-[#F8FAFC] text-slate-900">
-      <main className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-crimson-50 border border-crimson-100 text-[#991B1B] flex items-center justify-center shrink-0" aria-hidden="true">
-              <Calculator className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-bold text-slate-900 leading-tight">Quick Fare &amp; Enquiry Desk</h1>
-              <p className="text-xs text-slate-500 truncate">Check instant rates for callers, toggle CNG/Diesel &amp; add-ons, or confirm booking in 1 click</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <AlertPill due={queue.counts.due} onClick={scrollToQueue} />
-            <SourceSwitcher brand={brand} onChange={setBrand} />
-          </div>
-        </header>
+      <main className="w-full px-4 sm:px-5 py-4 space-y-4">
+        <h1 className="sr-only">Quick Fare &amp; Enquiry Desk</h1>
 
         {topDue && (
           <DueBanner row={topDue} phone={revealed[topDue.id] ?? null} busy={working.has(topDue.id)} canBook={canBook}
             onSnooze={() => void snooze(topDue, "banner")} onBook={() => bookFromRow(topDue)} />
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           <TripForm trip={trip} set={set} data={data} tabs={tabs} notice={notice} busy={busy} swapping={swapping} nowMs={nowMs}
             rentalKm={!stale ? rentalKm : null}
             onTab={pickTab} onPickPoint={pickPoint} onSwap={swap} onPin={setPinFor} onRental={() => setRentalOpen(true)} onClear={clear} onSubmit={getFare} />
-          <FareResults view={fareView} extras={extras} categories={vehiclesForTrip(quote?.trip ?? activeTrip(trip), data.categories)} canBook={canBook}
-            onFuel={(f) => set({ fuel: f ?? undefined })}
+          <FareResults toolbar={<><AlertPill due={queue.counts.due} onClick={scrollToQueue} /><SourceSwitcher brand={brand} onChange={setBrand} /></>}
+            view={fareView} extras={extras} categories={vehiclesForTrip(quote?.trip ?? activeTrip(trip), data.categories)} canBook={canBook}
+            onFuel={(f) => set({ fuel: f })}
             onAddOn={(k) => set(k === "pets" ? { pets: !trip.pets } : { carrier: !trip.carrier })}
             onFollowUp={(line) => quote && !stale && setFuTarget({ line, quote })}
             onBook={(line) => {

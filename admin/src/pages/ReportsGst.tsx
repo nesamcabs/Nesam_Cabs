@@ -16,6 +16,7 @@ import { rupee } from "../domain/officeStage";
 import { paymentOf } from "../domain/bookingFlow";
 import { bookingPickupDate, isoDateIST } from "../utils/time";
 import ReportsAnalytics from "./ReportsAnalytics";
+import { DateField } from "../components/DateTimePicker";
 
 type Top = "GST Reports" | "GST Payment History" | "Income Tax Reports" | "Business analytics";
 type Inner = "Sales register" | "Purchases & ITC" | "GSTR working" | "Filing record";
@@ -262,7 +263,7 @@ function FilingForm({ period, onClose, onDone }: { period: string; onClose: () =
         {error && <div className="ds-error" role="alert">{error}</div>}
         <p className="ds-note">Period {period}</p>
         <label className="ds-field"><span>Return form</span><select className="ds-select" value={form} onChange={(e) => setForm(e.target.value)}><option>GSTR-1</option><option>GSTR-3B</option></select></label>
-        <label className="ds-field"><span>Filed on</span><input className="ds-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <label className="ds-field"><span>Filed on</span><DateField label="Filed on" value={date} onChange={setDate} /></label>
         <label className="ds-field"><span>ARN / acknowledgement number</span><input className="ds-input" value={arn} onChange={(e) => setArn(e.target.value.toUpperCase())} /></label>
         <label className="ds-field"><span>Upload acknowledgement · optional</span><input type="file" accept=".pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
       </form>

@@ -21,6 +21,10 @@ import { loadPrivatePricing, withPrivatePricing } from './pricingPrivate';
 import { CANCEL_FAULTS, CancelFault } from './domain/autoCancel';
 import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
 import { commitmentFields } from './bookingLifecycle';
+import { closeVendorAssignment } from './vendorReliability';
+import { autoPublishApplies } from './domain/publishing';
+import { runAutoPublish } from './autoPublish';
+import { endPriorityDispatch } from './priorityDispatch';
 import { approved, requireAdmin, requirePermission, requireSuperAdmin, text, requireDuty, requireAction, requireStaffFlag } from './shared';
 
 const code = (b: DocumentData, id: string) => text(b.bookingId) || id;
@@ -31,7 +35,8 @@ const code = (b: DocumentData, id: string) => text(b.bookingId) || id;
  * Approval is a review decision only. It does NOT publish the booking to the
  * marketplace and does not notify partners: the admin then deliberately
  * publishes it, assigns a Vendor, or assigns an Owner Driver (marketplace.ts /
- * assignDriver below).
+ * assignDriver below). With Auto Publish switched on, a matching booking is
+ * queued at approval and published afterwards (autoPublish.ts).
  */
 type Approver = { uid: string; name: string; role: 'admin' | 'system' };
 
@@ -60,7 +65,11 @@ async function approveCore(bookingId: string, actor: Approver, note: string, aut
     if (auto && (b.awaitingOnlinePayment === true || b.officeConfirmationRequired === true || !pickupInstant(b))) return null;
     const stamp = FieldValue.serverTimestamp();
     const byName = actor.role === 'system' ? 'Auto approval' : actor.name;
-    tx.update(ref, { status: 'Approved', approvedAt: stamp, approvedBy: actor.uid, approvedByName: byName, approvalNote: note, ...(auto ? { autoApproved: true } : {}), updatedAt: stamp });
+    // Auto Publish applies only to a booking approved while it is on: this stamp is what queues it (autoPublish.ts).
+    const autoPublish = autoPublishApplies(rules.autoPublish, b) && !b.assignedVendorId && !b.assignedDriverId
+      ? { state: 'queued', mode: rules.autoPublish.mode, audience: rules.autoPublish.audience, attempts: 0, queuedAt: stamp }
+      : null;
+    tx.update(ref, { status: 'Approved', approvedAt: stamp, approvedBy: actor.uid, approvedByName: byName, approvalNote: note, ...(auto ? { autoApproved: true } : {}), ...(autoPublish ? { autoPublish } : {}), updatedAt: stamp });
     // A draft record left by the older flow stays hidden; an admin publishes explicitly.
     if (m.exists && m.data()!.status === AWAITING_APPROVAL) tx.update(market, { status: UNPUBLISHED, updatedAt: stamp });
     tx.create(ref.collection('events').doc(), { type: 'approved', actorId: actor.uid, actorRole: actor.role, note, ...(auto ? { auto: true } : {}), at: stamp });
@@ -72,7 +81,7 @@ async function approveCore(bookingId: string, actor: Approver, note: string, aut
       };
       pushes.push({ id: notifyInTx(tx, n), input: n });
     }
-    return { ...b, status: 'Approved' } as DocumentData;
+    return { ...b, status: 'Approved', ...(autoPublish ? { autoPublish } : {}) } as DocumentData;
   });
   if (booking) await pushAfterCommit(pushes);
   return booking;
@@ -97,19 +106,25 @@ export const approveBooking = onCall({ timeoutSeconds: 120 }, async (request) =>
   const note = text(request.data?.note, 300);
   const booking = (await approveCore(bookingId, { uid: admin.uid, name: admin.name, role: 'admin' }, note, false))!;
   const customerChannels = await approvalMessage(bookingId, booking);
-  // partnersNotified stays 0: nothing is published by approval.
-  return { ok: true, published: false, partnersNotified: 0, customerChannels };
+  // Approval itself publishes nothing; with Auto Publish on, a matching booking is then published by the shared publish step.
+  const publish = booking.autoPublish ? await runAutoPublish(bookingId) : null;
+  return {
+    ok: true, published: publish?.state === 'published', partnersNotified: publish?.partnersNotified ?? 0, customerChannels,
+    autoPublish: publish ? { state: publish.state, reason: publish.reason } : null,
+  };
 });
 
 /**
  * Auto Approve New Bookings (Booking Rules & Penalties): moves an eligible new booking to To Publish through the same validation
- * as the office's Approve. Publishing stays a separate office action. Does nothing while the setting is off; never throws.
+ * as the office's Approve. Publishing is the office's action unless Auto Publish is also on. Does nothing while the setting is
+ * off; never throws.
  */
 export async function autoApproveIfEnabled(bookingId: string): Promise<boolean> {
   try {
     const booking = await approveCore(bookingId, { uid: 'system', name: 'Auto approval', role: 'system' }, 'Auto approved (Booking rules)', true);
     if (!booking) return false;
     await approvalMessage(bookingId, booking);
+    if (booking.autoPublish) await runAutoPublish(bookingId);
     return true;
   } catch (err) {
     console.warn('auto approval failed', bookingId, err);
@@ -162,6 +177,7 @@ export const rejectBooking = onCall(async (request) => {
     return cur;
   });
   await pushAfterCommit(pushes);
+  await endPriorityDispatch(bookingId, { actor: { uid: admin.uid, name: admin.name } }).catch((err) => console.warn('priority close failed', err));
   await sendCustomerMessage(bookingId, b, 'booking_cancelled', { reason }).catch((err) => console.warn('customer message failed', err));
   return { ok: true };
 });
@@ -227,6 +243,8 @@ export const cancelBooking = onCall(async (request) => {
     return { booking: b, refundAmount: eligible ? wanted : 0, paid };
   });
   await pushAfterCommit(pushes);
+  // Pending priority offers and the timer end with the booking.
+  await endPriorityDispatch(bookingId, { actor: { uid: admin.uid, name: admin.name } }).catch((err) => console.warn('priority close failed', err));
   await sendCustomerMessage(bookingId, result.booking, 'booking_cancelled', { reason }).catch((err) => console.warn('customer message failed', err));
   return { ok: true, refundAmount: result.refundAmount, amountPaid: result.paid };
 });
@@ -270,6 +288,7 @@ export async function reconcileCancelledBooking(bookingId: string, previousStatu
     }
     auditInTx(tx, { action: 'booking_cancelled', entity: 'booking', entityId: bookingId, performedBy: by === 'customer' ? text(b.customerId) : 'system', performedByName: text(b.customer), role: by === 'customer' ? 'customer' : 'system', bookingId, previous: { status: before.status }, next: { status: 'Cancelled', charge, refund: refundable, paid }, reason: text(b.cancelReason) });
   });
+  await endPriorityDispatch(bookingId, {}).catch((err) => console.warn('priority close failed', err));
   const b = after;
   if (money(b.paymentSummary?.totalPaid) > 0) {
     await notify({
@@ -403,6 +422,8 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
         assignedAt: FieldValue.delete(), fulfilmentRoute: FieldValue.delete(), lastAssignment: { action, by: admin.uid, byName: admin.name, reason, at: Timestamp.now() },
         assignBy: FieldValue.delete(), partnerCommitment: FieldValue.delete(), needsAttention: FieldValue.delete(),
         assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
+        // Taken back by the office: if the vendor's "Assign by" had not passed, nothing was missed.
+        ...closeVendorAssignment(b, text(b.assignedVendorId), 'office'),
       });
       // The booking goes back to "approved, awaiting fulfilment". It is NOT re-published:
       // an admin chooses the next route (publish / vendor / driver) explicitly.
@@ -466,6 +487,8 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
       ...(vendorId ? { vendorPayout: agreed, driverPayout: FieldValue.delete() } : { driverPayout: agreed, vendorPayout: FieldValue.delete() }),
       ...(commission ? { commission } : {}),
       payoutSource, fulfilmentRoute: b.fulfilmentRoute || (vendorId ? 'vendor' : 'driver'), assignedAt: stamp,
+      // The office named the driver for a vendor's duty: not the vendor's own assignment.
+      ...closeVendorAssignment(b, text(b.assignedVendorId), 'office'),
       lastAssignment: { action, by: admin.uid, byName: admin.name, reason, at: Timestamp.now() }, assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
       // The office put this partner on the duty: a commitment without automatic penalties. A vendor's own commitment is kept.
       ...(vendorId && b.assignedVendorId === vendorId && b.partnerCommitment
@@ -510,6 +533,8 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
     return { action, booking: { ...b, assignedDriverName: text(driver.name), assignedVehicleNumber: vehicleNumber }, newDriver };
   });
   await pushAfterCommit(pushes);
+  // An office assignment while the duty was offered to priority drivers: their offers end and the history records it.
+  await endPriorityDispatch(bookingId, { actor: { uid: admin.uid, name: admin.name } }).catch((err) => console.warn('priority close failed', err));
   if (out.newDriver) await sendCustomerMessage(bookingId, out.booking, 'driver_assigned').catch((err) => console.warn('customer message failed', err));
   return { ok: true, action: out.action };
 });

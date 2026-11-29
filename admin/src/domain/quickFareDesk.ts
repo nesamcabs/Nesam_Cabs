@@ -209,7 +209,13 @@ export const scheduleLabel = (ms: number) => `${ddmmyyyy(istDateOf(ms))} • ${c
 export const DESK_ADDON_LABELS = { pets: "Pet Friendly", carrier: "Luggage Carrier" } as const;
 
 /** "CNG" or "Diesel" (the standard Diesel / Petrol rate). */
-export const deskFuelLabel = (fuel?: "cng" | null): "CNG" | "Diesel" => (fuel === "cng" ? "CNG" : "Diesel");
+export const deskFuelLabel = (fuel?: DeskFuel): "CNG" | "Diesel" => (fuel === "cng" ? "CNG" : "Diesel");
+
+/** The fuel chosen for a trip; null / absent when none was (it is then priced on the standard rate). */
+export type DeskFuel = "cng" | "diesel" | null | undefined;
+export const deskFuelOf = (v: unknown): "cng" | "diesel" | null => (v === "cng" || v === "diesel" ? v : null);
+/** What the booking will record as the requested fuel (domain/fuel.ts shows the same words). */
+export const deskRequestedFuelLabel = (fuel?: DeskFuel): "CNG" | "Diesel" | "Not specified" => (fuel === "cng" ? "CNG" : fuel === "diesel" ? "Diesel" : "Not specified");
 
 /** Labels of the add-ons a fare includes, in toolbar order. */
 export function deskAddOnLabels(a?: { pets: boolean; carrier: boolean } | null): string[] {
@@ -218,7 +224,7 @@ export function deskAddOnLabels(a?: { pets: boolean; carrier: boolean } | null):
 }
 
 /** Fuel first, then add-ons: "CNG • Pet Friendly". */
-export const deskExtrasLabel = (t: { fuel?: "cng" | null; addOns?: { pets: boolean; carrier: boolean } }) => [deskFuelLabel(t.fuel), ...deskAddOnLabels(t.addOns)].join(" • ");
+export const deskExtrasLabel = (t: { fuel?: DeskFuel; addOns?: { pets: boolean; carrier: boolean } }) => [deskFuelLabel(t.fuel), ...deskAddOnLabels(t.addOns)].join(" • ");
 
 /**
  * Price tag of an add-on across the priced vehicles: "+₹300" when they all charge the same,
@@ -273,7 +279,7 @@ export interface DeskTripSnapshot {
   rentalHours: number | null;
   roadKm: number | null;
   /** "cng" when priced on the CNG rate card; null for the standard Diesel / Petrol rate. */
-  fuel: "cng" | null;
+  fuel: "cng" | "diesel" | null;
   addOns: { pets: boolean; carrier: boolean };
 }
 
@@ -381,7 +387,7 @@ export function fareEstimateText(p: {
   date: string;
   time: string;
   /** null for a draft (typed) quote, which has no fuel rate card. */
-  fuel: "cng" | null | undefined;
+  fuel: DeskFuel;
   addOns: readonly string[];
   lines: ReadonlyArray<Pick<DeskQuoteLine, "vehicle" | "seats" | "fare" | "manual">>;
   coverage: { includes: string[]; excludes: string[] };
@@ -413,7 +419,7 @@ export function bookingConfirmationText(p: {
   date: string;
   time: string;
   vehicle: string;
-  fuel: "cng" | null;
+  fuel: "cng" | "diesel" | null;
   addOns: readonly string[];
   fare: number;
   /** A payment link the server created (never assumed delivered). */
@@ -478,7 +484,7 @@ export interface DeskEnquiryLike {
   history?: { at?: MsLike }[];
   deskKey?: string;
   deskQuote?: Partial<DeskQuoteLine> | null;
-  deskTrip?: { tab?: string; route?: string; fuel?: "cng" | null; carrier?: boolean; pets?: boolean } | null;
+  deskTrip?: { tab?: string; route?: string; fuel?: DeskFuel; carrier?: boolean; pets?: boolean } | null;
 }
 
 export interface DeskQueueRow {
@@ -497,7 +503,7 @@ export interface DeskQueueRow {
   fare: number | null;
   manual: boolean;
   /** Fuel and add-ons are known for enquiries saved from this desk only. */
-  fuel: "cng" | null;
+  fuel: "cng" | "diesel" | null;
   addOns: { pets: boolean; carrier: boolean };
   fromDesk: boolean;
   note: string;
@@ -543,7 +549,7 @@ export function deskQueueRowOf(e: DeskEnquiryLike, nowMs: number): DeskQueueRow 
     vehicle: q?.vehicle || e.vehicle || "",
     fare,
     manual: q?.manual === true,
-    fuel: e.deskTrip?.fuel === "cng" ? "cng" : null,
+    fuel: deskFuelOf(e.deskTrip?.fuel),
     addOns: { pets: e.deskTrip?.pets === true, carrier: e.deskTrip?.carrier === true },
     fromDesk,
     note: (e.note || "").trim(),

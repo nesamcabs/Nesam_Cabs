@@ -26,6 +26,8 @@ export interface BookingDraft {
   tripType: TripType;
   /** Pickup instant; required — every booking is an advance booking. */
   scheduledAt: Date | null;
+  /** 'now' only when the rider chose Ride Now for this pickup; any other pickup time is one they scheduled. */
+  pickupChoice?: 'now' | 'scheduled';
   /** Round trips: when the trip ends (billing counts Indian calendar dates from pickup to here). */
   tripEndAt: Date | null;
   /** Round trips: how many calendar days the trip lasts (the return time is never asked; the package decides it). */
@@ -43,8 +45,8 @@ export interface BookingDraft {
   promoCode: string;
   /** Local Rental package hours; null = the shortest package each car offers. */
   rentalHours: number | null;
-  /** 'cng' when the rider chose CNG vehicles (priced on a vehicle's CNG rate card where one is saved). */
-  fuelType: '' | 'cng';
+  /** The fuel the rider picked ('cng' is priced on a vehicle's CNG rate card where one is saved); '' until they pick one. */
+  fuelType: '' | 'cng' | 'diesel';
   /** A Multicity tour: booked as a Round Trip through its cities and priced from the Multicity rates. */
   multicity: boolean;
 }
@@ -147,7 +149,9 @@ export function BookingDraftProvider({ authKey = '', children }: { authKey?: str
   const update = useCallback(
     (patch: Partial<BookingDraft> | ((d: BookingDraft) => Partial<BookingDraft>)) =>
       setDraft((d) => {
-        const next = { ...d, ...(typeof patch === 'function' ? patch(d) : patch) };
+        const part = typeof patch === 'function' ? patch(d) : patch;
+        // A new pickup time is a scheduled one unless the change says it is a Ride Now.
+        const next: BookingDraft = { ...d, ...part, ...('scheduledAt' in part && !part.pickupChoice ? { pickupChoice: 'scheduled' as const } : {}) };
         if (next.tripType === 'One Way' || next.tripType === 'Round Trip') lastOutstation.current = next.tripType;
         return next;
       }),
@@ -165,7 +169,7 @@ export function BookingDraftProvider({ authKey = '', children }: { authKey?: str
   const reset = useCallback(() => {
     lastOutstation.current = 'One Way';
     setServiceState('outstation');
-    setDraft((d) => ({ ...d, drop: null, stops: [], scheduledAt: null, tripEndAt: null, tripDays: 1, daysAuto: false, timePackage: '', tripType: 'One Way', flightNumber: '', airportDirection: 'to', promoCode: '', roofCarrier: false, pets: false, rentalHours: null, fuelType: '', multicity: false }));
+    setDraft((d) => ({ ...d, drop: null, stops: [], scheduledAt: null, tripEndAt: null, tripDays: 1, daysAuto: false, timePackage: '', tripType: 'One Way', flightNumber: '', airportDirection: 'to', promoCode: '', roofCarrier: false, pets: false, rentalHours: null, fuelType: '', multicity: false, pickupChoice: 'scheduled' }));
   }, []);
   const setRoute = useCallback((key: string, info: RouteInfo) => setRouteState({ key, info }), []);
 

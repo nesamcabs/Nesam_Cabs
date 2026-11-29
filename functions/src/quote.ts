@@ -650,6 +650,12 @@ function priceBookingCore(i: PriceInput): PriceResult {
   if (cfg && !klass) {
     throw new HttpsError('failed-precondition', `${i.category.name} is not mapped to a tariff class yet. An admin must set its vehicle class.`);
   }
+  // A Pickup & Drop inside one city (a One Way trip within the outstation threshold that stays in its district) is priced
+  // only by what the office set for it: the district rates, a fixed route, a city or zone local fare or a city-drop zone,
+  // all tried above. It never falls back to the One Way rate card or its minimum km.
+  if (i.tripType === 'One Way' && !outstation && !(i.localFare && !i.localFare.sameDistrict)) {
+    throw new HttpsError('failed-precondition', `Pickup & Drop fares are not set for ${i.category.name} here yet.`, { code: 'rate-missing' });
+  }
   if (useTariff && cfg && klass) {
     try {
       const run = (discount: number) => {
@@ -742,7 +748,7 @@ export const saveTariffConfig = onCall(async (request) => {
 
 import { mapCategory, mapCoupon, normalizeCode, validateCoupon } from './domain/pricing';
 import { FAST, WARM } from './hotOptions';
-import { bookingWindowFrom, parsePickupInstant, pickupWindowProblem } from './domain/advanceBooking';
+import { bookingWindowFrom, parsePickupInstant, pickupWindowProblem, rideNowAsked, rideNowWindow } from './domain/advanceBooking';
 import { effectiveAdjustment, loadFareAdjustment } from './fareConfig';
 import { adjustPartner, assertBookable, assertWithinLimits, evaluateRules, loadServiceRules, partnerPayoutRupees, ruleServiceText } from './serviceRules';
 import { approved, inIndia, roundTripPricingRoute, routeThrough } from './shared';
@@ -845,11 +851,17 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
     ]),
   );
   const window = bookingWindowFrom((await operationsRead).data());
-  const problem = pickupWindowProblem(when, now, window);
+  // A Local / Rental "Ride now" is quoted for the current time, as it is booked (commerce.ts createBooking).
+  const rideNow = rideNowAsked(input.pickupChoice, input.tripType);
+  const problem = pickupWindowProblem(when, now, rideNow ? rideNowWindow(window) : window);
   if (problem || !when) throw new HttpsError('invalid-argument', problem || 'Choose the pickup date and time.');
   const tripEndAt = tripType === 'Round Trip' ? parsePickupInstant(input.tripEndAt) : null;
   const tripDays = tripType === 'Round Trip' && !multicity ? tripDaysOf(input.tripDays) : null;
   const route = await routeLookup;
+  if (rideNow && tripType === 'One Way' && serviceName(pickup, drop, route.distanceKm, tripType) !== 'Local') {
+    const tooSoon = pickupWindowProblem(when, now, window);
+    if (tooSoon) throw new HttpsError('invalid-argument', tooSoon);
+  }
   // A Multicity tour is billed on the whole itinerary, even when it ends where it began.
   const pricingRoute = multicity ? route : await roundTripPricingRoute(route, tripType, pickup, drop, stops.length);
   const [{ fixedRoutes, localCityId, localZoneId, localFare }, customer] = await Promise.all([customerFareContext(tripType, pickup, drop, route.distanceKm, brand), customerRead]);

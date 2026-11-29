@@ -46,7 +46,7 @@ export function formatShortDateTime12(v: DateLike): string {
   return d ? `${d.toLocaleDateString("en-IN", { timeZone: TZ, day: "2-digit", month: "short" })}, ${formatTime12(d)}` : "";
 }
 
-/** "HH:MM" 24-hour value (as an <input type="time"> uses) → "06:30 PM". Display only. */
+/** "HH:MM" 24-hour value (as the time fields store it) → "06:30 PM". Display only. */
 export function formatClock12(hhmm: string): string {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
   if (!m) return hhmm;

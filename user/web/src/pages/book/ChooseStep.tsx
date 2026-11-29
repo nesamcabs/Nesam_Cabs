@@ -12,7 +12,7 @@ import { StrikeOffer } from '@/components/StrikeOffer';
 import { useBooking, useBookingQuote } from '@/state/Booking';
 import { useOnline } from '@/lib/hooks';
 import { categoryGroup, categoryName, categoryPhoto, isLocalOnlyCategory, localOnlyTrip, type CategoryGroup } from '@/lib/categories';
-import { tripTypeLabel } from '@/lib/services';
+import { draftTripLabel } from '@core/utils/tripLabel';
 import type { FuelChoice } from '@/components/CabParts';
 import { draftFuelOf, fuelOfDraft, lowestTaxable, quoteForFuel, quoteMatchesFuel, type Fuel } from '@/lib/fuelQuote';
 import { FareDialog, FlowBar, PromoControl } from './parts';
@@ -66,7 +66,8 @@ function SharedFuel({ value, onChange }: { value: Fuel; onChange: (v: Fuel) => v
       <div className="cs-sfuel__seg" role="radiogroup" aria-label={t('Fuel')}>
         {opts.map((o) => (
           <label key={o.id} className={`cs-sfuel__opt cs-sfuel__opt--${o.id} ${value === o.id ? 'is-on' : ''}`}>
-            <input type="radio" name="booking-fuel" value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} />
+            {/* onClick too: clicking the fuel already shown is the rider choosing it, and fires no change event. */}
+            <input type="radio" name="booking-fuel" value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} onClick={() => onChange(o.id)} />
             <LineIcon name={o.icon} size={18} />
             <span>{t(o.label)}</span>
           </label>
@@ -160,10 +161,15 @@ export function ChooseStep() {
   const canContinue = q.authoritative && !!quote && !tooFar && !!selected && !q.unavailable.has(selected.id) && (roundPick || quoteMatchesFuel(quote, q.entries.get(selected.id), sharedFuel));
   // Round trips keep their own per-vehicle fuel choice inside the Vehicle & Package view (package fares are per vehicle).
   const fuelOf = (c: RideCategory): FuelChoice => (cngOf(c) ? fuelPick[c.id] ?? (c.id === categoryId && draft.fuelType === 'cng' ? 'cng' : 'diesel') : 'diesel');
-  const chooseCategory = (c: RideCategory) => (roundPick ? update({ categoryId: c.id, fuelType: fuelOf(c) === 'cng' ? 'cng' : '' }) : update({ categoryId: c.id }));
+  // Picking a cab is not picking a fuel: the draft keeps only a fuel the rider picked (on this cab, or its own earlier pick).
+  const pickedFuelFor = (c: RideCategory) => {
+    if (c.id === categoryId) return draft.fuelType === 'cng' && !cngOf(c) ? '' : draft.fuelType;
+    return cngOf(c) ? fuelPick[c.id] ?? '' : '';
+  };
+  const chooseCategory = (c: RideCategory) => (roundPick ? update({ categoryId: c.id, fuelType: pickedFuelFor(c) }) : update({ categoryId: c.id }));
   const chooseFuel = (c: RideCategory, f: FuelChoice) => {
     setFuelPick((p) => ({ ...p, [c.id]: f }));
-    update({ categoryId: c.id, fuelType: f === 'cng' ? 'cng' : '' });
+    update({ categoryId: c.id, fuelType: f });
   };
   const breakupFor = (c: RideCategory) => {
     if (!roundPick) return fuelQuote(c)?.breakup ?? (fuelQuote(c) ? breakupFromFare(fuelQuote(c)!.fare) : null);
@@ -222,7 +228,7 @@ export function ChooseStep() {
                   ) : null}
                 </div>
                 <div className="ts2__strip">
-                  <span className="ts2__type">{t(tripTypeLabel(draft.multicity ? 'Multicity' : tripType))}</span>
+                  <span className="ts2__type">{t(draftTripLabel({ tripType, multicity: draft.multicity, local: localTrip }))}</span>
                   {route && tripType !== 'Local Rental' ? (
                     <>
                       <span className="ts2__sep" aria-hidden="true" />
@@ -455,7 +461,7 @@ export function ChooseStep() {
             <div className="sel-card">
               <div className="sel-card__top">
                 <span className="sel-card__eyebrow">{t('Trip Summary')}</span>
-                <Badge variant="blue">{t(tripTypeLabel(draft.multicity ? 'Multicity' : tripType))}</Badge>
+                <Badge variant="blue">{t(draftTripLabel({ tripType, multicity: draft.multicity, local: localTrip }))}</Badge>
               </div>
 
               {selected ? (

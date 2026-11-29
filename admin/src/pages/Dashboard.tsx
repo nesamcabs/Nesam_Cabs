@@ -78,6 +78,7 @@ import {
 } from "../domain/commandDesk";
 import { getBookingSourceDisplay } from "../domain/bookingSource";
 import { fareOf, rupee } from "../domain/officeStage";
+import { approvalOutcome } from "../domain/publishing";
 
 const categoryColors: Record<string, string> = {
   "Airport Taxi": "#c1232c",
@@ -210,8 +211,8 @@ function MasterDashboard({
     if (approvingId) return;
     setApprovingId(bookingId);
     try {
-      await approveBooking(bookingId);
-      showToast(`Duty ${bookingId} approved successfully!`);
+      const outcome = approvalOutcome(await approveBooking(bookingId));
+      showToast(`${bookingId}: ${outcome.text}`);
     } catch (err: any) {
       showToast(err.message || `Failed to approve ${bookingId}`, "error");
     } finally {

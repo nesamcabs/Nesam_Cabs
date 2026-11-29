@@ -17,6 +17,7 @@ export { savePlatformFee } from './platformFeeConfig';
 export { saveBookingRules } from './bookingRulesConfig';
 export { saveNightAllowance } from './nightAllowanceConfig';
 export { saveNotificationSounds } from './notificationSounds';
+export { getVendorReliability } from './vendorReliability';
 export { saveServiceRule, setServiceRuleStatus } from './serviceRules';
 export { issuePenalty, transitionPenalty, acknowledgePenalty, disputePenalty } from './penalties';
 export { requestDutyCancellation, submitPartnerRequest, decidePartnerRequest, acknowledgeAssignment, setVehicleAvailability, createWalletRecharge, verifyWalletRecharge, getDuesSummary, createDuesPayment, verifyDuesPayment, setSecurityDeposit, requestDepositRefund, createDepositPayment, verifyDepositPayment } from './partnerOps';
@@ -39,6 +40,7 @@ export { localDutyOptions, createLocalShift, updateLocalShift, endLocalShift, lo
 export { driverPresencePing } from './riderVisibility';
 export { findPartnerDriver, findPartnerVehicle, requestDriverLink, requestVehicleLink, adminCreatePartnerLink, verifyPartnerLinkOtp, resendPartnerLinkOtp, requestPartnerLinkHelp, cancelPartnerLink, decidePartnerLink } from './partnerLinks';
 export { claimMarketplaceDuty, submitMarketplaceBid, withdrawMarketplaceBid } from './claims';
+export { declineDispatchOffer, priorityDispatchTick, priorityDispatchTask, savePriorityDispatchSettings, previewPriorityRanking, driverActivityPing, getDriverActivity, setRatingScoreExclusion } from './priorityDispatch';
 export { requestPartnerPayout, rebuildPartnerLedger, onBookingFinanceChange, onPayoutRequestWritten } from './ledger';
 export { sendNotification } from './broadcast';
 export { onPartnerNoticeRequested } from './notificationTriggers';

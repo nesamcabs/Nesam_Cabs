@@ -79,7 +79,7 @@ export interface Enquiry {
   createdByName?: string;
   /** Saved from the Quick Fare desk: its duplicate key, the quoted trip and the vehicle line (components/quickFareDesk). */
   deskKey?: string;
-  deskTrip?: (Record<string, unknown> & { tab?: string; route?: string; fuel?: "cng" | null; carrier?: boolean; pets?: boolean }) | null;
+  deskTrip?: (Record<string, unknown> & { tab?: string; route?: string; fuel?: "cng" | "diesel" | null; carrier?: boolean; pets?: boolean }) | null;
   deskQuote?: Partial<import("../domain/quickFareDesk").DeskQuoteLine> | null;
 }
 

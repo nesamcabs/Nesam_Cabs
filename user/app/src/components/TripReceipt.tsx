@@ -13,6 +13,7 @@ import { COMPANY_NAME, COMPANY_UPI_ID, CUSTOMER_PAYMENTS_ENABLED, GST_RATE } fro
 import { escapeHtml, formatDateTime, formatDistance, formatDuration, formatINR } from '../utils/format';
 import { Button, Card, Notice } from './ui';
 import { colors, fonts, space, type } from '../theme';
+import { tripLabel } from '../utils/tripLabel';
 
 export function payableAmount(trip: TripRecord): number {
   const base = trip.fareBreakdown?.total ?? trip.fare;
@@ -68,7 +69,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:6px 0;border
 <h1>${escapeHtml(COMPANY_NAME)}</h1><div class="muted">Ride receipt · Booking ${escapeHtml(trip.bookingId)}</div>
 <div class="box"><b>Customer:</b> ${escapeHtml(customerName)}<br>
 <b>Trip:</b> ${escapeHtml(trip.pickup.name)} → ${escapeHtml(trip.drop.name)}<br>
-<b>Service:</b> ${escapeHtml(trip.service)} · ${escapeHtml(trip.tripType)} · ${escapeHtml(trip.categoryName)}<br>
+<b>Service:</b> ${escapeHtml(tripLabel(trip))} · ${escapeHtml(trip.categoryName)}<br>
 <b>Started:</b> ${escapeHtml(formatDateTime(trip.startedAt))} · <b>Completed:</b> ${escapeHtml(formatDateTime(trip.completedAt))}<br>
 ${trip.driver ? `<b>Driver:</b> ${escapeHtml(trip.driver.name)} · ${escapeHtml(trip.driver.vehicleNumber)}<br>` : ''}
 <b>Payment:</b> ${escapeHtml(trip.paymentMethod)} (${escapeHtml(trip.paymentStatus)})</div>

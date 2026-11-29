@@ -18,6 +18,11 @@ import { AssignOnBehalfDrawer, PublishDutyDrawer, PublishedDutyDrawer } from "..
 import { PricingPanel, ReachedOverrideDialog, SettlementPanel } from "../components/booking/TripMoneyPanels";
 import ExtraUsagePanel from "../components/booking/ExtraUsagePanel";
 import BookingRulesPanel from "../components/booking/BookingRulesPanel";
+import DispatchHistory from "../components/priority/DispatchHistory";
+import { FuelTag } from "../components/booking/OfficeCells";
+import BookingHistory from "../components/booking/BookingHistory";
+import { differingVehicleFuel, requestedFuelOf } from "../domain/fuel";
+import { approvalOutcome, autoPublishNotice, samePayout, type BookingEvent } from "../domain/publishing";
 import { useAccess, useCan } from "../components/AccessContext";
 import ContactReveal from "../components/booking/ContactReveal";
 import { Badge, Button, DataTable, EmptyState, Icon, PageHeader, Tabs } from "../components/ui";
@@ -84,7 +89,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
   const [payments, setPayments] = useState<PaymentRow[] | null>(null);
   const [paymentsError, setPaymentsError] = useState<string | null>(null);
   const [assignments, setAssignments] = useState<AssignmentRow[] | null>(null);
-  const [events, setEvents] = useState<{ id: string; type: string; actorRole?: string; at?: unknown; reason?: string; note?: string }[] | null>(null);
+  const [events, setEvents] = useState<BookingEvent[] | null>(null);
   const [verification, setVerification] = useState<VerificationDoc | null | undefined>(undefined);
   const [verificationError, setVerificationError] = useState<string | null>(null);
   const [followups, setFollowups] = useState<Followup[]>([]);
@@ -111,7 +116,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
       subscribeBookingById(bookingId, setBooking, setLoadError),
       subscribeToCollection<PaymentRow>(`bookings/${bookingId}/payment_transactions`, setPayments, (m) => { setPaymentsError(m); setPayments([]); }),
       subscribeToCollection<AssignmentRow>(`bookings/${bookingId}/assignments`, setAssignments, () => setAssignments([])),
-      subscribeToCollection<{ id: string; type: string; at?: unknown }>(`bookings/${bookingId}/events`, setEvents, () => setEvents([])),
+      subscribeToCollection<BookingEvent>(`bookings/${bookingId}/events`, setEvents, () => setEvents([])),
       subscribeToDocument<VerificationDoc>(`vehicle_verifications/${bookingId}`, setVerification, (m) => { setVerificationError(m); setVerification(null); }),
       subscribeBookingFollowups(bookingId, setFollowups),
       subscribeOwnership(setOwners),
@@ -188,7 +193,14 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
     setBusy(key);
     try { await fn(); show(ok); } catch (e) { show(e instanceof ActionError || e instanceof Error ? e.message : "The action failed.", "error"); } finally { setBusy(null); }
   };
-  const approve = () => run("approve", () => approveBooking(booking.id, ""), "Booking approved. Set fixed payout or bidding, then publish.");
+  const approve = async () => {
+    setBusy("approve");
+    try { show(approvalOutcome(await approveBooking(booking.id, "")).text); } catch (e) { show(e instanceof ActionError || e instanceof Error ? e.message : "The booking was not approved.", "error"); } finally { setBusy(null); }
+  };
+  const publishHold = autoPublishNotice(booking);
+  const otherFuel = differingVehicleFuel(booking, vehicle);
+  const suggested = suggestedPayoutOf(booking);
+  const publishDiffers = !!payout && suggested !== null && !samePayout(payout, suggested);
   const issueInvoice = () => run("invoice", () => issueInvoiceForBooking(booking).then((r) => show(`Tax invoice ${r.invoiceNumber} issued — see Finance › Invoices.`)), "Invoice issued.").catch(() => undefined);
   const approveTolls = () => run("tolls", async () => { await updateDoc(doc(db, "bookings", booking.id), { tollsApproved: true, updatedAt: serverTimestamp() }); settleBooking(booking.id); }, "Toll receipts approved.");
 
@@ -245,6 +257,13 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
           {canOps && !booking.unassignedAlert?.acknowledgedBy && <button type="button" className="ds-link ml-auto" onClick={() => run("ack", () => acknowledgeUnassignedAlert(booking.id), "Alert acknowledged.")}>Acknowledge</button>}
         </div>
       )}
+      {publishHold && (
+        <div className="ds-alert" data-tone={publishHold.tone === "red" ? "bad" : "warn"} role="status">
+          <Icon name="triangle-alert" />
+          <span><strong>{publishHold.title}</strong> · {publishHold.detail}</span>
+          {canOps && stage === "To publish" && <button type="button" className="ds-link ml-auto" onClick={() => setSheet("publish")}>Publish duty</button>}
+        </div>
+      )}
       <BookingSourceBanner booking={booking} />
 
       <Tabs<Tab> label="Booking sections" tabs={TABS.map((t) => ({ id: t, label: t }))} value={tab} onChange={setTab} />
@@ -255,7 +274,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
             <Facts cols={4} items={[
               ["Pickup", pickup ? refDateTime(pickup) : `${booking.date} · ${booking.time}`],
               ["Service / trip type", `${serviceFamilyOf(booking)} · ${serviceLabel(tripTypeOf(booking))}`],
-              ["Vehicle", `${booking.vehicleCategory || booking.vehicle}${(booking as { fuelType?: string }).fuelType === "cng" ? " (CNG)" : ""}`],
+              ["Vehicle / Fuel", <span key="v">{booking.vehicleCategory || booking.vehicle} <FuelTag b={booking} /></span>],
               ["Office stage", officeStatusLabel(booking, market)],
             ]} />
           </section>
@@ -282,7 +301,8 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
                 ["Booking source", bookingSourceLabel(booking)],
                 ["Customer group", <Badge key="g" tone={group === "New" ? "green" : group === "Returning" ? "amber" : group === "Regular" ? "blue" : "neutral"}>{group}</Badge>],
                 ["Customer fare", rupee(fare)],
-                ["Vendor payout", rupee(payout ?? null)],
+                ...(publishDiffers ? [["Suggested payout", rupee(suggested)] as const] : []),
+                [agreed ? "Agreed payout" : publishDiffers ? "Publish payout" : stage === "Published" ? "Published payout" : "Suggested payout", rupee(payout ?? null)],
                 ["Included km", included ? `${Math.round(Number(included))} km` : "Not recorded"],
                 ["Created", refDateTime(b.createdAt as never) || "Not recorded"],
                 ["Office approval", booking.status === "Pending" ? "Pending" : booking.approvedByName ? `${booking.approvedByName} · ${refDateTime(booking.approvedAt)}` : "Earlier approved record"],
@@ -322,7 +342,8 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
             ["Pickup address", <span key="p">{booking.pickupAddress || booking.pickup}{mapLink(booking.pickupLat, booking.pickupLng) && <> · <a className="ds-link" style={{ fontSize: 11 }} href={mapLink(booking.pickupLat, booking.pickupLng)!} target="_blank" rel="noreferrer">open map</a></>}</span>],
             ["Drop address", <span key="d">{booking.dropAddress || booking.drop}{mapLink(booking.dropLat, booking.dropLng) && <> · <a className="ds-link" style={{ fontSize: 11 }} href={mapLink(booking.dropLat, booking.dropLng)!} target="_blank" rel="noreferrer">open map</a></>}</span>],
             ["Included distance", included ? `${Math.round(Number(included))} km` : "Not recorded"],
-            ["Vehicle category", `${booking.vehicleCategory || booking.vehicle}${(booking as { fuelType?: string }).fuelType === "cng" ? " (CNG)" : ""}`],
+            ["Vehicle category", booking.vehicleCategory || booking.vehicle],
+            ["Requested fuel", requestedFuelOf(booking)],
             ["Required passengers", (b.passengerSeatsRequired as number) ? String(b.passengerSeatsRequired) : "Not recorded"],
             ["Roof carrier", extras.roofCarrier ? "Requested" : "Not requested"],
             ["Hill travel", extras.hillTravel ? "Requested" : "Not requested"],
@@ -361,6 +382,8 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
               ["Driver ID / mobile", booking.assignedDriverId ? `${driver?.licenseNumber || booking.assignedDriverId.slice(0, 10)} · ${booking.driverPhone || driver?.phone || ""}` : "—"],
               ["Vehicle", booking.assignedVehicleNumber ? `${booking.assignedVehicleNumber}${vehicle?.model ? ` · ${vehicle.model}` : ""}` : "Not assigned"],
               ["Car ID", booking.assignedVehicleNumber || "—"],
+              ["Requested fuel", requestedFuelOf(booking)],
+              ...(otherFuel ? [["Assigned vehicle fuel", otherFuel] as const] : []),
               ["Final confirmation", refDateTime(b.assignedAt as never) || "—"],
               ["Driver acknowledgement", b.driverAcknowledgedAt ? "Acknowledged" : lastAck ? lastAck.outcome : booking.assignedDriverId ? (sub !== "Not Started" ? "Acknowledged" : "Awaiting acknowledgement") : "—"],
               ["Assignment deadline", booking.assignedDriverId || !deadline ? "—" : `${refDateTime(deadline)}`],
@@ -375,6 +398,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
             </div>
           </Card>
           <Card title="Assignment history" className="lg:col-span-2"><AssignmentHistory rows={assignments} /></Card>
+          {canOps && <Card title="Dispatch history" sub="Priority: first group and scores, publish and fallback times, declines, timeout, accept, office assignment" className="lg:col-span-2"><DispatchHistory bookingId={booking.id} /></Card>}
         </div>
       )}
 
@@ -425,17 +449,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
 
       {tab === "Activity" && (
         <Card title="Booking activity">
-          {events === null ? <p className="text-sm text-muted">Loading…</p> : events.length === 0 ? <p className="text-[13px] text-muted">No earlier office activity is supplied for this record. New actions appear here.</p> : (
-            <ul className="ds-activity">
-              {[...events].sort((x, y) => (toDate(y.at as never)?.getTime() ?? 0) - (toDate(x.at as never)?.getTime() ?? 0)).map((e) => (
-                <li key={e.id}>
-                  <strong>{e.type.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())}</strong>
-                  <span>{e.actorRole ? `${e.actorRole} · ` : ""}{e.reason || e.note || ""}</span>
-                  <small>{stamp(e.at) ?? ""}</small>
-                </li>
-              ))}
-            </ul>
-          )}
+          <BookingHistory events={events} />
         </Card>
       )}
 

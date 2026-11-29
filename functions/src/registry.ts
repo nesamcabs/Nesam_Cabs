@@ -108,6 +108,15 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   cancelPartnerLink: fns.cancelPartnerLink,
   decidePartnerLink: fns.decidePartnerLink,
   claimMarketplaceDuty: fns.claimMarketplaceDuty,
+  // driver priority dispatch
+  declineDispatchOffer: fns.declineDispatchOffer,
+  priorityDispatchTick: fns.priorityDispatchTick,
+  savePriorityDispatchSettings: fns.savePriorityDispatchSettings,
+  previewPriorityRanking: fns.previewPriorityRanking,
+  driverActivityPing: fns.driverActivityPing,
+  getDriverActivity: fns.getDriverActivity,
+  getVendorReliability: fns.getVendorReliability,
+  setRatingScoreExclusion: fns.setRatingScoreExclusion,
   submitMarketplaceBid: fns.submitMarketplaceBid,
   withdrawMarketplaceBid: fns.withdrawMarketplaceBid,
   // penalties

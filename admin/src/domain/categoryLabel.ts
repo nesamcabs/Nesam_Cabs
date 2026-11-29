@@ -1,8 +1,19 @@
-/** A vehicle category as admin lists show it: the customer display text first, then the category name ("Dzire / Etios or similar · Sedan"). */
-export const categoryTitle = (c: { name: string; description?: string }): string => {
-  const shown = (c.description ?? "").trim();
-  return shown && shown.length <= 48 && shown !== c.name ? `${shown} · ${c.name}` : c.name;
+/** The car name of a category, as the Vehicle categories page heads it: its Display Text, else its name. */
+export const categoryCarName = (c: CabCategoryLike): string => {
+  const text = (c.description ?? "").trim();
+  return text && text.length <= DISPLAY_TEXT_MAX ? text : (c.name ?? "").trim();
 };
+
+/** A vehicle category as every admin list shows it, as on the Vehicle categories page: car name, then category name ("Dzire Or Similar · SEDAN"). */
+export const categoryTitle = (c: CabCategoryLike): string => {
+  const shown = categoryCarName(c);
+  const name = (c.name ?? "").trim();
+  return name && name !== shown ? `${shown} · ${name}` : shown;
+};
+
+/** The one order categories are listed in everywhere: Vehicle categories › Display order, then the name. */
+export const byCategoryOrder = (a: { name?: string; displayOrder?: number }, b: { name?: string; displayOrder?: number }): number =>
+  (a.displayOrder || 99) - (b.displayOrder || 99) || (a.name ?? "").localeCompare(b.name ?? "");
 
 // ── Cab names shown to customers (Quick Fare desk rows, copied quotes, follow-ups, booking confirmations) ──
 

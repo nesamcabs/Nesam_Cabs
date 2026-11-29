@@ -42,6 +42,7 @@ import { DriverCard } from '@/components/DriverCard';
 import { forKind, rideKind } from '@/lib/rideKind';
 import { msg, useT } from '@/i18n';
 import './findCab.css';
+import { tripLabel } from '@core/utils/tripLabel';
 
 const PHASE_TITLE: Record<TripRecord['phase'], string> = {
   awaiting_review: msg('Booking under review'),
@@ -607,7 +608,7 @@ export function RidePage() {
               </li>
               <li>
                 <i className="lride-dot lride-dot--to" aria-hidden="true" />
-                <span><small>{t(rental ? 'Hourly rental' : 'Drop')}</small><strong>{rental ? t('Within the city') : trip.drop.name}</strong></span>
+                <span><small>{t(rental ? 'Rental' : 'Drop')}</small><strong>{rental ? t('Within the city') : trip.drop.name}</strong></span>
               </li>
             </ol>
             <dl className="lride-trip__facts">
@@ -711,7 +712,7 @@ export function RidePage() {
                 <div>
                   <dt>{t('Service')}</dt>
                   <dd>
-                    {t(trip.tripType)}
+                    {t(tripLabel(trip))}
                     {trip.distanceKm ? ` · ${formatDistance(trip.distanceKm)}` : ''}
                   </dd>
                 </div>

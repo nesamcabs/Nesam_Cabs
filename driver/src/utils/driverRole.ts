@@ -10,3 +10,9 @@ export function driverRoleOf(d: { vendorId?: string | null }): DriverRole {
 
 export const isOwnerDriver = (d: { vendorId?: string | null }): boolean => driverRoleOf(d) === 'owner';
 export const isVendorDriver = (d: { vendorId?: string | null }): boolean => driverRoleOf(d) === 'vendor_driver';
+
+/**
+ * Both kinds of driver accept a duty directly, except that a Vendors-only duty is never a vendor driver's to take: it reaches
+ * them when their vendor assigns it. (The server enforces this; a vendor driver is not even listed one.)
+ */
+export const takesDirectly = (driver: { vendorId?: string | null }, offer: { audience?: string }): boolean => !driver.vendorId || offer.audience !== 'vendors';

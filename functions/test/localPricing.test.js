@@ -208,14 +208,10 @@ test('hourly rental: the district package, peak on the package, no night percent
   assert.throws(() => priceBooking(rental({ rentalHours: 6 })), /6-hour rental package is not configured/);
 });
 
-test('without a district rate the trip keeps its earlier pricing', () => {
-  const plain = priceBooking(ride({ localFare: null }));
-  assert.equal(plain.pricing.localFare, undefined);
-  assert.equal(plain.pricing.model, 'one_way_standard');
-  // A vehicle with no district rate, a drop outside the district, or no partner rate: also unchanged.
-  for (const patch of [{ category: category('Innova Crysta', 7) }, { localFare: context({ sameDistrict: false }) }, { localFare: context({ fares: { common: { district: { customer: { sedan: rule() } }, zones: {}, areas: {} } } }) }]) {
-    assert.equal(priceBooking(ride(patch)).pricing.localFare, undefined);
-  }
+test('an outstation trip, or one leaving the district, is not priced by the district rates', () => {
+  const leaving = priceBooking(ride({ localFare: context({ sameDistrict: false }) }));
+  assert.equal(leaving.pricing.localFare, undefined);
+  assert.equal(leaving.pricing.model, 'one_way_standard');
   assert.equal(priceBooking(ride({ route: { distanceKm: 160, durationMin: 200 } })).pricing.localFare, undefined);
 });
 
@@ -331,4 +327,24 @@ test('Auto and Bike are local-only vehicles that only their own partners can ser
   assert.equal(E.classAllows('crysta7', 'bike'), false);
   assert.equal(E.classAllows('auto', 'sedan'), false);
   assert.equal(E.classAllows('auto', 'auto'), true);
+});
+
+// A local trip is priced only from the local rates the office set; the One Way rate card and its minimum km never apply.
+test('a local trip with no complete local rate is refused, never priced from the One Way card', () => {
+  const noPartner = context({ fares: { common: { district: { customer: { sedan: rule() } }, zones: {}, areas: {} } } });
+  for (const patch of [
+    { localFare: null }, // no local rates in the pickup district at all
+    { localFare: noPartner }, // customer rate saved, partner rate missing
+    { category: category('Innova Crysta', 7) }, // no local rate for this vehicle
+    { localFare: null, pickup: place('Airport', { type: 'airport' }) },
+  ]) {
+    assert.throws(() => priceBooking(ride(patch)), (e) => e.details?.code === 'rate-missing' && /Pickup & Drop fares are not set/.test(e.message), JSON.stringify(Object.keys(patch)));
+  }
+});
+
+test('the local rate gives its own included km and rate, not the One Way minimum', () => {
+  const q = priceBooking(ride());
+  assert.equal(q.pricing.model, 'local_pickup_drop');
+  assert.equal(q.pricing.quotedKm, 10);
+  assert.notEqual(q.pricing.includedKm, 130);
 });

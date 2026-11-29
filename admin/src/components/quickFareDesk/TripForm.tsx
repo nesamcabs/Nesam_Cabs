@@ -1,17 +1,18 @@
 import { useRef, type FormEvent, type MouseEvent, type ReactNode } from "react";
-import { ArrowLeftRight, ArrowRight, ArrowUpDown, Calculator, Calendar, Clock, Info, LoaderCircle, LocateFixed, MapPin, Minus, Plane, Plus, RotateCcw, Route, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, ArrowUpDown, Calculator, Clock, Info, LoaderCircle, LocateFixed, MapPin, Minus, Plane, Plus, RotateCcw, Route, X } from "lucide-react";
 import { PlaceField, airportSide, type QuickData, type QuickTrip } from "../booking/QuickFare";
 import type { PickedPoint } from "../MapLocationPicker";
-import { DESK_TABS, addDaysIst, clock12, ddmmyyyy, istDateOf, istDayOffset, pickupTimeOptions, type DeskTab } from "../../domain/quickFareDesk";
+import { DESK_TABS, addDaysIst, clock12, ddmmyyyy, istDateOf, istDayOffset, type DeskTab } from "../../domain/quickFareDesk";
 import { DESK_MAX_DAYS, DESK_MAX_STOPS, deskTabOf } from "./deskTrip";
+import { DateField, DayChip, TimeField } from "../DateTimePicker";
 
 const TAB_ICON: Record<DeskTab, ReactNode> = {
-  "One Way": <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />,
-  "Round Trip": <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />,
-  Multicity: <Route className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />,
-  Airport: <Plane className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />,
-  Rental: <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />,
-  Local: <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />,
+  "One Way": <ArrowRight className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
+  "Round Trip": <ArrowLeftRight className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
+  Multicity: <Route className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
+  Airport: <Plane className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
+  Rental: <Clock className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
+  Local: <MapPin className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
 };
 
 const FIELD = "relative h-[58px] pl-3.5 pr-2.5 py-1.5 rounded-xl border border-slate-200 bg-white focus-within:border-[#991B1B] focus-within:ring-2 focus-within:ring-[#991B1B]/15 transition-all flex items-center justify-between gap-2";
@@ -58,7 +59,6 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
   const airportAt = trip.tripType === "Airport Taxi" ? airportSide(trip) : null;
   const stops = round ? trip.stops ?? [] : [];
   const today = istDateOf(nowMs);
-  const offset = trip.date ? istDayOffset(trip.date, nowMs) : null;
   const hours = trip.rentalHours ?? 1;
   const stopList = useRef<HTMLDivElement>(null);
 
@@ -76,25 +76,14 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
   };
 
   return (
-    <section className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm flex flex-col min-w-0" aria-labelledby="qfCalcTitle">
-      <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 id="qfCalcTitle" className="text-sm font-bold text-slate-900">Quick Fare Calculator</h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">Nothing is saved until you click Follow-up or Book</p>
-        </div>
-        <button type="button" onClick={onClear} className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors flex items-center gap-1 shrink-0">
-          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Clear</span>
-        </button>
-      </div>
-
+    <section className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm flex flex-col min-w-0" aria-label="Quick fare">
       <form onSubmit={onSubmit} noValidate className="p-5 space-y-4 flex-1 flex flex-col">
-        <div role="group" aria-label="Trip Type" className="bg-[#F1F5F9] p-1 rounded-xl grid grid-cols-3 gap-1">
+        <div role="group" aria-label="Trip Type" className="bg-[#F1F5F9] p-1.5 rounded-2xl grid grid-cols-3 gap-1.5">
           {DESK_TABS.filter((t) => tabs.includes(t)).map((t) => {
             const on = tab === t;
             return (
               <button key={t} type="button" aria-pressed={on} onClick={() => onTab(t)}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs whitespace-nowrap min-w-0 transition-all ${on ? "font-semibold bg-white text-[#991B1B] shadow-xs" : "font-medium text-slate-600 hover:text-slate-900"}`}>
+                className={`flex items-center justify-center gap-2 min-h-12 px-2 rounded-xl text-[15px] whitespace-nowrap min-w-0 transition-all ${on ? "font-bold bg-white text-[#991B1B] shadow-sm" : "font-semibold text-slate-600 hover:text-slate-900"}`}>
                 {TAB_ICON[t]}
                 <span>{t}</span>
               </button>
@@ -194,27 +183,19 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
 
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 mb-1">
+            <div className="flex items-center justify-between gap-1.5 h-5 mb-1">
               <label htmlFor="qfDateNative" className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Pickup Date</label>
-              {offset === 0 && <span className="px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">Today</span>}
-              {offset === 1 && <span className="px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/70">Tomorrow</span>}
+              <DayChip value={trip.date} onChange={(date) => set({ date })} />
             </div>
-            <div className="relative h-11 px-3 rounded-xl border border-slate-200 bg-white focus-within:border-[#991B1B] flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-medium text-slate-800">{ddmmyyyy(trip.date) || "Choose date"}</span>
-              <Calendar className="w-4 h-4 text-slate-400 pointer-events-none" aria-hidden="true" />
-              <input type="date" id="qfDateNative" min={today} value={trip.date} onChange={(e) => e.target.value && set({ date: e.target.value })}
-                className="qfd-date-native absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-            </div>
+            <DateField id="qfDateNative" label="Pickup date" clearable={false} min={today} value={trip.date} onChange={(date) => set({ date })}
+              className="w-full h-11 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#991B1B]" />
           </div>
           <div className="min-w-0">
-            <label htmlFor="qfTimeSelect" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Pickup Time (12 Hrs)</label>
-            <div className="relative h-11 rounded-xl border border-slate-200 bg-white focus-within:border-[#991B1B] flex items-center">
-              <select id="qfTimeSelect" value={trip.time} onChange={(e) => set({ time: e.target.value })}
-                className="w-full h-full pl-3 pr-8 text-xs sm:text-sm font-medium text-slate-800 bg-transparent appearance-none focus:outline-none cursor-pointer">
-                {pickupTimeOptions(trip.time).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-              <Clock className="w-4 h-4 text-slate-400 absolute right-3 pointer-events-none" aria-hidden="true" />
+            <div className="flex items-center h-5 mb-1">
+              <label htmlFor="qfTimeSelect" className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Pickup Time (12 Hrs)</label>
             </div>
+            <TimeField id="qfTimeSelect" label="Pickup time" value={trip.time} onChange={(time) => set({ time })}
+              className="w-full h-11 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#991B1B]" />
           </div>
         </div>
 
@@ -242,9 +223,13 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
           </div>
         )}
 
-        <div className="pt-1 mt-auto">
+        <div className="pt-1 mt-auto flex items-stretch gap-2.5">
+          <button type="button" onClick={onClear} className="px-4 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors flex items-center gap-1.5 shrink-0">
+            <RotateCcw className="w-4 h-4" aria-hidden="true" />
+            <span>Clear</span>
+          </button>
           <button type="submit" disabled={busy} aria-busy={busy || undefined}
-            className="w-full bg-[#991B1B] hover:bg-[#7F1D1D] active:scale-[0.99] text-white font-semibold text-sm py-3 rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-progress">
+            className="flex-1 min-w-0 bg-[#991B1B] hover:bg-[#7F1D1D] active:scale-[0.99] text-white font-semibold text-sm py-3 rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-progress">
             {busy ? <LoaderCircle className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Calculator className="w-4 h-4" aria-hidden="true" />}
             <span>{busy ? "Getting Fares…" : "Get Fare"}</span>
           </button>

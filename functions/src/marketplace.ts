@@ -16,7 +16,6 @@ import { db } from './admin';
 import { auditInTx } from './audit';
 import { mapCategory } from './domain/pricing';
 import { awaitingFulfilment } from './domain/advanceBooking';
-import { isLocalBooking } from './domain/localShift';
 import { PAYOUT_NOT_SET, CommissionPolicy, partnerPayoutFor, resolveCommission } from './domain/finance';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { loadCommissionPolicy } from './commission';
@@ -30,9 +29,17 @@ import { loadPrivatePricing, withPrivatePricing } from './pricingPrivate';
 import { approved, requirePermission, text, requireDuty, requireAction } from './shared';
 import { rankPendingBids } from './domain/offerSchedule';
 import { assignByFor } from './partnerOps';
-import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
+import { bookingRulesOf, cutoffBlocker, millisOf } from './domain/bookingRules';
 import { isPinOnly, partnerPlace } from './domain/placeLabel';
+import { immediateLocalModeOf, localDutyProblem, offerDutyFacts, rideNowOf } from './domain/localShift';
+import { openVendorAssignment } from './vendorReliability';
+import { bookingWindowFrom } from './domain/advanceBooking';
 import { commitmentFields, cutoffFields } from './bookingLifecycle';
+import {
+  BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT, DEFAULT_DUTY_TERMS, OFFER_AUDIENCES, OfferAudience,
+  audienceAllows, audienceBlocker, offerAudienceOf,
+} from './domain/publishing';
+import { DISPATCHING, afterPriorityPublish, bookingPriorityOf, endPriorityDispatch, marketPriorityOf, planPriorityDispatch, priorityStartOf, writePriorityPublish, type PriorityPlan, type PriorityStart } from './priorityDispatch';
 
 /** Names of the places a tour passes through between pickup and drop (booking.stops), at most ten. */
 const viaNames = (b: Record<string, any>): string[] =>
@@ -51,6 +58,26 @@ const code = (b: DocumentData, id: string) => text(b.bookingId) || id;
 
 /** Marketplace record status for a booking that exists only as an internal draft. */
 export const UNPUBLISHED = 'Unpublished';
+
+// ── Audience ────────────────────────────────────────────────────────────────
+
+/** Refuses the side a published offer is not for (domain/publishing.ts audienceBlocker). */
+export function assertAudience(offer: DocumentData | null | undefined, kind: 'driver' | 'vendor'): void {
+  const no = audienceBlocker(offer, kind);
+  if (no) throw new HttpsError('failed-precondition', no.message, { code: no.code });
+}
+
+/** Stamps the audience on open duties published without one (partner apps and security rules read offers by it). */
+export async function backfillOfferAudience(): Promise<{ checked: number; updated: number }> {
+  const snap = await db.collection('marketplace_trips').where('status', 'in', ['Open', 'Bidding']).get();
+  let updated = 0;
+  for (const d of snap.docs) {
+    if (OFFER_AUDIENCES.includes(d.data().audience)) continue;
+    await d.ref.update({ audience: 'all' });
+    updated += 1;
+  }
+  return { checked: snap.size, updated };
+}
 
 // ── Payout ────────────────────────────────────────────────────────────────
 
@@ -197,14 +224,20 @@ export async function backfillOfferPlaces(): Promise<{ checked: number; updated:
 }
 
 /** What partners see of a booking on Open Duties: area-level places, the trip, the vehicle and the payout. */
-function marketOfferBase(bookingId: string, b: DocumentData, category: ReturnType<typeof mapCategory> | null, payout: number, pickupAt: Date | null): Record<string, unknown> {
+function marketOfferBase(bookingId: string, b: DocumentData, category: ReturnType<typeof mapCategory> | null, payout: number, pickupAt: Date | null, ops: DocumentData | undefined): Record<string, unknown> {
   const from = partnerPickup(b);
+  const rideNow = rideNowOf(b, pickupAt?.getTime() ?? null, bookingWindowFrom(ops).minLeadMinutes);
   return {
     id: bookingId, bookingId: code(b, bookingId), route: `${from} → ${text(b.drop)}`,
     // Area only, approximate coordinates: the exact address is shared once the trip is theirs.
     pickup: { address: from, city: from, time: text(b.time), ...(Number.isFinite(b.pickupLat) ? { lat: Math.round(b.pickupLat * 100) / 100, lng: Math.round(b.pickupLng * 100) / 100 } : {}) },
     drop: { address: text(b.drop), city: text(b.drop), ...(Number.isFinite(b.dropLat) ? { lat: Math.round(b.dropLat * 100) / 100, lng: Math.round(b.dropLng * 100) / 100 } : {}) },
     travelDate: text(b.date), service: text(b.service), tripType: text(b.tripType),
+    // Tells the driver app this is a local duty (it rings), whatever the admin called the service.
+    ...(b.autoReleaseEligible === true ? { localDuty: true } : {}),
+    // Booked as a "Ride now" or scheduled (domain/localShift.ts rideNowOf), so a scheduled booking published late, or close to
+    // its pickup, is still a scheduled one.
+    ...(rideNow === undefined ? {} : { rideNow }),
     // A time-based round trip: partners see which package it is and when it must end (the 9 AM Morning Return cutoff included).
     ...(b.timePackage && typeof b.timePackage === 'object' ? { timePackage: { label: text(b.timePackage.label), kind: text(b.timePackage.kind), includedKm: money(b.timePackage.includedKm), ...(Number(b.timePackage.hours) > 0 ? { hours: Number(b.timePackage.hours) } : {}), ...(b.timePackage.coverageEndAt ? { coverageEndAt: b.timePackage.coverageEndAt } : {}), ...(b.timePackage.morningCutoffAt ? { morningCutoffAt: b.timePackage.morningCutoffAt } : {}) } } : {}),
     // How many days a round trip was booked for (partners see it on the duty card).
@@ -229,56 +262,88 @@ function marketOfferBase(bookingId: string, b: DocumentData, category: ReturnTyp
 /** A customer's Local Pickup & Drop or Hourly Rental booking: released to partners without waiting for the office. */
 export const LOCAL_INSTANT_MINUTES = 15;
 export const LOCAL_RELEASE_MINUTES = 30;
-export { isLocalBooking };
 
 /**
- * Approves (when still pending) and publishes (when not yet open) an unassigned local booking, then tells every online
- * owner-driver. Used straight after booking when the pickup is within 15 minutes, and by the periodic job 30 minutes before
- * pickup. Safe to run twice: a booking already assigned, cancelled or released is left alone. Never throws.
+ * Approves (when still pending) and publishes (when not yet open) an unassigned local booking, then tells the drivers who may
+ * ring for it (or, with Driver Priority on, offers it to the first group). Used as soon as it is booked (or paid, for "pay online now"); the periodic job, 30 minutes before pickup,
+ * catches any still unreleased. Safe to run twice: a booking already assigned, cancelled or released is left alone. Never
+ * throws.
  */
-export async function releaseLocalBooking(bookingId: string, why: 'instant' | 'before_pickup'): Promise<{ released: boolean; reason?: string }> {
+export async function releaseLocalBooking(bookingId: string, why: 'instant' | 'booked' | 'before_pickup'): Promise<{ released: boolean; reason?: string }> {
   try {
     const ref = db.doc(`bookings/${bookingId}`);
     const market = db.doc(`marketplace_trips/${bookingId}`);
     const stamp = FieldValue.serverTimestamp();
+    // Driver Priority: an automatically released duty is a Fixed payout publish like any other, so with priority on for local
+    // duties the partners are ranked first (before the transaction, as in publishDuty).
+    const [pre, preMarket] = await Promise.all([ref.get(), market.get()]);
+    const pb = pre.data(), before = preMarket.data();
+    let plan: PriorityPlan | null = null;
+    const wanted: OfferAudience = preMarket.exists ? offerAudienceOf(before) : 'all';
+    if (pb && !pb.autoReleasedAt && pb.autoReleaseEligible === true && !pb.assignedVendorId && !pb.assignedDriverId && wanted !== 'vendors' && !['Open', 'Bidding', DISPATCHING].includes(String(before?.status))) {
+      plan = await planPriorityDispatch(bookingId, pb, { eligibleVehicleClasses: eligibleClassesFor(bookingDutyClass(pb)), excludedPartners: before?.excludedPartners, audience: wanted });
+    }
     const out = await db.runTransaction(async (tx) => {
-      const [snap, prior, policy, privatePricing, ops] = await Promise.all([tx.get(ref), tx.get(market), loadCommissionPolicy(tx), loadPrivatePricing(tx, bookingId), tx.get(db.doc('settings/operations'))]);
+      const [snap, prior, policy, privatePricing, ops, prevDispatch] = await Promise.all([tx.get(ref), tx.get(market), loadCommissionPolicy(tx), loadPrivatePricing(tx, bookingId), tx.get(db.doc('settings/operations')), tx.get(db.doc(`priority_dispatch/${bookingId}`))]);
       if (!snap.exists) return { released: false, reason: 'missing' };
       const b = snap.data()!;
       const rules = bookingRulesOf(ops.data());
       if (cutoffBlocker(b, rules, Date.now(), 'publish')) return { released: false, reason: 'past cutoff' };
       if (b.autoReleasedAt) return { released: false, reason: 'already released' };
-      if (!isLocalBooking(b) || b.fareVerified !== true || b.awaitingOnlinePayment === true || b.officeConfirmationRequired === true) return { released: false, reason: 'not eligible' };
+      // Marked at booking time (commerce.ts), from the road distance.
+      if (b.autoReleaseEligible !== true || !['One Way', 'Local Rental'].includes(text(b.tripType)) || b.fareVerified !== true || b.awaitingOnlinePayment === true || b.officeConfirmationRequired === true) return { released: false, reason: 'not eligible' };
       const approving = b.status === 'Pending';
       if (!approving && !awaitingFulfilment(b)) return { released: false, reason: `status ${text(b.status)}` };
       if (b.assignedVendorId || b.assignedDriverId) return { released: false, reason: 'assigned' };
+      // Queued: Auto Publish publishes it to its configured audience. Held for review: it stays in To publish for the office.
+      if (['queued', 'review'].includes(b.autoPublish?.state)) return { released: false, reason: 'auto publish pending' };
       const pickupAt = pickupInstant(b);
       const priorStatus = prior.exists ? String(prior.data()!.status) : '';
+      // Being offered to priority drivers: that dispatch owns it.
+      if (priorStatus === DISPATCHING) return { released: false, reason: 'priority dispatch' };
       const open = priorStatus === 'Open' || priorStatus === 'Bidding';
-      const label = why === 'instant' ? 'Auto approval · pickup within 15 minutes' : 'Auto release · 30 minutes before pickup';
+      const label = why === 'instant' ? 'Auto approval · pickup within 15 minutes' : why === 'booked' ? 'Auto release · local booking, when booked' : 'Auto release · 30 minutes before pickup';
       const booking = { ...b, status: 'Approved' };
+      // Read before the first write: a Firestore transaction refuses a read that follows one.
+      const categoryDoc = !open && text(b.vehicleCategoryId) ? await tx.get(db.doc(`vehicle_categories/${text(b.vehicleCategoryId)}`)) : null;
       if (approving) {
         tx.update(ref, { status: 'Approved', approvedAt: stamp, approvedBy: 'system', approvedByName: 'Auto approval (local)', approvalNote: label, updatedAt: stamp });
         tx.create(ref.collection('events').doc(), { type: 'approved', actorId: 'system', actorRole: 'system', note: label, at: stamp });
         auditInTx(tx, { action: 'booking_approved', entity: 'booking', entityId: bookingId, performedBy: 'system', performedByName: 'Auto approval (local)', role: 'system', bookingId, previous: { status: b.status }, next: { status: 'Approved' }, reason: label });
       }
       let offer: DocumentData = prior.exists ? prior.data()! : {};
+      let start: PriorityStart | null = null;
+      let card: Record<string, unknown> | null = null;
       if (!open) {
-        const categoryDoc = text(b.vehicleCategoryId) ? await tx.get(db.doc(`vehicle_categories/${text(b.vehicleCategoryId)}`)) : null;
         const category = categoryDoc?.exists ? mapCategory(categoryDoc.id, categoryDoc.data()!) : null;
         const payout = resolvePayout(withPrivatePricing(b, privatePricing), policy, null, { uid: 'system', name: 'Auto release', permissions: [] } as unknown as AdminAccess, 'offer');
+        // A duty restricted to one audience when it was published before stays restricted.
+        const audience: OfferAudience = prior.exists ? offerAudienceOf(prior.data()) : 'all';
+        const base: Record<string, unknown> = {
+          ...marketOfferBase(bookingId, b, category, payout.amount, pickupAt, ops.data()),
+          mode: 'accept_offer', startOffer: payout.amount, ...cutoffFields(b, rules), audience,
+        };
+        const nowMs = Date.now();
+        if (plan && audience === plan.ranking.audience) {
+          start = priorityStartOf(prevDispatch, plan, nowMs);
+          card = { ...base, publishedAt: Timestamp.fromMillis(nowMs), createdAt: Timestamp.fromMillis(nowMs) };
+        }
         offer = {
-          ...marketOfferBase(bookingId, b, category, payout.amount, pickupAt),
-          mode: 'accept_offer', startOffer: payout.amount, ...cutoffFields(b, rules),
-          status: 'Open', publishedAt: stamp, publishedBy: 'system', autoReleased: why, createdAt: prior.exists ? prior.data()!.createdAt ?? stamp : stamp, updatedAt: stamp,
+          ...base,
+          ...(start && card ? { priority: marketPriorityOf(start), priorityCard: card } : {}),
+          status: start ? DISPATCHING : 'Open', publishedAt: stamp, publishedBy: 'system', autoReleased: why, createdAt: prior.exists ? prior.data()!.createdAt ?? stamp : stamp, updatedAt: stamp,
         };
         tx.set(market, offer);
+        if (plan && start && card) {
+          writePriorityPublish(tx, { bookingId, bookingCode: text(b.bookingId) || bookingId, plan, start, card, actor: { uid: 'system', name: 'Auto release' }, nowMs });
+          tx.update(ref, { priorityDispatch: bookingPriorityOf(start) });
+        }
         tx.update(ref, { ...(payout.commission ? { commission: payout.commission } : {}), payoutSource: payout.source, fulfilmentRoute: 'marketplace', marketplacePublishedAt: stamp, marketplacePublishedBy: 'system', ...cutoffFields(b, rules) });
-        tx.create(ref.collection('events').doc(), { type: 'posted_to_marketplace', actorId: 'system', actorRole: 'system', payout: payout.amount, payoutSource: payout.source, note: label, at: stamp });
+        tx.create(ref.collection('events').doc(), { type: 'posted_to_marketplace', actorId: 'system', actorRole: 'system', auto: true, mode: 'fixed', audience: offerAudienceOf(offer), payout: payout.amount, payoutSource: payout.source, note: label, at: stamp });
         auditInTx(tx, { action: 'booking_published', entity: 'booking', entityId: bookingId, performedBy: 'system', performedByName: 'Auto release', role: 'system', bookingId, previous: { marketplace: priorStatus || 'none' }, next: { marketplace: 'Open', offeredPayout: payout.amount, payoutSource: payout.source }, reason: label });
       }
       tx.update(ref, { autoReleasedAt: stamp, autoRelease: why, updatedAt: stamp });
-      return { released: true, approving, booking, offer };
+      return { released: true, approving, booking, offer, start, card };
     });
     if (!out.released || !('booking' in out)) return { released: false, reason: out.reason };
     const b = out.booking as DocumentData;
@@ -290,13 +355,54 @@ export async function releaseLocalBooking(bookingId: string, why: 'instant' | 'b
       const secret = await db.doc(`booking_secrets/${bookingId}`).get().catch(() => null);
       await sendCustomerMessage(bookingId, b, 'booking_approved', { otp: secret?.data()?.otp }).catch((err) => console.warn('customer message failed', err));
     }
-    // Every online owner-driver hears about it (a separate notice from the publish one, so it is not de-duplicated away).
-    await announceToPartners(bookingId, b, out.offer as DocumentData, 'drivers', 4.5, `local_release_${why}`).catch((err) => console.warn('local release announce failed', err));
+    const dispatched = out as { start?: PriorityStart | null; card?: Record<string, unknown> | null };
+    if (dispatched.start && dispatched.card) {
+      // The first priority group is told, and the switch to everyone else is arranged.
+      await afterPriorityPublish(bookingId, b, dispatched.card, dispatched.start).catch((err) => console.warn('local release priority follow-up failed', err));
+    } else {
+      // The drivers who may take it hear about it (a separate notice from the publish one, so it is not de-duplicated away).
+      await announceToPartners(bookingId, b, out.offer as DocumentData, 'drivers', 4.5, `local_release_${why}`).catch((err) => console.warn('local release announce failed', err));
+    }
     return { released: true };
   } catch (err) {
     console.warn('local release failed', bookingId, err);
     return { released: false, reason: String((err as Error)?.message ?? err).slice(0, 120) };
   }
+}
+
+/**
+ * A duty put back on Open Duties (a partner failed, or an owner driver handed it back) is a Fixed payout publish like any
+ * other: with Driver Priority on for its service it is dispatched again (the same audience; released partners stay out).
+ * Returns true when it was, so the caller does not also tell everyone. Call after the release has committed.
+ */
+export async function prioritiseRepublished(bookingId: string): Promise<boolean> {
+  const ref = db.doc(`bookings/${bookingId}`);
+  const market = db.doc(`marketplace_trips/${bookingId}`);
+  const [pre, preMarket] = await Promise.all([ref.get(), market.get()]);
+  const pb = pre.data(), before = preMarket.data();
+  if (!pb || !before || before.status !== 'Open' || before.mode !== 'accept_offer' || offerAudienceOf(before) === 'vendors') return false;
+  const plan = await planPriorityDispatch(bookingId, pb, before);
+  if (!plan) return false;
+  const out = await db.runTransaction(async (tx) => {
+    const [snap, m, prev] = await Promise.all([tx.get(ref), tx.get(market), tx.get(db.doc(`priority_dispatch/${bookingId}`))]);
+    const b = snap.data(), offer = m.data();
+    // Someone may have taken or changed it since: that wins.
+    if (!b || !offer || offer.status !== 'Open' || !awaitingFulfilment(b)) return null;
+    const nowMs = Date.now();
+    const stamp = FieldValue.serverTimestamp();
+    const start = priorityStartOf(prev, plan, nowMs);
+    const card: Record<string, unknown> = { ...offer, publishedAt: Timestamp.fromMillis(nowMs), createdAt: Timestamp.fromMillis(nowMs) };
+    delete card.status;
+    delete card.priority;
+    delete card.priorityCard;
+    tx.update(market, { status: DISPATCHING, priority: marketPriorityOf(start), priorityCard: card, publishedAt: Timestamp.fromMillis(nowMs), updatedAt: stamp });
+    writePriorityPublish(tx, { bookingId, bookingCode: text(b.bookingId) || bookingId, plan, start, card, actor: { uid: 'system', name: 'Republish' }, nowMs });
+    tx.update(ref, { priorityDispatch: bookingPriorityOf(start), updatedAt: stamp });
+    return { b, card, start };
+  });
+  if (!out) return false;
+  await afterPriorityPublish(bookingId, out.b, out.card, out.start).catch((err) => console.warn('republish priority follow-up failed', err));
+  return true;
 }
 
 /** The periodic job: every customer local booking still without a partner 30 minutes before pickup. */
@@ -317,8 +423,17 @@ export async function releaseDueLocalBookings(nowMs = Date.now()): Promise<{ che
 /** Tell eligible approved partners a published trip is available. Best effort, de-duplicated. */
 export type Audience = 'all' | 'topOwners' | 'otherOwners' | 'vendors' | 'drivers';
 
-/** `tag` makes this a separate notice from an earlier one about the same trip (it would otherwise be de-duplicated). */
+/**
+ * `tag` makes this a separate notice from an earlier one about the same trip (it would otherwise be de-duplicated). The offer's
+ * own audience always applies (a Drivers-only duty never reaches a vendor). A Driver Priority duty is announced by
+ * priorityDispatch.ts instead.
+ */
 export async function announceToPartners(bookingId: string, b: DocumentData, offer: DocumentData, audience: Audience = 'all', topRatedMin = 4.5, tag = ''): Promise<number> {
+  return (await announce(bookingId, b, offer, audience, topRatedMin, tag)).sent;
+}
+
+/** announceToPartners with the number of partners whose notice could not be stored, so Auto Publish can try those again. */
+async function announce(bookingId: string, b: DocumentData, offer: DocumentData, audience: Audience, topRatedMin: number, tag: string): Promise<{ sent: number; failed: number }> {
   const aliases: string[] = Array.isArray(offer.eligibleVehicleTypes) ? offer.eligibleVehicleTypes : [];
   const [drivers, vendors] = await Promise.all([
     db.collection('drivers').where('status', '==', 'Approved').where('presenceStatus', '==', 'Online').limit(300).get(),
@@ -331,32 +446,276 @@ export async function announceToPartners(bookingId: string, b: DocumentData, off
     message: `${partnerPickup(b)} → ${text(b.drop)}${when ? ` · ${formatDateTime12(when)}` : ''} · ${text(b.vehicleCategory)}${b.fuelType === 'cng' ? ' (CNG)' : ''} · payout ${inr(money(offer.offeredPayout))}`,
     bookingId, bookingCode: code(b, bookingId), cta: { label: 'View trip', page: 'marketplace', bookingId },
   };
+  // An immediate Local / Rental duty is pushed (it rings) only to drivers who are online on a running Local Duty that serves
+  // it: the order type, the duty vehicle's category and the service area.
+  const nowMs = Date.now();
+  const pickupMs = when?.getTime() ?? null;
+  const localNow = immediateLocalModeOf(offerDutyFacts(offer), offer.rideNow, millisOf(offer.publishedAt) ?? nowMs, pickupMs, nowMs);
+  let onDuty: Set<string> | null = null;
+  if (localNow) {
+    const need = { mode: localNow, classes: Array.isArray(offer.eligibleVehicleClasses) ? offer.eligibleVehicleClasses as string[] : [], pickup: { lat: Number(b.pickupLat), lng: Number(b.pickupLng) }, pickupMs };
+    const shifts = await db.collection('local_shifts').where('status', '==', 'Active').limit(500).get();
+    onDuty = new Set(shifts.docs.filter((x) => !localDutyProblem(x.data(), need, nowMs)).map((x) => String(x.data().driverId)));
+  }
+  // A partner released from this duty after a failed commitment cannot take it, so is not told about it either.
+  const excluded = new Set<string>(Array.isArray(offer.excludedPartners) ? offer.excludedPartners : []);
   const targets: { id: string; type: 'driver' | 'vendor' }[] = [
-    ...(audience === 'vendors' ? [] : drivers.docs
-      .filter((d) => !d.data().vendorId && d.data().fleetStatus !== 'Suspended'
-        && (!aliases.length || aliases.includes(String(d.data().vehicleType ?? '').trim().toLowerCase())))
+    ...(audience === 'vendors' || !audienceAllows(offer, 'driver') ? [] : drivers.docs
+      // Vendor drivers hear about every duty drivers may take; their car is their vendor's (not on the profile), so the accept checks it.
+      .filter((d) => d.data().fleetStatus !== 'Suspended' && !excluded.has(d.id) && !(d.data().vendorId && excluded.has(String(d.data().vendorId))))
+      // On Local Duty the duty's vehicle decides the category (checked above); otherwise an owner driver's own car does.
+      .filter((d) => (onDuty ? onDuty.has(d.id) : !!d.data().vendorId || !aliases.length || aliases.includes(String(d.data().vehicleType ?? '').trim().toLowerCase())))
       .filter((d) => {
         const top = typeof d.data().rating === 'number' && d.data().rating >= topRatedMin;
         return audience === 'all' || audience === 'drivers' || (audience === 'topOwners' ? top : !top);
       })
       .map((d) => ({ id: d.id, type: 'driver' as const }))),
-    ...(audience === 'all' || audience === 'vendors' ? vendors.docs.map((v) => ({ id: v.id, type: 'vendor' as const })) : []),
+    ...((audience === 'all' || audience === 'vendors') && audienceAllows(offer, 'vendor') ? vendors.docs.filter((v) => !excluded.has(v.id)).map((v) => ({ id: v.id, type: 'vendor' as const })) : []),
   ];
-  let sent = 0;
+  let sent = 0, failed = 0;
   for (let i = 0; i < targets.length; i += 25) {
     await Promise.all(targets.slice(i, i + 25).map(async (t) => {
-      const id = await notify({ ...base, recipientId: t.id, recipientType: t.type, dedupeKey: `trip_available_${tag ? `${tag}_` : ''}${bookingId}_${t.id}` }).catch(() => null);
+      const id = await notify({ ...base, recipientId: t.id, recipientType: t.type, dedupeKey: `trip_available_${tag ? `${tag}_` : ''}${bookingId}_${t.id}` }).catch(() => { failed++; return null; });
       if (id) sent++;
     }));
   }
-  return sent;
+  return { sent, failed };
+}
+
+/** The first notice of a newly published duty: the same choice of recipients for a publish and for its retry. */
+async function announceFirst(bookingId: string, b: DocumentData, offer: DocumentData): Promise<{ sent: number; failed: number }> {
+  const release = releaseConfigOf((await db.doc('settings/operations').get()).data());
+  // With release waves enabled only the first wave is told now; the periodic job tells the rest on time. A Drivers-only duty
+  // tells all drivers; a Vendors-only one has no owner-driver wave.
+  const audience = offerAudienceOf(offer);
+  const first: Audience = audience === 'drivers' ? 'drivers' : audience === 'all' && release.enabled ? 'topOwners' : 'all';
+  return announce(bookingId, b, offer, first, release.topRatedMin, '');
+}
+
+/** Notice runs after which an automatically published duty is left as told (each partner is told at most once anyway). */
+const MAX_NOTICE_RUNS = 5;
+
+/**
+ * Tells partners about an automatically published duty and records that it was done. A run that could not reach everyone, or a
+ * process that stopped after the publish committed, is picked up by the periodic job; the per-partner dedupe key means nobody
+ * is told twice.
+ */
+export async function sendAutoPublishNotice(bookingId: string): Promise<number> {
+  const ref = db.doc(`bookings/${bookingId}`);
+  const [snap, m] = await Promise.all([ref.get(), db.doc(`marketplace_trips/${bookingId}`).get()]);
+  const b = snap.data(), offer = m.data();
+  if (!b || b.autoPublish?.notified !== false) return 0;
+  if (b.autoPublish.state !== 'published' || !awaitingFulfilment(b) || !offer || !isOpenStatus(offer.status)) {
+    await ref.update({ 'autoPublish.notified': true });
+    return 0;
+  }
+  const r = await announceFirst(bookingId, b, offer).catch((err) => { console.warn('announce failed', bookingId, err); return { sent: 0, failed: 1 }; });
+  const runs = (Number(b.autoPublish.noticeRuns) || 0) + 1;
+  await ref.update(r.failed === 0 || runs >= MAX_NOTICE_RUNS ? { 'autoPublish.notified': true, 'autoPublish.noticeRuns': runs } : { 'autoPublish.noticeRuns': runs });
+  return r.sent;
+}
+
+/** Who is publishing: an office user, or Auto Publish for a booking queued at approval (autoPublish.ts). */
+export type PublishActor = { kind: 'admin'; admin: AdminAccess } | { kind: 'auto' };
+export interface PublishRequest {
+  mode: 'accept_offer' | 'bid_review';
+  /** Not sent: a new duty is for everyone; a published one keeps its audience. */
+  audience?: OfferAudience;
+  /** A payout set by the office (finance access); null / undefined uses the tariff's partner payout. */
+  manual?: unknown;
+  /** Re-publishing an open duty at the payout it has now. */
+  keepPayout?: boolean;
+  escalation?: unknown;
+  cutoffMinutes?: number;
+  terms?: unknown;
+  note?: string;
+  /** Refuse if the duty is already published (the office's first Publish must not overwrite one that landed meanwhile). */
+  onlyNew?: boolean;
+}
+export type PublishOutcome =
+  | {
+    published: true; bookingId: string; offeredPayout: number; partnersNotified: number; audience: OfferAudience;
+    /** Set when this publish started a Driver Priority Dispatch cycle. */
+    priority?: { cycle: number; groupSize: number; firstStageEndsAtMs: number; firstStageSeconds: number };
+    /** The duty was already being offered to priority drivers: nothing was changed. */
+    duplicate?: boolean;
+  }
+  | { published: false; skipped: string };
+
+const SYSTEM_ACCESS = { uid: 'system', name: 'Auto publish', permissions: [] } as unknown as AdminAccess;
+/** A reason that keeps an automatically published booking in To publish for the office. */
+const held = (review: string, message: string) => new HttpsError('failed-precondition', message, { review });
+const isOpenStatus = (s: unknown) => s === 'Open' || s === 'Bidding';
+
+/**
+ * The one way a booking is published to Open Duties, for the office's Publish duty and for Auto Publish alike: the same
+ * checks, the same payout rule and the same offer. The booking is re-read inside the transaction, so of two publications that
+ * race, one wins. The customer fare, GST and checkout amounts are only read, never written.
+ */
+export async function publishDuty(bookingId: string, actor: PublishActor, req: PublishRequest): Promise<PublishOutcome> {
+  const auto = actor.kind === 'auto';
+  const mode = req.mode;
+  const ref = db.doc(`bookings/${bookingId}`);
+  const market = db.doc(`marketplace_trips/${bookingId}`);
+  const modeKey = mode === 'bid_review' ? 'bid' : 'fixed';
+
+  // Priority Dispatch (Service & Fare Settings → Driver priority): a Fixed payout duty for Drivers only or All eligible
+  // partners, for a service with priority on. The partners are ranked before the transaction; every accept re-checks its own.
+  let plan: PriorityPlan | null = null;
+  if (mode === 'accept_offer') {
+    const [pre, preMarket] = await Promise.all([ref.get(), market.get()]);
+    const before = preMarket.data();
+    const wanted = req.audience ?? (isOpenStatus(before?.status) ? offerAudienceOf(before) : 'all');
+    if (wanted !== 'vendors' && pre.exists && before?.status !== DISPATCHING && (!auto || pre.data()!.autoPublish?.state === 'queued')) {
+      const pb = pre.data()!;
+      plan = await planPriorityDispatch(bookingId, pb, { eligibleVehicleClasses: eligibleClassesFor(bookingDutyClass(pb)), excludedPartners: before?.excludedPartners, audience: wanted });
+    }
+  }
+
+  const result = await db.runTransaction(async (tx) => {
+    const [snap, prior, policy, privatePricing, ops, prevDispatch] = await Promise.all([
+      tx.get(ref), tx.get(market), loadCommissionPolicy(tx), loadPrivatePricing(tx, bookingId), tx.get(db.doc('settings/operations')),
+      tx.get(db.doc(`priority_dispatch/${bookingId}`)),
+    ]);
+    if (!snap.exists) throw new HttpsError('not-found', 'Booking not found.');
+    const b = snap.data()!;
+    const rules = bookingRulesOf(ops.data());
+    const priorStatus = prior.exists ? String(prior.data()!.status) : '';
+    const open = isOpenStatus(priorStatus);
+    const stamp = FieldValue.serverTimestamp();
+    if (auto) {
+      const skip = (state: string, why: string) => { tx.update(ref, { 'autoPublish.state': state, updatedAt: stamp }); return { skipped: why }; };
+      if (b.autoPublish?.state !== 'queued') return { skipped: 'Not queued for automatic publishing.' };
+      if (!rules.autoPublish.enabled) return skip('off', 'Auto Publish is off.');
+      if (open || priorStatus === DISPATCHING) return skip('published', 'Already published.');
+      if (!awaitingFulfilment(b)) return skip('skipped', 'No longer waiting to be published.');
+      if (b.awaitingOnlinePayment === true) throw held('Payment pending', 'The customer has not completed the online payment.');
+      if (b.officeConfirmationRequired === true) throw held('Office confirmation required', 'This booking needs office confirmation before partners see it.');
+      if (!pickupInstant(b)) throw held('Pickup time required', 'This booking has no valid pickup time.');
+    }
+    if (b.status === 'Pending') throw new HttpsError('failed-precondition', 'Approve the booking before publishing it.');
+    // At or after the claim cutoff (pickup + grace) a booking can no longer be published, even before the cancel job has run.
+    const late = cutoffBlocker(b, rules, Date.now(), 'publish');
+    if (late) throw new HttpsError('failed-precondition', late, { code: 'expired' });
+    if (!awaitingFulfilment(b)) throw new HttpsError('failed-precondition', 'Only an approved booking that has no vendor or driver yet can be published.');
+    if (prior.exists && priorStatus === 'Assigned') throw new HttpsError('failed-precondition', 'This marketplace trip is already in progress.');
+    // A duty already being offered to priority drivers is not published again: the same group, timer and notifications stay.
+    if (priorStatus === DISPATCHING) {
+      const offered = money(prior.data()!.offeredPayout);
+      if (req.manual != null && Number(req.manual) !== offered) throw new HttpsError('failed-precondition', 'This duty is being offered to priority drivers. Its payout can be changed once that ends (withdraw it, or wait for the result).', { code: 'dispatching' });
+      tx.create(db.collection(`priority_dispatch/${bookingId}/events`).doc(), { type: 'duplicate_publish', cycle: prevDispatch.data()?.cycle ?? 0, at: Timestamp.now(), actorId: actor.kind === 'admin' ? actor.admin.uid : 'system', actorName: actor.kind === 'admin' ? actor.admin.name : 'Auto publish' });
+      return { offeredPayout: offered, booking: b, offer: prior.data()!, republished: true, duplicate: true, audience: offerAudienceOf(prior.data()), start: null as PriorityStart | null, card: null as Record<string, unknown> | null };
+    }
+    if (open && req.onlyNew) throw new HttpsError('failed-precondition', 'This booking is already published. Open View dispatch to change it.', { code: 'already-published' });
+    // Re-posting an open duty changes its payout or mode.
+    if (open && actor.kind === 'admin') requireDuty(actor.admin, 'payout');
+    if (b.fareVerified !== true) throw new HttpsError('failed-precondition', 'Verify the fare first (Booking Details → Verify / set fare).');
+    const categoryDoc = text(b.vehicleCategoryId) ? await tx.get(db.doc(`vehicle_categories/${text(b.vehicleCategoryId)}`)) : null;
+    const category = categoryDoc?.exists ? mapCategory(categoryDoc.id, categoryDoc.data()!) : null;
+    const priced = withPrivatePricing(b, privatePricing);
+    const audience: OfferAudience = req.audience ?? (open ? offerAudienceOf(prior.data()) : 'all');
+
+    const current = open ? money(prior.data()!.offeredPayout) : 0;
+    let payout: Payout;
+    if (req.keepPayout && current > 0) {
+      payout = { amount: current, source: (text(b.payoutSource) || 'offered') as Payout['source'], commission: null };
+    } else {
+      try {
+        payout = resolvePayout(priced, policy, auto ? null : req.manual ?? null, actor.kind === 'admin' ? actor.admin : SYSTEM_ACCESS, 'offer');
+      } catch (err) {
+        if (auto && err instanceof HttpsError) throw held('Payout review required', err.message);
+        throw err;
+      }
+    }
+    if (auto && (!(payout.amount > 0) || payout.amount > money(b.fare))) throw held('Payout review required', 'The saved partner payout is missing or higher than the customer fare.');
+
+    const pickupAt = pickupInstant(b);
+    let esc = req.escalation && typeof req.escalation === 'object' ? (req.escalation as Record<string, unknown>) : null;
+    let cutoffMinutes = req.cutoffMinutes ?? 0;
+    let termsInput: unknown = req.terms;
+    if (auto) {
+      // The terms and bidding values the Publish duty drawer starts from.
+      const saved = (b.dutyTerms ?? {}) as { items?: Record<string, string>; receiptRequired?: boolean };
+      termsInput = { items: { ...DEFAULT_DUTY_TERMS, ...saved.items }, receiptRequired: saved.receiptRequired !== false };
+      if (mode === 'bid_review') {
+        const ceiling = Math.min(Math.ceil(payout.amount * BID_CEILING_FACTOR), Math.floor(money(b.fare)));
+        if (!(ceiling > payout.amount)) throw held('Bidding setup required', 'There is no room for a maximum payout between the starting payout and the customer fare.');
+        if (pickupAt!.getTime() - BID_CLOSE_BEFORE_PICKUP_MINUTES * 60000 <= Date.now()) throw held('Bidding setup required', 'Bidding closes 2 hours before pickup, and that time has passed.');
+        esc = { enabled: true, ceiling, stepPercent: BID_STEP_PERCENT, intervalMinutes: BID_INTERVAL_MINUTES };
+        cutoffMinutes = BID_CLOSE_BEFORE_PICKUP_MINUTES;
+      }
+    }
+    const terms = dutyTermsOf(termsInput, priced);
+    const escalation = escalationOf(esc, payout.amount, money(b.fare));
+
+    const by = actor.kind === 'admin' ? { id: actor.admin.uid, name: actor.admin.name, role: 'admin' as const } : { id: 'system', name: 'Auto publish', role: 'system' as const };
+    const nowMs = Date.now();
+    // The ranking must be for the audience being published (an unchanged audience read inside the transaction).
+    const start = plan && mode === 'accept_offer' && audience === plan.ranking.audience ? priorityStartOf(prevDispatch, plan, nowMs) : null;
+    const base: Record<string, unknown> = {
+      ...marketOfferBase(bookingId, b, category, payout.amount, pickupAt, ops.data()),
+      mode, ...(escalation ? { escalation } : {}),
+      ...(esc && money(esc.ceiling) > 0 ? { ceiling: money(esc.ceiling) } : {}), startOffer: payout.amount,
+      ...(cutoffMinutes && pickupAt ? { cutoffAt: Timestamp.fromMillis(pickupAt.getTime() - cutoffMinutes * 60000) } : {}),
+      ...(terms ? { terms } : {}),
+      // The claim cutoff partners are shown is frozen now; a later change to the grace period does not move it.
+      ...cutoffFields(b, rules),
+      audience,
+    };
+    // What each offered driver sees on the duty card (the same fields as an Open duty).
+    const card: Record<string, unknown> | null = start ? { ...base, publishedAt: Timestamp.fromMillis(nowMs), createdAt: Timestamp.fromMillis(nowMs) } : null;
+    const offer: DocumentData = {
+      ...base,
+      ...(start && card ? { priority: marketPriorityOf(start), priorityCard: card } : {}),
+      status: start ? DISPATCHING : 'Open', publishedAt: stamp, publishedBy: by.id, createdAt: prior.exists ? prior.data()!.createdAt ?? stamp : stamp, updatedAt: stamp,
+    };
+    const note = req.note ?? '';
+    tx.set(market, offer);
+    if (plan && start && card) writePriorityPublish(tx, { bookingId, bookingCode: text(b.bookingId) || bookingId, plan, start, card, actor: { uid: by.id, name: by.name }, nowMs });
+    tx.update(ref, {
+      ...(payout.commission ? { commission: payout.commission } : {}), payoutSource: payout.source,
+      fulfilmentRoute: 'marketplace', marketplacePublishedAt: stamp, marketplacePublishedBy: by.id, updatedAt: stamp,
+      ...cutoffFields(b, rules), needsAttention: FieldValue.delete(), publishAudience: audience,
+      priorityDispatch: start ? bookingPriorityOf(start) : FieldValue.delete(),
+      ...(terms ? { dutyTerms: terms } : {}), ...(note ? { publicationNote: note } : {}),
+      // Settles the Auto Publish stamp, whoever published: it is never published automatically again.
+      ...(b.autoPublish ? { 'autoPublish.state': auto ? 'published' : 'manual' } : {}),
+      // Cleared once the partners have been told (a priority dispatch keeps its own record of that).
+      ...(auto && !start ? { 'autoPublish.notified': false } : {}),
+    });
+    tx.create(ref.collection('events').doc(), {
+      type: 'posted_to_marketplace', actorId: by.id, actorRole: by.role, auto, mode: modeKey, audience, payout: payout.amount, payoutSource: payout.source,
+      ...(start ? { priorityCycle: start.cycle, priorityGroupSize: start.groupIds.length, priorityFirstStageSeconds: start.firstStageSeconds } : {}), ...(note ? { note } : {}), at: stamp,
+    });
+    auditInTx(tx, {
+      action: 'booking_published', entity: 'booking', entityId: bookingId, performedBy: by.id, performedByName: by.name, role: by.role, bookingId,
+      previous: { marketplace: priorStatus || 'none' }, next: { marketplace: start ? DISPATCHING : 'Open', offeredPayout: payout.amount, payoutSource: payout.source, auto, mode: modeKey, audience, ...(start ? { priorityCycle: start.cycle, firstGroup: start.groupIds } : {}) },
+    });
+    return { offeredPayout: payout.amount, booking: b, offer, republished: open, duplicate: false, audience, start, card };
+  });
+
+  if ('skipped' in result) return { published: false, skipped: String(result.skipped) };
+  let partnersNotified = 0;
+  if (result.start && result.card) {
+    // The first group is told, and the switch to the second stage is arranged.
+    partnersNotified = await afterPriorityPublish(bookingId, result.booking, result.card, result.start).catch((err) => { console.warn('priority publish follow-up failed', err); return 0; });
+  } else if (auto && !result.duplicate) {
+    partnersNotified = await sendAutoPublishNotice(bookingId).catch((err) => { console.warn('announce failed', err); return 0; });
+  } else if (!result.republished) {
+    partnersNotified = await announceFirst(bookingId, result.booking, result.offer).then((r) => r.sent)
+      .catch((err) => { console.warn('announce failed', err); return 0; });
+  }
+  return {
+    published: true, bookingId, offeredPayout: result.offeredPayout, partnersNotified, audience: result.audience,
+    ...(result.start ? { priority: { cycle: result.start.cycle, groupSize: result.start.groupIds.length, firstStageEndsAtMs: result.start.endsAtMs, firstStageSeconds: result.start.firstStageSeconds } } : {}),
+    ...(result.duplicate ? { duplicate: true } : {}),
+  };
 }
 
 /**
- * Explicitly publishes an approved, unassigned booking to Open Duties. This is
- * the only step that makes a booking visible to partners. Idempotent: posting a
- * booking that is already open just refreshes the offer. The offer comes from the
- * tariff's partner payout; a finance admin may set a specific payout instead.
+ * Explicitly publishes an approved, unassigned booking to Open Duties (publishDuty). Publishing a booking that is already open
+ * changes the offer (`republish: false` refuses that). The offer comes from the tariff's partner payout; a finance admin may
+ * set a specific payout instead.
  */
 export const postBookingToMarketplace = onCall({ timeoutSeconds: 120 }, async (request) => {
   const admin = await requirePermission(request.auth, 'operations');
@@ -364,69 +723,22 @@ export const postBookingToMarketplace = onCall({ timeoutSeconds: 120 }, async (r
   requireAction(admin, 'Bookings', 'approve');
   const value = text(request.data?.booking, 128);
   if (!value) throw new HttpsError('invalid-argument', 'Enter the booking code or ID.');
-  const manual = request.data?.payout ?? null;
   // One explicit posting mode per duty: partners either ACCEPT the current offer, or submit bids
   // that Admin reviews. The two paths never compete on the same post.
-  const mode = request.data?.mode === 'bid_review' ? 'bid_review' : 'accept_offer';
-  const esc = request.data?.escalation && typeof request.data.escalation === 'object' ? request.data.escalation : null;
+  const mode = request.data?.mode === 'bid_review' ? 'bid_review' as const : 'accept_offer' as const;
+  const audience = request.data?.audience;
+  if (audience !== undefined && !OFFER_AUDIENCES.includes(audience)) throw new HttpsError('invalid-argument', 'Choose who to publish to: Drivers, Vendors or both.');
   const cutoffMinutes = typeof request.data?.cutoffMinutes === 'number' && request.data.cutoffMinutes >= 0 && request.data.cutoffMinutes <= 10080 ? Math.round(request.data.cutoffMinutes) : 0;
-  const note = text(request.data?.note, 300);
   const byCode = await db.collection('bookings').where('bookingId', '==', value).get();
   if (byCode.size > 1) throw new HttpsError('failed-precondition', 'Duplicate booking code. Use the document ID.');
   const bookingId = byCode.empty ? docId(value, 'booking') : byCode.docs[0].id;
-  const ref = db.doc(`bookings/${bookingId}`);
-  const market = db.doc(`marketplace_trips/${bookingId}`);
-  const result = await db.runTransaction(async (tx) => {
-    const [snap, prior, policy, privatePricing, ops] = await Promise.all([tx.get(ref), tx.get(market), loadCommissionPolicy(tx), loadPrivatePricing(tx, bookingId), tx.get(db.doc('settings/operations'))]);
-    if (!snap.exists) throw new HttpsError('not-found', 'Booking not found.');
-    const b = snap.data()!;
-    if (b.status === 'Pending') throw new HttpsError('failed-precondition', 'Approve the booking before publishing it.');
-    const rules = bookingRulesOf(ops.data());
-    // At or after the claim cutoff (pickup + grace) a booking can no longer be published, even before the cancel job has run.
-    const late = cutoffBlocker(b, rules, Date.now(), 'publish');
-    if (late) throw new HttpsError('failed-precondition', late, { code: 'expired' });
-    if (!awaitingFulfilment(b)) throw new HttpsError('failed-precondition', 'Only an approved booking that has no vendor or driver yet can be published.');
-    const priorStatus = prior.exists ? String(prior.data()!.status) : '';
-    if (prior.exists && priorStatus === 'Assigned') throw new HttpsError('failed-precondition', 'This marketplace trip is already in progress.');
-    // Re-posting an open duty changes its payout or mode.
-    if (priorStatus === 'Open' || priorStatus === 'Bidding') requireDuty(admin, 'payout');
-    if (b.fareVerified !== true) throw new HttpsError('failed-precondition', 'Verify the fare first (Booking Details → Verify / set fare).');
-    const categoryDoc = text(b.vehicleCategoryId) ? await tx.get(db.doc(`vehicle_categories/${text(b.vehicleCategoryId)}`)) : null;
-    const category = categoryDoc?.exists ? mapCategory(categoryDoc.id, categoryDoc.data()!) : null;
-    const priced = withPrivatePricing(b, privatePricing);
-    const payout = resolvePayout(priced, policy, manual, admin, 'offer');
-    const terms = dutyTermsOf(request.data?.terms, priced);
-    const stamp = FieldValue.serverTimestamp();
-    const pickupAt = pickupInstant(b);
-    const offer = {
-      ...marketOfferBase(bookingId, b, category, payout.amount, pickupAt),
-      mode, ...(escalationOf(esc, payout.amount, money(b.fare)) ? { escalation: escalationOf(esc, payout.amount, money(b.fare)) } : {}),
-      ...(esc && money(esc.ceiling) > 0 ? { ceiling: money(esc.ceiling) } : {}), startOffer: payout.amount,
-      ...(cutoffMinutes && pickupAt ? { cutoffAt: Timestamp.fromMillis(pickupAt.getTime() - cutoffMinutes * 60000) } : {}),
-      ...(terms ? { terms } : {}),
-      // The claim cutoff partners are shown is frozen now; a later change to the grace period does not move it.
-      ...cutoffFields(b, rules),
-      status: 'Open', publishedAt: stamp, publishedBy: admin.uid, createdAt: prior.exists ? prior.data()!.createdAt ?? stamp : stamp, updatedAt: stamp,
-    };
-    tx.set(market, offer);
-    tx.update(ref, {
-      ...(payout.commission ? { commission: payout.commission } : {}), payoutSource: payout.source,
-      fulfilmentRoute: 'marketplace', marketplacePublishedAt: stamp, marketplacePublishedBy: admin.uid, updatedAt: stamp,
-      ...cutoffFields(b, rules), needsAttention: FieldValue.delete(),
-      ...(terms ? { dutyTerms: terms } : {}), ...(note ? { publicationNote: note } : {}),
-    });
-    tx.create(ref.collection('events').doc(), { type: 'posted_to_marketplace', actorId: admin.uid, actorRole: 'admin', payout: payout.amount, payoutSource: payout.source, ...(note ? { note } : {}), at: stamp });
-    auditInTx(tx, { action: 'booking_published', entity: 'booking', entityId: bookingId, performedBy: admin.uid, performedByName: admin.name, role: 'admin', bookingId, previous: { marketplace: priorStatus || 'none' }, next: { marketplace: 'Open', offeredPayout: payout.amount, payoutSource: payout.source } });
-    return { bookingId, offeredPayout: payout.amount, booking: b, offer, republished: priorStatus === 'Open' || priorStatus === 'Bidding' };
+  const out = await publishDuty(bookingId, { kind: 'admin', admin }, {
+    mode, audience, manual: request.data?.payout ?? null, keepPayout: request.data?.keepPayout === true,
+    escalation: request.data?.escalation, cutoffMinutes, terms: request.data?.terms, note: text(request.data?.note, 300), onlyNew: request.data?.republish === false,
   });
-  let partnersNotified = 0;
-  if (!result.republished) {
-    const release = releaseConfigOf((await db.doc('settings/operations').get()).data());
-    // With release waves enabled only the first wave is told now; the periodic job tells the rest on time.
-    partnersNotified = await announceToPartners(bookingId, result.booking, result.offer, release.enabled ? 'topOwners' : 'all', release.topRatedMin)
-      .catch((err) => { console.warn('announce failed', err); return 0; });
-  }
-  return { bookingId, offeredPayout: result.offeredPayout, partnersNotified };
+  if (!out.published) throw new HttpsError('failed-precondition', out.skipped);
+  const { published: _published, ...response } = out;
+  return response;
 });
 
 // ── Direct Vendor assignment ──────────────────────────────────────────────
@@ -471,11 +783,12 @@ export const assignVendor = onCall({ timeoutSeconds: 60 }, async (request) => {
       fulfilmentRoute: 'vendor', confirmedAt: stamp, assignedVendorAt: stamp,
       // Driver + vehicle must be confirmed by this time, as for a duty the vendor accepted itself (Partner app "Assign by").
       assignBy: Timestamp.fromMillis(assignByFor(Date.now(), pickupInstant(b)?.getTime() ?? null, ops.data())),
+      ...openVendorAssignment(vendorId, assignByFor(Date.now(), pickupInstant(b)?.getTime() ?? null, ops.data()), 'office'),
       ...commitmentFields(ops.data(), 'vendor', vendorId, vendorName, 'office'),
       lastAssignment: { action: 'assign_vendor', by: admin.uid, byName: admin.name, reason, at: Timestamp.now() }, assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
     });
     // Close any published offer so partners cannot still claim or bid on it.
-    if (m.exists && ['Open', 'Bidding'].includes(String(m.data()!.status))) {
+    if (m.exists && ['Open', 'Bidding', DISPATCHING].includes(String(m.data()!.status))) {
       tx.update(market, { status: 'Assigned', assignedVendorId: vendorId, assignedVendorName: vendorName, updatedAt: stamp });
       for (const bid of bids.docs) if (bid.data().status === 'Pending Review') tx.update(bid.ref, { status: 'Rejected', reviewedAt: stamp });
     }
@@ -502,6 +815,8 @@ export const assignVendor = onCall({ timeoutSeconds: 60 }, async (request) => {
     return { booking: { ...b, assignedVendorName: vendorName }, payout: payout.amount, vendorName };
   });
   await pushAfterCommit(pushes);
+  // A duty that was being offered to priority drivers ends here (its offers are withdrawn; the history records the office's choice).
+  await endPriorityDispatch(bookingId, { actor: { uid: admin.uid, name: admin.name } }).catch((err) => console.warn('priority close failed', err));
   await sendCustomerMessage(bookingId, out.booking, 'vendor_assigned').catch((err) => console.warn('customer message failed', err));
   return { ok: true, vendorName: out.vendorName, payout: out.payout };
 });
@@ -534,6 +849,7 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
       if (!ranked.length || ranked[0].id !== bidId) throw new HttpsError('failed-precondition', 'A lower bid is now available. Review the list again before assigning.', { code: 'not-lowest' });
     }
     const bid = winner.data()!;
+    assertAudience(m.data(), bid.bidderType === 'driver' ? 'driver' : 'vendor');
     const bk = b.data()!;
     const payout = Number(bid.vendorCounterRate);
     if (!Number.isFinite(payout) || payout <= 0 || payout > money(bk.fare)) throw new HttpsError('failed-precondition', 'The counter payout must be positive and within the customer fare. Reprice the booking first if needed.');
@@ -565,6 +881,7 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
         confirmedAt: stamp, acceptedAt: stamp, assignedVendorAt: stamp, updatedAt: stamp,
         // The vendor consented to this when bidding: confirm driver + vehicle by this time (Partner app "Assign by").
         assignBy: Timestamp.fromMillis(assignByFor(Date.now(), pickupInstant(bk)?.getTime() ?? null, ops.data())),
+        ...openVendorAssignment(bid.vendorId, assignByFor(Date.now(), pickupInstant(bk)?.getTime() ?? null, ops.data()), 'bid'),
         ...commitmentFields(ops.data(), 'vendor', bid.vendorId, text(bid.vendorName), 'bid'),
       });
       tx.update(market, { status: 'Assigned', assignedVendorId: bid.vendorId, assignedVendorName: text(bid.vendorName), acceptedBidId: bidId, updatedAt: stamp });
@@ -614,13 +931,14 @@ export const assignIndependentDriver = onCall(async (request) => {
   const market = db.doc(`marketplace_trips/${tripId}`);
   await db.runTransaction(async (tx) => {
     const [b, m, d, ops] = await Promise.all([tx.get(booking), tx.get(market), tx.get(db.doc(`drivers/${driverId}`)), tx.get(db.doc('settings/operations'))]);
-    if (!b.exists || !m.exists || !unassigned(b.data()!) || !['Open', 'Bidding'].includes(m.data()!.status)) throw new HttpsError('failed-precondition', 'Trip no longer available.');
+    if (!b.exists || !m.exists || !unassigned(b.data()!) || !['Open', 'Bidding', DISPATCHING].includes(m.data()!.status)) throw new HttpsError('failed-precondition', 'Trip no longer available.');
     const late = cutoffBlocker(b.data()!, bookingRulesOf(ops.data()), Date.now(), 'assign');
     if (late) throw new HttpsError('failed-precondition', late, { code: 'expired' });
     const driver = d.data();
     if (!d.exists || !driver || driver.status !== 'Approved' || driver.vendorId || driver.presenceStatus !== 'Online' || driver.fleetStatus === 'Suspended') {
       throw new HttpsError('failed-precondition', 'Choose an available approved independent driver.');
     }
+    assertAudience(m.data(), 'driver');
     const payout = Number(m.data()!.offeredPayout);
     if (!Number.isFinite(payout) || payout <= 0) throw new HttpsError('failed-precondition', 'This trip has no valid offer. Re-post it first.');
     // The driver's registered vehicle record, when there is one.
@@ -640,5 +958,6 @@ export const assignIndependentDriver = onCall(async (request) => {
     tx.update(market, { status: 'Assigned', assignedDriverId: driverId, assignedDriverName: text(driver.name), updatedAt: stamp });
     tx.create(booking.collection('events').doc(), { type: 'driver_assigned', actorId: admin.uid, actorRole: 'admin', driverId, at: stamp });
   });
+  await endPriorityDispatch(tripId, { actor: { uid: admin.uid, name: admin.name } }).catch((err) => console.warn('priority close failed', err));
   return { ok: true };
 });

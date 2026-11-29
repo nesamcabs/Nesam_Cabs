@@ -27,6 +27,7 @@ import MenuButton from "../components/ui/MenuButton";
 import { GST_STATES, stateOfGstin, gstStateLabel } from "../domain/gstStates";
 import { isValidGstin } from "../domain/gstin";
 import GstStateOptions from "../components/GstStateOptions";
+import { MonthField } from "../components/DateTimePicker";
 
 function formatCurrency(n: number): string {
   return "₹" + (n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -245,7 +246,7 @@ export default function Invoices() {
       <StageBar label="GST documents" tabs={[{ id: "invoices" as View, label: `Invoices (${invoices.length})` }, { id: "receipts" as View, label: `Receipts & vouchers (${receipts.length})` }, { id: "held" as View, label: `Needs attention (${held.length})` }]} value={view} onChange={setView} />
       {view !== "held" && <div className="ds-filterbar">
         <div className="ds-search" style={{ flex: "1 1 280px" }}><Icon name="search" /><input className="ds-input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Invoice, booking or customer" aria-label="Search invoices" /></div>
-        <label className="ds-field"><span>Month</span><input className="ds-input" type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
+        <label className="ds-field"><span>Month</span><MonthField label="Month" value={month} onChange={setMonth} /></label>
         {view === "invoices" && <><label className="ds-field"><span>Document status</span><select className="ds-select" value={docStatus} onChange={(e) => setDocStatus(e.target.value)}>{["All", "Draft", "Issued", "Voided"].map((x) => <option key={x}>{x}</option>)}</select></label>
         <label className="ds-field"><span>Payment status</span><select className="ds-select" value={payStatus} onChange={(e) => setPayStatus(e.target.value)}>{["All", "Paid", "Part paid", "Due"].map((x) => <option key={x}>{x}</option>)}</select></label></>}
       </div>}

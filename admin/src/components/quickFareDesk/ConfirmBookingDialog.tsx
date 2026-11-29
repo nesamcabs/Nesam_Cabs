@@ -8,7 +8,7 @@ import {
   ddmmyyyy,
   deskAddOnLabels,
   deskExtrasLabel,
-  deskFuelLabel,
+  deskRequestedFuelLabel,
   formatINR,
   maskPhone,
   mobileInputValue,
@@ -229,7 +229,7 @@ export default function ConfirmBookingDialog({ target, customers, onBooked, onCl
             <p className="text-xs sm:text-sm font-bold text-slate-900 truncate" title={s.route}>{s.route}</p>
             <p className="text-[11px] text-slate-500 mt-0.5">{line.vehicle}{line.classBadge ? ` (${line.classBadge})` : ""}</p>
             <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">Fuel: {deskFuelLabel(s.fuel)}</span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">Fuel: {deskRequestedFuelLabel(s.fuel)}</span>
               {deskAddOnLabels(s.addOns).map((a) => <span key={a} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-crimson-50 border border-crimson-200 text-[#991B1B]">{a}</span>)}
             </div>
           </div>

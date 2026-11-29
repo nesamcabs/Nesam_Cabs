@@ -69,7 +69,7 @@ export default function LocationBar({ title, rental, lead, state, district, zone
               </div>
               <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
                 {shown.map((m) => (
-                  <button key={`${m.district}:${m.area.key}`} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(m)} className="w-full px-3 py-2 text-left hover:bg-red-50/40 flex items-center justify-between gap-2 text-xs">
+                  <button key={`${m.district}:${m.area.key}`} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(m)} className="w-full px-3 py-2 text-left hover:bg-[var(--lfx-accent-soft,#fef2f2)] flex items-center justify-between gap-2 text-xs">
                     <span>
                       <span className="block font-bold text-slate-900">{areaLabel(m.area)}</span>
                       <span className="block text-[10px] text-slate-500">{m.district}</span>
@@ -118,7 +118,7 @@ export default function LocationBar({ title, rental, lead, state, district, zone
       <div className="lfx-coverage text-xs">
         <MapPin className="w-3.5 h-3.5 text-slate-400" />
         <span className="font-semibold text-slate-700">Service coverage</span>
-        <span className="px-2 py-0.5 rounded-md bg-red-50 text-[#991B1B] font-bold text-[11px] border border-red-200/70">{listed.length} mapped areas</span>
+        <span className="px-2 py-0.5 rounded-md bg-[var(--lfx-accent-soft,#fef2f2)] text-[var(--lfx-accent-dark,#991B1B)] font-bold text-[11px] border border-[var(--lfx-accent-line,#fecaca)]">{listed.length} mapped areas</span>
         {(["local", "outstation"] as const).map((key) => (
           <button key={key} type="button" role="switch" aria-checked={coverage[key]} disabled={!canEdit} onClick={() => onCoverage(key, !coverage[key])}
             title={`${coverage[key] ? "Switch off" : "Switch on"} ${key} trips picked up anywhere in ${district} district`}

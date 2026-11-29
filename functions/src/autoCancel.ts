@@ -19,6 +19,8 @@ import { formatDateTime12, pickupInstant } from './domain/time';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { reconcileBooking } from './reconcile';
 import { requirePermission, text } from './shared';
+import { endPriorityDispatch, runPriorityDispatchSweep } from './priorityDispatch';
+import { runQueuedAutoPublishes } from './autoPublish';
 
 const PAGE = 300;
 const code = (b: DocumentData, id: string) => text(b.bookingId) || id;
@@ -82,6 +84,7 @@ async function cancelIfDue(bookingId: string, nowMs: number): Promise<Done | 'at
     return 'attention';
   }
   await pushAfterCommit(pushes);
+  await endPriorityDispatch(bookingId, {}).catch((err) => console.warn('priority close failed', err));
   const label = code(out.booking, bookingId);
   const when = pickupInstant(out.booking);
   await notify({
@@ -95,7 +98,7 @@ async function cancelIfDue(bookingId: string, nowMs: number): Promise<Done | 'at
   return out;
 }
 
-export async function runAutoCancel(nowMs = Date.now()): Promise<{ checked: number; cancelled: number; attention: number; overdue: unknown; cleared: number }> {
+export async function runAutoCancel(nowMs = Date.now()): Promise<{ checked: number; cancelled: number; attention: number; overdue: unknown; cleared: number; priority: unknown }> {
   // Every unclaimed booking whose pickup has passed, oldest first (each one found is closed, so a backlog clears over runs).
   // Those still inside their grace period are left alone; a booking without a valid pickup time is never matched here and stays
   // for the office (Needs Attention).
@@ -112,7 +115,9 @@ export async function runAutoCancel(nowMs = Date.now()): Promise<{ checked: numb
   }
   const overdue = await runOverdueAssignments(nowMs).catch((err) => ({ error: String((err as Error)?.message ?? err).slice(0, 200) }));
   const cleared = await clearResolvedAttention(nowMs).catch(() => 0);
-  return { checked: open.size, cancelled, attention, overdue, cleared };
+  // Driver Priority Dispatch: open first stages that are over, close cycles whose booking moved on (also run by the admin panel's minute check).
+  const priority = await runPriorityDispatchSweep(nowMs).catch((err) => ({ error: String((err as Error)?.message ?? err).slice(0, 200) }));
+  return { checked: open.size, cancelled, attention, overdue, cleared, priority };
 }
 
 /** Each warm server instance runs the check at most this often, however many admin tabs ask. */
@@ -124,5 +129,6 @@ export const runBookingAutoCancel = onCall({ timeoutSeconds: 60 }, async (reques
   await requirePermission(request.auth, 'operations');
   if (Date.now() - lastAsked < ASK_EVERY_MS) return { ok: true, ran: false };
   lastAsked = Date.now();
-  return { ok: true, ran: true, ...(await runAutoCancel()) };
+  const autoPublish = await runQueuedAutoPublishes().catch((err) => ({ error: String((err as Error)?.message ?? err).slice(0, 200) }));
+  return { ok: true, ran: true, ...(await runAutoCancel()), autoPublish };
 });

@@ -16,7 +16,8 @@ import { classAllows, dutyClassOf, vehicleClassOf } from './domain/eligibility';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { sendCustomerMessage } from './customerComms';
 import { assertDriverEligible, assertScheduleFree, bookingDutyClass, loadHeldDuties, loadScheduleConfig } from './eligibility';
-import { assignableVehicle, docId, money } from './marketplace';
+import { assertAudience, assignableVehicle, docId, money } from './marketplace';
+import { offerAudienceOf } from './domain/publishing';
 import { releaseBlocker, releaseConfigOf } from './release';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { approved, text } from './shared';
@@ -24,24 +25,17 @@ import { assertPenaltiesAcknowledged, assignByFor } from './partnerOps';
 import { scheduledOffer } from './domain/offerSchedule';
 import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
 import { commitmentFields } from './bookingLifecycle';
+import { vendorDocsComplete } from './domain/vendorDocs';
+import { DISPATCHING, afterPriorityClaim, priorityClaimGate, priorityClaimWrites } from './priorityDispatch';
+import { immediateLocalModeOf, offerDutyFacts } from './domain/localShift';
+import { localDutyForAccept, refreshShiftSummary } from './localShifts';
+import { openVendorAssignment } from './vendorReliability';
 
 export const POSTING_MODES = ['accept_offer', 'bid_review'] as const;
 export type PostingMode = (typeof POSTING_MODES)[number];
 const label = (b: DocumentData, id: string) => text(b.bookingId) || id;
 
 type Caller = { kind: 'driver'; uid: string; data: DocumentData } | { kind: 'vendor'; uid: string; data: DocumentData };
-
-const filesOf = (v: unknown): number => (Array.isArray(v) ? v.length : 0);
-/**
- * Identity proof, and the fleet's RC, insurance, FC, permit and vehicle photo (business proof is optional) — the same test as
- * firestore.rules vendorDocsComplete and the Partner app. Approval by NESAM after upload is the verification.
- */
-export function vendorDocsComplete(v: DocumentData): boolean {
-  const d = (v.documents ?? {}) as DocumentData;
-  const f = (v.fleet ?? {}) as DocumentData;
-  return filesOf(d.identityProof?.files) > 0
-    && filesOf(f.rcFiles) > 0 && filesOf(f.insuranceFiles) > 0 && filesOf(f.fcFiles) > 0 && filesOf(f.permitFiles) > 0 && filesOf(f.vehiclePhotos) > 0;
-}
 
 async function partyOf(uid: string | undefined): Promise<Caller> {
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in required.');
@@ -54,8 +48,7 @@ async function partyOf(uid: string | undefined): Promise<Caller> {
   }
   if (d.exists) {
     const p = d.data()!;
-    // Vendor employee drivers receive trips from their vendor; they never browse, claim or bid.
-    if (p.vendorId) throw new HttpsError('permission-denied', 'Fleet drivers receive trips from their vendor, not the marketplace.', { code: 'employee-denied' });
+    // A vendor (fleet) driver may accept any duty but a Vendors-only one (claimMarketplaceDuty); their vendor is the payee.
     if (!approved(p.status)) throw new HttpsError('permission-denied', 'Your driver account is not approved yet.');
     if (p.fleetStatus === 'Suspended') throw new HttpsError('permission-denied', 'Your account is suspended.');
     return { kind: 'driver', uid, data: p };
@@ -63,11 +56,13 @@ async function partyOf(uid: string | undefined): Promise<Caller> {
   throw new HttpsError('permission-denied', 'Only approved owner-drivers and vendors can take part in the marketplace.');
 }
 
-/** A driver's own attached, approved vehicle must be eligible for the duty (class + seats + documents). */
+const fleetDenied = () => new HttpsError('permission-denied', 'Fleet drivers receive trips from their vendor, not the marketplace.', { code: 'employee-denied' });
+
+/** A driver's attached, approved vehicle must be eligible for the duty (class + seats + documents); a vendor driver's belongs to their vendor. */
 async function driverVehicle(tx: FirebaseFirestore.Transaction, uid: string, driver: DocumentData, booking: DocumentData) {
   const vehicleId = text(driver.assignedVehicleId);
   if (!vehicleId) throw new HttpsError('failed-precondition', 'Attach an approved vehicle to your profile before taking duties.', { code: 'no-vehicle' });
-  return assignableVehicle(tx, vehicleId, '', uid, booking);
+  return assignableVehicle(tx, vehicleId, text(driver.vendorId), uid, booking);
 }
 
 export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (request) => {
@@ -76,15 +71,34 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
   const ref = db.doc(`bookings/${bookingId}`);
   const market = db.doc(`marketplace_trips/${bookingId}`);
   const pushes: { id: string; input: NotifyInput }[] = [];
+  const fleetVendorId = party.kind === 'driver' ? text(party.data.vendorId) : '';
+  // The Local Duty an immediate order joined, so its totals are refreshed after the commit.
+  let dutyShiftId = '';
 
   const out = await db.runTransaction(async (tx) => {
     pushes.length = 0;
+    dutyShiftId = '';
     const [snap, m, settings, bids] = await Promise.all([tx.get(ref), tx.get(market), tx.get(db.doc('settings/operations')), tx.get(market.collection('bids'))]);
     if (!snap.exists || !m.exists) throw new HttpsError('failed-precondition', 'This trip is no longer available.', { code: 'taken' });
     const b = snap.data()!, offer = m.data()!;
-    if (!['Open', 'Bidding'].includes(String(offer.status)) || !awaitingFulfilment(b)) throw new HttpsError('failed-precondition', 'This trip is no longer available. Another partner has taken it or it was withdrawn.', { code: 'taken' });
+    // The same partner asking again (a retry, a double tap, a refreshed app) gets the same answer: the duty is theirs.
+    const alreadyMine = party.kind === 'driver'
+      ? b.assignedDriverId === party.uid && offer.assignedDriverId === party.uid && ['Assigned', 'Ongoing'].includes(String(b.status))
+      : offerAudienceOf(offer) !== 'drivers' && b.assignedVendorId === party.uid && offer.assignedVendorId === party.uid && ['Confirmed', 'Assigned', 'Ongoing'].includes(String(b.status));
+    if (alreadyMine) return { booking: b, payout: money(party.kind === 'driver' && !fleetVendorId ? b.driverPayout : b.vendorPayout), kind: party.kind, when: pickupInstant(b), already: true, priorityCycle: 0 };
+    const priority = offer.status === DISPATCHING;
+    if (!['Open', 'Bidding', DISPATCHING].includes(String(offer.status)) || !awaitingFulfilment(b)) {
+      throw new HttpsError('failed-precondition', priority || offer.priority ? 'Duty already taken.' : 'This trip is no longer available. Another partner has taken it or it was withdrawn.', { code: 'taken' });
+    }
+    // A duty published to one audience is never given to the other, whatever app or old notification asks. A vendor (fleet)
+    // driver accepts on the drivers' side, so a Drivers-only or All-partners duty is open to them and a Vendors-only one is not.
+    assertAudience(offer, party.kind);
     if (b.fareVerified !== true) throw new HttpsError('failed-precondition', 'This trip is not ready to be taken yet.');
+    // Driver Priority Dispatch: the stage, the first group, a decline and being online are checked by the server clock.
+    const gate = priority ? await priorityClaimGate(tx, bookingId, party.uid, party.kind, party.data, b, Date.now()) : null;
     await assertPenaltiesAcknowledged(tx, party.kind, party.uid);
+    // On a duty open to vendors too, a vendor with an unread penalty notice cannot take it through its driver either.
+    if (fleetVendorId && offerAudienceOf(offer) === 'all') await assertPenaltiesAcknowledged(tx, 'vendor', fleetVendorId);
     const mode = POSTING_MODES.includes(offer.mode) ? (offer.mode as PostingMode) : null;
     // A bidding duty can also be taken outright at its current payout (the same as a bid equal to it); the lowest amount a
     // vendor will accept is still entered as a bid.
@@ -100,7 +114,9 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
     if (cutoff && Date.now() > cutoff) throw new HttpsError('failed-precondition', 'This offer has closed.', { code: 'expired' });
     const publishedMs = (offer.publishedAt as Timestamp | undefined)?.toMillis?.() ?? 0;
     const rating = typeof party.data.rating === 'number' ? party.data.rating : null;
-    const wave = releaseBlocker(releaseConfigOf(settings.data()), party.kind, rating, publishedMs, Date.now());
+    // Release waves (rating-based) apply to ordinary posts; a priority duty has its own first group.
+    // A Vendors-only duty has no owner-driver wave to wait for.
+    const wave = gate || offerAudienceOf(offer) === 'vendors' ? '' : releaseBlocker(releaseConfigOf(settings.data()), party.kind, rating, publishedMs, Date.now());
     if (wave) throw new HttpsError('failed-precondition', wave, { code: 'not-released' });
     const payout = money(offer.offeredPayout);
     if (!(payout > 0)) throw new HttpsError('failed-precondition', 'This trip has no valid offer.');
@@ -109,33 +125,67 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
     const partnerName = text(party.data.companyName || party.data.name);
     const mine = label(b, bookingId);
 
+    // Who answers for the duty (penalties follow it): an owner driver, or a vendor driver's vendor.
+    let responsibleName = '';
     if (party.kind === 'driver') {
+      // A vendor driver's vendor must be approved with verified documents (as for local duty orders taken for a fleet).
+      let vendorName = '';
+      if (fleetVendorId) {
+        const fleet = (await tx.get(db.doc(`vendors/${fleetVendorId}`))).data();
+        if (!fleet || !approved(fleet.status)) throw new HttpsError('failed-precondition', 'Your fleet partner account is not active.', { code: 'vendor-inactive' });
+        if (!vendorDocsComplete(fleet)) throw new HttpsError('failed-precondition', 'Your fleet partner’s documents are not verified yet, so NESAM duties cannot be taken.', { code: 'documents-required' });
+        vendorName = text(fleet.companyName || fleet.name);
+      }
+      responsibleName = fleetVendorId ? vendorName : text(party.data.name);
       const classes: string[] = Array.isArray(offer.eligibleVehicleClasses) ? offer.eligibleVehicleClasses : [];
+      // An immediate Local / Rental duty (it rings): only for a driver who is online on a running Local Duty that serves it,
+      // exactly as when it is taken from the Local Duty screen, which the order then joins.
+      const nowMs = Date.now();
+      const localNow = immediateLocalModeOf(offerDutyFacts(offer), offer.rideNow, publishedMs || null, at ? at.getTime() : null, nowMs);
+      const duty = localNow ? await localDutyForAccept(tx, { id: party.uid, presenceStatus: party.data.presenceStatus }, b, bookingId, { mode: localNow, classes }, nowMs) : null;
       assertDriverEligible(party.data, b, cfg);
-      const vehicle = await driverVehicle(tx, party.uid, party.data, b);
+      const vehicle = duty ? await assignableVehicle(tx, duty.vehicleId, fleetVendorId, party.uid, b) : await driverVehicle(tx, party.uid, party.data, b);
       const vClass = vehicleClassOf({ vehicleClass: vehicle.data.vehicleClass, category: vehicle.data.category, make: vehicle.data.make, model: vehicle.data.model, name: vehicle.data.name, seatingCapacity: vehicle.data.seatingCapacity });
       if (classes.length && vClass && !classes.includes(vClass)) throw new HttpsError('failed-precondition', 'Your vehicle category cannot serve this duty.', { code: 'vehicle-not-eligible' });
       const [driverHeld, vehicleHeld] = await Promise.all([loadHeldDuties(tx, 'assignedDriverId', party.uid), loadHeldDuties(tx, 'assignedVehicleId', vehicle.id)]);
-      assertScheduleFree(driverHeld, 'You', b, bookingId, cfg);
-      assertScheduleFree(vehicleHeld, `Vehicle ${vehicle.number}`, b, bookingId, cfg);
+      assertScheduleFree(duty ? duty.outside(driverHeld) : driverHeld, 'You', b, bookingId, cfg);
+      assertScheduleFree(duty ? duty.outside(vehicleHeld) : vehicleHeld, `Vehicle ${vehicle.number}`, b, bookingId, cfg);
       tx.update(ref, {
         status: 'Assigned', tripStage: 'Assigned', tripSubStatus: 'Not Started',
         assignedDriverId: party.uid, assignedDriverName: text(party.data.name), driver: text(party.data.name), driverPhone: text(party.data.phone),
-        assignedVehicleId: vehicle.id, assignedVehicleNumber: vehicle.number, driverPayout: payout, payoutSource: 'offered', fulfilmentRoute: 'marketplace',
+        assignedVehicleId: vehicle.id, assignedVehicleNumber: vehicle.number, payoutSource: 'offered', fulfilmentRoute: 'marketplace',
+        // A vendor driver's trip is the vendor's revenue (as an office assignment records it): paid to the vendor, once.
+        ...(fleetVendorId
+          ? { assignedVendorId: fleetVendorId, assignedVendorName: vendorName, vendorPayout: payout, confirmedAt: stamp, assignedVendorAt: stamp }
+          : { driverPayout: payout }),
         acceptedAt: stamp, assignedAt: stamp, assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
         // The confirmed acceptance is the commitment: the no-show wait and penalty in force now are kept for this duty.
-        ...commitmentFields(settings.data(), 'driver', party.uid, text(party.data.name), 'accepted'),
+        ...commitmentFields(settings.data(), fleetVendorId ? 'vendor' : 'driver', fleetVendorId || party.uid, responsibleName, 'accepted'),
+        ...(duty ? { ...duty.bookingFields, driverResponse: { driverId: party.uid, viewedAt: stamp, acknowledgedAt: stamp } } : {}),
       });
-      tx.update(market, { status: 'Assigned', assignedDriverId: party.uid, assignedDriverName: text(party.data.name), acceptedAt: stamp, updatedAt: stamp });
+      tx.update(market, { status: 'Assigned', assignedDriverId: party.uid, assignedDriverName: text(party.data.name), ...(fleetVendorId ? { assignedVendorId: fleetVendorId, assignedVendorName: vendorName } : {}), acceptedAt: stamp, updatedAt: stamp });
+      if (duty) {
+        // The duty's photo check covers the order.
+        tx.set(db.doc(`vehicle_verifications/${bookingId}`), duty.verification);
+        tx.update(duty.shiftRef, { lastOrderAt: stamp, orderIds: FieldValue.arrayUnion(bookingId), updatedAt: stamp });
+        dutyShiftId = duty.shiftId;
+      }
     } else {
+      // Driver + vehicle must be confirmed by this time (Partner app "Assign by").
+      const assignBy = assignByFor(Date.now(), at ? at.getTime() : null, settings.data());
       tx.update(ref, {
         status: 'Confirmed', assignedVendorId: party.uid, assignedVendorName: partnerName, vendorPayout: payout, payoutSource: 'offered', fulfilmentRoute: 'marketplace',
         confirmedAt: stamp, acceptedAt: stamp, assignedVendorAt: stamp, assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
-        // Driver + vehicle must be confirmed by this time (Partner app "Assign by"); missing it can lead to an office penalty.
-        assignBy: Timestamp.fromMillis(assignByFor(Date.now(), at ? at.getTime() : null, settings.data())),
+        // Missing it can lead to an office penalty, and counts as late in Vendor Reliability.
+        assignBy: Timestamp.fromMillis(assignBy),
+        ...openVendorAssignment(party.uid, assignBy, 'accept'),
         ...commitmentFields(settings.data(), 'vendor', party.uid, partnerName, 'accepted'),
       });
       tx.update(market, { status: 'Assigned', assignedVendorId: party.uid, assignedVendorName: partnerName, acceptedAt: stamp, updatedAt: stamp });
+    }
+    if (gate) {
+      priorityClaimWrites(tx, gate, bookingId, party.uid, party.kind === 'driver' ? text(party.data.name) : partnerName, Date.now(), party.kind);
+      tx.update(ref, { 'priorityDispatch.state': 'assigned', 'priorityDispatch.acceptedStage': gate.stage });
     }
     // Bids on a duty that has just been taken can never win.
     for (const bid of bids.docs) if (bid.data().status === 'Pending Review') tx.update(bid.ref, { status: 'Rejected', reviewedAt: stamp });
@@ -147,9 +197,13 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
       cta: { label: 'Open booking', page: 'booking-detail', bookingId }, push: false,
     };
     pushes.push({ id: notifyInTx(tx, admin), input: admin });
-    return { booking: { ...b, ...(party.kind === 'driver' ? { assignedDriverName: text(party.data.name) } : { assignedVendorName: partnerName }) }, payout, kind: party.kind, when: at };
+    return { booking: { ...b, ...(party.kind === 'driver' ? { assignedDriverName: text(party.data.name) } : { assignedVendorName: partnerName }) }, payout, kind: party.kind, when: at, already: false, priorityCycle: gate?.cycle ?? 0 };
   });
+  if (out.already) return { ok: true, payout: out.payout, kind: out.kind, already: true };
   await pushAfterCommit(pushes);
+  // The other partners' offers now read "Duty already taken".
+  if (out.priorityCycle) await afterPriorityClaim(bookingId, out.priorityCycle);
+  if (dutyShiftId) await refreshShiftSummary(dutyShiftId).catch((err) => console.warn('local duty summary failed', err));
   await sendCustomerMessage(bookingId, out.booking, out.kind === 'driver' ? 'driver_assigned' : 'vendor_assigned').catch((err) => console.warn('customer message failed', err));
   return { ok: true, payout: out.payout, kind: out.kind };
 });
@@ -158,6 +212,7 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
 
 export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request) => {
   const party = await partyOf(request.auth?.uid);
+  if (party.kind === 'driver' && party.data.vendorId) throw fleetDenied();
   const tripId = docId(request.data?.tripId, 'trip');
   const rate = request.data?.rate;
   const note = text(request.data?.note, 300);
@@ -175,12 +230,13 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
     const offer = m.data()!, b = bs.data()!;
     const mode = POSTING_MODES.includes(offer.mode) ? (offer.mode as PostingMode) : null;
     if (mode === 'accept_offer') throw new HttpsError('failed-precondition', 'This trip is taken by accepting the current offer, not by bidding.', { code: 'accept-only' });
+    assertAudience(offer, party.kind);
     const cutoff = (offer.cutoffAt as Timestamp | undefined)?.toMillis?.();
     if (cutoff && Date.now() > cutoff) throw new HttpsError('failed-precondition', 'Bidding has closed on this trip.', { code: 'closed' });
     if (cutoffBlocker(b, bookingRulesOf(settings.data()), Date.now(), 'accept')) throw new HttpsError('failed-precondition', 'Bidding has closed on this trip.', { code: 'closed' });
     if (Array.isArray(offer.excludedPartners) && offer.excludedPartners.includes(party.uid)) throw new HttpsError('failed-precondition', 'This trip was released from you and is offered to other partners.', { code: 'closed' });
     const publishedMs = (offer.publishedAt as Timestamp | undefined)?.toMillis?.() ?? 0;
-    const wave = releaseBlocker(releaseConfigOf(settings.data()), party.kind, typeof party.data.rating === 'number' ? party.data.rating : null, publishedMs, Date.now());
+    const wave = offerAudienceOf(offer) === 'vendors' ? '' : releaseBlocker(releaseConfigOf(settings.data()), party.kind, typeof party.data.rating === 'number' ? party.data.rating : null, publishedMs, Date.now());
     if (wave) throw new HttpsError('failed-precondition', wave, { code: 'not-released' });
     const fare = money(b.fare);
     if (rate > fare) throw new HttpsError('failed-precondition', `A counter amount cannot exceed the customer fare (₹${fare.toLocaleString('en-IN')}).`);
@@ -198,7 +254,8 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
       autoAcceptConsent, consentAt: autoAcceptConsent ? stamp : null,
       status: 'Pending Review', source: `${party.kind}-app`, submittedAt: existing.exists ? existing.data()!.submittedAt ?? stamp : stamp, updatedAt: stamp,
     });
-    tx.update(market, { status: 'Bidding', ...(existing.exists ? {} : { bidCount: FieldValue.increment(1) }), lastCounterRate: rate, lastBidAt: stamp, updatedAt: stamp });
+    // Every eligible partner reads the offer, so no bid amount is kept on it (one stored by an earlier build is removed).
+    tx.update(market, { status: 'Bidding', ...(existing.exists ? {} : { bidCount: FieldValue.increment(1) }), lastCounterRate: FieldValue.delete(), lastBidAt: stamp, updatedAt: stamp });
     return { ok: true, bidId: bidRef.id };
   });
 });

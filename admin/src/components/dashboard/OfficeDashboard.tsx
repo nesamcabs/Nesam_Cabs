@@ -18,6 +18,7 @@ import { AckRemindersDialog, AlertsDialog, AlertsTable, useOfficeFollowups } fro
 import { bookingPickupDate } from "../../utils/time";
 import { useAccess, useCanDo, useDuty } from "../AccessContext";
 import { canAccessPage } from "../../config/permissions";
+import { approvalOutcome } from "../../domain/publishing";
 
 /**
  * The Master Admin dashboard: urgent assignment issues, driver acknowledgements, the booking queues, new bookings to approve and the assignment priority list.
@@ -74,8 +75,7 @@ export default function OfficeDashboard({ onNavigate, onSelectBooking }: {
   const approve = async (b: Booking) => {
     setApproving(b.id);
     try {
-      await approveBooking(b.id, "");
-      show("Booking approved. Set fixed payout or bidding, then publish.");
+      show(approvalOutcome(await approveBooking(b.id, "")).text);
     } catch (e) {
       show(e instanceof ActionError ? e.message : "The booking was not approved.", "error");
     } finally {

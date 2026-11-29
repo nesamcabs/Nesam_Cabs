@@ -21,6 +21,7 @@ import { haversineKm, ROAD_FACTOR } from '../../utils/geo';
 import { TRIP_NAMES } from '../../utils/tripName';
 import { LiveMap, type MapData } from './LiveMap';
 import { NxButton, placeName } from './primitives';
+import { StartLocalDuty } from './StartLocalDuty';
 import { tripIsActive } from './tripFormat';
 import { useDriverData } from '../../context/DriverData';
 import { useNow } from '../../hooks/useNow';
@@ -165,7 +166,7 @@ export function DriveHome() {
 
   // Under the top line while online: who assigns the trips, or whether riders can see the car.
   const status = !presence.online || activeTrip ? null
-    : fleet ? { text: `${driver.vendorName || 'Your fleet'} assigns your trips. They appear in My Trips.`, color: nx.muted }
+    : fleet ? { text: `${driver.vendorName || 'Your fleet'} assigns your trips, and you can accept open duties for them. All appear in My Trips.`, color: nx.muted }
     : { text: riders.state === 'visible' ? 'Riders nearby can see your vehicle.' : riders.state === 'hidden' ? `Riders cannot see you. ${riders.reason}` : 'Sharing your location with riders…', color: riders.state === 'visible' ? nx.green : riders.state === 'hidden' ? nx.amber : nx.muted };
 
   const overlay = (
@@ -310,7 +311,12 @@ export function DriveHome() {
             </View>
             <NxButton title="Resume duty" trailingIcon="arrow" onPress={() => navigation.navigate('TripFlow', { bookingId: activeTrip.id })} style={{ marginTop: 16 }} />
           </>
-        ) : null}
+        ) : (
+          <>
+            <Text style={styles.readyNote}>Local and Rental requests ring only while you are online on a running Local Duty.</Text>
+            <StartLocalDuty style={{ marginTop: 12 }} />
+          </>
+        )}
       </NxMapScreen>
       {panel === 'types' ? (
         <TripTypesDialog driverId={driver.id} onClose={() => setPanel(null)} />

@@ -8,6 +8,7 @@ import {
 } from "../domain/paymentChoices";
 import { useCan, useCanDo } from "./AccessContext";
 import { Notice, inputCls, primaryBtn, secondaryBtn } from "./FormKit";
+import { DateField } from "./DateTimePicker";
 
 /**
  * Service & Fare Settings › Payment options. The three choices a customer sees when booking — "Book now, pay later", "Pay part now"
@@ -109,9 +110,9 @@ function OptionEditor({ id, rule, percent, recommended, onChange, canEdit, probl
           {range && (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                <input type="date" className={`${inputCls} w-40`} value={rule.schedule.from} max={rule.schedule.to || undefined} disabled={!canEdit} aria-label="First day" onChange={(e) => onChange({ schedule: { ...rule.schedule, from: e.target.value } })} />
+                <DateField className={`${inputCls} w-40`} value={rule.schedule.from} max={rule.schedule.to || undefined} disabled={!canEdit} label="First day" onChange={(from) => onChange({ schedule: { ...rule.schedule, from } })} />
                 <span className="text-muted">to</span>
-                <input type="date" className={`${inputCls} w-40`} value={rule.schedule.to} min={rule.schedule.from || undefined} disabled={!canEdit} aria-label="Last day" onChange={(e) => onChange({ schedule: { ...rule.schedule, to: e.target.value } })} />
+                <DateField className={`${inputCls} w-40`} value={rule.schedule.to} min={rule.schedule.from || undefined} disabled={!canEdit} label="Last day" onChange={(to) => onChange({ schedule: { ...rule.schedule, to } })} />
               </div>
               <label className="flex flex-wrap items-center gap-2 text-[12px] text-body">
                 The dates are the day the

@@ -5,6 +5,7 @@ import type { VehicleCategory } from "../../types";
 import { cabCategoryBadge, cabDisplayName } from "../../domain/categoryLabel";
 import {
   deskFuelLabel,
+  deskFuelOf,
   istDateOf,
   istTimeOf,
   rateNoteOf,
@@ -90,7 +91,7 @@ export function snapshotOf(t: QuickTrip, source: DeskBrand, roadKm: number | nul
     days: a.tripType === "Round Trip" && !a.multicity ? a.days : null,
     rentalHours: a.tripType === "Local Rental" ? (a.rentalHours ?? 1) : null,
     roadKm,
-    fuel: a.fuel === "cng" ? "cng" : null,
+    fuel: deskFuelOf(a.fuel),
     addOns: { pets: a.pets === true, carrier: a.carrier === true },
   };
 }
@@ -142,7 +143,7 @@ export interface DeskTripRecord {
   time: string;
   days: number;
   rentalHours: number;
-  fuel: "cng" | null;
+  fuel: "cng" | "diesel" | null;
   carrier: boolean;
   pets: boolean;
 }
@@ -170,7 +171,7 @@ export function deskTripRecord(t: QuickTrip): DeskTripRecord {
     time: a.time,
     days: a.days,
     rentalHours: a.rentalHours ?? 1,
-    fuel: a.fuel === "cng" ? ("cng" as const) : null,
+    fuel: deskFuelOf(a.fuel),
     carrier: a.carrier === true,
     pets: a.pets === true,
   });
@@ -200,7 +201,7 @@ export function quickTripOfRecord(r: unknown): QuickTrip | null {
     time: typeof x.time === "string" ? x.time : "",
     days: Number(x.days) >= 1 ? Number(x.days) : 1,
     rentalHours: Number(x.rentalHours) >= 1 ? Number(x.rentalHours) : 1,
-    fuel: x.fuel === "cng" ? "cng" : undefined,
+    fuel: deskFuelOf(x.fuel) ?? undefined,
     carrier: x.carrier === true,
     pets: x.pets === true,
   };

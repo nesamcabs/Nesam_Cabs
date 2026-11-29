@@ -39,6 +39,7 @@ import { formatDateTime12, formatTime12, isoDateIST } from "../utils/time";
 import { copyText } from "../utils/clipboard";
 import { attendanceOnDay, formatDuration, isLive, moduleCounts } from "../domain/staffAccess";
 import Icon from "../components/ui/Icon";
+import { DateField } from "../components/DateTimePicker";
 
 type MainTab = "directory" | "attendance" | "activity" | "admins";
 
@@ -470,7 +471,7 @@ export default function StaffRoles() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <label className="sr-only" htmlFor="attendance-day">Day</label>
-                <input id="attendance-day" type="date" value={day} max={isoDateIST(new Date())} onChange={(e) => e.target.value && setDay(e.target.value)} className={selectCls} />
+                <DateField id="attendance-day" label="Day" clearable={false} value={day} max={isoDateIST(new Date())} onChange={setDay} className={selectCls} />
                 <button type="button" onClick={handleExportAttendance} className={`${ACTION_BASE} h-9 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-xs`}>
                   <Icon name="copy" size={14} className="text-slate-500" />Copy shift sheet
                 </button>

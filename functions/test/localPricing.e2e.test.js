@@ -154,8 +154,8 @@ test('brand settings can be set and handed back to the shared ones; coverage OFF
   assert.match(q.error, /Local trips are not available from Theni/);
 });
 
-test('a pickup outside every configured district keeps the earlier pricing', async () => {
+test('a local trip from a district with no local rates is refused, never priced from the One Way card', async () => {
   const q = await quoteOf({ brand: 'nesam', tripType: 'One Way', scheduledAt: istInstant(2, '12:00'), pickup: spot('Madurai', '625001', 9.9195, 78.1193), drop: spot('Anna Nagar Madurai', '625020', 9.93, 78.14) });
-  assert.equal(q.ok, true, JSON.stringify(q));
-  assert.equal(q.model, 'one_way_standard');
+  assert.equal(q.ok, false, JSON.stringify(q));
+  assert.match(q.error, /Pickup & Drop fares are not set/);
 });

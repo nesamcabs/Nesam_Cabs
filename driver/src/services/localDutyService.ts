@@ -1,7 +1,7 @@
 // Local duty ("continuous moving"): the duties the driver's fleet partner planned (local_shifts, read-only for the app) and
 // the server calls that run one — start / break / resume / end, the nearby-order board, taking and handing back orders.
 // Every rule is checked on the server (functions/src/localShifts.ts); nothing here can assign an order by itself.
-import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, where, type DocumentData } from 'firebase/firestore';
+import { collection, getDocs, limit, onSnapshot, query, where, type DocumentData } from 'firebase/firestore';
 import { auth, db } from '../config/firebase';
 import { ActionError, callFunction } from './callables';
 import type { BoardOrder, LocalMode, LocalShift, LocalShiftStats, LocalShiftStatus } from '../types/driver';
@@ -31,6 +31,7 @@ export function mapShift(id: string, d: DocumentData): LocalShift {
     vehicleId: str(d.vehicleId),
     vehicleNumber: str(d.vehicleNumber),
     vehicleCategory: str(d.vehicleCategory),
+    vehicleClass: str(d.vehicleClass),
     cityName: str(d.cityName) || 'Your city',
     centre: point(d.centre),
     radiusKm: amount(d.radiusKm) || 15,
@@ -133,6 +134,8 @@ export interface Board {
   radiusKm: number;
   centre: { lat: number; lng: number } | null;
   marketplace?: boolean;
+  /** An owner driver's board (no fleet partner). */
+  owner?: boolean;
   /** Why the last position was not saved (riders then stop seeing the cab); '' when it was, or none was sent. */
   shareProblem?: string;
 }
@@ -145,63 +148,12 @@ export const fetchBoard = async (shiftId: string, location?: Fix | null): Promis
         (e: unknown) => (e instanceof Error && e.message ? e.message : 'Your position could not be sent.'),
       )
     : Promise.resolve('');
-  const orders: BoardOrder[] = [];
-  try {
-    const sSnap = await getDoc(doc(db, 'local_shifts', shiftId));
-    const sData = sSnap.data() || {};
-    const cityName = (sData.cityName || '').toLowerCase();
-
-    // Check open marketplace trips that are available
-    const mSnap = await getDocs(query(collection(db, 'marketplace_trips'), where('status', '==', 'Open'), limit(20)));
-    mSnap.forEach((d) => {
-      const m = d.data();
-      const pCity = (m.pickup?.city || m.pickupCity || '').toLowerCase();
-      if (!cityName || pCity.includes(cityName) || !pCity) {
-        const isRental = m.tripType === 'Local Rental' || !!m.rentalHours;
-        orders.push({
-          id: d.id,
-          code: m.bookingId || d.id.slice(0, 8).toUpperCase(),
-          source: 'marketplace',
-          mode: isRental ? 'rental' : 'pickup_drop',
-          pickup: {
-            name: m.pickup?.name || m.pickup?.address || 'Pickup point',
-            address: m.pickup?.address || '',
-            lat: m.pickup?.lat || location?.lat || 11.341,
-            lng: m.pickup?.lng || location?.lng || 77.7172,
-            approx: false,
-          },
-          drop: m.drop
-            ? {
-                name: m.drop?.name || m.drop?.address || 'Drop point',
-                lat: m.drop?.lat ?? null,
-                lng: m.drop?.lng ?? null,
-              }
-            : null,
-          pickupAtMs: m.pickupAtMs || Date.now(),
-          overdue: false,
-          tripKm: m.distanceKm || 12,
-          awayKm: 2,
-          rentalHours: m.rentalHours ?? (isRental ? 8 : null),
-          includedKm: m.includedKm ?? (isRental ? 80 : null),
-          fare: m.offeredPayout || 450,
-          paymentMethod: 'Cash',
-          vehicleCategory: m.vehicleCategory || 'Hatchback',
-        });
-      }
-    });
-  } catch (e) {
-    console.warn('fetchBoard fallback note:', e);
-  }
-
-  return {
-    open: true,
-    reason: '',
-    orders,
-    serverTime: Date.now(),
-    radiusKm: 25,
-    centre: location ? { lat: location.lat, lng: location.lng } : null,
-    shareProblem: await sharing,
-  };
+  // The board is the server's for every driver. It applies Online and the running duty's order types, vehicle category and
+  // service area, the offer's audience, priority offers and released partners. A refusal is shown as it is.
+  const board = await callFunction<unknown, Board>('localShiftBoard', { shiftId, location: location ?? undefined }, 20000);
+  // An owner driver sees what a NESAM order pays them (a vendor driver sees the fare to collect, as before).
+  const orders = board.owner ? board.orders.map((o) => (o.source === 'marketplace' && typeof o.payout === 'number' ? { ...o, fare: o.payout } : o)) : board.orders;
+  return { ...board, orders, shareProblem: await sharing };
 };
 
 export const takeLocalOrder = async (shiftId: string, bookingId: string): Promise<{ ok: boolean; bookingId: string; mode: LocalMode }> => {

@@ -229,13 +229,13 @@ export function LocalRentalsScreen() {
       return setError(problem);
     }
     if (mode === 'pickup' && pickup && drop && haversineKm(pickup, drop) > CITY_LIMIT_KM) {
-      return setError('Pickup & Drop is for trips inside one city. For a longer trip choose Outstation.');
+      return setError('Local is for trips inside one city. For a longer trip choose Outstation.');
     }
     setService('rental');
     update(
       mode === 'hourly'
-        ? { pickup, drop: makeLocalDisposalPlace(pickup), tripType: 'Local Rental', rentalHours: hours, scheduledAt: at, tripEndAt: null, stops: [], multicity: false }
-        : { pickup, drop, tripType: 'One Way', rentalHours: null, scheduledAt: at, tripEndAt: null, stops: [], multicity: false },
+        ? { pickup, drop: makeLocalDisposalPlace(pickup), tripType: 'Local Rental', rentalHours: hours, scheduledAt: at, pickupChoice: timing === 'now' ? 'now' : 'scheduled', tripEndAt: null, stops: [], multicity: false }
+        : { pickup, drop, tripType: 'One Way', rentalHours: null, scheduledAt: at, pickupChoice: timing === 'now' ? 'now' : 'scheduled', tripEndAt: null, stops: [], multicity: false },
     );
     navigation.navigate('ChooseRide');
   };
@@ -316,7 +316,7 @@ export function LocalRentalsScreen() {
             <Icon name="arrow-left" size={20} color={colors.ink} strokeWidth={2.2} />
           </PressableScale>
           <View style={styles.titlePill}>
-            <Text style={styles.titlePillText}>Local Rentals</Text>
+            <Text style={styles.titlePillText}>{mode === 'hourly' ? 'Rental' : 'Local'}</Text>
           </View>
         </View>
 
@@ -327,7 +327,7 @@ export function LocalRentalsScreen() {
 
       {/* ── Sheet ── */}
       {stage === 'plan' ? (
-        <View style={[styles.sheet, { paddingBottom: space.lg + dockPad }]} accessibilityLabel={mode === 'hourly' ? 'Hourly rental details' : 'Trip locations'}>
+        <View style={[styles.sheet, { paddingBottom: space.lg + dockPad }]} accessibilityLabel={mode === 'hourly' ? 'Rental details' : 'Trip locations'}>
           <View style={styles.grip} />
           <ServiceNote kind={mode === 'hourly' ? 'rental' : 'local'} compact />
           {locationHint && !pickup ? <Text style={[styles.hint, !!locError && !locating && styles.hintWarn]}>{locationHint}</Text> : null}
@@ -360,7 +360,7 @@ export function LocalRentalsScreen() {
               </View>
             ) : null}
           </View>
-          {farApart ? <Notice tone="warning" message="Pickup & Drop is for trips inside one city. For a longer trip choose Outstation." style={{ marginTop: 10 }} /> : null}
+          {farApart ? <Notice tone="warning" message="Local is for trips inside one city. For a longer trip choose Outstation." style={{ marginTop: 10 }} /> : null}
           {error ? <Notice tone="warning" message={error} style={{ marginTop: 10 }} /> : null}
           <Button title={mode === 'hourly' ? 'Confirm rental details' : 'Confirm locations'} onPress={confirmPlan} disabled={farApart} style={{ marginTop: 12 }} />
         </View>

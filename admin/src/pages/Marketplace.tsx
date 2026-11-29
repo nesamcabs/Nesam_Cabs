@@ -8,6 +8,7 @@ import { useCan } from "../components/AccessContext";
 import { Toast, useToast } from "../components/Feedback";
 import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../components/FormKit";
 import PostingOptions, { postingPayload, usePostingOptions } from "../components/booking/PostingOptions";
+import { rupee } from "../domain/officeStage";
 
 interface MarketplaceProps {
   onSelectBooking?: (bookingId: string) => void;
@@ -24,10 +25,7 @@ interface BidRecord {
   [key: string]: any;
 }
 
-const rupees = (n: number | string) => {
-  const num = typeof n === "number" ? n : Number(String(n).replace(/[^\d.]/g, "")) || 0;
-  return `₹${Math.round(num).toLocaleString("en-IN")}`;
-};
+const rupees = (n: number | string) => rupee(typeof n === "number" ? n : Number(String(n).replace(/[^\d.]/g, "")) || 0);
 
 const addressText = (v: any): string => {
   if (!v) return "—";
@@ -152,7 +150,8 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
       return;
     }
     await act(async () => {
-      await postBooking(code, customPayout, opts.data);
+      // Only a first publication: changing a published duty is "View dispatch → Edit payout" on Bookings.
+      await postBooking(code, customPayout, { ...opts.data, republish: false });
       posting.reset();
       setBookingCode("");
       setPayout("");

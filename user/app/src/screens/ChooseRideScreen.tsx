@@ -24,6 +24,7 @@ import { GST_RATE, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/consta
 import type { FareBreakdown, RideCategory } from '../types';
 import { formatDistance, formatINR, formatTime } from '../utils/format';
 import { colors, fonts, space } from '../theme';
+import { draftTripLabel } from '../utils/tripLabel';
 
 /** Auto and Bike: local rides and hourly rental only. The same names the booking server recognises. */
 const isLocalOnly = (name: string): boolean => /(^|[^a-z])(bike|scooter|scooty|motor ?cycle|two[- ]?wheeler)s?([^a-z]|$)/.test(name.trim().toLowerCase()) || /^(e[- ]?|electric |cng )?auto(?![a-z])|rickshaw/.test(name.trim().toLowerCase());
@@ -49,7 +50,8 @@ export function ChooseRideScreen() {
     if (!scheduledAt) return;
     const next = earliestSlot(Date.now());
     const shift = next.getTime() - scheduledAt.getTime();
-    update({ scheduledAt: next, ...(tripEndAt ? { tripEndAt: new Date(tripEndAt.getTime() + shift) } : {}), timePackage: '' });
+    // Moving a Ride Now to the earliest slot keeps it a Ride Now.
+    update({ scheduledAt: next, pickupChoice: draft.pickupChoice ?? 'scheduled', ...(tripEndAt ? { tripEndAt: new Date(tripEndAt.getTime() + shift) } : {}), timePackage: '' });
   };
 
   useEffect(() => {
@@ -83,8 +85,9 @@ export function ChooseRideScreen() {
   useEffect(() => {
     if (!categoryId || !(hiddenIds.has(categoryId) || (!localTrip && categories.some((c) => c.id === categoryId && isLocalOnly(c.name))))) return;
     const next = offered[0];
-    if (next) update({ categoryId: next.id, fuelType: '' });
-  }, [categoryId, hiddenIds, offered, update, localTrip, categories]);
+    // A CNG choice cannot move to a cab without a CNG fare; a Diesel one stays.
+    if (next) update({ categoryId: next.id, ...(draft.fuelType === 'cng' ? { fuelType: '' as const } : {}) });
+  }, [categoryId, hiddenIds, offered, update, localTrip, categories, draft.fuelType]);
 
   // CNG is offered only on a cab with a CNG fare. A CNG choice carried over from another trip or cab would have no switch
   // left to turn it off (and the server refuses it), so it is cleared.
@@ -113,6 +116,8 @@ export function ChooseRideScreen() {
   const pickupTime = scheduledAt ?? new Date(now);
   const server = serverQuote.status === 'ready' ? serverQuote.data : null;
   const fuelCng = draft.fuelType === 'cng';
+  // Picking a cab is not picking a fuel: only a fuel the rider picked is carried to it (CNG only where it has a CNG fare).
+  const keptFuel = (hasCng: boolean) => (draft.fuelType === 'cng' && !hasCng ? '' : draft.fuelType);
   const quotes = new Map<string, FareBreakdown>();
   // The booking server's quote is the only price: the app never calculates a fare.
   if (server) {
@@ -145,7 +150,7 @@ export function ChooseRideScreen() {
   const fareSheet = categories.find((c) => c.id === fareFor) ?? null;
   const fareSheetQuote = fareSheet ? quotes.get(fareSheet.id) ?? null : null;
   const included = route ? Math.round(route.distanceKm * (roundPick ? 2 : 1)) : 0;
-  const serviceBadge = tripType === 'Airport Taxi' ? 'Airport' : tripType;
+  const serviceBadge = draftTripLabel({ tripType, multicity: draft.multicity, local: localTrip });
   // The GST rate the server applied to this fare (admin GST settings), else the default rate until it answers.
   const gstText = (f?: { gstRate?: number } | null) => `${Math.round((typeof f?.gstRate === 'number' ? f.gstRate : GST_RATE) * 10000) / 100}% GST`;
 
@@ -164,7 +169,7 @@ export function ChooseRideScreen() {
           <Text style={styles.route} accessibilityRole="header">
             {pickup.name}
             <Text style={styles.routeArrow}>{'  →  '}</Text>
-            {tripType === 'Local Rental' ? 'Local Rental' : drop.name}
+            {tripType === 'Local Rental' ? 'Rental' : drop.name}
           </Text>
           <Text style={styles.meta}>
             {route ? `${formatDistance(route.distanceKm)} · ` : ''}
@@ -234,9 +239,9 @@ export function ChooseRideScreen() {
             autoDays={autoDays}
             fuelCng={fuelCng}
             serverReady={!!server}
-            onPickVehicle={(c) => update({ categoryId: c.id, fuelType: fuelCng && entryOf(c.id)?.ok && entryOf(c.id)?.cng ? 'cng' : '' })}
+            onPickVehicle={(c) => { const x = entryOf(c.id); update({ categoryId: c.id, fuelType: keptFuel(!!(x?.ok && x.cng)) }); }}
             onPickPackage={(id) => update({ timePackage: id })}
-            onFuel={(c, cng) => update({ categoryId: c.id, fuelType: cng ? 'cng' : '' })}
+            onFuel={(c, cng) => update({ categoryId: c.id, fuelType: cng ? 'cng' : 'diesel' })}
             onFareBreakup={(id) => setFareFor(id)}
           />
         ) : null}
@@ -262,7 +267,7 @@ export function ChooseRideScreen() {
             return (
               <View key={c.id} style={[styles.car, on && styles.carOn]}>
                 <Pressable
-                  onPress={() => update({ categoryId: c.id, fuelType: fuelCng && entry?.ok && entry.cng ? 'cng' : '' })}
+                  onPress={() => update({ categoryId: c.id, fuelType: keptFuel(!!(entry?.ok && entry.cng)) })}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on, disabled: !!unavailReason }}
                   accessibilityLabel={`${c.name}, ${seatText}, ${quote ? formatINR(quote.total) : 'price loading'}`}
@@ -293,7 +298,7 @@ export function ChooseRideScreen() {
                 </Pressable>
                 {entry?.ok && entry.cng ? (
                   <View style={[styles.fuelRow, { paddingHorizontal: 14, paddingBottom: 10 }]} accessibilityRole="radiogroup">
-                    {([['', 'Diesel / Petrol'], ['cng', 'CNG']] as const).map(([value, label]) => {
+                    {([['diesel', 'Diesel / Petrol'], ['cng', 'CNG']] as const).map(([value, label]) => {
                       const active = on && (value === 'cng') === fuelCng;
                       return (
                         <Pressable

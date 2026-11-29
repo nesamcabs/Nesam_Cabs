@@ -8,6 +8,7 @@ import { ConfirmDialog, ErrorBanner, Toast, useToast } from "../components/Feedb
 import { inputCls } from "../components/FormKit";
 import { formatDateTime12 } from "../utils/time";
 import type { MarketplaceTrip } from "../types";
+import { rupee } from "../domain/officeStage";
 
 // Every counter-offer vendors (and owner-drivers) have sent on open duties, in one list: who bid, how it compares with the
 // offered payout, and Award / Reject for the ones still under review. Bids live under marketplace_trips/{trip}/bids and are
@@ -34,7 +35,6 @@ type Tab = "pending" | "awarded" | "closed" | "all";
 const dateOf = (v: unknown): Date | null => (v && typeof (v as Timestamp).toDate === "function" ? (v as Timestamp).toDate() : null);
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(String(v ?? "").replace(/[^\d.]/g, "")) || 0);
-const rupee = (v: number) => `₹${Math.round(v).toLocaleString("en-IN")}`;
 const place = (v: unknown): string => {
   if (!v) return "—";
   if (typeof v === "string") return v.trim() || "—";

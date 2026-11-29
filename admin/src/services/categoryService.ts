@@ -185,38 +185,61 @@ async function commitInChunks(updates: { ref: DocumentReference; data: Record<st
   }
 }
 
-/** Keeps the denormalised category name in step on every linked record. */
-async function propagateRename(cat: VehicleCategory, oldName: string, newName: string) {
-  const stamp = serverTimestamp();
-  const updates: { ref: DocumentReference; data: Record<string, unknown> }[] = [];
-  const seen = new Set<string>();
-  const add = (ref: DocumentReference, data: Record<string, unknown>) => {
-    if (seen.has(ref.path)) return;
-    seen.add(ref.path);
-    updates.push({ ref, data: { ...data, updatedAt: stamp } });
-  };
-  const renameIn = (names: unknown) =>
-    Array.isArray(names) ? names.map((n) => (n === oldName ? newName : n)) : names;
+/** Earlier names some linked records may still carry because updating them was refused, by category id (until the page reloads). */
+const staleNames = new Map<string, string[]>();
 
-  const [byId, byName, rules, services, packages, coupons] = await Promise.all([
-    getDocs(query(collection(db, COLLECTIONS.VEHICLES), where("categoryId", "==", cat.id))),
-    getDocs(query(collection(db, COLLECTIONS.VEHICLES), where("category", "==", oldName))),
-    getDocs(query(collection(db, COLLECTIONS.FARE_RULES), where("vehicleCategoryId", "==", cat.id))),
-    getDocs(query(collection(db, COLLECTIONS.SERVICES), where("allowedVehicleCategoryIds", "array-contains", cat.id))),
-    getDocs(query(collection(db, COLLECTIONS.TOUR_PACKAGES), where("allowedVehicleCategoryIds", "array-contains", cat.id))),
-    getDocs(query(collection(db, COLLECTIONS.COUPONS), where("vehicleCategoryIds", "array-contains", cat.id))),
-  ]);
-  for (const d of byId.docs) add(d.ref, { category: newName });
-  // Older vehicles only carry the name; link them to the category id as well.
-  for (const d of byName.docs) if (!d.data().categoryId) add(d.ref, { category: newName, categoryId: cat.id });
-  for (const d of rules.docs) add(d.ref, { vehicleCategoryName: newName });
-  for (const d of services.docs) add(d.ref, { allowedVehicleCategoryNames: renameIn(d.data().allowedVehicleCategoryNames) ?? [] });
-  for (const d of packages.docs) add(d.ref, { allowedVehicleCategoryNames: renameIn(d.data().allowedVehicleCategoryNames) ?? [] });
-  for (const d of coupons.docs) {
-    if (Array.isArray(d.data().vehicleCategoryNames)) add(d.ref, { vehicleCategoryNames: renameIn(d.data().vehicleCategoryNames) });
+type Update = { ref: DocumentReference; data: Record<string, unknown> };
+
+/**
+ * Keeps the denormalised category name in step on linked records. Each kind of record is updated on its own, so a kind this
+ * account may not read or change does not stop the others. Returns how many were updated and which kinds were refused.
+ */
+async function propagateRename(cat: VehicleCategory, oldNames: string[], newName: string) {
+  const stamp = serverTimestamp();
+  const change = (ref: DocumentReference, data: Record<string, unknown>): Update => ({ ref, data: { ...data, updatedAt: stamp } });
+  const linked = (coll: string, field: string) => getDocs(query(collection(db, coll), where(field, "array-contains", cat.id)));
+  const isOld = (n: unknown) => oldNames.includes(n as string);
+  const renameIn = (names: unknown) => (Array.isArray(names) ? names.map((n) => (isOld(n) ? newName : n)) : names);
+
+  const kinds: [string, () => Promise<Update[]>][] = [
+    ["vehicles", async () => {
+      const coll = collection(db, COLLECTIONS.VEHICLES);
+      const [byId, ...byName] = await Promise.all([
+        getDocs(query(coll, where("categoryId", "==", cat.id))),
+        ...oldNames.map((name) => getDocs(query(coll, where("category", "==", name)))),
+      ]);
+      // Older vehicles only carry the name; link them to the category id as well.
+      const older = byName.flatMap((snap) => snap.docs).filter((d) => !d.data().categoryId);
+      return [...byId.docs.map((d) => change(d.ref, { category: newName })), ...older.map((d) => change(d.ref, { category: newName, categoryId: cat.id }))];
+    }],
+    ["fare rules", async () => {
+      const rules = await getDocs(query(collection(db, COLLECTIONS.FARE_RULES), where("vehicleCategoryId", "==", cat.id)));
+      // A managed route fare is written only by its server function (the rules refuse anyone else); its screen reads the name by id.
+      return rules.docs.filter((d) => d.data().managed !== true).map((d) => change(d.ref, { vehicleCategoryName: newName }));
+    }],
+    ["services", async () => (await linked(COLLECTIONS.SERVICES, "allowedVehicleCategoryIds")).docs
+      .map((d) => change(d.ref, { allowedVehicleCategoryNames: renameIn(d.data().allowedVehicleCategoryNames) ?? [] }))],
+    ["tour packages", async () => (await linked(COLLECTIONS.TOUR_PACKAGES, "allowedVehicleCategoryIds")).docs
+      .map((d) => change(d.ref, { allowedVehicleCategoryNames: renameIn(d.data().allowedVehicleCategoryNames) ?? [] }))],
+    ["coupons", async () => (await linked(COLLECTIONS.COUPONS, "vehicleCategoryIds")).docs
+      .filter((d) => Array.isArray(d.data().vehicleCategoryNames))
+      .map((d) => change(d.ref, { vehicleCategoryNames: renameIn(d.data().vehicleCategoryNames) }))],
+  ];
+
+  let renamed = 0;
+  let reason = "";
+  const refused: string[] = [];
+  for (const [kind, collect] of kinds) {
+    try {
+      const updates = await collect();
+      await commitInChunks(updates);
+      renamed += updates.length;
+    } catch (err) {
+      refused.push(kind);
+      reason = describeDataError(err);
+    }
   }
-  await commitInChunks(updates);
-  return updates.length;
+  return { renamed, refused, reason };
 }
 
 /**
@@ -235,14 +258,18 @@ export async function saveCategory(form: CategoryForm, existing: VehicleCategory
   } catch (err) {
     throw new CategoryActionError(describeDataError(err));
   }
-  if (existing.name.trim() === data.name) return { id: existing.id, renamed: 0 };
-  try {
-    return { id: existing.id, renamed: await propagateRename(existing, existing.name.trim(), data.name) };
-  } catch (err) {
+  // A refused rename is remembered, so saving again retries it although the category already has its new name.
+  const oldNames = [...new Set([...(staleNames.get(existing.id) ?? []), existing.name.trim()])].filter((n) => n && n !== data.name);
+  if (!oldNames.length) return { id: existing.id, renamed: 0 };
+  const { renamed, refused, reason } = await propagateRename(existing, oldNames, data.name);
+  if (refused.length) {
+    staleNames.set(existing.id, oldNames);
     throw new CategoryActionError(
-      `The category was saved, but linked records still show the old name (${describeDataError(err)}). Save again to retry.`,
+      `The category was saved, but linked ${refused.join(", ")} still show the old name (${reason}). Save again to retry.`,
     );
   }
+  staleNames.delete(existing.id);
+  return { id: existing.id, renamed };
 }
 
 /** Saves only a car image link of a category (used by the bulk image upload). */

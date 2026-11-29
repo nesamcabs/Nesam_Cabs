@@ -19,6 +19,9 @@ import {
   subscribeToFleetVehicles,
   subscribeToInvites,
   subscribeToMarketplace,
+  subscribeToMyPriorityOffers,
+  tickPriorityDispatch,
+  type TakenPriorityOffer,
   subscribeToCategoryNames,
   subscribeToMyBids,
   subscribeToVendorBookings,
@@ -47,6 +50,8 @@ interface VendorDataValue {
   activeBookings: VendorBooking[];
   awaitingDispatch: VendorBooking[];
   marketTrips: MarketTrip[];
+  /** Priority duties offered to this vendor that another partner took in the last 10 minutes ("Duty already taken"). */
+  takenPriority: TakenPriorityOffer[];
   bids: VendorBid[];
   invites: DriverInviteRecord[];
   /** Driver / vehicle linking requests that touch this fleet. */
@@ -90,6 +95,19 @@ export function VendorDataProvider({ profile, record, children }: { profile: Ven
   const [drivers, setDrivers] = useState<FleetDriver[]>([]);
   const [bookings, setBookings] = useState<VendorBooking[]>([]);
   const [marketTrips, setMarketTrips] = useState<MarketTrip[]>([]);
+  // Priority Dispatch offers to this vendor: not on the open list while they are being dispatched.
+  const [priority, setPriority] = useState<{ offered: MarketTrip[]; taken: TakenPriorityOffer[] }>({ offered: [], taken: [] });
+  useEffect(() => subscribeToMyPriorityOffers(vendorId, (offered, taken) => setPriority({ offered, taken })), [vendorId]);
+  // When a first-group countdown ends on this device, the server is asked to open the duty (it decides by its own clock).
+  const priorityDeadlines = priority.offered.filter((t) => t.priority?.stage === 1 && t.priority.endsAtMs > 0).map((t) => `${t.id}:${t.priority!.endsAtMs}`).join(',');
+  useEffect(() => {
+    if (!priorityDeadlines) return undefined;
+    const timers = priorityDeadlines.split(',').map((x) => {
+      const [id, at] = x.split(':');
+      return setTimeout(() => void tickPriorityDispatch(id!), Math.max(0, Number(at) - Date.now()) + 1500);
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [priorityDeadlines]);
   const [categoryNames, setCategoryNames] = useState<{ byId: Record<string, string>; byName: Record<string, string> }>({ byId: {}, byName: {} });
   const [bids, setBids] = useState<VendorBid[]>([]);
   const [invites, setInvites] = useState<DriverInviteRecord[]>([]);
@@ -193,7 +211,8 @@ export function VendorDataProvider({ profile, record, children }: { profile: Ven
       activeBookings,
       awaitingDispatch: activeBookings.filter((b) => b.status === 'Confirmed' || (b.status === 'Assigned' && !b.driverId)),
       // Each duty carries the car name the admin gave its category ("Wagon R or Similar"), falling back to the class ("Hatchback").
-      marketTrips: marketTrips.map((t) => ({ ...t, carName: categoryNames.byId[t.vehicleCategoryId] || categoryNames.byName[t.vehicleCategory.trim().toLowerCase()] || t.carName || t.vehicleCategory })),
+      takenPriority: priority.taken.filter((t) => Date.now() - t.atMs < 10 * 60_000),
+      marketTrips: [...priority.offered, ...marketTrips.filter((t) => !priority.offered.some((o) => o.id === t.id))].map((t) => ({ ...t, carName: categoryNames.byId[t.vehicleCategoryId] || categoryNames.byName[t.vehicleCategory.trim().toLowerCase()] || t.carName || t.vehicleCategory })),
       bids,
       invites,
       links,
@@ -212,7 +231,7 @@ export function VendorDataProvider({ profile, record, children }: { profile: Ven
       tripRequests,
       openTripRequests: tripRequests.filter(requestIsOpen),
     };
-  }, [profile, record, vehicles, drivers, bookings, marketTrips, categoryNames, bids, invites, links, vendorId, payouts, wallet, ledger, errors, requests, deposit, depositPolicy, dues, ops, tripRequests]);
+  }, [profile, record, vehicles, drivers, bookings, marketTrips, priority, categoryNames, bids, invites, links, vendorId, payouts, wallet, ledger, errors, requests, deposit, depositPolicy, dues, ops, tripRequests]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

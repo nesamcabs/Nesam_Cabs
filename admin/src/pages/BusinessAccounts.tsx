@@ -1,3 +1,4 @@
+import { categoryTitle } from "../domain/categoryLabel";
 import GstinVerify from "../components/GstinVerify";
 import { isGstinVerified } from "../domain/gstin";
 import { byServiceOrder } from '../domain/serviceNames';
@@ -19,6 +20,7 @@ import { exportRows } from "../utils/exportData";
 import { localOnlyClassOf } from "../domain/localPricing";
 import { fareOf, refDateTime, rupee } from "../domain/officeStage";
 import { bookingPickupDate, isoDateIST } from "../utils/time";
+import { DateField, MonthField } from "../components/DateTimePicker";
 
 const TABS = ["Active", "On hold", "Inactive", "All"] as const;
 type Tab = (typeof TABS)[number];
@@ -198,7 +200,7 @@ function BusinessProfile({ a, bookings, onClose, onEdit, onQuote, onToast }: { a
             <div className="flex gap-2"><Button icon="printer" onClick={() => exportStatement("print")}>Save as PDF</Button><Button icon="sheet" onClick={() => exportStatement("xlsx")}>Export Excel</Button><Button variant="primary" icon="receipt-indian-rupee" onClick={() => setSheet("pay")}>Record payment</Button></div>
           </div>
           <div className="flex flex-wrap items-end gap-4 mb-3">
-            <label className="ds-field"><span>Month</span><input type="month" className="ds-input" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
+            <label className="ds-field"><span>Month</span><MonthField label="Month" value={month} onChange={setMonth} /></label>
             <span className="text-[12px] text-body">Opening {rupee(statement.opening)} · Debits {rupee(statement.debits)} · Credits {rupee(statement.credits)} · Closing {rupee(statement.closing)}</span>
           </div>
           <DataTable label="Business statement" minWidth={760} hideTools>
@@ -346,7 +348,7 @@ function ReceiptForm({ a, existing, onClose, onSaved }: { a: BusinessAccount; ex
       <form id="receipt-form" onSubmit={save} className="grid gap-4" noValidate>
         {error && <div className="ds-error" role="alert">{error}</div>}
         <div className="ds-sheet-card" style={{ marginBottom: 0 }}><span>Bank receipt</span><strong>Record a new verified receipt</strong><small>{a.name} · {a.code}</small></div>
-        <label className="ds-field"><span>Payment date</span><input className="ds-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <label className="ds-field"><span>Payment date</span><DateField label="Payment date" value={date} onChange={setDate} /></label>
         <label className="ds-field"><span>Amount received · ₹</span><input className="ds-input" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label className="ds-field"><span>Method</span><select className="ds-select" value={method} onChange={(e) => setMethod(e.target.value)}><option>Bank Transfer</option><option>UPI</option><option>Cheque</option></select></label>
         <label className="ds-field"><span>Bank / payment reference</span><input className="ds-input" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
@@ -389,7 +391,7 @@ function RateForm({ a, onClose, onSaved }: { a: BusinessAccount; onClose: () => 
         <label className="ds-field"><span>Pickup zone</span><select className="ds-select" value={r.pickupZone} onChange={(e) => set({ pickupZone: e.target.value })}><option value="">Choose zone</option>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
         <label className="ds-field"><span>Drop zone</span><select className="ds-select" value={r.dropZone} onChange={(e) => set({ dropZone: e.target.value })}><option value="">Choose zone</option>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
         <label className="ds-field"><span>Service</span><select className="ds-select" value={r.service} onChange={(e) => set({ service: e.target.value, ...(!isLocalService(e.target.value) && localOnlyClassOf(r.category) ? { category: "" } : {}) })}>{["Local Pickup & Drop", "Local Rental", "One Way", "Round Trip", "Multicity", "Airport", ...services.map((s) => s.name)].filter((v, i, x) => v === r.service || (serviceLabel(v) !== serviceLabel(r.service) && x.findIndex((y) => serviceLabel(y) === serviceLabel(v)) === i)).filter((v, i, x) => x.indexOf(v) === i).sort(byServiceOrder).map((s) => <option key={s} value={s}>{serviceLabel(s)}</option>)}</select></label>
-        <label className="ds-field"><span>Car category</span><select className="ds-select" value={r.category} onChange={(e) => set({ category: e.target.value })}><option value="">Choose category</option>{rateCats.map((c) => <option key={c.id}>{c.name}</option>)}</select></label>
+        <label className="ds-field"><span>Car category</span><select className="ds-select" value={r.category} onChange={(e) => set({ category: e.target.value })}><option value="">Choose category</option>{rateCats.map((c) => <option key={c.id} value={c.name}>{categoryTitle(c)}</option>)}</select></label>
         <label className="ds-field"><span>Contract type</span><select className="ds-select" value={r.contractType} onChange={(e) => set({ contractType: e.target.value as ContractRate["contractType"] })}><option>Fixed fare</option><option>Per km</option></select></label>
         <label className="ds-field"><span>Price entered</span><select className="ds-select" value={r.priceEntered} onChange={(e) => set({ priceEntered: e.target.value as ContractRate["priceEntered"] })}><option>Including GST</option><option>Excluding GST</option></select></label>
         <label className="ds-field"><span>{r.contractType === "Fixed fare" ? "Customer fixed fare · ₹" : "Customer rate · ₹ / km"}</span><input className="ds-input" type="number" min={1} value={r.customerRate || ""} onChange={(e) => set({ customerRate: Number(e.target.value) })} /></label>

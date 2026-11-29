@@ -53,7 +53,7 @@ export function CancelDialog({ trip, onClose }: { trip: TripRecord; onClose: () 
   const stripped = quote.fee ? quote.explanation : quote.explanation.replace(/^free cancellation\s*[—–-]\s*/i, '');
   const feeNote = stripped ? stripped.charAt(0).toUpperCase() + stripped.slice(1) : '';
   // The route under the title (an hourly rental has no drop to name).
-  const route = trip.tripType === 'Local Rental' || trip.drop.id === 'place-local-disposal' ? `${trip.pickup.name} · ${t('Hourly rental')}` : `${trip.pickup.name} → ${trip.drop.name}`;
+  const route = trip.tripType === 'Local Rental' || trip.drop.id === 'place-local-disposal' ? `${trip.pickup.name} · ${t('Rental')}` : `${trip.pickup.name} → ${trip.drop.name}`;
 
   return (
     <Dialog

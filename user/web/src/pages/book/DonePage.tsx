@@ -16,15 +16,9 @@ import { tripCategoryName } from '@/lib/categories';
 import './done.css';
 
 import { msg, useT } from '@/i18n';
+import { tripLabel } from '@core/utils/tripLabel';
 
 const BRAND_LOGO = { src: '/nesam/logo.webp', alt: 'NESAM Cabs' };
-
-const tripTypeLabel = (t: TripType): string => {
-  if (t === 'One Way') return msg('One Way Drop');
-  if (t === 'Round Trip') return msg('Round Trip');
-  if (t === 'Local Rental') return msg('Hourly Rental');
-  return msg('Airport Taxi');
-};
 
 const headline = (t: TripRecord): { title: string; text: string; tone: 'pending' | 'ok' | 'bad' } => {
   if (t.status === 'Cancelled' || t.status === 'Rejected') {
@@ -142,7 +136,7 @@ export function DonePage() {
               <div>
                 <dt>{t('Service · Settlement')}</dt>
                 <dd>
-                  {t(tripTypeLabel(trip.tripType))} · {t(trip.paymentMethod === 'UPI' ? 'UPI to driver' : 'Cash to driver')}
+                  {t(tripLabel(trip))} · {t(trip.paymentMethod === 'UPI' ? 'UPI to driver' : 'Cash to driver')}
                 </dd>
               </div>
             </dl>

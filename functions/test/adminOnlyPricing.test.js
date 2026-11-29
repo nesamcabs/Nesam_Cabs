@@ -22,18 +22,17 @@ test('a category record carries no fare, whatever old fields it still has', () =
   assert.equal(c.fare, undefined);
 });
 
-test('a short One Way trip with no local fare is priced by the admin One Way rate card, with the admin minimum km', () => {
-  const q = priceBooking(input());
-  assert.equal(q.pricing.source, 'tariff_v2');
-  assert.equal(q.pricing.model, 'one_way_standard');
-  assert.equal(q.pricing.includedKm, 130);
+test('a short One Way trip with no local fare is refused, never priced from the One Way rate card or its minimum km', () => {
+  assert.throws(() => priceBooking(input()), (e) => e.details?.code === 'rate-missing' && /Pickup & Drop fares are not set/.test(e.message));
 });
 
-test('the minimum km the admin sets for a brand and vehicle applies to a short trip', () => {
+test('the minimum km the admin sets for a brand and vehicle applies to an outstation One Way trip', () => {
+  const route = { distanceKm: 60.6, durationMin: 80 };
+  assert.equal(priceBooking(input({ route })).pricing.includedKm, 130);
   const t = tariff({ brandOverrides: { people_taxi: { 'One Way': { suv: { minKm: 5 } } } } });
-  const q = priceBooking(input({ tariff: t, brand: 'people_taxi' }));
+  const q = priceBooking(input({ route, tariff: t, brand: 'people_taxi' }));
   assert.equal(q.pricing.model, 'one_way_standard');
-  assert.equal(q.pricing.includedKm, 10.6);
+  assert.equal(q.pricing.includedKm, 60.6);
 });
 
 test('an enabled Local Pickup & Drop fare takes the short trip', () => {

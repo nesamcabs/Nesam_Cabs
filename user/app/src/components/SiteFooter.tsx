@@ -32,10 +32,10 @@ export function SiteFooter({ breakout }: { breakout?: boolean }) {
     {
       title: 'Services',
       links: [
-        { label: 'One Way Drop Taxi', run: book('outstation', 'One Way') },
-        { label: 'Round Trips', run: book('outstation', 'Round Trip') },
-        { label: 'Airport Transfers', run: book('airport') },
-        { label: 'Hourly City Rental', run: book('rental') },
+        { label: 'One Way', run: book('outstation', 'One Way') },
+        { label: 'Round Trip', run: book('outstation', 'Round Trip') },
+        { label: 'Airport', run: book('airport') },
+        { label: 'Rental', run: book('rental') },
         { label: 'Temple & Pilgrimage Tours', run: book('multicity') },
         { label: 'Multicity Itineraries', run: book('multicity') },
       ],

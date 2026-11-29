@@ -200,6 +200,8 @@ export interface TripRecord {
   drop: GeoPlace;
   service: string;
   tripType: TripType;
+  /** The name the app shows (utils/tripLabel.ts), read from all the booking stores. Display only. */
+  serviceLabel?: 'Local' | 'Rental' | 'One Way' | 'Round Trip' | 'Multicity' | 'Airport';
   categoryId: string;
   categoryName: string;
   status: BookingStatus;

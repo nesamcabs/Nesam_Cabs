@@ -96,7 +96,8 @@ export function FuelPick({ name, value, onChange }: { name: string; value: FuelC
       <div className="cabx-fuel__opts">
         {opts.map((o) => (
           <label key={o.id} className={`cabx-fuel__opt cabx-fuel__opt--${o.id} ${value === o.id ? 'is-on' : ''}`}>
-            <input type="radio" name={name} value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} />
+            {/* onClick too: clicking the fuel already shown is the rider choosing it, and fires no change event. */}
+            <input type="radio" name={name} value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} onClick={() => onChange(o.id)} />
             <CabIcon kind={o.id} size={22} />
             <span>{translate(o.label)}</span>
           </label>

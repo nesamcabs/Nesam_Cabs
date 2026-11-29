@@ -57,6 +57,7 @@ test('an admin booking keeps the CNG fare and records the fuel', async () => {
   // A standard booking stays without a fuel type.
   const std = ok(await call(admin, 'createAdminBooking', { ...request('cng-suv'), requestId: rid('stdq'), quoteOnly: true }));
   const stdBooking = ok(await call(admin, 'createAdminBooking', { ...request('cng-suv'), requestId: rid('stdbook'), expectedFare: std.quote.total }));
+  // Nothing was chosen on it, so none is recorded: the standard card is not a choice of Diesel (domain/fuel.ts).
   assert.equal((await db.doc(`bookings/${stdBooking.id}`).get()).data().fuelType, undefined);
 });
 

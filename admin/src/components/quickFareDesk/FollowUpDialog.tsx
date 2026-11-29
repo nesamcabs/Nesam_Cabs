@@ -2,8 +2,6 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BellPlus, BellRing, CalendarClock, LoaderCircle } from "lucide-react";
 import DeskDialog from "./DeskDialog";
 import {
-  HOURS_12,
-  MINUTES_60,
   REMINDER_CHIPS,
   TOMORROW_PRESETS,
   istDateOf,
@@ -14,7 +12,6 @@ import {
   normalizeIndianMobile,
   reminderPresetAt,
   splitClock12,
-  type Meridiem,
   type ReminderPreset,
 } from "../../domain/quickFareDesk";
 import { callerBadgeText, useCallerLookup } from "../../hooks/useCallerLookup";
@@ -22,6 +19,7 @@ import type { Customer } from "../../types";
 import CustomerSuggestions from "../booking/CustomerSuggestions";
 import { useRankedCustomers } from "../../hooks/useRankedCustomers";
 import type { CustomerSuggestion } from "../../domain/customerSuggestions";
+import { DateField, TimeField } from "../DateTimePicker";
 
 export interface FollowUpSubmit {
   customerId: string | null;
@@ -33,7 +31,6 @@ export interface FollowUpSubmit {
 }
 
 const LABEL = "block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1";
-const SELECT = "h-9 px-2 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#991B1B]";
 
 export default function FollowUpDialog({ summary, customers, onSave, onClose }: {
   /** "Theni → Madurai • SUV (Diesel • Pet Friendly) • ₹4,365". */
@@ -84,9 +81,9 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
     const tomorrow = TOMORROW_PRESETS.find((t) => t.id === id);
     if (tomorrow && !note.trim()) setNote(tomorrow.note);
   };
-  const edit = (patch: Partial<{ date: string; hour: string; minute: string; mer: Meridiem }>) => {
+  const edit = (patch: { date?: string; time?: string }) => {
     if (patch.date !== undefined) setDate(patch.date);
-    setClock((c) => ({ hour: patch.hour ?? c.hour, minute: patch.minute ?? c.minute, mer: patch.mer ?? c.mer }));
+    if (patch.time !== undefined) setClock(splitClock12(patch.time));
     setPreset(null);
     setError(null);
   };
@@ -152,24 +149,13 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             <div className="sm:col-span-5">
               <label htmlFor="fuScheduleDateInput" className="block text-[10px] font-medium text-slate-500 mb-1">Follow-Up Date</label>
-              <input id="fuScheduleDateInput" type="date" min={istDateOf(Date.now())} value={date} onChange={(e) => e.target.value && edit({ date: e.target.value })}
-                className="qfd-date-native relative w-full h-9 px-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#991B1B]" />
+              <DateField id="fuScheduleDateInput" label="Follow-up date" clearable={false} min={istDateOf(Date.now())} value={date} onChange={(v) => edit({ date: v })}
+                className="w-full h-9 px-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#991B1B]" />
             </div>
             <div className="sm:col-span-7">
-              <span className="block text-[10px] font-medium text-slate-500 mb-1" id="fuTimeLabel">Follow-Up Time (12-Hr AM/PM)</span>
-              <div className="grid grid-cols-3 gap-1.5" role="group" aria-labelledby="fuTimeLabel">
-                <select aria-label="Hour" className={SELECT} value={clock.hour} onChange={(e) => edit({ hour: e.target.value })}>
-                  {HOURS_12.map((h) => <option key={h} value={h}>{h}</option>)}
-                </select>
-                <select aria-label="Minute" className={SELECT} value={clock.minute} onChange={(e) => edit({ minute: e.target.value })}>
-                  {MINUTES_60.map((m) => <option key={m} value={m}>{m}</option>)}
-                </select>
-                <select aria-label="AM or PM" value={clock.mer} onChange={(e) => edit({ mer: e.target.value as Meridiem })}
-                  className="h-9 px-2 text-xs font-bold text-[#991B1B] bg-crimson-50/50 border border-crimson-200 rounded-lg focus:outline-none focus:border-[#991B1B]">
-                  <option value="AM">AM</option>
-                  <option value="PM">PM</option>
-                </select>
-              </div>
+              <span className="block text-[10px] font-medium text-slate-500 mb-1">Follow-Up Time (12-Hr AM/PM)</span>
+              <TimeField label="Follow-up time" value={joinClock12(clock.hour, clock.minute, clock.mer)} onChange={(time) => edit({ time })}
+                className="w-full h-9 px-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#991B1B]" />
             </div>
           </div>
         </div>

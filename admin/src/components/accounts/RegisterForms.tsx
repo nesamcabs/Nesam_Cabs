@@ -4,6 +4,7 @@ import { EXPENSE_CATEGORIES, addRegisterEntry, today, verifyOpeningBalance, type
 import { Modal } from "../Feedback";
 import { Button, Icon } from "../ui";
 import { rupee } from "../../domain/officeStage";
+import { DateField } from "../DateTimePicker";
 
 export interface AccountRef { type: "customer" | "vendor" | "driver" | "business"; id: string; name: string }
 
@@ -41,10 +42,10 @@ function useSubmit(onDone: (t: string) => void, openingToVerify?: RegisterEntry)
   return { busy, error, setError, run };
 }
 
-const DateField = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
+const RegisterDate = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
   <label className="ds-field">
     <span>{label}</span>
-    <input className="ds-input" type="date" value={value} onChange={(e) => onChange(e.target.value)} />
+    <DateField label={label} value={value} onChange={onChange} />
     <span className="flex gap-3 text-[10px]">
       <button type="button" className="ds-link" style={{ fontSize: 10 }} onClick={() => onChange(today())}>Today</button>
       <button type="button" className="ds-link" style={{ fontSize: 10 }} onClick={() => onChange(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + 86400000)))}>Tomorrow</button>
@@ -61,7 +62,7 @@ export function ExpenseForm({ onClose, onDone }: { onClose: () => void; onDone: 
       () => (!f.payee.trim() ? "Enter the payee / supplier." : !f.reference.trim() ? "Enter the bill reference." : !(Number(f.taxable) > 0) ? "Enter the expense before tax." : null),
       () => ({ kind: "expense", date: f.date, category: f.category, payee: f.payee.trim(), reference: f.reference.trim(), taxable: Number(f.taxable), tax: Number(f.tax) || 0, amount: Number(f.taxable) + (Number(f.tax) || 0), remarks: f.remarks.trim(), itcStatus: "Unreviewed" }),
       "Expense recorded.", file); }}>
-      <DateField label="Bill date" value={f.date} onChange={(date) => setF({ ...f, date })} />
+      <RegisterDate label="Bill date" value={f.date} onChange={(date) => setF({ ...f, date })} />
       <label className="ds-field"><span>Category</span><select className="ds-select" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{EXPENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
       <label className="ds-field"><span>Payee / supplier</span><input className="ds-input" value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} /></label>
       <label className="ds-field"><span>Bill reference</span><input className="ds-input" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></label>
@@ -83,7 +84,7 @@ export function SupplierBillForm({ onClose, onDone }: { onClose: () => void; onD
       "Supplier bill recorded."); }}>
       <label className="ds-field"><span>Supplier / vendor name *</span><input className="ds-input" value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} /></label>
       <label className="ds-field"><span>Bill reference *</span><input className="ds-input" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></label>
-      <label className="ds-field"><span>Bill date *</span><input className="ds-input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+      <label className="ds-field"><span>Bill date *</span><DateField label="Bill date" value={f.date} onChange={(date) => setF({ ...f, date })} /></label>
       <label className="ds-field"><span>Taxable value *</span><input className="ds-input" type="number" min={0} value={f.taxable} onChange={(e) => setF({ ...f, taxable: e.target.value })} /></label>
       <label className="ds-field"><span>Tax amount *</span><input className="ds-input" type="number" min={0} value={f.tax} onChange={(e) => setF({ ...f, tax: e.target.value })} /></label>
       <label className="ds-field"><span>Supplier GSTIN · optional</span><input className="ds-input" value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} /></label>
@@ -99,7 +100,7 @@ export function BankEntryForm({ recon, onClose, onDone }: { recon?: boolean; onC
       () => (!(Number(f.amount) > 0) ? "Enter the amount." : f.reference.trim().length < 3 ? "Enter the bank / voucher reference." : null),
       () => ({ kind: recon ? "recon" : "bank", date: f.date, account: f.account, direction: f.direction, amount: Number(f.amount), reference: f.reference.trim(), description: f.description.trim(), ...(recon ? { matchStatus: "Unmatched" as const } : {}) }),
       "Entry recorded."); }}>
-      <DateField label="Transaction date" value={f.date} onChange={(date) => setF({ ...f, date })} />
+      <RegisterDate label="Transaction date" value={f.date} onChange={(date) => setF({ ...f, date })} />
       <label className="ds-field"><span>Account</span><select className="ds-select" value={f.account} onChange={(e) => setF({ ...f, account: e.target.value as typeof f.account })}><option>Bank</option><option>Cash</option><option>Payment gateway</option></select></label>
       <label className="ds-field"><span>Direction</span><select className="ds-select" value={f.direction} onChange={(e) => setF({ ...f, direction: e.target.value as typeof f.direction })}><option>Money in</option><option>Money out</option></select></label>
       <label className="ds-field"><span>Amount · ₹</span><input className="ds-input" type="number" min={0} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
@@ -123,7 +124,7 @@ export function TaxPaymentForm({ onClose, onDone }: { onClose: () => void; onDon
       <label className="ds-field"><span>Tax period / financial year</span><input className="ds-input" value={f.period} onChange={(e) => setF({ ...f, period: e.target.value })} /></label>
       <label className="ds-field"><span>GSTIN on receipt</span><input className="ds-input" value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} /></label>
       <label className="ds-field"><span>Payment purpose</span><select className="ds-select" value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value as typeof f.purpose })}><option>Cash ledger deposit</option><option>Liability discharged</option></select></label>
-      <label className="ds-field"><span>Payment date</span><input className="ds-input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+      <label className="ds-field"><span>Payment date</span><DateField label="Payment date" value={f.date} onChange={(date) => setF({ ...f, date })} /></label>
       <label className="ds-field"><span>Payment / ledger utilisation · ₹</span><input className="ds-input" type="number" min={0} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
       <label className="ds-field"><span>Liability settled · ₹</span><input className="ds-input" type="number" min={0} value={f.settled} onChange={(e) => setF({ ...f, settled: e.target.value })} /></label>
       <label className="ds-field"><span>Challan / CIN / payment reference</span><input className="ds-input" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></label>
@@ -144,7 +145,7 @@ export function OpeningForm({ account, existing, onClose, onDone }: { account: A
       existing ? "Opening balance verified. No additional balance was posted." : "Verified opening balance recorded."); }}>
       <p className="ds-note" data-span="2">{account.name} · Positive = owed to NESAM. Negative = NESAM owes the account. Record the balance before the dated entries below.</p>
       {existing && <p className="ds-note" data-span="2">Review the original entry against your statement. Verification preserves its amount, date and reference; use a referenced adjustment for a balance correction.</p>}
-      <label className="ds-field"><span>Opening date</span><input className="ds-input" type="date" readOnly={!!existing} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+      <label className="ds-field"><span>Opening date</span><DateField label="Opening date" readOnly={!!existing} value={f.date} onChange={(date) => setF({ ...f, date })} /></label>
       <label className="ds-field"><span>Signed opening balance · ₹</span><input className="ds-input" type="number" step="0.01" readOnly={!!existing} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
       <label className="ds-field" data-span="2"><span>Statement / reconciliation reference</span><input className="ds-input" readOnly={!!existing} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></label>
       <label className="ds-check" data-span="2"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />I verified the opening balance and date.</label>
@@ -161,7 +162,7 @@ export function AdjustmentForm({ account, existing, onClose, onDone }: { account
       () => ({ kind: "adjustment", date: f.date, direction: f.direction, amount: Number(f.amount), description: f.explanation.trim(), reference: f.reference.trim(), accountType: account.type, accountId: account.id, accountName: account.name }),
       "Adjustment recorded."); }}>
       <p className="ds-note" data-span="2">{account.name}</p>
-      <label className="ds-field"><span>Entry date</span><input className="ds-input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+      <label className="ds-field"><span>Entry date</span><DateField label="Entry date" value={f.date} onChange={(date) => setF({ ...f, date })} /></label>
       <div className="ds-field"><span>Direction</span><div className="ds-seg">{(["Debit", "Credit"] as const).map((d) => <button key={d} type="button" aria-pressed={f.direction === d} onClick={() => setF({ ...f, direction: d })}>{d}</button>)}</div></div>
       <label className="ds-field"><span>Amount · ₹</span><input className="ds-input" type="number" min={0} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
       <label className="ds-field"><span>Unique reference</span><input className="ds-input" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></label>
@@ -182,7 +183,7 @@ export function SettlementForm({ account, outstanding, onClose, onDone }: { acco
       <p className="ds-note" data-span="2">{account.name} · Current balance {rupee(Math.abs(outstanding))} {outstanding > 0 ? "receivable from partner" : outstanding < 0 ? "payable to partner" : "settled"}</p>
       <label className="ds-field" data-span="2"><span>Settlement direction</span><select className="ds-select" value={f.direction} onChange={(e) => setF({ ...f, direction: e.target.value })}><option>Bank settlement paid</option><option>Partner remittance received</option></select></label>
       <label className="ds-field"><span>Amount · ₹</span><input className="ds-input" type="number" min={0} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
-      <label className="ds-field"><span>Bank transaction date</span><input className="ds-input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+      <label className="ds-field"><span>Bank transaction date</span><DateField label="Bank transaction date" value={f.date} onChange={(date) => setF({ ...f, date })} /></label>
       <label className="ds-field" data-span="2"><span>Verified bank / payment reference</span><input className="ds-input" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></label>
       <label className="ds-check" data-span="2"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />I checked the bank transaction and the partner outstanding.</label>
     </Form>
@@ -199,7 +200,7 @@ export function DepositForm({ account, onClose, onDone }: { account: AccountRef;
       "Security deposit recorded."); }}>
       <p className="ds-note" data-span="2">{account.name}</p>
       <label className="ds-field"><span>Amount · ₹</span><input className="ds-input" type="number" min={0} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
-      <label className="ds-field"><span>Received on</span><input className="ds-input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+      <label className="ds-field"><span>Received on</span><DateField label="Received on" value={f.date} onChange={(date) => setF({ ...f, date })} /></label>
       <label className="ds-field" data-span="2"><span>Receipt reference</span><input className="ds-input" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></label>
     </Form>
   );

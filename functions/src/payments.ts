@@ -99,6 +99,8 @@ export async function recordGatewayReceipt(r: GatewayReceipt): Promise<{ recorde
     return { recorded: true, status: summary.status, balanceDue: summary.balanceDue, confirm };
   });
   if (out.recorded) await syncGstSafely(r.bookingId);
+  // A local booking that waited for this payment goes to the drivers now (it does nothing for any other booking; never throws).
+  if (out.confirm) await (await import('./marketplace')).releaseLocalBooking(r.bookingId, 'booked');
   if (out.confirm?.customerId) {
     const c = out.confirm;
     // Never fails the payment; one notification per booking (dedupeKey), even if the webhook and the checkout callback both arrive.

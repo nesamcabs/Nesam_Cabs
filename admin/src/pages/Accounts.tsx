@@ -17,6 +17,7 @@ import { paymentOf } from "../domain/bookingFlow";
 import { refDateTime, rupee } from "../domain/officeStage";
 import { exportRows } from "../utils/exportData";
 import { bookingPickupDate, isoDateIST, toDate } from "../utils/time";
+import { DateField } from "../components/DateTimePicker";
 
 const TABS = ["Overview", "Collections", "Partner payouts", "Wallet & deposit", "Expenses & bills", "Bank & cash", "Tax payments", "Statements", "Reconciliation", "Refunds", "Daily closing"] as const;
 type Tab = (typeof TABS)[number];
@@ -76,8 +77,8 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
 
       {["Overview", "Collections", "Partner payouts", "Expenses & bills", "Bank & cash", "Tax payments"].includes(tab) && (
         <div className="ds-filterbar">
-          <label className="ds-field"><span>From</span><input type="date" className="ds-input" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-          <label className="ds-field"><span>To</span><input type="date" className="ds-input" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          <label className="ds-field"><span>From</span><DateField label="From" value={from} onChange={setFrom} /></label>
+          <label className="ds-field"><span>To</span><DateField label="To" value={to} onChange={setTo} /></label>
           <Button variant="ghost" icon="rotate-ccw" onClick={() => { setFrom(""); setTo(""); }}>Clear dates</Button>
           <div className="ml-auto flex gap-2">
             <Button variant="ghost" icon="file-text" className="text-brand" onClick={() => onNavigate("full-final", "Bill review")}>Bill review</Button>
@@ -395,7 +396,7 @@ function DailyClosing({ bookings, payments, closings, canFinance, onToast }: { b
       <p className="text-[12px] text-muted mb-2">Verified registers and daily office controls.</p>
       <p className="ds-note mb-3">Prepared snapshots stay unchanged after verification. Prepare a supplementary snapshot for later entries.</p>
       <div className="flex flex-wrap items-end gap-3 mb-4">
-        <label className="ds-field"><span>Date</span><input type="date" className="ds-input" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <label className="ds-field"><span>Date</span><DateField label="Date" value={date} onChange={setDate} /></label>
         {canFinance && <Button variant="primary" icon="clipboard-check" loading={busy} onClick={prepare}>Prepare closing</Button>}
       </div>
       {rows.length === 0 ? <EmptyState /> : (

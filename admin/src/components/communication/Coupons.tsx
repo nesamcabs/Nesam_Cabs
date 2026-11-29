@@ -1,3 +1,4 @@
+import { categoryTitle } from "../../domain/categoryLabel";
 import { byServiceOrder } from '../../domain/serviceNames';
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { serviceLabel } from "../../services/tariffService";
@@ -14,7 +15,7 @@ import { ActionError } from "../../services/callables";
 import { useBookings } from "../../hooks/useOfficeData";
 import { agreedPayoutOf, fareOf, refDate, refDateTime, refTime, rupee } from "../../domain/officeStage";
 import { Modal, Toast, useToast } from "../Feedback";
-import TimeSelect12 from "../TimeSelect12";
+import { DateField, TimeField } from "../DateTimePicker";
 import { Badge, Button, DataTable, EmptyState, Icon, PageHeader } from "../ui";
 import { TripFields, emptyTrip, estimateFacts, tripPickupDate, tripToForm, useQuickData, validateTrip, vehiclesForTrip, type QuickTrip } from "../booking/QuickFare";
 
@@ -108,11 +109,11 @@ function WindowField({ label, value, onChange }: { label: string; value: string;
   return (
     <div className="ds-field">
       <span>{label}</span>
-      <input type="date" className="ds-input" aria-label={`${label} · date`} value={date} onChange={(e) => onChange(`${e.target.value}T${time}`)} />
+      <DateField label={`${label} · date`} value={date} onChange={(d) => onChange(`${d}T${time}`)} />
       <div className="flex flex-wrap gap-1.5">
         <Button size="sm" variant="ghost" onClick={() => onChange(`${day(0)}T${time}`)}>Today</Button>
         <Button size="sm" variant="ghost" onClick={() => onChange(`${day(1)}T${time}`)}>Tomorrow</Button>
-        <TimeSelect12 label={`${label} · time`} value={time} onChange={(v) => onChange(`${date}T${v || "10:00"}`)} />
+        <TimeField label={`${label} · time`} value={time} onChange={(v) => onChange(`${date}T${v || "10:00"}`)} />
       </div>
     </div>
   );
@@ -200,7 +201,7 @@ function CouponSheet({ editing, coupons, cats, cities, onClose, onDone }: { edit
         <Step n="02" t="Eligibility & area" />
         <div className="ds-form-grid">
           <fieldset id="cp-services" className="grid gap-2"><legend className="text-[11px] font-medium text-muted mb-1">Services</legend>{COUPON_SERVICES.map((s) => <label key={s} className="ds-check"><input type="checkbox" checked={d.services.includes(s)} onChange={() => toggle("services", s)} />{serviceLabel(s)}</label>)}</fieldset>
-          <fieldset className="grid gap-2 content-start"><legend className="text-[11px] font-medium text-muted mb-1">Vehicle categories</legend>{cats.map((c) => <label key={c.id} className="ds-check"><input type="checkbox" checked={d.categories.includes(c.id)} onChange={() => toggle("categories", c.id)} />{c.name}</label>)}{!cats.length && <small className="text-[11px] text-muted">No active vehicle categories. The coupon applies to every category.</small>}</fieldset>
+          <fieldset className="grid gap-2 content-start"><legend className="text-[11px] font-medium text-muted mb-1">Vehicle categories</legend>{cats.map((c) => <label key={c.id} className="ds-check"><input type="checkbox" checked={d.categories.includes(c.id)} onChange={() => toggle("categories", c.id)} />{categoryTitle(c)}</label>)}{!cats.length && <small className="text-[11px] text-muted">No active vehicle categories. The coupon applies to every category.</small>}</fieldset>
         </div>
         <div className="ds-form-grid">
           <label className="ds-field"><span>Location scope</span><select className="ds-select" value={d.scope} onChange={(e) => set({ scope: e.target.value as CouponDraft["scope"] })}><option>Any</option><option>Pickup city</option><option>Exact route</option></select></label>

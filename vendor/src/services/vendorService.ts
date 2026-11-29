@@ -18,7 +18,9 @@ import {
   deleteDoc,
   doc,
   increment,
+  limit as limitTo,
   onSnapshot,
+  orderBy,
   query,
   runTransaction,
   serverTimestamp,
@@ -151,7 +153,8 @@ export function subscribeToMarketplace(cb: (trips: MarketTrip[]) => void, onErro
   // The newest list wins: an area found for an older one is not published over it.
   let turn = 0;
   const stop = onSnapshot(
-    query(collection(db, 'marketplace_trips'), where('status', 'in', ['Open', 'Bidding'])),
+    // Only duties offered to vendors; the security rules refuse a list that does not say so.
+    query(collection(db, 'marketplace_trips'), where('status', 'in', ['Open', 'Bidding']), where('audience', 'in', ['all', 'vendors'])),
     (snap) => {
       const mine = ++turn;
       // A duty past its claim cutoff (pickup + grace, Booking Rules & Penalties) can no longer be taken: it leaves the list now,
@@ -174,6 +177,50 @@ export function subscribeToMarketplace(cb: (trips: MarketTrip[]) => void, onErro
     stop?.();
   };
 }
+
+// ── Priority Dispatch (functions/src/priorityDispatch.ts) ───────────────────
+
+export interface TakenPriorityOffer { id: string; bookingId: string; atMs: number }
+
+/**
+ * This vendor's own priority offers (only theirs: firestore.rules). A duty being dispatched is not on the open list: the ones
+ * still offered are claimed like any duty; recently taken ones read "Duty already taken".
+ */
+export function subscribeToMyPriorityOffers(vendorId: string, cb: (offered: MarketTrip[], taken: TakenPriorityOffer[]) => void): () => void {
+  return onSnapshot(
+    query(collection(db, 'dispatch_offers'), where('vendorPartyId', '==', vendorId), orderBy('updatedAt', 'desc'), limitTo(30)),
+    (snap) => {
+      const offered: MarketTrip[] = [];
+      const taken: TakenPriorityOffer[] = [];
+      for (const d of snap.docs) {
+        const x = d.data();
+        const id = str(x.bookingId);
+        if (!id || !x.offer || typeof x.offer !== 'object') continue;
+        const trip = mapMarketTrip(id, x.offer as DocumentData);
+        if (x.status === 'Offered') {
+          offered.push({ ...trip, status: 'Open', priority: { stage: x.stage === 2 ? 2 : 1, endsAtMs: toDate(x.firstStageEndsAt)?.getTime() ?? 0, cycle: num(x.cycle) } });
+        } else if (x.status === 'Taken') {
+          taken.push({ id, bookingId: trip.bookingId, atMs: toDate(x.updatedAt)?.getTime() ?? 0 });
+        }
+      }
+      cb(offered, taken);
+    },
+    () => cb([], []),
+  );
+}
+
+/** Declines a priority offer: it is not offered to this vendor again in this publish cycle. */
+export async function declinePriorityOffer(trip: Pick<MarketTrip, 'id'>): Promise<void> {
+  try {
+    await callFunction('declineDispatchOffer', { bookingId: trip.id }, 20000);
+  } catch (err) {
+    if (err instanceof ActionError) throw new VendorActionError('taken', err.message);
+    throw err;
+  }
+}
+
+/** The first-group countdown ended on this device: the server opens the duty to everyone else if its own clock agrees. */
+export const tickPriorityDispatch = (bookingId: string) => callFunction('priorityDispatchTick', { bookingId }, 20000).catch(() => undefined);
 
 /**
  * Accepts a marketplace trip at the offered rate. The claim runs on the server (claimMarketplaceDuty):

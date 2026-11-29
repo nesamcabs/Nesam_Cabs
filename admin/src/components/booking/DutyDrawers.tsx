@@ -1,7 +1,7 @@
 import { serviceLabel } from "../../domain/serviceNames";
 import DateTime12Input from "../DateTime12Input";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, onSnapshot } from "firebase/firestore";
 import type { Booking, Driver, MarketplaceTrip, Vehicle, Vendor } from "../../types";
 import { Modal } from "../Feedback";
 import { Button, Icon } from "../ui";
@@ -10,20 +10,29 @@ import { awardBid, rejectBid } from "../../services/marketplaceService";
 import { ActionError } from "../../services/callables";
 import { db } from "../../services/firebase";
 import type { OfficeData } from "../../hooks/useOfficeData";
-import { refDateTime, routeLabel, rupee, suggestedPayoutOf, tripTypeOf } from "../../domain/officeStage";
+import { fareOf, refDateTime, routeLabel, rupee, suggestedPayoutOf, tripTypeOf } from "../../domain/officeStage";
+import { requestedFuelOf } from "../../domain/fuel";
+import {
+  AUDIENCE_LABEL, BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT, DEFAULT_DUTY_TERMS, DUTY_TERM_CHOICES, DUTY_TERM_ITEMS,
+  autoPublishNotice, autoPublishOf, dutyTermsSummary, payoutRequestOf, payoutText, samePayout, type DutyTermKey, type OfferAudience,
+} from "../../domain/publishing";
 import { bookingPickupDate, isoDateIST, toDate } from "../../utils/time";
 
 const code = (b: Booking) => b.bookingId || b.id;
 const errText = (e: unknown, fallback: string) => (e instanceof ActionError || e instanceof Error ? e.message || fallback : fallback);
 
-/** Booking summary card at the top of every duty sheet. */
+/**
+ * Booking summary card at the top of every duty sheet: pickup, route, then trip type · vehicle class · requested fuel on one
+ * line and the booking ID (`extra` adds a quieter line under them).
+ */
 export function DutyCard({ b, extra }: { b: Booking; extra?: ReactNode }) {
   const p = bookingPickupDate(b);
   return (
     <div className="ds-sheet-card">
       <span>{p ? refDateTime(p) : `${b.date} · ${b.time}`}</span>
       <strong>{routeLabel(b)}</strong>
-      <small>{extra ?? `${code(b)} · ${serviceLabel(tripTypeOf(b))} · ${b.vehicleCategory || b.vehicle}`}</small>
+      <p className="ds-sheet-trip">{serviceLabel(tripTypeOf(b))} · {b.vehicleCategory || b.vehicle} · Fuel: {requestedFuelOf(b)}</p>
+      <small>Booking ID {code(b)}{extra ? <> · {extra}</> : null}</small>
     </div>
   );
 }
@@ -40,18 +49,8 @@ function ErrorLine({ text }: { text: string | null }) {
 
 // ── Publish duty / Edit published payout ──────────────────────────────────
 
-const TERM_ITEMS = [
-  ["driverBata", "Driver bata"],
-  ["toll", "Toll"],
-  ["parking", "Parking"],
-  ["stateTax", "State tax"],
-  ["nightAllowance", "Night allowance"],
-] as const;
-type TermKey = (typeof TERM_ITEMS)[number][0];
-const TERM_CHOICES = ["Included", "At actuals", "Not applicable"];
-
 interface StoredTerms {
-  items?: Partial<Record<TermKey, string>>;
+  items?: Partial<Record<DutyTermKey, string>>;
   receiptRequired?: boolean;
 }
 
@@ -72,43 +71,71 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
   onDone: (text: string) => void;
 }) {
   const stored = ((booking as { dutyTerms?: StoredTerms }).dutyTerms ?? (market as { terms?: StoredTerms } | undefined)?.terms ?? {}) as StoredTerms;
-  const start = edit && market ? Number(market.offeredPayout) || 0 : suggestedPayoutOf(booking) ?? 0;
+  // The saved partner payout, exactly as the server reads it; a published duty starts from the amount it is open at.
+  const suggested = suggestedPayoutOf(booking);
+  const start = edit && market ? Number(market.offeredPayout) || 0 : suggested ?? 0;
+  const fare = fareOf(booking);
   const pickup = bookingPickupDate(booking);
-  const [mode, setMode] = useState<"fixed" | "bid">(edit && market?.mode === "bid_review" ? "bid" : "fixed");
-  const [amount, setAmount] = useState(start ? String(Math.round(start)) : "");
-  const [maximum, setMaximum] = useState(market?.ceiling ? String(market.ceiling) : start ? String(Math.ceil(start * 1.2)) : "");
+  // When Auto Publish could not finish, the drawer starts from the mode and audience it was meant to use.
+  const waiting = edit ? null : autoPublishOf(booking);
+  const planned = waiting && (waiting.state === "review" || waiting.state === "queued") ? waiting : null;
+  const notice = edit ? null : autoPublishNotice(booking);
+  const [mode, setMode] = useState<"fixed" | "bid">((edit ? market?.mode === "bid_review" : planned?.mode === "bid") ? "bid" : "fixed");
+  const [amount, setAmount] = useState(payoutText(start));
+  const [maximum, setMaximum] = useState(() => {
+    if (market?.ceiling) return String(market.ceiling);
+    if (!start) return "";
+    const ceiling = Math.ceil(start * BID_CEILING_FACTOR);
+    return String(fare > 0 ? Math.min(ceiling, Math.floor(fare)) : ceiling);
+  });
   // Bidding closes 2 hours before the trip's pickup time unless the admin picks another time (never in the past).
-  const [closes, setCloses] = useState(pickup ? localInput(new Date(Math.max(Date.now(), pickup.getTime() - 2 * 3600000))) : "");
+  const [closes, setCloses] = useState(pickup ? localInput(new Date(Math.max(Date.now(), pickup.getTime() - BID_CLOSE_BEFORE_PICKUP_MINUTES * 60000))) : "");
   const [note, setNote] = useState("");
-  const [items, setItems] = useState<Record<TermKey, string>>(() => Object.fromEntries(TERM_ITEMS.map(([k]) => [k, stored.items?.[k] ?? (k === "driverBata" ? "Included" : "At actuals")])) as Record<TermKey, string>);
+  const [items, setItems] = useState<Record<DutyTermKey, string>>(() => Object.fromEntries(DUTY_TERM_ITEMS.map(([k]) => [k, stored.items?.[k] ?? DEFAULT_DUTY_TERMS[k]])) as Record<DutyTermKey, string>);
   const [receipt, setReceipt] = useState(stored.receiptRequired !== false);
+  // Who may take it. A published duty keeps the audience it was published with (the server does not change it on an edit).
+  const [audience, setAudience] = useState<OfferAudience>(
+    ((market as { audience?: OfferAudience } | undefined)?.audience) || (planned?.audience === "drivers" || planned?.audience === "vendors" ? planned.audience : "all"),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const startNum = Number(amount) || 0;
-  const step = Math.round(startNum * 0.05);
+  const typed = Number(amount) || 0;
+  const startNum = typed || start;
+  const step = Math.round(startNum * BID_STEP_PERCENT) / 100;
+  const overridden = suggested !== null && typed > 0 && !samePayout(typed, suggested);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!(startNum > 0) || startNum > 1000000) return setError("Enter a valid vendor payout.");
-    if (mode === "bid" && !(Number(maximum) >= startNum)) return setError("Maximum payout must be at least the starting payout.");
+    const request = payoutRequestOf({ typed: amount, start, edit: !!edit, canSetPayout });
+    if (request.kind === "error") return setError(request.message);
+    const publishing = request.kind === "manual" ? request.amount : start;
+    if (mode === "bid") {
+      const ceiling = Number(maximum);
+      if (!(ceiling > 0)) return setError("Enter the maximum payout.");
+      if (publishing > 0 && !(ceiling > publishing)) return setError("Maximum payout must be above the starting payout.");
+      if (fare > 0 && ceiling > fare) return setError("Maximum payout cannot exceed the customer fare.");
+    }
     if (edit && note.trim().length < 5) return setError("Record the reason for changing a published payout.");
     const closeAt = fromLocalInput(closes);
     const cutoffMinutes = mode === "bid" && closeAt && pickup ? Math.max(0, Math.round((pickup.getTime() - closeAt.getTime()) / 60000)) : undefined;
-    // Without finance access the payout comes from the tariff.
-    const manual = canSetPayout && Math.round(startNum) !== Math.round(start) ? Math.round(startNum) : canSetPayout && edit ? Math.round(startNum) : undefined;
     setBusy(true);
     setError(null);
     try {
-      const r = await publishToMarketplace(booking.id, manual, {
+      const r = await publishToMarketplace(booking.id, request.kind === "manual" ? request.amount : undefined, {
         mode: mode === "bid" ? "bid_review" : "accept_offer",
-        ...(mode === "bid" ? { escalation: { enabled: true, ceiling: Number(maximum), stepPercent: 5, intervalMinutes: 60 } } : {}),
+        ...(mode === "bid" ? { escalation: { enabled: true, ceiling: Number(maximum), stepPercent: BID_STEP_PERCENT, intervalMinutes: BID_INTERVAL_MINUTES } } : {}),
         ...(cutoffMinutes !== undefined ? { cutoffMinutes } : {}),
+        // A first Publish never overwrites a publication that landed meanwhile (Auto Publish, another staff member).
+        ...(edit ? (request.kind === "keep" ? { keepPayout: true } : {}) : { audience, republish: false }),
         // The extra-km rates are not asked for: the server takes them from the booking's saved tariff (Service & Fare Settings).
         terms: { items, receiptRequired: receipt },
         note: note.trim(),
       });
-      onDone(edit ? "Duty published / payout updated. Matching authorised bids allocate automatically." : `Duty published at ${rupee(r.offeredPayout)}. ${r.partnersNotified} partner${r.partnersNotified === 1 ? "" : "s"} notified.`);
+      onDone(r.duplicate ? "This duty is already being offered to priority partners. Nothing was changed."
+        : edit ? "Published duty updated."
+        : r.priority ? `Duty published at ${rupee(r.offeredPayout)} with priority: ${r.priority.groupSize} partner${r.priority.groupSize === 1 ? "" : "s"} have it for ${r.priority.firstStageSeconds} s, then every eligible partner.`
+        : `Duty published at ${rupee(r.offeredPayout)}. ${r.partnersNotified} partner${r.partnersNotified === 1 ? "" : "s"} notified.`);
     } catch (err) {
       setError(errText(err, "The duty was not published."));
       setBusy(false);
@@ -125,26 +152,49 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
     >
       <form id="publish-duty-form" onSubmit={submit} noValidate>
         <ErrorLine text={error} />
-        <DutyCard b={booking} extra={<>{code(booking)} · {serviceLabel(tripTypeOf(booking))} · {booking.vehicleCategory || booking.vehicle}<br />Customer {booking.customer || "Not supplied"} · {booking.phone || "Not supplied"}</>} />
-        <div className="ds-seg mb-4" role="group" aria-label="Publication mode">
+        <DutyCard b={booking} extra={<>Customer {booking.customer || "Not supplied"} · {booking.phone || "Not supplied"}</>} />
+        {notice && (
+          <div className="ds-alert mb-4" data-tone={notice.tone === "red" ? "bad" : "warn"} role="status">
+            <Icon name="triangle-alert" />
+            <span><strong>{notice.title}</strong> · {notice.detail}</span>
+          </div>
+        )}
+        <div className="ds-seg ds-seg-mode mb-4" role="group" aria-label="Publication mode">
           <button type="button" aria-pressed={mode === "fixed"} onClick={() => setMode("fixed")}>{mode === "fixed" && <Icon name="check" size={14} />}Fixed payout</button>
-          <button type="button" aria-pressed={mode === "bid"} onClick={() => setMode("bid")}><Icon name="chart-no-axes-combined" size={14} />Bidding</button>
+          <button type="button" aria-pressed={mode === "bid"} onClick={() => setMode("bid")}>{mode === "bid" && <Icon name="check" size={14} />}Bidding</button>
         </div>
+        <dl className="ds-facts mb-4" data-cols={edit ? 3 : overridden ? 2 : 1}>
+          <div><dt>Suggested payout</dt><dd>{suggested === null ? "From the saved tariff when published" : rupee(suggested)}</dd></div>
+          {edit && <div><dt>Published now</dt><dd>{rupee(start)}</dd></div>}
+          {/* Named separately only when it is not simply the suggested amount. */}
+          {(edit || overridden) && <div><dt>{mode === "bid" ? "Publish payout (start)" : "Publish payout"}</dt><dd>{startNum > 0 ? rupee(startNum) : "From the saved tariff"}{overridden ? " · office override" : ""}</dd></div>}
+        </dl>
+        <label className="ds-field mb-2">
+          <span>Who can take it</span>
+          <select className="ds-select" value={audience} disabled={edit} onChange={(e) => setAudience(e.target.value as typeof audience)}>
+            <option value="all">Drivers and vendors</option>
+            <option value="drivers">Drivers only (never shown to vendors)</option>
+            <option value="vendors">Vendors only</option>
+          </select>
+        </label>
+        {!edit && audience !== "vendors" && mode === "fixed" && (
+          <p className="ds-note mb-4">Priority: when it is on for this service (Service &amp; Fare Settings → Driver priority), {audience === "all" ? "the best vendor, vendor driver and owner driver (then the next best, by group size) get it" : "the top drivers by priority score get it"} first for the set seconds, then everyone else eligible. Otherwise it opens to everyone eligible at once.</p>
+        )}
         {mode === "fixed" ? (
           <>
-            <label className="ds-field mb-3">
-              <span>Vendor payout · ₹</span>
-              <input className="ds-input" type="number" min={1} max={1000000} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} disabled={!canSetPayout} style={{ fontSize: 17, fontWeight: 600, minHeight: 48 }} />
+            <label className="ds-field mb-2">
+              <span>Publish payout · ₹</span>
+              <input className="ds-input" type="number" min={1} max={1000000} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={!canSetPayout} style={{ fontSize: 17, fontWeight: 600, minHeight: 48 }} />
             </label>
-            <p className="ds-note mb-4">
-              Preset partner payout is loaded from this booking’s saved tariff. Driver / vehicle assignment follows partner acceptance.
+            <p className="text-[12px] text-muted mb-4">
+              The saved partner payout is used as it is. A changed amount is entered in whole rupees.
               {!canSetPayout && " Changing the payout needs finance access."}
             </p>
           </>
         ) : (
           <>
             <div className="ds-form-grid mb-3">
-              <label className="ds-field"><span>Starting payout · ₹</span><input className="ds-input" type="number" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} disabled={!canSetPayout} /></label>
+              <label className="ds-field"><span>Starting payout · ₹</span><input className="ds-input" type="number" min={1} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={!canSetPayout} /></label>
               <label className="ds-field"><span>Maximum payout · ₹</span><input className="ds-input" type="number" min={1} step={1} value={maximum} onChange={(e) => setMaximum(e.target.value)} /></label>
             </div>
             <p className="ds-note mb-3">
@@ -160,7 +210,7 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
               <button type="button" className="ds-link" onClick={() => setCloses(localInput(new Date(Date.parse(`${isoDateIST(new Date())}T${closes.slice(11) || "08:00"}:00Z`) - 330 * 60000)))}>Today</button>
               <button type="button" className="ds-link" onClick={() => setCloses(localInput(new Date(Date.parse(`${isoDateIST(new Date(Date.now() + 86400000))}T${closes.slice(11) || "08:00"}:00Z`) - 330 * 60000)))}>Tomorrow</button>
             </div>
-            <p className="ds-note mb-4">Valid authorised bids auto allocate at the earliest matching payout. Customer fare is unchanged.</p>
+            <p className="ds-note mb-4">Partners send bids. Choose the winning bid from View dispatch or Vendor bids. The customer fare is unchanged.</p>
           </>
         )}
         {edit ? (
@@ -169,14 +219,14 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
             <input className="ds-input" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
         ) : null}
-        <details className="ds-disclosure" open>
-          <summary>Included / Extra terms</summary>
+        <details className="ds-disclosure">
+          <summary>Included / Extra terms<span className="ds-disclosure-note">{dutyTermsSummary(items, receipt)}</span></summary>
           <div className="ds-form-grid">
-            {TERM_ITEMS.map(([k, label]) => (
+            {DUTY_TERM_ITEMS.map(([k, label]) => (
               <label key={k} className="ds-field">
                 <span>{label}</span>
                 <select className="ds-select" value={items[k]} onChange={(e) => setItems({ ...items, [k]: e.target.value })}>
-                  {TERM_CHOICES.map((c) => <option key={c}>{c}</option>)}
+                  {DUTY_TERM_CHOICES.map((c) => <option key={c}>{c}</option>)}
                 </select>
               </label>
             ))}
@@ -200,11 +250,16 @@ interface Bid {
   vendorName?: string;
   driverId?: string;
   driverName?: string;
+  bidderType?: string;
+  vendorCounterRate?: number | string;
   amount?: number | string;
+  biddingNote?: string;
   status?: string;
+  submittedAt?: unknown;
   createdAt?: unknown;
   validUntil?: unknown;
 }
+const bidTime = (b: Bid) => toDate((b.submittedAt ?? b.createdAt) as never)?.getTime() ?? 0;
 
 export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, onAllocate, onDone }: {
   booking: Booking;
@@ -217,10 +272,16 @@ export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, on
   const [bids, setBids] = useState<Bid[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const q = query(collection(db, "marketplace_trips", booking.id, "bids"), orderBy("createdAt", "asc"));
-    return onSnapshot(q, (s) => setBids(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Bid, "id">) }))), () => setBids([]));
-  }, [booking.id]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  useEffect(
+    () => onSnapshot(
+      collection(db, "marketplace_trips", booking.id, "bids"),
+      (s) => { setLoadFailed(false); setBids(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Bid, "id">) })).sort((a, b) => bidTime(a) - bidTime(b))); },
+      () => { setLoadFailed(true); setBids([]); },
+    ),
+    [booking.id],
+  );
+  const offerInfo = market as { audience?: OfferAudience; status?: string } | undefined;
   const offer = Number(market?.offeredPayout) || 0;
   const bidding = market?.mode === "bid_review" || Boolean(market?.escalation?.enabled);
   const max = market?.ceiling ?? (market?.escalation?.ceilingPaise ? market.escalation.ceilingPaise / 100 : undefined);
@@ -231,7 +292,7 @@ export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, on
     try {
       if (kind === "award") await awardBid(booking.id, id);
       else await rejectBid(booking.id, id);
-      onDone(kind === "award" ? "Duty allocated at the matched payout." : "Bid declined.");
+      onDone(kind === "award" ? "Duty allocated at the selected bid." : "Bid declined.");
     } catch (e) {
       setError(errText(e, "The bid was not updated."));
     } finally {
@@ -241,7 +302,8 @@ export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, on
   return (
     <Modal title="Published duty" onClose={onClose} busy={!!busy}>
       <ErrorLine text={error} />
-      <DutyCard b={booking} extra={`${code(booking)} · ${booking.vehicleCategory || booking.vehicle}`} />
+      <DutyCard b={booking} />
+      {offerInfo?.status === "Dispatching" && <p className="ds-note mb-4">Being offered to priority partners. See Booking details → Partner &amp; assignment → Dispatch history.</p>}
       <dl className="ds-facts mb-4" data-cols={3}>
         <div><dt>Current payout</dt><dd>{rupee(offer)}</dd></div>
         <div><dt>Maximum</dt><dd>{bidding && max ? rupee(max) : "Fixed"}</dd></div>
@@ -249,11 +311,14 @@ export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, on
       </dl>
       <div className="flex items-center gap-2 mb-5 flex-wrap">
         <span className="ds-badge" data-tone={bidding ? "amber" : "blue"}>{bidding ? "Bidding" : "Fixed payout"}</span>
+        <span className="ds-badge" data-tone="neutral">To {AUDIENCE_LABEL[offerInfo?.audience ?? "all"]}</span>
         <Button size="sm" icon="pencil" onClick={onEditPayout}>Edit payout</Button>
         <Button size="sm" icon="user-round-check" onClick={onAllocate}>Office allocation</Button>
       </div>
       {bids === null ? (
         <p className="text-[12px] text-muted">Loading bids…</p>
+      ) : loadFailed ? (
+        <p className="ds-error" role="alert">Bids could not be loaded. Check your access and connection, then open this again.</p>
       ) : bids.length === 0 ? (
         <p className="ds-note">No bids received. Bids and their submission times appear here.</p>
       ) : (
@@ -263,16 +328,17 @@ export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, on
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <strong className="text-[13px] text-ink">{i + 1}. {bid.vendorName || bid.driverName || "Partner"}</strong>
-                  <div className="text-[11px] text-faint">{bid.vendorId || bid.driverId} · {bid.id}</div>
+                  <div className="text-[11px] text-faint">{bid.bidderType === "driver" ? "Driver" : "Vendor"} · {bid.vendorId || bid.driverId}</div>
                 </div>
                 <div className="text-right">
-                  <strong className="text-[15px] text-ink">{rupee(Number(bid.amount) || 0)}</strong>
+                  <strong className="text-[15px] text-ink">{rupee(Number(bid.vendorCounterRate ?? bid.amount) || 0)}</strong>
                   <div className="text-[11px] text-faint">Expected payout</div>
                 </div>
               </div>
               <div className="text-[11px] text-muted mt-2">
-                {bid.status === "Pending Review" ? "Waiting for match" : bid.status} · Bid {refDateTime(bid.createdAt as never) || "time not recorded"}
+                {bid.status === "Pending Review" ? "Waiting for your review" : bid.status} · Bid {refDateTime((bid.submittedAt ?? bid.createdAt) as never) || "time not recorded"}
                 {bid.validUntil ? ` · Valid until ${refDateTime(bid.validUntil as never)}` : ""}
+                {bid.biddingNote ? ` · “${bid.biddingNote}”` : ""}
               </div>
               {bid.status === "Pending Review" && (
                 <div className="flex gap-2 mt-3">
@@ -393,7 +459,7 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
       <form id="assign-behalf-form" onSubmit={next} noValidate>
         <ErrorLine text={error} />
         {stepper}
-        <DutyCard b={booking} extra={`${code(booking)} · ${booking.vehicleCategory || booking.vehicle} · ${rupee(agreedPayout)}`} />
+        <DutyCard b={booking} extra={`Payout ${rupee(agreedPayout)}`} />
         {step === 1 && (
           <>
             {vendorFixed ? (

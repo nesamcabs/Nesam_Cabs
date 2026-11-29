@@ -188,7 +188,6 @@ input:disabled, select:disabled, textarea:disabled {
   opacity: 1;
   cursor: not-allowed;
 }
-input[type='date'], input[type='time'], input[type='datetime-local'] { min-height: 38px; }
 input[type='checkbox'], input[type='radio'] { accent-color: var(--color-brand); }
 label > span.block, label > .block:first-child { font-size: 13px; color: var(--color-body); }
 .text-\[10px\] { font-size: 11.5px; }
@@ -796,11 +795,6 @@ details.ds-disclosure > summary { cursor: pointer; font-size: 12px; font-weight:
 .ds-inbox__name { position: absolute; left: 12px; top: 6px; z-index: 1; font-size: 10px; line-height: 1; font-weight: 500; color: var(--color-muted); pointer-events: none; }
 .ds-inbox > .ds-input, .ds-inbox > .ds-select { padding-top: 17px; }
 .ds-inbox__name { user-select: none; }
-/* Date boxes show the selected date as normal text; focusing the box does not paint a blue highlight over the segments. */
-.ds-inbox > .ds-input[type='date']::-webkit-datetime-edit-day-field:focus,
-.ds-inbox > .ds-input[type='date']::-webkit-datetime-edit-month-field:focus,
-.ds-inbox > .ds-input[type='date']::-webkit-datetime-edit-year-field:focus { background: transparent; outline: none; }
-.ds-inbox > .ds-input[type='date']::selection { background: transparent; }
 .ds-quick-go { margin-top: 21px; min-height: 40px !important; }
 .ds-quick-row > .ds-route-note, .ds-quick-row > div:not(.ds-quick-grid) { flex-basis: 100%; }
 .ds-route-note { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 16px 18px; border: 1px solid #dbe5f2; border-radius: 8px; background: #f3f7fc; font-size: 12px; }
@@ -876,12 +870,10 @@ details.ds-disclosure > summary { cursor: pointer; font-size: 12px; font-weight:
 /* The estimate button sits in the fields' row, bottom-aligned with the inputs and as tall as them. */
 .ds-quick-action { align-self: end; }
 .ds-quick-action .ds-btn { min-height: 48px; white-space: nowrap; }
-.ds-time { display: flex; align-items: center; gap: 4px; max-width: 230px; color: var(--color-muted); font-weight: 600; }
-.ds-time .ds-select { flex: 1 1 0; min-width: 0; padding-inline: 8px; font-variant-numeric: tabular-nums; }
 /* Date + 12-hour time on one row; the time wraps under the date when the field is narrow. */
 .ds-dt12 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
 .ds-dt12 > .ds-input { flex: 1 1 150px; min-width: 0; width: auto; }
-.ds-dt12 > .ds-time { flex: 0 0 auto; width: 220px; max-width: 100%; }
+.ds-dt12 > .ds-input[data-picker='time'] { flex: 0 1 130px; }
 .ds-dt12[data-invalid='true'] .ds-input, .ds-dt12[data-invalid='true'] .ds-select { border-color: var(--color-bad); }
 .ds-dt12 .ds-select:disabled, .ds-dt12 .ds-input:disabled { background: #f3f5f8; color: var(--color-faint); }
 .ds-combo { position: relative; }
@@ -1734,11 +1726,10 @@ html { scroll-padding-top: 150px; }
 .qf-when { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; align-items: end; }
 .qf-f { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .qf-label { color: #5d6a7e; font-size: 11.5px; font-weight: 650; letter-spacing: .01em; }
+.qf-labelrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 18px; }
 .qf .ds-input, .qf .ds-select { width: 100%; min-height: 46px; border-radius: 10px; border-color: #dbe1ea; font-size: 13.5px; }
 .qf .ds-input:hover, .qf .ds-select:hover { border-color: #c1cad8; }
 .qf .ds-field { gap: 0; }
-.qf .ds-time { max-width: none; }
-.qf .ds-time .ds-select { padding-inline: 10px; }
 .qf-action { display: flex; align-items: end; }
 .qf-action .ds-btn { width: 100%; min-height: 46px; border-radius: 10px; white-space: nowrap; }
 .qf-stops { align-self: stretch; }
@@ -1809,3 +1800,24 @@ html { scroll-padding-top: 150px; }
   .qfp-card { padding: 16px 14px 18px; border-radius: 12px; }
   .qfp-actions .ds-btn { flex: 1 1 100%; }
 }
+
+/* Duty sheets: the trip type · vehicle · fuel line, a neutral publish-mode switch, and the closed terms summary. */
+.ds-sheet-card > .ds-sheet-trip { margin: 0 0 3px; font-size: 12px; font-weight: 600; color: var(--color-ink-2); }
+.ds-seg-mode > button[aria-pressed='true'] { border-color: var(--color-ink); background: var(--color-ink); color: #fff; box-shadow: none; }
+.ds-disclosure-note { display: block; margin-top: 4px; font-size: 11px; font-weight: 500; line-height: 1.6; color: var(--color-muted); }
+
+/* Fuel under the vehicle class: a small neutral label, never a status colour. */
+.ds-fuel { display: inline-block; margin-top: 4px; padding: 1px 7px; border: 1px solid #dfe5ed; border-radius: 5px; background: #f5f7fa; font-size: 11px; font-weight: 600; line-height: 1.6; color: #4b5a70; white-space: nowrap; }
+.ds-fuel[data-unknown='true'] { font-weight: 500; color: #8793a5; }
+/* The one compact line of secondary booking facts, and the reason a booking waits in To publish. */
+.ds-route-cell .ds-route-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; }
+.ds-hold { display: block; margin-top: 4px; font-size: 11px; font-weight: 700; line-height: 1.5; white-space: normal; }
+.ds-hold[data-tone='red'] { color: #a71f2b; }
+.ds-hold[data-tone='amber'] { color: #92610a; }
+.ds-card-actions > div { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.ds-card-actions > div > .ds-btn:first-child { flex: 1 1 auto; }
+/* Bookings: when a wide tab still scrolls, the row's action stays in view. */
+.ds-bookings-table .ds-table td.ds-actions, .ds-bookings-table .ds-table th.ds-actions { position: sticky; right: 0; box-shadow: -8px 0 12px -10px rgb(31 42 58 / 0.25); }
+.ds-bookings-table .ds-table td.ds-actions { z-index: 1; background: #fff; }
+/* Above the other sticky headers (z-index 5). */
+.ds-bookings-table .ds-table th.ds-actions { z-index: 6; background: var(--color-surface-2); }

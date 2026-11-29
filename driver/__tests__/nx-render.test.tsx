@@ -197,8 +197,9 @@ describe('tab screens render', () => {
   it('MarketplaceScreen renders open duties and bidding for driver', () => {
     mockActiveTrip = null;
     const text = textOf(mount(<MarketplaceScreen />));
-    expect(text).toContain('Sedan (');
-    expect(text).toContain('All categories');
+    // One toolbar: trip type, pickup date and My bids (the category pills were removed by the redesign).
+    expect(text).toContain('2 open duties for you.');
+    for (const tool of ['All trips', 'All dates', 'My bids']) expect(text).toContain(tool);
     expect(text).toContain('Place bid');
     expect(text).toContain('Accept');
   });

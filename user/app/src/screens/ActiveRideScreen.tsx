@@ -30,6 +30,7 @@ import type { TripRecord } from '../types';
 import { formatDateTime, formatDistance, formatINR, formatPhone, formatTime } from '../utils/format';
 import { describeError } from '../utils/retry';
 import { colors, fonts, space } from '../theme';
+import { tripLabel } from '../utils/tripLabel';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ActiveRide'>;
 
@@ -129,7 +130,7 @@ export function ActiveRideScreen({ route, navigation }: Props) {
   const hasDriver = !!trip.driver && !!trip.driver.name;
   const driverPhone = trip.driver?.phone;
   const steps = milestones(trip);
-  const destination = trip.tripType === 'Local Rental' ? 'Local Rental' : trip.drop.name;
+  const destination = trip.tripType === 'Local Rental' ? 'Rental' : trip.drop.name;
   const ref = trip.bookingId || trip.id.slice(0, 8).toUpperCase();
   const paidTotal = trip.paid?.totalPaid ?? 0;
   const balance = trip.paid ? trip.paid.balanceDue : trip.fare + trip.tollCharges + (trip.tollGst ?? 0) + (trip.extraCharges ?? 0);
@@ -156,7 +157,7 @@ export function ActiveRideScreen({ route, navigation }: Props) {
 
 
         <View style={styles.badges}>
-          <Badge label={trip.tripType === 'Airport Taxi' ? 'Airport' : trip.tripType} tone="success" />
+          <Badge label={tripLabel(trip)} tone="success" />
           <Badge label={chip.label} tone={CHIP_TONE(chip.bg)} />
         </View>
         <Text style={styles.route} accessibilityRole="header">
@@ -350,7 +351,7 @@ function ConfirmedView({ trip, pending, onHome, onView }: { trip: TripRecord; pe
   }, []);
   const when = trip.scheduledAt;
   const ref = trip.bookingId || trip.id.slice(0, 8).toUpperCase();
-  const destination = trip.tripType === 'Local Rental' ? 'Local city rental' : trip.drop.name;
+  const destination = trip.tripType === 'Local Rental' ? 'Rental' : trip.drop.name;
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
 <KeyboardAvoid>
@@ -422,7 +423,7 @@ function ConfirmedView({ trip, pending, onHome, onView }: { trip: TripRecord; pe
               <View style={{ flex: 1 }}>
                 <Text style={styles.catName}>{trip.categoryName}</Text>
               </View>
-              <Badge label={trip.tripType === 'Airport Taxi' ? 'Airport' : trip.tripType} tone="brand" />
+              <Badge label={tripLabel(trip)} tone="brand" />
             </View>
           </View>
         </View>

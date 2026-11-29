@@ -43,6 +43,7 @@ import { autoApproveIfEnabled } from './bookingOps';
 import { assertServiceSupported, resolveAndValidateBrand } from './brandContext';
 import { ensureCustomerRecord } from './customerDirectory';
 import { hillRatesConfigured } from './domain/scopedExtraCharges';
+import { bookedFuelOf } from './domain/fuel';
 
 const MAX_FARE = 1000000;
 
@@ -388,7 +389,8 @@ export const createAdminBooking = onCall({ timeoutSeconds: 60 }, async (request)
       ...officeBookingExtras(input, admin),
       routeEstimated: false, couponCode: couponDiscount ? couponCode : '', discount: fare.discount, notes: text(input.notes), payment: summary.status === 'Paid' ? 'Paid' : 'Pending', paymentStatus: summary.status,
       paymentSummary: { ...summary, updatedAt: Timestamp.now() }, paymentMethod,
-      ...(fuel ? { fuelType: fuel } : {}),
+      // The fuel the booking was made on, kept on the booking itself (domain/fuel.ts).
+      ...(bookedFuelOf(input.fuelType, category.name) ? { fuelType: bookedFuelOf(input.fuelType, category.name) } : {}),
       rideTiming: 'scheduled', bookingType: 'advance', scheduledAt: Timestamp.fromDate(when), pickupAt: Timestamp.fromDate(when),
       date, time, status: 'Pending', tripSubStatus: 'Not Started', source: bookingChannel === 'nesam' ? 'admin' : bookingChannel, bookingSource: bookingChannel, brand: bookingChannel, ...availabilityFields(rules), createdBy: admin.uid, createdByName: admin.name, createdAt: stamp, updatedAt: stamp,
     });

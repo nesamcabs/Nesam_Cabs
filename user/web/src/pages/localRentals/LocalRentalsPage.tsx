@@ -403,7 +403,7 @@ export function LocalRentalsPage() {
 
 function LocalRentalsSheet() {
   const t = useT();
-  useSeo({ title: t('Local Rentals'), noindex: true });
+  useSeo({ title: t('Local · Rental'), noindex: true });
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { draft, update, reset, route, categories, categoryStatus, rideNowLead } = useBooking();
@@ -773,6 +773,7 @@ function LocalRentalsSheet() {
         paymentMethod: 'Cash',
         couponCode: q.coupon?.code ?? '',
         notes: '',
+        pickupChoice: when === 'now' ? 'now' : 'scheduled',
         // Ride now: the current time (when the server's minimum notice is 0), else the earliest pickup it accepts.
         scheduledAt: when === 'now' ? ridenowBookingTime(draft.scheduledAt, Date.now(), rideNowLead) : draft.scheduledAt,
         rentalHours: draft.tripType === 'Local Rental' ? draft.rentalHours : null,
@@ -966,7 +967,7 @@ function LocalRentalsSheet() {
               </span>
               <span className="lr-finding__stop">
                 {rideTo ? <span className="lr-dot lr-dot--to" aria-hidden="true" /> : <span className="lr-finding__hours" aria-hidden="true"><Icon name="clock" size={13} /></span>}
-                <span className="truncate"><span className="sr-only">{rideTo ? `${t('to')} ` : ''}</span>{rideTo ? rideTo.name : t('Hourly rental')}</span>
+                <span className="truncate"><span className="sr-only">{rideTo ? `${t('to')} ` : ''}</span>{rideTo ? rideTo.name : t('Rental')}</span>
               </span>
             </p>
             {rideCab ? <span className="lr-finding__cab"><small>{t(kind === 'cab' ? 'Cab' : 'Vehicle')}</small><b>{rideCab}</b></span> : null}
@@ -1106,7 +1107,7 @@ function LocalRentalsSheet() {
   const gripInBar = !!nearby && !rideSheet && stage === 'when';
 
   return (
-    <div className="lr" style={style} role="dialog" aria-label={t('Local Rentals')}>
+    <div className="lr" style={style} role="dialog" aria-label={t('Local · Rental')}>
       <PinMap picking={picking} target={target} pins={pins} sheetH={sheetH} onPick={onPick} me={position ? { lat: position.lat, lng: position.lng } : null} road={road} pulse={pulse} cabs={nearbyCabs} />
 
       <header className="lr-top">
@@ -1118,7 +1119,7 @@ function LocalRentalsSheet() {
               return (
                 <button key={x.id} type="button" className={here ? 'is-active' : ''} aria-current={here ? 'page' : undefined} onClick={() => { if (!here) navigate(serviceHref(x.id)); }}>
                   <Icon name={x.icon} size={20} />
-                  <span>{t(here ? 'Local Rentals' : x.label)}</span>
+                  <span>{t(here ? 'Local · Rental' : x.label)}</span>
                 </button>
               );
             })}

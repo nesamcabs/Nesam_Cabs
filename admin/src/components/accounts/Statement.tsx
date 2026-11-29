@@ -11,6 +11,7 @@ import { bookingPickupDate, isoDateIST } from "../../utils/time";
 import { paymentOf } from "../../domain/bookingFlow";
 import { AdjustmentForm, DepositForm, OpeningForm, SettlementForm, type AccountRef } from "./RegisterForms";
 import { ErrorBanner } from "../Feedback";
+import { MonthField } from "../DateTimePicker";
 
 export interface StatementLine { date: string; entry: string; sub?: string; ref: string; source: string; debit: number; credit: number }
 
@@ -103,7 +104,7 @@ export default function Statement({ account, code }: { account: AccountRef; code
         <div className="flex gap-2"><Button icon="printer" onClick={() => exp("print")}>Save as PDF</Button><Button icon="sheet" onClick={() => exp("xlsx")}>Export Excel</Button></div>
       </div>
       <div className="flex flex-wrap items-end gap-4 mb-3">
-        <label className="ds-field"><span>Month</span><input type="month" className="ds-input" value={month} onChange={(e) => { if (/^\d{4}-\d{2}$/.test(e.target.value)) setMonth(e.target.value); }} /></label>
+        <label className="ds-field"><span>Month</span><MonthField label="Month" clearable={false} value={month} onChange={setMonth} /></label>
         <span className="text-[11px] text-muted">{partner ? "Debit: partner owes NESAM · Credit: NESAM owes partner" : "Debit increases the amount owed to NESAM; credit reduces it. Deposit stays separate."}</span>
       </div>
       <dl className="ds-facts mb-3" data-cols={4}>

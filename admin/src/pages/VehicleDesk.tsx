@@ -1,3 +1,4 @@
+import { categoryTitle } from "../domain/categoryLabel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Booking, Driver, Vehicle, VehicleCategory, Vendor } from "../types";
 import {
@@ -33,6 +34,7 @@ import {
 } from "../services/vehicleService";
 import { normalizeVendorStatus } from "../utils/vendorStatus";
 import { ConfirmDialog, ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
+import { DateField } from "../components/DateTimePicker";
 
 const availabilityStyle: Record<Availability, string> = {
   Available: "bg-green-50 text-green-700 border-green-200",
@@ -323,7 +325,7 @@ export default function VehicleDesk() {
             >
               <option value="All">All categories</option>
               {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>{categoryTitle(c)}</option>
               ))}
             </select>
             {hasFilters && (
@@ -892,7 +894,7 @@ function VehicleFormModal({
               <option value="">{input.category && !input.categoryId ? `${input.category} (not in master list)` : "Choose category"}</option>
               {categoryOptions.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} ({c.seatingCapacity} seats){c.status !== "Active" ? " — inactive" : ""}
+                  {categoryTitle(c)} ({c.seatingCapacity} seats){c.status !== "Active" ? " — inactive" : ""}
                 </option>
               ))}
             </select>
@@ -977,19 +979,19 @@ function VehicleFormModal({
             <DocumentUpload label="Registration certificate (RC)" kind="rc" vehicleId={vehicleId} vendorId={input.vendorId} url={input.rcDocUrl} onUrl={(u) => set("rcDocUrl", u)} onBusy={(b) => setUploads((n) => Math.max(0, n + (b ? 1 : -1)))} />
             <div>
               <label className="block text-[11px] font-bold text-ink mb-1" htmlFor="v-ins">Insurance valid till</label>
-              <input id="v-ins" type="date" value={input.insuranceExpiry} onChange={(e) => set("insuranceExpiry", e.target.value)} className={cls("insuranceExpiry")} />
+              <DateField id="v-ins" label="Insurance valid till" value={input.insuranceExpiry} onChange={(v) => set("insuranceExpiry", v)} className={cls("insuranceExpiry")} />
               <FieldError k="insuranceExpiry" />
             </div>
             <DocumentUpload label="Insurance policy" kind="insurance" vehicleId={vehicleId} vendorId={input.vendorId} url={input.insuranceDocUrl} onUrl={(u) => set("insuranceDocUrl", u)} onBusy={(b) => setUploads((n) => Math.max(0, n + (b ? 1 : -1)))} />
             <div>
               <label className="block text-[11px] font-bold text-ink mb-1" htmlFor="v-permit">Permit valid till</label>
-              <input id="v-permit" type="date" value={input.permitExpiry} onChange={(e) => set("permitExpiry", e.target.value)} className={cls("permitExpiry")} />
+              <DateField id="v-permit" label="Permit valid till" value={input.permitExpiry} onChange={(v) => set("permitExpiry", v)} className={cls("permitExpiry")} />
               <FieldError k="permitExpiry" />
             </div>
             <DocumentUpload label="Taxi / tourist permit" kind="permit" vehicleId={vehicleId} vendorId={input.vendorId} url={input.statePermitDocUrl} onUrl={(u) => set("statePermitDocUrl", u)} onBusy={(b) => setUploads((n) => Math.max(0, n + (b ? 1 : -1)))} />
             <div>
               <label className="block text-[11px] font-bold text-ink mb-1" htmlFor="v-fc">Fitness (FC) valid till — if applicable</label>
-              <input id="v-fc" type="date" value={input.fitnessExpiry} onChange={(e) => set("fitnessExpiry", e.target.value)} className={cls("fitnessExpiry")} />
+              <DateField id="v-fc" label="Fitness (FC) valid till" value={input.fitnessExpiry} onChange={(v) => set("fitnessExpiry", v)} className={cls("fitnessExpiry")} />
               <FieldError k="fitnessExpiry" />
             </div>
             <DocumentUpload label="Fitness certificate (FC)" kind="fitness" vehicleId={vehicleId} vendorId={input.vendorId} url={input.fitnessDocUrl} onUrl={(u) => set("fitnessDocUrl", u)} onBusy={(b) => setUploads((n) => Math.max(0, n + (b ? 1 : -1)))} />

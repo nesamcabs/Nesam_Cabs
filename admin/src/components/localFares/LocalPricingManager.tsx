@@ -364,8 +364,8 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
 
       <footer className="lf-footer lfx-savebar">
         {banner && (
-          <div role={banner.ok ? "status" : "alert"} className={`mb-2 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium ${banner.ok ? "bg-slate-900 text-white" : "bg-red-50 text-[#991B1B] border border-red-200"}`}>
-            {banner.ok ? <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" /> : <CircleAlert className="w-4 h-4 shrink-0" />}
+          <div role={banner.ok ? "status" : "alert"} className={`mb-2 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium ${banner.ok ? "bg-white text-slate-900" : "bg-red-50 text-red-700 border border-red-200"}`}>
+            {banner.ok ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <CircleAlert className="w-4 h-4 shrink-0" />}
             <span>{banner.text}</span>
           </div>
         )}
@@ -376,8 +376,8 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
           </div>
           <div className="flex items-center gap-2.5 flex-1 justify-end flex-wrap lf-save">
             <input type="text" maxLength={300} aria-label="Reason for change" value={reason} disabled={!canEdit} onChange={(e) => setReason(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void save(); }} placeholder="Reason for change" className="lf-text flex-1 min-w-44 h-9" />
-            {dirty && <button type="button" onClick={() => { if (window.confirm("Discard all unsaved changes?")) discard(); }} disabled={busy} className="h-9 px-3 rounded-xl border border-slate-600 text-xs font-bold text-slate-200 shrink-0">Discard</button>}
-            <button type="button" onClick={() => void save()} disabled={!allowed || busy} className="h-9 px-5 rounded-xl bg-[#c81e35] hover:bg-[#a9162b] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors">
+            {dirty && <button type="button" onClick={() => { if (window.confirm("Discard all unsaved changes?")) discard(); }} disabled={busy} className="h-9 px-3 rounded-xl border border-[var(--lfx-ink-line)] text-xs font-bold text-white shrink-0">Discard</button>}
+            <button type="button" onClick={() => void save()} disabled={!allowed || busy} className="h-9 px-5 rounded-xl bg-[var(--lfx-accent)] hover:bg-[var(--lfx-accent-dark)] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors">
               <Save className="w-3.5 h-3.5" /><span>{busy ? "Saving…" : "Save fare rules"}</span>
             </button>
           </div>

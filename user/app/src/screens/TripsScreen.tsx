@@ -17,6 +17,7 @@ import { cancellationQuote } from '../services/rideService';
 import { formatINR, formatTime } from '../utils/format';
 import { BOOKING_TABS, bookingTabOf, customerStatus, paymentLabel, tripStatusChip, type BookingTab } from '../utils/tripView';
 import { colors, fonts, space } from '../theme';
+import { tripLabel } from '../utils/tripLabel';
 
 const dayText = (d: Date) => `${d.getDate()} ${d.toLocaleDateString('en-IN', { month: 'short' })}`;
 
@@ -99,7 +100,7 @@ function TripCard({ trip: t, onOpen, onCancel }: { trip: TripRecord; onOpen: () 
   const cancellable = cancellationQuote(t).allowed;
   const total = t.status === 'Completed' ? t.fare + t.tollCharges + (t.tollGst ?? 0) + (t.extraCharges ?? 0) : t.fare;
   const tab = bookingTabOf(t);
-  const destination = t.tripType === 'Local Rental' ? 'Local Rental' : t.drop.name;
+  const destination = t.tripType === 'Local Rental' ? 'Rental' : t.drop.name;
   return (
     <View style={styles.card}>
       <Pressable
@@ -109,7 +110,7 @@ function TripCard({ trip: t, onOpen, onCancel }: { trip: TripRecord; onOpen: () 
         accessibilityLabel={`${t.pickup.name} to ${destination}, ${chip.label}, ${formatINR(total)}. Open booking`}
       >
         <View style={styles.badges}>
-          <Badge label={t.tripType === 'Airport Taxi' ? 'Airport' : t.tripType} tone="success" />
+          <Badge label={tripLabel(t)} tone="success" />
           <Badge label={chip.label} tone={CHIP_TONE(chip.bg)} />
         </View>
         <Text style={styles.route} numberOfLines={2}>

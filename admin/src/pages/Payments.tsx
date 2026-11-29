@@ -16,6 +16,7 @@ import { RecordPaymentModal } from "../components/booking/BookingActions";
 import { formatINR, parseAmount } from "../utils/analytics";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { formatDateTime12, formatShortDateTime12, formatHourLabel } from "../utils/time";
+import { DateField } from "../components/DateTimePicker";
 
 const statusStyle: Record<string, string> = {
   Success: "text-green-700 bg-green-50 border-green-200",
@@ -289,11 +290,11 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
               </select>
               <label className="text-[11px] text-muted flex items-center gap-1">
                 From
-                <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="px-2 py-1 text-[12px] border border-line rounded-lg" />
+                <DateField label="From" value={fromDate} onChange={setFromDate} className="px-2 py-1 text-[12px] border border-line rounded-lg" />
               </label>
               <label className="text-[11px] text-muted flex items-center gap-1">
                 To
-                <input type="date" value={toDateStr} onChange={(e) => setToDateStr(e.target.value)} className="px-2 py-1 text-[12px] border border-line rounded-lg" />
+                <DateField label="To" value={toDateStr} onChange={setToDateStr} className="px-2 py-1 text-[12px] border border-line rounded-lg" />
               </label>
             </div>
             {dateRangeError && <p className="text-[11px] text-red-600">{dateRangeError}</p>}

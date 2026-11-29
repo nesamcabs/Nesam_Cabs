@@ -13,6 +13,7 @@ import GstStateOptions from './GstStateOptions';
 import GstRegistrations, { type GstRegistrationRow } from './GstRegistrations';
 import { Badge, Button } from './ui';
 import { useCan, useCanDo } from './AccessContext';
+import { DateField } from "./DateTimePicker";
 
 interface GstStatus {
   mapsKeyConfigured: boolean; companyProblems: string[]; registrations: (GstRegistrationRow & { problem: string; state: string })[];
@@ -200,7 +201,7 @@ export default function FareGstSettings({ scope, onDirtyChange, onBusyChange, ru
           <label className="ds-field"><span>Discounts come off</span><select className={selectClass} value={rule.discountBasis ?? 'before_gst'} onChange={e => edit({ discountBasis: e.target.value as FareGstRule['discountBasis'] })}><option value="before_gst">The value before GST (₹100 off saves ₹105 at 5%)</option><option value="final_price">The price the customer pays (₹100 off saves ₹100)</option></select></label>
           <label className="ds-field"><span>Toll receipts (CA)</span><select className={selectClass} value={rule.tollTax ?? 'not_taxable'} onChange={e => edit({ tollTax: e.target.value as FareGstRule['tollTax'] })}><option value="not_taxable">No GST — reimbursement</option><option value="taxable_included">Taxable — GST inside the receipt</option><option value="taxable_added">Taxable — add GST</option></select></label>
           <label className="ds-field"><span>Parking and entry receipts (CA)</span><select className={selectClass} value={rule.parkingTax ?? 'not_taxable'} onChange={e => edit({ parkingTax: e.target.value as FareGstRule['parkingTax'] })}><option value="not_taxable">No GST — reimbursement</option><option value="taxable_included">Taxable — GST inside the receipt</option><option value="taxable_added">Taxable — add GST</option></select></label>
-          <label className="ds-field"><span>Effective from</span><input className="ds-input" type="date" min={today} value={rule.effectiveFrom ?? ''} onChange={e => edit({ effectiveFrom: e.target.value || undefined })} /><small>Empty = new quotes use it now.</small></label>
+          <label className="ds-field"><span>Effective from</span><DateField label="Effective from" min={today} value={rule.effectiveFrom ?? ''} onChange={v => edit({ effectiveFrom: v || undefined })} /><small>Empty = new quotes use it now.</small></label>
           <label className="ds-field"><span>Approved tax reference *</span><input className="ds-input" value={rule.reference} maxLength={300} onChange={e => edit({ reference: e.target.value })} /><small>Your accountant's letter / note and its date.</small></label>
           {state && <label className="ds-field"><span>Why this state has its own rate (tax-policy basis) *</span><input className="ds-input" value={rule.policyBasis ?? ''} maxLength={300} onChange={e => edit({ policyBasis: e.target.value })} /></label>}
           <label className="ds-field"><span>Reason for change *</span><input className="ds-input" value={reason} maxLength={300} onChange={e => { setReason(e.target.value); setDirty(true); }} /></label>

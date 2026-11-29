@@ -67,7 +67,7 @@ export function StartDutyDialog({ onClose, onCreated }: { onClose: () => void; o
           While the duty is running and the Drive page is open, riders nearby see your vehicle at an approximate position. Your name and number are not shown on their map.
         </NxInfo>
       </View>
-      <Text style={[nxText.small, { marginTop: 10 }]}>Next: the selfie and vehicle photo check, then Slide to Start Duty.</Text>
+      <Text style={[nxText.small, { marginTop: 10 }]}>Next: your selfie, then Slide to Start Duty.</Text>
       <NxFormError message={error} />
     </NxDialog>
   );

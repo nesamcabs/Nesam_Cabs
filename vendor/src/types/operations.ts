@@ -53,6 +53,8 @@ export interface MarketTrip {
   pickupMs: number;
   /** Offer closes at this time (ms); 0 = until pickup. */
   cutoffMs: number;
+  /** Set on a duty offered to this vendor by Priority Dispatch: stage 1 is the first group, until `endsAtMs`. */
+  priority?: { stage: 1 | 2; endsAtMs: number; cycle: number };
 }
 
 export type BidStatus = 'Pending Review' | 'Accepted' | 'Rejected' | 'Outbid' | string;

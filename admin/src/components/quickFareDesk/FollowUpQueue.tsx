@@ -5,7 +5,7 @@ import {
   clock12,
   ddmmyyyy,
   deskAddOnLabels,
-  deskFuelLabel,
+  deskRequestedFuelLabel,
   formatINR,
   istDateOf,
   istTimeOf,
@@ -115,7 +115,7 @@ export function FollowUpQueue({ rows, filter, onFilter, nowMs, loading, error, r
                     {(r.vehicle || r.fare !== null) && <> • <strong className="text-[#991B1B]">{r.vehicle || "Vehicle"}{r.fare !== null ? ` (${formatINR(r.fare)})` : ""}</strong></>}
                   </span>
                   {r.manual && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-900 text-white">Draft quote</span>}
-                  {r.fromDesk && !r.manual && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{deskFuelLabel(r.fuel)}</span>}
+                  {r.fromDesk && !r.manual && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{deskRequestedFuelLabel(r.fuel)}</span>}
                   {r.fromDesk && !r.manual && deskAddOnLabels(r.addOns).map((a) => (
                     <span key={a} className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-crimson-50 text-[#991B1B] border border-crimson-200/70">{a}</span>
                   ))}

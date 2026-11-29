@@ -323,7 +323,25 @@ export interface DutyTerms {
   nightAllowance: TermValue;
 }
 
+/** A driver-only duty offered to this driver by Driver Priority Dispatch (dispatch_offers/{bookingId}__{driverId}). */
+export interface PriorityOfferInfo {
+  /** 1 = first group (with a countdown), 2 = open to every eligible driver. */
+  stage: 1 | 2;
+  /** Server deadline of the first stage (ms); the countdown is shown only while stage 1. */
+  endsAtMs: number;
+  status: 'Offered' | 'Declined' | 'Accepted' | 'Taken' | 'Expired' | 'Withdrawn';
+  cycle: number;
+}
+
 export interface MarketplaceOffer {
+  /** 'drivers' = a Drivers-only duty: a vendor driver may accept it directly too (functions/src/claims.ts). */
+  audience?: 'drivers' | '';
+  /** Set when this duty came to the driver through Driver Priority Dispatch. */
+  priority?: PriorityOfferInfo;
+  /** Set by the server on a local booking it may release by itself (an Hourly Rental or a city Pickup & Drop). */
+  localDuty?: boolean;
+  /** The booking was a "Ride now" (the server judged its notice). Absent on offers published earlier. */
+  rideNow?: boolean;
   /** The category's id, and the car name the admin gave it ("Wagon R or Similar"); `vehicleCategory` stays the class used for matching. */
   vehicleCategoryId?: string;
   carName?: string;
@@ -480,6 +498,8 @@ export interface LocalShift {
   vehicleId: string;
   vehicleNumber: string;
   vehicleCategory: string;
+  /** The duty vehicle's class, matched against an order's eligible classes. */
+  vehicleClass?: string;
   cityName: string;
   centre: { lat: number; lng: number } | null;
   radiusKm: number;
@@ -517,6 +537,8 @@ export interface BoardOrder {
   rentalHours: number | null;
   includedKm: number | null;
   fare: number;
+  /** A published NESAM order's partner pay. */
+  payout?: number;
   paymentMethod: string;
   vehicleCategory: string;
 }

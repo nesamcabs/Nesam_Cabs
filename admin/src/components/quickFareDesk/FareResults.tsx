@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { BellPlus, Calculator, Car, Check, CircleAlert, Copy, Fuel, Info, Leaf, LoaderCircle, Luggage, PawPrint, Pencil } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { BellPlus, Calculator, Check, CircleAlert, Copy, Info, LoaderCircle, Luggage, PawPrint, Pencil } from "lucide-react";
 import { DESK_ADDON_LABELS, formatINR, type DeskQuoteLine } from "../../domain/quickFareDesk";
 import { bagsOf, seatsOf, vehicleLabelsOf } from "./deskTrip";
 import type { VehicleCategory } from "../../types";
@@ -31,7 +31,8 @@ export interface FareView {
 
 /** The fuel toggle and add-ons that the next quote is priced with. */
 export interface FareExtras {
-  fuel: "cng" | null;
+  /** The fuel chosen; null when none was (the standard Diesel / Petrol rate is shown). */
+  fuel: "cng" | "diesel" | null;
   addOns: { pets: boolean; carrier: boolean };
   /** "+₹300" / "from +₹250" from the last quote's add-on rates; "" while not known. */
   petRate: string;
@@ -45,48 +46,53 @@ const ADDONS = [
   { key: "carrier", label: DESK_ADDON_LABELS.carrier, Icon: Luggage },
 ] as const;
 
-/** CNG / Diesel and the Pet Friendly / Luggage Carrier toggles. Every price comes from the server. */
-function FuelBar({ extras, disabled, onFuel, onAddOn }: { extras: FareExtras; disabled: boolean; onFuel: (f: "cng" | null) => void; onAddOn: (k: "pets" | "carrier") => void }) {
-  const cng = extras.fuel === "cng";
-  // Same segmented control as New Booking: pale-grey track, white selected pill; slate for Diesel, green for CNG.
-  const fuelBtn = (on: boolean, tone: "cng" | "diesel") =>
-    `h-8 px-3.5 rounded-lg text-xs transition-all flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#991B1B]/40 disabled:opacity-50 disabled:cursor-not-allowed ${
-      on ? `font-bold bg-white shadow-xs ${tone === "cng" ? "text-emerald-700" : "text-slate-800"}` : "font-semibold text-slate-500 hover:text-slate-900"
-    }`;
+/** The People Taxi fuel choices, Diesel first: each has its own glyph and, when chosen, its own tint and outline. */
+const FUELS = [
+  {
+    id: "diesel", label: "Diesel", on: "bg-[#fff7ed] text-[#b45309] shadow-[inset_0_0_0_1.5px_#fdba74]",
+    glyph: <path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 8h4M14 10h2a2 2 0 0 1 2 2v4.5a1.5 1.5 0 0 0 3 0V8.5L18 5.5" />,
+  },
+  {
+    id: "cng", label: "CNG", on: "bg-[#ecfdf5] text-[#047857] shadow-[inset_0_0_0_1.5px_#6ee7b7]",
+    glyph: <path d="M10.3 15.6C9.6 10.1 13 5.4 20.2 3.8c.6 7.1-3.3 11.3-9.9 11.8ZM10.3 15.6c2.2-3.4 4.4-6 6.9-8.3M9.3 18.4C8.7 14.8 6.1 12.5 2.5 12.8c-.2 3.6 2.7 6 6.8 5.6ZM8.3 17.3C7.3 16.1 6.2 15.2 4.9 14.6M8.4 21.2c.6-1.5 1.1-3.3 1.9-5.6" />,
+  },
+] as const;
+
+/** One bar: Diesel / CNG, what was quoted (`summary`) and the Pet Friendly / Luggage Carrier toggles. Every price comes from the server. */
+function FuelBar({ extras, disabled, summary, onFuel, onAddOn }: { extras: FareExtras; disabled: boolean; summary?: ReactNode; onFuel: (f: "cng" | "diesel") => void; onAddOn: (k: "pets" | "carrier") => void }) {
   return (
-    <div className="px-5 py-3 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5">
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1" aria-hidden="true">
-          <Fuel className="w-4 h-4 text-slate-400" strokeWidth={2} /><span>Fuel</span>
-        </span>
-        <div role="group" aria-label="Fuel Type" className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200">
-          <button type="button" aria-pressed={cng} disabled={disabled || !extras.cngOffered} onClick={() => !cng && onFuel("cng")}
-            title={extras.cngOffered ? "Price on the CNG rate card (vehicles that offer CNG)" : "No vehicle category offers CNG. Turn on CNG in Vehicle categories."}
-            className={fuelBtn(cng, "cng")}>
-            <Leaf className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-            <span>CNG</span>
-          </button>
-          <button type="button" aria-pressed={!cng} disabled={disabled} onClick={() => cng && onFuel(null)} title="Standard Diesel / Petrol rate" className={fuelBtn(!cng, "diesel")}>
-            <Fuel className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-            <span>Diesel</span>
-          </button>
-        </div>
+    <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center gap-3">
+      <div role="group" aria-label="Fuel Type" className="grid grid-cols-2 gap-1 w-[228px] shrink-0 p-[3px] rounded-[14px] bg-white border border-[#dbe2ee] shadow-[0_1px_3px_rgb(15_23_42/0.05)]">
+        {FUELS.map((f) => {
+          const on = (extras.fuel ?? "diesel") === f.id;
+          const off = f.id === "cng" && !extras.cngOffered;
+          return (
+            <button key={f.label} type="button" aria-pressed={on} disabled={disabled || off} onClick={() => extras.fuel !== f.id && onFuel(f.id)}
+              title={f.id === "diesel" ? "Standard Diesel / Petrol rate" : off ? "No vehicle category offers CNG. Turn on CNG in Vehicle categories." : "Price on the CNG rate card (vehicles that offer CNG)"}
+              className={`min-h-10 px-3 rounded-[11px] text-[15px] font-extrabold flex items-center justify-center gap-2 whitespace-nowrap transition-all disabled:opacity-50 disabled:cursor-not-allowed ${on ? f.on : "text-[#5b6478] enabled:hover:bg-slate-50"}`}>
+              <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{f.glyph}</svg>
+              <span>{f.label}</span>
+            </button>
+          );
+        })}
       </div>
-      <div className="flex items-center gap-2 flex-wrap">
+      {summary}
+      {/* The two add-ons are stacked, equally wide, so the trip in the middle keeps room for its details. */}
+      <div className="grid gap-1.5 shrink-0 ml-auto">
         {ADDONS.map(({ key, label, Icon }) => {
           const on = extras.addOns[key];
           const rate = key === "pets" ? extras.petRate : extras.carrierRate;
           return (
             <button key={key} type="button" aria-pressed={on} disabled={disabled} onClick={() => onAddOn(key)}
-              className={`h-8 px-2.5 rounded-xl border transition-all flex items-center gap-1.5 text-xs shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed ${
+              className={`h-9 px-3 rounded-xl border transition-all flex items-center gap-1.5 text-[13px] whitespace-nowrap shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed ${
                 on ? "border-[#991B1B] bg-crimson-50 text-[#991B1B] font-bold" : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold"
               }`}>
-              <span className={`w-3.5 h-3.5 rounded-md border flex items-center justify-center text-white transition-colors ${on ? "border-[#991B1B] bg-[#991B1B]" : "border-slate-300 bg-white"}`} aria-hidden="true">
-                {on && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
+              <span className={`w-4 h-4 rounded-md border flex items-center justify-center text-white transition-colors ${on ? "border-[#991B1B] bg-[#991B1B]" : "border-slate-300 bg-white"}`} aria-hidden="true">
+                {on && <Check className="w-3 h-3" strokeWidth={3} />}
               </span>
-              <Icon className={`w-3.5 h-3.5 ${on ? "text-[#991B1B]" : "text-slate-500"}`} aria-hidden="true" />
+              <Icon className={`w-4 h-4 ${on ? "text-[#991B1B]" : "text-slate-500"}`} aria-hidden="true" />
               <span>{label}</span>
-              {rate && <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${on ? "bg-[#991B1B] text-white" : "bg-slate-100 text-slate-600"}`}>{rate}</span>}
+              {rate && <span className={`ml-auto text-[11px] font-bold px-1.5 py-0.5 rounded-md ${on ? "bg-[#991B1B] text-white" : "bg-slate-100 text-slate-600"}`}>{rate}</span>}
             </button>
           );
         })}
@@ -137,7 +143,7 @@ function ManualQuote({ categories, onUse }: { categories: VehicleCategory[]; onU
             <select id="mqVehicle" className={INPUT} value={picked?.id ?? ""} onChange={(e) => setCatId(e.target.value)}>
               {categories.map((c) => {
                 const l = vehicleLabelsOf(c);
-                return <option key={c.id} value={c.id}>{l.classBadge ? `${l.vehicle} (${l.classBadge})` : l.vehicle}</option>;
+                return <option key={c.id} value={c.id}>{l.classBadge ? `${l.vehicle} · ${l.classBadge}` : l.vehicle}</option>;
               })}
             </select>
           ) : (
@@ -159,12 +165,14 @@ function ManualQuote({ categories, onUse }: { categories: VehicleCategory[]; onU
   );
 }
 
-export default function FareResults({ view, extras, categories, canBook, onFuel, onAddOn, onFollowUp, onBook, onCopy, onManual }: {
+export default function FareResults({ toolbar, view, extras, categories, canBook, onFuel, onAddOn, onFollowUp, onBook, onCopy, onManual }: {
+  /** The desk's own controls (alerts, booking source), shown at the top right of this card. */
+  toolbar?: ReactNode;
   view: FareView;
   extras: FareExtras;
   categories: VehicleCategory[];
   canBook: boolean;
-  onFuel: (fuel: "cng" | null) => void;
+  onFuel: (fuel: "cng" | "diesel") => void;
   onAddOn: (key: "pets" | "carrier") => void;
   onFollowUp: (line: DeskQuoteLine) => void;
   onBook: (line: DeskQuoteLine) => void;
@@ -184,25 +192,27 @@ export default function FareResults({ view, extras, categories, canBook, onFuel,
     copyTimer.current = window.setTimeout(() => setCopyLabel(null), 2000);
   };
   const config = view.config;
-  const configText = config ? [config.fuel, ...config.addOns].join(" • ") : "";
-  const configClass = !config ? "" : config.addOns.length
-    ? "text-[11px] font-bold text-[#991B1B] bg-crimson-50 border border-crimson-200 px-2 py-0.5 rounded-full shrink-0"
-    : config.fuel === "CNG"
-      ? "text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0"
-      : "text-[11px] font-semibold text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-full shrink-0";
+  // What was quoted, shown inside the fuel bar: the route, its date, time and distance (or hours), then the fare's slab.
+  // Each is its own line, centred between the fuel switch and the add-ons. A narrow bar wraps the text, so every detail
+  // stays readable.
+  const details = [view.date && `${view.date} • ${view.time}`, view.distance].filter(Boolean).join(" • ");
+  const summary = showResults ? (
+    <div className="flex-1 min-w-[150px] self-stretch flex flex-col items-center justify-center text-center text-balance px-3 border-x border-slate-200">
+      <p className="max-w-full text-sm font-bold text-slate-900 break-words">{view.route}</p>
+      <p className="max-w-full mt-0.5 text-xs font-medium text-slate-500">{details}</p>
+      {view.busy ? (
+        <p className="mt-1 text-xs font-semibold text-slate-500 flex items-center justify-center gap-1" role="status"><LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />Updating fares…</p>
+      ) : view.slab ? (
+        <p className="mt-1 max-w-full text-xs font-semibold px-2.5 py-0.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/70">{view.slab}</p>
+      ) : null}
+    </div>
+  ) : null;
 
   return (
-    <section className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex flex-col min-w-0" aria-labelledby="qfFaresTitle" aria-busy={view.busy || undefined}>
-      <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0" aria-hidden="true"><Car className="w-4 h-4" /></div>
-          <div className="min-w-0">
-            <h2 id="qfFaresTitle" className="text-sm font-bold text-slate-900">Vehicle Fares</h2>
-            <p className="text-[11px] text-slate-500 truncate">{showResults && view.date ? `${view.date} • ${view.time}` : "The fare for every vehicle appears here"}</p>
-          </div>
-        </div>
+    <section className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex flex-col min-w-0" aria-label="Fare results" aria-busy={view.busy || undefined}>
+      <div className="px-5 py-4 min-h-[72px] border-b border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
         {actionable && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap mr-auto">
             <button type="button" onClick={copy} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors flex items-center gap-1.5">
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               <span aria-live="polite">{copyLabel ?? "Copy All for WhatsApp"}</span>
@@ -213,9 +223,10 @@ export default function FareResults({ view, extras, categories, canBook, onFuel,
             </button>
           </div>
         )}
+        {toolbar && <div className="flex items-center gap-2.5">{toolbar}</div>}
       </div>
 
-      <FuelBar extras={extras} disabled={view.busy} onFuel={onFuel} onAddOn={onAddOn} />
+      <FuelBar extras={extras} disabled={view.busy} summary={summary} onFuel={onFuel} onAddOn={onAddOn} />
 
       {view.busy && !showResults && (
         <div className="flex-1 p-8 sm:p-12 flex flex-col items-center justify-center text-center" role="status">
@@ -235,19 +246,6 @@ export default function FareResults({ view, extras, categories, canBook, onFuel,
 
       {showResults && (
         <div className="flex-1 flex flex-col min-w-0 fade-slide-in">
-          <div className="px-5 py-2.5 bg-slate-50/90 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 min-w-0 flex-wrap">
-              <span className="font-bold text-slate-800 truncate max-w-full">{view.route}</span>
-              {view.distance && <span className="text-[11px] font-medium text-slate-500 bg-white border border-slate-200 px-2 py-0.5 rounded-full shrink-0">{view.distance}</span>}
-              {configText && <span className={configClass}>{configText}</span>}
-            </div>
-            {view.busy ? (
-              <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 shrink-0" role="status"><LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />Updating fares…</span>
-            ) : view.slab ? (
-              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 shrink-0">{view.slab}</span>
-            ) : null}
-          </div>
-
           {view.stale && !view.busy && (
             <div role="status" className="px-5 py-2 bg-amber-50 border-b border-amber-200 text-[11px] font-semibold text-amber-800 flex items-center gap-2">
               <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />The trip changed. Complete the trip details and Get Fare again before saving or booking.

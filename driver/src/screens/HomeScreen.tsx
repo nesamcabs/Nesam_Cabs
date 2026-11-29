@@ -57,7 +57,7 @@ export function HomeScreen() {
         <NxEmpty
           icon="check"
           title={completedTrips.length ? 'All assigned trips completed' : 'No active assigned trips'}
-          message={fleet ? 'Your fleet operator assigns your duties. They appear here instantly.' : 'Open the Duties tab to find new duties, or review your trip history.'}
+          message={fleet ? 'Duties you accept, and ones your fleet assigns, appear here instantly.' : 'Open the Duties tab to find new duties, or review your trip history.'}
           action={<NxButton title="View trip history" variant="secondary" onPress={() => goTab('Trip', { tab: 'completed' })} />}
         />
       )}

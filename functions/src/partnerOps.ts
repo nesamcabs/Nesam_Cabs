@@ -30,7 +30,7 @@ import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { mailOfficePartnerRequest } from './officeMail';
 import { approved, requireAdmin, requirePermission, text, requireAction, requireDuty, requireStaffFlag } from './shared';
 import { bookingRulesOf, commitmentOf } from './domain/bookingRules';
-import { announceToPartners } from './marketplace';
+import { announceToPartners, prioritiseRepublished } from './marketplace';
 import { paidOf, releaseAfterFailureInTx, type FailureOutcome } from './bookingLifecycle';
 import { txnsRef } from './bookingPayments';
 import { sendCustomerMessage } from './customerComms';
@@ -449,7 +449,10 @@ export const decidePartnerRequest = onCall({ timeoutSeconds: 60 }, async (reques
   const again = republished as { bookingId: string; b: DocumentData; offer: DocumentData } | null;
   const closed = closedBooking as { bookingId: string; b: DocumentData } | null;
   if (closed) await sendCustomerMessage(closed.bookingId, closed.b, 'booking_cancelled', { reason: AUTO_CANCEL_CUSTOMER_REASON }).catch((err) => console.warn('customer message failed', err));
-  if (again) await announceToPartners(again.bookingId, again.b, again.offer, 'all', 4.5, `republish_${Date.now()}`).catch((err) => console.warn('republish announce failed', err));
+  // With Driver Priority on, the republished duty is dispatched again; otherwise everyone it is for is told.
+  if (again && !(await prioritiseRepublished(again.bookingId).catch((err) => { console.warn('republish priority failed', err); return false; }))) {
+    await announceToPartners(again.bookingId, again.b, again.offer, 'all', 4.5, `republish_${Date.now()}`).catch((err) => console.warn('republish announce failed', err));
+  }
   return { ok: true, ...out };
 });
 

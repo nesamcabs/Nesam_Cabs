@@ -4,12 +4,13 @@ import React, { useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { useVendorData } from '../../context/VendorData';
 import { useInbox } from '../../context/Inbox';
 import { useSignOut } from '../../navigation/signOut';
 import { Page } from '../../components/shell/Page';
 import { Sheet, TextField } from '../../components/ui';
-import { ActionButton, Badge, Btn, Eyebrow, Feedback, H2, KV, MenuItem, Panel, Small } from '../../components/kit/core';
+import { ActionButton, Btn, Eyebrow, Feedback, H2, KV, MenuItem, Panel, Small } from '../../components/kit/core';
 import { initials } from '../../components/kit/format';
 import { WalletActivity, WalletOverview } from '../money/WalletScreen';
 import type { RootStackParamList } from '../../navigation/types';
@@ -57,11 +58,17 @@ export function AccountScreen() {
     <Panel style={{ padding: 16 }}>
       <View style={styles.head}>
         <View style={styles.avatar}><Text style={styles.avatarText} maxFontSizeMultiplier={1.1}>{initials(name)}</Text></View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <H2 style={{ fontSize: 17 }}>{name}</H2>
-          <Small>{vendorId}</Small>
+        {/* The name on its own line; under it the partner ID and the verified mark, side by side. */}
+        <View style={styles.who}>
+          <Text style={styles.name} numberOfLines={2}>{name}</Text>
+          <View style={styles.meta}>
+            <Small>{vendorId}</Small>
+            <View style={styles.verified}>
+              <Ionicons name="checkmark-circle" size={13} color={colors.success} />
+              <Text style={styles.verifiedText} maxFontSizeMultiplier={1.15}>Verified</Text>
+            </View>
+          </View>
         </View>
-        <Badge label="Verified" tone="green" />
       </View>
       <View style={styles.quick}>
         <ActionButton icon="notifications-outline" label={narrow ? 'Alerts' : 'Notifications'} count={alerts || undefined} onPress={() => navigation.navigate('Alerts')} />
@@ -158,10 +165,15 @@ export function BankSheet({ onClose, pending, summary }: { onClose: () => void; 
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 13 },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily, fontSize: 14, fontWeight: '700', color: colors.white, letterSpacing: 0.4 },
-  quick: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  who: { flex: 1, minWidth: 0, gap: 4 },
+  name: { fontFamily, fontSize: 18, lineHeight: 23, fontWeight: '700', letterSpacing: -0.3, color: colors.ink, textTransform: 'capitalize' },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
+  verified: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, backgroundColor: colors.successSoft },
+  verifiedText: { fontFamily, fontSize: 11, lineHeight: 15, fontWeight: '700', color: colors.success },
+  avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily, fontSize: 16, fontWeight: '700', color: colors.white, letterSpacing: 0.4 },
+  quick: { flexDirection: 'row', gap: 10, marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   column: { flex: 1, minWidth: 0, gap: 16 },
   section: { gap: 8 },
   menuPanel: { paddingVertical: 2, paddingHorizontal: 14 },

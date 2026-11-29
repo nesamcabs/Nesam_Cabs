@@ -23,7 +23,7 @@ export const SERVICES: readonly ServiceMeta[] = [
   },
   {
     id: 'airport',
-    label: 'Airport Taxi',
+    label: 'Airport',
     tagline: 'Pickup & drop at all South India airports',
     tripType: 'Airport Taxi',
     online: true,
@@ -31,7 +31,7 @@ export const SERVICES: readonly ServiceMeta[] = [
   },
   {
     id: 'rental',
-    label: 'Hourly Rental',
+    label: 'Rental',
     tagline: 'Pick a city and hours, with a driver at your disposal',
     tripType: 'Local Rental',
     online: true,
@@ -58,7 +58,7 @@ export const SERVICES: readonly ServiceMeta[] = [
     // Scheduled pickup and drop inside one city: a normal booking (date, time, vehicles, fares), priced from that city's
     // Local Pickup & Drop fare. Together with the hourly rental it is the "Local Rentals" button of the booking form.
     id: 'pickup',
-    label: 'Pickup & Drop',
+    label: 'Local',
     tagline: 'Book a city pickup and drop for a date and time',
     tripType: 'One Way',
     online: true,
@@ -68,11 +68,11 @@ export const SERVICES: readonly ServiceMeta[] = [
 
 export const SERVICE_TITLE: Record<ServiceId, string> = {
   outstation: 'Outstation Cabs',
-  airport: 'Airport Taxi',
-  rental: 'Hourly Rental',
-  multicity: 'Multicity Tour & Itinerary',
-  local: 'Local Taxi',
-  pickup: 'Pickup & Drop',
+  airport: 'Airport',
+  rental: 'Rental',
+  multicity: 'Multicity',
+  local: 'Local',
+  pickup: 'Local',
 };
 
 export const parseService = (raw: string | null): ServiceId | null => {
@@ -100,7 +100,7 @@ export function tripTypeLabel(t: TripType | string): string {
     case 'Airport Taxi':
       return 'Airport';
     case 'Local Rental':
-      return 'Hourly Rental';
+      return 'Rental';
     default:
       return 'One Way';
   }
@@ -110,5 +110,5 @@ export function tripTypeLabel(t: TripType | string): string {
 export const serviceHref = (s: ServiceId) => (s === 'rental' || s === 'pickup' ? '/local-rentals?mode=pickup' : `/book?service=${s}`);
 
 /** The booking form's "Local Rentals" button covers both the hourly rental and the scheduled pickup & drop. */
-export const LOCAL_RENTALS_LABEL = 'Local Rentals';
+export const LOCAL_RENTALS_LABEL = 'Local · Rental';
 export const isLocalRentals = (s: ServiceId) => s === 'rental' || s === 'pickup';

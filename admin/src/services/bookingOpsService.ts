@@ -13,11 +13,11 @@ export interface ChannelResult {
 
 /** Approval is a review decision only: it does not publish the booking or notify partners. */
 export const approveBooking = (bookingId: string, note = "") =>
-  callFunction<unknown, { ok: boolean; published: boolean; customerChannels: ChannelResult[] }>("approveBooking", { bookingId, note }, 120000);
+  callFunction<unknown, { ok: boolean; published: boolean; customerChannels: ChannelResult[]; autoPublish?: { state: string; reason?: string } | null }>("approveBooking", { bookingId, note }, 120000);
 
 /** Fulfilment route 1: publish an approved booking to Open Duties. `payout` (whole rupees) needs finance access; omit it to use the tariff's partner payout. */
 export const publishToMarketplace = (bookingId: string, payout?: number, options: Record<string, unknown> = {}) =>
-  callFunction<unknown, { bookingId: string; offeredPayout: number; partnersNotified: number }>("postBookingToMarketplace", { booking: bookingId, ...(payout != null ? { payout } : {}), ...options }, 120000);
+  callFunction<unknown, { bookingId: string; offeredPayout: number; partnersNotified: number; duplicate?: boolean; priority?: { groupSize: number; firstStageSeconds: number } }>("postBookingToMarketplace", { booking: bookingId, ...(payout != null ? { payout } : {}), ...options }, 120000);
 
 /** Audited exception to the pickup GPS gate: staff mark a trip as reached with a written reason. */
 export const overrideReachedPickup = (bookingId: string, reason: string) =>
@@ -140,6 +140,8 @@ export const savePlatformFee = (i: PlatformFeeInput) => callFunction<PlatformFee
 /** Booking Rules & Penalties (Service & Fare Settings). The server validates, audits and versions it (functions/src/bookingRulesConfig.ts). */
 export interface BookingRulesInput {
   autoApprove: boolean;
+  /** Auto Publish after approval (domain/publishing.ts). */
+  autoPublish?: { enabled: boolean; tripTypes: string[]; mode: "fixed" | "bid"; audience: "drivers" | "vendors" };
   autoCancelUnclaimed: boolean;
   graceMinutes: number;
   republishOnFailure: boolean;

@@ -16,7 +16,7 @@ function SourceBadge({ cell, brand, canEdit, onClear, clearText }: { cell: Pick<
   return (
     <span className="inline-flex flex-col items-end gap-0.5">
       <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${tone}`}>{text}</span>
-      {canEdit && onClear && cell.own !== "none" ? <button type="button" onClick={(e) => { e.stopPropagation(); onClear(); }} className="text-[10px] font-bold text-slate-500 hover:text-[#991B1B] hover:underline">{clearText}</button> : null}
+      {canEdit && onClear && cell.own !== "none" ? <button type="button" onClick={(e) => { e.stopPropagation(); onClear(); }} className="text-[10px] font-bold text-slate-500 hover:text-[var(--lfx-accent-dark,#991B1B)] hover:underline">{clearText}</button> : null}
     </span>
   );
 }

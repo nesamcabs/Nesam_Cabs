@@ -19,8 +19,9 @@ export type { PickedPoint };
 export interface ManualBookingForm {
   rentalHours?: number;
   addOns?: { roofCarrier: boolean; pets: boolean };
-  /** "cng": price on the CNG rate card (the vehicle must offer CNG). Absent: the standard Diesel / Petrol rate. */
-  fuelType?: "cng";
+  /** The fuel chosen. "cng" is priced on the CNG rate card (the vehicle must offer CNG); "diesel" and nothing chosen use the
+   * standard Diesel / Petrol rate. Only a chosen fuel is saved on the booking. */
+  fuelType?: "cng" | "diesel";
   customerId: string;
   customerName: string;
   customerPhone: string;
@@ -284,7 +285,7 @@ const bookingRequest = (f: ManualBookingForm, requestId: string) => {
     dropAddress: f.dropAddress.trim(),
     categoryId: f.categoryId,
     addOns: f.addOns,
-    fuelType: f.fuelType === "cng" ? "cng" : undefined,
+    fuelType: f.fuelType === "cng" || f.fuelType === "diesel" ? f.fuelType : undefined,
     tripType: isMulticity ? "Multicity" : f.tripType === "Local" ? "One Way" : f.tripType,
     multicity: isMulticity,
     rentalHours: f.tripType === "Local Rental" ? (f.rentalHours ?? 1) : undefined,

@@ -56,7 +56,7 @@ function Tabs() {
       screenOptions={{ headerShown: false, tabBarPosition: 'bottom' }}
     >
       <Tab.Screen name="Book" component={BookScreen} options={{ title: 'Book a cab' }} />
-      <Tab.Screen name="Rentals" component={LocalRentalsScreen} options={{ title: 'Local Rentals' }} />
+      <Tab.Screen name="Rentals" component={LocalRentalsScreen} options={{ title: 'Local · Rental' }} />
       <Tab.Screen name="Trips" component={TripsTab} options={{ title: 'My Bookings' }} />
       <Tab.Screen name="Alerts" component={AlertsTab} options={{ title: 'Notifications' }} />
       <Tab.Screen name="Account" component={AccountTab} options={{ title: 'Account' }} />

@@ -104,18 +104,3 @@ test('radius is kept inside the allowed range', () => {
   assert.equal(L.radiusOf(500), L.RADIUS_MAX_KM);
   assert.equal(L.radiusOf(22.4), 22);
 });
-
-test('local booking release: decided by trip and distance, not by what the admin named the service', () => {
-  // The service field holds the admin's service name; these are the default names.
-  assert.equal(L.isLocalBooking({ tripType: 'One Way', service: 'Pickup & Drop', distanceKm: 8 }), true);
-  assert.equal(L.isLocalBooking({ tripType: 'One Way', service: 'One Way Taxi', distanceKm: 8 }), true);
-  assert.equal(L.isLocalBooking({ tripType: 'One Way', service: 'Local', distanceKm: 8 }), true);
-  assert.equal(L.isLocalBooking({ tripType: 'Local Rental', service: 'Local Rental' }), true);
-  // Not local: a long drop (whatever its service is called), outstation, airport, round trip and multicity.
-  assert.equal(L.isLocalBooking({ tripType: 'One Way', service: 'Pickup & Drop', distanceKm: 140 }), false);
-  assert.equal(L.isLocalBooking({ tripType: 'One Way', service: 'One Way Taxi', distanceKm: 140 }), false);
-  assert.equal(L.isLocalBooking({ tripType: 'One Way', service: 'Outstation Cab', distanceKm: 30 }), false);
-  assert.equal(L.isLocalBooking({ tripType: 'Airport Taxi', service: 'Airport Taxi', distanceKm: 20 }), false);
-  assert.equal(L.isLocalBooking({ tripType: 'Round Trip', service: 'Outstation Round Trip', distanceKm: 20 }), false);
-  assert.equal(L.isLocalBooking({ tripType: 'Multicity', service: 'Multicity', distanceKm: 20 }), false);
-});

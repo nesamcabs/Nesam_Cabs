@@ -146,7 +146,7 @@ describe('local duty helpers', () => {
     expect(takeBlockReason([], 'pickup_drop')).toBe('');
     expect(takeBlockReason([ongoing], 'pickup_drop')).toBe('');
     expect(takeBlockReason([ongoing, trip({ id: 't2' })], 'pickup_drop')).toMatch(/current and a next/);
-    expect(takeBlockReason([trip({ localMode: 'rental', bookingId: 'NT-R' })], 'pickup_drop')).toMatch(/hourly rental NT-R/);
+    expect(takeBlockReason([trip({ localMode: 'rental', bookingId: 'NT-R' })], 'pickup_drop')).toMatch(/Finish your Rental NT-R/);
   });
 
   it('orders a duty’s trips: running first, then next, then finished', () => {
@@ -190,27 +190,20 @@ describe('Local Taxi page', () => {
     mockOffers = [];
   });
 
-  it('shows the Drive home with the vehicle and GO when no duty is planned', () => {
-    const text = textOfScreen();
-    expect(text).toContain('Ready when you are.');
-    expect(text).toContain('TN33AB1234');
-    expect(text).toContain('Maruti Suzuki Dzire · Sedan');
-    expect(text).toContain('Verified');
-    expect(text).toContain('GO');
-    expect(text).toContain('Bookings and assigned trips are available while offline.');
-    // GO only goes online: it never opens the duty form.
-    expect(text).not.toContain('Go on local duty');
+  it('shows one top line on the Drive page (trip types, duty slider, Go-To) and Start Local Duty when no duty is planned', () => {
+    for (const fleet of [true, false]) {
+      mockAccountFleet = fleet;
+      const text = textOfScreen();
+      expect(text).toContain('OFF DUTY');
+      expect(text).toContain('Go-To');
+      expect(text).toContain('Local and Rental requests ring only while you are online on a running Local Duty.');
+      expect(text).toContain('Start Local Duty');
+      // No vehicle panel under the map.
+      expect(text).not.toContain('TN33AB1234');
+    }
   });
 
-  it('shows one top line on the Drive page (trip types, duty slider, Go-To) and no panel while off duty', () => {
-    const text = textOfScreen();
-    expect(text).toContain('OFF DUTY');
-    expect(text).toContain('Go-To');
-    expect(text).not.toContain('TN33AB1234');
-    expect(text).not.toContain('Start Local Duty');
-  });
-
-  it('lists every trip type under the car button for fleet and owner drivers, with nothing below the list', () => {
+  it('lists every trip type under the car button for fleet and owner drivers', () => {
     for (const fleet of [true, false]) {
       mockAccountFleet = fleet;
       textOfScreen();
@@ -220,42 +213,26 @@ describe('Local Taxi page', () => {
       });
       const text = JSON.stringify(tree.toJSON());
       for (const name of ['Local', 'Rental', 'One Way', 'Round Trip', 'Multicity', 'Airport']) expect(text).toContain(name);
-      expect(text).not.toContain('Start Local Duty');
       expect(text).not.toContain('are not shown on this phone');
     }
   });
 
-  it('online with no request waits for nearby requests, with the local service switch', () => {
+  it('an owner driver who is online is told whether riders can see the car', () => {
     mockOnline = true;
     mockAccountFleet = false;
     const text = textOfScreen();
-    expect(text).toContain('online');
-    expect(text).toContain('Ready for nearby requests');
-    expect(text).toContain('All local');
-    expect(text).toContain('Pickup & Drop');
-    expect(text).not.toContain('Bookings and assigned trips are available while offline.');
+    expect(text).toContain('ON DUTY');
+    expect(text).toContain('Sharing your location with riders');
+    expect(text).toContain('Start Local Duty');
+    expect(text).not.toContain('assigns your trips');
   });
 
-  it('online shows the live request with its payout and Accept / Decline', () => {
-    mockOnline = true;
-    mockAccountFleet = false;
-    mockOffers = [
-      { id: 'o1', bookingId: 'NT-5001', pickup: { address: 'Anna Nagar, Madurai' }, drop: { address: 'Mattuthavani, Madurai' }, vehicleCategory: 'Sedan', offeredPayout: 340, mode: 'accept_offer', tripType: 'One Way', service: 'Local', pickupMs: 0, via: [] },
-    ];
-    const text = textOfScreen();
-    expect(text).toContain('Local Pickup & Drop');
-    expect(text).toContain('\u20B9340');
-    expect(text).toContain('Anna Nagar');
-    expect(text).toContain('Decline');
-    expect(text).toContain('Accept ride');
-  });
-
-  it('a fleet driver who is online is told the fleet assigns trips', () => {
+  it('a fleet driver who is online is told who assigns the trips, and may start Local Duty', () => {
     mockOnline = true;
     const text = textOfScreen();
-    expect(text).toContain('Available to your fleet');
-    expect(text).toContain('Kongu Travels assigns your trips');
-    expect(text).not.toContain('All local');
+    expect(text).toContain('Kongu Travels assigns your trips, and you can accept open duties for them.');
+    expect(text).toContain('Start Local Duty');
+    expect(text).not.toContain('Sharing your location with riders');
   });
 
   it('a refused End duty shows the server’s reason inside the dialog and the duty stays on', async () => {
@@ -303,7 +280,7 @@ describe('Local Taxi page', () => {
     const text = textOfScreen();
     expect(text).toContain('On duty');
     expect(text).toContain('Current order');
-    expect(text).toContain('Nearby pickup & drop orders');
+    expect(text).toContain('Nearby Local orders');
     expect(text).toContain('Brough Road → Surampatti');
     expect(text).toContain('NESAM order');
     expect(text).toContain('MAP D,1,2');
@@ -318,7 +295,7 @@ describe('Local Taxi page', () => {
     const text = textOfScreen();
     expect(text).toContain('Current rental');
     expect(text).toContain('Time left');
-    expect(text).toContain('Finish your hourly rental');
+    expect(text).toContain('Finish your Rental NT-2001 first.');
   });
 
   it('a closed duty shows its totals', () => {

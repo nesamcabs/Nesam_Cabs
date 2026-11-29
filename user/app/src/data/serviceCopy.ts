@@ -56,7 +56,7 @@ export const SERVICE_COPY: Record<ServiceNoteKind, ServiceCopy> = {
     ],
   },
   local: {
-    heading: 'Pickup & Drop',
+    heading: 'Local',
     title: 'Local pickup & drop',
     sub: 'Direct city ride · Now or Schedule',
     intro: 'A direct ride within the city of your pickup.',
@@ -67,7 +67,7 @@ export const SERVICE_COPY: Record<ServiceNoteKind, ServiceCopy> = {
     ],
   },
   rental: {
-    heading: 'Hourly Rental',
+    heading: 'Rental',
     title: 'Hourly city rental',
     sub: 'Multiple city stops · Now or Schedule',
     intro: 'Keep your cab for the hours you choose, from 1 to 15.',

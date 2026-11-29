@@ -415,16 +415,16 @@ function Footer() {
             <h2>{t('Services')}</h2>
             <ul>
               <li>
-                <Link to="/services/one-way-drop-taxi">{t('One Way Drop Taxi')}</Link>
+                <Link to="/services/one-way-drop-taxi">{t('One Way')}</Link>
               </li>
               <li>
-                <Link to="/services/outstation-round-trip">{t('Round Trips')}</Link>
+                <Link to="/services/outstation-round-trip">{t('Round Trip')}</Link>
               </li>
               <li>
-                <Link to="/services/airport-taxi">{t('Airport Transfers')}</Link>
+                <Link to="/services/airport-taxi">{t('Airport')}</Link>
               </li>
               <li>
-                <Link to="/services/local-rental">{t('Hourly City Rental')}</Link>
+                <Link to="/services/local-rental">{t('Rental')}</Link>
               </li>
               <li>
                 <Link to="/services/pilgrimage-tours">{t('Temple & Pilgrimage Tours')}</Link>

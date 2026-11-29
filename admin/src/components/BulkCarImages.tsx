@@ -1,3 +1,4 @@
+import { categoryTitle } from "../domain/categoryLabel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { VehicleCategory } from "../types";
 import { compressCategoryImage, formatBytes, uploadCategoryMedia, categoryMediaProblem } from "../services/categoryMedia";
@@ -199,7 +200,7 @@ export default function BulkCarImages({ categories, brand: lockedBrand, onClose,
                     className={`rounded-lg border bg-white px-2 py-1.5 text-[12px] font-semibold ${!r.categoryId || dup ? "border-red-400" : "border-line"}`}
                   >
                     <option value="">Choose category…</option>
-                    {sorted.map((c) => <option key={c.id} value={c.id}>{c.name}{c.description?.trim() && c.description.trim() !== c.name ? ` · ${c.description.trim()}` : ""}</option>)}
+                    {sorted.map((c) => <option key={c.id} value={c.id}>{categoryTitle(c)}</option>)}
                   </select>
                   {r.state === "done" ? <span className="text-[12px] font-bold text-green-700">Done</span>
                     : <button type="button" disabled={running} onClick={() => removeRow(r.key)} className="text-[12px] font-semibold text-red-600 disabled:opacity-40" aria-label={`Remove ${r.file.name}`}>Remove</button>}

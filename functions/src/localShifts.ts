@@ -2,7 +2,7 @@
 //
 // A fleet partner (vendor) puts one of its approved drivers, in one of its approved vehicles, on local duty for a city and a
 // time window, for Hourly Rental, Pickup & Drop or both. While the duty is on, the driver:
-//   • does the selfie + vehicle photo check ONCE for the duty (vehicleVerification.ts, shift sessions), not once per order;
+//   • takes a selfie ONCE for the duty (vehicleVerification.ts, shift sessions), not photos once per order;
 //   • sees the local orders around them (localShiftBoard): the fleet's own unassigned local orders and the open NESAM
 //     marketplace duties of the same kind, inside the duty area, with distance from where they are;
 //   • takes them one after another (takeLocalOrder): a current order plus one next order, never two rentals at once;
@@ -26,14 +26,19 @@ import { awaitingFulfilment } from './domain/advanceBooking';
 import { tripSubStatusOf } from './domain/bookingFlow';
 import { expiryMs, vehicleClassOf } from './domain/eligibility';
 import {
-  BOARD_LIMIT, LOCAL_MODE_LABEL, LocalMode, MAX_RELEASES_PER_SHIFT, OPEN_SHIFT_STATUSES, OVERDUE_GRACE_MS, RADIUS_DEFAULT_KM, RADIUS_MAX_KM, RADIUS_MIN_KM,
-  SHIFT_EARLY_START_MS, SHIFT_MAX_MS, isPoint, kmBetween, localModeOf, overlaps, queueProblem, radiusOf, servicesOf, shiftTotals, shiftWindowProblem,
+  BOARD_LIMIT, LOCAL_MODE_LABEL, LocalMode, MAX_RELEASES_PER_SHIFT, OPEN_SHIFT_STATUSES, OVERDUE_GRACE_MS, pickupGone, RADIUS_DEFAULT_KM, RADIUS_MAX_KM, RADIUS_MIN_KM,
+  SHIFT_EARLY_START_MS, SHIFT_MAX_MS, bookingDutyFacts, dutyLocalMode, immediateDuty, isPoint, kmBetween, localDutyProblem, localModeOf, offerDutyFacts, overlaps, queueProblem, radiusOf, servicesOf, shiftTotals, shiftWindowProblem,
 } from './domain/localShift';
+import { vendorAssignmentMet } from './vendorReliability';
+import { commitmentFields } from './bookingLifecycle';
 import { formatDateTime12, formatTime12, isoDateIST, pickupInstant } from './domain/time';
 import { sendCustomerMessage } from './customerComms';
 import { assertDriverEligible, assertScheduleFree, bookingDutyClass, loadHeldDuties, loadScheduleConfig } from './eligibility';
-import { assignableVehicle, docId, eligibleClassesFor, money } from './marketplace';
-import { POSTING_MODES, vendorDocsComplete } from './claims';
+import { assertAudience, assignableVehicle, docId, eligibleClassesFor, money, prioritiseRepublished } from './marketplace';
+import { VENDORS_ONLY_FOR_FLEET_DRIVER, audienceAllows, fleetDriverMayTake, offerAudienceOf } from './domain/publishing';
+import { DISPATCHING, afterPriorityClaim, priorityClaimGate, priorityClaimWrites } from './priorityDispatch';
+import { POSTING_MODES } from './claims';
+import { vendorDocsComplete } from './domain/vendorDocs';
 import { releaseBlocker, releaseConfigOf } from './release';
 import { assertPenaltiesAcknowledged } from './partnerOps';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
@@ -145,7 +150,7 @@ export const createLocalShift = onCall({ timeoutSeconds: 60 }, async (request) =
     byDriver = true;
   }
   const services = servicesOf(input.services);
-  if (!services.length) throw bad('Choose Hourly Rental, Pickup & Drop or both.');
+  if (!services.length) throw bad('Choose Local, Rental or both.');
   const now = Date.now();
   const startMs = input.startsAt == null || input.startsAt === 'now' ? now : instantOf(input.startsAt, 'start time');
   const endMs = instantOf(input.endsAt, 'end time');
@@ -254,7 +259,7 @@ export const updateLocalShift = onCall(async (request) => {
     }
     if (input.services != null) {
       const services = servicesOf(input.services);
-      if (!services.length) throw bad('Choose Hourly Rental, Pickup & Drop or both.');
+      if (!services.length) throw bad('Choose Local, Rental or both.');
       changes.services = services;
       said.push(servicesText(services));
     }
@@ -345,7 +350,7 @@ export const localShiftAction = onCall(async (request) => {
       if (s.status !== 'Scheduled') throw refused('This local duty is closed.');
       if (now >= endMs) throw refused('This local duty’s time is over. Ask your fleet partner to plan a new one.');
       if (now < startMs - SHIFT_EARLY_START_MS) throw refused(`You can start this duty from ${formatTime12(new Date(startMs - SHIFT_EARLY_START_MS))}.`, { code: 'too-early' });
-      if (s.verification?.status !== 'Submitted') throw refused('Complete the selfie and vehicle photo check for today’s duty first.', { code: 'verification-required' });
+      if (s.verification?.status !== 'Submitted') throw refused('Take your selfie for today’s duty first.', { code: 'verification-required' });
       const centre = isPoint(s.centre) ? s.centre : fix ? { lat: fix.lat, lng: fix.lng } : null;
       if (!centre) throw refused('Turn on location so the duty area can be set around you.', { code: 'location-required' });
       // The vehicle must still be in service and approved now.
@@ -387,6 +392,8 @@ export interface BoardOrder {
   rentalHours: number | null;
   includedKm: number | null;
   fare: number;
+  /** A published NESAM duty's partner pay (absent on a fleet partner's own order). */
+  payout?: number;
   paymentMethod: string;
   vehicleCategory: string;
 }
@@ -408,6 +415,8 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
   if (s.status !== 'Active') return closed(s.status === 'Scheduled' ? 'Start the duty to see orders.' : 'This duty is closed.');
   if (s.endRequestedAt) return closed('The duty is ending. Finish the orders in hand.');
   if (s.paused) return closed('You are on a break. Resume to see orders.');
+  // Owner and vendor drivers are offered orders only while online (starting a duty puts them online).
+  if (driver.data.presenceStatus === 'Offline') return closed('Go online to see orders.');
   const endMs = tsMs(s.endsAt) ?? now;
   if (now >= endMs) return closed('The duty time is over. Finish the orders in hand.');
   const centre = isPoint(s.centre) ? s.centre : fix;
@@ -433,7 +442,9 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
   for (const d of fleet?.docs ?? []) {
     const b = d.data();
     if (b.assignedDriverId || tripSubStatusOf(b) !== 'Not Started') continue;
-    const mode = localModeOf(b);
+    // A Vendors-only duty the vendor has claimed waits for the vendor to assign it.
+    if (!fleetDriverMayTake(b.publishAudience)) continue;
+    const mode = dutyLocalMode(bookingDutyFacts(b));
     if (!mode || !services.includes(mode) || !classOk(b)) continue;
     const pick = { lat: Number(b.pickupLat), lng: Number(b.pickupLng) };
     if (!isPoint(pick) || kmBetween(pick, centre) > radiusKm) continue;
@@ -450,25 +461,38 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
   const marketOpen = owner ? true : !!vendor && approved(vendor.status) && vendorDocsComplete(vendor);
   if (marketOpen) {
     const release = releaseConfigOf(settings.data());
-    const party = owner ? driver.data : vendor!;
-    const rating = typeof party.rating === 'number' ? party.rating : null;
     const candidates: { id: string; o: DocumentData; mode: LocalMode; pick: { lat: number; lng: number }; at: number }[] = [];
-    for (const d of market.docs) {
+    // A priority duty is not on the Open feed: the ones offered to this driver join the list.
+    const offered: { id: string; data: () => DocumentData }[] = [];
+    {
+      const mine = await db.collection('dispatch_offers').where('driverId', '==', driver.uid).where('status', '==', 'Offered').limit(20).get();
+      const trips = await Promise.all(mine.docs.map((d) => db.doc(`marketplace_trips/${text(d.data().bookingId, 128)}`).get()));
+      for (const t of trips) if (t.exists && t.data()!.status === DISPATCHING) offered.push({ id: t.id, data: () => t.data()! });
+    }
+    for (const d of [...market.docs, ...offered]) {
       if (seen.has(d.id)) continue;
       const o = d.data();
-      const mode = localModeOf({ tripType: o.tripType, service: o.service, distanceKm: o.distanceKm });
+      const priority = o.status === DISPATCHING;
+      if (owner ? !audienceAllows(o, 'driver') : !fleetDriverMayTake(offerAudienceOf(o))) continue;
+      // A partner whose commitment on this duty failed does not get it again (owner driver, vendor driver or vendor).
+      if (Array.isArray(o.excludedPartners) && (o.excludedPartners.includes(driver.uid) || (!owner && o.excludedPartners.includes(s.vendorId)))) continue;
+      // Owner and vendor drivers both come in on the drivers' side (as in claimMarketplaceDuty); a vendor driver's vendor is paid.
+      const rating = typeof driver.data.rating === 'number' ? driver.data.rating : null;
+      const mode = dutyLocalMode(offerDutyFacts(o));
       if (!mode || !services.includes(mode)) continue;
       if (o.mode && !POSTING_MODES.includes(o.mode)) continue;
       const pick = { lat: Number(o.pickup?.lat), lng: Number(o.pickup?.lng) };
       if (!isPoint(pick) || kmBetween(pick, centre) > radiusKm + APPROX_TOLERANCE_KM) continue;
       const at = tsMs(o.pickupAt);
-      if (!at || at <= now || at > endMs) continue;
+      if (!at || at > endMs || pickupGone(o.rideNow, at, tsMs(o.claimCutoffAt), now)) continue;
+      // A scheduled duty waits on Bookings, not here.
+      if (!immediateDuty(mode, o.rideNow, tsMs(o.publishedAt), at, now)) continue;
       const cutoff = tsMs(o.cutoffAt);
       if (cutoff && now > cutoff) continue;
       const classes: string[] = Array.isArray(o.eligibleVehicleClasses) ? o.eligibleVehicleClasses : [];
       if (classes.length && vClass && !classes.includes(vClass)) continue;
       if (!(money(o.offeredPayout) > 0)) continue;
-      if (releaseBlocker(release, owner ? 'driver' : 'vendor', rating, tsMs(o.publishedAt) ?? 0, now)) continue;
+      if (!priority && releaseBlocker(release, 'driver', rating, tsMs(o.publishedAt) ?? 0, now)) continue;
       candidates.push({ id: d.id, o, mode, pick, at });
     }
     candidates.sort((a, b) => kmBetween(here, a.pick) - kmBetween(here, b.pick));
@@ -482,7 +506,7 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
   }
 
   orders.sort((a, b) => a.awayKm - b.awayKm || (a.pickupAtMs ?? Infinity) - (b.pickupAtMs ?? Infinity));
-  return { open: true, reason: '', orders: orders.slice(0, BOARD_LIMIT), serverTime: now, radiusKm, centre, marketplace: marketOpen };
+  return { open: true, reason: '', orders: orders.slice(0, BOARD_LIMIT), serverTime: now, radiusKm, centre, marketplace: marketOpen, owner };
 });
 
 function orderOf(id: string, b: DocumentData, source: BoardOrder['source'], mode: LocalMode, pick: { lat: number; lng: number; approx: boolean }, here: { lat: number; lng: number }, at: number | null, now: number, offer?: DocumentData): BoardOrder {
@@ -493,12 +517,14 @@ function orderOf(id: string, b: DocumentData, source: BoardOrder['source'], mode
     // A published duty shows the area only until it is taken (as on the marketplace); a fleet order is already the partner's.
     pickup: { name: text(b.pickup, 120) || 'Pickup', address: source === 'fleet' ? text(b.pickupAddress, 240) : '', lat: pick.lat, lng: pick.lng, approx: pick.approx },
     drop: mode === 'rental' ? null : { name: text(b.drop, 120) || 'Drop', lat: isPoint(dropPoint) ? dropPoint.lat : null, lng: isPoint(dropPoint) ? dropPoint.lng : null },
-    pickupAtMs: at, overdue: at !== null && at < now,
+    // A published "Ride now" still waiting for a driver is wanted now, not running late.
+    ...(offer?.rideNow === true && at !== null && at < now ? { pickupAtMs: now, overdue: false } : { pickupAtMs: at, overdue: at !== null && at < now }),
     tripKm: Math.round(money(b.distanceKm) * 10) / 10,
     awayKm: Math.round(kmBetween(here, pick) * 10) / 10,
     rentalHours: mode === 'rental' && Number(p.rentalHours) > 0 ? Number(p.rentalHours) : null,
     includedKm: Number(p.includedKm) > 0 ? Number(p.includedKm) : null,
     fare: money(b.fare), paymentMethod: text(b.paymentMethod, 20) || 'Cash', vehicleCategory: text(b.vehicleCategory || b.vehicle, 40),
+    ...(offer ? { payout: money(offer.offeredPayout) } : {}),
   };
 }
 
@@ -526,7 +552,37 @@ function dutyFields(s: DocumentData, shiftId: string, mode: LocalMode, source: s
 
 interface HeldRow { id: string; code: string; mode: LocalMode | null; status: string; subStatus: string }
 const heldRows = (docs: FirebaseFirestore.QueryDocumentSnapshot[]): HeldRow[] =>
-  docs.map((d) => ({ id: d.id, code: code(d.data(), d.id), mode: localModeOf(d.data()), status: String(d.data().status), subStatus: tripSubStatusOf(d.data()) }));
+  docs.map((d) => ({ id: d.id, code: code(d.data(), d.id), mode: dutyLocalMode(bookingDutyFacts(d.data())), status: String(d.data().status), subStatus: tripSubStatusOf(d.data()) }));
+
+/**
+ * An immediate Local / Rental duty accepted outside the Local Duty screen (the ring, claimMarketplaceDuty): the driver must
+ * be online on a running Local Duty that serves it (order type, duty vehicle category, service area, room for one more).
+ * Reads only: call it before the transaction's first write. The accept then joins the order to that duty.
+ */
+export async function localDutyForAccept(
+  tx: Transaction, driver: { id: string; presenceStatus?: unknown }, b: DocumentData, bookingId: string,
+  need: { mode: LocalMode; classes: readonly string[] }, nowMs: number,
+) {
+  if (driver.presenceStatus === 'Offline') throw refused('Go online to take orders.', { code: 'offline' });
+  const active = await tx.get(db.collection(SHIFTS).where('driverId', '==', driver.id).where('status', '==', 'Active').limit(1));
+  const found = active.docs[0];
+  const s = found?.data();
+  const problem = localDutyProblem(s, { ...need, pickup: { lat: Number(b.pickupLat), lng: Number(b.pickupLng) }, pickupMs: pickupInstant(b)?.getTime() ?? null }, nowMs);
+  if (!found || !s || problem) throw refused(problem || 'Start Local Duty to take immediate Local and Rental orders.', { code: 'local-duty-required' });
+  const shiftId = found.id;
+  const inShift = await tx.get(db.collection('bookings').where('localShiftId', '==', shiftId).where('status', 'in', ['Assigned', 'Ongoing']));
+  const full = queueProblem(heldRows(inShift.docs.filter((x) => x.id !== bookingId)), need.mode);
+  if (full) throw refused(full, { code: 'queue-full' });
+  return {
+    shiftId,
+    shiftRef: db.doc(`${SHIFTS}/${shiftId}`),
+    vehicleId: String(s.vehicleId),
+    /** Orders already on this duty do not clash with the next one. */
+    outside: (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => docs.filter((x) => x.data().localShiftId !== shiftId),
+    bookingFields: dutyFields(s, shiftId, need.mode, 'marketplace'),
+    verification: inheritedVerification(s, shiftId, bookingId, driver.id),
+  };
+}
 
 export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => {
   const driver = await activeDriver(request.auth?.uid);
@@ -551,10 +607,10 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
     if (s.endRequestedAt) throw refused('Your duty is ending. No new orders can be taken.');
     if (s.paused) throw refused('You are on a break. Resume the duty to take orders.');
     if (now >= (tsMs(s.endsAt) ?? now)) throw refused('Your duty time is over. Finish the orders in hand.');
-    if (s.verification?.status !== 'Submitted') throw refused('Complete the selfie and vehicle photo check for the duty first.', { code: 'verification-required' });
+    if (s.verification?.status !== 'Submitted') throw refused('Take your selfie for the duty first.', { code: 'verification-required' });
     if (!snap.exists) throw refused('This order is no longer available.', { code: 'taken' });
     const b = snap.data()!;
-    const mode = localModeOf(b);
+    const mode = dutyLocalMode(bookingDutyFacts(b));
     const services = servicesOf(s.services);
     if (!mode || !services.includes(mode)) throw refused(`This order is not part of today’s duty (${servicesText(services)}).`);
     const centre = isPoint(s.centre) ? s.centre : null;
@@ -563,9 +619,13 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
 
     const vendorId = String(s.vendorId);
     const owner = !vendorId;
+    if (driver.data.presenceStatus === 'Offline') throw refused('Go online to take orders.', { code: 'offline' });
     const fleetOrder = !owner && b.assignedVendorId === vendorId && b.status === 'Confirmed' && !b.assignedDriverId && tripSubStatusOf(b) === 'Not Started';
+    if (fleetOrder && !fleetDriverMayTake(b.publishAudience)) throw refused(VENDORS_ONLY_FOR_FLEET_DRIVER.message, { code: VENDORS_ONLY_FOR_FLEET_DRIVER.code });
     const offer = m.exists ? m.data()! : null;
-    const marketOrder = !fleetOrder && !!offer && ['Open', 'Bidding'].includes(String(offer.status)) && awaitingFulfilment(b);
+    // A priority duty is open to the drivers it is offered to; the gate below applies the dispatch's own rules.
+    const priority = offer?.status === DISPATCHING;
+    const marketOrder = !fleetOrder && !!offer && (priority || ['Open', 'Bidding'].includes(String(offer.status))) && awaitingFulfilment(b);
     if (!fleetOrder && !marketOrder) throw refused('Another driver or partner has taken this order.', { code: 'taken' });
 
     const problem = queueProblem(heldRows(inShift.docs), mode);
@@ -573,22 +633,35 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
 
     let payout = 0;
     let vendor: DocumentData | null = null;
+    let gate: Awaited<ReturnType<typeof priorityClaimGate>> | null = null;
+    let ops: DocumentData | undefined;
     if (marketOrder) {
+      if (!centre || !isPoint(pick)) throw refused('This pickup cannot be checked against your duty area.');
+      if (owner) assertAudience(offer, 'driver');
+      else if (!fleetDriverMayTake(offerAudienceOf(offer))) throw refused(VENDORS_ONLY_FOR_FLEET_DRIVER.message, { code: VENDORS_ONLY_FOR_FLEET_DRIVER.code });
+      if (Array.isArray(offer!.excludedPartners) && (offer!.excludedPartners.includes(driver.uid) || (!owner && offer!.excludedPartners.includes(vendorId)))) {
+        throw refused('This trip was released from you and is offered to other partners.', { code: 'taken' });
+      }
+      // A vendor driver comes in on the drivers' side (as in claimMarketplaceDuty); the vendor is still the payee.
       const vs = owner ? null : await tx.get(db.doc(`vendors/${vendorId}`));
       vendor = owner ? driver.data : vs?.data() ?? null;
       if (!vendor || !approved(vendor.status)) throw refused('Your fleet partner account is not active.');
       if (!owner && !vendorDocsComplete(vendor)) throw refused('Your fleet partner’s documents are not verified yet, so NESAM duties cannot be taken.', { code: 'documents-required' });
       if (b.fareVerified !== true) throw refused('This order is not ready to be taken yet.');
       const at = pickupInstant(b);
-      if (at && at.getTime() <= now) throw refused('The pickup time of this order has passed.', { code: 'expired' });
+      if (at && pickupGone(offer!.rideNow, at.getTime(), tsMs(offer!.claimCutoffAt), now)) throw refused('The pickup time of this order has passed.', { code: 'expired' });
+      if (!immediateDuty(mode, offer!.rideNow, tsMs(offer!.publishedAt), at ? at.getTime() : null, now)) throw refused('This is a scheduled booking. Take it from Bookings.', { code: 'scheduled' });
       const cutoff = tsMs(offer!.cutoffAt);
       if (cutoff && now > cutoff) throw refused('This order has closed.', { code: 'expired' });
       const settings = await tx.get(db.doc('settings/operations'));
-      const wave = releaseBlocker(releaseConfigOf(settings.data()), owner ? 'driver' : 'vendor', typeof vendor.rating === 'number' ? vendor.rating : null, tsMs(offer!.publishedAt) ?? 0, now);
+      ops = settings.data();
+      const wave = priority ? '' : releaseBlocker(releaseConfigOf(settings.data()), 'driver', typeof driver.data.rating === 'number' ? driver.data.rating : null, tsMs(offer!.publishedAt) ?? 0, now);
       if (wave) throw refused(wave, { code: 'not-released' });
       payout = money(offer!.offeredPayout);
       if (!(payout > 0)) throw refused('This order has no valid offer.');
-      await assertPenaltiesAcknowledged(tx, owner ? 'driver' : 'vendor', owner ? driver.uid : vendorId);
+      if (priority) gate = await priorityClaimGate(tx, bookingId, driver.uid, 'driver', driver.data, b, now);
+      await assertPenaltiesAcknowledged(tx, 'driver', driver.uid);
+      if (!owner && offerAudienceOf(offer) === 'all') await assertPenaltiesAcknowledged(tx, 'vendor', vendorId);
     }
 
     // Orders outside this duty still keep the driver's and the vehicle's ordinary schedule.
@@ -618,8 +691,16 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
         assignedVendorId: vendorId, assignedVendorName: vendorName, vendorPayout: payout, payoutSource: 'offered', fulfilmentRoute: 'marketplace',
         confirmedAt: stamp, acceptedAt: stamp, assignedVendorAt: stamp,
       } : {}),
+      // The vendor's own order taken by its driver: the vendor's "assign a driver by" is met.
+      ...(fleetOrder ? vendorAssignmentMet(b, vendorId, 'fleet_driver', now) : {}),
+      // Who answers for a published duty taken here (penalties follow it): an owner driver, or a vendor driver's vendor.
+      ...(marketOrder ? commitmentFields(ops, owner ? 'driver' : 'vendor', owner ? driver.uid : vendorId, owner ? driver.name : vendorName, 'accepted') : {}),
     });
     tx.set(verificationRef, inheritedVerification(s, shiftId, bookingId, driver.uid));
+    if (gate) {
+      priorityClaimWrites(tx, gate, bookingId, driver.uid, driver.name, now);
+      tx.update(ref, { 'priorityDispatch.state': 'assigned', 'priorityDispatch.acceptedStage': gate.stage });
+    }
     if (marketOrder) {
       tx.update(market, { status: 'Assigned', ...(owner ? {} : { assignedVendorId: vendorId, assignedVendorName: vendorName }), assignedDriverId: driver.uid, assignedDriverName: driver.name, acceptedAt: stamp, updatedAt: stamp });
       for (const bid of bids.docs) if (bid.data().status === 'Pending Review') tx.update(bid.ref, { status: 'Rejected', reviewedAt: stamp });
@@ -645,9 +726,11 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
       };
       if (admin.recipientId) pushes.push({ id: notifyInTx(tx, admin), input: admin });
     }
-    return { booking: { ...b, assignedDriverName: driver.name, driver: driver.name, assignedVehicleNumber: vehicle.number, assignedVendorName: vendorName }, mode };
+    return { booking: { ...b, assignedDriverName: driver.name, driver: driver.name, assignedVehicleNumber: vehicle.number, assignedVendorName: vendorName }, mode, priorityCycle: gate?.cycle ?? 0 };
   });
   await pushAfterCommit(pushes);
+  // The other drivers' priority offers now read "Duty already taken".
+  if (out.priorityCycle) await afterPriorityClaim(bookingId, out.priorityCycle);
   await sendCustomerMessage(bookingId, out.booking, 'driver_assigned').catch((err) => console.warn('customer message failed', err));
   await refreshShiftSummary(shiftId).catch((err) => console.warn('local duty summary failed', err));
   return { ok: true, bookingId, mode: out.mode };
@@ -663,8 +746,11 @@ export const releaseLocalOrder = onCall(async (request) => {
   const shiftRef = db.doc(`${SHIFTS}/${shiftId}`);
   const ref = db.doc(`bookings/${bookingId}`);
   const pushes: { id: string; input: NotifyInput }[] = [];
+  // An owner driver's order goes back to Open Duties.
+  let reopened = false;
   await db.runTransaction(async (tx) => {
     pushes.length = 0;
+    reopened = false;
     const [shiftSnap, snap, ver, market] = await Promise.all([tx.get(shiftRef), tx.get(ref), tx.get(db.doc(`vehicle_verifications/${bookingId}`)), tx.get(db.doc(`marketplace_trips/${bookingId}`))]);
     const s = shiftSnap.data();
     if (!shiftSnap.exists || !s || s.driverId !== driver.uid) throw new HttpsError('not-found', 'This local duty is not assigned to you.');
@@ -675,11 +761,14 @@ export const releaseLocalOrder = onCall(async (request) => {
     const stamp = FieldValue.serverTimestamp();
     const del = FieldValue.delete();
     const owner = !s.vendorId;
-    if (owner && market.exists) tx.update(market.ref, { status: 'Open', assignedDriverId: del, assignedDriverName: del, acceptedAt: del, updatedAt: stamp });
+    if (owner && market.exists) {
+      tx.update(market.ref, { status: 'Open', assignedDriverId: del, assignedDriverName: del, acceptedAt: del, updatedAt: stamp });
+      reopened = true;
+    }
     tx.update(ref, {
       // A fleet order goes back to the fleet partner; an owner-driver's order goes back to Open Duties.
       status: owner ? 'Approved' : 'Confirmed', tripStage: 'Assigned', tripSubStatus: 'Not Started',
-      ...(owner ? { driverPayout: del, payoutSource: del, acceptedAt: del } : {}),
+      ...(owner ? { driverPayout: del, payoutSource: del, acceptedAt: del, partnerCommitment: del } : {}),
       assignedDriverId: del, assignedDriverName: del, driver: del, driverPhone: del, assignedVehicleId: del, assignedVehicleNumber: del,
       localShiftId: del, localShift: del, vehicleVerification: del, preTrip: del, driverResponse: del,
       lastAssignment: { action: 'release', by: driver.uid, byName: driver.name, reason, at: Timestamp.now() },
@@ -701,6 +790,8 @@ export const releaseLocalOrder = onCall(async (request) => {
     if (n.recipientId) pushes.push({ id: notifyInTx(tx, n), input: n });
   });
   await pushAfterCommit(pushes);
+  // With Driver Priority on, the reopened duty is dispatched again.
+  if (reopened) await prioritiseRepublished(bookingId).catch((err) => console.warn('priority after hand back failed', err));
   await refreshShiftSummary(shiftId).catch((err) => console.warn('local duty summary failed', err));
   return { ok: true };
 });

@@ -2,7 +2,7 @@
 //
 // Put a driver and a vehicle on local duty for a city and hours — Hourly Rental, Pickup & Drop or both. During the duty
 // the driver takes local orders one after another in the NESAM Driver app (Local Taxi): your own unassigned local orders
-// and open NESAM duties of the same kind around them, after one selfie + vehicle photo check for the whole duty. Here the
+// and open NESAM duties of the same kind around them, after one driver selfie for the whole duty. Here the
 // partner plans the duty, follows it live (what the driver is on, where they were last seen) and sees every order,
 // kilometre, fare, payout and the cash the driver holds, worked out from the orders themselves.
 //
@@ -129,7 +129,7 @@ export function LocalDutyTab({ onPlan }: { onPlan: () => void }) {
         tone="blue"
         icon="navigate-circle-outline"
         title="Local duty: one driver, many local orders"
-        text="Put a driver on local duty for a city and hours. They do one photo check, then take Local and Rental orders one after another — your own local orders and open NESAM duties nearby. Every order, kilometre, fare and the cash they collect is added up here."
+        text="Put a driver on local duty for a city and hours. They take one selfie, then take Local and Rental orders one after another — your own local orders and open NESAM duties nearby. Every order, kilometre, fare and the cash they collect is added up here."
         style={{ marginBottom: 16 }}
       />
       {error ? <Feedback tone="error" message={error} /> : null}

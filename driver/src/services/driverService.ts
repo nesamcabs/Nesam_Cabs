@@ -1,5 +1,6 @@
 import { tripName } from '../utils/tripName';
-import { INSTANT_MS, isLocalOrRental } from '../utils/dispatch';
+import { takesDirectly } from '../utils/driverRole';
+import { isLocalOrRental, isWantedNow } from '../utils/dispatch';
 import { callBackend, settleBooking, settlePayout } from './backend';
 import { ActionError, callFunction } from './callables';
 // Driver data layer. Copied from driver/web/src/services/driverFirestoreService.ts
@@ -507,11 +508,14 @@ export function mapOffer(id: string, data: DocumentData): MarketplaceOffer & { c
     distanceKm: parseAmount(data.distanceKm),
     offeredPayout: parseAmount(data.offeredPayout),
     mode: data.mode === 'bid_review' ? 'bid_review' : data.mode === 'accept_offer' ? 'accept_offer' : '',
+    audience: data.audience === 'drivers' ? 'drivers' : '',
     eligibleClasses: Array.isArray(data.eligibleVehicleClasses) ? data.eligibleVehicleClasses.filter((x: unknown): x is string => typeof x === 'string') : [],
     publishedMs: toDate(data.publishedAt)?.getTime() ?? 0,
     createdMs: toDate(data.createdAt)?.getTime() ?? 0,
     service: str(data.service),
     tripType: str(data.tripType),
+    localDuty: data.localDuty === true,
+    ...(typeof data.rideNow === 'boolean' ? { rideNow: data.rideNow } : {}),
     fuelType: str(data.fuelType),
     timePackage: timePackageOf(data.timePackage),
     duration: tripDurationOf(data),
@@ -561,43 +565,95 @@ export function timePackageOf(raw: unknown): TimePackageInfo | null {
   return { label, kind, includedKm: typeof r.includedKm === 'number' ? r.includedKm : 0, endMs: ms(r.coverageEndAt), morningCutoffMs: ms(r.morningCutoffAt), upgraded: r.upgraded === true };
 }
 
-/** A duty booked well ahead, not for right now. */
-const SCHEDULED_AHEAD_MS = 3 * 60 * 60 * 1000;
-
-/** Advance/scheduled work (Outstation One-Way, Round Trip, Multicity, a local or rental duty more than 15 minutes ahead) — the Bookings page lists these regardless of online status; an on-demand local offer is not one. */
-export function isScheduledOffer(o: Pick<MarketplaceOffer, 'service' | 'tripType' | 'pickupMs'> & { distanceKm?: number }, nowMs = Date.now()): boolean {
-  if (o.service === 'Outstation' || o.tripType === 'Round Trip' || o.tripType === 'Multicity') return true;
-  // A local or rental duty is booked ahead until its last 15 minutes, when it starts ringing (utils/dispatch).
-  return o.pickupMs > 0 && o.pickupMs - nowMs > (isLocalOrRental(o) ? INSTANT_MS : SCHEDULED_AHEAD_MS);
+/**
+ * A duty the Bookings page lists, regardless of online status: everything but an immediate Local / Rental duty, which belongs
+ * to Local Duty and rings (utils/dispatch). So One Way, Round Trip, Multicity and Airport are always here, booked for now or
+ * later, and so is a scheduled Rental.
+ */
+export function isScheduledOffer(o: Pick<MarketplaceOffer, 'service' | 'tripType' | 'pickupMs'> & Partial<MarketplaceOffer>, nowMs = Date.now()): boolean {
+  return !isWantedNow(o, nowMs);
 }
 
 export function subscribeToOpenMarketplace(callback: (offers: MarketplaceOffer[]) => void, onError?: (e: unknown) => void) {
+  // The security rules allow a list only for the offers this driver may see, so the query says which. Owner drivers and
+  // vendor drivers see the same duties: Drivers-only and All partners. A Vendors-only duty is the vendor's alone.
+  const queries = [[where('audience', 'in', ['all', 'drivers'])]];
   // The newest list wins: an area found for an older one is not published over it.
   let turn = 0;
-  const stop = onSnapshot(
-    query(collection(db, MARKETPLACE_COLLECTION), where('status', '==', 'Open')),
+  const lists: (QueryDocumentSnapshot[] | null)[] = queries.map(() => null);
+  const emit = () => {
+    if (lists.some((l) => l === null)) return;
+    const mine = ++turn;
+    // A duty past its claim cutoff (pickup + grace, Booking Rules & Penalties) can no longer be taken: it leaves the list now,
+    // before the server closes it.
+    const now = Date.now();
+    const docs = new Map(lists.flatMap((l) => l!).map((d) => [d.id, d]));
+    const open = [...docs.values()].filter((d) => !(typeof d.data().claimCutoffAt?.toMillis === 'function' && d.data().claimCutoffAt.toMillis() <= now));
+    const offers = open.map((d) => mapOffer(d.id, d.data()));
+    offers.sort((a, b) => b.createdMs - a.createdMs);
+    emitWithPickupAreas(offers.map(({ createdMs: _createdMs, ...o }) => o), (o) => o.pickup,
+      (o, area) => ({ ...o, pickup: { ...o.pickup, address: area } }), callback, () => mine === turn);
+  };
+  const stops = queries.map((q, i) => onSnapshot(
+    // A duty with bids ('Bidding') stays open to everyone it is for until the office picks a bid.
+    query(collection(db, MARKETPLACE_COLLECTION), where('status', 'in', ['Open', 'Bidding']), ...q),
     (snap) => {
-      const mine = ++turn;
-      // A duty past its claim cutoff (pickup + grace, Booking Rules & Penalties) can no longer be taken: it leaves the list now,
-      // before the server closes it.
-      const now = Date.now();
-      const open = snap.docs.filter((d) => !(typeof d.data().claimCutoffAt?.toMillis === 'function' && d.data().claimCutoffAt.toMillis() <= now));
-      const offers = open.map((d) => mapOffer(d.id, d.data()));
-      offers.sort((a, b) => b.createdMs - a.createdMs);
-      emitWithPickupAreas(offers.map(({ createdMs: _createdMs, ...o }) => o), (o) => o.pickup,
-        (o, area) => ({ ...o, pickup: { ...o.pickup, address: area } }), callback, () => mine === turn);
+      lists[i] = snap.docs;
+      emit();
     },
     (err) => {
       turn++;
       callback([]);
       onError?.(err);
     },
-  );
+  ));
   return () => {
     turn++;
-    stop?.();
+    stops.forEach((stop) => stop?.());
   };
 }
+
+// ── Driver Priority Dispatch (functions/src/priorityDispatch.ts) ──────────────
+
+const PRIORITY_STATUSES = ['Offered', 'Declined', 'Accepted', 'Taken', 'Expired', 'Withdrawn'] as const;
+
+/** A priority offer as the duty card the Bookings page shows (the card fields are the same as an Open duty's). */
+export function mapDispatchOffer(data: DocumentData): (MarketplaceOffer & { updatedMs: number }) | null {
+  const bookingId = str(data.bookingId);
+  if (!bookingId || !data.offer || typeof data.offer !== 'object') return null;
+  const status = (PRIORITY_STATUSES as readonly string[]).includes(data.status) ? (data.status as (typeof PRIORITY_STATUSES)[number]) : 'Withdrawn';
+  const { createdMs: _c, ...card } = mapOffer(bookingId, data.offer as DocumentData);
+  return {
+    ...card,
+    priority: { stage: data.stage === 2 ? 2 : 1, endsAtMs: toDate(data.firstStageEndsAt)?.getTime() ?? 0, status, cycle: Number(data.cycle) || 0 },
+    updatedMs: toDate(data.updatedAt)?.getTime() ?? 0,
+  };
+}
+
+/** This driver's priority offers (only theirs: firestore.rules), newest first. Offered ones are live; Taken ones read "Duty already taken". */
+export function subscribeToMyDispatchOffers(driverId: string, callback: (offers: (MarketplaceOffer & { updatedMs: number })[]) => void): () => void {
+  return onSnapshot(
+    query(collection(db, 'dispatch_offers'), where('driverId', '==', driverId), orderBy('updatedAt', 'desc'), limit(30)),
+    (snap) => callback(snap.docs.map((d) => mapDispatchOffer(d.data())).filter((o): o is MarketplaceOffer & { updatedMs: number } => o !== null)),
+    () => callback([]),
+  );
+}
+
+/** Declines a priority offer: it is not offered to this driver again in this publish cycle. */
+export async function declineDispatchOffer(offer: Pick<MarketplaceOffer, 'id'>): Promise<void> {
+  try {
+    await callFunction('declineDispatchOffer', { bookingId: offer.id }, 20000);
+  } catch (err) {
+    if (err instanceof ActionError) throw new DriverActionError('taken', err.message);
+    throw err;
+  }
+}
+
+/** The countdown reached zero on this phone: the server opens the duty to the next drivers if its own clock agrees. */
+export const tickPriorityDispatch = (bookingId: string) => callFunction('priorityDispatchTick', { bookingId }, 20000).catch(() => undefined);
+
+/** The once-a-minute heartbeat that counts Login / Online / Active Duty / Trip hours (the server reads the state itself). */
+export const sendActivityPing = () => callFunction('driverActivityPing', {}, 15000).catch(() => undefined);
 
 /**
  * Takes an open marketplace duty. The claim runs on the server (claimMarketplaceDuty), which applies
@@ -605,7 +661,7 @@ export function subscribeToOpenMarketplace(callback: (offers: MarketplaceOffer[]
  * valid through the trip, no schedule overlap — and picks exactly one winner. The app writes nothing.
  */
 export async function acceptMarketplaceTrip(driver: DriverProfile, _registeredVehicleNumber: string, offer: MarketplaceOffer): Promise<void> {
-  if (driver.vendorId) throw new DriverActionError('taken', 'Fleet drivers receive trips from their vendor, not the marketplace.');
+  if (!takesDirectly(driver, offer)) throw new DriverActionError('taken', 'Fleet drivers receive trips from their vendor, not the marketplace.');
   try {
     await callFunction('claimMarketplaceDuty', { bookingId: offer.id }, 30000);
   } catch (err) {

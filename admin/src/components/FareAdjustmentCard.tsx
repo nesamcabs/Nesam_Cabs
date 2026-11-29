@@ -5,6 +5,7 @@ import { ActionError } from "../services/callables";
 import { useCan } from "./AccessContext";
 import { Field, Notice, inputCls, primaryBtn } from "./FormKit";
 import { isoDateIST } from "../utils/time";
+import { DateField } from "./DateTimePicker";
 
 interface Stored {
   enabled: boolean;
@@ -119,8 +120,8 @@ export default function FareAdjustmentCard() {
           <input value={form.percent} onChange={(e) => set("percent", e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" disabled={!canEdit} className={inputCls} />
         </Field>
         <Field label="Reason"><input value={form.reason} onChange={(e) => set("reason", e.target.value)} maxLength={300} disabled={!canEdit} className={inputCls} /></Field>
-        <Field label="Start date" hint="Optional"><input type="date" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} disabled={!canEdit} className={inputCls} /></Field>
-        <Field label="End date" hint="Optional"><input type="date" value={form.endDate} onChange={(e) => set("endDate", e.target.value)} disabled={!canEdit} className={inputCls} /></Field>
+        <Field label="Start date" hint="Optional"><DateField label="Start date" value={form.startDate} onChange={(v) => set("startDate", v)} disabled={!canEdit} className={inputCls} /></Field>
+        <Field label="End date" hint="Optional"><DateField label="End date" value={form.endDate} onChange={(v) => set("endDate", v)} disabled={!canEdit} className={inputCls} /></Field>
       </div>
       {problem && dirty && <p className="text-sm font-semibold text-red-700" role="alert">{problem}</p>}
       {msg && <Notice tone={msg.tone === "ok" ? "ok" : "error"}>{msg.text}</Notice>}

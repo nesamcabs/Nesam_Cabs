@@ -171,7 +171,8 @@ export function suggestedPayoutOf(b: Booking): number | null {
     const total = fareOf(b);
     const taxable = typeof b.fareBreakdown?.taxableAmount === "number" ? b.fareBreakdown.taxableAmount : total / (1 + (typeof b.fareBreakdown?.gstRate === "number" ? b.fareBreakdown.gstRate : 0.05));
     const base = c.base === "total" ? total : taxable;
-    return Math.round(base * (1 - c.rate / 100));
+    // The same arithmetic as the server (functions/src/domain/finance.ts partnerPayoutFor), so both give the same amount.
+    return Math.max(0, Math.round((base * (100 - c.rate)) / 100));
   }
   return null;
 }
@@ -217,8 +218,13 @@ export function assignmentDeadline(b: Booking, hours: number): Date | null {
   return p ? new Date(p.getTime() - hours * 3600000) : null;
 }
 
-export const rupee = (n: number | null | undefined) =>
-  n === null || n === undefined || !Number.isFinite(n) ? "—" : `₹${(Math.round(n * 100) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+/** ₹5,338 for a whole amount, ₹5,338.02 and ₹5,338.50 with paise — as the server writes it (functions/src/notify.ts inr). */
+export const rupee = (n: number | null | undefined) => {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "—";
+  const v = Math.round(n * 100) / 100;
+  const digits = Number.isInteger(v) ? 0 : 2;
+  return `₹${v.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+};
 
 /** "Chennai" from "Chennai, Porur"; the rest is the area. */
 export function placeParts(v: string | undefined): { city: string; area: string } {

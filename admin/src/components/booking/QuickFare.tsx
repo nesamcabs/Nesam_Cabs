@@ -1,3 +1,4 @@
+import { categoryCarName } from "../../domain/categoryLabel";
 import { serviceLabel } from "../../domain/serviceNames";
 import { localOnlyClassOf } from "../../domain/localPricing";
 import DateTime12Input from "../DateTime12Input";
@@ -18,7 +19,7 @@ import { Button, Icon } from "../ui";
 import type { IconName } from "../ui/Icon";
 import { FareBreakupCard } from "./Enquiries";
 import { addDaysISO, isoDateIST, ROUND_TRIP_MAX_DAYS } from "../../utils/time";
-import TimeSelect12 from "../TimeSelect12";
+import { DateField, DayChip, TimeField } from "../DateTimePicker";
 import { refDateTime, rupee } from "../../domain/officeStage";
 import { subscribeBusinessAccounts, type BusinessAccount } from "../../services/businessService";
 
@@ -49,7 +50,7 @@ export interface QuickTrip {
   carrier: boolean;
   pets?: boolean;
   /** Priced on the class's CNG rate card instead of the standard (Diesel / Petrol) rate; only vehicles that offer CNG. */
-  fuel?: "cng";
+  fuel?: "cng" | "diesel";
   waitingMin: string;
   priceEntered: "Excluding GST" | "Including GST";
 }
@@ -87,7 +88,7 @@ export function tripToForm(t: QuickTrip, categoryId: string, base: ManualBooking
     categoryId,
     rentalHours: t.tripType === "Local Rental" ? (t.rentalHours ?? 1) : undefined,
     addOns: { roofCarrier: t.carrier, pets: t.pets === true },
-    fuelType: t.fuel === "cng" ? "cng" : undefined,
+    fuelType: t.fuel,
     tripType: isMulti ? "Multicity" : t.tripType,
     multicity: isMulti,
     tripDays: t.days,
@@ -245,9 +246,6 @@ const extraKmRateOf = (q: FareQuote | null) => {
 export const estimateFacts = { partnerPayoutOf, includedKmOf, extraKmRateOf };
 
 // ── Trip fields ───────────────────────────────────────────────────────────
-
-/** The pickup and return times use the shared 12-hour (AM / PM) control; the value stays "HH:mm". */
-const TimeSelect = TimeSelect12;
 
 interface PlaceOption {
   key: string;
@@ -628,13 +626,16 @@ export function TripFields({ trip, set, data, compact, idPrefix, action, allowed
         )}
 
         <div className="qf-when">
-          <label className="qf-f" onClick={(e) => { const input = e.currentTarget.querySelector("input"); try { input?.showPicker(); } catch { /* the browser opens the picker from the input itself */ } }}>
-            <span className="qf-label">Pickup date</span>
-            <input className="ds-input" type="date" min={today} value={trip.date} onChange={(e) => set({ date: e.target.value })} />
-          </label>
+          <div className="qf-f">
+            <span className="qf-labelrow">
+              <label htmlFor={`${idPrefix}-date`} className="qf-label">Pickup date</label>
+              <DayChip value={trip.date} onChange={(date) => set({ date })} />
+            </span>
+            <DateField id={`${idPrefix}-date`} label="Pickup date" min={today} value={trip.date} onChange={(date) => set({ date })} />
+          </div>
           <div className="qf-f">
             <label htmlFor={`${idPrefix}-time`} className="qf-label">Pickup time</label>
-            <TimeSelect id={`${idPrefix}-time`} label="Pickup time" value={trip.time} onChange={(time) => set({ time })} />
+            <TimeField id={`${idPrefix}-time`} label="Pickup time" value={trip.time} onChange={(time) => set({ time })} />
           </div>
           {trip.tripType === "Round Trip" && !trip.multicity && (
             <label className="qf-f"><span className="qf-label">Number of days</span>
@@ -716,8 +717,8 @@ export function EstimateList({ estimates, selected, onSelect }: { estimates: Cat
             <button type="button" className="ds-estimate-head" onClick={() => quote && onSelect(category.id)} disabled={!quote} aria-pressed={on}>
               <span className="ds-radio" aria-hidden="true">{on && <Icon name="check" size={12} />}</span>
               <span className="min-w-0">
-                <strong>{category.name}</strong>
-                <small>{seats ? `${seats} passengers · ` : ""}AC</small>
+                <strong>{categoryCarName(category)}</strong>
+                <small>{category.name !== categoryCarName(category) ? `${category.name} · ` : ""}{seats ? `${seats} passengers · ` : ""}AC</small>
               </span>
               <span className="ds-estimate-km">{quote ? `${estimateFacts.includedKmOf(quote)} km included` : error}</span>
               <span className="ds-estimate-price">

@@ -22,6 +22,9 @@ import QuickSwap from "./QuickSwap";
 import { InviteReviewDialog, inviteState, last10, useVendorInvites, type VendorInvite } from "./VendorAddedDrivers";
 import { useAccess, useAccountControl } from "../AccessContext";
 import { ExportDialog, Initials, SimplePager, useSelection, type ExportSpec } from "../ui/RecordKit";
+import { DateField } from "../DateTimePicker";
+import { DriverActivityProfile } from "../priority/DriverActivity";
+import { VendorReliabilityPanel } from "../priority/VendorReliability";
 
 // ── Normalised record ─────────────────────────────────────────────────────
 
@@ -257,12 +260,12 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
 
 // ── Profile ───────────────────────────────────────────────────────────────
 
-type PTab = "Overview" | "Vehicles" | "Fleet" | "Wallet" | "Duties" | "Accounts" | "Documents" | "Controls" | "Status history" | "Transfers";
+type PTab = "Overview" | "Vehicles" | "Fleet" | "Wallet" | "Duties" | "Activity & Ratings" | "Accounts" | "Documents" | "Controls" | "Status history" | "Transfers";
 
 function tabsFor(kind: PartnerKind): PTab[] {
   if (kind === "vendor") return ["Overview", "Fleet", "Wallet", "Duties", "Accounts", "Documents", "Controls", "Status history"];
   if (kind === "vehicle") return ["Overview", "Documents", "Duties", "Controls", "Status history", "Transfers"];
-  return ["Overview", "Vehicles", "Duties", "Accounts", "Documents", "Controls", "Status history", "Transfers"];
+  return ["Overview", "Vehicles", "Duties", "Activity & Ratings", "Accounts", "Documents", "Controls", "Status history", "Transfers"];
 }
 
 function ProfileHead({ row }: { row: PartnerRow }) {
@@ -319,6 +322,7 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
             : [["Driving licence", d.licenseNumber || d.license || "—"], ["Licence valid until", d.licenseExpiry || "—"]] as const),
         ] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
+      {row.kind === "vendor" && !row.raw.__invite && <VendorReliabilityPanel vendorId={row.id} />}
       <div className="flex flex-wrap gap-2 mt-5">
         <Button icon="shield-x" onClick={() => control(isHold(row.account) ? "Reactivate ID" : "Suspend ID")}>{isHold(row.account) ? "Reactivate ID" : "Suspend ID"}</Button>
         <Button icon="flag" onClick={() => control(row.dispute === "Open" ? "Resolve dispute" : "Open dispute")}>{row.dispute === "Open" ? "Resolve dispute" : "Open dispute"}</Button>
@@ -352,6 +356,7 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
       {(tab === "Vehicles" || tab === "Fleet") && <FleetTab row={row} />}
       {tab === "Wallet" && <WalletTab row={row} />}
       {tab === "Duties" && <DutiesTab row={row} duties={duties} onOpenBooking={(id) => { onClose(); onOpenBooking(id); }} onPanel={() => setSheet("panel")} />}
+      {tab === "Activity & Ratings" && !row.raw.__invite && <DriverActivityProfile driverId={row.id} />}
       {tab === "Accounts" && <StatementTab row={row} onNavigate={onNavigate} />}
       {tab === "Documents" && <DocumentsTab row={row} onOpen={() => { onClose(); onNavigate?.("verification"); }} />}
       {tab === "Controls" && (
@@ -836,7 +841,7 @@ function AddSheet({ kind, onClose, onDone }: { kind: PartnerKind; onClose: () =>
         <div className="ds-form-grid">
           <label className="ds-field"><span>{isVehicle ? "Number shown on RC" : "Number shown on DL"}</span><input className="ds-input" value={f.shownNumber} onChange={(e) => set({ shownNumber: e.target.value.toUpperCase() })} /></label>
           {!isVehicle && <label className="ds-field"><span>Name shown on DL</span><input className="ds-input" value={f.shownName} onChange={(e) => set({ shownName: e.target.value })} /></label>}
-          <label className="ds-field"><span>{isVehicle ? "Insurance valid until" : "DL valid until"}</span><input className="ds-input" type="date" value={f.validUntil} onChange={(e) => set({ validUntil: e.target.value })} /></label>
+          <label className="ds-field"><span>{isVehicle ? "Insurance valid until" : "DL valid until"}</span><DateField label={isVehicle ? "Insurance valid until" : "DL valid until"} value={f.validUntil} onChange={(validUntil) => set({ validUntil })} /></label>
           {!isVehicle && <label className="ds-field"><span>Licence class / reference</span><input className="ds-input" value={f.licenceClass} onChange={(e) => set({ licenceClass: e.target.value })} /></label>}
           {checkLabels.map((l, i) => <label key={l} className="ds-check" data-span="2"><input type="checkbox" checked={checks[i]} onChange={(e) => setChecks(checks.map((c, j) => (j === i ? e.target.checked : c)))} />{l}</label>)}
           <label className="ds-field"><span>Verification / call reference</span><input className="ds-input" value={f.reference} onChange={(e) => set({ reference: e.target.value })} /></label>

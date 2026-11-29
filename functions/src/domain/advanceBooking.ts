@@ -57,6 +57,19 @@ export function parsePickupInstant(v: unknown): Date | null {
   return Number.isFinite(d.getTime()) ? d : null;
 }
 
+/** A "Ride now" is booked for the moment the customer taps; it may reach the server this long after that. */
+export const RIDE_NOW_LATE_MINUTES = 10;
+
+/**
+ * A customer's "Ride now" that may be a Local Pickup & Drop or an Hourly Rental. Whether a One Way is local is only known
+ * from its route, so the caller holds a longer one to the ordinary window again.
+ */
+export const rideNowAsked = (pickupChoice: unknown, tripType: unknown): boolean =>
+  pickupChoice === 'now' && (tripType === 'One Way' || tripType === 'Local Rental');
+
+/** The window of such a ride: it is wanted at once, so the minimum notice does not apply. */
+export const rideNowWindow = (w: BookingWindow): BookingWindow => ({ ...w, minLeadMinutes: -RIDE_NOW_LATE_MINUTES });
+
 /** Why a pickup cannot be booked, or '' when it can. `null` means the customer sent no schedule. */
 export function pickupWindowProblem(at: Date | null, now: Date, w: BookingWindow = DEFAULT_BOOKING_WINDOW): string {
   if (!at) return 'Choose the pickup date and time. NESAM takes advance bookings only.';
@@ -78,6 +91,8 @@ export type MarketplaceState = 'none' | 'unpublished' | 'open' | 'bidding' | 'as
 export function marketplaceStateOf(status: unknown): MarketplaceState {
   switch (status) {
     case 'Open': return 'open';
+    // Being offered to priority drivers (priorityDispatch.ts): published, not on the public feed.
+    case 'Dispatching': return 'open';
     case 'Bidding': return 'bidding';
     case 'Assigned': return 'assigned';
     case 'Closed': return 'closed';

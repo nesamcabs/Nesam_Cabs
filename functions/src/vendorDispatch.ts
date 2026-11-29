@@ -16,6 +16,7 @@ import { assignableVehicle, docId } from './marketplace';
 import { notifyInTx, pushAfterCommit, NotifyInput } from './notify';
 import { approved, text } from './shared';
 import { dutyAttachment, refreshShiftSummary } from './localShifts';
+import { vendorAssignmentMet } from './vendorReliability';
 
 const code = (b: FirebaseFirestore.DocumentData, id: string) => text(b.bookingId) || id;
 
@@ -67,6 +68,8 @@ export const vendorAssignDriver = onCall({ timeoutSeconds: 60 }, async (request)
       assignedAt: stamp, lastAssignment: { action, by: uid, byName: text(vendorSnap.data()!.companyName || vendorSnap.data()!.name), reason: '', at: Timestamp.now() },
       assignmentChanges: FieldValue.increment(1), updatedAt: stamp, needsAttention: FieldValue.delete(),
       ...(duty?.fields ?? {}),
+      // The first time the vendor names a driver is what On-time Driver Assignment counts.
+      ...vendorAssignmentMet(b, uid, 'vendor'),
     });
     // Evidence submitted by a previous driver does not carry over; an order joining a local duty uses the duty's photo check.
     if (duty?.verification) tx.set(verification.ref, duty.verification);

@@ -1,3 +1,4 @@
+import { categoryTitle } from "../domain/categoryLabel";
 import { useEffect, useMemo, useState } from "react";
 import type { FareRule, MasterLocation, VehicleCategory } from "../types";
 import { subscribeFareRules, subscribeLocations, subscribeVehicleCategories } from "../services/adminFirestoreService";
@@ -12,6 +13,7 @@ import { BRAND_LABELS, inr, type FareWorkspaceScope } from "../services/tariffSe
 import { useCan, useCanDo } from "./AccessContext";
 import { Button, Icon } from "./ui";
 import { CardBody, OnSwitch, Problems, RateTable, SaveBar, SettingCard, type RateColumn, type RateGroup } from "./RateTable";
+import { DateField } from "./DateTimePicker";
 
 // Fixed route fares, on one page like Booking rules: add a route at the top (pick the two places, type the fare for each cab, Save),
 // and the saved routes in a table underneath: switch a fare on or off, change it in the form, copy it as the start of a new one, or delete it —
@@ -306,8 +308,8 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
               <summary>More options (priority and dates)</summary>
               <div className="fm-mini-grid mt-3">
                 <label className="fm-mini"><span>Priority (1 = highest)</span><input className="ds-input" type="number" min={1} max={99} step={1} value={f.priority} onChange={(e) => set({ priority: e.target.value })} /></label>
-                <label className="fm-mini"><span>Valid from</span><input className="ds-input" type="date" value={f.from} onChange={(e) => set({ from: e.target.value })} /></label>
-                <label className="fm-mini"><span>Valid until</span><input className="ds-input" type="date" value={f.until} onChange={(e) => set({ until: e.target.value })} /></label>
+                <label className="fm-mini"><span>Valid from</span><DateField label="Valid from" value={f.from} onChange={(from) => set({ from })} /></label>
+                <label className="fm-mini"><span>Valid until</span><DateField label="Valid until" value={f.until} onChange={(until) => set({ until })} /></label>
               </div>
               <p className="fm-sub mt-2">Leave the dates empty for a fare that is always on. When two fares cover the same route and cab, the one with the lower priority number is used.</p>
             </details>
@@ -326,7 +328,7 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
             </div>
             <select className="ds-select" value={cab} onChange={(e) => setCab(e.target.value)} aria-label="Cab">
               <option value="">All cabs</option>
-              {categories.filter((c) => routes.some((r) => r.vehicleCategoryId === c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {categories.filter((c) => routes.some((r) => r.vehicleCategoryId === c.id)).map((c) => <option key={c.id} value={c.id}>{categoryTitle(c)}</option>)}
             </select>
             <select className="ds-select" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Status">
               <option value="All">All</option><option value="Active">On</option><option value="Inactive">Off</option>

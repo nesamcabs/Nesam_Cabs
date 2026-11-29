@@ -10,7 +10,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { DocumentData, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { releaseConfigOf } from './release';
-import { announceToPartners, backfillOfferPlaces, backfillRoundTripDays, releaseDueLocalBookings } from './marketplace';
+import { announceToPartners, backfillOfferAudience, backfillOfferPlaces, backfillRoundTripDays, releaseDueLocalBookings } from './marketplace';
 import { notify } from './notify';
 import { reconcileBooking, reconcilePayout } from './reconcile';
 import { clearResolvedFlags, runUnassignedAlerts } from './scheduler';
@@ -25,7 +25,9 @@ import { runLocalShiftSweep } from './localShifts';
 import { runTimePackageUpgrades } from './timePackageJobs';
 import { runAutoCancel } from './autoCancel';
 import { runAutoApprovals } from './bookingOps';
+import { runQueuedAutoPublishes } from './autoPublish';
 import { sweepGstReview } from './gstDocuments';
+import { DISPATCHING, endPriorityDispatch, runPriorityDispatchSweep } from './priorityDispatch';
 
 const STATE_DOC = 'system/reconcile_state';
 
@@ -93,14 +95,14 @@ export async function reconcileBacklog(budgetMs = 40000, pageSize = 100): Promis
 
 /** Closes offers whose cut-off passed with nobody assigned and tells staff once; the customer fare is untouched. */
 export async function expireMarketplaceOffers(now = Date.now()): Promise<number> {
-  const open = await db.collection('marketplace_trips').where('status', 'in', ['Open', 'Bidding']).get();
+  const open = await db.collection('marketplace_trips').where('status', 'in', ['Open', 'Bidding', DISPATCHING]).get();
   let closed = 0;
   for (const m of open.docs) {
     const cutoff = (m.data().cutoffAt as Timestamp | undefined)?.toMillis?.();
     if (!cutoff || cutoff > now) continue;
     const done = await db.runTransaction(async (tx) => {
       const [snap, bids] = await Promise.all([tx.get(m.ref), tx.get(m.ref.collection('bids'))]);
-      if (!snap.exists || !['Open', 'Bidding'].includes(String(snap.data()!.status))) return false;
+      if (!snap.exists || !['Open', 'Bidding', DISPATCHING].includes(String(snap.data()!.status))) return false;
       const stamp = FieldValue.serverTimestamp();
       tx.update(m.ref, { status: 'Closed', closedReason: 'cutoff', closedAt: stamp, updatedAt: stamp });
       for (const b of bids.docs) if (b.data().status === 'Pending Review') tx.update(b.ref, { status: 'Rejected', reviewedAt: stamp });
@@ -109,6 +111,7 @@ export async function expireMarketplaceOffers(now = Date.now()): Promise<number>
     });
     if (!done) continue;
     closed++;
+    await endPriorityDispatch(m.id, { why: 'unassigned' }).catch(() => null);
     await notify({
       recipientType: 'admin', recipientId: 'admin', category: 'bookings', severity: 'critical', sound: 'general', push: true,
       title: 'Marketplace offer closed with no partner', message: `${text(m.data().bookingId) || m.id} reached its cut-off unassigned. Assign a partner directly or publish again.`,
@@ -214,14 +217,17 @@ export async function runPeriodicJobs(): Promise<Record<string, unknown>> {
   };
   await step('reconcile', () => reconcileBacklog());
   await step('autoApprove', () => runAutoApprovals());
+  await step('autoPublish', () => runQueuedAutoPublishes());
   await step('autoCancel', () => runAutoCancel());
   await step('unassigned', async () => { const r = await runUnassignedAlerts(); await clearResolvedFlags(); return r; });
   await step('escalation', () => runOfferEscalation());
   await step('cutoff', () => expireMarketplaceOffers());
   await step('waves', () => runReleaseWaves());
+  await step('priorityDispatch', () => runPriorityDispatchSweep());
   await step('localRelease', () => releaseDueLocalBookings());
   await step('roundTripDays', () => backfillRoundTripDays());
   await step('offerPlaces', () => backfillOfferPlaces());
+  await step('offerAudience', () => backfillOfferAudience());
   await step('settlementOverdue', () => runSettlementOverdue());
   await step('documentExpiry', () => runDocumentExpiryReminders());
   await step('scheduledNotices', () => runScheduledNotices());

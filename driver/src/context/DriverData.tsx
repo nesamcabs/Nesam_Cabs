@@ -2,6 +2,7 @@
 // driver/web/src/DriverWorkspace.tsx). Screens read from here; every listener
 // is torn down on sign-out because the provider is keyed by uid.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import type {
   DriverAccount,
   DriverEarningsSummary,
@@ -28,6 +29,9 @@ import {
   subscribeToTripRules,
   subscribeToMyOpenTripRequests,
   isScheduledOffer,
+  sendActivityPing,
+  subscribeToMyDispatchOffers,
+  tickPriorityDispatch,
   type DriverTripRequest,
   type TripRules,
 } from '../services/driverService';
@@ -41,7 +45,7 @@ import { useRiderPings } from '../services/riderVisibility';
 import { goToPlace, useDrivePrefs } from '../services/drivePrefs';
 import { useOwnPosition } from '../hooks/useOwnPosition';
 import { isOnTheWay } from '../utils/goTo';
-import { isTripInHand } from '../utils/dispatch';
+import { isTripInHand, onDutyFor } from '../utils/dispatch';
 import { useDutySince } from '../services/dutyClock';
 import { useNow } from '../hooks/useNow';
 import { tripName } from '../utils/tripName';
@@ -62,10 +66,10 @@ interface DriverDataValue {
   nextTrip: TripDetails | null;
   completedTrips: TripDetails[];
   cancelledTrips: TripDetails[];
-  /** On-demand local/rental offers right now — only while online, with no active trip (the "Duties" feed). */
+  /** Immediate Local / Rental offers: only while online on a running Local Duty that serves them, with no active trip. */
   offers: MarketplaceOffer[];
   offersError: string;
-  /** Advance/scheduled offers (Outstation One-Way, Round Trip, Multicity, a dated Hourly Rental) — visible regardless of online status. A vendor driver only ever receives Outstation Round Trip here (firestore.rules). */
+  /** Bookings: everything but an immediate Local / Rental duty — visible regardless of online status. */
   myBookingsOffers: MarketplaceOffer[];
   /** This vendor driver's own round-trip requests still awaiting their vendor's decision (requestRoundTripDuty), by booking id. */
   pendingTripRequestBookingIds: Set<string>;
@@ -90,6 +94,8 @@ interface DriverDataValue {
   shifts: LocalShift[];
   shiftsLoaded: boolean;
   refreshShifts: () => void;
+  /** Priority duties this driver was offered that another driver took in the last 10 minutes ("Duty already taken"). */
+  takenPriority: { id: string; bookingId: string; atMs: number }[];
 }
 
 const Ctx = createContext<DriverDataValue | null>(null);
@@ -107,6 +113,27 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
   const dutySince = useDutySince(driverId, presence !== 'Offline');
   // An online driver is shown on riders' maps, whichever page is open.
   useRiderPings(presence !== 'Offline');
+  // Login / Online / Active Duty / Trip hours (Driver priority score): a heartbeat a minute while the app is open. The server
+  // reads the state itself and counts each minute once, however many phones are signed in.
+  useEffect(() => {
+    void sendActivityPing();
+    const timer = setInterval(() => { if (AppState.currentState === 'active') void sendActivityPing(); }, 60_000);
+    const back = AppState.addEventListener('change', (s) => { if (s === 'active') void sendActivityPing(); });
+    return () => { clearInterval(timer); back?.remove(); };
+  }, [driverId]);
+  // Driver Priority Dispatch offers: this driver's own (dispatch_offers), never the public feed.
+  const [priorityOffers, setPriorityOffers] = useState<(MarketplaceOffer & { updatedMs: number })[]>([]);
+  useEffect(() => subscribeToMyDispatchOffers(driverId, setPriorityOffers), [driverId]);
+  // When a first-stage countdown ends on this phone, the server is asked to open the duty (it decides by its own clock).
+  const priorityDeadlines = priorityOffers.filter((o) => o.priority?.status === 'Offered' && o.priority.stage === 1 && o.priority.endsAtMs > 0).map((o) => `${o.id}:${o.priority!.endsAtMs}`).join(',');
+  useEffect(() => {
+    if (!priorityDeadlines) return undefined;
+    const timers = priorityDeadlines.split(',').map((x) => {
+      const [id, at] = x.split(':');
+      return setTimeout(() => void tickPriorityDispatch(id), Math.max(0, Number(at) - Date.now()) + 1500);
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [priorityDeadlines]);
   const [bookings, setBookings] = useState<TripDetails[]>([]);
   const [bookingsLoaded, setBookingsLoaded] = useState(false);
   const [bookingsError, setBookingsError] = useState('');
@@ -202,8 +229,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
   const [categoryNames, setCategoryNames] = useState<CategoryNames>({ byId: {}, byName: {} });
   useEffect(() => subscribeToCategoryNames(setCategoryNames), []);
 
-  // Open duties this driver may read at all (firestore.rules): every Open duty for an owner-driver,
-  // Outstation Round Trip only for a vendor driver (the one trip it may request from its vendor).
+  // Open duties this driver may read at all (firestore.rules): Drivers-only and All partners, for both kinds of driver.
   // Subscribed regardless of presence so advance bookings stay listed while offline; only the live duties below are presence-gated.
   useEffect(
     () =>
@@ -248,11 +274,21 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     const nextTrip = upcomingTrips.find((t) => t.subStatus !== 'Not Started' || t.verificationSubmitted) ?? upcomingTrips[0] ?? null;
     const cancelledTrips = bookings.filter((b) => b.status === 'Cancelled' || b.status === 'Rejected').sort(byPickup);
     // Each duty carries the car name the admin gave its category, falling back to the one it was published with.
-    const namedOffers = rawOffers.map((o) => ({ ...o, carName: categoryNames.byId[o.vehicleCategoryId ?? ''] || categoryNames.byName[o.vehicleCategory.trim().toLowerCase()] || o.carName }));
+    // A live priority offer joins the list (the server already checked this driver for it, so trip-type and Go-To filters do not hide it).
+    const livePriority = priorityOffers.filter((o) => o.priority?.status === 'Offered');
+    const priorityIds = new Set(livePriority.map((o) => o.id));
+    const named = (o: MarketplaceOffer) => ({ ...o, carName: categoryNames.byId[o.vehicleCategoryId ?? ''] || categoryNames.byName[o.vehicleCategory.trim().toLowerCase()] || o.carName });
+    const namedOffers = rawOffers.filter((o) => !priorityIds.has(o.id)).map(named);
     // A trip type the driver switched off (Drive page → car button) is not offered; a request already sent stays listed.
     const requested = new Set(myTripRequests.map((r) => r.bookingId));
-    const wanted = namedOffers.filter((o) => requested.has(o.bookingId) || (!typesOff.includes(tripName(o)) && (!heading || isOnTheWay(o, heading, here))));
-    const liveOffers = wanted.filter((o) => !isScheduledOffer(o, clock));
+    const wanted = [
+      ...livePriority.map(({ updatedMs: _u, ...o }) => named(o)),
+      ...namedOffers.filter((o) => requested.has(o.bookingId) || (!typesOff.includes(tripName(o)) && (!heading || isOnTheWay(o, heading, here)))),
+    ];
+    const takenPriority = priorityOffers.filter((o) => o.priority?.status === 'Taken' && clock - o.updatedMs < 10 * 60_000).map((o) => ({ id: o.id, bookingId: o.bookingId, atMs: o.updatedMs }));
+    // Immediate Local / Rental duties show and ring only on a running Local Duty that serves them (online: canBrowse below).
+    const activeShift = shifts.find((s) => s.status === 'Active');
+    const liveOffers = wanted.filter((o) => !isScheduledOffer(o, clock) && onDutyFor(o, activeShift, clock));
     const myBookingsOffers = wanted.filter((o) => isScheduledOffer(o, clock));
     return {
       account,
@@ -285,8 +321,9 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       shifts,
       shiftsLoaded,
       refreshShifts,
+      takenPriority,
     };
-  }, [account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, categoryNames, typesOff, heading, here, offersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts]);
+  }, [account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, heading, here, offersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

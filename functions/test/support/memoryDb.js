@@ -25,7 +25,7 @@ function install(t, seed = {}) {
       path, id: path.split('/').pop(),
       get: async () => snapshot(path),
       set: async (data, opts) => write(path, data, opts?.merge),
-      create: async (data) => { if (store.has(path)) throw new Error('already exists: ' + path); write(path, data); },
+      create: async (data) => { if (store.has(path)) throw Object.assign(new Error('already exists: ' + path), { code: 6 }); write(path, data); },
       update: async (data) => { if (!store.has(path)) throw new Error('missing: ' + path); write(path, data, true); },
       delete: async () => { store.delete(path); },
       collection: (name) => collection(`${path}/${name}`),
@@ -34,7 +34,10 @@ function install(t, seed = {}) {
   function query(path, filters, max) {
     const rows = () => [...store.keys()]
       .filter((k) => k.startsWith(path + '/') && k.slice(path.length + 1).indexOf('/') < 0)
-      .filter((k) => filters.every(([f, op, v]) => (op === '==' ? store.get(k)[f] === v : op === 'in' ? v.includes(store.get(k)[f]) : true)))
+      .filter((k) => filters.every(([f, op, v]) => {
+        const at = f.split('.').reduce((x, part) => x?.[part], store.get(k));
+        return op === '==' ? at === v : op === 'in' ? v.includes(at) : true;
+      }))
       .slice(0, max)
       .map(snapshot);
     return {
