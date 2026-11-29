@@ -24,17 +24,22 @@ export const Chip = ({ tone, children }: { tone: Tone; children: ReactNode }) =>
 export const StatusChip = ({ status }: { status: string }) =>
   isBlockedStatus(status) ? <Chip tone="red">Blocked</Chip> : isActiveStatus(status) ? <Chip tone="plain">Active</Chip> : <Chip tone="slate">{statusLabel(status)}</Chip>;
 
-export const BrandChip = ({ children }: { children: ReactNode }) => <span className="px-2 py-0.5 rounded-md text-[10px] leading-4 font-medium bg-slate-100 text-slate-600">{children}</span>;
+/** Each brand's chip carries that brand's own colour (the colour sits in customersDirectory.css). */
+const BRAND_TONE: Record<string, string> = { "Nesam Cabs": "nesam", "People Taxi": "people", "One Way Car Rentals": "oneway" };
 
-function Kpi({ label, icon, iconCls, value, valueCls, sub }: { label: string; icon: IconName; iconCls: string; value: string; valueCls: string; sub: string }) {
+export const BrandChip = ({ children }: { children: ReactNode }) => (
+  <span className={`cd-brand cd-brand--${(typeof children === "string" && BRAND_TONE[children]) || "other"}`}>{children}</span>
+);
+
+function Kpi({ label, icon, tone, value, sub }: { label: string; icon: IconName; tone: "total" | "vip" | "corporate" | "due"; value: string; sub: string }) {
   return (
-    <div className={`${CARD} p-4`}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] leading-4 font-semibold uppercase tracking-wider text-slate-400">{label}</span>
-        <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${iconCls}`}><Icon name={icon} size={14} /></span>
+    <div className={`cd-kpi cd-kpi--${tone}`}>
+      <div className="flex items-start justify-between gap-2">
+        <span className="cd-kpi__label">{label}</span>
+        <span className="cd-kpi__icon" aria-hidden="true"><Icon name={icon} size={18} /></span>
       </div>
-      <p className={`text-2xl leading-8 font-bold mt-2 ${valueCls}`}>{value}</p>
-      <p className="text-[11px] leading-4 text-slate-500 mt-0.5">{sub}</p>
+      <p className="cd-kpi__value">{value}</p>
+      <p className="cd-kpi__sub">{sub}</p>
     </div>
   );
 }
@@ -45,10 +50,10 @@ export function KpiCards({ k, views, viewsError, loading }: { k: Kpis; views: Nu
   const logged = viewsError ? "view log unavailable" : views ? `${views.total} reason-logged view${views.total === 1 ? "" : "s"}` : "loading views";
   return (
     <section aria-label="Summary" className="grid grid-cols-2 @min-[880px]:grid-cols-4 gap-3.5">
-      <Kpi label="Total Customers" icon="users" iconCls="bg-slate-100 text-slate-600" value={dash(String(k.total))} valueCls="text-slate-900" sub="Customer accounts on record" />
-      <Kpi label="Repeat / VIP (3+ Trips)" icon="crown" iconCls="bg-amber-50 text-amber-600" value={dash(String(k.vip))} valueCls="text-amber-600" sub="Regular riders and marked VIPs" />
-      <Kpi label="Corporate / GST" icon="building-2" iconCls="bg-blue-50 text-blue-600" value={dash(String(k.corporate))} valueCls="text-blue-700" sub="Corporate accounts" />
-      <Kpi label="Pending Credit Due" icon="indian-rupee" iconCls="bg-crimson-50 text-crimson-800" value={dash(inr(k.due))} valueCls="text-crimson-800" sub={`${k.dueAccounts} due account${k.dueAccounts === 1 ? "" : "s"} • ${logged}`} />
+      <Kpi label="Total Customers" icon="users" tone="total" value={dash(String(k.total))} sub="Customer accounts on record" />
+      <Kpi label="Repeat / VIP (3+ Trips)" icon="crown" tone="vip" value={dash(String(k.vip))} sub="Regular riders and marked VIPs" />
+      <Kpi label="Corporate / GST" icon="building-2" tone="corporate" value={dash(String(k.corporate))} sub="Corporate accounts" />
+      <Kpi label="Pending Credit Due" icon="indian-rupee" tone="due" value={dash(inr(k.due))} sub={`${k.dueAccounts} due account${k.dueAccounts === 1 ? "" : "s"} • ${logged}`} />
     </section>
   );
 }
@@ -60,9 +65,9 @@ const fmtTime = (ms: number) =>
 export function AuditLedger({ views, error, onRetry }: { views: NumberViews | null; error: string | null; onRetry: () => void }) {
   return (
     <section className="bg-white rounded-[16px] border border-amber-200/90 shadow-xs overflow-hidden" aria-labelledby="cd-ledger-title">
-      <div className="px-5 py-3 bg-amber-50/60 border-b border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Icon name="shield-alert" size={16} className="text-amber-700" />
+      <div className="cd-ledger-head px-5 py-3 border-b border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="cd-ledger-icon" aria-hidden="true"><Icon name="shield-alert" size={16} /></span>
           <h2 id="cd-ledger-title" className="text-xs leading-4 font-bold text-amber-950">Recent Customer Number Views (Mandatory Reason Audit Log)</h2>
         </div>
         <span className="text-[10px] leading-4 font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">

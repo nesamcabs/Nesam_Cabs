@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { AlarmClock, Bell, Calculator, CalendarPlus, ChevronDown, ClipboardClock, ListFilter, Lock, LogOut, Menu, Search, Settings2, ShieldCheck, UserRound, Volume2, VolumeX } from "lucide-react";
+import { AlarmClock, Bell, Calculator, CalendarPlus, ClipboardClock, Lock, LogOut, Menu, Search, Settings2, ShieldCheck, UserRound, Volume2, VolumeX } from "lucide-react";
 import { countAwaitingAssignment, countNewBookings } from "../hooks/useNavBadges";
 import { CATEGORY_LABEL, TONE_CLASSES, categoryOf, ctaLabelOf, toneOf } from "../services/notificationModel";
 import { useNotifications } from "./NotificationHost";
@@ -10,7 +10,9 @@ import Button from "./ui/Button";
 import { AlertsDialog, useBookingAlerts } from "./shell/AlertDialogs";
 import { LockScreen, PrivacyDialog, ProfileDialog, SearchDialog, SoundSettingsDialog } from "./shell/HeaderDialogs";
 import { SOURCE_CHOICES, useDesk, type DeskId } from "./shell/DeskContext";
+import SourcePicker from "./shell/SourcePicker";
 import { sourceCounts, type SourceScope } from "../domain/commandDesk";
+import "../styles/shellHeader.css";
 
 interface HeaderProps {
   title: string;
@@ -49,9 +51,9 @@ const SQUARE = "w-10 @max-[330px]:w-9";
 /** Pale slate control surface (the reference's header buttons). */
 const PALE = "border border-slate-200/90 bg-slate-50 text-slate-700 hover:bg-white hover:border-slate-300 hover:text-slate-900";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand)]";
-const ICON_BUTTON = `relative inline-grid place-items-center shrink-0 ${SQUARE} ${SIZE} rounded-xl ${PALE} ${FOCUS} transition-colors`;
-const INNER_BUTTON = `relative inline-grid place-items-center w-9 h-9 @max-[330px]:w-8 @max-[330px]:h-8 rounded-lg ${FOCUS} transition-colors`;
-const CRIMSON = `inline-flex items-center justify-center gap-2 shrink-0 ${SIZE} rounded-xl bg-[var(--color-brand)] text-white text-[13.5px] font-semibold shadow-xs hover:bg-[var(--color-brand-dark)] active:bg-[#8f1a22] ${FOCUS} transition-colors`;
+const ICON_BUTTON = `hdr-icon relative inline-grid place-items-center shrink-0 ${SQUARE} ${SIZE} rounded-xl ${PALE} ${FOCUS} transition-colors`;
+const INNER_BUTTON = `hdr-mini relative inline-grid place-items-center w-9 h-9 @max-[330px]:w-8 @max-[330px]:h-8 rounded-lg ${FOCUS} transition-colors`;
+const CRIMSON = `hdr-quick inline-flex items-center justify-center gap-2 shrink-0 ${SIZE} rounded-xl bg-[var(--color-brand)] text-white text-[13.5px] font-semibold shadow-xs hover:bg-[var(--color-brand-dark)] active:bg-[#8f1a22] ${FOCUS} transition-colors`;
 const DESKS: { id: DeskId; label: string }[] = [
   { id: "command", label: "Command Desk" },
   { id: "dispatch", label: "Dispatch Desk" },
@@ -86,7 +88,7 @@ function StatusCount({ icon: Icon, label, value, loading, error, iconClass, desc
   const text = error ? `${label}: bookings could not be loaded (${error}). Open Bookings.` : loading ? `${label}: loading. Open Bookings.` : `${description}. Open Bookings.`;
   return (
     <button type="button" onClick={onClick} title={text} aria-label={text} aria-busy={loading || undefined}
-      className={`inline-flex items-center gap-1.5 @max-[330px]:gap-1 h-9 @max-[330px]:h-8 px-1.5 @min-[1540px]:px-2.5 rounded-lg text-slate-700 hover:bg-white hover:text-slate-900 ${FOCUS} transition-colors`}>
+      className={`hdr-stat hdr-stat--${label.toLowerCase()} inline-flex items-center gap-1.5 @max-[330px]:gap-1 h-9 @max-[330px]:h-8 px-1.5 @min-[1540px]:px-2.5 rounded-lg text-slate-700 hover:bg-white hover:text-slate-900 ${FOCUS} transition-colors`}>
       {/* The narrowest phones keep the words and counts; the icons give way first. */}
       <Icon className={`${ICON} ${iconClass} @max-[380px]:hidden`} strokeWidth={STROKE} aria-hidden="true" />
       <span className="text-[13px] font-medium whitespace-nowrap">{label}</span>
@@ -120,9 +122,10 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
   const pendingCount = bookings ? countAwaitingAssignment(bookings) : 0;
   const reminderCount = bookings ? reminderRows.length : 0;
   const counts = useMemo(() => (bookings ? sourceCounts(bookings) : null), [bookings]);
+  const sourceCount = (value: SourceScope): number | null => (!counts || !bookings ? null : value === "ALL" ? bookings.length : counts[value]);
   const sourceLabel = (value: SourceScope, name: string) => {
-    if (!counts || !bookings) return name;
-    return `${name} (${value === "ALL" ? bookings.length : counts[value]})`;
+    const n = sourceCount(value);
+    return n === null ? name : `${name} (${n})`;
   };
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -156,13 +159,13 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
           </button>
 
           {/* 1 · Alerts: general notifications */}
-          <button type="button" onClick={() => setSheet("alerts")} aria-label={alertsText} title={alertsText} aria-haspopup="dialog" aria-busy={notificationsLoading || undefined} className={ICON_BUTTON}>
+          <button type="button" onClick={() => setSheet("alerts")} aria-label={alertsText} title={alertsText} aria-haspopup="dialog" aria-busy={notificationsLoading || undefined} className={`${ICON_BUTTON} hdr-bell`}>
             <Bell className={ICON} strokeWidth={STROKE} aria-hidden="true" />
             {!notificationsLoading && unread > 0 && <CountBadge n={unread} />}
           </button>
 
           {/* 2 · Booking status: New · Pending · Reminders · Sound */}
-          <div role="group" aria-label="Live bookings" className={`inline-flex items-center shrink-0 ${SIZE} px-0.5 rounded-xl border border-slate-200/90 bg-slate-50`}>
+          <div role="group" aria-label="Live bookings" className={`hdr-live inline-flex items-center shrink-0 ${SIZE} px-0.5 rounded-xl border border-slate-200/90 bg-slate-50`}>
             {canOps && (
               <>
                 <StatusCount icon={CalendarPlus} label="New" value={newCount} loading={bookingsLoading} error={bookingsError} iconClass="text-[var(--color-brand)]"
@@ -191,7 +194,7 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
               <span aria-hidden="true" className="basis-full h-0 @min-[740px]:hidden" />
 
               {/* 3 · Command Desk / Dispatch Desk: opens the Dashboard on that desk from any page */}
-              <div role="group" aria-label="Dashboard desk" className={`inline-flex items-center shrink-0 ${SIZE} p-1 rounded-xl border border-slate-200/90 bg-slate-100`}>
+              <div role="group" aria-label="Dashboard desk" className={`hdr-desk inline-flex items-center shrink-0 ${SIZE} p-1 rounded-xl border border-slate-200/90 bg-slate-100`}>
                 {DESKS.map((d) => {
                   const on = desk.desk === d.id;
                   return (
@@ -205,16 +208,10 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
               </div>
 
               {/* 4 · Booking source for the Dashboard: kept while navigating */}
-              <label className={`relative inline-flex items-center flex-1 min-w-[112px] max-w-[320px] @min-[1340px]:flex-auto @min-[1340px]:min-w-[160px] @min-[1340px]:max-w-[184px] @min-[1540px]:min-w-[188px] @min-[1540px]:max-w-[220px] ${SIZE} rounded-xl border transition-colors focus-within:border-[var(--color-brand)] focus-within:bg-white focus-within:ring-2 focus-within:ring-[var(--color-brand)]/20 ${desk.source !== "ALL" ? "border-[var(--color-brand)]/45 bg-[var(--color-brand-soft)] text-[var(--color-brand)]" : "border-slate-200/90 bg-slate-50 text-slate-700 hover:bg-white hover:border-slate-300"}`}
-                title={bookingsError ? `Dashboard booking source (counts unavailable: ${bookingsError})` : `Dashboard booking source: ${sourceLabel(desk.source, SOURCE_CHOICES.find((c) => c.value === desk.source)?.name ?? "All Sources")}`}>
-                <ListFilter className="absolute left-3 w-4 h-4 pointer-events-none @max-[380px]:hidden" strokeWidth={STROKE} aria-hidden="true" />
-                <select aria-label="Booking source" value={desk.source} onChange={(e) => desk.setSource(e.target.value as SourceScope)}
-                  className={`appearance-none w-full h-full min-w-0 pl-9 @max-[380px]:pl-3 pr-8 bg-transparent font-semibold truncate cursor-pointer outline-none ${desk.source !== "ALL" ? "text-[var(--color-brand-dark)]" : "text-slate-800"}`}
-                  style={{ fontSize: 13, lineHeight: 1.2 }}>
-                  {SOURCE_CHOICES.map((c) => <option key={c.value} value={c.value}>{sourceLabel(c.value, c.name)}</option>)}
-                </select>
-                <ChevronDown className="absolute right-2.5 w-4 h-4 pointer-events-none text-slate-400" strokeWidth={STROKE} aria-hidden="true" />
-              </label>
+              <SourcePicker value={desk.source} onChange={(v) => desk.setSource(v as SourceScope)}
+                options={SOURCE_CHOICES.map((c) => ({ value: c.value, name: c.name, count: sourceCount(c.value) }))}
+                className={`hdr-source relative inline-flex items-center flex-1 min-w-[112px] max-w-[320px] @min-[1340px]:flex-auto @min-[1340px]:min-w-[160px] @min-[1340px]:max-w-[184px] @min-[1540px]:min-w-[188px] @min-[1540px]:max-w-[220px] ${SIZE} rounded-xl border bg-white transition-colors ${desk.source !== "ALL" ? "border-[var(--color-brand)]/45" : "border-slate-200/90"}`}
+                title={bookingsError ? `Dashboard booking source (counts unavailable: ${bookingsError})` : `Dashboard booking source: ${sourceLabel(desk.source, SOURCE_CHOICES.find((c) => c.value === desk.source)?.name ?? "All Sources")}`} />
             </>
           )}
 
@@ -225,7 +222,7 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
           {/* 5 · Search records: an input-style trigger for the one global search dialog (Ctrl/⌘ K) */}
           <button type="button" onClick={() => setSheet("search")} aria-label="Search records" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog"
             title={`Search bookings, drivers, vendors and customers (${isMac ? "⌘K" : "Ctrl+K"})`}
-            className={`group inline-flex items-center gap-2 ${SIZE} pl-3 pr-2.5 rounded-xl border border-slate-200/90 bg-slate-50 text-left cursor-text
+            className={`hdr-search group inline-flex items-center gap-2 ${SIZE} pl-3 pr-2.5 rounded-xl border border-slate-200/90 bg-slate-50 text-left cursor-text
               hover:bg-white hover:border-slate-300 ${FOCUS} focus-visible:bg-white focus-visible:border-[var(--color-brand)] transition-colors
               flex-1 min-w-0 @min-[740px]:min-w-[200px] @min-[1340px]:flex-none @min-[1340px]:min-w-0 @min-[1340px]:w-[176px] @min-[1540px]:w-[220px]`}>
             <Search className="w-[18px] h-[18px] shrink-0 text-slate-400 group-hover:text-slate-500" strokeWidth={STROKE} aria-hidden="true" />
@@ -246,12 +243,12 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
           <span aria-hidden="true" className="basis-full h-0 @min-[520px]:hidden" />
 
           {/* 8–12 · divider · Lock · Logout · Security · Profile (always the last item, at the far right) */}
-          <div className="ml-auto inline-flex items-center gap-x-1.5 @max-[330px]:gap-x-1 shrink-0">
+          <div className="hdr-utils ml-auto inline-flex items-center gap-x-1.5 @max-[330px]:gap-x-1 shrink-0">
             <Divider className="hidden @min-[520px]:block mx-0.5" />
             <button type="button" onClick={() => setLocked(true)} aria-label="Lock workspace" title="Lock workspace" className={ICON_BUTTON}>
               <Lock className={ICON} strokeWidth={STROKE} aria-hidden="true" />
             </button>
-            <button type="button" onClick={() => onSignOut?.()} aria-label="Sign out" title="Sign out" className={ICON_BUTTON}>
+            <button type="button" onClick={() => onSignOut?.()} aria-label="Sign out" title="Sign out" className={`${ICON_BUTTON} hdr-icon--out`}>
               <LogOut className={ICON} strokeWidth={STROKE} aria-hidden="true" />
             </button>
             <button type="button" onClick={() => setSheet("privacy")} aria-label="Customer privacy and access" title="Customer privacy & access" aria-haspopup="dialog" className={ICON_BUTTON}>
@@ -259,7 +256,7 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
             </button>
             {/* Signed-in account (name and role in the tooltip and the dialog; the name shows on very wide headers) */}
             <button type="button" onClick={() => setSheet("profile")} aria-label={`Account, ${displayName}, ${roleName}`} title={`${displayName} · ${roleName}`} aria-haspopup="dialog"
-              className={`${ICON_BUTTON} @min-[1680px]:w-auto @min-[1680px]:inline-flex @min-[1680px]:gap-2 @min-[1680px]:px-2.5`}>
+              className={`${ICON_BUTTON} hdr-account @min-[1680px]:w-auto @min-[1680px]:inline-flex @min-[1680px]:gap-2 @min-[1680px]:px-2.5`}>
               <UserRound className={ICON} strokeWidth={STROKE} aria-hidden="true" />
               <span className="text-[13.5px] font-semibold text-slate-800 whitespace-nowrap max-w-[120px] truncate hidden @min-[1680px]:inline">{profileLabel}</span>
             </button>

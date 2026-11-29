@@ -47,7 +47,7 @@ export default function BookingRulesPanel({ booking, rules, nowMs }: { booking: 
   }
   return (
     <section className="ds-panel ds-panel-pad">
-      <div className="mb-3">
+      <div className="bkx-head flex mb-3">
         <h2 className="text-[17px] font-bold text-ink" style={{ fontFamily: "var(--font-display)" }}>Booking rules &amp; outcome</h2>
         <p className="text-[12px] text-muted mt-1">From Service &amp; Fare Settings → Booking rules &amp; penalties · times in IST</p>
       </div>

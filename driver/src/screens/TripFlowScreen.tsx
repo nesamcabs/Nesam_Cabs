@@ -374,7 +374,7 @@ function TripFlow({ trip }: { trip: TripDetails }) {
         {trip.localShiftId ? (
           // On local duty the next order is one tap away.
           <>
-            <NxButton title="Next order · Local Taxi" icon="taxi" trailingIcon="arrow" onPress={() => goTab('Local', { tab: trip.localMode ?? undefined, at: Date.now() })} style={{ marginTop: 20 }} />
+            <NxButton title="Next order · Drive" icon="taxi" trailingIcon="arrow" onPress={() => goTab('Local', { tab: trip.localMode ?? undefined, at: Date.now() })} style={{ marginTop: 20 }} />
             <NxButton title="My Trips" variant="ghost" onPress={() => goTab('Trip', { tab: 'completed' })} style={{ marginTop: 6 }} />
           </>
         ) : (
@@ -615,7 +615,7 @@ function TripFlow({ trip }: { trip: TripDetails }) {
   return (
     <NxScreen maxWidth={TRIP_COLUMN} phoneHeading={false}>
       <View style={styles.toolbar}>
-        <NxBackLink label={trip.localShiftId ? 'Local Taxi' : 'My Trips'} onPress={() => (navigation.canGoBack() ? navigation.goBack() : goTab(trip.localShiftId ? 'Local' : 'Trip'))} />
+        <NxBackLink label={trip.localShiftId ? 'Drive' : 'My Trips'} onPress={() => (navigation.canGoBack() ? navigation.goBack() : goTab(trip.localShiftId ? 'Local' : 'Trip'))} />
         {!finished && !cancelled ? (
           <Pressable
             style={(s) => [styles.help, isHovered(s) && { backgroundColor: nx.page }]}

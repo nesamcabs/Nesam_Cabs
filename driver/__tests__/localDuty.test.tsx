@@ -190,14 +190,15 @@ describe('Local Taxi page', () => {
     mockOffers = [];
   });
 
-  it('shows one top line on the Drive page (trip types, duty slider, Go-To) and Start Local Duty when no duty is planned', () => {
+  it('shows one top line on the Drive page (trip types, duty slider, Go-To) and no button to set up a local duty', () => {
     for (const fleet of [true, false]) {
       mockAccountFleet = fleet;
       const text = textOfScreen();
       expect(text).toContain('OFF DUTY');
       expect(text).toContain('Go-To');
-      expect(text).toContain('Local and Rental requests ring only while you are online on a running Local Duty.');
-      expect(text).toContain('Start Local Duty');
+      expect(text).toContain('Go on duty to get Local and Rental requests.');
+      expect(text).not.toContain('Start Local Duty');
+      expect(text).not.toContain('Turn on Local orders');
       // No vehicle panel under the map.
       expect(text).not.toContain('TN33AB1234');
     }
@@ -223,15 +224,16 @@ describe('Local Taxi page', () => {
     const text = textOfScreen();
     expect(text).toContain('ON DUTY');
     expect(text).toContain('Sharing your location with riders');
-    expect(text).toContain('Start Local Duty');
+    expect(text).toContain('Local and Rental orders are off.');
+    expect(text).toContain('Turn on Local orders');
     expect(text).not.toContain('assigns your trips');
   });
 
-  it('a fleet driver who is online is told who assigns the trips, and may start Local Duty', () => {
+  it('a fleet driver who is online is told who assigns the trips, and can turn Local orders on', () => {
     mockOnline = true;
     const text = textOfScreen();
     expect(text).toContain('Kongu Travels assigns your trips, and you can accept open duties for them.');
-    expect(text).toContain('Start Local Duty');
+    expect(text).toContain('Turn on Local orders');
     expect(text).not.toContain('Sharing your location with riders');
   });
 

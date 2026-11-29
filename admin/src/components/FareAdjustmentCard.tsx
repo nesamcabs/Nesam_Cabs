@@ -6,6 +6,7 @@ import { useCan } from "./AccessContext";
 import { Field, Notice, inputCls, primaryBtn } from "./FormKit";
 import { isoDateIST } from "../utils/time";
 import { DateField } from "./DateTimePicker";
+import { OnSwitch } from "./RateTable";
 
 interface Stored {
   enabled: boolean;
@@ -90,46 +91,56 @@ export default function FareAdjustmentCard() {
   const example = form.percent && Number.isFinite(pct) ? Math.round(10000 * (1 + (form.direction === "increase" ? 1 : -1) * (pct / 100))) : null;
 
   return (
-    <section className="bg-white rounded-2xl border border-line shadow-sm p-5 space-y-4" aria-label="Global fare adjustment">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-bold text-ink">Global fare adjustment</h2>
-          <p className="text-sm text-muted">Raise or lower every vehicle category’s package fare by a percentage.</p>
+    // Not clipped: the date pickers open over the card's edge.
+    <section className="fm-card fm-card--open fm-card--center" aria-label="Global fare adjustment">
+      <div className="fm-head">
+        <div className="min-w-0" style={{ flex: "1 1 260px" }}>
+          <div className="fm-title">Global fare adjustment</div>
+          <p className="fm-sub">Raise or lower every vehicle category’s package fare by a percentage.</p>
         </div>
         <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${st.tone === "ok" ? "bg-green-50 text-green-800 border-green-300" : st.tone === "warn" ? "bg-amber-50 text-amber-900 border-amber-300" : "bg-gray-100 text-gray-700 border-gray-300"}`}>
           {stored === undefined ? "Loading…" : st.label}
         </span>
       </div>
+      <div className="fm-adjust space-y-3">
       {error && <Notice tone="error">{error}</Notice>}
       {stored?.enabled && st.tone === "ok" && (
         <Notice tone="info"><strong>{stored.name}</strong>: {stored.direction === "increase" ? "+" : "−"}{stored.percent}% is being applied to all new bookings{stored.endDate ? ` until ${stored.endDate}` : ""}. It appears as its own line on each booking’s fare.</Notice>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <label className="flex items-center gap-2 text-sm font-semibold text-body sm:col-span-2 lg:col-span-4">
-          <input type="checkbox" checked={form.enabled} onChange={(e) => set("enabled", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />
-          Adjustment is on
-        </label>
+      <div className="fm-center-row">
+        <OnSwitch label="Adjustment is on" checked={form.enabled} onChange={(on) => set("enabled", on)} disabled={!canEdit} />
+      </div>
+      <div className="fm-center-grid">
         <Field label="Name"><input value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={80} disabled={!canEdit} className={inputCls} /></Field>
-        <Field label="Direction">
-          <select value={form.direction} onChange={(e) => set("direction", e.target.value as "increase" | "decrease")} disabled={!canEdit} className={inputCls}>
-            <option value="increase">Increase (+)</option>
-            <option value="decrease">Decrease (−)</option>
-          </select>
-        </Field>
+        {/* Not a <label>: it holds two buttons. */}
+        <div>
+          <span className="block text-[12px] font-medium text-muted mb-1.5">Direction</span>
+          <div className="fm-two" role="radiogroup" aria-label="Direction">
+            {([["increase", "Increase (+)"], ["decrease", "Decrease (−)"]] as const).map(([value, text]) => (
+              <button key={value} type="button" role="radio" aria-checked={form.direction === value} className={form.direction === value ? "is-on" : ""} disabled={!canEdit} onClick={() => { if (form.direction !== value) set("direction", value); }}>{text}</button>
+            ))}
+          </div>
+        </div>
         <Field label="Percentage">
           <input value={form.percent} onChange={(e) => set("percent", e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" disabled={!canEdit} className={inputCls} />
         </Field>
-        <Field label="Reason"><input value={form.reason} onChange={(e) => set("reason", e.target.value)} maxLength={300} disabled={!canEdit} className={inputCls} /></Field>
         <Field label="Start date" hint="Optional"><DateField label="Start date" value={form.startDate} onChange={(v) => set("startDate", v)} disabled={!canEdit} className={inputCls} /></Field>
         <Field label="End date" hint="Optional"><DateField label="End date" value={form.endDate} onChange={(v) => set("endDate", v)} disabled={!canEdit} className={inputCls} /></Field>
+        <Field label="Reason"><input value={form.reason} onChange={(e) => set("reason", e.target.value)} maxLength={300} disabled={!canEdit} className={inputCls} /></Field>
       </div>
+      {example !== null && !problem && (
+        <p className="fm-preview">Example: a ₹10,000 package fare becomes <strong>₹{example.toLocaleString("en-IN")}</strong></p>
+      )}
       {problem && dirty && <p className="text-sm font-semibold text-red-700" role="alert">{problem}</p>}
       {msg && <Notice tone={msg.tone === "ok" ? "ok" : "error"}>{msg.text}</Notice>}
-      <div className="flex items-center gap-3">
-        {canEdit ? <button onClick={save} disabled={!dirty || !!problem || busy} className={primaryBtn}>{busy ? "Saving…" : "Save adjustment"}</button> : <span className="text-sm text-muted">Changing this needs pricing access.</span>}
-        {stored?.updatedByName && <span className="text-xs text-muted">Last changed by {stored.updatedByName} (version {stored.version}).</span>}
       </div>
-      <p className="text-xs text-muted">The adjustment applies once to the package total — it is never added on top of an earlier adjustment. A discount, if given, is taken off after it.</p>
+      <div className="fm-foot">
+        <div className="fm-foot__row">
+          <span className="fm-foot__note">{stored?.updatedByName && `Last changed by ${stored.updatedByName} (version ${stored.version}).`}</span>
+          <div className="fm-foot__actions">{canEdit ? <button onClick={save} disabled={!dirty || !!problem || busy} className={primaryBtn}>{busy ? "Saving…" : "Save adjustment"}</button> : <span className="text-sm text-muted">Changing this needs pricing access.</span>}</div>
+        </div>
+      </div>
+      <p className="fm-note">The adjustment applies once to the package total — it is never added on top of an earlier adjustment. A discount, if given, is taken off after it.</p>
     </section>
   );
 }

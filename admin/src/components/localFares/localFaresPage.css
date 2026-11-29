@@ -1,14 +1,14 @@
 /* The look of Service & Fare Settings → Pickup & Drop / Hourly Rental. Everything is scoped to .lfx so the shared
    localFares.css (also used by the Booking rules place picker) is left as it is. Layout and behaviour live there. */
-/* Royal blue. Every theme colour of these two screens is set here. */
+/* Nesam theme: dark ink with the brand red. Every theme colour of these two screens is set here. */
 .lfx {
-  --lfx-ink: #1e3a8a; --lfx-ink-2: #172f72; --lfx-ink-line: #4263b8; --lfx-on-ink: #c3d4fa; --lfx-on-ink-2: #a3b9ee; --lfx-bright: #60a5fa;
-  --lfx-accent: #2563eb; --lfx-accent-dark: #1d4ed8; --lfx-accent-soft: #eff6ff; --lfx-accent-line: #bfdbfe;
+  --lfx-ink: var(--color-ink); --lfx-ink-2: #161e2b; --lfx-ink-line: #46536b; --lfx-on-ink: #cbd3e1; --lfx-on-ink-2: #9facc0; --lfx-bright: #ff7a82;
+  --lfx-accent: var(--color-brand); --lfx-accent-dark: var(--color-brand-ink, #9f1a23); --lfx-accent-soft: #fef2f2; --lfx-accent-line: #f5c6c9;
   --lfx-line: #e8eaef; --lfx-soft: #f6f7f9; --lfx-muted: #717a8a;
 }
 
 /* ── Header: service switch, PIN search, location path, coverage ── */
-.lfx .lfx-hero { border: 1px solid var(--lfx-line); border-radius: 20px; background: #fff; box-shadow: 0 10px 30px -22px rgba(30, 58, 138, .35); }
+.lfx .lfx-hero { border: 1px solid var(--lfx-line); border-radius: 20px; background: #fff; box-shadow: 0 10px 30px -22px rgba(15, 23, 42, .22); }
 .lfx .lfx-hero__top { position: relative; padding: 16px 20px; border-radius: 19px 19px 0 0; background: var(--lfx-ink); color: #fff; }
 .lfx .lfx-hero__top::before { content: ""; position: absolute; left: 20px; right: 20px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0;
   background: repeating-linear-gradient(90deg, var(--lfx-bright) 0 26px, transparent 26px 38px); }
@@ -36,7 +36,7 @@
 .lfx .lfx-coverage { margin: 12px 20px 16px; padding-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px dashed #d9dde5; }
 
 /* ── Rate card ── */
-.lfx .lfx-card { background: #fff; border: 1px solid var(--lfx-line); border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px -22px rgba(30, 58, 138, .35); }
+.lfx .lfx-card { background: #fff; border: 1px solid var(--lfx-line); border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px -22px rgba(15, 23, 42, .22); }
 .lfx .lfx-tabs { display: flex; flex-wrap: wrap; gap: 22px; padding: 0 20px; border-bottom: 1px solid var(--lfx-line); }
 .lfx .lfx-tabs button { position: relative; padding: 15px 2px 13px; font-size: 12.5px; font-weight: 700; color: var(--lfx-muted); }
 .lfx .lfx-tabs button:hover { color: var(--lfx-ink); }
@@ -69,12 +69,12 @@
 .lfx .lfx-vehicle { display: flex; align-items: center; gap: 10px; }
 .lfx table.lf-table input.lf-num { height: 34px; border-radius: 10px; background-color: var(--lfx-soft); border-color: transparent; text-align: center; font-variant-numeric: tabular-nums; }
 .lfx table.lf-table input.lf-num:hover:not(:disabled) { border-color: #cfd4de; }
-.lfx table.lf-table input.lf-num:focus { background-color: #fff; border-color: var(--lfx-accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, .16); }
+.lfx table.lf-table input.lf-num:focus { background-color: #fff; border-color: var(--lfx-accent); box-shadow: 0 0 0 3px rgba(190, 30, 45, .16); }
 .lfx .lfx-hours { display: inline-flex; align-items: center; justify-content: center; min-width: 58px; padding: 6px 8px; border-radius: 9px; background: var(--lfx-soft); font-weight: 800; color: var(--lfx-ink); white-space: nowrap; }
 .lfx table.lf-table tbody tr.is-selected .lfx-hours { background: var(--lfx-ink); color: #fff; }
 
 /* ── Test quote: a printed fare slip ── */
-.lfx .lfx-slip { background: #fff; border: 1px solid var(--lfx-line); border-radius: 20px; box-shadow: 0 10px 30px -22px rgba(30, 58, 138, .35); }
+.lfx .lfx-slip { background: #fff; border: 1px solid var(--lfx-line); border-radius: 20px; box-shadow: 0 10px 30px -22px rgba(15, 23, 42, .22); }
 .lfx .lfx-slip__head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-radius: 19px 19px 0 0; background: var(--lfx-ink); color: #fff; }
 .lfx .lfx-slip__head h2 { color: #fff; }
 .lfx .lfx-slip__body { padding: 16px 18px 18px; }
@@ -84,7 +84,7 @@
 .lfx .lfx-total__amount { font-size: 24px; font-weight: 800; letter-spacing: -.5px; color: var(--lfx-accent); font-variant-numeric: tabular-nums; }
 
 /* ── Save bar ── */
-.lfx .lfx-savebar { background: rgba(30, 58, 138, .97); border: 1px solid #33519f; border-radius: 18px; padding: 12px 18px; box-shadow: 0 18px 40px -18px rgba(30, 58, 138, .6); }
+.lfx .lfx-savebar { background: rgba(31, 42, 58, .97); border: 1px solid #46536b; border-radius: 18px; padding: 12px 18px; box-shadow: 0 18px 40px -18px rgba(15, 23, 42, .6); }
 .lfx .lfx-savebar__title { color: #fff; font-weight: 700; }
 .lfx .lfx-savebar input.lf-text { background-color: var(--lfx-ink-2); border-color: var(--lfx-ink-line); color: #fff; }
 .lfx .lfx-savebar input.lf-text::placeholder { color: var(--lfx-on-ink-2); }

@@ -10,7 +10,7 @@ import { useDriverData } from '../context/DriverData';
 import { HomeScreen } from '../screens/HomeScreen';
 import MarketplaceScreen from '../screens/MarketplaceScreen';
 import { TripsScreen } from '../screens/TripsScreen';
-import { LocalTaxiScreen } from '../screens/LocalTaxiScreen';
+import { DriveHome } from '../components/nx/DriveHome';
 import { TripFlowScreen } from '../screens/TripFlowScreen';
 import { EarningsScreen } from '../screens/EarningsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
@@ -44,7 +44,8 @@ function Pages() {
   const fleet = !!account.driver.vendorId;
   return (
     <Tab.Navigator initialRouteName="Local" backBehavior="history" screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: nx.page } }} tabBar={() => null}>
-      <Tab.Screen name="Local" component={LocalTaxiScreen} />
+      {/* Always the map: local duty runs behind the On Duty switch. The old duty page (screens/LocalTaxiScreen) is not shown. */}
+      <Tab.Screen name="Local" component={DriveHome} />
       <Tab.Screen name="Marketplace" component={MarketplaceScreen} />
       <Tab.Screen name="Trip" component={TripsScreen} />
       {fleet ? null : <Tab.Screen name="Earnings" component={EarningsScreen} />}

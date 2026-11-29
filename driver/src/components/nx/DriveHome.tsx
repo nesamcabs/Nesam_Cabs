@@ -1,12 +1,12 @@
-// The Drive page with no local duty running: a full-screen map with the driver's car on it. One line on top holds the car
+// The Drive page: a full-screen map with the driver's car on it. One line on top holds the car
 // button (trip types on / off), the duty slider (the same duty status as everywhere else) and Go-To
-// (heading somewhere: only duties on the way are offered, and a card under the line says so). A panel opens from the bottom only for a trip in progress; a live local or
-// rental request takes over the whole screen instead (components/IncomingRequest). A fleet driver stays online for the fleet,
-// which assigns trips; a planned or running local duty opens the duty card instead (LocalTaxiScreen). An online driver is shown
+// (heading somewhere: only duties on the way are offered, and a card under the line says so). A panel opens from the bottom for a trip in progress or when Local orders are off; a live local or
+// rental request takes over the whole screen instead (components/IncomingRequest). On Duty is all a driver does for Local
+// and Rental orders (hooks/usePresence, services/dutySwitch). An online driver is shown
 // on riders' maps (services/riderVisibility.ts), and the line under the slider says whether they are.
 // The map follows the car until the driver drags it away; "Re-centre" brings it back. With no GPS fix it shows the region and
 // no car, and says what is wrong with the location and how to put it right (it also looks again by itself).
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { Text } from './Text';
@@ -21,8 +21,9 @@ import { haversineKm, ROAD_FACTOR } from '../../utils/geo';
 import { TRIP_NAMES } from '../../utils/tripName';
 import { LiveMap, type MapData } from './LiveMap';
 import { NxButton, placeName } from './primitives';
-import { StartLocalDuty } from './StartLocalDuty';
 import { tripIsActive } from './tripFormat';
+import { runningDuty } from '../../services/dutySwitch';
+import { pingDuty } from '../../services/localDutyService';
 import { useDriverData } from '../../context/DriverData';
 import { useNow } from '../../hooks/useNow';
 import { usePresence } from '../../hooks/usePresence';
@@ -37,6 +38,7 @@ const REGION = { lat: 10.9, lng: 78.4, zoom: 7 };
 const BLUE = '#2563EB';
 /** How often the location is tried again while it is not working. */
 const GPS_RETRY_MS = 15000;
+const DUTY_PING_MS = 60000;
 const WEB = Platform.OS === 'web';
 const NO_SIGNAL = { title: 'No GPS signal', text: 'Move to an open area. Trying again.', action: 'Retry' };
 const ALLOW_IN_BROWSER = 'Allow it from the icon in the address bar, then retry.';
@@ -76,7 +78,7 @@ export function DriveHome() {
   const navigation = useNavigation();
   const focused = useIsFocused();
   const { notify } = useShell();
-  const { account, nextTrip, activeTrip, requestsPaused, unreadCount, dutySince } = useDriverData();
+  const { account, nextTrip, activeTrip, requestsPaused, unreadCount, dutySince, shifts, shiftsLoaded, refreshShifts } = useDriverData();
   // On the narrowest phones Go-To keeps only its icon, so the top line still fits.
   const narrow = useWindowDimensions().width < 360;
   const { driver } = account;
@@ -128,6 +130,31 @@ export function DriveHome() {
       back?.remove();
     };
   }, [focused, gps]);
+
+  // A fleet partner can plan or end a duty from their panel: look again each time the page is shown.
+  useEffect(() => {
+    if (focused) refreshShifts();
+  }, [focused, refreshShifts]);
+
+  // While on duty the position goes to the duty about once a minute: its area follows the driver.
+  const dutyId = presence.online ? runningDuty(shifts, now)?.id ?? null : null;
+  const lastFix = useRef<DevicePosition | null>(null);
+  useEffect(() => {
+    lastFix.current = fix;
+  }, [fix]);
+  const hasFix = !!fix;
+  useEffect(() => {
+    if (!focused || !dutyId || !hasFix) return undefined;
+    const send = () => {
+      const p = lastFix.current;
+      if (p) void pingDuty(dutyId, { lat: p.lat, lng: p.lng, accuracy: p.accuracy }).catch(() => undefined);
+    };
+    send();
+    const timer = setInterval(send, DUTY_PING_MS);
+    return () => clearInterval(timer);
+  }, [focused, dutyId, hasFix]);
+  // Online but with no running duty (selfie not sent yet, a new day, or something the server refused): offer to turn them on.
+  const localOff = presence.online && shiftsLoaded && !dutyId;
 
   const live = !!fix;
   const data = useMemo<MapData>(
@@ -311,11 +338,13 @@ export function DriveHome() {
             </View>
             <NxButton title="Resume duty" trailingIcon="arrow" onPress={() => navigation.navigate('TripFlow', { bookingId: activeTrip.id })} style={{ marginTop: 16 }} />
           </>
-        ) : (
+        ) : localOff ? (
           <>
-            <Text style={styles.readyNote}>Local and Rental requests ring only while you are online on a running Local Duty.</Text>
-            <StartLocalDuty style={{ marginTop: 12 }} />
+            <Text style={styles.readyNote}>Local and Rental orders are off.</Text>
+            <NxButton title="Turn on Local orders" trailingIcon="arrow" loading={presence.busy} onPress={() => void presence.change('Online')} style={{ marginTop: 12 }} />
           </>
+        ) : (
+          <Text style={styles.readyNote}>{presence.online ? 'On duty: Local and Rental requests ring here.' : 'Go on duty to get Local and Rental requests.'}</Text>
         )}
       </NxMapScreen>
       {panel === 'types' ? (

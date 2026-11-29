@@ -10,8 +10,8 @@ import { subscribeWallets, walletKey, type Wallet } from "../../services/earning
 import Statement from "../accounts/Statement";
 import { subscribeStaffAccounts } from "../../services/staffService";
 import {
-  ACCOUNTS, APPROVALS, DURATIONS, HOLD_REASONS, accountOf, approvalOf, changeAccount, closeFullFinal, decideApproval, disputeOf, editPartnerProfile, isHold,
-  transferAttachment, type Account, type AccountAction, type Approval, type HistoryEntry, type PartnerKind, type Raw,
+  ACCOUNTS, APPROVALS, DURATIONS, HOLD_REASONS, accountOf, approvalOf, attachRegisteredVehicle, changeAccount, closeFullFinal, decideApproval, disputeOf, editPartnerProfile, isHold,
+  ownVehicleState, plateHolder, transferAttachment, type Account, type AccountAction, type Approval, type HistoryEntry, type PartnerKind, type Raw,
 } from "../../domain/partners";
 import { refDateTime, rupee, tripTypeOf } from "../../domain/officeStage";
 import { bookingPickupDate, isoDateIST } from "../../utils/time";
@@ -108,6 +108,17 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
   const invites = useVendorInvites(kind === "vendor-driver");
   const [inviteId, setInviteId] = useState<string | null>(null);
   const [quickSwap, setQuickSwap] = useState(false);
+  const [linking, setLinking] = useState<string | null>(null);
+
+  /** Makes (or pairs) the vehicle record of an approved owner-driver from what they registered. */
+  const linkVehicle = async (r: PartnerRow) => {
+    setLinking(r.id);
+    // A pairing that points to a record that no longer exists is replaced.
+    const raw = ownVehicleState(r.raw, data.vehicleById) === "record-missing" ? { ...r.raw, assignedVehicleId: "" } : r.raw;
+    const note = await attachRegisteredVehicle(raw);
+    setLinking(null);
+    show(note ?? `${r.name} has no registration number on the application. Add the vehicle in Vehicles and pair this driver.`);
+  };
 
   const rows = useMemo<PartnerRow[] | null>(() => {
     const src: Raw[] | null =
@@ -203,7 +214,33 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
     if (kind === "driver") {
       const d = r.raw as unknown as Driver;
       const v = d.assignedVehicleId ? data.vehicleById.get(d.assignedVehicleId) : undefined;
-      return [person, contact, <><strong>{d.assignedVehicleNumber || d.vehicleNumber || "Not attached"}</strong><small>{v?.model || d.vehicleType || ""}</small></>, ...statusCells];
+      const plate = d.assignedVehicleNumber || d.vehicleNumber;
+      // Until the vehicle records have loaded, a paired record cannot be told from a missing one.
+      const found = ownVehicleState(r.raw, data.vehicleById);
+      const state = !plate || (found === "record-missing" && data.vehicles.length === 0) ? null : found;
+      // Shown on the row itself: linking is not possible while another partner has this number.
+      const taken = state === "not-linked" || state === "record-missing" ? plateHolder(r.id, d.vehicleNumber || plate || "", data.vehicles) : null;
+      const status = state === null ? null
+        : taken ? (
+          <>
+            <Badge tone="red">Not linked · number is with another partner</Badge>
+            <small className="w-full">With {taken.holder}</small>
+            <Button size="sm" variant="primary" onClick={() => onNavigate?.("vehicles", `profile:${taken.vehicleId}`)}>Open that vehicle</Button>
+          </>
+        )
+        : state === "approved" ? <Badge tone="green">Linked · approved</Badge>
+        : state === "pending" || state === "rejected" ? (
+          <>
+            <Badge tone={state === "rejected" ? "red" : "amber"}>{state === "rejected" ? "Documents rejected" : "Documents pending"}</Badge>
+            <Button size="sm" variant="ghost" onClick={() => onNavigate?.("verification")}>Open Verification</Button>
+          </>
+        ) : (
+          <>
+            <Badge tone="red">Not linked · no duties</Badge>
+            {r.approval === "Approved" && <Button size="sm" variant="primary" loading={linking === r.id} disabled={!!linking} onClick={() => void linkVehicle(r)}>Link vehicle</Button>}
+          </>
+        );
+      return [person, contact, <><strong>{plate || "Not attached"}</strong><small>{v?.model || d.vehicleType || ""}</small>{status && <div className="flex flex-wrap items-center gap-1 mt-1">{status}</div>}</>, ...statusCells];
     }
     return [person, contact, <>{r.linked || "Not linked"}</>, ...statusCells];
   };

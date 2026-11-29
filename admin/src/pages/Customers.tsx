@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Customer, MasterCoupon } from "../types";
 import "../styles/customersDirectory.css";
 import Icon from "../components/ui/Icon";
+import ScopeSelect from "../components/ScopeSelect";
 import { ExportDialog, type ExportSpec } from "../components/ui/RecordKit";
 import { csv, type ExportFormat } from "../utils/exportData";
 import { useAccess, useCan, useCanDo } from "../components/AccessContext";
@@ -221,7 +222,7 @@ export default function Customers({ onNavigate, onBookCustomer }: {
   return (
     <div className="cd-root @container space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl leading-8 font-bold text-slate-900">Customers</h1>
+        <h1 className="cd-title text-xl leading-8 font-bold text-slate-900">Customers</h1>
         {(canExport || canCreate) && (
           <div className="flex items-center gap-2.5">
             {canExport && <button type="button" onClick={() => openExport("xlsx")} className={BTN_SECONDARY}><Icon name="download" size={16} className="text-slate-500" /><span>Export</span></button>}
@@ -234,12 +235,13 @@ export default function Customers({ onNavigate, onBookCustomer }: {
 
       <KpiCards k={kpis} views={dir.views} viewsError={dir.viewsError} loading={customers === null} />
 
-      <section className={`${CARD} overflow-hidden`} aria-label="Customers">
+      {/* Not clipped: the Brand list opens over the card. */}
+      <section className={CARD} aria-label="Customers">
         <div className="p-4 border-b border-slate-100 flex flex-col @min-[1100px]:flex-row @min-[1100px]:items-center justify-between gap-3">
           <div role="group" aria-label="Segment" className="flex items-center gap-1.5 flex-wrap">
             {SEGMENTS.map((t) => (
               <button key={t.id} type="button" aria-pressed={segment === t.id} onClick={() => { setSegment(t.id); setPage(1); }}
-                className={`px-3 py-1.5 rounded-[12px] text-xs leading-4 ${segment === t.id ? "font-bold bg-slate-900 text-white" : "font-medium bg-slate-100 text-slate-600 hover:bg-slate-200/70"}`}>{t.label} ({counts[t.id]})</button>
+                className={`cd-seg cd-seg--${t.id.toLowerCase()}`}>{t.label} <span className="cd-seg__count">{counts[t.id]}</span></button>
             ))}
           </div>
           <div className="flex items-center gap-2 flex-wrap @min-[640px]:flex-nowrap">
@@ -248,11 +250,14 @@ export default function Customers({ onNavigate, onBookCustomer }: {
               <input type="search" aria-label="Search customers" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search name, ID (NSM-CU), mobile or city..."
                 className="w-full h-9 pl-8 pr-3 text-xs font-medium bg-slate-50 border border-slate-200 rounded-[12px] focus:bg-white focus:border-crimson-800 focus:outline-none" />
             </div>
-            <select aria-label="Brand" value={brand} onChange={(e) => { setBrand(e.target.value); setPage(1); }} className="h-9 px-3 rounded-[12px] border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-crimson-800">
-              <option value="all">All Brands</option>
-              {BRANDS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
-              {extraBrands.map((b) => <option key={b} value={b}>{brandLabel(b)}</option>)}
-            </select>
+            <div className="cd-brandpick">
+              <ScopeSelect label="Brand" icon="building-2" value={brand} onChange={(v) => { setBrand(v); setPage(1); }}
+                options={[
+                  { value: "all", label: "All Brands", hint: "Customers of every brand", icon: "globe" },
+                  ...BRANDS.map((b) => ({ value: b.id as string, label: b.label as string, hint: "Only this brand's customers", icon: "car" as const })),
+                  ...extraBrands.map((b) => ({ value: b, label: brandLabel(b), hint: "Only this brand's customers", icon: "car" as const })),
+                ]} />
+            </div>
             {filtersOn && <button type="button" onClick={clearFilters} className="h-9 px-3 rounded-[12px] text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200/80">Clear</button>}
           </div>
         </div>
@@ -294,7 +299,7 @@ export default function Customers({ onNavigate, onBookCustomer }: {
           }} />
         )}
 
-        <div className="px-5 py-3 bg-slate-50/50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] leading-4 text-slate-500">
+        <div className="rounded-b-[16px] px-5 py-3 bg-slate-50/50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] leading-4 text-slate-500">
           <span aria-live="polite">Showing {filtered.length ? `${(cur - 1) * PAGE + 1}–${Math.min(cur * PAGE, filtered.length)}` : "0"} of {filtered.length} customer{filtered.length === 1 ? "" : "s"}{filtered.length !== rows.length ? ` (${rows.length} in total)` : ""}</span>
           <div className="flex items-center gap-2">
             <button type="button" disabled={cur <= 1} onClick={() => setPage(cur - 1)} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Previous</button>

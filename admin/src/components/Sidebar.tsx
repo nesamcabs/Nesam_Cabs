@@ -66,7 +66,10 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggleCol
           aria-expanded={!collapsed}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
-          <Icon name={collapsed ? "panel-left-open" : "panel-left-close"} size={16} />
+          <span className="ds-collapse__pill">
+            <span className="ds-collapse__icon"><Icon name={collapsed ? "chevrons-right" : "chevrons-left"} size={14} /></span>
+            {!collapsed && <span className="ds-collapse__text">Hide menu</span>}
+          </span>
         </button>
 
         <nav className="ds-nav sidebar-scroll" aria-label="Master workspace">

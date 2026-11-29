@@ -17,6 +17,8 @@
     "test:e2e:gst": "npm run build && npx firebase-tools@13 emulators:exec --config ../firebase.e2e.json --project demo-nesam --only auth,firestore \"node --test test/gstDocuments.e2e.test.js\"",
     "test:e2e:staff": "npm run build && npx firebase-tools@13 emulators:exec --config ../firebase.e2e.json --project demo-nesam --only auth,firestore \"node --test test/staffAccessControl.e2e.test.js test/staffCredentials.e2e.test.js\"",
     "vercel-build": "npm run build",
+    "test:e2e:ownervehicle": "npm run build && npx firebase-tools@13 emulators:exec --config ../firebase.e2e.json --project demo-nesam --only auth,firestore,functions \"node --test --test-concurrency=1 test/ownerVehicle.e2e.test.js\"",
+    "test:e2e:autoduty": "npm run build && npx firebase-tools@13 emulators:exec --config ../firebase.e2e.json --project demo-nesam --only auth,firestore,functions,storage \"node --test --test-concurrency=1 test/autoDuty.e2e.test.js\"",
     "test:e2e:selfie": "npm run build && npx firebase-tools@13 emulators:exec --config ../firebase.e2e.json --project demo-nesam --only auth,firestore,functions,storage \"node --test --test-concurrency=1 test/selfieCapture.e2e.test.js\"",
     "test:e2e:autocancel": "npm run build && npx firebase-tools@13 emulators:exec --config ../firebase.e2e.json --project demo-nesam --only auth,firestore,functions \"node --test --test-concurrency=1 test/autoCancel.e2e.test.js\"",
     "test:e2e:nearby": "npm run build && npx firebase-tools@13 emulators:exec --config ../firebase.e2e.json --project demo-nesam --only auth,firestore,functions \"node --test --test-concurrency=1 test/nearbyOnline.e2e.test.js\"",

@@ -12,6 +12,7 @@ import {
   COLLECTIONS,
 } from "../services/adminFirestoreService";
 import { notifyPartner } from "../services/partnerNotices";
+import { attachRegisteredVehicle } from "../domain/partners";
 
 // drivers/{uid} as written by the driver app's signup wizard.
 interface DriverDoc {
@@ -32,6 +33,8 @@ interface DriverDoc {
   presenceStatus?: string; // Offline | Online | On Trip
   rejectionReason?: string;
   vendorName?: string;
+  vendorId?: string;
+  assignedVehicleId?: string;
   rating?: number;
   vehicleNumber?: string;
   vehicleType?: string;
@@ -119,6 +122,8 @@ export default function DriverKycDesk() {
   const [nameDraft, setNameDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+  // What happened to an owner-driver's registered vehicle (added, paired, or why not).
+  const [vehicleNote, setVehicleNote] = useState("");
 
   const [showInvite, setShowInvite] = useState(false);
   const [invite, setInvite] = useState({ phone: "", preApproved: false });
@@ -217,10 +222,19 @@ export default function DriverKycDesk() {
             ? "Your updated documents have been verified."
             : "Your NESAM driver account is approved. Go online to start accepting trips.",
         );
+        // An owner-driver's duties need a vehicle record paired with them (same step as approval in Verification).
+        setVehicleNote((await attachRegisteredVehicle({ ...d, name })) ?? "");
       }
       return ok;
     });
   };
+
+  /** For an owner-driver approved without a vehicle record: make it from the registration and pair it. */
+  const addRegisteredVehicle = (d: DriverDoc) =>
+    act(async () => {
+      setVehicleNote((await attachRegisteredVehicle({ ...d })) ?? "No registration number is on this driver's application. Add the vehicle in Vehicles and pair this driver.");
+      return true;
+    });
 
   const reject = (d: DriverDoc) => {
     if (!reason.trim()) {
@@ -324,6 +338,13 @@ export default function DriverKycDesk() {
           </div>
         ))}
       </div>
+
+      {vehicleNote && (
+        <div role="status" className="flex items-start justify-between gap-3 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-[12px] font-semibold text-yellow-700">
+          <span>{vehicleNote}</span>
+          <button onClick={() => setVehicleNote("")} aria-label="Dismiss" className="font-bold">✕</button>
+        </div>
+      )}
 
       <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line">
@@ -562,6 +583,11 @@ export default function DriverKycDesk() {
                   {d.status === "Approved" && (
                     <button disabled={busy} onClick={() => suspend(d)} className="px-4 py-2 border border-gray-300 text-gray-700 text-xs font-bold rounded-lg disabled:opacity-60">
                       Suspend
+                    </button>
+                  )}
+                  {d.status === "Approved" && !d.vendorId && !d.assignedVehicleId && (
+                    <button disabled={busy} onClick={() => addRegisteredVehicle(d)} className="px-4 py-2 border border-line bg-brand-soft text-brand text-xs font-bold rounded-lg disabled:opacity-60">
+                      Add registered vehicle
                     </button>
                   )}
                   {(d.status !== "Rejected" || d.docStatus !== "Rejected") && (

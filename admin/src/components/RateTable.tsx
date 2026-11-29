@@ -59,7 +59,7 @@ export interface RateRow {
   /** A control beside the row name, in the column that stays visible when the table scrolls sideways. */
   action?: ReactNode;
 }
-export interface RateGroup { title: string; rows: RateRow[]; /** Stable key when titles can repeat or change while typing. */ id?: string }
+export interface RateGroup { title: string; rows: RateRow[]; /** Stable key when titles can repeat or change while typing. */ id?: string; /** Colour of the section heading. */ tone?: "customer" | "partner" | "extras" }
 
 export function RateTable({ label, columns, groups, disabled, corner = "", cornerWidth, minWidth }: {
   label: string; columns: RateColumn[]; groups: RateGroup[]; disabled?: boolean; corner?: string;
@@ -103,7 +103,7 @@ export function RateTable({ label, columns, groups, disabled, corner = "", corne
           <tbody>
             {groups.filter((g) => g.rows.length).map((g) => (
               <Fragment key={g.id ?? g.title}>
-                {g.title ? <tr className="fm-group"><th colSpan={columns.length + 1} scope="colgroup">{g.title}</th></tr> : null}
+                {g.title ? <tr className={`fm-group${g.tone ? ` fm-group--${g.tone}` : ""}`}><th colSpan={columns.length + 1} scope="colgroup">{g.title}</th></tr> : null}
                 {g.rows.map((r) => (
                   <tr key={r.key}>
                     <th scope="row" className="fm-field">
@@ -156,11 +156,11 @@ export function RateTable({ label, columns, groups, disabled, corner = "", corne
 }
 
 /** The card every setting sits in: title and one line of help, an optional control on the right, the content, then the footer. */
-export function SettingCard({ title, description, aside, children, footer, id, label }: {
-  title: ReactNode; description?: ReactNode; aside?: ReactNode; children?: ReactNode; footer?: ReactNode; id?: string; label?: string;
+export function SettingCard({ title, description, aside, children, footer, id, label, className = "" }: {
+  title: ReactNode; description?: ReactNode; aside?: ReactNode; children?: ReactNode; footer?: ReactNode; id?: string; label?: string; className?: string;
 }) {
   return (
-    <section className="fm-card" id={id} aria-label={label ?? (typeof title === "string" ? title : undefined)}>
+    <section className={`fm-card ${className}`.trim()} id={id} aria-label={label ?? (typeof title === "string" ? title : undefined)}>
       <div className="fm-head">
         <div className="min-w-0" style={{ flex: "1 1 260px" }}>
           <div className="fm-title">{title}</div>

@@ -1,3 +1,4 @@
+import "../styles/bookingsLook.css";
 import { serviceLabel } from "../domain/serviceNames";
 import { Fragment, useMemo, useState } from "react";
 import type { Booking } from "../types";
@@ -193,7 +194,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
 
   if (view === "enquiries") {
     return (
-      <div className="ds-page-body">
+      <div className="ds-page-body bkx">
         <Enquiries
           stageCounts={counts}
           onStage={(s) => { setStage(s); setView("list"); }}
@@ -276,14 +277,11 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
   };
 
   return (
-    <div className="ds-page-body">
+    <div className="ds-page-body bkx">
       <Toast toast={toast} />
       {data.error && <ErrorBanner message={data.error} />}
 
-      <PageHeader
-        title="Bookings"
-        actions={<Button variant="ghost" icon="download" onClick={exportCsv} disabledReason={filtered.length === 0 ? "No bookings in this view to export." : undefined}>Export</Button>}
-      />
+      <PageHeader title="Bookings" />
 
       <StageBar
         variant="stages"
@@ -296,10 +294,10 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
       <StageBar
         variant="chips"
         label="Trip type"
-        prefix={<><Icon name="sliders-horizontal" size={13} /><span>Trip type</span></>}
         tabs={TRIP_TABS.map((t) => ({ id: t, label: displayTripType(t), count: tripCounts[t], ...TRIP_META[t] }))}
         value={tripTab}
         onChange={(t) => { setTripTab(t); setExpanded(null); }}
+        aside={<Button className="bkx-export" icon="download" onClick={exportCsv} disabledReason={filtered.length === 0 ? "No bookings in this view to export." : undefined}>Export</Button>}
       />
 
       <div className="ds-filterbar" role="search">
@@ -321,6 +319,14 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
         </label>
         <Button variant="ghost" icon="list-filter" onClick={() => setMoreFilters((v) => !v)} aria-expanded={moreFilters || hiddenActive}>{moreFilters || hiddenActive ? "Fewer filters" : "More filters"}</Button>
         <Button variant="ghost" icon="rotate-ccw" onClick={() => setF(NO_FILTERS)} disabled={!filtersActive}>Clear</Button>
+        {/* The record count and Sort end the same line; the extra filter rows below take a full line each. */}
+        <ListCaption<Sort>
+          count={filtered.length}
+          loading={data.bookings === null && !data.error}
+          sort={sort}
+          onSort={setSort}
+          sortOptions={stage === "Accepted" ? [["earliest", "Pickup earliest"], ["latest", "Pickup latest"], ["overdue", "Overdue first"]] : [["earliest", "Pickup earliest"], ["latest", "Pickup latest"]]}
+        />
         {f.date === "Date range" && (
           <div className="ds-filterbar" style={{ flexBasis: "100%", marginBottom: 0 }}>
             <label className="ds-field"><span>From</span><DateField label="From" value={f.from} onChange={(from) => setF({ ...f, from })} /></label>
@@ -336,14 +342,6 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
           </div>
         )}
       </div>
-
-      <ListCaption<Sort>
-        count={filtered.length}
-        loading={data.bookings === null && !data.error}
-        sort={sort}
-        onSort={setSort}
-        sortOptions={stage === "Accepted" ? [["earliest", "Pickup earliest"], ["latest", "Pickup latest"], ["overdue", "Overdue first"]] : [["earliest", "Pickup earliest"], ["latest", "Pickup latest"]]}
-      />
 
       {data.bookings === null && !data.error && <div className="ds-panel"><TableSkeleton rows={5} cols={6} /></div>}
       {data.bookings !== null && filtered.length === 0 && (

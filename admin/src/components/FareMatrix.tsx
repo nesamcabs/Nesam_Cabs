@@ -403,6 +403,7 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", on
               : shownCards.map((c) => ({ key: c.cls, name: c.name, status: statusOf(c.cls) }));
           })()}
           groups={[...(isRental ? [pkgGroup] : []), ...groups.map((g) => ({
+            tone: g,
             title: showCng && g !== "extras" ? `CNG · ${GROUP_TITLE[g]}` : GROUP_TITLE[g],
             rows: baseRows.map((r, i) => ({ r, i })).filter(({ r }) => r.group === g).map(({ r, i }) => ({
               key: r.def.key, label: r.label, unit: r.sub, required: !!r.def.need,

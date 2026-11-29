@@ -43,7 +43,7 @@ function openDialog() {
     tree = renderer.create(<StartDutyDialog onClose={onClose} onCreated={onCreated} />);
   });
   const press = async () => {
-    const button = tree.root.findAll((n) => n.props.title === 'Continue to photo check' && typeof n.props.onPress === 'function')[0]!;
+    const button = tree.root.findAll((n) => n.props.title === 'Continue to selfie' && typeof n.props.onPress === 'function')[0]!;
     await act(async () => {
       button.props.onPress();
     });

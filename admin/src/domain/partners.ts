@@ -120,12 +120,32 @@ export async function rejectDriverDocuments(kind: "driver" | "vendor-driver", r:
 const REGISTERED_CATEGORY: Record<string, string> = { "Premium SUV": "Innova Crysta" };
 
 /**
+ * Who already has this registration number: a vehicle record of a vendor, or one paired with a different driver. A number
+ * can belong to one partner only, so an owner-driver is not paired until the office has corrected whichever record is wrong.
+ */
+export function plateHolder(driverId: string, plate: string, vehicles: readonly object[]): { vehicleId: string; holder: string } | null {
+  const key = regKey(plate);
+  if (!key) return null;
+  for (const record of vehicles) {
+    const v = record as Record<string, unknown>;
+    if (regKey(str(v.vehicleNumber) || str(v.number)) !== key) continue;
+    const vendorId = str(v.vendorId);
+    const pairedWith = str(v.assignedDriverId);
+    if (!vendorId && (!pairedWith || pairedWith === driverId)) continue;
+    const driver = pairedWith && pairedWith !== driverId ? `driver ${str(v.assignedDriverName) || "(name not recorded)"}` : "";
+    const holder = vendorId ? [`vendor ${str(v.vendorName) || "(name not recorded)"}`, driver].filter(Boolean).join(" · ") : driver;
+    return { vehicleId: str(v.id), holder };
+  }
+  return null;
+}
+
+/**
  * An owner-driver registers with their vehicle, but it is kept on the driver record (vehicleInfo), not as a vehicle record, and
  * a duty needs an approved vehicle record paired with the driver. On approval it is made from the registration and paired, with
  * its documents Pending: the office approves them in Verification, then duties unlock. A free owner-driver vehicle with the same
  * number is paired instead of a duplicate. Never throws: returns a line for the office, or null when there is nothing to do.
  */
-async function attachRegisteredVehicle(r: Raw): Promise<string | null> {
+export async function attachRegisteredVehicle(r: Raw): Promise<string | null> {
   if (str(r.vendorId) || str(r.assignedVehicleId)) return null;
   const info = (r.vehicleInfo && typeof r.vehicleInfo === "object" ? r.vehicleInfo : {}) as Record<string, unknown>;
   const key = regKey(str(info.vehicleNumber) || str(r.vehicleNumber));
@@ -134,15 +154,14 @@ async function attachRegisteredVehicle(r: Raw): Promise<string | null> {
   const driverName = str(r.name);
   try {
     const all = await getDocs(collection(db, "vehicles"));
+    // Every record with this number is checked, so a free duplicate never gets round another partner's record.
+    const taken = plateHolder(r.id, number, all.docs.map((d) => ({ ...d.data(), id: d.id })));
+    if (taken) return `Vehicle ${number} is already registered to another partner: ${taken.holder}. Correct it in Vehicles before pairing this driver.`;
     const same = all.docs.find((d) => regKey(str(d.data().vehicleNumber) || str(d.data().number)) === key);
     const batch = writeBatch(db);
     const stamp = serverTimestamp();
     let id: string;
     if (same) {
-      const v = same.data();
-      if (str(v.vendorId) || (str(v.assignedDriverId) && str(v.assignedDriverId) !== r.id)) {
-        return `Vehicle ${number} is already registered to another partner. Check it in Vehicles before pairing this driver.`;
-      }
       id = same.id;
       batch.update(same.ref, { assignedDriverId: r.id, assignedDriverName: driverName, updatedAt: stamp });
     } else {
@@ -170,6 +189,20 @@ async function attachRegisteredVehicle(r: Raw): Promise<string | null> {
   } catch {
     return `The vehicle ${number} could not be added automatically. Add it in Vehicles and pair this driver.`;
   }
+}
+
+export type OwnVehicleState = "not-linked" | "record-missing" | "pending" | "rejected" | "approved";
+
+/**
+ * Whether an owner-driver can take duties with their vehicle. The registration number kept on the driver record is only what
+ * they typed at registration: duties need a vehicle record paired with the driver, with its documents approved.
+ */
+export function ownVehicleState(driver: Raw, vehicles: ReadonlyMap<string, { docStatus?: unknown }>): OwnVehicleState {
+  const id = str(driver.assignedVehicleId);
+  if (!id) return "not-linked";
+  const v = vehicles.get(id);
+  if (!v) return "record-missing";
+  return v.docStatus === "Approved" ? "approved" : v.docStatus === "Rejected" ? "rejected" : "pending";
 }
 
 /** Returns a line for the office when approving an owner-driver also added (or could not add) their vehicle. */

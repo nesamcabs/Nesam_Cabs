@@ -38,37 +38,51 @@ export function RevealDialog({ customer, actor, onClose, onReveal }: {
       setBusy(false);
     }
   };
+  const noteReady = trimmed.length >= NOTE_MIN;
+  const name = customer.name || "Unnamed customer";
   return (
     <Layer kind="dialog" title="Mandatory reason required" labelledBy={titleId} onClose={onClose} busy={busy}>
-      <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 bg-amber-50/60 rounded-t-[16px]">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0"><Icon name="eye" size={16} /></div>
-          <div className="min-w-0">
-            <h3 id={titleId} className="text-sm leading-5 font-bold text-slate-900">Mandatory Reason Required</h3>
-            <p className="text-[11px] leading-4 text-slate-600 break-words">{customer.name} ({customerCodeOf(customer)}) • Logging under {actor}</p>
-          </div>
-        </div>
-        <CloseButton onClick={onClose} disabled={busy} />
+      <div className="cd-reveal__head">
+        <span className="cd-reveal__close"><CloseButton onClick={onClose} disabled={busy} /></span>
+        <span className="cd-reveal__eye" aria-hidden="true"><Icon name="eye" size={24} /></span>
+        <h3 id={titleId} className="cd-reveal__title">Mandatory Reason Required</h3>
+        <p className="cd-reveal__who"><strong>{name}</strong><span>{customerCodeOf(customer)}</span></p>
+        <p className="cd-reveal__by"><Icon name="shield-check" size={12} />Logging under {actor}</p>
       </div>
-      <form onSubmit={submit} className="p-5 space-y-3.5 text-xs" noValidate>
+      <form onSubmit={submit} className="p-5 space-y-4 text-xs text-center" noValidate>
         {error && <div role="alert" className="px-3 py-2 rounded-[12px] bg-red-50 border border-red-200 text-red-700 font-medium">{error}</div>}
+        <fieldset>
+          <legend className="cd-reveal__label">Reason Category *</legend>
+          {/* Radio buttons, so the arrow keys move between the choices as they did in the list. */}
+          <div className="cd-reveal__cats">
+            {REVEAL_CATEGORIES.map((r, i) => (
+              <label key={r} className={`cd-reveal__cat ${category === r ? "is-on" : ""}`}>
+                <input type="radio" name="cd-rr-cat" value={r} checked={category === r} onChange={() => setCategory(r)} data-autofocus={i === 0 ? true : undefined} />
+                <span className="cd-reveal__caticon" aria-hidden="true"><Icon name={category === r ? "check" : CATEGORY_ICON[r]} size={16} /></span>
+                <span>{r}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div>
-          <label htmlFor="cd-rr-cat" className={FIELD_LABEL}>Reason Category *</label>
-          <select id="cd-rr-cat" data-autofocus required value={category} onChange={(e) => setCategory(e.target.value)} className={`${FIELD} font-semibold px-2.5`}>
-            <option value="">-- Select valid reason --</option>
-            {REVEAL_CATEGORIES.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
+          <label htmlFor="cd-rr-note" className="cd-reveal__label">Detailed Note (Min {NOTE_MIN} characters) *</label>
+          <input id="cd-rr-note" required maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g., Caller asked to confirm a round-trip quote" className="cd-reveal__note" aria-describedby="cd-rr-count" />
+          <div className="cd-reveal__meter" aria-hidden="true"><span className={noteReady ? "is-ready" : ""} style={{ width: `${Math.min(100, (trimmed.length / NOTE_MIN) * 100)}%` }} /></div>
+          <p id="cd-rr-count" className={`cd-reveal__count ${noteReady ? "is-ready" : ""}`}>{trimmed.length}/{NOTE_MIN} characters minimum</p>
         </div>
-        <div>
-          <label htmlFor="cd-rr-note" className={FIELD_LABEL}>Detailed Note (Min {NOTE_MIN} characters) *</label>
-          <input id="cd-rr-note" required maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g., Caller asked for Madurai round-trip quote confirmation" className={FIELD} aria-describedby="cd-rr-count" />
-          <p id="cd-rr-count" className="mt-1 text-[11px] text-slate-400">{trimmed.length}/{NOTE_MIN} characters minimum</p>
-        </div>
-        <button type="submit" disabled={busy} className={`w-full py-2.5 rounded-[12px] shadow-xs ${BTN_PRIMARY}`}>{busy ? "Logging…" : "Log Reason & Reveal Number"}</button>
+        <button type="submit" disabled={busy} className={`cd-reveal__submit ${BTN_PRIMARY}`}><Icon name="eye" size={16} />{busy ? "Logging…" : "Log Reason & Reveal Number"}</button>
       </form>
     </Layer>
   );
 }
+
+/** The picture on each reason card. */
+const CATEGORY_ICON: Record<(typeof REVEAL_CATEGORIES)[number], "phone" | "map-pin" | "receipt-indian-rupee" | "user-round"> = {
+  "New booking confirmation call": "phone",
+  "Pickup landmark / address clarification": "map-pin",
+  "GST invoice / payment receipt follow-up": "receipt-indian-rupee",
+  "Customer support / lost item check": "user-round",
+};
 
 // ── 2. Add / edit customer ───────────────────────────────────────────────────────
 

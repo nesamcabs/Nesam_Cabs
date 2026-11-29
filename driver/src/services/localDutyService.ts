@@ -199,3 +199,16 @@ export const localDutyCities = async (): Promise<{ cities: DutyCity[] }> => {
  */
 export const startMyLocalDuty = (input: { cityName: string; services: LocalMode[]; hours: number }) =>
   callFunction<unknown, { ok: boolean; shiftId: string }>('createLocalShift', { cityName: input.cityName, services: input.services, startsAt: 'now', endsAt: Date.now() + input.hours * 3600000 });
+
+/**
+ * The On Duty switch's own duty (services/dutySwitch.ts): Local and Rental, from now, around wherever the driver is.
+ * `verified` says today's selfie already counts for it. The server decides the end; `endsAt` stays inside the 16-hour limit
+ * for a server that does not know `auto` yet.
+ */
+export const createAutoDuty = async (cityName: string): Promise<{ shiftId: string; verified: boolean }> => {
+  const r = await callFunction<unknown, { ok: boolean; shiftId: string; verified?: boolean }>('createLocalShift', { auto: true, cityName, services: ['pickup_drop', 'rental'], startsAt: 'now', endsAt: Date.now() + 16 * 3600000 - 5 * 60000 });
+  return { shiftId: r.shiftId, verified: r.verified === true };
+};
+
+/** Sends the on-duty driver's position, so the duty area follows them and riders nearby see the cab. */
+export const pingDuty = (shiftId: string, location: Fix) => callFunction<unknown, { ok: boolean }>('localShiftPing', { shiftId, location }, 15000);

@@ -31,6 +31,7 @@ import { BRANDS, BRAND_LABELS, BRAND_SUPPORTED_SERVICES, CLASS_LABEL, TARIFF_CLA
 import { GST_STATES } from "../domain/gstStates";
 import { directoryCities } from "../domain/placeDirectory";
 import DisplayMarkupCard from "../components/DisplayMarkupCard";
+import ScopeSelect from "../components/ScopeSelect";
 import TimeBasedRoundTripCard from "../components/TimeBasedRoundTripCard";
 import { refDateTime } from "../domain/officeStage";
 
@@ -70,6 +71,31 @@ export type CabSection = "Customer cab rules" | "Vehicle categories";
 export type PricingView = { tab: Tab; sel: Sel; filter: (typeof STATUS_FILTERS)[number]; scrollY: number; fareScope?: FareWorkspaceScope; cabSection?: CabSection; pickupDrop?: boolean };
 /** Where the older Vehicle Categories entry points land: Service & Fare Settings → Vehicles → Vehicle categories. */
 export const CATEGORIES_VIEW: PricingView = { tab: "Cab types", sel: { state: "", city: "", area: "" }, filter: "All", scrollY: 0, cabSection: "Vehicle categories", fareScope: { brand: "common", service: "One Way" } };
+
+/** The icon and short line of each choice in the Service list. */
+const SERVICE_LOOK: Record<string, { icon: IconName; hint: string }> = {
+  [PICKUP_DROP]: { icon: "map-pin", hint: "City pickup and drop fares" },
+  "Local Rental": { icon: "clock", hint: "Hourly packages" },
+  "One Way": { icon: "arrow-right", hint: "Outstation, one direction" },
+  "Round Trip": { icon: "arrow-left-right", hint: "Outstation and return" },
+  "Multicity": { icon: "route", hint: "Several cities in one trip" },
+  "Airport Taxi": { icon: "plane", hint: "Airport pickup and drop" },
+};
+
+/** The fuel icons of the People Taxi cab page: a pump for Diesel / Petrol, two leaves for CNG. */
+function FuelGlyph({ kind }: { kind: "petrol" | "cng" }) {
+  return (
+    <svg className="fs-fuel__ico" viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {kind === "cng" ? <>
+        <path d="M10.3 15.6C9.6 10.1 13 5.4 20.2 3.8c.6 7.1-3.3 11.3-9.9 11.8Z" />
+        <path d="M10.3 15.6c2.2-3.4 4.4-6 6.9-8.3" />
+        <path d="M9.3 18.4C8.7 14.8 6.1 12.5 2.5 12.8c-.2 3.6 2.7 6 6.8 5.6Z" />
+        <path d="M8.3 17.3C7.3 16.1 6.2 15.2 4.9 14.6" />
+        <path d="M8.4 21.2c.6-1.5 1.1-3.3 1.9-5.6" />
+      </> : <path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 8h4M14 10h2a2 2 0 0 1 2 2v4.5a1.5 1.5 0 0 0 3 0V8.5L18 5.5" />}
+    </svg>
+  );
+}
 
 /** Master Admin "Service & Fare Settings": fares, GST, booking rules and vehicles for every brand and service. */
 export default function Pricing({ onNavigate, restore, onRestored }: {
@@ -290,54 +316,51 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   // Where a setting applies (brand, service, fuel, vehicle) is chosen in the side menu; the page itself only repeats the rule in one line.
   const scopeFields = showScope ? (
     <>
-      <div className="fs-scope-heading">
-        <span className="fs-scope-heading__icon"><Icon name="sliders-horizontal" /></span>
-        <div><strong>Applies to</strong><small>Choose your fare setup</small></div>
-      </div>
-      <label className="fs-nav__field">
-        <span>Brand</span>
-        <select className="ds-select" value={fareScope.brand} onChange={(e) => {
-          const b = BRANDS.find((x) => x.id === e.target.value);
+      <ScopeSelect label="Brand" icon="building-2" value={fareScope.brand}
+        options={[
+          ...BRANDS.map((b) => ({ value: b.id as string, label: b.name, hint: "Settings for this brand only", icon: "car" as IconName })),
+          { value: "common", label: "All brands (shared)", hint: "Shared by every brand", icon: "globe" },
+        ]}
+        onChange={(value) => {
+          const b = BRANDS.find((x) => x.id === value);
           if (!b) return changeScope({ brand: "common", service: WORKSPACE_SERVICES.includes(fareScope.service) ? fareScope.service : WORKSPACE_SERVICES[0] });
           const supported = BRAND_SUPPORTED_SERVICES[b.id];
           changeScope({ brand: b.id, service: supported.includes(fareScope.service) ? fareScope.service : supported[0] });
-        }}>
-          {BRANDS.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          <option value="common">All brands (shared)</option>
-        </select>
-      </label>
-      <label className="fs-nav__field">
-        <span>Service</span>
-        <select className="ds-select" value={pickupDrop ? PICKUP_DROP : fareScope.service} onChange={(e) => selectService(e.target.value)}>
-          {availableServices.flatMap((service) => (service === "Local Rental" ? [PICKUP_DROP, service] : [service])).map((service) => <option key={service} value={service}>{serviceLabel(service)}</option>)}
-        </select>
-      </label>
+        }} />
+      <span className="fs-scope__arrow" aria-hidden="true"><Icon name="chevron-right" /></span>
+      <ScopeSelect label="Service" icon="route" value={pickupDrop ? PICKUP_DROP : fareScope.service}
+        options={availableServices.flatMap((service) => (service === "Local Rental" ? [PICKUP_DROP, service] : [service]))
+          .map((service) => ({ value: service, label: serviceLabel(service), ...SERVICE_LOOK[service] }))}
+        onChange={selectService} />
       {tab === "Brand & service fares" && !pickupDrop && fuelApplies && (
-        <label className="fs-nav__field">
-          <span>Fuel</span>
-          <select className="ds-select" value={fareFuel} onChange={(e) => changeFuel(e.target.value === "cng" ? "cng" : "petrol")}>
-            <option value="petrol">Diesel / Petrol</option>
-            <option value="cng">CNG</option>
-          </select>
-        </label>
+        // Only two fuels, so both are shown and one click switches.
+        <div className="fs-fuel">
+          <span className="fs-fuel__label" aria-hidden="true">Fuel</span>
+          <div className="fs-fuel__seg" role="radiogroup" aria-label="Fuel" data-fuel={fareFuel}>
+            {([["petrol", "Diesel / Petrol"], ["cng", "CNG"]] as const).map(([value, text]) => (
+              <button key={value} type="button" role="radio" aria-checked={fareFuel === value} className={`fs-fuel__opt fs-fuel__opt--${value} ${fareFuel === value ? "is-on" : ""}`} onClick={() => changeFuel(value)}>
+                <FuelGlyph kind={value} /><span>{text}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
     </>
   ) : null;
   const renderNavGroup = (g: { title: string; items: NavItem[] }) => (
-    <div className="fs-nav__group" key={g.title}>
-      <span className="fs-nav__title">{g.title}</span>
+    <div className="fs-nav__group" role="group" aria-label={g.title} key={g.title}>
       {g.items.map((it) => (
         <button key={it.key} type="button" className={`fs-nav__item ${it.on ? "is-on" : ""}`} aria-current={it.on ? "page" : undefined} onClick={it.go} disabled={!!it.disabledReason} title={it.disabledReason ?? it.hint}>
           <Icon name={it.icon} />
-          <span className="fs-nav__text"><strong>{it.label}</strong></span>
+          <span>{it.label}</span>
           {it.opens ? <Icon name="chevron-right" /> : null}
         </button>
       ))}
     </div>
   );
-  // The four pages that follow the Brand / Service choice live in the same box as the choice; everything else is a separate box below.
-  const scopedGroup = navGroups[0];
-  const otherGroups = navGroups.slice(1);
+  // Top menu: one row of equal tiles, grouped by thin dividers (brand & service pages, shared pages, vehicles and history).
+  // The Brand / Service choice is a strip under the row, shown only for the pages that follow it.
+  const [scopedGroup, commonGroup, vehicleGroup, historyGroup] = navGroups;
 
   return (
     <div className="ds-page-body fare-reference u27-settings-page u11-settings-page">
@@ -346,15 +369,17 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       <PageHeader title="Service & Fare Settings" />
 
       <div className="fs-shell">
-        <aside className="fs-side">
-        <nav className="fs-nav fs-nav__scope" aria-label="Fare settings for this brand and service">
-          {scopeFields}
-          <div className="fs-nav__group--scoped">{renderNavGroup(scopedGroup)}</div>
-        </nav>
-        <nav className="fs-nav" aria-label="Other fare settings sections">
-          {otherGroups.map(renderNavGroup)}
-        </nav>
-        </aside>
+        <div className="fs-top">
+          <nav className="fs-tiles" aria-label="Fare settings sections">
+            {renderNavGroup(scopedGroup)}
+            <span className="fs-tiles__divider" aria-hidden="true" />
+            {renderNavGroup(commonGroup)}
+            <span className="fs-tiles__divider" aria-hidden="true" />
+            {renderNavGroup(vehicleGroup)}
+            {renderNavGroup(historyGroup)}
+          </nav>
+          {scopeFields && <div className="fs-scopebar fs-nav__scope" role="group" aria-label="Applies to">{scopeFields}</div>}
+        </div>
         <div className="fs-main">
       {!inlineKind && <>
       {tab === "Brand & service fares" && <div className="space-y-4">

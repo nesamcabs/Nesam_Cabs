@@ -16,6 +16,7 @@ import { NxIcon, NxIconName } from '../components/nx/Icon';
 import { NxBackLink, NxBadge, NxButton, NxEmpty, NxField, NxFormError, NxInfo, NxPanel, isHovered, nxText } from '../components/nx/primitives';
 import { ActionError } from '../services/callables';
 import { getCurrentPosition } from '../services/locationService';
+import { startDutyShift } from '../services/dutySwitch';
 import {
   SLOTS,
   createCaptureSession,
@@ -60,8 +61,8 @@ export function PreTripScreen({ route, navigation }: Props) {
     if (!shift || (shift.status !== 'Scheduled' && shift.status !== 'Active')) {
       return (
         <NxScreen maxWidth={600} phoneHeading={false}>
-          <NxBackLink label="Local Taxi" onPress={toTrip} />
-          <NxEmpty icon="taxi" title="This local duty is closed" message="Your fleet partner may have changed or ended it." action={<NxButton title="Go to Local Taxi" onPress={toLocal} />} />
+          <NxBackLink label="Drive" onPress={toTrip} />
+          <NxEmpty icon="taxi" title="This local duty is closed" message="Your fleet partner may have changed or ended it." action={<NxButton title="Go to Drive" onPress={toLocal} />} />
         </NxScreen>
       );
     }
@@ -69,7 +70,7 @@ export function PreTripScreen({ route, navigation }: Props) {
       return (
         <NxScreen maxWidth={600} phoneHeading={false}>
           <NxBackLink label="Local Taxi" onPress={toTrip} />
-          <NxEmpty icon="check" title="Duty photo check submitted" message="Every order you take on this duty uses it. Start the duty from Local Taxi." action={<NxButton title="Go to Local Taxi" onPress={toLocal} />} />
+          <NxEmpty icon="check" title="Duty photo check submitted" message="Slide On Duty on the Drive page. No photos are needed per order." action={<NxButton title="Go to Drive" onPress={toLocal} />} />
         </NxScreen>
       );
     }
@@ -129,8 +130,11 @@ export function PreTripScreen({ route, navigation }: Props) {
     setBusy(true);
     try {
       await finalizeVehicleVerification(session.sessionId, shift ? undefined : readingNum);
-      if (shift) navigation.navigate('Tabs', { screen: 'Local' });
-      else navigation.navigate('TripFlow', { bookingId: trip!.id });
+      if (shift) {
+        // The selfie was for going on duty, so the duty starts now. If the server refuses, Drive offers it again and says why.
+        await startDutyShift(shift.id).catch(() => undefined);
+        navigation.navigate('Tabs', { screen: 'Local' });
+      } else navigation.navigate('TripFlow', { bookingId: trip!.id });
     } catch (e) {
       setError(message(e, 'Could not submit the verification.'));
       setBusy(false);
@@ -142,12 +146,12 @@ export function PreTripScreen({ route, navigation }: Props) {
 
   return (
     <NxScreen maxWidth={600} phoneHeading={false}>
-      {shift ? <NxBackLink label="Local Taxi" onPress={toTrip} /> : <BackToTrip onPress={toTrip} />}
+      {shift ? <NxBackLink label="Drive" onPress={toTrip} /> : <BackToTrip onPress={toTrip} />}
       <Text style={styles.meta}>{shift ? `LOCAL DUTY · ${shift.vehicleNumber}` : trip!.bookingId}</Text>
       <Text style={nxText.routeTitle}>{shift ? 'Start-of-duty check' : 'Before you start'}</Text>
       <Text style={[nxText.copy, { marginTop: 8 }]}>
         {shift
-          ? 'Take your selfie once. Every order you take on today’s duty uses it — no photos are needed per order.'
+          ? 'Take today’s selfie to go on duty. It is asked once a day — no photos are needed per order.'
           : 'Take your live selfie and the vehicle photos, one at a time, then enter the starting odometer reading. This safety check is required before the trip can start.'}
       </Text>
       <NxInfo tone="amber" icon="camera">{shift ? 'Take the selfie now with the camera. Photos from the gallery are not accepted.' : 'Take each photo now with the camera, following the instruction shown. Photos from the gallery or screenshots are not accepted, and every photo is checked by NESAM.'}</NxInfo>

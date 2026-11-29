@@ -958,131 +958,95 @@ details.ds-disclosure > summary { cursor: pointer; font-size: 12px; font-weight:
 .ds-fare-group__body > p { grid-column: 1 / -1; margin: 0; }
 .ds-fare-group__body .ds-form-grid { grid-column: 1 / -1; }
 
-/* ── Service & Fare Settings: a side menu of tasks, one compact scope bar, then the work ─────────────────────────── */
-.fs-shell {
-  display: grid;
-  grid-template-columns: 252px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+/* ── Service & Fare Settings: one row of equal menu tiles, the Brand / Service strip under it, then the work ────── */
+.fs-shell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.fs-top { border: 1px solid #d9dee7; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / .05); }
+.fs-tiles { display: flex; flex-wrap: wrap; align-items: stretch; padding: 0 6px; }
+/* The groups only name sets of buttons; every button shares the one row equally. */
+.fs-nav__group { display: contents; }
+.fs-tiles__divider { align-self: center; width: 1px; height: 40px; margin: 0 4px; background: #dfe4ec; }
+/* "Applies to": brand, service and fuel, shown only for the pages that follow that choice. */
+/* The choice reads as a path, Brand then Service, with the fuel switch at the far end. */
+.fs-scopebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; padding: 10px 14px; border-top: 1px solid #e6eaf0; border-radius: 0 0 13px 13px; background: #f7f9fb; }
+/* Brand / Service cards and their list (components/ScopeSelect), listed in the Quick Fare style. */
+.fs-pick { position: relative; }
+.fs-pick__card { display: flex; align-items: center; gap: 10px; height: 52px; min-width: 216px; padding: 0 12px 0 8px; border: 1px solid color-mix(in srgb, var(--color-brand) 24%, #fff); border-radius: 12px; background: #fff; text-align: left; cursor: pointer; transition: border-color 120ms ease, box-shadow 120ms ease; }
+.fs-pick__card:hover { border-color: var(--color-brand); box-shadow: 0 3px 10px rgb(190 30 45 / .1); }
+.fs-pick__card:focus-visible, .fs-pick__card[aria-expanded='true'] { outline: none; border-color: var(--color-brand); box-shadow: 0 0 0 3px rgb(190 30 45 / .12); }
+.fs-pick__badge { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--color-brand); color: #fff; box-shadow: 0 4px 10px rgb(190 30 45 / .25); }
+.fs-pick__text { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.fs-pick__text small { color: var(--color-brand-ink, #b4232c); font-size: 9.5px; font-weight: 700; letter-spacing: 0.09em; line-height: 1.2; text-transform: uppercase; }
+.fs-pick__text strong { overflow: hidden; color: var(--color-ink); font-size: 13px; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.fs-pick__chevron { flex: none; color: var(--color-muted); transition: transform 160ms ease; }
+.fs-pick__card[aria-expanded='true'] .fs-pick__chevron { transform: rotate(180deg); }
+.fs-pick__list { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: max(100%, 280px); max-height: min(380px, 56vh); margin: 0; padding: 6px; overflow-y: auto; list-style: none; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; box-shadow: 0 14px 30px rgb(15 23 42 / .16); }
+.fs-pick__opt { display: grid; grid-template-columns: 34px minmax(0, 1fr) 18px; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
+.fs-pick__opt + .fs-pick__opt { margin-top: 2px; }
+.fs-pick__opt.is-active { background: #f1f5f9; }
+.fs-pick__opt[aria-selected='true'] { background: var(--color-brand-soft); }
+.fs-pick__icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #f1f4f8; color: #5d6b82; }
+.fs-pick__opt.is-active .fs-pick__icon { background: #fff; color: var(--color-ink); }
+.fs-pick__opt[aria-selected='true'] .fs-pick__icon { background: var(--color-brand); color: #fff; }
+.fs-pick__name { display: grid; min-width: 0; }
+.fs-pick__name strong { color: var(--color-ink); font-size: 13px; font-weight: 650; line-height: 1.35; }
+.fs-pick__name small { overflow: hidden; color: var(--color-muted); font-size: 11.5px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.fs-pick__tick { color: var(--color-brand); }
+.fs-scope__arrow { display: flex; color: var(--color-brand); }
+.fs-scope__arrow svg { width: 18px; height: 18px; }
+/* Fuel choice, the same design as the People Taxi cab page (cs-sfuel): one white track whose tinted box slides to the
+   chosen fuel, like a drop of liquid: the front edge leaves first and the back edge follows. As it lands the icon hops
+   and one soft shine crosses it. Amber for Diesel / Petrol, green for CNG. */
+.fs-fuel { display: flex; align-items: center; gap: 10px; max-width: 100%; margin-left: auto; }
+.fs-fuel__label { color: var(--color-ink); font-size: 13px; font-weight: 800; }
+.fs-fuel__seg { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 300px; min-width: 0; padding: 3px; border: 1px solid #dbe2ee; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / .05); }
+.fs-fuel__seg::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; right: calc(50% + 2px); border-radius: 11px; background: #fff7ed; box-shadow: 0 0 0 1.5px #fdba74 inset, 0 4px 12px -5px rgb(234 88 12 / .55); pointer-events: none; transition: left .24s cubic-bezier(.5, 0, .2, 1), right .5s cubic-bezier(.34, 1.56, .5, 1) .07s, background-color .4s ease, box-shadow .4s ease; }
+.fs-fuel__seg[data-fuel="cng"]::before { left: calc(50% + 2px); right: 3px; background: #ecfdf5; box-shadow: 0 0 0 1.5px #6ee7b7 inset, 0 4px 12px -5px rgb(5 150 105 / .55); transition: right .24s cubic-bezier(.5, 0, .2, 1), left .5s cubic-bezier(.34, 1.56, .5, 1) .07s, background-color .4s ease, box-shadow .4s ease; }
+.fs-fuel__opt { --fuel: #b45309; position: relative; z-index: 1; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 10px; border: 0; border-radius: 11px; background: transparent; color: #5b6478; font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer; transition: color .3s ease, background-color .2s ease; }
+.fs-fuel__opt--cng { --fuel: #047857; }
+.fs-fuel__opt.is-on { color: var(--fuel); }
+.fs-fuel__opt:not(.is-on):hover { background: #f8fafc; }
+.fs-fuel__opt:focus-visible { outline: 2px solid #1665e8; outline-offset: 2px; }
+.fs-fuel__ico { flex: none; transform-origin: 50% 90%; }
+.fs-fuel__opt--petrol.is-on .fs-fuel__ico { animation: fs-fuel-pump .6s ease .18s; }
+.fs-fuel__opt--cng.is-on .fs-fuel__ico { animation: fs-fuel-leaf .75s ease .18s; }
+.fs-fuel__opt.is-on::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; pointer-events: none; opacity: 0; background: linear-gradient(105deg, transparent 15%, rgb(255 255 255 / .95) 50%, transparent 85%); mix-blend-mode: soft-light; animation: fs-fuel-shine .65s ease-out .28s; }
+@keyframes fs-fuel-pump { 0% { transform: none; } 30% { transform: translateY(-3px) rotate(-16deg) scale(1.22); } 60% { transform: rotate(10deg) scale(1.08); } 80% { transform: rotate(-4deg); } 100% { transform: none; } }
+@keyframes fs-fuel-leaf { 0% { transform: scale(.55) rotate(-45deg); } 40% { transform: translateY(-2px) scale(1.25) rotate(18deg); } 62% { transform: scale(1.05) rotate(-11deg); } 82% { transform: rotate(5deg); } 100% { transform: none; } }
+@keyframes fs-fuel-shine { 0% { opacity: 1; transform: translateX(-110%); } 100% { opacity: 1; transform: translateX(240%); } }
+@media (prefers-reduced-motion: reduce) {
+  .fs-fuel__seg::before, .fs-fuel__opt { transition: none; }
+  .fs-fuel__opt.is-on .fs-fuel__ico, .fs-fuel__opt.is-on::after { animation: none; }
 }
-/* Left column: two separate boxes. The "Applies to" box chooses the setup; the menu box below lists the pages. */
-.fs-side {
-  position: sticky;
-  top: 92px;
-  display: grid;
-  gap: 10px;
-  max-height: calc(100vh - 108px);
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-.fs-nav {
-  display: grid;
-  gap: 8px;
-  padding: 8px;
-  border: 1px solid #d9dee7;
-  border-radius: 8px;
-  background: #fff;
-}
-/* The pages that follow the Brand / Service choice get a quiet accent so it is clear which ones depend on the box above. */
-.fs-nav__group--scoped { display: grid; }
-.fs-nav__group--scoped .fs-nav__group { gap: 2px; }
-.fs-nav__group--scoped .fs-nav__title { padding-left: 2px; color: var(--color-brand-ink, #b4232c); }
-/* With the dropdowns above them, the pages that follow the choice are set apart by a thin rule. */
-.fs-nav__scope > .fs-scope-heading ~ .fs-nav__group--scoped { padding-top: 8px; border-top: 1px solid #e3e7ee; }
-.fs-nav__group {
-  display: grid;
-  gap: 2px;
-}
-/* "Applies to": brand, service, fuel and vehicle as stacked dropdowns at the top of the side menu. */
-.fs-side .fs-nav__scope { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid #d9dee7; border-radius: 8px; background: #fff; box-shadow: none; }
-.fs-scope-heading { display: flex; align-items: center; gap: 8px; padding: 0 0 8px; border-bottom: 1px solid #e3e7ee; }
-.fs-scope-heading__icon { display: grid; place-items: center; flex: 0 0 28px; height: 28px; border: 1px solid #d9dee7; border-radius: 6px; background: #f6f8fb; color: var(--color-ink); }
-.fs-scope-heading__icon svg { width: 15px; height: 15px; }
-.fs-scope-heading > div { display: grid; gap: 1px; }
-.fs-scope-heading strong { font-size: 13px; font-weight: 700; line-height: 1.2; }
-.fs-scope-heading small { color: var(--color-muted); font-size: 11px; line-height: 1.3; }
-.fs-nav__scope .fs-nav__field { gap: 4px; padding: 0; min-width: 0; }
-.fs-nav__scope .fs-nav__field > span { padding-left: 0; color: #5d6b82; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.fs-nav__scope .fs-nav__field > .ds-select { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; min-height: 36px; border: 1px solid #cdd4e0; border-radius: 6px; background-color: #fff; padding-left: 10px; padding-right: 28px; color: var(--color-ink); font-size: 12px; font-weight: 600; box-shadow: none; transition: border-color 120ms ease; }
-.fs-nav__scope .fs-nav__field > .ds-select:hover { border-color: #9aa8bf; }
-.fs-nav__scope .fs-nav__field > .ds-select:focus-visible { outline: 2px solid #c7d8fa; outline-offset: 1px; border-color: #5b7bb5; }
-.fs-nav__field { display: grid; gap: 4px; padding: 0 4px; }
-.fs-nav__field > span { color: var(--color-muted); font-size: 11px; font-weight: 600; }
-.fs-nav__field > .ds-select { width: 100%; min-height: 38px; }
-.fs-nav__field > small { color: var(--color-faint, #8793a5); font-size: 11px; line-height: 1.4; }
 .fs-scope__note--solo { padding-top: 0; margin-bottom: 14px; border-top: 0; }
-.fs-nav__title {
-  padding: 4px 10px;
-  color: var(--color-faint, #8793a5);
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
+/* A tile: the icon in a rounded square, its name centred under it. */
 .fs-nav__item {
+  position: relative;
   display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 7px 10px;
+  justify-content: flex-start;
+  gap: 7px;
+  min-width: 78px;
+  padding: 12px 4px 13px;
   border: 0;
-  border-radius: 6px;
   background: none;
-  color: var(--color-ink);
-  text-align: left;
+  color: #4a5568;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
   cursor: pointer;
 }
-.fs-nav__item > svg {
-  flex: none;
-  width: 17px;
-  height: 17px;
-  color: var(--color-muted);
-}
-.fs-nav__item > svg:last-child:not(:first-child) {
-  margin-left: auto;
-  width: 14px;
-  height: 14px;
-  opacity: 0.5;
-}
-.fs-nav__text {
-  display: grid;
-  min-width: 0;
-}
-.fs-nav__text strong {
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1.25;
-}
-.fs-nav__text small {
-  overflow: hidden;
-  color: var(--color-muted);
-  font-size: 11px;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.fs-nav__item:hover:not(:disabled) {
-  background: #f3f5f8;
-}
-.fs-nav__item.is-on {
-  background: var(--color-brand-soft);
-  color: var(--color-brand-ink);
-}
-.fs-nav__item.is-on > svg {
-  color: var(--color-brand);
-}
-.fs-nav__item.is-on .fs-nav__text small {
-  color: var(--color-brand-ink);
-  opacity: 0.8;
-}
-.fs-nav__item:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.fs-nav__item:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 1px;
-}
+.fs-nav__item > svg { box-sizing: border-box; flex: none; width: 36px; height: 36px; padding: 9px; border-radius: 11px; background: #f1f4f8; color: #5d6b82; transition: background 120ms ease, color 120ms ease; }
+.fs-nav__item:hover:not(:disabled):not(.is-on) { color: var(--color-ink); }
+.fs-nav__item:hover:not(:disabled):not(.is-on) > svg { background: #e4e9f1; color: var(--color-ink); }
+/* The open page: a filled red icon, a bold name and a red line under the tile. */
+.fs-nav__item.is-on { color: var(--color-ink); font-weight: 700; }
+.fs-nav__item.is-on > svg { background: var(--color-brand); color: #fff; box-shadow: 0 4px 10px rgb(190 30 45 / .28); }
+.fs-nav__item.is-on::after { content: ""; position: absolute; right: 18%; bottom: 0; left: 18%; height: 3px; border-radius: 3px 3px 0 0; background: var(--color-brand); }
+.fs-nav__item:disabled { opacity: 0.4; cursor: not-allowed; }
+.fs-nav__item:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -3px; border-radius: 10px; }
 
 .fs-main {
   display: grid;
@@ -1168,48 +1132,8 @@ details.ds-disclosure > summary { cursor: pointer; font-size: 12px; font-weight:
 }
 
 @media (max-width: 1023px) {
-  .fs-shell {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* Phones and tablets: the "Applies to" box stays full width; the menu becomes one row you can swipe sideways. */
-  .fs-side {
-    position: static;
-    max-height: none;
-    overflow: visible;
-    gap: 12px;
-  }
-  /* The Applies to box keeps its stacked layout; only the plain menu box becomes a swipe row. */
-  .fs-side .fs-nav__scope { display: grid; overflow: visible; }
-  .fs-side .fs-nav__scope .fs-nav__group { display: grid; }
-  .fs-side .fs-nav__scope .fs-nav__title { display: block; }
-  .fs-side .fs-nav__scope .fs-nav__item { width: 100%; }
-  .fs-nav {
-    position: static;
-    display: flex;
-    gap: 6px;
-    padding: 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .fs-nav::-webkit-scrollbar {
-    display: none;
-  }
-  .fs-nav__group {
-    display: flex;
-    gap: 4px;
-  }
-  .fs-nav__title,
-  .fs-nav__text small {
-    display: none;
-  }
-  .fs-nav__item {
-    width: auto;
-    padding: 8px 12px;
-    white-space: nowrap;
-  }
-  .fs-nav__item > svg:last-child:not(:first-child) {
-    display: none;
-  }
+  .fs-tiles__divider { display: none; }
+  .fs-fuel { margin-left: 0; }
   .fs-scope__row {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
@@ -1270,9 +1194,6 @@ html {
 .fs-pill {
   transform: none !important;
 }
-/* The menu stays in view below the fixed top bar. It never traps the mouse wheel: the page always scrolls. */
-/* (sticky, max-height and scrolling now live on .fs-side) */
-
 /* Rate boxes: a soft grey outline (the default outline colour is black). */
 .ds-fare-group__body .ds-field,
 .ds-fare-group__body [data-rate-field] {
@@ -1283,7 +1204,7 @@ html {
 /* Keep the page still: focusing or clicking a control never scrolls it under the fixed top bar, and nothing is nudged. */
 html { scroll-padding-top: 96px; }
 .fs-nav__item, .fs-pill, .ds-fare-group__head { scroll-margin-top: 100px; }
-.fs-shell, .fs-main, .fs-nav { overflow-anchor: auto; }
+.fs-shell, .fs-main, .fs-top { overflow-anchor: auto; }
 .fs-main > * { min-width: 0; }
 .fs-pill, .fs-nav__item, .ds-btn { -webkit-tap-highlight-color: transparent; }
 
@@ -1821,3 +1742,101 @@ html { scroll-padding-top: 150px; }
 .ds-bookings-table .ds-table td.ds-actions { z-index: 1; background: #fff; }
 /* Above the other sticky headers (z-index 5). */
 .ds-bookings-table .ds-table th.ds-actions { z-index: 6; background: var(--color-surface-2); }
+
+/* ── Service & Fare Settings: the look of every fare card and table ───────────────────────────────────────────────────
+   A red mark beside each card name, a dark vehicle header, one colour for each section (red: customer, green: partner,
+   amber: extras), and while a box is being typed in, its row and its vehicle name light up. Look only. */
+.fs-main .fm-card { border-color: #dfe4ec; border-radius: 14px; box-shadow: 0 1px 3px rgb(15 23 42 / .05); }
+.fs-main .fm-card--open { overflow: visible; }
+.fs-main .fm-card--open > .fm-note { border-radius: 0 0 13px 13px; }
+.fs-main .fm-head { padding: 16px 18px; }
+.fs-main .fm-head > div:first-child { position: relative; padding-left: 14px; }
+.fs-main .fm-head > div:first-child::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: 0; width: 4px; border-radius: 4px; background: var(--color-brand); }
+.fs-main .fm-adjust { padding: 14px 18px 16px; border-top: 1px solid var(--color-line); }
+
+.fs-main .fm-table thead th { background: var(--color-ink); border-bottom: 3px solid var(--color-brand); transition: background-color 140ms ease; }
+.fs-main .fm-table thead th.fm-linked { background: color-mix(in srgb, var(--color-ink) 86%, #fff); }
+.fs-main .fm-table thead tr.fm-colgroups th { background: var(--color-ink); border-bottom: 0; }
+.fs-main .fm-table .fm-colgroups th > span { border-bottom-color: rgb(255 255 255 / .22); color: #ffb9be; }
+.fs-main .fm-table .fm-corner { color: #aeb8c8; }
+.fs-main .fm-table .fm-vehicle__name { color: #fff; }
+.fs-main .fm-table.fm-rules thead th { color: #d5dbe6; }
+
+.fs-main .fm-group th { --tone: var(--color-brand); padding: 11px 16px; border-bottom: 1px solid color-mix(in srgb, var(--tone) 18%, #fff); background: color-mix(in srgb, var(--tone) 6%, #fff); color: color-mix(in srgb, var(--tone) 82%, #000); font-size: 11px; letter-spacing: .1em; text-align: left; }
+.fs-main .fm-group--partner th { --tone: #15803d; }
+.fs-main .fm-group--extras th { --tone: #b45309; }
+.fs-main .fm-group th::before { content: ""; display: inline-block; width: 4px; height: 14px; margin: 0 10px 0 0; border-radius: 4px; background: var(--tone); vertical-align: -2px; }
+.fs-main .fm-group th::after { content: none; }
+.fs-main .fm-table tbody tr.fm-group:first-child th { padding-top: 11px; }
+
+.fs-main .fm-field--customer { box-shadow: inset 3px 0 0 var(--color-brand); }
+.fs-main .fm-field--partner { box-shadow: inset 3px 0 0 #15803d; }
+.fs-main .fm-field__hint { display: block; margin-top: 1px; color: var(--color-muted); font-size: 11px; font-weight: 500; }
+
+/* A typed price is a solid white box; an empty one showing the shared price is dashed and grey. */
+.fs-main .fm-input { height: 34px; border-color: #c3ccda; border-radius: 10px; }
+.fs-main .fm-input:placeholder-shown:not(.fm-input--text) { border-style: dashed; border-color: #d3d9e4; background: #f8fafc; }
+.fs-main .fm-input:hover:not(:disabled) { border-color: #93a1b8; }
+.fs-main .fm-input:focus { border-style: solid; border-color: var(--color-brand); background: #fff; box-shadow: 0 0 0 3px rgb(190 30 45 / .14); }
+.fs-main .fm-input.is-bad { border-style: solid; border-color: #c0262d; background: #fff5f5; }
+.fs-main .fm-key { border-style: dashed; background: #f8fafc; }
+.fs-main .fm-key--own { border-style: solid; border-color: #c3ccda; background: #fff; }
+
+/* The row and the vehicle being edited. */
+.fs-main .fm-table tbody tr:not(.fm-group):focus-within > * { background: #fff5f5; }
+.fs-main .fm-table:has(tbody td:nth-child(2):not(.fm-sharedcell):focus-within) thead tr:last-child > th:nth-child(2),
+.fs-main .fm-table:has(tbody td:nth-child(3):focus-within) thead tr:last-child > th:nth-child(3),
+.fs-main .fm-table:has(tbody td:nth-child(4):focus-within) thead tr:last-child > th:nth-child(4),
+.fs-main .fm-table:has(tbody td:nth-child(5):focus-within) thead tr:last-child > th:nth-child(5),
+.fs-main .fm-table:has(tbody td:nth-child(6):focus-within) thead tr:last-child > th:nth-child(6),
+.fs-main .fm-table:has(tbody td:nth-child(7):focus-within) thead tr:last-child > th:nth-child(7),
+.fs-main .fm-table:has(tbody td:nth-child(8):focus-within) thead tr:last-child > th:nth-child(8),
+.fs-main .fm-table:has(tbody td:nth-child(9):focus-within) thead tr:last-child > th:nth-child(9),
+.fs-main .fm-table:has(tbody td:nth-child(10):focus-within) thead tr:last-child > th:nth-child(10),
+.fs-main .fm-table:has(tbody td:nth-child(11):focus-within) thead tr:last-child > th:nth-child(11) { background: var(--color-brand); }
+
+.fs-main .fm-foot { background: #f8fafc; }
+.fs-main .fm-seg > button.is-on { background: var(--color-ink); color: #fff; }
+
+/* Card names on Service & Fare Settings sit in the centre, over a short red-and-black mark (the Nesam colours). */
+.fs-main .fm-head { position: relative; flex-direction: column; align-items: center; text-align: center; }
+.fs-main .fm-head > div:first-child { flex: none !important; padding-left: 0; }
+.fs-main .fm-head > div:first-child::before { content: none; }
+.fs-main .fm-head .fm-title { justify-content: center; }
+.fs-main .fm-head .fm-title::after { content: ""; display: block; width: 44px; height: 3px; margin: 7px auto 0; border-radius: 3px; background: linear-gradient(90deg, var(--color-brand) 0 68%, transparent 68% 76%, var(--color-ink) 76% 100%); }
+.fs-main .fm-head .fm-title > span { justify-content: center; }
+.fs-main .fm-head .fm-title:has(> span)::after { flex-basis: 100%; }
+.fs-main .fm-head .fm-sub { margin: 6px auto 0; }
+
+/* Cards of single settings (strike out price, night allowance, fare adjustment): everything centred. */
+.fs-main .fm-card--center .fm-body { text-align: center; }
+.fs-main .fm-card--center .fm-body:not(:empty) { padding-top: 16px; border-top: 1px solid var(--color-line); }
+.fs-main .fm-card--center .fm-inline-field { justify-content: center; }
+.fs-main .fm-card--center .fm-foot__row { flex-direction: column; justify-content: center; }
+.fs-main .fm-card--center .fm-foot__note { flex: none; text-align: center; }
+.fs-main .fm-card--center .fm-foot__note:empty { display: none; }
+.fs-main .fm-card--center .fm-foot__actions { justify-content: center; margin-left: 0; }
+.fs-main .fm-card--center .fm-reason { width: 340px; text-align: center; }
+.fs-main .fm-card--center .fm-note { text-align: center; }
+.fs-main .fm-card--center .fm-msg { justify-content: center; }
+.fs-main .fm-card--center > .fm-head > span { position: absolute; top: 16px; right: 18px; }
+.fs-main .fm-card--center .ds-check { justify-content: center; }
+.fs-main .fm-center-row { display: flex; justify-content: center; }
+.fs-main .fm-center-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; width: 100%; max-width: 920px; margin-inline: auto; text-align: center; }
+.fs-main .fm-center-grid input, .fs-main .fm-center-grid select { height: 40px; text-align: center; }
+.fs-main .fm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: 40px; padding: 3px; border: 1px solid #d9dfe7; border-radius: 10px; background: #fff; }
+.fs-main .fm-two button { border: 0; border-radius: 8px; background: none; color: var(--color-muted); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.fs-main .fm-two button:hover:not(:disabled):not(.is-on) { background: #f1f4f8; color: var(--color-ink); }
+.fs-main .fm-two button.is-on { background: var(--color-ink); color: #fff; }
+.fs-main .fm-two button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+.fs-main .fm-two button:disabled { cursor: not-allowed; opacity: .6; }
+/* The live example under a percentage. */
+.fs-main .fm-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; width: fit-content; max-width: 100%; margin: 14px auto 0; padding: 8px 18px; border: 1px dashed color-mix(in srgb, var(--color-brand) 34%, #fff); border-radius: 999px; background: color-mix(in srgb, var(--color-brand) 4%, #fff); color: var(--color-muted); font-size: 12.5px; }
+.fs-main .fm-preview s { color: #8a94a6; font-size: 13px; }
+.fs-main .fm-preview strong { color: var(--color-ink); font-size: 15px; font-weight: 800; }
+.fs-main .fm-preview em { padding: 2px 9px; border-radius: 999px; background: var(--color-brand); color: #fff; font-size: 11px; font-style: normal; font-weight: 800; }
+@media (max-width: 760px) {
+  .fs-main .fm-center-grid { grid-template-columns: minmax(0, 1fr); }
+  .fs-main .fm-card--center > .fm-head > span { position: static; margin-top: 4px; }
+  .fs-main .fm-card--center .fm-reason { width: 100%; }
+}

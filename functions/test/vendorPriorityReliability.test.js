@@ -265,7 +265,7 @@ test('an immediate Rental is pushed only to drivers whose running Local Duty ser
 
 test('an immediate Rental cannot be accepted without such a duty; with one, the order joins the duty', async (t) => {
   const db = world(t, RIDE_NOW); unready(db); await publish({ audience: 'drivers' });
-  await assert.rejects(claim('dB'), /Local Duty/);
+  await assert.rejects(claim('dB'), /Go on duty/);
   await assert.rejects(claim('dC'), /category/);
   await assert.rejects(claim('dD'), /duty area/);
   assert.equal(booking(db).assignedDriverId, undefined);
@@ -278,7 +278,7 @@ test('an immediate Rental’s priority ranking holds only drivers on a duty that
   const d = dispatchOf(db);
   assert.deepEqual(d.ranking.map((r) => r.driverId).sort(), ['dA', 'dF']);
   const why = Object.fromEntries(d.excluded.map((x) => [x.driverId, x.reason]));
-  assert.match(why.dB, /Local Duty/);
+  assert.match(why.dB, /Go on duty/);
   assert.match(why.dC, /category/);
   assert.match(why.dD, /duty area/);
   assert.deepEqual(await ids('dA'), ['bk1'], 'an offered driver also finds it on Local Duty');

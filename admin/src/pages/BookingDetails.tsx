@@ -1,3 +1,4 @@
+import "../styles/bookingsLook.css";
 import { serviceLabel } from "../domain/serviceNames";
 import DateTime12Input from "../components/DateTime12Input";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
@@ -71,7 +72,7 @@ function Facts({ items, cols = 2 }: { items: ReadonlyArray<readonly [string, Rea
 function Card({ title, sub, right, children, className = "" }: { title: string; sub?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`ds-panel ds-panel-pad ${className}`}>
-      <div className="flex items-start justify-between gap-3 mb-3">
+      <div className="bkx-head flex items-start justify-between gap-3 mb-3">
         <div>
           <h2 className="text-[17px] font-bold text-ink" style={{ fontFamily: "var(--font-display)" }}>{title}</h2>
           {sub && <p className="text-[12px] text-muted mt-1">{sub}</p>}
@@ -150,7 +151,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
   if (booking === undefined && !loadError) return <div className="ds-page-body text-sm text-muted" role="status">Loading booking…</div>;
   if (loadError || !booking) {
     return (
-      <div className="ds-page-body">
+      <div className="ds-page-body bkx">
         <PageHeader title={loadError ? "Booking unavailable" : "Booking not found"} subtitle={loadError ?? `The booking “${bookingId}” does not exist or was removed.`} actions={<><Button icon="rotate-ccw" onClick={() => setRetry((n) => n + 1)}>Retry</Button><Button icon="arrow-left" onClick={onBack}>Back to bookings</Button></>} />
       </div>
     );
@@ -236,7 +237,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
   );
 
   return (
-    <div className="ds-page-body">
+    <div className="ds-page-body bkx">
       <Toast toast={toast} />
       <PageHeader
         title={code}

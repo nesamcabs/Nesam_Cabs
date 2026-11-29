@@ -33,6 +33,8 @@ jest.mock('../src/components/nx/Shell', () => {
 jest.mock('expo-font', () => ({ useFonts: () => [true, null], isLoaded: () => true, isLoading: () => false, loadAsync: jest.fn(), processFontFamily: (f: string) => f }));
 jest.mock('../src/services/locationService', () => ({ getCurrentPosition: async () => null }));
 jest.mock('../src/services/callables', () => ({ ActionError: class ActionError extends Error {} }));
+const mockStartDuty = jest.fn(async (_shiftId: string) => { mockCalls.push('startDuty'); });
+jest.mock('../src/services/dutySwitch', () => ({ startDutyShift: (id: string) => mockStartDuty(id) }));
 jest.mock('../src/services/verificationService', () => ({
   SLOTS: [
     { slot: 'selfie', label: 'Driver Selfie', hint: 'Face the camera.' },
@@ -136,6 +138,7 @@ it('local duty: one selfie finishes the check, with no odometer field and none s
   await act(async () => { button(tree, 'Submit verification').props.onPress(); });
   await flush();
   expect(service.finalizeVehicleVerification).toHaveBeenCalledWith('sess1', undefined);
+  expect(mockStartDuty).toHaveBeenCalledWith('sh1');
   expect(navigation.navigate).toHaveBeenCalledWith('Tabs', { screen: 'Local' });
   act(() => tree.unmount());
 });

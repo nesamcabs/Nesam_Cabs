@@ -55,7 +55,7 @@ export function StartDutyDialog({ onClose, onCreated }: { onClose: () => void; o
       locked={busy}
       eyebrow="Local Taxi"
       title="Start Local Duty"
-      footer={<NxButton title={busy ? 'Setting up…' : 'Continue to photo check'} trailingIcon="arrow" loading={busy} onPress={() => void submit()} />}
+      footer={<NxButton title={busy ? 'Setting up…' : 'Continue to selfie'} trailingIcon="arrow" loading={busy} onPress={() => void submit()} />}
     >
       <NxField label="Town or city" value={city} onChangeText={setCity} placeholder="e.g. Theni" maxLength={80} style={{ marginTop: 0 }} />
       <Text style={styles.label}>Orders you take</Text>

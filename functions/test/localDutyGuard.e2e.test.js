@@ -84,7 +84,7 @@ test('the fleet partner plans a duty through the server; a refused plan creates 
   assert.match(foreign.message, /your own fleet/);
   const noVehicle = await call(U.stranger, 'createLocalShift', { cityName: 'Theni', services: ['pickup_drop'], startsAt: 'now', endsAt: inMs(8) });
   assert.equal(noVehicle.ok, false);
-  assert.match(noVehicle.message, /Attach an approved vehicle/);
+  assert.match(noVehicle.message, /has not linked/);
   assert.equal(await dutyCount(), 1);
 });
 

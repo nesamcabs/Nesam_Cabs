@@ -29,7 +29,9 @@ export default function DisplayMarkupCard({ scope }: { scope: FareWorkspaceScope
   const changed = (pct ?? 0) !== (saved ?? 0);
   /** Brands with their own percentage for this service: a new shared one replaces it unless unticked. */
   const ownBrands = scope.brand === "common" ? BRANDS.filter((b) => tariff?.displayMarkup?.[b.id]?.[scope.service]) : [];
-  const example = pct && !invalid ? Math.round(1000 / (1 - pct / 100)) : null;
+  // The preview shows what applies: the typed percentage, else the shared one this brand inherits.
+  const shownPct = invalid ? null : pct ?? inherited ?? null;
+  const example = shownPct ? Math.round(1000 / (1 - shownPct / 100)) : null;
   const where = `${scope.brand === "common" ? "All brands" : BRAND_LABELS[scope.brand]} → ${serviceLabel(scope.service)}`;
 
   const save = async () => {
@@ -52,8 +54,8 @@ export default function DisplayMarkupCard({ scope }: { scope: FareWorkspaceScope
   };
 
   return (
-    <SettingCard title="Strike out price"
-      description={<>Shown crossed out above the real fare in the customer apps. Display only: the fare, GST and partner pay do not change.{example ? <> Example: a ₹1,000 fare shows <s>₹{example.toLocaleString("en-IN")}</s> · {pct}% OFF.</> : null}</>}
+    <SettingCard title="Strike out price" className="fm-card--center"
+      description="Shown crossed out above the real fare in the customer apps. Display only: the fare, GST and partner pay do not change."
       footer={<SaveBar reason={reason} onReason={setReason} onSave={save} busy={busy} disabled={invalid || !changed || !canEdit} message={message} note={`Applies to ${where}.`} />}>
       <CardBody>
         <fieldset disabled={!canEdit || busy} className="min-w-0">
@@ -66,6 +68,11 @@ export default function DisplayMarkupCard({ scope }: { scope: FareWorkspaceScope
             {inherited && !value.trim() ? <small className="fm-hint">Shared: {inherited}%</small> : null}
           </label>
         </fieldset>
+        <div className="fm-preview" aria-live="polite">
+          {example
+            ? <><span>Customer sees</span><s>₹{example.toLocaleString("en-IN")}</s><strong>₹1,000</strong><em>{shownPct}% OFF</em></>
+            : <span>No crossed-out price is shown.</span>}
+        </div>
         {pct && changed && ownBrands.length > 0 ? (
           <label className="ds-check mt-2"><input type="checkbox" checked={allBrands} disabled={busy} onChange={(e) => setAllBrands(e.target.checked)} />Also apply to {ownBrands.map((b) => b.name).join(", ")} (replaces the brand's own percentage)</label>
         ) : null}

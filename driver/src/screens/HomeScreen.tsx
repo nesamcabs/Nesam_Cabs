@@ -1,10 +1,6 @@
 // Home (reference "Dashboard"): today at a glance and the next / current trip. Open duties live on the Duties page.
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '../components/nx/Text';
-import { NxIcon } from '../components/nx/Icon';
-import { nx } from '../theme/nx';
-import { currentShift } from '../utils/localDuty';
+import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useDriverData } from '../context/DriverData';
 import { NxScreen } from '../components/nx/Shell';
@@ -18,7 +14,7 @@ import { formatINR } from '../utils/format';
 
 export function HomeScreen() {
   const navigation = useNavigation();
-  const { account, nextTrip, upcomingTrips, completedTrips, bookingsError, deviceWarning, earnings, wallet, shifts } = useDriverData();
+  const { account, nextTrip, upcomingTrips, completedTrips, bookingsError, deviceWarning, earnings, wallet } = useDriverData();
   const { driver, vehicle } = account;
   const { dashboard } = useLayout();
   const fleet = !!driver.vendorId;
@@ -41,7 +37,6 @@ export function HomeScreen() {
         )}
         <NxMetric label="Upcoming trips" value={String(upcomingTrips.length).padStart(2, '0')} foot="Your confirmed duties" icon="calendar" onPress={() => goTab('Trip', { tab: 'upcoming' })} />
       </NxGrid>
-      <LocalTaxiEntry shift={currentShift(shifts, now)} />
     </View>
   );
 
@@ -91,46 +86,4 @@ export function HomeScreen() {
 
 const styles = StyleSheet.create({
   flushBottom: { marginTop: 0, marginBottom: 16 },
-});
-
-/** The way into Local Taxi from Home: go on local duty, or open the duty that is planned / running. */
-function LocalTaxiEntry({ shift }: { shift: ReturnType<typeof currentShift> }) {
-  const running = shift?.status === 'Active';
-  const planned = shift?.status === 'Scheduled';
-  const title = running ? `On local duty · ${shift!.cityName}` : planned ? `Local duty planned · ${shift!.cityName}` : 'Local Taxi';
-  const sub = running
-    ? 'Take the next Local or Rental order near you.'
-    : planned
-      ? 'Do the photo check and slide to start.'
-      : 'Go on local duty: Local and Rental orders, one after another.';
-  return (
-    <Pressable
-      onPress={() => goTab('Local')}
-      style={({ pressed }) => [entry.box, running && entry.on, pressed && { opacity: 0.9 }]}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}. ${sub}`}
-    >
-      <View style={[entry.icon, running && { backgroundColor: nx.white }]}>
-        <NxIcon name="taxi" size={22} color={nx.red} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={entry.title} numberOfLines={1}>{title}</Text>
-        <Text style={entry.sub} numberOfLines={2}>{sub}</Text>
-      </View>
-      <View style={entry.cta}>
-        <Text style={entry.ctaText}>{running || planned ? 'Open' : 'Start'}</Text>
-        <NxIcon name="arrow" size={14} color={nx.white} />
-      </View>
-    </Pressable>
-  );
-}
-
-const entry = StyleSheet.create({
-  box: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: nx.redBar, backgroundColor: nx.redSoft },
-  on: { borderColor: nx.greenLine, backgroundColor: nx.greenSoft },
-  icon: { width: 44, height: 44, borderRadius: 13, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 14, fontWeight: '700', color: nx.ink, letterSpacing: -0.2 },
-  sub: { fontSize: 11.5, lineHeight: 16, color: nx.muted, marginTop: 2 },
-  cta: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36, paddingHorizontal: 12, borderRadius: 10, backgroundColor: nx.red },
-  ctaText: { fontSize: 12, fontWeight: '700', color: nx.white },
 });

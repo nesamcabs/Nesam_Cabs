@@ -5,6 +5,7 @@ import { ActionError } from "../services/callables";
 import { CLASS_LABEL, TARIFF_CLASSES, type TariffClass } from "../services/tariffService";
 import { useCan } from "./AccessContext";
 import { Notice, primaryBtn } from "./FormKit";
+import { CardBody, SettingCard } from "./RateTable";
 
 interface Stored { enabled?: boolean; amount?: number; classes?: Partial<Record<TariffClass, number>>; partnerClasses?: Partial<Record<TariffClass, number>>; version?: number; updatedByName?: string }
 type Amounts = Partial<Record<TariffClass, string>>;
@@ -76,41 +77,51 @@ export default function NightAllowanceCard({ names = {} }: { names?: Partial<Rec
     }
   };
 
-  const grid = (title: string, hint: string, src: Amounts, set: (fn: (a: Amounts) => Amounts) => void) => (
-    <div className="mt-3">
-      <h4 className="text-[11px] font-bold uppercase tracking-wide text-faint mb-1">{title} <span className="font-normal normal-case text-muted">· {hint}</span></h4>
-      <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-        {TARIFF_CLASSES.map((c) => (
-          <label key={c} className="ds-field">
-            <span>{names[c] ?? CLASS_LABEL[c]} (₹ / booking)</span>
-            <input className="ds-input text-right" type="number" min={0} step="0.01" inputMode="decimal" placeholder="0" disabled={!canEdit || busy}
-              value={src[c] ?? ""} onChange={(e) => { set((a) => ({ ...a, [c]: e.target.value })); setDirty(true); setMsg(null); }} aria-label={`${title}: ${names[c] ?? CLASS_LABEL[c]}`} />
-          </label>
-        ))}
-      </div>
-    </div>
+  /** One row of the table: an amount for every vehicle. */
+  const row = (tone: "customer" | "partner", title: string, hint: string, src: Amounts, set: (fn: (a: Amounts) => Amounts) => void) => (
+    <tr>
+      <th scope="row" className={`fm-field fm-field--${tone}`}>
+        <span className="fm-field__row"><span className="fm-field__label">{title}</span></span>
+        <small className="fm-field__hint">{hint}</small>
+      </th>
+      {TARIFF_CLASSES.map((c) => (
+        <td key={c}>
+          <input className={`fm-input ${(src[c] ?? "").trim() ? "is-own" : ""}`} type="number" min={0} step="0.01" inputMode="decimal" placeholder="0" disabled={!canEdit || busy}
+            value={src[c] ?? ""} onChange={(e) => { set((a) => ({ ...a, [c]: e.target.value })); setDirty(true); setMsg(null); }} aria-label={`${title}: ${names[c] ?? CLASS_LABEL[c]}`} />
+        </td>
+      ))}
+    </tr>
   );
 
   return (
-    <section className="ds-panel ds-panel-pad" aria-label="Night allowance">
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
-        <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-          <h3 className="text-[15px] font-bold text-ink mb-1">Night allowance</h3>
-          <p className="text-[12px] text-muted">Added automatically to a booking whose pickup is between <strong className="text-ink">11:00 PM and 6:00 AM</strong> (India time), on every service and brand. Set the amounts for each vehicle; 0 means none.</p>
+    <SettingCard title="Night allowance" className="fm-card--center"
+      description={<>Added automatically to a booking whose pickup is between <strong className="text-ink">11:00 PM and 6:00 AM</strong> (India time), on every service and brand. Set the amounts for each vehicle; 0 means none.</>}
+      footer={<>
+        <div className="fm-foot">
+          <div className="fm-foot__row">
+            <span className="fm-foot__note">{stored?.updatedByName ? `Last changed by ${stored.updatedByName} (version ${stored.version}).${stored?.amount ? ` Common amount ${inr(stored.amount)}.` : ""}` : ""}</span>
+            <div className="fm-foot__actions">{canEdit ? <button onClick={save} disabled={!dirty || !!problem || busy} className={primaryBtn}>{busy ? "Saving…" : "Save night allowance"}</button> : <span className="text-sm text-muted">Changing this needs pricing access.</span>}</div>
+          </div>
         </div>
+        <p className="fm-note">The customer amount follows the booking’s GST setting like the roof carrier charge: with GST added on top, the amount you enter is before GST; with GST included, it is what the customer pays. The partner amount is paid as entered. The platform fee, if on, is worked out on the fare including the night allowance.</p>
+      </>}>
+      {error && <CardBody><Notice tone="error">{error}</Notice></CardBody>}
+      <div className="fm-scroll">
+        <table className="fm-table" aria-label="Night allowance" style={{ minWidth: 250 + TARIFF_CLASSES.length * 120 }}>
+          <thead>
+            <tr>
+              <th className="fm-corner" scope="col">₹ per booking</th>
+              {TARIFF_CLASSES.map((c) => <th key={c} scope="col" className="fm-vehicle"><span className="fm-vehicle__name">{names[c] ?? CLASS_LABEL[c]}</span></th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {row("customer", "Customer pays", "Added to the customer's total", amounts, setAmounts)}
+            {row("partner", "Partner gets", "Added to the partner's payout", partner, setPartner)}
+          </tbody>
+        </table>
       </div>
-      {error && <Notice tone="error">{error}</Notice>}
-
-      {grid("Customer pays", "added to the customer's total", amounts, setAmounts)}
-      {grid("Partner gets", "added to the partner's payout", partner, setPartner)}
-
-      {problem && dirty && <p className="ds-error mt-2" role="alert">{problem}</p>}
-      {msg && <Notice tone={msg.tone === "ok" ? "ok" : "error"}>{msg.text}</Notice>}
-      <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
-        <span className="text-xs text-muted">{stored?.updatedByName ? `Last changed by ${stored.updatedByName} (version ${stored.version}).${stored?.amount ? ` Common amount ${inr(stored.amount)}.` : ""}` : ""}</span>
-        {canEdit ? <button onClick={save} disabled={!dirty || !!problem || busy} className={`${primaryBtn} ml-auto`}>{busy ? "Saving…" : "Save night allowance"}</button> : <span className="text-sm text-muted ml-auto">Changing this needs pricing access.</span>}
-      </div>
-      <p className="text-xs text-muted mt-2">The customer amount follows the booking’s GST setting like the roof carrier charge: with GST added on top, the amount you enter is before GST; with GST included, it is what the customer pays. The partner amount is paid as entered. The platform fee, if on, is worked out on the fare including the night allowance.</p>
-    </section>
+      {problem && dirty && <p className="ds-error m-3" role="alert">{problem}</p>}
+      {msg && <CardBody><Notice tone={msg.tone === "ok" ? "ok" : "error"}>{msg.text}</Notice></CardBody>}
+    </SettingCard>
   );
 }

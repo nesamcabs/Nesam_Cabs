@@ -114,7 +114,7 @@ export function localDutyProblem(
   need: { mode: LocalMode; classes: readonly string[]; pickup: unknown; pickupMs: number | null },
   nowMs: number,
 ): string {
-  if (!shift || shift.status !== 'Active') return 'Start Local Duty to take immediate Local and Rental orders.';
+  if (!shift || shift.status !== 'Active') return 'Go on duty to take immediate Local and Rental orders.';
   if (shift.endRequestedAt) return 'Your duty is ending. No new orders can be taken.';
   if (shift.paused) return 'You are on a break. Resume the duty to take orders.';
   const endMs: number = shift.endsAt?.toMillis?.() ?? 0;

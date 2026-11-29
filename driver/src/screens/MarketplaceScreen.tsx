@@ -57,7 +57,7 @@ export default function MarketplaceScreen() {
   const openTrip = () => { if (activeTrip) navigation.navigate('TripFlow', { bookingId: activeTrip.id }); };
 
   // Why on-demand duties are missing from the list, with the way to get them.
-  const localDutyStrip = <Strip icon="car" text="Local and Rental orders run from Local Duty." action="Open" onPress={() => goTab('Local')} />;
+  const localDutyStrip = <Strip icon="car" text="Local and Rental orders ring while you are on duty." action="Open" onPress={() => goTab('Local')} />;
   const tripPauses = !!activeTrip && requestsPaused !== false;
   const gate = vendorDriver && presence.online ? (
     localDutyStrip
