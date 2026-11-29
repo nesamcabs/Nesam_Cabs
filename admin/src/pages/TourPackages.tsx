@@ -307,19 +307,19 @@ export default function TourPackages() {
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="tidy-head flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-[20px] font-bold text-ink">Tour Packages</h1>
           <p className="text-[13px] text-muted">Create and manage tour packages with itineraries, pricing, departures and vehicle options.</p>
         </div>
-        <button onClick={() => openForm(null)} className="flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 transition-all" style={{ background: "#c1232c" }}>
+        <button onClick={() => openForm(null)} className="flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 transition-all" style={{ background: "#d6162a" }}>
           + Add Tour Package
         </button>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Total Packages", value: stats.totalCount, color: "#c1232c", sub: "Excluding archived" },
+          { label: "Total Packages", value: stats.totalCount, color: "#d6162a", sub: "Excluding archived" },
           { label: "Active Packages", value: stats.activeCount, color: "#10B981", sub: "Visible to customers" },
           { label: "Draft Packages", value: stats.draftCount, color: "#F59E0B", sub: "In preparation" },
           { label: "Upcoming Departures", value: stats.departuresCount, color: "#3B82F6", sub: "On active packages" },
@@ -338,7 +338,7 @@ export default function TourPackages() {
         <div className="bg-white rounded-xl border border-line shadow-sm p-16 flex flex-col items-center text-center">
           <h2 className="text-[18px] font-bold text-ink mb-2">No tour packages found.</h2>
           <p className="text-[13px] text-faint max-w-sm mb-6">Create a tour package with its itinerary, pricing and allowed vehicle categories to get started.</p>
-          <button onClick={() => openForm(null)} className="px-6 py-2.5 text-[13px] font-semibold text-white rounded-lg hover:opacity-90 shadow-sm" style={{ background: "#c1232c" }}>
+          <button onClick={() => openForm(null)} className="px-6 py-2.5 text-[13px] font-semibold text-white rounded-lg hover:opacity-90 shadow-sm" style={{ background: "#d6162a" }}>
             + Add Tour Package
           </button>
         </div>
@@ -552,7 +552,7 @@ export default function TourPackages() {
                             <option key={n} value={n} />
                           ))}
                         </datalist>
-                        <button type="button" onClick={addDestination} className="px-3 py-2 bg-gray-900 text-white rounded-lg text-xs font-semibold hover:bg-gray-800">+ Add Stop</button>
+                        <button type="button" onClick={addDestination} className="px-3 py-2 bg-brand text-white rounded-lg text-xs font-semibold hover:bg-brand-dark">+ Add Stop</button>
                       </div>
                       {errNode("destinations")}
                     </div>
@@ -777,7 +777,7 @@ export default function TourPackages() {
 
               <div className="px-6 py-4 border-t border-line flex items-center justify-between bg-surface-2">
                 <button type="button" onClick={() => setShowModal(false)} disabled={saving} className="px-4 py-2 border border-line rounded-lg text-[12px] font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50">Cancel</button>
-                <button type="submit" disabled={saving} className="px-6 py-2 text-[13px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 disabled:opacity-50" style={{ background: "#c1232c" }}>
+                <button type="submit" disabled={saving} className="px-6 py-2 text-[13px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 disabled:opacity-50" style={{ background: "#d6162a" }}>
                   {saving ? "Saving…" : editing ? "Update Tour Package" : "Save Tour Package"}
                 </button>
               </div>

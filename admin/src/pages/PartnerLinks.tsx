@@ -161,7 +161,7 @@ export default function PartnerLinks() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: "Needs review", value: stats.review, tone: stats.review ? "text-amber-700" : "" },
           { label: "Waiting for a code", value: stats.awaiting, tone: "" },
@@ -175,10 +175,10 @@ export default function PartnerLinks() {
         ))}
       </div>
 
-      <div role="tablist" className="flex flex-wrap gap-2">
+      <div role="tablist" className="tidy-tabrow flex flex-wrap gap-2">
         {tabs.map(([id, label, n]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold border ${tab === id ? "bg-ink text-white border-ink" : "bg-white text-body border-line-strong hover:bg-gray-50"}`}>
+            className={`px-4 py-2 rounded-lg text-sm font-semibold border ${tab === id ? "bg-brand text-white border-brand" : "bg-white text-body border-line-strong hover:bg-gray-50"}`}>
             {label}{n !== undefined && n > 0 ? <span className="ml-2 text-xs bg-white/20 rounded-full px-1.5 py-0.5">{n}</span> : null}
           </button>
         ))}
@@ -323,7 +323,7 @@ function StartLink({ vendors, canPeople, canFleet, onDone, onError }: {
       <div className="flex gap-2">
         {([["driver", "Driver", canPeople], ["vehicle", "Vehicle", canFleet]] as const).map(([k, label, ok]) => (
           <button key={k} disabled={!ok} onClick={() => { setKind(k); setFound(null); setError(""); setSubject(""); }}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold border disabled:opacity-40 ${kind === k ? "bg-ink text-white border-ink" : "bg-white border-line-strong"}`}>{label}</button>
+            className={`px-4 py-2 rounded-lg text-sm font-semibold border disabled:opacity-40 ${kind === k ? "bg-brand text-white border-brand" : "bg-white border-line-strong"}`}>{label}</button>
         ))}
       </div>
       {!allowed && <Notice tone="warn">Your role does not include {kind === "driver" ? "People" : "Fleet"} access.</Notice>}

@@ -127,8 +127,8 @@ function NoticeCard({ n, time, onPress }: { n: DriverNotification; time: string;
             <Text style={styles.route}>{offer[1]}</Text>
             <Text style={styles.message}>{offer[2]}</Text>
             <View style={styles.payout}>
-              <Text style={styles.payoutLabel}>Payout</Text>
-              <Text style={styles.payoutValue}>{offer[3]}</Text>
+              <View style={styles.payoutHead}><Text style={styles.payoutLabel}>Payout</Text></View>
+              <View style={styles.payoutAmount}><Text style={styles.payoutValue}>{offer[3]}</Text></View>
             </View>
           </>
         ) : n.message ? (
@@ -157,15 +157,15 @@ const styles = StyleSheet.create({
   summary: { fontSize: 12, color: nx.muted, marginTop: 2 },
   group: { marginBottom: 8 },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-  groupTitle: { fontSize: 10.5, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: nx.muted },
+  groupTitle: { fontSize: 10.5, fontWeight: '700', letterSpacing: 1.1, textTransform: 'uppercase', color: nx.ink, overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: '#DDE2E8', backgroundColor: nx.white },
   groupRule: { flex: 1, height: 1, backgroundColor: nx.line },
-  card: { flexDirection: 'row', backgroundColor: nx.white, borderWidth: 1, borderColor: nx.line, borderRadius: 12, overflow: 'hidden', marginBottom: 10 },
-  cardUnread: { borderColor: '#DADFE7' },
+  card: { flexDirection: 'row', backgroundColor: nx.white, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 15, overflow: 'hidden', marginBottom: 10, shadowColor: '#162033', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 5 } },
+  cardUnread: { borderColor: '#C9D7FA' },
   cardHover: { borderColor: '#C9CFDA' },
   accent: { width: 4 },
   body: { flex: 1, minWidth: 0, paddingVertical: 12, paddingHorizontal: 14 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  icon: { width: 26, height: 26, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   category: { flexShrink: 1, fontSize: 10.5, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: nx.muted },
   time: { marginLeft: 'auto', flexShrink: 0, fontSize: 11, color: nx.muted },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 9 },
@@ -174,11 +174,13 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4 },
   route: { fontSize: 13, fontWeight: '600', lineHeight: 19, color: nx.ink, marginTop: 5 },
   message: { fontSize: 12, lineHeight: 18, color: nx.muted, marginTop: 3 },
-  payout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 10, paddingVertical: 7, paddingHorizontal: 11, borderRadius: 8, backgroundColor: nx.page },
-  payoutLabel: { fontSize: 11.5, fontWeight: '600', color: nx.muted },
-  payoutValue: { fontSize: 16, fontWeight: '700', letterSpacing: -0.3, color: nx.ink },
-  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: nx.lineSoft },
+  payout: { flexDirection: 'row', alignItems: 'stretch', marginTop: 10, overflow: 'hidden', borderRadius: 10, borderWidth: 1.5, borderColor: nx.red, backgroundColor: nx.white },
+  payoutHead: { flex: 1, justifyContent: 'center', paddingHorizontal: 11, paddingVertical: 7 },
+  payoutAmount: { minWidth: 110, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, backgroundColor: nx.red },
+  payoutLabel: { fontSize: 11.5, fontWeight: '700', color: nx.ink },
+  payoutValue: { fontSize: 15, fontWeight: '700', letterSpacing: -0.3, color: nx.white },
+  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: '#E4E7EC' },
   ref: { flex: 1, minWidth: 0, fontSize: 11, color: nx.muted },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingLeft: 11, paddingRight: 8, paddingVertical: 5, borderRadius: 999, borderWidth: 1, borderColor: '#FAD0D7', backgroundColor: '#FFF1F3' },
   actionText: { fontSize: 12, fontWeight: '700', color: nx.red },
 });

@@ -38,16 +38,16 @@
 .lf-root input.lf-text { font-weight: 500; }
 .lf-root input.lf-text.h-9 { height: 36px; }
 .lf-root input.lf-select, .lf-root select.lf-select { font-weight: 600; }
-.lf-root input.lf-num:focus, .lf-root input.lf-text:focus, .lf-root input.lf-select:focus, .lf-root select.lf-select:focus { outline: none; border-color: var(--lfx-accent, #991b1b); }
+.lf-root input.lf-num:focus, .lf-root input.lf-text:focus, .lf-root input.lf-select:focus, .lf-root select.lf-select:focus { outline: none; border-color: var(--lfx-accent, #d6162a); }
 .lf-root input.lf-num:disabled, .lf-root input.lf-text:disabled, .lf-root input.lf-select:disabled, .lf-root select.lf-select:disabled { background-color: #f1f5f9; color: #64748b; -webkit-text-fill-color: #64748b; }
-.lf-root input.lf-num.lf-red:not(:disabled) { color: var(--lfx-accent, #991b1b); }
+.lf-root input.lf-num.lf-red:not(:disabled) { color: var(--lfx-accent, #d6162a); }
 .lf-root input.lf-num.lf-green:not(:disabled) { color: #047857; }
 .lf-root input.lf-num::-webkit-outer-spin-button, .lf-root input.lf-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .lf-root input.lf-num { -moz-appearance: textfield; appearance: textfield; }
 .lf-root input.lf-bare { border: 0; background: transparent; padding: 0; font-size: 12px; color: #1e293b; }
 .lf-root input.lf-bare:focus { outline: none; }
 .lf-root select:not(.lf-select) { font-size: 12px; }
-.lf-root input.lf-check { width: 15px; height: 15px; flex: none; accent-color: var(--lfx-accent, #991b1b); }
+.lf-root input.lf-check { width: 15px; height: 15px; flex: none; accent-color: var(--lfx-accent, #d6162a); }
 
 .lf-table th, .lf-table td { padding: 9px 7px; vertical-align: middle; }
 .lf-table th:first-child, .lf-table td:first-child { padding-left: 14px; }

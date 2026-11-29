@@ -283,7 +283,7 @@ export default function Locations() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="tidy-head flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-ink tracking-tight">Locations</h1>
           <p className="text-xs text-muted mt-0.5">
@@ -302,7 +302,7 @@ export default function Locations() {
           <button
             onClick={handleOpenCreate}
             className="px-4 py-2 text-xs font-semibold text-white rounded-xl hover:opacity-90 transition-all shadow-md flex items-center gap-2"
-            style={{ background: "#c1232c" }}
+            style={{ background: "#d6162a" }}
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -389,7 +389,7 @@ export default function Locations() {
             <button
               onClick={handleOpenCreate}
               className="w-full sm:w-auto px-6 py-2.5 text-xs font-semibold text-white rounded-xl hover:opacity-90 transition-all shadow-md"
-              style={{ background: "#c1232c" }}
+              style={{ background: "#d6162a" }}
             >
               Add Location
             </button>
@@ -1123,7 +1123,7 @@ export default function Locations() {
                     type="submit"
                     disabled={isSubmitting}
                     className="px-5 py-2 text-white font-semibold rounded-xl text-xs hover:opacity-90 transition-all shadow-md flex items-center gap-1.5"
-                    style={{ background: "#c1232c" }}
+                    style={{ background: "#d6162a" }}
                   >
                     {isSubmitting && (
                       <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>

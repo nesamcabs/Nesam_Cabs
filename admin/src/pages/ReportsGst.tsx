@@ -148,7 +148,7 @@ export default function ReportsGst({ initialTab, onNavigate }: { initialTab?: st
             <div><strong>Tax payment</strong> <Badge tone={discharged >= Math.max(0, outputTax - itc) && outputTax > 0 ? "green" : "amber"}>{discharged >= Math.max(0, outputTax - itc) && outputTax > 0 ? "Paid" : "Review required"}</Badge><small>{discharged ? `${rupee(discharged)} liability discharged` : "Liability review required"}</small></div>
           </div>
           <div className="flex items-end gap-3 my-4"><label className="ds-field"><span>Return form</span><select className="ds-select" value={form} onChange={(e) => setForm(e.target.value as typeof form)}><option>GSTR-1</option><option>GSTR-3B</option></select></label><span className="text-[11px] text-muted pb-2">Current working copy</span></div>
-          <div className="ds-kpi-grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+          <div className="ds-kpi-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
             {([["Taxable value", totals.taxable], ["CGST", totals.cgst], ["SGST", totals.sgst], ["UTGST", totals.utgst], ["IGST", totals.igst]] as const).map(([k, v]) => <div key={k} className="ds-kpi"><span className="ds-kpi-label">{k}</span><span className="ds-kpi-value">{rupee(v)}</span></div>)}
           </div>
           <StageBar label="GST report" tabs={(["Sales register", "Purchases & ITC", "GSTR working", "Filing record"] as const).map((t) => ({ id: t, label: t }))} value={inner} onChange={setInner} />

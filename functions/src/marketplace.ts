@@ -19,7 +19,7 @@ import { awaitingFulfilment } from './domain/advanceBooking';
 import { PAYOUT_NOT_SET, CommissionPolicy, partnerPayoutFor, resolveCommission } from './domain/finance';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { loadCommissionPolicy } from './commission';
-import { assertDriverEligible, assertScheduleFree, assertVehicleEligible, bookingDutyClass, loadHeldDuties, loadScheduleConfig } from './eligibility';
+import { assertDriverEligible, assertScheduleFree, assertVehicleEligible, bookingDutyClass, driverAccessTo, loadHeldDuties, loadScheduleConfig } from './eligibility';
 import { CLASS_MATRIX, DutyClass, VEHICLE_CLASSES } from './domain/eligibility';
 import { releaseConfigOf } from './release';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
@@ -31,7 +31,7 @@ import { rankPendingBids } from './domain/offerSchedule';
 import { assignByFor } from './partnerOps';
 import { bookingRulesOf, cutoffBlocker, millisOf } from './domain/bookingRules';
 import { isPinOnly, partnerPlace } from './domain/placeLabel';
-import { immediateLocalModeOf, localDutyProblem, offerDutyFacts, rideNowOf } from './domain/localShift';
+import { IMMEDIATE_IS_FOR_DRIVERS, bookingDutyFacts, immediateLocalModeOf, localDutyProblem, offerDutyFacts, rideNowOf } from './domain/localShift';
 import { openVendorAssignment } from './vendorReliability';
 import { bookingWindowFrom } from './domain/advanceBooking';
 import { commitmentFields, cutoffFields } from './bookingLifecycle';
@@ -434,7 +434,6 @@ export async function announceToPartners(bookingId: string, b: DocumentData, off
 
 /** announceToPartners with the number of partners whose notice could not be stored, so Auto Publish can try those again. */
 async function announce(bookingId: string, b: DocumentData, offer: DocumentData, audience: Audience, topRatedMin: number, tag: string): Promise<{ sent: number; failed: number }> {
-  const aliases: string[] = Array.isArray(offer.eligibleVehicleTypes) ? offer.eligibleVehicleTypes : [];
   const [drivers, vendors] = await Promise.all([
     db.collection('drivers').where('status', '==', 'Approved').where('presenceStatus', '==', 'Online').limit(300).get(),
     db.collection('vendors').where('status', 'in', ['APPROVED', 'Approved', 'Active']).limit(200).get(),
@@ -452,25 +451,38 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
   const pickupMs = when?.getTime() ?? null;
   const localNow = immediateLocalModeOf(offerDutyFacts(offer), offer.rideNow, millisOf(offer.publishedAt) ?? nowMs, pickupMs, nowMs);
   let onDuty: Set<string> | null = null;
+  /** The vehicle each driver on duty is driving. */
+  const dutyVehicle = new Map<string, string>();
   if (localNow) {
     const need = { mode: localNow, classes: Array.isArray(offer.eligibleVehicleClasses) ? offer.eligibleVehicleClasses as string[] : [], pickup: { lat: Number(b.pickupLat), lng: Number(b.pickupLng) }, pickupMs };
     const shifts = await db.collection('local_shifts').where('status', '==', 'Active').limit(500).get();
-    onDuty = new Set(shifts.docs.filter((x) => !localDutyProblem(x.data(), need, nowMs)).map((x) => String(x.data().driverId)));
+    const serving = shifts.docs.filter((x) => !localDutyProblem(x.data(), need, nowMs));
+    onDuty = new Set(serving.map((x) => String(x.data().driverId)));
+    for (const x of serving) dutyVehicle.set(String(x.data().driverId), String(x.data().vehicleId ?? ''));
   }
+  // The category rule decides who hears about it: only a driver who may take it, judged by the vehicle they would drive.
+  const vehicleIdOf = (id: string, d: DocumentData) => dutyVehicle.get(id) || text(d.assignedVehicleId);
+  const driverVehicleIds = [...new Set(drivers.docs.map((x) => vehicleIdOf(x.id, x.data())).filter(Boolean))];
+  const driverVehicles = new Map((driverVehicleIds.length ? await db.getAll(...driverVehicleIds.map((id) => db.doc(`vehicles/${id}`))) : []).map((v) => [v.id, v.data()]));
+  const mayTake = (id: string, d: DocumentData) => {
+    const linked = driverVehicles.get(vehicleIdOf(id, d));
+    // An owner driver whose vehicle is not linked yet is judged by the one on their profile; a vendor driver needs a paired one.
+    const own = d.vehicleInfo ? { category: d.vehicleInfo.vehicleType, make: d.vehicleInfo.make, model: d.vehicleInfo.model } : d.vehicleType ? { category: d.vehicleType } : null;
+    const vehicle = linked ?? (d.vendorId ? null : own);
+    return !!vehicle && driverAccessTo(d, vehicle, { vehicleCategory: offer.vehicleCategory, dutyClass: offer.dutyClass }) === 'accept';
+  };
   // A partner released from this duty after a failed commitment cannot take it, so is not told about it either.
   const excluded = new Set<string>(Array.isArray(offer.excludedPartners) ? offer.excludedPartners : []);
   const targets: { id: string; type: 'driver' | 'vendor' }[] = [
     ...(audience === 'vendors' || !audienceAllows(offer, 'driver') ? [] : drivers.docs
-      // Vendor drivers hear about every duty drivers may take; their car is their vendor's (not on the profile), so the accept checks it.
       .filter((d) => d.data().fleetStatus !== 'Suspended' && !excluded.has(d.id) && !(d.data().vendorId && excluded.has(String(d.data().vendorId))))
-      // On Local Duty the duty's vehicle decides the category (checked above); otherwise an owner driver's own car does.
-      .filter((d) => (onDuty ? onDuty.has(d.id) : !!d.data().vendorId || !aliases.length || aliases.includes(String(d.data().vehicleType ?? '').trim().toLowerCase())))
+      .filter((d) => (!onDuty || onDuty.has(d.id)) && mayTake(d.id, d.data()))
       .filter((d) => {
         const top = typeof d.data().rating === 'number' && d.data().rating >= topRatedMin;
         return audience === 'all' || audience === 'drivers' || (audience === 'topOwners' ? top : !top);
       })
       .map((d) => ({ id: d.id, type: 'driver' as const }))),
-    ...((audience === 'all' || audience === 'vendors') && audienceAllows(offer, 'vendor') ? vendors.docs.filter((v) => !excluded.has(v.id)).map((v) => ({ id: v.id, type: 'vendor' as const })) : []),
+    ...(!localNow && (audience === 'all' || audience === 'vendors') && audienceAllows(offer, 'vendor') ? vendors.docs.filter((v) => !excluded.has(v.id)).map((v) => ({ id: v.id, type: 'vendor' as const })) : []),
   ];
   let sent = 0, failed = 0;
   for (let i = 0; i < targets.length; i += 25) {
@@ -614,6 +626,12 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
     const category = categoryDoc?.exists ? mapCategory(categoryDoc.id, categoryDoc.data()!) : null;
     const priced = withPrivatePricing(b, privatePricing);
     const audience: OfferAudience = req.audience ?? (open ? offerAudienceOf(prior.data()) : 'all');
+    // Vendors never see immediate Local / Rental work, so a Vendors-only publish of it would reach nobody.
+    const dueAt = pickupInstant(b)?.getTime() ?? null;
+    if (audience === 'vendors' && immediateLocalModeOf(bookingDutyFacts(b), rideNowOf(b, dueAt, bookingWindowFrom(ops.data()).minLeadMinutes), Date.now(), dueAt, Date.now())) {
+      if (auto) throw held('Audience review required', IMMEDIATE_IS_FOR_DRIVERS);
+      throw new HttpsError('failed-precondition', `${IMMEDIATE_IS_FOR_DRIVERS} Publish it to Drivers or to All eligible partners.`, { code: 'drivers-only-now' });
+    }
 
     const current = open ? money(prior.data()!.offeredPayout) : 0;
     let payout: Payout;

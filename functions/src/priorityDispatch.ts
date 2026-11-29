@@ -41,7 +41,7 @@ import type { VendorReliability } from './domain/vendorReliability';
 import { loadVendorReliability } from './vendorReliability';
 import * as P from './domain/priorityScore';
 import { formatDateTime12, pickupInstant } from './domain/time';
-import { assertDriverEligible, assertScheduleFree, assertVehicleEligible, bookingDutyClass } from './eligibility';
+import { assertDriverEligible, assertScheduleFree, assertVehicleEligible, bookingDutyClass, driverAccessTo } from './eligibility';
 import { vendorDocsComplete } from './domain/vendorDocs';
 import { inr, notify } from './notify';
 import { approved, requireAction, requireAdmin, requirePermission, text } from './shared';
@@ -246,6 +246,7 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
     try { assertVehicleEligible(v, vehicleId, b, cfg); } catch (e) { out(errText(e)); continue; }
     const vClass = vehicleClassOf({ vehicleClass: v.vehicleClass, category: v.category, make: v.make, model: v.model, name: v.name, seatingCapacity: v.seatingCapacity });
     if (classes.length && vClass && !classes.includes(vClass)) { out('Vehicle category cannot serve this duty'); continue; }
+    if (driverAccessTo(d, v, b) !== 'accept') { out('Vehicle category cannot take this duty'); continue; }
     try {
       assertScheduleFree(outsideDuty(heldByDriver.get(snap.id) ?? []), name, b, bookingId, cfg);
       assertScheduleFree(outsideDuty(heldByVehicle.get(vehicleId) ?? []), `Vehicle ${text(v.vehicleNumber)}`, b, bookingId, cfg);
@@ -261,7 +262,8 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
       lastOfferedAtMs: typeof act?.lastOfferedAtMs === 'number' ? act.lastOfferedAtMs : null, online: live.online, awayKm: live.awayKm,
     });
   }
-  if (audience === 'all') {
+  // Immediate Local / Rental work is for drivers on duty only: no vendor is ranked for it.
+  if (audience === 'all' && !localNow) {
     // Vendors claim for their fleet, so the same account rules as their claim apply; online and area rules are a driver's.
     const vendorSnap = await db.collection('vendors').where('status', 'in', ['APPROVED', 'Approved', 'Active']).limit(300).get();
     const ids = vendorSnap.docs.map((x) => x.id);

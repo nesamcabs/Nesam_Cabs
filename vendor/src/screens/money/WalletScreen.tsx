@@ -20,6 +20,7 @@ import { describeDataError } from '../../utils/retry';
 import type { LedgerRecord } from '../../types/operations';
 import type { WalletTab } from '../../navigation/types';
 import { penaltyTone } from './PenaltyScreen';
+import { NesamStrip } from '../../components/kit/NesamStrip';
 import { colors, fontFamily } from '../../theme';
 import { useLayout } from '../../theme/responsive';
 
@@ -75,6 +76,7 @@ export function WalletOverview() {
       </View>
       <Grid columns={wide ? 2 : 1} gap={12}>
         <View style={[styles.balance, { flexGrow: 1 }]}>
+          <View style={styles.balanceStrip} pointerEvents="none"><NesamStrip /></View>
           <Eyebrow>WORKING WALLET</Eyebrow>
           <Text style={[styles.balanceValue, negative && { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>{rupees(w.available)}</Text>
           <Small>{negative ? 'Outstanding amount. Upcoming earnings are adjusted first, or you can pay now.' : `Available balance · Minimum withdrawal ${rupees(MIN_PAYOUT)}`}</Small>
@@ -85,6 +87,7 @@ export function WalletOverview() {
           </View>
         </View>
         <View style={[styles.balance, { flexGrow: 1 }]}>
+          <View style={styles.balanceStrip} pointerEvents="none"><NesamStrip /></View>
           <View style={styles.between}>
             <Eyebrow>SECURITY RECHARGE</Eyebrow>
             <Badge
@@ -234,8 +237,9 @@ function PayoutSheet({ withdrawable, onClose }: { withdrawable: number; onClose:
 const styles = StyleSheet.create({
   linkText: { fontFamily, fontSize: 12.5, fontWeight: '700', color: colors.primary, lineHeight: 32 },
   actionRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
-  balance: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16 },
-  balanceValue: { fontFamily, fontSize: 28, fontWeight: '700', letterSpacing: -0.8, color: '#424B5A', marginTop: 8, marginBottom: 2 },
+  balance: { overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 16, padding: 16, shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } },
+  balanceStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
+  balanceValue: { fontFamily, fontSize: 28, fontWeight: '700', letterSpacing: -0.8, color: colors.ink, marginTop: 8, marginBottom: 2 },
   held: { fontFamily, fontSize: 11, color: '#9D8353', marginTop: 8 },
   balanceRow: { flexDirection: 'row', gap: 12, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
   miniLabel: { fontFamily, fontSize: 10.5, color: '#8B919C' },

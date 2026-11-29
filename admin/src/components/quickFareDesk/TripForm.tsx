@@ -15,7 +15,7 @@ const TAB_ICON: Record<DeskTab, ReactNode> = {
   Local: <MapPin className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
 };
 
-const FIELD = "relative h-[58px] pl-3.5 pr-2.5 py-1.5 rounded-xl border border-slate-200 bg-white focus-within:border-[#991B1B] focus-within:ring-2 focus-within:ring-[#991B1B]/15 transition-all flex items-center justify-between gap-2";
+const FIELD = "relative h-[58px] pl-3.5 pr-2.5 py-1.5 rounded-xl border border-slate-200 bg-white focus-within:border-[#d6162a] focus-within:ring-2 focus-within:ring-[#d6162a]/15 transition-all flex items-center justify-between gap-2";
 const LABEL = "text-[10px] font-semibold uppercase tracking-wider text-slate-400 leading-none mb-1 cursor-text select-none";
 
 /** Clicking the field's label puts the cursor in its place search. */
@@ -83,7 +83,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
             const on = tab === t;
             return (
               <button key={t} type="button" aria-pressed={on} onClick={() => onTab(t)}
-                className={`flex items-center justify-center gap-2 min-h-12 px-2 rounded-xl text-[15px] whitespace-nowrap min-w-0 transition-all ${on ? "font-bold bg-white text-[#991B1B] shadow-sm" : "font-semibold text-slate-600 hover:text-slate-900"}`}>
+                className={`flex items-center justify-center gap-2 min-h-12 px-2 rounded-xl text-[15px] whitespace-nowrap min-w-0 transition-all ${on ? "font-bold bg-white text-[#d6162a] shadow-sm" : "font-semibold text-slate-600 hover:text-slate-900"}`}>
                 {TAB_ICON[t]}
                 <span>{t}</span>
               </button>
@@ -95,7 +95,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
           <div className="w-4 flex flex-col items-center py-5 shrink-0 select-none" aria-hidden="true">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-50 shrink-0" />
             {!rental && <div className="flex-1 w-0 border-l-2 border-dashed border-slate-300 my-1.5" />}
-            {!rental && <MapPin className="w-3.5 h-3.5 text-[#991B1B] shrink-0 fill-crimson-50" />}
+            {!rental && <MapPin className="w-3.5 h-3.5 text-[#d6162a] shrink-0 fill-crimson-50" />}
           </div>
 
           <div className="flex-1 space-y-2.5 relative min-w-0">
@@ -115,7 +115,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
               <div className="relative z-10 space-y-2 fade-slide-in">
                 <div className="flex items-center gap-2 flex-wrap">
                   <button type="button" onClick={addStop} disabled={stops.length >= DESK_MAX_STOPS}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#991B1B] bg-crimson-50/70 border border-crimson-200/70 hover:bg-crimson-50 disabled:opacity-50 disabled:cursor-not-allowed">
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#d6162a] bg-crimson-50/70 border border-crimson-200/70 hover:bg-crimson-50 disabled:opacity-50 disabled:cursor-not-allowed">
                     <Plus className="w-3 h-3" aria-hidden="true" />
                     <span>{trip.multicity ? "Add Via-Stop" : "Add Itinerary Stop"}</span>
                   </button>
@@ -134,7 +134,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
                             onChange={(text, p) => set({ stops: stops.map((x, n) => (n === i ? { text, point: p } : x)) })} />
                         </div>
                         <button type="button" aria-label={`Remove stop ${i + 1}`} onClick={() => set({ stops: stops.filter((_, n) => n !== i) })}
-                          className="w-8 h-8 rounded-lg border border-slate-200 text-slate-400 hover:text-[#991B1B] flex items-center justify-center shrink-0">
+                          className="w-8 h-8 rounded-lg border border-slate-200 text-slate-400 hover:text-[#d6162a] flex items-center justify-center shrink-0">
                           <X className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       </div>
@@ -146,7 +146,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
 
             {!rental && stops.length === 0 && (
               <button type="button" onClick={onSwap} aria-label="Swap pickup and drop"
-                className={`absolute right-[78px] top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-sm text-slate-500 hover:text-[#991B1B] hover:border-[#991B1B] flex items-center justify-center transition-colors ${swapping ? "swap-spin" : ""}`}>
+                className={`absolute right-[78px] top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-sm text-slate-500 hover:text-[#d6162a] hover:border-[#d6162a] flex items-center justify-center transition-colors ${swapping ? "swap-spin" : ""}`}>
                 <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
@@ -168,15 +168,15 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
         {rental && (
           <div className="fade-slide-in">
             <button type="button" onClick={onRental} aria-haspopup="dialog"
-              className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50/50 hover:border-[#991B1B]/50 hover:bg-crimson-50/20 transition-all flex items-center justify-between gap-2 text-left">
+              className="w-full px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50/50 hover:border-[#d6162a]/50 hover:bg-crimson-50/20 transition-all flex items-center justify-between gap-2 text-left">
               <span className="flex items-center gap-2.5 min-w-0">
-                <span className="w-9 h-9 rounded-lg bg-crimson-50 text-[#991B1B] flex items-center justify-center shrink-0" aria-hidden="true"><Clock className="w-4 h-4" /></span>
+                <span className="w-9 h-9 rounded-lg bg-crimson-50 text-[#d6162a] flex items-center justify-center shrink-0" aria-hidden="true"><Clock className="w-4 h-4" /></span>
                 <span className="min-w-0">
                   <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Rental Duration</span>
                   <span className="block text-xs sm:text-sm font-bold text-slate-900 truncate">{hours} {hours === 1 ? "hour" : "hours"}{rentalKm ? ` • ${rentalKm} included` : ""}</span>
                 </span>
               </span>
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-crimson-50 text-[#991B1B] border border-crimson-200/70 shrink-0">Change</span>
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-crimson-50 text-[#d6162a] border border-crimson-200/70 shrink-0">Change</span>
             </button>
           </div>
         )}
@@ -188,14 +188,14 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
               <DayChip value={trip.date} onChange={(date) => set({ date })} />
             </div>
             <DateField id="qfDateNative" label="Pickup date" clearable={false} min={today} value={trip.date} onChange={(date) => set({ date })}
-              className="w-full h-11 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#991B1B]" />
+              className="w-full h-11 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#d6162a]" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center h-5 mb-1">
               <label htmlFor="qfTimeSelect" className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Pickup Time (12 Hrs)</label>
             </div>
             <TimeField id="qfTimeSelect" label="Pickup time" value={trip.time} onChange={(time) => set({ time })}
-              className="w-full h-11 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#991B1B]" />
+              className="w-full h-11 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#d6162a]" />
           </div>
         </div>
 
@@ -229,7 +229,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
             <span>Clear</span>
           </button>
           <button type="submit" disabled={busy} aria-busy={busy || undefined}
-            className="flex-1 min-w-0 bg-[#991B1B] hover:bg-[#7F1D1D] active:scale-[0.99] text-white font-semibold text-sm py-3 rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-progress">
+            className="flex-1 min-w-0 bg-[#d6162a] hover:bg-[#b30f20] active:scale-[0.99] text-white font-semibold text-sm py-3 rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-progress">
             {busy ? <LoaderCircle className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Calculator className="w-4 h-4" aria-hidden="true" />}
             <span>{busy ? "Getting Fares…" : "Get Fare"}</span>
           </button>

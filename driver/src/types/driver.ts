@@ -254,6 +254,8 @@ export interface TripDetails {
   balanceDue?: number;
   /** Confirmed receipts so far (server paymentSummary). */
   totalPaid?: number;
+  /** The cash the server recorded as collected by this driver when the cash trip ended (what to take from the customer). */
+  cashAtTripEnd?: number;
   /** The customer fare as the booking stored it: what is included and what is payable separately. */
   fareLines?: { key: string; label: string; detail?: string; amount: number | null; treatment: 'included' | 'extra' | 'not_applicable' }[];
   reachedPickupAt?: Date | null;
@@ -334,6 +336,10 @@ export interface PriorityOfferInfo {
 }
 
 export interface MarketplaceOffer {
+  /** The booked category's saved class, read by the category rule (utils/cabTier.ts). */
+  dutyClass?: string;
+  /** Shown but not takeable: one category above the driver's own. The office may assign it if the customer agrees. */
+  viewOnly?: boolean;
   /** 'drivers' = a Drivers-only duty: a vendor driver may accept it directly too (functions/src/claims.ts). */
   audience?: 'drivers' | '';
   /** Set when this duty came to the driver through Driver Priority Dispatch. */
@@ -491,8 +497,10 @@ export interface LocalShiftStats {
   overtimeMinutes: number;
 }
 
-/** A local duty the driver's fleet partner planned (local_shifts/{id}); written only by the server. */
+/** A local duty (local_shifts/{id}), started by the driver's On Duty switch; written only by the server. */
 export interface LocalShift {
+  /** Planned by a fleet partner before drivers ran their own duty: On Duty no longer starts it. */
+  plannedByVendor?: boolean;
   id: string;
   vendorName: string;
   vehicleId: string;

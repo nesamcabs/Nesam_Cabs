@@ -49,4 +49,4 @@ export function Notice({ tone, children }: { tone: "error" | "warn" | "info" | "
 
 export const primaryBtn = "ds-btn ds-btn-primary";
 export const secondaryBtn = "ds-btn ds-btn-secondary";
-export const darkBtn = "ds-btn bg-ink text-white border-ink hover:bg-ink-2";
+export const darkBtn = "ds-btn bg-brand text-white border-brand hover:bg-brand-dark";

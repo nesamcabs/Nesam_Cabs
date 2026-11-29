@@ -22,7 +22,7 @@ const typeIcon: Record<string, { label: string; color: string; bg: string }> = {
   booking: { label: "Booking", color: "#059669", bg: "#ECFDF5" },
   payment: { label: "Finance", color: "#16A34A", bg: "#F0FDF4" },
   payout: { label: "Payout", color: "#16A34A", bg: "#F0FDF4" },
-  trip: { label: "Trip", color: "#c1232c", bg: "#FEF2F2" },
+  trip: { label: "Trip", color: "#d6162a", bg: "#FEF2F2" },
   alert: { label: "Alert", color: "#DC2626", bg: "#FEF2F2" },
   vendor: { label: "Vendor", color: "#7C3AED", bg: "#F5F3FF" },
   driver: { label: "Driver", color: "#2563EB", bg: "#EFF6FF" },
@@ -234,30 +234,15 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
   const typesList: string[] = ["All", ...CATEGORIES];
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* Top Banner / Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-line">
+    <div className="ntf space-y-4">
+      {/* The menu and the section card already name this page: the heading stays for screen readers. */}
+      <div>
+        <h1 className="sr-only">Notifications &amp; Alert Center</h1>
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-[22px] font-bold text-ink">
-              Notifications &amp; Alert Center
-            </h1>
-            <span
-              className="text-[11px] font-bold px-2.5 py-0.5 rounded-full text-white"
-              style={{ background: "#c1232c" }}
-            >
-              Super Admin Console
-            </span>
-          </div>
-          <p className="text-[13px] text-muted mt-0.5">
-            Real-time platform operations, live dispatch alerts, driver KYC updates, and communications.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
           {/* Tab Controls */}
-          <div className="flex items-center bg-hover p-1 rounded-xl border border-line">
+          <div className="ntf-tabs flex items-center bg-hover p-1 rounded-xl border border-line">
             <button
+              aria-pressed={activeTab === "inbox"}
               onClick={() => { setActiveTab("inbox"); setSearchQuery(""); }}
               className={`px-4 py-2 text-[12px] font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeTab === "inbox"
@@ -267,13 +252,14 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
             >
               <span>Admin Alerts</span>
               {unreadCount > 0 && (
-                <span className="w-4 h-4 rounded-full text-[9px] font-bold text-white flex items-center justify-center" style={{ background: "#c1232c" }}>
+                <span className="w-4 h-4 rounded-full text-[9px] font-bold text-white flex items-center justify-center" style={{ background: "#d6162a" }}>
                   {unreadCount}
                 </span>
               )}
             </button>
 
             <button
+              aria-pressed={activeTab === "outbox"}
               onClick={() => { setActiveTab("outbox"); setSearchQuery(""); }}
               className={`px-4 py-2 text-[12px] font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeTab === "outbox"
@@ -286,6 +272,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
             </button>
 
             <button
+              aria-pressed={activeTab === "delivery"}
               onClick={() => { setActiveTab("delivery"); setSearchQuery(""); }}
               className={`px-4 py-2 text-[12px] font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeTab === "delivery"
@@ -297,6 +284,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
             </button>
 
             <button
+              aria-pressed={activeTab === "send"}
               onClick={() => { setActiveTab("send"); setSearchQuery(""); }}
               className={`px-4 py-2 text-[12px] font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeTab === "send"
@@ -316,14 +304,14 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
       {activeTab === "inbox" && (
         <div className="space-y-5">
           {/* Key Metrics */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="ntf-kpis grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="bg-white rounded-xl border border-line p-4 shadow-xs">
               <div className="text-[11px] font-semibold text-faint uppercase tracking-wider">Total Alerts</div>
               <div className="text-[24px] font-extrabold text-ink mt-1">{displayAdminNotifs.length}</div>
             </div>
             <div className="bg-white rounded-xl border border-line p-4 shadow-xs">
               <div className="text-[11px] font-semibold text-faint uppercase tracking-wider">Unread Action Items</div>
-              <div className="text-[24px] font-extrabold mt-1" style={{ color: "#c1232c" }}>
+              <div className="text-[24px] font-extrabold mt-1" style={{ color: "#d6162a" }}>
                 {unreadCount}
               </div>
             </div>
@@ -342,7 +330,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
           </div>
 
           {/* Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-line p-3 shadow-xs">
+          <div className="ntf-filter flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-line p-3 shadow-xs">
             <div className="flex flex-wrap items-center gap-1.5">
               {typesList.map((t) => {
                 const isSelected = filterType === t;
@@ -350,13 +338,14 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
                 return (
                   <button
                     key={t}
+                    aria-pressed={isSelected}
                     onClick={() => setFilterType(t)}
                     className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all capitalize cursor-pointer ${
                       isSelected
                         ? "text-white"
                         : "text-muted bg-hover hover:bg-line hover:text-ink"
                     }`}
-                    style={isSelected ? { background: "#c1232c" } : {}}
+                    style={isSelected ? { background: "#d6162a" } : {}}
                   >
                     {t === "All" ? "All" : CATEGORY_LABEL[t as keyof typeof CATEGORY_LABEL]} <span className="opacity-70">({count})</span>
                   </button>
@@ -380,7 +369,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
                 <button
                   onClick={() => markAllAdminNotificationsRead(displayAdminNotifs)}
                   className="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white transition-opacity hover:opacity-90 cursor-pointer"
-                  style={{ background: "#111" }}
+                  style={{ background: "#d6162a" }}
                 >
                   Mark All Read
                 </button>
@@ -389,7 +378,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
           </div>
 
           {/* Alerts List */}
-          <div className="bg-white rounded-xl border border-line shadow-xs overflow-hidden divide-y divide-hover">
+          <div className="ntf-list bg-white rounded-xl border border-line shadow-xs overflow-hidden divide-y divide-hover">
             {filteredAdminNotifs.length === 0 ? (
               <div className="py-16 text-center">
                 <div className="w-12 h-12 rounded-full bg-hover mx-auto flex items-center justify-center text-green-600 mb-3">
@@ -410,14 +399,14 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
                 return (
                   <div
                     key={n.id}
-                    className={`p-4 sm:p-5 flex flex-col sm:flex-row items-start justify-between gap-4 transition-colors ${
+                    className={`ntf-row p-4 sm:p-5 flex flex-col sm:flex-row items-start justify-between gap-4 transition-colors ${
                       !n.read ? "bg-brand-soft" : "bg-white hover:bg-surface-2"
                     }`}
                   >
                     <div className="flex items-start gap-3.5 flex-1 min-w-0">
                       <div
                         className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0"
-                        style={{ background: !n.read ? "#c1232c" : "#D1D5DB" }}
+                        style={{ background: !n.read ? "#d6162a" : "#D1D5DB" }}
                       />
 
                       <div className="space-y-1 flex-1 min-w-0">
@@ -457,7 +446,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
                       <button
                         onClick={() => handleAction(n)}
                         className="px-3.5 py-1.5 text-[11px] font-bold text-white rounded-lg transition-all hover:opacity-90 cursor-pointer flex items-center gap-1 shadow-xs"
-                        style={{ background: "#c1232c" }}
+                        style={{ background: "#d6162a" }}
                       >
                         <span>Take Action</span>
                         <span>&rarr;</span>
@@ -492,19 +481,20 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
       {/* TAB 2: SENT NOTIFICATIONS / OUTBOX AUDIT LOG */}
       {activeTab === "outbox" && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-line p-3 shadow-xs">
+          <div className="ntf-filter flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-line p-3 shadow-xs">
             <div className="flex items-center gap-2">
               <span className="text-[12px] font-bold text-ink">Recipient Filter:</span>
               {(["all", "driver", "customer", "vendor"] as const).map((r) => (
                 <button
                   key={r}
+                  aria-pressed={outboundFilter === r}
                   onClick={() => setOutboundFilter(r)}
                   className={`px-3 py-1 rounded-lg text-[11px] font-bold capitalize transition-colors cursor-pointer ${
                     outboundFilter === r
                       ? "text-white"
                       : "text-muted bg-hover hover:bg-line"
                   }`}
-                  style={outboundFilter === r ? { background: "#111" } : {}}
+                  style={outboundFilter === r ? { background: "#d6162a" } : {}}
                 >
                   {r === "all" ? "All Recipients" : `${r}s`}
                 </button>
@@ -525,7 +515,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-line shadow-xs overflow-hidden divide-y divide-hover">
+          <div className="ntf-list bg-white rounded-xl border border-line shadow-xs overflow-hidden divide-y divide-hover">
             {filteredOutboundNotifs.length === 0 ? (
               <div className="py-16 text-center text-faint text-[13px]">
                 No outbound notifications matching current filter.
@@ -537,7 +527,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
                 const isVendor = n.recipientType === "vendor";
 
                 return (
-                  <div key={n.id} className="p-4 sm:p-5 flex flex-col sm:flex-row items-start justify-between gap-4">
+                  <div key={n.id} className="ntf-row p-4 sm:p-5 flex flex-col sm:flex-row items-start justify-between gap-4">
                     <div className="space-y-1 flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
@@ -602,12 +592,12 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
 
       {/* TAB 3: COMPOSE & SEND */}
       {activeTab === "send" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="ntf-compose grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Main Form */}
           <div className="lg:col-span-2 bg-white rounded-xl border border-line p-6 shadow-xs space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-hover">
               <h2 className="text-[15px] font-bold text-ink flex items-center gap-2">
-                <span className="w-1.5 h-4 rounded-full" style={{ background: "#c1232c" }} />
+                <span className="w-1.5 h-4 rounded-full" style={{ background: "#d6162a" }} />
                 Compose Broadcast or Direct Notification
               </h2>
             </div>
@@ -643,7 +633,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
                         ? "text-white border-transparent shadow-xs"
                         : "text-muted border-line hover:bg-hover"
                     }`}
-                    style={sendTarget === t.id ? { background: "#111" } : {}}
+                    style={sendTarget === t.id ? { background: "#d6162a" } : {}}
                   >
                     {t.label}
                   </button>
@@ -772,7 +762,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
                 disabled={isSending}
                 onClick={handleSend}
                 className="px-6 py-2.5 text-[13px] font-bold text-white rounded-lg transition-all hover:opacity-90 disabled:opacity-50 cursor-pointer flex items-center gap-2"
-                style={{ background: "#c1232c" }}
+                style={{ background: "#d6162a" }}
               >
                 {isSending ? (
                   <>

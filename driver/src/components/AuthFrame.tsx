@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from './nx/Text';
 import { KeyboardAvoid } from './KeyboardAvoid';
 import { NxLogo } from './nx/Brand';
+import { NxStrip as Strip } from './nx/NxStrip';
 import { NxIcon, type NxIconName } from './nx/Icon';
 import { useLayout } from './nx/layout';
 import { nx } from '../theme/nx';
@@ -74,15 +75,11 @@ export function AuthFrame({ children, footer }: { children: React.ReactNode; foo
   );
 }
 
-/** White card holding a step of the form, topped by the road from the NESAM emblem. */
+/** White card holding a step of the form, topped by the NESAM strip. */
 export function AuthCard({ children, eyebrow, title, subtitle }: { children: React.ReactNode; eyebrow?: string; title?: string; subtitle?: React.ReactNode }) {
   return (
     <View style={styles.card}>
-      <View style={styles.road} accessible={false}>
-        {Array.from({ length: 9 }, (_, i) => (
-          <View key={i} style={styles.lane} />
-        ))}
-      </View>
+      <View style={styles.strip} pointerEvents="none"><Strip height={4} /></View>
       {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
       {title ? (
         <Text style={styles.title} accessibilityRole="header">
@@ -114,9 +111,8 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 24 },
   formCol: { width: '100%', maxWidth: 440, alignSelf: 'center' },
   phoneBrand: { marginBottom: 28 },
-  card: { backgroundColor: nx.white, borderWidth: 1, borderColor: nx.line, borderRadius: 18, padding: 24, paddingTop: 34, shadowColor: '#162033', shadowOpacity: 0.05, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, elevation: 2 },
-  road: { position: 'absolute', top: 0, left: 0, right: 0, height: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly', backgroundColor: '#121212', borderTopLeftRadius: 17, borderTopRightRadius: 17 },
-  lane: { width: 16, height: 2, backgroundColor: nx.red },
+  card: { backgroundColor: nx.white, borderWidth: 1, borderColor: nx.line, borderRadius: 18, padding: 22, paddingTop: 26, shadowColor: '#162033', shadowOpacity: 0.05, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, elevation: 2 },
+  strip: { position: 'absolute', top: -1, left: -1, right: -1, height: 18, borderTopLeftRadius: 18, borderTopRightRadius: 18, overflow: 'hidden' },
   eyebrow: { fontSize: 10, fontWeight: '700', letterSpacing: 1.35, color: nx.muted, textTransform: 'uppercase', marginBottom: 6 },
   title: { fontSize: 23, fontWeight: '700', letterSpacing: -0.7, color: nx.ink },
   subtitle: { fontSize: 13, lineHeight: 21, color: nx.muted, marginTop: 6, marginBottom: 4 },

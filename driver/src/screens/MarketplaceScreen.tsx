@@ -23,8 +23,8 @@ import { goTab } from '../navigation/navItems';
 export default function MarketplaceScreen() {
   const navigation = useNavigation();
   const { notify } = useShell();
-  const { account, activeTrip, requestsPaused, offersError, myBookingsOffers, pendingTripRequestBookingIds, takenPriority } = useDriverData();
-  const { driver, vehicle } = account;
+  const { account, activeTrip, requestsPaused, offersError, myBookingsOffers, pendingTripRequestBookingIds, takenPriority, vehicleMissing } = useDriverData();
+  const { driver } = account;
   const presence = usePresence(notify);
   const { mode } = useLayout();
   const phone = mode !== 'sidebar' && mode !== 'rail';
@@ -33,7 +33,6 @@ export default function MarketplaceScreen() {
   const typesOff = prefs.off;
   const heading = vendorDriver ? null : goToPlace(prefs);
   const stopGoTo = () => void updateDrivePrefs(driver.id, (p) => ({ ...p, goTo: '' }));
-  const [showAll, setShowAll] = useState(false);
   const [dateFilter, setDateFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -50,7 +49,7 @@ export default function MarketplaceScreen() {
     setScheduled(myBookingsOffers.some((x) => x.id === o.id));
     setDetail(o);
   };
-  const feed = useDutyFeed(showAll, dateFilter, typeFilter);
+  const feed = useDutyFeed(dateFilter, typeFilter);
   const filtered = dateFilter !== 'all' || typeFilter !== 'all';
   const clear = () => { setDateFilter('all'); setTypeFilter('all'); };
   const goOnline = () => void presence.change('Online');
@@ -78,6 +77,8 @@ export default function MarketplaceScreen() {
     );
   } else if (filtered && feed.pool.length) {
     body = <NoDuties title="No duties match your filters" message="Choose another trip type or pickup date." live={false} action={<NxButton title="Clear filters" variant="secondary" compact onPress={clear} />} />;
+  } else if (vendorDriver && vehicleMissing) {
+    body = <NxEmpty icon="car" title="No vehicle paired" message="Ask your fleet partner to pair a vehicle with you. Duties for that vehicle’s category then appear here." />;
   } else if (vendorDriver) {
     body = <NxEmpty icon="trip" title="No duties open right now" message="Duties you can accept for your fleet appear here." />;
   } else if (!presence.online) {
@@ -112,15 +113,6 @@ export default function MarketplaceScreen() {
       {heading && feed.visible.length ? <Strip icon="home" text={`Go-To ${heading.name} is on. Only duties on your way are shown.`} action="Stop" onPress={stopGoTo} /> : null}
       {typesOff.length ?<NxInfo style={{ marginTop: 0, marginBottom: 14 }}>{`Not showing ${[...typesOff].sort(byTripOrder).join(', ')} trips. Change this with the car button on the Drive page.`}</NxInfo> : null}
       {body}
-      {/* Duties for other vehicle categories stay one tap away. */}
-      {!vendorDriver && feed.otherCategories > 0 ? (
-        <View style={styles.more}>
-          <NxTextButton
-            title={showAll ? `Show only ${vehicle.vehicleType || 'my vehicle'} duties` : `Show other vehicle categories (${feed.otherCategories})`}
-            onPress={() => { setShowAll((v) => !v); clear(); }}
-          />
-        </View>
-      ) : null}
       <DutyDialog
         offer={detail}
         scheduled={(!!detail && !takesDirectly(driver, detail)) || scheduled}
@@ -197,7 +189,6 @@ const styles = StyleSheet.create({
   link: { alignItems: 'flex-end', marginTop: -4, marginBottom: 8 },
   strip: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 6, paddingLeft: 11, paddingRight: 6, marginBottom: 10, borderRadius: 10, borderWidth: 1, borderColor: nx.line, backgroundColor: nx.white },
   stripText: { flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: 17, color: nx.muted },
-  more: { alignItems: 'center', marginTop: 14 },
   none: { alignItems: 'center', paddingVertical: 36, paddingHorizontal: 24 },
   noneRing: { width: 76, height: 76, borderRadius: 38, borderWidth: 1, borderColor: nx.redBar, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   noneCore: { width: 56, height: 56, borderRadius: 28, backgroundColor: nx.redSoft, alignItems: 'center', justifyContent: 'center' },

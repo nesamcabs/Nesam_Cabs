@@ -115,6 +115,9 @@ export async function syncBookingFinance(bookingId: string): Promise<{ type: Par
         ...common, type: 'cash_collected', direction: 'debit', netAmount: cashHeld, grossAmount: cashHeld,
         commissionAmount: 0, status: 'completed', source: 'payment_confirmation', createdAt: stamp, finalizedAt: stamp,
       });
+    } else if (txnBased && paid && cashE.exists && cashE.data()!.schema === 2 && cashHeld > money(cashE.data()!.netAmount) + 0.005) {
+      // The partner collected more after the trip was first paid (extra charges approved later): the debit follows the cash on record.
+      tx.update(ledgerRef(`cash_${bookingId}`), { netAmount: cashHeld, grossAmount: cashHeld, finalizedAt: stamp });
     }
     return { type: finance.partnerType, id: finance.partnerId };
   });

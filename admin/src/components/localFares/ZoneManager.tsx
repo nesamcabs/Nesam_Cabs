@@ -62,7 +62,7 @@ export default function ZoneManager({ list, geo, zoneId, canEdit, suggested, onC
           <div className="w-72 max-w-full"><span className="lf-label">Pincodes in this zone</span>
             <div className="relative"><PincodePicker list={list} selected={zone.pins} onChange={(next) => update({ pins: next })} cityChosen disabled={!canEdit} label="Zone pincodes" /></div>
           </div>
-          {canEdit && <button type="button" onClick={remove} className="h-9 px-3 rounded-xl border border-slate-200 bg-white font-bold text-slate-600 inline-flex items-center gap-1.5 hover:text-[var(--lfx-accent-dark,#991B1B)]"><Trash2 className="w-3.5 h-3.5" /> Remove zone</button>}
+          {canEdit && <button type="button" onClick={remove} className="h-9 px-3 rounded-xl border border-slate-200 bg-white font-bold text-slate-600 inline-flex items-center gap-1.5 hover:text-[var(--lfx-accent-dark,#d6162a)]"><Trash2 className="w-3.5 h-3.5" /> Remove zone</button>}
         </div>
       )}
       {canEdit && (
@@ -77,7 +77,7 @@ export default function ZoneManager({ list, geo, zoneId, canEdit, suggested, onC
         </div>
       )}
       {suggested && <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200" title="Worked out from the district's towns. Check their PIN codes: a zone is saved when you give it a rate or change it.">Suggested zones</span>}
-      {error && <p className="text-[11px] font-semibold text-[var(--lfx-accent-dark,#991B1B)]" role="alert">{error}</p>}
+      {error && <p className="text-[11px] font-semibold text-[var(--lfx-accent-dark,#d6162a)]" role="alert">{error}</p>}
     </div>
   );
 }

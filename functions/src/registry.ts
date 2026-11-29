@@ -88,7 +88,6 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   // local duty (continuous local orders for fleet drivers)
   localDutyOptions: fns.localDutyOptions,
   createLocalShift: fns.createLocalShift,
-  updateLocalShift: fns.updateLocalShift,
   endLocalShift: fns.endLocalShift,
   localShiftAction: fns.localShiftAction,
   localShiftBoard: fns.localShiftBoard,

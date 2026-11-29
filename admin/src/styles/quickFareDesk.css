@@ -13,8 +13,8 @@
 .qfd-layer :is(button, input, select, textarea) { font-family: inherit; }
 .qfd-root button:not(:disabled), .qfd-layer button:not(:disabled) { cursor: pointer; }
 .qfd-root :is(button, input, select, textarea, a, [tabindex]):focus-visible,
-.qfd-layer :is(button, input, select, textarea, a, [tabindex]):focus-visible { outline: 2px solid #991b1b; outline-offset: 2px; }
-.qfd-root ::selection { background: #fee2e2; color: #991b1b; }
+.qfd-layer :is(button, input, select, textarea, a, [tabindex]):focus-visible { outline: 2px solid #d6162a; outline-offset: 2px; }
+.qfd-root ::selection { background: #fee2e2; color: #d6162a; }
 
 /* index.css enlarges small text, inputs and placeholders app-wide with unlayered rules (they beat Tailwind's utility layer).
    Inside the desk those rules step aside (`revert-layer`), so the desk's own Tailwind sizes apply, responsive ones included. */
@@ -48,7 +48,7 @@
   .dk-place__input::placeholder { color: #94a3b8; font-weight: 400; }
   /* Round-trip / via stops: the reference's dashed stop input. */
   .dk-stop .dk-place__input { height: 36px; padding: 0 12px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #f8fafc; font-size: 12px; line-height: 34px; font-weight: 500; color: #1e293b; transition: background-color .15s, border-color .15s; }
-  .dk-stop .dk-place__input:focus { background: #fff; border-color: #991b1b; }
+  .dk-stop .dk-place__input:focus { background: #fff; border-color: #d6162a; }
 }
 /* The box around the field (the desk's route card, New Booking's location boxes) draws the focus ring. */
 .qfd-root .dk-place__input:focus-visible, [data-place-field] .dk-place__input:focus-visible { outline: none; }
@@ -58,7 +58,7 @@
 .dk-place__opt { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 10px; padding: 7px 8px; border-radius: 9px; cursor: pointer; }
 .dk-place__opt:hover, .dk-place__opt[aria-selected="true"] { background: #f1f5f9; }
 .dk-place__icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #f1f5f9; color: #64748b; }
-.dk-place__opt[aria-selected="true"] .dk-place__icon { background: #fef2f2; color: #991b1b; }
+.dk-place__opt[aria-selected="true"] .dk-place__icon { background: #fef2f2; color: #d6162a; }
 .dk-place__opt strong { display: block; font-size: 13px; font-weight: 600; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dk-place__opt small { display: block; font-size: 11.5px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A search problem shows as a small panel under the field while it is being edited (the field has a fixed height). */

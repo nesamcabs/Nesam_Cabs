@@ -11,6 +11,7 @@ import { dayTime, firstPart, rupees } from '../../components/kit/format';
 import { navigationRef } from '../../navigation/navigationRef';
 import { payoutOf, SETTLEMENT_LABEL } from '../bookings/logic';
 import { ExtraTag } from '../trips/parts';
+import { NesamStrip } from '../../components/kit/NesamStrip';
 import { colors, fontFamily } from '../../theme';
 import { useLayout } from '../../theme/responsive';
 
@@ -48,6 +49,7 @@ export function EarningsScreen() {
       <Grid columns={wide ? 4 : 2} gap={10}>
         {totals.map(([k, v, sub]) => (
           <View key={k} style={styles.tile}>
+            <View style={styles.cardStrip} pointerEvents="none"><NesamStrip /></View>
             <Text style={styles.tileLabel} numberOfLines={1}>{k}</Text>
             <Text style={[styles.tileValue, v < 0 && { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>{v < 0 ? `−${rupees(Math.abs(v))}` : rupees(v)}</Text>
             <Text style={styles.tileSub} numberOfLines={1}>{sub}</Text>
@@ -61,7 +63,8 @@ export function EarningsScreen() {
             const g = groupOf(x.id);
             return (
               <Pressable key={x.id} onPress={() => setOpen(x.id)} accessibilityRole="button" accessibilityLabel={`Statement ${x.bookingId}`}
-                style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.row, hovered && { borderColor: '#D8DFE9' }, !wide && { flexDirection: 'column', alignItems: 'stretch' }]}>
+                style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.row, hovered && { borderColor: '#C9D7FA' }, !wide && { flexDirection: 'column', alignItems: 'stretch' }]}>
+                <View style={styles.cardStrip} pointerEvents="none"><NesamStrip /></View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.code}>{x.bookingId}</Text>
                   <Text style={styles.route} numberOfLines={1}>{firstPart(x.pickupAddress)} → {firstPart(x.dropAddress)}</Text>
@@ -69,11 +72,11 @@ export function EarningsScreen() {
                 </View>
                 <View style={[{ alignItems: wide ? 'flex-end' : 'flex-start' }, !wide && styles.rowBottom]}>
                   <View style={{ alignItems: wide ? 'flex-end' : 'flex-start' }}>
-                    <Text style={styles.amount}>{rupees(payoutOf(x))}</Text>
+                    <View style={styles.amountBox}><Text style={styles.amount}>{rupees(payoutOf(x))}</Text></View>
                     <Small>Vendor payout</Small>
                   </View>
                   {/* The whole row opens the statement (a button inside it would be a <button> in a <button> on the web). */}
-                  <Text style={styles.linkText}>View statement</Text>
+                  <View style={styles.linkPill}><Text style={styles.linkText}>View statement</Text></View>
                 </View>
               </Pressable>
             );
@@ -105,14 +108,17 @@ export function EarningsScreen() {
 }
 
 const styles = StyleSheet.create({
-  linkText: { fontFamily, fontSize: 12.5, fontWeight: '700', color: colors.primary, lineHeight: 32 },
-  tile: { flexGrow: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 },
-  tileLabel: { fontFamily, fontSize: 11, fontWeight: '500', color: '#6F7785' },
-  tileValue: { fontFamily, fontSize: 19, fontWeight: '700', color: '#2B3340', letterSpacing: -0.4, marginTop: 4 },
+  linkText: { fontFamily, fontSize: 12, fontWeight: '700', color: '#2F5BD3' },
+  linkPill: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 10, borderWidth: 1.5, borderColor: '#C6D6FA', backgroundColor: '#EFF5FF' },
+  cardStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
+  amountBox: { marginBottom: 3, paddingHorizontal: 12, paddingVertical: 2, borderRadius: 9, backgroundColor: colors.primary },
+  tile: { flexGrow: 1, overflow: 'hidden', alignItems: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 14, paddingTop: 14, paddingBottom: 11, paddingHorizontal: 10, shadowColor: '#162033', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+  tileLabel: { fontFamily, fontSize: 11, fontWeight: '700', color: colors.text },
+  tileValue: { fontFamily, fontSize: 19, fontWeight: '700', color: colors.ink, letterSpacing: -0.4, marginTop: 4 },
   tileSub: { fontFamily, fontSize: 10, color: '#9AA3AF', marginTop: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 18, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 13, paddingVertical: 18, paddingHorizontal: 20 },
-  rowBottom: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#F1F2F5', paddingTop: 12 },
-  code: { fontFamily, fontSize: 13, fontWeight: '600', color: colors.ink },
-  route: { fontFamily, fontSize: 14, color: colors.text, marginTop: 3 },
-  amount: { fontFamily, fontSize: 19, fontWeight: '700', color: colors.ink },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 16, paddingTop: 15, paddingBottom: 13, paddingHorizontal: 14, shadowColor: '#162033', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 5 } },
+  rowBottom: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#E4E7EC', paddingTop: 11 },
+  code: { fontFamily, fontSize: 11.5, fontWeight: '700', color: '#475569' },
+  route: { fontFamily, fontSize: 14.5, fontWeight: '700', color: colors.ink, marginTop: 3 },
+  amount: { fontFamily, fontSize: 17, fontWeight: '700', color: colors.white },
 });

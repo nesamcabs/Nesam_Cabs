@@ -124,7 +124,9 @@ export const reviewExtraUsage = onCall(async (request) => {
     // ── Approval: the only place money is computed and posted ──
     if (b.status !== 'Completed') throw new HttpsError('failed-precondition', 'Extra charges are approved once the trip is completed.');
     if (['Cancelled', 'Rejected'].includes(b.status)) throw new HttpsError('failed-precondition', 'This booking is cancelled.');
-    if (isPaid(b)) throw new HttpsError('failed-precondition', 'This booking is already paid. Refund or adjust the payment instead of adding charges to it.');
+    // A cash trip is recorded as paid by itself when it ends, so that must not close the door on its extra charges: they
+    // become a new balance, collected and recorded like any other.
+    if (isPaid(b) && !b.cashAutoRecorded) throw new HttpsError('failed-precondition', 'This booking is already paid. Refund or adjust the payment instead of adding charges to it.');
     if (!b.assignedVendorId && !b.assignedDriverId) throw new HttpsError('failed-precondition', 'The trip has no partner to credit.');
     const whole = withPrivatePricing(b, privateRaw);
     const pricing = whole.pricing as { gstRate?: number; waitingPerHourPaise?: number; extraCharges?: ExtraChargesSnapshot } | undefined;

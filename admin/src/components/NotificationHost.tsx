@@ -146,7 +146,7 @@ function PopupCard({ n, onClose, onAct }: { n: NotificationRecord; onClose: () =
   }, [sev, onClose]);
   const ref = n.bookingCode || n.bookingId;
   return (
-    <div role={sev === "critical" ? "alert" : "status"} className="pointer-events-auto relative overflow-hidden rounded-[10px] border border-line bg-white shadow-xl" style={{ borderTop: `3px solid ${sev === "critical" ? "#c1232c" : tone.dot}` }}>
+    <div role={sev === "critical" ? "alert" : "status"} className="pointer-events-auto relative overflow-hidden rounded-[10px] border border-line bg-white shadow-xl" style={{ borderTop: `3px solid ${sev === "critical" ? "#d6162a" : tone.dot}` }}>
       <div className="px-[18px] py-4">
         <div className="flex items-start justify-between gap-2">
           <span className="flex items-center gap-2 text-[12px] font-semibold" style={{ color: sev === "critical" ? "#b62025" : tone.dot }}>

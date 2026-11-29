@@ -61,7 +61,7 @@ export default function GatewayPanel({ onToast }: { onToast?: (text: string) => 
             disabled={busy || !s.keyConfigured}
             title={s.keyConfigured ? "" : "Set the Razorpay keys first"}
             className={`px-4 py-2 text-[12px] font-semibold rounded-lg border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${s.onlineEnabled ? "bg-white text-ink border-line hover:bg-gray-50" : "text-white border-transparent"}`}
-            style={s.onlineEnabled ? undefined : { background: "#c1232c" }}
+            style={s.onlineEnabled ? undefined : { background: "#d6162a" }}
           >
             {busy ? "Saving…" : s.onlineEnabled ? "Switch customer payments off" : "Switch customer payments on"}
           </button>

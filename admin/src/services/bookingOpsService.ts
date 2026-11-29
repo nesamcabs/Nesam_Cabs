@@ -89,6 +89,8 @@ export interface AssignInput {
   vehicleId?: string;
   reason: string;
   force?: boolean;
+  /** The customer agreed to a vehicle outside the booked category; `reason` records it. */
+  customerApprovedVehicle?: boolean;
 }
 export const assignDriver = (i: AssignInput) => callFunction<AssignInput, { ok: boolean; action: "assign" | "reassign" | "remove" }>("assignDriver", i);
 

@@ -27,7 +27,7 @@ import { ConfirmDialog, ErrorBanner, Modal, Toast, useToast } from "../component
 import { Button } from "../components/ui";
 
 const BRAND_TAB_KEY = "nesam.admin.vehicleCategories.brand";
-const BRAND_ACCENT: Record<BrandImageKey, string> = { nesam: "#c1232c", onewaycarrentals: "#0d8a45", people_taxi: "#1d4ed8" };
+const BRAND_ACCENT: Record<BrandImageKey, string> = { nesam: "#d6162a", onewaycarrentals: "#0d8a45", people_taxi: "#1d4ed8" };
 const brandLabel = (id: BrandImageKey) => BRAND_IMAGE_BRANDS.find((b) => b.id === id)?.name ?? id;
 const initialBrand = (): BrandImageKey => {
   try {
@@ -443,7 +443,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
       </div>
 
       {/* Summary Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           {
             label: "Total Categories",
@@ -486,7 +486,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
           <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4" style={{ background: "#FEF2F2" }}>
             <svg
               className="w-8 h-8"
-              style={{ color: "#c1232c" }}
+              style={{ color: "#d6162a" }}
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -979,7 +979,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
                   type="submit"
                   disabled={saving}
                   className="px-6 py-2 text-[13px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                  style={{ background: "#c1232c" }}
+                  style={{ background: "#d6162a" }}
                 >
                   {saving && (
                     <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">

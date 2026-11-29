@@ -335,6 +335,9 @@ function TripFlow({ trip }: { trip: TripDetails }) {
   } else if (finished) {
     const balance = trip.balanceDue;
     const paid = balance != null && balance <= 0;
+    // A cash trip is recorded as paid when it ends. The driver still has to take that money, so the amount stays in front.
+    const takeCash = paid ? trip.cashAtTripEnd ?? 0 : 0;
+    const settled = paid && !takeCash;
     content = (
       <NxPanel style={styles.closePanel}>
         <View style={styles.successIcon}>
@@ -344,16 +347,16 @@ function TripFlow({ trip }: { trip: TripDetails }) {
         <Text style={[nxText.copy, { marginTop: 4 }]}>
           {tour ? tourCities : `${placeName(trip.pickup.address)} → ${placeName(trip.drop.address)}`}
         </Text>
-        <View style={[styles.collection, paid && { backgroundColor: nx.greenSoft }]}>
-          <Text style={[styles.collectionLabel, paid && { color: '#286B4C' }]}>{paid ? 'Trip payment' : 'Cash to collect'}</Text>
-          <Text style={[styles.collectionValue, paid && { color: nx.green }]} numberOfLines={1} adjustsFontSizeToFit>
-            {balance == null ? 'Pending' : paid ? formatINR(0) : formatINR(balance)}
+        <View style={[styles.collection, settled && { backgroundColor: nx.greenSoft }]}>
+          <Text style={[styles.collectionLabel, settled && { color: '#286B4C' }]}>{settled ? 'Trip payment' : 'Cash to collect'}</Text>
+          <Text style={[styles.collectionValue, settled && { color: nx.green }]} numberOfLines={1} adjustsFontSizeToFit>
+            {takeCash ? formatINR(takeCash) : balance == null ? 'Pending' : paid ? formatINR(0) : formatINR(balance)}
           </Text>
-          <Text style={[styles.collectionNote, paid && { color: '#286B4C' }]}>
-            {balance == null ? 'Payment confirmation required' : paid ? 'No additional trip payment due' : 'Collect from the customer and record it'}
+          <Text style={[styles.collectionNote, settled && { color: '#286B4C' }]}>
+            {takeCash ? 'Recorded as cash received. If the customer did not pay, tell the NESAM office.' : balance == null ? 'Payment confirmation required' : paid ? 'No additional trip payment due' : 'Collect from the customer and record it'}
           </Text>
         </View>
-        {(trip.totalPaid ?? 0) > 0 ? <NxStatusLine>{formatINR(trip.totalPaid ?? 0)} paid so far</NxStatusLine> : null}
+        {(trip.totalPaid ?? 0) > 0 && !takeCash ? <NxStatusLine>{formatINR(trip.totalPaid ?? 0)} paid so far</NxStatusLine> : null}
         <View style={{ marginTop: 10 }}>
           {trip.rentalUsage ? (
             <NxRow
@@ -486,7 +489,7 @@ function TripFlow({ trip }: { trip: TripDetails }) {
             <NxStatusLine>{(trip.totalPaid ?? 0) > 0 ? 'Booking paid in full' : 'No balance due'}</NxStatusLine>
           )}
         </View>
-        <Text style={styles.paymentHint}>Your final cash balance will appear after the trip is closed. {trip.fleetTrip ? 'Your fleet operator settles your pay.' : 'Your payout is credited once NESAM verifies the fare.'}</Text>
+        <Text style={styles.paymentHint}>{trip.paymentMode === 'Cash' ? 'The cash to collect appears after you close the trip, and closing records it as received.' : 'Your final cash balance will appear after the trip is closed.'} {trip.fleetTrip ?'Your fleet operator settles your pay.' : 'Your payout is credited once NESAM verifies the fare.'}</Text>
         <NxFormError message={error} />
         <NxButton title={busy ? 'Closing…' : 'Confirm & Close'} trailingIcon="check" loading={busy} onPress={() => void endTrip()} style={{ marginTop: 18 }} />
         <NxButton title="Edit kilometres" variant="ghost" disabled={busy} onPress={() => setClosing('form')} style={{ marginTop: 6 }} />

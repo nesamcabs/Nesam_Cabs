@@ -117,7 +117,7 @@ export default function PlacePicker({ value, onChange, scope, stateOptions, citi
   return (
     <div className="lf-root space-y-3">
       <div className="relative w-full lf-search">
-        <div className="flex items-center h-9 px-3 rounded-xl border border-slate-200 bg-slate-50/70 focus-within:bg-white focus-within:border-[#991B1B] gap-2">
+        <div className="flex items-center h-9 px-3 rounded-xl border border-slate-200 bg-slate-50/70 focus-within:bg-white focus-within:border-[#d6162a] gap-2">
           <input type="text" inputMode="numeric" maxLength={6} value={search} disabled={disabled || !state} aria-label="Search PIN" placeholder={state ? "Search PIN..." : "Choose a state to search PIN"} className="lf-bare w-full font-semibold"
             onFocus={() => setOpen(true)} onBlur={() => window.setTimeout(() => setOpen(false), 150)}
             onChange={(e) => { setSearch(e.target.value.replace(/\D/g, "").slice(0, 6)); setOpen(true); }}

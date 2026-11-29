@@ -13,6 +13,7 @@ import { goSection } from '../../navigation/navigationRef';
 import { DutyDialogs, DutyRow, OPEN_BID, useNow, type DutyAction } from './parts';
 import { useLayout } from '../../theme/responsive';
 import { colors } from '../../theme';
+import { isImmediateLocal } from '../../utils/immediateLocal';
 
 const TYPES = ['All', 'Local', 'Rental', 'One Way', 'Round Trip', 'Multicity', 'Airport'];
 
@@ -28,10 +29,12 @@ export function TripsScreen() {
   const [action, setAction] = useState<DutyAction | null>(null);
   const now = useNow(60000);
 
-  const dates = useMemo(() => [...new Set(d.marketTrips.map((t) => isoDay(t.pickupMs)).filter(Boolean))].sort().slice(0, 14), [d.marketTrips]);
+  // Immediate Local and Rental orders go to drivers on duty only: they are not a vendor's duty to take.
+  const open = useMemo(() => d.marketTrips.filter((t) => !isImmediateLocal(t, now)), [d.marketTrips, now]);
+  const dates = useMemo(() => [...new Set(open.map((t) => isoDay(t.pickupMs)).filter(Boolean))].sort().slice(0, 14), [open]);
 
   const groups = useMemo(() => {
-    const list = d.marketTrips
+    const list = open
       // Pickup passed or the offer closed: the server refuses these as expired.
       .filter((t) => (!t.pickupMs || t.pickupMs > now) && !(t.cutoffMs && t.cutoffMs < now && t.mode !== 'bid_review'))
       .filter((t) => type === 'All' || marketType(t) === type)
@@ -43,7 +46,7 @@ export function TripsScreen() {
       map.set(k, [...(map.get(k) ?? []), t]);
     }
     return [...map.entries()];
-  }, [d.marketTrips, type, date, now]);
+  }, [open, type, date, now]);
 
   const openBids = d.bids.filter((b) => b.status === OPEN_BID);
   const gate = unacknowledged[0] ?? null;

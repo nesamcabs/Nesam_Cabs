@@ -13,13 +13,16 @@ export interface DutyTerms {
 }
 
 export interface MarketTrip {
+  /** The server's mark of a local booking, and whether it was a "Ride now" (utils/immediateLocal.ts). */
+  localDuty?: boolean;
+  rideNow?: boolean;
   addOns?: { roofCarrier: boolean; pets: boolean };
   id: string;
   bookingId: string;
   route: string;
   /** Area-level places; lat / lng are approximate (about a kilometre) and only on duties that carry them. */
   pickup: { address: string; city: string; time: string; lat?: number; lng?: number };
-  drop: { address: string; city: string };
+  drop: { address: string; city: string; lat?: number; lng?: number };
   /** The expense terms the duty was published on (Publish duty); null for a duty published without them. */
   terms?: DutyTerms | null;
   /** A tour's places between pickup and drop, in order (Multicity / round trip). */

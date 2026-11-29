@@ -7,8 +7,8 @@ import { validateRole, type StaffRole } from "../../services/staffService";
 import { permissionsOf, presetAccess } from "../../config/permissions";
 
 const POLICY_TEXT = { none: "Numbers masked", temporary: "Temporary reveal", "on approval": "Reveal on approval" } as const;
-const btn = "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#991B1B] disabled:opacity-50 disabled:cursor-not-allowed";
-export const BTN_PRIMARY = `${btn} bg-[#991B1B] hover:bg-[#7F1D1D] text-white shadow-xs`;
+const btn = "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d6162a] disabled:opacity-50 disabled:cursor-not-allowed";
+export const BTN_PRIMARY = `${btn} bg-[#d6162a] hover:bg-[#b30f20] text-white shadow-xs`;
 export const BTN_SECONDARY = `${btn} bg-white border border-slate-200 text-slate-700 hover:bg-slate-50`;
 
 /** The one-time login details of a Staff ID that was just created with a Master-set password. */
@@ -60,7 +60,7 @@ export function CredentialsHandoverModal({ creds, onClose, showToast }: {
           <div className="flex items-center justify-between gap-3 px-3 py-2.5">
             <dt className="text-slate-500">Login ID</dt>
             <dd className="flex items-center gap-2 min-w-0"><code className="font-semibold text-slate-900 truncate">{creds.username}</code>
-              <button type="button" onClick={() => void copy(creds.username, "Login ID copied.")} className="text-[11px] font-semibold text-[#991B1B] hover:underline shrink-0">Copy ID</button></dd>
+              <button type="button" onClick={() => void copy(creds.username, "Login ID copied.")} className="text-[11px] font-semibold text-[#d6162a] hover:underline shrink-0">Copy ID</button></dd>
           </div>
           {creds.password && (
             <div className="flex items-center justify-between gap-3 px-3 py-2.5">

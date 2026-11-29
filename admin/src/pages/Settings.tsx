@@ -81,8 +81,8 @@ export default function Settings() {
 
   return (
     <div className="p-6 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1 bg-white rounded-xl border border-line p-1 w-fit shadow-sm">
+      <div className="tidy-tabrow flex flex-wrap items-center justify-between gap-3">
+        <div className="tidy-seg flex gap-1 bg-white rounded-xl border border-line p-1 w-fit shadow-sm">
           {tabs.map((tab) => (
             <button
               key={tab}
@@ -92,7 +92,7 @@ export default function Settings() {
                   ? "text-white shadow-sm"
                   : "text-muted hover:text-ink"
               }`}
-              style={activeTab === tab ? { background: "#c1232c" } : {}}
+              style={activeTab === tab ? { background: "#d6162a" } : {}}
             >
               {tab}
             </button>
@@ -108,12 +108,12 @@ export default function Settings() {
       <div className="bg-white rounded-xl border border-line shadow-sm p-6">
         {activeTab === "Operations & Security" && (<><OperationsSettingsCard /><DispatchRulesCard /></>)}
         {activeTab === "Company" && (
-          <div className="space-y-6 max-w-2xl">
+          <div className="space-y-6 max-w-2xl mx-auto">
             <div>
               <h3 className="text-[15px] font-bold text-ink mb-4 flex items-center gap-2">
                 <span
                   className="w-1 h-4 rounded-full"
-                  style={{ background: "#c1232c" }}
+                  style={{ background: "#d6162a" }}
                 />
                 Company Information
               </h3>
@@ -160,12 +160,12 @@ export default function Settings() {
         )}
 
         {activeTab === "Booking" && (
-          <div className="space-y-5 max-w-xl">
+          <div className="space-y-5 max-w-xl mx-auto">
             <p className="ds-note">Booking horizon and minimum notice update the server booking rules. Cash availability applies to new bookings. Customer cancellation charges follow the published cancellation policy (Terms &amp; Privacy); partner cancellation charges are set under Partner Requests.</p>
             <h3 className="text-[15px] font-bold text-ink flex items-center gap-2">
               <span
                 className="w-1 h-4 rounded-full"
-                style={{ background: "#c1232c" }}
+                style={{ background: "#d6162a" }}
               />
               Booking Rules
             </h3>
@@ -198,12 +198,12 @@ export default function Settings() {
         )}
 
         {activeTab === "Notifications" && (
-          <div className="space-y-4 max-w-xl">
+          <div className="space-y-4 max-w-xl mx-auto">
             <p className="ds-note">These switches control NESAM server delivery. A channel must also have a configured provider. Firebase sign-in OTP is managed separately by Firebase Authentication.</p>
             <h3 className="text-[15px] font-bold text-ink flex items-center gap-2">
               <span
                 className="w-1 h-4 rounded-full"
-                style={{ background: "#c1232c" }}
+                style={{ background: "#d6162a" }}
               />
               Notification Channels
             </h3>
@@ -259,12 +259,12 @@ export default function Settings() {
         )}
 
         {activeTab === "General" && (
-          <div className="space-y-5 max-w-xl">
+          <div className="space-y-5 max-w-xl mx-auto">
             <p className="ds-note">Fixed for the NESAM platform. GST on fares is set in Service &amp; Fare Settings; invoice tax rules are under Invoices → Tax automation.</p>
             <h3 className="text-[15px] font-bold text-ink flex items-center gap-2">
               <span
                 className="w-1 h-4 rounded-full"
-                style={{ background: "#c1232c" }}
+                style={{ background: "#d6162a" }}
               />
               General Settings
             </h3>
@@ -293,11 +293,11 @@ export default function Settings() {
         )}
 
         {activeTab === "Payment" && (
-          <div className="space-y-5 max-w-xl">
+          <div className="space-y-5 max-w-xl mx-auto">
             <h3 className="text-[15px] font-bold text-ink flex items-center gap-2">
               <span
                 className="w-1 h-4 rounded-full"
-                style={{ background: "#c1232c" }}
+                style={{ background: "#d6162a" }}
               />
               Payment Settings
             </h3>
@@ -328,12 +328,12 @@ export default function Settings() {
         )}
 
         {activeTab !== "Operations & Security" && (
-        <div className="mt-8 pt-5 border-t border-line flex gap-3">
+        <div className="mt-8 pt-5 border-t border-line flex justify-center gap-3">
           <button
             onClick={() => void handleSave()}
             disabled={saving}
             className={`px-6 py-2.5 text-[13px] font-semibold text-white rounded-lg transition-all disabled:opacity-50 ${saved ? "bg-green-600" : "hover:opacity-90"}`}
-            style={!saved ? { background: "#c1232c" } : {}}
+            style={!saved ? { background: "#d6162a" } : {}}
           >
             {saving ? "Saving…" : saved ? "✓ Saved!" : "Save Changes"}
           </button>

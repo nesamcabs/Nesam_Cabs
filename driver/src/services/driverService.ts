@@ -62,6 +62,7 @@ import type {
   VehicleDetails,
 } from '../types/driver';
 import { withTimeout } from '../utils/retry';
+import type { VehicleFacts } from '../utils/cabTier';
 import { normalizeAadhaar, normalizePan } from '../validation/kyc';
 import { toDate as toDateTime } from '../utils/time';
 import { tripSubStatusOf } from '../utils/tripFlow';
@@ -481,6 +482,15 @@ export async function setDriverPresence(uid: string, presence: DriverStatus): Pr
 
 // ── Marketplace ────────────────────────────────────────────────────────────
 
+/** The vehicle record paired with this driver (firestore.rules let only its paired driver read it); null when unreadable. */
+export function subscribeToLinkedVehicle(vehicleId: string, callback: (vehicle: VehicleFacts | null) => void): () => void {
+  return onSnapshot(
+    doc(db, 'vehicles', vehicleId),
+    (snap) => callback(snap.exists() ? (snap.data() as VehicleFacts) : null),
+    () => callback(null),
+  );
+}
+
 export function mapOffer(id: string, data: DocumentData): MarketplaceOffer & { createdMs: number } {
   const pickup = typeof data.pickup === 'object' && data.pickup ? data.pickup : { address: str(data.pickup) };
   const drop = typeof data.drop === 'object' && data.drop ? data.drop : { address: str(data.drop) };
@@ -503,6 +513,7 @@ export function mapOffer(id: string, data: DocumentData): MarketplaceOffer & { c
     pickupMs: toDate(data.pickupAt)?.getTime() ?? 0,
     vehicleCategory: str(data.vehicleCategory || data.categoryName),
     vehicleCategoryId: str(data.vehicleCategoryId),
+    dutyClass: str(data.dutyClass),
     carName: str(data.categoryName),
     addOns: { roofCarrier: data.addOns?.roofCarrier === true, pets: data.addOns?.pets === true },
     distanceKm: parseAmount(data.distanceKm),
@@ -905,6 +916,7 @@ export function mapBooking(id: string, data: DocumentData): TripDetails {
     boardingVerified: !!data.boardingVerifiedAt || (!!data.startedAt && !data.tripStartedAt),
     balanceDue: typeof data.paymentSummary?.balanceDue === "number" ? data.paymentSummary.balanceDue : undefined,
     totalPaid: typeof data.paymentSummary?.totalPaid === "number" ? data.paymentSummary.totalPaid : undefined,
+    cashAtTripEnd: typeof data.cashAutoRecorded?.amount === "number" ? data.cashAutoRecorded.amount : undefined,
     fareLines: Array.isArray(data.fareBreakup?.lines) ? data.fareBreakup.lines : undefined,
     reachedPickupAt: toDateTime(data.reachedPickupAt),
     acceptedAt: toDateTime(data.acceptedAt) ?? toDateTime(data.assignedAt),

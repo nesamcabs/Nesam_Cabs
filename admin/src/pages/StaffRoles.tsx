@@ -47,12 +47,12 @@ const errText = (e: unknown) => (e instanceof StaffActionError ? e.message : "So
 
 const pillCls = (active: boolean) =>
   `shrink-0 px-3 h-8 rounded-xl text-xs font-semibold border whitespace-nowrap transition-colors ${
-    active ? "bg-[#991B1B] text-white border-[#991B1B] shadow-xs" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+    active ? "bg-[#d6162a] text-white border-[#d6162a] shadow-xs" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
   }`;
-const ACTION_BASE = "inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#991B1B]";
-const ROW_BTN = "inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#991B1B]";
+const ACTION_BASE = "inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d6162a]";
+const ROW_BTN = "inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#d6162a]";
 const TH = "py-3 px-4 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap";
-const selectCls = "h-9 px-3 border border-slate-200 rounded-xl text-xs bg-white focus:outline-none focus:border-[#991B1B] max-w-full";
+const selectCls = "h-9 px-3 border border-slate-200 rounded-xl text-xs bg-white focus:outline-none focus:border-[#d6162a] max-w-full";
 const fmtPhone = (p: string) => (/^\d{10}$/.test(p) ? `+91 ${p.slice(0, 5)} ${p.slice(5)}` : p || "No mobile");
 const AUDIT_LABEL: Record<string, string> = {
   staff_profile_created: "Staff ID created", staff_profile_updated: "Profile & access changed", staff_status_changed: "Status changed",
@@ -305,11 +305,11 @@ export default function StaffRoles() {
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      <header className="tidy-head flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-[22rem]">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl leading-8 font-bold tracking-tight text-slate-900">Staff &amp; Access</h1>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-crimson-50 text-[#991B1B] border border-crimson-200">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-crimson-50 text-[#d6162a] border border-crimson-200">
               <Icon name="shield-check" size={12} />Owner only
             </span>
           </div>
@@ -322,18 +322,18 @@ export default function StaffRoles() {
           <button type="button" onClick={() => setCustomRoleOpen(true)} className={`${ACTION_BASE} bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900`}>
             <Icon name="plus-circle" size={16} className="text-amber-700" />Add Extra Role
           </button>
-          <button type="button" onClick={() => setEditorFor({ uid: null })} className={`${ACTION_BASE} bg-[#991B1B] hover:bg-[#7F1D1D] active:bg-[#6b1515] text-white shadow-xs`}>
+          <button type="button" onClick={() => setEditorFor({ uid: null })} className={`${ACTION_BASE} bg-[#d6162a] hover:bg-[#b30f20] active:bg-[#6b1515] text-white shadow-xs`}>
             <Icon name="user-round-plus" size={16} />Create Staff ID
           </button>
         </div>
       </header>
 
       <section aria-label="Summary" className="@container">
-        <div className="grid grid-cols-1 @min-[440px]:grid-cols-2 @min-[960px]:grid-cols-4 gap-3.5">
+        <div className="tidy-kpis grid grid-cols-1 @min-[440px]:grid-cols-2 @min-[960px]:grid-cols-4 gap-3.5">
           <Kpi label="Total Staff IDs" value={accounts === null ? "…" : staffIds.length} hint={`${activeCount} active · ${staffIds.length - activeCount} not active`} icon="users" tone="bg-slate-100 text-slate-600" />
           <Kpi label="Signed in now" value={onlineUids.size} hint="Live sessions in the last 30 minutes" icon="clock" tone="bg-emerald-50 text-emerald-600" />
           <Kpi label="Numbers masked" value={staffIds.length - revealCount} hint={`${revealCount} Staff ID${revealCount === 1 ? "" : "s"} may request or make a logged reveal`} icon="eye-off" tone="bg-amber-50 text-amber-600" />
-          <Kpi label="Configured roles" value={roles === null ? "…" : totalRolesCount} hint={`${ROLE_PRESETS_META.length} built-in · ${customRoles.length} custom`} icon="sliders-horizontal" tone="bg-red-50 text-[#991B1B]" />
+          <Kpi label="Configured roles" value={roles === null ? "…" : totalRolesCount} hint={`${ROLE_PRESETS_META.length} built-in · ${customRoles.length} custom`} icon="sliders-horizontal" tone="bg-red-50 text-[#d6162a]" />
         </div>
       </section>
 
@@ -342,7 +342,7 @@ export default function StaffRoles() {
           <div className="flex items-center gap-1 px-3 sm:px-5 pt-2 min-w-max" role="tablist" aria-label="Staff workspace">
             {tabs.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={mainTab === t.id} onClick={() => setMainTab(t.id)}
-                className={`h-11 px-3.5 text-xs whitespace-nowrap flex items-center gap-1.5 border-b-2 transition-colors ${mainTab === t.id ? "text-[#991B1B] font-bold border-[#991B1B]" : "text-slate-600 font-medium hover:text-slate-900 border-transparent"}`}>
+                className={`h-11 px-3.5 text-xs whitespace-nowrap flex items-center gap-1.5 border-b-2 transition-colors ${mainTab === t.id ? "text-[#d6162a] font-bold border-[#d6162a]" : "text-slate-600 font-medium hover:text-slate-900 border-transparent"}`}>
                 <Icon name={t.icon} size={16} />{t.label}
               </button>
             ))}
@@ -372,7 +372,7 @@ export default function StaffRoles() {
               <div className="relative w-full sm:w-72 shrink-0">
                 <Icon name="search" size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input type="search" aria-label="Search Staff IDs" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search name, login ID, code, mobile…"
-                  className="w-full h-10 pl-9 pr-3 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#991B1B] focus:outline-none" />
+                  className="w-full h-10 pl-9 pr-3 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#d6162a] focus:outline-none" />
               </div>
             </div>
 
@@ -380,7 +380,7 @@ export default function StaffRoles() {
               <div className="p-5 space-y-3" role="status" aria-label="Loading Staff IDs">{[0, 1, 2].map((i) => <div key={i} className="h-12 rounded-lg bg-slate-100 animate-pulse" />)}</div>
             ) : filteredStaffIds.length === 0 ? (
               <div className="p-10 text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-crimson-50 text-[#991B1B] border border-crimson-100 flex items-center justify-center mx-auto"><Icon name="user-round-plus" size={24} /></div>
+                <div className="w-12 h-12 rounded-2xl bg-crimson-50 text-[#d6162a] border border-crimson-100 flex items-center justify-center mx-auto"><Icon name="user-round-plus" size={24} /></div>
                 <h3 className="text-sm font-bold text-slate-900">{staffIds.length ? "No Staff IDs match this filter" : "No Staff IDs yet"}</h3>
                 <p className="text-xs text-slate-500 max-w-md mx-auto">Each staff member gets their own login ID and only the modules their role needs.</p>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -419,7 +419,7 @@ export default function StaffRoles() {
                                 <span className="flex items-center gap-1 text-[11px] text-slate-500 font-mono min-w-0">
                                   <span className="truncate" title={`${p.staffCode} · @${loginId}`}>{p.staffCode} · @{loginId}</span>
                                   <button type="button" onClick={() => void copy(loginId, `Login ID @${loginId} copied.`)} aria-label={`Copy ID @${loginId}`} title="Copy ID (login ID only)"
-                                    className="shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-[#991B1B] hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#991B1B]">
+                                    className="shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-[#d6162a] hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#d6162a]">
                                     <Icon name="copy" size={12} />
                                   </button>
                                 </span>
@@ -525,7 +525,7 @@ export default function StaffRoles() {
                   <option value="all">All staff</option>
                   {staff.map((s) => <option key={s.uid} value={s.uid}>{s.name || s.email}{s.profile ? ` (${s.profile.staffCode})` : ""}</option>)}
                 </select>
-                <button type="button" onClick={handleExportAudit} className={`${ACTION_BASE} h-9 bg-slate-900 text-white hover:bg-slate-800`}>
+                <button type="button" onClick={handleExportAudit} className={`${ACTION_BASE} h-9 bg-brand text-white hover:bg-brand-dark`}>
                   <Icon name="copy" size={14} />Copy account history
                 </button>
               </div>
@@ -583,7 +583,7 @@ export default function StaffRoles() {
           <div role="tabpanel" className="p-4 sm:p-5 space-y-5 min-w-0">
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 shrink-0 rounded-xl bg-[#991B1B] text-white font-bold text-sm flex items-center justify-center" aria-hidden="true">{(meAccount?.name || auth.currentUser?.email || "MA").slice(0, 2).toUpperCase()}</div>
+                <div className="w-10 h-10 shrink-0 rounded-xl bg-[#d6162a] text-white font-bold text-sm flex items-center justify-center" aria-hidden="true">{(meAccount?.name || auth.currentUser?.email || "MA").slice(0, 2).toUpperCase()}</div>
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-slate-900 truncate">{meAccount?.name || auth.currentUser?.displayName || "Signed-in owner"}</p>
                   <p className="text-xs text-slate-500 truncate">{auth.currentUser?.email} · {meAccount?.isSuper ? "Super Admin" : meAccount?.roleName || "Admin"}</p>
@@ -628,7 +628,7 @@ export default function StaffRoles() {
                           <td className="py-2.5 px-4"><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === "active" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"}`}>{s.profile ? s.profile.accountStatus : s.status === "active" ? "Active" : "Deactivated"}</span></td>
                           <td className="py-2.5 px-4 text-right whitespace-nowrap">
                             {s.profile ? (
-                              <button type="button" onClick={() => setProfileUid(s.uid)} className="text-xs font-semibold text-[#991B1B] hover:underline">View profile</button>
+                              <button type="button" onClick={() => setProfileUid(s.uid)} className="text-xs font-semibold text-[#d6162a] hover:underline">View profile</button>
                             ) : !isSelf && !s.isSuper ? (
                               <button type="button" disabled={busyId === s.uid} onClick={() => setAdminToggle(s)} className="text-xs font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-50">{s.status === "active" ? "Deactivate" : "Activate"}</button>
                             ) : <span className="text-[11px] text-slate-400">{isSelf ? "Your account" : "Owner"}</span>}
@@ -646,7 +646,7 @@ export default function StaffRoles() {
                 <p><strong>{legacyMasters.length} legacy admin account(s)</strong> need an explicit role{unrecognised.length ? `; ${unrecognised.length} have no recognised access` : ""}.</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" disabled={legacyBusy} onClick={() => void runLegacyMigration(true)} className={`${ROW_BTN} bg-white border-amber-300 text-amber-900`}>Preview migration</button>
-                  <button type="button" disabled={legacyBusy || !legacyReport?.dryRun} onClick={() => void runLegacyMigration(false)} className={`${ROW_BTN} bg-[#991B1B] border-[#991B1B] text-white disabled:opacity-50`}>Convert records</button>
+                  <button type="button" disabled={legacyBusy || !legacyReport?.dryRun} onClick={() => void runLegacyMigration(false)} className={`${ROW_BTN} bg-[#d6162a] border-[#d6162a] text-white disabled:opacity-50`}>Convert records</button>
                 </div>
               </div>
             )}

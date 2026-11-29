@@ -12,7 +12,7 @@ import {
 } from "../domain/publishing";
 
 /**
- * Service & Fare Settings → Booking rules & penalties. What the server does with a booking from New Bookings to Completed:
+ * Service & Fare Settings → Rules & penalties. What the server does with a booking from New Bookings to Completed:
  * approval, the claim cutoff and auto-cancel, republishing after a partner failure, the vendor assignment deadline, the
  * no-show waits and the partner penalties. Saved through saveBookingRules (settings permission, audited, versioned).
  */
@@ -259,7 +259,7 @@ export default function BookingRulesCard() {
   };
 
   return (
-    <div className="@container w-full space-y-3.5" aria-label="Booking rules and penalties">
+    <div className="@container w-full space-y-3.5" aria-label="Rules and penalties">
       {!ops.loaded && <Notice tone="info">Loading the saved rules…</Notice>}
 
       <Group no="01" title="Approval & Publishing" sub="How new bookings are approved and sent to drivers or vendors. Each setting works independently."

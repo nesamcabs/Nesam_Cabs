@@ -4,8 +4,8 @@
 .cd-root :is(button, input, select, textarea), .cd-layer :is(button, input, select, textarea) { font-family: inherit; }
 .cd-root :is(button:not(:disabled)), .cd-layer :is(button:not(:disabled)) { cursor: pointer; }
 .cd-root :is(button, input, select, textarea, a, [tabindex]):focus-visible,
-.cd-layer :is(button, input, select, textarea, a, [tabindex]):focus-visible { outline: 2px solid #991b1b; outline-offset: 2px; }
-.cd-root :is(input[type='checkbox']), .cd-layer :is(input[type='checkbox']) { width: 16px; height: 16px; accent-color: #991b1b; }
+.cd-layer :is(button, input, select, textarea, a, [tabindex]):focus-visible { outline: 2px solid #d6162a; outline-offset: 2px; }
+.cd-root :is(input[type='checkbox']), .cd-layer :is(input[type='checkbox']) { width: 16px; height: 16px; accent-color: #d6162a; }
 
 /* Motion: drawer 240ms, dialogs 200ms */
 @keyframes cd-drawer { from { transform: translateX(100%); opacity: 0.6; } to { transform: translateX(0); opacity: 1; } }
@@ -75,6 +75,13 @@
 .cd-row--blocked { --edge: #94a3b8; }
 
 .cd-avatar { --av: #be1e2d; display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 13px; background: linear-gradient(135deg, var(--av), color-mix(in srgb, var(--av) 68%, #fff)); color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .02em; text-shadow: 0 1px 2px rgb(0 0 0 / .3); }
+/* Lining up only: every row uses the same widths. (Grids, not .flex boxes: the admin-wide centring would move each
+   row's contents by its own amount.) */
+.cd-who { display: grid; grid-template-columns: 38px 150px 78px; align-items: center; gap: 10px; width: max-content; margin-inline: auto; text-align: left; }
+.cd-who > :last-child { justify-self: center; }
+.cd-actions { display: grid; grid-template-columns: 104px 66px 56px 32px; align-items: center; justify-items: center; gap: 6px; width: max-content; margin-inline: auto; }
+.cd-actions .cd-act { width: 100%; text-align: center; }
+
 .cd-avatar--1 { --av: #1d4ed8; }
 .cd-avatar--2 { --av: #047857; }
 .cd-avatar--3 { --av: #6d28d9; }
@@ -126,9 +133,9 @@
 .cd-reveal__cat { position: relative; display: grid; justify-items: center; align-content: start; gap: 7px; padding: 12px 8px 10px; border: 1.5px solid #e2e8f0; border-radius: 14px; background: #fff; color: #334155; font-size: 11.5px; font-weight: 700; line-height: 15px; cursor: pointer; transition: border-color .15s, background-color .15s, box-shadow .15s; }
 .cd-reveal__cat:hover { border-color: #f1a7ac; }
 .cd-reveal__cat input { position: absolute; inset: 0; width: 100% !important; height: 100% !important; margin: 0; opacity: 0; cursor: pointer; }
-.cd-reveal__cat:has(input:focus-visible) { outline: 2px solid #991b1b; outline-offset: 2px; }
+.cd-reveal__cat:has(input:focus-visible) { outline: 2px solid #d6162a; outline-offset: 2px; }
 .cd-reveal__caticon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: #f1f5f9; color: #475569; }
-.cd-reveal__cat.is-on { border-color: #be1e2d; background: #fef2f2; color: #7f1d1d; box-shadow: 0 8px 16px -12px #be1e2d; }
+.cd-reveal__cat.is-on { border-color: #be1e2d; background: #fef2f2; color: #b30f20; box-shadow: 0 8px 16px -12px #be1e2d; }
 .cd-reveal__cat.is-on .cd-reveal__caticon { background: #be1e2d; color: #fff; }
 .cd-reveal__note { width: 100%; height: 42px; padding: 0 12px; border: 1.5px solid #e2e8f0; border-radius: 12px; background: #fff; font-size: 12px; text-align: center; }
 .cd-reveal__note:focus { border-color: #be1e2d; outline: none; }

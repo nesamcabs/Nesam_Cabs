@@ -34,7 +34,7 @@ export async function switchDutyOn(shifts: LocalShift[], city: string, now = Dat
     if (active.paused) await localShiftAction(active.id, 'resume');
     return { kind: 'on' };
   }
-  const planned = shifts.find((s) => s.status === 'Scheduled' && (s.endsAt?.getTime() ?? 0) > now && (s.startsAt?.getTime() ?? 0) <= now + EARLY_START_MS);
+  const planned = shifts.find((s) => s.status === 'Scheduled' && !s.plannedByVendor && (s.endsAt?.getTime() ?? 0) > now && (s.startsAt?.getTime() ?? 0) <= now + EARLY_START_MS);
   const duty = planned ? { shiftId: planned.id, verified: planned.verified } : await createAutoDuty(city.trim().length >= 2 ? city.trim() : 'Local area');
   if (!duty.verified) return { kind: 'selfie', shiftId: duty.shiftId };
   await startDutyShift(duty.shiftId);

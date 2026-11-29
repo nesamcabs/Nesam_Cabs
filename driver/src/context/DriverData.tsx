@@ -24,6 +24,7 @@ import {
   subscribeToDriverWallet,
   subscribeToOpenMarketplace,
   subscribeToCategoryNames,
+  subscribeToLinkedVehicle,
   type CategoryNames,
   subscribeToPayoutRequests,
   subscribeToTripRules,
@@ -36,6 +37,7 @@ import {
   type TripRules,
 } from '../services/driverService';
 import { EMPTY_WALLET, summarizeEarnings } from '../utils/ledger';
+import { driverDutyAccess, type VehicleFacts } from '../utils/cabTier';
 import { describeError } from '../utils/retry';
 import { describeSignals, runDeviceChecks } from '../services/deviceSecurity';
 import { registerForPush } from '../services/notificationService';
@@ -90,7 +92,9 @@ interface DriverDataValue {
   /** Owner-driver duty cancellation requests and the policy that prices them. */
   cancellations: DriverCancellation[];
   cancelPolicy: CancellationPolicy;
-  /** Local duties the fleet partner planned for this driver (fleet drivers only), newest first. */
+  /** A vendor driver whose vendor has paired no vehicle yet: no duty can be shown. */
+  vehicleMissing?: boolean;
+  /** This driver's local duties (the On Duty switch starts them), newest first. */
   shifts: LocalShift[];
   shiftsLoaded: boolean;
   refreshShifts: () => void;
@@ -185,7 +189,18 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
   useEffect(() => subscribeToDriverLedger(driverId, setLedger, (e) => setWalletError(describeError(e, 'We couldn’t load your earnings.'))), [driverId]);
   useEffect(() => subscribeToDriverNotifications(driverId, setNotifications), [driverId]);
   useEffect(() => subscribeToDriverPenalties(driverId, setPenalties), [driverId]);
-  // Local duty is planned by a fleet partner, so only a fleet driver has any.
+  // The vehicle this driver drives decides which duties they see. The paired record comes first; an owner driver whose
+  // vehicle is not linked yet is judged by the one on their profile, a vendor driver only by the one their vendor paired.
+  const pairedId = account.driver.assignedVehicleId ?? '';
+  const [linked, setLinked] = useState<{ id: string; vehicle: VehicleFacts | null }>({ id: '', vehicle: null });
+  useEffect(() => (pairedId ? subscribeToLinkedVehicle(pairedId, (vehicle) => setLinked({ id: pairedId, vehicle })) : undefined), [pairedId]);
+  const paired = linked.id === pairedId ? linked.vehicle : null;
+  const fleetVendor = account.driver.vendorId ?? '';
+  const profile = account.vehicle;
+  const myVehicle = useMemo<VehicleFacts | null>(
+    () => paired ?? (fleetVendor ? null : { category: profile.vehicleType, make: profile.make, model: profile.model, seatingCapacity: profile.capacity }),
+    [paired, fleetVendor, profile.vehicleType, profile.make, profile.model, profile.capacity],
+  );
   const fleetDriver = true; // every driver can run local duty (fleet drivers for their partner, owner-drivers for themselves)
   const [fleetShifts, setShifts] = useState<LocalShift[]>([]);
   const [fleetShiftsLoaded, setShiftsLoaded] = useState(false);
@@ -281,14 +296,22 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     const namedOffers = rawOffers.filter((o) => !priorityIds.has(o.id)).map(named);
     // A trip type the driver switched off (Drive page → car button) is not offered; a request already sent stays listed.
     const requested = new Set(myTripRequests.map((r) => r.bookingId));
-    const wanted = [
+    // The category rule (utils/cabTier.ts): another category is not listed at all; one step above an Ertiga, Carens or
+    // Innova owner is listed to look at only. A priority offer and a request already sent were checked by the server.
+    const forMyVehicle = namedOffers.flatMap((o) => {
+      if (requested.has(o.bookingId)) return [o];
+      const access = driverDutyAccess(account.driver, myVehicle, o);
+      return access === 'none' ? [] : [access === 'view' ? { ...o, viewOnly: true } : o];
+    });
+    const wanted: MarketplaceOffer[] = [
       ...livePriority.map(({ updatedMs: _u, ...o }) => named(o)),
-      ...namedOffers.filter((o) => requested.has(o.bookingId) || (!typesOff.includes(tripName(o)) && (!heading || isOnTheWay(o, heading, here)))),
+      ...forMyVehicle.filter((o) => requested.has(o.bookingId) || (!typesOff.includes(tripName(o)) && (!heading || isOnTheWay(o, heading, here)))),
     ];
     const takenPriority = priorityOffers.filter((o) => o.priority?.status === 'Taken' && clock - o.updatedMs < 10 * 60_000).map((o) => ({ id: o.id, bookingId: o.bookingId, atMs: o.updatedMs }));
     // Immediate Local / Rental duties show and ring only on a running Local Duty that serves them (online: canBrowse below).
     const activeShift = shifts.find((s) => s.status === 'Active');
-    const liveOffers = wanted.filter((o) => !isScheduledOffer(o, clock) && onDutyFor(o, activeShift, clock));
+    // Only a duty that can be accepted is ever live (and rings).
+    const liveOffers = wanted.filter((o) => !o.viewOnly && !isScheduledOffer(o, clock) && onDutyFor(o, activeShift, clock));
     const myBookingsOffers = wanted.filter((o) => isScheduledOffer(o, clock));
     return {
       account,
@@ -322,8 +345,9 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       shiftsLoaded,
       refreshShifts,
       takenPriority,
+      vehicleMissing: !!fleetVendor && !myVehicle && (!pairedId || linked.id === pairedId),
     };
-  }, [account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, heading, here, offersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts]);
+  }, [account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, heading, here, offersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

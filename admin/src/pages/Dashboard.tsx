@@ -83,7 +83,7 @@ import { fareOf, rupee } from "../domain/officeStage";
 import { approvalOutcome } from "../domain/publishing";
 
 const categoryColors: Record<string, string> = {
-  "Airport Taxi": "#c1232c",
+  "Airport Taxi": "#d6162a",
   "Outstation Cab": "#3B82F6",
   "One Way Taxi": "#10B981",
   "Local Rental": "#F59E0B",

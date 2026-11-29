@@ -1130,7 +1130,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                     type="submit"
                     disabled={isSubmitting}
                     className="px-5 py-2 text-white font-semibold rounded-xl text-xs hover:opacity-90 transition-all shadow-md flex items-center gap-1.5"
-                    style={{ background: "#c1232c" }}
+                    style={{ background: "#d6162a" }}
                   >
                     {isSubmitting && (
                       <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>

@@ -112,12 +112,12 @@ export function FollowUpQueue({ rows, filter, onFilter, nowMs, loading, error, r
                   <span>
                     {r.route}
                     {pickup && <> • <span className="text-slate-500">{pickup}</span></>}
-                    {(r.vehicle || r.fare !== null) && <> • <strong className="text-[#991B1B]">{r.vehicle || "Vehicle"}{r.fare !== null ? ` (${formatINR(r.fare)})` : ""}</strong></>}
+                    {(r.vehicle || r.fare !== null) && <> • <strong className="text-[#d6162a]">{r.vehicle || "Vehicle"}{r.fare !== null ? ` (${formatINR(r.fare)})` : ""}</strong></>}
                   </span>
                   {r.manual && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-900 text-white">Draft quote</span>}
                   {r.fromDesk && !r.manual && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{deskRequestedFuelLabel(r.fuel)}</span>}
                   {r.fromDesk && !r.manual && deskAddOnLabels(r.addOns).map((a) => (
-                    <span key={a} className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-crimson-50 text-[#991B1B] border border-crimson-200/70">{a}</span>
+                    <span key={a} className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-crimson-50 text-[#d6162a] border border-crimson-200/70">{a}</span>
                   ))}
                 </div>
                 {r.note && <p className="text-[11px] text-slate-500 italic">“{r.note}”</p>}
@@ -186,7 +186,7 @@ export function NumberViewLog({ rows, scope, loading, error, nowMs, onRetry }: {
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="py-2 px-5 font-semibold text-slate-900">{r.viewedBy}{r.viewedByRole ? <span className="font-medium text-slate-400"> ({r.viewedByRole})</span> : null}</td>
-                <td className="py-2 px-4 font-medium text-[#991B1B]">{r.customer || "Enquiry Caller"} ({r.customerCode})</td>
+                <td className="py-2 px-4 font-medium text-[#d6162a]">{r.customer || "Enquiry Caller"} ({r.customerCode})</td>
                 <td className="py-2 px-4 text-slate-700">{r.reason}</td>
                 <td className="py-2 px-5 text-right text-[11px] font-semibold text-slate-500 whitespace-nowrap">{viewTime(r.atMs, nowMs)}</td>
               </tr>

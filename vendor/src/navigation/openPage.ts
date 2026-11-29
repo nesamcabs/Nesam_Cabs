@@ -30,9 +30,10 @@ export function openPage(page: string, bookingId?: string): void {
       return goSection('Earnings');
     case 'drivers':
       return goSection('Fleet', { tab: 'Drivers' });
+    // Older notices about local duty, which drivers now run themselves: a driver's local orders are the fleet's trips.
     case 'local-duty':
     case 'local':
-      return goSection('Fleet', { tab: 'Local duty' });
+      return goSection('Bookings');
     case 'fleet':
     case 'vehicles':
       return goSection('Fleet', { tab: 'Vehicles' });

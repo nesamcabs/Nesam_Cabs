@@ -1,0 +1,80 @@
+/*
+ * The look of the partner registers: Driver Partners, Vendor Drivers, Vendors and Vehicles
+ * (components/partners/PartnerRegistry.tsx). Look only. Every rule is under .prg.
+ */
+
+html body .ds-main .prg { --p-red: #d6162a; --p-deep: #b30f20; --p-tint: #fff1f2; --p-line: #e3e7ee; --p-ink: #111827; --p-text: #374151; --p-muted: #5b6675; text-align: center; }
+
+/* ── Status board: one tile for each approval stage, in its own colour ─── */
+/* Seven in a row when there is room, otherwise four and three: never one tile left on its own. */
+html body .ds-main .prg .prg-board { container-type: inline-size; display: block; margin: 0 0 12px; border: 0; }
+html body .ds-main .prg .prg-board .ds-stage-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 10px; width: 100%; margin: 0; padding: 2px; overflow: visible; border: 0; background: transparent; }
+html body .ds-main .prg .prg-board .ds-tab { --k: #1d6fd8; position: relative; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; align-content: center; justify-content: center; align-items: center; column-gap: 10px; min-height: 76px; margin: 0; padding: 12px 10px 11px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--k) 20%, #fff); border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--k) 8%, #fff), #fff 70%); box-shadow: 0 10px 22px -20px rgb(15 23 42 / .55); white-space: normal; cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
+html body .ds-main .prg .prg-board .ds-tab[data-tone='amber'] { --k: #b45309; }
+html body .ds-main .prg .prg-board .ds-tab[data-tone='violet'] { --k: #6d28d9; }
+html body .ds-main .prg .prg-board .ds-tab[data-tone='green'] { --k: #0f8a5f; }
+html body .ds-main .prg .prg-board .ds-tab[data-tone='red'] { --k: #d6162a; }
+html body .ds-main .prg .prg-board .ds-tab[data-tone='orange'] { --k: #c2410c; }
+html body .ds-main .prg .prg-board .ds-tab[data-tone='slate'] { --k: #556274; }
+html body .ds-main .prg .prg-board .ds-tab::before { content: ""; position: absolute; top: 0; right: 0; left: 0; height: 3px; background: var(--k); }
+html body .ds-main .prg .prg-board .ds-tab::after { content: none; }
+html body .ds-main .prg .prg-board .ds-tab:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--k) 55%, #fff); box-shadow: 0 14px 24px -18px var(--k); }
+html body .ds-main .prg .prg-board .ds-tab:focus-visible { outline: 3px solid color-mix(in srgb, var(--k) 40%, #fff); outline-offset: 1px; }
+html body .ds-main .prg .prg-board .ds-tab .ds-tab-icon { box-sizing: content-box; grid-column: 1; grid-row: 1; justify-self: end; width: 15px; height: 15px; padding: 7px; border-radius: 10px; background: color-mix(in srgb, var(--k) 13%, #fff); color: var(--k); }
+html body .ds-main .prg .prg-board .ds-tab .ds-tab-count { grid-column: 2; grid-row: 1; justify-self: start; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--p-ink); font-size: 23px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+html body .ds-main .prg .prg-board .ds-tab .ds-tab-label { grid-column: 1 / -1; grid-row: 2; margin-top: 6px; color: color-mix(in srgb, var(--k) 80%, #000); font-size: 11.5px; font-weight: 700; line-height: 1.3; text-align: center; }
+html body .ds-main .prg .prg-board .ds-tab[aria-selected='true'] { border-color: var(--k); background: var(--k); box-shadow: 0 16px 26px -16px var(--k); }
+html body .ds-main .prg .prg-board .ds-tab[aria-selected='true'] .ds-tab-icon { background: rgb(255 255 255 / .2); color: #fff; }
+html body .ds-main .prg .prg-board .ds-tab[aria-selected='true'] :is(.ds-tab-count, .ds-tab-label) { background: transparent; color: #fff; }
+/* "All" is the register itself: it carries the brand red. */
+html body .ds-main .prg .prg-board .ds-tab[data-tone='blue'] { --k: #d6162a; }
+
+/* ── Desk: search, account status and the page actions in one card ─────── */
+html body .ds-main .prg .prg-desk { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 12px 16px; margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--p-line); border-radius: 18px; background: #fff; box-shadow: 0 12px 26px -24px rgb(15 23 42 / .55); }
+html body .ds-main .prg .prg-desk .ds-filterbar { flex: 1 1 520px; align-items: flex-end; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+html body .ds-main .prg .prg-desk .ds-filterbar .ds-field { flex: 0 1 190px; margin: 0; }
+html body .ds-main .prg .prg-desk .ds-filterbar .ds-field > span { color: var(--p-text); font-size: 11px; font-weight: 700; text-align: center; }
+html body .ds-main .prg .prg-desk .ds-filterbar :is(.ds-input, .ds-select) { width: 100%; height: 40px; min-height: 40px; border-radius: 999px; }
+html body .ds-main .prg .prg-desk .ds-search > svg { box-sizing: border-box; left: 5px; width: 30px; height: 30px; padding: 8px; border-radius: 50%; background: var(--p-tint); color: var(--p-red); }
+html body .ds-main .prg .prg-desk .ds-search > .ds-input { padding-inline: 44px; }
+html body .ds-main .prg .prg-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+html body .ds-main .prg .prg-actions .ds-btn { height: 40px; min-height: 40px; padding-inline: 17px; border-radius: 999px; font-weight: 700; }
+html body .ds-main .prg .prg-actions .ds-btn:not(.ds-btn-primary) { border: 1px solid #f3c3c8; background: #fff; color: var(--p-deep); }
+html body .ds-main .prg .prg-actions .ds-btn:not(.ds-btn-primary):hover:not(:disabled) { border-color: var(--p-red); background: var(--p-tint); }
+
+/* ── Record count ─────────────────────────────────────────────────────── */
+html body .ds-main .prg .ds-toolbar-count { justify-content: center; gap: 8px; margin: 0 0 12px; }
+html body .ds-main .prg .ds-toolbar-count > strong { padding: 5px 15px; border-radius: 999px; background: #ffe4e7; color: var(--p-deep); font-size: 11.5px; font-weight: 700; }
+html body .ds-main .prg .ds-toolbar-count > .ds-btn { border: 1px solid var(--p-line); border-radius: 999px; background: #fff; padding-inline: 13px; }
+
+/* ── Register table ───────────────────────────────────────────────────── */
+html body .ds-main .prg tbody td { padding-block: 12px; }
+html body .ds-main .prg tbody tr:hover > td { background: #fffafb; }
+html body .ds-main .prg .ds-person { justify-content: center; gap: 11px; }
+html body .ds-main .prg .ds-person > div { flex: 0 1 auto; min-width: 0; }
+html body .ds-main .prg .ds-person strong { color: var(--p-ink); font-weight: 700; }
+html body .ds-main .prg .ds-person small { color: var(--p-muted); font-variant-numeric: tabular-nums; }
+html body .ds-main .prg tbody .ds-initials, html body .ds-main .prg .prg-avatar { display: inline-grid; flex: none; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 13px; background: linear-gradient(135deg, #e11d2e, #c81225); color: #fff; font-size: 12px; font-weight: 800; box-shadow: 0 8px 14px -10px var(--p-red); }
+html body .ds-main .prg .prg-phone { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+html body .ds-main .prg .prg-phone svg { flex: none; color: var(--p-red); }
+html body .ds-main .prg .prg-linked { display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; padding: 5px 13px; border: 1px solid #d5e3f8; border-radius: 999px; background: #f2f7ff; color: #174a8c; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+html body .ds-main .prg .prg-linked svg { flex: none; }
+html body .ds-main .prg .prg-linked--none { border-color: var(--p-line); background: #f6f8fb; color: var(--p-muted); }
+html body .ds-main .prg tbody .ds-actions .ds-btn { min-width: 66px; justify-content: center; border-radius: 999px; font-weight: 700; }
+html body .ds-main .prg tbody .ds-actions .ds-btn:not(.ds-btn-primary) { border: 1px solid #f3c3c8; background: #fff; color: var(--p-deep); }
+html body .ds-main .prg tbody .ds-actions .ds-btn.ds-btn-ghost:not(.ds-btn-primary) { border-color: var(--p-line); color: var(--p-text); }
+html body .ds-main .prg tbody .ds-actions .ds-btn.ds-btn-ghost:not(.ds-btn-primary):hover:not(:disabled) { border-color: var(--p-red); color: #fff; }
+html body .ds-main .prg tbody .ds-actions .ds-btn:not(.ds-btn-primary):hover:not(:disabled) { border-color: var(--p-red); background: var(--p-red); color: #fff; }
+
+/* ── Pages ────────────────────────────────────────────────────────────── */
+html body .ds-main .prg .ds-table-foot { flex-wrap: wrap; justify-content: center; gap: 10px 14px; width: fit-content; max-width: 100%; margin: 12px auto 0; padding: 6px 8px 6px 18px; border: 1px solid var(--p-line); border-radius: 999px; background: #fff; }
+html body .ds-main .prg .ds-pager .ds-btn { border-radius: 999px; }
+
+/* After the base rule on purpose: the later of two equal rules wins. */
+@container (min-width: 940px) { html body .ds-main .prg .prg-board .ds-stage-tabs { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+
+@media (max-width: 640px) {
+  html body .ds-main .prg .prg-board .ds-stage-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html body .ds-main .prg .prg-desk .ds-filterbar .ds-field { flex: 1 1 100%; }
+  html body .ds-main .prg .ds-table-foot { border-radius: 18px; padding-left: 8px; }
+}

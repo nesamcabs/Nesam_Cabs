@@ -201,7 +201,7 @@ export default function ConfirmBookingDialog({ target, customers, onBooked, onCl
             <button type="button" onClick={copyConfirmation} className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 flex items-center justify-center gap-1.5">
               <Copy className="w-3.5 h-3.5" aria-hidden="true" /><span aria-live="polite">{copied ?? "Copy WhatsApp Confirmation"}</span>
             </button>
-            <button type="button" data-autofocus onClick={onClose} className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#991B1B] text-white hover:bg-[#7F1D1D]">Done</button>
+            <button type="button" data-autofocus onClick={onClose} className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#d6162a] text-white hover:bg-[#b30f20]">Done</button>
           </div>
         </div>
       </DeskDialog>
@@ -230,11 +230,11 @@ export default function ConfirmBookingDialog({ target, customers, onBooked, onCl
             <p className="text-[11px] text-slate-500 mt-0.5">{line.vehicle}{line.classBadge ? ` (${line.classBadge})` : ""}</p>
             <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">Fuel: {deskRequestedFuelLabel(s.fuel)}</span>
-              {deskAddOnLabels(s.addOns).map((a) => <span key={a} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-crimson-50 border border-crimson-200 text-[#991B1B]">{a}</span>)}
+              {deskAddOnLabels(s.addOns).map((a) => <span key={a} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-crimson-50 border border-crimson-200 text-[#d6162a]">{a}</span>)}
             </div>
           </div>
           <div className="text-right shrink-0">
-            <p className="text-base font-bold text-[#991B1B] tabular-nums">{formatINR(line.fare)}</p>
+            <p className="text-base font-bold text-[#d6162a] tabular-nums">{formatINR(line.fare)}</p>
             <span className="text-[10px] font-medium text-slate-400">+ Toll/Permit</span>
           </div>
         </div>
@@ -242,18 +242,18 @@ export default function ConfirmBookingDialog({ target, customers, onBooked, onCl
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="cbMobileInput" className={LABEL}>Customer Mobile *</label>
-            <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#991B1B]">
+            <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#d6162a]">
               <span className="px-2.5 text-xs font-semibold text-slate-500 bg-slate-50 h-full flex items-center border-r border-slate-200" aria-hidden="true">+91</span>
               {useSaved ? (
                 <div className="w-full h-full px-2.5 flex items-center justify-between gap-2 min-w-0">
                   <span id="cbMobileInput" className="text-sm font-medium text-slate-800 truncate">{maskPhone(enquiry?.phone).replace(/^\+91 /, "")} <span className="text-[10px] font-medium text-slate-400">saved</span></span>
                   <button type="button" disabled={busy} onClick={() => { setUseSaved(false); window.setTimeout(() => mobileRef.current?.focus(), 0); }}
-                    className="text-[11px] font-semibold text-[#991B1B] hover:underline shrink-0">Change</button>
+                    className="text-[11px] font-semibold text-[#d6162a] hover:underline shrink-0">Change</button>
                 </div>
               ) : onFile ? (
                 <div className="w-full h-full px-2.5 flex items-center justify-between gap-2 min-w-0">
                   <span id="cbMobileInput" className="text-sm font-medium text-slate-800 truncate">{onFile.masked.replace(/^\+91 /, "")} <span className="text-[10px] font-medium text-slate-400">on file</span></span>
-                  <button type="button" disabled={busy} onClick={() => { setOnFile(null); setName(""); window.setTimeout(() => mobileRef.current?.focus(), 0); }} className="text-[11px] font-semibold text-[#991B1B] hover:underline shrink-0">Change</button>
+                  <button type="button" disabled={busy} onClick={() => { setOnFile(null); setName(""); window.setTimeout(() => mobileRef.current?.focus(), 0); }} className="text-[11px] font-semibold text-[#d6162a] hover:underline shrink-0">Change</button>
                 </div>
               ) : (
                 <input ref={mobileRef} id="cbMobileInput" data-autofocus type="tel" inputMode="tel" autoComplete="off" placeholder="10-digit mobile" value={mobile} disabled={busy}
@@ -268,7 +268,7 @@ export default function ConfirmBookingDialog({ target, customers, onBooked, onCl
             <input id="cbNameInput" data-autofocus={useSaved || undefined} placeholder="Enter customer name" maxLength={80} autoComplete="off" value={name} disabled={busy}
               onChange={(e) => { setName(e.target.value); nameAuto.current = false; setSuggest(foundId || onFile ? "" : "name"); setError(null); }}
               onBlur={() => setSuggest("")}
-              className="w-full h-10 px-3 text-sm font-medium text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#991B1B]" />
+              className="w-full h-10 px-3 text-sm font-medium text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]" />
           </div>
         </div>
         {suggest && !useSaved && !onFile && <CustomerSuggestions ranked={ranked} query={suggest === "mobile" ? mobile : name} onPick={pick} />}

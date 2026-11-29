@@ -62,7 +62,7 @@ export default function OperationsSettingsCard() {
   };
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 max-w-3xl mx-auto">
       {loadError && <Notice tone="error">{loadError}</Notice>}
       <section className="space-y-3">
         <h3 className="text-[15px] font-bold text-ink flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-brand" />Unassigned booking alerts</h3>

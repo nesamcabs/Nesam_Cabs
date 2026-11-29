@@ -85,14 +85,14 @@ function FuelBar({ extras, disabled, summary, onFuel, onAddOn }: { extras: FareE
           return (
             <button key={key} type="button" aria-pressed={on} disabled={disabled} onClick={() => onAddOn(key)}
               className={`h-9 px-3 rounded-xl border transition-all flex items-center gap-1.5 text-[13px] whitespace-nowrap shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed ${
-                on ? "border-[#991B1B] bg-crimson-50 text-[#991B1B] font-bold" : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold"
+                on ? "border-[#d6162a] bg-crimson-50 text-[#d6162a] font-bold" : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold"
               }`}>
-              <span className={`w-4 h-4 rounded-md border flex items-center justify-center text-white transition-colors ${on ? "border-[#991B1B] bg-[#991B1B]" : "border-slate-300 bg-white"}`} aria-hidden="true">
+              <span className={`w-4 h-4 rounded-md border flex items-center justify-center text-white transition-colors ${on ? "border-[#d6162a] bg-[#d6162a]" : "border-slate-300 bg-white"}`} aria-hidden="true">
                 {on && <Check className="w-3 h-3" strokeWidth={3} />}
               </span>
-              <Icon className={`w-4 h-4 ${on ? "text-[#991B1B]" : "text-slate-500"}`} aria-hidden="true" />
+              <Icon className={`w-4 h-4 ${on ? "text-[#d6162a]" : "text-slate-500"}`} aria-hidden="true" />
               <span>{label}</span>
-              {rate && <span className={`ml-auto text-[11px] font-bold px-1.5 py-0.5 rounded-md ${on ? "bg-[#991B1B] text-white" : "bg-slate-100 text-slate-600"}`}>{rate}</span>}
+              {rate && <span className={`ml-auto text-[11px] font-bold px-1.5 py-0.5 rounded-md ${on ? "bg-[#d6162a] text-white" : "bg-slate-100 text-slate-600"}`}>{rate}</span>}
             </button>
           );
         })}
@@ -101,7 +101,7 @@ function FuelBar({ extras, disabled, summary, onFuel, onAddOn }: { extras: FareE
   );
 }
 
-const INPUT = "w-full h-9 px-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#991B1B]";
+const INPUT = "w-full h-9 px-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#d6162a]";
 
 /** A typed draft quote, offered only when no server price exists. Always marked as a draft, never shown as a server fare. */
 function ManualQuote({ categories, onUse }: { categories: VehicleCategory[]; onUse: (line: DeskQuoteLine, km: number | null) => void }) {
@@ -230,7 +230,7 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
 
       {view.busy && !showResults && (
         <div className="flex-1 p-8 sm:p-12 flex flex-col items-center justify-center text-center" role="status">
-          <LoaderCircle className="w-6 h-6 text-[#991B1B] animate-spin" aria-hidden="true" />
+          <LoaderCircle className="w-6 h-6 text-[#d6162a] animate-spin" aria-hidden="true" />
           <p className="text-sm font-bold text-slate-800 mt-3">Getting fares…</p>
           <p className="text-xs text-slate-500 mt-1">Pricing every vehicle with the fare settings.</p>
         </div>

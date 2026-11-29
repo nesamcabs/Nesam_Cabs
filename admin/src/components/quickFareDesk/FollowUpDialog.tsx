@@ -112,7 +112,7 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="fuMobileInput" className={LABEL}>Caller Mobile *</label>
-            <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#991B1B]">
+            <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#d6162a]">
               <span className="px-2.5 text-xs font-semibold text-slate-500 bg-slate-50 h-full flex items-center border-r border-slate-200" aria-hidden="true">+91</span>
               <input id="fuMobileInput" data-autofocus type="tel" inputMode="tel" autoComplete="off" placeholder="10-digit mobile" value={mobile}
                 onChange={(e) => { setMobile(mobileInputValue(e.target.value)); setSuggest("mobile"); setError(null); }}
@@ -124,7 +124,7 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
           <div>
             <label htmlFor="fuNameInput" className={LABEL}>Caller Name</label>
             <input id="fuNameInput" placeholder="e.g., Ramesh" maxLength={80} autoComplete="off" value={name} onChange={(e) => { setName(e.target.value); nameAuto.current = false; setSuggest(foundId ? "" : "name"); }} onBlur={() => setSuggest("")}
-              className="w-full h-10 px-3 text-sm font-medium text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#991B1B]" />
+              className="w-full h-10 px-3 text-sm font-medium text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]" />
           </div>
         </div>
         {suggest && <CustomerSuggestions ranked={ranked} query={suggest === "mobile" ? mobile : name} onPick={pick} />}
@@ -150,12 +150,12 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
             <div className="sm:col-span-5">
               <label htmlFor="fuScheduleDateInput" className="block text-[10px] font-medium text-slate-500 mb-1">Follow-Up Date</label>
               <DateField id="fuScheduleDateInput" label="Follow-up date" clearable={false} min={istDateOf(Date.now())} value={date} onChange={(v) => edit({ date: v })}
-                className="w-full h-9 px-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#991B1B]" />
+                className="w-full h-9 px-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#d6162a]" />
             </div>
             <div className="sm:col-span-7">
               <span className="block text-[10px] font-medium text-slate-500 mb-1">Follow-Up Time (12-Hr AM/PM)</span>
               <TimeField label="Follow-up time" value={joinClock12(clock.hour, clock.minute, clock.mer)} onChange={(time) => edit({ time })}
-                className="w-full h-9 px-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#991B1B]" />
+                className="w-full h-9 px-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#d6162a]" />
             </div>
           </div>
         </div>
@@ -167,7 +167,7 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
               const on = preset?.id === c.id;
               return (
                 <button key={c.id} type="button" aria-pressed={on} onClick={() => apply(c.id)}
-                  className={`py-2 px-2 rounded-xl text-xs border ${on ? "font-semibold border-[#991B1B] bg-crimson-50 text-[#991B1B]" : "font-medium border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>
+                  className={`py-2 px-2 rounded-xl text-xs border ${on ? "font-semibold border-[#d6162a] bg-crimson-50 text-[#d6162a]" : "font-medium border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>
                   {c.label}
                 </button>
               );
@@ -178,7 +178,7 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
         <div>
           <label htmlFor="fuNoteInput" className={LABEL}>Call Note</label>
           <input id="fuNoteInput" maxLength={300} placeholder="e.g., Asking family, will confirm by evening" value={note} onChange={(e) => setNote(e.target.value)}
-            className="w-full h-10 px-3 text-xs sm:text-sm text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#991B1B]" />
+            className="w-full h-10 px-3 text-xs sm:text-sm text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]" />
         </div>
 
         {error && <div id="fuError" role="alert" className="px-3 py-2 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">{error}</div>}

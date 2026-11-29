@@ -28,8 +28,11 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('../src/components/nx/Shell', () => {
   const R = require('react');
   const { View } = require('react-native');
-  return { NxScreen: ({ children }: { children: React.ReactNode }) => R.createElement(View, null, children) };
+  return { NxScreen: ({ children }: { children: React.ReactNode }) => R.createElement(View, null, children), useShell: () => ({ notify: (...a: unknown[]) => mockNotify(...a) }) };
 });
+const mockNotify = jest.fn();
+const mockSetPresence = jest.fn(async (_uid: string, _status: string) => { mockCalls.push('online'); });
+jest.mock('../src/services/driverService', () => ({ setDriverPresence: (uid: string, status: string) => mockSetPresence(uid, status) }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null], isLoaded: () => true, isLoading: () => false, loadAsync: jest.fn(), processFontFamily: (f: string) => f }));
 jest.mock('../src/services/locationService', () => ({ getCurrentPosition: async () => null }));
 jest.mock('../src/services/callables', () => ({ ActionError: class ActionError extends Error {} }));
@@ -60,7 +63,7 @@ jest.mock('../src/services/verificationService', () => ({
 
 let mockShifts: unknown[] = [];
 let mockBookings: unknown[] = [];
-jest.mock('../src/context/DriverData', () => ({ useDriverData: () => ({ shifts: mockShifts, bookings: mockBookings }) }));
+jest.mock('../src/context/DriverData', () => ({ useDriverData: () => ({ shifts: mockShifts, bookings: mockBookings, account: { driver: { id: 'd1' } } }) }));
 
 import { PreTripScreen } from '../src/screens/PreTripScreen';
 const service = require('../src/services/verificationService');
@@ -139,6 +142,24 @@ it('local duty: one selfie finishes the check, with no odometer field and none s
   await flush();
   expect(service.finalizeVehicleVerification).toHaveBeenCalledWith('sess1', undefined);
   expect(mockStartDuty).toHaveBeenCalledWith('sh1');
+  // The selfie was asked by the On Duty switch: once it is in, the duty starts and the driver is on duty.
+  expect(mockSetPresence).toHaveBeenCalledWith('d1', 'Online');
+  expect(mockCalls.slice(-2)).toEqual(['startDuty', 'online']);
+  expect(mockNotify).not.toHaveBeenCalled();
+  expect(navigation.navigate).toHaveBeenCalledWith('Tabs', { screen: 'Local' });
+  act(() => tree.unmount());
+});
+
+it('local duty: a duty the server refuses still puts the driver on duty, and says why local orders are off', async () => {
+  mockStartDuty.mockImplementationOnce(async () => { throw new (require('../src/services/callables').ActionError)('Your fleet partner account is not active.'); });
+  const { tree, navigation } = await mount({ shiftId: 'sh1' });
+  await shootSelfie(tree);
+  await act(async () => { mockFinishUpload(); });
+  await flush();
+  await act(async () => { button(tree, 'Submit verification').props.onPress(); });
+  await flush();
+  expect(mockSetPresence).toHaveBeenCalledWith('d1', 'Online');
+  expect(mockNotify).toHaveBeenCalledWith('error', 'You are on duty, but Local and Rental orders are off: Your fleet partner account is not active.');
   expect(navigation.navigate).toHaveBeenCalledWith('Tabs', { screen: 'Local' });
   act(() => tree.unmount());
 });

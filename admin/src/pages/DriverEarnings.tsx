@@ -187,16 +187,12 @@ export default function DriverEarnings() {
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
-      <div>
-        <h1 className="text-[20px] font-bold text-ink">Driver Earnings & Payouts</h1>
-        <p className="text-[13px] text-muted">
-          Independent drivers earn the accepted trip payout plus approved tolls. Fleet drivers' trips are paid to their vendor (see Vendor Finance).
-        </p>
-      </div>
+      {/* The menu already names this page: the heading stays for screen readers. */}
+      <h1 className="sr-only">Driver Earnings &amp; Payouts</h1>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Drivers with Earnings (period)", value: String(kpis.earningDrivers), color: "#c1232c" },
+          { label: "Drivers with Earnings (period)", value: String(kpis.earningDrivers), color: "#d6162a" },
           { label: "Driver Earnings incl. Tolls (period)", value: formatINR(kpis.earnings), color: "#111" },
           { label: `Open Payout Requests (${kpis.openCount})`, value: formatINR(kpis.openAmount), color: "#F59E0B" },
           { label: "Paid Out to Drivers (all time)", value: formatINR(kpis.paidOut), color: "#10B981" },
@@ -208,8 +204,8 @@ export default function DriverEarnings() {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex gap-1 bg-white rounded-xl border border-line p-1 w-fit shadow-sm">
+      <div className="tidy-tabrow flex flex-wrap items-center gap-3">
+        <div className="tidy-seg flex gap-1 bg-white rounded-xl border border-line p-1 w-fit shadow-sm">
           {[
             { key: "earnings" as const, label: "Driver Earnings Ledger" },
             { key: "payouts" as const, label: `Payout Requests (${kpis.openCount})` },
@@ -219,7 +215,7 @@ export default function DriverEarnings() {
               key={t.key}
               onClick={() => setActiveTab(t.key)}
               className={`px-5 py-2 rounded-lg text-[13px] font-semibold transition-all cursor-pointer ${activeTab === t.key ? "text-white shadow-sm" : "text-muted hover:text-ink"}`}
-              style={activeTab === t.key ? { background: "#c1232c" } : {}}
+              style={activeTab === t.key ? { background: "#d6162a" } : {}}
             >
               {t.label}
             </button>
@@ -284,7 +280,7 @@ export default function DriverEarnings() {
                       {!fleet && s.awaitingFinance > 0 && <div className="text-[10px] font-normal text-amber-700">{s.awaitingFinance} trip(s) awaiting fare verification</div>}
                     </td>
                     <td className="px-4 py-3 text-[12px] text-body">{fleet ? "—" : rupees(s.tolls)}</td>
-                    <td className="px-4 py-3 text-[12px]" style={{ color: "#c1232c" }}>{fleet ? "—" : rupees(s.platformShare)}</td>
+                    <td className="px-4 py-3 text-[12px]" style={{ color: "#d6162a" }}>{fleet ? "—" : rupees(s.platformShare)}</td>
                     <td className={`px-4 py-3 text-[12px] font-bold ${s.available < 0 ? "text-red-700" : "text-ink"}`}>
                       {fleet ? "—" : rupees(s.available)}
                       {!fleet && s.pending > 0 && <div className="text-[10px] font-normal text-faint">+{rupees(s.pending)} awaiting payment</div>}
@@ -317,7 +313,7 @@ export default function DriverEarnings() {
               <button
                 key={f}
                 onClick={() => setPayoutFilter(f)}
-                className={`px-3 py-1 rounded-lg text-[11px] font-semibold ${payoutFilter === f ? "bg-ink text-white" : "bg-white border border-line text-muted"}`}
+                className={`px-3 py-1 rounded-lg text-[11px] font-semibold ${payoutFilter === f ? "bg-brand text-white" : "bg-white border border-line text-muted"}`}
               >
                 {f === "Open" ? "Pending & deferred" : f}
               </button>

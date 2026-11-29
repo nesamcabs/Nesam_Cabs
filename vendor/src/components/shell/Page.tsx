@@ -78,8 +78,8 @@ export function PageHeading({ action, back }: { title?: string; subtitle?: strin
   return (
     <View style={styles.heading}>
       {back ? (
-        <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.back, (pressed || hovered) && { backgroundColor: '#EEF2F7' }]}>
-          <Ionicons name="arrow-back" size={19} color="#52657B" />
+        <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.back, (pressed || hovered) && { backgroundColor: '#FFF1F3', borderColor: '#FAD0D7' }]}>
+          <Ionicons name="arrow-back" size={18} color={colors.primary} />
         </Pressable>
       ) : null}
       <View style={{ flex: 1 }} />
@@ -105,7 +105,7 @@ export const Gap = ({ h = 16, style }: { h?: number; style?: StyleProp<ViewStyle
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   inner: { width: '100%', maxWidth: 1360, alignSelf: 'center' },
-  back: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: -1, marginLeft: -6 },
+  back: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.white, shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, marginBottom: 14 },
   h1: { fontFamily, fontSize: 27, fontWeight: '700', letterSpacing: -0.9, color: colors.ink, lineHeight: 34 },
   sub: { fontFamily, fontSize: 12.5, color: colors.muted, marginTop: 3, lineHeight: 19 },

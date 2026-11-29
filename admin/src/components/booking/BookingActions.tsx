@@ -97,6 +97,7 @@ export function AssignDriverModal({ booking, drivers, vehicles, vendors, onClose
   const [vehicleId, setVehicleId] = useState("");
   const [reason, setReason] = useState("");
   const [removing, setRemoving] = useState(false);
+  const [substitute, setSubstitute] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
@@ -125,10 +126,13 @@ export function AssignDriverModal({ booking, drivers, vehicles, vendors, onClose
   const submit = async (force = false) => {
     if (!removing && !driverId) return setError("Choose a driver.");
     if (action !== "assign" && reason.trim().length < 5) return setError("Give the reason for changing the assignment (at least 5 characters).");
+    if (!removing && substitute && reason.trim().length < 10) return setError("Record who agreed to the different vehicle, and when (at least 10 characters).");
     setBusy(true);
     setError(null);
     try {
-      await assignDriver({ bookingId: booking.id, driverId: removing ? "" : driverId, vehicleId: vehicleId || undefined, reason: reason.trim(), force });
+      // A customer-approved change names the exact vehicle, the paired one included.
+      const agreed = !removing && substitute;
+      await assignDriver({ bookingId: booking.id, driverId: removing ? "" : driverId, vehicleId: vehicleId || (agreed ? chosen?.assignedVehicleId : undefined) || undefined, reason: reason.trim(), force, ...(agreed ? { customerApprovedVehicle: true } : {}) });
       onDone(removing ? `Assignment removed from ${code(booking)}. It is approved and awaiting fulfilment again — choose a new route.` : `${chosen?.name || "Driver"} ${hasDriver ? "now assigned to" : "assigned to"} ${code(booking)}.`);
     } catch (e) {
       setConflict(e instanceof ActionError && (e.details as { conflict?: boolean } | undefined)?.conflict === true);
@@ -191,12 +195,18 @@ export function AssignDriverModal({ booking, drivers, vehicles, vendors, onClose
             )}
           </>
         )}
-        {(action !== "assign" || reason) && (
-          <Field label={`Reason for ${removing ? "removal" : hasDriver ? "reassignment" : "assignment"}`} required={action !== "assign"}>
-            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="e.g. Driver unavailable, customer request" className={`${inputCls} ${error && action !== "assign" && reason.trim().length < 5 ? inputErrCls : ""}`} />
+        {!removing && (
+          <label className="flex items-start gap-2 text-body">
+            <input type="checkbox" checked={substitute} onChange={(e) => { setSubstitute(e.target.checked); setError(null); }} className="w-4 h-4 mt-0.5 accent-brand" />
+            <span><span className="font-semibold">Customer agreed to a different vehicle</span><span className="block text-xs text-muted">Booked: {booking.vehicleCategory || booking.vehicle || "—"}. Tick only after the customer has said yes. The booked category and seats are then not enforced for this vehicle; its documents still are.</span></span>
+          </label>
+        )}
+        {(action !== "assign" || reason || (substitute && !removing)) && (
+          <Field label={substitute && !removing ? "Customer approval note" : `Reason for ${removing ? "removal" : hasDriver ? "reassignment" : "assignment"}`} required={action !== "assign" || (substitute && !removing)}>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder={substitute && !removing ? "e.g. Customer agreed on a 4:10 PM call to an Innova" : "e.g. Driver unavailable, customer request"} className={`${inputCls} ${error && action !== "assign" && reason.trim().length < 5 ? inputErrCls : ""}`} />
           </Field>
         )}
-        {action === "assign" && !reason && <button type="button" onClick={() => setReason(" ")} className="text-xs text-brand font-semibold hover:underline">+ Add a reason (optional)</button>}
+        {action === "assign" && !reason && !(substitute && !removing) && <button type="button" onClick={() => setReason(" ")} className="text-xs text-brand font-semibold hover:underline">+ Add a reason (optional)</button>}
 
         {(chosen || removing) && (
           <div className="rounded-lg border-2 border-[#F5D0D0] bg-brand-soft p-3 space-y-1" aria-label="Summary of the change">

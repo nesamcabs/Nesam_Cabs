@@ -18,6 +18,7 @@ import { bookingPickupDate, isoDateIST } from "../../utils/time";
 import { ErrorBanner, Modal, Toast, useToast } from "../Feedback";
 import { Badge, Button, DataTable, EmptyState, Icon, PageHeader, Tabs, TableSkeleton, toneForStatus } from "../ui";
 import { StageBar } from "../ui/ListKit";
+import type { TabItem } from "../ui/Tabs";
 import QuickSwap from "./QuickSwap";
 import { InviteReviewDialog, inviteState, last10, useVendorInvites, type VendorInvite } from "./VendorAddedDrivers";
 import { useAccess, useAccountControl } from "../AccessContext";
@@ -25,6 +26,7 @@ import { ExportDialog, Initials, SimplePager, useSelection, type ExportSpec } fr
 import { DateField } from "../DateTimePicker";
 import { DriverActivityProfile } from "../priority/DriverActivity";
 import { VendorReliabilityPanel } from "../priority/VendorReliability";
+import "../../styles/partnerRegistry.css";
 
 // ── Normalised record ─────────────────────────────────────────────────────
 
@@ -157,14 +159,14 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const cur = Math.min(page, pages);
   const shown = filtered.slice((cur - 1) * PAGE, cur * PAGE);
-  const tabs: { id: ApprovalTab; label: string; count: number }[] = [
-    { id: "Unapproved", label: `Unapproved ${cfg.plural}`, count: counts.Unapproved },
-    { id: "Changes requested", label: "Changes requested", count: counts["Changes requested"] },
-    { id: "Approved", label: "Approved", count: counts.Approved },
-    { id: "Rejected", label: "Rejected", count: counts.Rejected },
-    { id: "Suspended", label: "Suspended", count: counts.Suspended },
-    { id: "Incomplete", label: "Incomplete", count: counts.Incomplete },
-    { id: "All", label: "All", count: counts.All },
+  const tabs: TabItem<ApprovalTab>[] = [
+    { id: "Unapproved", label: `Unapproved ${cfg.plural}`, count: counts.Unapproved, icon: "hourglass", tone: "amber" },
+    { id: "Changes requested", label: "Changes requested", count: counts["Changes requested"], icon: "file-pen-line", tone: "violet" },
+    { id: "Approved", label: "Approved", count: counts.Approved, icon: "badge-check", tone: "green" },
+    { id: "Rejected", label: "Rejected", count: counts.Rejected, icon: "circle-x", tone: "red" },
+    { id: "Suspended", label: "Suspended", count: counts.Suspended, icon: "ban", tone: "orange" },
+    { id: "Incomplete", label: "Incomplete", count: counts.Incomplete, icon: "file-clock", tone: "slate" },
+    { id: "All", label: "All", count: counts.All, icon: "layers-2", tone: "blue" },
   ];
 
   const spec: ExportSpec<PartnerRow> = {
@@ -197,7 +199,7 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
       const v = r.raw as unknown as Vehicle;
       const exp = [v.insuranceExpiry, v.fitnessExpiry, v.permitExpiry].filter(Boolean).some((x) => Date.parse(x!) < Date.now());
       return [
-        <div className="ds-person"><div><strong>{r.name}</strong><small>{v.model || v.make || "Model not recorded"}</small></div></div>,
+        <div className="ds-person"><span className="prg-avatar" aria-hidden="true"><Icon name="car-front" size={17} /></span><div><strong>{r.name}</strong><small>{v.model || v.make || "Model not recorded"}</small></div></div>,
         <strong>{v.category || "—"}</strong>,
         <>{r.linked}</>,
         <Badge tone={exp ? "red" : r.approval === "Approved" ? "green" : "amber"}>{exp ? "Expired" : r.approval === "Approved" ? "Verified" : "Pending"}</Badge>,
@@ -205,8 +207,8 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
         <Badge tone={toneForStatus(r.account === "Active" ? "Active" : r.account)}>{r.account}</Badge>,
       ];
     }
-    const person = <div className="ds-person"><div><strong>{r.name}</strong><small>{r.code}</small></div></div>;
-    const contact = <><strong>{r.phone || "Not provided"}</strong><small>{r.email || "Email not supplied"}{kind === "vendor" && s(r.raw.city) ? ` · ${s(r.raw.city)}` : ""}</small></>;
+    const person = <div className="ds-person"><Initials name={r.name} /><div><strong>{r.name}</strong><small>{r.code}</small></div></div>;
+    const contact = <><strong className="prg-phone"><Icon name="phone" size={12} />{r.phone || "Not provided"}</strong><small>{r.email || "Email not supplied"}{kind === "vendor" && s(r.raw.city) ? ` · ${s(r.raw.city)}` : ""}</small></>;
     if (kind === "vendor") {
       const f = fleetOf(r.id);
       return [person, contact, <><strong>{f.vehicles} vehicles</strong><small>{f.drivers} drivers</small></>, ...statusCells];
@@ -242,23 +244,27 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
         );
       return [person, contact, <><strong>{plate || "Not attached"}</strong><small>{v?.model || d.vehicleType || ""}</small>{status && <div className="flex flex-wrap items-center gap-1 mt-1">{status}</div>}</>, ...statusCells];
     }
-    return [person, contact, <>{r.linked || "Not linked"}</>, ...statusCells];
+    return [person, contact, <span className={`prg-linked${r.linked ? "" : " prg-linked--none"}`}><Icon name="building-2" size={13} />{r.linked || "Not linked"}</span>, ...statusCells];
   };
 
   return (
-    <div className="ds-page-body">
+    <div className="ds-page-body prg">
       <Toast toast={toast} />
       {data.error && <ErrorBanner message={data.error} />}
-      <PageHeader title={cfg.title} actions={<>{aside}<Button icon="download" onClick={() => setExporting(true)}>Export data</Button>{(kind === "vendor-driver" || kind === "vehicle") && <Button icon="arrow-left-right" onClick={() => setQuickSwap(true)}>{kind === "vehicle" ? "Swap vehicle" : "Swap driver"}</Button>}{cfg.add && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "add" })}>{cfg.add}</Button>}</>} />
-      <StageBar label="Approval" tabs={tabs} value={tab} onChange={(t) => { setTab(t); setPage(1); }} />
-      <div className="ds-filterbar" role="search">
-        <div className="ds-search" style={{ flex: "1 1 320px" }}>
-          <Icon name="search" />
-          <input type="search" className="ds-input" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={kind === "vehicle" ? "Registration, model or partner" : kind === "vendor" ? "Vendor name, mobile or ID" : "Name, mobile, DL number"} aria-label={`Search ${cfg.plural}`} />
+      <PageHeader title={cfg.title} />
+      <StageBar label="Approval" className="prg-board" tabs={tabs} value={tab} onChange={(t) => { setTab(t); setPage(1); }} />
+      {/* One desk: find a record on the left, act on the register on the right. */}
+      <div className="prg-desk">
+        <div className="ds-filterbar" role="search">
+          <div className="ds-search" style={{ flex: "1 1 280px" }}>
+            <Icon name="search" />
+            <input type="search" className="ds-input" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={kind === "vehicle" ? "Registration, model or partner" : kind === "vendor" ? "Vendor name, mobile or ID" : "Name, mobile, DL number"} aria-label={`Search ${cfg.plural}`} />
+          </div>
+          <label className="ds-field"><span>Account status</span>
+            <select className="ds-select" value={account} onChange={(e) => { setAccount(e.target.value as typeof account); setPage(1); }}>{["All", ...ACCOUNTS].map((a) => <option key={a}>{a}</option>)}</select>
+          </label>
         </div>
-        <label className="ds-field"><span>Account status</span>
-          <select className="ds-select" value={account} onChange={(e) => { setAccount(e.target.value as typeof account); setPage(1); }}>{["All", ...ACCOUNTS].map((a) => <option key={a}>{a}</option>)}</select>
-        </label>
+        <div className="prg-actions">{aside}<Button icon="download" onClick={() => setExporting(true)}>Export data</Button>{(kind === "vendor-driver" || kind === "vehicle") && <Button icon="arrow-left-right" onClick={() => setQuickSwap(true)}>{kind === "vehicle" ? "Swap vehicle" : "Swap driver"}</Button>}{cfg.add && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "add" })}>{cfg.add}</Button>}</div>
       </div>
       <div className="ds-toolbar-count">
         <strong>{filtered.length} records · {sel.ids.size} selected</strong>

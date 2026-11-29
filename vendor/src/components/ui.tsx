@@ -313,6 +313,7 @@ export function Sheet({
   children,
   dismissible = true,
   fullScreen = false,
+  centeredTitle = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -321,6 +322,8 @@ export function Sheet({
   dismissible?: boolean;
   /** A whole page (long forms such as registering a vehicle) instead of a bottom sheet or a dialog. */
   fullScreen?: boolean;
+  /** A slim heading with the title in the middle over a short red bar, and a small round close button. */
+  centeredTitle?: boolean;
 }) {
   // Edge-to-edge Android does not resize the window for the keyboard, so the sheet is lifted by the keyboard height
   // (reported above the navigation bar, which the sheet's bottom safe-area padding already clears). The sheet and its
@@ -329,13 +332,14 @@ export function Sheet({
   const width = useWindowWidth();
   const dialog = width >= breakpoints.wide;
   const header = (
-    <View style={styles.sheetHeader}>
-      <Text style={styles.sheetTitle} numberOfLines={2} accessibilityRole="header">
+    <View style={[styles.sheetHeader, centeredTitle && styles.slimHeader]}>
+      <Text style={[styles.sheetTitle, centeredTitle && styles.slimTitle]} numberOfLines={2} accessibilityRole="header">
         {title}
       </Text>
+      {centeredTitle ? <View style={styles.slimBar} /> : null}
       {dismissible ? (
-        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} style={styles.sheetClose}>
-          <Ionicons name="close" size={18} color="#8B919C" />
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} style={[styles.sheetClose, centeredTitle && styles.slimClose]}>
+          <Ionicons name="close" size={centeredTitle ? 15 : 18} color={centeredTitle ? colors.primary : '#8B919C'} />
         </Pressable>
       ) : null}
     </View>
@@ -363,7 +367,7 @@ export function Sheet({
           <SafeAreaView edges={dialog ? [] : ['bottom']} style={[styles.sheet, styles.sheetShrink, dialog && styles.dialog]}>
             {!dialog ? <View style={styles.sheetHandle} /> : null}
             {header}
-            <ScrollView style={styles.sheetShrink} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
+            <ScrollView style={styles.sheetShrink} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.sheetBody, centeredTitle && styles.slimBody]}>
               {children}
             </ScrollView>
           </SafeAreaView>
@@ -589,6 +593,12 @@ const styles = StyleSheet.create({
   sheetTitle: { flex: 1, fontSize: 18, fontWeight: '600', color: colors.ink, letterSpacing: -0.35, fontFamily },
   sheetClose: { width: 32, height: 32, borderRadius: 9, backgroundColor: '#F6F7F9', alignItems: 'center', justifyContent: 'center' },
   sheetBody: { paddingHorizontal: 22, paddingTop: 20, paddingBottom: 24 },
+  // The centred heading: equal room on both sides, so the title is in the true middle beside the close button.
+  slimHeader: { flexDirection: 'column', justifyContent: 'center', gap: 4, paddingTop: 7, paddingBottom: 7, paddingHorizontal: 46 },
+  slimTitle: { flex: 0, textAlign: 'center', fontSize: 14, fontWeight: '700', letterSpacing: -0.1 },
+  slimBar: { width: 26, height: 3, borderRadius: 2, backgroundColor: colors.primary },
+  slimClose: { position: 'absolute', right: 14, top: '50%', marginTop: -13, width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFEDEF' },
+  slimBody: { paddingTop: 12, paddingBottom: 16 },
   fullPage: { flex: 1, backgroundColor: colors.white },
   fullPageBody: { width: '100%', maxWidth: 720, alignSelf: 'center', flexGrow: 1 },
   stat: { flexGrow: 1, flexBasis: '46%', backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, paddingVertical: 12, paddingHorizontal: 14 },

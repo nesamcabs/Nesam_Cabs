@@ -12,7 +12,8 @@ import { AWAITING_APPROVAL } from './bookingBuild';
 import { sendCustomerMessage } from './customerComms';
 import { UNPUBLISHED, agreedPayoutOf, assignableVehicle, docId, money, resolvePayout } from './marketplace';
 import { loadCommissionPolicy } from './commission';
-import { assertDriverEligible, assertScheduleFree, loadHeldDuties, loadScheduleConfig } from './eligibility';
+import { assertDriverEligible, assertScheduleFree, bookingDutyClass, loadHeldDuties, loadScheduleConfig } from './eligibility';
+import { vehicleServesDuty } from './domain/eligibility';
 import { REFUND_STATUSES, RefundStatus, maxRefund, refundBlocker, summarizePayments, transitionBlocker } from './domain/bookingFlow';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
@@ -379,6 +380,8 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
   const wantedVehicleId = input.vehicleId ? docId(input.vehicleId, 'vehicle') : '';
   const reason = text(input.reason, 300);
   const force = input.force === true;
+  // The asked car is not available and the customer has agreed to another: the office may assign it.
+  const customerApprovedVehicle = input.customerApprovedVehicle === true;
   const ref = db.doc(`bookings/${bookingId}`);
   const market = db.doc(`marketplace_trips/${bookingId}`);
   const pushes: { id: string; input: NotifyInput }[] = [];
@@ -420,7 +423,7 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
         assignedDriverId: '', assignedDriverName: '', driver: '', driverPhone: '', assignedVehicleId: '', assignedVehicleNumber: '',
         assignedVendorId: '', assignedVendorName: '', driverPayout: FieldValue.delete(), vendorPayout: FieldValue.delete(), payoutSource: FieldValue.delete(),
         assignedAt: FieldValue.delete(), fulfilmentRoute: FieldValue.delete(), lastAssignment: { action, by: admin.uid, byName: admin.name, reason, at: Timestamp.now() },
-        assignBy: FieldValue.delete(), partnerCommitment: FieldValue.delete(), needsAttention: FieldValue.delete(),
+        assignBy: FieldValue.delete(), partnerCommitment: FieldValue.delete(), needsAttention: FieldValue.delete(), vehicleSubstitute: FieldValue.delete(),
         assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
         // Taken back by the office: if the vendor's "Assign by" had not passed, nothing was missed.
         ...closeVendorAssignment(b, text(b.assignedVendorId), 'office'),
@@ -465,7 +468,14 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
       if (!vendorSnap.exists || !approved(vendorSnap.data()!.status)) throw new HttpsError('failed-precondition', "This driver's fleet operator is not approved.");
       vendorName = text(vendorSnap.data()!.companyName || vendorSnap.data()!.name);
     }
-    const vehicle = vehicleId ? await assignableVehicle(tx, vehicleId, vendorId, newDriverId, b) : null;
+    if (customerApprovedVehicle && reason.length < 10) throw new HttpsError('invalid-argument', 'Record who agreed to the different vehicle, and when (at least 10 characters).');
+    if (customerApprovedVehicle && !vehicleId) throw new HttpsError('invalid-argument', 'Choose the vehicle the customer agreed to.');
+    const asked = customerApprovedVehicle ? { ...b, vehicleSubstitute: { vehicleId } } : b;
+    const vehicle = vehicleId ? await assignableVehicle(tx, vehicleId, vendorId, newDriverId, asked) : null;
+    // Recorded only when the vehicle really is outside the booked category or seats; later checks (trip start) read it.
+    const substitute = customerApprovedVehicle && vehicle && !vehicleServesDuty(vehicle.data, { dutyClass: bookingDutyClass(b), passengerSeatsRequired: b.passengerSeatsRequired }).ok
+      ? { vehicleId: vehicle.id, vehicleNumber: vehicle.number, vehicleCategory: text(vehicle.data.category || vehicle.data.vehicleClass, 40), bookedCategory: text(b.vehicleCategory || b.vehicle, 80), customerApproved: true, note: reason, by: admin.uid, byName: admin.name, at: Timestamp.now() }
+      : null;
     assertScheduleFree(vehicleHeld, vehicle?.number ? `Vehicle ${vehicle.number}` : 'This vehicle', b, bookingId, scheduleCfg, force);
 
     // Payout: an existing agreement (vendor bid, earlier assignment) → the published offer → the tariff's partner payout.
@@ -487,6 +497,7 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
       ...(vendorId ? { vendorPayout: agreed, driverPayout: FieldValue.delete() } : { driverPayout: agreed, vendorPayout: FieldValue.delete() }),
       ...(commission ? { commission } : {}),
       payoutSource, fulfilmentRoute: b.fulfilmentRoute || (vendorId ? 'vendor' : 'driver'), assignedAt: stamp,
+      vehicleSubstitute: substitute ?? FieldValue.delete(),
       // The office named the driver for a vendor's duty: not the vendor's own assignment.
       ...closeVendorAssignment(b, text(b.assignedVendorId), 'office'),
       lastAssignment: { action, by: admin.uid, byName: admin.name, reason, at: Timestamp.now() }, assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
@@ -505,9 +516,9 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
     // Evidence submitted by the previous driver does not carry over to the new one.
     if (verification.exists && verification.data()!.driverId !== newDriverId) tx.update(verification.ref, { status: 'Superseded', supersededAt: stamp });
     const newDriver = { id: newDriverId, name: text(driver.name), vehicleId: vehicle?.id ?? '', vehicleNumber, vendorId };
-    tx.create(ref.collection('assignments').doc(), { action, oldDriver: oldDriverId || oldDriver.vendorId ? oldDriver : null, newDriver, changedBy: admin.uid, changedByName: admin.name, reason, forced: force, at: stamp });
+    tx.create(ref.collection('assignments').doc(), { action, oldDriver: oldDriverId || oldDriver.vendorId ? oldDriver : null, newDriver, changedBy: admin.uid, changedByName: admin.name, reason, forced: force, ...(substitute ? { vehicleSubstitute: substitute } : {}), at: stamp });
     tx.create(ref.collection('events').doc(), { type: action === 'assign' ? 'driver_assigned' : 'driver_reassigned', actorId: admin.uid, actorRole: 'admin', driverId: newDriverId, oldDriverId, reason, at: stamp });
-    auditInTx(tx, { action: action === 'assign' ? 'driver_assigned' : 'driver_reassigned', entity: 'booking', entityId: bookingId, performedBy: admin.uid, performedByName: admin.name, role: 'admin', bookingId, previous: oldDriverId ? oldDriver : null, next: newDriver, reason });
+    auditInTx(tx, { action: action === 'assign' ? 'driver_assigned' : 'driver_reassigned', entity: 'booking', entityId: bookingId, performedBy: admin.uid, performedByName: admin.name, role: 'admin', bookingId, previous: oldDriverId ? oldDriver : null, next: substitute ? { ...newDriver, vehicleCategory: substitute.vehicleCategory, bookedCategory: substitute.bookedCategory, customerApproved: true } : newDriver, reason });
     const label = code(b, bookingId);
     const toNew: NotifyInput = { recipientType: vendorId ? 'vendor' : 'driver', recipientId: vendorId || newDriverId, category: 'bookings', severity: 'info', sound: 'new_booking', event: 'new_duty', title: vendorId ? `Trip assigned to ${text(driver.name)}` : 'Trip assigned to you', message: `${text(b.pickup)} → ${text(b.drop)}${when ? ` · ${formatDateTime12(when)}` : ''} (${label})`, bookingId, bookingCode: label, cta: { label: 'Open trip', page: 'trip', bookingId }, push: true, sentBy: admin.uid };
     pushes.push({ id: notifyInTx(tx, toNew), input: toNew });

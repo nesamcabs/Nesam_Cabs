@@ -199,12 +199,9 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
     <div className="w-full min-w-0 space-y-4">
       <Toast toast={toast} />
 
-      {/* Header and Title */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-lg md:text-xl font-bold text-ink">Open Trip Marketplace</h1>
-          <p className="text-[13px] text-muted">Publish approved bookings to partners and review bids. Approving a booking does not publish it.</p>
-        </div>
+      {/* The page title is not shown (screen readers still get it); only the posting button sits here, on the right. */}
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <h1 className="sr-only">Open Trip Marketplace</h1>
         <button
           type="button"
           onClick={() => setShowPostingForm((prev) => !prev)}
@@ -306,8 +303,8 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
       )}
 
       {/* Status tabs (with counts) and search */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Filter by status" className="flex flex-wrap gap-2">
+      <div className="tidy-tabrow flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Filter by status" className="tidy-tabrow flex flex-wrap gap-2">
           {([
             ["All", "All", stats.total],
             ["Open", "Open for claims", stats.openCount],
@@ -321,7 +318,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
               type="button"
               aria-selected={statusFilter === id}
               onClick={() => setStatusFilter(id)}
-              className={`px-3 py-1.5 rounded-lg text-[13px] font-semibold border ${statusFilter === id ? "bg-ink text-white border-ink" : "bg-white text-body border-line-strong hover:bg-gray-50"}`}
+              className={`px-3 py-1.5 rounded-lg text-[13px] font-semibold border ${statusFilter === id ? "bg-brand text-white border-brand" : "bg-white text-body border-line-strong hover:bg-gray-50"}`}
             >
               {label}
               <span className={`ml-2 text-[11px] rounded-full px-1.5 py-0.5 ${statusFilter === id ? "bg-white/20" : "bg-gray-100 text-muted"}`}>{loading ? "…" : count}</span>

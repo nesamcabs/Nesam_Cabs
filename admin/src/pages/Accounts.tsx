@@ -18,6 +18,7 @@ import { refDateTime, rupee } from "../domain/officeStage";
 import { exportRows } from "../utils/exportData";
 import { bookingPickupDate, isoDateIST, toDate } from "../utils/time";
 import { DateField } from "../components/DateTimePicker";
+import "../styles/accountsBar.css";
 
 const TABS = ["Overview", "Collections", "Partner payouts", "Wallet & deposit", "Expenses & bills", "Bank & cash", "Tax payments", "Statements", "Reconciliation", "Refunds", "Daily closing"] as const;
 type Tab = (typeof TABS)[number];
@@ -72,8 +73,9 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
     <div className="ds-page-body">
       <Toast toast={toast} />
       {error && <ErrorBanner message={error} />}
-      <PageHeader title="Accounts" actions={<Button icon="download" onClick={exportRegister}>Export register</Button>} />
-      <StageBar label="Accounts" tabs={TABS.map((t) => ({ id: t, label: t }))} value={tab} onChange={setTab} />
+      <PageHeader title="Accounts" />
+      <StageBar label="Accounts" className="acc-bar" tabs={TABS.map((t) => ({ id: t, label: t }))} value={tab} onChange={setTab}
+        aside={<Button size="sm" icon="download" onClick={exportRegister}>Export register</Button>} />
 
       {["Overview", "Collections", "Partner payouts", "Expenses & bills", "Bank & cash", "Tax payments"].includes(tab) && (
         <div className="ds-filterbar">

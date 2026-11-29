@@ -1,7 +1,8 @@
-// Local duty ("continuous moving") for fleet drivers.
+// Local duty ("continuous moving") for drivers.
 //
-// A fleet partner (vendor) puts one of its approved drivers, in one of its approved vehicles, on local duty for a city and a
-// time window, for Hourly Rental, Pickup & Drop or both. While the duty is on, the driver:
+// An owner driver or a vendor (fleet) driver goes on duty themselves (the Driver app's On Duty switch), in their paired
+// vehicle, for Hourly Rental, Pickup & Drop or both. A fleet partner neither plans nor approves it. While the duty is on,
+// the driver:
 //   • takes a selfie ONCE for the duty (vehicleVerification.ts, shift sessions), not photos once per order;
 //   • sees the local orders around them (localShiftBoard): the fleet's own unassigned local orders and the open NESAM
 //     marketplace duties of the same kind, inside the duty area, with distance from where they are;
@@ -10,10 +11,9 @@
 // The duty's totals are always worked out from its own bookings (shiftTotals), so they can never drift from what was billed
 // and collected. Clients can read their own duties (firestore.rules) and never write them.
 //
-//   localDutyOptions   vendor     cities to choose from
-//   createLocalShift   vendor     plan a duty (driver, vehicle, city, services, window, area)
-//   updateLocalShift   vendor     change the end time, services or area
-//   endLocalShift      vendor / driver   end now, or after the orders in hand are finished
+//   localDutyOptions   driver     cities to choose from
+//   createLocalShift   driver     a duty from now (or with a chosen window), in their paired vehicle
+//   endLocalShift      driver     end now, or after the orders in hand are finished
 //   localShiftAction   driver     start (after the photo check), take a break, resume
 //   localShiftBoard    driver     nearby orders for the duty (also records the driver's position)
 //   takeLocalOrder     driver     take one order onto the duty
@@ -33,7 +33,7 @@ import { vendorAssignmentMet } from './vendorReliability';
 import { commitmentFields } from './bookingLifecycle';
 import { formatDateTime12, formatTime12, isoDateIST, pickupInstant } from './domain/time';
 import { sendCustomerMessage } from './customerComms';
-import { assertDriverEligible, assertScheduleFree, bookingDutyClass, loadHeldDuties, loadScheduleConfig } from './eligibility';
+import { assertDriverCategory, assertDriverEligible, assertScheduleFree, bookingDutyClass, driverAccessTo, loadHeldDuties, loadScheduleConfig } from './eligibility';
 import { assertAudience, assignableVehicle, docId, eligibleClassesFor, money, prioritiseRepublished } from './marketplace';
 import { VENDORS_ONLY_FOR_FLEET_DRIVER, audienceAllows, fleetDriverMayTake, offerAudienceOf } from './domain/publishing';
 import { DISPATCHING, afterPriorityClaim, priorityClaimGate, priorityClaimWrites } from './priorityDispatch';
@@ -50,6 +50,7 @@ const SHIFTS = 'local_shifts';
 const APPROX_TOLERANCE_KM = 2;
 const VEHICLE_DOCS = [['insuranceExpiry', 'insurance'], ['fitnessExpiry', 'fitness certificate'], ['permitExpiry', 'permit'], ['pucExpiry', 'PUC certificate'], ['rcExpiry', 'registration']] as const;
 
+const DRIVERS_RUN_LOCAL_DUTY = 'Drivers go on Local Duty themselves with On Duty in the Driver app. Fleet partners no longer plan it.';
 const bad = (message: string, details?: unknown) => new HttpsError('invalid-argument', message, details);
 const refused = (message: string, details?: unknown) => new HttpsError('failed-precondition', message, details);
 const tsMs = (v: unknown): number | null => (v && typeof (v as Timestamp).toMillis === 'function' ? (v as Timestamp).toMillis() : null);
@@ -75,14 +76,6 @@ function fixOf(v: unknown): Fix | null {
   return { lat: o.lat as number, lng: o.lng as number, accuracy: typeof o.accuracy === 'number' && Number.isFinite(o.accuracy) ? Math.round(o.accuracy) : null };
 }
 
-async function approvedVendor(uid: string | undefined) {
-  if (!uid) throw new HttpsError('unauthenticated', 'Sign in required.');
-  const snap = await db.doc(`vendors/${uid}`).get();
-  const v = snap.data();
-  if (!snap.exists || !v || !approved(v.status)) throw new HttpsError('permission-denied', 'Only an approved fleet partner can plan local duty.');
-  return { uid, data: v, name: text(v.companyName || v.name) || 'Your fleet partner' };
-}
-
 async function activeDriver(uid: string | undefined) {
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in required.');
   const snap = await db.doc(`drivers/${uid}`).get();
@@ -97,7 +90,7 @@ const breakSoFar = (s: DocumentData, now: number) => Math.max(0, Number(s.breakM
 function dutyNotice(s: DocumentData, shiftId: string, to: 'driver' | 'vendor', title: string, message: string, severity: NotifyInput['severity'] = 'info', push = true): NotifyInput {
   return {
     recipientType: to, recipientId: String(to === 'driver' ? s.driverId : s.vendorId), category: 'trips', severity, sound: 'general', title, message,
-    cta: { label: to === 'driver' ? 'Open Local Taxi' : 'Open local duty', page: to === 'driver' ? 'local' : 'local-duty' }, push, meta: { shiftId },
+    cta: { label: to === 'driver' ? 'Open Local Taxi' : 'View trips', page: to === 'driver' ? 'local' : 'bookings' }, push, meta: { shiftId },
   };
 }
 
@@ -121,39 +114,30 @@ export const localDutyOptions = onCall(async (request) => {
 export const createLocalShift = onCall({ timeoutSeconds: 60 }, async (request) => {
   const input = request.data ?? {};
   const uid = request.auth?.uid;
-  // The fleet partner plans a duty for one of its drivers, or a fleet driver starts one for themselves in their paired vehicle.
-  const vendorSnap = uid ? await db.doc(`vendors/${uid}`).get() : null;
+  // A duty is the driver's own, in their paired vehicle: a fleet partner neither plans nor approves it.
+  // A person with both records goes on duty as a driver; only a call made as the fleet partner is refused.
+  const [vendorSnap, ownSnap] = uid ? await Promise.all([db.doc(`vendors/${uid}`).get(), db.doc(`drivers/${uid}`).get()]) : [null, null];
+  if (vendorSnap?.exists && (!ownSnap?.exists || (input.driverId && input.driverId !== uid))) throw new HttpsError('permission-denied', DRIVERS_RUN_LOCAL_DUTY, { code: 'vendor-local-duty-removed' });
+  const me = await activeDriver(uid);
+  const fleetId = text(me.data.vendorId);
   let vendor: { uid: string; data: DocumentData; name: string };
-  let driverId: string;
-  let vehicleId: string;
-  let byDriver = false;
-  if (vendorSnap?.exists && approved(vendorSnap.data()!.status)) {
-    const v = vendorSnap.data()!;
-    vendor = { uid: vendorSnap.id, data: v, name: text(v.companyName || v.name) || 'Your fleet partner' };
-    driverId = docId(input.driverId, 'driver');
-    vehicleId = docId(input.vehicleId, 'vehicle');
+  if (fleetId) {
+    const vs = await db.doc(`vendors/${fleetId}`).get();
+    if (!vs.exists || !approved(vs.data()!.status)) throw refused('Your fleet partner account is not active.');
+    vendor = { uid: vs.id, data: vs.data()!, name: text(vs.data()!.companyName || vs.data()!.name) || 'Your fleet partner' };
   } else {
-    const me = await activeDriver(uid);
-    const vendorId = text(me.data.vendorId);
-    if (vendorId) {
-      const vs = await db.doc(`vendors/${vendorId}`).get();
-      if (!vs.exists || !approved(vs.data()!.status)) throw refused('Your fleet partner account is not active.');
-      vendor = { uid: vs.id, data: vs.data()!, name: text(vs.data()!.companyName || vs.data()!.name) || 'Your fleet partner' };
-    } else {
-      // An owner-driver runs the duty on their own account, in their own attached vehicle.
-      vendor = { uid: '', data: {}, name: '' };
-    }
-    driverId = me.uid;
-    const paired = text(input.vehicleId) || text(me.data.assignedVehicleId);
-    // An owner-driver cannot link the vehicle themselves: say which vehicle, and who has to act.
-    const registered = text(me.data.vehicleNumber, 20);
-    if (!paired) throw refused(vendorId ? 'Ask your fleet partner to pair a vehicle with you first.' : `NESAM has not linked ${registered ? `your vehicle ${registered}` : 'a vehicle'} to your account yet. Ask NESAM to link and approve it, then try again.`, { code: 'no-vehicle' });
-    vehicleId = docId(paired, 'vehicle');
-    byDriver = true;
+    // An owner-driver runs the duty on their own account, in their own attached vehicle.
+    vendor = { uid: '', data: {}, name: '' };
   }
+  const driverId = me.uid;
+  const paired = text(input.vehicleId) || text(me.data.assignedVehicleId);
+  // An owner-driver cannot link the vehicle themselves: say which vehicle, and who has to act.
+  const registered = text(me.data.vehicleNumber, 20);
+  if (!paired) throw refused(fleetId ? 'Ask your fleet partner to pair a vehicle with you first.' : `NESAM has not linked ${registered ? `your vehicle ${registered}` : 'a vehicle'} to your account yet. Ask NESAM to link and approve it, then try again.`, { code: 'no-vehicle' });
+  const vehicleId = docId(paired, 'vehicle');
   // The Driver app's On Duty switch: a duty from now that the driver never has to set up. It lasts as long as a duty may,
   // its area follows the driver, and a selfie already taken today counts for it.
-  const auto = byDriver && input.auto === true;
+  const auto = input.auto === true;
   const services = servicesOf(input.services);
   if (!services.length) throw bad('Choose Local, Rental or both.');
   const now = Date.now();
@@ -190,9 +174,12 @@ export const createLocalShift = onCall({ timeoutSeconds: 60 }, async (request) =
       tx.get(db.collection(SHIFTS).where('vehicleId', '==', vehicleId).where('status', 'in', [...OPEN_SHIFT_STATUSES])),
       auto ? tx.get(db.collection(SHIFTS).where('driverId', '==', driverId).orderBy('startsAt', 'desc').limit(20)) : Promise.resolve(null),
     ]);
+    // A duty a fleet partner planned before drivers ran their own, and never started, no longer holds the driver or the car.
+    const retired = new Map([...driverShifts.docs, ...vehicleShifts.docs].filter((x) => auto && x.data().status === 'Scheduled' && x.data().createdByRole === 'vendor').map((x) => [x.id, x.ref]));
+    const openShifts = (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => docs.filter((x) => !retired.has(x.id));
     if (auto) {
       // It stops where a duty already planned for this driver or vehicle begins.
-      for (const x of [...driverShifts.docs, ...vehicleShifts.docs]) {
+      for (const x of openShifts([...driverShifts.docs, ...vehicleShifts.docs])) {
         const next = tsMs(x.data().startsAt) ?? 0;
         if (next > startMs && next < startMs + SHIFT_MAX_MS) endMs = Math.min(endMs, next);
       }
@@ -217,9 +204,9 @@ export const createLocalShift = onCall({ timeoutSeconds: 60 }, async (request) =
     }
     const mine = { start: startMs, end: endMs };
     const clash = (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => docs.find((x) => overlaps(mine, { start: tsMs(x.data().startsAt) ?? 0, end: tsMs(x.data().endsAt) ?? 0 }));
-    const dc = clash(driverShifts.docs);
+    const dc = clash(openShifts(driverShifts.docs));
     if (dc) throw refused(`${name} already has local duty ${windowText(tsMs(dc.data().startsAt) ?? 0, tsMs(dc.data().endsAt) ?? 0)}. Change or end it first.`, { shiftId: dc.id });
-    const vc = clash(vehicleShifts.docs);
+    const vc = clash(openShifts(vehicleShifts.docs));
     if (vc) throw refused(`${vehicle.number} is already on local duty ${windowText(tsMs(vc.data().startsAt) ?? 0, tsMs(vc.data().endsAt) ?? 0)}.`, { shiftId: vc.id });
 
     const stamp = FieldValue.serverTimestamp();
@@ -231,75 +218,19 @@ export const createLocalShift = onCall({ timeoutSeconds: 60 }, async (request) =
       cityId: city.id, cityName: city.name, cityState: city.state, centre: city.centre, centreSource: city.centre ? 'city' : 'pending', radiusKm, services,
       date: isoDateIST(new Date(startMs)), startsAt: Timestamp.fromMillis(startMs), endsAt: Timestamp.fromMillis(endMs),
       status: 'Scheduled', paused: false, pausedAt: null, breakMs: 0, verification: selfie, releases: 0, orderIds: [], auto,
-      stats: shiftTotals([]), note, createdBy: byDriver ? driverId : vendor.uid, createdByRole: byDriver ? 'driver' : 'vendor', createdAt: stamp, updatedAt: stamp,
+      stats: shiftTotals([]), note, createdBy: driverId, createdByRole: 'driver', createdAt: stamp, updatedAt: stamp,
     };
+    for (const old of retired.values()) tx.update(old, { status: 'Cancelled', endedAt: stamp, endedBy: 'system', endReason: 'Drivers now run their own local duty.', updatedAt: stamp });
     tx.create(ref, record);
     auditInTx(tx, {
-      action: 'local_duty_planned', entity: 'local_shift', entityId: ref.id, performedBy: byDriver ? driverId : vendor.uid, performedByName: byDriver ? name : vendor.name, role: byDriver ? 'driver' : 'vendor',
+      action: 'local_duty_planned', entity: 'local_shift', entityId: ref.id, performedBy: driverId, performedByName: name, role: 'driver',
       next: { driverId, vehicleId: vehicle.id, city: city.name, services, startsAt: startMs, endsAt: endMs, radiusKm },
     });
-    // The On Duty switch is used every day: the partner is told when the duty starts (localShiftAction), not twice.
-    const n = auto || (byDriver && !vendor.uid)
-      ? null
-      : byDriver
-      ? dutyNotice(record, ref.id, 'vendor', 'Driver started local duty', `${name} went on local duty in ${city.name} · ${servicesText(services)} · ${windowText(startMs, endMs)} · ${vehicle.number}.`)
-      : dutyNotice(record, ref.id, 'driver', 'Local duty assigned',
-        `${vendor.name} put you on local duty in ${city.name} · ${servicesText(services)} · ${windowText(startMs, endMs)} · ${vehicle.number}. Open Local Taxi to start.`);
-    if (n) if (n.recipientId) pushes.push({ id: notifyInTx(tx, n), input: n });
   });
-  await pushAfterCommit(pushes);
   return { ok: true, shiftId: ref.id, verified };
 });
 
-export const updateLocalShift = onCall(async (request) => {
-  const vendor = await approvedVendor(request.auth?.uid);
-  const input = request.data ?? {};
-  const shiftId = docId(input.shiftId, 'duty');
-  const ref = db.doc(`${SHIFTS}/${shiftId}`);
-  const pushes: { id: string; input: NotifyInput }[] = [];
-  const out = await db.runTransaction(async (tx) => {
-    pushes.length = 0;
-    const snap = await tx.get(ref);
-    const s = snap.data();
-    if (!snap.exists || !s || s.vendorId !== vendor.uid) throw new HttpsError('not-found', 'This local duty was not found in your fleet.');
-    if (!OPEN_SHIFT_STATUSES.includes(s.status)) throw refused(`This local duty has ${String(s.status).toLowerCase() === 'ended' ? 'ended' : 'closed'}.`);
-    const now = Date.now();
-    const startMs = tsMs(s.startsAt) ?? now;
-    const changes: Record<string, unknown> = {};
-    const said: string[] = [];
-    if (input.endsAt != null) {
-      const endMs = instantOf(input.endsAt, 'end time');
-      if (endMs <= now + 5 * 60000) throw bad('Choose an end time at least 5 minutes from now, or end the duty.');
-      if (endMs - startMs > SHIFT_MAX_MS) throw bad('A local duty can be at most 16 hours long.');
-      if (endMs <= startMs) throw bad('The duty must end after it starts.');
-      const others = await tx.get(db.collection(SHIFTS).where('driverId', '==', s.driverId).where('status', 'in', [...OPEN_SHIFT_STATUSES]));
-      const clash = others.docs.find((x) => x.id !== shiftId && overlaps({ start: startMs, end: endMs }, { start: tsMs(x.data().startsAt) ?? 0, end: tsMs(x.data().endsAt) ?? 0 }));
-      if (clash) throw refused(`The driver has another local duty from ${formatDateTime12(new Date(tsMs(clash.data().startsAt) ?? 0))}.`);
-      changes.endsAt = Timestamp.fromMillis(endMs);
-      said.push(`now ends ${formatDateTime12(new Date(endMs))}`);
-    }
-    if (input.services != null) {
-      const services = servicesOf(input.services);
-      if (!services.length) throw bad('Choose Local, Rental or both.');
-      changes.services = services;
-      said.push(servicesText(services));
-    }
-    if (input.radiusKm != null) {
-      changes.radiusKm = radiusOf(input.radiusKm);
-      said.push(`area ${changes.radiusKm} km`);
-    }
-    if (!Object.keys(changes).length) return { ok: true, changed: false };
-    tx.update(ref, { ...changes, updatedAt: FieldValue.serverTimestamp() });
-    auditInTx(tx, { action: 'local_duty_changed', entity: 'local_shift', entityId: shiftId, performedBy: vendor.uid, performedByName: vendor.name, role: 'vendor', next: { ...changes, endsAt: tsMs(changes.endsAt) ?? undefined } });
-    const n = dutyNotice(s, shiftId, 'driver', 'Local duty updated', `${vendor.name} changed your local duty in ${text(s.cityName)}: ${said.join(' · ')}.`, 'info');
-    if (n.recipientId) pushes.push({ id: notifyInTx(tx, n), input: n });
-    return { ok: true, changed: true };
-  });
-  await pushAfterCommit(pushes);
-  return out;
-});
-
-/** Vendor or driver. With no order in hand the duty ends now; otherwise no new order can be taken and it ends after them. */
+/** The driver's own. With no order in hand the duty ends now; otherwise no new order can be taken and it ends after them. */
 export const endLocalShift = onCall(async (request) => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in required.');
@@ -312,13 +243,12 @@ export const endLocalShift = onCall(async (request) => {
     const [snap, held] = await Promise.all([tx.get(ref), tx.get(db.collection('bookings').where('localShiftId', '==', shiftId).where('status', 'in', ['Assigned', 'Ongoing']))]);
     const s = snap.data();
     if (!snap.exists || !s) throw new HttpsError('not-found', 'This local duty no longer exists.');
-    const by = s.vendorId === uid ? 'vendor' : s.driverId === uid ? 'driver' : null;
-    if (!by) throw new HttpsError('permission-denied', 'This local duty is not yours.');
+    if (s.driverId !== uid) throw new HttpsError('permission-denied', 'This local duty is not yours.');
+    const by = 'driver';
     if (!OPEN_SHIFT_STATUSES.includes(s.status)) return { status: String(s.status), already: true };
     const now = Date.now();
     const stamp = FieldValue.serverTimestamp();
-    const other = by === 'vendor' ? 'driver' : 'vendor';
-    const who = by === 'vendor' ? text(s.vendorName) || 'Your fleet partner' : text(s.driverName) || 'The driver';
+    const who = text(s.driverName) || 'The driver';
     let status: string;
     if (s.status === 'Scheduled') {
       tx.update(ref, { status: 'Cancelled', endedAt: stamp, endedBy: by, endReason: reason, updatedAt: stamp });
@@ -332,13 +262,6 @@ export const endLocalShift = onCall(async (request) => {
       status = 'Ending';
     }
     auditInTx(tx, { action: status === 'Ending' ? 'local_duty_end_requested' : 'local_duty_ended', entity: 'local_shift', entityId: shiftId, performedBy: uid, performedByName: who, role: by, previous: { status: s.status }, next: { status }, reason });
-    const message = status === 'Cancelled'
-      ? `${who} cancelled the local duty in ${text(s.cityName)} planned for ${formatDateTime12(new Date(tsMs(s.startsAt) ?? now))}.`
-      : status === 'Ended'
-        ? `${who} ended the local duty in ${text(s.cityName)}.`
-        : `${who} is ending the local duty in ${text(s.cityName)}. No new orders; it closes when the ${held.size === 1 ? 'order' : `${held.size} orders`} in hand ${held.size === 1 ? 'is' : 'are'} finished.`;
-    const n = dutyNotice(s, shiftId, other, status === 'Ending' ? 'Local duty ending' : status === 'Cancelled' ? 'Local duty cancelled' : 'Local duty ended', message, status === 'Cancelled' ? 'warning' : 'info');
-    if (n.recipientId) pushes.push({ id: notifyInTx(tx, n), input: n });
     return { status, open: held.size };
   });
   await pushAfterCommit(pushes);
@@ -381,8 +304,6 @@ export const localShiftAction = onCall(async (request) => {
         ...(fix ? { lastLocation: { lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, at: Timestamp.now() } } : {}), paused: false, pausedAt: null, updatedAt: stamp,
       });
       tx.update(db.doc(`drivers/${driver.uid}`), { presenceStatus: 'Online', presenceUpdatedAt: stamp });
-      const n = dutyNotice(s, shiftId, 'vendor', 'Local duty started', `${driver.name} started local duty in ${text(s.cityName)} with ${text(s.vehicleNumber)}.`, 'success', false);
-      if (n.recipientId) pushes.push({ id: notifyInTx(tx, n), input: n });
       return { ok: true, status: 'Active' };
     }
     if (s.status !== 'Active') throw refused('Start the duty first.');
@@ -455,9 +376,10 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
   ]);
   const orders: BoardOrder[] = [];
   const seen = new Set<string>();
+  const dutyCar = (await db.doc(`vehicles/${text(s.vehicleId, 128) || '-'}`).get()).data();
   const classOk = (b: DocumentData) => {
     const classes = eligibleClassesFor(bookingDutyClass(b));
-    return !classes.length || !vClass || classes.includes(vClass);
+    return (!classes.length || !vClass || classes.includes(vClass)) && !!dutyCar && driverAccessTo(driver.data, dutyCar, b) === 'accept';
   };
 
   for (const d of fleet?.docs ?? []) {
@@ -512,6 +434,7 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
       if (cutoff && now > cutoff) continue;
       const classes: string[] = Array.isArray(o.eligibleVehicleClasses) ? o.eligibleVehicleClasses : [];
       if (classes.length && vClass && !classes.includes(vClass)) continue;
+      if (!dutyCar || driverAccessTo(driver.data, dutyCar, o) !== 'accept') continue;
       if (!(money(o.offeredPayout) > 0)) continue;
       if (!priority && releaseBlocker(release, 'driver', rating, tsMs(o.publishedAt) ?? 0, now)) continue;
       candidates.push({ id: d.id, o, mode, pick, at });
@@ -690,6 +613,7 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
     const outside = (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => docs.filter((d) => d.data().localShiftId !== shiftId);
     assertDriverEligible(driver.data, b, cfg);
     const vehicle = await assignableVehicle(tx, String(s.vehicleId), vendorId, driver.uid, b);
+    assertDriverCategory(driver.data, vehicle.data, b);
     assertScheduleFree(outside(driverHeld), 'You', b, bookingId, cfg);
     assertScheduleFree(outside(vehicleHeld), `Vehicle ${vehicle.number}`, b, bookingId, cfg);
 

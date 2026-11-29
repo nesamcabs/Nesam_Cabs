@@ -8,6 +8,7 @@ import { Sheet } from '../ui';
 import { colors, fontFamily, radius, space } from '../../theme';
 import { useLayout } from '../../theme/responsive';
 import { carArt, initials } from './format';
+import { NesamStrip } from './NesamStrip';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export type Tone = 'neutral' | 'green' | 'amber' | 'red' | 'blue';
@@ -98,44 +99,63 @@ export const TextLink = ({ title, onPress, icon = 'chevron-forward' }: { title: 
 
 // ── Badges, eyebrows, amounts ──────────────────────────────────────────────
 
-const BADGE: Record<Tone, [string, string]> = {
-  neutral: ['#F6F7F9', '#6F7785'],
-  green: ['#E9F7EF', '#167A50'],
-  amber: ['#FFF5DE', '#946000'],
-  red: ['#FFF0F2', '#B81C2A'],
-  blue: ['#EEF3FF', '#2F5BD3'],
+const BADGE: Record<Tone, [string, string, string]> = {
+  neutral: ['#F8FAFC', '#475569', '#DDE2E8'],
+  green: ['#ECFBF2', '#15803D', '#BFE9D0'],
+  amber: ['#FFF8E6', '#A15C07', '#F4DB9B'],
+  red: ['#FFF1F3', '#C81E33', '#FAD0D7'],
+  blue: ['#EFF4FF', '#2F5BD3', '#C9D7FA'],
 };
 export function Badge({ label, tone = 'neutral' }: { label: string; tone?: Tone }) {
-  const [bg, fg] = BADGE[tone];
+  const [bg, fg, line] = BADGE[tone];
   return (
-    <View style={[s.badge, { backgroundColor: bg }]}>
+    <View style={[s.badge, { backgroundColor: bg, borderColor: line }]}>
+      <View style={[s.badgeDot, { backgroundColor: fg }]} />
       <Text style={[s.badgeText, { color: fg }]} numberOfLines={1}>{label}</Text>
     </View>
   );
 }
 
 export const Eyebrow = ({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) => (
-  <View style={style}><Text style={s.eyebrow}>{children}</Text></View>
+  <View style={[s.eyebrowRow, style]}><View style={s.eyebrowTag}><View style={s.eyebrowDot} /><Text style={s.eyebrow}>{children}</Text></View></View>
 );
 
 export const BigAmount = ({ value, tone }: { value: string; tone?: 'negative' | 'positive' }) => (
-  <Text style={[s.big, tone === 'negative' && { color: colors.danger }, tone === 'positive' && { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>
-    {value}
-  </Text>
+  <View style={s.bigRow}>
+    <View style={[s.bigBox, tone === 'negative' && s.bigBoxOwed, tone === 'positive' && s.bigBoxGood]}>
+      <Text style={[s.big, !!tone && { color: colors.white }]} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+    </View>
+  </View>
 );
 
 // ── Containers ─────────────────────────────────────────────────────────────
+
+/** True inside a Panel: key-value rows there are drawn as ticket rows. Popups have no Panel, so theirs stay as they are. */
+const InPanel = React.createContext(false);
+
+/** The red-to-blue strip along the top of a card, clipped to the card's rounded corners. */
+const TicketTop = () => (
+  <View style={s.panelTop} pointerEvents="none"><NesamStrip /></View>
+);
 
 export function Panel({ children, style, onPress, label }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; label?: string }) {
   if (onPress) {
     return (
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
         style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.panel, hovered && s.panelHover, pressed && { opacity: 0.94 }, style]}>
-        {children}
+        <TicketTop />
+        <InPanel.Provider value>{children}</InPanel.Provider>
       </Pressable>
     );
   }
-  return <View style={[s.panel, style]}>{children}</View>;
+  return (
+    <View style={[s.panel, style]}>
+      <TicketTop />
+      <InPanel.Provider value>{children}</InPanel.Provider>
+    </View>
+  );
 }
 
 export const Between = ({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.between, style]}>{children}</View>;
@@ -166,10 +186,11 @@ export function Small({ children, style, lines }: { children: React.ReactNode; s
 /** Key-value rows (the reference's dl.v-key-values). */
 export function KV({ rows, style }: { rows: ([string, React.ReactNode] | null | false)[]; style?: StyleProp<ViewStyle> }) {
   const list = rows.filter(Boolean) as [string, React.ReactNode][];
+  const boxed = React.useContext(InPanel);
   return (
     <View style={[s.kv, style]}>
       {list.map(([k, v], i) => (
-        <View key={`${k}-${i}`} style={[s.kvRow, i === list.length - 1 && { borderBottomWidth: 0 }]}>
+        <View key={`${k}-${i}`} style={[s.kvRow, i === list.length - 1 && { borderBottomWidth: 0 }, boxed && s.kvBox]}>
           <Text style={s.kvKey}>{k}</Text>
           {typeof v === 'string' || typeof v === 'number' ? <Text style={s.kvValue}>{v}</Text> : <View style={{ flexShrink: 1, alignItems: 'flex-end' }}>{v}</View>}
         </View>
@@ -225,7 +246,7 @@ export function Tabs<T extends string>({ items, value, onChange, style, action, 
   return (
     <View style={[s.tabsWrap, action ? s.tabsWrapAction : null, style]}>
       {fill ? (
-        <View style={[s.tabs, { flex: 1, flexDirection: 'row', paddingRight: 0 }]} accessibilityRole="tablist">{tabs}</View>
+        <View style={[s.tabs, { flex: 1, flexDirection: 'row' }]} accessibilityRole="tablist">{tabs}</View>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={action ? { flex: 1 } : undefined} contentContainerStyle={s.tabs} accessibilityRole="tablist">
           {tabs}
@@ -246,8 +267,8 @@ export function ActionButton({ icon, label, onPress, primary, disabled, count, a
         !disabled && !primary && (pressed || hovered) && { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
         !disabled && primary && pressed && { backgroundColor: colors.primaryDark },
       ]}>
-      <View>
-        <Ionicons name={icon} size={19} color={primary ? colors.white : colors.primary} />
+      <View style={[s.actionTile, primary && s.actionTilePrimary]}>
+        <Ionicons name={icon} size={17} color={primary ? colors.white : '#2F5BD3'} />
         {count ? <View style={s.actionDot}><Text style={s.actionDotText}>{count > 9 ? '9+' : count}</Text></View> : null}
       </View>
       <Text style={[s.actionBtnText, { color: fg }]} numberOfLines={1}>{label}</Text>
@@ -265,8 +286,9 @@ export function SectionLine({ title, meta, action, stacked }: { title?: string; 
         </View>
       ) : (
         <View style={s.inline}>
+          {title ? <View style={s.sectionMark}><View style={s.sectionMarkTop} /><View style={s.sectionMarkEnd} /></View> : null}
           {title ? <Text style={s.sectionTitle}>{title}</Text> : null}
-          {meta ? <Text style={s.sectionMeta}>{meta}</Text> : null}
+          {meta ? <View style={s.sectionTag}><Text style={s.sectionMeta}>{meta}</Text></View> : null}
         </View>
       )}
       {action}
@@ -335,8 +357,8 @@ export function Feedback({ message, tone = 'ok' }: { message: string; tone?: 'ok
 export function Strip({ icon, title, sub, tone = 'neutral', onPress }: { icon: IconName; title: string; sub?: string; tone?: Tone; onPress: () => void }) {
   const t = NOTICE[tone];
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [s.strip, { backgroundColor: tone === 'neutral' ? colors.card : t.bg, borderColor: tone === 'neutral' ? colors.border : t.border }, pressed && { opacity: 0.85 }]}>
-      <Ionicons name={icon} size={17} color={t.fg} />
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [s.strip, { backgroundColor: tone === 'neutral' ? colors.card : t.bg, borderColor: tone === 'neutral' ? colors.border : t.border, borderLeftColor: t.fg }, pressed && { opacity: 0.85 }]}>
+      <View style={s.stripTile}><Ionicons name={icon} size={16} color={t.fg} /></View>
       <View style={{ flex: 1 }}>
         <Text style={[s.stripTitle, { color: t.fg }]}>{title}</Text>
         {sub ? <Text style={[s.stripSub, { color: t.fg }]}>{sub}</Text> : null}
@@ -362,7 +384,7 @@ export function Empty({ title, text, action, icon = 'clipboard-outline' }: { tit
 export function SearchBox({ value, onChange, placeholder, style }: { value: string; onChange: (v: string) => void; placeholder: string; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[s.search, style]}>
-      <Ionicons name="search-outline" size={17} color="#A9AEB8" />
+      <View style={s.searchTile}><Ionicons name="search-outline" size={15} color="#2F5BD3" /></View>
       <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor="#A9AEB8" style={s.searchInput} accessibilityLabel={placeholder} returnKeyType="search" autoCorrect={false} />
       {value ? (
         <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}>
@@ -490,8 +512,8 @@ export function Choice({ title, sub, selected, disabled, reason, onPress, left }
 
 export function Avatar({ name, size = 44, tone = 'red' }: { name: string; size?: number; tone?: 'red' | 'blue' }) {
   return (
-    <View style={[s.avatar, { width: size, height: size, borderRadius: size * 0.32 }, tone === 'blue' && { backgroundColor: '#F6F7F9' }]}>
-      <Text style={[s.avatarText, { fontSize: size * 0.34 }, tone === 'blue' && { color: '#4D6A89' }]}>{initials(name)}</Text>
+    <View style={[s.avatar, { width: size, height: size, borderRadius: size * 0.32 }, tone === 'blue' && { backgroundColor: '#E8EFFF', shadowOpacity: 0 }]}>
+      <Text style={[s.avatarText, { fontSize: size * 0.34 }, tone === 'blue' && { color: '#2F5BD3' }]}>{initials(name)}</Text>
     </View>
   );
 }
@@ -557,16 +579,16 @@ export function Meta({ items }: { items: ({ icon?: IconName; text: string; badge
 export function MenuItem({ icon, title, sub, onPress, danger, value, last }: { icon: IconName; title: string; sub?: string; onPress: () => void; danger?: boolean; value?: string; last?: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.menu, last && { borderBottomWidth: 0 }, (pressed || hovered) && { backgroundColor: '#FAFAFB' }]}>
-      <View style={[s.menuIcon, danger && { backgroundColor: colors.primarySoft }]}>
-        <Ionicons name={icon} size={19} color={danger ? colors.danger : '#6F7785'} />
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.menu, last && { marginBottom: 0 }, danger && s.menuDanger, (pressed || hovered) && { borderColor: '#C9D7FA', backgroundColor: '#F5F8FF' }]}>
+      <View style={[s.menuIcon, danger && { backgroundColor: '#FFE4E8' }]}>
+        <Ionicons name={icon} size={18} color={danger ? colors.danger : '#2F5BD3'} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[s.menuTitle, danger && { color: colors.danger }]} numberOfLines={1}>{title}</Text>
         {sub ? <Text style={s.small} numberOfLines={2}>{sub}</Text> : null}
       </View>
       {value ? <Text style={[s.small, { maxWidth: 140 }]} numberOfLines={1}>{value}</Text> : null}
-      <Ionicons name="chevron-forward" size={16} color="#A9AEB8" />
+      <View style={s.menuGo}><Ionicons name="chevron-forward" size={14} color={danger ? colors.danger : '#64748B'} /></View>
     </Pressable>
   );
 }
@@ -579,12 +601,21 @@ export const s = StyleSheet.create({
   btnLabel: { fontSize: 12.5, fontWeight: '700', fontFamily, flexShrink: 1 },
   textLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, alignSelf: 'flex-start' },
   textLinkLabel: { fontSize: 12.5, fontWeight: '700', color: colors.primary, fontFamily },
-  badge: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, alignSelf: 'flex-start' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 7, borderWidth: 1, alignSelf: 'flex-start' },
+  badgeDot: { width: 5, height: 5, borderRadius: 3 },
   badgeText: { fontSize: 10.5, fontWeight: '700', fontFamily },
-  eyebrow: { fontSize: 10, fontWeight: '600', letterSpacing: 1.1, color: '#6F7785', fontFamily },
-  big: { fontSize: 30, fontWeight: '700', letterSpacing: -0.8, color: colors.ink, marginTop: 12, marginBottom: 6, fontFamily },
-  panel: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 20, minWidth: 0, shadowColor: '#162033', shadowOpacity: 0.03, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
-  panelHover: { borderColor: '#D4D7DE', shadowOpacity: 0.07, shadowRadius: 14 },
+  eyebrowRow: { flexDirection: 'row' },
+  eyebrowTag: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: '#FAD0D7', backgroundColor: '#FFF1F3' },
+  eyebrowDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.primary },
+  eyebrow: { flexShrink: 1, fontSize: 10, fontWeight: '700', letterSpacing: 0.9, color: '#C81E33', fontFamily },
+  bigRow: { flexDirection: 'row', marginTop: 10, marginBottom: 6 },
+  bigBox: { flexShrink: 1, paddingHorizontal: 14, paddingVertical: 3, borderRadius: 12, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.white },
+  bigBoxOwed: { backgroundColor: colors.primary },
+  bigBoxGood: { backgroundColor: '#0E8540', borderColor: '#0E8540' },
+  big: { fontSize: 28, fontWeight: '700', letterSpacing: -0.8, color: colors.ink, fontFamily },
+  panel: { backgroundColor: colors.card, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 16, padding: 18, minWidth: 0, shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 1 },
+  panelHover: { borderColor: '#C9D7FA', shadowOpacity: 0.12, shadowRadius: 18 },
+  panelTop: { position: 'absolute', top: -1, left: -1, right: -1, height: 18, borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: 'hidden' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minWidth: 0 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   h2: { fontSize: 16, fontWeight: '700', color: colors.ink, letterSpacing: -0.4, fontFamily },
@@ -593,27 +624,34 @@ export const s = StyleSheet.create({
   small: { fontSize: 12, color: colors.muted, lineHeight: 19, fontFamily },
   kv: { marginTop: 10 },
   kvRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F1F2F5' },
+  kvBox: { alignItems: 'center', paddingVertical: 7, paddingHorizontal: 11, marginBottom: 6, borderRadius: 10, borderWidth: 1, borderBottomWidth: 1, borderColor: '#E9ECF1', borderBottomColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
   kvKey: { fontSize: 12, color: '#6F7785', flexShrink: 1, lineHeight: 19, fontFamily },
   kvValue: { fontSize: 12.5, color: '#424B5A', fontWeight: '500', textAlign: 'right', flexShrink: 1, lineHeight: 19, fontFamily },
   tabsWrap: { marginTop: 14, marginBottom: 20 },
   tabsWrapAction: { flexDirection: 'row', alignItems: 'center' },
-  tabs: { gap: 8, paddingRight: 8 },
-  tab: { minHeight: 38, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', gap: 6, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  tabs: { flexGrow: 1, gap: 4, padding: 4, borderRadius: 15, backgroundColor: '#EAEEF4' },
+  tab: { flexGrow: 1, minHeight: 38, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', gap: 6, borderWidth: 1, borderColor: colors.white, borderRadius: 11, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  tabText: { fontSize: 12.5, fontWeight: '600', color: colors.muted, fontFamily },
+  tabText: { fontSize: 12.5, fontWeight: '700', color: colors.ink, fontFamily },
   tabTextOn: { color: colors.white },
   tabCount: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EEF0F4' },
   tabCountOn: { backgroundColor: colors.white },
   tabCountText: { fontSize: 11, fontWeight: '700', color: colors.muted, fontFamily },
-  actionBtn: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, minHeight: 46, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.white },
+  actionBtn: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, minHeight: 48, paddingHorizontal: 10, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 13, backgroundColor: colors.white, shadowColor: '#162033', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+  actionTile: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8EFFF' },
+  actionTilePrimary: { backgroundColor: 'rgba(255,255,255,0.2)' },
   actionBtnPrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
   actionBtnText: { fontSize: 13.5, fontWeight: '600', fontFamily, flexShrink: 1 },
   actionDot: { position: 'absolute', top: -7, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: colors.primary, borderWidth: 1.5, borderColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   actionDotText: { fontSize: 9, fontWeight: '700', color: colors.white, lineHeight: 11, fontFamily },
   sectionLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, marginTop: 4, marginBottom: 14, flexWrap: 'wrap' },
+  sectionMark: { width: 4, height: 17, borderRadius: 2, overflow: 'hidden' },
+  sectionMarkTop: { flex: 1, backgroundColor: colors.primary },
+  sectionMarkEnd: { flex: 1, backgroundColor: '#2F5BD3' },
+  sectionTag: { paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: '#DDE2E8', backgroundColor: colors.white },
   sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, fontFamily },
-  sectionMeta: { fontSize: 12, color: '#6F7785', fontFamily },
-  steps: { flexDirection: 'row', gap: 10, marginBottom: 22 },
+  sectionMeta: { fontSize: 11.5, fontWeight: '600', color: '#475569', fontFamily },
+  steps: { flexDirection: 'row', gap: 10, marginBottom: 18, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.white },
   step: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
   stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: '#E7EAF0', backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   stepOn: { backgroundColor: colors.primary, borderColor: colors.primary },
@@ -626,14 +664,16 @@ export const s = StyleSheet.create({
   noticeText: { fontSize: 12, lineHeight: 19, marginTop: 3, opacity: 0.92, fontFamily },
   feedback: { flexDirection: 'row', alignItems: 'center', gap: 9, borderWidth: 1, borderRadius: 10, paddingVertical: 11, paddingHorizontal: 13, marginBottom: 16 },
   feedbackText: { flex: 1, fontSize: 12.5, fontWeight: '500', lineHeight: 19, fontFamily },
-  strip: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 46, borderWidth: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 13 },
-  stripTitle: { fontSize: 12.5, fontWeight: '500', fontFamily },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 52, borderWidth: 1, borderLeftWidth: 4, borderRadius: 13, paddingVertical: 9, paddingHorizontal: 11 },
+  stripTile: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  stripTitle: { fontSize: 12.5, fontWeight: '700', fontFamily },
   stripSub: { fontSize: 11, marginTop: 2, opacity: 0.85, fontFamily },
   empty: { alignItems: 'center', paddingVertical: 40, paddingHorizontal: 22, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed' },
   emptyIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: '#F6F7F9', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, textAlign: 'center', fontFamily },
   emptyText: { fontSize: 12.5, color: colors.muted, textAlign: 'center', marginTop: 6, lineHeight: 19, maxWidth: 420, fontFamily },
-  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, backgroundColor: colors.white },
+  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 999, paddingLeft: 7, paddingRight: 14, backgroundColor: colors.white, shadowColor: '#162033', shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+  searchTile: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8EFFF' },
   searchInput: { flex: 1, minWidth: 0, fontSize: 13.5, color: '#424B5A', paddingVertical: 10, fontFamily },
   select: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, backgroundColor: colors.white, minWidth: 0 },
   selectText: { flex: 1, fontSize: 13.5, fontWeight: '600', color: colors.ink, fontFamily },
@@ -655,27 +695,29 @@ export const s = StyleSheet.create({
   checkBox: { width: 19, height: 19, borderRadius: 5, borderWidth: 1.5, borderColor: '#C3C8D0', alignItems: 'center', justifyContent: 'center', marginTop: 1, backgroundColor: colors.white },
   checkOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   checkText: { flex: 1, fontSize: 12.5, color: '#6F7785', lineHeight: 20, fontFamily },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 62, borderWidth: 1, borderColor: colors.border, borderRadius: 11, paddingHorizontal: 14, paddingVertical: 11, backgroundColor: colors.white, marginBottom: 9 },
-  choiceOn: { borderColor: colors.primary, backgroundColor: '#FFF8F7' },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 62, borderWidth: 1.5, borderColor: '#E4E7EC', borderRadius: 13, paddingHorizontal: 13, paddingVertical: 10, backgroundColor: colors.white, marginBottom: 9 },
+  choiceOn: { borderColor: colors.primary, backgroundColor: '#FFF1F3' },
   choiceTitle: { fontSize: 14, fontWeight: '700', color: colors.ink, fontFamily },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: '#C3C8D0', alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: colors.primary },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
-  avatar: { backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: colors.primary, fontWeight: '700', fontFamily },
-  routeStack: { marginTop: 18, marginBottom: 6 },
+  avatar: { backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', shadowColor: colors.primary, shadowOpacity: 0.28, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
+  avatarText: { color: colors.white, fontWeight: '700', fontFamily },
+  routeStack: { marginTop: 14, marginBottom: 6, paddingVertical: 10, paddingHorizontal: 11, borderRadius: 11, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
   routeRow: { flexDirection: 'row', gap: 12 },
   routeRail: { width: 12, alignItems: 'center' },
-  routeDotA: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: '#6F7785', backgroundColor: colors.white, marginTop: 4 },
-  routeDotB: { width: 11, height: 11, borderRadius: 3, borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.white, marginTop: 4 },
-  routeLine: { flex: 1, width: 0, borderLeftWidth: 1.5, borderLeftColor: '#D8DFE9', borderStyle: 'dashed', marginTop: 3 },
+  routeDotA: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: '#D3F5E0', backgroundColor: '#16A34A', marginTop: 4 },
+  routeDotB: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: '#FDDDE2', backgroundColor: colors.primary, marginTop: 4 },
+  routeLine: { flex: 1, width: 2, borderRadius: 1, backgroundColor: '#F2B8C1', marginTop: 3 },
   routeName: { fontSize: 15, fontWeight: '700', color: colors.ink, fontFamily },
   routeTitle: { fontWeight: '600', color: '#424B5A', lineHeight: 28, letterSpacing: -0.3, fontFamily },
   routeArrow: { color: '#8B919C', fontWeight: '400' },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14, rowGap: 8, marginTop: 11 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   metaText: { fontSize: 12, color: '#6F7785', fontFamily },
-  menu: { flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 62, paddingVertical: 12, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: '#F1F2F5' },
-  menuIcon: { width: 38, height: 38, borderRadius: 11, backgroundColor: '#F6F7F9', alignItems: 'center', justifyContent: 'center' },
-  menuTitle: { fontSize: 13.5, fontWeight: '500', color: colors.ink, fontFamily },
+  menu: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, marginBottom: 7, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
+  menuDanger: { borderColor: '#FAD0D7', backgroundColor: '#FFF7F8' },
+  menuGo: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DDE2E8', backgroundColor: colors.white },
+  menuIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#E8EFFF', alignItems: 'center', justifyContent: 'center' },
+  menuTitle: { fontSize: 13.5, fontWeight: '700', color: colors.ink, fontFamily },
 });

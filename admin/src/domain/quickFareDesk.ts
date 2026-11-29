@@ -19,7 +19,7 @@ export interface BrandMeta {
 }
 
 export const DESK_BRANDS: Record<DeskBrand, BrandMeta> = {
-  nesam: { id: "nesam", name: "Nesam Cabs", dotClass: "bg-[#991B1B] ring-crimson-100", checkClass: "text-[#991B1B]" },
+  nesam: { id: "nesam", name: "Nesam Cabs", dotClass: "bg-[#d6162a] ring-crimson-100", checkClass: "text-[#d6162a]" },
   onewaycarrentals: { id: "onewaycarrentals", name: "One Way Car Rentals", dotClass: "bg-blue-600 ring-blue-100", checkClass: "text-blue-600" },
   people_taxi: { id: "people_taxi", name: "People Taxi", dotClass: "bg-emerald-600 ring-emerald-100", checkClass: "text-emerald-600" },
 };

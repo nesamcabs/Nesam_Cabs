@@ -13,6 +13,12 @@ import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
 import './index.css'
+// One look for the shared pieces on every page. Keep both after index.css.
+import './styles/adminTheme.css'
+// Every page and popup reads from the centre.
+import './styles/centerText.css'
+// Headings, figure cards and tab rows on the remaining pages. Keep it last.
+import './styles/pageTidy.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -452,7 +452,7 @@ export default function StaffAccessEditor({
           {/* Drawer Header */}
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-crimson-50 text-[#991B1B] flex items-center justify-center font-bold">
+              <div className="w-9 h-9 rounded-xl bg-crimson-50 text-[#d6162a] flex items-center justify-center font-bold">
                 <Icon name="user-round-plus" size={18} />
               </div>
               <div>
@@ -484,13 +484,13 @@ export default function StaffAccessEditor({
               onClick={() => setActiveStep(1)}
               className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                 activeStep === 1
-                  ? "bg-white text-[#991B1B] shadow-xs border border-slate-200/80"
+                  ? "bg-white text-[#d6162a] shadow-xs border border-slate-200/80"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
               <span
                 className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center ${
-                  activeStep === 1 ? "bg-[#991B1B] text-white" : "bg-slate-200 text-slate-700"
+                  activeStep === 1 ? "bg-[#d6162a] text-white" : "bg-slate-200 text-slate-700"
                 }`}
               >
                 1
@@ -505,13 +505,13 @@ export default function StaffAccessEditor({
               }}
               className={`py-2 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-all ${
                 activeStep === 2
-                  ? "bg-white text-[#991B1B] font-bold shadow-xs border border-slate-200/80"
+                  ? "bg-white text-[#d6162a] font-bold shadow-xs border border-slate-200/80"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
               <span
                 className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center ${
-                  activeStep === 2 ? "bg-[#991B1B] text-white font-bold" : "bg-slate-200 text-slate-700"
+                  activeStep === 2 ? "bg-[#d6162a] text-white font-bold" : "bg-slate-200 text-slate-700"
                 }`}
               >
                 2
@@ -526,13 +526,13 @@ export default function StaffAccessEditor({
               }}
               className={`py-2 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-all ${
                 activeStep === 3
-                  ? "bg-white text-[#991B1B] font-bold shadow-xs border border-slate-200/80"
+                  ? "bg-white text-[#d6162a] font-bold shadow-xs border border-slate-200/80"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
               <span
                 className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center ${
-                  activeStep === 3 ? "bg-[#991B1B] text-white font-bold" : "bg-slate-200 text-slate-700"
+                  activeStep === 3 ? "bg-[#d6162a] text-white font-bold" : "bg-slate-200 text-slate-700"
                 }`}
               >
                 3
@@ -578,7 +578,7 @@ export default function StaffAccessEditor({
                       value={d.name}
                       onChange={(e) => handleNameChange(e.target.value)}
                       placeholder="e.g., Rajesh Kumar"
-                      className="w-full h-10 px-3 text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#991B1B]"
+                      className="w-full h-10 px-3 text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]"
                     />
                     {touched && identityErrors.name && (
                       <p className="text-[10px] text-red-600 mt-1">{identityErrors.name}</p>
@@ -589,7 +589,7 @@ export default function StaffAccessEditor({
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                       Mobile Number *
                     </label>
-                    <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#991B1B]">
+                    <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#d6162a]">
                       <span className="px-2.5 text-xs font-semibold text-slate-500 bg-slate-50 h-full flex items-center border-r border-slate-200">
                         +91
                       </span>
@@ -617,7 +617,7 @@ export default function StaffAccessEditor({
                       value={d.contactEmail}
                       onChange={(e) => setD({ ...d, contactEmail: e.target.value })}
                       placeholder="staff@nesamtravels.com"
-                      className="w-full h-10 px-3 text-xs sm:text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#991B1B]"
+                      className="w-full h-10 px-3 text-xs sm:text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]"
                     />
                     {touched && identityErrors.contactEmail && (
                       <p className="text-[10px] text-red-600 mt-1">{identityErrors.contactEmail}</p>
@@ -634,7 +634,7 @@ export default function StaffAccessEditor({
                       value={d.hub}
                       onChange={(e) => setD({ ...d, hub: e.target.value })}
                       placeholder="e.g. Coimbatore HQ"
-                      className="w-full h-10 px-3 text-xs sm:text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#991B1B]"
+                      className="w-full h-10 px-3 text-xs sm:text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]"
                     />
                     <datalist id="hub-options">
                       {HUB_OPTIONS.map((h) => (
@@ -655,7 +655,7 @@ export default function StaffAccessEditor({
                     value={d.shift}
                     onChange={(e) => setD({ ...d, shift: e.target.value })}
                     placeholder="e.g. General Day Shift (09:00 AM – 06:00 PM)"
-                    className="w-full h-10 px-3 text-xs sm:text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#991B1B]"
+                    className="w-full h-10 px-3 text-xs sm:text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]"
                   />
                   <datalist id="shift-options">
                     {SHIFT_OPTIONS.map((s) => (
@@ -668,13 +668,13 @@ export default function StaffAccessEditor({
                 {!editing ? (
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-                      <Icon name="key-round" size={14} className="text-[#991B1B]" />
+                      <Icon name="key-round" size={14} className="text-[#d6162a]" />
                       <span>Login ID &amp; one-time password</span>
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="min-w-0">
                         <label htmlFor="staff-login-id" className="block text-[10px] font-semibold text-slate-500 mb-1">Login ID *</label>
-                        <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#991B1B]">
+                        <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#d6162a]">
                           <span className="px-2.5 text-xs font-bold text-slate-400 bg-slate-50 h-full flex items-center border-r border-slate-200">@</span>
                           <input id="staff-login-id" type="text" autoComplete="off" spellCheck={false} value={d.username}
                             onChange={(e) => { setUsernameEdited(true); setD({ ...d, username: e.target.value.toLowerCase().replace(/\s+/g, "") }); }}
@@ -682,12 +682,12 @@ export default function StaffAccessEditor({
                         </div>
                         {usernameEdited && (
                           <button type="button" onClick={() => { setUsernameEdited(false); setD((x) => ({ ...x, username: suggestUsername(x.name, prefixOf(x), taken) })); }}
-                            className="mt-1 text-[11px] font-semibold text-[#991B1B] hover:underline">Use suggestion</button>
+                            className="mt-1 text-[11px] font-semibold text-[#d6162a] hover:underline">Use suggestion</button>
                         )}
                       </div>
                       <div className="min-w-0">
                         <label htmlFor="staff-password" className="block text-[10px] font-semibold text-slate-500 mb-1">One-time password *</label>
-                        <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#991B1B]">
+                        <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#d6162a]">
                           <input id="staff-password" type={showPassword ? "text" : "password"} autoComplete="new-password" value={d.password}
                             onChange={(e) => setD({ ...d, password: e.target.value, confirmPassword: e.target.value })}
                             className="w-full min-w-0 h-full px-3 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none" />
@@ -695,7 +695,7 @@ export default function StaffAccessEditor({
                             <Icon name={showPassword ? "eye-off" : "eye"} size={14} />
                           </button>
                           <button type="button" onClick={regeneratePassword} title="Generate a new strong password"
-                            className="px-2.5 h-full text-[11px] font-bold text-[#991B1B] bg-crimson-50 hover:bg-crimson-100 border-l border-slate-200">New</button>
+                            className="px-2.5 h-full text-[11px] font-bold text-[#d6162a] bg-crimson-50 hover:bg-crimson-100 border-l border-slate-200">New</button>
                         </div>
                       </div>
                     </div>
@@ -720,7 +720,7 @@ export default function StaffAccessEditor({
                       <button
                         type="button"
                         onClick={onOpenCustomRole}
-                        className="text-[11px] font-semibold text-[#991B1B] hover:underline flex items-center gap-1"
+                        className="text-[11px] font-semibold text-[#d6162a] hover:underline flex items-center gap-1"
                       >
                         <Icon name="plus" size={12} />
                         <span>Add Extra Role</span>
@@ -781,7 +781,7 @@ export default function StaffAccessEditor({
                       type="checkbox"
                       checked={enabledOnly}
                       onChange={(e) => setEnabledOnly(e.target.checked)}
-                      className="rounded border-slate-300 text-[#991B1B]"
+                      className="rounded border-slate-300 text-[#d6162a]"
                     />
                     <span>Enabled Only</span>
                   </label>
@@ -834,7 +834,7 @@ export default function StaffAccessEditor({
                                       {isMasterOnly ? <span className="text-[11px] text-slate-400">Off</span> : (
                                         <select aria-label={`${m} access level`} disabled={saving} value={moduleLevel(d.matrix, m)}
                                           onChange={(e) => e.target.value !== "Custom" && setLevel(m, e.target.value as (typeof ACCESS_LEVELS)[number])}
-                                          className="h-8 px-2 text-[11px] font-semibold border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-[#991B1B]">
+                                          className="h-8 px-2 text-[11px] font-semibold border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-[#d6162a]">
                                           {ACCESS_LEVELS.map((l) => <option key={l}>{l}</option>)}
                                           {moduleLevel(d.matrix, m) === "Custom" && <option value="Custom">Custom</option>}
                                         </select>
@@ -847,7 +847,7 @@ export default function StaffAccessEditor({
                                           disabled={!cellAllowed(m, a) || saving}
                                           checked={!!d.matrix.modules[m]?.includes(a)}
                                           onChange={(e) => toggleModule(m, a, e.target.checked)}
-                                          className="rounded border-slate-300 text-[#991B1B] focus:ring-[#991B1B]"
+                                          className="rounded border-slate-300 text-[#d6162a] focus:ring-[#d6162a]"
                                         />
                                       </td>
                                     ))}
@@ -882,7 +882,7 @@ export default function StaffAccessEditor({
                           disabled={saving}
                           checked={d.duty.includes(k)}
                           onChange={(e) => toggleDuty(k, e.target.checked)}
-                          className="rounded border-slate-300 text-[#991B1B]"
+                          className="rounded border-slate-300 text-[#d6162a]"
                         />
                         <span className="font-medium text-slate-800">{label}</span>
                       </label>
@@ -899,7 +899,7 @@ export default function StaffAccessEditor({
                           m.fleetSwap.vehicle = on;
                           update({ matrix: m, duty: d.duty }, on);
                         }}
-                        className="rounded border-slate-300 text-[#991B1B]"
+                        className="rounded border-slate-300 text-[#d6162a]"
                       />
                       <span className="font-medium text-slate-800">Driver &amp; Vehicle Swap</span>
                     </label>
@@ -930,7 +930,7 @@ export default function StaffAccessEditor({
                         <p className="text-[11px] text-slate-500">Asks the Master to approve a reveal on other bookings</p>
                       </div>
                       <input type="checkbox" checked={d.matrix.privacy.requestApproval === true} onChange={(e) => toggleFlag("privacy", "requestApproval", e.target.checked)}
-                        className="w-4 h-4 shrink-0 rounded border-slate-300 text-[#991B1B]" />
+                        className="w-4 h-4 shrink-0 rounded border-slate-300 text-[#d6162a]" />
                     </label>
 
                     <label className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer">
@@ -944,7 +944,7 @@ export default function StaffAccessEditor({
                         type="checkbox"
                         checked={d.matrix.privacy.temporaryReveal === true}
                         onChange={(e) => toggleFlag("privacy", "temporaryReveal", e.target.checked)}
-                        className="w-4 h-4 rounded border-slate-300 text-[#991B1B]"
+                        className="w-4 h-4 rounded border-slate-300 text-[#d6162a]"
                       />
                     </label>
 
@@ -957,7 +957,7 @@ export default function StaffAccessEditor({
                         type="checkbox"
                         checked={d.matrix.privacy.copyAfterReveal === true}
                         onChange={(e) => toggleFlag("privacy", "copyAfterReveal", e.target.checked)}
-                        className="w-4 h-4 rounded border-slate-300 text-[#991B1B]"
+                        className="w-4 h-4 rounded border-slate-300 text-[#d6162a]"
                       />
                     </label>
 
@@ -987,7 +987,7 @@ export default function StaffAccessEditor({
                         min={0}
                         value={d.matrix.bankLimit}
                         onChange={(e) => setLimit(e.target.value)}
-                        className="w-full h-9 px-3 text-xs font-bold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#991B1B]"
+                        className="w-full h-9 px-3 text-xs font-bold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]"
                       />
                     </div>
                     <div className="flex flex-col justify-center gap-1.5 text-xs pt-2">
@@ -996,7 +996,7 @@ export default function StaffAccessEditor({
                           type="checkbox"
                           checked={d.matrix.sensitive.vendorPayout === true}
                           onChange={(e) => toggleFlag("sensitive", "vendorPayout", e.target.checked)}
-                          className="rounded border-slate-300 text-[#991B1B]"
+                          className="rounded border-slate-300 text-[#d6162a]"
                         />
                         <span className="font-medium text-slate-700">View Vendor Margin</span>
                       </label>
@@ -1005,7 +1005,7 @@ export default function StaffAccessEditor({
                           type="checkbox"
                           checked={d.matrix.sensitive.bankDetails === true}
                           onChange={(e) => toggleFlag("sensitive", "bankDetails", e.target.checked)}
-                          className="rounded border-slate-300 text-[#991B1B]"
+                          className="rounded border-slate-300 text-[#d6162a]"
                         />
                         <span className="font-medium text-slate-700">View Bank Settlement Details</span>
                       </label>
@@ -1039,7 +1039,7 @@ export default function StaffAccessEditor({
                                   disabled={saving}
                                   checked={!!d.matrix.accountControls[t]?.includes(a)}
                                   onChange={(e) => toggleControl(t, a, e.target.checked)}
-                                  className="rounded border-slate-300 text-[#991B1B]"
+                                  className="rounded border-slate-300 text-[#d6162a]"
                                 />
                               </td>
                             ))}
@@ -1091,13 +1091,13 @@ export default function StaffAccessEditor({
                     <label htmlFor="staff-admin-notes" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Admin notes · Master only</label>
                     <textarea id="staff-admin-notes" rows={2} maxLength={1000} value={d.adminNotes} onChange={(e) => setD({ ...d, adminNotes: e.target.value })}
                       placeholder="e.g., Handles Coimbatore morning enquiries & quotes"
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#991B1B] resize-y" />
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a] resize-y" />
                   </div>
                   <div>
                     <label htmlFor="staff-reason" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">{editing ? "Reason for this change *" : "Reason (optional, kept in the history)"}</label>
                     <input id="staff-reason" type="text" value={d.reason} onChange={(e) => setD({ ...d, reason: e.target.value })} maxLength={300}
                       placeholder={editing ? "e.g., Shift updated to night desk" : "e.g., New booking desk hire"}
-                      className="w-full h-10 px-3 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#991B1B]" />
+                      className="w-full h-10 px-3 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]" />
                     {touched && reasonError && <p className="text-[10px] text-red-600 mt-1">{reasonError}</p>}
                   </div>
                 </div>
@@ -1139,7 +1139,7 @@ export default function StaffAccessEditor({
                   type="button"
                   onClick={() => void save()}
                   disabled={saving || (touched && blocked)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#991B1B] hover:bg-[#7F1D1D] text-white shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#d6162a] hover:bg-[#b30f20] text-white shadow-xs flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Icon name="check" size={14} />
                   <span>{saving ? "Saving…" : editing ? "Save Profile & Permissions" : "Create Staff Login"}</span>

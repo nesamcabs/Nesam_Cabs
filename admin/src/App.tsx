@@ -490,7 +490,7 @@ export default function App() {
           <button
             onClick={() => signOutAdmin()}
             className="px-4 py-2 text-[13px] font-semibold text-white rounded-lg hover:opacity-90 transition-all"
-            style={{ background: "#c1232c" }}
+            style={{ background: "#d6162a" }}
           >
             Sign Out
           </button>
@@ -535,7 +535,7 @@ function StatusScreen({ title, message, email }: { title: string; message: strin
         <button
           onClick={() => void endStaffSession()}
           className="px-4 py-2 text-[13px] font-semibold text-white rounded-lg hover:opacity-90 transition-all"
-          style={{ background: "#c1232c" }}
+          style={{ background: "#d6162a" }}
         >
           Sign Out
         </button>

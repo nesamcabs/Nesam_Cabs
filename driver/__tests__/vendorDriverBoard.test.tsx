@@ -88,7 +88,7 @@ function feedIds(vendorId: string | undefined): string[] {
   };
   let ids: string[] = [];
   function Probe() {
-    ids = useDutyFeed(false, 'all').visible.map((o) => o.id).sort();
+    ids = useDutyFeed('all').visible.map((o) => o.id).sort();
     return null;
   }
   act(() => { renderer.create(<Probe />); });

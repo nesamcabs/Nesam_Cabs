@@ -37,7 +37,7 @@ export function PhoneLine({ c, phone, canReveal, onReveal, size = "row" }: { c: 
   );
 }
 
-const TD = "py-3.5 px-4 align-top";
+const TD = "py-3.5 px-4 align-middle";
 
 /** The first letters of the first two words of the name, for the round mark beside it. */
 const initialsOf = (name: string) => (name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] ?? "").join("") || "?").toUpperCase();
@@ -69,9 +69,10 @@ export function CustomerTable({ rows, selected, onToggle, onTogglePage, a }: { r
             const pref = c.preferredCab && c.preferredCab !== "Any Cab" ? `Pref: ${c.preferredCab}${c.preferredDriver ? ` • ${c.preferredDriver}` : ""}` : emailOf(c) || "Email not supplied";
             return (
               <tr key={c.id} className={`cd-row cd-row--${isBlockedStatus(c.status) ? "blocked" : s.outstanding > 0.004 ? "due" : derived.toLowerCase()}`}>
-                <td className="py-3.5 pl-5 pr-2 align-top"><input type="checkbox" aria-label={`Select ${c.name}`} checked={selected.has(c.id)} onChange={() => onToggle(c.id)} /></td>
+                <td className="py-3.5 pl-5 pr-2 align-middle"><input type="checkbox" aria-label={`Select ${c.name}`} checked={selected.has(c.id)} onChange={() => onToggle(c.id)} /></td>
                 <td className={TD}>
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  {/* One width for every row, so the round marks, names and group tags each stand in one line down the list. */}
+                  <div className="cd-who">
                     <span className={`cd-avatar cd-avatar--${colourOf(c.id)}`} aria-hidden="true">{initialsOf(c.name || "")}</span>
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 break-words">{c.name || "Unnamed customer"}</p>
@@ -99,10 +100,13 @@ export function CustomerTable({ rows, selected, onToggle, onTogglePage, a }: { r
                     {derived !== "New" && (c.isVip || c.isCorporate) && <BrandChip>{derived}</BrandChip>}
                   </div>
                 </td>
-                <td className="py-3.5 px-5 align-top text-right">
-                  <div className="inline-flex items-center gap-1.5">
-                    {s.outstanding > 0.004 && <button type="button" onClick={() => a.onRemind(r)} title="Copy a WhatsApp payment reminder to send yourself (it is not sent)" aria-label={`Copy payment reminder for ${r.c.name}`} className="px-2 py-1.5 rounded-lg text-[11px] leading-4 font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/80 whitespace-nowrap">Copy reminder</button>}
-                    {a.canBook && !isBlockedStatus(c.status) && <button type="button" onClick={() => a.onBook(r)} className="cd-act cd-act--book">+ Book</button>}
+                <td className="py-3.5 px-5 align-middle text-right">
+                  {/* A fixed place for each button: rows without a reminder keep its space, so the buttons stay in line. */}
+                  <div className="cd-actions">
+                    {s.outstanding > 0.004
+                      ? <button type="button" onClick={() => a.onRemind(r)} title="Copy a WhatsApp payment reminder to send yourself (it is not sent)" aria-label={`Copy payment reminder for ${r.c.name}`} className="px-2 py-1.5 rounded-lg text-[11px] leading-4 font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/80 whitespace-nowrap">Copy reminder</button>
+                      : <span aria-hidden="true" />}
+                    {a.canBook && !isBlockedStatus(c.status) ? <button type="button" onClick={() => a.onBook(r)} className="cd-act cd-act--book">+ Book</button> : <span aria-hidden="true" />}
                     <button type="button" onClick={() => a.onView(r)} className="cd-act cd-act--view">View</button>
                     <MenuButton iconOnly label={`More actions for ${c.name}`} items={[
                       { label: "Account statement", icon: "file-text", onSelect: () => a.onStatement(r) },

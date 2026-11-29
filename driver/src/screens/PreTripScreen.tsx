@@ -11,12 +11,13 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { useDriverData } from '../context/DriverData';
-import { NxScreen } from '../components/nx/Shell';
+import { NxScreen, useShell } from '../components/nx/Shell';
 import { NxIcon, NxIconName } from '../components/nx/Icon';
 import { NxBackLink, NxBadge, NxButton, NxEmpty, NxField, NxFormError, NxInfo, NxPanel, isHovered, nxText } from '../components/nx/primitives';
 import { ActionError } from '../services/callables';
 import { getCurrentPosition } from '../services/locationService';
 import { startDutyShift } from '../services/dutySwitch';
+import { setDriverPresence } from '../services/driverService';
 import {
   SLOTS,
   createCaptureSession,
@@ -42,7 +43,8 @@ function BackToTrip({ onPress }: { onPress: () => void }) {
 }
 
 export function PreTripScreen({ route, navigation }: Props) {
-  const { bookings, shifts } = useDriverData();
+  const { bookings, shifts, account } = useDriverData();
+  const { notify } = useShell();
   // A local duty is checked once for the whole day; every order taken on it uses this check.
   const shiftId = route.params.shiftId;
   const shift = shiftId ? shifts.find((s) => s.id === shiftId) ?? null : null;
@@ -131,8 +133,12 @@ export function PreTripScreen({ route, navigation }: Props) {
     try {
       await finalizeVehicleVerification(session.sessionId, shift ? undefined : readingNum);
       if (shift) {
-        // The selfie was for going on duty, so the duty starts now. If the server refuses, Drive offers it again and says why.
-        await startDutyShift(shift.id).catch(() => undefined);
+        // The selfie was for going on duty, so the duty starts and the driver goes on duty now, as the On Duty switch does
+        // (hooks/usePresence.ts). If the server refuses the duty, the driver is still on duty and is told why local orders are off.
+        const refused = await startDutyShift(shift.id).then(() => '', (e: unknown) => message(e, 'Please try again.'));
+        const offline = await setDriverPresence(account.driver.id, 'Online').then(() => '', (e: unknown) => message(e, 'Could not update your status.'));
+        if (offline) notify('error', `${offline} Slide On Duty again.`);
+        else if (refused) notify('error', `You are on duty, but Local and Rental orders are off: ${refused}`);
         navigation.navigate('Tabs', { screen: 'Local' });
       } else navigation.navigate('TripFlow', { bookingId: trip!.id });
     } catch (e) {

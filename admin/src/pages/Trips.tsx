@@ -15,9 +15,15 @@ import { agreedPayoutOf, assignmentDeadline } from "../domain/officeStage";
 import { bookingPickupDate, isoDateIST } from "../utils/time";
 import LiveTrips from "./LiveTrips";
 import { DateField } from "../components/DateTimePicker";
+import type { IconName } from "../components/ui/Icon";
+import "../styles/tripsLook.css";
 
 const TRIP_TABS = ["Assigned", "Unassigned", "On trip", "Completed", "Cancelled", "Deadline missed"] as const;
 type TripTab = (typeof TRIP_TABS)[number];
+/** Each status tile's picture; the empty list shows the same one. */
+const TAB_ICONS: Record<TripTab, IconName> = {
+  Assigned: "user-check", Unassigned: "user-round-x", "On trip": "car-front", Completed: "circle-check-big", Cancelled: "circle-x", "Deadline missed": "clock-alert",
+};
 
 /** Reference Trips: partner, driver and vehicle tracked independently, by assignment state. */
 export default function Trips({ onOpenBooking, initialTab }: { onOpenBooking: (id: string) => void; initialTab?: string }) {
@@ -85,28 +91,28 @@ export default function Trips({ onOpenBooking, initialTab }: { onOpenBooking: (i
   );
 
   return (
-    <div className="ds-page-body">
+    <div className="ds-page-body trx">
       <Toast toast={toast} />
       <PageHeader title="Trips" />
-      <StageBar label="Trip status" tabs={TRIP_TABS.map((t) => ({ id: t, label: t, count: counts[t] }))} value={tab} onChange={(t) => { setTab(t); setExpanded(null); }} />
-      <div className="ds-filterbar">
-        <label className="ds-field">
-          <span>Pickup date</span>
-          <select className="ds-select" value={date} onChange={(e) => setDate(e.target.value as typeof date)} aria-label="Pickup date">{["All", "Today", "Tomorrow", "Date range"].map((x) => <option key={x}>{x}</option>)}</select>
-        </label>
+      <StageBar className="trx-board" label="Trip status" tabs={TRIP_TABS.map((t) => ({ id: t, label: t, count: counts[t], icon: TAB_ICONS[t] }))} value={tab} onChange={(t) => { setTab(t); setExpanded(null); }} />
+      <div className="ds-filterbar trx-bar">
+        <div className="trx-dates" role="group" aria-label="Pickup date">
+          <span aria-hidden="true">Pickup date</span>
+          {(["All", "Today", "Tomorrow", "Date range"] as const).map((x) => <button key={x} type="button" aria-pressed={date === x} onClick={() => setDate(x)}>{x}</button>)}
+        </div>
         {date === "Date range" && (
-          <>
+          <div className="trx-range">
             <label className="ds-field"><span>From</span><DateField label="From" value={from} onChange={setFrom} /></label>
             <label className="ds-field"><span>To</span><DateField label="To" value={to} onChange={setTo} /></label>
-          </>
+          </div>
         )}
+        <ListCaption count={rows.length} noun="trips" loading={data.bookings === null}>
+          <Button variant="ghost" size="sm" icon="alarm-clock" onClick={() => setSheet({ kind: "reminders" })}>Assignment reminders</Button>
+        </ListCaption>
       </div>
-      <ListCaption count={rows.length} noun="trips" loading={data.bookings === null}>
-        <Button variant="ghost" size="sm" icon="alarm-clock" onClick={() => setSheet({ kind: "reminders" })}>Assignment reminders</Button>
-      </ListCaption>
       {data.bookings === null ? <div className="ds-panel"><TableSkeleton rows={4} cols={6} /></div> : rows.length === 0 ? (
-        <div className="ds-panel">
-          <EmptyState title="No bookings in this view" hint="Check your filters or return when a new booking arrives." action={date !== "All" ? <Button size="sm" onClick={() => setDate("All")}>Clear filters</Button> : undefined} />
+        <div className="ds-panel trx-empty">
+          <EmptyState icon={TAB_ICONS[tab]} title="No bookings in this view" hint="Check your filters or return when a new booking arrives." action={date !== "All" ? <Button size="sm" onClick={() => setDate("All")}>Clear filters</Button> : undefined} />
         </div>
       ) : (
         <DataTable label="Trips table; scroll horizontally for more columns" minWidth={1290} fixed hasActions>

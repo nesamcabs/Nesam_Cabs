@@ -118,7 +118,7 @@ export default function LocationBar({ title, rental, lead, state, district, zone
       <div className="lfx-coverage text-xs">
         <MapPin className="w-3.5 h-3.5 text-slate-400" />
         <span className="font-semibold text-slate-700">Service coverage</span>
-        <span className="px-2 py-0.5 rounded-md bg-[var(--lfx-accent-soft,#fef2f2)] text-[var(--lfx-accent-dark,#991B1B)] font-bold text-[11px] border border-[var(--lfx-accent-line,#fecaca)]">{listed.length} mapped areas</span>
+        <span className="px-2 py-0.5 rounded-md bg-[var(--lfx-accent-soft,#fef2f2)] text-[var(--lfx-accent-dark,#d6162a)] font-bold text-[11px] border border-[var(--lfx-accent-line,#fecaca)]">{listed.length} mapped areas</span>
         {(["local", "outstation"] as const).map((key) => (
           <button key={key} type="button" role="switch" aria-checked={coverage[key]} disabled={!canEdit} onClick={() => onCoverage(key, !coverage[key])}
             title={`${coverage[key] ? "Switch off" : "Switch on"} ${key} trips picked up anywhere in ${district} district`}

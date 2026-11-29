@@ -18,6 +18,8 @@ export const RIDE_NOW_NOTICE_MS = 40 * 60000;
 const RIDE_NOW_SLACK_MS = 10 * 60000;
 /** The longest notice a "Ride now" can carry under the office's minimum notice before pickup (Booking Rules). */
 export const rideNowNoticeMs = (minLeadMinutes: number): number => Math.max(RIDE_NOW_NOTICE_MS, minLeadMinutes * 60000 + RIDE_NOW_SLACK_MS);
+/** Said wherever a vendor (or a Vendors-only publish) meets immediate Local / Rental work. */
+export const IMMEDIATE_IS_FOR_DRIVERS = 'Immediate Local and Rental orders go only to drivers who are on duty.';
 /** A scheduled Pickup & Drop is wanted now from this long before its pickup. */
 export const INSTANT_PICKUP_MS = 15 * 60000;
 

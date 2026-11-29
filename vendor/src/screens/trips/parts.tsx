@@ -1,13 +1,13 @@
 // Marketplace duty row (the reference's q-duty-row) and the accept / bid dialogs used on Trips, Duty details and My bids.
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '../../components/kit/Text';
+import { Text, TextInput } from '../../components/kit/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
 import { useInbox } from '../../context/Inbox';
-import { Sheet, TextField } from '../../components/ui';
-import { Btn, Check, Feedback, KV, Notice, RouteTitle } from '../../components/kit/core';
+import { Sheet } from '../../components/ui';
+import { Btn, Feedback, KV, Notice, RouteTitle } from '../../components/kit/core';
 import { DutyTicket, type TicketAction } from '../../components/kit/DutyTicket';
 import { askForPosition, distanceAway, useOwnPosition } from '../../hooks/useOwnPosition';
 import { dayText, dayTime, marketFrom, marketPickup, marketTo, marketType, placeParts, rupees, stateRoute, timeText } from '../../components/kit/format';
@@ -313,7 +313,6 @@ export function BidDialog({ trip, onClose, onDone }: { trip: MarketTrip; onClose
   const d = useVendorData();
   const existing = d.bids.find((b) => b.tripId === trip.id && b.status === OPEN_BID) ?? null;
   const [amount, setAmount] = useState(existing ? String(existing.vendorCounterRate) : '');
-  const [note, setNote] = useState(existing?.biddingNote ?? '');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -324,29 +323,69 @@ export function BidDialog({ trip, onClose, onDone }: { trip: MarketTrip; onClose
     if (!consent) { setError('Confirm the allocation and assignment terms to place a bid.'); return; }
     setBusy(true); setError('');
     try {
-      await submitCounterBid(d.identity, trip, rate, note, true);
+      await submitCounterBid(d.identity, trip, rate, existing?.biddingNote ?? '', true);
       flash(existing ? 'Bid updated.' : `Bid of ${rupees(rate)} placed for ${trip.bookingId}.`);
       onDone();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
+  const penalty = missedPenaltyOf(d.ops);
+  const warning = fleetWarning(trip, d.vehicles, d.drivers);
   return (
-    <Sheet visible onClose={onClose} title={existing ? 'Update bid' : 'Place bid'} dismissible={!busy}>
-      <RouteTitle from={marketFrom(trip)} to={marketTo(trip)} size={17} />
-      <View style={styles.offer}>
-        <Text style={styles.offerLabel}>{risesText(trip) ? 'Current payout (rising)' : 'Current vendor payout'}</Text>
-        <Text style={styles.offerValue}>{trip.offeredPayout > 0 ? rupees(trip.offeredPayout) : '—'}</Text>
+    <Sheet visible onClose={onClose} title={existing ? 'Update bid' : 'Place bid'} dismissible={!busy} centeredTitle>
+      {/* A red header with the route across it; the payout sits on a white card that overlaps its lower edge. */}
+      <View style={bd.hero}>
+        <View style={bd.ring} />
+        <View style={bd.heroTop}>
+          <Text style={bd.code} numberOfLines={1}>{trip.bookingId}</Text>
+          <View style={bd.type}><Text style={bd.typeText} numberOfLines={1}>{marketType(trip).toUpperCase()}</Text></View>
+        </View>
+        <View style={bd.route} accessible accessibilityLabel={`${marketFrom(trip)} to ${marketTo(trip)}`}>
+          <View style={bd.end}><Text style={bd.endLabel}>FROM</Text><Text style={bd.place} numberOfLines={2}>{marketFrom(trip)}</Text></View>
+          <View style={bd.go}><Ionicons name="arrow-forward" size={15} color={colors.primary} /></View>
+          <View style={[bd.end, bd.endRight]}><Text style={bd.endLabel}>TO</Text><Text style={[bd.place, bd.right]} numberOfLines={2}>{marketTo(trip)}</Text></View>
+        </View>
       </View>
-      <TextField label="Your total payout quote (₹)" value={amount} onChangeText={(v) => setAmount(v.replace(/\D/g, '').slice(0, 7))} keyboardType="number-pad" placeholder={trip.offeredPayout ? `e.g. ${Math.round(trip.offeredPayout * 1.15)}` : 'e.g. 1800'} />
-      {validUntil ? <View style={styles.valid}><Ionicons name="time-outline" size={15} color="#6F7785" /><Text style={styles.validText}>Valid until {dayTime(new Date(validUntil))}</Text></View> : null}
-      <View style={styles.obligation}>
-        <View style={styles.obRow}><Ionicons name="time-outline" size={17} color="#8B919C" /><Text style={styles.obText}>Assignment window<Text style={styles.obStrong}>{'\n'}{d.ops.assignmentWindowHours} hours after NESAM allocates it</Text></Text></View>
-        <Text style={styles.windowHelp}>Confirm at least {d.ops.assignBeforePickupHours} hour before pickup where possible. If the window is missed: {missedPenaltyText(missedPenaltyOf(d.ops))}.</Text>
+      <View style={bd.now}>
+        <Text style={bd.nowLabel}>Current vendor payout</Text>
+        <Text style={bd.nowValue} numberOfLines={1} adjustsFontSizeToFit>{trip.offeredPayout > 0 ? rupees(trip.offeredPayout) : '—'}</Text>
       </View>
-      {fleetWarning(trip, d.vehicles, d.drivers) ? <Notice tone="amber" icon="car-outline" title="Check your fleet first" text={fleetWarning(trip, d.vehicles, d.drivers)} style={{ marginBottom: 12 }} /> : null}
-      <TextField label="Note for the NESAM team (optional)" value={note} onChangeText={setNote} maxLength={300} multiline />
-      <Check checked={consent} onChange={setConsent} label="If NESAM accepts my bid, the duty is allocated to my business at this payout. I will confirm the driver and vehicle within the assignment window." />
+
+      {/* The one thing to fill in, large and in the middle. */}
+      <Text style={bd.quoteLabel}>Your total payout quote</Text>
+      <View style={bd.quoteRow}>
+        <View style={bd.rupeeKey}><Text style={bd.rupee}>₹</Text></View>
+        <TextInput value={amount} onChangeText={(v) => setAmount(v.replace(/\D/g, '').slice(0, 7))} keyboardType="number-pad" placeholder={trip.offeredPayout ? `e.g. ${Math.round(trip.offeredPayout * 1.15)}` : 'e.g. 1800'} placeholderTextColor="#B9BEC7" accessibilityLabel="Your total payout quote (₹)" style={bd.quoteInput} />
+      </View>
+      {validUntil ? <View style={bd.valid}><Ionicons name="time-outline" size={12} color={colors.primary} /><Text style={bd.validText}>Valid until {dayTime(new Date(validUntil))}</Text></View> : null}
+
+      {/* The promise a bid makes and what missing it costs, side by side. */}
+      <View style={bd.tiles}>
+        <View style={bd.tile}>
+          <View style={bd.tileIcon}><Ionicons name="alarm-outline" size={15} color={colors.primary} /></View>
+          <Text style={bd.tileLabel}>Assignment window</Text>
+          <Text style={bd.tileValue}>{d.ops.assignmentWindowHours} hours after NESAM allocates it</Text>
+        </View>
+        <View style={bd.tile}>
+          <View style={bd.tileIcon}><Ionicons name={penalty.amount > 0 ? 'warning-outline' : 'information-circle-outline'} size={15} color={colors.primary} /></View>
+          <Text style={bd.tileLabel}>If the window is missed</Text>
+          <Text style={[bd.tileValue, penalty.amount > 0 && bd.tileRed]}>{missedPenaltyText(penalty)}</Text>
+        </View>
+      </View>
+      <Text style={bd.help}>Confirm at least {d.ops.assignBeforePickupHours} hour before pickup where possible.</Text>
+
+      {warning ? <Notice tone="red" icon="car-outline" title="Check your fleet first" text={warning} style={{ marginBottom: 8 }} /> : null}
+      <Pressable onPress={() => setConsent(!consent)} accessibilityRole="checkbox" accessibilityState={{ checked: consent }} aria-checked={consent}
+        style={({ pressed }) => [bd.agree, consent && bd.agreeOn, pressed && { transform: [{ scale: 0.985 }] }]}>
+        {/* A heading band with a switch: it fills red once the vendor agrees. */}
+        <View style={[bd.agreeHead, consent && bd.agreeHeadOn]}>
+          <View style={bd.seal}><Ionicons name={consent ? 'shield-checkmark' : 'document-text-outline'} size={14} color={colors.primary} /></View>
+          <Text style={[bd.agreeTitle, consent && bd.agreeTitleOn]} numberOfLines={1}>{consent ? 'I agree' : 'Tap to agree'}</Text>
+          <View style={[bd.track, consent && bd.trackOn]}><View style={[bd.knob, consent && bd.knobOn]}>{consent ? <Ionicons name="checkmark" size={11} color={colors.primary} /> : null}</View></View>
+        </View>
+        <Text style={bd.agreeText}>If NESAM accepts my bid, the duty is allocated to my business at this payout. I will confirm the driver and vehicle within the assignment window.</Text>
+      </Pressable>
       <Feedback tone="error" message={error} />
-      <Btn title={existing ? 'Update bid' : 'Submit bid'} kind="primary" icon="trending-up" busy={busy} full onPress={() => void submit()} style={{ marginTop: 8 }} />
+      <Btn title={existing ? 'Update bid' : 'Submit bid'} kind="primary" icon="trending-up" busy={busy} full onPress={() => void submit()} style={bd.submit} />
     </Sheet>
   );
 }
@@ -441,6 +480,56 @@ const ad = StyleSheet.create({
   agreeTextOn: { color: '#14532D' },
 });
 
+// The Place bid dialog: bright brand red on white.
+const bd = StyleSheet.create({
+  hero: { overflow: 'hidden', borderRadius: 15, backgroundColor: colors.primary, paddingHorizontal: 12, paddingTop: 7, paddingBottom: 22 },
+  // A large faint ring in the corner, the one ornament.
+  ring: { position: 'absolute', right: -30, top: -42, width: 108, height: 108, borderRadius: 54, borderWidth: 15, borderColor: 'rgba(255,255,255,0.10)' },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  code: { fontFamily, flexShrink: 1, fontSize: 9.5, fontWeight: '600', letterSpacing: 0.8, color: 'rgba(255,255,255,0.88)' },
+  type: { paddingHorizontal: 10, paddingVertical: 1, borderRadius: 999, backgroundColor: colors.white, flexShrink: 0 },
+  typeText: { fontFamily, fontSize: 8.5, fontWeight: '700', letterSpacing: 0.7, color: colors.primary },
+  route: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 5 },
+  end: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, alignItems: 'flex-start' },
+  endRight: { alignItems: 'flex-end' },
+  endLabel: { fontFamily, fontSize: 8.5, fontWeight: '700', letterSpacing: 1.4, color: 'rgba(255,255,255,0.75)' },
+  place: { fontFamily, fontSize: 12, fontWeight: '700', letterSpacing: -0.3, lineHeight: 16, color: colors.white },
+  right: { textAlign: 'right' },
+  go: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, flexShrink: 0 },
+  now: { alignItems: 'center', marginTop: -16, marginHorizontal: 26, paddingVertical: 4, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: '#FADADF', backgroundColor: colors.white, shadowColor: '#B4101F', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
+  nowLabel: { fontFamily, fontSize: 9.5, fontWeight: '600', color: '#5B6472' },
+  nowValue: { fontFamily, fontSize: 20, fontWeight: '700', letterSpacing: -0.8, lineHeight: 25, color: colors.primary },
+  quoteLabel: { fontFamily, marginTop: 8, marginBottom: 4, textAlign: 'center', fontSize: 11, fontWeight: '700', color: '#14171C' },
+  quoteRow: { flexDirection: 'row', alignItems: 'center', padding: 3, borderRadius: 999, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.white },
+  rupeeKey: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  rupee: { fontFamily, fontSize: 15, fontWeight: '700', color: colors.white },
+  // The right margin matches the ₹ key, so the figure sits in the true middle.
+  quoteInput: { fontFamily, flex: 1, minWidth: 0, height: 30, marginRight: 30, paddingVertical: 0, textAlign: 'center', fontSize: 16, fontWeight: '700', color: '#14171C' },
+  valid: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 4 },
+  validText: { fontFamily, fontSize: 10, fontWeight: '600', color: '#4B5565' },
+  tiles: { flexDirection: 'row', alignItems: 'stretch', gap: 6, marginTop: 7 },
+  tile: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 5, paddingHorizontal: 6, borderRadius: 12, borderWidth: 1, borderColor: '#F6D5DA', backgroundColor: colors.white },
+  tileIcon: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFEDEF' },
+  tileLabel: { fontFamily, marginTop: 2, textAlign: 'center', fontSize: 9, fontWeight: '600', color: '#5B6472' },
+  tileValue: { fontFamily, marginTop: 1, textAlign: 'center', fontSize: 10.5, fontWeight: '700', lineHeight: 14, color: '#14171C' },
+  tileRed: { color: colors.primary },
+  help: { fontFamily, marginTop: 4, marginBottom: 6, textAlign: 'center', fontSize: 9.5, lineHeight: 13, color: '#5B6472' },
+  // Waiting: a dashed outline, like a line still to be signed. Agreed: a solid red card.
+  agree: { overflow: 'hidden', borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#EC9AA5', backgroundColor: colors.white },
+  agreeOn: { borderStyle: 'solid', borderColor: colors.primary },
+  agreeHead: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: '#FFEDEF' },
+  agreeHeadOn: { backgroundColor: colors.primary },
+  seal: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  agreeTitle: { fontFamily, flex: 1, minWidth: 0, fontSize: 11, fontWeight: '700', color: '#A3111F' },
+  agreeTitleOn: { color: colors.white },
+  track: { width: 36, height: 20, borderRadius: 10, padding: 2, alignItems: 'flex-start', backgroundColor: '#E5A9B1' },
+  trackOn: { alignItems: 'flex-end', backgroundColor: 'rgba(255,255,255,0.35)' },
+  knob: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  knobOn: { backgroundColor: colors.white },
+  agreeText: { fontFamily, paddingHorizontal: 10, paddingVertical: 5, textAlign: 'center', fontSize: 10, lineHeight: 14.5, color: '#333B49' },
+  submit: { marginTop: 6, minHeight: 40, borderRadius: 999 },
+});
+
 const styles = StyleSheet.create({
   item: { backgroundColor: colors.card, borderWidth: 1, borderColor: '#DCE3EC', borderRadius: 12, marginBottom: 10, overflow: 'hidden' },
   card: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 13, paddingLeft: 15, paddingRight: 12 },
@@ -472,12 +561,5 @@ const styles = StyleSheet.create({
   offerLabel: { fontFamily, fontSize: 12, color: '#6F7785' },
   offerValue: { fontFamily, fontSize: 23, fontWeight: '700', color: '#424B5A', letterSpacing: -0.5 },
   explainer: { fontFamily, fontSize: 12.5, lineHeight: 20, color: '#6F7785', marginTop: 12 },
-  valid: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: -6, marginBottom: 12 },
-  validText: { fontFamily, fontSize: 11.5, color: '#6F7785' },
-  obligation: { borderWidth: 1, borderColor: '#E0E7EF', backgroundColor: '#F6F7F9', borderRadius: 10, padding: 15, marginVertical: 14, gap: 12 },
-  obRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
-  obText: { fontFamily, flex: 1, fontSize: 11.5, lineHeight: 18, color: '#6F7785' },
-  obStrong: { fontSize: 12.5, color: '#6F7785', fontWeight: '600' },
-  windowHelp: { fontFamily, fontSize: 11.5, lineHeight: 19, color: '#8B919C' },
   dialogActions: { flexDirection: 'row', gap: 10, marginTop: 18 },
 });

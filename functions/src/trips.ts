@@ -18,7 +18,8 @@ import { LEGACY_STAGE_FOR, TRIP_SUB_STATUSES, TripSubStatus, tripStageBlocker, t
 import { finalizeFare, finalizeLegacyFare, PricingSnapshot } from './domain/tariff';
 import { assertDriverEligible, assertVehicleEligible, loadScheduleConfig } from './eligibility';
 import { formatDateTime12, pickupInstant } from './domain/time';
-import { notifyInTx, pushAfterCommit, NotifyInput } from './notify';
+import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
+import { recordTripEndCash, txnsRef } from './bookingPayments';
 import { assertDeviceTrusted, logSecurityEvent, requestIp } from './security';
 import { loadPrivatePricing, withPrivatePricing } from './pricingPrivate';
 import { sendCustomerMessage } from './customerComms';
@@ -175,13 +176,14 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
   const result = await db.runTransaction(async (tx) => {
     pushes.length = 0;
     violation = '';
-    const [snap, verification, settingsSnap, myOngoing, driverDoc, privatePricing] = await Promise.all([
+    const [snap, verification, settingsSnap, myOngoing, driverDoc, privatePricing, payments] = await Promise.all([
       tx.get(ref), to === 'Reached Pickup' || to === 'Trip Started' ? tx.get(db.doc(`vehicle_verifications/${bookingId}`)) : Promise.resolve(null),
       tx.get(db.doc('settings/operations')),
       to === 'Reached Pickup' || to === 'Trip Started' ? tx.get(db.collection('bookings').where('assignedDriverId', '==', driver.uid).where('status', '==', 'Ongoing')) : Promise.resolve(null),
       to === 'Reached Pickup' ? tx.get(db.doc(`drivers/${driver.uid}`)) : Promise.resolve(null),
       // The partner side of the pricing snapshot is private: it is read here only to work out the partner's final payout.
       to === 'Trip Ended' ? loadPrivatePricing(tx, bookingId) : Promise.resolve(null),
+      to === 'Trip Ended' ? tx.get(txnsRef(bookingId)) : Promise.resolve(null),
     ]);
     const limits = limitsOf(settingsSnap.data());
     if (!snap.exists) throw new HttpsError('not-found', 'This trip no longer exists.');
@@ -255,6 +257,19 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
       if (b.status !== 'Ongoing') throw new HttpsError('failed-precondition', 'This trip is not in progress.');
       update = { ...base, ...buildTripEnd(b, privatePricing, input, stamp, geo) };
       adminMsg = `Trip ${label} completed by ${driver.name}.`;
+      // A cash trip is paid to the driver at the drop: that cash is recorded now, so every app shows the trip as Paid.
+      const cash = recordTripEndCash(tx, bookingId, { ...b, ...update }, payments!.docs.map((d) => ({ ...d.data(), id: d.id })), driver);
+      if (cash) {
+        update = { ...update, ...cash.fields };
+        adminMsg += ` ${inr(cash.amount)} cash recorded as collected.`;
+        // The driver is told what to take from the customer, on any version of the Driver app.
+        const n: NotifyInput = {
+          recipientType: 'driver', recipientId: driver.uid, category: 'payments', severity: 'info', sound: 'general', push: true, sentBy: 'system',
+          title: `Collect ${inr(cash.amount)} cash`, message: `Trip ${label} ended. ${inr(cash.amount)} is recorded as cash received from the customer. If the customer did not pay, tell the NESAM office.`,
+          bookingId, bookingCode: label,
+        };
+        pushes.push({ id: notifyInTx(tx, n), input: n });
+      }
     }
     tx.update(ref, update);
     tx.create(ref.collection('events').doc(), { type: `trip_${to.toLowerCase().replace(/\s+/g, '_')}`, actorId: driver.uid, actorRole: 'driver', location: geo, at: stamp });

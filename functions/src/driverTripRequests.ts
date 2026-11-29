@@ -12,7 +12,7 @@ import { DocumentData, FieldValue } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
 import { awaitingFulfilment } from './domain/advanceBooking';
-import { assertDriverEligible, assertScheduleFree, loadHeldDuties, loadScheduleConfig } from './eligibility';
+import { assertDriverCategory, assertDriverEligible, assertScheduleFree, loadHeldDuties, loadScheduleConfig } from './eligibility';
 import { assertAudience, assignableVehicle, docId, money } from './marketplace';
 import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
 import { commitmentFields } from './bookingLifecycle';
@@ -72,6 +72,7 @@ export const requestRoundTripDuty = onCall({ timeoutSeconds: 60 }, async (reques
     const [driverHeld, vehicleHeld] = await Promise.all([loadHeldDuties(tx, 'assignedDriverId', uid), loadHeldDuties(tx, 'assignedVehicleId', vehicleId)]);
     assertDriverEligible(driver, b, scheduleCfg);
     const vehicle = await assignableVehicle(tx, vehicleId, vendorId, uid, b);
+    assertDriverCategory(driver, vehicle.data, b);
     assertScheduleFree(driverHeld, 'You', b, bookingId, scheduleCfg);
     assertScheduleFree(vehicleHeld, `Vehicle ${vehicle.number}`, b, bookingId, scheduleCfg);
 

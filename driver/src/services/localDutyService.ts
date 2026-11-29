@@ -27,6 +27,7 @@ export function mapShift(id: string, d: DocumentData): LocalShift {
   const services = (Array.isArray(d.services) ? d.services : []).filter((m: unknown): m is LocalMode => m === 'rental' || m === 'pickup_drop');
   return {
     id,
+    plannedByVendor: d.createdByRole === 'vendor',
     vendorName: str(d.vendorName) || 'Your fleet partner',
     vehicleId: str(d.vehicleId),
     vehicleNumber: str(d.vehicleNumber),

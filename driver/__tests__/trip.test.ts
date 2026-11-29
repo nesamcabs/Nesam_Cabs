@@ -7,7 +7,7 @@ import {
   tollTotal,
   validatePayoutAmount,
 } from '../src/services/driverService';
-import { categoryMatches, payoutText } from '../src/utils/earnings';
+import { payoutText } from '../src/utils/earnings';
 import { last7Days, mapLedgerEntry, mapWallet, summarizeEarnings } from '../src/utils/ledger';
 import type { DriverProfile, LedgerEntry } from '../src/types/driver';
 
@@ -145,16 +145,3 @@ describe('payout requests', () => {
     expect(tollTotal([{ id: 'a', name: '', amount: 10.1, receiptPhotoUrl: '', uploadedAt: '' }, { id: 'b', name: '', amount: 20.2, receiptPhotoUrl: '', uploadedAt: '' }])).toBe(30.3);
   });
 });
-
-describe('category matching', () => {
-  it('matches loosely but keeps premium separate', () => {
-    expect(categoryMatches('Sedan (AC)', 'Sedan')).toBe(true);
-    expect(categoryMatches('SUV', 'SUV')).toBe(true);
-    expect(categoryMatches('Premium SUV', 'SUV')).toBe(false);
-    expect(categoryMatches('SUV', 'Premium SUV')).toBe(false);
-    expect(categoryMatches('Mini', 'Hatchback')).toBe(true);
-    expect(categoryMatches('', 'Sedan')).toBe(true);
-    expect(categoryMatches('Tempo Traveller', 'Sedan')).toBe(false);
-  });
-});
-

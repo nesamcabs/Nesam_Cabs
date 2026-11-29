@@ -19,6 +19,7 @@ import {
   type SupportBrandMeta,
 } from "../domain/supportLeads";
 import SupportTickets from "./SupportTickets";
+import "../styles/supportDesk.css";
 
 type Kind = "customer" | "ai_lead" | "sos" | "partner";
 type StatusFilter = "Open" | "Resolved" | "All";
@@ -166,37 +167,45 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
   return (
     <div className="ds-page-body">
       <Toast toast={toast} />
-      <PageHeader title="Help & support" actions={<Button variant="ghost" icon="list-checks" onClick={() => setDesk(true)}>Ticket desk</Button>} />
-      <section className="ds-panel ds-panel-pad mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3"><Icon name="headset" size={22} /><span><strong className="block text-[14px] text-ink">24/7 office helpdesk</strong><small className="text-[12px] text-muted">{phone ? (phone.startsWith("+") ? phone : `+91 ${phone}`) : "Add the office phone in Settings › Company"}</small></span></div>
-        {phone ? <a className="ds-btn ds-btn-secondary" href={`tel:${phone.startsWith("+") ? phone : `+91${phone}`}`}><Icon name="phone" />Call office</a> : <Button icon="phone" disabled disabledReason="Add the office phone in Settings">Call office</Button>}
-      </section>
+      <PageHeader title="Help & support" />
+      {/* One card, top to bottom: the office helpdesk, then request status, then the channel. */}
+      <section className="sup-desk" aria-label="Help desk and filters">
+        <div className="sup-desk__top">
+          <div className="sup-desk__who">
+            <span className="sup-desk__badge" aria-hidden="true"><Icon name="headset" size={20} /></span>
+            <span className="sup-desk__name">
+              <strong>24/7 office helpdesk</strong>
+              <small>{phone ? (phone.startsWith("+") ? phone : `+91 ${phone}`) : "Add the office phone in Settings › Company"}</small>
+            </span>
+          </div>
+          <div className="sup-desk__actions">
+            {phone ? <a className="ds-btn ds-btn-primary" href={`tel:${phone.startsWith("+") ? phone : `+91${phone}`}`}><Icon name="phone" />Call office</a> : <Button icon="phone" disabled disabledReason="Add the office phone in Settings">Call office</Button>}
+            <Button icon="list-checks" onClick={() => setDesk(true)}>Ticket desk</Button>
+          </div>
+        </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="ds-chip-row" style={{ marginBottom: 0 }}>
+        <div className="sup-status" role="group" aria-label="Request status">
           {FILTERS.map((f) => (
-            <Button key={f} size="sm" variant={filter === f ? "primary" : "secondary"} onClick={() => setFilter(f)}>
-              {f} · {bySource.filter((r) => f === "All" || (f === "Open" ? r.open : !r.open)).length}
-            </Button>
+            <button key={f} type="button" className={`sup-status__tab sup-status__tab--${f.toLowerCase()}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              <b>{bySource.filter((r) => f === "All" || (f === "Open" ? r.open : !r.open)).length}</b>
+              <span>{f}</span>
+            </button>
           ))}
         </div>
-        <div className="ds-chip-row" style={{ marginBottom: 0 }}>
+
+        <div className="sup-channels" role="group" aria-label="Channel">
           {SOURCE_FILTERS.map((sf) => {
             const count = rows.filter((r) => matchesSource(r, sf.id) && (filter === "All" || (filter === "Open" ? r.open : !r.open))).length;
             return (
-              <Button
-                key={sf.id}
-                size="sm"
-                variant={sourceFilter === sf.id ? "primary" : "secondary"}
-                icon={sf.id === "ai_lead" ? "sparkles" : undefined}
-                onClick={() => setSourceFilter(sf.id)}
-              >
-                {sf.label}{sf.id !== "all" ? ` · ${count}` : ""}
-              </Button>
+              <button key={sf.id} type="button" className={`sup-channel sup-channel--${sf.id}`} aria-pressed={sourceFilter === sf.id} onClick={() => setSourceFilter(sf.id)}>
+                {sf.id === "ai_lead" ? <Icon name="sparkles" size={13} /> : <span className="sup-channel__dot" aria-hidden="true" />}
+                <span>{sf.label}</span>
+                {sf.id !== "all" && <em>{count}</em>}
+              </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
       {shown.length ? (
         <div className="grid gap-3">

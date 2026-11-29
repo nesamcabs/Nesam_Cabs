@@ -45,7 +45,7 @@ export function SourceSwitcher({ brand, onChange }: { brand: DeskBrand; onChange
   return (
     <div className="relative shrink-0" ref={wrap} onKeyDown={onKey}>
       <button ref={btn} type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={open} aria-label={`Booking source: ${meta.name}`}
-        className="h-9 pl-2.5 pr-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 flex items-center gap-2 transition-all shadow-xs focus:outline-none focus:ring-2 focus:ring-[#991B1B]/15">
+        className="h-9 pl-2.5 pr-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 flex items-center gap-2 transition-all shadow-xs focus:outline-none focus:ring-2 focus:ring-[#d6162a]/15">
         <span className={`w-2 h-2 rounded-full ring-2 shrink-0 ${meta.dotClass}`} aria-hidden="true" />
         <span className="text-[11px] font-medium text-slate-400 hidden sm:inline">Source:</span>
         <span className="text-xs font-semibold text-slate-800">{meta.name}</span>

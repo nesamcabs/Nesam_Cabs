@@ -26,7 +26,7 @@ import { toDate } from "../services/paymentService";
 import { normalizeVendorStatus, VENDOR_STATUS_META } from "../utils/vendorStatus";
 import { ErrorBanner } from "../components/Feedback";
 
-const COLORS = ["#c1232c", "#111111", "#444444", "#777777", "#AAAAAA", "#F59E0B", "#10B981"];
+const COLORS = ["#d6162a", "#111111", "#444444", "#777777", "#AAAAAA", "#F59E0B", "#10B981"];
 
 function downloadCsv(filename: string, headers: string[], rows: (string | number)[][]) {
   const content = [headers.join(","), ...rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))].join("\n");
@@ -119,7 +119,7 @@ export default function ReportsAnalytics() {
   const rate = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1)}%` : "—");
 
   const summaryCards = [
-    { label: `Bookings Received (${periodLabel})`, value: cur.bookings.toLocaleString("en-IN"), change: pctChange(cur.bookings, prev.bookings), invert: false, color: "#c1232c" },
+    { label: `Bookings Received (${periodLabel})`, value: cur.bookings.toLocaleString("en-IN"), change: pctChange(cur.bookings, prev.bookings), invert: false, color: "#d6162a" },
     { label: "Completed Trip Revenue", value: formatINR(cur.completedRevenue), change: pctChange(cur.completedRevenue, prev.completedRevenue), invert: false, color: "#111" },
     { label: "Payments Collected (completed trips)", value: formatINR(cur.collected), change: pctChange(cur.collected, prev.collected), invert: false, color: "#10B981" },
     { label: "Cancellations", value: `${cur.cancelled} (${rate(cur.cancelled, cur.bookings)})`, change: pctChange(cur.cancelled, prev.cancelled), invert: true, color: "#F59E0B" },
@@ -256,7 +256,7 @@ export default function ReportsAnalytics() {
             key={t.key}
             onClick={() => setActiveTab(t.key)}
             className={`px-4 py-2 rounded-lg text-[12px] font-semibold transition-all cursor-pointer ${activeTab === t.key ? "text-white shadow-sm" : "text-muted hover:text-ink"}`}
-            style={activeTab === t.key ? { background: "#c1232c" } : {}}
+            style={activeTab === t.key ? { background: "#d6162a" } : {}}
           >
             {t.label}
           </button>
@@ -277,7 +277,7 @@ export default function ReportsAnalytics() {
                   <YAxis tick={{ fontSize: 11, fill: "#999" }} axisLine={false} tickLine={false} allowDecimals={false} />
                   <Tooltip formatter={(v, n) => [`${v} bookings`, String(n)]} contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #E5E5E5" }} />
                   <Legend formatter={(v) => <span className="text-[11px] text-muted">{v}</span>} />
-                  <Bar dataKey="thisMonth" name={periodLabel} fill="#c1232c" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="thisMonth" name={periodLabel} fill="#d6162a" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="lastMonth" name="Previous month" fill="#D4D4D4" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -321,7 +321,7 @@ export default function ReportsAnalytics() {
                 <YAxis tick={{ fontSize: 11, fill: "#999" }} axisLine={false} tickLine={false} tickFormatter={(v) => formatINR(Number(v))} />
                 <Tooltip formatter={(v, n) => [`₹${Math.round(Number(v)).toLocaleString("en-IN")}`, String(n)]} contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #E5E5E5" }} />
                 <Legend formatter={(v) => <span className="text-[11px] text-muted">{v}</span>} />
-                <Line type="monotone" dataKey="completed" name="Completed trip revenue" stroke="#c1232c" strokeWidth={2.5} dot={{ r: 4, fill: "#c1232c" }} />
+                <Line type="monotone" dataKey="completed" name="Completed trip revenue" stroke="#d6162a" strokeWidth={2.5} dot={{ r: 4, fill: "#d6162a" }} />
                 <Line type="monotone" dataKey="collected" name="Collected" stroke="#111111" strokeWidth={1.5} strokeDasharray="4 2" dot={false} />
               </LineChart>
             </ResponsiveContainer>

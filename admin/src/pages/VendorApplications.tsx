@@ -188,7 +188,7 @@ export default function VendorApplications() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Total Vendors", value: counts.ALL ?? 0, color: "#c1232c" },
+          { label: "Total Vendors", value: counts.ALL ?? 0, color: "#d6162a" },
           { label: "Approved", value: counts.APPROVED ?? 0, color: "#10B981" },
           { label: "Awaiting Approval", value: counts.PENDING_APPROVAL ?? 0, color: "#F59E0B" },
           { label: "Changes Requested", value: counts.CHANGES_REQUESTED ?? 0, color: "#F97316" },
@@ -219,7 +219,7 @@ export default function VendorApplications() {
             key={t.key}
             onClick={() => setTab(t.key)}
             className={`px-4 py-2 rounded-lg text-[12px] font-semibold transition-all ${tab === t.key ? "text-white shadow-sm" : "text-muted hover:text-ink"}`}
-            style={tab === t.key ? { background: "#c1232c" } : {}}
+            style={tab === t.key ? { background: "#d6162a" } : {}}
           >
             {t.label} ({counts[t.key] ?? 0})
           </button>
@@ -796,7 +796,7 @@ function InviteVendorModal({ initial, onClose }: { initial: { phone10?: string; 
               </a>
             </div>
             {error && <div className="text-[12px] text-brand bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</div>}
-            <button onClick={onClose} className="w-full py-2.5 text-white text-[12px] font-bold rounded-lg" style={{ background: "#c1232c" }}>Done</button>
+            <button onClick={onClose} className="w-full py-2.5 text-white text-[12px] font-bold rounded-lg" style={{ background: "#d6162a" }}>Done</button>
           </div>
         ) : (
           <div className="space-y-3">
@@ -824,7 +824,7 @@ function InviteVendorModal({ initial, onClose }: { initial: { phone10?: string; 
               </span>
             </label>
             {error && <div className="text-[12px] text-brand bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</div>}
-            <button onClick={submit} disabled={saving} className="w-full py-2.5 text-white text-[12px] font-bold rounded-lg disabled:opacity-60" style={{ background: "#c1232c" }}>
+            <button onClick={submit} disabled={saving} className="w-full py-2.5 text-white text-[12px] font-bold rounded-lg disabled:opacity-60" style={{ background: "#d6162a" }}>
               {saving ? "Issuing…" : "Issue invitation link"}
             </button>
           </div>

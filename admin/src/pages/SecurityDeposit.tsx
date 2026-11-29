@@ -150,7 +150,7 @@ export default function SecurityDeposit() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: "Required per vendor", value: policy === undefined ? "—" : policy?.vendorRequired ? rupee(policy.vendorAmount) : "Not set", tone: policy?.vendorRequired ? "text-ink" : "text-muted" },
           { label: "Vendors complete", value: `${completeCount} / ${vendorRows.length}`, tone: "text-ok" },

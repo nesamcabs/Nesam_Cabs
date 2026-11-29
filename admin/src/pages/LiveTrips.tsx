@@ -23,7 +23,7 @@ const coords = (v: unknown): { lat: number; lng: number } | null => {
 
 const statusConfig: Record<string, { color: string; bg: string; dot: string }> =
   {
-    "Trip Started": { color: "#c1232c", bg: "#FEF2F2", dot: "bg-brand" },
+    "Trip Started": { color: "#d6162a", bg: "#FEF2F2", dot: "bg-brand" },
     "Waiting at Pickup": {
       color: "#F59E0B",
       bg: "#FFFBEB",
@@ -142,13 +142,13 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
           {
             label: "Active Trips",
             value: liveTripsList.length,
-            color: "#c1232c",
+            color: "#d6162a",
           },
           {
             label: "Trip Started",
             value: liveTripsList.filter((t) => t.status === "Trip Started")
               .length,
-            color: "#c1232c",
+            color: "#d6162a",
           },
           {
             label: "Going to Pickup",
@@ -199,7 +199,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <div
                         className="text-[11px] font-mono font-bold"
-                        style={{ color: "#c1232c" }}
+                        style={{ color: "#d6162a" }}
                       >
                         {t.bookingId}
                       </div>
@@ -227,7 +227,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                     <div className="w-px h-4 bg-line" />
                     <div
                       className="w-1.5 h-1.5 rounded-full"
-                      style={{ background: "#c1232c" }}
+                      style={{ background: "#d6162a" }}
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -245,7 +245,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                   </span>
                   <span
                     className="text-[11px] font-semibold"
-                    style={{ color: "#c1232c" }}
+                    style={{ color: "#d6162a" }}
                   >
                     {t.fare}
                   </span>
@@ -304,7 +304,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                 </div>
                 <div
                   className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-lg px-3 py-2 text-[11px] font-semibold shadow-sm border border-line"
-                  style={{ color: "#c1232c" }}
+                  style={{ color: "#d6162a" }}
                 >
                   {trip.status}
                 </div>
@@ -317,7 +317,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                 <h4 className="text-[12px] font-bold text-ink mb-3 flex items-center gap-2">
                   <span
                     className="w-1 h-3.5 rounded-full"
-                    style={{ background: "#c1232c" }}
+                    style={{ background: "#d6162a" }}
                   />
                   Trip Details
                 </h4>
@@ -346,7 +346,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                 <h4 className="text-[12px] font-bold text-ink mb-3 flex items-center gap-2">
                   <span
                     className="w-1 h-3.5 rounded-full"
-                    style={{ background: "#c1232c" }}
+                    style={{ background: "#d6162a" }}
                   />
                   Boarding OTP
                 </h4>
@@ -370,7 +370,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                     </div>
                     <div
                       className="text-[28px] font-bold tracking-widest"
-                      style={{ color: "#c1232c" }}
+                      style={{ color: "#d6162a" }}
                     >
                       {trip.boardingOTPVerified ? "••••" : "—"}
                     </div>
@@ -422,7 +422,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                   <h4 className="text-[12px] font-bold text-ink mb-3 flex items-center gap-2">
                     <span
                       className="w-1 h-3.5 rounded-full"
-                      style={{ background: "#c1232c" }}
+                      style={{ background: "#d6162a" }}
                     />
                     Pre-Trip Verification Photos
                     <span

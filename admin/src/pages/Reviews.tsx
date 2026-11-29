@@ -308,15 +308,8 @@ export default function Reviews() {
       )}
 
       {/* Header & Breadcrumb */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="tidy-head flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <nav className="text-xs text-gray-500 mb-1 flex items-center gap-1.5">
-            <span>Nesam Admin</span>
-            <span>/</span>
-            <span>System</span>
-            <span>/</span>
-            <span className="font-semibold text-gray-800">Reviews</span>
-          </nav>
           <h1 className="text-2xl font-bold text-gray-900">
             Reviews & Ratings
           </h1>
@@ -356,7 +349,7 @@ export default function Reviews() {
       </div>
 
       {/* Summary Dashboard Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="tidy-kpis grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total Reviews */}
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
           <div>
@@ -939,7 +932,7 @@ export default function Reviews() {
                     <button
                       type="submit"
                       className="px-4 py-2 text-xs font-semibold text-white rounded-lg shadow-sm transition-all hover:opacity-95"
-                      style={{ backgroundColor: "#c1232c" }}
+                      style={{ backgroundColor: "#d6162a" }}
                     >
                       Post Official Response
                     </button>
@@ -1043,7 +1036,7 @@ export default function Reviews() {
                   setShowConfigModal(false);
                 }}
                 className="px-4 py-2 text-xs font-semibold text-white rounded-lg shadow-sm"
-                style={{ backgroundColor: "#c1232c" }}
+                style={{ backgroundColor: "#d6162a" }}
               >
                 Close
               </button>

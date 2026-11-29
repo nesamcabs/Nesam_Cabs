@@ -18,7 +18,6 @@ import { goToPlace, useDrivePrefs } from '../services/drivePrefs';
 import { startRinging } from '../services/notificationService';
 import type { MarketplaceOffer } from '../types/driver';
 import { INSTANT_MS, isWantedNow, ringsNow } from '../utils/dispatch';
-import { categoryMatches } from '../utils/earnings';
 import { takesDirectly } from '../utils/driverRole';
 import { formatINR } from '../utils/format';
 import { haversineKm, isValidLatLng } from '../utils/geo';
@@ -38,8 +37,8 @@ export function IncomingRequest() {
   // "On Trip" is also what a driver with only a later booking shows; DriverData offers nothing while a trip is in hand.
   const online = driver.presenceStatus !== 'Offline';
   const now = useNow(1000);
-  // Only duties this driver may accept themselves ring.
-  const direct = offers.filter((o) => takesDirectly(driver, o));
+  // Only duties this driver may accept themselves ring (the category rule is already applied to the offers, DriverData).
+  const direct = offers.filter((o) => !o.viewOnly && takesDirectly(driver, o));
   const here = useOwnPosition(online && (owner || direct.length > 0));
   const headingThere = !!goToPlace(prefs);
 
@@ -54,7 +53,7 @@ export function IncomingRequest() {
   // `skipped` holds the id of a declined duty, and id + stage of one that rang unanswered: that one rings again when it is due.
   const missKey = (o: MarketplaceOffer) => `${o.id}:${o.pickupMs && o.pickupMs - now > INSTANT_MS ? 'early' : 'due'}`;
   // A priority offer was chosen for this driver by the server (class, area, online): it rings as soon as it is wanted, with no nearby head start.
-  const ringing = online ? direct.filter((o) => !skipped.includes(o.id) && !skipped.includes(missKey(o)) && (o.priority ? isWantedNow(o, now) : (!owner || categoryMatches(o.vehicleCategory, vehicle.vehicleType)) && ringsNow(o, { now, here, headingThere }))) : [];
+  const ringing = online ? direct.filter((o) => !skipped.includes(o.id) && !skipped.includes(missKey(o)) && (o.priority ? isWantedNow(o, now) : ringsNow(o, { now, here, headingThere }))) : [];
   // The request on screen stays until it is answered or gone; a newer duty waits its turn.
   const request = ringing.find((o) => o.id === shownId) ?? ringing[0] ?? null;
   const requestId = request?.id ?? '';

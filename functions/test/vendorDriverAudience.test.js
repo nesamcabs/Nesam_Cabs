@@ -166,3 +166,95 @@ test('ALL audience: a vendor driver’s Local Duty board lists it as before, tak
   await take('dF');
   assert.deepEqual(payee(db), ['dF', 'v1', 2000, undefined]);
 });
+
+// ── Category rule, immediate work and the vendor's Local Duty (30 Nov 2026) ─────────────────────────────
+
+const booked = (vehicleCategory, dutyClass, passengerSeatsRequired = 4) => ({ vehicleCategory, vehicleCategoryId: '', dutyClass, passengerSeatsRequired });
+const drives = (id, category, make, model, seatingCapacity, vehicleClass) =>
+  fs.doc(`vehicles/v_${id}`).update({ category, make, model, seatingCapacity, vehicleClass });
+const ertiga = (id) => drives(id, 'SUV', 'Maruti', 'Ertiga', 6, 'suv6');
+const carens = (id) => drives(id, 'SUV', 'Kia', 'Carens', 6, 'suv6');
+const { assignDriver } = require('../lib/bookingOps');
+
+test('CATEGORY an Ertiga owner only views a Kia Carens duty; a Carens owner takes it', async (t) => {
+  const db = world(t, { booking: booked('Kia Carens or Similar MUV', 'suv6', 6) });
+  await ertiga('dA'); await carens('dB'); await publish({ audience: 'drivers' });
+  await assert.rejects(claim('dA'), (e) => { assert.match(e.message, /only view this duty/); return fails('vehicle-not-eligible')(e); });
+  nothingAssigned(db);
+  await claim('dB');
+  assert.equal(db.get('bookings/bk1').assignedDriverId, 'dB');
+});
+
+test('CATEGORY an owner takes a category below their own; a vendor driver does not', async (t) => {
+  const db = world(t, { booking: booked('Dzire or Similar Sedan', 'sedan') });
+  await ertiga('dA'); await ertiga('dF'); await publish({ audience: 'drivers' });
+  await assert.rejects(claim('dF'), (e) => { assert.match(e.message, /paired vehicle/); return fails('vehicle-not-eligible')(e); });
+  nothingAssigned(db);
+  await claim('dA');
+  assert.equal(db.get('bookings/bk1').assignedDriverId, 'dA');
+});
+
+test('CATEGORY only drivers who may take a duty are told about it', async (t) => {
+  const db = world(t, { booking: booked('Dzire or Similar Sedan', 'sedan') });
+  await ertiga('dF'); await ertiga('dA');
+  await drives('dB', 'Hatchback', 'Maruti', 'Wagon R', 4, 'sedan');
+  await publish({ audience: 'drivers' });
+  assert.deepEqual(told(db, 'driver_notifications'), ['dA', 'dC', 'dD']);
+});
+
+test('CATEGORY the Local Duty board and taking from it follow the same rule', async (t) => {
+  world(t, { ...NOW_RENTAL, booking: booked('Dzire or Similar Sedan', 'sedan') });
+  await ertiga('dF'); await publish({ audience: 'drivers' });
+  assert.deepEqual(await ids('dF'), []);
+  await assert.rejects(take('dF'), fails('vehicle-not-eligible'));
+  assert.deepEqual(await ids('dA'), ['bk1']);
+});
+
+test('IMMEDIATE a vendor cannot take immediate work, and is not told about it', async (t) => {
+  const db = world(t, NOW_RENTAL); await publish({ audience: 'all' });
+  await assert.rejects(claim('v1'), fails('drivers-only-now'));
+  nothingAssigned(db);
+  assert.deepEqual(told(db, 'vendor_notifications'), []);
+});
+
+test('IMMEDIATE immediate work cannot be published to vendors only; a scheduled Rental can, and the vendor takes it', async (t) => {
+  const db = world(t, NOW_RENTAL);
+  await assert.rejects(publish({ audience: 'vendors' }), fails('drivers-only-now'));
+  await fs.doc('bookings/bk1').update({ pickupAt: Timestamp.fromMillis(Date.now() + 5 * HOUR) });
+  await publish({ audience: 'vendors' });
+  await claim('v1');
+  assert.equal(db.get('bookings/bk1').assignedVendorId, 'v1');
+});
+
+test('LOCAL DUTY a vendor cannot plan one', async (t) => {
+  world(t, NOW_RENTAL);
+  await assert.rejects(L.createLocalShift.run(request('v1', { driverId: 'dF', vehicleId: 'v_dF', cityName: 'Theni', services: ['rental'] })), fails('vendor-local-duty-removed'));
+});
+
+test('LOCAL DUTY a driver who also has a vendor record still goes on duty', async (t) => {
+  const db = world(t, NOW_RENTAL);
+  await fs.doc('local_shifts/s_dA').update({ status: 'Ended' });
+  await fs.doc('vendors/dA').set({ status: 'Pending', companyName: 'Also a vendor' });
+  const made = await L.createLocalShift.run(request('dA', { auto: true, cityName: 'Theni', services: ['pickup_drop', 'rental'] }));
+  assert.equal(db.get(`local_shifts/${made.shiftId}`).driverId, 'dA');
+});
+
+test('LOCAL DUTY On Duty retires a duty the vendor had planned and never started', async (t) => {
+  const db = world(t, NOW_RENTAL);
+  await fs.doc('local_shifts/s_dF').update({ status: 'Scheduled', createdByRole: 'vendor', startsAt: Timestamp.fromMillis(Date.now() + 30 * 60000) });
+  const made = await L.createLocalShift.run(request('dF', { auto: true, cityName: 'Theni', services: ['pickup_drop', 'rental'] }));
+  assert.equal(db.get('local_shifts/s_dF').status, 'Cancelled');
+  assert.equal(db.get(`local_shifts/${made.shiftId}`).createdByRole, 'driver');
+});
+
+test('OFFICE another category is assigned only with the customer’s approval on record', async (t) => {
+  const db = world(t, { booking: booked('Innova Crysta', 'crysta', 7) });
+  await drives('dA', 'SUV', 'Toyota', 'Innova', 7, 'innova7');
+  const give = (extra = {}) => assignDriver.run(request('admin1', { bookingId: 'bk1', driverId: 'dA', vehicleId: 'v_dA', reason: '', ...extra }));
+  await assert.rejects(give(), fails('vehicle-not-eligible'));
+  await assert.rejects(give({ customerApprovedVehicle: true, reason: 'ok' }), /who agreed/);
+  nothingAssigned(db);
+  await give({ customerApprovedVehicle: true, reason: 'Customer agreed on the 4:10 PM call' });
+  const b = db.get('bookings/bk1');
+  assert.deepEqual([b.assignedDriverId, b.vehicleSubstitute.vehicleId, b.vehicleSubstitute.bookedCategory, b.vehicleSubstitute.customerApproved], ['dA', 'v_dA', 'Innova Crysta', true]);
+});

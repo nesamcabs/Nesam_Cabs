@@ -7,7 +7,7 @@ const TONE = {
   amber: "bg-amber-50 text-amber-700",
   amberStrong: "bg-amber-100 text-amber-800",
   emerald: "bg-emerald-50 text-emerald-700",
-  crimson: "bg-crimson-50 text-[#991B1B]",
+  crimson: "bg-crimson-50 text-[#d6162a]",
 } as const;
 
 const WIDTH = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-lg", xl: "max-w-xl" } as const;

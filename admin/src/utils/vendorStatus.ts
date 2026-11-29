@@ -77,7 +77,7 @@ export const VENDOR_STATUS_META: Record<
     label: "Rejected",
     badge: "bg-red-50 text-brand border-red-200",
     dot: "bg-brand",
-    color: "#c1232c",
+    color: "#d6162a",
   },
   SUSPENDED: {
     label: "Suspended",

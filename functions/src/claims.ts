@@ -15,7 +15,7 @@ import { awaitingFulfilment } from './domain/advanceBooking';
 import { classAllows, dutyClassOf, vehicleClassOf } from './domain/eligibility';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { sendCustomerMessage } from './customerComms';
-import { assertDriverEligible, assertScheduleFree, bookingDutyClass, loadHeldDuties, loadScheduleConfig } from './eligibility';
+import { assertDriverCategory, assertDriverEligible, assertScheduleFree, bookingDutyClass, loadHeldDuties, loadScheduleConfig } from './eligibility';
 import { assertAudience, assignableVehicle, docId, money } from './marketplace';
 import { offerAudienceOf } from './domain/publishing';
 import { releaseBlocker, releaseConfigOf } from './release';
@@ -27,7 +27,7 @@ import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
 import { commitmentFields } from './bookingLifecycle';
 import { vendorDocsComplete } from './domain/vendorDocs';
 import { DISPATCHING, afterPriorityClaim, priorityClaimGate, priorityClaimWrites } from './priorityDispatch';
-import { immediateLocalModeOf, offerDutyFacts } from './domain/localShift';
+import { IMMEDIATE_IS_FOR_DRIVERS, immediateLocalModeOf, offerDutyFacts } from './domain/localShift';
 import { localDutyForAccept, refreshShiftSummary } from './localShifts';
 import { openVendorAssignment } from './vendorReliability';
 
@@ -93,6 +93,10 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
     // A duty published to one audience is never given to the other, whatever app or old notification asks. A vendor (fleet)
     // driver accepts on the drivers' side, so a Drivers-only or All-partners duty is open to them and a Vendors-only one is not.
     assertAudience(offer, party.kind);
+    // Immediate Local / Rental work is taken by drivers on duty only, never from the vendor's Open Duties.
+    if (party.kind === 'vendor' && immediateLocalModeOf(offerDutyFacts(offer), offer.rideNow, (offer.publishedAt as Timestamp | undefined)?.toMillis?.() ?? null, pickupInstant(b)?.getTime() ?? null, Date.now())) {
+      throw new HttpsError('failed-precondition', IMMEDIATE_IS_FOR_DRIVERS, { code: 'drivers-only-now' });
+    }
     if (b.fareVerified !== true) throw new HttpsError('failed-precondition', 'This trip is not ready to be taken yet.');
     // Driver Priority Dispatch: the stage, the first group, a decline and being online are checked by the server clock.
     const gate = priority ? await priorityClaimGate(tx, bookingId, party.uid, party.kind, party.data, b, Date.now()) : null;
@@ -147,6 +151,7 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
       const vehicle = duty ? await assignableVehicle(tx, duty.vehicleId, fleetVendorId, party.uid, b) : await driverVehicle(tx, party.uid, party.data, b);
       const vClass = vehicleClassOf({ vehicleClass: vehicle.data.vehicleClass, category: vehicle.data.category, make: vehicle.data.make, model: vehicle.data.model, name: vehicle.data.name, seatingCapacity: vehicle.data.seatingCapacity });
       if (classes.length && vClass && !classes.includes(vClass)) throw new HttpsError('failed-precondition', 'Your vehicle category cannot serve this duty.', { code: 'vehicle-not-eligible' });
+      assertDriverCategory(party.data, vehicle.data, b);
       const [driverHeld, vehicleHeld] = await Promise.all([loadHeldDuties(tx, 'assignedDriverId', party.uid), loadHeldDuties(tx, 'assignedVehicleId', vehicle.id)]);
       assertScheduleFree(duty ? duty.outside(driverHeld) : driverHeld, 'You', b, bookingId, cfg);
       assertScheduleFree(duty ? duty.outside(vehicleHeld) : vehicleHeld, `Vehicle ${vehicle.number}`, b, bookingId, cfg);
@@ -243,6 +248,12 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
     if (money(offer.ceiling) > 0 && rate > money(offer.ceiling)) throw new HttpsError('failed-precondition', `A counter amount cannot exceed the ceiling (₹${money(offer.ceiling).toLocaleString('en-IN')}).`);
     if (existing.exists && existing.data()!.status !== 'Pending Review') throw new HttpsError('failed-precondition', 'Your bid on this trip has already been decided.');
     await assertPenaltiesAcknowledged(tx, party.kind, party.uid);
+    // An owner driver bids only on a category they may take (their linked vehicle, when there is one).
+    const bidVehicleId = party.kind === 'driver' ? text(party.data.assignedVehicleId) : '';
+    if (bidVehicleId) {
+      const bidVehicle = (await tx.get(db.doc(`vehicles/${bidVehicleId}`))).data();
+      if (bidVehicle) assertDriverCategory(party.data, bidVehicle, b);
+    }
     // Consent to accept automatically when the approved payout reaches this bid, and to assign within the window.
     const autoAcceptConsent = request.data?.autoAcceptConsent === true;
     if (party.kind === 'vendor' && !autoAcceptConsent) throw new HttpsError('invalid-argument', 'Confirm the automatic acceptance and assignment terms to place a bid.', { code: 'consent-required' });

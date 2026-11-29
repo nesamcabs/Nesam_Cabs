@@ -159,7 +159,7 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
         </p>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: "Needs decision", value: pending.length, tone: pending.length ? "text-amber-700" : "" },
           { label: "Cancellation requests", value: pending.filter((r) => r.type === "cancellation").length, tone: "" },
@@ -173,10 +173,10 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
         ))}
       </div>
 
-      <div role="tablist" className="flex flex-wrap gap-2">
+      <div role="tablist" className="tidy-tabrow flex flex-wrap gap-2">
         {tabs.map(([id, label, count]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold border ${tab === id ? "bg-ink text-white border-ink" : "bg-white text-body border-line-strong hover:bg-gray-50"}`}>
+            className={`px-4 py-2 rounded-lg text-sm font-semibold border ${tab === id ? "bg-brand text-white border-brand" : "bg-white text-body border-line-strong hover:bg-gray-50"}`}>
             {label}{count ? <span className="ml-2 text-xs bg-white/20 rounded-full px-1.5 py-0.5">{count}</span> : null}
           </button>
         ))}

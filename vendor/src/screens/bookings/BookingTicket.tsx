@@ -5,6 +5,7 @@ import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/kit/Text';
 import { Avatar, Btn } from '../../components/kit/core';
+import { NesamStrip } from '../../components/kit/NesamStrip';
 import { colors } from '../../theme';
 import { useWindowWidth } from '../../theme/responsive';
 
@@ -26,7 +27,7 @@ function Head({ status, code }: { status: Status; code: string }) {
   const tone = TONE[status.tone];
   return (
     <View style={s.head}>
-      <View style={[s.pill, { backgroundColor: tone.bg }]}>
+      <View style={[s.pill, { backgroundColor: tone.bg, borderColor: `${tone.fg}40` }]}>
         <View style={[s.pillDot, { backgroundColor: tone.fg }]} />
         <Text style={[s.pillText, { color: tone.fg }]} numberOfLines={1}>{status.title}</Text>
       </View>
@@ -68,18 +69,20 @@ export function BookingTicket(p: BookingTicketProps) {
     // With a button of its own inside, the card is not itself a "button" (on the web that would be a <button> in a <button>).
     <Pressable onPress={p.onPress} accessibilityLabel={p.accessibilityLabel}
       style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.card, hovered && s.hover]}>
+      <NesamStrip />
       <Head status={p.status} code={p.code} />
 
       <View style={s.body}>
         <View style={s.when}>
-          <View style={{ flexShrink: 1, minWidth: 0 }}>
+          <View style={s.whenTile}><Ionicons name="calendar-outline" size={16} color="#2F5BD3" /></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.time} numberOfLines={1}>{p.time}</Text>
             <Text style={s.date} numberOfLines={1}>{p.date}</Text>
           </View>
           {p.region ? <View style={s.region}><Text style={s.regionText}>{p.region}</Text></View> : null}
         </View>
 
-        <View>
+        <View style={s.route}>
           <View style={s.stop}>
             <View style={s.rail}><View style={s.dotFrom} /><View style={s.line} /></View>
             <View style={s.placeWrap}>
@@ -116,10 +119,12 @@ export function BookingTicket(p: BookingTicketProps) {
               {p.due.note ? <Text style={[s.dueNote, { color: TONE[p.due.tone].fg }]} numberOfLines={1}>{p.due.note}</Text> : null}
             </View>
           ) : null}
+          {/* The tear line, as on a duty card. */}
+          <View style={s.tear}>{Array.from({ length: 60 }, (_, i) => <View key={i} style={s.dash} />)}</View>
           <View style={[s.foot, xs && x.foot]}>
-            <View style={xs ? undefined : { flex: 1, minWidth: 0 }}>
-              <Text style={s.payLabel}>{p.payoutLabel}</Text>
-              <Text style={s.pay} numberOfLines={1} adjustsFontSizeToFit>{p.payout}</Text>
+            <View style={[s.payBox, !xs && { flex: 1, minWidth: 0 }]}>
+              <View style={s.payHead}><Text style={s.payLabel} numberOfLines={2}>{p.payoutLabel}</Text></View>
+              <View style={s.payAmount}><Text style={s.pay} numberOfLines={1} adjustsFontSizeToFit>{p.payout}</Text></View>
             </View>
             <Btn kind={p.action.primary ? 'primary' : 'secondary'} title={p.action.label} icon={p.action.icon} iconRight="chevron-forward" onPress={p.action.onPress} full={xs} style={{ flexShrink: 0 }} />
           </View>
@@ -165,6 +170,7 @@ export function Progress({ text, live }: { text: string; live?: boolean }) {
 export function ReleasedCard({ code, when, route, rows, remarks }: { code: string; when: string; route: string; rows: [string, string][]; remarks?: string }) {
   return (
     <View style={s.card}>
+      <NesamStrip />
       <Head status={{ tone: 'neutral', title: 'Cancelled by NESAM' }} code={code} />
       <View style={s.body}>
         <View>
@@ -194,29 +200,31 @@ const shadow = Platform.select({ web: { boxShadow: '0 2px 10px rgba(22,32,51,0.0
 const PANEL = '#F8F9FB';
 
 const s = StyleSheet.create({
-  card: { flexGrow: 1, backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', ...shadow },
-  hover: { borderColor: '#D4D7DE' },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 10, rowGap: 6, paddingHorizontal: 16, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: colors.divider },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, flexShrink: 0 },
+  card: { flexGrow: 1, backgroundColor: colors.white, borderRadius: 16, borderWidth: 1, borderColor: '#E4E7EC', overflow: 'hidden', ...shadow },
+  hover: { borderColor: '#C9D7FA' },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 10, rowGap: 6, paddingHorizontal: 12, paddingVertical: 10 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1, flexShrink: 0 },
   pillDot: { width: 6, height: 6, borderRadius: 3 },
   pillText: { fontSize: 11, fontWeight: '700', flexShrink: 1 },
-  code: { fontSize: 11, fontWeight: '600', color: colors.muted, letterSpacing: 0.2, flexShrink: 0 },
-  body: { flexGrow: 1, padding: 16, gap: 14 },
-  when: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  time: { fontSize: 21, fontWeight: '700', color: colors.ink, letterSpacing: -0.5, lineHeight: 27 },
+  code: { overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#DDE2E8', backgroundColor: '#F8FAFC', fontSize: 11, fontWeight: '700', color: '#475569', letterSpacing: 0.2, flexShrink: 0 },
+  body: { flexGrow: 1, paddingHorizontal: 12, paddingBottom: 12, gap: 10 },
+  when: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  whenTile: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8EFFF' },
+  route: { paddingTop: 8, paddingHorizontal: 11, borderRadius: 11, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
+  time: { fontSize: 19, fontWeight: '700', color: colors.ink, letterSpacing: -0.5, lineHeight: 25 },
   date: { fontSize: 12, fontWeight: '500', color: colors.muted, lineHeight: 18 },
-  region: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: colors.field, flexShrink: 0 },
+  region: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#DDE2E8', backgroundColor: '#F8FAFC', flexShrink: 0 },
   regionText: { fontSize: 11, fontWeight: '700', color: colors.ink, letterSpacing: 0.6 },
   stop: { flexDirection: 'row', gap: 12 },
   rail: { width: 12, alignItems: 'center' },
-  dotFrom: { width: 11, height: 11, borderRadius: 6, borderWidth: 2.5, borderColor: colors.ink, marginTop: 3 },
-  dotTo: { width: 11, height: 11, borderRadius: 3, backgroundColor: colors.primary, marginTop: 3 },
-  line: { flex: 1, width: 2, borderRadius: 1, backgroundColor: colors.border, marginTop: 3, marginBottom: -1 },
+  dotFrom: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: '#D3F5E0', backgroundColor: '#16A34A', marginTop: 3 },
+  dotTo: { width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: '#FDDDE2', backgroundColor: colors.primary, marginTop: 3 },
+  line: { flex: 1, width: 2, borderRadius: 1, backgroundColor: '#F2B8C1', marginTop: 3, marginBottom: -1 },
   placeWrap: { flex: 1, minWidth: 0, paddingBottom: 10 },
   stopLabel: { fontSize: 10.5, fontWeight: '500', color: colors.faint, lineHeight: 15 },
   place: { fontSize: 16, fontWeight: '700', color: colors.ink, letterSpacing: -0.3, lineHeight: 22 },
   via: { fontSize: 11.5, color: colors.muted, marginTop: 2, lineHeight: 17 },
-  facts: { flexDirection: 'row', alignItems: 'stretch', paddingVertical: 10, borderRadius: 10, backgroundColor: PANEL, borderWidth: 1, borderColor: colors.divider },
+  facts: { flexDirection: 'row', alignItems: 'stretch', paddingVertical: 8, borderRadius: 11, backgroundColor: PANEL, borderWidth: 1, borderColor: '#E9ECF1' },
   fact: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, paddingHorizontal: 3, alignItems: 'center' },
   // The short middle facts (distance, duration) keep their width; the service and car names are the ones that wrap.
   factKeep: { flexShrink: 0 },
@@ -224,13 +232,18 @@ const s = StyleSheet.create({
   factLabel: { fontSize: 10, fontWeight: '500', color: colors.faint },
   factValue: { marginTop: 2, fontSize: 12, fontWeight: '700', color: colors.ink, textAlign: 'center', lineHeight: 17 },
   // The deadline and payout stay at the foot, so cards that share a row line up.
-  bottom: { marginTop: 'auto', gap: 12 },
+  bottom: { marginTop: 'auto', gap: 10 },
+  tear: { flexDirection: 'row', gap: 5, height: 2, overflow: 'hidden' },
+  dash: { width: 7, height: 2, borderRadius: 1, backgroundColor: '#D9DEE5', flexShrink: 0 },
   due: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 8 },
   dueText: { flex: 1, minWidth: 0, fontSize: 12, fontWeight: '600', lineHeight: 17 },
   dueNote: { fontSize: 11.5, fontWeight: '700', flexShrink: 0 },
-  foot: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 12 },
-  payLabel: { fontSize: 11.5, fontWeight: '500', color: colors.muted },
-  pay: { fontSize: 21, fontWeight: '700', color: colors.ink, letterSpacing: -0.5, marginTop: 1 },
+  foot: { flexDirection: 'row', alignItems: 'stretch', gap: 9 },
+  payBox: { flexDirection: 'row', alignItems: 'stretch', minHeight: 46, overflow: 'hidden', borderRadius: 11, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.white },
+  payHead: { flexShrink: 1, justifyContent: 'center', paddingHorizontal: 9, paddingVertical: 4 },
+  payAmount: { flexGrow: 1, minWidth: 88, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, backgroundColor: colors.primary },
+  payLabel: { fontSize: 10.5, fontWeight: '700', color: colors.ink },
+  pay: { fontSize: 16, fontWeight: '700', color: colors.white, letterSpacing: -0.4 },
   team: { borderRadius: 10, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   teamRow: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 11, paddingVertical: 10 },
   teamName: { fontSize: 13.5, fontWeight: '700', color: colors.ink },

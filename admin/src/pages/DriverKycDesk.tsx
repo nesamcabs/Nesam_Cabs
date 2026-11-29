@@ -330,7 +330,7 @@ export default function DriverKycDesk() {
           { label: "Total Drivers", value: counts.all, color: "#111" },
           { label: "Pending Review", value: counts.review, color: "#D97706" },
           { label: "Approved", value: counts.Approved, color: "#10B981" },
-          { label: "Online Now", value: counts.online, color: "#c1232c" },
+          { label: "Online Now", value: counts.online, color: "#d6162a" },
         ].map((s) => (
           <div key={s.label} className="bg-white rounded-xl border border-line shadow-sm p-4">
             <div className="text-[22px] font-bold" style={{ color: s.color }}>{s.value}</div>

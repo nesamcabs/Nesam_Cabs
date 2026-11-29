@@ -34,7 +34,7 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
     <div className="space-y-2.5">
       {onUseShared && (
         <div className="flex justify-end">
-          <button type="button" disabled={!canEdit} onClick={onUseShared} className="text-[11px] font-bold text-[var(--lfx-accent-dark,#991B1B)] hover:underline">Use the All brands settings</button>
+          <button type="button" disabled={!canEdit} onClick={onUseShared} className="text-[11px] font-bold text-[var(--lfx-accent-dark,#d6162a)] hover:underline">Use the All brands settings</button>
         </div>
       )}
 
@@ -55,7 +55,7 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
                 const on = peak.weekdays.includes(day);
                 return (
                   <button key={day} type="button" aria-pressed={on} onClick={() => setPeak({ weekdays: WEEKDAYS.filter((d) => (d === day ? !on : peak.weekdays.includes(d))) })}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${on ? "bg-[var(--lfx-accent,#991B1B)] text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200/70"}`}>
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${on ? "bg-[var(--lfx-accent,#d6162a)] text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200/70"}`}>
                     {day}
                   </button>
                 );
@@ -92,16 +92,16 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
                     <span className="text-[11px] text-slate-500">Max cap ₹</span>
                     <NumberBox label={`${r.label} maximum extra`} className="w-16 text-center lf-red" value={r.maxCap} onChange={(n) => setRule(r.id, { maxCap: n })} />
                   </div>
-                  {peak.rules.length > 1 && <button type="button" aria-label={`Remove ${r.label}`} onClick={() => setPeak({ rules: peak.rules.filter((x) => x.id !== r.id) })} className="p-1.5 rounded-lg text-slate-400 hover:text-[var(--lfx-accent-dark,#991B1B)]"><Trash2 className="w-3.5 h-3.5" /></button>}
+                  {peak.rules.length > 1 && <button type="button" aria-label={`Remove ${r.label}`} onClick={() => setPeak({ rules: peak.rules.filter((x) => x.id !== r.id) })} className="p-1.5 rounded-lg text-slate-400 hover:text-[var(--lfx-accent-dark,#d6162a)]"><Trash2 className="w-3.5 h-3.5" /></button>}
                 </div>
               </div>
             ))}
           </div>
           {peak.rules.length < MAX_PEAK_RULES && (
             <button type="button" onClick={() => setPeak({ rules: [...peak.rules, { id: `peak_${Date.now().toString(36)}`, label: "Extra Peak", startHour: 12, endHour: 14, chargeMode: "percentage", value: 0, maxCap: 0, active: false }] })}
-              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--lfx-accent-dark,#991B1B)] hover:underline"><Plus className="w-3.5 h-3.5" /> Add peak window</button>
+              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--lfx-accent-dark,#d6162a)] hover:underline"><Plus className="w-3.5 h-3.5" /> Add peak window</button>
           )}
-          {overlapping && <p className="text-[11px] font-semibold text-[var(--lfx-accent-dark,#991B1B)]" role="alert">Two ticked windows overlap. A trip can have only one peak window.</p>}
+          {overlapping && <p className="text-[11px] font-semibold text-[var(--lfx-accent-dark,#d6162a)]" role="alert">Two ticked windows overlap. A trip can have only one peak window.</p>}
         </fieldset>
       </Accordion>
 
@@ -140,12 +140,12 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
                     <input aria-label="Toll plaza name" className="lf-text w-36" maxLength={80} placeholder="Plaza name" value={c.name} onChange={(e) => setCorridor(c.id, { name: e.target.value })} />
                     <span className="text-slate-500">₹</span>
                     <NumberBox label={`Toll between ${areaName(c.fromPin)} and ${areaName(c.toPin)}`} className="w-20" placeholder={add.tollAmount ? String(add.tollAmount) : "0"} value={c.amount} onChange={(n) => setCorridor(c.id, { amount: n })} />
-                    <button type="button" aria-label="Remove toll route" onClick={() => setAdd({ corridors: add.corridors.filter((x) => x.id !== c.id) })} className="p-1.5 rounded-lg text-slate-400 hover:text-[var(--lfx-accent-dark,#991B1B)]"><Trash2 className="w-3.5 h-3.5" /></button>
+                    <button type="button" aria-label="Remove toll route" onClick={() => setAdd({ corridors: add.corridors.filter((x) => x.id !== c.id) })} className="p-1.5 rounded-lg text-slate-400 hover:text-[var(--lfx-accent-dark,#d6162a)]"><Trash2 className="w-3.5 h-3.5" /></button>
                   </div>
                 ))}
                 {add.corridors.length < MAX_CORRIDORS && (
                   <button type="button" onClick={() => setAdd({ corridors: [...add.corridors, { id: `toll_${Date.now().toString(36)}`, fromPin: "", toPin: "", name: "", amount: 0 }] })}
-                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--lfx-accent-dark,#991B1B)] hover:underline"><Plus className="w-3.5 h-3.5" /> Add toll route</button>
+                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--lfx-accent-dark,#d6162a)] hover:underline"><Plus className="w-3.5 h-3.5" /> Add toll route</button>
                 )}
               </div>
             )}

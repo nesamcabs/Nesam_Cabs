@@ -5,6 +5,7 @@ import { ActivityIndicator, Platform, Pressable, PressableStateCallbackType, Scr
 import { Text, TextInput } from './Text';
 import { nx, nxRadius, nxShadow } from '../../theme/nx';
 import { NxIcon, NxIconName } from './Icon';
+import { NxStrip } from './NxStrip';
 
 /** Pressable state including the web-only `hovered` flag that react-native-web reports. */
 export const isHovered = (s: PressableStateCallbackType) => Platform.OS === 'web' && !!(s as PressableStateCallbackType & { hovered?: boolean }).hovered;
@@ -24,8 +25,21 @@ export const nxText = StyleSheet.create({
 
 // ── Panel ───────────────────────────────────────────────────────────────────
 
-export function NxPanel({ children, style, accent }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; accent?: boolean }) {
-  return <View style={[styles.panel, accent && styles.panelAccent, style]}>{children}</View>;
+/**
+ * True inside a card. Badges, label rows and routes there are drawn as ticket pieces; popups have no panel, so theirs (the
+ * duty popups among them) stay as they are.
+ */
+const InPanel = React.createContext(false);
+
+export function NxPanel({ children, style, accent, plain }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; accent?: boolean; /** The quiet card without the strip (empty states). */ plain?: boolean }) {
+  if (plain) return <View style={[styles.panelPlain, accent && styles.panelAccent, style]}>{children}</View>;
+  return (
+    <View style={[styles.panel, style]}>
+      {/* The red-to-blue strip along the top, clipped to the card's rounded corners. An accented card has a deeper one. */}
+      <View style={styles.panelTop} pointerEvents="none"><NxStrip height={accent ? 4 : 3} /></View>
+      <InPanel.Provider value>{children}</InPanel.Provider>
+    </View>
+  );
 }
 
 // ── Badge ───────────────────────────────────────────────────────────────────
@@ -38,11 +52,14 @@ const BADGE: Record<NxTone, { bg: string; fg: string }> = {
   neutral: { bg: nx.page, fg: nx.muted },
 };
 
+const TAG_LINE: Record<NxTone, string> = { green: '#BFE9D0', red: '#FAD0D7', amber: '#F4DB9B', neutral: '#DDE2E8' };
+
 export function NxBadge({ label, tone = 'neutral', icon, style }: { label: string; tone?: NxTone; icon?: NxIconName; style?: StyleProp<ViewStyle> }) {
   const t = BADGE[tone];
+  const boxed = React.useContext(InPanel);
   return (
-    <View style={[styles.badge, { backgroundColor: t.bg }, style]}>
-      {icon ? <NxIcon name={icon} size={12} color={t.fg} /> : null}
+    <View style={[styles.badge, { backgroundColor: t.bg }, boxed && [styles.badgeBoxed, { borderColor: TAG_LINE[tone] }], style]}>
+      {icon ? <NxIcon name={icon} size={12} color={t.fg} /> : boxed ? <View style={[styles.badgeDot, { backgroundColor: t.fg }]} /> : null}
       <Text style={[styles.badgeText, { color: t.fg }]} numberOfLines={2}>
         {label}
       </Text>
@@ -133,7 +150,7 @@ export function NxTextButton({ title, onPress, icon, trailingIcon, color = nx.re
 export function NxBackLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Back to ${label}`} style={(s) => [styles.back, isHovered(s) && { opacity: 0.7 }]}>
-      <NxIcon name="back" size={16} color={nx.muted} />
+      <NxIcon name="back" size={15} color={nx.red} />
       <Text style={styles.backText}>{label}</Text>
     </Pressable>
   );
@@ -189,7 +206,7 @@ export function NxPills<T extends string>({ options, value, onChange, label, scr
         onPress={() => onChange(o.value)}
         style={(s) => [styles.pill, scroll && styles.pillNoShrink, fill && styles.pillFill, on ? styles.pillOn : isHovered(s) && { backgroundColor: nx.page }]}
       >
-        <Text style={[styles.pillText, fill && { textAlign: 'center' }, on && { color: nx.white }]} numberOfLines={1} adjustsFontSizeToFit={fill} minimumFontScale={0.8}>
+        <Text style={[styles.pillText, fill && styles.pillTextFill, on && { color: nx.white }]} numberOfLines={1} adjustsFontSizeToFit={fill} minimumFontScale={0.8}>
           {o.label}
         </Text>
       </Pressable>
@@ -272,8 +289,9 @@ export function NxFormError({ message }: { message: string }) {
 
 /** Label / value line (the reference's `detail-line` / `nx-row`). */
 export function NxRow({ label, value, strong, valueStyle, last }: { label: string; value: React.ReactNode; strong?: boolean; valueStyle?: StyleProp<TextStyle>; last?: boolean }) {
+  const boxed = React.useContext(InPanel);
   return (
-    <View style={[styles.row, last && { borderBottomWidth: 0 }]}>
+    <View style={[styles.row, last && { borderBottomWidth: 0 }, boxed && styles.rowBoxed]}>
       <Text style={styles.rowLabel} numberOfLines={3}>
         {label}
       </Text>
@@ -310,7 +328,7 @@ export function NxNote({ children, style }: { children: React.ReactNode; style?:
 export function NxStatusLine({ children, tone = 'green', icon = 'check' }: { children: React.ReactNode; tone?: 'green' | 'amber'; icon?: NxIconName }) {
   const green = tone === 'green';
   return (
-    <View style={[styles.statusLine, { backgroundColor: green ? nx.greenSoft : nx.amberSoft }]}>
+    <View style={[styles.statusLine, { backgroundColor: green ? nx.greenSoft : nx.amberSoft, borderColor: green ? '#BFE9D0' : '#F4DB9B', borderLeftColor: green ? nx.green : nx.amber }]}>
       <NxIcon name={icon} size={15} color={green ? nx.green : nx.amber} />
       <Text style={[styles.statusText, { color: green ? nx.green : nx.amber }]}>{children}</Text>
     </View>
@@ -319,8 +337,8 @@ export function NxStatusLine({ children, tone = 'green', icon = 'check' }: { chi
 
 /** Rounded square holding an icon. */
 export function NxIconTile({ icon, tone = 'neutral', size = 38 }: { icon: NxIconName; tone?: 'neutral' | 'red' | 'green'; size?: number }) {
-  const bg = tone === 'red' ? nx.redSoft : tone === 'green' ? nx.greenSoft : nx.page;
-  const fg = tone === 'red' ? nx.red : tone === 'green' ? nx.green : '#7A8290';
+  const bg = tone === 'red' ? nx.redSoft : tone === 'green' ? nx.greenSoft : '#E8EFFF';
+  const fg = tone === 'red' ? nx.red : tone === 'green' ? nx.green : '#2F5BD3';
   return (
     <View style={[styles.tile, { width: size, height: size, borderRadius: Math.round(size * 0.3), backgroundColor: bg }]}>
       <NxIcon name={icon} size={Math.round(size * 0.47)} color={fg} />
@@ -330,7 +348,7 @@ export function NxIconTile({ icon, tone = 'neutral', size = 38 }: { icon: NxIcon
 
 export function NxEmpty({ icon, title, message, action }: { icon: NxIconName; title: string; message?: string; action?: React.ReactNode }) {
   return (
-    <NxPanel style={styles.empty}>
+    <NxPanel plain style={styles.empty}>
       <View style={styles.emptyIcon}>
         <NxIcon name={icon} size={25} color={nx.faint} />
       </View>
@@ -341,11 +359,16 @@ export function NxEmpty({ icon, title, message, action }: { icon: NxIconName; ti
   );
 }
 
+const Mark = () => (
+  <View style={styles.mark}><View style={styles.markTop} /><View style={styles.markEnd} /></View>
+);
+
 export function NxSectionHeading({ title, caption, right, badge, style }: { title: string; caption?: string; right?: React.ReactNode; badge?: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.sectionHead, style]}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.sectionTitleRow}>
+          <Mark />
           <Text style={nxText.section} accessibilityRole="header">
             {title}
           </Text>
@@ -363,9 +386,12 @@ export function NxCardHeading({ title, caption, right }: { title: string; captio
   return (
     <View style={styles.cardHead}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.cardTitle} accessibilityRole="header">
-          {title}
-        </Text>
+        <View style={styles.sectionTitleRow}>
+          <Mark />
+          <Text style={styles.cardTitle} accessibilityRole="header">
+            {title}
+          </Text>
+        </View>
         {caption ? <Text style={[nxText.small, { marginTop: 4 }]}>{caption}</Text> : null}
       </View>
       {right}
@@ -384,11 +410,12 @@ export function NxMetric({ label, value, foot, icon, onPress, accent, small }: {
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={`${label}: ${value}. ${foot}`}
     >
+      <View style={styles.metricStrip} pointerEvents="none"><NxStrip /></View>
       <View style={styles.metricTop}>
         <Text style={styles.metricLabel} numberOfLines={1}>
           {label}
         </Text>
-        <NxIcon name={icon} size={16} color="#969BA5" />
+        <View style={styles.metricTile}><NxIcon name={icon} size={14} color="#2F5BD3" /></View>
       </View>
       <Text style={[styles.metricValue, accent && { color: nx.red }, small && { fontSize: 16, letterSpacing: -0.3 }]} numberOfLines={2} adjustsFontSizeToFit>
         {value}
@@ -453,9 +480,9 @@ export function NxListItem({
       {right}
     </>
   );
-  if (!onPress) return <View style={[styles.item, last && { borderBottomWidth: 0 }]}>{body}</View>;
+  if (!onPress) return <View style={[styles.item, last && { marginBottom: 0 }]}>{body}</View>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={(s) => [styles.item, last && { borderBottomWidth: 0 }, isHovered(s) && { backgroundColor: '#FAFBFC' }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={(s) => [styles.item, last && { marginBottom: 0 }, isHovered(s) && { borderColor: '#C9D7FA', backgroundColor: '#F5F8FF' }]}>
       {body}
     </Pressable>
   );
@@ -465,8 +492,9 @@ export function NxListItem({
 
 /** Pickup → drop stack with the reference's hollow/solid dots joined by a dashed line. */
 export function NxRouteStack({ pickup, drop, via, compact }: { pickup: string; drop: string; /** A tour's places between pickup and drop. */ via?: string[]; compact?: boolean }) {
+  const boxed = React.useContext(InPanel);
   return (
-    <View style={[styles.route, compact && { paddingTop: 4 }]}>
+    <View style={[styles.route, compact && { paddingTop: 4 }, boxed && styles.routeBoxed]}>
       <Stop address={pickup} first />
       {(via ?? []).map((place, i) => <Stop key={`${i}-${place}`} address={place} mid />)}
       <Stop address={drop} />
@@ -477,11 +505,12 @@ export function NxRouteStack({ pickup, drop, via, compact }: { pickup: string; d
 function Stop({ address, first, mid }: { address: string; first?: boolean; mid?: boolean }) {
   const name = placeName(address);
   const detail = placeDetail(address);
+  const boxed = React.useContext(InPanel);
   return (
     <View style={styles.stop}>
       <View style={styles.dotCol}>
-        <View style={[styles.dot, first ? styles.dotHollow : mid ? styles.dotMid : styles.dotSolid]} />
-        {first || mid ? <View style={styles.dotLine} /> : null}
+        <View style={[styles.dot, first ? styles.dotHollow : mid ? styles.dotMid : styles.dotSolid, boxed && !mid && (first ? styles.dotStart : styles.dotEnd)]} />
+        {first || mid ? <View style={[styles.dotLine, boxed && styles.dotLineBoxed]} /> : null}
       </View>
       <View style={{ flex: 1, minWidth: 0, paddingBottom: first || mid ? 14 : 0 }}>
         <Text style={styles.stopName} numberOfLines={2}>
@@ -511,8 +540,22 @@ export function placeDetail(address: string | undefined): string {
   return i > 0 && i < a.length - 1 ? a.slice(i + 1).trim() : '';
 }
 
+const ticketShadow = Platform.select({ web: { boxShadow: '0 8px 24px rgba(22,32,51,0.07)' } as object, default: { shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 1 } });
+
 const styles = StyleSheet.create({
-  panel: { backgroundColor: nx.white, borderWidth: 1, borderColor: nx.line, borderRadius: nxRadius.panel, padding: 20, marginBottom: 16, ...nxShadow },
+  panel: { backgroundColor: nx.white, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: nxRadius.panel, padding: 18, marginBottom: 14, ...ticketShadow },
+  panelPlain: { backgroundColor: nx.white, borderWidth: 1, borderColor: nx.line, borderRadius: nxRadius.panel, padding: 20, marginBottom: 16, ...nxShadow },
+  panelTop: { position: 'absolute', top: -1, left: -1, right: -1, height: 18, borderTopLeftRadius: nxRadius.panel, borderTopRightRadius: nxRadius.panel, overflow: 'hidden' },
+  badgeBoxed: { borderWidth: 1, borderRadius: 7, paddingVertical: 4 },
+  badgeDot: { width: 5, height: 5, borderRadius: 3 },
+  mark: { width: 4, height: 17, borderRadius: 2, overflow: 'hidden' },
+  markTop: { flex: 1, backgroundColor: nx.red },
+  markEnd: { flex: 1, backgroundColor: '#2F5BD3' },
+  rowBoxed: { paddingVertical: 9, paddingHorizontal: 11, marginBottom: 6, borderRadius: 10, borderWidth: 1, borderBottomWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
+  routeBoxed: { marginTop: 12, marginBottom: 8, paddingTop: 10, paddingBottom: 10, paddingHorizontal: 11, borderRadius: 11, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
+  dotStart: { width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: '#D3F5E0', backgroundColor: '#16A34A' },
+  dotEnd: { width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: '#FDDDE2', backgroundColor: nx.red },
+  dotLineBoxed: { width: 2, borderLeftWidth: 0, borderRadius: 1, backgroundColor: '#F2B8C1' },
   panelAccent: { borderTopWidth: 2, borderTopColor: nx.red },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', borderRadius: nxRadius.badge, paddingVertical: 5, paddingHorizontal: 8, maxWidth: 220 },
   badgeText: { fontSize: 10.5, fontWeight: '700', flexShrink: 1 },
@@ -521,21 +564,23 @@ const styles = StyleSheet.create({
   buttonText: { fontSize: 12.5, fontWeight: '700', flexShrink: 1 },
   textButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
   textButtonText: { fontSize: 12, fontWeight: '700' },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, alignSelf: 'flex-start' },
-  backText: { fontSize: 13, color: nx.muted },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, marginBottom: 10, paddingLeft: 11, paddingRight: 15, borderRadius: 19, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: nx.white, alignSelf: 'flex-start' },
+  backText: { fontSize: 12.5, fontWeight: '700', color: nx.ink },
   iconButton: { borderRadius: 12, backgroundColor: nx.white, borderWidth: 1, borderColor: nx.line, alignItems: 'center', justifyContent: 'center' },
   iconDot: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: nx.red, borderWidth: 2, borderColor: nx.white },
   switch: { width: 47, height: 27, borderRadius: 14, padding: 4, justifyContent: 'center' },
   switchKnob: { width: 19, height: 19, borderRadius: 10, backgroundColor: nx.white, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 22 },
-  pillsScroll: { flexGrow: 0, marginBottom: 22 },
-  pillsRow: { flexDirection: 'row', gap: 8 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginBottom: 18, padding: 4, borderRadius: 15, backgroundColor: '#EAEEF4' },
+  pillsScroll: { flexGrow: 0, marginBottom: 18, borderRadius: 15, backgroundColor: '#EAEEF4' },
+  pillsRow: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: 4 },
   pillNoShrink: { flexShrink: 0 },
   pillsFill: { flexWrap: 'nowrap', width: '100%', maxWidth: 520 },
-  pillFill: { flex: 1, minWidth: 0, paddingHorizontal: 6 },
-  pill: { minHeight: 38, paddingVertical: 8, paddingHorizontal: 15, borderWidth: 1, borderColor: nx.line, borderRadius: 9, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center' },
-  pillOn: { backgroundColor: nx.ink, borderColor: nx.ink },
-  pillText: { fontSize: 12, fontWeight: '600', color: nx.muted },
+  // Shared rows: a longer label gets more of the row, so none is cut short.
+  pillFill: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, paddingHorizontal: 4 },
+  pillTextFill: { textAlign: 'center', fontSize: 11.5 },
+  pill: { flexGrow: 1, minHeight: 38, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: nx.white, borderRadius: 11, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center' },
+  pillOn: { backgroundColor: nx.red, borderColor: nx.red },
+  pillText: { fontSize: 12, fontWeight: '700', color: nx.ink },
   select: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, maxWidth: 160, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: nx.line, backgroundColor: nx.white },
   selectText: { fontSize: 11.5, color: '#626875', flexShrink: 1 },
   fieldLabel: { fontSize: 12, fontWeight: '600', color: nx.tripInk },
@@ -550,9 +595,9 @@ const styles = StyleSheet.create({
   rowValue: { flexShrink: 1, maxWidth: '62%', fontSize: 12.5, fontWeight: '600', color: nx.tripInk, textAlign: 'right' },
   info: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 13, marginTop: 14 },
   infoText: { flex: 1, fontSize: 11.5, lineHeight: 19 },
-  note: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 12 },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, marginTop: 12, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 11, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
   noteText: { flex: 1, fontSize: 11.5, lineHeight: 19, color: nx.muted },
-  statusLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 9, paddingVertical: 11, paddingHorizontal: 12 },
+  statusLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 11, borderWidth: 1, borderLeftWidth: 4, paddingVertical: 10, paddingHorizontal: 12 },
   statusText: { flex: 1, fontSize: 11.5, lineHeight: 19, fontWeight: '600' },
   tile: { alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   empty: { alignItems: 'center', paddingVertical: 40, paddingHorizontal: 22 },
@@ -564,15 +609,17 @@ const styles = StyleSheet.create({
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 15, marginBottom: 18 },
   cardTitle: { fontSize: 16, fontWeight: '700', letterSpacing: -0.4, color: nx.ink },
-  metric: { flex: 1, minWidth: 0, backgroundColor: nx.white, borderWidth: 1, borderColor: nx.line, borderRadius: nxRadius.metric, paddingVertical: 16, paddingHorizontal: 17, ...nxShadow },
-  metricHover: { borderColor: '#D4D7DE', transform: [{ translateY: -2 }] },
-  metricTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, marginBottom: 10 },
-  metricLabel: { flex: 1, fontSize: 11.5, fontWeight: '500', color: nx.muted },
+  metric: { flex: 1, minWidth: 0, overflow: 'hidden', backgroundColor: nx.white, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: nxRadius.metric, paddingVertical: 14, paddingHorizontal: 14, ...ticketShadow },
+  metricHover: { borderColor: '#C9D7FA', transform: [{ translateY: -2 }] },
+  metricStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
+  metricTile: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8EFFF' },
+  metricTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, marginBottom: 8 },
+  metricLabel: { flex: 1, fontSize: 11.5, fontWeight: '700', color: nx.text },
   metricValue: { fontSize: 25, fontWeight: '700', letterSpacing: -0.8, color: nx.ink },
   metricFootRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 7 },
   metricFoot: { flexShrink: 1, fontSize: 11, color: '#838894' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 15, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: nx.line },
-  itemTitle: { fontSize: 12.5, fontWeight: '600', color: nx.ink },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 7, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
+  itemTitle: { fontSize: 12.5, fontWeight: '700', color: nx.ink },
   itemCaption: { fontSize: 11, lineHeight: 16, color: nx.muted, marginTop: 3 },
   itemValue: { fontSize: 13.5, fontWeight: '700' },
   route: { paddingTop: 18, paddingBottom: 6 },

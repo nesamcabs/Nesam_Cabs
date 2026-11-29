@@ -15,7 +15,7 @@ import { useOwnPosition } from '../../hooks/useOwnPosition';
 import { formatTime12 } from '../../utils/time';
 import { kmBetween, placeParts, stateRoute, townOf } from '../../utils/places';
 import { DutyTicket, type TicketAction } from './DutyTicket';
-import { categoryMatches } from '../../utils/earnings';
+import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
 import { formatINR } from '../../utils/format';
 import { describeError } from '../../utils/retry';
 import { nx } from '../../theme/nx';
@@ -28,26 +28,22 @@ import { kmText, offerWhen } from './tripFormat';
 import { timePackageLine } from '../../utils/timePackage';
 
 /**
- * Every open duty as one list, earliest pickup first: the advance bookings, plus the live duties (empty while the driver
- * cannot take one) for the driver's vehicle, or for every category with `showAll`. With it, the pickup dates and trip
- * types among them, the ones matching the filters, and how many live duties are for other categories.
+ * Every open duty on Bookings as one list, earliest pickup first: the advance bookings, plus any live duty that is not
+ * Local or Rental. DriverData has already left out other vehicle categories. With it, the pickup dates and trip types among
+ * them, and the ones matching the filters.
  */
-export function useDutyFeed(showAll: boolean, dateFilter: string, typeFilter = 'all') {
-  const { offers: live, myBookingsOffers, account } = useDriverData();
-  const vehicleType = account.vehicle.vehicleType;
-  // A vendor driver's car is their vendor's (not on their profile), so the server checks the class when they accept.
-  const fleet = !!account.driver.vendorId;
+export function useDutyFeed(dateFilter: string, typeFilter = 'all') {
+  const { offers: live, myBookingsOffers } = useDriverData();
   // Immediate Local and Rental orders run from Local Duty (and ring), not from Bookings, for every driver.
   const offers = useMemo(() => live.filter((o) => !isLocalOrRental(o)), [live]);
-  const matching = useMemo(() => offers.filter((o) => fleet || categoryMatches(o.vehicleCategory, vehicleType)), [offers, vehicleType, fleet]);
   const pool = useMemo(
-    () => [...myBookingsOffers, ...(showAll ? offers : matching)].sort((a, b) => (a.pickupMs || Infinity) - (b.pickupMs || Infinity)),
-    [myBookingsOffers, showAll, offers, matching],
+    () => [...myBookingsOffers, ...offers].sort((a, b) => (a.pickupMs || Infinity) - (b.pickupMs || Infinity)),
+    [myBookingsOffers, offers],
   );
   const dates = useMemo(() => [...new Set(pool.map((o) => offerWhen(o).key).filter(Boolean))], [pool]);
   const types = useMemo(() => [...new Set(pool.map((o) => tripName(o)).filter(Boolean))].sort(byTripOrder), [pool]);
   const visible = pool.filter((o) => (dateFilter === 'all' || offerWhen(o).key === dateFilter) && (typeFilter === 'all' || tripName(o) === typeFilter));
-  return { pool, dates, types, visible, otherCategories: offers.length - matching.length };
+  return { pool, dates, types, visible };
 }
 
 // ── Duty card ───────────────────────────────────────────────────────────────
@@ -82,6 +78,8 @@ export function dutyTags(o: Pick<MarketplaceOffer, 'terms' | 'tripType' | 'servi
 }
 
 const dayOf = (at: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }).format(at);
+
+const VIEW_ONLY_LINE = 'View only · above your vehicle category';
 
 /** Which part of a duty a card button opens: taking it at the offer, or sending a counter amount. */
 export type DutyIntent = 'accept' | 'bid';
@@ -125,8 +123,11 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
     const query = lat != null && lng != null ? `${lat},${lng}` : encodeURIComponent(offer.pickup.address);
     void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
   };
+  // A view-only duty has no Accept: the driver calls the office, which assigns it if the customer agrees to their vehicle.
   // A bidding duty can also be taken at its offer: Place bid, then Accept carrying the pay.
-  const actions: TicketAction[] = pending
+  const actions: TicketAction[] = offer.viewOnly
+    ? [{ label: 'Call office', icon: 'call-outline', tone: 'quiet', onPress: () => void Linking.openURL(`tel:${SUPPORT_PHONE}`) }]
+    : pending
     ? [{ label: 'View request', icon: 'time-outline', tone: 'quiet', onPress: () => onOpen() }]
     : requestOnly ? [{ label: 'Request trip', icon: 'checkmark-done', tone: 'accept', onPress: () => onOpen('accept') }]
     : offer.mode === 'bid_review' && !account.driver.vendorId ? [
@@ -140,6 +141,7 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
     ]
     : [{ label: 'Accept duty', icon: 'checkmark-done', tone: 'accept', onPress: () => onOpen('accept') }];
   const lines = [
+    offer.viewOnly ? VIEW_ONLY_LINE : '',
     offer.timePackage ? timePackageLine(offer.timePackage) : '',
     offer.via?.length ? `Via ${offer.via.join(', ')}` : '',
     [offer.addOns?.roofCarrier ? 'Roof carrier required' : '', offer.addOns?.pets ? 'Pet travel' : ''].filter(Boolean).join(' · '),
@@ -326,11 +328,12 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
   }
   // A bidding duty opens its bid form, unless "Accept duty" was chosen: then it is taken at the current offer.
   // Bidding is for owner-drivers; a vendor driver takes a Drivers-only duty at its offer.
-  const bid = !requestOnly && !driver.vendorId && offer?.mode === 'bid_review' && intent !== 'accept';
+  const viewOnly = offer?.viewOnly === true;
+  const bid = !viewOnly && !requestOnly && !driver.vendorId && offer?.mode === 'bid_review' && intent !== 'accept';
   const blocked = scheduled ? '' : !presence.online ? (bid ? 'Go online to bid' : 'Go online to accept') : activeTrip ? 'Finish your active trip first' : '';
 
   const accept = async () => {
-    if (!offer || (!scheduled && activeTrip)) return;
+    if (!offer || offer.viewOnly || (!scheduled && activeTrip)) return;
     setAccepting(true);
     try {
       if (requestOnly) {
@@ -394,10 +397,15 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
         visible={offer !== null && !policyOpen}
         onClose={onClose}
         eyebrow={offer?.bookingId || 'Duty details'}
-        title={requestOnly ? 'Round Trip request' : bid ? 'Duty bidding' : 'Available duty'}
+        title={viewOnly ? 'View only duty' : requestOnly ? 'Round Trip request' : bid ? 'Duty bidding' : 'Available duty'}
         locked={accepting || busy}
         footer={
-          bid ? (
+          viewOnly ? (
+            <>
+              <NxButton title="Call NESAM office" icon="phone" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
+              <Text style={styles.footnote}>{`You cannot accept this duty. If the booked car is not available and the customer agrees to yours, the office (${SUPPORT_PHONE_DISPLAY}) assigns it to you.`}</Text>
+            </>
+          ) : bid ? (
             <>
               <NxButton title={busy ? 'Sending…' : blocked || 'Send bid for review'} trailingIcon="check" loading={busy} disabled={!!blocked} onPress={() => void sendBid()} />
               <NxButton title="Withdraw my earlier bid" variant="ghost" compact disabled={busy} onPress={() => void withdraw()} />

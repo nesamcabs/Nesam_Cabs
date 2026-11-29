@@ -14,10 +14,10 @@
   --font-display: 'Poppins', 'Nesam Tamil', 'Segoe UI', Arial, sans-serif;
 
   /* Brand */
-  --color-brand: #c1232c;
-  --color-brand-dark: #a91e27;
-  --color-brand-accent: #c62828;
-  --color-brand-ink: #b62025;
+  --color-brand: #d6162a;
+  --color-brand-dark: #b30f20;
+  --color-brand-accent: #d6162a;
+  --color-brand-ink: #b30f20;
   --color-brand-tint: #f8f0f0;
   --color-brand-soft: #fff1f2;
   --color-brand-line: #f6dfe1;
@@ -86,12 +86,12 @@
   --color-crimson-200: #fecaca;
   --color-crimson-600: #dc2626;
   --color-crimson-700: #b91c1c;
-  --color-crimson-800: #991b1b;
-  --color-crimson-900: #7f1d1d;
+  --color-crimson-800: #d6162a;
+  --color-crimson-900: #b30f20;
 
   /* Legacy names kept for existing markup */
-  --color-nesam-red: #c1232c;
-  --color-nesam-red-dark: #a91e27;
+  --color-nesam-red: #d6162a;
+  --color-nesam-red-dark: #b30f20;
   --color-nesam-red-light: #fff1f2;
   --color-nesam-black: #202a39;
   --color-nesam-charcoal: #263244;
@@ -641,7 +641,7 @@ button.ds-alert { cursor: pointer; }
 .ds-tab[data-tone='indigo'] { --tab-fg: #4338ca; --tab-bg: #eef2ff; --tab-line: #818cf8; --tab-accent: #4f46e5; --tab-count-bg: #e0e7ff; --tab-count-fg: #3730a3; }
 .ds-tab[data-tone='violet'] { --tab-fg: #6d28d9; --tab-bg: #f5f3ff; --tab-line: #a78bfa; --tab-accent: #7c3aed; --tab-count-bg: #ede9fe; --tab-count-fg: #5b21b6; }
 .ds-tab[data-tone='green']  { --tab-fg: #166534; --tab-bg: #f0fdf4; --tab-line: #4ade80; --tab-accent: #16a34a; --tab-count-bg: #dcfce7; --tab-count-fg: #166534; }
-.ds-tab[data-tone='red']    { --tab-fg: #b91c1c; --tab-bg: #fef2f2; --tab-line: #f87171; --tab-accent: #dc2626; --tab-count-bg: #fee2e2; --tab-count-fg: #991b1b; }
+.ds-tab[data-tone='red']    { --tab-fg: #b91c1c; --tab-bg: #fef2f2; --tab-line: #f87171; --tab-accent: #dc2626; --tab-count-bg: #fee2e2; --tab-count-fg: #d6162a; }
 .ds-tab[data-tone='slate']  { --tab-fg: #1e293b; --tab-bg: #f1f5f9; --tab-line: #94a3b8; --tab-accent: #334155; --tab-count-bg: #e2e8f0; --tab-count-fg: #1e293b; }
 .ds-tab[data-tone='blue']   { --tab-fg: #1d4ed8; --tab-bg: #eff6ff; --tab-line: #60a5fa; --tab-accent: #2563eb; --tab-count-bg: #dbeafe; --tab-count-fg: #1e40af; }
 .ds-tab[data-tone='teal']   { --tab-fg: #115e59; --tab-bg: #f0fdfa; --tab-line: #2dd4bf; --tab-accent: #0d9488; --tab-count-bg: #ccfbf1; --tab-count-fg: #115e59; }
@@ -1299,7 +1299,7 @@ html { scroll-padding-top: 96px; }
 .lt-btn-undo:not(:disabled) { border-color: #cbd5e1; background: #fff; color: #1e293b; }
 .lt-btn-undo:hover:not(:disabled) { border-color: #93c5fd; background: #eff6ff; color: #1d4ed8; }
 .lt-btn-clear:not(:disabled) { border-color: #fca5a5; background: #fff5f5; color: #b91c1c; }
-.lt-btn-clear:hover:not(:disabled) { border-color: #f87171; background: #fee2e2; color: #991b1b; }
+.lt-btn-clear:hover:not(:disabled) { border-color: #f87171; background: #fee2e2; color: #d6162a; }
 .lt-history-sep { width: 1px; height: 20px; background: #dbe3ed; }
 .lt-btn-badge {
   display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px;

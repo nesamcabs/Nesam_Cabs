@@ -32,7 +32,7 @@ export function RevealDialog({ caller, onReveal, onClose }: { caller: string; on
         <div>
           <label htmlFor="qfRrPreset" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Reason Category *</label>
           <select id="qfRrPreset" data-autofocus required value={category} disabled={busy} onChange={(e) => { setCategory(e.target.value); setError(null); }}
-            className="w-full h-9 px-2.5 font-semibold border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#991B1B]">
+            className="w-full h-9 px-2.5 font-semibold border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#d6162a]">
             <option value="">-- Select valid reason --</option>
             {REVEAL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -40,10 +40,10 @@ export function RevealDialog({ caller, onReveal, onClose }: { caller: string; on
         <div>
           <label htmlFor="qfRrDetail" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Detailed Note (Min {REVEAL_NOTE_MIN} characters) *</label>
           <input id="qfRrDetail" required maxLength={200} disabled={busy} value={note} onChange={(e) => { setNote(e.target.value); setError(null); }}
-            placeholder="e.g., Calling back caller to confirm the quoted booking" className="w-full h-9 px-3 border border-slate-200 rounded-xl focus:outline-none focus:border-[#991B1B]" />
+            placeholder="e.g., Calling back caller to confirm the quoted booking" className="w-full h-9 px-3 border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]" />
         </div>
         {error && <div role="alert" className="px-3 py-2 rounded-xl font-medium bg-amber-50 text-amber-800 border border-amber-200">{error}</div>}
-        <button type="submit" disabled={busy} className="w-full bg-[#991B1B] hover:bg-[#7F1D1D] text-white font-semibold py-2.5 rounded-xl flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-progress">
+        <button type="submit" disabled={busy} className="w-full bg-[#d6162a] hover:bg-[#b30f20] text-white font-semibold py-2.5 rounded-xl flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-progress">
           {busy && <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
           {busy ? "Logging Reason…" : "Log Reason & Reveal Number"}
         </button>
@@ -75,7 +75,7 @@ export function LostDialog({ caller, onSave, onClose }: { caller: string; onSave
           <legend className="sr-only">Select why the caller did not book</legend>
           {LOST_REASONS.map((r, i) => (
             <label key={r} className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
-              <input type="radio" name="lostReason" value={r} data-autofocus={i === 0 || undefined} checked={reason === r} onChange={() => setReason(r)} className="accent-[#991B1B]" />
+              <input type="radio" name="lostReason" value={r} data-autofocus={i === 0 || undefined} checked={reason === r} onChange={() => setReason(r)} className="accent-[#d6162a]" />
               <span className="font-medium text-slate-800">{r}</span>
             </label>
           ))}
@@ -97,7 +97,7 @@ export function RentalDialog({ hours, onPick, onClose }: { hours: number; onPick
         <div className="grid grid-cols-3 gap-2.5 mt-4" role="radiogroup" aria-label="Rental hours">
           {Array.from({ length: DESK_MAX_RENTAL_HOURS }, (_, i) => i + 1).map((h) => (
             <button key={h} type="button" role="radio" aria-checked={hours === h} data-autofocus={hours === h || undefined} onClick={() => onPick(h)}
-              className={`py-2.5 px-2 rounded-xl text-xs ${hours === h ? "font-bold border border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B]" : "font-semibold border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"}`}>
+              className={`py-2.5 px-2 rounded-xl text-xs ${hours === h ? "font-bold border border-[#B91C1C] bg-[#FEF2F2] text-[#d6162a]" : "font-semibold border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"}`}>
               {h} {h === 1 ? "hour" : "hours"}
             </button>
           ))}

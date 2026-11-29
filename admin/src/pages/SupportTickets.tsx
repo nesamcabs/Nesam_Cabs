@@ -86,7 +86,7 @@ export default function SupportTickets() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Total", value: displayTickets.length, color: "#c1232c" },
+          { label: "Total", value: displayTickets.length, color: "#d6162a" },
           {
             label: "Open",
             value: displayTickets.filter((t) => t.status === "Open" || !t.status)

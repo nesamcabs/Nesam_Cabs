@@ -134,18 +134,16 @@ export default function VendorBids({ onOpenBooking }: { onOpenBooking?: (id: str
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-lg md:text-xl font-bold text-ink">Vendor bids</h1>
-          <p className="text-[13px] text-muted">Counter-offers on open duties. Award the one you accept; the duty then goes to that vendor.</p>
-        </div>
+      {/* The top bar and menu already name the page: the heading stays for screen readers only. */}
+      <div className="flex justify-center">
+        <h1 className="sr-only">Vendor bids</h1>
         <input className={`${inputCls} !w-full sm:!w-72`} type="search" placeholder="Search booking, vendor or place" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search bids" />
       </div>
 
-      <div role="tablist" className="flex flex-wrap gap-2">
+      <div role="tablist" className="tidy-tabrow flex flex-wrap gap-2">
         {tabs.map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold border ${tab === id ? "bg-ink text-white border-ink" : "bg-white text-body border-line-strong hover:bg-gray-50"}`}>
+            className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold border ${tab === id ? "bg-brand text-white border-brand" : "bg-white text-body border-line-strong hover:bg-gray-50"}`}>
             {label}
             <span className={`ml-2 text-[11px] rounded-full px-1.5 py-0.5 ${tab === id ? "bg-white/20" : "bg-gray-100 text-muted"} ${id === "pending" && counts.pending && tab !== id ? "!bg-amber-100 !text-amber-800" : ""}`}>{loading ? "…" : counts[id]}</span>
           </button>

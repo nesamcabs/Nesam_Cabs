@@ -107,7 +107,7 @@ export default function DispatchRulesCard() {
   );
 
   return (
-    <div className="space-y-6 max-w-3xl mt-8">
+    <div className="space-y-6 max-w-3xl mx-auto mt-8">
       <Notice tone="info">These are working defaults pending business confirmation (pickup radius, buffers, release timing, the small-amount payout rule). Change them here; the server reads them on every action.</Notice>
 
       <section className="space-y-3">

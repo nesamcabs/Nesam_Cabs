@@ -23,13 +23,13 @@ import { nx } from '../theme/nx';
 
 function ActionRow({ icon, title, sub, onPress, danger, last }: { icon: NxIconName; title: string; sub?: string; onPress: () => void; danger?: boolean; last?: boolean }) {
   return (
-    <Pressable style={(s) => [styles.action, last && { borderBottomWidth: 0 }, isHovered(s) && { backgroundColor: '#FAFBFC' }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>
-      <NxIcon name={icon} size={17} color={danger ? nx.red : nx.muted} />
+    <Pressable style={(s) => [styles.action, last && { marginBottom: 0 }, danger && styles.actionDanger, isHovered(s) && { borderColor: '#C9D7FA', backgroundColor: '#F5F8FF' }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>
+      <View style={[styles.actionTile, danger && styles.actionTileDanger]}><NxIcon name={icon} size={17} color={danger ? nx.red : '#2F5BD3'} /></View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[styles.actionTitle, danger && { color: nx.red }]}>{title}</Text>
         {sub ? <Text style={styles.actionSub}>{sub}</Text> : null}
       </View>
-      <NxIcon name="chevron" size={15} color={nx.muted} />
+      <View style={styles.actionGo}><NxIcon name="chevron" size={13} color={danger ? nx.red : '#64748B'} /></View>
     </Pressable>
   );
 }
@@ -137,14 +137,18 @@ const styles = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { fontSize: 17, fontWeight: '700', letterSpacing: -0.4, color: nx.ink },
   role: { fontSize: 11.5, color: nx.muted, marginTop: 2 },
-  duty: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: nx.line },
+  duty: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 14, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 11, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
   dutyLabel: { fontSize: 12.5, fontWeight: '600', color: nx.ink },
   quick: { flexDirection: 'row', gap: 10, marginTop: 12 },
   quickButton: { flex: 1 },
-  group: { fontSize: 12, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase', color: nx.muted, marginTop: 4, marginBottom: 8, marginLeft: 4 },
-  menu: { paddingVertical: 4, paddingHorizontal: 18, marginBottom: 18 },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: nx.line },
-  actionTitle: { fontSize: 13.5, fontWeight: '600', color: nx.ink },
+  group: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: nx.ink, marginTop: 4, marginBottom: 9, marginLeft: 2, paddingLeft: 9, borderLeftWidth: 4, borderLeftColor: nx.red },
+  menu: { paddingTop: 12, paddingBottom: 10, paddingHorizontal: 10, marginBottom: 16 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 56, marginBottom: 7, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
+  actionDanger: { borderColor: '#FAD0D7', backgroundColor: '#FFF7F8' },
+  actionTile: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8EFFF' },
+  actionTileDanger: { backgroundColor: '#FFE4E8' },
+  actionGo: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DDE2E8', backgroundColor: nx.white },
+  actionTitle: { fontSize: 13.5, fontWeight: '700', color: nx.ink },
   actionSub: { fontSize: 11.5, color: nx.muted, marginTop: 2 },
   version: { fontSize: 11, lineHeight: 17, color: nx.muted, marginTop: 2, textAlign: 'center' },
 });

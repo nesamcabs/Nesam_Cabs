@@ -255,7 +255,7 @@ export default function VehicleDesk() {
       {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Total Registered Vehicles", value: vehicles.length, color: "#c1232c" },
+          { label: "Total Registered Vehicles", value: vehicles.length, color: "#d6162a" },
           { label: "Available for Trips", value: counts["Available"] || 0, color: "#10B981" },
           { label: "Active On Trip", value: counts["On Trip"] || 0, color: "#F59E0B" },
           { label: "Awaiting Document Review", value: counts["Awaiting Approval"] || 0, color: "#3B82F6" },
@@ -281,7 +281,7 @@ export default function VehicleDesk() {
           <button
             onClick={() => setForm({ id: newVehicleId(), existing: null })}
             className="flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 cursor-pointer transition-all self-start md:self-auto"
-            style={{ background: "#c1232c" }}
+            style={{ background: "#d6162a" }}
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -849,7 +849,7 @@ function VehicleFormModal({
             form="vehicle-form"
             disabled={busy || uploads > 0}
             className="px-6 py-2 text-[12px] font-bold text-white rounded-lg shadow-sm hover:opacity-90 disabled:opacity-50"
-            style={{ background: "#c1232c" }}
+            style={{ background: "#d6162a" }}
           >
             {saving ? "Saving…" : existing ? "Save Changes" : "Register Vehicle"}
           </button>

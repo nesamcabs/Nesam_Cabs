@@ -151,7 +151,7 @@ export default function BulkCarImages({ categories, brand: lockedBrand, onClose,
           onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => { e.preventDefault(); setDragging(false); if (!running) addFiles(e.dataTransfer.files); }}
-          className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${dragging ? "border-[#c1232c] bg-red-50" : "border-line bg-gray-50"}`}
+          className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${dragging ? "border-[#d6162a] bg-red-50" : "border-line bg-gray-50"}`}
         >
           <p className="text-[13px] font-semibold text-ink">Drop car pictures here</p>
           <p className="text-[11px] text-muted">PNG, JPG or WebP · up to 25 MB each · name a file like the category (for example “innova-crysta.png”) to match it automatically</p>

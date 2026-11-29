@@ -158,7 +158,7 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="tidy-head flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-[20px] font-bold text-ink">Payment Transactions & Collections</h1>
           <p className="text-[13px] text-muted">
@@ -168,7 +168,7 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
         <button
           onClick={() => setTab("awaiting")}
           className="flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 cursor-pointer transition-all"
-          style={{ background: "#c1232c" }}
+          style={{ background: "#d6162a" }}
         >
           Record Payment ({awaiting.length} awaiting)
         </button>
@@ -177,9 +177,9 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
       <GatewayPanel onToast={(t) => show(t)} />
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Total Collected", value: formatINR(kpis.collected), color: "#c1232c" },
+          { label: "Total Collected", value: formatINR(kpis.collected), color: "#d6162a" },
           { label: "Today's Collection", value: formatINR(kpis.today), color: "#111" },
           { label: "Payments Recorded", value: kpis.count.toLocaleString("en-IN"), color: "#10B981" },
           { label: `Awaiting Verification (${kpis.awaitingCount} trips)`, value: formatINR(kpis.awaitingAmount), color: "#F59E0B" },
@@ -204,7 +204,7 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
                 formatter={(v) => [rupees(Number(v)), "Collected"]}
                 contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #E5E5E5" }}
               />
-              <Bar dataKey="amount" fill="#c1232c" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="amount" fill="#d6162a" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -219,7 +219,7 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
                     <span className="font-bold text-ink">{m.amount} ({m.pct}%)</span>
                   </div>
                   <div className="h-2 bg-hover rounded-full overflow-hidden">
-                    <div className="h-full rounded-full transition-all" style={{ width: `${m.pct}%`, background: "#c1232c" }} />
+                    <div className="h-full rounded-full transition-all" style={{ width: `${m.pct}%`, background: "#d6162a" }} />
                   </div>
                 </div>
               ))}
@@ -231,7 +231,7 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-white rounded-xl border border-line p-1 w-fit shadow-sm">
+      <div className="tidy-seg flex gap-1 bg-white rounded-xl border border-line p-1 w-fit shadow-sm">
         {[
           { key: "transactions" as const, label: `Transactions (${payments.length})` },
           { key: "awaiting" as const, label: `Awaiting Verification (${awaiting.length})` },
@@ -241,7 +241,7 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
             key={t.key}
             onClick={() => setTab(t.key)}
             className={`px-5 py-2 rounded-lg text-[13px] font-semibold transition-all cursor-pointer ${tab === t.key ? "text-white shadow-sm" : "text-muted hover:text-ink"}`}
-            style={tab === t.key ? { background: "#c1232c" } : {}}
+            style={tab === t.key ? { background: "#d6162a" } : {}}
           >
             {t.label}
           </button>
@@ -313,7 +313,7 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
                 {filtered.map((p) => (
                   <tr key={p.id} className="table-row border-b border-hover hover:bg-gray-50/60 last:border-0 transition-colors">
                     <td className="px-4 py-3 text-[11px] text-muted whitespace-nowrap">{dateLabel(p.date)}</td>
-                    <td className="px-4 py-3 text-[11px] font-mono font-semibold" style={{ color: "#c1232c" }}>{p.bookingCode || "—"}</td>
+                    <td className="px-4 py-3 text-[11px] font-mono font-semibold" style={{ color: "#d6162a" }}>{p.bookingCode || "—"}</td>
                     <td className="px-4 py-3 text-[12px] font-medium text-ink">{p.customer || "—"}</td>
                     <td className="px-4 py-3 text-[12px] font-bold text-ink">{rupees(p.amount)}</td>
                     <td className="px-4 py-3 text-[12px] text-body font-medium">{p.method}</td>
@@ -358,7 +358,7 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
               <tbody>
                 {awaiting.map((b) => (
                   <tr key={b.id} className="border-b border-hover last:border-0 hover:bg-gray-50/60">
-                    <td className="px-4 py-3 text-[11px] font-mono font-semibold" style={{ color: "#c1232c" }}>{b.bookingId || b.id}</td>
+                    <td className="px-4 py-3 text-[11px] font-mono font-semibold" style={{ color: "#d6162a" }}>{b.bookingId || b.id}</td>
                     <td className="px-4 py-3 text-[12px] text-ink">{b.customer || b.customerName || "—"}</td>
                     <td className="px-4 py-3 text-[11px] text-muted max-w-[220px] truncate">{b.pickup} → {b.drop}</td>
                     <td className="px-4 py-3 text-[12px] text-body">{b.paymentMethod || "—"}</td>

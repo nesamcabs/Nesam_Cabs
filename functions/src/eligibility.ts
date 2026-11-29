@@ -9,6 +9,8 @@ import {
   DutyClass, ScheduleConfig, dutyClassOf, expiryMs, scheduleConfigOf, scheduleVerdict, tripWindowOf, vehicleServesDuty,
 } from './domain/eligibility';
 import { formatDateTime12, pickupInstant } from './domain/time';
+import { driverDutyAccess, tierRefusal } from './domain/cabTier';
+import { driverRoleOf } from './domain/driverRole';
 import { text } from './shared';
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0);
@@ -31,7 +33,10 @@ export function assertVehicleEligible(v: DocumentData, vehicleId: string, b: Doc
     { vehicleClass: v.vehicleClass, category: v.category, make: v.make, model: v.model, name: v.name, seatingCapacity: v.seatingCapacity ?? v.seats },
     { dutyClass: bookingDutyClass(b), passengerSeatsRequired: b.passengerSeatsRequired },
   );
-  if (!verdict.ok) throw new HttpsError('failed-precondition', `${name}: ${verdict.reason}`, { code: 'vehicle-not-eligible', vehicleId });
+  // The office may give a duty to another category once the customer has agreed (assignDriver): that vehicle is not held to
+  // the booked class or seats. Its documents still have to last the trip.
+  const agreedSubstitute = !!vehicleId && b.vehicleSubstitute?.vehicleId === vehicleId;
+  if (!verdict.ok && !agreedSubstitute) throw new HttpsError('failed-precondition', `${name}: ${verdict.reason}`, { code: 'vehicle-not-eligible', vehicleId });
   const window = tripWindowOf(b, pickupInstant(b)?.getTime() ?? null, cfg);
   if (window) {
     for (const [field, what] of [['insuranceExpiry', 'insurance'], ['fitnessExpiry', 'fitness certificate'], ['permitExpiry', 'permit'], ['pucExpiry', 'PUC certificate'], ['rcExpiry', 'registration']] as const) {
@@ -42,6 +47,16 @@ export function assertVehicleEligible(v: DocumentData, vehicleId: string, b: Doc
     }
   }
   return verdict;
+}
+
+/** What a driver in this vehicle may do with a booking or published duty (domain/cabTier.ts). */
+export const driverAccessTo = (driver: DocumentData, vehicle: DocumentData | null | undefined, b: DocumentData) =>
+  driverDutyAccess(driver, vehicle, { vehicleCategory: b.vehicleCategory, vehicle: b.vehicle, dutyClass: bookingDutyClass(b) });
+
+/** A driver takes (or bids on) a duty themselves only within the category rule. The office's own assignment is not held to it. */
+export function assertDriverCategory(driver: DocumentData, vehicle: DocumentData, b: DocumentData) {
+  const access = driverAccessTo(driver, vehicle, b);
+  if (access !== 'accept') throw new HttpsError('failed-precondition', tierRefusal(access, driverRoleOf(driver)), { code: 'vehicle-not-eligible' });
 }
 
 /** The driver's licence must stay valid through the trip; suspended or unapproved drivers never qualify. */

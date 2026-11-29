@@ -72,20 +72,49 @@ export default function MessagesPanel({ canSend }: { canSend: boolean }) {
   return (
     <>
       <Toast toast={toast} />
-      <section className="ds-panel ds-panel-pad mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div><strong className="text-[13px] text-ink">Duty email automation</strong><p className="text-[11px] text-muted mt-1">Confirmation · Assignment · Revision · Cancellation · Settlement</p></div>
-        <Button size="sm" icon="mail" onClick={() => setSheet({ kind: "duty" })}>Duty email history</Button>
+      <PageHeader title="Communication" />
+
+      {/* 1 · Write a new message: who it can go to, and the one main button. */}
+      <section className="com-hero" aria-label="Create a notification">
+        <span className="com-hero__icon" aria-hidden="true"><Icon name="send" size={22} /></span>
+        <h2>Send a notification</h2>
+        <p>Choose Customers, Driver Partners, Vendors and Vendor Drivers independently. Personal warnings go to one profile.</p>
+        <ul className="com-hero__who">
+          <li><Icon name="globe" size={13} />Everyone</li>
+          <li><Icon name="users-round" size={13} />Groups</li>
+          <li><Icon name="user-round-check" size={13} />Selected people</li>
+        </ul>
+        {canSend && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "new" })}>Create notification</Button>}
       </section>
-      <PageHeader title="Communication" actions={canSend && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "new" })}>Create notification</Button>} />
-      <section className="ds-panel ds-panel-pad mb-5">
-        <h2 className="text-[17px] font-bold text-ink" style={{ fontFamily: "var(--font-display)" }}>Everyone · Groups · Selected people</h2>
-        <p className="text-[12px] text-body mt-1">Choose Customers, Driver Partners, Vendors and Vendor Drivers independently. Personal warnings go to one profile.</p>
-      </section>
-      <div className="ds-chip-row">{STATUS_TABS.map((t) => <Button key={t} size="sm" variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Button>)}</div>
+
+      {/* 2 · The two email and delivery records, side by side. */}
+      <div className="com-tools">
+        <section className="com-tool com-tool--mail">
+          <span className="com-tool__icon" aria-hidden="true"><Icon name="mail" size={18} /></span>
+          <h2>Duty email automation</h2>
+          <p>Confirmation · Assignment · Revision · Cancellation · Settlement</p>
+          <Button size="sm" icon="mail" onClick={() => setSheet({ kind: "duty" })}>Duty email history</Button>
+        </section>
+        <section className="com-tool com-tool--log">
+          <span className="com-tool__icon" aria-hidden="true"><Icon name="list-checks" size={18} /></span>
+          <h2>Notification delivery log</h2>
+          <p>Track each recipient and retry failed deliveries only.</p>
+          <Button size="sm" icon="list-checks" onClick={() => setSheet({ kind: "deliveries" })}>Open delivery log</Button>
+        </section>
+      </div>
+
+      {/* 3 · The notifications made so far, filtered by status. */}
+      <div className="com-status" role="group" aria-label="Notification status">
+        {STATUS_TABS.map((t) => (
+          <button key={t} type="button" className={`com-status__pill com-status__pill--${t.toLowerCase()}`} aria-pressed={tab === t} onClick={() => setTab(t)}>
+            {t}<em>{campaigns.filter((m) => t === "All" || m.status === t || (t === "Sent" && m.status === "Sending")).length}</em>
+          </button>
+        ))}
+      </div>
       {list.length ? (
         <div className="grid gap-3 mb-6">
           {list.map((m) => (
-            <article key={m.id} className="ds-panel ds-panel-pad flex flex-wrap items-center gap-4">
+            <article key={m.id} className="com-message ds-panel ds-panel-pad flex flex-wrap items-center gap-4">
               <div className="flex-1 min-w-[240px]">
                 <h3 className="text-[14px] font-bold text-ink">{m.title}</h3>
                 <p className="text-[12px] text-body mt-1">{m.body.slice(0, 130)}</p>
@@ -101,11 +130,6 @@ export default function MessagesPanel({ canSend }: { canSend: boolean }) {
       )}
 
       <AccountNotices onDone={show} />
-
-      <section className="ds-panel ds-panel-pad mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="text-[16px] font-bold text-ink">Notification delivery log</h2><p className="text-[13px] text-body mt-3">Track each recipient and retry failed deliveries only.</p></div>
-        <Button size="sm" icon="list-checks" onClick={() => setSheet({ kind: "deliveries" })}>Open delivery log</Button>
-      </section>
 
       {sheet?.kind === "new" && <CreateSheet onClose={() => setSheet(null)} onSaved={(id) => setSheet({ kind: "open", id })} />}
       {sheet?.kind === "edit" && opened && <CreateSheet editing={opened} onClose={() => setSheet(null)} onSaved={(id) => setSheet({ kind: "open", id })} />}
@@ -196,49 +220,81 @@ function CreateSheet({ editing, onClose, onSaved }: { editing?: Campaign; onClos
 
   return (
     <Modal title={editing ? "Edit notification" : "Create notification"} onClose={onClose} busy={busy} footer={<Button variant="primary" icon="eye" type="submit" form="notice-form" loading={busy}>Review recipients &amp; message</Button>}>
-      <form id="notice-form" onSubmit={submit} className="grid gap-4" noValidate>
+      <form id="notice-form" onSubmit={submit} className="cn-form grid gap-3" noValidate>
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
-        <div className="ds-form-grid">
-          <label className="ds-field"><span>Message type</span><select className="ds-select" value={kind} onChange={(e) => setKind(e.target.value as MessageType)}>{MESSAGE_TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
-          <label className="ds-field"><span>Language</span><select className="ds-select" value={language} onChange={(e) => setLanguage(e.target.value as "Tamil" | "English")}><option>Tamil</option><option>English</option></select></label>
-          <label className="ds-field"><span>Template</span><select className="ds-select" value={template} onChange={(e) => applyTemplate(e.target.value)}><option value="">Write a message</option>{TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-          <label className="ds-field"><span>Recipients</span><select className="ds-select" value={effTarget} disabled={personal} onChange={(e) => setTarget(e.target.value as Target)}><option>Everyone</option><option>Groups</option><option>Individuals</option></select></label>
-        </div>
-        {effTarget !== "Everyone" && (
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            {GROUPS.map((g) => <label key={g} className="ds-check"><input type="checkbox" checked={groups.includes(g)} onChange={(e) => setGroups(e.target.checked ? [...groups, g] : groups.filter((x) => x !== g))} />{g}</label>)}
-          </div>
-        )}
-        <label className="ds-check"><input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />Active accounts only</label>
-        {effTarget === "Individuals" && (
-          <div className="ds-sheet-card" style={{ marginBottom: 0 }}>
-            <label className="ds-field"><span>{personal ? "Choose one profile" : "Choose people"}</span><input type="search" className="ds-input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, mobile or ID" /></label>
-            <div className="mt-2 max-h-56 overflow-auto grid gap-1">
-              {matches.map((p) => {
-                const key = `${p.account.type}:${p.account.id}`;
-                return <label key={key} className="ds-check"><input type={personal ? "radio" : "checkbox"} name="notice-person" checked={picked.has(key)} onChange={() => toggle(key)} /><span><strong>{p.name}</strong> · {ROLE[p.group]} · {p.code}{p.phone ? ` · ${p.phone}` : ""}</span></label>;
-              })}
-              {!matches.length && <small className="text-muted">No matching people.</small>}
+
+        <section className="cn-step" aria-labelledby="cn-step-1">
+          <h3 id="cn-step-1" className="cn-step__title"><b>1</b>Audience</h3>
+          {/* Not a <label>: it holds buttons. */}
+          <div className="cn-block">
+            <span className="cn-label">Recipients</span>
+            <div className="cn-segment" role="group" aria-label="Recipients">
+              {([["Everyone", "globe"], ["Groups", "users-round"], ["Individuals", "user-round-check"]] as const).map(([value, icon]) => (
+                <button key={value} type="button" aria-pressed={effTarget === value} disabled={personal} onClick={() => setTarget(value)}><Icon name={icon} size={14} />{value}</button>
+              ))}
             </div>
-            <small className="text-[11px] text-muted">{picked.size} selected</small>
           </div>
-        )}
-        <label className="ds-field"><span>Notification title</span><input className="ds-input" maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-        <label className="ds-field"><span>Message</span><textarea className="ds-input" rows={4} maxLength={1200} value={body} onChange={(e) => setBody(e.target.value)} /></label>
-        <label className="ds-field"><span>Trip / duty reference · optional</span><input className="ds-input" value={trip} onChange={(e) => setTrip(e.target.value)} /></label>
-        <label className="ds-check"><input type="checkbox" checked={requiresAck} onChange={(e) => setRequiresAck(e.target.checked)} />Require பார்த்தேன் / Acknowledge</label>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="ds-btn ds-btn-secondary" style={{ cursor: "pointer" }}><Icon name="image-up" />Upload greeting image<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => pickFile(e.target.files?.[0])} /></label>
-          {preview ? <><small className="text-[11px] text-muted">{file?.name ?? image?.name}</small><Button size="sm" variant="ghost" icon="x" onClick={() => { setFile(null); setImage(null); setPreview(""); }}>Remove image</Button></> : <small className="text-[11px] text-muted">Optional JPG / PNG / WebP · up to 2 MB</small>}
-        </div>
-        <fieldset className="grid gap-2">
-          <legend className="text-[11px] font-medium text-muted mb-1">Delivery · in-app notice always</legend>
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <label className="ds-check"><input type="checkbox" checked={push} onChange={(e) => setPush(e.target.checked)} />Push</label>
-            {EXTRA_CHANNELS.map(([k, l]) => <label key={k} className="ds-check"><input type="checkbox" checked={channels.includes(k)} onChange={(e) => setChannels(e.target.checked ? [...channels, k] : channels.filter((x) => x !== k))} />{l}</label>)}
+          {effTarget !== "Everyone" && (
+            <div className="cn-chips">
+              {GROUPS.map((g) => <label key={g} className="cn-chip"><input type="checkbox" checked={groups.includes(g)} onChange={(e) => setGroups(e.target.checked ? [...groups, g] : groups.filter((x) => x !== g))} /><span>{g}</span></label>)}
+            </div>
+          )}
+          <label className="cn-switch"><span>Active accounts only</span><input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} /></label>
+          {effTarget === "Individuals" && (
+            <div className="cn-people">
+              <label className="ds-field"><span>{personal ? "Choose one profile" : "Choose people"}</span><input type="search" className="ds-input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, mobile or ID" /></label>
+              <div className="cn-people__list max-h-56 overflow-auto grid gap-1">
+                {matches.map((p) => {
+                  const key = `${p.account.type}:${p.account.id}`;
+                  return <label key={key} className="cn-person"><input type={personal ? "radio" : "checkbox"} name="notice-person" checked={picked.has(key)} onChange={() => toggle(key)} /><span><strong>{p.name}</strong><small>{ROLE[p.group]} · {p.code}{p.phone ? ` · ${p.phone}` : ""}</small></span></label>;
+                })}
+                {!matches.length && <small className="text-muted">No matching people.</small>}
+              </div>
+              <small className="cn-people__count">{picked.size} selected</small>
+            </div>
+          )}
+        </section>
+
+        <section className="cn-step" aria-labelledby="cn-step-2">
+          <h3 id="cn-step-2" className="cn-step__title"><b>2</b>Message</h3>
+          <div className="cn-two">
+            <label className="ds-field"><span>Message type</span><select className="ds-select" value={kind} onChange={(e) => setKind(e.target.value as MessageType)}>{MESSAGE_TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
+            <label className="ds-field"><span>Template</span><select className="ds-select" value={template} onChange={(e) => applyTemplate(e.target.value)}><option value="">Write a message</option>{TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
           </div>
-        </fieldset>
-        <NoticePreview title={title} body={body} image={preview} footer={`${recipients.length} unique recipients · duplicate contacts removed`} />
+          <div className="cn-block">
+            <span className="cn-label">Language</span>
+            <div className="cn-segment cn-segment--two" role="group" aria-label="Language">
+              {(["Tamil", "English"] as const).map((value) => (
+                <button key={value} type="button" aria-pressed={language === value} onClick={() => setLanguage(value)}>{value}</button>
+              ))}
+            </div>
+          </div>
+          <label className="ds-field"><span>Notification title</span><input className="ds-input" maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} /><small className="cn-count">{title.length} / 100</small></label>
+          <label className="ds-field"><span>Message</span><textarea className="ds-input" rows={4} maxLength={1200} value={body} onChange={(e) => setBody(e.target.value)} /><small className="cn-count">{body.length} / 1200</small></label>
+          <label className="ds-field"><span>Trip / duty reference · optional</span><input className="ds-input" value={trip} onChange={(e) => setTrip(e.target.value)} /></label>
+          <div className="cn-upload">
+            <label className="cn-upload__drop">
+              <Icon name="image-up" size={18} />
+              <span><strong>Upload greeting image</strong><small>{preview ? file?.name ?? image?.name : "Optional JPG / PNG / WebP · up to 2 MB"}</small></span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => pickFile(e.target.files?.[0])} />
+            </label>
+            {preview && <Button size="sm" variant="ghost" icon="x" onClick={() => { setFile(null); setImage(null); setPreview(""); }}>Remove image</Button>}
+          </div>
+          <label className="cn-switch"><span>Require பார்த்தேன் / Acknowledge</span><input type="checkbox" checked={requiresAck} onChange={(e) => setRequiresAck(e.target.checked)} /></label>
+        </section>
+
+        <section className="cn-step" aria-labelledby="cn-step-3">
+          <h3 id="cn-step-3" className="cn-step__title"><b>3</b>Delivery</h3>
+          <fieldset className="cn-block">
+            <legend className="cn-label">Delivery · in-app notice always</legend>
+            <div className="cn-chips">
+              <label className="cn-chip"><input type="checkbox" checked={push} onChange={(e) => setPush(e.target.checked)} /><span><Icon name="bell" size={13} />Push</span></label>
+              {EXTRA_CHANNELS.map(([k, l]) => <label key={k} className="cn-chip"><input type="checkbox" checked={channels.includes(k)} onChange={(e) => setChannels(e.target.checked ? [...channels, k] : channels.filter((x) => x !== k))} /><span><Icon name={k === "email" ? "mail" : k === "sms" ? "smartphone" : "message-square-text"} size={13} />{l}</span></label>)}
+            </div>
+          </fieldset>
+          <span className="cn-label">Preview</span>
+          <NoticePreview title={title} body={body} image={preview} footer={`${recipients.length} unique recipients · duplicate contacts removed`} />
+        </section>
       </form>
     </Modal>
   );
@@ -246,8 +302,8 @@ function CreateSheet({ editing, onClose, onSaved }: { editing?: Campaign; onClos
 
 function NoticePreview({ title, body, image, footer, label = "NESAM CABS" }: { title: string; body: string; image?: string; footer?: string; label?: string }) {
   return (
-    <div className="ds-sheet-card" style={{ marginBottom: 0 }}>
-      <span className="flex items-center gap-1.5 text-[11px] font-bold text-brand-ink"><Icon name="bell" size={14} />{label}</span>
+    <div className="cn-preview ds-sheet-card" style={{ marginBottom: 0 }}>
+      <span className="cn-preview__app flex items-center gap-1.5 text-[11px] font-bold text-brand-ink"><Icon name="bell" size={14} />{label}</span>
       {image && <img src={image} alt="Greeting preview" className="mt-2 rounded-md max-h-48 object-cover w-full" />}
       <strong className="block mt-2 text-[14px] text-ink">{title || "Notification title"}</strong>
       <p className="text-[12px] text-body mt-1 whitespace-pre-line">{body || "Your message preview appears here."}</p>

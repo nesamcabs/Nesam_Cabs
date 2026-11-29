@@ -1,0 +1,50 @@
+/*
+ * Tidy-up so the remaining pages match the rest of the panel: page headings, figure cards, tab rows and the
+ * dashboard stage strip. Look only, no behaviour. To undo, remove its one import in main.tsx.
+ * Loads after adminTheme.css and centerText.css, and uses the --th-* colours of adminTheme.css.
+ */
+@media screen {
+  /* ── Page heading: name and line in the middle, its buttons under them ── */
+  .ds-main .tidy-head { flex-direction: column; justify-content: center; align-items: center; gap: 12px; text-align: center; }
+  .ds-main .tidy-head > div:first-child { flex: 0 0 auto; max-width: 100%; }
+  .ds-main .tidy-head > div:first-child > div { justify-content: center; }
+  .ds-main .tidy-head > div:not(:first-child) { justify-content: center; }
+
+  /* ── Figure cards: the same red line on top as the other pages ───────── */
+  .ds-main .tidy-kpis > * { position: relative; overflow: hidden; border-color: var(--th-line); border-radius: 14px; background: linear-gradient(180deg, var(--th-tint), #fff 62%); }
+  .ds-main .tidy-kpis > *::before { content: ""; position: absolute; top: 0; right: 0; left: 0; height: 3px; background: var(--th-red); }
+
+  /* ── Tab rows built by hand: in the middle of the page ───────────────── */
+  .ds-main .tidy-tabrow { justify-content: center; }
+  .ds-main .tidy-seg { flex-wrap: wrap; justify-content: center; max-width: 100%; margin-inline: auto; border-radius: 22px; }
+  .ds-main .tidy-seg > button { border-radius: 999px; }
+  .ds-main .tidy-tabrow > .tidy-seg { margin-inline: 0; }
+
+  /* ── Underline tabs become the same round pills as the other tabs ──────
+     Bookings, Trips and the partner registers keep their own boards. */
+  .ds-main .ds-stage-bar:not(.ds-stage-bar--stages, .ds-stage-bar--chips, .trx-board, .prg-board, :where(.bkx *, .trx *, .prg *)) { flex-wrap: wrap; justify-content: center; border-bottom: 0; }
+  .ds-main .ds-stage-bar:not(.ds-stage-bar--stages, .ds-stage-bar--chips, .trx-board, .prg-board, :where(.bkx *, .trx *, .prg *)) > .ds-stage-tabs { flex: 0 1 auto; flex-wrap: wrap; justify-content: center; gap: 6px; width: fit-content; max-width: 100%; margin-inline: auto; padding: 5px; overflow: visible; border: 1px solid var(--th-line); border-radius: 22px; background: #fff; }
+  .ds-main .ds-stage-bar:not(.ds-stage-bar--stages, .ds-stage-bar--chips, .trx-board, .prg-board, :where(.bkx *, .trx *, .prg *)) > .ds-stage-tabs > .ds-tab { margin: 0; padding: 8px 15px; border: 0; border-radius: 999px; color: var(--th-text); font-weight: 600; }
+  .ds-main .ds-stage-bar:not(.ds-stage-bar--stages, .ds-stage-bar--chips, .trx-board, .prg-board, :where(.bkx *, .trx *, .prg *)) > .ds-stage-tabs > .ds-tab:hover { background: var(--th-tint); color: var(--th-red-deep); }
+  .ds-main .ds-stage-bar:not(.ds-stage-bar--stages, .ds-stage-bar--chips, .trx-board, .prg-board, :where(.bkx *, .trx *, .prg *)) > .ds-stage-tabs > .ds-tab[aria-selected='true'] { background: var(--th-red); color: #fff; }
+  .ds-main .ds-stage-bar:not(.ds-stage-bar--stages, .ds-stage-bar--chips, .trx-board, .prg-board, :where(.bkx *, .trx *, .prg *)) > .ds-stage-tabs > .ds-tab[aria-selected='true'] :is(.ds-tab-icon, .ds-tab-label) { color: #fff; }
+  .ds-main .ds-stage-bar:not(.ds-stage-bar--stages, .ds-stage-bar--chips, .trx-board, .prg-board, :where(.bkx *, .trx *, .prg *)) > .ds-stage-tabs > .ds-tab[aria-selected='true'] .ds-tab-count { background: #fff; color: var(--th-red-deep); }
+  .ds-main .ds-stage-bar:not(.ds-stage-bar--stages, .ds-stage-bar--chips, .trx-board, .prg-board, :where(.bkx *, .trx *, .prg *)) > .ds-stage-aside { margin-inline: auto; }
+
+}
+
+/* ── Dashboard stage strip on wide screens: two even rows of three, or one row of six, never five and one
+   left over. Narrower screens keep the Dashboard's own layout, so stage names are not cut short. ───── */
+@media screen and (min-width: 1100px) {
+  html body .ds-main .dsh .dsh-pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* On a phone a stage name wraps to a second line instead of being cut short. */
+@media screen and (max-width: 640px) {
+  html body .ds-main .dsh .dsh-stage { column-gap: 8px; padding-inline: 10px 14px; }
+  html body .ds-main .dsh .dsh-stage > div > span:first-child { overflow: visible; white-space: normal; text-overflow: clip; letter-spacing: 0; }
+}
+
+@media screen and (min-width: 1700px) {
+  html body .ds-main .dsh .dsh-pipeline { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
