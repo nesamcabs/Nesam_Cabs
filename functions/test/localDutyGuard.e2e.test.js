@@ -118,7 +118,7 @@ test('no client can create, change or delete a duty record directly', async () =
 });
 
 test('a start is refused until the photo check, and for anyone but the duty’s driver', async () => {
-  await refusedUnchanged(U.drv, 'localShiftAction', { shiftId, action: 'start', location: HERE }, shiftId, /photo check/i);
+  await refusedUnchanged(U.drv, 'localShiftAction', { shiftId, action: 'start', location: HERE }, shiftId, /take your selfie/i);
   await refusedUnchanged(U.stranger, 'localShiftAction', { shiftId, action: 'start', location: HERE }, shiftId, /not assigned to you/);
   await refusedUnchanged(U.drv, 'localShiftAction', { shiftId, action: 'pause' }, shiftId, /Start the duty first/);
   // A ping does nothing before the duty is running.

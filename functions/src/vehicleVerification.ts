@@ -11,10 +11,9 @@
 // mismatching metadata, screenshot dimensions, glare, screen-moiré). They flag
 // a photo for admin review; none of them proves a photo is genuine or fake.
 // Exact reuse of a file from another trip is refused outright.
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { getApp } from 'firebase-admin/app';
+import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { getDownloadURL, getStorage } from 'firebase-admin/storage';
+import { getDownloadURL } from 'firebase-admin/storage';
 import exifr from 'exifr';
 import { db } from './admin';
 import { audit } from './audit';
@@ -25,35 +24,19 @@ import {
   CAPTURE_SESSION_MS, INSTRUCTION_MS, MAX_CAPTURE_TO_UPLOAD_MS, MAX_FILE_BYTES, NEAR_DUPLICATE_DISTANCE, RiskSignal, SHIFT_SLOTS, SLOT_FIELD, SLOT_LABEL, VEHICLE_SLOTS,
   VehicleSlot, analyzeImage, hammingDistance, isVehicleSlot, looksLikeScreenshot, perceptualHash, randomInstruction, randomVerificationCode, scoreSignals, sha256Hex,
 } from './domain/verification';
+import { findUploadedPhoto, logPhotoEvent, storageErrorInfo } from './photoStorage';
 import { approved, inIndia, text } from './shared';
 
-/**
- * A photo the app uploaded. The apps upload to the project's `.firebasestorage.app` bucket; a server whose default bucket
- * is set to another name would report every upload as missing, so that bucket is checked too.
- */
-async function uploadedFile(path: string) {
-  const configured = getStorage().bucket();
-  const first = configured.file(path);
-  if ((await first.exists())[0]) return first;
-  const projectId = getApp().options.projectId ?? process.env.GCLOUD_PROJECT;
-  const appBucket = `${projectId}.firebasestorage.app`;
-  if (!projectId || configured.name === appBucket) return null;
-  const second = getStorage().bucket(appBucket).file(path);
-  if (!(await second.exists())[0]) return null;
-  console.warn(`Photo found in ${appBucket}, not in the configured bucket ${configured.name}. Check the storage bucket setting.`);
-  return second;
-}
-
 const docId = (v: unknown, what: string): string => {
-  if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(v)) throw new HttpsError('invalid-argument', `Invalid ${what}.`);
+  if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(v)) throw new HttpsError('invalid-argument', `Invalid ${what}.`, { reason: 'invalid-id' });
   return v;
 };
 
 async function activeDriver(uid: string | undefined) {
-  if (!uid) throw new HttpsError('unauthenticated', 'Sign in required.');
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in required.', { reason: 'sign-in-required' });
   const d = await db.doc(`drivers/${uid}`).get();
   const p = d.data();
-  if (!d.exists || !p || !approved(p.status) || p.fleetStatus === 'Suspended') throw new HttpsError('permission-denied', 'Your driver account is not active.');
+  if (!d.exists || !p || !approved(p.status) || p.fleetStatus === 'Suspended') throw new HttpsError('permission-denied', 'Your driver account is not active.', { reason: 'driver-not-active' });
   return { uid, name: text(p.name) };
 }
 
@@ -149,11 +132,11 @@ async function loadSession(sessionId: string, uid: string) {
   const ref = db.doc(`capture_sessions/${sessionId}`);
   const snap = await ref.get();
   const s = snap.data();
-  if (!snap.exists || !s || s.driverId !== uid) throw new HttpsError('permission-denied', 'This capture session is not yours.');
-  if (s.status !== 'open') throw new HttpsError('failed-precondition', 'This capture session is no longer valid. Start the verification again.');
+  if (!snap.exists || !s || s.driverId !== uid) throw new HttpsError('permission-denied', 'This capture session is not yours.', { reason: 'session-not-yours' });
+  if (s.status !== 'open') throw new HttpsError('failed-precondition', 'This capture session is no longer valid. Start the verification again.', { reason: 'session-closed' });
   if ((s.expiresAt as Timestamp).toMillis() < Date.now()) {
     await ref.update({ status: 'expired' });
-    throw new HttpsError('failed-precondition', 'The capture session expired. Start the verification again.');
+    throw new HttpsError('failed-precondition', 'The capture session expired. Start the verification again.', { reason: 'session-expired' });
   }
   return { ref, s };
 }
@@ -175,37 +158,86 @@ export const getSlotChallenge = onCall(async (request) => {
 
 interface Prior { sha: string; phash: string; bookingId: string; slot: string; sessionId: string }
 
+/** How far one submit got, for the log of a refused or failed one. Ids and the object path only: no photo, link or token. */
+interface CaptureTrace {
+  stage: 'driver' | 'request' | 'session' | 'challenge' | 'storage-lookup' | 'file-checks' | 'storage-download' | 'analysis' | 'save';
+  requestId?: string;
+  driverId?: string;
+  sessionId?: string;
+  slot?: string;
+  kind?: 'local-duty' | 'trip';
+  objectPath?: string;
+}
+
 export const submitCapturePhoto = onCall({ timeoutSeconds: 120, memory: '1GiB' }, async (request) => {
+  const clientId = request.rawRequest?.headers?.['x-client-request-id'];
+  const trace: CaptureTrace = { stage: 'driver', ...(typeof clientId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(clientId) ? { requestId: clientId } : {}) };
+  try {
+    return await submitPhoto(request, trace);
+  } catch (err) {
+    if (err instanceof HttpsError) {
+      logPhotoEvent('submit_refused', { ...trace, code: err.code, reason: (err.details as { reason?: string } | undefined)?.reason });
+    } else {
+      // Not one of our refusals: only the status and machine code are logged here (the HTTP layer records the stack).
+      // Firestore reports a numeric gRPC code (9 = failed precondition, e.g. a missing index).
+      const raw = (err as { code?: unknown } | null)?.code;
+      logPhotoEvent('submit_failed', { ...trace, ...storageErrorInfo(err), ...(typeof raw === 'number' && raw < 100 ? { grpcCode: raw } : {}) }, 'error');
+    }
+    throw err;
+  }
+});
+
+async function submitPhoto(request: CallableRequest, trace: CaptureTrace) {
   const driver = await activeDriver(request.auth?.uid);
+  trace.driverId = driver.uid;
+  trace.stage = 'request';
   const input = request.data ?? {};
   const sessionId = docId(input.sessionId, 'session');
-  if (!isVehicleSlot(input.slot)) throw new HttpsError('invalid-argument', 'Choose selfie, front, rear or interior.');
+  trace.sessionId = sessionId;
+  if (!isVehicleSlot(input.slot)) throw new HttpsError('invalid-argument', 'Choose selfie, front, rear or interior.', { reason: 'invalid-slot' });
   const slot: VehicleSlot = input.slot;
+  trace.slot = slot;
+  trace.stage = 'session';
   const { ref: sessionRef, s } = await loadSession(sessionId, driver.uid);
   const bookingId: string = s.bookingId;
+  trace.kind = s.shiftId ? 'local-duty' : 'trip';
+  trace.stage = 'challenge';
   const ch = s.challenges?.[slot];
   const ip = requestIp(request);
   const path = ch ? sessionPhotoPath(driver.uid, s, sessionId, slot, ch.issuedAtMs) : '';
-  if (!path || input.storagePath !== path) throw new HttpsError('invalid-argument', 'The photo was not uploaded to the capture session. Request the instruction for this photo first.');
-  const reject = async (type: string, message: string) => {
+  // With no challenge `path` is '', so that case is refused here too.
+  if (!path || input.storagePath !== path) {
+    throw new HttpsError('invalid-argument', 'The photo was not uploaded to the capture session. Request the instruction for this photo first.', { reason: ch ? 'path-mismatch' : 'challenge-missing' });
+  }
+  trace.objectPath = path;
+  const reject = async (type: string, message: string, reason: string) => {
     await logSecurityEvent({ type, severity: 'medium', userId: driver.uid, role: 'driver', bookingId, source: 'server', details: { slot, sessionId }, ip }).catch(() => null);
-    throw new HttpsError('failed-precondition', message);
+    throw new HttpsError('failed-precondition', message, { reason });
   };
-  if (!ch) return reject('invalid_capture_session', 'Open the instruction for this photo before capturing it.');
-  if (ch.used === true) throw new HttpsError('failed-precondition', 'This instruction was already used. Request a new one to retake the photo.');
-  if (ch.expiresAtMs < Date.now()) throw new HttpsError('failed-precondition', 'The instruction for this photo expired. Request a new one and capture again.');
+  if (ch.used === true) throw new HttpsError('failed-precondition', 'This instruction was already used. Request a new one to retake the photo.', { reason: 'instruction-used' });
+  if (ch.expiresAtMs < Date.now()) throw new HttpsError('failed-precondition', 'The instruction for this photo expired. Request a new one and capture again.', { reason: 'instruction-expired' });
 
-  const file = await uploadedFile(path);
-  if (!file) throw new HttpsError('failed-precondition', 'The photo has not finished uploading. Try again.');
-  const [meta] = await file.getMetadata();
+  trace.stage = 'storage-lookup';
+  const lookup = await findUploadedPhoto(path);
+  if (!lookup.found) {
+    logPhotoEvent('storage_lookup_failed', { ...trace, problem: lookup.problem, checks: lookup.checks }, lookup.problem === 'missing' ? 'warn' : 'error');
+    if (lookup.problem === 'missing') throw new HttpsError('failed-precondition', 'The photo has not finished uploading. Try again.', { reason: 'photo-not-found' });
+    // The server cannot read storage: taking the photo again will not help, so say so.
+    throw new HttpsError('unavailable', `NESAM could not read the photo because of a storage problem on our server. Please tell NESAM support. (Reference: photo-${lookup.problem})`, { reason: `photo-${lookup.problem}` });
+  }
+  if (lookup.role !== 'configured') logPhotoEvent('storage_bucket_fallback', { ...trace, checks: lookup.checks });
+  const { file, meta } = lookup;
+  trace.stage = 'file-checks';
   const size = Number(meta.size ?? 0);
-  if (meta.contentType !== 'image/jpeg') await reject('invalid_capture_session', 'Only camera photos in JPEG format are accepted.');
-  if (!(size > 10 * 1024) || size > MAX_FILE_BYTES) await reject('invalid_capture_session', 'The photo is too small or too large. Capture it again with the camera.');
+  if (meta.contentType !== 'image/jpeg') await reject('invalid_capture_session', 'Only camera photos in JPEG format are accepted.', 'bad-content-type');
+  if (!(size > 10 * 1024) || size > MAX_FILE_BYTES) await reject('invalid_capture_session', 'The photo is too small or too large. Capture it again with the camera.', 'bad-size');
   if (meta.metadata?.source !== 'camera_session' || meta.metadata?.sessionId !== sessionId || meta.metadata?.slot !== slot) {
-    await reject('gallery_capture_attempt', 'Photos must be captured live with the in-app camera. Gallery or file uploads are not accepted.');
+    await reject('gallery_capture_attempt', 'Photos must be captured live with the in-app camera. Gallery or file uploads are not accepted.', 'metadata-mismatch');
   }
   const uploadedAtMs = new Date(String(meta.timeCreated)).getTime();
+  trace.stage = 'storage-download';
   const [bytes] = await file.download();
+  trace.stage = 'analysis';
 
   const signals: RiskSignal[] = [];
   const sig = (code: string, weight: number, message: string) => signals.push({ code, weight, message });
@@ -250,7 +282,7 @@ export const submitCapturePhoto = onCall({ timeoutSeconds: 120, memory: '1GiB' }
   if (exact.exists && exact.data()!.sessionId !== sessionId) {
     await file.delete().catch(() => null);
     await logSecurityEvent({ type: 'reused_vehicle_photo', severity: 'high', userId: driver.uid, role: 'driver', bookingId, source: 'server', details: { slot, sessionId, firstUsedOn: String(exact.data()!.bookingId) }, ip });
-    throw new HttpsError('failed-precondition', 'This exact photo was already submitted before. Capture a new photo with the camera.');
+    throw new HttpsError('failed-precondition', 'This exact photo was already submitted before. Capture a new photo with the camera.', { reason: 'photo-reused' });
   }
   if (phash) {
     for (const p of priors.values()) {
@@ -278,10 +310,11 @@ export const submitCapturePhoto = onCall({ timeoutSeconds: 120, memory: '1GiB' }
     path, sha256: sha, phash: phash ?? '', capturedAtMs, uploadedAtMs, gps, width: img?.width ?? 0, height: img?.height ?? 0, bytes: size,
     instruction: ch.instruction, code: ch.code, riskScore: risk.score, riskLevel: risk.level, signals,
   };
+  trace.stage = 'save';
   const verRef = db.doc(`vehicle_verifications/${bookingId}`);
   await db.runTransaction(async (tx) => {
     const [cur, sess] = await Promise.all([tx.get(verRef), tx.get(sessionRef)]);
-    if (sess.data()!.status !== 'open') throw new HttpsError('failed-precondition', 'This capture session is no longer valid. Start the verification again.');
+    if (sess.data()!.status !== 'open') throw new HttpsError('failed-precondition', 'This capture session is no longer valid. Start the verification again.', { reason: 'session-closed' });
     const base = cur.exists && cur.data()!.sessionId === sessionId ? cur.data()! : null;
     const photos = { ...(base?.photos ?? {}), [slot]: entry };
     tx.set(verRef, {
@@ -293,7 +326,7 @@ export const submitCapturePhoto = onCall({ timeoutSeconds: 120, memory: '1GiB' }
     tx.set(hashRef, { driverId: driver.uid, bookingId, vehicleId: s.vehicleId, slot, sessionId, phash: phash ?? '', createdAt: FieldValue.serverTimestamp() });
   });
   return { slot, label: SLOT_LABEL[slot], accepted: true, flagged: risk.level !== 'low' };
-});
+}
 
 export const finalizeVehicleVerification = onCall(async (request) => {
   const driver = await activeDriver(request.auth?.uid);
@@ -397,9 +430,12 @@ export const customerDriverPhotos = onCall(async (request) => {
   const link = async (path: string): Promise<string> => {
     if (!path.startsWith(own) || path.includes('..')) return '';
     try {
-      const file = await uploadedFile(path);
-      return file ? await getDownloadURL(file) : '';
-    } catch {
+      const lookup = await findUploadedPhoto(path);
+      if (lookup.found) return await getDownloadURL(lookup.file);
+      logPhotoEvent('customer_photo_unavailable', { bookingId, problem: lookup.problem, checks: lookup.checks }, lookup.problem === 'missing' ? 'warn' : 'error');
+      return '';
+    } catch (err) {
+      logPhotoEvent('customer_photo_link_failed', { bookingId, ...storageErrorInfo(err) }, 'error');
       return '';
     }
   };

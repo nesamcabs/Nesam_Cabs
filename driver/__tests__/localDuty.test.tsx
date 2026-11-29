@@ -259,14 +259,15 @@ describe('Local Taxi page', () => {
     end.mockRestore();
   });
 
-  it('a planned duty asks for the photo check before it can start', () => {
+  it('a planned duty asks for the selfie before it can start', () => {
     mockShifts = [shift({ status: 'Scheduled', startedAt: null, verified: false, startsAt: new Date(NOW + 10 * 60000) })];
     const text = textOfScreen();
     expect(text).toContain('Erode');
     expect(text).toContain('Planned');
     expect(text).toContain('How local duty works');
     expect(text).not.toContain('Nearby rentals');
-    expect(text).toContain('Start photo check');
+    expect(text).toContain('Take selfie');
+    expect(text).not.toContain('vehicle photos');
     expect(text).toContain('Slide to Start Duty');
   });
 
