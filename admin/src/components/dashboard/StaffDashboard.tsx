@@ -4,6 +4,7 @@ import type { NavBadges } from "../../hooks/useNavBadges";
 import { subscribePayoutRequests, subscribeToCollection } from "../../services/adminFirestoreService";
 import { Button, KpiCard, KpiGrid, PageHeader } from "../ui";
 import type { IconName } from "../ui/Icon";
+import "../../styles/dashboardLook.css";
 
 /** Desk a preset is built for: decides the order of the sections, never what is shown. */
 type Desk = "booking" | "dispatch" | "finance" | "support" | "partners";
@@ -105,7 +106,7 @@ export default function StaffDashboard({ access, badges, onNavigate, workspace }
   const desks = focus.filter((d) => tiles.some((t) => t.desk === d));
 
   return (
-    <div className="ds-page-body space-y-6">
+    <div className="dsh ds-page-body space-y-6">
       <PageHeader
         title={`${access.roleName} dashboard`}
       />

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import { collection, onSnapshot } from "firebase/firestore";
 import type { Booking, Driver, MarketplaceTrip, Vehicle, Vendor } from "../../types";
 import { Modal } from "../Feedback";
+import DutyTerms from "./DutyTerms";
+import "../../styles/publishDuty.css";
 import { Button, Icon } from "../ui";
 import { assignDriver, publishToMarketplace } from "../../services/bookingOpsService";
 import { awardBid, rejectBid } from "../../services/marketplaceService";
@@ -13,8 +15,8 @@ import type { OfficeData } from "../../hooks/useOfficeData";
 import { fareOf, refDateTime, routeLabel, rupee, suggestedPayoutOf, tripTypeOf } from "../../domain/officeStage";
 import { requestedFuelOf } from "../../domain/fuel";
 import {
-  AUDIENCE_LABEL, BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT, DEFAULT_DUTY_TERMS, DUTY_TERM_CHOICES, DUTY_TERM_ITEMS,
-  autoPublishNotice, autoPublishOf, dutyTermsSummary, payoutRequestOf, payoutText, samePayout, type DutyTermKey, type OfferAudience,
+  AUDIENCE_LABEL, BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT, DEFAULT_DUTY_TERMS, DUTY_TERM_ITEMS,
+  autoPublishNotice, autoPublishOf, payoutRequestOf, payoutText, samePayout, type DutyTermKey, type OfferAudience,
 } from "../../domain/publishing";
 import { bookingPickupDate, isoDateIST, toDate } from "../../utils/time";
 
@@ -177,19 +179,13 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
             <option value="vendors">Vendors only</option>
           </select>
         </label>
-        {!edit && audience !== "vendors" && mode === "fixed" && (
-          <p className="ds-note mb-4">Priority: when it is on for this service (Service &amp; Fare Settings → Driver priority), {audience === "all" ? "the best vendor, vendor driver and owner driver (then the next best, by group size) get it" : "the top drivers by priority score get it"} first for the set seconds, then everyone else eligible. Otherwise it opens to everyone eligible at once.</p>
-        )}
         {mode === "fixed" ? (
           <>
-            <label className="ds-field mb-2">
+            <label className={`ds-field ${canSetPayout ? "mb-4" : "mb-2"}`}>
               <span>Publish payout · ₹</span>
               <input className="ds-input" type="number" min={1} max={1000000} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={!canSetPayout} style={{ fontSize: 17, fontWeight: 600, minHeight: 48 }} />
             </label>
-            <p className="text-[12px] text-muted mb-4">
-              The saved partner payout is used as it is. A changed amount is entered in whole rupees.
-              {!canSetPayout && " Changing the payout needs finance access."}
-            </p>
+            {!canSetPayout && <p className="text-[12px] text-muted mb-4">Changing the payout needs finance access.</p>}
           </>
         ) : (
           <>
@@ -210,7 +206,6 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
               <button type="button" className="ds-link" onClick={() => setCloses(localInput(new Date(Date.parse(`${isoDateIST(new Date())}T${closes.slice(11) || "08:00"}:00Z`) - 330 * 60000)))}>Today</button>
               <button type="button" className="ds-link" onClick={() => setCloses(localInput(new Date(Date.parse(`${isoDateIST(new Date(Date.now() + 86400000))}T${closes.slice(11) || "08:00"}:00Z`) - 330 * 60000)))}>Tomorrow</button>
             </div>
-            <p className="ds-note mb-4">Partners send bids. Choose the winning bid from View dispatch or Vendor bids. The customer fare is unchanged.</p>
           </>
         )}
         {edit ? (
@@ -219,24 +214,7 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
             <input className="ds-input" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
         ) : null}
-        <details className="ds-disclosure">
-          <summary>Included / Extra terms<span className="ds-disclosure-note">{dutyTermsSummary(items, receipt)}</span></summary>
-          <div className="ds-form-grid">
-            {DUTY_TERM_ITEMS.map(([k, label]) => (
-              <label key={k} className="ds-field">
-                <span>{label}</span>
-                <select className="ds-select" value={items[k]} onChange={(e) => setItems({ ...items, [k]: e.target.value })}>
-                  {DUTY_TERM_CHOICES.map((c) => <option key={c}>{c}</option>)}
-                </select>
-              </label>
-            ))}
-          </div>
-          <label className="ds-check mt-3">
-            <input type="checkbox" checked={receipt} onChange={(e) => setReceipt(e.target.checked)} />
-            Receipt required for actual expenses
-          </label>
-          <p className="text-[11px] text-faint mt-2">Saved with the duty. These rates and terms are frozen when a partner accepts.</p>
-        </details>
+        <DutyTerms items={items} onItems={setItems} receiptRequired={receipt} onReceiptRequired={setReceipt} />
       </form>
     </Modal>
   );

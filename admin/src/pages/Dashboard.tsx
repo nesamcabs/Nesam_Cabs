@@ -1,5 +1,7 @@
 import { serviceLabel } from "../domain/serviceNames";
 import { useState, useEffect, useMemo, useCallback } from "react";
+import Icon from "../components/ui/Icon";
+import "../styles/dashboardLook.css";
 import {
   AreaChart,
   Area,
@@ -242,7 +244,7 @@ function MasterDashboard({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="dsh space-y-5">
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
@@ -252,15 +254,15 @@ function MasterDashboard({
       {activeView === "command" && (
         <div className="space-y-5 fade-in">
           {/* A · 5-Stage Dispatch Pipeline */}
-          <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <section className="dsh-pipeline grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <button
               type="button"
               onClick={() => handleStageCardClick("new")}
-              className="p-3.5 rounded-2xl bg-white border border-slate-200/90 hover:border-amber-400 text-left shadow-2xs transition-all hover:shadow-xs group cursor-pointer"
+              className="p-3.5 rounded-2xl bg-white border border-slate-200/90 dsh-stage dsh-stage--new hover:border-amber-400 text-left shadow-2xs transition-all hover:shadow-xs group cursor-pointer"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">1. New Bookings</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 group-hover:scale-110 transition-transform" />
+                <span className="dsh-stage__icon" aria-hidden="true"><Icon name="bell-ring" size={17} /></span>
               </div>
               <p className="text-2xl font-extrabold text-slate-900 mt-1.5">{shown(stageC.new)}</p>
               <p className="text-[11px] text-slate-500 mt-0.5">Awaiting office review</p>
@@ -269,11 +271,11 @@ function MasterDashboard({
             <button
               type="button"
               onClick={() => handleStageCardClick("publish")}
-              className="p-3.5 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-400 text-left shadow-2xs transition-all hover:shadow-xs group cursor-pointer"
+              className="p-3.5 rounded-2xl bg-white border border-slate-200/90 dsh-stage dsh-stage--publish hover:border-blue-400 text-left shadow-2xs transition-all hover:shadow-xs group cursor-pointer"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">2. To Publish</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-500 group-hover:scale-110 transition-transform" />
+                <span className="dsh-stage__icon" aria-hidden="true"><Icon name="send" size={17} /></span>
               </div>
               <p className="text-2xl font-extrabold text-slate-900 mt-1.5">{shown(stageC.publish)}</p>
               <p className="text-[11px] text-slate-500 mt-0.5">Ready for partner pool</p>
@@ -282,11 +284,11 @@ function MasterDashboard({
             <button
               type="button"
               onClick={() => handleStageCardClick("published")}
-              className="p-3.5 rounded-2xl bg-white border border-indigo-200/90 hover:border-indigo-400 text-left shadow-2xs transition-all hover:shadow-xs group cursor-pointer"
+              className="p-3.5 rounded-2xl bg-white border border-indigo-200/90 dsh-stage dsh-stage--published hover:border-indigo-400 text-left shadow-2xs transition-all hover:shadow-xs group cursor-pointer"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">3. Published</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 group-hover:scale-110 transition-transform" />
+                <span className="dsh-stage__icon" aria-hidden="true"><Icon name="radio-tower" size={17} /></span>
               </div>
               <p className="text-2xl font-extrabold text-slate-900 mt-1.5">{shown(stageC.published)}</p>
               <p className="text-[11px] text-slate-500 mt-0.5">Open vendor bidding</p>
@@ -295,24 +297,24 @@ function MasterDashboard({
             <button
               type="button"
               onClick={() => handleStageCardClick("assign")}
-              className="p-3.5 rounded-2xl bg-white border border-crimson-200 hover:border-[#991B1B] text-left shadow-2xs transition-all hover:shadow-xs group cursor-pointer"
+              className="p-3.5 rounded-2xl bg-white border border-crimson-200 dsh-stage dsh-stage--assign hover:border-[#D6162A] text-left shadow-2xs transition-all hover:shadow-xs group cursor-pointer"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#991B1B]">4. Assign Pending</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-[#991B1B] animate-pulse" />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#D6162A]">4. Assign Pending</span>
+                <span className="dsh-stage__icon" aria-hidden="true"><Icon name="user-round-check" size={17} /></span>
               </div>
-              <p className="text-2xl font-extrabold text-[#991B1B] mt-1.5">{shown(stageC.assign)}</p>
+              <p className="text-2xl font-extrabold text-[#D6162A] mt-1.5">{shown(stageC.assign)}</p>
               <p className="text-[11px] text-slate-500 mt-0.5">Needs driver &amp; cab</p>
             </button>
 
             <button
               type="button"
               onClick={() => handleStageCardClick("attention")}
-              className="p-3.5 rounded-2xl bg-white border border-orange-200 hover:border-orange-500 text-left shadow-2xs transition-all hover:shadow-xs group cursor-pointer"
+              className="p-3.5 rounded-2xl bg-white border border-orange-200 dsh-stage dsh-stage--attention hover:border-orange-500 text-left shadow-2xs transition-all hover:shadow-xs group cursor-pointer"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-orange-700">Needs Attention</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-orange-500 group-hover:scale-110 transition-transform" />
+                <span className="dsh-stage__icon" aria-hidden="true"><Icon name="triangle-alert" size={17} /></span>
               </div>
               <p className="text-2xl font-extrabold text-orange-700 mt-1.5">{shown(stageC.attention)}</p>
               <p className="text-[11px] text-slate-500 mt-0.5">Past cutoff or deadline</p>
@@ -321,11 +323,11 @@ function MasterDashboard({
             <button
               type="button"
               onClick={() => handleStageCardClick("ontrip")}
-              className="p-3.5 rounded-2xl bg-white border border-slate-200/90 hover:border-emerald-400 text-left shadow-2xs transition-all hover:shadow-xs group cursor-pointer col-span-2 sm:col-span-1"
+              className="p-3.5 rounded-2xl bg-white border border-slate-200/90 dsh-stage dsh-stage--ontrip hover:border-emerald-400 text-left shadow-2xs transition-all hover:shadow-xs group cursor-pointer col-span-2 sm:col-span-1"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">5. On Trip</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 group-hover:scale-110 transition-transform" />
+                <span className="dsh-stage__icon" aria-hidden="true"><Icon name="car-front" size={17} /></span>
               </div>
               <p className="text-2xl font-extrabold text-emerald-700 mt-1.5">{shown(stageC.ontrip)}</p>
               <p className="text-[11px] text-slate-500 mt-0.5">Active duties on road</p>
@@ -335,8 +337,8 @@ function MasterDashboard({
           {/* B · Action-First 2-Column Workbench */}
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Left: New Bookings Queue */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col">
-              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <div className="dsh-card dsh-queue bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col">
+              <div className="dsh-head px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                   <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
@@ -346,7 +348,7 @@ function MasterDashboard({
                 <button
                   type="button"
                   onClick={() => handleStageCardClick("new")}
-                  className="text-[11px] font-semibold text-[#991B1B] hover:underline"
+                  className="text-[11px] font-semibold text-[#D6162A] hover:underline"
                 >
                   View All ({shown(stageC.new)})
                 </button>
@@ -361,11 +363,11 @@ function MasterDashboard({
                   scopedRows.filter((r) => r.stage === "new").slice(0, 5).map((r) => (
                     <div
                       key={r.b.id}
-                      className="p-3 rounded-xl border border-slate-200/90 hover:bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
+                      className="dsh-row dsh-row--new p-3 rounded-xl border border-slate-200/90 hover:bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-bold text-[#991B1B]">{r.b.bookingId || r.b.id}</span>
+                          <span className="text-[11px] font-bold text-[#D6162A]">{r.b.bookingId || r.b.id}</span>
                           <BookingSourceBadge booking={r.b} size="sm" />
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">
                             {serviceLabel(r.b.service || r.b.serviceType || "Taxi")}
@@ -402,10 +404,10 @@ function MasterDashboard({
             </div>
 
             {/* Right: Assignment Priority Queue */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col">
-              <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <div className="dsh-card dsh-queue bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col">
+              <div className="dsh-head px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#991B1B] animate-pulse" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#D6162A] animate-pulse" />
                   <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
                     Assignment Priority (Own Cab / Vendor)
                   </h2>
@@ -413,7 +415,7 @@ function MasterDashboard({
                 <button
                   type="button"
                   onClick={() => handleStageCardClick("assign")}
-                  className="text-[11px] font-semibold text-[#991B1B] hover:underline"
+                  className="text-[11px] font-semibold text-[#D6162A] hover:underline"
                 >
                   Open Queue ({shown(stageC.assign)})
                 </button>
@@ -428,11 +430,11 @@ function MasterDashboard({
                   scopedRows.filter((r) => r.stage === "assign").slice(0, 5).map((r) => (
                     <div
                       key={r.b.id}
-                      className="p-3 rounded-xl border border-crimson-100 bg-crimson-50/20 hover:bg-crimson-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
+                      className="dsh-row dsh-row--assign p-3 rounded-xl border border-crimson-100 bg-crimson-50/20 hover:bg-crimson-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-bold text-[#991B1B]">{r.b.bookingId || r.b.id}</span>
+                          <span className="text-[11px] font-bold text-[#D6162A]">{r.b.bookingId || r.b.id}</span>
                           <BookingSourceBadge booking={r.b} size="sm" />
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
                             Needs Allocation
@@ -449,7 +451,7 @@ function MasterDashboard({
                         <button
                           type="button"
                           onClick={() => onSelectBooking(r.b.id)}
-                          className="px-3.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#991B1B] hover:bg-[#7F1D1D] text-white shadow-2xs transition-colors"
+                          className="px-3.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#D6162A] hover:bg-[#B30F20] text-white shadow-2xs transition-colors"
                         >
                           Assign Driver / Cab
                         </button>
@@ -473,18 +475,18 @@ function MasterDashboard({
           />
 
           {/* D · Quick Operational Strip (booking sources) */}
-          <section className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white border border-slate-200/90 text-xs shadow-2xs">
+          <section className="dsh-sources flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white border border-slate-200/90 text-xs shadow-2xs">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-slate-600 font-medium">
-                Sources: <strong className="text-[#991B1B]">Nesam Cabs ({shown(srcC.nesam)})</strong> •{" "}
-                <strong className="text-emerald-700">PeopleTaxi.in ({shown(srcC.people_taxi)})</strong> •{" "}
-                <strong className="text-blue-700">One Way Car Rentals ({shown(srcC.onewaycarrentals)})</strong>
+                Sources: <strong className="dsh-src dsh-src--nesam text-[#D6162A]">Nesam Cabs ({shown(srcC.nesam)})</strong> •{" "}
+                <strong className="dsh-src dsh-src--people text-emerald-700">PeopleTaxi.in ({shown(srcC.people_taxi)})</strong> •{" "}
+                <strong className="dsh-src dsh-src--oneway text-blue-700">One Way Car Rentals ({shown(srcC.onewaycarrentals)})</strong>
               </span>
             </div>
             <button
               type="button"
               onClick={() => setCommandView("analytics")}
-              className="text-xs font-bold text-[#991B1B] hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-[#D6162A] hover:underline flex items-center gap-1 cursor-pointer"
             >
               <span>GST &amp; Revenue Report →</span>
             </button>
@@ -492,7 +494,7 @@ function MasterDashboard({
 
           {/* E · Latest Revenue Overview & Brand Source Performance */}
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between space-y-4">
+            <div className="dsh-card lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
@@ -517,7 +519,7 @@ function MasterDashboard({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0">
+                <div className="dsh-toggle flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0">
                   {(["Today", "Week", "Month"] as Period[]).map((p) => (
                     <button
                       key={p}
@@ -525,7 +527,7 @@ function MasterDashboard({
                       onClick={() => setCmdPeriod(p)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
                         cmdPeriod === p
-                          ? "bg-[#991B1B] text-white shadow-2xs"
+                          ? "bg-[#D6162A] text-white shadow-2xs"
                           : "text-slate-600 hover:text-slate-900 font-medium"
                       }`}
                     >
@@ -547,15 +549,15 @@ function MasterDashboard({
                   >
                     <defs>
                       <linearGradient id="cmdRedGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#991B1B" stopOpacity={0.2} />
-                        <stop offset="95%" stopColor="#991B1B" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor="#D6162A" stopOpacity={0.2} />
+                        <stop offset="95%" stopColor="#D6162A" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
                     <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#94A3B8" }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fontSize: 10, fill: "#94A3B8" }} axisLine={false} tickLine={false} tickFormatter={(v) => `₹${v >= 1000 ? (v / 1000).toFixed(0) + "k" : v}`} />
                     <Tooltip formatter={(val: any) => [formatINR(Number(val) || 0), "Revenue"]} />
-                    <Area type="monotone" dataKey="amount" stroke="#991B1B" strokeWidth={2} fill="url(#cmdRedGrad)" />
+                    <Area type="monotone" dataKey="amount" stroke="#D6162A" strokeWidth={2} fill="url(#cmdRedGrad)" />
                   </AreaChart>
                 </ResponsiveContainer>
                 )}
@@ -564,7 +566,7 @@ function MasterDashboard({
               {/* Service-Wise Market Ticker Strip (NSE/BSE style) */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-2 border-t border-slate-100">
                 {SERVICE_KEYS.map((k) => (
-                  <div key={k} className="p-2 rounded-xl bg-slate-50 border border-slate-200/70 text-center">
+                  <div key={k} className="dsh-ticker p-2 rounded-xl bg-slate-50 border border-slate-200/70 text-center">
                     <p className="text-[10px] font-bold text-slate-500 uppercase">{SERVICE_NAME[k]}</p>
                     <p className="text-xs font-extrabold text-slate-900 mt-0.5">
                       {money(cmdSummary.byService[k])}
@@ -575,7 +577,7 @@ function MasterDashboard({
             </div>
 
             {/* Revenue by Booking Source */}
-            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between space-y-4">
+            <div className="dsh-card lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Revenue by Booking Source</h3>
@@ -591,7 +593,7 @@ function MasterDashboard({
                   const bkg = cmdSummary.bySource[s];
                   const totalBooked = Math.max(1, cmdSummary.booked);
                   const pct = Math.round((bkg.booked / totalBooked) * 100);
-                  const colorCls = s === "nesam" ? "bg-[#991B1B]" : s === "people_taxi" ? "bg-emerald-600" : "bg-blue-600";
+                  const colorCls = s === "nesam" ? "bg-[#D6162A]" : s === "people_taxi" ? "bg-emerald-600" : "bg-blue-600";
                   return (
                     <div key={s} className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
@@ -616,7 +618,7 @@ function MasterDashboard({
           </section>
 
           {/* Active & Recent Bookings Table */}
-          <section className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+          <section className="dsh-card dsh-tablecard bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Active &amp; Recent Bookings</h3>
@@ -625,13 +627,13 @@ function MasterDashboard({
               <button
                 type="button"
                 onClick={() => setCommandView("trips")}
-                className="text-xs font-bold text-[#991B1B] hover:underline cursor-pointer"
+                className="text-xs font-bold text-[#D6162A] hover:underline cursor-pointer"
               >
                 Full Explorer →
               </button>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="dsh-table w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     <th className="py-3 px-5">Booking ID &amp; Source</th>
@@ -659,7 +661,7 @@ function MasterDashboard({
                       <tr key={r.b.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3 px-5">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-mono font-bold text-[#991B1B]">{r.b.bookingId || r.b.id}</span>
+                            <span className="font-mono font-bold text-[#D6162A]">{r.b.bookingId || r.b.id}</span>
                             <BookingSourceBadge booking={r.b} size="sm" />
                           </div>
                         </td>
@@ -700,7 +702,7 @@ function MasterDashboard({
                             <button
                               type="button"
                               onClick={() => onSelectBooking(r.b.id)}
-                              className="px-2.5 py-1 rounded text-[11px] font-bold bg-[#991B1B] hover:bg-[#7F1D1D] text-white transition-colors"
+                              className="px-2.5 py-1 rounded text-[11px] font-bold bg-[#D6162A] hover:bg-[#B30F20] text-white transition-colors"
                             >
                               Manage
                             </button>
@@ -722,7 +724,7 @@ function MasterDashboard({
       {activeView === "trips" && (
         <div className="space-y-4 fade-in">
           {/* Filter Bar & Tabs */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 space-y-3 shadow-2xs">
+          <div className="dsh-card dsh-filters bg-white rounded-2xl border border-slate-200/90 p-4 space-y-3 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {[
@@ -743,7 +745,7 @@ function MasterDashboard({
                     onClick={() => setFilters((f) => ({ ...f, stage: t.id }))}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                       filters.stage === t.id
-                        ? "bg-[#991B1B] text-white shadow-2xs"
+                        ? "bg-[#D6162A] text-white shadow-2xs"
                         : "bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium"
                     }`}
                   >
@@ -785,7 +787,7 @@ function MasterDashboard({
                   onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
                   placeholder="Filter by ID, city, customer..."
                   aria-label="Filter trips by booking ID, city or customer"
-                  className="h-8 px-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#991B1B] focus:outline-none"
+                  className="h-8 px-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#D6162A] focus:outline-none"
                 />
                 <button
                   type="button"
@@ -799,8 +801,8 @@ function MasterDashboard({
           </div>
 
           {/* Full Trips Table */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+          <div className="dsh-card dsh-tablecard bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-x-auto">
+            <table className="dsh-table w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   <th className="py-3 px-5">Booking ID &amp; Source</th>
@@ -828,7 +830,7 @@ function MasterDashboard({
                       <tr key={r.b.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3 px-5">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-mono font-bold text-[#991B1B]">{r.b.bookingId || r.b.id}</span>
+                            <span className="font-mono font-bold text-[#D6162A]">{r.b.bookingId || r.b.id}</span>
                             <BookingSourceBadge booking={r.b} size="sm" />
                           </div>
                         </td>
@@ -869,7 +871,7 @@ function MasterDashboard({
                             <button
                               type="button"
                               onClick={() => onSelectBooking(r.b.id)}
-                              className="px-2.5 py-1 rounded text-[11px] font-bold bg-[#991B1B] hover:bg-[#7F1D1D] text-white transition-colors"
+                              className="px-2.5 py-1 rounded text-[11px] font-bold bg-[#D6162A] hover:bg-[#B30F20] text-white transition-colors"
                             >
                               Manage
                             </button>
@@ -892,29 +894,29 @@ function MasterDashboard({
         <div className="space-y-5 fade-in">
           {/* Top KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
+            <div className="dsh-kpi bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Bookings</p>
               <p className="text-2xl font-extrabold text-slate-900 mt-1">{shown(scopedBookings.length)}</p>
             </div>
-            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
+            <div className="dsh-kpi bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active On-Road Trips</p>
               <p className="text-2xl font-extrabold text-emerald-700 mt-1">{shown(stageC.ontrip)}</p>
             </div>
-            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
+            <div className="dsh-kpi bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pipeline Gross Value</p>
-              <p className="text-2xl font-extrabold text-[#991B1B] mt-1">{money(pipelineGross)}</p>
+              <p className="text-2xl font-extrabold text-[#D6162A] mt-1">{money(pipelineGross)}</p>
             </div>
           </div>
 
           {/* Revenue Chart + Booking Types Split */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
+            <div className="dsh-card lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Revenue Overview</h3>
                   <p className="text-xs font-semibold text-emerald-700">Total in Period: {money(anSummary.booked)}</p>
                 </div>
-                <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                <div className="dsh-toggle flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
                   {(["Today", "Week", "Month", "Year"] as Period[]).map((p) => (
                     <button
                       key={p}
@@ -922,7 +924,7 @@ function MasterDashboard({
                       onClick={() => setAnalyticsPeriod(p)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
                         analyticsPeriod === p
-                          ? "bg-[#991B1B] text-white shadow-2xs"
+                          ? "bg-[#D6162A] text-white shadow-2xs"
                           : "text-slate-600 hover:text-slate-900 font-medium"
                       }`}
                     >
@@ -945,7 +947,7 @@ function MasterDashboard({
                     <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#94A3B8" }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fontSize: 10, fill: "#94A3B8" }} axisLine={false} tickLine={false} tickFormatter={(v) => `₹${v >= 1000 ? (v / 1000).toFixed(0) + "k" : v}`} />
                     <Tooltip formatter={(val: any) => [formatINR(Number(val) || 0), "Revenue"]} />
-                    <Bar dataKey="amount" fill="#991B1B" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="amount" fill="#D6162A" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
                 )}
@@ -953,7 +955,7 @@ function MasterDashboard({
             </div>
 
             {/* Booking Types Distribution */}
-            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
+            <div className="dsh-card lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
               <h3 className="text-sm font-bold text-slate-900">Booking Types Split</h3>
               <div className="space-y-3">
                 {[
@@ -966,7 +968,7 @@ function MasterDashboard({
                   const count = scopedBookings.filter((b) => (b.service || b.serviceType || "").includes(cat)).length;
                   const total = Math.max(1, scopedBookings.length);
                   const pct = Math.round((count / total) * 100);
-                  const color = categoryColors[cat] || "#991B1B";
+                  const color = categoryColors[cat] || "#D6162A";
                   return (
                     <div key={cat} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
@@ -984,7 +986,7 @@ function MasterDashboard({
           </div>
 
           {/* GST from the issued documents of the period: stored figures only, split as each document records it. */}
-          <section className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
+          <section className="dsh-card dsh-gstcard bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">GST summary · issued documents</h3>
@@ -993,7 +995,7 @@ function MasterDashboard({
               <button
                 type="button"
                 onClick={() => onNavigate("reports-gst")}
-                className="text-xs font-bold text-[#991B1B] hover:underline"
+                className="text-xs font-bold text-[#D6162A] hover:underline"
               >
                 Detailed GST Ledger →
               </button>
@@ -1010,7 +1012,7 @@ function MasterDashboard({
                 <>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                     {cards.map(([label, value]) => (
-                      <div key={label} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                      <div key={label} className="dsh-gst p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                         <p className="text-[10px] font-bold text-slate-400 uppercase">{label}</p>
                         <p className="text-lg font-extrabold text-slate-900 mt-1">{rupees(value)}</p>
                       </div>

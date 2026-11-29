@@ -57,8 +57,8 @@ function ScheduleCard({ id, title, icon, date, rows, loading, error, onRetry, on
   const count = error ? "—" : loading ? "…" : tripCount(rows.length);
   const countText = error ? "Trip count unavailable" : loading ? "Loading trips" : tripCount(rows.length);
   return (
-    <article aria-labelledby={`${id}-title`} aria-busy={loading || undefined} className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col min-w-0">
-      <header className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
+    <article aria-labelledby={`${id}-title`} aria-busy={loading || undefined} className={`dsh-card dsh-schedule dsh-schedule--${icon} bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col min-w-0`}>
+      <header className="dsh-head px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span aria-hidden="true" className={`grid place-items-center w-9 h-9 rounded-xl shrink-0 ${icon === "today" ? "bg-[var(--color-brand-soft)] text-[var(--color-brand)]" : "bg-slate-100 text-slate-600"}`}>
             <Icon className="w-[18px] h-[18px]" strokeWidth={1.85} />
@@ -124,7 +124,7 @@ function ScheduleRow({ row, onManage }: { row: TripRow; onManage: (bookingId: st
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="font-mono text-[11px] font-bold text-[#991B1B]">{ref}</span>
+          <span className="font-mono text-[11px] font-bold text-[#D6162A]">{ref}</span>
           <BookingSourceBadge booking={b} size="sm" />
           <StatusBadge status={b.status} />
         </div>
@@ -153,7 +153,7 @@ function ScheduleRow({ row, onManage }: { row: TripRow; onManage: (bookingId: st
       <div className="shrink-0 flex flex-col items-end gap-1.5">
         {fare > 0 ? <span className="text-xs font-extrabold text-slate-900 tabular-nums">{rupee(fare)}</span> : <span className="text-[11px] text-slate-400">Fare not set</span>}
         <button type="button" onClick={() => onManage(b.id)} aria-label={`Manage booking ${ref}`}
-          className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#991B1B] hover:bg-[#7F1D1D] text-white shadow-2xs transition-colors">
+          className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#D6162A] hover:bg-[#B30F20] text-white shadow-2xs transition-colors">
           Manage
         </button>
       </div>

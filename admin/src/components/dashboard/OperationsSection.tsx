@@ -41,7 +41,7 @@ function TripCard({ b, now, thresholds, onOpen }: { b: Booking; now: Date; thres
 
 function TripColumn({ title, subtitle, rows, now, thresholds, loading, onSelect }: { title: string; subtitle: string; rows: Booking[]; now: Date; thresholds: UnassignedThresholds; loading: boolean; onSelect: (id: string) => void }) {
   return (
-    <section className="bg-white rounded-xl border border-line shadow-sm p-4" aria-label={title}>
+    <section className="dsh-card dsh-trips bg-white rounded-xl border border-line shadow-sm p-4" aria-label={title}>
       <div className="flex items-baseline justify-between mb-3">
         <h3 className="text-[15px] font-bold text-ink">{title}</h3>
         <span className="text-xs text-muted">{subtitle} · {rows.length} trip{rows.length === 1 ? "" : "s"}</span>
@@ -98,10 +98,10 @@ export default function OperationsSection({ bookings, penalties, now, thresholds
   const tone = { red: "border-red-300 bg-red-50 text-red-800", amber: "border-amber-300 bg-amber-50 text-amber-900", blue: "border-blue-200 bg-blue-50 text-blue-900", green: "border-green-200 bg-green-50 text-green-900", neutral: "border-line bg-white text-ink" };
 
   return (
-    <div className="space-y-5">
+    <div className="dsh-ops space-y-5">
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         {cards.map((c) => (
-          <button key={c.label} type="button" onClick={() => onNavigate(c.go)} className={`text-left rounded-xl border p-3.5 hover:shadow-md transition-shadow focus:outline-none focus:ring-2 focus:ring-brand ${tone[c.tone]}`}>
+          <button key={c.label} type="button" onClick={() => onNavigate(c.go)} className={`dsh-metric dsh-metric--${c.go} dsh-metric--${c.tone} text-left rounded-xl border p-3.5 hover:shadow-md transition-shadow focus:outline-none focus:ring-2 focus:ring-brand ${tone[c.tone]}`}>
             <div className="text-2xl font-extrabold leading-tight">{loading ? "…" : c.value}</div>
             <div className="text-sm font-semibold mt-0.5">{c.label}</div>
             {c.sub && <div className="text-xs font-semibold opacity-80 mt-0.5">{c.sub}</div>}
@@ -110,7 +110,7 @@ export default function OperationsSection({ bookings, penalties, now, thresholds
       </div>
 
       {data.unassigned.length > 0 && (
-        <section className="rounded-xl border border-red-200 bg-white shadow-sm p-4" aria-label="Bookings without a driver">
+        <section className="dsh-card dsh-nodriver rounded-xl border border-red-200 bg-white shadow-sm p-4" aria-label="Bookings without a driver">
           <h3 className="text-[15px] font-bold text-ink mb-1">⚠ Pickup coming up — no driver assigned</h3>
           <p className="text-xs text-muted mb-3">Warning within {thresholds.warningHours} h of pickup, urgent within {thresholds.criticalHours} h. Change these in Settings.</p>
           <ul className="grid grid-cols-1 lg:grid-cols-2 gap-2">

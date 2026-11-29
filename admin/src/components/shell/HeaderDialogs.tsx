@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
 import { auth } from "../../services/firebase";
 import { Modal } from "../Feedback";
+import "../../styles/searchDialog.css";
 import { Badge, Button, DataTable, EmptyState, Icon, Tabs, toneForStatus } from "../ui";
 import type { IconName } from "../ui/Icon";
 import { useCustomers, useOfficeData } from "../../hooks/useOfficeData";
@@ -41,6 +42,7 @@ const SCOPES = [
   { id: "customers", label: "Customers", roles: ["Customers"] },
 ] as const;
 type ScopeId = (typeof SCOPES)[number]["id"];
+const SCOPE_ICON: Record<ScopeId, IconName> = { all: "layers-2", bookings: "calendar-clock", partners: "users-round", customers: "user-round" };
 const RESULT_LIMIT = 60;
 const ROLE_ICON: Record<string, IconName> = { Bookings: "calendar-clock", Vendors: "building-2", "Vendor Drivers": "users-round", "Driver Partners": "users-round", Customers: "user-round" };
 
@@ -92,11 +94,17 @@ export function SearchDialog({ onClose, onOpen }: { onClose: () => void; onOpen:
         </div>
         <Button variant="primary" type="submit" icon="search" disabled={!q.trim()}>Search</Button>
       </form>
-      <p id="gsearch-hint" className="ds-gsearch-hint">Press Enter to search · Mobile works with +91, spaces or 10 digits · Exact partner mobile matches appear first · Esc closes</p>
+      <p id="gsearch-hint" className="ds-gsearch-hint">
+        <span><kbd>Enter</kbd> to search</span>
+        <span>Mobile works with +91, spaces or 10 digits</span>
+        <span>Exact partner mobile matches appear first</span>
+        <span><kbd>Esc</kbd> closes</span>
+      </p>
 
       <div className="ds-gsearch-scopes" role="radiogroup" aria-label="Search scope">
         {SCOPES.map((s) => (
           <button key={s.id} type="button" role="radio" aria-checked={scope === s.id} className="ds-gsearch-scope" onClick={() => setScope(s.id)}>
+            <Icon name={SCOPE_ICON[s.id]} size={14} />
             {s.label}
             {submitted && <span className="ds-gsearch-scope__count">{countOf(s.id)}</span>}
           </button>
