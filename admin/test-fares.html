@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- Test fares: opened only on this computer (npm run dev). The production build uses index.html alone. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Test fares</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px 16px; background: #f6f7f9; color: #171c25; font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 720px; margin: 0 auto; }
+    h1 { margin: 0; font-size: 22px; }
+    p { margin: 4px 0 14px; color: #56606f; }
+    .warn { padding: 11px 14px; border: 1px solid #f3b7c2; border-radius: 10px; background: #fff1f3; color: #8a0a22; font-weight: 600; }
+    fieldset { margin: 16px 0; padding: 12px 16px; border: 1px solid #e1e5eb; border-radius: 12px; background: #fff; }
+    legend { padding: 0 6px; font-weight: 700; }
+    label { display: flex; gap: 9px; align-items: center; padding: 5px 0; cursor: pointer; }
+    input[type="checkbox"] { width: 17px; height: 17px; accent-color: #d6162a; }
+    #signin { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+    #signin[hidden] { display: none; }
+    #signin input { flex: 1 1 200px; min-height: 44px; padding: 0 12px; border: 1px solid #cfd5dd; border-radius: 10px; font: inherit; }
+    #signin input:focus { outline: 2px solid #d6162a; outline-offset: 1px; }
+    #signin button { background: #d6162a; color: #fff; }
+    #signError { flex-basis: 100%; color: #b3122a; font-weight: 600; }
+    #signError:empty { display: none; }
+    .sub { padding-left: 26px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; }
+    button { min-height: 44px; padding: 0 18px; border: 1px solid #d6162a; border-radius: 10px; background: #fff; color: #d6162a; font: inherit; font-weight: 700; cursor: pointer; }
+    #save { background: #d6162a; color: #fff; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    #log { max-height: 330px; margin-top: 16px; padding: 12px 14px; overflow: auto; border: 1px solid #e1e5eb; border-radius: 12px; background: #fff; font-size: 13px; }
+    #log:empty { display: none; }
+    .ok { color: #13743f; font-weight: 600; }
+    .bad { color: #b3122a; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Test fares</h1>
+    <p id="who">Checking sign-in…</p>
+    <form id="signin" hidden>
+      <input id="login" autocomplete="username" placeholder="Admin email or Staff ID" aria-label="Admin email or Staff ID" required />
+      <input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required />
+      <button type="submit">Sign in</button>
+      <div id="signError" role="alert"></div>
+    </form>
+    <div class="warn">These are live prices. Customers see them until you press “Remove test fares”.</div>
+    <fieldset>
+      <legend>What to fill</legend>
+      <label><input type="checkbox" id="outstation" checked /> One Way, Round Trip, Multicity, Airport (Diesel / Petrol and CNG, extra charges)</label>
+      <label><input type="checkbox" id="time" checked /> Round Trip 5-hour, 8-hour and Morning Return packages</label>
+      <label><input type="checkbox" id="local" checked /> Pickup &amp; Drop and Hourly Rental: Theni</label>
+      <label class="sub"><input type="checkbox" id="allDistricts" /> All Tamil Nadu districts</label>
+      <label><input type="checkbox" id="night" checked /> Night allowance</label>
+    </fieldset>
+    <fieldset>
+      <legend>Fares already set</legend>
+      <label><input type="checkbox" id="replace" /> Replace them too (unticked: only empty fares are filled)</label>
+    </fieldset>
+    <div class="row">
+      <button id="check" type="button">1. Check</button>
+      <button id="save" type="button">2. Fill test fares</button>
+      <button id="undo" type="button">3. Remove test fares</button>
+    </div>
+    <div id="log" aria-live="polite"></div>
+  </main>
+  <script type="module" src="/src/dev/testFares.ts"></script>
+</body>
+</html>
