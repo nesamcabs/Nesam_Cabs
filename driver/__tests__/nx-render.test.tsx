@@ -86,7 +86,9 @@ jest.mock('../src/context/DriverData', () => ({
       myBookingsOffers: [],
       pendingTripRequestBookingIds: new Set<string>(),
       payouts: [{ id: 'p1', amount: 2000, requestedAt: '17 Oct 2026', method: 'UPI', details: 'a@upi', status: 'Pending', utr: '', processedAt: '' }],
-      notifications: [{ id: 'n1', title: 'New duty', message: 'Theni → Chennai', time: '2 min ago', read: false, createdAtMs: Date.now(), category: 'bookings', severity: 'info', sound: 'general', bookingId: '', bookingCode: 'NT-1', ctaLabel: '', ctaPage: '', popup: false }],
+      notifications: [{ id: 'n1', title: 'New duty', message: 'Theni → Chennai', time: '2 min ago', read: false, createdAtMs: Date.now(), category: 'bookings', severity: 'info', sound: 'general', bookingId: '', bookingCode: 'NT-1', ctaLabel: '', ctaPage: '', popup: false },
+        { id: 'n2', title: 'Trip reassigned', message: 'Booking NT-2', time: '2 min ago', read: false, createdAtMs: Date.now(), category: 'trips', severity: 'info', sound: 'general', bookingId: '', bookingCode: 'NT-2', ctaLabel: '', ctaPage: '', popup: false },
+        { id: 'n3', title: 'Payout sent', message: '₹2,000 to your bank', time: '2 min ago', read: false, createdAtMs: Date.now(), category: 'payments', severity: 'info', sound: 'general', bookingId: '', bookingCode: '', ctaLabel: '', ctaPage: '', popup: false }],
       penalties: [],
       deviceWarning: '',
       unreadCount: 1,
@@ -191,7 +193,12 @@ describe('tab screens render', () => {
     expect(wallet).toContain('Payout account');
     // what the header used to hold, and the account actions, are on the same page
     for (const t of ['Document verification', 'Contact & payout account', 'Duty status', 'Notifications', 'Help & SOS', 'Delete my account']) expect(wallet).toContain(t);
-    expect(textOf(mount(<NotificationsScreen />))).toContain('New duty');
+    // Booking and trip notices have their own pages, so the inbox lists neither them nor their filters.
+    const inbox = textOf(mount(<NotificationsScreen />));
+    expect(inbox).toContain('Payout sent');
+    expect(inbox).toContain('Read all');
+    expect(inbox).not.toContain('unread update');
+    for (const gone of ['New duty', 'Trip reassigned', 'Bookings', 'Trips']) expect(inbox).not.toContain(gone);
   });
 
   it('MarketplaceScreen renders open duties and bidding for driver', () => {

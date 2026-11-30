@@ -48,9 +48,11 @@ import { goToPlace, useDrivePrefs } from '../services/drivePrefs';
 import { useOwnPosition } from '../hooks/useOwnPosition';
 import { isOnTheWay } from '../utils/goTo';
 import { isTripInHand, onDutyFor } from '../utils/dispatch';
+import { DEFAULT_REPORTING_MINUTES, reportingMs, tripReportAt } from '../utils/reporting';
 import { useDutySince } from '../services/dutyClock';
 import { useNow } from '../hooks/useNow';
 import { tripName } from '../utils/tripName';
+import { inInbox } from '../utils/notificationModel';
 
 interface DriverDataValue {
   account: DriverAccount;
@@ -80,6 +82,7 @@ interface DriverDataValue {
   penalties: DriverPenalty[];
   /** Plain-language warning when this phone shows signs of being unsafe for trips; empty otherwise. */
   deviceWarning: string;
+  /** Unread notices on the Notifications page (booking and trip notices are not listed there). */
   unreadCount: number;
   /** Earnings the server has credited (wallet_ledger). */
   earnings: DriverEarningsSummary;
@@ -138,7 +141,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     });
     return () => timers.forEach(clearTimeout);
   }, [priorityDeadlines]);
-  const [bookings, setBookings] = useState<TripDetails[]>([]);
+  const [bookedTrips, setBookings] = useState<TripDetails[]>([]);
   const [bookingsLoaded, setBookingsLoaded] = useState(false);
   const [bookingsError, setBookingsError] = useState('');
   const [rawOffers, setOffers] = useState<MarketplaceOffer[]>([]);
@@ -151,6 +154,8 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [walletError, setWalletError] = useState('');
   const [rules, setRules] = useState<TripRules | null>(null);
+  const reportingMinutes = rules?.reportingMinutes ?? DEFAULT_REPORTING_MINUTES;
+  const bookings = useMemo(() => bookedTrips.map((t) => ({ ...t, reportAt: tripReportAt(t, reportingMinutes) })), [bookedTrips, reportingMinutes]);
 
   useEffect(
     () =>
@@ -292,7 +297,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     // A live priority offer joins the list (the server already checked this driver for it, so trip-type and Go-To filters do not hide it).
     const livePriority = priorityOffers.filter((o) => o.priority?.status === 'Offered');
     const priorityIds = new Set(livePriority.map((o) => o.id));
-    const named = (o: MarketplaceOffer) => ({ ...o, carName: categoryNames.byId[o.vehicleCategoryId ?? ''] || categoryNames.byName[o.vehicleCategory.trim().toLowerCase()] || o.carName });
+    const named = (o: MarketplaceOffer) => ({ ...o, reportMs: o.pickupMs ? reportingMs(o.pickupMs, reportingMinutes, clock) : undefined, carName: categoryNames.byId[o.vehicleCategoryId ?? ''] || categoryNames.byName[o.vehicleCategory.trim().toLowerCase()] || o.carName });
     const namedOffers = rawOffers.filter((o) => !priorityIds.has(o.id)).map(named);
     // A trip type the driver switched off (Drive page → car button) is not offered; a request already sent stays listed.
     const requested = new Set(myTripRequests.map((r) => r.bookingId));
@@ -333,7 +338,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       notifications,
       penalties,
       deviceWarning,
-      unreadCount: notifications.filter((n) => !n.read).length,
+      unreadCount: notifications.filter((n) => !n.read && inInbox(n)).length,
       earnings,
       wallet,
       ledger,
@@ -347,7 +352,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       takenPriority,
       vehicleMissing: !!fleetVendor && !myVehicle && (!pairedId || linked.id === pairedId),
     };
-  }, [account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, heading, here, offersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id]);
+  }, [account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, heading, here, offersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id, reportingMinutes]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

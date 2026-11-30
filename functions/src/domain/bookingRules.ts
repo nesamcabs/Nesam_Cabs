@@ -17,11 +17,13 @@
 // the booking when it is published, so a later settings change never moves a cutoff partners were already shown. A partner
 // commitment (a confirmed accept, an award or an office assignment) freezes the penalty amounts and waits that applied then.
 import { tripSubStatusOf } from './bookingFlow';
-import { AutoPublishRule, autoPublishRuleOf } from './publishing';
+import { AutoPublishRule, autoPublishRuleOf, autoTripTypeOf } from './publishing';
 
 export const DEFAULT_GRACE_MINUTES = 30;
 export const MAX_GRACE_MINUTES = 720;
 export const MAX_WAIT_MINUTES = 240;
+/** Reporting time: how long before the pickup time the driver has to be at the pickup. */
+export const DEFAULT_REPORTING_MINUTES = 15;
 export const MAX_RULE_PENALTY = 100000;
 export const DEFAULT_ASSIGN_WINDOW_HOURS = 2;
 export const DEFAULT_ASSIGN_BEFORE_PICKUP_HOURS = 1;
@@ -30,6 +32,14 @@ export const PENALTY_KEYS = ['vendorAssignmentMissed', 'vendorCancellation', 'dr
 export type PenaltyKey = (typeof PENALTY_KEYS)[number];
 /** A fixed-amount rule. `amount` is whole rupees, null until the office saves one (the rule then stays off). */
 export interface PenaltyRule { enabled: boolean; amount: number | null }
+/**
+ * Late Arrival at Pickup: a fixed amount when the partner's driver marks "Reached pickup" after the duty's reporting time. The
+ * trip carries on. It applies only to the services picked in `tripTypes`.
+ */
+export interface LateArrivalRule extends PenaltyRule {
+  /** ['all'], or the services it applies to. */
+  tripTypes: AutoPublishRule['tripTypes'];
+}
 
 export interface BookingRules {
   autoApprove: boolean;
@@ -49,6 +59,9 @@ export interface BookingRules {
    * cancellation charges (settings/operations.partnerCancellation) on or off for that party; their amount is not used.
    */
   penalties: Record<PenaltyKey, PenaltyRule>;
+  /** Every duty's reporting time is this many minutes before its pickup time. */
+  reportingMinutesBefore: number;
+  lateArrival: LateArrivalRule;
   version: number;
 }
 
@@ -74,6 +87,15 @@ const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 const wholeMinutes = (v: unknown, min: number, max: number): number | null => (Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : null);
 const hoursOf = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 72 ? v : null);
 const rupees = (v: unknown): number | null => (Number.isSafeInteger(v) && (v as number) > 0 && (v as number) <= MAX_RULE_PENALTY ? (v as number) : null);
+
+/** The saved Late Arrival rule. Off until an amount and at least one service are saved. */
+export function lateArrivalRuleOf(raw: unknown): LateArrivalRule {
+  const v = (raw && typeof raw === 'object' ? raw : {}) as Doc;
+  const amount = rupees(v.amount);
+  // The list of services is read the way Auto Publish reads its own: never saved = all of them.
+  const { tripTypes } = autoPublishRuleOf({ tripTypes: v.tripTypes });
+  return { enabled: v.enabled === true && amount !== null && tripTypes.length > 0, amount, tripTypes };
+}
 
 /** settings/operations → the rules in force, with the defaults for anything never saved. */
 export function bookingRulesOf(ops: Doc | null | undefined): BookingRules {
@@ -108,6 +130,8 @@ export function bookingRulesOf(ops: Doc | null | undefined): BookingRules {
       driverCancellation: charge(p.driverCancellation),
       driverNoShow: fixed(p.driverNoShow),
     },
+    reportingMinutesBefore: wholeMinutes(r.reportingMinutesBefore, 0, MAX_WAIT_MINUTES) ?? DEFAULT_REPORTING_MINUTES,
+    lateArrival: lateArrivalRuleOf(r.lateArrival),
     version: Number.isInteger(r.version) ? r.version : 0,
   };
 }
@@ -147,6 +171,10 @@ export interface CommitmentTerms {
   vendorDeadlineConfigured: boolean;
   driverNoShowWaitMinutes: number | null;
   customerNoShowWaitMinutes: number | null;
+  /** The reporting time shown for this duty when it was taken (minutes before pickup); absent on older commitments. */
+  reportingMinutesBefore?: number;
+  /** The Late Arrival rule in force at the commitment; null or absent (committed before the rule existed) = no late penalty. */
+  lateArrival?: LateArrivalRule | null;
 }
 export interface PartnerCommitment {
   id: string;
@@ -176,6 +204,8 @@ export function commitmentFor(party: 'vendor' | 'driver', partyId: string, party
       vendorDeadlineConfigured: rules.vendorAssignment.configured,
       driverNoShowWaitMinutes: rules.driverNoShowWaitMinutes,
       customerNoShowWaitMinutes: rules.customerNoShowWaitMinutes,
+      reportingMinutesBefore: rules.reportingMinutesBefore,
+      lateArrival: auto && rules.lateArrival.enabled ? { ...rules.lateArrival, tripTypes: [...rules.lateArrival.tripTypes] } : null,
     },
   };
 }
@@ -184,6 +214,56 @@ export const commitmentOf = (b: Doc): PartnerCommitment | null => {
   const c = b.partnerCommitment;
   return c && typeof c === 'object' && typeof c.id === 'string' && (c.party === 'vendor' || c.party === 'driver') && c.terms ? (c as PartnerCommitment) : null;
 };
+
+// ── Reporting time and late arrival ─────────────────────────────────────────
+
+/**
+ * When the driver has to be at the pickup: `before` minutes ahead of the pickup time. A partner who took the duty with less
+ * time than that (a late accept, or a "Ride now") gets the same number of minutes from the moment they took it.
+ */
+const reportingDueMs = (pickup: number, before: number, takenAt: number | null): number =>
+  Math.max(pickup - before * 60000, takenAt === null ? -Infinity : takenAt + before * 60000);
+
+/**
+ * A duty's reporting time, for every duty: with the minutes frozen when it was taken, else the ones saved now. Null without a
+ * pickup time, and for a "Ride now" nobody has taken yet (its time is set when it is taken).
+ */
+export function reportingMsOf(b: Doc, rules: BookingRules): number | null {
+  const pickup = pickupMsOf(b);
+  if (pickup === null) return null;
+  const c = commitmentOf(b);
+  if (!c && b.pickupChoice === 'now') return null;
+  return reportingDueMs(pickup, c?.terms.reportingMinutesBefore ?? rules.reportingMinutesBefore, c ? c.atMs : null);
+}
+
+/** "10:00 AM pickup → 9:45 AM reporting" for the settings preview. */
+export function reportingPreview(before: number, pickupHour = 10): string {
+  const m = (((pickupHour * 60 - before) % 1440) + 1440) % 1440;
+  const h = Math.floor(m / 60);
+  return `${pickupHour % 12 === 0 ? 12 : pickupHour % 12}:00 ${pickupHour >= 12 ? 'PM' : 'AM'} pickup → ${h % 12 === 0 ? 12 : h % 12}:${String(m % 60).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'} reporting`;
+}
+
+export const LATE_ARRIVAL_LABEL = 'Late Arrival at Pickup';
+
+/**
+ * The Late Arrival charge for a driver who reached the pickup at `reachedMs`, or null when none applies. The terms are the ones
+ * frozen on the commitment, and only the partner who made that commitment can be charged. Times are read to the minute: with a
+ * 9:45 reporting time, anything up to 9:45:59 is on time and 9:46 is late.
+ */
+export function lateArrivalChargeOf(b: Doc, reachedMs: number): { commitment: PartnerCommitment; amount: number; lateMinutes: number; reportingMs: number } | null {
+  const c = commitmentOf(b);
+  const rule = c?.terms.lateArrival;
+  const before = c?.terms.reportingMinutesBefore;
+  if (!c || !rule?.enabled || !rule.amount || before === undefined) return null;
+  const liable = c.party === 'vendor' ? c.partyId === b.assignedVendorId : !b.assignedVendorId && c.partyId === b.assignedDriverId;
+  if (!liable) return null;
+  if (!rule.tripTypes.includes('all') && !rule.tripTypes.includes(autoTripTypeOf(b))) return null;
+  const pickup = pickupMsOf(b);
+  if (pickup === null) return null;
+  const due = reportingDueMs(pickup, before, c.atMs);
+  const lateMinutes = Math.floor((reachedMs - due) / 60000);
+  return lateMinutes >= 1 ? { commitment: c, amount: rule.amount, lateMinutes, reportingMs: due } : null;
+}
 
 // ── What has to happen to an accepted / assigned booking ────────────────────
 

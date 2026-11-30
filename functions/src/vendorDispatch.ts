@@ -17,6 +17,8 @@ import { notifyInTx, pushAfterCommit, NotifyInput } from './notify';
 import { approved, text } from './shared';
 import { dutyAttachment, refreshShiftSummary } from './localShifts';
 import { vendorAssignmentMet } from './vendorReliability';
+import { driverReportText } from './domain/driverReporting';
+import { bookingRulesOf } from './domain/bookingRules';
 
 const code = (b: FirebaseFirestore.DocumentData, id: string) => text(b.bookingId) || id;
 
@@ -32,9 +34,10 @@ export const vendorAssignDriver = onCall({ timeoutSeconds: 60 }, async (request)
 
   const out = await db.runTransaction(async (tx) => {
     pushes.length = 0;
-    const [vendorSnap, snap, driverSnap, verification, driverHeld, vehicleHeld, scheduleCfg] = await Promise.all([
+    const [vendorSnap, snap, driverSnap, verification, driverHeld, vehicleHeld, scheduleCfg, ops] = await Promise.all([
       tx.get(db.doc(`vendors/${uid}`)), tx.get(ref), tx.get(db.doc(`drivers/${driverId}`)), tx.get(db.doc(`vehicle_verifications/${bookingId}`)),
       loadHeldDuties(tx, 'assignedDriverId', driverId), loadHeldDuties(tx, 'assignedVehicleId', vehicleId), loadScheduleConfig(tx),
+      tx.get(db.doc('settings/operations')),
     ]);
     if (!vendorSnap.exists || !approved(vendorSnap.data()!.status)) throw new HttpsError('permission-denied', 'Only an approved vendor can assign drivers.');
     if (!snap.exists) throw new HttpsError('not-found', 'Booking not found.');
@@ -80,7 +83,7 @@ export const vendorAssignDriver = onCall({ timeoutSeconds: 60 }, async (request)
     const label = code(b, bookingId);
     const toDriver: NotifyInput = {
       recipientType: 'driver', recipientId: driverId, category: 'bookings', severity: 'info', sound: 'new_booking', event: 'new_duty', title: 'Trip assigned to you',
-      message: `${text(b.pickup)} → ${text(b.drop)}${when ? ` · ${formatDateTime12(when)}` : ''} (${label}) · ${vehicle.number}`,
+      message: `${text(b.pickup)} → ${text(b.drop)}${driverReportText(b, bookingRulesOf(ops.data()))} (${label}) · ${vehicle.number}`,
       bookingId, bookingCode: label, cta: { label: 'Open trip', page: 'trip', bookingId }, push: true, sentBy: uid,
     };
     pushes.push({ id: notifyInTx(tx, toDriver), input: toDriver });

@@ -11,6 +11,14 @@ export const CATEGORY_LABEL: Record<NotificationCategory, string> = {
   general: 'General',
 };
 
+/**
+ * What the Notifications page lists. New duties are on the Bookings page and the driver's own duties on My Trips, so
+ * their notices are not repeated in the inbox (they still pop up and arrive as push).
+ */
+export const INBOX_CATEGORIES: NotificationCategory[] = CATEGORIES.filter((c) => c !== 'bookings' && c !== 'trips');
+
+export const inInbox = (n: Pick<DriverNotification, 'category'>): boolean => INBOX_CATEGORIES.includes(n.category);
+
 interface Raw {
   type: string;
   category: string;

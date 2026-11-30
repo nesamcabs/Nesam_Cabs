@@ -65,6 +65,7 @@ import { withTimeout } from '../utils/retry';
 import type { VehicleFacts } from '../utils/cabTier';
 import { normalizeAadhaar, normalizePan } from '../validation/kyc';
 import { toDate as toDateTime } from '../utils/time';
+import { parseDutyCommitment, parseReportingMinutes } from '../utils/reporting';
 import { tripSubStatusOf } from '../utils/tripFlow';
 import { localModeOf } from '../utils/localDuty';
 import { tripDurationOf } from '../utils/tripDuration';
@@ -805,11 +806,13 @@ export interface TripRules {
   /** How long before the pickup time the first trip step (Reached Pickup) opens. */
   startWindowMs: number;
   pickupRadiusKm: number;
+  /** Every duty reports this many minutes before its pickup time. */
+  reportingMinutes: number;
 }
 
 export function parseTripRules(d: Record<string, unknown> | undefined): TripRules {
   const n = (v: unknown, dflt: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : dflt);
-  return { startWindowMs: n(d?.tripStartWindowMinutes, 360, 15, 4320) * 60000, pickupRadiusKm: n(d?.pickupRadiusKm, 3, 0.1, 25) };
+  return { startWindowMs: n(d?.tripStartWindowMinutes, 360, 15, 4320) * 60000, pickupRadiusKm: n(d?.pickupRadiusKm, 3, 0.1, 25), reportingMinutes: parseReportingMinutes(d) };
 }
 
 export function subscribeToTripRules(callback: (rules: TripRules | null) => void) {
@@ -930,6 +933,7 @@ export function mapBooking(id: string, data: DocumentData): TripDetails {
       ? { viewedAt: toDateTime(data.driverResponse.viewedAt), acknowledgedAt: toDateTime(data.driverResponse.acknowledgedAt) }
       : null,
     pickupAt: toDateTime(data.pickupAt) ?? toDateTime(data.scheduledAt),
+    commitment: parseDutyCommitment(data.partnerCommitment),
     scheduledDate: str(data.date),
     scheduledTime: str(data.time),
     paymentMode: str(data.paymentMethod) || 'Cash',

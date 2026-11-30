@@ -5,6 +5,7 @@ import PlatformFeeCard from '../components/PlatformFeeCard';
 import PaymentOptionsCard from '../components/PaymentOptionsCard';
 import BookingRulesCard from '../components/BookingRulesCard';
 import PriorityDispatchSettings from '../components/priority/PriorityDispatchSettings';
+import DriverSelfieSettings from '../components/DriverSelfieSettings';
 import NightAllowanceCard from '../components/NightAllowanceCard';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MasterLocation, TravelService, VehicleCategory } from "../types";
@@ -35,7 +36,7 @@ import ScopeSelect from "../components/ScopeSelect";
 import TimeBasedRoundTripCard from "../components/TimeBasedRoundTripCard";
 import { refDateTime } from "../domain/officeStage";
 
-type Tab = "Brand & service fares" | "Booking availability" | "Cab types" | "Pricing rules" | "GST calculation" | "Platform fee" | "Payment options" | "Rules & penalties" | "Driver priority";
+type Tab = "Brand & service fares" | "Booking availability" | "Cab types" | "Pricing rules" | "GST calculation" | "Platform fee" | "Payment options" | "Rules & penalties" | "Driver priority" | "Driver verification";
 type Sel = { state: string; city: string; area: string };
 const locationKey = (value: string) => value.trim().toLocaleLowerCase();
 const stateKey = (value: string) => {
@@ -254,6 +255,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       { key: "paymentOptions", label: "Payment options", hint: "Pay later, pay part now, pay in full: show, hide, dates and districts", icon: "indian-rupee", on: !inlineKind && tab === "Payment options", go: () => changeTab("Payment options") },
       { key: "bookingLifecycle", label: "Rules & penalties", hint: "Auto approve, 30-minute auto-cancel, republish, deadlines, no-show waits and partner penalties", icon: "alarm-clock", on: !inlineKind && tab === "Rules & penalties", go: () => changeTab("Rules & penalties") },
       { key: "driverPriority", label: "Driver priority", hint: "Who gets a drivers-only duty first: first group, seconds, score weights, preview ranking", icon: "user-round-check", on: !inlineKind && tab === "Driver priority", go: () => changeTab("Driver priority") },
+      { key: "driverVerification", label: "Driver verification", hint: "Live selfie to go On Duty: on or off, and how many times a day for Local and Rental", icon: "shield-check", on: !inlineKind && tab === "Driver verification", go: () => changeTab("Driver verification") },
     ] },
     { title: "Vehicles", items: [
       { key: "categories", label: "Vehicle categories", hint: "Names, seats, photos and CNG", icon: "car", on: !inlineKind && tab === "Cab types" && cabSection === "Vehicle categories", go: () => { setCabSection("Vehicle categories"); changeTab("Cab types"); } },
@@ -312,7 +314,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   const matrixCards = vehicleCards.map((card) => ({ cls: card.cls, name: card.name, categoryId: activeCats.length ? card.categoryId : undefined, cng: card.cng }));
 
   // The platform fee and payment options are not set per brand or service, so the brand / service picker is not shown for them.
-  const showScope = inlineKind !== "history" && !(tab === "Cab types" && cabSection === "Vehicle categories" && !inlineKind) && !((tab === "Platform fee" || tab === "Payment options" || tab === "Rules & penalties" || tab === "Driver priority") && !inlineKind);
+  const showScope = inlineKind !== "history" && !(tab === "Cab types" && cabSection === "Vehicle categories" && !inlineKind) && !((tab === "Platform fee" || tab === "Payment options" || tab === "Rules & penalties" || tab === "Driver priority" || tab === "Driver verification") && !inlineKind);
   // Where a setting applies (brand, service, fuel, vehicle) is chosen in the side menu; the page itself only repeats the rule in one line.
   const scopeFields = showScope ? (
     <>
@@ -403,6 +405,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       {tab === "Payment options" && <PaymentOptionsCard />}
       {tab === "Rules & penalties" && <BookingRulesCard />}
       {tab === "Driver priority" && <PriorityDispatchSettings />}
+      {tab === "Driver verification" && <DriverSelfieSettings />}
       {tab === "GST calculation" && <div>
         <FareGstSettings key={fareScope.brand + ":" + fareScope.service} scope={fareScope} onDirtyChange={value => { gstDirty.current = value; }} onBusyChange={value => { gstBusy.current = value; }}
           rules={rules.filter(inFareScope)} onCompanySettings={() => onNavigate("settings")} onCoverage={() => changeTab("Booking availability")} />

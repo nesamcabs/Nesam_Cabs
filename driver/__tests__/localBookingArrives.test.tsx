@@ -54,7 +54,7 @@ jest.mock('../src/navigation/navigationRef', () => ({ navigationRef: { isReady: 
 // As ShellProvider's: one notify for the life of the app.
 const mockShell = { notify: () => undefined };
 jest.mock('../src/components/nx/Shell', () => ({ useShell: () => mockShell }));
-jest.mock('../src/components/nx/Duties', () => ({ DutyDialog: () => null }));
+jest.mock('../src/components/nx/Duties', () => ({ DutyDialog: () => null, dutyTags: () => ({ included: '', extras: 'Toll, Parking & State Tax Extra' }) }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null], isLoaded: () => true, isLoading: () => false, loadAsync: jest.fn(), processFontFamily: (f: string) => f }));
 
 import { DriverDataProvider, useDriverData } from '../src/context/DriverData';
@@ -110,7 +110,7 @@ describe('a "Ride now" local booking reaches an on-duty owner driver', () => {
 
   it('rings again 15 minutes before pickup when the first ring was missed', async () => {
     await open();
-    await act(async () => { jest.advanceTimersByTime(15_000); });
+    await act(async () => { jest.advanceTimersByTime(30_000); });
     expect(screen()).not.toContain('New local ride');
     // Pickup was booked 35 minutes ahead.
     await act(async () => { jest.advanceTimersByTime(20 * MIN); });

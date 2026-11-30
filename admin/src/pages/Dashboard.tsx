@@ -81,6 +81,7 @@ import {
 import { getBookingSourceDisplay } from "../domain/bookingSource";
 import { fareOf, rupee } from "../domain/officeStage";
 import { approvalOutcome } from "../domain/publishing";
+import ReportingTime, { reportingText } from "../components/booking/ReportingTime";
 
 const categoryColors: Record<string, string> = {
   "Airport Taxi": "#d6162a",
@@ -225,7 +226,7 @@ function MasterDashboard({
   const handleCopyDutySlip = useCallback(async (r: TripRow) => {
     const pickupText = r.b.date ? `${r.b.date} ${r.b.time || ""}` : "Scheduled";
     const payout = r.market?.offeredPayout != null ? Number(r.market.offeredPayout) || null : null;
-    const text = buildDutySlip(r.b, { pickupText, payout });
+    const text = buildDutySlip(r.b, { pickupText, reportingText: reportingText(r.b, ops.rules), payout });
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
@@ -236,7 +237,7 @@ function MasterDashboard({
     } catch {
       showToast("Could not copy duty slip to clipboard", "error");
     }
-  }, [showToast]);
+  }, [showToast, ops.rules]);
 
   const handleStageCardClick = (stage: DeskStage) => {
     setFilters((f) => ({ ...f, stage }));
@@ -378,6 +379,7 @@ function MasterDashboard({
                         </p>
                         <p className="text-[11px] text-slate-500">
                           {r.b.customer || r.b.customerName} • {r.b.date} ({r.b.time}) • {formatINR(fareOf(r.b))}
+                          <ReportingTime b={r.b} />
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -445,6 +447,7 @@ function MasterDashboard({
                         </p>
                         <p className="text-[11px] text-slate-600">
                           Pickup: <strong>{r.b.date} {r.b.time}</strong> • Fare: {formatINR(fareOf(r.b))}
+                          <ReportingTime b={r.b} />
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -678,6 +681,7 @@ function MasterDashboard({
                         <td className="py-3 px-4">
                           <p className="font-medium text-slate-900">{r.b.date}</p>
                           <p className="text-[11px] text-slate-500">{r.b.time}</p>
+                          <ReportingTime b={r.b} />
                         </td>
                         <td className="py-3 px-4">
                           <p className="font-semibold text-slate-800">{as.primary}</p>
@@ -847,6 +851,7 @@ function MasterDashboard({
                         <td className="py-3 px-4">
                           <p className="font-medium text-slate-900">{r.b.date}</p>
                           <p className="text-[11px] text-slate-500">{r.b.time}</p>
+                          <ReportingTime b={r.b} />
                         </td>
                         <td className="py-3 px-4">
                           <p className="font-semibold text-slate-800">{as.primary}</p>

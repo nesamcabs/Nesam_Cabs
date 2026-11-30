@@ -36,6 +36,7 @@ import { formatINR } from '../utils/format';
 import { LOCAL_MODE_LABEL, currentShift, dutyMinutes, liveTotals, pickupWhen, shiftOrders, spanText, takeBlockReason } from '../utils/localDuty';
 import { describeError } from '../utils/retry';
 import { formatTime12 } from '../utils/time';
+import { DEFAULT_REPORTING_MINUTES, reportingMs, shownAt } from '../utils/reporting';
 import { nx } from '../theme/nx';
 import { mapsDirections } from './TripFlowScreen';
 
@@ -561,7 +562,7 @@ function OrderInHand({ trip, next, onOpen, onHandBack }: { trip: TripDetails; ne
         </Text>
       </View>
       <View style={styles.routeBox}>
-        <RouteLine dot="from" name={placeName(trip.pickup.address)} detail={trip.subStatus === 'Not Started' && trip.pickupAt ? `Pickup ${formatTime12(trip.pickupAt)}` : 'Pickup'} />
+        <RouteLine dot="from" name={placeName(trip.pickup.address)} detail={trip.subStatus === 'Not Started' && trip.pickupAt ? `Report by ${formatTime12(shownAt(trip))}` : 'Pickup'} />
         {rental ? null : <RouteLine dot="to" name={placeName(trip.drop.address)} detail="Drop" />}
       </View>
       {rental ? <RentalClock trip={trip} /> : null}
@@ -625,14 +626,19 @@ function MapLegend() {
 function orderTitle(o: BoardOrder) {
   return o.mode === 'rental' ? placeName(o.pickup.name) : `${placeName(o.pickup.name)} → ${placeName(o.drop?.name ?? '')}`;
 }
-function orderMeta(o: BoardOrder, now: number) {
-  const parts = [`${o.awayKm} km away`, pickupWhen(o.pickupAtMs, now)];
+/** "in 25 min", "at 4:30 PM" …: counted to the reporting time of an order taken now. */
+const reportWhen = (pickupAtMs: number | null, now: number, minutes: number) => pickupWhen(pickupAtMs == null ? null : reportingMs(pickupAtMs, minutes, now), now);
+const useReportingMinutes = () => useDriverData().rules?.reportingMinutes ?? DEFAULT_REPORTING_MINUTES;
+
+function orderMeta(o: BoardOrder, now: number, reportingMinutes: number) {
+  const parts = [`${o.awayKm} km away`, reportWhen(o.pickupAtMs, now, reportingMinutes)];
   if (o.mode === 'rental') parts.push(`${o.rentalHours ?? '—'} h package${o.includedKm ? ` · ${o.includedKm} km` : ''}`);
   else if (o.tripKm) parts.push(`${o.tripKm} km trip`);
   return parts.join(' · ');
 }
 
 function SelectedOrder({ order, now, block, busy, onTake, onClose }: { order: BoardOrder; now: number; block: string; busy: boolean; onTake: () => void; onClose: () => void }) {
+  const reportingMinutes = useReportingMinutes();
   return (
     <NxPanel accent style={{ marginTop: 12, marginBottom: 0 }}>
       <View style={styles.spread}>
@@ -644,7 +650,7 @@ function SelectedOrder({ order, now, block, busy, onTake, onClose }: { order: Bo
       <Text style={[nxText.heading, { marginTop: 10 }]} numberOfLines={2}>
         {orderTitle(order)}
       </Text>
-      <Text style={[nxText.small, { marginTop: 3 }]}>{orderMeta(order, now)}</Text>
+      <Text style={[nxText.small, { marginTop: 3 }]}>{orderMeta(order, now, reportingMinutes)}</Text>
       <View style={[styles.spread, { marginTop: 12 }]}>
         <Text style={styles.fare}>{formatINR(order.fare)}</Text>
         <Text style={nxText.small}>
@@ -686,6 +692,7 @@ function BoardSection({
   onTake: (o: BoardOrder) => void;
   onRefresh: () => void;
 }) {
+  const reportingMinutes = useReportingMinutes();
   const ago = updatedAt ? Math.max(0, Math.round((now - updatedAt) / 1000)) : null;
   return (
     <View style={{ marginTop: 20 }}>
@@ -717,7 +724,7 @@ function BoardSection({
               onPress={() => onSelect(o.id)}
               style={(s) => [styles.orderRow, i === orders.length - 1 && { borderBottomWidth: 0 }, o.id === selected && styles.orderRowOn, isHovered(s) && o.id !== selected && { backgroundColor: nx.page }]}
               accessibilityRole="button"
-              accessibilityLabel={`Order ${i + 1}: ${orderTitle(o)}. ${orderMeta(o, now)}. Fare ${formatINR(o.fare)}.`}
+              accessibilityLabel={`Order ${i + 1}: ${orderTitle(o)}. ${orderMeta(o, now, reportingMinutes)}. Fare ${formatINR(o.fare)}.`}
             >
               <View style={[styles.orderNo, o.id === selected && { backgroundColor: nx.red, borderColor: nx.red }]}>
                 <Text style={[styles.orderNoText, o.id === selected && { color: nx.white }]}>{i + 1}</Text>
@@ -727,7 +734,7 @@ function BoardSection({
                   {orderTitle(o)}
                 </Text>
                 <Text style={[nxText.small, o.overdue && { color: nx.amber }]} numberOfLines={2}>
-                  {orderMeta(o, now)}
+                  {orderMeta(o, now, reportingMinutes)}
                 </Text>
                 <Text style={styles.orderTag} numberOfLines={1}>
                   {o.source === 'fleet' ? 'Fleet order' : 'NESAM order'} · {o.paymentMethod}
@@ -809,6 +816,7 @@ function DutySummary({ shift, totals, done, now, onOpen }: { shift: LocalShift; 
 // ── Dialogs ─────────────────────────────────────────────────────────────────
 
 function TakeDialog({ order, queued, busy, now, onClose, onTake }: { order: BoardOrder | null; queued: boolean; busy: boolean; now: number; onClose: () => void; onTake: (o: BoardOrder) => Promise<void> }) {
+  const reportingMinutes = useReportingMinutes();
   return (
     <NxDialog
       visible={!!order}
@@ -821,7 +829,7 @@ function TakeDialog({ order, queued, busy, now, onClose, onTake }: { order: Boar
       {order ? (
         <>
           <View style={styles.routeBox}>
-            <RouteLine dot="from" name={placeName(order.pickup.name)} detail={`${order.awayKm} km from you · pickup ${pickupWhen(order.pickupAtMs, now).toLowerCase()}`} />
+            <RouteLine dot="from" name={placeName(order.pickup.name)} detail={`${order.awayKm} km from you · report ${reportWhen(order.pickupAtMs, now, reportingMinutes).toLowerCase()}`} />
             {order.mode === 'rental' ? null : <RouteLine dot="to" name={placeName(order.drop?.name ?? '')} detail={order.tripKm ? `${order.tripKm} km trip` : 'Drop'} />}
           </View>
           <View style={[styles.spread, { marginTop: 4 }]}>

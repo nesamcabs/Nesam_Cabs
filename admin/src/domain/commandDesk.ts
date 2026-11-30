@@ -313,7 +313,7 @@ export function assigneeOf(r: TripRow): Assignee {
 
 const e164 = (v: string) => { const d = v.replace(/\D/g, ""); return d.length >= 10 ? `+91 ${d.slice(-10)}` : ""; };
 
-export interface SlipContext { pickupText: string; payout?: number | null }
+export interface SlipContext { pickupText: string; reportingText?: string; payout?: number | null }
 const termsOf = (b: Booking) => (b as { dutyTerms?: { items?: Record<string, string> } }).dutyTerms?.items;
 
 /**
@@ -336,7 +336,7 @@ export function buildDutySlip(b: Booking, ctx: SlipContext): string {
   } else {
     lines.push(`*${brand.toUpperCase()} — DRIVER DUTY SLIP*`, `Booking ID: *${b.bookingId || b.id}*`);
   }
-  lines.push(`Service: ${displayTripType(b.service || b.serviceType || b.tripType || "")}`, `Pickup: *${ctx.pickupText}*`, `Route: *${b.pickup} → ${b.drop}*`, `Customer: ${customer}`);
+  lines.push(`Service: ${displayTripType(b.service || b.serviceType || b.tripType || "")}`, `Pickup: *${ctx.pickupText}*`, ...(ctx.reportingText ? [`Reporting time: *${ctx.reportingText}*`] : []), `Route: *${b.pickup} → ${b.drop}*`, `Customer: ${customer}`);
   lines.push(`Driver: *${b.assignedDriverName || b.driver || "To be updated by vendor"}*${b.driverPhone ? ` (${e164(String(b.driverPhone)) || b.driverPhone})` : ""}`);
   lines.push(`Cab: *${b.assignedVehicleNumber || b.vehicleCategory || b.vehicle || "To be updated"}*`, collect);
   if (b.assignedVendorName && ctx.payout) lines.push(`Vendor agreed amount: *${rupee(ctx.payout)}*`);

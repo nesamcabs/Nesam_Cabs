@@ -9,12 +9,13 @@ import { nx } from '../../theme/nx';
 import { NxIcon, type NxIconName } from './Icon';
 import { NxBadge, NxButton, NxPanel, NxRouteStack } from './primitives';
 import { arrivalWindow, dayLabel, kmText, payoutCaption, payoutLabel, shortDate, tripIsActive, tripStageLabel, tripWhen } from './tripFormat';
+import { shownAt } from '../../utils/reporting';
 
 export function TripCard({ trip, now, onOpen }: { trip: TripDetails; now: number; onOpen: () => void }) {
   const { cancellations, rules } = useDriverData();
   const pendingCancel = cancellations.some((c) => c.bookingId === trip.id && c.status === 'Pending');
   const when = tripWhen(trip);
-  const day = dayLabel(trip.pickupAt, now);
+  const day = dayLabel(shownAt(trip), now);
   const active = tripIsActive(trip);
   const ready = arrivalWindow(trip, rules, now).open;
   const cta = pendingCancel ? 'View request' : active ? 'Continue trip' : ready ? 'Start trip' : 'View trip';
@@ -26,10 +27,10 @@ export function TripCard({ trip, now, onOpen }: { trip: TripDetails; now: number
         <View style={styles.when}>
           <View style={styles.whenTile}><NxIcon name="calendar" size={15} color="#2F5BD3" /></View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.time}>{when.time || '—'}</Text>
+            <Text style={styles.time}>{when.time ? `Report by ${when.time}` : '—'}</Text>
             <Text style={styles.date}>
               {day || when.date}
-              {day === 'Today' || day === 'Tomorrow' ? ` · ${shortDate(trip.pickupAt)}` : ''}
+              {day === 'Today' || day === 'Tomorrow' ? ` · ${shortDate(shownAt(trip))}` : ''}
             </Text>
           </View>
         </View>

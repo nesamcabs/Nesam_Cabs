@@ -5,7 +5,7 @@ import { Icon } from "./ui";
 import { saveBookingRules } from "../services/bookingOpsService";
 import { ActionError } from "../services/callables";
 import { useOperationsSettings, type OperationsSettings } from "../hooks/useOperationsSettings";
-import { MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, gracePreview } from "../domain/bookingRules";
+import { MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, gracePreview, reportingPreview } from "../domain/bookingRules";
 import {
   AUDIENCE_LABEL, AUTO_PUBLISH_TRIP_LABEL, AUTO_PUBLISH_TRIP_TYPES, BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, MODE_LABEL,
   automationSummary, toggleTripType, type AutoPublishRule,
@@ -29,6 +29,8 @@ interface Form {
   vamOn: boolean; vamAmount: string;
   dnsOn: boolean; dnsAmount: string;
   vcOn: boolean; dcOn: boolean;
+  reporting: string;
+  lateOn: boolean; lateAmount: string; lateTypes: AutoPublishRule["tripTypes"];
   lastMinuteHours: string; lastMinuteCharge: string; graceHours: string; afterGraceCharge: string;
   reason: string;
 }
@@ -43,6 +45,8 @@ function formOf(s: OperationsSettings): Form {
     vamOn: r.penalties.vendorAssignmentMissed.enabled, vamAmount: str(r.penalties.vendorAssignmentMissed.amount),
     dnsOn: r.penalties.driverNoShow.enabled, dnsAmount: str(r.penalties.driverNoShow.amount),
     vcOn: r.penalties.vendorCancellation.enabled, dcOn: r.penalties.driverCancellation.enabled,
+    reporting: String(r.reportingMinutesBefore),
+    lateOn: r.lateArrival.enabled, lateAmount: str(r.lateArrival.amount), lateTypes: [...r.lateArrival.tripTypes],
     lastMinuteHours: String(p.lastMinuteHours), lastMinuteCharge: String(p.lastMinuteCharge), graceHours: String(p.graceHours), afterGraceCharge: String(p.afterGraceCharge),
     reason: "",
   };
@@ -64,6 +68,11 @@ function problemOf(f: Form): string | null {
     if (v.trim() !== "" && (!whole(v) || num(v) < 1 || num(v) > MAX_RULE_PENALTY)) return `${what}: whole rupees from 1 to ${MAX_RULE_PENALTY.toLocaleString("en-IN")}.`;
     if (on && v.trim() === "") return `${what}: enter the amount before switching it on.`;
   }
+  if (!whole(f.reporting) || num(f.reporting) > MAX_WAIT_MINUTES) return `Reporting time: whole minutes before pickup, 0 to ${MAX_WAIT_MINUTES}.`;
+  const late = f.lateAmount.trim();
+  if (late !== "" && (!whole(late) || num(late) < 1 || num(late) > MAX_RULE_PENALTY)) return `Late Arrival: whole rupees from 1 to ${MAX_RULE_PENALTY.toLocaleString("en-IN")}.`;
+  if (f.lateOn && late === "") return "Late Arrival: enter the amount before switching it on.";
+  if (f.lateOn && !f.lateTypes.length) return "Late Arrival: choose at least one service.";
   if (f.vamOn && !anyHours) return "Vendor Assignment Missed needs the vendor assignment deadline. Set it above first.";
   if (f.dnsOn && f.driverWait.trim() === "") return "Driver No-Show needs the driver no-show waiting time. Set it above first.";
   if (!hoursOk(f.lastMinuteHours) || !hoursOk(f.graceHours)) return "Cancellation charges: hours from 0 to 72.";
@@ -135,6 +144,31 @@ function AutoPublishFields({ rule, onChange, disabled }: { rule: AutoPublishRule
   );
 }
 
+const LATE_SERVICE_LABEL: Record<"all" | (typeof AUTO_PUBLISH_TRIP_TYPES)[number], string> = { ...AUTO_PUBLISH_TRIP_LABEL, all: "All services" };
+
+/** When an arrival counts as late and for which services, shown under the Late Arrival line only while it is on. */
+function LateArrivalFields({ reporting, types, onTypes, disabled }: {
+  reporting: string; types: AutoPublishRule["tripTypes"]; onTypes: (t: AutoPublishRule["tripTypes"]) => void; disabled?: boolean;
+}) {
+  const field = (n: number, title: string, help: string, control: ReactNode) => (
+    <div className="grid gap-2 md:grid-cols-[150px_minmax(0,1fr)] md:gap-4">
+      <div className="text-[13px] font-semibold text-ink">{n}. {title}</div>
+      <div className="min-w-0">{control}<p className="mt-1.5 text-[12px] leading-relaxed text-muted">{help}</p></div>
+    </div>
+  );
+  return (
+    <div className="mx-5 my-3 grid gap-4 rounded-lg border border-line bg-[#f7f9fb] p-4" aria-label="Late arrival settings">
+      {field(1, "Late when",
+        "Times are read to the minute: with a 9:45 AM reporting time, 9:45 is on time and 9:46 is late. The minutes are set under Reporting Time above.",
+        <p className="text-[13px] font-semibold text-ink">“Reached pickup” is marked after the reporting time{/^\d+$/.test(reporting) ? ` (${reportingPreview(Number(reporting))})` : ""}.</p>)}
+      {field(2, "Services", types.length ? types.includes("all") ? "The penalty applies to all services." : `The penalty applies to ${types.map((t) => LATE_SERVICE_LABEL[t]).join(", ")}. Other services are not charged.` : "Choose at least one service.",
+        <div className="flex justify-center"><Chips label="Late arrival services" disabled={disabled} selected={types}
+          options={(["all", ...AUTO_PUBLISH_TRIP_TYPES] as const).map((t) => [t, LATE_SERVICE_LABEL[t]] as const)}
+          onPick={(t) => onTypes(toggleTripType(types, t))} /></div>)}
+    </div>
+  );
+}
+
 /** A small number box with what it counts written beside it. */
 function NumberBox({ value, onChange, disabled, label, prefix, unit, placeholder, width = "w-14", unitWidth = "", decimal }: {
   value: string; onChange: (v: string) => void; disabled?: boolean; label: string; prefix?: string; unit?: string; placeholder?: string; width?: string; unitWidth?: string; decimal?: boolean;
@@ -153,16 +187,10 @@ const NotSet = ({ children = "Not set" }: { children?: ReactNode }) => (
   <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800"><Icon name="triangle-alert" size={11} />{children}</span>
 );
 
-/** One policy section: a dark side panel (number, name, purpose, live status) beside its settings. */
-function Group({ no, title, sub, status, children }: { no: string; title: string; sub: string; status: string; children: ReactNode }) {
+/** One policy section: a card of related settings. Its name is read by screen readers only. */
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid overflow-hidden rounded-xl border border-line bg-white shadow-sm @[860px]:grid-cols-[232px_minmax(0,1fr)]" aria-label={title}>
-      <header className="flex flex-col bg-ink px-5 py-4">
-        <span aria-hidden="true" className="flex items-center gap-2.5 text-[13px] font-bold tracking-[0.12em] text-white/60">{no}<span className="h-[3px] w-7 rounded-full bg-brand" /></span>
-        <h3 className="mt-2.5 text-[16px] font-bold leading-snug text-white" style={{ fontFamily: "var(--font-display)" }}>{title}</h3>
-        <p className="mt-1.5 text-[12px] leading-relaxed text-white/70">{sub}</p>
-        <span className="mt-3 w-fit rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold text-white" aria-live="polite">{status}</span>
-      </header>
+    <section className="overflow-hidden rounded-xl border border-line bg-white shadow-sm" aria-label={title}>
       <div className="min-w-0 divide-y divide-line">{children}</div>
     </section>
   );
@@ -176,7 +204,7 @@ const Effect = ({ on, children }: { on: boolean; children: ReactNode }) => (
   </span>
 );
 
-const PENALTY_COLS = "@[860px]:grid-cols-[minmax(0,1fr)_84px_180px_118px]";
+const PENALTY_COLS = "@[860px]:grid-cols-[minmax(0,1fr)_112px_180px_118px]";
 
 /** One setting: its name and a short line on the left, its control on the right. */
 function Row({ title, help, badge, children }: { title: string; help: ReactNode; badge?: ReactNode; children: ReactNode }) {
@@ -193,7 +221,7 @@ function Row({ title, help, badge, children }: { title: string; help: ReactNode;
 
 /** One line of the penalty table: the violation, who pays, the amount (or where it comes from) and its switch. */
 function Penalty({ title, who, help, checked, onChange, disabled, children }: {
-  title: string; who: "Vendor" | "Driver"; help: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; children: ReactNode;
+  title: string; who: "Vendor" | "Driver" | "Driver / Vendor"; help: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; children: ReactNode;
 }) {
   return (
     <div className={`flex flex-wrap items-center gap-x-4 gap-y-2.5 px-5 py-3 @[860px]:grid ${PENALTY_COLS}`}>
@@ -201,7 +229,7 @@ function Penalty({ title, who, help, checked, onChange, disabled, children }: {
         <div className="text-[13.5px] font-semibold text-ink">{title}</div>
         <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{help}</p>
       </div>
-      <span><span className={`rounded px-2 py-0.5 text-[11px] font-bold ${who === "Vendor" ? "bg-indigo-50 text-indigo-700" : "bg-sky-50 text-sky-700"}`}>{who}</span></span>
+      <span><span className={`whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-bold ${who === "Vendor" ? "bg-indigo-50 text-indigo-700" : "bg-sky-50 text-sky-700"}`}>{who}</span></span>
       <div>{children}</div>
       <div className="flex justify-end"><Switch label={title} checked={checked} disabled={disabled} onChange={onChange} /></div>
     </div>
@@ -246,6 +274,8 @@ export default function BookingRulesCard() {
           vendorCancellation: { enabled: form.vcOn, amount: null },
           driverCancellation: { enabled: form.dcOn, amount: null },
         },
+        reportingMinutesBefore: num(form.reporting),
+        lateArrival: { enabled: form.lateOn, amount: amount(form.lateAmount), tripTypes: form.lateTypes },
         partnerCancellation: { lastMinuteHours: num(form.lastMinuteHours), lastMinuteCharge: num(form.lastMinuteCharge), graceHours: num(form.graceHours), afterGraceCharge: num(form.afterGraceCharge) },
         reason: form.reason.trim(), expectedVersion: ops.rules.version,
       });
@@ -262,8 +292,7 @@ export default function BookingRulesCard() {
     <div className="@container w-full space-y-3.5" aria-label="Rules and penalties">
       {!ops.loaded && <Notice tone="info">Loading the saved rules…</Notice>}
 
-      <Group no="01" title="Approval & Publishing" sub="How new bookings are approved and sent to drivers or vendors. Each setting works independently."
-        status={`${[form.autoApprove, form.autoPublish.enabled].filter(Boolean).length} of 2 automated`}>
+      <Group title="Approval & Publishing">
         <Row title="Auto Approve New Bookings" help={<>Approve new bookings without manual review.
           <Effect on={form.autoApprove}>{form.autoApprove ? "New bookings with a verified fare move to To Publish automatically." : "The office team approves each new booking."}</Effect></>}>
           <Switch label="Auto Approve New Bookings" checked={form.autoApprove} disabled={off} onChange={(v) => set({ autoApprove: v })} />
@@ -275,8 +304,7 @@ export default function BookingRulesCard() {
         {form.autoPublish.enabled && <AutoPublishFields rule={form.autoPublish} disabled={off} onChange={(autoPublish) => set({ autoPublish })} />}
       </Group>
 
-      <Group no="02" title="Unclaimed Bookings" sub="What happens when no one accepts a booking, or a partner is unable to complete it."
-        status={`${[form.autoCancelUnclaimed, form.republishOnFailure].filter(Boolean).length} of 2 enabled`}>
+      <Group title="Unclaimed Bookings">
         <Row title="Auto Cancel Unclaimed Bookings" help={<>No driver or vendor can accept a booking after its cutoff time.
           <Effect on={form.autoCancelUnclaimed}>{form.autoCancelUnclaimed ? "Bookings not accepted by the cutoff are cancelled automatically." : "Bookings not accepted by the cutoff move to Needs Attention."}</Effect></>}>
           <Switch label="Auto Cancel Unclaimed Bookings" checked={form.autoCancelUnclaimed} disabled={off} onChange={(v) => set({ autoCancelUnclaimed: v })} />
@@ -291,8 +319,12 @@ export default function BookingRulesCard() {
         </Row>
       </Group>
 
-      <Group no="03" title="Deadlines & Waiting Times" sub="If a time limit is left blank, the booking is only flagged under Needs Attention."
-        status={`${[configured, form.driverWait.trim() !== "", form.customerWait.trim() !== ""].filter(Boolean).length} of 3 time limits set`}>
+      <Group title="Deadlines & Waiting Times">
+        <Row title="Reporting Time" help={<>When the driver has to be at the pickup. Shown on every duty. A duty already accepted keeps the time it was accepted with.
+          <span className="mt-1.5 flex items-center justify-center gap-1.5 text-[12px] font-medium text-ink"><Icon name="clock" size={12} />{whole(form.reporting) ? `Example: ${reportingPreview(num(form.reporting))}` : "Enter the minutes before pickup."}</span>
+          <span className="mt-1 block">If a duty is accepted too close to the pickup (or is a “Ride now”), the driver gets the same minutes from the time it was accepted.</span></>}>
+          <NumberBox label="Reporting minutes before pickup" value={form.reporting} disabled={off} unit="min before pickup" unitWidth="w-[140px]" onChange={(v) => set({ reporting: v })} />
+        </Row>
         <Row title="Vendor Assignment Deadline" badge={configured ? undefined : <NotSet />}
           help={<>Time allowed for a vendor to assign a driver and vehicle. Vendors see this before accepting.{!ops.rules.vendorAssignment.configured && " Until saved, the Partner app shows 2 h / 1 h and no penalty applies."}</>}>
           <NumberBox decimal label="Hours after accepting" value={form.windowHours} disabled={off} placeholder="—" unit="h after accepting" onChange={(v) => set({ windowHours: v })} />
@@ -308,8 +340,7 @@ export default function BookingRulesCard() {
         </Row>
       </Group>
 
-      <Group no="04" title="Partner Penalties" sub="Charged once per incident, to one party only. Never charged for bids, unaccepted bookings or customer cancellations."
-        status={`${[form.vamOn, form.dnsOn, form.vcOn, form.dcOn].filter(Boolean).length} of 4 penalties active`}>
+      <Group title="Partner Penalties">
         <div aria-hidden="true" className={`hidden gap-x-4 bg-[#f7f9fb] px-5 py-2 text-[10.5px] font-bold uppercase tracking-wider text-muted @[860px]:grid ${PENALTY_COLS}`}>
           <span>Violation</span><span>Applies to</span><span>Penalty amount</span><span className="text-right">Status</span>
         </div>
@@ -319,6 +350,10 @@ export default function BookingRulesCard() {
         <Penalty title="No-Show" who="Driver" help="Owner-driver did not reach the pickup point on time." checked={form.dnsOn} disabled={off} onChange={(v) => set({ dnsOn: v })}>
           <NumberBox prefix="₹" width="w-24" label="Driver no-show amount" value={form.dnsAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ dnsAmount: v })} />
         </Penalty>
+        <Penalty title="Late Arrival" who="Driver / Vendor" help="Reached the pickup after the reporting time. The trip continues. The partner who accepted the duty is charged." checked={form.lateOn} disabled={off} onChange={(v) => set({ lateOn: v })}>
+          <NumberBox prefix="₹" width="w-24" label="Late arrival penalty amount" value={form.lateAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ lateAmount: v })} />
+        </Penalty>
+        {form.lateOn && <LateArrivalFields reporting={form.reporting} types={form.lateTypes} disabled={off} onTypes={(lateTypes) => set({ lateTypes })} />}
         <Penalty title="Cancellation" who="Vendor" help="Office approves the vendor’s request to cancel an accepted duty." checked={form.vcOn} disabled={off} onChange={(v) => set({ vcOn: v })}>
           <span className="text-[12px] text-muted">As per fee schedule below</span>
         </Penalty>
@@ -344,7 +379,8 @@ export default function BookingRulesCard() {
           <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
             <li>The penalty amount is locked when the partner accepts the duty.</li>
             <li>Duties assigned by the office carry no automatic penalty.</li>
-            <li>Assignment Missed and No-Show appear as Pending on the Penalties page. Partners can dispute them, and Finance makes the deduction.</li>
+            <li>Assignment Missed, No-Show and Late Arrival appear as Pending on the Penalties page. Partners can dispute them, and Finance makes the deduction.</li>
+            <li>Late Arrival is checked when the driver marks “Reached pickup”. It is not charged when the office marks it for the driver.</li>
             <li>Approved cancellation fees are deducted immediately.</li>
           </ul>
         </div>

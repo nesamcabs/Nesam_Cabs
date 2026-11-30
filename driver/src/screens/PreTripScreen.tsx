@@ -17,6 +17,7 @@ import { NxBackLink, NxBadge, NxButton, NxEmpty, NxField, NxFormError, NxInfo, N
 import { ActionError } from '../services/callables';
 import { getCurrentPosition } from '../services/locationService';
 import { startDutyShift } from '../services/dutySwitch';
+import { selfieValid } from '../utils/selfieDue';
 import { setDriverPresence } from '../services/driverService';
 import {
   SLOTS,
@@ -68,7 +69,7 @@ export function PreTripScreen({ route, navigation }: Props) {
         </NxScreen>
       );
     }
-    if (shift.verified) {
+    if (selfieValid(shift)) {
       return (
         <NxScreen maxWidth={600} phoneHeading={false}>
           <NxBackLink label="Local Taxi" onPress={toTrip} />

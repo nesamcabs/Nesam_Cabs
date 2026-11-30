@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { Booking, PenaltyRecord } from "../../types";
 import { AlertBadge, StatusBadge } from "../booking/BookingBadges";
+import ReportingTime from "../booking/ReportingTime";
 import { paymentOf, penaltyStatusOf, unassignedSeverity, type UnassignedThresholds } from "../../domain/bookingFlow";
 import { bookingPickupDate, dayOffsetIST, formatTime12, relativeFromNow } from "../../utils/time";
 
@@ -26,6 +27,7 @@ function TripCard({ b, now, thresholds, onOpen }: { b: Booking; now: Date; thres
           <div className="text-base font-bold text-ink">{p ? formatTime12(p) : b.time}</div>
           <StatusBadge status={b.status} />
         </div>
+        <ReportingTime b={b} />
         <div className="text-sm font-semibold text-ink mt-0.5">{b.customer}</div>
         <div className="text-sm text-body truncate">{b.pickup} → {b.drop}</div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-muted">
@@ -121,6 +123,7 @@ export default function OperationsSection({ bookings, penalties, now, thresholds
                   <button type="button" onClick={() => onSelectBooking(b.id)} className={`w-full text-left p-3 rounded-lg border focus:outline-none focus:ring-2 focus:ring-brand ${sev === "critical" ? "border-red-300 bg-red-50" : "border-amber-300 bg-amber-50"}`}>
                     <div className="flex justify-between gap-2"><span className="font-bold text-ink">{p ? formatTime12(p) : b.time} · {b.bookingId || b.id}</span><AlertBadge severity={sev} label={p ? relativeFromNow(p, now).replace(/^in /, "") : undefined} /></div>
                     <div className="text-sm text-body truncate">{b.customer} · {b.pickup} → {b.drop}</div>
+                    <ReportingTime b={b} />
                   </button>
                 </li>
               );

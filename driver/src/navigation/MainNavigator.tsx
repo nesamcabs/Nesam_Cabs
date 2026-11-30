@@ -19,7 +19,7 @@ import { PreTripScreen } from '../screens/PreTripScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { UpdateDocumentsScreen } from '../screens/UpdateDocumentsScreen';
 import { useTripLocationSharing } from '../hooks/useTripLocationSharing';
-import { NotificationPopups } from '../components/NotificationPopups';
+import { NO_REQUESTS, NotificationPopups, type RideRequests } from '../components/NotificationPopups';
 import { PenaltyAckModal } from '../components/PenaltyAckModal';
 import { IncomingRequest } from '../components/IncomingRequest';
 import { markNotificationRead } from '../services/driverService';
@@ -79,7 +79,7 @@ function TripAutoFocus() {
 }
 
 /** Popups with tones for new events, the penalty acknowledgement that cannot be skipped, and push taps. */
-function WorkspaceOverlays() {
+function WorkspaceOverlays({ requests }: { requests: RideRequests }) {
   const { notifications, penalties, nextTrip, account } = useDriverData();
   const fleet = !!account.driver.vendorId;
   const [doneIds, setDoneIds] = useState<string[]>([]);
@@ -98,12 +98,24 @@ function WorkspaceOverlays() {
     <>
       <NotificationPopups
         notifications={notifications}
+        requests={requests}
         onOpen={(n: DriverNotification) => openNotificationTarget(n.ctaPage, { tripId: n.bookingId || nextTrip?.id, fleet })}
         onRead={(n) => {
           if (!n.read) markNotificationRead(n.id).catch(() => undefined);
         }}
       />
       {pending ? <PenaltyAckModal key={pending.id} penalty={pending} onDone={() => setDoneIds((ids) => [...ids, pending.id])} /> : null}
+    </>
+  );
+}
+
+/** A live local or rental request rings over whichever page is open; the popups leave the screen to it. */
+function Alerts() {
+  const [requests, setRequests] = useState(NO_REQUESTS);
+  return (
+    <>
+      <WorkspaceOverlays requests={requests} />
+      <IncomingRequest onRequests={setRequests} />
     </>
   );
 }
@@ -153,9 +165,7 @@ export function MainNavigator({ onSignOut }: { onSignOut: () => void }) {
         </AppFrame>
         <TripAutoFocus />
         <LocationSharing />
-        <WorkspaceOverlays />
-        {/* A live local or rental request rings over whichever page is open. */}
-        <IncomingRequest />
+        <Alerts />
       </ShellProvider>
     </SignOutCtx.Provider>
   );

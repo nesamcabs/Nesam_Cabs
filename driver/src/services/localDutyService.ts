@@ -48,6 +48,7 @@ export function mapShift(id: string, d: DocumentData): LocalShift {
     endRequested: !!d.endRequestedAt,
     endReason: str(d.endReason),
     verified: d.verification?.status === 'Submitted',
+    selfieDueAt: d.selfieDueAt === null ? null : d.selfieDueAt ? toDate(d.selfieDueAt) : undefined,
     verificationFlagged: d.verification?.flagged === true,
     releases: amount(d.releases),
     stats,

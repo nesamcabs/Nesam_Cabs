@@ -29,7 +29,7 @@ jest.mock('../src/context/DriverData', () => ({
   useDriverData: () => ({ account: { driver: { id: 'd1', vendorId: mockVendor, presenceStatus: mockOnline ? 'Online' : 'Offline' }, vehicle: { vehicleType: 'Sedan', vehicleNumber: 'TN33AB1234' } }, offers: mockOffers }),
 }));
 jest.mock('../src/components/nx/Shell', () => ({ useShell: () => ({ notify: mockNotify }) }));
-jest.mock('../src/components/nx/Duties', () => ({ DutyDialog: () => null }));
+jest.mock('../src/components/nx/Duties', () => ({ DutyDialog: () => null, dutyTags: () => ({ included: '', extras: 'Toll, Parking & State Tax Extra' }) }));
 jest.mock('../src/hooks/useOwnPosition', () => ({ useOwnPosition: () => mockHere }));
 jest.mock('../src/navigation/navigationRef', () => ({ navigationRef: { isReady: () => true, navigate: (...a: unknown[]) => mockNavigate(...a) } }));
 jest.mock('../src/services/driverService', () => ({ acceptMarketplaceTrip: (...a: unknown[]) => mockAccept(...a), DriverActionError: class extends Error {} }));
@@ -134,6 +134,25 @@ describe('the incoming request on screen', () => {
     expect(text()).not.toContain('New local ride');
   });
 
+  it('says which duties ring, so their notices do not pop up over the request', () => {
+    const said = jest.fn();
+    // One rings now; one is wanted but still with the nearby drivers; the round trip never rings.
+    mockOffers = [offer(), offer({ id: 'b2', pickup: { address: 'Salem', ...FAR }, drop: { address: 'Salem Junction', lat: 11.67, lng: 78.11 } }), offer({ id: 'b3', tripType: 'Round Trip', service: 'Outstation' })];
+    act(() => {
+      tree = renderer.create(<IncomingRequest onRequests={said} />);
+    });
+    expect(said).toHaveBeenLastCalledWith({ open: true, duties: ['b1', 'b2'] });
+    act(() => {
+      press('Decline');
+    });
+    expect(said).toHaveBeenLastCalledWith({ open: false, duties: ['b2'] });
+    mockOnline = false;
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(said).toHaveBeenLastCalledWith({ open: false, duties: [] });
+  });
+
   it('stops ringing on Decline and does not bring the same duty back', () => {
     show();
     act(() => {
@@ -147,10 +166,14 @@ describe('the incoming request on screen', () => {
     expect(mockRing).toHaveBeenCalledTimes(1);
   });
 
-  it('expires after 15 seconds without an answer', () => {
+  it('expires after 30 seconds without an answer', () => {
     show();
     act(() => {
-      jest.advanceTimersByTime(15_000);
+      jest.advanceTimersByTime(29_000);
+    });
+    expect(text()).toContain('New local ride');
+    act(() => {
+      jest.advanceTimersByTime(1_000);
     });
     expect(mockStop).toHaveBeenCalled();
     expect(text()).not.toContain('New local ride');
@@ -176,7 +199,7 @@ describe('the incoming request on screen', () => {
       tree = renderer.create(<IncomingRequest />);
     });
     expect(mockRing).toHaveBeenCalled();
-    const accept = tree.root.findAll((n) => typeof n.props.onPress === 'function' && /^Accept/.test(String(n.props.title ?? '')))[0];
+    const accept = tree.root.findAll((n) => typeof n.props.onPress === 'function' && /^Accept/.test(String(n.props.accessibilityLabel ?? '')))[0];
     await act(async () => {
       accept.props.onPress();
     });

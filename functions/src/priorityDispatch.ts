@@ -36,6 +36,7 @@ import { tripSubStatusOf } from './domain/bookingFlow';
 import { bookingRulesOf, claimCutoffMs, millisOf } from './domain/bookingRules';
 import { CLASS_MATRIX, VEHICLE_CLASSES, scheduleConfigOf, vehicleClassOf, type DutyClass } from './domain/eligibility';
 import { bookingDutyFacts, dutyLocalMode, immediateLocalModeOf, isPoint, kmBetween, localDutyProblem, queueProblem, rideNowOf } from './domain/localShift';
+import { selfieRulesOf } from './domain/selfieRules';
 import { bookingWindowFrom } from './domain/advanceBooking';
 import type { VendorReliability } from './domain/vendorReliability';
 import { loadVendorReliability } from './vendorReliability';
@@ -45,6 +46,7 @@ import { assertDriverEligible, assertScheduleFree, assertVehicleEligible, bookin
 import { vendorDocsComplete } from './domain/vendorDocs';
 import { inr, notify } from './notify';
 import { approved, requireAction, requireAdmin, requirePermission, text } from './shared';
+import { asOffered, driverReportText } from './domain/driverReporting';
 
 export const DISPATCHING = 'Dispatching';
 export const DISPATCH = 'priority_dispatch';
@@ -225,7 +227,7 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
     const duty = localNow ? shiftByDriver.get(snap.id) : undefined;
     if (localNow) {
       if (d.presenceStatus === 'Offline') { out('Not online now'); continue; }
-      const problem = localDutyProblem(duty?.data, { mode: localNow, classes, pickup: { lat: Number(b.pickupLat), lng: Number(b.pickupLng) }, pickupMs }, nowMs);
+      const problem = localDutyProblem(duty?.data, { mode: localNow, classes, pickup: { lat: Number(b.pickupLat), lng: Number(b.pickupLng) }, pickupMs }, nowMs, selfieRulesOf(opsSnap.data()));
       if (problem) { out(problem); continue; }
       const inShift = heldSnap.docs.filter((h) => h.data().localShiftId === duty!.id).map((h) => ({ id: h.id, code: codeOf(h.data(), h.id), mode: dutyLocalMode(bookingDutyFacts(h.data())), status: String(h.data().status), subStatus: tripSubStatusOf(h.data()) }));
       const full = queueProblem(inShift, localNow);
@@ -371,9 +373,13 @@ const routeOf = (card: Record<string, unknown>, b: DocumentData) => text(card.ro
 async function notifyDrivers(bookingId: string, b: DocumentData, card: Record<string, unknown>, ids: string[], kind: 'first' | 'open', cycle: number, seconds = 0, vendorIds: unknown = []): Promise<number> {
   const vendors = new Set<string>(Array.isArray(vendorIds) ? vendorIds : []);
   let sent = 0;
-  const base = `${routeOf(card, b)}${when(b)} · ${text(b.vehicleCategory)} · payout ${inr(Number(card.offeredPayout) || 0)}`;
+  const rules = bookingRulesOf((await db.doc('settings/operations').get()).data());
+  // A driver is told the reporting time; a vendor the pickup time.
+  const messageFor = (time: string) => `${routeOf(card, b)}${time} · ${text(b.vehicleCategory)} · payout ${inr(Number(card.offeredPayout) || 0)}`;
+  const forDriver = messageFor(driverReportText(asOffered(b), rules)), forVendor = messageFor(when(b));
   for (let i = 0; i < ids.length; i += 25) {
     await Promise.all(ids.slice(i, i + 25).map(async (id) => {
+      const base = vendors.has(id) ? forVendor : forDriver;
       const n = await notify({
         recipientType: vendors.has(id) ? 'vendor' : 'driver', recipientId: id, category: 'bookings', severity: 'info', sound: 'new_booking', event: 'new_duty', push: true,
         title: kind === 'first' ? 'Priority duty for you' : 'New trip available',

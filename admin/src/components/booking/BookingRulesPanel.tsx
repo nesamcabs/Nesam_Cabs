@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import type { Booking } from "../../types";
-import { ATTENTION_LABEL, FAILURE_LABEL, attentionOf, claimCutoffMs, commitmentOf, millisOf, type BookingRules, type FailureKind } from "../../domain/bookingRules";
+import { ATTENTION_LABEL, FAILURE_LABEL, LATE_ARRIVAL_LABEL, attentionOf, claimCutoffMs, commitmentOf, millisOf, type BookingRules, type FailureKind } from "../../domain/bookingRules";
 import { refDateTime, rupee } from "../../domain/officeStage";
+import { tripTypesText } from "../../domain/publishing";
+import { reportingText } from "./ReportingTime";
 
 type Doc = Record<string, any>;
 const at = (v: unknown) => { const ms = millisOf(v); return ms === null ? "" : refDateTime(new Date(ms)); };
@@ -21,6 +23,7 @@ export default function BookingRulesPanel({ booking, rules, nowMs }: { booking: 
   const penalty = b.penaltyApplied as Doc | undefined;
   const cancel = b.cancellation as Doc | undefined;
   const rows: [string, ReactNode][] = [
+    ["Reporting time", reportingText(booking, rules) || "No valid pickup time"],
     ["Claim cutoff", cutoff === null ? "No valid pickup time" : `${refDateTime(new Date(cutoff))}${b.claimCutoffAt ? " · fixed when published" : ` · pickup + ${rules.graceMinutes} min`}`],
     ["Needs attention", attention ? ATTENTION_LABEL[attention] : "No"],
   ];
@@ -31,6 +34,7 @@ export default function BookingRulesPanel({ booking, rules, nowMs }: { booking: 
       ["Terms when committed", [
         c.party === "vendor" ? `Assignment missed: ${t.assignmentMissedPenalty > 0 ? rupee(t.assignmentMissedPenalty) : "no penalty"}` : `No-show: ${t.noShowPenalty > 0 ? rupee(t.noShowPenalty) : "no penalty"}`,
         `Cancellation charges ${t.cancellationCharges ? "on" : "off"}`,
+        t.lateArrival ? `Late arrival: ${rupee(Number(t.lateArrival.amount))} after the reporting time (${tripTypesText(t.lateArrival.tripTypes)})` : "Late arrival: no penalty",
         c.party === "driver" ? `Driver no-show wait ${t.driverNoShowWaitMinutes ? `${t.driverNoShowWaitMinutes} min` : "not configured"}` : `Deadline ${t.vendorDeadlineConfigured ? "configured" : "not configured"}`,
       ].join(" · ")],
     );
@@ -40,7 +44,7 @@ export default function BookingRulesPanel({ booking, rules, nowMs }: { booking: 
     rows.push(["Last partner failure", `${String(failure.label || FAILURE_LABEL[failure.kind as FailureKind] || failure.kind)} · ${failure.partyName || failure.partyId} (${failure.party}) · ${at(failure.at)}`]);
     rows.push(["Failure detail", `${String(failure.detail || "")}${failure.outcome ? ` → ${failure.outcome === "republished" ? "republished" : failure.outcome === "cancelled" ? "closed after the cutoff" : "sent for reassignment"}` : ""}${failure.byName ? ` · by ${failure.byName}` : ""}`]);
   }
-  if (penalty) rows.push(["Penalty applied", `${rupee(Number(penalty.amount))} · liable: ${penalty.partyName || penalty.partyId} (${penalty.party}) · ${FAILURE_LABEL[penalty.failure as FailureKind] ?? penalty.failure} · ${at(penalty.at)}`]);
+  if (penalty) rows.push(["Penalty applied", `${rupee(Number(penalty.amount))} · liable: ${penalty.partyName || penalty.partyId} (${penalty.party}) · ${penalty.failure === "late_arrival" ? LATE_ARRIVAL_LABEL : FAILURE_LABEL[penalty.failure as FailureKind] ?? penalty.failure} · ${at(penalty.at)}`]);
   if (cancel && (b.status === "Cancelled" || b.status === "Rejected")) {
     rows.push(["Outcome", `${String(cancel.outcome || (b.status === "Rejected" ? "Rejected" : "Cancelled"))} · by ${cancel.cancelledBy?.name || cancel.cancelledBy?.type || "—"} · ${at(cancel.at || b.cancelledAt)}`]);
     if (cancel.reason) rows.push(["Outcome reason", String(cancel.reason)]);

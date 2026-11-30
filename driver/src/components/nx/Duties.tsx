@@ -109,7 +109,9 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
     return () => clearInterval(timer);
   }, []);
   const w = offerWhen(offer);
-  const at = offer.pickupMs ? new Date(offer.pickupMs) : null;
+  // Shown to the driver: the reporting time, and the time left to it.
+  const shownMs = offer.reportMs ?? offer.pickupMs;
+  const at = shownMs ? new Date(shownMs) : null;
   const untilMs = at ? at.getTime() - now : 0;
   const pay = formatINR(offer.offeredPayout);
   const tags = dutyTags(offer);
@@ -440,8 +442,8 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
             </View>
             <NxRouteStack pickup={offer.pickup.address} drop={offer.drop.address} via={offer.via} compact />
             <View style={{ marginTop: 6 }}>
-              <NxRow label="Pickup date" value={w.date} />
-              {w.time ? <NxRow label="Pickup time" value={`${w.time} IST`} /> : null}
+              <NxRow label="Reporting date" value={w.date} />
+              {w.time ? <NxRow label="Reporting time" value={`${w.time} IST`} /> : null}
               <NxRow label="Vehicle / route" value={`${offer.vehicleCategory || 'Any vehicle'}${offer.distanceKm > 0 ? ` · ${kmText(offer.distanceKm)} estimate` : ''}`} last />
             </View>
             {bid ? (

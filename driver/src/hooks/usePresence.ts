@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDriverData } from '../context/DriverData';
 import { setDriverPresence } from '../services/driverService';
-import { ActionError } from '../services/callables';
-import { switchDutyOff, switchDutyOn } from '../services/dutySwitch';
+import { ActionError, onSelfieNeeded } from '../services/callables';
+import { runningDuty, switchDutyOff, switchDutyOn } from '../services/dutySwitch';
+import { selfieValid } from '../utils/selfieDue';
 import { openDutySelfie } from '../navigation/openDutySelfie';
 import type { DriverStatus } from '../types/driver';
 import { describeError } from '../utils/retry';
@@ -17,6 +18,29 @@ export function usePresence(onMessage: (kind: 'ok' | 'error', text: string) => v
   const [busy, setBusy] = useState(false);
   const status: DriverStatus = account.driver.presenceStatus;
   const online = status === 'Online' || status === 'On Trip';
+
+  // More than one selfie a day (Admin → Driver verification): when the duty's selfie runs out while the driver is on duty
+  // with no trip in hand, the selfie screen opens once for that due time. A trip in hand is never interrupted.
+  const running = runningDuty(shifts, Date.now());
+  const dueMs = running?.selfieDueAt?.getTime() ?? null;
+  const askedFor = useRef(0);
+  // An order or a resume the server refuses for a missing selfie opens it too (services/callables.ts).
+  useEffect(() => {
+    onSelfieNeeded(openDutySelfie);
+    return () => onSelfieNeeded(null);
+  }, []);
+  useEffect(() => {
+    if (!running || dueMs === null || status !== 'Online' || activeTrip) return undefined;
+    const ask = () => {
+      if (askedFor.current === dueMs || selfieValid(running)) return;
+      askedFor.current = dueMs;
+      openDutySelfie(running.id);
+    };
+    const wait = dueMs - Date.now();
+    if (wait <= 0) { ask(); return undefined; }
+    const t = setTimeout(ask, Math.min(wait + 1000, 2 ** 31 - 1));
+    return () => clearTimeout(t);
+  }, [running?.id, dueMs, status, activeTrip]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const change = useCallback(
     async (next: DriverStatus) => {

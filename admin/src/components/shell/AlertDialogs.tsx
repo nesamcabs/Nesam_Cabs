@@ -15,6 +15,7 @@ import {
 } from "../../services/officeOpsService";
 import { AssignOnBehalfDrawer } from "../booking/DutyDrawers";
 import { agreedPayoutOf } from "../../domain/officeStage";
+import ReportingTime from "../booking/ReportingTime";
 
 /** Live ownership + follow-up logs shared by the alert sheets. */
 export function useOfficeFollowups() {
@@ -56,7 +57,7 @@ export function AlertsTable({ rows, onOpenBooking, own, empty }: { rows: AlertRo
             const o = own.get(r.b.id);
             return (
               <tr key={r.b.id} className="ds-row-stripe" data-tone={r.urgent ? "red" : "amber"}>
-                <td><strong>{refDate(r.pickup)}</strong><small>{refTime(r.pickup).toLowerCase()}</small></td>
+                <td><strong>{refDate(r.pickup)}</strong><small>{refTime(r.pickup).toLowerCase()}</small><ReportingTime b={r.b} /></td>
                 <td><button type="button" className="text-left" onClick={() => onOpenBooking(r.b.id)}><strong className="ds-cell-clip">{r.b.pickup} → {r.b.drop}</strong></button><small>{r.b.bookingId || r.b.id}</small></td>
                 <td><strong>{serviceLabel(tripTypeOf(r.b))}</strong><small>{r.b.vehicleCategory || r.b.vehicle}</small></td>
                 <td>{r.accepted ? <><strong>{r.b.assignedVendorName || vendor?.companyName || vendor?.name}</strong><small>Vendor</small></> : <><strong>Not accepted</strong><small>Partner allocation pending</small></>}</td>
@@ -133,6 +134,7 @@ export function PartnerCallDialog({ booking, onClose }: { booking: Booking; onCl
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
         <div className="ds-sheet-card" style={{ marginBottom: 0 }}>
           <span>{refDateTime(bookingPickup(booking))}</span>
+          <ReportingTime b={booking} />
           <strong>{booking.pickup} → {booking.drop}</strong>
           <small>{booking.bookingId || booking.id} · Partner · {p ? p.name : "Not selected"}</small>
         </div>
@@ -204,7 +206,7 @@ export function AckRemindersDialog({ onClose, onOpenBooking }: { onClose: () => 
           <tbody>
             {rows.map((r) => (
               <tr key={r.b.id}>
-                <td><strong>{refDateTime(r.pickup)}</strong><small>{r.b.bookingId || r.b.id} · {r.b.pickup} → {r.b.drop}</small></td>
+                <td><strong>{refDateTime(r.pickup)}</strong><ReportingTime b={r.b} /><small>{r.b.bookingId || r.b.id} · {r.b.pickup} → {r.b.drop}</small></td>
                 <td><strong>{r.b.assignedDriverName || r.b.driver}</strong><small>{refDateTime((r.b as { assignedAt?: never }).assignedAt) || "Assignment time not recorded"}</small></td>
                 <td><Badge tone={r.last ? "blue" : "amber"}>{r.last ? r.last.outcome : "Awaiting acknowledgement"}</Badge>{r.last && <small>{r.last.note}</small>}</td>
                 <td className="ds-actions"><div><Button size="sm" onClick={() => setFollow(r.b)}>Follow up</Button><Button size="sm" variant="ghost" onClick={() => { onClose(); onOpenBooking(r.b.id); }}>View</Button></div></td>

@@ -269,6 +269,10 @@ export interface TripDetails {
   driverResponse?: { viewedAt: Date | null; acknowledgedAt: Date | null } | null;
   /** Booked pickup time (pickupAt / scheduledAt); null when the booking does not say. */
   pickupAt: Date | null;
+  /** The reporting time shown to the driver (utils/reporting.ts). pickupAt stays the booked time. */
+  reportAt?: Date | null;
+  /** When the duty was taken and the reporting minutes in force then, as the server recorded them. */
+  commitment?: { atMs: number; minutes: number | null } | null;
   scheduledDate: string;
   scheduledTime: string;
   paymentMode: string;
@@ -368,6 +372,8 @@ export interface MarketplaceOffer {
   travelDate: string;
   /** Pickup instant in ms, when the booking carries one (scheduled/advance offers). 0 for an on-demand local offer. */
   pickupMs: number;
+  /** The reporting time in ms shown for this offer, if it were accepted now; unset without a pickup instant. */
+  reportMs?: number;
   vehicleCategory: string;
   distanceKm: number;
   offeredPayout: number;
@@ -524,6 +530,8 @@ export interface LocalShift {
   endRequested: boolean;
   endReason: string;
   verified: boolean;
+  /** When the next selfie is due (Admin → Driver verification); null when no selfie is asked; undefined on an older duty. */
+  selfieDueAt?: Date | null;
   verificationFlagged: boolean;
   releases: number;
   stats: LocalShiftStats;

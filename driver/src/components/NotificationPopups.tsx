@@ -11,15 +11,37 @@ import { radius, space } from '../theme';
 /** A notification older than this is history, not news — it never pops up. */
 const FRESH_MS = 5 * 60 * 1000;
 const MAX_VISIBLE = 3;
+/** A duty that was on the ride request this recently is not announced again by its late notice. */
+const ASKED_MS = 60 * 1000;
+
+/** What the ride request (components/IncomingRequest) is asking: the duties that ring there, and whether one is on screen. */
+export interface RideRequests {
+  open: boolean;
+  duties: string[];
+}
+export const NO_REQUESTS: RideRequests = { open: false, duties: [] };
+
+/** "New trip available" for an open duty (a duty already given to this driver leads to their trip instead). */
+const isNewDuty = (n: DriverNotification) => n.category === 'bookings' && n.ctaPage === 'marketplace' && !!n.bookingId;
 
 /**
  * Colour-coded popups for important new events, with a tone per type: new trip,
  * approval/confirmation, general. Quiet inbox entries and everything that was
  * already there when the app opened never pop up. Critical alerts stay until dismissed.
+ * A duty that rings on the ride request has no popup or tone of its own, and the other popups wait until the request closes.
  */
-export function NotificationPopups({ notifications, onOpen, onRead }: { notifications: DriverNotification[]; onOpen: (n: DriverNotification) => void; onRead: (n: DriverNotification) => void }) {
+export function NotificationPopups({ notifications, requests = NO_REQUESTS, onOpen, onRead }: { notifications: DriverNotification[]; requests?: RideRequests; onOpen: (n: DriverNotification) => void; onRead: (n: DriverNotification) => void }) {
   const seen = useRef<Set<string> | null>(null);
+  const askedAt = useRef(new Map<string, number>());
   const [popups, setPopups] = useState<{ key: string; n: DriverNotification }[]>([]);
+
+  useEffect(() => {
+    const { duties } = requests;
+    if (!duties.length) return undefined;
+    const mark = () => duties.forEach((id) => askedAt.current.set(id, Date.now()));
+    mark();
+    return mark;
+  }, [requests]);
 
   useEffect(() => {
     if (seen.current === null) {
@@ -29,14 +51,18 @@ export function NotificationPopups({ notifications, onOpen, onRead }: { notifica
     const fresh = notifications.filter((n) => !seen.current!.has(n.id));
     fresh.forEach((n) => seen.current!.add(n.id));
     const now = Date.now();
-    const show = fresh.filter((n) => !n.read && n.popup && now - (n.createdAtMs || now) < FRESH_MS);
+    const asked = (n: DriverNotification) => isNewDuty(n) && (requests.duties.includes(n.bookingId) || now - (askedAt.current.get(n.bookingId) ?? 0) < ASKED_MS);
+    const show = fresh.filter((n) => !n.read && n.popup && now - (n.createdAtMs || now) < FRESH_MS && !asked(n));
     if (!show.length) return;
     setPopups((cur) => [...cur, ...show.map((n) => ({ key: `${n.id}-${now}`, n }))].slice(-8));
     const lead = show.find((n) => n.severity === 'critical') ?? show[0]!;
     playTone(lead.sound, lead.severity === 'critical' ? 2 : 1);
-  }, [notifications]);
+  }, [notifications, requests]);
 
-  const visible = popups.slice(-MAX_VISIBLE);
+  // A popup that came just before its duty rang is dropped for good.
+  const repeats = (p: { n: DriverNotification }) => isNewDuty(p.n) && requests.duties.includes(p.n.bookingId);
+  if (popups.some(repeats)) setPopups(popups.filter((p) => !repeats(p)));
+  const visible = requests.open ? [] : popups.filter((p) => !repeats(p)).slice(-MAX_VISIBLE);
   const close = (key: string) => setPopups((cur) => cur.filter((p) => p.key !== key));
   if (!visible.length) return null;
 

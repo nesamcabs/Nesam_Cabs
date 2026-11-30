@@ -645,7 +645,7 @@ function TripFlow({ trip }: { trip: TripDetails }) {
         <NxIcon name="calendar" size={13} color={nx.tripMuted} />
         <Text style={styles.dateText}>
           {when.date}
-          {when.time ? ` · ${when.time} IST` : ''} · {tripStageLabel(trip)}
+          {when.time ? ` · Report by ${when.time} IST` : ''} · {tripStageLabel(trip)}
           {trip.paymentMode ? ` · ${trip.paymentMode}` : ''}
         </Text>
       </View>

@@ -152,6 +152,10 @@ export interface BookingRulesInput {
   driverNoShowWaitMinutes: number | null;
   customerNoShowWaitMinutes: number | null;
   penalties: Record<"vendorAssignmentMissed" | "vendorCancellation" | "driverCancellation" | "driverNoShow", { enabled: boolean; amount: number | null }>;
+  /** Every duty's reporting time: this many minutes before its pickup time. */
+  reportingMinutesBefore?: number;
+  /** Late Arrival at Pickup (reached after the reporting time): the amount and the services it applies to. */
+  lateArrival?: { enabled: boolean; amount: number | null; tripTypes: string[] };
   partnerCancellation?: { lastMinuteHours: number; lastMinuteCharge: number; graceHours: number; afterGraceCharge: number } | null;
   reason?: string;
   expectedVersion?: number;

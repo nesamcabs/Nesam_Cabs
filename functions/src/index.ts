@@ -15,6 +15,7 @@ export { recordPayment, voidPayment, onBookingMoneyChange } from './bookingPayme
 export { saveFareAdjustment } from './fareConfig';
 export { savePlatformFee } from './platformFeeConfig';
 export { saveBookingRules } from './bookingRulesConfig';
+export { saveSelfieRules } from './selfieRulesConfig';
 export { saveNightAllowance } from './nightAllowanceConfig';
 export { saveNotificationSounds } from './notificationSounds';
 export { getVendorReliability } from './vendorReliability';

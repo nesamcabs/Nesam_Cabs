@@ -19,6 +19,7 @@ import {
   autoPublishNotice, autoPublishOf, payoutRequestOf, payoutText, samePayout, type DutyTermKey, type OfferAudience,
 } from "../../domain/publishing";
 import { bookingPickupDate, isoDateIST, toDate } from "../../utils/time";
+import ReportingTime from "./ReportingTime";
 
 const code = (b: Booking) => b.bookingId || b.id;
 const errText = (e: unknown, fallback: string) => (e instanceof ActionError || e instanceof Error ? e.message || fallback : fallback);
@@ -32,6 +33,7 @@ export function DutyCard({ b, extra }: { b: Booking; extra?: ReactNode }) {
   return (
     <div className="ds-sheet-card">
       <span>{p ? refDateTime(p) : `${b.date} · ${b.time}`}</span>
+      <ReportingTime b={b} />
       <strong>{routeLabel(b)}</strong>
       <p className="ds-sheet-trip">{serviceLabel(tripTypeOf(b))} · {b.vehicleCategory || b.vehicle} · Fuel: {requestedFuelOf(b)}</p>
       <small>Booking ID {code(b)}{extra ? <> · {extra}</> : null}</small>

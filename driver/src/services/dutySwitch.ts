@@ -5,6 +5,7 @@ import type { LocalShift } from '../types/driver';
 import { ActionError } from './callables';
 import { createAutoDuty, endLocalShift, localShiftAction } from './localDutyService';
 import { getCurrentPosition } from './locationService';
+import { selfieValid } from '../utils/selfieDue';
 
 export type DutyStart = { kind: 'on' } | { kind: 'selfie'; shiftId: string };
 
@@ -19,7 +20,9 @@ export const runningDuty = (shifts: LocalShift[], now: number): LocalShift | nul
 /** Starts a duty whose selfie is in, from where the driver is. */
 export async function startDutyShift(shiftId: string): Promise<void> {
   const here = await getCurrentPosition(8000).catch(() => null);
-  await localShiftAction(shiftId, 'start', here ? { lat: here.lat, lng: here.lng, accuracy: here.accuracy } : null);
+  const started = await localShiftAction(shiftId, 'start', here ? { lat: here.lat, lng: here.lng, accuracy: here.accuracy } : null);
+  // Already running (a new selfie was asked during the duty): it goes back to taking orders if it was paused.
+  if ((started as { already?: boolean } | undefined)?.already) await localShiftAction(shiftId, 'resume');
 }
 
 /** On Duty: resume the running duty, else start the planned one, else make one. Asks for the selfie when today's is missing. */
@@ -31,11 +34,13 @@ export async function switchDutyOn(shifts: LocalShift[], city: string, now = Dat
   }
   const active = shifts.find((s) => s.status === 'Active' && !over(s, now));
   if (active) {
+    // The selfie has run out (more than once a day is asked): a new one first, then the duty goes on.
+    if (!selfieValid(active, now)) return { kind: 'selfie', shiftId: active.id };
     if (active.paused) await localShiftAction(active.id, 'resume');
     return { kind: 'on' };
   }
   const planned = shifts.find((s) => s.status === 'Scheduled' && !s.plannedByVendor && (s.endsAt?.getTime() ?? 0) > now && (s.startsAt?.getTime() ?? 0) <= now + EARLY_START_MS);
-  const duty = planned ? { shiftId: planned.id, verified: planned.verified } : await createAutoDuty(city.trim().length >= 2 ? city.trim() : 'Local area');
+  const duty = planned ? { shiftId: planned.id, verified: selfieValid(planned, now) } : await createAutoDuty(city.trim().length >= 2 ? city.trim() : 'Local area');
   if (!duty.verified) return { kind: 'selfie', shiftId: duty.shiftId };
   await startDutyShift(duty.shiftId);
   return { kind: 'on' };

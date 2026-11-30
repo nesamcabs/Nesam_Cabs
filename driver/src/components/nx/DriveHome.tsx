@@ -31,6 +31,7 @@ import { useRiderVisibility } from '../../services/riderVisibility';
 import { getCurrentPosition, getLocationPermission, watchPosition, type DevicePosition, type LocationErrorKind } from '../../services/locationService';
 import type { DocumentStatus, TripDetails } from '../../types/driver';
 import { formatTime12 } from '../../utils/time';
+import { shownAt } from '../../utils/reporting';
 import { nx } from '../../theme/nx';
 
 /** What the map shows until the phone gives a position: the region, with no car on it. */
@@ -62,7 +63,8 @@ export function dutyDay(d: Date | null | undefined, now: number): string {
 
 /** "6:00 PM · Madurai → Theni" (a rental has no drop). */
 export function dutyLine(t: TripDetails): string {
-  const time = t.pickupAt ? formatTime12(t.pickupAt) : '';
+  const at = shownAt(t);
+  const time = at ? formatTime12(at) : '';
   const from = placeName(t.pickup.address);
   const to = t.localMode === 'rental' || !t.drop.address ? '' : placeName(t.drop.address);
   return [time, to ? `${from} → ${to}` : from].filter(Boolean).join(' · ');
@@ -201,7 +203,7 @@ export function DriveHome() {
       {/* One size for all: two round buttons (trip types, notifications) and two equal pills (duty switch, Go-To). */}
       <View style={styles.topBar}>
         <Pressable onPress={() => setPanel('types')} style={({ pressed }) => [styles.card, styles.carButton, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={typesOff.length ? `Trip types, ${TRIP_NAMES.length - typesOff.length} of ${TRIP_NAMES.length} on` : 'Trip types'}>
-          <NxIcon name="sliders" size={18} color={nx.white} strokeWidth={2.2} />
+          <NxIcon name="tripTypes" size={19} color={nx.white} strokeWidth={2.1} />
           {typesOff.length ? (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{TRIP_NAMES.length - typesOff.length}</Text>
@@ -284,7 +286,7 @@ export function DriveHome() {
           onPress={() => navigation.navigate('TripFlow', { bookingId: nextTrip.id })}
           style={({ pressed }) => [styles.card, styles.duty, pressed && { opacity: 0.92 }]}
           accessibilityRole="button"
-          accessibilityLabel={`${tripIsActive(nextTrip) ? 'Current duty' : 'Next assigned duty'}, ${dutyDay(nextTrip.pickupAt, now)}. ${dutyLine(nextTrip)}. View`}
+          accessibilityLabel={`${tripIsActive(nextTrip) ? 'Current duty' : 'Next assigned duty'}, ${dutyDay(shownAt(nextTrip), now)}. ${dutyLine(nextTrip)}. View`}
         >
           <View style={styles.dutyIcon}>
             <NxIcon name="calendar" size={18} color={nx.red} />
@@ -292,7 +294,7 @@ export function DriveHome() {
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.dutyLabel} numberOfLines={1}>
               {tripIsActive(nextTrip) ? 'Current duty' : 'Next assigned duty'}
-              {nextTrip.pickupAt ? ` · ${dutyDay(nextTrip.pickupAt, now)}` : ''}
+              {nextTrip.pickupAt ? ` · ${dutyDay(shownAt(nextTrip), now)}` : ''}
             </Text>
             <Text style={styles.dutyLine} numberOfLines={1}>
               {dutyLine(nextTrip)}

@@ -35,7 +35,21 @@ export function autoPublishRuleOf(raw: unknown): AutoPublishRule {
   };
 }
 
+const has = (re: RegExp, v: unknown[]) => v.some((x) => typeof x === "string" && re.test(x));
+
+/** The service of a booking, read exactly as the server reads it (functions/src/domain/publishing.ts). */
+export function autoTripTypeOf(b: Record<string, unknown>): AutoPublishTripType {
+  const s = [b.tripType, b.serviceType, b.service, b.tourType];
+  if (has(/airport/i, s)) return "airport";
+  if (has(/multi/i, s)) return "multicity";
+  if (has(/round/i, s)) return "round_trip";
+  if (has(/rental|hour/i, s)) return "rental";
+  if (has(/pickup\s*&|local/i, s)) return "local";
+  return "one_way";
+}
+
 /** The trip-type chips: "All trips" stands alone; choosing every single type is the same as All trips. */
+
 export function toggleTripType(current: AutoPublishRule["tripTypes"], picked: "all" | AutoPublishTripType): AutoPublishRule["tripTypes"] {
   if (picked === "all") return current.includes("all") ? [] : ["all"];
   const rest = current.filter((t): t is AutoPublishTripType => t !== "all");

@@ -9,6 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./helpers.e2e');
+const { Timestamp } = require('firebase-admin/firestore');
 const { db, TS, call, rest, clientPatch, clientCreate, tokenFor, FS } = H;
 
 const U = { vendor: 'ldVendor', otherVendor: 'ldOtherVendor', drv: 'ldDriver', owner: 'ldOwner', stranger: 'ldStranger', admin: 'ldAdmin' };
@@ -129,7 +130,7 @@ test('a start is refused until the photo check, and for anyone but the duty’s 
 
 test('a start is refused when the vehicle is no longer approved', async () => {
   // The photo check itself has its own flow (camera uploads); here its stored result is what the start looks at.
-  await db.doc(`local_shifts/${shiftId}`).update({ verification: { status: 'Submitted' } });
+  await db.doc(`local_shifts/${shiftId}`).update({ verification: { status: 'Submitted', submittedAt: Timestamp.now() } });
   await db.doc('vehicles/ldVeh').update({ docStatus: 'Pending' });
   await refusedUnchanged(U.drv, 'localShiftAction', { shiftId, action: 'start', location: HERE }, shiftId, /not approved/);
   await db.doc('vehicles/ldVeh').update({ docStatus: 'Approved' });

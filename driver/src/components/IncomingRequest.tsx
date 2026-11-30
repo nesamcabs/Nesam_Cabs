@@ -1,13 +1,14 @@
-// A live local or rental duty takes over the screen, whichever page is open: it rings and vibrates for 15 seconds with
-// Accept / Decline, like a ride request. Which duty rings, and when, is decided by utils/dispatch. Owner-drivers only (a
-// fleet driver's trips come from the fleet), while online and free. Accept takes the duty on the server
+// A live local or rental duty takes over the screen, whichever page is open: it rings and vibrates for 30 seconds with
+// Accept / Decline, like a ride request. Which duty rings, and when, is decided by utils/dispatch. Owner drivers and vendor
+// drivers, for the duties they may take themselves, while online and free. Accept takes the duty on the server
 // (claimMarketplaceDuty); Decline or running out of time moves to the next one.
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Text } from './nx/Text';
 import { NxIcon } from './nx/Icon';
-import { NxBadge, NxButton, NxRouteStack } from './nx/primitives';
 import { DutyDialog } from './nx/Duties';
+import type { RideRequests } from './NotificationPopups';
+import { placeDetail, placeName } from './nx/primitives';
 import { useShell } from './nx/Shell';
 import { useDriverData } from '../context/DriverData';
 import { useNow } from '../hooks/useNow';
@@ -23,12 +24,12 @@ import { formatINR } from '../utils/format';
 import { haversineKm, isValidLatLng } from '../utils/geo';
 import { describeError } from '../utils/retry';
 import { formatTime12 } from '../utils/time';
-import { timePackageLine } from '../utils/timePackage';
 import { nx } from '../theme/nx';
 
-export const REQUEST_SECONDS = 15;
+export const REQUEST_SECONDS = 30;
 
-export function IncomingRequest() {
+/** `onRequests` hears which duties ring here and whether one is on screen, so their notices need no popup (NotificationPopups). */
+export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests) => void }) {
   const { notify } = useShell();
   const { account, offers } = useDriverData();
   const { driver, vehicle } = account;
@@ -59,6 +60,13 @@ export function IncomingRequest() {
   const requestId = request?.id ?? '';
   if (requestId !== shownId) setShownId(requestId);
   const asking = !!request && !detail;
+
+  // Includes the duties still waiting for the nearby drivers' head start: they ring here too.
+  const ringKey = online ? direct.filter((o) => !skipped.includes(o.id) && !skipped.includes(missKey(o)) && isWantedNow(o, now)).map((o) => o.id).join(',') : '';
+  const open = !!request || !!detail;
+  useEffect(() => {
+    onRequests?.({ open, duties: ringKey ? ringKey.split(',') : [] });
+  }, [onRequests, open, ringKey]);
 
   // The countdown restarts for each request (and after the details dialog closes); state is derived while rendering.
   const timerKey = asking && request ? missKey(request) : '';
@@ -126,63 +134,184 @@ export function IncomingRequest() {
   );
 }
 
+// ── The request on screen ─────────────────────────────────────────────────
+// A small ride pass, like a boarding pass, at the foot of the screen so the map stays in view: a coloured band with the
+// seconds, FROM and TO with the car between, four facts, then a torn stub with the payout and the two buttons. The stub's
+// barcode is the clock: its bars go out one by one as the seconds pass (amber for the last five).
+
+const LOCAL = { fg: '#D6162A', soft: '#FFF1F3' } as const;
+const RENTAL = { fg: '#6D3FD8', soft: '#F5F1FF' } as const;
+const AMBER = '#F59E0B';
+const GREEN = '#0E8540';
+const INK = nx.ink;
+const PASS_MAX = 348;
+/** The barcode's bars: how thick each one is, in order. */
+const BARS = [2, 1, 3, 1, 2, 1, 1, 3, 2, 1, 2, 3, 1, 1, 2, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 1, 1];
+const native = Platform.OS !== 'web';
+/** The browser's focus ring, which react-native styles cannot switch off ('none' is a web-only value). */
+const NO_RING = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as ViewStyle) : null;
+
+/** A white dot that breathes in the band. */
+function LiveDot() {
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(v, { toValue: 1, duration: 650, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
+      Animated.timing(v, { toValue: 0, duration: 650, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [v]);
+  return <Animated.View style={[styles.live, { opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.35] }) }]} />;
+}
+
+/** The barcode, counting down: the bars still to come are dark, the spent ones pale. */
+function BarcodeClock({ share, urgent }: { share: number; urgent: boolean }) {
+  const lit = Math.ceil(BARS.length * share);
+  return (
+    <View style={styles.barcode} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {BARS.map((w, i) => <View key={i} style={{ flexGrow: w, flexBasis: 0, height: '100%', backgroundColor: i < lit ? (urgent ? AMBER : INK) : '#DFE3E9', marginRight: 1.5 }} />)}
+    </View>
+  );
+}
+
+/** A place in the pass: short names large, long ones smaller and on two lines. */
+function Place({ label, name, detail, right }: { label: string; name: string; detail: string; right?: boolean }) {
+  const size = name.length <= 8 ? 20 : name.length <= 12 ? 17 : name.length <= 17 ? 14.5 : 13;
+  return (
+    <View style={[styles.place, right && { alignItems: 'flex-end' }]}>
+      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.placeName, { fontSize: size, lineHeight: size + 4 }, right && { textAlign: 'right' }]} numberOfLines={2}>{name}</Text>
+      {detail ? <Text style={[styles.placeDetail, right && { textAlign: 'right' }]} numberOfLines={1}>{detail}</Text> : null}
+    </View>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.fact}>
+      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.factValue} numberOfLines={2}>{value}</Text>
+    </View>
+  );
+}
+
 function RequestCard({ offer, left, away, busy, onDecline, onAccept, onDetails }: { offer: MarketplaceOffer; left: number; away: number | null; busy: boolean; onDecline: () => void; onAccept: () => void; onDetails: () => void }) {
+  const { width } = useWindowDimensions();
   const rental = offer.tripType === 'Local Rental';
   const bid = offer.mode === 'bid_review';
-  const when = offer.pickupMs ? `Pickup ${formatTime12(new Date(offer.pickupMs))}` : 'Pickup now';
+  const tone = rental ? RENTAL : LOCAL;
+  const pay = formatINR(offer.offeredPayout);
+  const shownMs = offer.reportMs ?? offer.pickupMs;
+  const when = shownMs ? formatTime12(new Date(shownMs)) : 'Now';
+  const distance = away == null ? '—' : away < 1 ? 'Under 1 km' : `${Math.round(away)} km`;
+  const trip = rental ? offer.timePackage?.label || 'Package' : offer.distanceKm > 0 ? `${Math.round(offer.distanceKm)} km` : '—';
+  const share = Math.max(0, Math.min(1, left / REQUEST_SECONDS));
+  const urgent = left <= 5;
+  const from = placeName(offer.pickup.address);
+  const to = rental ? 'Rental' : placeName(offer.drop.address);
+  const label = bid ? 'Place bid' : `Accept ${rental ? 'rental' : 'ride'}`;
   return (
-    <View style={styles.card} accessibilityRole="alert">
-      <View style={styles.top}>
-        <View style={styles.kind}>
-          <NxIcon name={rental ? 'clock' : 'pin'} size={15} color={nx.white} />
-          <Text style={styles.kindText}>{rental ? 'New rental' : 'New local ride'}</Text>
+    <View style={[styles.pass, { width: Math.min(PASS_MAX, width - 28) }, NO_RING]} focusable accessibilityRole="alert"
+      accessibilityLabel={`${rental ? 'New rental' : 'New local ride'}. ${bid ? 'NESAM offer' : 'Your payout'} ${pay}. Report by ${when}, ${distance} away.`}>
+      <View style={styles.sheet}>
+        <View style={[styles.band, { backgroundColor: tone.fg }]}>
+          <View style={styles.bandLeft}>
+            <LiveDot />
+            <View style={{ minWidth: 0 }}>
+              <Text style={styles.bandSmall}>RIDE PASS</Text>
+              <Text style={styles.bandTitle} numberOfLines={1}>{rental ? 'New rental' : 'New local ride'}</Text>
+            </View>
+          </View>
+          <View style={[styles.clock, urgent && { backgroundColor: AMBER }]} accessible accessibilityLabel={`${left} seconds left to answer`}>
+            <Text style={[styles.clockNumber, urgent && { color: '#1F1300' }]}>{left}</Text>
+            <Text style={[styles.clockUnit, urgent && { color: '#1F1300' }]}>s</Text>
+          </View>
         </View>
-        <View style={styles.timer}>
-          <Text style={styles.timerText}>{left}s</Text>
+
+        <Pressable onPress={onDetails} accessibilityRole="button" accessibilityLabel="Open ride details" style={({ pressed }) => [styles.body, pressed && { opacity: 0.85 }]}>
+          <View style={styles.route}>
+            <Place label="FROM" name={from} detail={placeDetail(offer.pickup.address)} />
+            <View style={styles.mid}>
+              <NxIcon name={rental ? 'clock' : 'taxi'} size={18} color={tone.fg} strokeWidth={2.1} />
+              <View style={styles.dashes}>{[0, 1, 2, 3, 4].map((i) => <View key={i} style={styles.dash} />)}</View>
+              <Text style={styles.midText} numberOfLines={1}>{rental ? 'hourly' : trip}</Text>
+            </View>
+            <Place label="TO" name={to} detail={rental ? offer.timePackage?.label || '' : placeDetail(offer.drop.address)} right />
+          </View>
+          <View style={styles.facts}>
+            <Fact label="REPORT BY" value={when} />
+            <Fact label="AWAY" value={distance === 'Under 1 km' ? '< 1 km' : distance} />
+            <Fact label="CAR" value={(offer.carName || offer.vehicleCategory || 'Any').replace(/ or similar$/i, '')} />
+            <Fact label={rental ? 'PACKAGE' : 'TRIP'} value={trip} />
+          </View>
+        </Pressable>
+      </View>
+
+      {/* The torn edge: two rounded blocks meet, so the notches are the gaps between them on any background. */}
+      <View style={styles.stub}>
+        <View style={styles.seam} pointerEvents="none">{Array.from({ length: 24 }, (_, i) => <View key={i} style={styles.seamDash} />)}</View>
+        <BarcodeClock share={share} urgent={urgent} />
+        <View style={styles.stubRow}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.label}>{bid ? 'NESAM OFFER' : 'YOUR PAYOUT'}</Text>
+            <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>{pay}</Text>
+          </View>
+          <Pressable onPress={onDecline} disabled={busy} accessibilityRole="button" accessibilityLabel="Decline" hitSlop={6}
+            style={({ pressed }) => [styles.decline, pressed && { backgroundColor: '#F3F4F6' }]}>
+            <NxIcon name="close" size={18} color={INK} strokeWidth={2.4} />
+          </Pressable>
+          <Pressable onPress={onAccept} disabled={busy} accessibilityRole="button" accessibilityLabel={label}
+            style={({ pressed }) => [styles.accept, pressed && { backgroundColor: '#0B6E35' }]}>
+            {busy ? <ActivityIndicator color={nx.white} /> : (
+              <>
+                <Text style={styles.acceptText} numberOfLines={1}>{label}</Text>
+                <NxIcon name="arrow" size={15} color={nx.white} strokeWidth={2.5} />
+              </>
+            )}
+          </Pressable>
         </View>
-      </View>
-      <View style={styles.track}>
-        <View style={[styles.trackFill, { width: `${Math.min(100, (left / REQUEST_SECONDS) * 100)}%` }]} />
-      </View>
-      <View style={styles.price}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.small}>{bid ? 'NESAM offer' : 'Your payout'}</Text>
-          <Text style={styles.amount}>{formatINR(offer.offeredPayout)}</Text>
-        </View>
-        <NxBadge label={offer.vehicleCategory || 'Any vehicle'} tone="neutral" icon="car" />
-      </View>
-      <Text style={styles.when}>
-        {when}
-        {away != null ? ` · ${away < 1 ? 'less than 1' : Math.round(away)} km away` : ''}
-      </Text>
-      <NxRouteStack pickup={offer.pickup.address} drop={rental ? '' : offer.drop.address} compact />
-      {offer.timePackage ? <NxBadge label={timePackageLine(offer.timePackage)} tone="neutral" icon="clock" style={{ marginTop: 6 }} /> : null}
-      <Pressable onPress={onDetails} hitSlop={6} accessibilityRole="button" style={styles.more}>
-        <Text style={styles.moreText}>Details</Text>
-      </Pressable>
-      <View style={styles.actions}>
-        <NxButton title="Decline" variant="secondary" onPress={onDecline} style={{ flex: 1 }} />
-        <NxButton title={bid ? 'Place bid' : `Accept ${rental ? 'rental' : 'ride'}`} trailingIcon="arrow" loading={busy} onPress={onAccept} style={{ flex: 2 }} />
       </View>
     </View>
   );
 }
 
+const passShadow = Platform.select({ web: { boxShadow: '0 16px 40px rgba(8,12,22,0.35)' } as object, default: { shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 14 } });
+const R = 14;
+
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: 'rgba(17,21,30,0.72)' },
-  card: { width: '100%', maxWidth: 480, backgroundColor: nx.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: 26 },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  kind: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 32, paddingHorizontal: 13, borderRadius: 16, backgroundColor: nx.red },
-  kindText: { fontSize: 13, fontWeight: '800', color: nx.white },
-  timer: { minWidth: 46, height: 32, paddingHorizontal: 8, borderRadius: 16, borderWidth: 2, borderColor: nx.red, alignItems: 'center', justifyContent: 'center' },
-  timerText: { fontSize: 13, fontWeight: '800', color: nx.red },
-  track: { height: 4, borderRadius: 4, backgroundColor: nx.redSoft, overflow: 'hidden', marginTop: 12 },
-  trackFill: { height: '100%', backgroundColor: nx.red },
-  price: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-  small: { fontSize: 11, color: nx.muted },
-  amount: { fontSize: 38, fontWeight: '800', letterSpacing: -1.2, color: nx.ink },
-  when: { fontSize: 13, fontWeight: '700', color: nx.ink, marginTop: 2, marginBottom: 10 },
-  more: { alignSelf: 'flex-end', marginTop: 4 },
-  moreText: { fontSize: 12, fontWeight: '700', color: nx.red },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  // The map stays in view behind the pass: a light scrim, and the pass at the foot of the screen.
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 26, backgroundColor: 'rgba(12,16,26,0.42)' },
+  pass: { alignSelf: 'center', borderRadius: R, ...passShadow },
+  sheet: { overflow: 'hidden', borderTopLeftRadius: R, borderTopRightRadius: R, borderBottomLeftRadius: R, borderBottomRightRadius: R, backgroundColor: nx.white },
+  band: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 9, paddingLeft: 13, paddingRight: 11 },
+  bandLeft: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1, minWidth: 0 },
+  live: { width: 8, height: 8, borderRadius: 4, backgroundColor: nx.white },
+  bandSmall: { fontSize: 8.5, fontWeight: '800', letterSpacing: 1.8, color: 'rgba(255,255,255,0.8)' },
+  bandTitle: { fontSize: 14, fontWeight: '800', color: nx.white },
+  clock: { flexDirection: 'row', alignItems: 'baseline', minWidth: 48, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 14, backgroundColor: nx.white },
+  clockNumber: { fontSize: 17, fontWeight: '900', color: INK, fontVariant: ['tabular-nums'] },
+  clockUnit: { fontSize: 11, fontWeight: '800', color: nx.muted, marginLeft: 1 },
+  body: { paddingHorizontal: 13, paddingTop: 11, paddingBottom: 11, gap: 10 },
+  route: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  place: { flex: 1, minWidth: 0 },
+  label: { fontSize: 8.5, fontWeight: '800', letterSpacing: 1.1, color: nx.muted },
+  placeName: { fontWeight: '900', letterSpacing: -0.3, color: INK, marginTop: 1 },
+  placeDetail: { fontSize: 10.5, color: nx.muted },
+  mid: { width: 58, alignItems: 'center', gap: 2 },
+  dashes: { flexDirection: 'row', gap: 2 },
+  dash: { width: 5, height: 2, borderRadius: 1, backgroundColor: '#C9CFD8' },
+  midText: { fontSize: 10, fontWeight: '700', color: nx.muted },
+  facts: { flexDirection: 'row', gap: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: '#EEF0F4' },
+  fact: { flex: 1, minWidth: 0, gap: 1 },
+  factValue: { fontSize: 12.5, fontWeight: '800', lineHeight: 16, color: INK },
+  seam: { position: 'absolute', left: R, right: R, top: -1, zIndex: 1, flexDirection: 'row', justifyContent: 'space-between' },
+  seamDash: { width: 7, height: 2, borderRadius: 1, backgroundColor: '#D5DAE1' },
+  stub: { borderRadius: R, backgroundColor: nx.white, paddingHorizontal: 13, paddingTop: 11, paddingBottom: 12, gap: 9 },
+  barcode: { flexDirection: 'row', height: 20, overflow: 'hidden' },
+  stubRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  amount: { fontSize: 25, fontWeight: '900', letterSpacing: -0.8, lineHeight: 30, color: nx.red },
+  decline: { width: 44, height: 46, borderRadius: 13, borderWidth: 1.5, borderColor: '#D8DFE9', alignItems: 'center', justifyContent: 'center', backgroundColor: nx.white },
+  accept: { minWidth: 128, height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 14, borderRadius: 13, backgroundColor: GREEN },
+  acceptText: { fontSize: 14.5, fontWeight: '800', color: nx.white },
 });

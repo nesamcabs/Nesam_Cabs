@@ -15,6 +15,7 @@ import {
 } from "../../domain/partners";
 import { refDateTime, rupee, tripTypeOf } from "../../domain/officeStage";
 import { bookingPickupDate, isoDateIST } from "../../utils/time";
+import ReportingTime from "../booking/ReportingTime";
 import { ErrorBanner, Modal, Toast, useToast } from "../Feedback";
 import { Badge, Button, DataTable, EmptyState, Icon, PageHeader, Tabs, TableSkeleton, toneForStatus } from "../ui";
 import { StageBar } from "../ui/ListKit";
@@ -487,7 +488,7 @@ function DutiesTab({ row, duties, onOpenBooking, onPanel }: { row: PartnerRow; d
           <thead><tr><th>PICKUP DATE / TIME · IST</th><th>ROUTE / DUTY</th><th>TRIP TYPE / CAR</th><th>ACCEPTED AT · IST</th><th>DRIVER + CAB</th><th className="ds-actions">ACTION</th></tr></thead>
           <tbody>{list.map((b) => (
             <tr key={b.id}>
-              <td>{refDateTime(bookingPickupDate(b))}<small>{b.bookingId || b.id}</small></td>
+              <td>{refDateTime(bookingPickupDate(b))}<ReportingTime b={b} /><small>{b.bookingId || b.id}</small></td>
               <td><strong>{b.pickup} → {b.drop}</strong><small>{b.pricing?.includedKm ? `${b.pricing.includedKm} km included` : ""}</small></td>
               <td><strong>{serviceLabel(tripTypeOf(b))}</strong><small>{b.vehicleCategory || b.vehicle} · Payout {rupee(Number(b.vendorPayout || b.driverPayout) || null)}</small></td>
               <td>{refDateTime((b as Booking & { acceptedAt?: never }).acceptedAt) || "Not recorded"}</td>
@@ -747,12 +748,12 @@ function PartnerPanelSheet({ row, onClose }: { row: PartnerRow; onClose: () => v
           <thead><tr><th>PICKUP DATE / TIME</th><th>DUTY / ROUTE</th><th>TRIP TYPE / CAR</th><th className="ds-num">CURRENT PAYOUT</th><th>DUTY MODE</th></tr></thead>
           <tbody>{open.map((m) => {
             const b = data.bookings?.find((x) => x.id === m.id);
-            return <tr key={m.id}><td>{refDateTime(b ? bookingPickupDate(b) : null)}</td><td><strong>{b ? `${b.pickup} → ${b.drop}` : m.bookingId}</strong><small>{m.bookingId}</small></td><td>{b ? tripTypeOf(b) : ""}<small>{m.vehicleCategory}</small></td><td className="ds-num">{rupee(Number(m.offeredPayout))}</td><td>{m.mode === "bid_review" ? "Bidding" : "Fixed payout"}{m.ceiling ? <small>Maximum {rupee(m.ceiling)}</small> : null}</td></tr>;
+            return <tr key={m.id}><td>{refDateTime(b ? bookingPickupDate(b) : null)}{b && <ReportingTime b={b} />}</td><td><strong>{b ? `${b.pickup} → ${b.drop}` : m.bookingId}</strong><small>{m.bookingId}</small></td><td>{b ? tripTypeOf(b) : ""}<small>{m.vehicleCategory}</small></td><td className="ds-num">{rupee(Number(m.offeredPayout))}</td><td>{m.mode === "bid_review" ? "Bidding" : "Fixed payout"}{m.ceiling ? <small>Maximum {rupee(m.ceiling)}</small> : null}</td></tr>;
           })}</tbody>
         </DataTable>
       ))}
       {tab === "Bids" && <EmptyState title="Bids are listed on each published duty" hint="Open Bookings → Published → Manage to see bids from this partner." />}
-      {tab === "Bookings" && (mine.length === 0 ? <EmptyState /> : <ul className="ds-activity">{mine.map((b) => <li key={b.id}><strong>{b.bookingId || b.id} · {b.pickup} → {b.drop}</strong><span>{b.status}</span><small>{refDateTime(bookingPickupDate(b))}</small></li>)}</ul>)}
+      {tab === "Bookings" && (mine.length === 0 ? <EmptyState /> : <ul className="ds-activity">{mine.map((b) => <li key={b.id}><strong>{b.bookingId || b.id} · {b.pickup} → {b.drop}</strong><span>{b.status}</span><small>{refDateTime(bookingPickupDate(b))}</small><ReportingTime b={b} /></li>)}</ul>)}
       <p className="text-[11px] text-faint mt-3">Customer contact follows Master / eye-access rules.</p>
     </Modal>
   );

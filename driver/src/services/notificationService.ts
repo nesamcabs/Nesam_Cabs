@@ -116,15 +116,34 @@ export function playTone(tone: NotificationSound, times = 1): void {
   }
 }
 
-/** The tone is under a second long, so a ringing request repeats it. */
-const RING_EVERY_MS = 1500;
+/**
+ * A live request has its own ringtone, apart from the notification tones: three quick rising beeps (C6 · E6 · G6), twice,
+ * 1.3 s (assets/sounds/request_ring.wav, built by a script from plain waveforms; the user chose it on 30 Nov 2026).
+ * It repeats with a short breath between.
+ */
+const RING_FILE = require('../../assets/sounds/request_ring.wav') as number;
+const RING_EVERY_MS = 2000;
+let ringPlayer: AudioPlayer | null = null;
+
+function playRing(): void {
+  // Browsers refuse sound until the page has been clicked or typed in once; asking earlier only logs an error.
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  try {
+    ringPlayer ??= createAudioPlayer(RING_FILE);
+    void ringPlayer.seekTo(0);
+    ringPlayer.play();
+  } catch {
+    /* a ringtone must never break the app */
+  }
+}
 
 /** Rings and vibrates until the returned function is called (a live request on screen). Never throws. */
 export function startRinging(): () => void {
   const ring = () => {
-    playTone('new_booking');
+    playRing();
     try {
-      Vibration.vibrate([0, 400, 200, 400]);
+      // In step with the beeps: three quick taps, twice.
+      Vibration.vibrate([0, 70, 40, 70, 40, 70, 260, 70, 40, 70, 40, 70]);
     } catch {
       /* no vibrator */
     }
@@ -135,7 +154,7 @@ export function startRinging(): () => void {
     clearInterval(timer);
     try {
       Vibration.cancel();
-      players.new_booking?.pause();
+      ringPlayer?.pause();
     } catch {
       /* nothing to stop */
     }

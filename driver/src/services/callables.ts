@@ -1,5 +1,9 @@
 import { callBackend } from './backend';
 
+/** Set by the app (hooks/usePresence.ts): opens the selfie of a duty whose selfie the server says has run out. */
+let selfieNeeded: ((shiftId: string) => void) | null = null;
+export const onSelfieNeeded = (fn: ((shiftId: string) => void) | null) => { selfieNeeded = fn; };
+
 /** Error whose message is safe to show to the driver. */
 export class ActionError extends Error {
   details?: unknown;
@@ -26,7 +30,11 @@ export async function callFunction<Req, Res>(name: string, data: Req, timeout = 
     const message = describeCallError(err);
     // The browser console only shows "400 (Bad Request)": in development the server's reason is printed beside it.
     if (__DEV__) console.warn(`[server] ${name} refused: ${message}`, (err as { code?: string }).code ?? '', (err as { details?: unknown }).details ?? '');
-    throw new ActionError(message, (err as { details?: unknown }).details);
+    const details = (err as { details?: { code?: unknown; shiftId?: unknown } }).details;
+    // The duty's selfie has run out (Admin → Driver verification): take the driver straight to it.
+    const shiftId = typeof details?.shiftId === 'string' ? details.shiftId : typeof (data as { shiftId?: unknown } | null)?.shiftId === 'string' ? (data as { shiftId: string }).shiftId : '';
+    if (details?.code === 'verification-required' && shiftId) selfieNeeded?.(shiftId);
+    throw new ActionError(message, details);
   }
 }
 

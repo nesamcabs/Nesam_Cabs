@@ -127,3 +127,20 @@ test('history says manual or automatic, mode, audience and why an automatic publ
   // An older record without these fields shows only what it has.
   assert.deepEqual(P.describeEvent({ type: 'posted_to_marketplace', actorRole: 'admin', payout: 100 }, money), { title: 'Published · manual', detail: 'Payout ₹100' });
 });
+
+test('Late Arrival: the admin and the server read the saved rule and each booking’s service the same way', () => {
+  const rules = require('../functions/lib/domain/bookingRules');
+  for (const raw of [undefined, {}, { enabled: true, amount: 100, afterMinutes: 10 }, { enabled: true, amount: 100, afterMinutes: 10, tripTypes: ['rental', 'nonsense'] }, { enabled: true, amount: 100, afterMinutes: 10, tripTypes: [] }, { enabled: true, amount: 0, afterMinutes: 999, tripTypes: ['all', 'local'] }]) {
+    assert.deepEqual(R.lateArrivalRuleOf(raw), rules.lateArrivalRuleOf(raw), JSON.stringify(raw));
+  }
+  const pickupAt = '2026-12-01T10:00:00+05:30';
+  const taken = (atMs, before) => ({ pickupAt, partnerCommitment: { id: 'c1', party: 'driver', partyId: 'd', atMs, terms: before === undefined ? {} : { reportingMinutesBefore: before } } });
+  for (const b of [{ pickupAt }, {}, { pickupAt, pickupChoice: 'now' }, taken(Date.parse(pickupAt) - 3600000, 30), taken(Date.parse(pickupAt) - 300000, 15), taken(Date.parse(pickupAt) - 3600000)]) {
+    for (const saved of [null, { bookingRules: { reportingMinutesBefore: 20 } }]) assert.equal(R.reportingMsOf(b, R.bookingRulesOf(saved)), rules.reportingMsOf(b, rules.bookingRulesOf(saved)), JSON.stringify(b));
+  }
+  for (const minutes of [0, 15, 45, 240]) assert.equal(R.reportingPreview(minutes), rules.reportingPreview(minutes));
+  for (const b of [
+    { tripType: 'One Way', service: 'Outstation' }, { tripType: 'Round Trip', service: 'Outstation' }, { tripType: 'Round Trip', service: 'Multicity', tourType: 'Multicity' },
+    { tripType: 'Local Rental', service: 'Hourly Rental' }, { tripType: 'One Way', service: 'Local Pickup & Drop' }, { service: 'Pickup  & Drop' }, { tripType: 'Airport Taxi', service: 'Airport Taxi' }, {},
+  ]) assert.equal(P.autoTripTypeOf(b), server.autoTripTypeOf(b), JSON.stringify(b));
+});

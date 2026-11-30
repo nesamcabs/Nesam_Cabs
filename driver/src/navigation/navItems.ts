@@ -41,7 +41,7 @@ export const PAGE_TITLES: Record<string, [string, string]> = {
   Profile: ['My Profile', 'Your vehicle, documents & preferences.'],
   TripFlow: ['Trip Details', 'Start, navigate, board and close your trip.'],
   PreTrip: ['Trip photos', 'Live trip-start photographs.'],
-  Notifications: ['Notifications', 'Trips, approvals, payments and penalties.'],
+  Notifications: ['Notifications', 'Approvals, payments and penalties.'],
   UpdateDocuments: ['Update documents', 'Refresh your licence and vehicle papers.'],
   ProfileSection: ['My Profile', 'Your vehicle, documents & preferences.'],
 };

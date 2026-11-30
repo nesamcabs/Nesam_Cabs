@@ -14,6 +14,7 @@ jest.mock('../src/services/callables', () => ({ ActionError: class ActionError e
 
 import { runningDuty, switchDutyOff, switchDutyOn } from '../src/services/dutySwitch';
 import type { LocalShift } from '../src/types/driver';
+import { selfieValid } from '../src/utils/selfieDue';
 
 const NOW = Date.now();
 const HOUR = 3600000;
@@ -66,4 +67,21 @@ it('a duty whose time is over is closed first; with an order still in hand the d
   mockEndStatus = 'Ending';
   await expect(switchDutyOn([old], 'Theni', NOW)).rejects.toThrow('Finish the orders in hand');
   expect(mockCalls).toEqual(['end:s1']);
+});
+
+// Admin → Driver verification: more than one selfie a day.
+it('a running duty whose selfie has run out asks for a new one before going back on duty', async () => {
+  const stale = duty({ paused: true, selfieDueAt: new Date(NOW - 60000) });
+  expect(await switchDutyOn([stale], 'Theni', NOW)).toEqual({ kind: 'selfie', shiftId: 's1' });
+  expect(mockCalls).toEqual([]);
+  const fresh = duty({ paused: true, selfieDueAt: new Date(NOW + HOUR) });
+  expect(await switchDutyOn([fresh], 'Theni', NOW)).toEqual({ kind: 'on' });
+  expect(mockCalls).toEqual(['resume:s1']);
+});
+
+it('with the selfie switched off a duty needs none; an older duty without a due time keeps the old rule', () => {
+  expect(selfieValid({ verified: false, selfieDueAt: null }, NOW)).toBe(true);
+  expect(selfieValid({ verified: true, selfieDueAt: undefined }, NOW)).toBe(true);
+  expect(selfieValid({ verified: false, selfieDueAt: undefined }, NOW)).toBe(false);
+  expect(selfieValid({ verified: true, selfieDueAt: new Date(NOW - 1) }, NOW)).toBe(false);
 });

@@ -1,6 +1,7 @@
 import type { MarketplaceOffer, TripDetails } from '../../types/driver';
 import { formatDate, formatTime12 } from '../../utils/time';
 import { formatINR } from '../../utils/format';
+import { shownAt } from '../../utils/reporting';
 
 const TZ = 'Asia/Kolkata';
 
@@ -20,12 +21,16 @@ export function shortDate(at: Date | null): string {
   return at ? at.toLocaleDateString('en-IN', { timeZone: TZ, day: '2-digit', month: 'short' }) : '';
 }
 
-export function tripWhen(t: Pick<TripDetails, 'pickupAt' | 'scheduledDate' | 'scheduledTime'>): { date: string; time: string } {
-  if (t.pickupAt) return { date: formatDate(t.pickupAt), time: formatTime12(t.pickupAt) };
+/** The date and time shown for an assigned duty: its reporting time. */
+export function tripWhen(t: Pick<TripDetails, 'pickupAt' | 'reportAt' | 'scheduledDate' | 'scheduledTime'>): { date: string; time: string } {
+  const at = shownAt(t);
+  if (at) return { date: formatDate(at), time: formatTime12(at) };
   return { date: t.scheduledDate || 'Date to be confirmed', time: t.scheduledTime || '' };
 }
 
-export function offerWhen(o: Pick<MarketplaceOffer, 'travelDate' | 'pickupTime'>): { date: string; time: string; key: string } {
+export function offerWhen(o: Pick<MarketplaceOffer, 'travelDate' | 'pickupTime' | 'reportMs'>): { date: string; time: string; key: string } {
+  // The date filter keeps grouping by the travel date.
+  if (o.reportMs) return { date: formatDate(new Date(o.reportMs)), time: formatTime12(new Date(o.reportMs)), key: o.travelDate || '' };
   return { date: o.travelDate || 'Date to be confirmed', time: o.pickupTime || '', key: o.travelDate || '' };
 }
 

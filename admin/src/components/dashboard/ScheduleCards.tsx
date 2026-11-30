@@ -3,6 +3,7 @@ import { assigneeOf, type TripRow } from "../../domain/commandDesk";
 import { fareOf, rupee } from "../../domain/officeStage";
 import { addDaysISO, bookingPickupDate, formatTime12, isoDateIST } from "../../utils/time";
 import { BookingSourceBadge, StatusBadge } from "../booking/BookingBadges";
+import ReportingTime from "../booking/ReportingTime";
 
 interface ScheduleCardsProps {
   /** Open trips picking up today / tomorrow on the India calendar, soonest first (commandDesk.scheduleSplit). */
@@ -129,6 +130,7 @@ function ScheduleRow({ row, onManage }: { row: TripRow; onManage: (bookingId: st
           <StatusBadge status={b.status} />
         </div>
         <p className="text-xs font-semibold text-slate-900 mt-1 line-clamp-2 break-words" title={route}>{route}</p>
+        <ReportingTime b={b} />
         {assigned ? (
           <p className="mt-1 flex items-center gap-x-3 gap-y-0.5 flex-wrap text-[11px] text-slate-600">
             <span className="inline-flex items-center gap-1 min-w-0">

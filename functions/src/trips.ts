@@ -28,6 +28,8 @@ import { rentalUsageOf } from './domain/localShift';
 import { pickupWaitFields } from './domain/pickupWaiting';
 import { billableReceipts } from './domain/localPricing';
 import { refreshShiftSummary } from './localShifts';
+import { autoPenaltyInTx } from './bookingLifecycle';
+import { lateArrivalChargeOf } from './domain/bookingRules';
 
 // Operational limits. All are staff-configurable in settings/operations; these defaults are the
 // working values in the Tariff & Operations spec (pickup radius 3 km, subject to confirmation).
@@ -230,9 +232,21 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
         }
         assertVehicleEligible(v, vs.id, b, scheduleCfg);
       }
+      // Late Arrival (Booking Rules & Penalties): counted from this first, server-stamped arrival, once for each commitment. An
+      // office override of "Reached pickup" is not the driver's real arrival time, so it never charges.
+      const arrivedMs = Date.now();
+      const late = lateArrivalChargeOf(b, arrivedMs);
+      const latePenaltyRef = late ? db.doc(`penalties/auto_${late.commitment.id}_late_arrival`.slice(0, 1400)) : null;
+      // The last read comes before the penalty is written.
+      const latePenalty = latePenaltyRef ? await tx.get(latePenaltyRef) : null;
+      const charged = late && latePenalty ? autoPenaltyInTx(tx, latePenalty, {
+        bookingId, bookingCode: label, failure: 'late_arrival', commitment: late.commitment, amount: late.amount, nowMs: arrivedMs,
+        detail: `Reporting time was ${formatDateTime12(new Date(late.reportingMs))}. The driver marked Reached pickup ${late.lateMinutes} min after it.`,
+      }, pushes) : null;
       // Pickup is driver-confirmed; GPS verification is disabled.
-      update = { ...base, reachedPickupAt: stamp, reachedPickupLocation: null, reachedPickupDistanceKm: FieldValue.delete(), reachedPickupVerification: 'driver-confirmed' };
+      update = { ...base, reachedPickupAt: stamp, reachedPickupLocation: null, reachedPickupDistanceKm: FieldValue.delete(), reachedPickupVerification: 'driver-confirmed', ...(charged ?? {}) };
       adminMsg = `${driver.name} reached the pickup for ${label}.`;
+      if (late && charged) adminMsg += ` ${late.lateMinutes} min after the reporting time: ${inr(late.amount)} penalty applied.`;
     } else if (to === 'Trip Started') {
       if (!['Assigned', 'Confirmed', 'Ongoing'].includes(b.status)) throw new HttpsError('failed-precondition', 'This trip cannot be started in its current state.');
       if (myOngoing?.docs.some((d) => d.id !== bookingId)) throw new HttpsError('failed-precondition', 'Finish your current trip before starting this one.', { code: 'trip-in-progress' });

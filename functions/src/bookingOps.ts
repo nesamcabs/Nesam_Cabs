@@ -27,6 +27,7 @@ import { autoPublishApplies } from './domain/publishing';
 import { runAutoPublish } from './autoPublish';
 import { endPriorityDispatch } from './priorityDispatch';
 import { approved, requireAdmin, requirePermission, requireSuperAdmin, text, requireDuty, requireAction, requireStaffFlag } from './shared';
+import { asOffered, driverReportText } from './domain/driverReporting';
 
 const code = (b: DocumentData, id: string) => text(b.bookingId) || id;
 
@@ -520,10 +521,13 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
     tx.create(ref.collection('events').doc(), { type: action === 'assign' ? 'driver_assigned' : 'driver_reassigned', actorId: admin.uid, actorRole: 'admin', driverId: newDriverId, oldDriverId, reason, at: stamp });
     auditInTx(tx, { action: action === 'assign' ? 'driver_assigned' : 'driver_reassigned', entity: 'booking', entityId: bookingId, performedBy: admin.uid, performedByName: admin.name, role: 'admin', bookingId, previous: oldDriverId ? oldDriver : null, next: substitute ? { ...newDriver, vehicleCategory: substitute.vehicleCategory, bookedCategory: substitute.bookedCategory, customerApproved: true } : newDriver, reason });
     const label = code(b, bookingId);
-    const toNew: NotifyInput = { recipientType: vendorId ? 'vendor' : 'driver', recipientId: vendorId || newDriverId, category: 'bookings', severity: 'info', sound: 'new_booking', event: 'new_duty', title: vendorId ? `Trip assigned to ${text(driver.name)}` : 'Trip assigned to you', message: `${text(b.pickup)} → ${text(b.drop)}${when ? ` · ${formatDateTime12(when)}` : ''} (${label})`, bookingId, bookingCode: label, cta: { label: 'Open trip', page: 'trip', bookingId }, push: true, sentBy: admin.uid };
+    // The vendor's own duty keeps its commitment; anyone newly given the duty gets the minutes saved now.
+    const keptByVendor = !!vendorId && b.assignedVendorId === vendorId && !!b.partnerCommitment;
+    const driverMessage = `${text(b.pickup)} → ${text(b.drop)}${driverReportText(keptByVendor ? b : asOffered(b), bookingRulesOf(ops.data()))} (${label})`;
+    const toNew: NotifyInput = { recipientType: vendorId ? 'vendor' : 'driver', recipientId: vendorId || newDriverId, category: 'bookings', severity: 'info', sound: 'new_booking', event: 'new_duty', title: vendorId ? `Trip assigned to ${text(driver.name)}` : 'Trip assigned to you', message: vendorId ? `${text(b.pickup)} → ${text(b.drop)}${when ? ` · ${formatDateTime12(when)}` : ''} (${label})` : driverMessage, bookingId, bookingCode: label, cta: { label: 'Open trip', page: 'trip', bookingId }, push: true, sentBy: admin.uid };
     pushes.push({ id: notifyInTx(tx, toNew), input: toNew });
     if (vendorId) {
-      const toDriver: NotifyInput = { ...toNew, recipientType: 'driver', recipientId: newDriverId, title: 'Trip assigned to you' };
+      const toDriver: NotifyInput = { ...toNew, recipientType: 'driver', recipientId: newDriverId, title: 'Trip assigned to you', message: driverMessage };
       pushes.push({ id: notifyInTx(tx, toDriver), input: toDriver });
     }
     // App customers also see it in their inbox (WhatsApp/SMS/email go out after commit).

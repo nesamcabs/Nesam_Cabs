@@ -62,7 +62,7 @@ function world(t, { trip = 'oneWay', priority = false, autoPublish = {}, status 
     seed[`vehicles/v_${id}`] = { vendorId, assignedDriverId: id, vehicleNumber: `TN60${id}`, category: 'Sedan', vehicleClass: 'sedan', seatingCapacity: 4, docStatus: 'Approved', status: 'Active', insuranceExpiry: '2031-01-01', fitnessExpiry: '2031-01-01', permitExpiry: '2031-01-01', pucExpiry: '2031-01-01', rcExpiry: '2031-01-01' };
     seed[`driver_presence/${id}`] = { at: Timestamp.fromMillis(now - 10000), lat: 10.01, lng: 77.47 };
     seed[`driver_activity/${id}`] = { lastBeatMs: now - 30000, lastState: ON, days: {} };
-    seed[`local_shifts/s_${id}`] = { driverId: id, vendorId, vehicleId: `v_${id}`, status: 'Active', services: ['rental'], endsAt: Timestamp.fromMillis(now + 10 * HOUR), centre: { lat: 10.01, lng: 77.47 }, radiusKm: 10, vehicleClass: 'sedan', verification: { status: 'Submitted' } };
+    seed[`local_shifts/s_${id}`] = { driverId: id, vendorId, vehicleId: `v_${id}`, status: 'Active', services: ['rental'], endsAt: Timestamp.fromMillis(now + 10 * HOUR), centre: { lat: 10.01, lng: 77.47 }, radiusKm: 10, vehicleClass: 'sedan', verification: { status: 'Submitted', submittedAt: Timestamp.fromMillis(now - 1000) } };
   }
   return install(t, seed);
 }
@@ -257,4 +257,62 @@ test('OFFICE another category is assigned only with the customer’s approval on
   await give({ customerApprovedVehicle: true, reason: 'Customer agreed on the 4:10 PM call' });
   const b = db.get('bookings/bk1');
   assert.deepEqual([b.assignedDriverId, b.vehicleSubstitute.vehicleId, b.vehicleSubstitute.bookedCategory, b.vehicleSubstitute.customerApproved], ['dA', 'v_dA', 'Innova Crysta', true]);
+});
+
+// ── Driver verification (Admin): selfies a day for each service ──
+const selfieRules = (driverSelfie) => fs.doc('settings/operations').set({ driverSelfie }, { merge: true });
+const selfieAgo = (uid, ms) => fs.doc(`local_shifts/s_${uid}`).update({ 'verification.submittedAt': Timestamp.fromMillis(Date.now() - ms) });
+
+test('SELFIE a Rental order is refused once the duty selfie has run out for Rental, and taken after a new one', async (t) => {
+  const db = world(t, NOW_RENTAL); await publish({ audience: 'drivers' });
+  // Rental asks 3 selfies a day: one lasts 8 hours at most.
+  await selfieRules({ enabled: true, perDay: { pickup_drop: 1, rental: 3 }, version: 1 });
+  await selfieAgo('dF', 9 * HOUR);
+  // Still listed on the board, so the driver sees it; taking it asks for the new selfie first.
+  assert.deepEqual(await ids('dF'), ['bk1']);
+  await assert.rejects(take('dF'), fails('verification-required'));
+  await selfieAgo('dF', 60000);
+  await take('dF');
+  assert.deepEqual(payee(db), ['dF', 'v1', 2000, undefined]);
+});
+
+test('SELFIE switched off: no selfie is needed to go on duty or to take an order', async (t) => {
+  const db = world(t, NOW_RENTAL); await publish({ audience: 'drivers' });
+  await selfieRules({ enabled: false, perDay: { pickup_drop: 1, rental: 1 }, version: 1 });
+  await fs.doc('local_shifts/s_dA').update({ status: 'Ended' });
+  const made = await L.createLocalShift.run(request('dA', { auto: true, cityName: 'Theni', services: ['pickup_drop', 'rental'] }));
+  assert.equal(made.verified, true);
+  assert.equal(db.get(`local_shifts/${made.shiftId}`).selfieDueAt, null);
+  await fs.doc('local_shifts/s_dF').update({ verification: null });
+  await take('dF');
+  assert.deepEqual(payee(db), ['dF', 'v1', 2000, undefined]);
+});
+
+test('SELFIE a new duty carries a selfie only while it still counts, and says when the next one is due', async (t) => {
+  const db = world(t, NOW_RENTAL);
+  await selfieRules({ enabled: true, perDay: { pickup_drop: 4, rental: 1 }, version: 1 });
+  await fs.doc('local_shifts/s_dA').update({ status: 'Ended', startsAt: Timestamp.fromMillis(Date.now() - HOUR) });
+  // Local asks 4 a day (6 hours each): a selfie 7 hours old does not carry onto a duty that serves Local.
+  await selfieAgo('dA', 7 * HOUR);
+  const both = await L.createLocalShift.run(request('dA', { auto: true, cityName: 'Theni', services: ['pickup_drop', 'rental'] }));
+  assert.equal(both.verified, false);
+  await assert.rejects(L.localShiftAction.run(request('dA', { shiftId: both.shiftId, action: 'start' })), fails('verification-required'));
+  await fs.doc(`local_shifts/${both.shiftId}`).update({ status: 'Cancelled' });
+  // One taken 10 minutes ago carries, and the next is due 6 hours after it (or at midnight, whichever is first).
+  await selfieAgo('dA', 10 * 60000);
+  const fresh = await L.createLocalShift.run(request('dA', { auto: true, cityName: 'Theni', services: ['pickup_drop'] }));
+  assert.equal(fresh.verified, true);
+  const due = db.get(`local_shifts/${fresh.shiftId}`).selfieDueAt.toMillis();
+  const taken = Date.now() - 10 * 60000;
+  assert.ok(due <= taken + 6 * HOUR + 1000 && due > taken, `due ${new Date(due).toISOString()}`);
+});
+
+test('SELFIE resuming a duty after its selfie has run out asks for a new one', async (t) => {
+  world(t, NOW_RENTAL);
+  await selfieRules({ enabled: true, perDay: { pickup_drop: 1, rental: 2 }, version: 1 });
+  await fs.doc('local_shifts/s_dA').update({ paused: true, pausedAt: Timestamp.now() });
+  await selfieAgo('dA', 13 * HOUR);
+  await assert.rejects(L.localShiftAction.run(request('dA', { shiftId: 's_dA', action: 'resume' })), fails('verification-required'));
+  await selfieAgo('dA', 60000);
+  await L.localShiftAction.run(request('dA', { shiftId: 's_dA', action: 'resume' }));
 });

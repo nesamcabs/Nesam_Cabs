@@ -26,6 +26,8 @@ import {
 } from './domain/verification';
 import { findUploadedPhoto, logPhotoEvent, storageErrorInfo } from './photoStorage';
 import { approved, inIndia, text } from './shared';
+import { selfieDueAt, selfieFresh, selfieRulesOf, selfieTakenMs } from './domain/selfieRules';
+import { servicesOf } from './domain/localShift';
 
 const docId = (v: unknown, what: string): string => {
   if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(v)) throw new HttpsError('invalid-argument', `Invalid ${what}.`, { reason: 'invalid-id' });
@@ -64,15 +66,18 @@ async function createShiftSession(driver: { uid: string; name: string }, shiftId
   const shiftRef = db.doc(`local_shifts/${shiftId}`);
   const sessionRef = db.collection('capture_sessions').doc();
   return db.runTransaction(async (tx) => {
-    const [snap, open, done] = await Promise.all([
+    const [snap, open, done, opsSnap] = await Promise.all([
       tx.get(shiftRef),
       tx.get(db.collection('capture_sessions').where('bookingId', '==', key).where('status', '==', 'open')),
       tx.get(db.doc(`vehicle_verifications/${key}`)),
+      tx.get(db.doc('settings/operations')),
     ]);
     const s = snap.data();
     if (!snap.exists || !s || s.driverId !== driver.uid) throw new HttpsError('permission-denied', 'This local duty is not assigned to you.');
     if (!['Scheduled', 'Active'].includes(s.status)) throw new HttpsError('failed-precondition', 'This local duty is closed.');
-    if (s.verification?.status === 'Submitted' || (done.exists && done.data()!.status === 'Submitted' && done.data()!.driverId === driver.uid)) {
+    // Already submitted, and still counting (Admin → Driver verification decides for how long).
+    const taken = selfieTakenMs(s.verification) ?? (done.exists && done.data()!.status === 'Submitted' && done.data()!.driverId === driver.uid ? selfieTakenMs(done.data()) : null);
+    if (taken !== null && selfieFresh(taken, servicesOf(s.services), selfieRulesOf(opsSnap.data()), Date.now())) {
       throw new HttpsError('failed-precondition', 'The photo check for this duty is already submitted.');
     }
     for (const x of open.docs) tx.update(x.ref, { status: 'superseded' });
@@ -377,7 +382,7 @@ async function finalizeShiftVerification(driver: { uid: string; name: string }, 
   const verRef = db.doc(`vehicle_verifications/${key}`);
   const shiftRef = db.doc(`local_shifts/${shiftId}`);
   const res = await db.runTransaction(async (tx) => {
-    const [ver, shift] = await Promise.all([tx.get(verRef), tx.get(shiftRef)]);
+    const [ver, shift, opsSnap] = await Promise.all([tx.get(verRef), tx.get(shiftRef), tx.get(db.doc('settings/operations'))]);
     const v = ver.data();
     if (!ver.exists || !v || v.sessionId !== sessionRef.id || v.driverId !== driver.uid) throw new HttpsError('failed-precondition', 'No photos were captured in this session.');
     const missing = SHIFT_SLOTS.filter((slot) => !v.photos?.[slot]);
@@ -396,6 +401,7 @@ async function finalizeShiftVerification(driver: { uid: string; name: string }, 
         status: 'Submitted', sessionId: sessionRef.id, riskScore: score, riskLevel: level, flagged, submittedAt: Timestamp.now(),
         photos: { selfie: v.driverSelfiePhoto ?? '', front: '', rear: '', interior: '' },
       },
+      selfieDueAt: ((due) => (due === null ? null : Timestamp.fromMillis(due)))(selfieDueAt(Date.now(), servicesOf(d.services), selfieRulesOf(opsSnap.data()))),
       updatedAt: stamp,
     });
     return { level, score, flagged, city: text(d.cityName), vehicle: text(d.vehicleNumber) };

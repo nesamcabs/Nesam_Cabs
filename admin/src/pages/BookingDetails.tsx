@@ -21,6 +21,7 @@ import ExtraUsagePanel from "../components/booking/ExtraUsagePanel";
 import BookingRulesPanel from "../components/booking/BookingRulesPanel";
 import DispatchHistory from "../components/priority/DispatchHistory";
 import { FuelTag } from "../components/booking/OfficeCells";
+import ReportingTime, { reportingText } from "../components/booking/ReportingTime";
 import BookingHistory from "../components/booking/BookingHistory";
 import { differingVehicleFuel, requestedFuelOf } from "../domain/fuel";
 import { approvalOutcome, autoPublishNotice, samePayout, type BookingEvent } from "../domain/publishing";
@@ -273,7 +274,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
         <div className="grid gap-5">
           <section className="ds-panel ds-panel-pad">
             <Facts cols={4} items={[
-              ["Pickup", pickup ? refDateTime(pickup) : `${booking.date} · ${booking.time}`],
+              ["Pickup", <span key="pk">{pickup ? refDateTime(pickup) : `${booking.date} · ${booking.time}`}<ReportingTime b={booking} /></span>],
               ["Service / trip type", `${serviceFamilyOf(booking)} · ${serviceLabel(tripTypeOf(booking))}`],
               ["Vehicle / Fuel", <span key="v">{booking.vehicleCategory || booking.vehicle} <FuelTag b={booking} /></span>],
               ["Office stage", officeStatusLabel(booking, market)],
@@ -340,6 +341,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
             ["Trip type", serviceLabel(tripTypeOf(booking))],
             ["Pickup date", pickup ? refDate(pickup) : booking.date],
             ["Pickup time · IST", pickup ? refTime(pickup) : booking.time],
+            ["Reporting time · IST", reportingText(booking, ops.rules) || "—"],
             ["Pickup address", <span key="p">{booking.pickupAddress || booking.pickup}{mapLink(booking.pickupLat, booking.pickupLng) && <> · <a className="ds-link" style={{ fontSize: 11 }} href={mapLink(booking.pickupLat, booking.pickupLng)!} target="_blank" rel="noreferrer">open map</a></>}</span>],
             ["Drop address", <span key="d">{booking.dropAddress || booking.drop}{mapLink(booking.dropLat, booking.dropLng) && <> · <a className="ds-link" style={{ fontSize: 11 }} href={mapLink(booking.dropLat, booking.dropLng)!} target="_blank" rel="noreferrer">open map</a></>}</span>],
             ["Included distance", included ? `${Math.round(Number(included))} km` : "Not recorded"],

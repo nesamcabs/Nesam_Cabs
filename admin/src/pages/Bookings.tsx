@@ -10,6 +10,7 @@ import { Field, inputCls } from "../components/FormKit";
 import { PaymentBadge, getBookingSource } from "../components/booking/BookingBadges";
 import { AssignDriverModal, AssignVendorModal, CancelBookingModal, RejectDialog } from "../components/booking/BookingActions";
 import { AcceptedByCell, AssignmentCell, BookingExpand, CustomerCell, DateCell, FareCell, FuelTag, PayoutCell, RouteCell, TripTypeCell, VehicleCell } from "../components/booking/OfficeCells";
+import ReportingTime from "../components/booking/ReportingTime";
 import { REQUESTED_FUELS, requestedFuelOf, type RequestedFuel } from "../domain/fuel";
 import { approvalOutcome } from "../domain/publishing";
 import { AssignOnBehalfDrawer, PublishDutyDrawer, PublishedDutyDrawer } from "../components/booking/DutyDrawers";
@@ -389,7 +390,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
             return (
               <li key={b.id} className="ds-card-row">
                 <div className="flex items-start justify-between gap-2">
-                  <div><strong>{p ? refDate(p) : b.date}</strong> · {p ? refTime(p) : b.time}</div>
+                  <div><strong>{p ? refDate(p) : b.date}</strong> · {p ? refTime(p) : b.time}<ReportingTime b={b} /></div>
                   <Badge tone={toneForStatus(officeStatusLabel(b, data.marketById.get(b.id)))}>{officeStatusLabel(b, data.marketById.get(b.id))}</Badge>
                 </div>
                 <RouteCell b={b} />

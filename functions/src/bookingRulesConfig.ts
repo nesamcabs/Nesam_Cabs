@@ -57,6 +57,19 @@ export const saveBookingRules = onCall(async (request) => {
     if (enabled && amount === null) bad(`${PENALTY_LABEL[k]}: save an amount before switching it on.`);
     penalties[k] = { enabled, amount };
   }
+  // Reporting time: an older admin page does not send it, so what is saved is kept.
+  const report = input.reportingMinutesBefore;
+  if (report !== undefined && !isMinutes(report, 0, MAX_WAIT_MINUTES)) bad(`Reporting time: enter whole minutes before pickup, 0 to ${MAX_WAIT_MINUTES}.`);
+  // Late Arrival at Pickup: a client that does not send it (an older admin build) keeps what is saved.
+  const la = input.lateArrival;
+  if (la !== undefined) {
+    if (!la || typeof la !== 'object' || typeof la.enabled !== 'boolean') bad('Choose on or off for Late Arrival.');
+    if (la.amount !== null && !isRupees(la.amount)) bad(`Late Arrival: enter whole rupees up to ${MAX_RULE_PENALTY.toLocaleString('en-IN')}.`);
+    const types: unknown[] = Array.isArray(la.tripTypes) ? la.tripTypes : bad('Late Arrival: choose the services.');
+    if (!types.every((t) => t === 'all' || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad('Late Arrival: choose valid services.');
+    if (la.enabled && !la.amount) bad('Late Arrival: save an amount before switching it on.');
+    if (la.enabled && !types.length) bad('Late Arrival: choose at least one service.');
+  }
   const pc = input.partnerCancellation;
   if (pc !== null && pc !== undefined) {
     if (typeof pc !== 'object' || !isHours(pc.lastMinuteHours) || !isHours(pc.graceHours) || !isRupees(pc.lastMinuteCharge) || !isRupees(pc.afterGraceCharge)) {
@@ -87,6 +100,9 @@ export const saveBookingRules = onCall(async (request) => {
     const bookingRules = {
       autoApprove: input.autoApprove, autoCancelUnclaimed: input.autoCancelUnclaimed, graceMinutes: input.graceMinutes, republishOnFailure: input.republishOnFailure,
       driverNoShowWaitMinutes: driverWait, customerNoShowWaitMinutes: customerWait, penalties, version,
+      reportingMinutesBefore: report === undefined ? before.reportingMinutesBefore : report,
+      lateArrival: la === undefined ? before.lateArrival
+        : { enabled: la.enabled, amount: la.amount || null, tripTypes: la.tripTypes.includes('all') ? ['all'] : [...new Set(la.tripTypes as string[])] },
       updatedBy: actor.uid, updatedByName: actor.name, updatedAt: FieldValue.serverTimestamp(),
       autoPublish: ap === undefined ? before.autoPublish
         : { enabled: ap.enabled, tripTypes: ap.tripTypes.includes('all') || !ap.tripTypes.length ? ['all'] : [...new Set(ap.tripTypes as string[])], mode: ap.mode, audience: ap.audience },

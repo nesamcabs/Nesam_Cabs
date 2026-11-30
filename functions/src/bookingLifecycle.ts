@@ -17,7 +17,7 @@ import { sendCustomerMessage } from './customerComms';
 import { AUTO_CANCEL_CUSTOMER_REASON } from './domain/autoCancel';
 import { summarizePayments } from './domain/bookingFlow';
 import {
-  ATTENTION_LABEL, BookingRules, CommitmentSource, FAILURE_LABEL, FailureKind, PartnerCommitment, bookingRulesOf, claimCutoffMs, commitmentFor, cutoffPassed,
+  ATTENTION_LABEL, BookingRules, CommitmentSource, FAILURE_LABEL, FailureKind, LATE_ARRIVAL_LABEL, PartnerCommitment, bookingRulesOf, claimCutoffMs, commitmentFor, cutoffPassed,
   lifecycleActionOf, millisOf,
 } from './domain/bookingRules';
 import { announceToPartners, money, prioritiseRepublished } from './marketplace';
@@ -142,15 +142,16 @@ export function releaseAfterFailureInTx(tx: Transaction, c: FailureContext, push
  * Writes the automatic penalty for one incident, unless it already exists (`existing` is that document, read by the caller).
  * Returns the booking fields that record it (the caller writes them with its own booking update), or null when nothing was charged.
  */
-export function autoPenaltyInTx(tx: Transaction, existing: DocumentSnapshot, c: { bookingId: string; bookingCode: string; failure: FailureKind; commitment: PartnerCommitment; amount: number; detail: string; nowMs: number }, pushes: Pushes): Record<string, unknown> | null {
+export function autoPenaltyInTx(tx: Transaction, existing: DocumentSnapshot, c: { bookingId: string; bookingCode: string; failure: FailureKind | 'late_arrival'; commitment: PartnerCommitment; amount: number; detail: string; nowMs: number }, pushes: Pushes): Record<string, unknown> | null {
   if (existing.exists || !(c.amount > 0)) return null;
   const party = c.commitment.party;
   const stamp = FieldValue.serverTimestamp();
-  const category = c.failure === 'vendor_assignment_missed' ? 'Assignment deadline missed' : c.failure === 'driver_no_show' ? 'No Show at Pickup' : 'Trip Cancellation';
+  const category = c.failure === 'vendor_assignment_missed' ? 'Assignment deadline missed' : c.failure === 'driver_no_show' ? 'No Show at Pickup' : c.failure === 'late_arrival' ? 'Late Arrival' : 'Trip Cancellation';
+  const label = c.failure === 'late_arrival' ? LATE_ARRIVAL_LABEL : FAILURE_LABEL[c.failure];
   tx.create(existing.ref, {
     id: existing.ref.id, entityType: party === 'vendor' ? 'Vendor' : 'Driver', entityId: c.commitment.partyId, entityName: text(c.commitment.partyName, 120),
     driverId: party === 'driver' ? c.commitment.partyId : '', vendorId: party === 'vendor' ? c.commitment.partyId : '',
-    category, reason: `${FAILURE_LABEL[c.failure]} — automatic, from the terms shown when the duty was accepted. ${c.detail}`.slice(0, 500), description: c.detail, notes: c.detail,
+    category, reason: `${label} — automatic, from the terms ${c.failure === 'late_arrival' ? 'in force' : 'shown'} when the duty was accepted. ${c.detail}`.slice(0, 500), description: c.detail, notes: c.detail,
     amount: c.amount, customerCompensation: 0, bookingDocumentId: c.bookingId, bookingCode: c.bookingCode, incidentDate: new Date(c.nowMs + 19800000).toISOString().slice(0, 10),
     // Liable party, incident and commitment, so the same incident can never be charged twice (the document id is the incident).
     auto: true, incidentId: existing.ref.id, failure: c.failure, commitmentId: c.commitment.id, liableParty: { type: party, id: c.commitment.partyId, name: c.commitment.partyName }, appliedAt: stamp,
@@ -161,7 +162,7 @@ export function autoPenaltyInTx(tx: Transaction, existing: DocumentSnapshot, c: 
   auditInTx(tx, { action: 'penalty_issued', entity: 'penalty', entityId: existing.ref.id, performedBy: 'system', performedByName: 'Booking rules', role: 'system', bookingId: c.bookingId, next: { party, partyId: c.commitment.partyId, amount: c.amount, failure: c.failure, auto: true }, reason: c.detail });
   const n: NotifyInput = {
     recipientType: party, recipientId: c.commitment.partyId, category: 'penalties', severity: 'critical', sound: 'general', event: 'penalty', title: `Penalty of ${inr(c.amount)} applied`,
-    message: `${FAILURE_LABEL[c.failure]} · ${c.bookingCode}. You can read and dispute it on Penalties.`, bookingId: c.bookingId, bookingCode: c.bookingCode, cta: { label: 'View penalty', page: 'penalties' }, push: true, sentBy: 'system',
+    message: `${label} · ${c.bookingCode}. You can read and dispute it on Penalties.`, bookingId: c.bookingId, bookingCode: c.bookingCode, cta: { label: 'View penalty', page: 'penalties' }, push: true, sentBy: 'system',
   };
   pushes.push({ id: notifyInTx(tx, n), input: n });
   return { penaltyApplied: { penaltyId: existing.ref.id, amount: c.amount, party, partyId: c.commitment.partyId, partyName: c.commitment.partyName, failure: c.failure, at: Timestamp.fromMillis(c.nowMs) } };

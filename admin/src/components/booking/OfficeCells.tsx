@@ -10,6 +10,7 @@ import { FUEL_NOT_SPECIFIED, differingVehicleFuel, requestedFuelOf } from "../..
 import { autoPublishNotice, samePayout } from "../../domain/publishing";
 import { Badge, Button, Icon } from "../ui";
 import { BookingSourceBadge } from "./BookingBadges";
+import ReportingTime from "./ReportingTime";
 
 /** Reference booking table cells. Each returns the inner content of one <td>. */
 
@@ -19,6 +20,7 @@ export function DateCell({ b }: { b: Booking }) {
     <div className="ds-date-cell">
       <strong>{p ? refDate(p) : b.date}</strong>
       <span>{p ? refTime(p) : b.time}</span>
+      <ReportingTime b={b} />
     </div>
   );
 }
@@ -257,7 +259,7 @@ export function BookingExpand({ b, data, onOpen }: { b: Booking; data: OfficeDat
         </section>
       </div>
       <div className="ds-expand-foot">
-        <span>Pickup {pickup ? refDateTime(pickup) : `${b.date} · ${b.time}`} · {b.bookingId || b.id} · Source: {bookingSourceLabel(b)}</span>
+        <span>Pickup {pickup ? refDateTime(pickup) : `${b.date} · ${b.time}`} · {b.bookingId || b.id} · Source: {bookingSourceLabel(b)}<ReportingTime b={b} /></span>
         <Button size="sm" variant="ghost" onClick={onOpen}>Open booking ↗</Button>
       </div>
     </>

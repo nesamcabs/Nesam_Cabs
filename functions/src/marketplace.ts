@@ -32,6 +32,7 @@ import { assignByFor } from './partnerOps';
 import { bookingRulesOf, cutoffBlocker, millisOf } from './domain/bookingRules';
 import { isPinOnly, partnerPlace } from './domain/placeLabel';
 import { IMMEDIATE_IS_FOR_DRIVERS, bookingDutyFacts, immediateLocalModeOf, localDutyProblem, offerDutyFacts, rideNowOf } from './domain/localShift';
+import { selfieRulesOf } from './domain/selfieRules';
 import { openVendorAssignment } from './vendorReliability';
 import { bookingWindowFrom } from './domain/advanceBooking';
 import { commitmentFields, cutoffFields } from './bookingLifecycle';
@@ -40,6 +41,7 @@ import {
   audienceAllows, audienceBlocker, offerAudienceOf,
 } from './domain/publishing';
 import { DISPATCHING, afterPriorityPublish, bookingPriorityOf, endPriorityDispatch, marketPriorityOf, planPriorityDispatch, priorityStartOf, writePriorityPublish, type PriorityPlan, type PriorityStart } from './priorityDispatch';
+import { asOffered, driverReportText } from './domain/driverReporting';
 
 /** Names of the places a tour passes through between pickup and drop (booking.stops), at most ten. */
 const viaNames = (b: Record<string, any>): string[] =>
@@ -439,10 +441,13 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
     db.collection('vendors').where('status', 'in', ['APPROVED', 'Approved', 'Active']).limit(200).get(),
   ]);
   const when = pickupInstant(b);
+  const messageFor = (time: string) => `${partnerPickup(b)} → ${text(b.drop)}${time} · ${text(b.vehicleCategory)}${b.fuelType === 'cng' ? ' (CNG)' : ''} · payout ${inr(money(offer.offeredPayout))}`;
+  // A driver is told the reporting time; a vendor the pickup time.
+  const driverMessage = messageFor(driverReportText(asOffered(b), bookingRulesOf((await db.doc('settings/operations').get()).data())));
   const base = {
     category: 'bookings' as const, severity: 'info' as const, sound: 'new_booking' as const, event: 'new_duty' as const, push: true,
     title: 'New trip available',
-    message: `${partnerPickup(b)} → ${text(b.drop)}${when ? ` · ${formatDateTime12(when)}` : ''} · ${text(b.vehicleCategory)}${b.fuelType === 'cng' ? ' (CNG)' : ''} · payout ${inr(money(offer.offeredPayout))}`,
+    message: messageFor(when ? ` · ${formatDateTime12(when)}` : ''),
     bookingId, bookingCode: code(b, bookingId), cta: { label: 'View trip', page: 'marketplace', bookingId },
   };
   // An immediate Local / Rental duty is pushed (it rings) only to drivers who are online on a running Local Duty that serves
@@ -455,8 +460,9 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
   const dutyVehicle = new Map<string, string>();
   if (localNow) {
     const need = { mode: localNow, classes: Array.isArray(offer.eligibleVehicleClasses) ? offer.eligibleVehicleClasses as string[] : [], pickup: { lat: Number(b.pickupLat), lng: Number(b.pickupLng) }, pickupMs };
-    const shifts = await db.collection('local_shifts').where('status', '==', 'Active').limit(500).get();
-    const serving = shifts.docs.filter((x) => !localDutyProblem(x.data(), need, nowMs));
+    const [shifts, ops] = await Promise.all([db.collection('local_shifts').where('status', '==', 'Active').limit(500).get(), db.doc('settings/operations').get()]);
+    const selfieRules = selfieRulesOf(ops.data());
+    const serving = shifts.docs.filter((x) => !localDutyProblem(x.data(), need, nowMs, selfieRules));
     onDuty = new Set(serving.map((x) => String(x.data().driverId)));
     for (const x of serving) dutyVehicle.set(String(x.data().driverId), String(x.data().vehicleId ?? ''));
   }
@@ -487,7 +493,7 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
   let sent = 0, failed = 0;
   for (let i = 0; i < targets.length; i += 25) {
     await Promise.all(targets.slice(i, i + 25).map(async (t) => {
-      const id = await notify({ ...base, recipientId: t.id, recipientType: t.type, dedupeKey: `trip_available_${tag ? `${tag}_` : ''}${bookingId}_${t.id}` }).catch(() => { failed++; return null; });
+      const id = await notify({ ...base, ...(t.type === 'driver' ? { message: driverMessage } : {}), recipientId: t.id, recipientType: t.type, dedupeKey: `trip_available_${tag ? `${tag}_` : ''}${bookingId}_${t.id}` }).catch(() => { failed++; return null; });
       if (id) sent++;
     }));
   }

@@ -11,8 +11,11 @@ import { nx, nxRadius } from '../../theme/nx';
 import { EMERGENCY_NUMBER, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
 import type { TripDetails } from '../../types/driver';
 import { REASONS, quote, requestDutyCancellation, type CancellationPolicy, type DriverCancellation } from '../../services/partnerRequests';
+import { useDriverData } from '../../context/DriverData';
+import { DEFAULT_REPORTING_MINUTES, reportingMs } from '../../utils/reporting';
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+
 const when = (d: Date | null) =>
   d ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d) : '—';
 const call = (n: string) => void Linking.openURL(`tel:${n}`);
@@ -176,9 +179,12 @@ export function CancellationStatus({ request: c }: { request: DriverCancellation
 
 /** Cancelled tab card for a duty the office cancelled after a request. */
 export function CancelledRequestCard({ request: c }: { request: DriverCancellation }) {
+  // The same time the duty showed: its reporting time.
+  const minutes = useDriverData().rules?.reportingMinutes ?? DEFAULT_REPORTING_MINUTES;
+  const shown = c.pickupAt ? new Date(reportingMs(c.pickupAt.getTime(), minutes)) : null;
   return (
     <NxPanel style={{ marginBottom: 12 }}>
-      <View style={styles.cardTop}><Text style={nxText.small}>{when(c.pickupAt)}</Text><NxBadge label="Cancelled" tone="neutral" /></View>
+      <View style={styles.cardTop}><Text style={nxText.small}>{when(shown)}</Text><NxBadge label="Cancelled" tone="neutral" /></View>
       <Text style={[nxText.heading, { marginTop: 8 }]}>{c.route}</Text>
       <Text style={nxText.small}>{c.bookingCode}</Text>
       <NxRow label={c.finalPenalty ? 'Cancellation penalty' : 'No cancellation penalty'} value={inr(c.finalPenalty ?? 0)} strong />
