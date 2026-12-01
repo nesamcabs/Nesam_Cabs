@@ -671,6 +671,11 @@ function VehicleDetailModal({
                   ) : (
                     <span className="text-[11px] text-gray-400">No file</span>
                   )}
+                  {d.key === "rc" && v.rcBackDocUrl ? (
+                    <a href={v.rcBackDocUrl} target="_blank" rel="noopener noreferrer" className="text-[11px] font-semibold text-brand hover:underline">
+                      Open back
+                    </a>
+                  ) : null}
                   <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${complianceStyle[d.state]}`}>{d.state}</span>
                 </div>
               </div>

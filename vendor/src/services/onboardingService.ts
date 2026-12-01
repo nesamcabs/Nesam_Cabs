@@ -131,6 +131,8 @@ export function mapVendorProfile(uid: string, data: DocumentData): VendorProfile
     upiId: data.payoutSummary?.upiId || '',
     commissionRate:
       typeof data.commissionRate === 'number' && data.commissionRate >= 0 && data.commissionRate < 1 ? data.commissionRate : 0.15,
+    rating: data.ratingCount > 0 && typeof data.rating === 'number' ? data.rating : 0,
+    ratingCount: data.ratingCount > 0 ? data.ratingCount : 0,
   };
 }
 

@@ -402,6 +402,13 @@ service cloud.firestore {
                                  && request.resource.data.get('preApproved', false) == false);
     }
 
+    // Aadhaar / PAN a fleet added with an invitation. Written by the server only; read like driver_private.
+    match /driver_invite_private/{phone} {
+      allow read: if (can('people') && staffFlag('partnerRights', 'approveDriverDocs'))
+                  || (can('finance') && staffFlag('sensitive', 'bankDetails'));
+      allow write: if false;
+    }
+
     match /vendor_invites/{phone} {
       allow read: if isAdmin() || (isSignedIn() && authPhone() == phone);
       allow write: if changes('people', 'Vendors') || changes('people', 'Partners & Fleet');
@@ -603,7 +610,11 @@ service cloud.firestore {
                         && (unchanged('licenseInfo') && unchanged('vehicleInfo') && unchanged('licenseNumber')
                             && unchanged('licenseExpiry') && unchanged('vehicleNumber') && unchanged('vehicleType')
                             || request.resource.data.docStatus == 'Pending')
-                        && (unchanged('docStatus') || request.resource.data.docStatus == 'Pending'))
+                        && (unchanged('docStatus') || request.resource.data.docStatus == 'Pending')
+                        // A saved cab fuel type is changed only by the office.
+                        && (!(resource.data.get('vehicleInfo', null) is map)
+                            || resource.data.vehicleInfo.get('fuelType', '') == ''
+                            || request.resource.data.get('vehicleInfo', {}).get('fuelType', '') == resource.data.vehicleInfo.fuelType))
                     // The owning vendor manages fleet-side fields only.
                     || (isApprovedVendor() && resource.data.get('vendorId', '') == uid()
                         && onlyChanges(['assignedVehicleId', 'assignedVehicleNumber',
@@ -662,6 +673,8 @@ service cloud.firestore {
                         && resource.data.vendorId == uid()
                         && unchanged('vendorId')
                         && !changedKeys().hasAny(vehicleReviewKeys())
+                        // A saved fuel type is changed only by the office.
+                        && (resource.data.get('fuelType', '') == '' || unchanged('fuelType'))
                         // `status` is how a held vehicle is kept Inactive: the vendor cannot lift an office hold.
                         && (unchanged('status') || resource.data.get('accountStatus', 'Active') == 'Active')
                         && ((unchanged('docStatus')
@@ -1386,10 +1399,12 @@ service cloud.firestore {
       }
       // The invoice number counter advances only on the server, with the document it numbers.
       allow write: if (editsSettings('system') && docId != 'invoice_sequence' && leavesPartnerRulesAlone()) || (docId == 'tax_policy' && (changes('finance', 'Accounts') || changes('finance', 'Invoices')))
-                   // The vendor security-deposit policy (Security Deposit page): a flag, a whole-rupee amount within the limit, a short note.
+                   // The security-deposit policy (Security Deposit page): for vendors and owner drivers a flag and a whole-rupee amount within the limit; a short note.
                    || (docId == 'security_deposit' && changes('finance', 'Accounts')
                        && request.resource.data.vendorRequired is bool
                        && request.resource.data.vendorAmount is int && request.resource.data.vendorAmount >= 0 && request.resource.data.vendorAmount <= 1000000
+                       && request.resource.data.get('driverRequired', false) is bool
+                       && request.resource.data.get('driverAmount', 0) is int && request.resource.data.get('driverAmount', 0) >= 0 && request.resource.data.get('driverAmount', 0) <= 1000000
                        && request.resource.data.get('message', '') is string && request.resource.data.get('message', '').size() <= 240);
     }
     // Explicitly approved public catalog and moderated testimonial fields only.

@@ -23,6 +23,9 @@ export interface VendorProfile {
   upiId: string;
   /** Platform commission on fares (admin-set; 0.15 when not configured). */
   commissionRate: number;
+  /** Average of customers' trip ratings (1–5) and how many there are; both 0 until the first one. Server-written. */
+  rating: number;
+  ratingCount: number;
 }
 
 export interface FleetVehicle {

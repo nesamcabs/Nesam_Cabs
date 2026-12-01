@@ -13,7 +13,21 @@ const asText = (values: Record<string, number>) => Object.fromEntries(Object.ent
 const card = "rounded-xl border border-line bg-white";
 const heading = "px-4 py-3 border-b border-line text-[14px] font-bold";
 
-function RuleRow({ rule, value, saved, disabled, onChange }: { rule: EditableRule; value: string; saved: number; disabled: boolean; onChange: (v: string) => void }) {
+interface Toggle { label: string; on: boolean; saved: boolean; onChange: (on: boolean) => void }
+
+function OnOff({ toggle, disabled }: { toggle: Toggle; disabled: boolean }) {
+  return (
+    <span className="ml-auto inline-flex shrink-0 items-center gap-2">
+      <span aria-hidden="true" className={`text-[12px] font-semibold ${toggle.on ? "text-green-700" : "text-muted"}`}>{toggle.label} {toggle.on ? "on" : "off"}</span>
+      <button type="button" role="switch" aria-checked={toggle.on} aria-label={toggle.label} disabled={disabled} onClick={() => toggle.onChange(!toggle.on)}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 ${toggle.on ? "bg-green-600 border-green-600" : "bg-gray-300 border-gray-300"}`}>
+        <span aria-hidden="true" className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${toggle.on ? "translate-x-[21px]" : "translate-x-[1px]"}`} />
+      </button>
+    </span>
+  );
+}
+
+function RuleRow({ rule, value, saved, disabled, onChange, toggle }: { rule: EditableRule; value: string; saved: number; disabled: boolean; onChange: (v: string) => void; toggle?: Toggle }) {
   const problem = ruleProblem(rule, value);
   const changed = !problem && Number(value) !== saved;
   const id = `rule-${rule.key}`;
@@ -35,8 +49,10 @@ function RuleRow({ rule, value, saved, disabled, onChange }: { rule: EditableRul
           <input id={id} inputMode="decimal" className={`${inputCls} !w-[96px] ${changed ? "!border-brand" : ""}`} value={value} disabled={disabled}
             aria-invalid={!!problem} onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ""))} />
           <span className="text-[12px] text-muted">{rule.unit}</span>
+          {toggle ? <OnOff toggle={toggle} disabled={disabled} /> : null}
         </div>
         {problem ? <p className="text-[11px] text-brand mt-1" role="alert">{problem}</p> : changed ? <p className="text-[11px] text-brand mt-1">Was {saved}. Not saved yet.</p> : null}
+        {toggle && toggle.on !== toggle.saved ? <p className="text-[11px] text-brand mt-1">{toggle.label} was {toggle.saved ? "on" : "off"}. Not saved yet.</p> : null}
       </div>
     </li>
   );
@@ -72,6 +88,9 @@ export default function PartnerRules({ onNavigate }: { onNavigate?: (page: strin
   const changes = EDITABLE_RULES.filter((r) => !ruleProblem(r, form[r.key] ?? "") && Number(form[r.key]) !== saved[r.key]);
   const locked = !canEdit || stored === undefined || busy;
 
+  const edit = (key: string, v: string) => { setDirty(true); setMsg(null); setForm((f) => ({ ...f, [key]: v })); };
+  const toggleOf = (r: EditableRule): Toggle => ({ label: r.label, on: form[r.key] === "1", saved: saved[r.key] === 1, onChange: (on) => edit(r.key, on ? "1" : "0") });
+
   const save = async () => {
     setBusy(true); setMsg(null);
     try {
@@ -100,10 +119,13 @@ export default function PartnerRules({ onNavigate }: { onNavigate?: (page: strin
         <section key={g.title} className={card} aria-label={g.title}>
           <h2 className={heading}>{g.title}</h2>
           <ul className="divide-y divide-line">
-            {g.rules.map((r) => (
-              <RuleRow key={r.key} rule={r} value={form[r.key] ?? ""} saved={saved[r.key]!} disabled={locked}
-                onChange={(v) => { setDirty(true); setMsg(null); setForm((f) => ({ ...f, [r.key]: v })); }} />
-            ))}
+            {g.rules.filter((r) => !r.beside).map((r) => {
+              const switched = g.rules.find((x) => x.beside === r.key);
+              return (
+                <RuleRow key={r.key} rule={r} value={form[r.key] ?? ""} saved={saved[r.key]!} disabled={locked}
+                  onChange={(v) => edit(r.key, v)} toggle={switched ? toggleOf(switched) : undefined} />
+              );
+            })}
           </ul>
         </section>
       ))}

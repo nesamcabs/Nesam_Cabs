@@ -1,16 +1,17 @@
-// Assign driver (reference sAssignment): Driver → Vehicle → Review & confirm, with the agreed payout beside it on wide
-// screens. The server (vendorAssignDriver) re-checks driver approval, vehicle documents and schedule clashes before assigning.
+// Assign driver (reference sAssignment): Driver → Vehicle → Review & confirm; the agreed payout is shown with the duty
+// terms on the last step. The server (vendorAssignDriver) re-checks driver approval, vehicle documents and schedule clashes before assigning.
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
-import { DetailGrid, Page } from '../../components/shell/Page';
-import { Avatar, BigAmount, Btn, CarImage, Check, Choice, Empty, Eyebrow, Feedback, KV, Notice, Panel, RouteTitle, Small, Steps, s as kit } from '../../components/kit/core';
-import { dayTime, firstPart, plate, rupees, tripTypeLabel } from '../../components/kit/format';
+import { Page } from '../../components/shell/Page';
+import { Avatar, Btn, CarImage, Check, Choice, Empty, Feedback, Notice, Small, Steps } from '../../components/kit/core';
+import { PlainSheet } from './PlainSheet';
+import { dayTime, plate, rupees } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
 import { defaultVehicleForDriver, dispatchBlocker, dispatchDriver, dispatchNote, isEligibleVehicle, resolveAssignedVehicle, VendorActionError } from '../../services/vendorService';
-import { assignDeadline, missedPenaltyOf, missedPenaltyText, noShowOf, noShowText } from '../../services/partnerOps';
+import { assignDeadline, missedPenaltyOf, noShowOf } from '../../services/partnerOps';
 import { describeDataError } from '../../utils/retry';
 import { goSection } from '../../navigation/navigationRef';
 import type { RootStackParamList } from '../../navigation/types';
@@ -43,6 +44,8 @@ export function AssignScreen() {
   const deadline = assignDeadline(b.acceptedAt, b.pickupAt, d.ops, b.assignBy);
   const replacing = !!b.driverId;
   const matches = (category: string) => !b.vehicleCategory || !category || category.toLowerCase() === b.vehicleCategory.toLowerCase();
+  const missed = missedPenaltyOf(d.ops, b.missedPenalty);
+  const noShow = noShowOf(d.ops, b.noShow);
 
   const next = () => {
     setError('');
@@ -70,118 +73,143 @@ export function AssignScreen() {
     } finally { setBusy(false); }
   };
 
-  const heading = (
-    <View style={{ marginBottom: 18 }}>
-      <Small>{b.pickupAt ? dayTime(b.pickupAt) : [b.date, b.time].filter(Boolean).join(' · ')} · {b.vehicleCategory || 'Vehicle'}</Small>
-      <View style={{ marginTop: 6 }}><RouteTitle from={firstPart(b.pickupAddress)} to={firstPart(b.dropAddress)} size={18} /></View>
-    </View>
-  );
-
   const main = (
     <View>
       <Steps steps={['Driver', 'Vehicle', 'Confirm']} current={step} />
-      {heading}
-      <Panel style={{ padding: 24 }}>
-        <Eyebrow>STEP {step} OF 3</Eyebrow>
-        {step === 1 ? (
-          <>
-            <Text style={[kit.h2, { fontSize: 19, marginTop: 10 }]}>Choose your driver</Text>
-            <Small style={{ marginTop: 8, marginBottom: 16 }}>Only drivers linked to your business are listed. Suspended or unapproved drivers cannot be chosen; a driver whose other duty overlaps this one is refused on confirmation.</Small>
-            {d.drivers.length === 0 ? (
-              <Notice tone="blue" title="No drivers in your fleet yet" text="Add or link a driver first." action={<Btn kind="secondary" small icon="person-add-outline" title="Add driver" onPress={() => navigation.navigate('FleetAdd', { kind: 'driver' })} />} />
-            ) : d.drivers.map((x) => {
-              const blocker = dispatchBlocker(x, d.bookings, b.id);
-              return (
-                <Choice key={x.id} title={x.name} selected={driverId === x.id} disabled={!!blocker} reason={blocker}
-                  sub={blocker ? undefined : [dispatchNote(x, d.bookings, b.id), x.presenceStatus, x.rating ? `★ ${x.rating.toFixed(1)}` : '', x.assignedVehicleNumber ? `Paired ${plate(x.assignedVehicleNumber)}` : ''].filter(Boolean).join(' · ')}
-                  left={<Avatar name={x.name} size={38} />} onPress={() => { setDriverId(x.id); setError(''); }} />
-              );
-            })}
-          </>
-        ) : step === 2 ? (
-          <>
-            <Text style={[kit.h2, { fontSize: 19, marginTop: 10 }]}>Choose the vehicle</Text>
-            <Small style={{ marginTop: 8, marginBottom: 16 }}>Choose an approved, in-service {b.vehicleCategory || 'vehicle'} for this duty.</Small>
-            {driver ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, borderRadius: 9, backgroundColor: '#F6F7F9', marginBottom: 14 }}>
-                <Avatar name={driver.name} size={30} tone="blue" />
-                <Text style={{ fontFamily, fontSize: 12.5, color: '#4D6A89', flex: 1 }}>{driver.name}</Text>
-                <Btn kind="text" title="Change" onPress={() => setStep(1)} />
+      {step === 1 ? (
+        <>
+          {d.drivers.length === 0 ? (
+            <Notice tone="blue" title="No drivers in your fleet yet" text="Add or link a driver first." action={<Btn kind="secondary" small icon="person-add-outline" title="Add driver" onPress={() => navigation.navigate('FleetAdd', { kind: 'driver' })} />} />
+          ) : d.drivers.map((x) => {
+            const blocker = dispatchBlocker(x, d.bookings, b.id);
+            const about = [x.presenceStatus, x.rating ? `★ ${x.rating.toFixed(1)}` : ''].filter(Boolean).join(' · ');
+            const paired = x.assignedVehicleNumber ? `Paired ${plate(x.assignedVehicleNumber)}` : '';
+            return (
+              <Choice key={x.id} title={x.name} selected={driverId === x.id} disabled={!!blocker} reason={blocker || dispatchNote(x, d.bookings, b.id)}
+                sub={blocker ? undefined : [about, paired].filter(Boolean).join('\n')}
+                left={<Avatar name={x.name} size={38} />} onPress={() => { setDriverId(x.id); setError(''); }} />
+            );
+          })}
+        </>
+      ) : step === 2 ? (
+        <>
+          <Text style={styles.title}>Choose the vehicle</Text>
+          <Small style={styles.hint}>Approved, in-service vehicles. Booked: {b.vehicleCategory || 'any category'}.</Small>
+          {driver ? (
+            <View style={styles.chosen}>
+              <Avatar name={driver.name} size={28} tone="blue" />
+              <Text style={styles.chosenName} numberOfLines={1}>{driver.name}</Text>
+              <Btn kind="text" title="Change" onPress={() => setStep(1)} />
+            </View>
+          ) : null}
+          {usable.length === 0 ? (
+            <Notice tone="amber" title="No approved vehicles in service" text="Vehicles become assignable once NESAM approves their documents. If an approved vehicle is missing here, contact NESAM." action={<Btn kind="secondary" small icon="car-outline" title="Open Fleet" onPress={() => goSection('Fleet')} />} />
+          ) : usable.map((v) => (
+            <Choice key={v.id} title={plate(v.vehicleNumber)} selected={vehicleId === v.id} onPress={() => { setVehicleId(v.id); setError(''); }}
+              sub={[[[v.make, v.model].filter(Boolean).join(' '), v.category].filter(Boolean).join(' · '), v.assignedDriverName ? `Paired with ${v.assignedDriverName}` : ''].filter(Boolean).join('\n')}
+              reason={matches(v.category) ? undefined : `Booked category is ${b.vehicleCategory}`}
+              left={<CarImage category={v.category} model={v.model} width={58} height={36} />} />
+          ))}
+          {vehicleId && !vehicle ? <Notice tone="amber" title="The previously selected vehicle is no longer active or approved" text="Select another vehicle." /> : null}
+        </>
+      ) : (
+        <>
+          <Text style={[styles.title, { marginBottom: 12 }]}>Review & confirm</Text>
+          <View style={[styles.sheet, styles.pair]}>
+            <PairRow icon={<Avatar name={driver?.name ?? '?'} size={34} tone="blue" />} label="Driver" title={driver?.name ?? 'Not selected'} sub={driver ? driver.phone : ''} />
+            <View style={styles.line} />
+            <PairRow icon={<CarImage category={vehicle?.category ?? ''} model={vehicle?.model} width={44} height={30} />} label="Vehicle" title={vehicle ? plate(vehicle.vehicleNumber) : 'Not selected'} sub={vehicle ? [vehicle.model, vehicle.category].filter(Boolean).join(' · ') : ''} />
+          </View>
+          <PlainSheet title="Duty terms & penalty details" style={styles.terms}>
+            <View style={styles.payout}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.termTitle}>Agreed vendor payout</Text>
+                {b.includedKm ? <Text style={styles.termWhen}>{b.includedKm} km included</Text> : null}
               </View>
-            ) : null}
-            {usable.length === 0 ? (
-              <Notice tone="amber" title="No approved vehicles in service" text="Vehicles become assignable once NESAM approves their documents. If an approved vehicle is missing here, contact NESAM." action={<Btn kind="secondary" small icon="car-outline" title="Open Fleet" onPress={() => goSection('Fleet')} />} />
-            ) : usable.map((v) => (
-              <Choice key={v.id} title={plate(v.vehicleNumber)} selected={vehicleId === v.id} onPress={() => { setVehicleId(v.id); setError(''); }}
-                sub={[[v.make, v.model].filter(Boolean).join(' '), v.category, v.assignedDriverName ? `Paired with ${v.assignedDriverName}` : ''].filter(Boolean).join(' · ')}
-                reason={matches(v.category) ? undefined : `Booked category is ${b.vehicleCategory}`}
-                left={<CarImage category={v.category} model={v.model} width={58} height={36} />} />
-            ))}
-            {vehicleId && !vehicle ? <Notice tone="amber" title="The previously selected vehicle is no longer active or approved" text="Select another vehicle." /> : null}
-          </>
-        ) : (
-          <>
-            <Text style={[kit.h2, { fontSize: 19, marginTop: 10 }]}>Review & confirm</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 18 }}>
-              <PairBox icon={<Avatar name={driver?.name ?? '?'} size={34} tone="blue" />} label="Driver" title={driver?.name ?? 'Not selected'} sub={driver ? driver.phone : ''} />
-              <PairBox icon={<CarImage category={vehicle?.category ?? ''} model={vehicle?.model} width={48} height={30} />} label="Vehicle" title={vehicle ? plate(vehicle.vehicleNumber) : 'Not selected'} sub={vehicle ? [vehicle.model, vehicle.category].filter(Boolean).join(' · ') : ''} />
+              <Text style={styles.payoutAmount}>{rupees(payoutOf(b))}</Text>
             </View>
-            <View style={{ marginTop: 18, padding: 16, borderWidth: 1, borderColor: '#E0E7EF', borderRadius: 10, backgroundColor: '#F6F7F9' }}>
-              <Text style={[kit.h2, { fontSize: 13.5 }]}>Duty terms & penalty details</Text>
-              <KV rows={[
-                ['Agreed vendor payout', rupees(payoutOf(b))],
-                b.includedKm ? ['Included distance', `${b.includedKm} km`] : null,
-                deadline ? ['Assignment deadline', dayTime(deadline)] : null,
-                ['Missed assignment deadline', missedPenaltyText(missedPenaltyOf(d.ops, b.missedPenalty))],
-                ['Driver no-show', noShowText(noShowOf(d.ops, b.noShow))],
-                [`Cancellation within ${d.ops.cancellation.lastMinuteHours} h of pickup`, rupees(d.ops.cancellation.lastMinuteCharge)],
-              ]} />
-              <Small style={{ marginTop: 8 }}>The driver collects toll, parking, state tax and hill charges from the customer and gives the customer a receipt for each. Only the confirmed driver and vehicle can operate this duty.</Small>
-            </View>
-            {replacing ? <Notice tone="amber" title="Replacing the current assignment" text={`${b.driverName || 'The current driver'} stays assigned until you confirm. The new driver is notified on confirmation.`} style={{ marginTop: 14 }} /> : null}
-            <View style={{ marginTop: 10 }}>
-              <Check checked={agree} onChange={setAgree} label="I have checked the driver, vehicle, payout, duty terms and penalty details, and accept this assignment." />
-            </View>
-          </>
-        )}
-        <Feedback tone="error" message={error} />
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 18, borderTopWidth: 1, borderTopColor: '#F1F2F5', paddingTop: 18 }}>
-          {step > 1 ? <Btn kind="secondary" icon="arrow-back" title="Back" onPress={() => { setError(''); setStep(step - 1); }} /> : null}
-          {step < 3
-            ? <Btn title={step === 1 ? 'Continue to vehicle' : 'Review assignment'} iconRight="arrow-forward" onPress={next} style={{ flex: 1 }} />
-            : <Btn title="Confirm assignment" icon="shield-checkmark" busy={busy} onPress={() => void confirm()} style={{ flex: 1 }} />}
-        </View>
-      </Panel>
+            <Term title="Assignment deadline missed" when={deadline ? `Not assigned by ${dayTime(deadline)}` : 'Driver and vehicle not assigned in time'}
+              amount={missed.amount} note={missed.automatic ? 'Automatic' : 'After office review'} />
+            <Term title="Driver no-show" when={noShow.amount > 0 && noShow.waitMinutes > 0 ? `“Reached pickup” not marked ${noShow.waitMinutes} min after pickup` : 'No automatic penalty'}
+              amount={noShow.waitMinutes > 0 ? noShow.amount : 0} />
+            <Term title="Cancellation" when={`Within ${d.ops.cancellation.lastMinuteHours} h of pickup`} amount={d.ops.cancellation.lastMinuteCharge} />
+            <Text style={styles.foot}>The driver collects toll, parking, state tax and hill charges from the customer and gives a receipt for each. Only the confirmed driver and vehicle can operate this duty.</Text>
+          </PlainSheet>
+          {replacing ? <Notice tone="amber" title="Replacing the current assignment" text={`${b.driverName || 'The current driver'} stays assigned until you confirm. The new driver is notified on confirmation.`} style={{ marginTop: 14 }} /> : null}
+          <View style={{ marginTop: 10 }}>
+            <Check checked={agree} onChange={setAgree} label="I have checked the driver, vehicle, payout, duty terms and penalty details, and accept this assignment." />
+          </View>
+          {replacing ? null : <Small>Driver and vehicle details are shared with the customer after final confirmation.</Small>}
+        </>
+      )}
+      <Feedback tone="error" message={error} />
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 7 }}>
+        {step > 1 ? <Btn kind="secondary" icon="arrow-back" title="Back" onPress={() => { setError(''); setStep(step - 1); }} /> : null}
+        {step < 3
+          ? <Btn title={step === 1 ? 'Continue to vehicle' : 'Review assignment'} iconRight="arrow-forward" onPress={next} style={{ flex: 1 }} />
+          : <Btn title="Confirm assignment" icon="shield-checkmark" busy={busy} onPress={() => void confirm()} style={{ flex: 1 }} />}
+      </View>
     </View>
-  );
-
-  const side = (
-    <Panel>
-      <Eyebrow>AGREED VENDOR PAYOUT</Eyebrow>
-      <BigAmount value={rupees(payoutOf(b))} />
-      <Small>{b.includedKm ? `${b.includedKm} km included · ` : ''}{tripTypeLabel(b.tripType)}</Small>
-      <View style={{ height: 1, backgroundColor: '#E7EDF5', marginVertical: 16 }} />
-      {deadline ? <KV rows={[['Assign by', dayTime(deadline)]]} style={{ marginTop: 0 }} /> : null}
-      <Small style={{ marginTop: 10 }}>{replacing ? 'The current assignment remains active until the replacement is confirmed.' : 'Driver and vehicle details are shared with the customer after final confirmation.'}</Small>
-    </Panel>
   );
 
   return (
     <Page title={replacing ? 'Change driver or vehicle' : 'Assign driver'} subtitle={b.bookingId}>
-      <DetailGrid main={main} side={side} sideWidth={290} />
+      {main}
     </Page>
   );
 }
 
-function PairBox({ icon, label, title, sub }: { icon: React.ReactNode; label: string; title: string; sub: string }) {
+function PairRow({ icon, label, title, sub }: { icon: React.ReactNode; label: string; title: string; sub: string }) {
   return (
-    <View style={{ flexGrow: 1, flexBasis: 220, flexDirection: 'row', alignItems: 'flex-start', gap: 11, backgroundColor: '#F6F7F9', borderWidth: 1, borderColor: '#E6ECF4', borderRadius: 10, padding: 15 }}>
-      {icon}
+    <View style={styles.pairRow}>
+      <View style={styles.pairIcon}>{icon}</View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontFamily, fontSize: 11, color: '#6F7785' }}>{label}</Text>
-        <Text style={{ fontFamily, fontSize: 14, fontWeight: '600', color: '#424B5A', marginTop: 4 }} numberOfLines={1}>{title}</Text>
-        {sub ? <Text style={{ fontFamily, fontSize: 11, color: colors.muted, marginTop: 2 }} numberOfLines={1}>{sub}</Text> : null}
+        <Text style={styles.pairTitle} numberOfLines={1}>{title}</Text>
+        {sub ? <Text style={styles.termWhen} numberOfLines={1}>{sub}</Text> : null}
+      </View>
+      <Text style={styles.pairLabel}>{label}</Text>
+    </View>
+  );
+}
+
+/** One charge: what it is for and when it applies, with the amount in its own column. */
+function Term({ title, when, amount, note }: { title: string; when: string; amount: number; note?: string }) {
+  const charged = amount > 0;
+  return (
+    <View style={styles.term}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.termTitle}>{title}</Text>
+        <Text style={styles.termWhen}>{when}</Text>
+      </View>
+      <View style={styles.cost}>
+        <Text style={charged ? styles.amount : styles.free}>{charged ? rupees(amount) : 'No charge'}</Text>
+        {charged && note ? <Text style={styles.note}>{note}</Text> : null}
       </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  sheet: { backgroundColor: colors.white, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 14, padding: 14 },
+  title: { fontFamily, fontSize: 17, fontWeight: '700', letterSpacing: -0.4, color: colors.ink },
+  hint: { marginTop: 2, marginBottom: 12 },
+  chosen: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.white, marginBottom: 9 },
+  chosenName: { fontFamily, fontSize: 12.5, fontWeight: '600', color: colors.ink, flex: 1 },
+  pair: { paddingVertical: 4 },
+  pairRow: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 9 },
+  pairIcon: { width: 44, alignItems: 'center' },
+  pairTitle: { fontFamily, fontSize: 13.5, lineHeight: 19, fontWeight: '600', color: colors.ink },
+  pairLabel: { fontFamily, fontSize: 11, color: '#6F7785' },
+  line: { height: 1, backgroundColor: '#EEF1F5' },
+  terms: { marginTop: 10, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 14, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12 },
+  payout: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  payoutAmount: { fontFamily, fontSize: 18, fontWeight: '700', color: colors.ink },
+  term: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#EEF1F5' },
+  termTitle: { fontFamily, fontSize: 12.5, lineHeight: 18, fontWeight: '600', color: colors.ink },
+  termWhen: { fontFamily, marginTop: 1, fontSize: 11, lineHeight: 16, color: '#6F7785' },
+  cost: { alignItems: 'flex-end', flexShrink: 0 },
+  amount: { fontFamily, fontSize: 13.5, lineHeight: 18, fontWeight: '700', color: '#B4232F' },
+  free: { fontFamily, fontSize: 11.5, lineHeight: 18, color: '#6F7785' },
+  note: { fontFamily, marginTop: 1, fontSize: 10, color: '#7A8494' },
+  foot: { fontFamily, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#EEF1F5', fontSize: 11, lineHeight: 16.5, color: '#6F7785' },
+});

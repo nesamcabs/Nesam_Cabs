@@ -50,7 +50,7 @@ export function NxDialog({ visible, onClose, eyebrow, title, children, footer, l
           <ScrollView style={styles.body} contentContainerStyle={compact ? styles.contentCompact : styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             {children}
           </ScrollView>
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
+          {footer ? <View style={[styles.footer, compact && styles.footerCompact]}>{footer}</View> : null}
         </View>
         </View>
       </KeyboardAvoid>
@@ -74,4 +74,5 @@ const styles = StyleSheet.create({
   titleCompact: { fontSize: 15, letterSpacing: -0.2 },
   contentCompact: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
   footer: { paddingHorizontal: 22, paddingTop: 16, paddingBottom: 20, borderTopWidth: 1, borderTopColor: nx.line, gap: 10 },
+  footerCompact: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 },
 });

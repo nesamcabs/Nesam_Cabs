@@ -4,6 +4,7 @@
  * the first two are the partner's own proof, and bank changes go through Partner Requests.
  */
 import { isVehicleYear, vehicleYearMessage } from "./vehicleYear";
+import { formatName } from "./names";
 import { arrayUnion, collection, doc, getDocs, query, serverTimestamp, Timestamp, updateDoc, where } from "firebase/firestore";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { auth, db, storage } from "../services/firebase";
@@ -59,7 +60,7 @@ function cabFields(vi: Record<string, unknown>): Field[] {
 /** Saves only the fields that were changed. */
 export async function savePartnerDetails(kind: PartnerKind, r: Raw, changes: Record<string, string>, reason: string) {
   const patch: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(changes)) patch[key] = value.trim();
+  for (const [key, value] of Object.entries(changes)) patch[key] = ["name", "contactPerson", "emergencyContactName"].includes(key) ? formatName(value) : value.trim();
   // The licence and cab numbers are written by the server only, which refuses one that belongs to somebody else.
   const numbers: { licence?: string; cab?: string } = {};
   if (!Object.keys(patch).length) throw new PartnerDetailError("Nothing was changed.");

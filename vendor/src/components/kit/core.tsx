@@ -116,8 +116,8 @@ export function Badge({ label, tone = 'neutral' }: { label: string; tone?: Tone 
   );
 }
 
-export const Eyebrow = ({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) => (
-  <View style={[s.eyebrowRow, style]}><View style={s.eyebrowTag}><View style={s.eyebrowDot} /><Text style={s.eyebrow}>{children}</Text></View></View>
+export const Eyebrow = ({ children, style, small }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; small?: boolean }) => (
+  <View style={[s.eyebrowRow, style]}><View style={[s.eyebrowTag, small && s.eyebrowTagSmall]}><View style={s.eyebrowDot} /><Text style={[s.eyebrow, small && s.eyebrowSmall]}>{children}</Text></View></View>
 );
 
 export const BigAmount = ({ value, tone }: { value: string; tone?: 'negative' | 'positive' }) => (
@@ -304,7 +304,7 @@ export function Steps({ steps, current }: { steps: string[]; current: number }) 
         const done = n < current;
         const on = n === current;
         return (
-          <View key={name} style={s.step}>
+          <View key={name} style={[s.step, i === steps.length - 1 && { flexGrow: 0 }]}>
             <View style={[s.stepDot, done && s.stepDone, on && s.stepOn]}>
               {done ? <Ionicons name="checkmark" size={14} color={colors.success} /> : <Text style={[s.stepNum, on && { color: colors.white }]}>{n}</Text>}
             </View>
@@ -609,6 +609,8 @@ export const s = StyleSheet.create({
   eyebrowTag: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: '#FAD0D7', backgroundColor: '#FFF1F3' },
   eyebrowDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.primary },
   eyebrow: { flexShrink: 1, fontSize: 10, fontWeight: '700', letterSpacing: 0.9, color: '#C81E33', fontFamily },
+  eyebrowTagSmall: { gap: 5, paddingHorizontal: 8, paddingVertical: 2 },
+  eyebrowSmall: { fontSize: 9, lineHeight: 13, letterSpacing: 0.7 },
   bigRow: { flexDirection: 'row', marginTop: 10, marginBottom: 6 },
   bigBox: { flexShrink: 1, paddingHorizontal: 14, paddingVertical: 3, borderRadius: 12, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.white },
   bigBoxOwed: { backgroundColor: colors.primary },
@@ -652,13 +654,13 @@ export const s = StyleSheet.create({
   sectionTag: { paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: '#DDE2E8', backgroundColor: colors.white },
   sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, fontFamily },
   sectionMeta: { fontSize: 11.5, fontWeight: '600', color: '#475569', fontFamily },
-  steps: { flexDirection: 'row', gap: 10, marginBottom: 18, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.white },
-  step: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
-  stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: '#E7EAF0', backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  steps: { flexDirection: 'row', gap: 8, marginBottom: 14, paddingHorizontal: 2 },
+  step: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: '#E7EAF0', backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   stepOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   stepDone: { backgroundColor: '#EDF6F1', borderColor: '#CCE4D7' },
   stepNum: { fontSize: 12, fontWeight: '600', color: '#8B919C', fontFamily },
-  stepName: { fontSize: 12, color: '#8B919C', flexShrink: 1, fontFamily },
+  stepName: { fontSize: 12, color: '#8B919C', fontFamily },
   stepLine: { flex: 1, height: 1, backgroundColor: '#DCE4EF', marginLeft: 2, minWidth: 8 },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, borderWidth: 1, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 14 },
   noticeTitle: { fontSize: 12.5, fontWeight: '600', lineHeight: 19, fontFamily },

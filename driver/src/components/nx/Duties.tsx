@@ -390,8 +390,18 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
   };
 
   const p = cancelPolicy;
-  const policyLine = `Cancellation: ${formatINR(0)} within ${p.graceHours} h of accepting · ${formatINR(p.afterGraceCharge)} after · ${formatINR(p.lastMinuteCharge)} within ${p.lastMinuteHours} h of pickup. Valid reasons may be waived.`;
+  const tiers = [
+    { amount: formatINR(0), when: `Within ${p.graceHours} h of accepting`, free: true },
+    { amount: formatINR(p.afterGraceCharge), when: 'After that' },
+    { amount: formatINR(p.lastMinuteCharge), when: `Within ${p.lastMinuteHours} h of pickup` },
+  ];
   const w = offer ? offerWhen(offer) : null;
+  const facts = offer && w ? [
+    ['Reporting date', w.date],
+    ...(w.time ? [['Reporting time', `${w.time} IST`]] : []),
+    ['Vehicle', offer.vehicleCategory || 'Any vehicle'],
+    ...(offer.distanceKm > 0 ? [['Estimated distance', kmText(offer.distanceKm)]] : []),
+  ] : [];
 
   return (
     <>
@@ -401,6 +411,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
         eyebrow={offer?.bookingId || 'Duty details'}
         title={viewOnly ? 'View only duty' : requestOnly ? 'Round Trip request' : bid ? 'Duty bidding' : 'Available duty'}
         locked={accepting || busy}
+        compact
         footer={
           viewOnly ? (
             <>
@@ -421,12 +432,23 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
           ) : (
             <>
               <NxButton title={accepting ? 'Accepting…' : blocked || 'Accept duty'} trailingIcon="check" loading={accepting} disabled={!!blocked} onPress={() => void accept()} />
-              <Text style={styles.policy}>
-                {policyLine}{' '}
-                <Text style={styles.policyLink} onPress={() => setPolicyOpen(true)} accessibilityRole="link">
-                  View policy
-                </Text>
-              </Text>
+              <View>
+                <View style={styles.policyHead}>
+                  <Text style={styles.policyTitle}>Cancellation charges</Text>
+                  <Text style={styles.policyLink} onPress={() => setPolicyOpen(true)} accessibilityRole="link">
+                    View policy
+                  </Text>
+                </View>
+                <View style={styles.tiers}>
+                  {tiers.map((t, i) => (
+                    <View key={t.when} style={[styles.tier, i > 0 && styles.tierSplit]}>
+                      <Text style={[styles.tierAmount, t.free && styles.tierFree]}>{t.amount}</Text>
+                      <Text style={styles.tierWhen}>{t.when}</Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={styles.policy}>Valid reasons may be waived.</Text>
+              </View>
             </>
           )
         }
@@ -441,10 +463,13 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
               <Text style={styles.payoutBoxValue}>{formatINR(offer.offeredPayout)}</Text>
             </View>
             <NxRouteStack pickup={offer.pickup.address} drop={offer.drop.address} via={offer.via} compact />
-            <View style={{ marginTop: 6 }}>
-              <NxRow label="Reporting date" value={w.date} />
-              {w.time ? <NxRow label="Reporting time" value={`${w.time} IST`} /> : null}
-              <NxRow label="Vehicle / route" value={`${offer.vehicleCategory || 'Any vehicle'}${offer.distanceKm > 0 ? ` · ${kmText(offer.distanceKm)} estimate` : ''}`} last />
+            <View style={styles.facts}>
+              {facts.map(([label, value], i) => (
+                <View key={label} style={[styles.fact, i > 1 && styles.factNext]}>
+                  <Text style={styles.factLabel}>{label}</Text>
+                  <Text style={styles.factValue}>{value}</Text>
+                </View>
+              ))}
             </View>
             {bid ? (
               <>
@@ -453,7 +478,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
                 <NxFormError message={error} />
               </>
             ) : null}
-            <NxInfo>Toll, parking and state tax are extra. Collect separately against actual receipts and record them at the end of the trip.</NxInfo>
+            <NxInfo>Toll, parking and state tax are extra. Collect them against actual receipts and record them at trip end.</NxInfo>
             {!scheduled && activeTrip ? <NxInfo tone="amber" icon="clock">You already have an active trip. Finish it before accepting another.</NxInfo> : null}
           </>
         ) : null}
@@ -473,10 +498,23 @@ const styles = StyleSheet.create({
   bidCode: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, color: nx.muted },
   bidNote: { fontSize: 11.5, color: nx.muted, marginTop: 6 },
   footnote: { fontSize: 11, color: nx.muted, textAlign: 'center' },
-  policy: { fontSize: 11, lineHeight: 18, color: nx.muted, paddingTop: 12, borderTopWidth: 1, borderTopColor: nx.line },
-  policyLink: { color: nx.red, fontWeight: '600' },
-  payoutBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: nx.redSoft, borderRadius: 12, padding: 17, marginBottom: 4 },
+  policy: { fontSize: 10.5, color: nx.muted, textAlign: 'center', marginTop: 6 },
+  policyHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 },
+  policyTitle: { fontSize: 11.5, fontWeight: '700', color: nx.ink },
+  policyLink: { fontSize: 11.5, color: nx.red, fontWeight: '600' },
+  tiers: { flexDirection: 'row', borderWidth: 1, borderColor: nx.line, borderRadius: 10 },
+  tier: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 4, paddingVertical: 6 },
+  tierSplit: { borderLeftWidth: 1, borderLeftColor: nx.line },
+  tierAmount: { fontSize: 13, fontWeight: '700', color: nx.red },
+  tierFree: { color: nx.green },
+  tierWhen: { fontSize: 10, lineHeight: 14, color: nx.muted, textAlign: 'center', marginTop: 1 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, marginBottom: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: nx.line },
+  fact: { flexGrow: 1, flexBasis: '50%', paddingVertical: 8 },
+  factNext: { borderTopWidth: 1, borderTopColor: nx.line },
+  factLabel: { fontSize: 10.5, color: nx.muted },
+  factValue: { fontSize: 13, fontWeight: '600', color: nx.ink, marginTop: 1 },
+  payoutBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: nx.redSoft, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 4 },
   payoutBoxLabel: { fontSize: 12, color: '#A6515A', fontWeight: '600' },
-  payoutBoxNote: { fontSize: 11, color: '#A6515A', marginTop: 3, opacity: 0.85 },
-  payoutBoxValue: { fontSize: 25, fontWeight: '700', letterSpacing: -0.7, color: nx.red },
+  payoutBoxNote: { fontSize: 11, color: '#A6515A', marginTop: 1, opacity: 0.85 },
+  payoutBoxValue: { fontSize: 23, fontWeight: '700', letterSpacing: -0.7, color: nx.red },
 });

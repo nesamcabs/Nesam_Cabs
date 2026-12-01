@@ -35,6 +35,11 @@ test('a letter read where a registration number needs a digit is offered as the 
   assert.equal(ocr.parseDocument('insurance', ['Vehicle No: TN09AB0123', 'Valid up to: 01-01-2028'], { today: '2026-12-01' }).fields.vehicleNumber.confidence, 'good');
 });
 
+test('the registration number label in front of a maker or model name is dropped', () => {
+  const r = ocr.parseDocument('rc', ["Maker's Name: Regn. Number MARUTI SUZUKI INDIA LTD", 'Model Name: DZIRE TOUR S CNG'], { today: '2026-12-01' });
+  assert.deepEqual([r.fields.make.value, r.fields.model.value], ['MARUTI SUZUKI INDIA LTD', 'DZIRE TOUR S CNG']);
+});
+
 test('a misread maker or model is left to the person', () => {
   const r = ocr.parseDocument('rc', ["Maker's Name: MARUT] SUZUKI", 'Model Name: DZIRE VX)'], { today: '2026-12-01' });
   assert.deepEqual([r.fields.make, r.fields.model], [undefined, undefined]);
@@ -125,14 +130,14 @@ test('nothing is guessed: unreadable, unlabelled and impossible values stay empt
   assert.ok(codes(dates).includes('dates-disagree'));
 });
 
-test('registration certificate: seats are flagged and two fuels are left to the person', () => {
+test('registration certificate: seats are flagged and PETROL/CNG is a CNG vehicle', () => {
   const r = ocr.parseDocument('rc', [
     'Regn No: TN 9 AB 123', "Maker's Name: MARUTI SUZUKI", 'Model Name: DZIRE VXI', 'Fuel Used: PETROL/CNG', 'Colour: WHITE',
     'Month & Year of Mfg: 03/2022', 'Seating Capacity: 5', 'Regn Valid Upto: 21-08-2037', 'Owner Name: PRIVATE PERSON', 'Chassis No: ABC123',
   ], ctx);
-  assert.deepEqual(values(r), { vehicleNumber: 'TN09AB0123', make: 'MARUTI SUZUKI', model: 'DZIRE VXI', colour: 'WHITE', year: '2022', seatsAsPrinted: '5', expiryDate: '2037-08-21' });
+  assert.deepEqual(values(r), { vehicleNumber: 'TN09AB0123', make: 'MARUTI SUZUKI', model: 'DZIRE VXI', fuelType: 'CNG', colour: 'WHITE', year: '2022', seatsAsPrinted: '5', expiryDate: '2037-08-21' });
   assert.equal(r.fields.seatsAsPrinted.confidence, 'check');
-  assert.deepEqual(r.warnings.find((w) => w.code === 'two-fuels').choices, ['Petrol', 'CNG']);
+  assert.ok(!codes(r).includes('two-fuels'));
   assert.ok(!JSON.stringify(r).includes('PRIVATE PERSON') && !JSON.stringify(r).includes('ABC123'));
 });
 
@@ -224,4 +229,64 @@ test('ML Kit reader: label and value in two blocks are one line; nothing is fetc
   assert.equal(r.result.fields.vehicleNumber.value, 'TN99AB1234');
   assert.equal((await ocr.scanDocument(engine, 'puc', ['https://example.test/x.jpg'], ctx)).code, 'unsupported-file');
   assert.equal(createMlKitEngine(null).available(), false);
+});
+
+test('a validity printed as a period ends on its "To" date; a period of another paper is left out', () => {
+  for (const lines of [['Permit Validity : From 15-08-2026 To 14-08-2030'], ['Permit Validity', 'From 15-08-2026 To 14-08-2030'], ['Permit Valid From 15-08-2026 To 14-08-2030']]) {
+    assert.equal(ocr.parseDocument('permit', lines, ctx).fields.expiryDate?.value, '2030-08-14', lines.join(' | '));
+  }
+  assert.equal(ocr.parseDocument('permit', ['Insurance Validity : From 15-08-2026 To 14-08-2027'], ctx).fields.expiryDate, undefined);
+});
+
+test('a photo that reads badly is cleaned and tried each way up, and only until what is wanted is there', async () => {
+  const run = async (goodAt) => {
+    const turns = [];
+    const { runtime, log } = fakeWeb({
+      createWorker: async () => { log.workers += 1; return { recognize: async (image) => ({ data: { text: image.turn === goodAt ? 'Valid Upto: 09-06-2027' : '~~ | oo' } }), terminate: async () => { log.ended += 1; } }; },
+      cleanPicture: async (_file, turn) => { turns.push(turn); return { turn }; },
+    });
+    const out = await ocr.scanDocument(createWebEngine(runtime, { pdf: false }), 'puc', [blob('image/jpeg')], ctx);
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(log, { workers: 1, ended: 1 }, 'one worker serves every try');
+    return { turns, value: out.result.fields.expiryDate?.value };
+  };
+  assert.deepEqual(await run(undefined), { turns: [], value: '2027-06-09' }); // the picture as taken reads well
+  assert.deepEqual(await run(3), { turns: [0, 3], value: '2027-06-09' });
+  assert.deepEqual(await run('never'), { turns: [0, 3, 1, 2], value: undefined });
+});
+
+test('two validity columns beside a misread "Issue Date": the transport date is taken, never the issue date', () => {
+  for (const head of ['sueDate Validity (NT) Validity (TR)', 'lssueDate Validity (NT) Validity (TR)', '~~ Validity (NT) Validity (TR)']) {
+    const r = ocr.parseDocument('licence', ['DL No: TN99 20150000001', head, '11-06-2015 10-06-2035 20-01-2029'], ctx);
+    assert.equal(r.fields.expiryDate?.value, '2029-01-20', head);
+    assert.equal(r.fields.issueDate?.value, '2015-06-11', head);
+    assert.ok(!r.warnings.some((w) => w.code === 'several-values'));
+  }
+});
+
+test('marks read beside "Name" are not the name; the capital words above the relation line are offered', () => {
+  const r = ocr.parseDocument('licence', ['DL No: TN99 20150000001', 'Name: wel E', 'TEST PERSON ~~ ab', 'Date of Birth: 01-01-1990', 'Son/Daughter/Wife of:', 'TEST PARENT'], ctx);
+  assert.deepEqual(r.fields.name, { value: 'TEST PERSON', confidence: 'check' });
+});
+
+test('RC fuel: PETROL/CNG is CNG even with the label unread; other pairs stay a choice', () => {
+  const fuel = (lines) => ocr.parseDocument('rc', lines, ctx).fields.fuelType?.value;
+  for (const line of ['PETROL/CNG', 'PETROLCNG MURS', 'PETROL / CNG', 'PETROL(E20)/CNG', 'CNG/PETROL']) assert.equal(fuel(['Regn No: TN99AB1234', line]), 'CNG', line);
+  assert.equal(fuel(['Regn No: TN99AB1234', 'DIESEL']), 'Diesel');
+  assert.equal(fuel(['Fuel: PETROL']), 'Petrol');
+  assert.equal(fuel(['1 PETROL BUNK STREET']), undefined);
+  assert.equal(fuel(['Fuel: PETROL/ELECTRIC']), undefined);
+});
+
+test('RC front: the registration year comes from the registration date, never from the card issue date', () => {
+  const front = ocr.parseDocument('rc', ['Chassis Number', 'SEES TN99AB1234 08-12-2021 AsperFitness', 'Card Issue Date 14-12-2023'], ctx);
+  assert.equal(front.fields.regYear?.value, '2021');
+  assert.equal(front.fields.year, undefined);
+  assert.equal(ocr.parseDocument('rc', ['Date of Regn: 05-03-2020'], ctx).fields.regYear?.value, '2020');
+  assert.equal(ocr.parseDocument('rc', ['Card Issue Date 14-12-2023'], ctx).fields.regYear, undefined);
+});
+
+test('RC: a label standing beside "Colour" is not taken as the colour', () => {
+  assert.equal(ocr.parseDocument('rc', ['Colour Fuel', 'WHITE PETROL/CNG'], ctx).fields.colour, undefined);
+  assert.equal(ocr.parseDocument('rc', ['Colour: PEARL WHITE'], ctx).fields.colour.value, 'PEARL WHITE');
 });

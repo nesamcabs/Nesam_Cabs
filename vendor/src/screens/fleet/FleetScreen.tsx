@@ -7,21 +7,25 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
 import { Page } from '../../components/shell/Page';
-import { Avatar, Badge, Between, Btn, Dropdown, Empty, Grid, Panel, SearchBox, Small, TextLink, type Tone } from '../../components/kit/core';
+import { Avatar, Btn, Dropdown, Empty, Grid, SearchBox, type Tone } from '../../components/kit/core';
 import { plate, shortId } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
 import { displayDate } from '../../components/fields';
 import { revokeInvite } from '../../services/vendorService';
 import { formatPhone } from '../../utils/format';
+import { formatName } from '../../utils/names';
 import { describeDataError } from '../../utils/retry';
-import type { FleetDriver, FleetVehicle } from '../../types/operations';
+import type { DriverInviteRecord, FleetDriver, FleetVehicle } from '../../types/operations';
 import type { FleetTab, RootStackParamList } from '../../navigation/types';
-import { docTone, driverDocState, driverMatches, DRIVER_FILTERS, nextExpiry, titleCaseName, vehicleMatches, vehicleState, VEHICLE_FILTERS, type VehicleState } from './logic';
+import { docTone, driverDocState, driverMatches, DRIVER_FILTERS, titleCaseName, vehicleDocsFor, vehicleMatches, vehicleState, VEHICLE_FILTERS, type VehicleState } from './logic';
+import { daysUntil } from '../../utils/wallet';
+import { partnerRules } from '../../utils/partnerRules';
 import { SwapPanel } from './LinkingAndDocs';
 import { linkIsOpen } from '../../services/partnerLinks';
 import { partnerReason } from '../../components/fleet/RejectedDocs';
 import { colors, fontFamily } from '../../theme';
 import { useLayout } from '../../theme/responsive';
+import { NesamStrip } from '../../components/kit/NesamStrip';
 
 /** Background and text colour of a card's document line, by tone. */
 const DOC_COLORS: Record<Tone, [string, string]> = {
@@ -58,10 +62,13 @@ export function FleetScreen() {
 
   const vList = d.vehicles.filter((v) => vehicleMatches(v, search, filter));
   const dList = d.drivers.filter((x) => driverMatches(x, search, filter));
-  const invites = !vehicles && filter === 'All' && !search ? d.invites : [];
+  // The server keeps an invitation after the driver signs up: one whose mobile is already in the fleet is not listed again.
+  const joined = new Set(d.drivers.map((x) => x.phone.replace(/\D/g, '').slice(-10)));
+  const pending = d.invites.filter((i) => !joined.has(i.phone.slice(-10)));
+  const invites = !vehicles && filter === 'All' && !search ? pending : [];
   const shown = vehicles ? vList.length : dList.length + invites.length;
   const switchTab = (t: FleetTab) => { setTab(t); setFilter('All'); setSwapOpen(false); };
-  const tabItems = [{ id: 'Vehicles' as const, label: 'Vehicles', count: d.vehicles.length }, { id: 'Drivers' as const, label: 'Drivers', count: d.drivers.length + d.invites.length }];
+  const tabItems = [{ id: 'Vehicles' as const, label: 'Vehicles', count: d.vehicles.length }, { id: 'Drivers' as const, label: 'Drivers', count: d.drivers.length + pending.length }];
   const noun = vehicles ? 'vehicle' : 'driver';
   // Add and Swap: two small pills side by side; on desktop they sit at the right end of the tab row.
   const actions = (
@@ -105,29 +112,7 @@ export function FleetScreen() {
             ? vList.map((v) => <VehicleCard key={v.id} v={v} />)
             : [
                 ...dList.map((x) => <DriverCard key={x.id} x={x} />),
-                ...invites.map((i) => (
-                  <Panel key={i.phone} style={{ flexGrow: 1 }}>
-                    <Between>
-                      <Text style={styles.eyebrow}>NEW DRIVER</Text>
-                      <Badge label={i.approval === 'Approved' ? 'Approved' : i.approval === 'Rejected' ? 'Rejected' : 'Waiting for approval'} tone={i.approval === 'Approved' ? 'green' : i.approval === 'Rejected' ? 'red' : 'amber'} />
-                    </Between>
-                    <View style={styles.person}>
-                      <Avatar name={i.name || i.phone.slice(-4)} size={44} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.name}>{i.name || 'New driver'}</Text>
-                        <Small>{formatPhone(i.phone)}</Small>
-                      </View>
-                    </View>
-                    {i.licenseNumber ? <Text style={styles.docDate}>DL · {i.licenseNumber}</Text> : null}
-                    <Small style={{ marginTop: 12 }}>
-                      {i.approval === 'Approved' ? 'Approved by NESAM. The driver joins your fleet after signing in to the NESAM Driver app with this number.'
-                        : i.approval === 'Rejected' ? partnerReason(i.rejectionReason) || 'NESAM could not approve this driver. Withdraw and add the driver again with correct details.'
-                        : 'NESAM is verifying the licence and selfie. You will see the driver here once approved.'}
-                    </Small>
-                    <View style={{ flex: 1 }} />
-                    <Between style={{ marginTop: 14 }}><Small>{i.approval === 'Approved' ? 'Waiting for sign-in' : i.approval === 'Rejected' ? 'Not approved' : 'Awaiting NESAM approval'}</Small><TextLink title={i.approval === 'Rejected' ? 'Remove' : 'Withdraw'} icon="close" onPress={() => revoke(i.phone)} /></Between>
-                  </Panel>
-                )),
+                ...invites.map((i) => <InviteCard key={i.phone} i={i} onRemove={() => revoke(i.phone)} />),
               ]}
         </Grid>
       )}
@@ -175,44 +160,7 @@ function FleetAction({ icon, label, onPress, count, open }: { icon: 'add' | 'swa
   );
 }
 
-/** The compact driver card, kept plain: initials and identity, the document line as coloured text, then presence, pairing and ID. */
-function FleetCard({ label, onPress, lead, children, doc, status, pairIcon, pair, id }: {
-  label: string; onPress: () => void; lead?: React.ReactNode; children: React.ReactNode;
-  doc: { tone: Tone; text: string; right?: string };
-  status?: { label: string; color: string }; pairIcon: 'person-outline' | 'car-outline'; pair: string; id: string;
-}) {
-  const fg = DOC_COLORS[doc.tone][1];
-  return (
-    // The whole card opens the details: a button inside it would be a <button> in a <button> on the web.
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
-      <View style={styles.cardHead}>
-        {lead}
-        <View style={styles.cardInfo}>{children}</View>
-        <Ionicons name="chevron-forward" size={16} color="#A3A9B4" />
-      </View>
-      <View style={styles.docLine}>
-        <Ionicons name={doc.tone === 'green' ? 'shield-checkmark-outline' : doc.tone === 'red' ? 'alert-circle-outline' : 'time-outline'} size={12} color={fg} />
-        <Text style={[styles.docText, { color: fg }]} numberOfLines={2}>{doc.text}</Text>
-        {doc.right ? <Text style={[styles.docRight, { color: fg }]}>{doc.right}</Text> : null}
-      </View>
-      <View style={{ flex: 1 }} />
-      <View style={styles.cardFoot}>
-        {status ? (
-          <>
-            <View style={styles.footItem}><View style={[styles.dot, { backgroundColor: status.color }]} /><Text style={styles.footStrong}>{status.label}</Text></View>
-            <View style={styles.footDivider} />
-          </>
-        ) : null}
-        <View style={[styles.footItem, { flex: 1 }]}><Ionicons name={pairIcon} size={13} color="#6F7785" /><Text style={styles.footText} numberOfLines={1}>{pair}</Text></View>
-        <Text style={styles.footId}>{id}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
-const daysLeft = (days: number) => (days === 0 ? 'Today' : days === 1 ? '1 day left' : `${days} days left`);
-
-/** Each vehicle status has one colour (text, soft background) and one icon, used by its stripe, chip and document line. */
+/** Each vehicle status has one colour (text, soft background) and one icon, used by its seal mark, status chip and reason line. */
 const VEHICLE_LOOK: Record<VehicleState, { fg: string; soft: string; icon: React.ComponentProps<typeof Ionicons>['name'] }> = {
   Active: { fg: '#167A50', soft: '#E9F7EF', icon: 'shield-checkmark-outline' },
   Suspended: { fg: '#B4460E', soft: '#FFF0E6', icon: 'ban-outline' },
@@ -224,13 +172,28 @@ const VEHICLE_LOOK: Record<VehicleState, { fg: string; soft: string; icon: React
   'Expiry soon': { fg: '#946000', soft: '#FFF5DE', icon: 'time-outline' },
 };
 
-/** The mark of an approved vehicle: a green ribbon hanging from the top of its card, notched at the foot. */
-const ApprovedRibbon = () => (
-  <View style={styles.ribbon} pointerEvents="none" accessible accessibilityLabel="Approved by NESAM">
-    <View style={styles.ribbonBody}><Ionicons name="shield-checkmark" size={15} color={colors.white} /></View>
-    <View style={styles.ribbonTail} />
-  </View>
-);
+type MeterTone = 'green' | 'amber' | 'red' | 'blue' | 'grey';
+/** The value colour of one paper on the meter. */
+const METER_COLORS: Record<MeterTone, string> = { green: '#167A50', amber: '#946000', red: '#B81C2A', blue: '#2F5BD3', grey: '#6F7785' };
+const METER_URLS = { insuranceExpiry: 'insuranceDocUrl', permitExpiry: 'statePermitDocUrl', fitnessExpiry: 'fitnessDocUrl' } as const;
+const daysText = (days: number) => (days === 0 ? 'Today' : days === 1 ? '1 day' : `${days} days`);
+
+/** One cell for each dated paper: what the office decided while it is under review, and the days left once approved. */
+function paperMeter(v: FleetVehicle): { label: string; value: string; tone: MeterTone }[] {
+  return vehicleDocsFor(v).map((doc) => {
+    const label = doc.key === 'fitnessExpiry' ? 'FC' : doc.label;
+    if (v.docStatus === 'Rejected') {
+      const verdict = v.docVerdicts?.[v[METER_URLS[doc.key]]];
+      if (!verdict) return { label, value: 'Not cleared', tone: 'grey' };
+      return verdict.ok ? { label, value: 'Checked', tone: 'green' } : { label, value: 'Rejected', tone: 'red' };
+    }
+    if (v.docStatus !== 'Approved') return { label, value: 'Checking', tone: 'blue' };
+    const days = daysUntil(v[doc.key]);
+    if (days === null) return { label, value: 'No date', tone: 'grey' };
+    if (days < 0) return { label, value: 'Expired', tone: 'red' };
+    return { label, value: daysText(days), tone: days <= partnerRules().expiryWarningDays ? 'amber' : 'green' };
+  });
+}
 
 function VehicleCard({ v }: { v: FleetVehicle }) {
   const navigation = useNavigation();
@@ -238,42 +201,60 @@ function VehicleCard({ v }: { v: FleetVehicle }) {
   const look = VEHICLE_LOOK[state];
   // Approved and fit for duties. An expired, held or disputed vehicle does not carry the mark.
   const approved = state === 'Active' || state === 'Expiry soon';
-  const n = nextExpiry(v);
-  const text = state === 'Suspended' ? (v.status === 'Active' ? 'Suspended by NESAM' : 'Suspended by NESAM · no duties')
-    : state === 'Dispute' ?(v.status === 'Active' ? 'Dispute open with NESAM' : 'On hold for a dispute · no duties')
+  // The amber days already say a paper is expiring, so an approved vehicle just reads Approved.
+  const tone = approved ? VEHICLE_LOOK.Active : look;
+  const sealIcon = approved ? 'checkmark-circle' : state === 'Waiting' ? 'time' : look.icon;
+  const mark = approved ? 'Approved' : state === 'Waiting' ? 'In review' : state;
+  // Why a held or rejected vehicle is so; the meter cannot say it. The other statuses need no line.
+  const reason = state === 'Suspended' ? (v.status === 'Active' ? 'Suspended by NESAM' : 'Suspended by NESAM · no duties')
+    : state === 'Dispute' ? (v.status === 'Active' ? 'Dispute open with NESAM' : 'On hold for a dispute · no duties')
     : state === 'Inactive' ? (v.status === 'Maintenance' ? 'Under repair · no duties' : 'Out of service · no duties')
     : state === 'Rejected' ? partnerReason(v.rejectionReason) || 'Upload a new document for review.'
-    : state === 'Waiting' ? 'Document verification pending'
-    : !n ? 'Documents verified'
-    : `${n.label} ${state === 'Expired' ? 'expired' : state === 'Expiry soon' ? 'expires' : 'valid until'} ${displayDate(n.date)}`;
+    : '';
+  const papers = paperMeter(v);
   return (
     // The whole card opens the details: a button inside it would be a <button> in a <button> on the web.
-    <Pressable onPress={() => navigation.navigate('Vehicle', { id: v.id })} accessibilityRole="button" accessibilityLabel={`Vehicle ${v.vehicleNumber}, ${state}`}
-      style={({ pressed }) => [styles.card, approved && styles.cardApproved, pressed && { opacity: 0.85 }]}>
-      {approved ? <ApprovedRibbon /> : null}
-      <View style={[styles.vehicleHead, approved && styles.vehicleHeadApproved]}>
-        <View style={styles.plateRow}>
-          <Text style={[styles.plate, styles.vehiclePlate]} numberOfLines={1}>{plate(v.vehicleNumber)}</Text>
-          <View style={[styles.chip, { backgroundColor: look.soft }]}>
-            <View style={[styles.dot, { backgroundColor: look.fg }]} />
-            <Text style={[styles.chipText, { color: look.fg }]} numberOfLines={1}>{state}</Text>
+    <Pressable onPress={() => navigation.navigate('Vehicle', { id: v.id })} accessibilityRole="button"
+      accessibilityLabel={[`Vehicle ${v.vehicleNumber}`, mark, reason, ...papers.map((p) => `${p.label} ${p.value}`)].filter(Boolean).join(', ')}
+      style={({ pressed }) => [styles.card, styles.vehicleCard, pressed && { opacity: 0.85 }]}>
+      <NesamStrip />
+      {/* The vehicle in a dashed seal, as on the profile; the small mark on it and the chip say where the vehicle stands. */}
+      <View style={styles.vehicleHead}>
+        <View style={styles.seal}>
+          <View style={styles.sealDisc}><Ionicons name={v.category === 'Bike' ? 'bicycle' : 'car-sport'} size={19} color={colors.white} /></View>
+          <View style={styles.sealMark}><Ionicons name={sealIcon} size={approved ? 19 : 16} color={tone.fg} /></View>
+        </View>
+        <View style={styles.cardInfo}>
+          <Text style={styles.vehiclePlate} numberOfLines={1}>{plate(v.vehicleNumber)}</Text>
+          <Text style={styles.vehicleSub} numberOfLines={1}>{[[v.make, v.model].filter(Boolean).join(' ') || 'Model not recorded', v.category, v.seatingCapacity ? `${v.seatingCapacity} ${v.seatingCapacity === 1 ? 'seat' : 'seats'}` : ''].filter(Boolean).join(' · ')}</Text>
+          <View style={[styles.chip, { backgroundColor: tone.soft, borderColor: `${tone.fg}40` }]}>
+            <Text style={[styles.chipText, { color: tone.fg }]} numberOfLines={1}>{mark}</Text>
           </View>
         </View>
-        <Text style={styles.sub} numberOfLines={1}>{[[v.make, v.model].filter(Boolean).join(' ') || 'Model not recorded', v.category, v.seatingCapacity ? `${v.seatingCapacity} ${v.seatingCapacity === 1 ? 'seat' : 'seats'}` : ''].filter(Boolean).join(' · ')}</Text>
       </View>
-      <View style={styles.vehicleDoc}>
-        <Ionicons name={look.icon} size={13} color={look.fg} />
-        <Text style={[styles.docText, { color: look.fg }]} numberOfLines={2}>{text}</Text>
-        {state === 'Expiry soon' && n ? <View style={[styles.daysPill, { backgroundColor: look.soft }]}><Text style={[styles.daysText, { color: look.fg }]}>{daysLeft(n.days)}</Text></View> : null}
+      {reason ? <Text style={[styles.reason, { color: look.fg }]} numberOfLines={2}>{reason}</Text> : null}
+      {/* One soft box for the dated papers, parted by dashed lines. */}
+      <View style={styles.meter}>
+        {papers.map((p, i) => (
+          <React.Fragment key={p.label}>
+            {i ? <View style={styles.cut}>{Array.from({ length: 5 }, (_, n) => <View key={n} style={styles.cutDash} />)}</View> : null}
+            <View style={styles.cell}>
+              <Text style={styles.cellLabel} numberOfLines={1}>{p.label}</Text>
+              <Text style={[styles.cellValue, { color: METER_COLORS[p.tone] }]} numberOfLines={1}>{p.value}</Text>
+            </View>
+          </React.Fragment>
+        ))}
       </View>
       <View style={{ flex: 1 }} />
-      <View style={[styles.cardFoot, styles.vehicleFoot]}>
-        <View style={[styles.footItem, { flex: 1 }]}><Ionicons name="person-outline" size={13} color="#6F7785" /><Text style={styles.footText} numberOfLines={1}>{v.assignedDriverName ? titleCaseName(v.assignedDriverName) : 'No paired driver'}</Text></View>
+      {/* With no driver the foot turns soft red and asks for one, so a car that still needs a driver stands out. */}
+      <View style={[styles.vehicleFoot, !v.assignedDriverName && styles.vehicleFootAlone]}>
+        {v.assignedDriverName
+          ? <Ionicons name="person-circle" size={22} color="#6F7785" />
+          : <View style={styles.addDriver}><Ionicons name="person-add" size={12} color={colors.white} /></View>}
+        <Text style={[styles.vehicleDriver, !v.assignedDriverName && styles.footTextAlone]} numberOfLines={1}>{v.assignedDriverName ? titleCaseName(v.assignedDriverName) : 'Pair a driver'}</Text>
         <Text style={styles.footId}>{shortId(v.id, 'NSM-CAR')}</Text>
-        <Ionicons name="chevron-forward" size={14} color="#A3A9B4" />
+        <Ionicons name="chevron-forward" size={14} color={v.assignedDriverName ? '#A3A9B4' : colors.primary} />
       </View>
-      {/* Drawn last, so the line above the footer does not cut across it. */}
-      <View style={[styles.stripe, { backgroundColor: look.fg }]} pointerEvents="none" />
     </Pressable>
   );
 }
@@ -287,16 +268,79 @@ function DriverCard({ x }: { x: FleetDriver }) {
     : !x.licenseExpiry ? `Licence ${state.toLowerCase()}`
     : `Licence ${state === 'Expired' ? 'expired' : state === 'Expiring soon' ? 'expires' : 'valid until'} ${displayDate(x.licenseExpiry)}`;
   const presence = suspended ? 'Suspended' : x.presenceStatus || 'Active';
+  const name = formatName(x.name);
+  const car = x.assignedVehicleNumber ? plate(x.assignedVehicleNumber) : 'No vehicle';
   return (
-    <FleetCard label={`Driver ${x.name}`} onPress={() => navigation.navigate('Driver', { id: x.id })}
-      lead={<Avatar name={x.name} size={42} />}
-      doc={{ tone: docTone(state), text }}
-      status={{ label: presence, color: suspended ? colors.danger : presence === 'On Trip' ? '#2F5BD3' : presence === 'Online' || presence === 'Active' ? colors.success : '#A3A9B4' }}
-      pairIcon="car-outline" pair={x.assignedVehicleNumber ? plate(x.assignedVehicleNumber) : 'No paired vehicle'} id={shortId(x.id, 'NSM-DR')}>
-      <Text style={styles.plate} numberOfLines={1}>{x.name}</Text>
-      <Text style={styles.sub} numberOfLines={1}>{formatPhone(x.phone)}{x.rating ? ` · ★ ${x.rating.toFixed(1)}` : ''}</Text>
-      <Text style={styles.sub} numberOfLines={1}>DL · {x.licenseNumber || '—'}</Text>
-    </FleetCard>
+    <DriverShape label={[`Driver ${name}`, presence, text, car].join(', ')} onPress={() => navigation.navigate('Driver', { id: x.id })}
+      name={name} lines={[`${formatPhone(x.phone)}${x.rating ? ` · ★ ${x.rating.toFixed(1)}` : ''}`, `DL · ${x.licenseNumber || '—'}`]}
+      chip={{ label: presence, tone: suspended ? 'red' : presence === 'On Trip' ? 'blue' : presence === 'Online' || presence === 'Active' ? 'green' : 'neutral' }}
+      id={shortId(x.id, 'NSM-DR')} note={{ tone: docTone(state), text }}>
+      <View style={styles.footItem}><Ionicons name="car-outline" size={13} color="#6F7785" /><Text style={x.assignedVehicleNumber ? styles.footStrong : styles.footText} numberOfLines={1}>{car}</Text></View>
+      <Ionicons name="chevron-forward" size={14} color="#A3A9B4" />
+    </DriverShape>
+  );
+}
+
+/**
+ * The one shape of a driver card, joined or still invited: initials and identity with the status chip (and ID) at the right,
+ * then one foot with where the documents stand and, after it, whatever the card adds.
+ */
+function DriverShape({ label, onPress, name, lines, chip, id, note, children }: {
+  label: string; onPress?: () => void; name: string; lines: string[]; chip: { label: string; tone: Tone };
+  id?: string; note: { tone: Tone; text: string }; children: React.ReactNode;
+}) {
+  const [soft, strong] = DOC_COLORS[chip.tone];
+  const fg = DOC_COLORS[note.tone][1];
+  const body = (
+    <>
+      <View style={styles.cardHead}>
+        <Avatar name={name} size={40} />
+        <View style={styles.cardInfo}>
+          <Text style={styles.driverName} numberOfLines={1}>{name}</Text>
+          {lines.map((line) => <Text key={line} style={styles.driverSub} numberOfLines={1}>{line}</Text>)}
+        </View>
+        <View style={styles.cardSide}>
+          <View style={[styles.chip, styles.sideChip, { backgroundColor: soft, borderColor: `${strong}33` }]}>
+            <Text style={[styles.chipText, { color: strong }]} numberOfLines={1}>{chip.label}</Text>
+          </View>
+          {id ? <Text style={styles.footId}>{id}</Text> : null}
+        </View>
+      </View>
+      <View style={{ flex: 1 }} />
+      <View style={styles.cardFoot}>
+        <View style={[styles.footItem, { flex: 1 }]}>
+          <Ionicons name={note.tone === 'green' ? 'shield-checkmark-outline' : note.tone === 'red' ? 'alert-circle-outline' : 'time-outline'} size={13} color={fg} />
+          <Text style={[styles.docText, { color: fg }]} numberOfLines={3}>{note.text}</Text>
+        </View>
+        {children}
+      </View>
+    </>
+  );
+  // A joined driver's whole card opens the details. An invitation has no details, only its own button in the foot.
+  return onPress
+    ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>{body}</Pressable>
+    : <View style={styles.card}>{body}</View>;
+}
+
+/** A driver who has not joined yet, in the same shape as a driver card: identity, where the invitation stands, and a way to take it back. */
+function InviteCard({ i, onRemove }: { i: DriverInviteRecord; onRemove: () => void }) {
+  const rejected = i.approval === 'Rejected';
+  const approved = i.approval === 'Approved';
+  const tone: Tone = approved ? 'green' : rejected ? 'red' : 'amber';
+  const text = approved ? 'Waiting for driver app sign-in'
+    : rejected ? partnerReason(i.rejectionReason) || 'Not approved. Remove and add again with correct details.'
+    : 'Waiting for NESAM approval';
+  const action = rejected ? 'Remove' : 'Withdraw';
+  const name = i.name ? formatName(i.name) : 'New driver';
+  return (
+    <DriverShape label={name} name={name} lines={[formatPhone(i.phone)]}
+      chip={{ label: approved ? 'Approved' : rejected ? 'Rejected' : 'New', tone }} note={{ tone, text }}>
+      <Pressable onPress={onRemove} hitSlop={12} accessibilityRole="button" accessibilityLabel={`${action} ${i.name ? name : formatPhone(i.phone)}`}
+        style={({ pressed }) => [styles.footItem, pressed && { opacity: 0.7 }]}>
+        <Text style={styles.footAction}>{action}</Text>
+        <Ionicons name="close" size={13} color={colors.primary} />
+      </Pressable>
+    </DriverShape>
   );
 }
 
@@ -317,41 +361,42 @@ const styles = StyleSheet.create({
   pillTail: { width: 26, alignItems: 'center', justifyContent: 'center' },
   pillCount: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
   pillCountText: { fontFamily, fontSize: 9.5, lineHeight: 12, fontWeight: '700', color: colors.white },
-  eyebrow: { fontFamily, fontSize: 10, fontWeight: '600', letterSpacing: 1, color: '#8B919C' },
+  driverName: { fontFamily, fontSize: 13, lineHeight: 17, fontWeight: '700', color: colors.ink },
+  driverSub: { fontFamily, fontSize: 10.5, lineHeight: 14, color: colors.muted },
+  footAction: { fontFamily, fontSize: 11.5, fontWeight: '700', color: colors.primary },
   card: { flexGrow: 1, minWidth: 0, backgroundColor: colors.white, borderWidth: 1, borderColor: '#E9ECF1', borderRadius: 14, overflow: 'hidden' },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingTop: 9, paddingBottom: 6 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingTop: 9, paddingBottom: 9 },
   cardInfo: { flex: 1, minWidth: 0 },
-  plate: { fontFamily, fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.ink, letterSpacing: 0.2 },
-  sub: { fontFamily, fontSize: 11, lineHeight: 16, color: colors.muted },
-  docLine: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingBottom: 7 },
+  // The status chip and the ID stand at the right, level with the name.
+  cardSide: { alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'space-between', gap: 4 },
+  sideChip: { alignSelf: 'flex-end', marginTop: 0 },
   docText: { flex: 1, fontFamily, fontSize: 11, fontWeight: '600', lineHeight: 16 },
-  docRight: { fontFamily, fontSize: 11, fontWeight: '700' },
-  // Vehicle card: a status stripe down the left edge; the other rows start clear of it.
-  cardApproved: { borderColor: '#CBE7D8' },
-  stripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
-  vehicleHead: { paddingLeft: 15, paddingRight: 12, paddingTop: 10, paddingBottom: 5 },
-  // Room for the ribbon.
-  vehicleHeadApproved: { paddingRight: 48 },
-  plateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 1 },
-  vehiclePlate: { flexShrink: 1 },
-  chip: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999 },
-  chipText: { fontFamily, fontSize: 10, lineHeight: 15, fontWeight: '700' },
-  ribbon: { position: 'absolute', top: 0, right: 14, width: 26, alignItems: 'center' },
-  ribbonBody: { width: 26, height: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: '#167A50' },
-  // Two side borders over a clear bottom one cut the notch.
-  ribbonTail: { width: 26, height: 0, borderLeftWidth: 13, borderRightWidth: 13, borderBottomWidth: 8, borderLeftColor: '#167A50', borderRightColor: '#167A50', borderBottomColor: 'transparent' },
-  vehicleDoc: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 15, paddingRight: 12, paddingBottom: 8 },
-  daysPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
-  daysText: { fontFamily, fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
-  vehicleFoot: { paddingLeft: 15, paddingRight: 8 },
-  cardFoot: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
+  // Vehicle card: the sealed vehicle with its number and status, one box for the dated papers, then the driver.
+  vehicleCard: { borderRadius: 16, shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  vehicleHead: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 11, paddingTop: 9, paddingBottom: 9 },
+  seal: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderStyle: 'dashed', borderColor: '#E58B97', alignItems: 'center', justifyContent: 'center' },
+  sealDisc: { width: 37, height: 37, borderRadius: 19, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  sealMark: { position: 'absolute', right: -4, bottom: -3, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  vehiclePlate: { fontFamily, fontSize: 15, lineHeight: 21, fontWeight: '700', color: colors.ink, letterSpacing: 0.4 },
+  vehicleSub: { fontFamily, fontSize: 10.5, lineHeight: 15, color: colors.muted },
+  chip: { alignSelf: 'flex-start', marginTop: 3, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 7, borderWidth: 1 },
+  chipText: { fontFamily, fontSize: 10, lineHeight: 14, fontWeight: '700' },
+  reason: { fontFamily, fontSize: 10.5, lineHeight: 14, fontWeight: '600', paddingHorizontal: 11, paddingBottom: 6 },
+  meter: { flexDirection: 'row', marginHorizontal: 10, marginBottom: 9, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: '#FFF8F9' },
+  cell: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 3 },
+  // The dashed line between two papers, drawn as dashes so it looks the same on Android and the web.
+  cut: { width: 1.5, justifyContent: 'space-between', paddingVertical: 1 },
+  cutDash: { width: 1.5, height: 4, borderRadius: 1, backgroundColor: '#F2B8C1' },
+  cellLabel: { fontFamily, fontSize: 10, lineHeight: 14, color: colors.muted },
+  cellValue: { fontFamily, fontSize: 12, lineHeight: 17, fontWeight: '700' },
+  vehicleFoot: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 38, paddingLeft: 11, paddingRight: 9, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
+  vehicleFootAlone: { backgroundColor: colors.primarySoft, borderTopColor: colors.primaryBorder },
+  addDriver: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  vehicleDriver: { flex: 1, minWidth: 0, fontFamily, fontSize: 11.5, fontWeight: '600', color: colors.ink },
+  cardFoot: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingHorizontal: 11, paddingVertical: 5, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
+  footTextAlone: { color: colors.primary, fontWeight: '700' },
   footItem: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0 },
-  dot: { width: 7, height: 7, borderRadius: 4 },
   footStrong: { fontFamily, fontSize: 11.5, fontWeight: '600', color: colors.ink },
-  footDivider: { width: 1, height: 12, backgroundColor: '#E3E5EA' },
   footText: { fontFamily, fontSize: 11.5, color: '#6F7785', flexShrink: 1 },
   footId: { fontFamily, fontSize: 9.5, fontWeight: '600', letterSpacing: 0.6, color: '#A3A9B4' },
-  docDate: { fontFamily, fontSize: 11, color: '#8B919C', marginTop: 10, lineHeight: 18 },
-  person: { flexDirection: 'row', alignItems: 'center', gap: 13, marginTop: 18 },
-  name: { fontFamily, fontSize: 16, fontWeight: '600', color: colors.ink, marginBottom: 3 },
 });

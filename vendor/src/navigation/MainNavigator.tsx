@@ -29,7 +29,8 @@ import { DocumentsScreen } from '../screens/fleet/LinkingAndDocs';
 import { EarningsScreen } from '../screens/money/EarningsScreen';
 import { PenaltyScreen } from '../screens/money/PenaltyScreen';
 import { AccountScreen } from '../screens/account/AccountScreen';
-import { AgreementsScreen, AlertsScreen, BusinessScreen } from '../screens/account/InfoScreens';
+import { AgreementsScreen, BusinessScreen } from '../screens/account/InfoScreens';
+import { AlertsScreen } from '../screens/account/AlertsScreen';
 
 export { useSignOut } from './signOut';
 

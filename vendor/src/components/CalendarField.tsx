@@ -18,7 +18,13 @@ const isoOf = (year: number, month: number, day: number) => `${year}-${pad(month
 /** A month as one number, so two months can be compared and stepped through. */
 const monthNo = (year: number, month: number) => year * 12 + month;
 
-export function CalendarField({ label, value, onChange, minimumDate, required, error, centeredLabel }: {
+export function CalendarField({ label, value, onChange, minimumDate, required, error, centeredLabel, inline, boxed, yearButtons = YEAR_BUTTONS }: {
+  /** The label sits inside the box, above the date, like a boxed text field. */
+  boxed?: boolean;
+  /** For papers that run many years ahead, such as a licence: more years with their own button. */
+  yearButtons?: number;
+  /** The label and a small date button on one line, for a date that sits inside a document row. */
+  inline?: boolean;
   label: string;
   error?: string;
   /** For short centred popups; in forms the label stays at the left like the other fields. */
@@ -51,30 +57,49 @@ export function CalendarField({ label, value, onChange, minimumDate, required, e
 
   return (
     <View style={{ marginBottom: space.md }}>
-      <Text style={[type.label, styles.label, centeredLabel && styles.centred]}>
-        {label}
-        {required ? <Text style={{ color: colors.primary }}> *</Text> : null}
-      </Text>
-      <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}: ${value ? displayDate(value) : 'not chosen'}`}
-        style={({ pressed }) => [styles.field, (open || !!error) && styles.fieldOpen, pressed && { opacity: 0.85 }]}>
-        <Ionicons name="calendar-outline" size={18} color={colors.primary} />
-        <Text style={[styles.fieldText, !value && styles.fieldEmpty]}>{value ? displayDate(value) : 'Select date'}</Text>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={15} color={colors.muted} />
-      </Pressable>
-      {error ? <Text style={[styles.error, centeredLabel && styles.centred]}>{error}</Text> : null}
+      {boxed ? (
+        <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}: ${value ? displayDate(value) : 'not chosen'}`}
+          style={({ pressed }) => [styles.boxed, (open || !!error) && styles.fieldOpen, pressed && { opacity: 0.85 }]}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.boxedLabel} numberOfLines={1}>
+              {label}
+              {required ? <Text style={{ color: colors.primary }}> *</Text> : null}
+            </Text>
+            <Text style={[styles.boxedValue, !value && styles.boxedEmpty]}>{value ? displayDate(value) : 'Select date'}</Text>
+          </View>
+          <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+        </Pressable>
+      ) : (
+      <View style={inline ? styles.inlineRow : undefined}>
+        <Text style={[type.label, styles.label, centeredLabel && styles.centred, inline && styles.inlineLabel]}>
+          {label}
+          {required ? <Text style={{ color: colors.primary }}> *</Text> : null}
+        </Text>
+        <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}: ${value ? displayDate(value) : 'not chosen'}`}
+          style={({ pressed }) => [styles.field, inline && styles.inlineField, (open || !!error) && styles.fieldOpen, pressed && { opacity: 0.85 }]}>
+          <Ionicons name="calendar-outline" size={inline ? 15 : 18} color={colors.primary} />
+          <Text style={[styles.fieldText, inline && styles.inlineText, !value && styles.fieldEmpty]}>{value ? displayDate(value) : 'Select date'}</Text>
+          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={inline ? 13 : 15} color={colors.muted} />
+        </Pressable>
+      </View>
+      )}
+      {error ? <Text style={[styles.error, centeredLabel && styles.centred, inline && styles.inlineError]}>{error}</Text> : null}
 
       {open ? (
         <View style={styles.panel}>
-          <View style={styles.years}>
-            {Array.from({ length: YEAR_BUTTONS }, (_, i) => minimumDate.getFullYear() + i).map((y) => {
-              const on = y === year;
-              return (
-                <Pressable key={y} onPress={() => setView(Math.max(first, monthNo(y, month)))} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Year ${y}`} style={[styles.year, on && styles.yearOn]}>
-                  <Text style={[styles.yearText, on && styles.onText]}>{y}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          {/* Five to a row. */}
+          {Array.from({ length: Math.ceil(yearButtons / YEAR_BUTTONS) }, (_, r) => (
+            <View key={r} style={[styles.years, r > 0 && { marginTop: 6 }]}>
+              {Array.from({ length: YEAR_BUTTONS }, (_, i) => minimumDate.getFullYear() + r * YEAR_BUTTONS + i).map((y) => {
+                const on = y === year;
+                return (
+                  <Pressable key={y} onPress={() => setView(Math.max(first, monthNo(y, month)))} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Year ${y}`} style={[styles.year, on && styles.yearOn]}>
+                    <Text style={[styles.yearText, on && styles.onText]}>{y}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
 
           <View style={styles.monthRow}>
             <Pressable onPress={() => setView(view - 1)} disabled={view <= first} hitSlop={8} accessibilityRole="button" accessibilityLabel="Previous month" style={[styles.arrow, view <= first && { opacity: 0.35 }]}>
@@ -122,6 +147,16 @@ const styles = StyleSheet.create({
   fieldOpen: { borderColor: colors.primary },
   fieldText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   fieldEmpty: { fontWeight: '500', color: colors.muted },
+  boxed: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, paddingHorizontal: space.md, paddingVertical: 5, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
+  boxedLabel: { fontSize: 10.5, lineHeight: 15, fontWeight: '600', color: colors.ink },
+  boxedValue: { fontSize: 14, lineHeight: 21, color: colors.text },
+  boxedEmpty: { color: colors.faint },
+  // Starts under the row's title, past its icon.
+  inlineRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingLeft: 43 },
+  inlineLabel: { flexShrink: 1, marginBottom: 0 },
+  inlineField: { minHeight: 36, minWidth: 156, gap: 7, paddingHorizontal: 11, borderRadius: 10 },
+  inlineText: { fontSize: 12.5 },
+  inlineError: { textAlign: 'right' },
   panel: { marginTop: 8, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: colors.white },
   years: { flexDirection: 'row', gap: 6 },
   year: { flex: 1, height: 30, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },

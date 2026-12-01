@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from './Text';
-import { NxButton, NxField, NxFormError, NxInfo, NxPanel, NxPills, NxSectionHeading, nxText } from './primitives';
+import { NxButton, NxField, NxFormError, NxInfo, NxPills, NxSheet, NxSectionHeading, nxText } from './primitives';
 import { callFunction } from '../../services/callables';
 import type { TripDetails } from '../../types/driver';
 import { nx } from '../../theme/nx';
@@ -38,10 +38,10 @@ export function ExtraUsageCard({ trip, onDone }: { trip: TripDetails; onDone: (m
 
   if (u?.status === 'approved') {
     return (
-      <NxPanel>
+      <NxSheet>
         <NxSectionHeading title="Waiting, hill & roof carrier" caption="Approved by the NESAM office" />
         <Text style={nxText.copy}>Any approved charge is on the customer&apos;s bill and in this trip&apos;s partner settlement.</Text>
-      </NxPanel>
+      </NxSheet>
     );
   }
 
@@ -64,7 +64,7 @@ export function ExtraUsageCard({ trip, onDone }: { trip: TripDetails; onDone: (m
   };
 
   return (
-    <NxPanel>
+    <NxSheet>
       <NxSectionHeading
         title="Waiting, hill & roof carrier"
         caption={u?.status === 'submitted' ? 'Sent · waiting for office review' : u?.status === 'rejected' ? 'Returned by the office — correct and send again' : 'Tell the office what happened on this trip'}
@@ -96,7 +96,7 @@ export function ExtraUsageCard({ trip, onDone }: { trip: TripDetails; onDone: (m
       <NxFormError message={error} />
       <NxButton title={u ? 'Send correction' : 'Send to office'} loading={busy} onPress={() => void send()} />
       <Text style={[nxText.small, { marginTop: 8 }]}>Free waiting is applied at each stop. The office confirms any charge.</Text>
-    </NxPanel>
+    </NxSheet>
   );
 }
 

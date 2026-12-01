@@ -12,6 +12,7 @@ import {
 } from "../services/adminFirestoreService";
 import { notifyPartner } from "../services/partnerNotices";
 import { attachRegisteredVehicle } from "../domain/partners";
+import { formatName } from "../domain/names";
 import { ActionError, callFunction } from "../services/callables";
 
 // drivers/{uid} as written by the driver app's signup wizard.
@@ -200,7 +201,7 @@ export default function DriverKycDesk() {
   };
 
   const approve = (d: DriverDoc) => {
-    const name = nameDraft.trim();
+    const name = formatName(nameDraft);
     if (name.length < 3) {
       setActionError("Enter the driver's name as printed on the driving licence before approving.");
       return;

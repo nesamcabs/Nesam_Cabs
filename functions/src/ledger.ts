@@ -183,7 +183,7 @@ export const requestPartnerPayout = onCall(async (request) => {
   if (!['driver', 'vendor'].includes(input.role)) throw new HttpsError('invalid-argument', 'Choose a partner role.');
   if (!Number.isSafeInteger(input.amount) || input.amount < 100 || input.amount > 10000000) throw new HttpsError('invalid-argument', 'Enter a valid payout amount of at least ₹100.');
   // The office's minimum, for drivers and vendors alike.
-  const { minPayout } = partnerRulesOf((await db.doc('settings/operations').get()).data());
+  const { minPayout, withdrawOn } = partnerRulesOf((await db.doc('settings/operations').get()).data());
   if (input.amount < minPayout) throw new HttpsError('invalid-argument', `Minimum ${input.role === 'vendor' ? 'fleet ' : ''}payout is ₹${minPayout}.`);
   if (!['UPI', 'Bank Transfer'].includes(input.method)) throw new HttpsError('invalid-argument', 'Invalid payout method.');
   const role: PartnerType = input.role;
@@ -203,6 +203,8 @@ export const requestPartnerPayout = onCall(async (request) => {
       if (existing.data()![key] !== uid) throw new HttpsError('permission-denied', 'Request already used.');
       return { id: ref.id };
     }
+    // The office's switch. A request already made is not affected.
+    if (!withdrawOn) throw new HttpsError('failed-precondition', 'Withdrawals are turned off by NESAM right now. Your balance stays in your wallet.', { code: 'withdraw-off' });
     // The ledger is the only source of the withdrawable balance.
     const balance = walletTotals(entries.docs.map((d) => d.data())).available;
     const available = Math.max(0, Math.floor(balance));

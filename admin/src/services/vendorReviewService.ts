@@ -2,6 +2,7 @@ import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from "firebase/firest
 import { getDownloadURL, ref } from "firebase/storage";
 import { auth, db, storage } from "./firebase";
 import { callFunction } from "./callables";
+import { formatName } from "../domain/names";
 import type { OnboardingSection, VendorStatus } from "../utils/vendorStatus";
 
 export type ReviewAction = "approve" | "request_changes" | "reject" | "suspend" | "reinstate";
@@ -85,8 +86,8 @@ export async function createVendorInvite(input: VendorInviteInput): Promise<void
   const phone = `+91${input.phone10}`;
   await setDoc(doc(db, "vendor_invites", phone), {
     phone,
-    companyName: input.companyName.trim(),
-    contactPerson: input.contactPerson.trim(),
+    companyName: formatName(input.companyName),
+    contactPerson: formatName(input.contactPerson),
     email: input.email.trim().toLowerCase(),
     city: input.city.trim(),
     preApproved: input.preApproved,

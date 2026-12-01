@@ -224,6 +224,34 @@ test('minPayout: drivers and vendors', async () => {
   await usual();
 });
 
+test('withdrawOn: the office turns payout requests off and on', async () => {
+  const ask = (uid, role, id) => call(uid, 'requestPartnerPayout', { role, amount: 600, method: 'UPI', requestId: id });
+  await set({ withdrawOn: 0 });
+  await refused(ask(U.owner, 'driver', 'prPayoutOff00001'), /^Withdrawals are turned off by NESAM/);
+  await refused(ask(U.vendor, 'vendor', 'prPayoutOff00002'), /^Withdrawals are turned off by NESAM/);
+  await usual();
+  await refused(ask(U.owner, 'driver', 'prPayoutOn000001'), /Available balance is ₹0/);
+});
+
+test('minDutyWallet: a new duty needs the wallet balance; a vendor driver needs it in the vendor’s wallet', async () => {
+  await db.doc('local_shifts/prShiftW').set(activeShift(U.fleetQueue, 'prVehQ'));
+  await db.doc('bookings/prWallet').set({ ...fleetOrder('PR-WALLET'), status: 'Approved', assignedVendorId: '', fareVerified: true, pickupAt: TS.fromMillis(Date.now() + 20 * HOUR) });
+  await db.doc('marketplace_trips/prWallet').set({ status: 'Open', mode: 'accept_offer', audience: 'all', offeredPayout: 250, publishedAt: TS.fromMillis(Date.now() - HOUR) });
+  const claim = (uid) => call(uid, 'claimMarketplaceDuty', { bookingId: 'prWallet' });
+  await set({ minDutyWallet: 100 });
+  await db.doc(`wallets/vendor_${U.vendor}`).set({ available: 99.5 });
+  const own = await refused(claim(U.vendor), /^Your wallet needs at least ₹100/);
+  assert.equal(own.details?.code, 'wallet-low');
+  await refused(claim(U.fleetQueue), /^Your fleet partner’s wallet is below ₹100/);
+  await refused(claim(U.owner), /^Your wallet needs at least ₹100/, 'a partner with no wallet yet');
+  assert.equal((await db.doc('bookings/prWallet').get()).data().status, 'Approved', 'nothing was assigned');
+  await db.doc(`wallets/vendor_${U.vendor}`).set({ available: 100 });
+  const taken = await claim(U.vendor);
+  assert.equal(taken.ok, true, taken.message);
+  await db.doc(`wallets/vendor_${U.vendor}`).delete();
+  await usual();
+});
+
 test('topupMin and topupMax: wallet recharge and deposit payment', async () => {
   for (const fn of ['createWalletRecharge', 'createDepositPayment']) {
     const pay = (amount) => call(U.vendor, fn, { amount });
@@ -236,6 +264,35 @@ test('topupMin and topupMax: wallet recharge and deposit payment', async () => {
     for (const amount of [49, 20001]) await refused(pay(amount), /from ₹50 to ₹20,000/, `${fn} ${amount}`);
   }
   await usual();
+});
+
+test('security recharge: an owner driver pays only the amount the office fixed, in one payment', async () => {
+  const pay = (amount) => call(U.owner, 'createDepositPayment', { amount });
+  const policy = db.doc('settings/security_deposit');
+  const held = db.doc(`partner_deposits/driver_${U.owner}`);
+  const fix = (driverAmount) => policy.set({ vendorRequired: false, vendorAmount: 0, driverRequired: true, driverAmount });
+  await usual();
+  await policy.delete();
+  await held.delete();
+  await refused(pay(2000), /has not set the security recharge amount/);
+  await fix(2000);
+  for (const amount of [100, 1999, 2001, '2000']) await refused(pay(amount), /Your security recharge is ₹2,000/, `amount ${amount}`);
+  await refused(pay(2000), /PAYMENT_NOT_CONFIGURED/);
+  // The per-payment limits are for amounts a partner chooses: the office's own amount is never split.
+  for (const amount of [50, 150000]) {
+    await fix(amount);
+    await refused(pay(amount), /PAYMENT_NOT_CONFIGURED/, `fixed ${amount}`);
+  }
+  await fix(2000);
+  await held.set({ amount: 500, status: 'Active' });
+  await refused(pay(2000), /Your security recharge is ₹1,500/);
+  await refused(pay(1500), /PAYMENT_NOT_CONFIGURED/);
+  await held.set({ amount: 2000, status: 'Active' });
+  await refused(pay(2000), /already paid/);
+  await held.set({ amount: 2000, status: 'Refund requested' });
+  await refused(pay(2000), /being refunded or has been settled/);
+  await held.delete();
+  await policy.delete();
 });
 
 test('phoneRevealHours: when the assigned driver gets the customer’s number', async () => {

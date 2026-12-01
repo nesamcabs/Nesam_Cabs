@@ -5,14 +5,14 @@ import { Text } from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, fontFamily } from '../../theme';
 
-type FlashMsg = { id: number; text: string; tone: 'ok' | 'error' };
+type FlashMsg = { id: number; text: string; tone: 'ok' | 'error'; title?: string };
 let seq = 0;
 const listeners = new Set<(m: FlashMsg | null) => void>();
 
-/** Show a short confirmation (or error) above the current page. */
-export function flash(text: string, tone: 'ok' | 'error' = 'ok'): void {
+/** Show a short confirmation (or error) above the current page. A title, when given, sits in bold above the text. */
+export function flash(text: string, tone: 'ok' | 'error' = 'ok', title?: string): void {
   if (!text) return;
-  const msg = { id: ++seq, text, tone };
+  const msg = { id: ++seq, text, tone, title };
   listeners.forEach((l) => l(msg));
 }
 
@@ -33,10 +33,15 @@ export function FlashHost() {
   return (
     <View pointerEvents="box-none" style={styles.host}>
       <View style={[styles.toast, ok ? styles.ok : styles.err]} accessibilityRole={ok ? undefined : 'alert'} accessibilityLiveRegion="polite">
-        <Ionicons name={ok ? 'checkmark-circle' : 'alert-circle'} size={19} color={ok ? colors.success : colors.danger} />
-        <Text style={[styles.text, { color: ok ? '#2A6A4D' : '#9A2F25' }]}>{msg.text}</Text>
+        <View style={[styles.badge, ok ? styles.badgeOk : styles.badgeErr]}>
+          <Ionicons name={ok ? 'checkmark' : 'alert'} size={17} color={ok ? colors.success : colors.danger} />
+        </View>
+        <View style={styles.body}>
+          {msg.title ? <Text style={styles.title}>{msg.title}</Text> : null}
+          <Text style={[styles.text, msg.title ? styles.detail : null]}>{msg.text}</Text>
+        </View>
         <Pressable onPress={() => setMsg(null)} accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10}>
-          <Ionicons name="close" size={17} color={ok ? '#5A8A72' : '#B0574D'} />
+          <Ionicons name="close" size={17} color={colors.faint} />
         </Pressable>
       </View>
     </View>
@@ -45,8 +50,14 @@ export function FlashHost() {
 
 const styles = StyleSheet.create({
   host: { position: 'absolute', left: 0, right: 0, top: 12, alignItems: 'center', paddingHorizontal: 14, zIndex: 50 },
-  toast: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 620, width: '100%', borderWidth: 1, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, shadowColor: '#424B5A', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
-  ok: { backgroundColor: '#F2FAF5', borderColor: '#CFE7D8' },
-  err: { backgroundColor: '#FFF5F3', borderColor: '#F1CFC8' },
-  text: { flex: 1, fontSize: 13, fontWeight: '500', lineHeight: 19, fontFamily },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: 12, maxWidth: 440, width: '100%', backgroundColor: colors.card, borderWidth: 1, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, shadowColor: '#424B5A', shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+  ok: { borderColor: '#CFE7D8' },
+  err: { borderColor: colors.primaryBorder },
+  badge: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  badgeOk: { backgroundColor: colors.successSoft },
+  badgeErr: { backgroundColor: colors.primarySoft },
+  body: { flex: 1, gap: 1 },
+  title: { color: colors.ink, fontSize: 13.5, fontWeight: '600', lineHeight: 19, fontFamily },
+  text: { color: colors.text, fontSize: 13, fontWeight: '500', lineHeight: 19, fontFamily },
+  detail: { color: colors.muted, fontSize: 12, fontWeight: '400', lineHeight: 18 },
 });

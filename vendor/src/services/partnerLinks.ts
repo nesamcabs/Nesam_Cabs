@@ -193,7 +193,9 @@ export const findDriver = async (phone: string): Promise<DriverLookup> => {
   }
   return result;
 };
-export const findVehicle = (plate: string) => callFunction<{ plate: string }, VehicleLookup>('findPartnerVehicle', { plate });
+/** Whether a licence number already has a record on NESAM; `mine`: it is one of this fleet's own. */
+export const checkLicence = (licenseNumber: string) => callFunction<{ licenseNumber: string }, { taken: boolean; mine: boolean }>('checkDriverLicence', { licenseNumber });
+export const findVehicle =(plate: string) => callFunction<{ plate: string }, VehicleLookup>('findPartnerVehicle', { plate });
 /** The same lookup plus a check of the driver whose number was typed (shown before any code is sent). */
 export const checkVehicleDriver = (plate: string, driverPhone: string) => callFunction<{ plate: string; driverPhone: string }, VehicleLookup>('findPartnerVehicle', { plate, driverPhone });
 export const requestDriverLink = async (phone: string, office = false): Promise<LinkRequestResult> => {

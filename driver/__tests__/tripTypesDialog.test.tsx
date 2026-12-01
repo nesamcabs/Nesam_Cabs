@@ -100,8 +100,7 @@ describe('TripTypesDialog', () => {
     expect(body).toContain('TN38CD4321');
     expect(body).toContain('SUV');
     expect(body).not.toContain('Sedan');
-    expect(body).toContain('ON DRIVE · LIVE RINGING');
-    expect(body).toContain('BOOKINGS · OPEN FOR YOUR FLEET');
+    for (const gone of ['ACTIVE SERVICES', 'LIVE RINGING', 'BOOKINGS']) expect(body).not.toContain(gone);
     expect(body).toContain('The NESAM office sets these. Call the office to change them.');
     for (const name of TRIP_NAMES) {
       const state = ['Local', 'Airport'].includes(name) ? 'off' : 'on';
@@ -145,8 +144,8 @@ describe('TripTypesDialog', () => {
       tree = renderer.create(<TripTypesDialog driverId="drv4" onClose={jest.fn()} />);
     });
     const body = textOf(tree.root);
-    expect(body).toContain('ON DRIVE · LIVE RINGING');
-    for (const gone of ['BOOKINGS', 'One Way', 'Round Trip', 'Multicity', 'Airport']) expect(body).not.toContain(gone);
+    expect(body).toContain('Local');
+    for (const gone of ['One Way', 'Round Trip', 'Multicity', 'Airport']) expect(body).not.toContain(gone);
   });
 
   it('warns a vendor driver who has no paired vehicle', () => {

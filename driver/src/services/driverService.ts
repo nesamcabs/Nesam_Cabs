@@ -62,7 +62,7 @@ import type {
   VehicleDetails,
 } from '../types/driver';
 import { withTimeout } from '../utils/retry';
-import { compactNumber, keepStoredNumbers, sameLicenceNumber, samePlateNumber, storedCabOf, storedLicenceOf } from '../utils/identityNumbers';
+import { compactNumber, keepStoredFuel, keepStoredNumbers, sameLicenceNumber,samePlateNumber, storedCabOf, storedLicenceOf } from '../utils/identityNumbers';
 import type { VehicleFacts } from '../utils/cabTier';
 import { normalizeAadhaar, normalizePan } from '../validation/kyc';
 import { toDate as toDateTime } from '../utils/time';
@@ -92,6 +92,8 @@ const WRITE_TIMEOUT_MS = 15000;
 /** Minimum payout withdrawal limit in rupees. */
 /** The smallest payout that can be asked for (the office's setting). */
 export const minPayout = () => partnerRules().minPayout;
+/** The office can turn payout requests off (Rules & Limits). */
+export const withdrawOn = () => partnerRules().withdrawOn === 1;
 
 export class DriverActionError extends Error {
   constructor(
@@ -453,7 +455,7 @@ export async function resubmitDriverDocuments(uid: string, data: RegistrationDat
   if (newLicence || newCab) stored = await read();
   await withTimeout(
     writeDriverProfile(uid, {
-      ...keepStoredNumbers(fields, stored),
+      ...keepStoredFuel(keepStoredNumbers(fields, stored), stored),
       ...identityFields(data, opts.originalIdentity),
       ...(currentStatus === 'Rejected' ? { status: 'Pending', rejectionReason: '' } : {}),
     }),
@@ -1063,6 +1065,7 @@ export async function updateDriverLocation(bookingId: string, loc: { lat: number
 // ── Payouts ────────────────────────────────────────────────────────────────
 
 export function validatePayoutAmount(amount: number, available: number): string {
+  if (!withdrawOn()) return 'Withdrawals are turned off by NESAM right now.';
   if (!Number.isFinite(amount) || amount <= 0) return 'Enter an amount.';
   if (!Number.isInteger(amount)) return 'Enter a whole-rupee amount.';
   if (amount < minPayout()) return `Minimum payout is ₹${minPayout()}.`;

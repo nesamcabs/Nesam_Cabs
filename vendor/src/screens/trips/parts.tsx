@@ -13,6 +13,7 @@ import { askForPosition, distanceAway, useOwnPosition } from '../../hooks/useOwn
 import { dayText, dayTime, marketFrom, marketPickup, marketTo, marketType, placeParts, rupees, stateRoute, timeText } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
 import { NesamStrip } from '../../components/kit/NesamStrip';
+import { AcceptRules } from './AcceptRules';
 import { missedPenaltyOf, missedPenaltyText, noShowOf, noShowText } from '../../services/partnerOps';
 import { acceptOfferedRate, declinePriorityOffer, isEligibleVehicle, submitCounterBid, withdrawBid } from '../../services/vendorService';
 import type { DutyTerms, FleetDriver, FleetVehicle, MarketTrip, TermValue, VendorBid } from '../../types/operations';
@@ -226,7 +227,8 @@ export function AcceptDialog({ trip, onClose, onDone }: { trip: MarketTrip; onCl
     setBusy(true); setError('');
     try {
       await acceptOfferedRate(d.identity, trip);
-      flash(`Duty ${trip.bookingId} accepted. Assign your driver and vehicle by ${dayTime(by)}.`);
+      // Non-breaking spaces keep the deadline together on one line.
+      flash(`Assign driver and vehicle by ${dayTime(by).replace(/ /g, ' ')}`, 'ok', `Duty ${trip.bookingId} accepted`);
       onDone();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
@@ -234,81 +236,56 @@ export function AcceptDialog({ trip, onClose, onDone }: { trip: MarketTrip; onCl
   const penalty = missedPenaltyOf(d.ops);
   const warning = fleetWarning(trip, d.vehicles, d.drivers);
   const left = by.getTime() - now;
-  const facts: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; value: string; sub: string }[] = [
-    { icon: 'calendar-outline', label: 'Pickup', value: pickup ? timeText(pickup) : trip.pickup.time || '—', sub: pickup ? dayText(pickup) : trip.travelDate || '' },
-    { icon: 'car-outline', label: 'Vehicle', value: trip.carName || trip.vehicleCategory || '—', sub: trip.fuelType ? (trip.fuelType === 'cng' ? 'CNG' : 'Diesel / Petrol') : '' },
-    ...(trip.distanceKm ? [{ icon: 'speedometer-outline' as const, label: 'Included', value: `${Math.round(trip.distanceKm).toLocaleString('en-IN')} km`, sub: trip.duration || '' }] : []),
+  const facts: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }[] = [
+    { icon: 'calendar-outline', text: pickup ? `${timeText(pickup)}, ${dayText(pickup)}` : [trip.pickup.time, trip.travelDate].filter(Boolean).join(', ') || '—' },
+    { icon: 'car-outline', text: [trip.carName || trip.vehicleCategory || '—', trip.fuelType ? (trip.fuelType === 'cng' ? 'CNG' : 'Diesel / Petrol') : ''].filter(Boolean).join(' · ') },
+    ...(trip.distanceKm ? [{ icon: 'speedometer-outline' as const, text: [`${Math.round(trip.distanceKm).toLocaleString('en-IN')} km included`, trip.duration].filter(Boolean).join(' · ') }] : []),
   ];
   return (
     <Sheet visible onClose={onClose} title="Accept this duty?" dismissible={!busy}>
-      {/* The duty as a ticket: the route, a tear line, then what the vendor is paid. */}
+      {/* The duty in brief, kept small so the rules below get the room: route and payout, then the trip facts. */}
       <View style={ad.ticket}>
         <NesamStrip />
         <View style={ad.head}>
           <Text style={ad.code} numberOfLines={1}>{trip.bookingId}</Text>
           <View style={ad.type}><Text style={ad.typeText} numberOfLines={1}>{marketType(trip).toUpperCase()}</Text></View>
         </View>
-        <View style={ad.route} accessible accessibilityLabel={`${marketFrom(trip)} to ${marketTo(trip)}`}>
-          <View style={ad.routeLine} />
-          <View style={ad.stop}><View style={[ad.dot, ad.dotFrom]} /><Text style={ad.place} numberOfLines={2}>{marketFrom(trip)}</Text></View>
-          <View style={ad.stop}><View style={[ad.dot, ad.dotTo]} /><Text style={ad.place} numberOfLines={2}>{marketTo(trip)}</Text></View>
+        <View style={ad.main}>
+          <View style={ad.route} accessible accessibilityLabel={`${marketFrom(trip)} to ${marketTo(trip)}`}>
+            <View style={ad.routeLine} />
+            <View style={ad.stop}><View style={[ad.dot, ad.dotFrom]} /><Text style={ad.place} numberOfLines={2}>{marketFrom(trip)}</Text></View>
+            <View style={ad.stop}><View style={[ad.dot, ad.dotTo]} /><Text style={ad.place} numberOfLines={2}>{marketTo(trip)}</Text></View>
+          </View>
+          <View style={ad.pay} accessible accessibilityLabel={`Agreed vendor payout ${rupees(trip.offeredPayout)}`}>
+            <Text style={ad.payLabel}>YOUR PAYOUT</Text>
+            <Text style={ad.payValue} numberOfLines={1}>{rupees(trip.offeredPayout)}</Text>
+          </View>
         </View>
-        <View style={ad.tear}>
-          <View style={ad.dashes}>{Array.from({ length: 60 }, (_, i) => <View key={i} style={ad.dash} />)}</View>
-          <View style={[ad.notch, { left: -8 }]} />
-          <View style={[ad.notch, { right: -8 }]} />
-        </View>
-        <View style={ad.pay} accessible accessibilityLabel={`Agreed vendor payout ${rupees(trip.offeredPayout)}`}>
-          <Text style={ad.payLabel}>AGREED VENDOR PAYOUT</Text>
-          <Text style={ad.payValue} numberOfLines={1} adjustsFontSizeToFit>{rupees(trip.offeredPayout)}</Text>
-        </View>
-      </View>
-
-      <View style={ad.facts}>
-        {facts.map((f) => (
-          <View key={f.label} style={ad.fact}>
-            <View style={ad.factHead}>
-              <Ionicons name={f.icon} size={12} color="#2F5BD3" />
-              <Text style={ad.factLabel} numberOfLines={1}>{f.label.toUpperCase()}</Text>
+        <View style={ad.facts}>
+          {facts.map((f) => (
+            <View key={f.icon} style={ad.fact}>
+              <Ionicons name={f.icon} size={11} color="#2F5BD3" />
+              <Text style={ad.factText}>{f.text}</Text>
             </View>
-            <Text style={ad.factValue} numberOfLines={2}>{f.value}</Text>
-            {f.sub ? <Text style={ad.factSub} numberOfLines={1}>{f.sub}</Text> : null}
-          </View>
-        ))}
+          ))}
+        </View>
       </View>
 
-      {/* The one promise accepting makes, and what missing it costs. */}
+      {/* The one deadline accepting sets; what missing it costs leads the penalties below. */}
       <View style={ad.due}>
-        <View style={ad.dueTop}>
-          <View style={ad.dueIcon}><Ionicons name="alarm-outline" size={19} color="#A15C07" /></View>
-          <View style={ad.dueText}>
-            <Text style={ad.dueLabel}>Assign driver & vehicle by</Text>
-            <Text style={ad.dueTime}>{timeText(by)}<Text style={ad.dueDate}>{'  '}{dayText(by)}</Text></Text>
-          </View>
-          {left > 0 ? <View style={ad.dueLeft}><Text style={ad.dueLeftText}>{untilText(left)}</Text></View> : null}
-        </View>
-        <View style={[ad.miss, !(penalty.amount > 0) && ad.missNone]}>
-          <Ionicons name={penalty.amount > 0 ? 'warning-outline' : 'information-circle-outline'} size={15} color={penalty.amount > 0 ? '#B4232F' : '#5B6472'} />
-          <Text style={[ad.missText, !(penalty.amount > 0) && ad.missTextNone]}>
-            If missed: <Text style={ad.missStrong}>{missedPenaltyText(penalty)}</Text>
-          </Text>
-        </View>
-        {d.ops.noShowPenalty > 0 ? (
-          <View style={ad.miss}>
-            <Ionicons name="warning-outline" size={15} color="#B4232F" />
-            <Text style={ad.missText}>
-              Driver no-show: <Text style={ad.missStrong}>{noShowText(noShowOf(d.ops))}</Text>
-            </Text>
-          </View>
-        ) : null}
+        <Ionicons name="alarm-outline" size={15} color="#A15C07" />
+        <Text style={ad.dueLabel}>Assign driver & vehicle by <Text style={ad.dueTime}>{timeText(by)}</Text>{dayText(by) !== (pickup ? dayText(pickup) : '') ? `, ${dayText(by)}` : ''}</Text>
+        {left > 0 ? <View style={ad.dueLeft}><Text style={ad.dueLeftText}>{untilText(left)}</Text></View> : null}
       </View>
+
+      <AcceptRules ops={d.ops} trip={trip} pickup={pickup} assignBy={by} tags={dutyTags(trip)} now={now} />
 
       {warning ? <Notice tone="red" icon="car-outline" title="Check your fleet first" text={penalty.amount > 0 ? `${warning} Missing the assignment deadline leads to a ${rupees(penalty.amount)} penalty.` : warning} style={{ marginBottom: 12 }} /> : null}
 
       <Pressable onPress={() => setAgree(!agree)} accessibilityRole="checkbox" accessibilityState={{ checked: agree }}
         style={({ pressed }) => [ad.agree, agree && ad.agreeOn, pressed && { opacity: 0.9 }]}>
         <View style={[ad.tick, agree && ad.tickOn]}>{agree ? <Ionicons name="checkmark" size={15} color={colors.white} /> : null}</View>
-        <Text style={[ad.agreeText, agree && ad.agreeTextOn]}>I accept this duty at the payout shown and will confirm a verified driver and vehicle before the deadline.</Text>
+        <Text style={[ad.agreeText, agree && ad.agreeTextOn]}>I have read these rules and accept this duty at the payout shown. I will assign a verified driver and vehicle before the deadline.</Text>
       </Pressable>
       <Feedback tone="error" message={error} />
       <Btn kind="accept" title="Accept duty" icon="checkmark-done" busy={busy} full onPress={() => void accept()} style={{ marginTop: 6 }} />
@@ -450,45 +427,30 @@ export function DutyDialogs({ action, setAction, onAccepted }: { action: DutyAct
 
 // The Accept dialog.
 const ad = StyleSheet.create({
-  ticket: { borderRadius: 16, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.white, overflow: 'hidden' },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingTop: 9 },
-  code: { fontFamily, flexShrink: 1, fontSize: 11, fontWeight: '600', color: '#7A8494', letterSpacing: 0.6 },
-  type: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 7, borderWidth: 1, borderColor: '#BFE9D0', backgroundColor: '#ECFBF2', flexShrink: 0 },
-  typeText: { fontFamily, fontSize: 9.5, fontWeight: '700', letterSpacing: 0.6, color: '#15803D' },
-  route: { paddingHorizontal: 14, paddingTop: 7, paddingBottom: 3, gap: 4 },
-  routeLine: { position: 'absolute', left: 18, top: 18, bottom: 14, width: 2, borderRadius: 1, backgroundColor: '#F2B8C1' },
-  stop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+  ticket: { borderRadius: 12, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.white, overflow: 'hidden' },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 11, paddingTop: 6 },
+  code: { fontFamily, flexShrink: 1, fontSize: 10, fontWeight: '600', color: '#7A8494', letterSpacing: 0.6 },
+  type: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 6, borderWidth: 1, borderColor: '#BFE9D0', backgroundColor: '#ECFBF2', flexShrink: 0 },
+  typeText: { fontFamily, fontSize: 8.5, fontWeight: '700', letterSpacing: 0.6, color: '#15803D' },
+  main: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingVertical: 5 },
+  route: { flex: 1, minWidth: 0, gap: 1 },
+  routeLine: { position: 'absolute', left: 3, top: 11, bottom: 11, width: 2, borderRadius: 1, backgroundColor: '#F2B8C1' },
+  stop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5 },
   dotFrom: { backgroundColor: '#16A34A', borderColor: '#D3F5E0' },
   dotTo: { backgroundColor: colors.primary, borderColor: '#FDDDE2' },
-  place: { fontFamily, flex: 1, minWidth: 0, fontSize: 16, fontWeight: '700', color: '#0F172A', letterSpacing: -0.3, lineHeight: 22 },
-  tear: { height: 16, justifyContent: 'center' },
-  dashes: { flexDirection: 'row', gap: 5, marginHorizontal: 16, height: 2, overflow: 'hidden' },
-  dash: { width: 7, height: 2, borderRadius: 1, backgroundColor: '#D9DEE5', flexShrink: 0 },
-  notch: { position: 'absolute', top: 0, width: 16, height: 16, borderRadius: 8, backgroundColor: colors.white, borderWidth: 1, borderColor: '#E4E7EC' },
-  pay: { alignItems: 'center', paddingHorizontal: 14, paddingTop: 4, paddingBottom: 7, backgroundColor: '#F3FCF6' },
-  payLabel: { fontFamily, fontSize: 9.5, fontWeight: '700', letterSpacing: 1.4, color: '#15803D' },
-  payValue: { fontFamily, marginTop: 1, fontSize: 28, fontWeight: '700', color: '#0F172A', letterSpacing: -0.8, lineHeight: 34 },
-  facts: { flexDirection: 'row', alignItems: 'stretch', gap: 7, marginTop: 8 },
-  fact: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 7, paddingHorizontal: 4, borderRadius: 12, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
-  factHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  factLabel: { fontFamily, fontSize: 9, fontWeight: '700', letterSpacing: 0.7, color: '#7A8494' },
-  factValue: { fontFamily, marginTop: 3, fontSize: 12.5, fontWeight: '700', color: '#0F172A', textAlign: 'center', lineHeight: 17 },
-  factSub: { fontFamily, marginTop: 1, fontSize: 10.5, fontWeight: '500', color: '#6F7785', textAlign: 'center' },
-  due: { marginTop: 8, marginBottom: 8, borderRadius: 14, borderWidth: 1, borderColor: '#F4DB9B', backgroundColor: '#FFFAEB', overflow: 'hidden' },
-  dueTop: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingVertical: 8 },
-  dueIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FDEFC8' },
-  dueText: { flex: 1, minWidth: 0 },
-  dueLabel: { fontFamily, fontSize: 11.5, fontWeight: '600', color: '#8A5A0B' },
-  dueTime: { fontFamily, fontSize: 17, fontWeight: '700', color: '#0F172A', letterSpacing: -0.3, lineHeight: 24 },
-  dueDate: { fontFamily, fontSize: 11, fontWeight: '500', color: '#6F7785' },
-  dueLeft: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: '#92520A', flexShrink: 0 },
-  dueLeftText: { fontFamily, fontSize: 10.5, fontWeight: '700', color: colors.white },
-  miss: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 6, borderTopWidth: 1, borderTopColor: '#FAD0D7', backgroundColor: '#FFF1F3' },
-  missNone: { borderTopColor: '#F4DB9B', backgroundColor: colors.white },
-  missText: { fontFamily, flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: 17, color: '#B4232F' },
-  missTextNone: { color: '#5B6472' },
-  missStrong: { fontWeight: '700' },
+  place: { fontFamily, flex: 1, minWidth: 0, fontSize: 13, fontWeight: '700', color: '#0F172A', letterSpacing: -0.2, lineHeight: 18 },
+  pay: { alignItems: 'flex-end', flexShrink: 0, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 9, backgroundColor: '#F3FCF6' },
+  payLabel: { fontFamily, fontSize: 8, fontWeight: '700', letterSpacing: 0.8, color: '#15803D' },
+  payValue: { fontFamily, fontSize: 18, fontWeight: '700', color: '#0F172A', letterSpacing: -0.5, lineHeight: 23 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8, rowGap: 2, paddingHorizontal: 11, paddingVertical: 5, borderTopWidth: 1, borderTopColor: '#EEF1F5', backgroundColor: '#FBFCFD' },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
+  factText: { fontFamily, flexShrink: 1, fontSize: 10, fontWeight: '600', color: '#4B5565', lineHeight: 15 },
+  due: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 6, marginBottom: 8, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, borderWidth: 1, borderColor: '#F4DB9B', backgroundColor: '#FFFAEB' },
+  dueLabel: { fontFamily, flex: 1, minWidth: 0, fontSize: 11, fontWeight: '600', color: '#8A5A0B', lineHeight: 16 },
+  dueTime: { fontSize: 12.5, fontWeight: '700', color: '#0F172A' },
+  dueLeft: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: '#92520A', flexShrink: 0 },
+  dueLeftText: { fontFamily, fontSize: 9.5, fontWeight: '700', color: colors.white },
   agree: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 12, borderWidth: 1.5, borderColor: '#DDE2E8', backgroundColor: colors.white },
   agreeOn: { borderColor: '#86D3A5', backgroundColor: '#F3FCF6' },
   tick: { width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: '#B8C0CC', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },

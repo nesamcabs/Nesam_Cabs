@@ -6,7 +6,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { NxDialog } from './Dialog';
 import { NxIcon } from './Icon';
-import { NxBadge, NxButton, NxField, NxFormError, NxPanel, NxRow, nxText } from './primitives';
+import { NxBadge, NxButton, NxCardHeading, NxField, NxFormError, NxRow, NxSheet, nxText, placeName } from './primitives';
 import { nx, nxRadius } from '../../theme/nx';
 import { EMERGENCY_NUMBER, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
 import type { TripDetails } from '../../types/driver';
@@ -138,11 +138,24 @@ function RequestDialog({ visible, onClose, trip, policy, onDone }: { visible: bo
           <Text style={styles.officeNote}>Immediate or urgent issue? Call {SUPPORT_PHONE_DISPLAY}.</Text>
         </>
       }>
-      <View style={styles.fee}>
-        <View style={styles.feeRow}><Text style={styles.feeLabel}>Potential penalty</Text><Text style={styles.feeAmount}>{inr(q?.amount ?? 0)}</Text></View>
-        <Text style={nxText.small}>{q?.amount ? 'Valid reasons can be waived after admin review.' : 'No penalty in this window. Admin approval is still required.'}</Text>
+      <View style={styles.card}>
+        <View style={styles.cardTrip}>
+          <Text style={styles.cardRoute} numberOfLines={2}>{placeName(trip.pickup.address)} → {placeName(trip.drop.address)}</Text>
+          <Text style={styles.cardSub}>{trip.bookingId}</Text>
+        </View>
+        <View style={styles.charge}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.chargeLabel}>Potential penalty</Text>
+            {q?.rule ? <Text style={styles.cardSub}>{q.rule}</Text> : null}
+            <Text style={styles.cardSub}>{q?.amount ? 'Valid reasons can be waived after admin review.' : 'No penalty in this window. Admin approval is still required.'}</Text>
+          </View>
+          <Text style={styles.chargeAmount} maxFontSizeMultiplier={1.2}>{inr(q?.amount ?? 0)}</Text>
+        </View>
+        <View style={styles.approval}>
+          <NxIcon name="clock" size={14} color={nx.amber} />
+          <Text style={styles.approvalText}>Needs office approval. The duty stays assigned until then.</Text>
+        </View>
       </View>
-      {q ? <View style={styles.window}><NxIcon name="clock" size={14} color={nx.amber} /><Text style={styles.windowText}>{q.rule}</Text></View> : null}
       <Text style={styles.fieldLabel}>Reason</Text>
       <View style={styles.reasons} accessibilityRole="radiogroup">
         {REASONS.map(([k, v]) => (
@@ -164,16 +177,15 @@ function RequestDialog({ visible, onClose, trip, policy, onDone }: { visible: bo
 export function CancellationStatus({ request: c }: { request: DriverCancellation }) {
   const declined = c.status === 'Declined';
   return (
-    <NxPanel style={{ marginTop: 16 }}>
-      <NxBadge label={declined ? 'Cancellation request declined' : 'Cancellation under review'} tone="amber" icon="clock" />
-      <Text style={[nxText.heading, { marginTop: 12 }]}>{declined ? 'Contact NESAM for help' : 'Office review pending'}</Text>
-      <Text style={[nxText.small, { marginTop: 6 }]}>{declined ? 'This duty remains assigned. No cancellation penalty has been deducted.' : 'The duty remains assigned. Call NESAM if the pickup is approaching.'}</Text>
+    <NxSheet style={{ marginTop: 14 }}>
+      <NxBadge label={declined ? 'Cancellation request declined' : 'Cancellation under review'} tone="amber" icon="clock" style={{ marginBottom: 8 }} />
+      <NxCardHeading title={declined ? 'Contact NESAM for help' : 'Office review pending'} caption={declined ? 'This duty remains assigned. No cancellation penalty has been deducted.' : 'The duty remains assigned. Call NESAM if the pickup is approaching.'} />
       <NxRow label="Reason" value={c.reasonLabel} />
       <NxRow label="Requested" value={`${when(c.requestedAt)} IST`} />
       <NxRow label={declined ? 'Cancellation charge' : 'Potential penalty'} value={inr(declined ? 0 : c.quotedPenalty)} />
       <Text style={[nxText.small, { marginTop: 8 }]}>{declined ? c.adminReason : 'No wallet deduction during review. Valid reasons may be waived.'}</Text>
-      <NxButton title="Call NESAM support" icon="phone" variant="secondary" onPress={() => call(SUPPORT_PHONE)} style={{ marginTop: 14 }} />
-    </NxPanel>
+      <NxButton title="Call NESAM support" icon="phone" variant="secondary" compact onPress={() => call(SUPPORT_PHONE)} style={{ marginTop: 12 }} />
+    </NxSheet>
   );
 }
 
@@ -183,13 +195,19 @@ export function CancelledRequestCard({ request: c }: { request: DriverCancellati
   const minutes = useDriverData().rules?.reportingMinutes ?? DEFAULT_REPORTING_MINUTES;
   const shown = c.pickupAt ? new Date(reportingMs(c.pickupAt.getTime(), minutes)) : null;
   return (
-    <NxPanel style={{ marginBottom: 12 }}>
-      <View style={styles.cardTop}><Text style={nxText.small}>{when(shown)}</Text><NxBadge label="Cancelled" tone="neutral" /></View>
-      <Text style={[nxText.heading, { marginTop: 8 }]}>{c.route}</Text>
-      <Text style={nxText.small}>{c.bookingCode}</Text>
-      <NxRow label={c.finalPenalty ? 'Cancellation penalty' : 'No cancellation penalty'} value={inr(c.finalPenalty ?? 0)} strong />
-      <Text style={[nxText.small, { marginTop: 6 }]}>{c.finalPenalty ? 'Admin-approved debit recorded in your wallet' : 'No penalty · approved by NESAM'}{c.adminReason ? ` · ${c.adminReason}` : ''}</Text>
-    </NxPanel>
+    <View style={styles.released}>
+      <Text style={styles.releasedWhen}>{when(shown)}</Text>
+      <Text style={styles.releasedRoute} numberOfLines={2}>{c.route}</Text>
+      <Text style={styles.releasedLine}>{c.finalPenalty ? 'Admin-approved debit recorded in your wallet' : 'No penalty · approved by NESAM'}{c.adminReason ? ` · ${c.adminReason}` : ''}</Text>
+      <View style={styles.releasedFoot}>
+        <Text style={styles.releasedStatus}>Cancelled</Text>
+        <Text style={styles.releasedCode} numberOfLines={1}>{c.bookingCode}</Text>
+      </View>
+      <View style={styles.releasedPay}>
+        <Text style={styles.releasedLabel}>{c.finalPenalty ? 'Cancellation penalty' : 'No cancellation penalty'}</Text>
+        <Text style={styles.releasedAmount}>{inr(c.finalPenalty ?? 0)}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -207,17 +225,30 @@ const styles = StyleSheet.create({
   policyLabel: { flex: 1, fontSize: 12, color: nx.label, lineHeight: 18 },
   policyAmount: { fontSize: 13, fontWeight: '700', color: nx.ink },
   note: { flexDirection: 'row', gap: 8, marginTop: 14, alignItems: 'flex-start' },
-  fee: { backgroundColor: nx.redSoft, borderRadius: nxRadius.button, padding: 14 },
-  feeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  feeLabel: { fontSize: 13, color: nx.label, fontWeight: '600' },
-  feeAmount: { fontSize: 22, fontWeight: '700', color: nx.tripRed },
-  window: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, backgroundColor: nx.amberSoft, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, alignSelf: 'flex-start' },
-  windowText: { fontSize: 12, color: nx.amber, fontWeight: '600' },
+  card: { borderWidth: 1, borderColor: nx.line, borderRadius: 14, overflow: 'hidden', backgroundColor: nx.white },
+  cardTrip: { paddingHorizontal: 12, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: nx.line },
+  cardRoute: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: nx.ink },
+  cardSub: { fontSize: 11, lineHeight: 16, color: nx.muted },
+  charge: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 9 },
+  chargeLabel: { fontSize: 12.5, lineHeight: 18, fontWeight: '600', color: nx.ink },
+  chargeAmount: { fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.4, color: nx.red },
+  approval: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: nx.amberSoft },
+  approvalText: { flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: 16, fontWeight: '500', color: nx.amber },
   fieldLabel: { fontSize: 13, fontWeight: '600', color: nx.label, marginTop: 16 },
-  reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  reason: { borderWidth: 1, borderColor: nx.fieldLine, borderRadius: nxRadius.pill, paddingHorizontal: 14, paddingVertical: 9, minHeight: 40, justifyContent: 'center' },
+  // Two to a row, so all the reasons show at once.
+  reasons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, marginTop: 7 },
+  reason: { width: '48.8%', minHeight: 44, justifyContent: 'center', paddingHorizontal: 9, paddingVertical: 7, borderWidth: 1, borderColor: nx.line, borderRadius: 11, backgroundColor: nx.white },
   reasonOn: { borderColor: nx.tripRed, backgroundColor: nx.redSoft },
-  reasonText: { fontSize: 13, color: nx.ink, fontWeight: '500' },
+  reasonText: { fontSize: 11.5, lineHeight: 15, fontWeight: '600', color: nx.ink, textAlign: 'center' },
   link: { fontSize: 13, fontWeight: '600', color: nx.tripRed },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  released: { flexGrow: 1, paddingVertical: 8, paddingHorizontal: 11, backgroundColor: nx.white, borderRadius: 12, borderWidth: 1, borderLeftWidth: 4, borderColor: '#E4E7EC', borderLeftColor: nx.muted },
+  releasedWhen: { fontSize: 11, lineHeight: 17, fontWeight: '500', color: nx.muted },
+  releasedRoute: { fontSize: 13.5, lineHeight: 19, fontWeight: '700', color: nx.ink },
+  releasedLine: { fontSize: 11, lineHeight: 16, color: nx.muted },
+  releasedFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 8, marginTop: 1 },
+  releasedStatus: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: nx.muted },
+  releasedCode: { fontSize: 10, lineHeight: 16, fontWeight: '600', color: nx.faint },
+  releasedPay: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
+  releasedLabel: { flexShrink: 1, fontSize: 11, color: nx.muted },
+  releasedAmount: { fontSize: 15.5, fontWeight: '700', color: nx.redDark },
 });

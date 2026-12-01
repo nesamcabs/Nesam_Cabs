@@ -18,6 +18,8 @@ export interface EditableRule {
   whole?: false;
   /** The rule is applied by a partner app, so it reaches partners only once they run an app version that reads it. */
   app?: "Driver app" | "Vendor app" | "Partner apps";
+  /** An on/off switch (1 or 0), shown on the row of the rule with this key. */
+  beside?: string;
 }
 
 export interface RuleGroup { title: string; rules: EditableRule[] }
@@ -45,7 +47,9 @@ export const RULE_GROUPS: RuleGroup[] = [
   {
     title: "Money",
     rules: [
-      { key: "minPayout", label: "Smallest payout", help: "The least a driver or vendor may ask to withdraw.", unit: "₹", def: 500, min: 100, max: 10000 },
+      { key: "minPayout", label: "Smallest payout", help: "The least a driver or vendor may ask to withdraw. With Withdraw off, nobody can ask for a payout; requests already made are not affected.", unit: "₹", def: 500, min: 100, max: 10000 },
+      { key: "withdrawOn", label: "Withdraw", help: "Turns payout requests on or off.", unit: "", def: 1, min: 0, max: 1, beside: "minPayout" },
+      { key: "minDutyWallet", label: "Wallet needed to take a duty", help: "A driver or vendor whose wallet is below this cannot accept, bid on or request a new duty. A vendor driver needs it in the vendor's wallet. Duties already taken and the office's own assignments are not affected. 0 means no limit.", unit: "₹", def: 0, min: 0, max: 10000 },
       { key: "topupMin", label: "Smallest recharge or deposit payment", help: "For one online payment.", unit: "₹", def: 100, min: 1, max: 10000 },
       { key: "topupMax", label: "Largest recharge or deposit payment", help: "For one online payment. The total deposit limit is not changed.", unit: "₹", def: 100000, min: 10000, max: 100000 },
     ],

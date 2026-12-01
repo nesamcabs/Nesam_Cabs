@@ -208,6 +208,40 @@ test('invitations hold a number, hand it to the same phone, free it when withdra
   assert.equal((await apply('i-lapsed', phoneNo(), lic(63))).existing, false);
 });
 
+test('a fleet\'s optional Aadhaar and PAN stay private and follow the driver at sign-up', async () => {
+  const phone = phoneNo();
+  const send = (extra) => reg.createDriverInvite.run(as('vendorA', '', { phone, name: 'With Ids', licenseNumber: lic(180), ...extra }));
+  await assert.rejects(send({ aadhaarNumber: '1234' }), /Aadhaar/);
+  await assert.rejects(send({ panNumber: 'WRONG' }), /PAN/);
+  await send({ aadhaarNumber: '2345 6789 0123', panNumber: 'abcde1234f', panPhotoUrl: 'https://example.test/pan.jpg' });
+  const invite = (await db.doc(`driver_invites/${phone}`).get()).data();
+  assert.deepEqual([invite.aadhaarNumber, invite.panNumber, invite.panPhotoUrl], [undefined, undefined, undefined]);
+  assert.equal((await db.doc(`driver_invite_private/${phone}`).get()).data().identity.panNumber, 'ABCDE1234F');
+  await denied(write.set('vendorA', `driver_invite_private/${phone}`, { vendorId: 'vendorA' }), 'fleet writes private ids directly');
+  await apply('ids1', phone, lic(180));
+  assert.deepEqual((await db.doc('driver_private/ids1').get()).data().identity, { aadhaarNumber: '234567890123', panNumber: 'ABCDE1234F', panPhotoUrl: 'https://example.test/pan.jpg' });
+  assert.equal((await db.doc(`driver_invite_private/${phone}`).get()).exists, false);
+
+  const other = phoneNo();
+  await reg.createDriverInvite.run(as('vendorA', '', { phone: other, name: 'Taken Back', licenseNumber: lic(181), aadhaarNumber: '234567890123' }));
+  await reg.revokeDriverInvite.run(as('vendorA', '', { phone: other }));
+  assert.equal((await db.doc(`driver_invite_private/${other}`).get()).exists, false);
+});
+
+test('a licence already on NESAM is known before the form is sent, without saying who holds it', async () => {
+  const check = (who, licence) => reg.checkDriverLicence.run(as(who, '', { licenseNumber: licence }));
+  assert.deepEqual(await check('vendorA', lic(190)), { taken: false, mine: false });
+  await reg.createDriverInvite.run(as('vendorA', '', { phone: phoneNo(), name: 'Listed', licenseNumber: lic(190) }));
+  assert.deepEqual(await check('vendorA', lic(190)), { taken: true, mine: true });
+  assert.deepEqual(await check('vendorB', lic(190)), { taken: true, mine: false });
+  // A record made before claims existed counts too, and asking writes nothing.
+  await db.doc('drivers/old190').set({ uid: 'old190', licenseNumber: lic(191), vendorId: 'vendorA' });
+  assert.equal((await check('vendorB', lic(191))).taken, true);
+  const claims = await claimDocs();
+  await check('vendorB', lic(192));
+  assert.equal(await claimDocs(), claims);
+});
+
 test('approval and reactivation need the record\'s own claim; existing accounts keep working', async () => {
   // An old record from before claims existed.
   await db.doc('drivers/old1').set({ uid: 'old1', id: 'old1', role: 'driver', status: 'Approved', docStatus: 'Approved', vendorId: '', licenseNumber: 'TN01 20190000070', walletBalance: 500, totalTrips: 88, presenceStatus: 'Offline', fleetStatus: 'Active' });

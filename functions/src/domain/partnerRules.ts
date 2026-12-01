@@ -27,6 +27,10 @@ export const PARTNER_RULE_LIMITS = {
   expiryWarningDays: { def: 30, min: 7, max: 90, whole: true },
   /** The smallest payout a driver or vendor may ask for, rupees. */
   minPayout: { def: 500, min: 100, max: 10000, whole: true },
+  /** 1: drivers and vendors may ask for a payout. 0: withdrawals are turned off. */
+  withdrawOn: { def: 1, min: 0, max: 1, whole: true },
+  /** The wallet balance a partner needs to take a new duty, rupees. 0: no limit. */
+  minDutyWallet: { def: 0, min: 0, max: 10000, whole: true },
   /** The smallest and largest single recharge or deposit top-up, rupees. */
   topupMin: { def: 100, min: 1, max: 10000, whole: true },
   topupMax: { def: 100000, min: 10000, max: 100000, whole: true },

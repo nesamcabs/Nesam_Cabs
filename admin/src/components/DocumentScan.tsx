@@ -5,7 +5,7 @@ import { Button } from "./ui";
 
 const LABEL: Record<FieldKey, string> = {
   licenceNumber: "Licence number", name: "Name", issueDate: "Issue date", expiryDate: "Valid until", licenceClass: "Licence class",
-  vehicleNumber: "Registration number", make: "Make", model: "Model", fuelType: "Fuel", colour: "Colour", year: "Year", seatsAsPrinted: "Seats as printed",
+  vehicleNumber: "Registration number", make: "Make", model: "Model", fuelType: "Fuel", colour: "Colour", year: "Year", regYear: "Registration year", seatsAsPrinted: "Seats as printed",
 };
 const WARNING: Record<Warning["code"], string> = {
   "not-read": "Could not be read",

@@ -3,7 +3,7 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-n
 import { Text } from './kit/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { chooseFileSource } from './FileUploadField';
-import { PickerError, describePickerError, pickScanFile, pickUploadFile, uploadVehicleDocument, type LocalFile } from '../services/storageService';
+import { PickerError, describePickerError, pickPdfFile, pickScanFile, pickUploadFile, uploadVehicleDocument, type LocalFile } from '../services/storageService';
 import { describeDataError } from '../utils/retry';
 import { colors, radius, space, type } from '../theme';
 
@@ -38,11 +38,12 @@ export function useDocUpload({ label, vehicleId, kind, onChange, onBusyChange, f
   const [progress, setProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState('');
 
-  const pick = async () => {
+  /** `pdf`: a PDF file is chosen, whatever the row otherwise takes. */
+  const pick = async (pdf?: 'pdf') => {
     if (progress != null) return;
     setUploadError('');
     try {
-      const file = camera ? await pickScanFile() : await pickUploadFile(() => chooseFileSource(label));
+      const file = pdf ? await pickPdfFile() : camera ? await pickScanFile() : await pickUploadFile(() => chooseFileSource(label));
       if (!file) return;
       setProgress(0);
       onBusyChange?.(true);

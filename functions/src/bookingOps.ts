@@ -5,9 +5,10 @@
 //   acknowledgeUnassignedAlert · migrateMarketplaceVisibility · backfillFulfilmentRoute
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentUpdated } from 'firebase-functions/v2/firestore';
-import { DocumentData, FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { DocumentData, DocumentSnapshot, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { audit, auditInTx } from './audit';
+import { postWalletEntry, walletRef } from './customerWallet';
 import { AWAITING_APPROVAL } from './bookingBuild';
 import { sendCustomerMessage } from './customerComms';
 import { UNPUBLISHED, agreedPayoutOf, assignableVehicle, docId, money, resolvePayout } from './marketplace';
@@ -335,7 +336,9 @@ export const updateRefund = onCall(async (request) => {
     if (!r || r.status === 'Not Applicable') throw new HttpsError('failed-precondition', 'This booking has no refund to process.');
     const blocker = refundBlocker(r.status, to);
     if (blocker) throw new HttpsError('failed-precondition', blocker);
-    if (to === 'Completed' && (!method || (method !== 'Cash' && reference.length < 4))) throw new HttpsError('invalid-argument', 'Enter the refund method and its transaction reference.');
+    // A refund to the rider's wallet is made by this save itself, so it has no outside reference to type in.
+    const toWallet = to === 'Completed' && method === 'Wallet';
+    if (to === 'Completed' && !toWallet && (!method || (method !== 'Cash' && reference.length < 4))) throw new HttpsError('invalid-argument', 'Enter the refund method and its transaction reference.');
     if (to === 'Rejected' && note.length < 5) throw new HttpsError('invalid-argument', 'Give the reason for rejecting the refund.');
     let amount = money(r.amount);
     if (input.amount != null) {
@@ -345,22 +348,38 @@ export const updateRefund = onCall(async (request) => {
       if (typeof input.amount !== 'number' || !(input.amount > 0) || input.amount > ceiling + 0.005) throw new HttpsError('invalid-argument', `The refund must be between ₹1 and ₹${ceiling.toLocaleString('en-IN')}.`);
       amount = input.amount;
     }
-    const entry = { status: to, amount, method: method || r.method || '', reference, note, by: admin.uid, byName: admin.name, at: Timestamp.now() };
+    if (to === 'Completed' && !toWallet) {
+      // Wallet money cannot leave as cash or a bank transfer: that part of the booking goes back to the wallet.
+      const rows = all.docs.map((d) => d.data()).filter((t) => t.status === undefined || t.status === 'Success');
+      const walletPaid = rows.filter((t) => t.method === 'Wallet').reduce((s, t) => s + money(t.amount), 0);
+      const otherPaid = rows.reduce((s, t) => s + money(t.amount), 0) - walletPaid;
+      if (walletPaid > 0 && amount > otherPaid + 0.005) throw new HttpsError('failed-precondition', `₹${walletPaid.toLocaleString('en-IN')} of this booking was paid from the customer wallet. Choose Wallet as the refund method.`);
+    }
+    let wallet: DocumentSnapshot | null = null;
+    if (toWallet) {
+      if (!cur.customerId) throw new HttpsError('failed-precondition', 'This booking has no customer account, so there is no wallet to refund to.');
+      const [w, customer] = await Promise.all([tx.get(walletRef(cur.customerId)), tx.get(db.doc(`customers/${cur.customerId}`))]);
+      if (!customer.exists) throw new HttpsError('failed-precondition', 'This booking has no customer account, so there is no wallet to refund to.');
+      wallet = w;
+    }
+    const usedReference = toWallet ? reference || `wallet_refund_${bookingId}` : reference;
+    const entry = { status: to, amount, method: method || r.method || '', reference: usedReference, note, by: admin.uid, byName: admin.name, at: Timestamp.now() };
     const history = [...(Array.isArray(r.history) ? r.history : []).slice(-19), entry];
     const stamp = FieldValue.serverTimestamp();
+    if (wallet) postWalletEntry(tx, cur.customerId, wallet, { id: `refund_${bookingId}`, type: 'refund', amountPaise: Math.round(amount * 100), bookingId, bookingCode: code(cur, bookingId), reference: usedReference });
     tx.update(ref, {
       refund: {
-        ...r, status: to, amount, method: entry.method, reference: reference || r.reference || '', history,
+        ...r, status: to, amount, method: entry.method, reference: usedReference || r.reference || '', history,
         ...(to === 'Completed' ? { processedBy: admin.uid, processedByName: admin.name, processedAt: stamp } : {}),
       },
       updatedAt: stamp,
     });
-    tx.create(ref.collection('events').doc(), { type: `refund_${to.toLowerCase()}`, actorId: admin.uid, actorRole: 'admin', amount, method: entry.method, reference, at: stamp });
-    auditInTx(tx, { action: `refund_${to.toLowerCase()}`, entity: 'refund', entityId: bookingId, performedBy: admin.uid, performedByName: admin.name, role: 'admin', bookingId, previous: { status: r.status, amount: money(r.amount) }, next: { status: to, amount, method: entry.method, reference }, reason: note });
+    tx.create(ref.collection('events').doc(), { type: `refund_${to.toLowerCase()}`, actorId: admin.uid, actorRole: 'admin', amount, method: entry.method, reference: usedReference, at: stamp });
+    auditInTx(tx, { action: `refund_${to.toLowerCase()}`, entity: 'refund', entityId: bookingId, performedBy: admin.uid, performedByName: admin.name, role: 'admin', bookingId, previous: { status: r.status, amount: money(r.amount) }, next: { status: to, amount, method: entry.method, reference: usedReference }, reason: note });
     if (cur.customerId) {
       const n: NotifyInput = {
         recipientType: 'customer', brand: cur.brand, recipientId: cur.customerId, category: 'payments', severity: to === 'Completed' ? 'success' : to === 'Processing' ? 'info' : 'warning', sound: 'general', event: 'payment',
-        title: `Refund ${to.toLowerCase()}`, message: `Your refund of ${inr(amount)} for ${code(cur, bookingId)} is ${to.toLowerCase()}.`, bookingId, bookingCode: code(cur, bookingId), push: true, sentBy: admin.uid,
+        title: `Refund ${to.toLowerCase()}`, message: `Your refund of ${inr(amount)} for ${code(cur, bookingId)} is ${to.toLowerCase()}.${toWallet ? ' It has been added to your wallet.' : ''}`, bookingId, bookingCode: code(cur, bookingId), push: true, sentBy: admin.uid,
       };
       pushes.push({ id: notifyInTx(tx, n), input: n });
     }

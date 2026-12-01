@@ -1,29 +1,29 @@
-// My Trips — accepted duties and the assigned team: one row of stages (Accepted · Upcoming · On Trip · Completed ·
-// Cancelled), the service filter, and one card per booking (BookingTicket).
+// My Trips — accepted duties and the assigned team: the stages as stops on one road (Accepted · Upcoming · On Trip ·
+// Completed · Cancelled), the service filter, and one card per booking (BookingTicket).
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
 import { Page } from '../../components/shell/Page';
-import { Btn, Dropdown, Empty, Feedback, Grid, Strip } from '../../components/kit/core';
-import { dayTime, firstPart, numericDate, plate, rupees, stateRoute, timeText, tripTypeLabel } from '../../components/kit/format';
+import { Btn, Dropdown, Feedback, Grid, Strip } from '../../components/kit/core';
+import { dayTime, numericDate, placeTitle, plate, rupees, stateRoute, timeText, tripTypeLabel } from '../../components/kit/format';
 import { goSection } from '../../navigation/navigationRef';
 import { assignDeadline } from '../../services/partnerOps';
 import type { VendorBooking } from '../../types/operations';
 import type { BookingTab, RootStackParamList } from '../../navigation/types';
 import { useNow } from '../trips/parts';
-import { BookingTicket, Progress, ReleasedCard, TeamBlock, type BookingTicketProps, type Status } from './BookingTicket';
+import { BookingTicket, ReleasedCard, type Status } from './BookingTicket';
 import { liveLabel } from './TripTimeline';
+import { EmptyRoad, PastTrips, StageRoad } from './TripRoad';
 import { payoutOf, STAGE_BADGE, stageOf, type Stage } from './logic';
 import { colors } from '../../theme';
 import { useWindowWidth } from '../../theme/responsive';
 
 const SERVICES = ['All', 'Local', 'Rental', 'One Way', 'Round Trip', 'Multicity', 'Airport'];
-const TABS: Stage[] = ['Accepted', 'Upcoming', 'On Trip', 'Completed', 'Cancelled'];
 /** Each stage's heading, and what its empty list says. */
 const SECTION: Record<Stage, { title: string; empty: string; hint: string }> = {
-  Accepted: { title: 'To be assigned', empty: 'No duties awaiting assignment', hint: 'Accepted duties appear here until you assign a driver and a vehicle.' },
+  Accepted: { title: 'To be assigned', empty: 'No duties awaiting assignment', hint: 'Accept a duty, then assign your driver and car here.' },
   Upcoming: { title: 'Scheduled trips', empty: 'No scheduled trips', hint: 'Duties with a confirmed driver and vehicle appear here.' },
   'On Trip': { title: 'Trips in progress', empty: 'No trips in progress', hint: 'A trip appears here once the driver reaches the pickup.' },
   Completed: { title: 'Completed trips', empty: 'No completed trips', hint: 'Finished trips and their statements appear here.' },
@@ -57,7 +57,7 @@ export function BookingsScreen() {
 
   return (
     <Page>
-      <StageRail value={tab} counts={counts} onChange={setTab} />
+      <StageRoad value={tab} counts={counts} onChange={setTab} />
       {d.openTripRequests.length ? (
         <View style={{ marginBottom: 14 }}>
           <Strip icon="hand-right-outline" title={`${d.openTripRequests.length} Round Trip ${d.openTripRequests.length === 1 ? 'request' : 'requests'} from your drivers`}
@@ -67,13 +67,13 @@ export function BookingsScreen() {
       <View style={styles.head}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.headTitle, xs && { fontSize: 14.5 }]} accessibilityRole="header">{SECTION[tab].title}</Text>
-          <Text style={styles.headMeta}>{total} {total === 1 ? 'booking' : 'bookings'}{total > 1 ? (newestFirst ? ' · Latest first' : ' · Earliest first') : ''}</Text>
+          {total ? <Text style={styles.headMeta}>{total} {total === 1 ? 'booking' : 'bookings'}{total > 1 ? (newestFirst ? ' · Latest first' : ' · Earliest first') : ''}</Text> : null}
         </View>
         <Dropdown label="Service type" icon="options-outline" value={service} onChange={setService} options={SERVICES.map((x) => ({ value: x, label: x === 'All' ? 'All services' : x }))} style={styles.filter} />
       </View>
       {d.errors.bookings ? <Feedback tone="error" message={d.errors.bookings} /> : null}
       {total ? (
-        <Grid gap={16}>
+        <Grid gap={8}>
           {[
             ...list.map((b) => <BookingCard key={b.id} b={b} now={now} />),
             ...released.map((r) => (
@@ -83,35 +83,17 @@ export function BookingsScreen() {
           ]}
         </Grid>
       ) : (
-        <Empty
-          icon="ticket-outline"
-          title={service === 'All' ? SECTION[tab].empty : `No ${service} bookings here`}
-          text={service === 'All' ? SECTION[tab].hint : 'Choose All services to see every booking in this list.'}
-          action={service !== 'All' ? <Btn kind="secondary" title="Show all services" onPress={() => setService('All')} />
-            : tab === 'Accepted' ? <Btn kind="secondary" icon="map-outline" title="Find a duty" onPress={() => goSection('Trips')} /> : undefined}
-        />
+        <>
+          <EmptyRoad
+            title={service === 'All' ? SECTION[tab].empty : `No ${service} bookings here`}
+            text={service === 'All' ? SECTION[tab].hint : 'Choose All services to see every booking in this list.'}
+            action={service !== 'All' ? <Btn kind="secondary" title="Show all services" onPress={() => setService('All')} small />
+              : tab === 'Accepted' ? <Btn icon="search" title="Find a duty" onPress={() => goSection('Trips')} small /> : undefined}
+          />
+          {tab === 'Completed' || tab === 'Cancelled' ? null : <PastTrips counts={counts} onChange={setTab} />}
+        </>
       )}
     </Page>
-  );
-}
-
-/** The five stages as one strip: the count over its name. Each takes the room its name needs, so no name is ever cut off. */
-function StageRail({ value, counts, onChange }: { value: Stage; counts: Record<Stage, number>; onChange: (s: Stage) => void }) {
-  const xs = useWindowWidth() < 360;
-  return (
-    <View style={styles.rail} accessibilityRole="tablist">
-      {TABS.map((id) => {
-        const on = id === value;
-        return (
-          <Pressable key={id} onPress={() => onChange(id)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={`${id}, ${counts[id]}`}
-            style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.stage, hovered && !on && { backgroundColor: colors.bg }, on && styles.stageOn]}>
-            <Text style={[styles.stageCount, !counts[id] && { color: colors.faint }, on && { color: colors.primary }]}>{counts[id]}</Text>
-            <Text style={[styles.stageName, xs && styles.stageNameSmall, on && { color: colors.primary, fontWeight: '700' }]} numberOfLines={1}>{id}</Text>
-            <View style={[styles.stageMark, on && { backgroundColor: colors.primary }]} />
-          </Pressable>
-        );
-      })}
-    </View>
   );
 }
 
@@ -142,60 +124,46 @@ export function BookingCard({ b, now }: { b: VendorBooking; now: number }) {
     : st === 'On Trip' ? (atPickup ? { tone: 'blue', title: 'Driver at pickup' } : { tone: 'red', title: STAGE_BADGE[st][0] })
     : { tone: st === 'Accepted' ? 'amber' : st === 'Completed' ? 'green' : st === 'Upcoming' ? 'blue' : 'neutral', title: STAGE_BADGE[st][0] };
 
-  // A duty still to be staffed shows its deadline beside the action. A day that is today or tomorrow is named as such.
+  // A day that is today or tomorrow is named as such.
   const dayWord = (at: Date) => (numericDate(at) === numericDate(new Date(now)) ? 'Today' : numericDate(at) === numericDate(new Date(now + 86_400_000)) ? 'Tomorrow' : '');
-  const by = deadline ? (dayWord(deadline) === 'Today' ? timeText(deadline) : dayTime(deadline)) : '';
-  const due: BookingTicketProps['due'] = !deadline ? undefined
-    : late ? { tone: 'red', text: `Assignment was due ${by}` }
-    : { tone: 'amber', text: `Assign by ${by}`, note: leftText(deadline.getTime() - now) };
 
   const open = () => navigation.navigate('Booking', { id: b.id });
+  // The card's one status line: what needs attention first, else the time left to assign, else how the trip is going.
   const progress = st === 'Upcoming' || st === 'On Trip' ? liveLabel(b)
-    : st === 'Completed' && b.trip.totalKm ? `${b.trip.totalKm.toLocaleString('en-IN')} km driven${b.trip.endedAt ? ` · completed ${dayTime(b.trip.endedAt)}` : ''}`
+    : st === 'Completed' && b.trip.totalKm ? `${b.trip.totalKm.toLocaleString('en-IN')} km driven`
     : '';
-  const team = b.driverName || b.vehicleNumber;
+  const line: Status = late || cancelPending ? status
+    : deadline ? { tone: 'amber', title: `${leftText(deadline.getTime() - now)} to assign` }
+    : { tone: status.tone, title: progress || status.title };
+  const team = [b.driverName, b.vehicleNumber ? plate(b.vehicleNumber) : ''].filter(Boolean).join(' · ');
+  // Only an interstate trip needs its states named ("TN-KL").
+  const region = stateRoute(b.pickupAddress, b.dropAddress);
   const running = st === 'Upcoming' || st === 'On Trip';
   const day = b.pickupAt ? dayWord(b.pickupAt) : '';
 
   return (
     <BookingTicket
-      status={status}
+      status={line}
       code={b.bookingId}
       time={b.pickupAt ? timeText(b.pickupAt) : b.time || '—'}
-      date={b.pickupAt ? [day, numericDate(b.pickupAt)].filter(Boolean).join(' · ') : b.date || '—'}
-      from={firstPart(b.pickupAddress)}
-      to={firstPart(b.dropAddress)}
-      region={stateRoute(b.pickupAddress, b.dropAddress)}
+      date={b.pickupAt ? day || numericDate(b.pickupAt) : b.date || '—'}
+      from={placeTitle(b.pickupAddress)}
+      to={placeTitle(b.dropAddress)}
       via={b.via?.length ? `Via ${b.via.join(', ')}` : undefined}
-      facts={[
-        { label: 'Trip', value: tripTypeLabel(b.tripType) },
-        { label: 'Distance', value: b.includedKm ? `${b.includedKm.toLocaleString('en-IN')} km` : '' },
-        { label: 'Duration', value: b.duration || '' },
-        { label: 'Car', value: carName(b.vehicleCategory || 'Vehicle') },
-      ]}
-      due={due}
+      meta={[tripTypeLabel(b.tripType), b.includedKm ? `${b.includedKm.toLocaleString('en-IN')} km` : '', b.duration,
+        carName(b.vehicleCategory || 'Vehicle'), region.includes('-') ? region : ''].filter(Boolean).join(' · ')}
+      team={team || undefined}
+      phone={running ? b.driverPhone : ''}
       payoutLabel={st === 'Completed' ? 'Trip payout' : st === 'Cancelled' ? 'Agreed payout' : 'Vendor payout'}
       payout={rupees(payoutOf(b))}
       onPress={open}
       accessibilityLabel={`Open booking ${b.bookingId}`}
-      action={st === 'Accepted'
-        ? { label: 'Assign driver', icon: 'person-add', primary: true, onPress: () => navigation.navigate('Assign', { id: b.id }) }
-        : { label: st === 'Completed' ? 'View statement' : 'View details', onPress: open }}
-    >
-      {team ? <TeamBlock driver={b.driverName} vehicle={b.vehicleNumber ? plate(b.vehicleNumber) : ''} phone={running ? b.driverPhone : ''} progress={progress} live={st === 'On Trip'} />
-        : progress ? <Progress text={progress} live={st === 'On Trip'} /> : null}
-    </BookingTicket>
+      action={st === 'Accepted' ? { label: 'Assign', onPress: () => navigation.navigate('Assign', { id: b.id }) } : undefined}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  rail: { flexDirection: 'row', paddingHorizontal: 4, paddingTop: 4, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, marginBottom: 16, overflow: 'hidden' },
-  stage: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', alignItems: 'center', paddingTop: 7, paddingHorizontal: 3, borderTopLeftRadius: 10, borderTopRightRadius: 10 },
-  stageOn: { backgroundColor: colors.primarySoft },
-  stageCount: { fontSize: 18, fontWeight: '700', color: colors.ink, lineHeight: 23 },
-  stageName: { fontSize: 11, fontWeight: '500', color: colors.muted },
-  stageNameSmall: { fontSize: 9.5, letterSpacing: -0.2 },
-  stageMark: { alignSelf: 'stretch', height: 3, borderTopLeftRadius: 3, borderTopRightRadius: 3, marginTop: 6, marginHorizontal: 4 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
   headTitle: { fontSize: 16, fontWeight: '700', color: colors.ink, letterSpacing: -0.3 },
   headMeta: { fontSize: 11.5, color: colors.muted, marginTop: 1 },

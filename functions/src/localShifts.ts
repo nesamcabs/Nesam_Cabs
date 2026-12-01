@@ -43,7 +43,7 @@ import { DISPATCHING, afterPriorityClaim, priorityClaimGate, priorityClaimWrites
 import { POSTING_MODES } from './claims';
 import { vendorDocsComplete } from './domain/vendorDocs';
 import { releaseBlocker, releaseConfigOf } from './release';
-import { assertPenaltiesAcknowledged } from './partnerOps';
+import { assertDutyWallet, assertPenaltiesAcknowledged } from './partnerOps';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { onlineDrivers, riderKindOf, type OnlineDriver, type RiderKind } from './riderVisibility';
 import { approved, inIndia, requireAction, requireDuty, requirePermission, text } from './shared';
@@ -640,6 +640,7 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
       if (priority) gate = await priorityClaimGate(tx, bookingId, driver.uid, 'driver', driver.data, b, now);
       await assertPenaltiesAcknowledged(tx, 'driver', driver.uid);
       if (!owner && offerAudienceOf(offer) === 'all') await assertPenaltiesAcknowledged(tx, 'vendor', vendorId);
+      await assertDutyWallet(tx, ops, owner ? 'driver' : 'vendor', owner ? driver.uid : vendorId, owner ? 'self' : 'fleet');
     }
 
     // Orders outside this duty still keep the driver's and the vehicle's ordinary schedule.

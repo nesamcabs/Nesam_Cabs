@@ -95,10 +95,33 @@ export async function registerForPush(uid: string, role: 'driver' | 'vendor' | '
 
 const players: Partial<Record<NotificationSound, AudioPlayer>> = {};
 
+/** How long a tone the browser refused is still worth playing: as long as an ordinary popup stays up. */
+const HELD_TONE_MS = 8000;
+let held: { tone: NotificationSound; times: number; at: number } | null = null;
+
+/** Keeps a refused tone and plays it on the first click or key press, which is when the browser allows sound. */
+function holdTone(tone: NotificationSound, times: number): void {
+  const waiting = held !== null;
+  held = { tone, times, at: Date.now() };
+  if (waiting || typeof window === 'undefined') return;
+  const release = () => {
+    window.removeEventListener('pointerup', release, true);
+    window.removeEventListener('keydown', release, true);
+    const h = held;
+    held = null;
+    if (h && Date.now() - h.at < HELD_TONE_MS) playTone(h.tone, h.times);
+  };
+  window.addEventListener('pointerup', release, true);
+  window.addEventListener('keydown', release, true);
+}
+
 /** Plays one of the three tones while the app is open. Never throws. */
 export function playTone(tone: NotificationSound, times = 1): void {
   // Browsers refuse sound until the page has been clicked or typed in once; asking earlier only logs an error.
-  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+    holdTone(tone, times);
+    return;
+  }
   try {
     const player = (players[tone] ??= createAudioPlayer(TONE_FILES[tone]));
     for (let i = 0; i < times; i++) {

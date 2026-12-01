@@ -327,6 +327,7 @@ export interface Vehicle {
   assignedDriverName?: string;
   rcNumber?: string;
   rcDocUrl?: string;
+  rcBackDocUrl?: string;
   insuranceExpiry?: string;
   insuranceDocUrl?: string;
   fitnessExpiry?: string;

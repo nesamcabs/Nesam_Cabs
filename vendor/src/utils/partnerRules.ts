@@ -6,6 +6,7 @@
 const LIMITS = {
   expiryWarningDays: [30, 7, 90],
   minPayout: [500, 100, 10000],
+  withdrawOn: [1, 0, 1],
   topupMin: [100, 1, 10000],
   topupMax: [100000, 10000, 100000],
 } as const;

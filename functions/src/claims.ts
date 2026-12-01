@@ -22,7 +22,7 @@ import { offerAudienceOf } from './domain/publishing';
 import { releaseBlocker, releaseConfigOf } from './release';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { approved, text } from './shared';
-import { assertPenaltiesAcknowledged, assignByFor } from './partnerOps';
+import { assertDutyWallet, assertPenaltiesAcknowledged, assignByFor } from './partnerOps';
 import { scheduledOffer } from './domain/offerSchedule';
 import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
 import { commitmentFields } from './bookingLifecycle';
@@ -107,6 +107,7 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
     await assertPenaltiesAcknowledged(tx, party.kind, party.uid);
     // On a duty open to vendors too, a vendor with an unread penalty notice cannot take it through its driver either.
     if (fleetVendorId && offerAudienceOf(offer) === 'all') await assertPenaltiesAcknowledged(tx, 'vendor', fleetVendorId);
+    await assertDutyWallet(tx, settings.data(), fleetVendorId ? 'vendor' : party.kind, fleetVendorId || party.uid, fleetVendorId ? 'fleet' : 'self');
     const mode = POSTING_MODES.includes(offer.mode) ? (offer.mode as PostingMode) : null;
     // A bidding duty can also be taken outright at its current payout (the same as a bid equal to it); the lowest amount a
     // vendor will accept is still entered as a bid.
@@ -255,6 +256,7 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
     if (money(offer.ceiling) > 0 && rate > money(offer.ceiling)) throw new HttpsError('failed-precondition', `A counter amount cannot exceed the ceiling (₹${money(offer.ceiling).toLocaleString('en-IN')}).`);
     if (existing.exists && existing.data()!.status !== 'Pending Review') throw new HttpsError('failed-precondition', 'Your bid on this trip has already been decided.');
     await assertPenaltiesAcknowledged(tx, party.kind, party.uid);
+    await assertDutyWallet(tx, settings.data(), party.kind, party.uid);
     // An owner driver bids only on a category they may take (their linked vehicle, when there is one).
     const bidVehicleId = party.kind === 'driver' ? text(party.data.assignedVehicleId) : '';
     if (bidVehicleId) {

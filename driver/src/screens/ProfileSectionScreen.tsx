@@ -11,7 +11,7 @@ import { NxScreen } from '../components/nx/Shell';
 import { NxDialog } from '../components/nx/Dialog';
 import { PenaltiesPanel } from '../components/nx/Penalties';
 import { NxIcon } from '../components/nx/Icon';
-import { NxBadge, NxButton, NxCardHeading, NxField, NxFormError, NxInfo, NxPanel, NxRow, NxTextButton, isHovered, type NxTone } from '../components/nx/primitives';
+import { NxBadge, NxButton, NxCardHeading, NxField, NxFormError, NxInfo, NxRow, NxSheet, NxTextButton, isHovered, type NxTone } from '../components/nx/primitives';
 import { updateDriverContactDetails, type ContactFields } from '../services/driverService';
 import { DateField, displayDate } from '../components/forms';
 import { IFSC_RE, MOBILE_RE, UPI_RE, localDateISO } from '../validation/kyc';
@@ -52,12 +52,19 @@ function DocRow({ label, url, expiry, status, last }: { label: string; url: stri
       accessibilityRole={url ? 'button' : undefined}
       accessibilityLabel={`${label}: ${state.label}${url ? '. Open document' : ''}`}
     >
-      <NxIcon name="document" size={17} color="#A0A6B0" />
-      <Text style={styles.docLabel} numberOfLines={2}>
-        {label}
-      </Text>
-      {expiry ? expiryBadge(expiry) : null}
-      <NxBadge label={state.label} tone={state.tone} icon={url && status === 'Approved' ? 'check' : undefined} />
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <View style={styles.docLine}>
+          <Text style={styles.docLabel} numberOfLines={2}>
+            {label}
+          </Text>
+          <NxBadge label={state.label} tone={state.tone} icon={url && status === 'Approved' ? 'check' : undefined} />
+        </View>
+        <View style={styles.docLine}>
+          <Text style={styles.docSub} numberOfLines={1}>{url ? 'Tap to open' : 'No file yet'}</Text>
+          {expiry ? expiryBadge(expiry) : null}
+        </View>
+      </View>
+      {url ? <NxIcon name="chevron" size={13} color="#A9AEB8" /> : <View style={{ width: 13 }} />}
     </Pressable>
   );
 }
@@ -101,7 +108,7 @@ export function ProfileSectionScreen({ route }: Props) {
   let body: React.ReactNode = null;
   if (section === 'details') {
     body = (
-      <NxPanel style={styles.card}>
+      <NxSheet>
         <NxRow label="Mobile" value={driver.phone || '—'} />
         <NxRow label="Vehicle" value={car.model || (fleet ? 'Assigned by fleet' : '—')} />
         <NxRow label="Registration" value={car.number || '—'} />
@@ -110,11 +117,11 @@ export function ProfileSectionScreen({ route }: Props) {
         <NxRow label="Rating" value={driver.rating != null ? `★ ${driver.rating.toFixed(1)}${driver.ratingCount ? ` · ${driver.ratingCount} rating${driver.ratingCount === 1 ? '' : 's'}` : ''}` : 'No ratings yet'} />
         <NxRow label="Completed trips" value={String(completedTrips.length)} last={!driver.joiningDate} />
         {driver.joiningDate ? <NxRow label="Partner since" value={driver.joiningDate} last /> : null}
-      </NxPanel>
+      </NxSheet>
     );
   } else if (section === 'contact') {
     body = (
-      <NxPanel style={styles.card}>
+      <NxSheet>
         <NxCardHeading title="Contact & payout account" caption="Used for settlements and emergencies" right={<NxTextButton title="Edit" icon="edit" onPress={() => setEditing(true)} />} />
         <NxRow label="Email" value={driver.email || '—'} />
         <NxRow label="Date of birth" value={displayDate(driver.dob) || '—'} />
@@ -124,11 +131,11 @@ export function ProfileSectionScreen({ route }: Props) {
         <NxRow label="Account no." value={bank.accountNumber ? `••••${bank.accountNumber.slice(-4)}` : '—'} />
         <NxRow label="IFSC" value={bank.ifsc || '—'} />
         <NxRow label="UPI" value={bank.upiId || '—'} last />
-      </NxPanel>
+      </NxSheet>
     );
   } else if (section === 'documents') {
     body = (
-      <NxPanel style={styles.card}>
+      <NxSheet>
         <NxCardHeading
           title="Document verification"
           caption={driver.docStatus === 'Approved' ? 'All documents approved by NESAM' : driver.docStatus === 'Rejected' ? 'Some documents need to be uploaded again' : 'NESAM is reviewing your documents'}
@@ -140,17 +147,17 @@ export function ProfileSectionScreen({ route }: Props) {
         ))}
         <NxButton title="Update documents" trailingIcon="arrow" variant={driver.docStatus === 'Rejected' ? 'primary' : 'secondary'} onPress={() => navigation.navigate('UpdateDocuments')} style={{ marginTop: 16 }} />
         <NxInfo>Updated documents are re-verified by NESAM. You can keep taking trips meanwhile.</NxInfo>
-      </NxPanel>
+      </NxSheet>
     );
   } else if (section === 'licence') {
     body = (
-      <NxPanel style={styles.card}>
-        <NxCardHeading title="Licence & ID" caption="Kept private between you and NESAM" right={<NxIcon name="shield" size={20} color={nx.ink} />} />
+      <NxSheet>
+        <NxCardHeading title="Licence & ID" caption="Kept private between you and NESAM" right={<NxIcon name="shield" size={17} color={nx.red} />} />
         <NxRow label="Licence no." value={license.number || '—'} />
         <NxRow label="Licence valid till" value={displayDate(license.expiryDate) || '—'} />
         <NxRow label="Aadhaar" value={identity.aadhaarNumber ? `XXXX XXXX ${identity.aadhaarNumber.slice(-4)}` : '—'} />
         <NxRow label="PAN" value={identity.panNumber || '—'} last />
-      </NxPanel>
+      </NxSheet>
     );
   } else if (section === 'penalties') {
     body = <PenaltiesPanel penalties={penalties} />;
@@ -268,8 +275,9 @@ function ContactDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 23 },
-  doc: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 50, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: nx.line },
-  docLabel: { flex: 1, fontSize: 12.5, color: nx.ink },
+  doc: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 7,borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: nx.line },
+  docLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  docLabel: { flexShrink: 1, fontSize: 12.5, lineHeight: 18, fontWeight: '600', color: nx.ink },
+  docSub: { flexShrink: 1, fontSize: 11, lineHeight: 16, color: nx.muted },
   dialogSection: { fontSize: 14, fontWeight: '700', color: nx.ink, marginTop: 24 },
 });

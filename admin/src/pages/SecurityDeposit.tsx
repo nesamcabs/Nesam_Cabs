@@ -10,8 +10,9 @@ import { formatDateTime12 } from "../utils/time";
 import type { Vendor } from "../types";
 
 // Security deposit desk. Two things live here:
-//   1. The policy: whether a refundable security deposit is mandatory for vendors and how much (settings/security_deposit). The
-//      Partner app reads it and shows the deposit as required on the Wallet, with what is still to pay.
+//   1. The policy: whether a refundable security deposit is mandatory and how much, for vendors and for owner drivers
+//      (settings/security_deposit). The vendor and driver apps show it on the Wallet with what is still to pay; an owner driver
+//      pays that amount in one payment and cannot type another one.
 //   2. What each partner has paid (partner_deposits, written by setSecurityDeposit and by the online top-up in the Partner app).
 // Recording or correcting a partner's deposit goes through setSecurityDeposit (functions/src/partnerOps.ts); the policy is a
 // settings document, writable by finance.
@@ -20,7 +21,7 @@ const DEPOSIT_STATUSES = ["Not paid", "Active", "Refund requested", "Refunded", 
 const MAX_AMOUNT = 1000000;
 
 interface Deposit { id: string; partyType: string; partyId: string; amount: number; status: string; reference: string; updatedAt: Date | null }
-interface Policy { vendorRequired: boolean; vendorAmount: number; message: string; updatedAt: Date | null }
+interface Policy { vendorRequired: boolean; vendorAmount: number; driverRequired: boolean; driverAmount: number; message: string; updatedAt: Date | null }
 
 const dateOf = (v: unknown): Date | null => (v && typeof (v as Timestamp).toDate === "function" ? (v as Timestamp).toDate() : null);
 const s = (v: unknown) => (typeof v === "string" ? v : "");
@@ -55,6 +56,8 @@ export default function SecurityDeposit() {
   // Form for the policy
   const [required, setRequired] = useState(false);
   const [amount, setAmount] = useState("");
+  const [driverRequired, setDriverRequired] = useState(false);
+  const [driverAmount, setDriverAmount] = useState("");
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -66,7 +69,7 @@ export default function SecurityDeposit() {
     const unsubs = [
       onSnapshot(doc(db, "settings", "security_deposit"), (snap) => {
         const d = snap.data();
-        setPolicy(d ? { vendorRequired: d.vendorRequired === true, vendorAmount: n(d.vendorAmount), message: s(d.message), updatedAt: dateOf(d.updatedAt) } : null);
+        setPolicy(d ? { vendorRequired: d.vendorRequired === true, vendorAmount: n(d.vendorAmount), driverRequired: d.driverRequired === true, driverAmount: n(d.driverAmount), message: s(d.message), updatedAt: dateOf(d.updatedAt) } : null);
       }, () => { fail(); setPolicy(null); }),
       onSnapshot(collection(db, "partner_deposits"), (snap) => setDeposits(snap.docs.map((d) => {
         const x = d.data();
@@ -82,10 +85,13 @@ export default function SecurityDeposit() {
     if (policy === undefined || dirty) return;
     setRequired(policy?.vendorRequired ?? false);
     setAmount(policy ? String(policy.vendorAmount) : "");
+    setDriverRequired(policy?.driverRequired ?? false);
+    setDriverAmount(policy?.driverAmount ? String(policy.driverAmount) : "");
     setMessage(policy?.message ?? "");
   }, [policy, dirty]);
 
   const requiredAmount = policy?.vendorRequired ? policy.vendorAmount : 0;
+  const requiredDriverAmount = policy?.driverRequired ? policy.driverAmount : 0;
 
   const rows = useMemo<Row[]>(() => {
     const byId = new Map(deposits.map((d) => [d.id, d]));
@@ -95,18 +101,18 @@ export default function SecurityDeposit() {
       byId.delete(`vendor_${v.id}`);
       out.push(rowOf("vendor", v.id, v.companyName || v.name || v.id, d, requiredAmount));
     }
-    // Vendors no longer in the approved list and owner-drivers keep their deposit rows (no requirement applies to drivers here).
+    // Owner-drivers appear once they have a deposit record, as do vendors no longer in the approved list (nothing is required of those).
     for (const d of byId.values()) {
       const vendor = d.partyType === "vendor" ? vendors.find((v) => v.id === d.partyId) : undefined;
-      out.push(rowOf(d.partyType === "vendor" ? "vendor" : "driver", d.partyId, d.partyType === "vendor" ? vendor?.companyName || d.partyId : d.partyId, d, d.partyType === "vendor" ? requiredAmount : 0));
+      out.push(rowOf(d.partyType === "vendor" ? "vendor" : "driver", d.partyId, d.partyType === "vendor" ? vendor?.companyName || d.partyId : d.partyId, d, d.partyType === "vendor" ? 0 : requiredDriverAmount));
     }
     return out;
-  }, [deposits, vendors, requiredAmount]);
+  }, [deposits, vendors, requiredAmount, requiredDriverAmount]);
 
   const shown = rows.filter((r) => {
     const q = search.trim().toLowerCase();
     if (q && !`${r.name} ${r.partyId}`.toLowerCase().includes(q)) return false;
-    if (filter === "due") return r.due > 0 && r.partyType === "vendor" && r.state !== "Refund requested" && r.state !== "Refunded" && r.state !== "Adjusted";
+    if (filter === "due") return r.due > 0 && r.state !== "Refund requested" && r.state !== "Refunded" && r.state !== "Adjusted";
     if (filter === "complete") return r.state === "Complete";
     if (filter === "refund") return r.state === "Refund requested";
     return true;
@@ -118,22 +124,26 @@ export default function SecurityDeposit() {
 
   const value = Number(amount);
   const problem = required && (!amount || !Number.isSafeInteger(value) || value < 1 || value > MAX_AMOUNT) ? `Enter the required deposit in whole rupees (up to ${rupee(MAX_AMOUNT)}).` : null;
-  const stored = policy ? { required: policy.vendorRequired, amount: policy.vendorAmount, message: policy.message } : { required: false, amount: 0, message: "" };
-  const changed = dirty && (required !== stored.required || (required && value !== stored.amount) || message.trim() !== stored.message);
+  const driverValue = Number(driverAmount);
+  const driverProblem = driverRequired && (!driverAmount || !Number.isSafeInteger(driverValue) || driverValue < 1 || driverValue > MAX_AMOUNT) ? `Enter the owner driver recharge in whole rupees (up to ${rupee(MAX_AMOUNT)}).` : null;
+  const stored = policy ? { required: policy.vendorRequired, amount: policy.vendorAmount, driverRequired: policy.driverRequired, driverAmount: policy.driverAmount, message: policy.message } : { required: false, amount: 0, driverRequired: false, driverAmount: 0, message: "" };
+  const changed = dirty && (required !== stored.required || (required && value !== stored.amount) || driverRequired !== stored.driverRequired || (driverRequired && driverValue !== stored.driverAmount) || message.trim() !== stored.message);
 
   const savePolicy = async () => {
-    if (problem || busy || !canFinance) return;
+    if (problem || driverProblem || busy || !canFinance) return;
     setBusy(true); setFormError("");
     try {
       await setDoc(doc(db, "settings", "security_deposit"), {
         vendorRequired: required,
         vendorAmount: required ? value : (policy?.vendorAmount ?? 0),
+        driverRequired,
+        driverAmount: driverRequired ? driverValue : (policy?.driverAmount ?? 0),
         message: message.trim().slice(0, 240),
         updatedAt: serverTimestamp(),
         updatedBy: auth.currentUser?.uid ?? "",
       }, { merge: true });
       setDirty(false);
-      show(required ? `Security deposit is now mandatory: ${rupee(value)} for every vendor.` : "Security deposit is no longer mandatory.");
+      show(`Saved. Vendors: ${required ? rupee(value) : "not mandatory"} · Owner drivers: ${driverRequired ? rupee(driverValue) : "not set"}.`);
     } catch (e) {
       setFormError(describeDataError(e));
     } finally {
@@ -148,8 +158,8 @@ export default function SecurityDeposit() {
       <div>
         <h1 className="text-xl font-bold text-ink">Security deposit</h1>
         <p className="text-sm text-muted">
-          Set the refundable deposit every vendor must hold with NESAM. It is kept apart from the working wallet and refunded at full &amp; final settlement.
-          The Partner app shows it as mandatory, with the amount still to pay.
+          Set the refundable deposit every vendor and owner driver must hold with NESAM. It is kept apart from the working wallet and refunded at full &amp; final settlement.
+          The vendor and driver apps show it with the amount still to pay.
         </p>
       </div>
 
@@ -171,10 +181,10 @@ export default function SecurityDeposit() {
         <div className="px-5 py-4 border-b border-line flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-brand" />Deposit policy</h2>
-            <p className="text-sm text-muted mt-1">Applies to every vendor. Changing the amount updates what each vendor still has to pay; deposits already received are not touched.</p>
+            <p className="text-sm text-muted mt-1">Vendors and owner drivers have their own amount. Changing an amount updates what is still to pay; deposits already received are not touched.</p>
           </div>
           <span className={`inline-block px-2.5 py-1 rounded-md border text-xs font-semibold whitespace-nowrap ${policy?.vendorRequired ? PILL.ok : PILL.neutral}`}>
-            {policy === undefined ? "Loading…" : policy?.vendorRequired ? "Mandatory for vendors" : "Not mandatory"}
+            {policy === undefined ? "Loading…" : policy?.vendorRequired ? "Mandatory for vendors" : "Not mandatory for vendors"}
           </span>
         </div>
 
@@ -193,13 +203,24 @@ export default function SecurityDeposit() {
                 <input className={inputCls} inputMode="numeric" value={amount} disabled={!required} placeholder="e.g. 25000"
                   onChange={(e) => { setAmount(e.target.value.replace(/\D/g, "").slice(0, 7)); setDirty(true); setFormError(""); }} />
               </Field>
+              <label className={`flex items-start gap-3 rounded-lg border p-3.5 cursor-pointer ${driverRequired ? "border-brand bg-brand-soft/40" : "border-line bg-surface-2"}`}>
+                <input type="checkbox" className="w-4 h-4 mt-0.5 accent-brand" checked={driverRequired} onChange={(e) => { setDriverRequired(e.target.checked); setDirty(true); setFormError(""); }} />
+                <span>
+                  <span className="block text-sm font-semibold text-ink">Owner driver recharge</span>
+                  <span className="block text-xs text-muted mt-0.5">Owner drivers pay this fixed amount once. While it is off, they cannot recharge.</span>
+                </span>
+              </label>
+              <Field label="Owner driver amount (₹)" required={driverRequired} hint={driverRequired ? "Whole rupees. Paid in one payment." : "Turn the option on to set an amount."}>
+                <input className={inputCls} inputMode="numeric" value={driverAmount} disabled={!driverRequired} placeholder="e.g. 2000"
+                  onChange={(e) => { setDriverAmount(e.target.value.replace(/\D/g, "").slice(0, 7)); setDirty(true); setFormError(""); }} />
+              </Field>
             </div>
             <Field label="Note shown to vendors (optional)" hint="One or two lines on the Wallet, for example why it is needed or how to pay." className="flex flex-col">
               <textarea className={`${inputCls} min-h-[150px] flex-1 resize-y`} maxLength={240} value={message} onChange={(e) => { setMessage(e.target.value); setDirty(true); }} />
               <span className="block text-right text-xs text-muted mt-1">{message.length} / 240</span>
             </Field>
           </fieldset>
-          {(problem && dirty) && <Notice tone="error">{problem}</Notice>}
+          {((problem || driverProblem) && dirty) && <Notice tone="error">{problem || driverProblem}</Notice>}
           {formError && <Notice tone="error">{formError}</Notice>}
         </div>
 
@@ -207,7 +228,7 @@ export default function SecurityDeposit() {
           <span className="text-xs text-muted">{policy?.updatedAt ? `Last saved ${formatDateTime12(policy.updatedAt)}` : policy === null ? "No policy saved yet." : ""}</span>
           <div className="flex gap-2">
             {dirty && <button className={secondaryBtn} disabled={busy} onClick={() => { setDirty(false); setFormError(""); }}>Reset</button>}
-            <button className={primaryBtn} disabled={!canFinance || !changed || !!problem || busy} onClick={savePolicy}>{busy ? "Saving…" : "Save policy"}</button>
+            <button className={primaryBtn} disabled={!canFinance || !changed || !!problem || !!driverProblem || busy} onClick={savePolicy}>{busy ? "Saving…" : "Save policy"}</button>
           </div>
         </div>
       </section>
@@ -235,7 +256,7 @@ export default function SecurityDeposit() {
                 {shown.map((r) => (
                   <tr key={r.key} className="hover:bg-surface-2">
                     <td className="px-4 py-3"><div className="font-semibold text-ink">{r.name}</div><div className="text-xs text-muted">{r.partyType === "vendor" ? "Vendor" : "Owner-driver"}</div></td>
-                    <td className="px-4 py-3 text-body">{r.partyType === "vendor" && requiredAmount ? rupee(r.required) : "—"}</td>
+                    <td className="px-4 py-3 text-body">{r.required ? rupee(r.required) : "—"}</td>
                     <td className="px-4 py-3 font-semibold">{rupee(r.paid)}</td>
                     <td className={`px-4 py-3 ${r.due > 0 ? "font-semibold text-amber-700" : "text-muted"}`}>{r.due > 0 ? rupee(r.due) : "—"}</td>
                     <td className="px-4 py-3"><span className={`inline-block px-2 py-0.5 rounded-md border text-xs font-semibold ${pillOf(r.state)}`}>{r.state}</span></td>
@@ -259,7 +280,7 @@ export default function SecurityDeposit() {
 
 function rowOf(partyType: "vendor" | "driver", partyId: string, name: string, deposit: Deposit | null, requiredAmount: number): Row {
   const paid = deposit && ["Active", "Refund requested"].includes(deposit.status) ? deposit.amount : 0;
-  const required = partyType === "vendor" ? requiredAmount : 0;
+  const required = requiredAmount;
   const status = deposit?.status ?? "Not paid";
   let state: Row["state"];
   if (status === "Refund requested" || status === "Refunded" || status === "Adjusted") state = status;

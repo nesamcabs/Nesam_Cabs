@@ -37,6 +37,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   savePlatformFee: fns.savePlatformFee,
   saveBookingRules: fns.saveBookingRules,
   saveSelfieRules: fns.saveSelfieRules,
+  saveRatingPopupRules: fns.saveRatingPopupRules,
   savePartnerRules: fns.savePartnerRules,
   saveNightAllowance: fns.saveNightAllowance,
   saveTariffConfig: fns.saveTariffConfig,
@@ -52,6 +53,10 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   updateSettlement: fns.updateSettlement,
   createRazorpayOrder,
   verifyRazorpayPayment,
+  getCustomerWallet: fns.getCustomerWallet,
+  createCustomerWalletTopup: fns.createCustomerWalletTopup,
+  verifyCustomerWalletTopup: fns.verifyCustomerWalletTopup,
+  payBookingFromWallet: fns.payBookingFromWallet,
   createBookingPaymentLink: fns.createBookingPaymentLink,
   reconcile,
   generateGstDocuments: fns.generateGstDocuments,
@@ -182,6 +187,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   // one licence one Driver ID, one registration number one Car ID (identityRegistration.ts)
   submitDriverRegistration: fns.submitDriverRegistration,
   createDriverInvite: fns.createDriverInvite,
+  checkDriverLicence: fns.checkDriverLicence,
   revokeDriverInvite: fns.revokeDriverInvite,
   officeCreateDriver: fns.officeCreateDriver,
   changeDriverLicence: fns.changeDriverLicence,
@@ -222,7 +228,7 @@ export const RECONCILES_BOOKING = new Set([
   'createBooking', 'createAdminBooking', 'overrideBookingFare', 'approveBooking', 'rejectBooking', 'cancelBooking', 'updateRefund',
   'assignDriver', 'recordPayment', 'voidPayment', 'advanceTrip', 'overrideReachedPickup', 'officeCloseTrip', 'verifyBoarding', 'awardMarketplaceBid', 'rejectMarketplaceBid', 'postBookingToMarketplace',
   'assignIndependentDriver', 'assignVendor', 'vendorAssignDriver', 'claimMarketplaceDuty', 'submitMarketplaceBid', 'withdrawMarketplaceBid', 'finalizeVehicleVerification',
-  'requestDutyCancellation', 'acknowledgeAssignment', 'reviewExtraUsage', 'takeLocalOrder', 'releaseLocalOrder', 'officeLocalDuty', 'verifyRazorpayPayment', 'refundGatewayPayment',
+  'requestDutyCancellation', 'acknowledgeAssignment', 'reviewExtraUsage', 'takeLocalOrder', 'releaseLocalOrder', 'officeLocalDuty', 'verifyRazorpayPayment', 'refundGatewayPayment', 'payBookingFromWallet',
 ]);
 export const RECONCILES_PAYOUT = new Set(['requestPartnerPayout']);
 

@@ -951,6 +951,21 @@ export async function assertPenaltiesAcknowledged(tx: Transaction, kind: PartyTy
   }
 }
 
+/**
+ * A partner taking a new duty needs the office's smallest wallet balance (Rules & Limits; 0 means no limit). A vendor
+ * driver is covered by the vendor's wallet. `reader` is who sees the refusal. Duties already taken are not affected.
+ */
+export async function assertDutyWallet(tx: Transaction, ops: unknown, kind: PartyType, uid: string, reader: 'self' | 'fleet' | 'office' = 'self'): Promise<void> {
+  const minimum = partnerRulesOf(ops).minDutyWallet;
+  if (!minimum) return;
+  const available = Number((await tx.get(db.doc(`wallets/${kind}_${uid}`))).data()?.available) || 0;
+  if (available >= minimum) return;
+  const message = reader === 'self' ? `Your wallet needs at least ₹${minimum} to take a new duty. Recharge and try again.`
+    : reader === 'fleet' ? `Your fleet partner’s wallet is below ₹${minimum}. Ask them to recharge it, then try again.`
+    : `This fleet partner’s wallet is below ₹${minimum}, so it cannot take a new duty.`;
+  throw new HttpsError('failed-precondition', message, { code: 'wallet-low', minimum });
+}
+
 /** Assignment window for a vendor-accepted duty: hours after acceptance, but never later than the cut-off before pickup. */
 export function assignByFor(acceptedAt: number, pickupAt: number | null, settings: DocumentData | undefined): number {
   const s = (settings ?? {}) as Record<string, unknown>;
@@ -978,13 +993,24 @@ const TOPUP_OPEN_STATES = ['Not paid', 'Active'];
 export const createDepositPayment = onCall({ secrets: [RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET] }, async (request) => {
   const party = await partyOf(request.auth?.uid);
   const amount = request.data?.amount;
-  const { topupMin, topupMax } = partnerRulesOf((await db.doc('settings/operations').get()).data());
-  if (!Number.isSafeInteger(amount) || amount < topupMin || amount > topupMax) {
-    throw new HttpsError('invalid-argument', `Enter an amount from ₹${topupMin.toLocaleString('en-IN')} to ₹${topupMax.toLocaleString('en-IN')}, in whole rupees.`);
+  if (party.type !== 'driver') {
+    const { topupMin, topupMax } = partnerRulesOf((await db.doc('settings/operations').get()).data());
+    if (!Number.isSafeInteger(amount) || amount < topupMin || amount > topupMax) {
+      throw new HttpsError('invalid-argument', `Enter an amount from ₹${topupMin.toLocaleString('en-IN')} to ₹${topupMax.toLocaleString('en-IN')}, in whole rupees.`);
+    }
   }
   const dep = await db.doc(`partner_deposits/${party.type}_${party.uid}`).get();
   const status = dep.exists ? String(dep.data()!.status) : 'Not paid';
   if (!TOPUP_OPEN_STATES.includes(status)) throw new HttpsError('failed-precondition', 'Your deposit is being refunded or has been settled, so it cannot be topped up now. Contact the NESAM office.');
+  // An owner driver does not choose an amount: it is the office's fixed recharge, less what is already held, in one payment.
+  if (party.type === 'driver') {
+    const policy = (await db.doc('settings/security_deposit').get()).data();
+    const required = policy?.driverRequired === true && Number.isSafeInteger(policy.driverAmount) ? Number(policy.driverAmount) : 0;
+    if (required <= 0) throw new HttpsError('failed-precondition', 'NESAM has not set the security recharge amount yet.');
+    const remaining = required - (status === 'Active' ? Number(dep.data()!.amount) || 0 : 0);
+    if (remaining <= 0) throw new HttpsError('failed-precondition', 'Your security recharge is already paid.');
+    if (amount !== remaining) throw new HttpsError('invalid-argument', `Your security recharge is ₹${remaining.toLocaleString('en-IN')}. Open the wallet again and pay that amount.`);
+  }
   if ((Number(dep.data()?.amount) || 0) + amount > DEPOSIT_TOTAL_MAX) throw new HttpsError('failed-precondition', `The deposit cannot go above ₹${DEPOSIT_TOTAL_MAX.toLocaleString('en-IN')}.`);
   const keyId = RAZORPAY_KEY_ID.value();
   const keySecret = RAZORPAY_KEY_SECRET.value();

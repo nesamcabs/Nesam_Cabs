@@ -41,6 +41,7 @@ const REJECT_REASONS: Record<string, string[]> = {
   "aadhaar-back": [...PAPER, "Not the back of the same Aadhaar card"],
   pan: [...PAPER, "PAN number does not match", "Name does not match"],
   rc: [...PAPER, "Vehicle number does not match", "Vehicle details do not match the RC"],
+  "rc-back": [...PAPER, "Not the back of the same RC"],
   insurance: dated("Insurance has expired"),
   fitness: dated("Fitness (FC) has expired"),
   permit: dated("Permit has expired"),
@@ -123,6 +124,8 @@ function vehicleDocs(r: Raw): VerifyDoc[] {
   // A bike needs RC, insurance and its front and back photos. A permit or FC is shown only if one was uploaded.
   const bike = isBikeCategory(r.category);
   slot(out, "Papers", "rc", "RC", r.rcDocUrl, true);
+  // Not required here: vehicles added before the back was asked for have none.
+  slot(out, "Papers", "rc-back", "RC back", r.rcBackDocUrl, false);
   slot(out, "Papers", "insurance", "Insurance", r.insuranceDocUrl, true, r.insuranceExpiry);
   slot(out, "Papers", "permit", "Permit", r.statePermitDocUrl, !bike, r.permitExpiry);
   slot(out, "Papers", "fitness", "Fitness (FC)", r.fitnessDocUrl, false, r.fitnessExpiry);

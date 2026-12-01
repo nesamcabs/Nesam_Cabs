@@ -8,6 +8,7 @@ const LIMITS = {
   ringOthersAfterSeconds: [120, 0, 600, true],
   requestScreenSeconds: [30, 15, 90, true],
   minPayout: [500, 100, 10000, true],
+  withdrawOn: [1, 0, 1, true],
   topupMin: [100, 1, 10000, true],
   topupMax: [100000, 10000, 100000, true],
   phoneRevealHours: [8, 1, 48, true],

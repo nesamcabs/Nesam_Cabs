@@ -18,6 +18,14 @@ export interface OperationsConfig {
   /** Minutes after pickup before a driver who has not marked "Reached pickup" counts as a no-show. */
   noShowWaitMinutes: number;
   cancellation: { lastMinuteHours: number; lastMinuteCharge: number; graceHours: number; afterGraceCharge: number };
+  /** False when the office has switched the vendor cancellation charges off. */
+  cancellationCharges: boolean;
+  /** Every duty's reporting time is this many minutes before its pickup time. */
+  reportingMinutes: number;
+  /** The Late Arrival penalty and the services it applies to (['all'] or a list); null while it is off. */
+  lateArrival: { amount: number; tripTypes: string[] } | null;
+  /** Minutes the driver waits at the pickup before a duty closes as a customer no-show; 0 = not set. */
+  customerWaitMinutes: number;
   supportPhone: string;
   /** Seconds after publication before vendors may accept or bid (settings/operations.dutyRelease); 0 = immediately. */
   vendorReleaseSeconds: number;
@@ -66,6 +74,38 @@ const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const hours = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 72 ? v : d);
 const rupees = (v: unknown, d: number) => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : d);
 
+const TRIP_TYPES = ['all', 'one_way', 'round_trip', 'multicity', 'local', 'rental', 'airport'];
+
+/** The booking rules the vendor is told before accepting. Same reading as functions/src/domain/bookingRules.ts. */
+function dutyRulesOf(raw: unknown): Pick<OperationsConfig, 'cancellationCharges' | 'reportingMinutes' | 'lateArrival' | 'customerWaitMinutes'> {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as {
+    reportingMinutesBefore?: unknown; customerNoShowWaitMinutes?: unknown;
+    lateArrival?: { enabled?: unknown; amount?: unknown; tripTypes?: unknown };
+    penalties?: { vendorCancellation?: { enabled?: unknown } };
+  };
+  const minutes = (v: unknown, min: number): number | null => (Number.isInteger(v) && (v as number) >= min && (v as number) <= 240 ? (v as number) : null);
+  const late = r.lateArrival;
+  const amount = rupees(late?.amount, 0);
+  const tripTypes = Array.isArray(late?.tripTypes) ? late.tripTypes.filter((t): t is string => TRIP_TYPES.includes(t as string)) : ['all'];
+  return {
+    cancellationCharges: r.penalties?.vendorCancellation?.enabled !== false,
+    reportingMinutes: minutes(r.reportingMinutesBefore, 0) ?? 15,
+    lateArrival: late?.enabled === true && amount > 0 && tripTypes.length ? { amount, tripTypes } : null,
+    customerWaitMinutes: minutes(r.customerNoShowWaitMinutes, 1) ?? 0,
+  };
+}
+
+/** The service a duty counts as (functions/src/domain/publishing.ts autoTripTypeOf). */
+export function serviceKindOf(...names: string[]): string {
+  const has = (re: RegExp) => names.some((x) => re.test(x));
+  if (has(/airport/i)) return 'airport';
+  if (has(/multi/i)) return 'multicity';
+  if (has(/round/i)) return 'round_trip';
+  if (has(/rental|hour/i)) return 'rental';
+  if (has(/pickup\s*&|local/i)) return 'local';
+  return 'one_way';
+}
+
 export function mapOperations(d: DocumentData | undefined): OperationsConfig {
   const c = (d?.partnerCancellation ?? {}) as Record<string, unknown>;
   // Booking Rules & Penalties, once the office has saved them, decide the penalty: on with an amount (and a saved deadline) it
@@ -87,6 +127,7 @@ export function mapOperations(d: DocumentData | undefined): OperationsConfig {
     noShowPenalty: noShowAmount,
     noShowWaitMinutes: noShowAmount > 0 ? noShowWait : 0,
     cancellation: { lastMinuteHours: hours(c.lastMinuteHours, 4), lastMinuteCharge: rupees(c.lastMinuteCharge, 1000), graceHours: hours(c.graceHours, 4), afterGraceCharge: rupees(c.afterGraceCharge, 500) },
+    ...dutyRulesOf(d?.bookingRules),
     supportPhone: s(d?.supportPhone) || '+919025033330',
     // Same reading as functions/src/release.ts releaseConfigOf: waves are off unless enabled.
     vendorReleaseSeconds: (() => {

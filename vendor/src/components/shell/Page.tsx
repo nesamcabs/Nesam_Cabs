@@ -40,6 +40,7 @@ export function Page({
 }) {
   const { gutter, wide } = useLayout();
   const route = useRoute();
+  const back = controls && !SECTION_PAGES.includes(route.name);
   return (
     <KeyboardAvoid>
       <ScrollView
@@ -48,8 +49,8 @@ export function Page({
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} colors={[colors.primary]} tintColor={colors.primary} /> : undefined}
       >
-        <View style={[styles.inner, { paddingHorizontal: gutter, paddingTop: wide ? 20 : 12 }]}>
-          {title ? <PageHeading title={title} subtitle={subtitle} action={action} back={controls && !SECTION_PAGES.includes(route.name)} /> : null}
+        <View style={[styles.inner, { paddingHorizontal: gutter, paddingTop: wide ? 20 : title && back ? 8 : 12 }]}>
+          {title ? <PageHeading title={title} subtitle={subtitle} action={action} back={back} /> : null}
           <View style={maxWidth ? { maxWidth, width: '100%' } : undefined}>{children}</View>
           <View style={[styles.footer, !wide && { justifyContent: 'center' }]}>
             <View style={styles.footerLeft}>
@@ -89,13 +90,13 @@ export function PageHeading({ action, back }: { title?: string; subtitle?: strin
 }
 
 /** Main stack + summary side panel (300 px) on wide screens; one column, summary last, on narrow ones. */
-export function DetailGrid({ main, side, sideWidth = 300 }: { main: React.ReactNode; side: React.ReactNode; sideWidth?: number }) {
+export function DetailGrid({ main, side, sideWidth = 300, gap = 16 }: { main: React.ReactNode; side: React.ReactNode; sideWidth?: number; /** The space between cards in a column. */ gap?: number }) {
   const { sideBySide } = useLayout();
-  if (!sideBySide) return <View style={{ gap: 16 }}>{main}{side}</View>;
+  if (!sideBySide) return <View style={{ gap }}>{main}{side}</View>;
   return (
     <View style={{ flexDirection: 'row', gap: 22, alignItems: 'flex-start' }}>
-      <View style={{ flex: 1, minWidth: 0, gap: 16 }}>{main}</View>
-      <View style={{ width: sideWidth, gap: 16 }}>{side}</View>
+      <View style={{ flex: 1, minWidth: 0, gap }}>{main}</View>
+      <View style={{ width: sideWidth, gap }}>{side}</View>
     </View>
   );
 }
@@ -105,8 +106,8 @@ export const Gap = ({ h = 16, style }: { h?: number; style?: StyleProp<ViewStyle
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   inner: { width: '100%', maxWidth: 1360, alignSelf: 'center' },
-  back: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.white, shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
-  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, marginBottom: 14 },
+  back: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.white, shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, marginBottom: 4 },
   h1: { fontFamily, fontSize: 27, fontWeight: '700', letterSpacing: -0.9, color: colors.ink, lineHeight: 34 },
   sub: { fontFamily, fontSize: 12.5, color: colors.muted, marginTop: 3, lineHeight: 19 },
   actionBar: { backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 10 },

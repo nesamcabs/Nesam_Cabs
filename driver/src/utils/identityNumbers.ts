@@ -21,6 +21,13 @@ export const storedCabOf = (d: Bag): string => String(d.vehicleNumber || bag(d.v
 /** Where a record keeps its numbers: the top-level key, and the same number inside a map. */
 const NUMBER_PLACES = [['licenseNumber', 'licenseInfo', 'number'], ['vehicleNumber', 'vehicleInfo', 'vehicleNumber']] as const;
 
+/** The payload with the saved cab fuel type put back: only the office changes it (firestore.rules). */
+export function keepStoredFuel(payload: Bag, stored: Bag): Bag {
+  const was = bag(stored.vehicleInfo).fuelType;
+  if (!was || !payload.vehicleInfo || typeof payload.vehicleInfo !== 'object') return payload;
+  return { ...payload, vehicleInfo: { ...bag(payload.vehicleInfo), fuelType: was } };
+}
+
 /**
  * The payload with every number put back to what `stored` has, and left out where `stored` has none. firestore.rules
  * refuse a write that adds, removes or respells one of them.

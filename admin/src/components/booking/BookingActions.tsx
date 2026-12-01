@@ -402,7 +402,7 @@ export function CancelBookingModal({ booking, canCharge, onClose, onDone }: { bo
             {refundEligible && refundable > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field label="Refund amount (₹)" hint={`Up to ${rupees(refundable)}`}><input value={refundAmount} onChange={(e) => setRefundAmount(e.target.value.replace(/[^\d.]/g, ""))} placeholder={String(refundable)} inputMode="decimal" className={inputCls} /></Field>
-                <Field label="Refund method"><select value={method} onChange={(e) => setMethod(e.target.value)} className={inputCls}><option>UPI</option><option>Bank Transfer</option><option>Cash</option></select></Field>
+                <Field label="Refund method"><select value={method} onChange={(e) => setMethod(e.target.value)} className={inputCls}><option>UPI</option><option>Bank Transfer</option><option>Cash</option><option value="Wallet">Customer wallet</option></select></Field>
               </div>
             )}
           </div>
@@ -498,7 +498,8 @@ export function RefundModal({ booking, onClose, onDone }: { booking: Booking; on
   const r = booking.refund;
   const options = refundNext(r?.status) as ("Processing" | "Completed" | "Failed" | "Rejected")[];
   const [status, setStatus] = useState<"Processing" | "Completed" | "Failed" | "Rejected">(options[0] ?? "Processing");
-  const [method, setMethod] = useState(r?.method || "UPI");
+  // Money paid from the customer wallet can only go back to it, so that is the starting choice for such a booking.
+  const [method, setMethod] = useState(r?.method || ((booking.paymentSummary?.paidByMethod?.Wallet ?? 0) > 0 ? "Wallet" : "UPI"));
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -556,8 +557,8 @@ export function RefundModal({ booking, onClose, onDone }: { booking: Booking; on
             <Field label="New status" required><select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={inputCls}>{options.map((o) => <option key={o}>{o}</option>)}</select></Field>
             {status === "Completed" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label="Refund method" required><select value={method} onChange={(e) => setMethod(e.target.value)} className={inputCls}><option>UPI</option><option>Bank Transfer</option><option>Cash</option></select></Field>
-                {method !== "Cash" && <Field label="Transaction reference" required><input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} className={inputCls} /></Field>}
+                <Field label="Refund method" required><select value={method} onChange={(e) => setMethod(e.target.value)} className={inputCls}><option>UPI</option><option>Bank Transfer</option><option>Cash</option><option value="Wallet">Customer wallet</option></select></Field>
+                {method !== "Cash" && method !== "Wallet" && <Field label="Transaction reference" required><input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} className={inputCls} /></Field>}
               </div>
             )}
             <Field label={status === "Rejected" ? "Reason for rejecting" : "Note"} required={status === "Rejected"}><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className={inputCls} /></Field>

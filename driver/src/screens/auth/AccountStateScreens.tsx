@@ -1,7 +1,8 @@
 // Verification status (Pending / Rejected / Suspended), "no account" and load-error screens, in the NESAM Driver design.
 // The status screen updates by itself: App.tsx listens to drivers/{uid} and opens the workspace once an admin approves.
-import React from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '../../components/nx/Text';
 import { NxIcon, type NxIconName } from '../../components/nx/Icon';
 import { AuthCard, AuthFrame } from '../../components/AuthFrame';
@@ -54,21 +55,7 @@ export function VerificationStatusScreen({ account, onSignOut, onResubmit }: { a
   }
 
   if (driver.approvalStatus === 'Suspended') {
-    return (
-      <AuthFrame>
-        <AuthCard>
-          <Hero icon="shield" tone="neutral" badge={driver.holdLabel || 'Suspended'} />
-          <Text style={styles.title}>{driver.holdLabel === 'Permanent block' ? 'Account blocked' : driver.holdLabel === 'Inactive' ? 'Account inactive' : driver.holdLabel === 'Dispute hold' ? 'Account on hold' : 'Account suspended'}</Text>
-          <Text style={styles.body}>
-            {driver.holdLabel === 'Permanent block'
-              ? 'Your driver account has been blocked by NESAM. Contact the NESAM office if you think this is a mistake.'
-              : `Your driver account is on hold${driver.holdUntil ? ` until ${driver.holdUntil.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}. You will not receive duties meanwhile. Please contact the NESAM office to resolve this.`}
-          </Text>
-          {driver.holdReason || driver.rejectionReason ? <NxInfo tone="amber">Reason: {driver.holdReason || driver.rejectionReason}</NxInfo> : null}
-          <Actions onSignOut={onSignOut} />
-        </AuthCard>
-      </AuthFrame>
-    );
+    return <HeldView driver={driver} onSignOut={onSignOut} />;
   }
 
   // Selfie, licence and — for an owner-driver — the vehicle documents.
@@ -97,6 +84,85 @@ export function VerificationStatusScreen({ account, onSignOut, onResubmit }: { a
         <Actions onSignOut={onSignOut} />
       </AuthCard>
     </AuthFrame>
+  );
+}
+
+/** Runs 0 to 1 over and over to drive the call screen. It is null for people who have turned off animations. */
+function useCallPulse() {
+  const [beat] = useState(() => new Animated.Value(0));
+  const [moving, setMoving] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled()?.then((reduce) => { if (alive) setMoving(!reduce); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!moving) return undefined;
+    const loop = Animated.loop(Animated.timing(beat, { toValue: 1, duration: 2200, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }));
+    loop.start();
+    return () => { loop.stop(); beat.setValue(0); };
+  }, [moving, beat]);
+
+  return moving ? beat : null;
+}
+
+/** The two soft circles spreading from the lock. The second runs half a turn behind the first. */
+function Halos({ beat }: { beat: Animated.Value | null }) {
+  const first = beat && {
+    opacity: beat.interpolate({ inputRange: [0, 1], outputRange: [0.22, 0] }),
+    transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: [1, 2.1] }) }],
+  };
+  const second = beat && {
+    opacity: beat.interpolate({ inputRange: [0, 0.499, 0.5, 1], outputRange: [0.11, 0, 0.22, 0.11] }),
+    transform: [{ scale: beat.interpolate({ inputRange: [0, 0.499, 0.5, 1], outputRange: [1.55, 2.1, 1, 1.55] }) }],
+  };
+  return (
+    <>
+      <Animated.View style={[held.halo, held.haloNear, first]} />
+      <Animated.View style={[held.halo, held.haloFar, second]} />
+    </>
+  );
+}
+
+/** A suspended or held account, laid out like a phone's call screen: what has happened at the top, the lock in the
+ *  middle, and one large button to ring NESAM. */
+function HeldView({ driver, onSignOut }: { driver: DriverAccount['driver']; onSignOut: () => void }) {
+  const beat = useCallPulse();
+  // The phone icon shakes like a ringing phone, then rests until the next turn.
+  const shake = beat && {
+    transform: [{ rotate: beat.interpolate({ inputRange: [0, 0.08, 0.16, 0.24, 0.32, 0.4, 0.5, 1], outputRange: ['0deg', '-18deg', '16deg', '-12deg', '9deg', '-4deg', '0deg', '0deg'] }) }],
+  };
+  const reasonText = driver.holdReason || driver.rejectionReason;
+  return (
+    <SafeAreaView style={held.screen} edges={['top', 'bottom']}>
+      {/* Scrolls only on a screen too short to hold it all. */}
+      <ScrollView contentContainerStyle={held.content}>
+        <Text style={held.title} accessibilityRole="header">{driver.holdLabel === 'Permanent block' ? 'Account blocked' : driver.holdLabel === 'Inactive' ? 'Account inactive' : driver.holdLabel === 'Dispute hold' ? 'Account on hold' : 'Account suspended'}</Text>
+        <Text style={held.sub}>
+          {driver.holdLabel === 'Permanent block'
+            ? 'Your driver account has been blocked by NESAM. Contact the NESAM office if you think this is a mistake.'
+            : `Your driver account is on hold${driver.holdUntil ? ` until ${driver.holdUntil.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}. You will not receive duties meanwhile. Please contact the NESAM office to resolve this.`}
+        </Text>
+        {reasonText ? <NxInfo tone="amber">Reason: {reasonText}</NxInfo> : null}
+        <View style={held.who} accessible accessibilityRole="image" accessibilityLabel="Account locked">
+          <Halos beat={beat} />
+          <View style={held.avatar}>
+            <View style={held.lock}>
+              <View style={held.shackle} />
+              <View style={held.keyhole} />
+            </View>
+          </View>
+        </View>
+        <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityRole="button" accessibilityLabel={`Call NESAM support ${SUPPORT_PHONE_DISPLAY}`}
+          style={({ pressed }) => [held.round, pressed && { opacity: 0.85 }]}>
+          <Animated.View style={shake}><NxIcon name="phone" size={26} color={nx.white} strokeWidth={2} /></Animated.View>
+        </Pressable>
+        <Text style={held.number}>Call support · {SUPPORT_PHONE_DISPLAY}</Text>
+        <NxButton title="Sign out" icon="logout" variant="ghost" onPress={onSignOut} style={held.signOut} />
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -140,4 +206,37 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: nx.line },
   itemLabel: { flex: 1, fontSize: 12.5, color: nx.ink },
   actions: { gap: 10, marginTop: 22 },
+});
+
+/** A soft drop shadow under the call button. */
+const lift = Platform.select({
+  web: { boxShadow: '0 12px 26px rgba(207,0,53,0.35)' } as object,
+  default: { shadowColor: nx.red, shadowOpacity: 0.35, shadowRadius: 13, shadowOffset: { width: 0, height: 10 }, elevation: 7 },
+});
+
+/** The page fades from soft red at the top into white. */
+const fade = `linear-gradient(180deg, ${nx.redSoft} 0%, ${nx.white} 62%)`;
+const pageFade = Platform.select({
+  web: { backgroundImage: fade } as object,
+  default: { experimental_backgroundImage: fade },
+});
+
+const held = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: nx.white, ...pageFade },
+  content: { flexGrow: 1, width: '100%', maxWidth: 440, alignSelf: 'center', paddingHorizontal: 24, paddingBottom: 16 },
+  title: { fontSize: 19, lineHeight: 28, fontWeight: '700', textAlign: 'center', color: nx.ink, marginTop: 48 },
+  sub: { fontSize: 12.5, lineHeight: 21, textAlign: 'center', color: nx.muted, marginTop: 10 },
+  // The middle takes the spare height. Its smallest size still holds the widest circle.
+  who: { flexGrow: 1, minHeight: 244, alignItems: 'center', justifyContent: 'center' },
+  halo: { position: 'absolute', width: 112, height: 112, borderRadius: 56, backgroundColor: nx.red },
+  // Where the circles rest when they are not moving.
+  haloNear: { opacity: 0.1, transform: [{ scale: 1.35 }] },
+  haloFar: { opacity: 0.06, transform: [{ scale: 1.75 }] },
+  avatar: { width: 112, height: 112, borderRadius: 56, borderWidth: 4, borderColor: nx.red, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.white },
+  lock: { width: 42, height: 32, borderRadius: 8, marginTop: 18, backgroundColor: nx.red },
+  shackle: { position: 'absolute', left: 7, top: -20, width: 28, height: 22, borderWidth: 6, borderBottomWidth: 0, borderTopLeftRadius: 14, borderTopRightRadius: 14, borderColor: nx.red },
+  keyhole: { position: 'absolute', left: 17.5, top: 9, width: 7, height: 14, borderRadius: 3.5, backgroundColor: nx.white },
+  round: { alignSelf: 'center', width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.red, ...lift },
+  number: { fontSize: 12, fontWeight: '700', color: nx.ink, textAlign: 'center', marginTop: 12 },
+  signOut: { alignSelf: 'center', marginTop: 18 },
 });

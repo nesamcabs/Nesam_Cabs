@@ -7,7 +7,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
 import { Page } from '../../components/shell/Page';
 import { displayDate } from '../../components/fields';
-import { Avatar, Badge, Btn, Empty, Grid, H2, Notice, Panel, SectionLine, Small } from '../../components/kit/core';
+import { Avatar, Badge, Btn, Empty, H2, Notice, Panel, SectionLine, Small } from '../../components/kit/core';
 import { PlateTag, RecordCard, TransferLane } from '../../components/fleet/FlowKit';
 import { dayTime, plate } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
@@ -103,11 +103,11 @@ export function DocumentsScreen() {
     const out: { key: string; title: string; sub: string; date: string; days: number | null; onPress: () => void; pending: boolean; rejected: boolean }[] = [];
     for (const v of vehicles) {
       for (const doc of vehicleDocsFor(v)) {
-        out.push({ key: `${v.id}-${doc.key}`, title: plate(v.vehicleNumber), sub: `${doc.label} · Vehicle`, date: v[doc.key], days: daysUntil(v[doc.key]), onPress: () => navigation.navigate('Vehicle', { id: v.id }), pending: v.docStatus === 'Pending', rejected: v.docStatus === 'Rejected' });
+        out.push({ key: `${v.id}-${doc.key}`, title: plate(v.vehicleNumber), sub: doc.label, date: v[doc.key], days: daysUntil(v[doc.key]), onPress: () => navigation.navigate('Vehicle', { id: v.id }), pending: v.docStatus === 'Pending', rejected: v.docStatus === 'Rejected' });
       }
     }
     for (const x of drivers) {
-      out.push({ key: `${x.id}-dl`, title: x.name, sub: 'Driving licence · Driver', date: x.licenseExpiry, days: daysUntil(x.licenseExpiry), onPress: () => navigation.navigate('Driver', { id: x.id }), pending: x.approvalStatus !== 'Approved' && x.approvalStatus !== 'Rejected', rejected: x.approvalStatus === 'Rejected' || x.docStatus === 'Rejected' });
+      out.push({ key: `${x.id}-dl`, title: x.name, sub: 'Driving licence', date: x.licenseExpiry, days: daysUntil(x.licenseExpiry), onPress: () => navigation.navigate('Driver', { id: x.id }), pending: x.approvalStatus !== 'Approved' && x.approvalStatus !== 'Rejected', rejected: x.approvalStatus === 'Rejected' || x.docStatus === 'Rejected' });
     }
     return out.sort((a, b) => Number(b.rejected) - Number(a.rejected) || (a.days ?? 99999) - (b.days ?? 99999));
   }, [vehicles, drivers, navigation]);
@@ -134,12 +134,16 @@ export function DocumentsScreen() {
             const label = r.rejected ? 'Rejected' : r.pending ? 'Under review' : r.days === null ? 'Not recorded' : r.days < 0 ? 'Expired' : r.days <= partnerRules().expiryWarningDays ? 'Expiring soon' : 'Valid';
             return (
               <Pressable key={r.key} onPress={r.onPress} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.docRow, i === rows.length - 1 && { borderBottomWidth: 0 }, hovered && { backgroundColor: '#FAFAFB' }]}>
-                <Ionicons name="document-text-outline" size={20} color="#8B919C" />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.docTitle} numberOfLines={1}>{r.title}</Text>
-                  <Small>{r.sub} · {r.date ? displayDate(r.date) : 'Awaiting verification'}</Small>
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                  <View style={styles.docTop}>
+                    <Text style={styles.docTitle} numberOfLines={1}>{r.title}</Text>
+                    <Badge label={label} tone={tone} />
+                  </View>
+                  <View style={styles.docTop}>
+                    <Text style={styles.docSub} numberOfLines={1}>{r.sub}</Text>
+                    <Text style={styles.docDate}>{r.date ? displayDate(r.date) : 'Awaiting verification'}</Text>
+                  </View>
                 </View>
-                <Badge label={label} tone={tone} />
                 <Ionicons name="chevron-forward" size={15} color="#A9AEB8" />
               </Pressable>
             );
@@ -149,15 +153,18 @@ export function DocumentsScreen() {
       <View style={{ height: 24 }} />
       <SectionLine title="Business documents" />
       <Notice tone="neutral" icon="lock-closed-outline" title="Locked after approval" text="To replace a business document, contact NESAM partner support. Vehicle documents are renewed from each vehicle." style={{ marginBottom: 16 }} />
-      <Grid>
-        {groups.map(([title, files, sub]) => (
-          <Panel key={title} style={{ flexGrow: 1 }}>
-            <H2 style={{ fontSize: 14 }}>{title}</H2>
+      <Panel style={{ paddingVertical: 6 }}>
+        {groups.map(([title, files, sub], i) => (
+          <View key={title} style={[styles.group, i === groups.length - 1 && { borderBottomWidth: 0 }]}>
+            <View style={styles.docTop}>
+              <Text style={styles.docTitle}>{title}</Text>
+              {files?.length ? null : <Text style={styles.docDate}>No files</Text>}
+            </View>
             {sub ? <Small>{sub}</Small> : null}
-            <View style={{ marginTop: 8 }}>{files?.length ? files.map((file) => <FileRow key={file.path} file={file} />) : <Small>No files.</Small>}</View>
-          </Panel>
+            {files?.length ? <View style={{ marginTop: 6 }}>{files.map((file) => <FileRow key={file.path} file={file} />)}</View> : null}
+          </View>
         ))}
-      </Grid>
+      </Panel>
     </Page>
   );
 }
@@ -167,6 +174,10 @@ const styles = StyleSheet.create({
   file: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
   fileName: { flex: 1, fontFamily, fontSize: 13, color: colors.ink },
   open: { fontFamily, fontSize: 12.5, color: colors.primary, fontWeight: '600' },
-  docRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: '#F1F2F5' },
-  docTitle: { fontFamily, fontSize: 13.5, fontWeight: '500', color: colors.ink },
+  docRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F2F5' },
+  docTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  docTitle: { flexShrink: 1, fontFamily, fontSize: 13.5, fontWeight: '600', color: colors.ink },
+  docSub: { flexShrink: 1, fontFamily, fontSize: 12, color: colors.muted },
+  docDate: { fontFamily, fontSize: 12, color: colors.muted },
+  group: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F2F5' },
 });

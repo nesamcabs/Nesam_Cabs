@@ -1,36 +1,91 @@
-// My Profile: everything about the driver on one page. Who they are, with the duty switch, Notifications and Help (there is
-// no header on phones); the owner-driver's wallet; then the menu of profile pages (details, contact & payout, documents,
-// licence & ID, penalties) and the account actions.
-import React, { useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+// My Profile: everything about the driver on one page. Who they are, with Notifications and Help (there is no header on
+// phones); the owner-driver's wallet; then the menu of profile pages (details, contact & payout, documents, licence & ID,
+// penalties) and the account actions. The duty switch is on the Drive page only.
+import React, { useEffect, useState } from 'react';
+import { AccessibilityInfo, Alert, Animated, Easing, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useNavigation } from '@react-navigation/native';
 import { Text } from '../components/nx/Text';
 import { useDriverData } from '../context/DriverData';
 import { useSignOut } from '../navigation/signOut';
 import type { ProfileSection } from '../navigation/types';
-import { NxScreen, NxStatusPill, useShell } from '../components/nx/Shell';
+import { NxScreen, useShell } from '../components/nx/Shell';
 import { WalletSections } from './EarningsScreen';
 import { NxTwoPane, useLayout } from '../components/nx/layout';
-import { Avatar } from '../components/nx/AppFrame';
+import { DriverBadge } from '../components/nx/DriverBadge';
 import { PolicyDialog } from '../components/nx/Cancellation';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
-import { NxBadge, NxButton, NxPanel, isHovered } from '../components/nx/primitives';
+import { NxEyebrow, NxSheet, isHovered } from '../components/nx/primitives';
 import { requestAccountDeletion } from '../services/partnerRequests';
 import { formatINR } from '../utils/format';
-import { COPYRIGHT_HOLDER, SUPPORT_EMAIL } from '../config/constants';
+import { SUPPORT_EMAIL } from '../config/constants';
 import { nx } from '../theme/nx';
 import { goTab } from '../navigation/navItems';
 
+/** One line of a menu: the rows are one list with a thin line between them, not a box each. */
 function ActionRow({ icon, title, sub, onPress, danger, last }: { icon: NxIconName; title: string; sub?: string; onPress: () => void; danger?: boolean; last?: boolean }) {
   return (
-    <Pressable style={(s) => [styles.action, last && { marginBottom: 0 }, danger && styles.actionDanger, isHovered(s) && { borderColor: '#C9D7FA', backgroundColor: '#F5F8FF' }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>
-      <View style={[styles.actionTile, danger && styles.actionTileDanger]}><NxIcon name={icon} size={17} color={danger ? nx.red : '#2F5BD3'} /></View>
+    <Pressable style={(s) => [styles.action, last && { borderBottomWidth: 0 }, (s.pressed || isHovered(s)) && { backgroundColor: nx.redSoft }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>
+      <View style={styles.actionIcon}><NxIcon name={icon} size={15} color={nx.red} /></View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[styles.actionTitle, danger && { color: nx.red }]}>{title}</Text>
-        {sub ? <Text style={styles.actionSub}>{sub}</Text> : null}
+        {sub ? <Text style={styles.actionSub} numberOfLines={2}>{sub}</Text> : null}
       </View>
-      <View style={styles.actionGo}><NxIcon name="chevron" size={13} color={danger ? nx.red : '#64748B'} /></View>
+      <NxIcon name="chevron" size={13} color={danger ? nx.red : '#9AA3B2'} />
+    </Pressable>
+  );
+}
+
+/** Runs 0 to 1 over and over while `on`. It is null when off, and for people who have turned off animations. */
+function useRingBeat(on?: boolean) {
+  const [beat] = useState(() => new Animated.Value(0));
+  const [allowed, setAllowed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    if (on) AccessibilityInfo.isReduceMotionEnabled()?.then((reduce) => { if (alive) setAllowed(!reduce); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [on]);
+
+  useEffect(() => {
+    if (!on || !allowed) return undefined;
+    const loop = Animated.loop(Animated.timing(beat, { toValue: 1, duration: 1800, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }));
+    loop.start();
+    return () => { loop.stop(); beat.setValue(0); };
+  }, [on, allowed, beat]);
+
+  return on && allowed ? beat : null;
+}
+
+/** A soft box under the driver's name with a red medallion sitting on its top edge; `ringing` adds signal arcs round it. */
+function HeaderButton({ icon, label, count, ringing, onPress }: { icon: NxIconName; label: string; count?: number; ringing?: boolean; onPress: () => void }) {
+  const beat = useRingBeat(ringing);
+  // The icon shakes like a ringing phone and then rests, while a second pair of arcs spreads out and fades.
+  const shake = beat && {
+    transform: [{ rotate: beat.interpolate({ inputRange: [0, 0.08, 0.16, 0.24, 0.32, 0.4, 0.5, 1], outputRange: ['0deg', '-18deg', '16deg', '-12deg', '9deg', '-4deg', '0deg', '0deg'] }) }],
+  };
+  const wave = beat && {
+    opacity: beat.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0.9, 0, 0] }),
+    transform: [{ scale: beat.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1.38, 1.38] }) }],
+  };
+  return (
+    // The press area includes the medallion: Android ignores touches outside a parent's bounds.
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={count ? `${label}, ${count} unread` : label} style={styles.headerButton}>
+      {(s) => (
+        <>
+          <View style={[styles.headerBox, (s.pressed || isHovered(s)) && styles.headerBoxOn]}>
+            <Text style={styles.headerButtonText} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</Text>
+          </View>
+          <View style={styles.medalSlot} pointerEvents="none">
+            {ringing ? <View style={styles.medalArcs} /> : null}
+            {wave ? <Animated.View style={[styles.medalArcs, wave]} /> : null}
+            <View style={styles.medalRing}>
+              <View style={styles.medal}><Animated.View style={shake}><NxIcon name={icon} size={13} color={nx.white} strokeWidth={2.2} /></Animated.View></View>
+            </View>
+            {count ? <View style={styles.headerCount}><Text style={styles.headerCountText} maxFontSizeMultiplier={1}>{count > 99 ? '99+' : count}</Text></View> : null}
+          </View>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -39,7 +94,7 @@ export function ProfileScreen() {
   const navigation = useNavigation();
   const signOut = useSignOut();
   const { openSupport } = useShell();
-  const { wide, narrow } = useLayout();
+  const { wide } = useLayout();
   const { account, cancelPolicy, penalties, unreadCount, upcomingTrips, autoOrBike } = useDriverData();
   const { driver } = account;
   const fleet = !!driver.vendorId;
@@ -79,32 +134,21 @@ export function ProfileScreen() {
 
   const left = (
     <>
-      <NxPanel style={styles.overview}>
-        <View style={styles.who}>
-          <Avatar name={driver.name} photoUrl={driver.photoUrl} size={46} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.name} numberOfLines={1}>{driver.name}</Text>
-            <Text style={styles.role} numberOfLines={2}>{fleet ? `Fleet driver · ${driver.vendorName || 'Fleet operator'}` : 'Single vehicle owner / driver'}</Text>
-          </View>
-          <NxBadge label={driver.approvalStatus === 'Approved' ? 'Verified driver' : driver.approvalStatus} tone="green" icon="shield" />
-        </View>
-        <View style={styles.duty}>
-          <Text style={styles.dutyLabel}>Duty status</Text>
-          <NxStatusPill labelled />
-        </View>
+      <NxSheet style={styles.overview}>
+        <DriverBadge driverId={driver.id} name={driver.name} photoUrl={driver.photoUrl} status={driver.approvalStatus} rating={driver.rating} ratingCount={driver.ratingCount} role={fleet ? `Fleet driver · ${driver.vendorName || 'Fleet operator'}` : 'Single vehicle owner / driver'} />
         <View style={styles.quick}>
-          <NxButton title={`${narrow ? 'Alerts' : 'Notifications'}${unreadCount ? ` (${unreadCount > 99 ? '99+' : unreadCount})` : ''}`} icon="bell" variant="secondary" compact onPress={() => navigation.navigate('Notifications')} style={styles.quickButton} />
-          <NxButton title="Help & SOS" icon="phone" variant="secondary" compact onPress={() => openSupport()} style={styles.quickButton} />
+          <HeaderButton icon="bell" label="Notifications" count={unreadCount || undefined} onPress={() => navigation.navigate('Notifications')} />
+          <HeaderButton icon="phone" label="Help & SOS" ringing onPress={() => openSupport()} />
         </View>
-      </NxPanel>
+      </NxSheet>
       <WalletSections />
     </>
   );
 
   const right = (
     <>
-      <Text style={styles.group}>My profile</Text>
-      <NxPanel style={styles.menu}>
+      <NxSheet style={styles.menu}>
+        <View style={styles.menuHead}><NxEyebrow>MY PROFILE</NxEyebrow></View>
         {/* An auto or bike has no My Trips button in the bar: the page is opened from here. */}
         {autoOrBike ? <ActionRow icon="routePins" title="My Trips" sub={upcomingTrips.length ? `${upcomingTrips.length} upcoming · and your completed rides` : 'Your upcoming and completed rides'} onPress={() => goTab('Trip')} /> : null}
         <ActionRow icon="user" title="Personal & vehicle" sub="Mobile, vehicle, registration, rating" onPress={() => open('details')} />
@@ -112,46 +156,46 @@ export function ProfileScreen() {
         <ActionRow icon="document" title="Document verification" sub={docSub} onPress={() => open('documents')} />
         <ActionRow icon="shield" title="Licence & ID" sub="Licence, Aadhaar and PAN details" onPress={() => open('licence')} />
         <ActionRow icon="alert" title="Penalties" sub={owed > 0 ? `${formatINR(owed)} open` : 'You have no open penalties'} onPress={() => open('penalties')} last />
-      </NxPanel>
+      </NxSheet>
 
-      <Text style={styles.group}>Help & account</Text>
-      <NxPanel style={styles.menu}>
+      <NxSheet style={styles.menu}>
+        <View style={styles.menuHead}><NxEyebrow>HELP & ACCOUNT</NxEyebrow></View>
         {fleet ? null : <ActionRow icon="shield" title="Cancellation policy" sub="Charges and waivers for duty cancellations" onPress={() => setPolicyOpen(true)} />}
         <ActionRow icon="document" title="Email NESAM" sub={SUPPORT_EMAIL} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
         <ActionRow icon="trash" title={deleting ? 'Sending request…' : 'Delete my account'} sub="NESAM verifies and settles before deleting" onPress={confirmDeletion} />
         <ActionRow icon="logout" title="Sign out" onPress={confirmSignOut} danger last />
-      </NxPanel>
-      <Text style={styles.version}>
-        NESAM Driver v{Constants.expoConfig?.version ?? '1.0.0'} · © {new Date().getFullYear()} {COPYRIGHT_HOLDER}
-      </Text>
+      </NxSheet>
     </>
   );
 
   return (
-    <NxScreen>
-      <NxTwoPane left={left} right={right} leftFlex={0.8} rightFlex={1.2} when={wide} />
+    <NxScreen footerNote={`NESAM Driver v${Constants.expoConfig?.version ?? '1.0.0'} · © ${new Date().getFullYear()}`}>
+      {/* Stacked on a phone, the sheets' own margins already space the two halves. */}
+      <NxTwoPane left={left} right={right} leftFlex={0.8} rightFlex={1.2} gap={wide ? 24 : 0} when={wide} />
       <PolicyDialog visible={policyOpen} onClose={() => setPolicyOpen(false)} policy={cancelPolicy} />
     </NxScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  overview: { padding: 16, marginBottom: 18 },
-  who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { fontSize: 17, fontWeight: '700', letterSpacing: -0.4, color: nx.ink },
-  role: { fontSize: 11.5, color: nx.muted, marginTop: 2 },
-  duty: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 14, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 11, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
-  dutyLabel: { fontSize: 12.5, fontWeight: '600', color: nx.ink },
-  quick: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  quickButton: { flex: 1 },
-  group: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: nx.ink, marginTop: 4, marginBottom: 9, marginLeft: 2, paddingLeft: 9, borderLeftWidth: 4, borderLeftColor: nx.red },
-  menu: { paddingTop: 12, paddingBottom: 10, paddingHorizontal: 10, marginBottom: 16 },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 56, marginBottom: 7, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
-  actionDanger: { borderColor: '#FAD0D7', backgroundColor: '#FFF7F8' },
-  actionTile: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8EFFF' },
-  actionTileDanger: { backgroundColor: '#FFE4E8' },
-  actionGo: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DDE2E8', backgroundColor: nx.white },
-  actionTitle: { fontSize: 13.5, fontWeight: '700', color: nx.ink },
-  actionSub: { fontSize: 11.5, color: nx.muted, marginTop: 2 },
-  version: { fontSize: 11, lineHeight: 17, color: nx.muted, marginTop: 2, textAlign: 'center' },
+  // Every card on this page has the same corner, side padding and gap below it.
+  overview: { borderRadius: 14, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 10, marginBottom: 10 },
+  quick: { flexDirection: 'row', gap: 8, marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderColor: nx.lineSoft },
+  headerButton: { flex: 1, minWidth: 0, paddingTop: 14 },
+  headerBox: { height: 42, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 6, paddingBottom: 5, borderRadius: 12, borderWidth: 1, borderColor: '#F7CDD3', backgroundColor: '#FFF8F9' },
+  headerBoxOn: { backgroundColor: nx.redSoft },
+  headerButtonText: { fontSize: 11.5, lineHeight: 15, fontWeight: '700', color: nx.ink },
+  medalSlot: { position: 'absolute', top: 0, alignSelf: 'center', width: 30, height: 30 },
+  medalArcs: { position: 'absolute', top: -5, left: -5, width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderLeftColor: '#EE9AA5', borderRightColor: '#EE9AA5', borderTopColor: 'transparent', borderBottomColor: 'transparent' },
+  medalRing: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: '#F7CDD3', backgroundColor: nx.white, shadowColor: nx.red, shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  medal: { flex: 1, margin: 2, borderRadius: 12, backgroundColor: nx.red, alignItems: 'center', justifyContent: 'center' },
+  // The count sits over the medallion's shadow, so it carries a higher elevation to stay on top on Android.
+  headerCount: { position: 'absolute', top: -5, right: -10, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: 8, borderWidth: 1.5, borderColor: nx.red, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center', elevation: 4 },
+  headerCountText: { fontSize: 8.5, lineHeight: 11, fontWeight: '700', color: nx.red },
+  menu: { borderRadius: 14, paddingTop: 11, paddingBottom: 3, paddingHorizontal: 12, marginBottom: 10 },
+  menuHead: { alignItems: 'center', marginBottom: 3 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: nx.lineSoft },
+  actionIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.redSoft },
+  actionTitle: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: nx.ink },
+  actionSub: { fontSize: 10.5, lineHeight: 15, color: nx.muted },
 });

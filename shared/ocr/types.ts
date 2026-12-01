@@ -6,7 +6,7 @@ export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 
 export type FieldKey =
   | 'licenceNumber' | 'name' | 'issueDate' | 'expiryDate' | 'licenceClass'
-  | 'vehicleNumber' | 'make' | 'model' | 'fuelType' | 'colour' | 'year' | 'seatsAsPrinted';
+  | 'vehicleNumber' | 'make' | 'model' | 'fuelType' | 'colour' | 'year' | 'regYear' | 'seatsAsPrinted';
 
 /** `check`: read, but the person must look at it before using it (see the warnings). */
 export type Confidence = 'good' | 'check';

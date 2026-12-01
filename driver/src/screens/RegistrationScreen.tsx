@@ -441,7 +441,8 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
                     <>
                       <TextField label="Make (optional)" value={v.make} onChangeText={(t) => setVehicle({ make: t })} placeholder="Toyota" />
                       <TextField label="Model (optional)" value={v.model} onChangeText={(t) => setVehicle({ model: t })} placeholder="Etios" />
-                      <OptionChips label="Fuel type" options={FUEL_TYPES} value={v.fuelType} onChange={(val) => setVehicle({ fuelType: val })} />
+                      <OptionChips label="Fuel type" options={FUEL_TYPES} value={v.fuelType} onChange={(val) => setVehicle({ fuelType: val })}
+                        locked={mode !== 'signup' && initial.vehicle.vehicleNumber && initial.vehicle.fuelType ? 'Locked. Only the NESAM office can change the fuel.' : undefined} />
                     </>
                   ) : null}
                 </>

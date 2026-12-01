@@ -53,7 +53,7 @@ export function DepositSheet({ current, required = 0, onClose, onDone }: { curre
   };
 
   return (
-    <Sheet visible onClose={onClose} title="Add to security recharge" dismissible={!busy && !order}>
+    <Sheet visible centeredTitle onClose={onClose} title="Add to security recharge" dismissible={!busy && !order}>
       {order ? (
         <View style={styles.web}>
           {Platform.OS === 'web' ? (
@@ -64,17 +64,19 @@ export function DepositSheet({ current, required = 0, onClose, onDone }: { curre
         </View>
       ) : (
         <>
-          <Text style={styles.note}>{required > 0 ? 'The security recharge is mandatory. ' : `Current recharge ${formatINR(current)}. `}It is refundable and separate from your working wallet.</Text>
           {fixed ? (
-            remaining > 0 ? (
-              <View style={styles.fixed}>
-                <Text style={styles.fixedLabel}>Amount to pay</Text>
-                <Text style={styles.fixedValue}>{formatINR(value)}</Text>
-                {value < remaining ? <Text style={styles.fixedNote}>{formatINR(remaining - value)} more will remain after this payment.</Text> : null}
-              </View>
-            ) : (
-              <Text style={styles.done}>Your security recharge is complete. Nothing more to pay.</Text>
-            )
+            <View style={styles.fixed}>
+              {remaining > 0 ? (
+                <View style={styles.fixedTop}>
+                  <Text style={styles.fixedLabel}>Amount to pay</Text>
+                  <Text style={styles.fixedValue}>{formatINR(value)}</Text>
+                  {value < remaining ? <Text style={styles.fixedNote}>{formatINR(remaining - value)} more will remain after this payment.</Text> : null}
+                </View>
+              ) : (
+                <Text style={styles.done}>Your security recharge is complete. Nothing more to pay.</Text>
+              )}
+              <Text style={styles.facts}>Mandatory · Refundable · Separate from wallet</Text>
+            </View>
           ) : (
             <>
             <TextField label="Amount (₹)" prefix="₹" value={amount} onChangeText={(t) => { setAmount(t.replace(/\D/g, '').slice(0, 6)); setError(''); }} keyboardType="number-pad" placeholder="e.g. 5000" hint={`${formatINR(topupMin)} to ${formatINR(topupMax)} per payment`} editable={!busy} />
@@ -92,11 +94,11 @@ export function DepositSheet({ current, required = 0, onClose, onDone }: { curre
           )}
           <Feedback tone="error" message={error} />
           {fixed && remaining <= 0 ? (
-            <Btn title="Close" kind="secondary" full onPress={onClose} style={{ marginTop: 6 }} />
+            <Btn title="Close" kind="secondary" full onPress={onClose} />
           ) : (
             <>
-              <Btn title={value >= topupMin ? `Pay ${formatINR(value)}` : 'Continue to payment'} icon="arrow-forward" busy={busy} disabled={value < topupMin} full onPress={() => void pay()} style={{ marginTop: 6 }} />
-              <Text style={[styles.note, { textAlign: 'center', marginTop: 12 }]}>Secure payment by Razorpay · UPI, cards and net banking.</Text>
+              <Btn title={fixed ? 'Pay now' : value >= topupMin ? `Pay ${formatINR(value)}` : 'Continue to payment'} label={value >= topupMin ? `Pay ${formatINR(value)}` : undefined} icon="lock-closed" busy={busy} disabled={value < topupMin} full onPress={() => void pay()} />
+              <Text style={styles.secure}>Razorpay · UPI, cards and net banking</Text>
             </>
           )}
         </>
@@ -107,12 +109,15 @@ export function DepositSheet({ current, required = 0, onClose, onDone }: { curre
 
 const styles = StyleSheet.create({
   web: { height: 520, borderRadius: 12, overflow: 'hidden' },
-  note: { fontFamily, fontSize: 12.5, lineHeight: 18, color: colors.muted, marginBottom: 14 },
-  fixed: { alignItems: 'center', paddingVertical: 16, marginBottom: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: colors.primarySoft },
-  fixedLabel: { fontFamily, fontSize: 12, color: colors.muted },
-  fixedValue: { fontFamily, fontSize: 30, fontWeight: '800', color: colors.primary, marginTop: 2, letterSpacing: -0.6 },
-  fixedNote: { fontFamily, fontSize: 12, color: colors.muted, marginTop: 4 },
-  done: { fontFamily, fontSize: 14, color: colors.success, textAlign: 'center', paddingVertical: 14 },
+  // One card: the amount, then what kind of money it is along its foot.
+  fixed: { marginBottom: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.primaryBorder, overflow: 'hidden' },
+  fixedTop: { alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12 },
+  fixedLabel: { fontFamily, fontSize: 11.5, color: colors.muted },
+  fixedValue: { fontFamily, fontSize: 28, lineHeight: 36, fontWeight: '800', color: colors.ink, letterSpacing: -0.6 },
+  fixedNote: { fontFamily, fontSize: 11.5, color: colors.muted, textAlign: 'center' },
+  done: { fontFamily, fontSize: 13, color: colors.success, textAlign: 'center', padding: 14 },
+  facts: { fontFamily, fontSize: 11.5, fontWeight: '600', color: colors.primary, textAlign: 'center', paddingVertical: 8, paddingHorizontal: 10, backgroundColor: colors.primarySoft },
+  secure: { fontFamily, fontSize: 11, color: colors.muted, textAlign: 'center', marginTop: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   chip: { minHeight: 38, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   chipOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },

@@ -23,7 +23,7 @@ const fromStored = (d: Stored | null | undefined): Form => {
 /** What one selfie covers, as the server works it out: 24/N hours, and never past midnight. */
 const lasts = (n: number) => (n === 1 ? "Once a day: the first On Duty of the day" : `One selfie lasts up to ${Number.isInteger(24 / n) ? 24 / n : (24 / n).toFixed(1)} hours (resets at midnight)`);
 
-function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
+export function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 ${on ? "bg-green-600 border-green-600" : "bg-gray-300 border-gray-300"}`}>

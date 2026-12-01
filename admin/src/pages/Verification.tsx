@@ -7,6 +7,7 @@ import { docName, isUploaded, markKey, partnerDocuments, readiness, reviewMemory
 import VerificationDocuments from "../components/partners/VerificationDocuments";
 import EditReviewDetails from "../components/partners/EditReviewDetails";
 import { db } from "../services/firebase";
+import { formatName } from "../domain/names";
 import { subscribeToDocument } from "../services/adminFirestoreService";
 import { getVendorKyc } from "../services/vendorReviewService";
 import { Modal, Toast, useToast } from "../components/Feedback";
@@ -249,8 +250,8 @@ function ReviewApplication({ it, onClose, onDone, onEdited }: { it: Item; onClos
       // Approving an owner-driver also adds their registered vehicle: the office is told what happened to it.
       let vehicleNote: string | null = null;
       if (action === "approve") {
-        if (needsName) await updateDoc(doc(db, "drivers", it.id), { name: name.trim() });
-        vehicleNote = await decideApproval(it.kind, needsName ? { ...raw, name: name.trim() } : raw, "Approved", reason, undefined, verdicts);
+        if (needsName) await updateDoc(doc(db, "drivers", it.id), { name: formatName(name) });
+        vehicleNote = await decideApproval(it.kind, needsName ? { ...raw, name: formatName(name) } : raw, "Approved", reason, undefined, verdicts);
       } else if (driver && approved) {
         await rejectDriverDocuments(it.kind as "driver" | "vendor-driver", raw, reason, reupload, verdicts);
       } else {

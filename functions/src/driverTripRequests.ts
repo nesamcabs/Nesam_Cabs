@@ -17,7 +17,7 @@ import { assertDriverCategory, assertDriverEligible, assertScheduleFree, loadHel
 import { assertAudience, assignableVehicle, docId, money } from './marketplace';
 import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
 import { commitmentFields } from './bookingLifecycle';
-import { assertPenaltiesAcknowledged } from './partnerOps';
+import { assertDutyWallet, assertPenaltiesAcknowledged } from './partnerOps';
 import { vendorDocsComplete } from './domain/vendorDocs';
 import { VENDORS_ONLY_FOR_FLEET_DRIVER, driverGroupBlocker, fleetDriverMayTake, offerAudienceOf } from './domain/publishing';
 import { notifyInTx, pushAfterCommit, NotifyInput } from './notify';
@@ -67,6 +67,7 @@ export const requestRoundTripDuty = onCall({ timeoutSeconds: 60 }, async (reques
     if (b.service !== 'Outstation' || b.tripType !== 'Round Trip') throw new HttpsError('failed-precondition', 'Only an Outstation Round Trip can be requested directly; other trips are assigned by your fleet.');
     if (b.fareVerified !== true) throw new HttpsError('failed-precondition', 'This trip is not ready to be taken yet.');
     assertStillTakeable(offer, b, ops.data(), [uid, vendorId]);
+    await assertDutyWallet(tx, ops.data(), 'vendor', vendorId, 'fleet');
     const vehicleId = text(driver.assignedVehicleId);
     if (!vehicleId) throw new HttpsError('failed-precondition', 'Your fleet has not paired a vehicle with you yet.', { code: 'no-vehicle' });
 
@@ -179,6 +180,7 @@ export const decideDriverTripRequest = onCall({ timeoutSeconds: 60 }, async (req
     // Approving is the vendor accepting the duty: the same account rules, and the same payout, as taking it themselves.
     if (!vendorDocsComplete(vendorSnap.data()!)) throw new HttpsError('failed-precondition', 'Upload your identity and vehicle documents in the Partner app. Duties unlock once NESAM verifies them.', { code: 'documents-required' });
     await assertPenaltiesAcknowledged(tx, 'vendor', vendorId);
+    await assertDutyWallet(tx, ops.data(), 'vendor', vendorId, asVendor ? 'self' : 'office');
     const payout = money(m.data()!.offeredPayout);
     if (!(payout > 0)) throw new HttpsError('failed-precondition', 'This trip has no valid offer.');
     const driver = driverSnap.data();

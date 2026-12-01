@@ -54,6 +54,7 @@ import {
   validateRegistrationNumber,
   validateUpi,
 } from '../../utils/validation';
+import { formatName } from '../../utils/names';
 import {
   buildFleetDetails,
   displayPlate,
@@ -262,8 +263,8 @@ function BusinessAccountStep({
       await saveBusinessAccountStep(
         record,
         {
-          vendorName: normalizeSpaces(form.vendorName),
-          businessName: normalizeSpaces(form.businessName),
+          vendorName: formatName(form.vendorName),
+          businessName: formatName(form.businessName),
           email: form.email.trim().toLowerCase(),
           altPhone: digitsOnly(form.altPhone),
           operatingCity: normalizeSpaces(form.operatingCity),
@@ -283,8 +284,8 @@ function BusinessAccountStep({
   return (
     <View>
       <Text style={[type.h3, { marginBottom: space.sm }]}>Business details</Text>
-      <TextField label="Owner / contact person name" required value={form.vendorName} onChangeText={set('vendorName')} error={err('vendorName')} placeholder="Ravi Kumar" autoComplete="name" />
-      <TextField label="Business / agency name" required value={form.businessName} onChangeText={set('businessName')} error={err('businessName')} placeholder="Sri Balaji Travels" />
+      <TextField label="Owner / contact person name" required value={form.vendorName} onChangeText={set('vendorName')} onBlur={() => setForm((f) => ({ ...f, vendorName: formatName(f.vendorName) }))} error={err('vendorName')} placeholder="Suresh Kumar" autoComplete="name" autoCapitalize="words" />
+      <TextField label="Business / agency name" required value={form.businessName} onChangeText={set('businessName')} onBlur={() => setForm((f) => ({ ...f, businessName: formatName(f.businessName) }))} error={err('businessName')} placeholder="Sri Balaji Travels" autoCapitalize="words" />
       <TextField label="Business email" required value={form.email} onChangeText={set('email')} error={err('email')} placeholder="office@sribalajitravels.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
       <TextField
         label="Alternate mobile number"

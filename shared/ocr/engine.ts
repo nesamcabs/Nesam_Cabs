@@ -18,6 +18,8 @@ export interface ReadLines {
 
 export interface ReadOptions {
   signal?: AbortSignal;
+  /** How much of what is wanted these lines hold, from 0 to 1. A reader that can try a picture again stops at 1. */
+  rate?: (lines: string[]) => number;
   /** The most the whole reading may take. A blocked browser engine never answers, so there is always a limit. */
   timeoutMs?: number;
 }

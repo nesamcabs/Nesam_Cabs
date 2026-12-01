@@ -50,7 +50,28 @@ export function setPaymentFetcher(fn: FetchPayment | null): void {
   fetchPaymentImpl = fn ?? (async (paymentId, keyId, keySecret) => (await (new Razorpay({ key_id: keyId, key_secret: keySecret }) as any).payments.fetch(paymentId)) as ProviderPayment);
 }
 
-export const gatewayTxnId = (paymentId: string) => `gw_${paymentId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)}`;
+export const fetchProviderPayment: FetchPayment = (paymentId, keyId, keySecret) => fetchPaymentImpl(paymentId, keyId, keySecret);
+
+/** What is needed to confirm a booking that was waiting for its online payment; null for any other booking. */
+export function awaitedConfirm(b: FirebaseFirestore.DocumentData, code: string) {
+  return b.awaitingOnlinePayment === true ? { customerId: String(b.customerId ?? ''), brand: String(b.brand ?? b.bookingSource ?? ''), code, pickup: String(b.pickup ?? ''), drop: String(b.drop ?? ''), when: (b.scheduledAt as Timestamp | undefined)?.toDate?.() ?? null, fare: Number(b.fare ?? 0) } : null;
+}
+
+/** After the first payment of such a booking has been saved: release a local booking to the drivers and tell the rider. */
+export async function afterAwaitedPayment(bookingId: string, c: NonNullable<ReturnType<typeof awaitedConfirm>>): Promise<void> {
+  // A local booking that waited for this payment goes to the drivers now (it does nothing for any other booking; never throws).
+  await (await import('./marketplace')).releaseLocalBooking(bookingId, 'booked');
+  if (!c.customerId) return;
+  // Never fails the payment; one notification per booking (dedupeKey), even if the webhook and the checkout callback both arrive.
+  await notify({
+    recipientType: 'customer', ...(c.brand ? { brand: c.brand } : {}), recipientId: c.customerId, category: 'bookings', severity: 'success', sound: 'approval', event: 'booking_received', push: true,
+    title: 'Booking confirmed',
+    message: `Your booking ${c.code}${c.when ? ` for ${formatDateTime12(c.when)}` : ''} (${c.pickup} → ${c.drop}) is confirmed and your online payment is received. Fare ${inr(c.fare)}. We will share the driver details before pickup.`,
+    bookingId, bookingCode: c.code, dedupeKey: `booking_confirmed_${bookingId}`, cta: { label: 'View trip', page: 'trips', bookingId },
+  } as Parameters<typeof notify>[0]).catch((err) => console.warn('booking confirmed notice failed', err));
+}
+
+export const gatewayTxnId =(paymentId: string) => `gw_${paymentId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)}`;
 
 export interface GatewayReceipt { bookingId: string; paymentId: string; orderId: string; amountPaise: number; method: string; source: 'checkout' | 'webhook' }
 
@@ -84,7 +105,7 @@ export async function recordGatewayReceipt(r: GatewayReceipt): Promise<{ recorde
     if (summary.status === 'Paid') txn.kind = 'final';
     tx.create(txnsRef(r.bookingId).doc(txId), txn);
     // A booking that was waiting for its online payment is confirmed to the rider now (once): the flag is cleared in the same write.
-    const confirm = b.awaitingOnlinePayment === true ? { customerId: String(b.customerId ?? ''), brand: String(b.brand ?? b.bookingSource ?? ''), code, pickup: String(b.pickup ?? ''), drop: String(b.drop ?? ''), when: (b.scheduledAt as Timestamp | undefined)?.toDate?.() ?? null, fare: Number(b.fare ?? 0) } : null;
+    const confirm = awaitedConfirm(b, code);
     tx.update(ref, { ...fields, ...(confirm ? { awaitingOnlinePayment: FieldValue.delete() } : {}), updatedAt: FieldValue.serverTimestamp() });
     tx.set(db.doc(`payments/${r.bookingId}_${txId}`), {
       id: `${r.bookingId}_${txId}`, bookingId: code, bookingDocumentId: r.bookingId, customerId: b.customerId ?? '', customer: b.customer ?? '', amount,
@@ -99,18 +120,7 @@ export async function recordGatewayReceipt(r: GatewayReceipt): Promise<{ recorde
     return { recorded: true, status: summary.status, balanceDue: summary.balanceDue, confirm };
   });
   if (out.recorded) await syncGstSafely(r.bookingId);
-  // A local booking that waited for this payment goes to the drivers now (it does nothing for any other booking; never throws).
-  if (out.confirm) await (await import('./marketplace')).releaseLocalBooking(r.bookingId, 'booked');
-  if (out.confirm?.customerId) {
-    const c = out.confirm;
-    // Never fails the payment; one notification per booking (dedupeKey), even if the webhook and the checkout callback both arrive.
-    await notify({
-      recipientType: 'customer', ...(c.brand ? { brand: c.brand } : {}), recipientId: c.customerId, category: 'bookings', severity: 'success', sound: 'approval', event: 'booking_received', push: true,
-      title: 'Booking confirmed',
-      message: `Your booking ${c.code}${c.when ? ` for ${formatDateTime12(c.when)}` : ''} (${c.pickup} → ${c.drop}) is confirmed and your online payment is received. Fare ${inr(c.fare)}. We will share the driver details before pickup.`,
-      bookingId: r.bookingId, bookingCode: c.code, dedupeKey: `booking_confirmed_${r.bookingId}`, cta: { label: 'View trip', page: 'trips', bookingId: r.bookingId },
-    } as Parameters<typeof notify>[0]).catch((err) => console.warn('booking confirmed notice failed', err));
-  }
+  if (out.confirm) await afterAwaitedPayment(r.bookingId, out.confirm);
   return { recorded: out.recorded, status: out.status, balanceDue: out.balanceDue };
 }
 
@@ -249,6 +259,16 @@ export async function handleRazorpayEvent(event: any): Promise<{ handled: boolea
       const { applyDepositTopup } = await import('./partnerOps');
       const outcome = await applyDepositTopup(depositPayment.id, entity.id, d.partyType, d.partyId);
       return { handled: true, detail: `deposit top-up ${outcome}` };
+    }
+    // A rider's wallet top-up is credited once (see creditWalletTopup).
+    const topup = await db.doc(`customer_wallet_orders/${entity.order_id}`).get();
+    if (topup.exists) {
+      if (type !== 'payment.captured' && type !== 'order.paid') return { handled: false, detail: `ignored ${type}` };
+      if (entity.status !== 'captured' || entity.currency !== 'INR' || !Number.isSafeInteger(entity.amount) || entity.amount <= 0) return { handled: false, detail: 'invalid captured payment' };
+      if (entity.amount !== topup.data()!.amountPaise) return { handled: false, detail: 'amount mismatch' };
+      const { creditWalletTopup } = await import('./customerWallet');
+      await creditWalletTopup(topup.id, entity.id);
+      return { handled: true, detail: 'customer wallet top-up reconciled' };
     }
     const recharge = await db.doc(`wallet_recharges/${entity.order_id}`).get();
     if (!recharge.exists) return { handled: false, detail: 'unknown order' };

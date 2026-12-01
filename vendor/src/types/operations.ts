@@ -198,6 +198,8 @@ export interface FleetVehicle {
   assignedDriverName: string;
   rcNumber: string;
   rcDocUrl: string;
+  /** The back of the RC; vehicles added before it was asked for have none. */
+  rcBackDocUrl?: string;
   insuranceExpiry: string;
   insuranceDocUrl: string;
   fitnessExpiry: string;

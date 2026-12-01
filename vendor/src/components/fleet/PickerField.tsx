@@ -37,9 +37,12 @@ export function PickerField({
   suffix = '',
   style,
   centeredLabel,
+  boxed,
 }: {
   /** The heading in the middle. */
   centeredLabel?: boolean;
+  /** The label sits inside the box, above the value, both in the middle. */
+  boxed?: boolean;
   label: string;
   value: string;
   options: PickerOption[];
@@ -69,17 +72,28 @@ export function PickerField({
   const typing = searchable && !disabled;
   const close = () => { setOpen(false); setQuery(''); input.current?.blur(); };
   const pick = (v: string) => { onChange(v); close(); };
+  const name = <>{label}{required ? <Text style={{ color: colors.primary }}> *</Text> : null}</>;
+  // In a boxed field the label is laid over the top of the value and lets taps through. The empty slot balances the icon on
+  // the right, so both lines stay in the true middle.
+  const inBox = (control: React.ReactNode) => !boxed ? control : (
+    <>
+      <View style={styles.boxBalance} />
+      <View style={styles.boxBody}>
+        {control}
+        <View style={styles.boxLabelSlot} pointerEvents="none">
+          <Text style={styles.boxLabel} numberOfLines={1}>{name}</Text>
+        </View>
+      </View>
+    </>
+  );
 
   return (
     <View style={[{ marginBottom: space.md }, style]}>
-      <Text style={[styles.label, centeredLabel && { textAlign: 'center' }]}>
-        {label}
-        {required ? <Text style={{ color: colors.primary }}> *</Text> : null}
-      </Text>
+      {boxed ? null : <Text style={[styles.label, centeredLabel && { textAlign: 'center' }]}>{name}</Text>}
       {typing ? (
         // The box itself is typed in, and the matches show below it. Tapping into it shows the whole list.
-        <View style={[styles.field, open && styles.fieldOpen, !!error && styles.fieldError]}>
-          <TextInput
+        <View style={[styles.field, boxed && styles.fieldBoxed, open && styles.fieldOpen, !!error && styles.fieldError]}>
+          {inBox(<TextInput
             ref={input}
             value={open ? query : current ? `${current.label}${suffix}` : ''}
             onFocus={() => { setQuery(''); setOpen(true); }}
@@ -89,10 +103,10 @@ export function PickerField({
             returnKeyType="done"
             placeholder={current ? current.label : placeholder}
             placeholderTextColor={colors.faint}
-            style={styles.searchInput}
+            style={[styles.searchInput, boxed && styles.inputBoxed]}
             autoCorrect={false}
             accessibilityLabel={`${label}: type to search`}
-          />
+          />)}
           <Pressable onPress={() => (open ? close() : input.current?.focus())} hitSlop={10} accessibilityRole="button" accessibilityLabel={`${open ? 'Close' : 'Open'} ${label} list`}>
             <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={17} color={colors.muted} />
           </Pressable>
@@ -104,11 +118,11 @@ export function PickerField({
           accessibilityRole="button"
           accessibilityLabel={`${label}: ${current ? current.label : disabled ? disabledText ?? '' : placeholder}`}
           accessibilityState={{ disabled: !!disabled, expanded: open }}
-          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.field, !!error && styles.fieldError, disabled && styles.fieldOff, hovered && !disabled && { borderColor: '#C3C8D0' }, open && styles.fieldOpen]}
+          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.field, boxed && styles.fieldBoxed, !!error && styles.fieldError, disabled && styles.fieldOff, hovered && !disabled && { borderColor: '#C3C8D0' }, open && styles.fieldOpen]}
         >
-          <Text style={[styles.value, !current && styles.placeholder]} numberOfLines={1}>
+          {inBox(<Text style={[styles.value, boxed && styles.valueBoxed, !current && styles.placeholder]} numberOfLines={1}>
             {current ? `${current.label}${suffix}` : disabled ? disabledText ?? placeholder : placeholder}
-          </Text>
+          </Text>)}
           <Ionicons name={locked ? 'lock-closed-outline' : open ? 'chevron-up' : 'chevron-down'} size={locked ? 15 : 17} color={locked ? colors.muted : disabled ? '#C3C8D0' : colors.muted} />
         </Pressable>
       )}
@@ -162,6 +176,14 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, fontWeight: '600', color: colors.ink, marginBottom: 7 },
   lockedLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   field: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.field, borderRadius: radius.md, paddingHorizontal: 13, backgroundColor: colors.white },
+  fieldBoxed: { minHeight: 54 },
+  boxBalance: { width: 17 },
+  boxBody: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'stretch' },
+  // Reaches over both side slots to the box's edges, so a long label still fits a half-width box.
+  boxLabelSlot: { position: 'absolute', top: 6, left: -34, right: -34 },
+  boxLabel: { fontSize: 10.5, lineHeight: 15, fontWeight: '600', color: colors.ink, textAlign: 'center' },
+  inputBoxed: { width: '100%', textAlign: 'center', paddingHorizontal: 0, paddingTop: 21, paddingBottom: 5 },
+  valueBoxed: { textAlign: 'center', paddingTop: 23, paddingBottom: 7 },
   fieldError: { borderColor: colors.primary },
   fieldOpen: { borderColor: colors.primary },
   fieldOff: { backgroundColor: colors.bg, borderColor: colors.border },

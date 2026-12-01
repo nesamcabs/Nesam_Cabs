@@ -10,6 +10,7 @@ import { requestDriverLink, type DriverLookup, type LinkRequestResult } from '..
 import { CodePanel } from '../../screens/fleet/sheets';
 import { goSection } from '../../navigation/navigationRef';
 import { RecordCard, TransferLane } from './FlowKit';
+import { DriverPass } from './DriverPass';
 
 export function ExistingDriverPanel({
   found: f,
@@ -42,25 +43,30 @@ export function ExistingDriverPanel({
     finally { setBusy(false); }
   };
 
+  const kind = f.kind === 'owner_driver' ? 'Owner-driver' : 'Fleet driver';
+
+  // Nothing to ask for a driver who is already here: a small pass.
+  if (f.mine) {
+    return (
+      <DriverPass name={f.name ?? ''} sub={[f.phoneMask, kind].filter(Boolean).join(' · ')} onDifferent={onDifferent}
+        onOpen={() => { onClose(); if (f.driverId) navigation.navigate('Driver', { id: f.driverId }); else goSection('Fleet', { tab: 'Drivers' }); }} />
+    );
+  }
+
   return (
-    <RecordCard eyebrow="ALREADY ON NESAM" badge={<Badge label={f.mine ? 'In your fleet' : f.approved ? 'Verified' : 'Not approved yet'} tone={f.mine || f.approved ? 'green' : 'amber'} />}>
+    <RecordCard eyebrow="ALREADY ON NESAM" badge={<Badge label={f.approved ? 'Verified' : 'Not approved yet'} tone={f.approved ? 'green' : 'amber'} />}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={f.name ?? ''} size={46} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <H2>{f.name}</H2>
-          <Small>{[f.phoneMask, f.kind === 'owner_driver' ? 'Owner-driver' : 'Fleet driver'].filter(Boolean).join(' · ')}</Small>
+          <Small>{[f.phoneMask, kind].filter(Boolean).join(' · ')}</Small>
         </View>
       </View>
-      {f.mine ? null : <TransferLane from={f.kind === 'owner_driver' ? 'Owner-driver' : f.fleet || 'Another vendor'} to={profile.companyName || 'Your fleet'} />}
+      <TransferLane from={f.kind === 'owner_driver' ? 'Owner-driver' : f.fleet || 'Another vendor'} to={profile.companyName || 'Your fleet'} />
 
-      {f.mine ? (
-        <Notice tone="green" title="Already in your fleet" text="This driver is registered under your business." style={{ marginTop: 12 }}
-          action={<Btn kind="secondary" small title="Open driver" onPress={() => { onClose(); if (f.driverId) navigation.navigate('Driver', { id: f.driverId }); else goSection('Fleet', { tab: 'Drivers' }); }} />} />
-      ) : (
-        <Small style={{ marginTop: 10 }}>One driver, one Driver ID: they cannot be created twice. Their ID and records stay the same after the swap.</Small>
-      )}
-      {!f.mine && !f.approved ? <Notice tone="amber" title="Not approved yet" text="NESAM has not approved this driver, so they cannot be linked." style={{ marginTop: 12 }} /> : null}
-      {f.pendingLinkId && !f.mine ? (
+      <Small style={{ marginTop: 10 }}>One driver, one Driver ID: they cannot be created twice. Their ID and records stay the same after the swap.</Small>
+      {!f.approved ? <Notice tone="amber" title="Not approved yet" text="NESAM has not approved this driver, so they cannot be linked." style={{ marginTop: 12 }} /> : null}
+      {f.pendingLinkId ? (
         <Notice tone="amber" title="Request already open" text="You already have an open request for this driver." style={{ marginTop: 12 }}
           action={<Btn kind="secondary" small title="Open linking requests" onPress={() => { onClose(); goSection('Fleet', { tab: 'Drivers', swap: Date.now() }); }} />} />
       ) : null}

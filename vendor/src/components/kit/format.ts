@@ -37,6 +37,17 @@ export const shortId = (id: string, prefix = 'NSM'): string => (id ? `${prefix}-
 
 export const firstPart = (address: string): string => (address || '').split(',')[0]?.trim() || address || '—';
 
+/** A map's plus code ("XFCR+8R7"): not a name anyone knows a place by. */
+const PLUS_CODE = /\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b/gi;
+
+/** The name a card shows for a stop: the first part that is not just a plus code; the code only when there is nothing else. */
+export const placeTitle = (address: string): string =>
+  placeParts(address).map((p) => p.replace(PLUS_CODE, '').trim()).find(Boolean) || firstPart(address);
+
+/** A stop's whole address for a details page, without map plus codes or the country; as given when nothing else is left. */
+export const fullStop = (address: string): string =>
+  (address || '').split(',').map((p) => p.replace(PLUS_CODE, '').trim()).filter((p) => p && !/^india$/i.test(p)).join(', ') || address || '—';
+
 /** One label per trip type, the same words the customer apps use. */
 export function tripTypeLabel(raw: string): string {
   const s = (raw || '').toLowerCase();

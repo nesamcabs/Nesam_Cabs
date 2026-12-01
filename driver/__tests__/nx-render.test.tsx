@@ -174,11 +174,11 @@ describe('tab screens render', () => {
   });
 
   it('My Trips shows the tabs with counts, started trips under Active', () => {
-    const text = textOf(mount(<TripsScreen />));
-    expect(text).toContain('Upcoming (2)');
-    expect(text).toContain('Active (0)');
-    expect(text).toContain('Completed (1)');
-    expect(text).toContain('Cancelled (1)');
+    const tree = mount(<TripsScreen />);
+    // Each stop of the road is named with its list and count.
+    for (const label of ['Upcoming, 2', 'Active, 0', 'Completed, 1', 'Cancelled, 1']) {
+      expect(tree.root.findAll((n) => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === label).length).toBeGreaterThan(0);
+    }
   });
 
   it('Earnings, Profile (with the wallet) and Notifications render their sections', () => {
@@ -189,13 +189,19 @@ describe('tab screens render', () => {
     expect(money).toContain('Trips (');
     expect(money).toContain('Payouts (');
     expect(money).toContain('Open wallet');
-    expect(money).not.toContain('AVAILABLE BALANCE');
+    expect(money).not.toContain('WORKING WALLET');
     const wallet = textOf(mount(<ProfileScreen />));
-    expect(wallet).toContain('AVAILABLE BALANCE');
+    expect(wallet).toContain('WORKING WALLET');
+    // The recharge is the office's fixed amount: there is no box to type one.
+    for (const t of ['SECURITY RECHARGE', 'Withdraw', 'Recharge']) expect(wallet).toContain(t);
+    expect(wallet).not.toContain('Add to deposit');
     expect(wallet).toContain('₹8,450');
-    expect(wallet).toContain('Payout account');
+    // The payout account has one way in: the menu row below, not a card of its own.
+    expect(wallet).not.toContain('PAYOUT ACCOUNT');
     // what the header used to hold, and the account actions, are on the same page
-    for (const t of ['Document verification', 'Contact & payout account', 'Duty status', 'Notifications', 'Help & SOS', 'Delete my account']) expect(wallet).toContain(t);
+    for (const t of ['Document verification', 'Contact & payout account', 'Notifications', 'Help & SOS', 'Delete my account']) expect(wallet).toContain(t);
+    // The duty switch is on the Drive page only.
+    expect(wallet).not.toContain('Duty status');
     // Booking and trip notices have their own pages, so the inbox lists neither them nor their filters.
     const inbox = textOf(mount(<NotificationsScreen />));
     expect(inbox).toContain('Payout sent');

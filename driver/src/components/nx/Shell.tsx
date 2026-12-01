@@ -6,7 +6,6 @@ import { Linking, PanResponder, Platform, Pressable, RefreshControlProps, Scroll
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { KeyboardAvoid, useKeyboardHeight } from '../KeyboardAvoid';
-import { usePresence } from '../../hooks/usePresence';
 import { COPYRIGHT_HOLDER, EMERGENCY_NUMBER, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
 import { PAGE_TITLES, useCurrentRoute } from '../../navigation/navItems';
 import { nx, nxRadius, nxShadow } from '../../theme/nx';
@@ -125,39 +124,11 @@ function HelpChoice({ icon, title, sub, onPress, danger }: { icon: 'alert' | 'do
   );
 }
 
-// ── Online / offline pill (reference `.header-status`) ──────────────────────
-
-export function NxStatusPill({ labelled }: { /** Always show the word beside the switch. */ labelled?: boolean }) {
-  const { notify } = useShell();
-  const presence = usePresence(notify);
-  const { narrow } = useLayout();
-  // On smaller phones the switch alone shows the duty status, which leaves the logo room to stay readable.
-  const small = useWindowDimensions().width < 380;
-  const compact = !labelled && small && presence.status !== 'On Trip';
-  const on = presence.online;
-  return (
-    <Pressable
-      onPress={() => (presence.locked ? notify('error', 'Duty status is locked while you have an active trip.') : void presence.toggle())}
-      disabled={presence.busy}
-      style={(s) => [styles.status, !on && styles.statusOff, isHovered(s) && { opacity: 0.9 }, presence.busy && { opacity: 0.6 }]}
-      accessibilityRole="switch"
-      accessibilityState={{ checked: on, disabled: presence.busy }}
-      accessibilityLabel={presence.locked ? 'Duty status locked during a trip' : on ? 'Online. Go offline' : 'Offline. Go online'}
-    >
-      {narrow ? null : <View style={[styles.statusDot, !on && { backgroundColor: '#818792' }]} />}
-      {compact ? null : <Text style={[styles.statusText, !on && { color: '#666D78' }]}>{presence.status === 'On Trip' ? 'On trip' : on ? 'Online' : 'Offline'}</Text>}
-      <View style={[styles.toggle, !on && { backgroundColor: '#9BA1AA', alignItems: 'flex-start' }]}>
-        <View style={styles.toggleKnob} />
-      </View>
-    </Pressable>
-  );
-}
-
 // ── Page heading ────────────────────────────────────────────────────────────
 
 /**
- * The page's title on wide screens. Phones have no header at all: Notifications, Help, the duty switch and the profile are
- * on the Profile page (and the Drive page keeps its own switch on the map).
+ * The page's title on wide screens. Phones have no header at all: Notifications, Help and the profile are on the Profile
+ * page, and the duty switch is on the Drive page's map.
  */
 export function NxTopbar({ title, subtitle, gutter }: { title: string; subtitle: string; gutter: number }) {
   const { phone } = useLayout();
@@ -187,8 +158,11 @@ export function NxScreen({
   title,
   subtitle,
   maxWidth = 1180,
+  footerNote,
 }: {
   children: React.ReactNode;
+  /** A small second line under the company name in the page footer. */
+  footerNote?: string;
   refreshControl?: React.ReactElement<RefreshControlProps>;
   /** Overrides the page heading taken from the route. */
   title?: string;
@@ -224,6 +198,7 @@ export function NxScreen({
               </View>
               {frame.phone ? null : <Text style={styles.footerText}>Made for every mile.</Text>}
             </View>
+            {footerNote ? <Text style={[styles.footerText, frame.phone && { textAlign: 'center' }]}>{footerNote}</Text> : null}
           </View>
         </ScrollView>
       </KeyboardAvoid>
@@ -351,12 +326,6 @@ const styles = StyleSheet.create({
   wideBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingTop: 26, paddingBottom: 18, backgroundColor: nx.page },
   pageTitle: { fontSize: 27, lineHeight: 34, fontWeight: '700', letterSpacing: -0.9, color: nx.ink },
   pageSubtitle: { fontSize: 12.5, color: nx.muted, marginTop: 3 },
-  status: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40, paddingVertical: 7, paddingHorizontal: 9, borderRadius: 24, backgroundColor: nx.statusBg, borderWidth: 1, borderColor: nx.statusBorder },
-  statusOff: { backgroundColor: '#F0F1F3', borderColor: '#E2E4E8' },
-  statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: nx.statusGreen },
-  statusText: { fontSize: 11.5, fontWeight: '600', color: nx.statusGreen },
-  toggle: { width: 26, height: 16, borderRadius: 10, backgroundColor: '#168557', padding: 3, alignItems: 'flex-end', justifyContent: 'center', marginLeft: 2 },
-  toggleKnob: { width: 10, height: 10, borderRadius: 5, backgroundColor: nx.white },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 28, marginBottom: 4 },
   footerLeft: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
   footerText: { fontSize: 10, color: nx.subtle, letterSpacing: 0.2 },

@@ -55,6 +55,8 @@ import { mapLedgerEntry, mapWallet } from '../utils/wallet';
 
 /** The smallest payout that can be asked for (the office's setting). */
 export const minPayout = () => partnerRules().minPayout;
+/** The office can turn payout requests off (Rules & Limits). */
+export const withdrawOn = () => partnerRules().withdrawOn === 1;
 export const DEFAULT_COMMISSION_RATE = 0.15;
 /** A counter-bid may not exceed this multiple of the offered payout. */
 export const MAX_COUNTER_MULTIPLE = 3;
@@ -657,6 +659,7 @@ export function mapVehicle(id: string, d: DocumentData): FleetVehicle {
     assignedDriverName: str(d.assignedDriverName),
     rcNumber: str(d.rcNumber),
     rcDocUrl: str(d.rcDocUrl),
+    rcBackDocUrl: str(d.rcBackDocUrl),
     insuranceExpiry: str(d.insuranceExpiry),
     insuranceDocUrl: str(d.insuranceDocUrl),
     fitnessExpiry: str(d.fitnessExpiry),
@@ -812,14 +815,16 @@ export function subscribeToInvites(vendorId: string, cb: (i: DriverInviteRecord[
 }
 
 /** Pre-registers a driver by phone (doc id = +91XXXXXXXXXX). Never pre-approved. */
-export async function inviteDriver(vendor: VendorIdentity, mobile10: string, vehicleNumber: string, name = '', licence?: { number: string; photoUrl: string; selfieUrl: string }): Promise<void> {
+export async function inviteDriver(vendor: VendorIdentity, mobile10: string, vehicleNumber: string, name = '', licence?: { number: string; expiry: string; photoUrl: string; selfieUrl: string }, ids?: { aadhaarNumber: string; aadhaarFrontUrl: string; aadhaarBackUrl: string; panNumber: string; panPhotoUrl: string }): Promise<void> {
   if (!/^[6-9]\d{9}$/.test(mobile10)) throw new VendorActionError('invalid-phone', 'Enter a valid 10-digit mobile number.');
   const phone = `+91${mobile10}`;
   await numberCall('createDriverInvite', {
     phone,
     name: name.trim().slice(0, 80),
-    ...(licence ? { licenseNumber: licence.number.toUpperCase().replace(/[\s-]/g, ''), licenseDocUrl: licence.photoUrl, selfieUrl: licence.selfieUrl } : {}),
+    ...(licence ? { licenseNumber: licence.number.toUpperCase().replace(/[\s-]/g, ''), licenseExpiry: licence.expiry, licenseDocUrl: licence.photoUrl, selfieUrl: licence.selfieUrl } : {}),
     vehicleAssignment: vehicleNumber.trim().toUpperCase() || null,
+    // Optional. The server keeps these apart from the invitation.
+    ...(ids ?? {}),
   });
 }
 
@@ -881,6 +886,7 @@ export function subscribeToVendorPayouts(vendorId: string, cb: (p: VendorPayoutR
 }
 
 export function validateVendorPayout(amount: number, available: number): string {
+  if (!withdrawOn()) return 'Withdrawals are turned off by NESAM right now.';
   if (!Number.isFinite(amount) || amount <= 0) return 'Enter an amount.';
   if (!Number.isInteger(amount)) return 'Enter a whole-rupee amount.';
   if (amount < minPayout()) return `Minimum payout is ₹${minPayout()}.`;

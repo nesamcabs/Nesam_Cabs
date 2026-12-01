@@ -29,7 +29,7 @@ export const txnsRef = (bookingId: string) => db.collection(`bookings/${bookingI
 async function enabledMethods(tx: Transaction): Promise<string[]> {
   const snap = await tx.get(db.doc('settings/payment_methods'));
   const list = snap.data()?.enabled;
-  const extra = Array.isArray(list) ? list.filter((m: unknown): m is string => typeof m === 'string' && m.length > 0 && m.length <= 30 && m !== 'Gateway') : [];
+  const extra = Array.isArray(list) ? list.filter((m: unknown): m is string => typeof m === 'string' && m.length > 0 && m.length <= 30 && m !== 'Gateway' && m !== 'Wallet') : [];
   return extra.length ? extra : [...MANUAL_PAYMENT_METHODS];
 }
 
@@ -252,6 +252,8 @@ export const voidPayment = onCall(async (request) => {
     if (!target) throw new HttpsError('not-found', 'Payment not found.');
     if (target.data().status === 'Voided') throw new HttpsError('failed-precondition', 'This payment is already voided.');
     const b = snap.data()!;
+    // A wallet receipt moved the rider's balance: voiding it here would lose that money. The refund flow returns it.
+    if (target.data().method === 'Wallet') throw new HttpsError('failed-precondition', 'A wallet payment cannot be voided. Cancel or refund the booking to the wallet.');
     if (b.finance && b.finance.schema === 1) throw new HttpsError('failed-precondition', 'This trip is financially finalized. Record an adjustment instead of voiding.');
     const rows = all.docs.map((d) => (d.id === txId ? { ...d.data(), status: 'Voided' } : d.data()));
     const { summary, fields } = derivedPaymentFields(b, rows);

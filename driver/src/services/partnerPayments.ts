@@ -35,6 +35,21 @@ export function watchDeposit(uid: string, onChange: (d: DepositState) => void, o
   );
 }
 
+/** The recharge the office has fixed for owner drivers (settings/security_deposit); 0 means none is set. */
+export function watchDepositPolicy(onChange: (required: number) => void): () => void {
+  return onSnapshot(
+    doc(db, 'settings', 'security_deposit'),
+    (s) => {
+      const d = s.data();
+      const amount = d?.driverRequired === true ? d.driverAmount : 0;
+      onChange(Number.isSafeInteger(amount) && amount > 0 ? amount : 0);
+    },
+    () => onChange(0),
+  );
+}
+
+export const requestDepositRefund = () => callFunction<Record<string, never>, { ok: boolean }>('requestDepositRefund', {});
+
 /** A payment error in words a driver can act on. */
 export function partnerPaymentError(err: unknown): string {
   const message = err instanceof ActionError || err instanceof Error ? err.message : '';

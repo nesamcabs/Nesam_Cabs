@@ -18,6 +18,7 @@ test('with nothing saved every rule is the number the code used before', () => {
   assert.deepEqual([r.topupMin, r.topupMax], [DEPOSIT_TOPUP_MIN, DEPOSIT_TOPUP_MAX]);
   assert.equal(r.phoneRevealHours * 3600000, REVEAL_WINDOW_MS);
   assert.deepEqual([r.minPayout, r.autoReleaseMinutes, r.ringNearKm, r.ringOthersAfterSeconds, r.requestScreenSeconds, r.expiryWarningDays], [500, 30, 5, 120, 30, 30]);
+  assert.deepEqual([r.withdrawOn, r.minDutyWallet], [1, 0], 'withdrawals open and no wallet limit until the office sets them');
   assert.deepEqual([r.boardingAttempts, r.boardingLockMinutes, r.reliabilityDays, r.reliabilityMinRecords, r.reliabilityStartScore], [5, 10, 30, 5, 75]);
 });
 

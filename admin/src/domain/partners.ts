@@ -13,6 +13,7 @@ import { normalizeVendorStatus } from "../utils/vendorStatus";
 import { notifyPartner as sendPartnerNotice } from "../services/partnerNotices";
 import { VehicleActionError, activeTripFor, formatRegNumber, mapVehicle, regKey, validateRegNumber } from "../services/vehicleService";
 import { ActionError, callFunction } from "../services/callables";
+import { formatName } from "./names";
 import type { Booking, Vehicle } from "../types";
 
 export type PartnerKind = "driver" | "vendor-driver" | "vendor" | "vehicle";
@@ -289,7 +290,8 @@ async function queueAccountNotice(kind: PartnerKind, r: Raw, to: Account, reason
 }
 
 export async function editPartnerProfile(kind: PartnerKind, id: string, patch: Record<string, unknown>, note: string) {
-  await updateDoc(doc(db, colOf(kind), id), { ...patch, statusHistory: arrayUnion({ action: "Profile edited", reason: note, byName: who(), at: Timestamp.now() }), updatedAt: serverTimestamp() });
+  const named = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, (k === "name" || k === "companyName") && typeof v === "string" ? formatName(v) : v]));
+  await updateDoc(doc(db, colOf(kind), id), { ...named, statusHistory: arrayUnion({ action: "Profile edited", reason: note, byName: who(), at: Timestamp.now() }), updatedAt: serverTimestamp() });
 }
 
 // ── Vehicle controls (the vendor app has no service status or remove: the office does both) ──

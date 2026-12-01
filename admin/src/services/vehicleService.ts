@@ -85,6 +85,8 @@ export interface FleetVehicle {
   roofCarrierPhotoUrl?: string;
   /** A bike's back photo; its front photo is photoUrl. */
   backPhotoUrl?: string;
+  /** The back of the RC; its front is rcDocUrl. */
+  rcBackDocUrl?: string;
 }
 
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -118,6 +120,7 @@ export function mapVehicle(v: Vehicle): FleetVehicle {
     assignedDriverName: text(v.assignedDriverName),
     rcNumber: text(v.rcNumber),
     rcDocUrl: text(v.rcDocUrl),
+    rcBackDocUrl: text(v.rcBackDocUrl),
     insuranceExpiry: text(v.insuranceExpiry),
     insuranceDocUrl: text(v.insuranceDocUrl),
     fitnessExpiry: text(v.fitnessExpiry),

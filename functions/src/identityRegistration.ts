@@ -11,6 +11,7 @@ import { approved, requireAction, requirePermission, text } from './shared';
 import type { AdminAccess, StaffModule } from './permissions';
 import { CLAIMS, IdentityInvalid, IdentityTaken, identitySecret, planIdentity, type Owner, type Want } from './identityClaims';
 import { partnerRulesOf } from './domain/partnerRules';
+import { formatName } from './domain/names';
 import { isoDateIST } from './domain/time';
 import { claimId, compact, isLicenceNumber, isVehicleNumber, normalizeLicenceNumber, normalizeVehicleNumber, storedSpellings } from './domain/identityKeys';
 
@@ -90,6 +91,21 @@ const shownPhone = (e: string): string => e.replace(/^\+91(\d{5})(\d{5})$/, '+91
 const officeEntry = (action: string, staff: AdminAccess, extra: Record<string, unknown> = {}) => ({ action, ...extra, byName: staff.name, at: Timestamp.now() });
 const noteOf = (v: unknown) => ({ reason: text(bag(v).reason, 300), remarks: text(bag(v).remarks, 600) });
 
+// ── Aadhaar and PAN a fleet adds with an invitation (both optional) ──
+
+/** Held here until the driver signs up, away from the invitation itself, which every admin and the fleet can read. */
+const INVITE_PRIVATE = 'driver_invite_private';
+
+function inviteIdentity(sent: Record<string, unknown>): Record<string, string> {
+  const aadhaar = String(sent.aadhaarNumber ?? '').replace(/[\s-]/g, '');
+  if (aadhaar && (!/^\d{12}$/.test(aadhaar) || /^(\d)\1{11}$/.test(aadhaar))) throw bad('Enter a valid 12-digit Aadhaar number.');
+  const pan = String(sent.panNumber ?? '').trim().toUpperCase();
+  if (pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(pan)) throw bad('Enter a valid PAN (e.g. ABCDE1234F).');
+  const link = (v: unknown) => (typeof v === 'string' && v.startsWith('https://') ? v.slice(0, 2000) : '');
+  const all = { aadhaarNumber: aadhaar, aadhaarFrontUrl: link(sent.aadhaarFrontUrl), aadhaarBackUrl: link(sent.aadhaarBackUrl), panNumber: pan, panPhotoUrl: link(sent.panPhotoUrl) };
+  return Object.fromEntries(Object.entries(all).filter(([, v]) => v));
+}
+
 // ── A driver registers (own sign-up, or the account made from an invitation) ──
 
 export const submitDriverRegistration = onCall(OPTS, async (request) => {
@@ -99,6 +115,7 @@ export const submitDriverRegistration = onCall(OPTS, async (request) => {
   const secret = secretOrRefuse();
   const sent = bag(request.data?.profile);
   const application = pick(sent, DRIVER_KEYS) as Record<string, unknown>;
+  if (typeof application.name === 'string') application.name = formatName(application.name);
   const licence = String(application.licenseNumber ?? bag(application.licenseInfo).number ?? '').trim().toUpperCase();
   // No Driver ID is created without its licence number.
   if (!compact(licence)) throw refused('Enter your driving licence number to register.', 'licence-required');
@@ -108,7 +125,8 @@ export const submitDriverRegistration = onCall(OPTS, async (request) => {
 
   return answering(() => db.runTransaction(async (tx) => {
     const ref = db.doc(`drivers/${uid}`);
-    const [mine, inviteSnap] = await Promise.all([tx.get(ref), tx.get(db.doc(`driver_invites/${phone}`))]);
+    const invitePrivateRef = db.doc(`${INVITE_PRIVATE}/${phone}`);
+    const [mine, inviteSnap, invitePrivate] = await Promise.all([tx.get(ref), tx.get(db.doc(`driver_invites/${phone}`)), tx.get(invitePrivateRef)]);
     if (mine.exists) {
       // The same request again (a lost reply) is answered, never repeated. A different licence is refused.
       if (normalizeLicenceNumber(licenceOf(mine.data())) === normalizeLicenceNumber(licence)) return { driverId: uid, status: String(mine.data()!.status), existing: true };
@@ -144,9 +162,41 @@ export const submitDriverRegistration = onCall(OPTS, async (request) => {
     const write = await planIdentity(db, tx, { claim, proofs: [{ recordId: uid, kind: 'licence', stored: licence }] }, secret);
     write();
     tx.create(ref, record);
-    if (bank || identity) tx.set(db.doc(`driver_private/${uid}`), { ...(bank ? { bank } : {}), ...(identity ? { identity } : {}), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    // The fleet's Aadhaar / PAN follow the driver into that fleet only. What the driver enters themselves wins.
+    const held = invitePrivate.data();
+    const fromFleet = fleetId && held && held.vendorId === fleetId ? bag(held.identity) : {};
+    const ids = { ...fromFleet, ...Object.fromEntries(Object.entries(bag(identity)).filter(([, v]) => v !== '')) };
+    const hasIds = Object.keys(ids).length > 0;
+    if (bank || hasIds) tx.set(db.doc(`driver_private/${uid}`), { ...(bank ? { bank } : {}), ...(hasIds ? { identity: ids } : {}), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    if (invitePrivate.exists) tx.delete(invitePrivateRef);
     return { driverId: uid, status: String(record.status), existing: false };
   }));
+});
+
+// ── Is a licence number already on NESAM? ──
+
+/** Asked while the form is being filled, so a number that cannot be added is known before the end. Nothing is written,
+ * and the answer never says who holds it: only whether it is the caller's own fleet. createDriverInvite still decides. */
+export const checkDriverLicence = onCall(OPTS, async (request) => {
+  const vendor = await callerVendor(request.auth);
+  if (!vendor) await staffWith(request.auth, 'people');
+  const secret = secretOrRefuse();
+  const licence = String(request.data?.licenseNumber ?? '').trim().toUpperCase();
+  if (!isLicenceNumber(licence)) throw bad('Enter a valid driving licence number.');
+  const taken = await db.runTransaction(async (tx) => {
+    try {
+      await planIdentity(db, tx, { claim: [{ kind: 'licence', number: licence, owner: { type: 'invite', id: 'check' }, state: 'reserved' }] }, secret);
+      return false;
+    } catch (e) {
+      if (e instanceof IdentityTaken) return true;
+      throw e;
+    }
+  });
+  if (!taken || !vendor) return { taken, mine: false };
+  const held = (await db.doc(`${CLAIMS}/${claimId('licence', licence, secret)}`).get()).data();
+  const holder = held?.ownerType === 'driver' ? `drivers/${held.ownerId}` : held?.ownerType === 'invite' ? `driver_invites/${held.ownerId}` : '';
+  const mine = !!holder && text((await db.doc(holder).get()).data()?.vendorId, 128) === vendor.id;
+  return { taken, mine };
 });
 
 // ── Invitations (Vendor "Add driver", Admin KYC desk) ──
@@ -160,6 +210,7 @@ export const createDriverInvite = onCall(OPTS, async (request) => {
   if (licence && !isLicenceNumber(licence)) throw bad('Enter a valid driving licence number.');
   // A fleet always sends the licence; only the office may invite a number without one.
   if (vendor && !licence) throw bad('Enter the driver’s driving licence number.');
+  const ids = vendor ? inviteIdentity(bag(request.data)) : {};
   // How long the number is held for this mobile number: Admin → Rules & Limits.
   const holdDays = partnerRulesOf((await db.doc('settings/operations').get()).data()).inviteHoldDays;
 
@@ -187,6 +238,7 @@ export const createDriverInvite = onCall(OPTS, async (request) => {
         : { vendorId: fleetId, preApproved: request.data?.preApproved === true, invitedBy: 'admin' }),
       createdAt: FieldValue.serverTimestamp(),
     };
+    if (typeof record.name === 'string') record.name = formatName(record.name);
     // An office decision belongs to the licence it was made on.
     if (changed) for (const key of ['approvalStatus', 'rejectionReason']) delete record[key];
     const owner: Owner = { type: 'invite', id: phone };
@@ -196,6 +248,12 @@ export const createDriverInvite = onCall(OPTS, async (request) => {
     }, secret);
     write();
     tx.set(ref, record);
+    // A fleet's invitation is replaced as a whole, its private part too. The office's edits leave it alone.
+    if (vendor) {
+      const privateRef = db.doc(`${INVITE_PRIVATE}/${phone}`);
+      if (Object.keys(ids).length) tx.set(privateRef, { vendorId: vendor.id, identity: ids, updatedAt: FieldValue.serverTimestamp() });
+      else tx.delete(privateRef);
+    }
     return { phone };
   }));
 });
@@ -216,6 +274,7 @@ export const revokeDriverInvite = onCall(OPTS, async (request) => {
     const write = await planIdentity(db, tx, { drop: licence ? [{ kind: 'licence', number: licence, owner: { type: 'invite', id: phone }, how: 'release' }] : [] }, secret);
     write();
     tx.delete(ref);
+    tx.delete(db.doc(`${INVITE_PRIVATE}/${phone}`));
     return { ok: true, existing: true };
   }));
 });
@@ -232,7 +291,7 @@ export const officeCreateDriver = onCall(OPTS, async (request) => {
   const phone = e164(request.data?.phone);
   const licence = compact(request.data?.licenseNumber);
   if (!isLicenceNumber(licence)) throw bad('Enter the DL number (Driver ID).');
-  const name = text(request.data?.name, 80);
+  const name = formatName(text(request.data?.name, 80));
   if (name.length < 2) throw bad('Enter the driver name.');
   // A licence that has run out, or whose validity was not entered, cannot be approved. The driver can still be added on hold.
   if (approving) {

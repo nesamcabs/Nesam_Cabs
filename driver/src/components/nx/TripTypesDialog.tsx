@@ -25,17 +25,6 @@ const ABOUT: Record<string, { icon: NxIconName; note: string; fleetNote: string 
   Airport: { icon: 'navigate', note: 'Airport pickup and drop', fleetNote: 'Accept open airport transfers for your fleet' },
 };
 
-function PillEyebrow({ label }: { label: string }) {
-  return (
-    <View style={styles.eyebrowRow}>
-      <View style={styles.eyebrowTag}>
-        <View style={styles.eyebrowDot} />
-        <Text style={styles.eyebrowText}>{label}</Text>
-      </View>
-    </View>
-  );
-}
-
 interface RowProps {
   name: string;
   note: string;
@@ -49,7 +38,7 @@ function TripTypeRow({ name, note, on, first, onFlip }: RowProps) {
   const body = (
     <>
       <View style={[styles.icon, on && styles.iconOn]}>
-        <NxIcon name={ABOUT[name]!.icon} size={17} color={on ? nx.green : nx.muted} />
+        <NxIcon name={ABOUT[name]!.icon} size={15} color={on ? nx.green : nx.muted} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.name}>{name}</Text>
@@ -121,16 +110,16 @@ export function TripTypesDialog({ driverId, onClose }: Props) {
   return (
     <NxDialog
       visible
+      compact
       onClose={onClose}
       hideHeader
       title="Trip types"
-      footer={<NxButton title={changed ? 'Save' : 'Done'} icon={changed ? 'check' : undefined} onPress={done} />}
+      footer={<NxButton compact title={changed ? 'Save' : 'Done'} icon={changed ? 'check' : undefined} onPress={done} />}
     >
       <NxPanel style={styles.fleetPanel}>
-        <PillEyebrow label="ACTIVE SERVICES" />
         <View style={styles.fleetHead}>
           <View style={styles.fleetCarIcon}>
-            <NxIcon name="car" size={18} color={nx.red} />
+            <NxIcon name="car" size={16} color={nx.red} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.fleetPlate} numberOfLines={1}>
@@ -164,7 +153,6 @@ function TripGroups({ off, fleet, localOnly, onFlip }: { off: string[]; fleet: b
   return (
     <>
       <View style={styles.sectionBlock}>
-        <PillEyebrow label="ON DRIVE · LIVE RINGING" />
         <View style={styles.groupCard}>
           {DRIVE_TYPES.map((name, i) => (
             <TripTypeRow
@@ -181,7 +169,6 @@ function TripGroups({ off, fleet, localOnly, onFlip }: { off: string[]; fleet: b
 
       {localOnly ? null : (
         <View style={styles.sectionBlock}>
-          <PillEyebrow label={fleet ? 'BOOKINGS · OPEN FOR YOUR FLEET' : 'BOOKINGS · OPEN DUTIES'} />
           <View style={styles.groupCard}>
             {FLEET_BOOKING_TYPES.map((name, i) => (
               <TripTypeRow
@@ -215,16 +202,17 @@ function FleetDriveControls({ off, autoOrBike, onClose, vendorName, fleetSuspend
   return (
     <NxDialog
       visible
+      compact
       onClose={onClose}
       eyebrow={vendorName}
       title="Fleet Drive Controls"
-      footer={<NxButton title="Done" onPress={onClose} />}
+      footer={<NxButton compact title="Done" onPress={onClose} />}
     >
       {/* The paired vehicle on one line: its number, and the category duties are matched to. */}
       <NxPanel style={styles.fleetPanel}>
         <View style={styles.fleetHead}>
           <View style={styles.fleetCarIcon}>
-            <NxIcon name="car" size={18} color={nx.red} />
+            <NxIcon name="car" size={16} color={nx.red} />
           </View>
           <Text style={[styles.fleetPlate, styles.fleetPlateLine]} numberOfLines={1}>
             {vehicleNumber || (vehicleMissing ? 'No vehicle paired' : 'Your fleet vehicle')}
@@ -258,28 +246,24 @@ function FleetDriveControls({ off, autoOrBike, onClose, vendorName, fleetSuspend
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth, borderColor: nx.lineSoft },
-  icon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.page, borderWidth: 1, borderColor: nx.line },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingVertical: 5, borderTopWidth: StyleSheet.hairlineWidth, borderColor: nx.lineSoft },
+  icon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.page, borderWidth: 1, borderColor: nx.line },
   iconOn: { backgroundColor: nx.greenSoft, borderColor: nx.greenLine },
-  name: { fontSize: 13.5, fontWeight: '600', color: nx.ink },
-  note: { fontSize: 11.5, lineHeight: 16, fontWeight: '400', color: nx.muted, marginTop: 1 },
-  track: { width: 46, height: 26, borderRadius: 13, padding: 3, backgroundColor: '#CBD2DC', justifyContent: 'center' },
+  name: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: nx.ink },
+  note: { fontSize: 10.5, lineHeight: 14, fontWeight: '400', color: nx.muted },
+  track: { width: 38, height: 22, borderRadius: 11, padding: 3, backgroundColor: '#CBD2DC', justifyContent: 'center' },
   trackOn: { backgroundColor: nx.green },
-  thumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: nx.white },
+  thumb: { width: 16, height: 16, borderRadius: 8, backgroundColor: nx.white },
   thumbOn: { alignSelf: 'flex-end' },
-  // Eyebrow pills matching NESAM Partner cards
-  eyebrowRow: { flexDirection: 'row', justifyContent: 'center' },
-  eyebrowTag: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: '#FAD0D7', backgroundColor: nx.redSoft },
-  eyebrowDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: nx.red },
-  eyebrowText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.9, color: '#C81E33' },
   // Fleet Drive Controls
-  fleetPanel: { padding: 15, gap: 12, marginBottom: 4 },
-  fleetHead: { flexDirection: 'row', alignItems: 'center', gap: 11 },  fleetCarIcon: { width: 38, height: 38, borderRadius: 11, backgroundColor: nx.redSoft, borderWidth: 1, borderColor: '#FAD0D7', alignItems: 'center', justifyContent: 'center' },
-  fleetPlate: { fontSize: 16, fontWeight: '700', color: nx.ink, letterSpacing: -0.2 },
+  fleetPanel: { padding: 10, marginBottom: 0, marginTop: 4 },
+  fleetHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  fleetCarIcon: { width: 32, height: 32, borderRadius: 9, backgroundColor: nx.redSoft, borderWidth: 1, borderColor: '#FAD0D7', alignItems: 'center', justifyContent: 'center' },
+  fleetPlate: { fontSize: 14, fontWeight: '700', color: nx.ink, letterSpacing: -0.2 },
   fleetPlateLine: { flex: 1, minWidth: 0 },
   fleetType: { fontSize: 12.5, fontWeight: '600', color: nx.muted, flexShrink: 0, maxWidth: '45%' },
   notice: { marginTop: 10, marginBottom: 2 },
-  sectionBlock: { marginTop: 14, gap: 8 },
+  sectionBlock: { marginTop: 8 },
   officeNote: { marginTop: 12, fontSize: 11.5, lineHeight: 17, color: nx.muted, textAlign: 'center' },
-  groupCard: { backgroundColor: nx.white, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 2 },
+  groupCard: { backgroundColor: nx.white, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 12, paddingHorizontal: 10 },
 });

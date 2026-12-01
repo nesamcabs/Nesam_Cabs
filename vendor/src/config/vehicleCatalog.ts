@@ -19,6 +19,10 @@ export interface CatalogModel {
   category: VehicleCategory;
   /** Passenger seats it is sold with (driver excluded), smallest first. */
   seats: number[];
+  /** Other ways an RC writes this model ("TOUR S" for the Dzire Tour S). */
+  aliases?: string[];
+  /** Sold as a commercial / taxi model: when an RC names it, it wins over the private model inside the same text. */
+  taxi?: boolean;
 }
 
 const H: VehicleCategory = 'Hatchback';
@@ -32,23 +36,34 @@ const A: VehicleCategory = 'Auto';
 const K: VehicleCategory = 'Bike';
 
 const m = (name: string, category: VehicleCategory, ...seats: number[]): CatalogModel => ({ name, category, seats });
+/** A commercial / taxi model, with the other spellings an RC uses for it. */
+const cab = (name: string, category: VehicleCategory, seats: number[], ...aliases: string[]): CatalogModel => ({ name, category, seats, aliases, taxi: true });
 /** An auto: 3 passengers unless said otherwise. A bike: always 1. */
 const auto = (name: string, seats = 3) => m(name, A, seats);
 const bike = (name: string) => m(name, K, 1);
 
 export const VEHICLE_CATALOG: Record<string, CatalogModel[]> = {
   'Maruti Suzuki': [
+    // The Tour range, sold only as commercial vehicles.
+    cab('Alto Tour H1', H, [4], 'Tour H1', 'Alto K10 Tour', 'Alto 800 Tour', 'Alto Tour'),
+    cab('Celerio Tour H2', H, [4], 'Tour H2', 'Celerio Tour'),
+    cab('Wagon R Tour H3', H, [4], 'Tour H3', 'Wagon R Tour'),
+    cab('Dzire Tour S', S, [4], 'Tour S', 'Dzire Tour', 'Swift Dzire Tour', 'Swift Dzire Tour S'),
+    cab('Eeco Tour V', H, [4, 6], 'Tour V', 'Eeco Tour'),
+    cab('Ertiga Tour M', U, [6, 7], 'Tour M', 'Ertiga Tour'),
     m('Alto 800', H, 4), m('Alto K10', H, 4), m('S-Presso', H, 4), m('Wagon R', H, 4), m('Celerio', H, 4), m('Swift', H, 4),
     m('Ignis', H, 4), m('Baleno', H, 4), m('Fronx', U, 4), m('Dzire', S, 4), m('Ciaz', S, 4), m('Eeco', H, 4, 6),
     m('Omni', H, 4, 6), m('Ertiga', U, 6, 7), m('XL6', U, 5, 6), m('Brezza', U, 4), m('Grand Vitara', U, 4), m('Jimny', U, 3),
     m('Invicto', P, 6, 7), m('Zen', H, 4), m('Estilo', H, 4), m('A-Star', H, 4), m('Ritz', H, 4), m('SX4', S, 4),
   ],
   Hyundai: [
+    cab('Prime HB', H, [4]), cab('Prime SD', S, [4]), cab('Xcent Prime', S, [4]),
     m('Eon', H, 4), m('Santro', H, 4), m('i10', H, 4), m('Grand i10', H, 4), m('Grand i10 Nios', H, 4), m('i20', H, 4),
     m('Xcent', S, 4), m('Aura', S, 4), m('Verna', S, 4), m('Elantra', S, 4), m('Exter', U, 4), m('Venue', U, 4),
     m('Creta', U, 4), m('Creta Electric', U, 4), m('Alcazar', U, 5, 6), m('Tucson', P, 4), m('Kona Electric', U, 4), m('Ioniq 5', P, 4),
   ],
   Tata: [
+    cab('XPRES', S, [4], 'Tigor XPRES'), cab('XPRES-T EV', S, [4], 'XPRES-T'),
     m('Indica', H, 4), m('Indica Vista', H, 4), m('Tiago', H, 4), m('Tiago EV', H, 4), m('Altroz', H, 4), m('Indigo', S, 4),
     m('Indigo eCS', S, 4), m('Zest', S, 4), m('Tigor', S, 4), m('Tigor EV', S, 4), m('Punch', U, 4), m('Punch EV', U, 4),
     m('Nexon', U, 4), m('Nexon EV', U, 4), m('Curvv', U, 4), m('Harrier', P, 4), m('Safari', U, 5, 6), m('Sumo', U, 6, 8, 9),
@@ -59,7 +74,7 @@ export const VEHICLE_CATALOG: Record<string, CatalogModel[]> = {
     m('Scorpio-N', U, 6, 7), m('XUV300', U, 4), m('XUV 3XO', U, 4), m('XUV400', U, 4), m('XUV500', U, 5, 6), m('XUV700', U, 5, 6),
     m('Thar', U, 3, 4), m('Marazzo', U, 6, 7), m('Xylo', U, 6, 7, 8), m('TUV300', U, 6, 7), m('Quanto', U, 6, 7), m('BE 6', U, 4),
     m('XEV 9e', U, 4),
-    auto('Alfa'), auto('Treo'), auto('e-Alfa', 4),
+    auto('Alfa'), auto('Alfa DX'), auto('Treo'), auto('Treo Yaari', 4), auto('e-Alfa', 4), auto('e-Alfa Plus', 4), auto('UDO'),
   ],
   Toyota: [
     m('Etios Liva', H, 4), m('Etios', S, 4), m('Glanza', H, 4), m('Yaris', S, 4), m('Corolla Altis', S, 4), m('Camry', S, 4),
@@ -98,6 +113,7 @@ export const VEHICLE_CATALOG: Record<string, CatalogModel[]> = {
   'Hindustan Motors': [m('Ambassador', S, 4)],
   'Force Motors': [
     m('Traveller', T, 9, 12, 14, 17), m('Urbania', T, 10, 13, 14, 17), m('Trax', T, 8, 10, 12), m('Gurkha', U, 3, 4, 6),
+    cab('Trax Cruiser', T, [9, 12]), cab('Trax Toofan', T, [9, 12], 'Toofan'), cab('Citiline', T, [9, 10]),
   ],
   'Ashok Leyland': [m('Stile', U, 6, 7, 8), m('Lynx', M, 20, 26, 32), m('Sunshine', M, 26, 32), m('Oyster', B, 32, 40), m('Viking', B, 40, 52)],
   Eicher: [m('Skyline Pro', M, 26, 32), m('Starline', B, 40, 52)],
@@ -122,16 +138,17 @@ export const VEHICLE_CATALOG: Record<string, CatalogModel[]> = {
   Mini: [m('Cooper', H, 3), m('Countryman', U, 4)],
   // Autos and bikes.
   Bajaj: [
-    auto('RE'), auto('RE E-TEC'), auto('Maxima'), auto('Maxima Z'), auto('Maxima X Wide'),
+    auto('RE'), auto('RE E-TEC'), auto('Maxima'), auto('Maxima C'), auto('Maxima Z'), auto('Maxima X Wide'), auto('GoGo'), auto('WEGO'),
     bike('CT 110'), bike('Platina'), bike('Pulsar'), bike('Avenger'), bike('Dominar'), bike('Freedom'), bike('Chetak'),
   ],
   TVS: [
-    auto('King'), auto('King Duramax'), auto('King EV Max'),
+    auto('King'), auto('King Deluxe'), auto('King Duramax'), auto('King Electric'), auto('King EV Max'),
     bike('XL100'), bike('Sport'), bike('Star City Plus'), bike('Radeon'), bike('Raider'), bike('Apache'), bike('Jupiter'),
     bike('Ntorq'), bike('Scooty Pep+'), bike('iQube'),
   ],
-  Piaggio: [auto('Ape City'), auto('Ape City Plus'), auto('Ape Auto DX'), auto('Ape E-City')],
-  Atul: [auto('Gem'), auto('Rik'), auto('Elite')],
+  Piaggio: [auto('Ape City'), auto('Ape City Plus'), auto('Ape Auto DX'), auto('Ape E-City'), auto('Ape E-City FX')],
+  Atul: [auto('Gem'), auto('Rik'), auto('Shakti'), auto('Elite'), auto('Elite Plus')],
+  'Montra Electric': [auto('Super Auto')],
   Hero: [
     bike('HF Deluxe'), bike('Splendor Plus'), bike('Super Splendor'), bike('Passion'), bike('Glamour'), bike('Xtreme'),
     bike('Destini'), bike('Pleasure'), bike('Maestro'), bike('Xoom'),
@@ -202,9 +219,10 @@ export const defaultSeats = (model: CatalogModel): number => {
 // Models that run only on electricity.
 const ELECTRIC_MODELS = new Set([
   'XUV400', 'BE 6', 'XEV 9e', 'EV6', 'Ioniq 5', 'e6', 'eMAX 7', 'Atto 3', 'Seal', 'eC3',
-  'RE E-TEC', 'Chetak', 'iQube', 'Treo', 'e-Alfa', 'Ape E-City',
+  'RE E-TEC', 'Chetak', 'iQube', 'Treo', 'e-Alfa', 'Ape E-City', 'Treo Yaari', 'e-Alfa Plus', 'UDO', 'GoGo', 'WEGO', 'King Electric',
+  'Ape E-City FX',
 ]);
-const ELECTRIC_MAKES = new Set(['Ola Electric', 'Ather']);
+const ELECTRIC_MAKES = new Set(['Ola Electric', 'Ather', 'Montra Electric']);
 // Makes whose passenger vehicles in this list are diesel.
 const DIESEL_MAKES = new Set(['Force Motors', 'Ashok Leyland', 'Eicher', 'SML Isuzu', 'Swaraj Mazda', 'BharatBenz', 'Isuzu']);
 // Models of other makes that are mostly seen as diesel.
@@ -213,7 +231,7 @@ const DIESEL_MODELS = new Set([
   'Verito', 'Logan', 'Bolero', 'Bolero Neo', 'Scorpio', 'Scorpio-N', 'XUV500', 'XUV700', 'Marazzo', 'Xylo', 'TUV300', 'Quanto',
   'Etios Liva', 'Etios', 'Innova', 'Innova Crysta', 'Qualis', 'Fortuner', 'Legender', 'Hilux', 'Land Cruiser', 'Hiace',
   'Carnival', 'Lodgy', 'Endeavour', 'Enjoy', 'Tavera', 'Pajero Sport', 'Meridian', 'B9R Coach', '9400 Coach', 'Sprinter',
-  'Alfa', 'Ape Auto DX', 'Gem',
+  'Alfa', 'Alfa DX', 'Ape Auto DX', 'Gem',
 ]);
 
 /**
@@ -225,29 +243,53 @@ export function usualFuel(make: string, model: string): 'Diesel' | 'Petrol' | 'E
   return DIESEL_MAKES.has(make) || DIESEL_MODELS.has(model) ? 'Diesel' : 'Petrol';
 }
 
-/** The catalogue make behind an RC's maker name ("HYUNDAI MOTOR INDIA LTD" → "Hyundai"); '' when there is none. */
-export function registerMake(maker: string): string {
-  const n = norm(maker);
-  if (!n) return '';
+/** The make a register name opens with; `later` is for a name found after other words. */
+function makeOpening(n: string, later: boolean): string {
   // Maruti's older records say only "Maruti", and some Mercedes ones only "Mercedes".
   if (n.startsWith('maruti')) return 'Maruti Suzuki';
-  if (n.includes('yamaha')) return 'Yamaha';
   if (n.startsWith('mercedes') || n.startsWith('daimler')) return n.includes('bharatbenz') ? 'BharatBenz' : 'Mercedes-Benz';
-  return Object.keys(VEHICLE_CATALOG).filter((k) => n.startsWith(norm(k.replace(/ Motors$/, '')))).sort((a, b) => b.length - a.length)[0] ?? '';
+  if (n.startsWith('ticleanmobility') || n.startsWith('montra')) return 'Montra Electric';
+  return Object.keys(VEHICLE_CATALOG)
+    // "MINI BUS" later in a name is not the Mini make.
+    .filter((k) => !(later && k === 'Mini') && n.startsWith(norm(k.replace(/ Motors$/, ''))))
+    .sort((a, b) => b.length - a.length)[0] ?? '';
 }
 
 /**
- * The catalogue model named inside an RC's model text ("GRAND I10 NIOS SPORTZ CNG" → "Grand i10 Nios"). The name must stand
- * as whole words (spaces and hyphens may differ), and the longest one wins, so "Innova Crysta" beats "Innova".
+ * The catalogue make behind an RC's maker name ("HYUNDAI MOTOR INDIA LTD" → "Hyundai"); '' when there is none. A scan can
+ * leave a printed label in front ("Regn. Number MARUTI SUZUKI INDIA LTD"), so the later words are tried too.
+ */
+export function registerMake(maker: string): string {
+  if (norm(maker).includes('yamaha')) return 'Yamaha';
+  const words = maker.split(/\s+/).filter((w) => norm(w));
+  for (let i = 0; i < words.length; i++) {
+    const found = makeOpening(norm(words.slice(i).join(' ')), i > 0);
+    if (found) return found;
+  }
+  return '';
+}
+
+/** Whether `name` stands in the text as whole words (spaces and hyphens may differ); "CNG" may be stuck to its end. */
+function namedIn(raw: string, name: string): boolean {
+  const letters = name.toLowerCase().replace(/[\s-]+/g, '').split('').map((c) => c.replace(/[+.]/, '\\$&'));
+  return new RegExp(`(^|[^a-z0-9])${letters.join('[\\s-]*')}($|[^a-z0-9+]|cng)`).test(raw);
+}
+
+/**
+ * The catalogue model named inside an RC's model text ("GRAND I10 NIOS SPORTZ CNG" → "Grand i10 Nios"). A commercial model
+ * wins ("DZIRE TOUR S CNG" is the Dzire Tour S), then the longest name, so "Innova Crysta" beats "Innova".
  */
 export function registerModel(make: string, text: string): CatalogModel | undefined {
   const raw = text.toLowerCase();
   return modelsOf(make)
-    .filter((x) => {
-      const letters = x.name.toLowerCase().replace(/[\s-]+/g, '').split('').map((c) => c.replace(/[+.]/, '\\$&'));
-      return new RegExp(`(^|[^a-z0-9])${letters.join('[\\s-]*')}($|[^a-z0-9+])`).test(raw);
-    })
-    .sort((a, b) => b.name.length - a.name.length)[0];
+    .map((model) => ({ model, length: Math.max(0, ...[model.name, ...(model.aliases ?? [])].filter((n) => namedIn(raw, n)).map((n) => norm(n).length)) }))
+    .filter((x) => x.length > 0)
+    .sort((a, b) => Number(!!b.model.taxi) - Number(!!a.model.taxi) || b.length - a.length)[0]?.model;
+}
+
+/** The make of a commercial model named in the text, for an RC whose maker was not read; '' when none is named. */
+export function taxiMake(text: string): string {
+  return Object.keys(VEHICLE_CATALOG).find((make) => registerModel(make, text)?.taxi) ?? '';
 }
 
 /** Every category the market has, for a vehicle that is not in the catalogue. */

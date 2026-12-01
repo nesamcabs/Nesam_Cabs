@@ -11,8 +11,8 @@ import { NesamStrip } from '../../components/kit/NesamStrip';
 import { colors, fontFamily } from '../../theme';
 import { useNavigation } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
-import { FlowCard, HowItWorks, PhoneInput, PlateInput, PlateTag, RecordCard, TransferLane } from '../../components/fleet/FlowKit';
-import { Avatar, Badge, Btn, Feedback, H2, Notice, Small } from '../../components/kit/core';
+import { FlowCard, PhoneInput, PlateInput, PlateTag } from '../../components/fleet/FlowKit';
+import { Avatar, Btn, Feedback, Notice, Small } from '../../components/kit/core';
 import { plate as spaced } from '../../components/kit/format';
 import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
 import { findDriver, findVehicle, requestDriverLink, requestVehicleLink, type DriverLookup, type LinkRequestResult, type VehicleLookup } from '../../services/partnerLinks';
@@ -39,7 +39,7 @@ export function SwapVehicle({ onSent, onClose }: { onSent: (linkId: string) => v
   return (
     <View style={{ gap: 12 }}>
       <FlowCard icon="swap-horizontal" title="Swap vehicle" onClose={onClose}>
-        <PlateInput label="Vehicle registration number" value={reg} editable={!busy}
+        <PlateInput boxed centeredLabel label="Vehicle registration number" value={reg} editable={!busy}
           onChangeText={(t) => { setReg(t); setError(''); }} onSubmitEditing={() => void find()} />
         {!f ? <Feedback tone="error" message={error} /> : null}
         <Btn title="Find vehicle" icon="search" busy={busy} full onPress={() => void find()} />
@@ -184,11 +184,10 @@ export function SwapDriver({ onSent, onClose }: { onSent: (linkId: string) => vo
 
   return (
     <View style={{ gap: 12 }}>
-      <FlowCard icon="swap-horizontal" title="Swap driver" sub="Bring a driver who is already on NESAM into your fleet." onClose={onClose}>
-        <HowItWorks steps={['Find by mobile', 'Driver shares OTP', 'Joins your fleet']} />
-        <PhoneInput label="Driver’s mobile number" value={mobile} editable={!busy}
+      <FlowCard icon="swap-horizontal" title="Swap driver" onClose={onClose}>
+        <PhoneInput boxed centeredLabel label="Driver’s mobile number" value={mobile} editable={!busy} meter={false}
           onChangeText={(t) => { setMobile(t); setError(''); setFound(null); setResult(null); }}
-          onSubmitEditing={() => void find()} status="NESAM checks the number and sends a code to the driver." />
+          onSubmitEditing={() => void find()} />
         {!d ? <Feedback tone="error" message={error} /> : null}
         <Btn title="Find driver" icon="search" busy={busy === 'find'} full onPress={() => void find()} />
       </FlowCard>
@@ -199,15 +198,25 @@ export function SwapDriver({ onSent, onClose }: { onSent: (linkId: string) => vo
       ) : null}
 
       {d?.found ? (
-        <RecordCard eyebrow="DRIVER FOUND ON NESAM" badge={<Badge label={d.approved ? 'Verified' : 'Not approved'} tone={d.approved ? 'green' : 'amber'} />}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Avatar name={d.name ?? 'Driver'} size={46} />
+        // One quiet card: who the driver is, one line for the move, then the one thing to do.
+        <View style={styles.found}>
+          <View style={styles.foundWho}>
+            <Avatar name={d.name ?? 'Driver'} size={44} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <H2>{d.name}</H2>
-              <Small>{[d.phoneMask, d.kind === 'vendor_driver' ? 'Fleet driver' : 'Owner-driver'].filter(Boolean).join(' · ')}</Small>
+              <View style={styles.foundNameRow}>
+                <Text style={styles.foundName} numberOfLines={1}>{d.name}</Text>
+                {d.approved ? <Ionicons name="checkmark-circle" size={16} color={colors.success} accessibilityLabel="Verified" /> : null}
+              </View>
+              {d.phoneMask ? <Text style={styles.foundPhone}>{d.phoneMask}</Text> : null}
             </View>
           </View>
-          {d.mine ? null : <TransferLane from={d.fleet || 'Owner-driver'} to="Your fleet" />}
+          {d.mine ? null : (
+            <View style={styles.move} accessible accessibilityLabel={`Moves from ${d.fleet || (d.kind === 'vendor_driver' ? 'Fleet driver' : 'Owner-driver')} to your fleet`}>
+              <Text style={styles.moveFrom} numberOfLines={1}>{d.fleet || (d.kind === 'vendor_driver' ? 'Fleet driver' : 'Owner-driver')}</Text>
+              <Ionicons name="arrow-forward" size={14} color={colors.muted} />
+              <Text style={styles.moveTo} numberOfLines={1}>Your fleet</Text>
+            </View>
+          )}
           {d.mine ? <Notice tone="green" title="Already in your fleet" text="This driver already works for your business." style={{ marginTop: 12 }} /> : null}
           {d.pendingLinkId && !d.mine ? <Notice tone="amber" title="Request already open" text="You already have an open request for this driver. It is listed below." style={{ marginTop: 12 }} /> : null}
           {!d.approved && !d.mine ? <Notice tone="amber" title="Driver not approved yet" text="NESAM has not approved this driver, so they cannot be moved yet." style={{ marginTop: 12 }} /> : null}
@@ -218,11 +227,11 @@ export function SwapDriver({ onSent, onClose }: { onSent: (linkId: string) => vo
             <View style={{ marginTop: 12, gap: 8 }}>
               <Feedback tone="error" message={error} />
               <Btn title={`Send code to ${d.name}`} icon="shield-checkmark" busy={busy === 'send'} full onPress={() => void send()} />
-              <Small style={{ textAlign: 'center' }}>{d.name} gets a code by SMS. Enter it here and the driver moves to your fleet.</Small>
+              <Text style={styles.foundHint}>{d.name} gets the code by SMS</Text>
             </View>
           ) : null}
           {result ? <View style={{ marginTop: 14 }}>{link ? <CodePanel link={link} testCode={result.testCode} /> : <Notice tone="blue" title="Request sent" text="Loading its status…" />}</View> : null}
-        </RecordCard>
+        </View>
       ) : null}
     </View>
   );
@@ -246,6 +255,16 @@ const styles = StyleSheet.create({
   dashes: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 6, overflow: 'hidden' },
   dash: { width: 6, height: 1.5, borderRadius: 1, backgroundColor: '#D5DAE1' },
   action: { paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14 },
+  // The driver found by Swap driver.
+  found: { backgroundColor: colors.white, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 14 },
+  foundWho: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  foundNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  foundName: { flexShrink: 1, fontFamily, fontSize: 15, lineHeight: 21, fontWeight: '700', color: colors.ink },
+  foundPhone: { fontFamily, fontSize: 11.5, lineHeight: 17, color: colors.muted, letterSpacing: 0.6 },
+  move: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 12, paddingTop: 11, borderTopWidth: 1, borderTopColor: colors.divider },
+  moveFrom: { flexShrink: 1, fontFamily, fontSize: 12, lineHeight: 17, color: colors.muted },
+  moveTo: { flexShrink: 1, fontFamily, fontSize: 12, lineHeight: 17, fontWeight: '700', color: colors.primary },
+  foundHint: { fontFamily, fontSize: 11, lineHeight: 16, color: colors.muted, textAlign: 'center' },
   driver: { alignItems: 'center', paddingBottom: 4 },
   driverLabel: { fontFamily, fontSize: 9, fontWeight: '700', letterSpacing: 1.2, color: colors.faint },
   driverName: { fontFamily, fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.ink, textAlign: 'center', marginTop: 2 },

@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { NxDialog } from './Dialog';
-import { NxBadge, NxButton, NxCardHeading, NxField, NxFormError, NxInfo, NxPanel, NxRow, type NxTone } from './primitives';
+import { NxBadge, NxButton, NxCardHeading, NxField, NxFormError, NxInfo, NxRow, NxSheet, type NxTone } from './primitives';
 import { useShell } from './Shell';
 import { disputePenalty } from '../../services/tripService';
 import { ActionError } from '../../services/callables';
@@ -31,16 +31,16 @@ export function PenaltiesPanel({ penalties }: { penalties: DriverPenalty[] }) {
   const due = outstanding.reduce((s, p) => s + p.amount, 0);
 
   return (
-    <NxPanel style={styles.card}>
+    <NxSheet>
       <NxCardHeading
         title="Penalties"
         caption={penalties.length ? 'Issued by NESAM or your fleet operator' : 'You have no penalties on record'}
         right={outstanding.length ? <NxBadge label={`${formatINR(due)} open`} tone="red" /> : <NxBadge label="Clear" tone="green" icon="check" />}
       />
-      {penalties.map((p, i) => {
+      {penalties.map((p) => {
         const s = STATE[p.status];
         return (
-          <View key={p.id} style={[styles.row, i === penalties.length - 1 && { borderBottomWidth: 0 }]}>
+          <View key={p.id} style={styles.row}>
             <View style={styles.top}>
               <Text style={styles.reason} numberOfLines={2}>
                 {p.category}
@@ -62,7 +62,7 @@ export function PenaltiesPanel({ penalties }: { penalties: DriverPenalty[] }) {
       })}
       {penalties.length ? <NxInfo>A penalty you think is wrong can be disputed until it is paid or deducted. NESAM reviews every dispute.</NxInfo> : null}
       {open ? <DisputeDialog penalty={open} onClose={() => setOpen(null)} /> : null}
-    </NxPanel>
+    </NxSheet>
   );
 }
 
@@ -111,12 +111,12 @@ function DisputeDialog({ penalty, onClose }: { penalty: DriverPenalty; onClose: 
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 23 },
-  row: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: nx.lineSoft },
+  // A short card each: what it was for and how much, then the duty and time, then where it stands.
+  row: { marginTop: 8, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 9, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 12 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
-  reason: { flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: '600', color: nx.ink },
-  amount: { fontSize: 14.5, fontWeight: '700', color: nx.red },
-  meta: { fontSize: 11.5, color: nx.muted, marginTop: 4 },
-  desc: { fontSize: 12.5, color: nx.text, marginTop: 6, lineHeight: 18 },
-  foot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 10 },
+  reason: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 18, fontWeight: '700', color: nx.ink },
+  amount: { fontSize: 16, lineHeight: 21, fontWeight: '700', color: nx.redDark },
+  meta: { fontSize: 10.5, lineHeight: 15, color: nx.muted, marginTop: 2 },
+  desc: { fontSize: 11.5, color: nx.text, marginTop: 4, lineHeight: 17 },
+  foot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 7, paddingTop: 7, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
 });

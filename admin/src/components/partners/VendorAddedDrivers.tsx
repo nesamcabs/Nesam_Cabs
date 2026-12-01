@@ -3,7 +3,7 @@
 // the record, so the driver is approved the moment they sign in to the Driver app with that number; rejecting records a reason,
 // which the vendor sees on their Drivers list.
 import { useEffect, useState } from "react";
-import { subscribeToCollection, updateFirestoreDocument } from "../../services/adminFirestoreService";
+import { subscribeToCollection, subscribeToDocument, updateFirestoreDocument } from "../../services/adminFirestoreService";
 import { auth } from "../../services/firebase";
 import { formatDateTime12 } from "../../utils/time";
 import { Modal } from "../Feedback";
@@ -17,6 +17,7 @@ export interface VendorInvite {
   vendorId?: string;
   vendorName?: string;
   licenseNumber?: string;
+  licenseExpiry?: string;
   licenseDocUrl?: string;
   selfieUrl?: string;
   preApproved?: boolean;
@@ -25,7 +26,9 @@ export interface VendorInvite {
   createdAt?: { toDate?: () => Date } | string;
 }
 
-export const last10 = (v?: string) => (v || "").replace(/\D/g, "").slice(-10);
+interface InviteIds { aadhaarNumber?: string; aadhaarFrontUrl?: string; aadhaarBackUrl?: string; panNumber?: string; panPhotoUrl?: string }
+
+export const last10= (v?: string) => (v || "").replace(/\D/g, "").slice(-10);
 export const inviteState = (i: VendorInvite): "Approved" | "Rejected" | "Unapproved" =>
   i.preApproved ? "Approved" : i.approvalStatus === "Rejected" ? "Rejected" : "Unapproved";
 
@@ -47,6 +50,9 @@ export function InviteReviewDialog({ invite: i, onClose, onDone }: { invite: Ven
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The Aadhaar and PAN the vendor added, if any. Only staff who may see private driver details are given them.
+  const [ids, setIds] = useState<InviteIds | null>(null);
+  useEffect(() => subscribeToDocument<{ identity?: InviteIds }>(`driver_invite_private/${i.id}`, (d) => setIds(d?.identity ?? null), () => setIds(null)), [i.id]);
   const st = inviteState(i);
   const added = dateOf(i.createdAt);
 
@@ -90,9 +96,12 @@ export function InviteReviewDialog({ invite: i, onClose, onDone }: { invite: Ven
         {row("Mobile", i.phone || i.id)}
         {row("Fleet (vendor)", i.vendorName || "Vendor")}
         {row("Driving licence number", <code>{i.licenseNumber || "Not provided"}</code>)}
+        {row("Licence valid till", i.licenseExpiry || "Not provided")}
         {row("Licence photo", i.licenseDocUrl ? <a href={i.licenseDocUrl} target="_blank" rel="noopener noreferrer">Open file</a> : "Not uploaded")}
         {row("Selfie", i.selfieUrl ? <a href={i.selfieUrl} target="_blank" rel="noopener noreferrer">Open file</a> : "Not uploaded")}
-        {row("Added", added ? formatDateTime12(added) : "—")}
+        {ids?.aadhaarNumber || ids?.aadhaarFrontUrl || ids?.aadhaarBackUrl ? row("Aadhaar", <>{ids.aadhaarNumber ? <code>{ids.aadhaarNumber}</code> : null} {ids.aadhaarFrontUrl ? <a href={ids.aadhaarFrontUrl} target="_blank" rel="noopener noreferrer">Open front</a> : null} {ids.aadhaarBackUrl ? <a href={ids.aadhaarBackUrl} target="_blank" rel="noopener noreferrer">Open back</a> : null}</>) : null}
+        {ids?.panNumber || ids?.panPhotoUrl ? row("PAN", <>{ids.panNumber ? <code>{ids.panNumber}</code> : null} {ids.panPhotoUrl ? <a href={ids.panPhotoUrl} target="_blank" rel="noopener noreferrer">Open file</a> : null}</>) : null}
+        {row("Added",added ? formatDateTime12(added) : "—")}
         {row("Status", <Badge tone={st === "Approved" ? "green" : st === "Rejected" ? "red" : "amber"}>{st === "Approved" ? "Approved · waiting for sign-in" : st}</Badge>)}
         {st === "Rejected" && i.rejectionReason ? row("Rejection reason", i.rejectionReason) : null}
         {rejecting ? (

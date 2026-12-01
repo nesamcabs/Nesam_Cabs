@@ -1,4 +1,4 @@
-import { compactNumber, keepStoredNumbers, plateKey, sameLicenceNumber, samePlateNumber, storedCabOf, storedLicenceOf } from '../src/utils/identityNumbers';
+import { compactNumber, keepStoredFuel, keepStoredNumbers, plateKey,sameLicenceNumber, samePlateNumber, storedCabOf, storedLicenceOf } from '../src/utils/identityNumbers';
 
 const vectors = require('../../shared/ocr/test/id-vectors.json') as { licence: [string, string, boolean][]; vehicle: [string, string, boolean][] };
 
@@ -28,6 +28,13 @@ describe('licence and vehicle numbers in a resubmission', () => {
   it('never adds a number the record does not have, and never blanks one', () => {
     const out = keepStoredNumbers({ licenseNumber: '', licenseInfo: { number: '', expiryDate: '2030-01-01' } }, { licenseInfo: { number: 'TN0120190000071' } });
     expect(out).toEqual({ licenseInfo: { number: 'TN0120190000071', expiryDate: '2030-01-01' } });
+  });
+
+  it('keeps the saved cab fuel type: only the office changes it', () => {
+    const sent = { vehicleInfo: { fuelType: 'Diesel', color: 'White' } };
+    expect(keepStoredFuel(sent, { vehicleInfo: { fuelType: 'CNG' } })).toEqual({ vehicleInfo: { fuelType: 'CNG', color: 'White' } });
+    expect(keepStoredFuel(sent, { vehicleInfo: { fuelType: '' } })).toEqual(sent);
+    expect(keepStoredFuel({ photoUrl: 'x' }, { vehicleInfo: { fuelType: 'CNG' } })).toEqual({ photoUrl: 'x' });
   });
 
   it('leaves a payload without numbers alone', () => {

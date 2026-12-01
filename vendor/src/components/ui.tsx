@@ -153,19 +153,23 @@ export function TextField({
   required,
   style,
   centeredLabel,
+  boxed,
   ...input
-}: TextInputProps & { label?: string; error?: string; hint?: string; prefix?: string; required?: boolean; /** The heading in the middle, dark like a picker's. */ centeredLabel?: boolean }) {
+}: TextInputProps & { label?: string; error?: string; hint?: string; prefix?: string; required?: boolean; /** The heading in the middle, dark like a picker's. */ centeredLabel?: boolean; /** The label sits inside the box, above what is typed. */ boxed?: boolean }) {
+  const heading = label ? (
+    <Text style={boxed ? [styles.boxedLabel, centeredLabel && styles.boxedMiddle] : [styles.fieldLabel, centeredLabel && styles.fieldLabelMiddle]} numberOfLines={boxed ? 1 : undefined}>
+      {label}
+      {required ? <Text style={{ color: colors.primary }}> *</Text> : null}
+    </Text>
+  ) : null;
   return (
     <View style={[{ marginBottom: space.md }, style as StyleProp<ViewStyle>]}>
-      {label ? (
-        <Text style={[styles.fieldLabel, centeredLabel && styles.fieldLabelMiddle]}>
-          {label}
-          {required ? <Text style={{ color: colors.primary }}> *</Text> : null}
-        </Text>
-      ) : null}
-      <View style={[styles.inputWrap, !!error && styles.inputError, input.editable === false && styles.inputDisabled]}>
+      {boxed ? null : heading}
+      <View style={[styles.inputWrap, boxed && styles.inputWrapBoxed, !!error && styles.inputError, input.editable === false && styles.inputDisabled]}>
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
-        <TextInput placeholderTextColor={colors.faint} style={styles.input} accessibilityLabel={label} {...input} />
+        <TextInput placeholderTextColor={colors.faint} style={[styles.input, boxed && styles.inputBoxed, boxed && centeredLabel && styles.boxedMiddle]} accessibilityLabel={label} {...input} />
+        {/* Laid over the top of the input and lets taps through, so the whole box starts the typing. */}
+        {boxed ? <View style={styles.boxedLabelSlot} pointerEvents="none">{heading}</View> : null}
       </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
@@ -527,6 +531,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     minHeight: 48,
   },
+  // As tall as a boxed picker, so the two line up side by side.
+  inputWrapBoxed: { minHeight: 54 },
+  inputBoxed: { alignSelf: 'stretch', paddingTop: 21, paddingBottom: 5 },
+  boxedLabelSlot: { position: 'absolute', top: 6, left: space.md, right: space.md },
+  boxedLabel: { fontSize: 10.5, lineHeight: 15, fontWeight: '600', color: colors.ink, fontFamily },
+  boxedMiddle: { textAlign: 'center' },
   inputError: { borderColor: colors.primary },
   inputDisabled: { backgroundColor: '#F6F7F9' },
   prefix: { color: colors.primary, fontWeight: '800', marginRight: space.sm, fontSize: 15 },

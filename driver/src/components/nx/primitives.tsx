@@ -42,6 +42,32 @@ export function NxPanel({ children, style, accent, plain }: { children: React.Re
   );
 }
 
+// ── Plain sheet ─────────────────────────────────────────────────────────────
+
+/** True inside a plain sheet (the vendor app's page look): the heading is red text and rows are split by thin lines. */
+const InSheet = React.createContext(false);
+
+/** A white card with a red heading, text and thin lines: no top strip and no boxed rows. */
+export function NxSheet({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.sheet, style]}>
+      <InSheet.Provider value>
+        <InPanel.Provider value={false}>{children}</InPanel.Provider>
+      </InSheet.Provider>
+    </View>
+  );
+}
+
+/** The small red label pill that names a card or a menu. */
+export function NxEyebrow({ children }: { children: string }) {
+  return (
+    <View style={styles.eyebrowTag}>
+      <View style={styles.eyebrowDot} />
+      <Text style={styles.eyebrowText} accessibilityRole="header">{children}</Text>
+    </View>
+  );
+}
+
 // ── Badge ───────────────────────────────────────────────────────────────────
 
 export type NxTone = 'green' | 'red' | 'amber' | 'neutral';
@@ -383,6 +409,18 @@ export function NxSectionHeading({ title, caption, right, badge, style }: { titl
 
 /** Card heading (title + caption on the left, a badge or icon on the right). */
 export function NxCardHeading({ title, caption, right }: { title: string; caption?: string; right?: React.ReactNode }) {
+  const sheet = React.useContext(InSheet);
+  if (sheet) {
+    return (
+      <View style={styles.sheetHead}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.sheetTitle} accessibilityRole="header">{title}</Text>
+          {caption ? <Text style={styles.sheetCaption}>{caption}</Text> : null}
+        </View>
+        {right}
+      </View>
+    );
+  }
   return (
     <View style={styles.cardHead}>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -456,9 +494,10 @@ export function NxListItem({
   last?: boolean;
   strike?: boolean;
 }) {
+  const sheet = React.useContext(InSheet);
   const body = (
     <>
-      <NxIconTile icon={icon} tone={tone} />
+      <NxIconTile icon={icon} tone={tone} size={sheet ? 32 : undefined} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.itemTitle} numberOfLines={2}>
           {title}
@@ -480,9 +519,9 @@ export function NxListItem({
       {right}
     </>
   );
-  if (!onPress) return <View style={[styles.item, last && { marginBottom: 0 }]}>{body}</View>;
+  if (!onPress) return <View style={[styles.item, sheet && styles.itemPlain, last && (sheet ? styles.itemPlainLast : { marginBottom: 0 })]}>{body}</View>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={(s) => [styles.item, last && { marginBottom: 0 }, isHovered(s) && { borderColor: '#C9D7FA', backgroundColor: '#F5F8FF' }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={(s) => [styles.item, sheet && styles.itemPlain, last && (sheet ? styles.itemPlainLast : { marginBottom: 0 }), isHovered(s) && { borderColor: '#C9D7FA', backgroundColor: '#F5F8FF' }]}>
       {body}
     </Pressable>
   );
@@ -543,6 +582,15 @@ export function placeDetail(address: string | undefined): string {
 const ticketShadow = Platform.select({ web: { boxShadow: '0 8px 24px rgba(22,32,51,0.07)' } as object, default: { shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 1 } });
 
 const styles = StyleSheet.create({
+  sheet: { backgroundColor: nx.white, borderWidth: 1, borderColor: '#E7EAF0', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, marginBottom: 12, minWidth: 0 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 6 },
+  sheetTitle: { fontSize: 13.5, lineHeight: 20, fontWeight: '700', color: nx.red },
+  sheetCaption: { fontSize: 11, lineHeight: 16, color: nx.muted },
+  eyebrowTag: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1, alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: '#FAD0D7', backgroundColor: nx.redSoft },
+  eyebrowDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: nx.red },
+  eyebrowText: { flexShrink: 1, fontSize: 9.5, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8, color: nx.red },
+  itemPlain: { gap: 10, marginBottom: 0, paddingVertical: 9, paddingHorizontal: 0, borderWidth: 0, borderBottomWidth: 1, borderRadius: 0, borderColor: '#EEF0F3', backgroundColor: 'transparent' },
+  itemPlainLast: { borderBottomWidth: 0, paddingBottom: 2 },
   panel: { backgroundColor: nx.white, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: nxRadius.panel, padding: 18, marginBottom: 14, ...ticketShadow },
   panelPlain: { backgroundColor: nx.white, borderWidth: 1, borderColor: nx.line, borderRadius: nxRadius.panel, padding: 20, marginBottom: 16, ...nxShadow },
   panelTop: { position: 'absolute', top: -1, left: -1, right: -1, height: 18, borderTopLeftRadius: nxRadius.panel, borderTopRightRadius: nxRadius.panel, overflow: 'hidden' },

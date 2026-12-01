@@ -15,6 +15,7 @@ export const TA_FINANCE: Record<string, string> = {
   "New refund": "புதிய பணத்திருப்பம்",
   "New customer refund": "புதிய வாடிக்கையாளர் பணத்திருப்பம்",
   "Refund method": "பணத்திருப்ப முறை",
+  "Customer wallet": "வாடிக்கையாளர் வாலெட்",
   "Refund requested": "பணத்திருப்பம் கோரப்பட்டது",
   Refunds: "பணத்திருப்பங்கள்",
   Collections: "வசூல்கள்",

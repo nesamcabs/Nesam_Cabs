@@ -219,6 +219,7 @@ export function OptionChips<T extends string>({
   onChange,
   error,
   required,
+  locked,
 }: {
   label: string;
   options: { value: T; label: string }[];
@@ -226,6 +227,8 @@ export function OptionChips<T extends string>({
   onChange: (v: T) => void;
   error?: string;
   required?: boolean;
+  /** The reason the choice cannot be changed here; the chips are then only shown. */
+  locked?: string;
 }) {
   return (
     <View style={{ marginBottom: space.md }}>
@@ -240,15 +243,17 @@ export function OptionChips<T extends string>({
             <Pressable
               key={o.value}
               onPress={() => onChange(o.value)}
-              style={[styles.chip, on && styles.chipOn]}
+              disabled={!!locked}
+              style={[styles.chip, on && styles.chipOn, !!locked && !on && styles.chipFaded]}
               accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
+              accessibilityState={{ selected: on, disabled: !!locked }}
             >
               <Text style={[styles.chipText, on && styles.chipTextOn]}>{o.label}</Text>
             </Pressable>
           );
         })}
       </View>
+      {locked ? <Text style={[type.tiny, { marginTop: 6 }]}>{locked}</Text> : null}
       {error ? <Text style={styles.err}>{error}</Text> : null}
     </View>
   );
@@ -301,6 +306,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   chipOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  chipFaded: { opacity: 0.4 },
   chipText: { fontSize: 13, fontWeight: '600', color: colors.text },
   chipTextOn: { color: colors.primary, fontWeight: '800' },
 });

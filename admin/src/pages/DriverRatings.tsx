@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useDrivers } from "../hooks/useOfficeData";
 import { useCanDo } from "../components/AccessContext";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
+import RatingPopupSettings from "../components/RatingPopupSettings";
 import { Badge, Button, DataTable, EmptyState, Icon, KpiCard, KpiGrid, PageHeader, Tabs } from "../components/ui";
 import type { BadgeTone } from "../components/ui/Badge";
 import { DriverRatingActionError, setRatingFollowUp, subscribeDriverRatings } from "../services/driverRatingService";
@@ -12,7 +13,7 @@ import {
 } from "../domain/driverRatings";
 import { formatDateTime12 } from "../utils/time";
 
-type Tab = "drivers" | "followup" | "all";
+type Tab = "drivers" | "followup" | "all" | "popup";
 type Sort = "lowest" | "highest" | "most" | "low" | "recent";
 
 const STANDING_TONE: Record<Standing, BadgeTone> = { Excellent: "green", Good: "blue", Watch: "amber", "At risk": "red", "Not rated": "neutral" };
@@ -112,7 +113,7 @@ export default function DriverRatings({ onOpenBooking }: { onOpenBooking?: (id: 
     <div className="ds-page-body">
       <Toast toast={toast} />
       {error && <ErrorBanner message={error} />}
-      <PageHeader title="Driver ratings" actions={tab !== "drivers" ? <Button icon="download" onClick={exportCsv} disabled={ratingRows.length === 0}>Export CSV</Button> : undefined} />
+      <PageHeader title="Driver ratings" actions={tab !== "drivers" && tab !== "popup" ? <Button icon="download" onClick={exportCsv} disabled={ratingRows.length === 0}>Export CSV</Button> : undefined} />
 
       <KpiGrid>
         <KpiCard icon="star" label="Fleet average" value={avg(fleet.average)} note={`${fleet.ratings.toLocaleString("en-IN")} ratings · ${fleet.ratedDrivers} of ${fleet.drivers} drivers rated`} />
@@ -129,9 +130,11 @@ export default function DriverRatings({ onOpenBooking }: { onOpenBooking?: (id: 
           { id: "drivers", label: "By driver", count: rows.length, icon: "user-round-check" },
           { id: "followup", label: "Needs follow-up", count: open.length, tone: open.length ? "red" : undefined, icon: "triangle-alert" },
           { id: "all", label: "All ratings", count: list.length, icon: "star" },
+          { id: "popup", label: "Rating popup", icon: "message-square" },
         ]}
       />
 
+      {tab === "popup" ? <RatingPopupSettings /> : (<>
       <div className="ds-filterbar">
         <label className="ds-field" style={{ minWidth: 260 }}><span>Search</span><input className="ds-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "drivers" ? "Driver, phone or vehicle" : "Driver, customer, trip or feedback"} /></label>
         {tab === "drivers" ? (
@@ -184,6 +187,7 @@ export default function DriverRatings({ onOpenBooking }: { onOpenBooking?: (id: 
         </>
       )}
       <p className="ds-note mt-4">Customers are asked to rate their driver when a trip ends. A rating of {LOW_RATING_MAX} stars or fewer must include a reason and what went wrong, and is listed under Needs follow-up. The newest {list.length >= 2000 ? "2,000" : "ratings"} are listed here; every driver&apos;s average still counts all of their ratings.</p>
+      </>)}
 
       {selected && <DriverSheet row={selected} ratings={list.filter((r) => r.driverId === selected.driverId)} onOpen={setOpenRating} onClose={() => setDriverId(null)} />}
       {openRating && <RatingSheet rating={openRating} canAct={canAct} onOpenBooking={onOpenBooking} onClose={() => setOpenRating(null)} onDone={(t) => { setOpenRating(null); show(t); }} />}
