@@ -59,8 +59,10 @@ export function identitySecret(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 const sameOwner = (d: DocumentData, o: Owner) => d.ownerType === o.type && d.ownerId === o.id;
-const free = (d: DocumentData | undefined, now: number) =>
+/** A number nobody holds: never claimed, let go, or a reservation whose time is over. */
+export const claimIsFree = (d: DocumentData | undefined, now: number): boolean =>
   !d || d.state === 'released' || (d.state === 'reserved' && Number(d.reservedUntil?.toMillis?.() ?? 0) <= now);
+const free = claimIsFree;
 
 /** Records written before claims existed. Read inside the transaction, like the claim itself. */
 async function heldByOldRecord(db: Firestore, tx: Transaction, want: Want): Promise<boolean> {

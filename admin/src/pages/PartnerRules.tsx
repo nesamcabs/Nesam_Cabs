@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { subscribeToDocument } from "../services/adminFirestoreService";
 import { ActionError, callFunction } from "../services/callables";
 import { EDITABLE_RULES, FIXED_RULES, RULE_GROUPS, SET_ELSEWHERE, ruleProblem, rulesInForce, type EditableRule } from "../domain/partnerRules";
-import { useCan, useCanDo } from "../components/AccessContext";
+import { useAccess, useCan, useCanDo } from "../components/AccessContext";
+import IdentityRecordsCard from "../components/IdentityRecordsCard";
 import { Notice, inputCls, primaryBtn } from "../components/FormKit";
 import { Button, PageHeader } from "../components/ui";
 
@@ -43,6 +44,7 @@ function RuleRow({ rule, value, saved, disabled, onChange }: { rule: EditableRul
 
 /** Administration → Rules & Limits: every driver and vendor rule that has no other page, in one place. */
 export default function PartnerRules({ onNavigate }: { onNavigate?: (page: string) => void }) {
+  const isMaster = useAccess().isSuper;
   // The same two rights the server asks for (savePartnerRules).
   const hasSystem = useCan("system");
   const editsSettings = useCanDo("Settings", "edit");
@@ -115,6 +117,8 @@ export default function PartnerRules({ onNavigate }: { onNavigate?: (page: strin
         {dirty ? <Button variant="ghost" disabled={busy} onClick={() => { setDirty(false); setMsg(null); setForm(asText(saved)); }}>Undo changes</Button> : null}
         <button type="button" className={primaryBtn} disabled={locked || !changes.length || !!problems.length || !!crossed} onClick={() => void save()}>{busy ? "Saving…" : "Save rules"}</button>
       </div>
+
+      {isMaster ? <IdentityRecordsCard /> : null}
 
       <section className={card} aria-label="Fixed rules">
         <h2 className={heading}>Fixed rules <span className="font-medium text-muted text-[12px]">· shown for reference, not changed here</span></h2>

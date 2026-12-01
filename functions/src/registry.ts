@@ -189,6 +189,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   registerVehicle: fns.registerVehicle,
   changeVehicleNumber: fns.changeVehicleNumber,
   attachDriverVehicle: fns.attachDriverVehicle,
+  backfillIdentityClaims: fns.backfillIdentityClaims,
   // notifications
   sendNotification: fns.sendNotification,
   sendNoticeCampaign: fns.sendNoticeCampaign,
