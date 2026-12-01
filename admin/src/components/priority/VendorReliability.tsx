@@ -6,7 +6,7 @@ import { getVendorReliability, reliabilityRateText, reliabilityScoreText, type V
 
 const msg = (e: unknown, f: string) => (e instanceof ActionError || e instanceof Error ? e.message || f : f);
 
-/** Vendors → Vendor profile → Vendor Reliability (last 30 days): the score, both rates and the records behind each. */
+/** Vendors → Vendor profile → Vendor Reliability: the score, both rates and the records behind each. */
 export function VendorReliabilityPanel({ vendorId }: { vendorId: string }) {
   const [data, setData] = useState<VendorReliabilityResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export function VendorReliabilityPanel({ vendorId }: { vendorId: string }) {
               <div><dt>Duty Completion · 60%</dt><dd>{reliabilityRateText(data.completion.rate)}<small className="block text-muted">{data.completion.good} completed of {data.completion.total} record{data.completion.total === 1 ? "" : "s"}</small></dd></div>
               <div><dt>On-time Driver Assignment · 40%</dt><dd>{reliabilityRateText(data.onTime.rate)}<small className="block text-muted">{data.onTime.good} on time of {data.onTime.total} record{data.onTime.total === 1 ? "" : "s"}</small></dd></div>
             </dl>
-            <p className="text-[11px] text-faint">Each rate needs 5 records. Cancellations by the customer or NESAM are not counted. On-time assignment counts only duties the vendor had to give a driver itself. Priority Dispatch ranking starts a rate without enough records at 75 / 100 (ranking value now: {data.rankingScore.toFixed(2)}).</p>
+            <p className="text-[11px] text-faint">Each rate needs {data.minRecords ?? 5} record{(data.minRecords ?? 5) === 1 ? "" : "s"}. Cancellations by the customer or NESAM are not counted. On-time assignment counts only duties the vendor had to give a driver itself. Priority Dispatch ranking starts a rate without enough records at {data.startScore ?? 75} / 100 (ranking value now: {data.rankingScore.toFixed(2)}).</p>
           </>
         )}
     </section>

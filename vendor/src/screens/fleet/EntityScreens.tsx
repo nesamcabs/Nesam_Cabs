@@ -1,109 +1,152 @@
 // Vehicle details and Driver details: identity, document validity, service status, pairing, availability and renewals.
 import React, { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/kit/Text';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
 import { DetailGrid, Page } from '../../components/shell/Page';
-import { Segmented } from '../../components/ui';
 import { VehicleForm } from '../../components/fleet/VehicleForm';
+import { RejectedDocs } from '../../components/fleet/RejectedDocs';
 import { displayDate } from '../../components/fields';
-import { Avatar, Badge, Between, Btn, CarImage, Empty, Eyebrow, H2, Inline, KV, MenuItem, Notice, Panel, Small } from '../../components/kit/core';
+import { Avatar, Badge, Between, Btn, Empty, Eyebrow, H2, Inline, KV, MenuItem, Notice, Panel, Small, type Tone } from '../../components/kit/core';
 import { firstPart, plate, shortId } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
-import { deleteVehicle, setDriverFleetStatus, setVehicleStatus, VendorActionError } from '../../services/vendorService';
 import { daysUntil } from '../../utils/wallet';
 import { formatPhone } from '../../utils/format';
-import { describeDataError } from '../../utils/retry';
-import { goSection } from '../../navigation/navigationRef';
+import { goBack, goSection } from '../../navigation/navigationRef';
 import type { RootStackParamList } from '../../navigation/types';
-import type { VehicleStatus } from '../../types/operations';
-import { EXPIRY_WARNING_DAYS } from '../../config/constants';
-import { AvailabilitySheet, PairSheet, RenewSheet } from './sheets';
-import { docTone, driverDocState, VEHICLE_DOCS, vehicleDocState, vehicleStatusLabel } from './logic';
+import { partnerRules } from '../../utils/partnerRules';
+import { PairSheet, RenewSheet } from './sheets';
+import { docTone, driverDocState, titleCaseName, vehicleDocsFor, vehicleDocState } from './logic';
 import { colors, fontFamily } from '../../theme';
 
-function ExpiryRow({ label, date }: { label: string; date: string }) {
+/** Text colour of a status line, by tone. */
+const TONE_TEXT: Record<Tone, string> = { neutral: '#6F7785', green: '#15803D', amber: '#A15C07', red: '#C81E33', blue: '#2F5BD3' };
+
+/**
+ * One document: name and date on the left, how long it has on the right. `oneLine` puts the three in columns on a single line.
+ * With `onUpload`, the row shows an Upload button in place of the status.
+ */
+function ExpiryRow({ label, date, last = true, oneLine, onUpload }: { label: string; date: string; last?: boolean; oneLine?: boolean; onUpload?: () => void }) {
   const days = daysUntil(date);
-  const tone = days === null ? 'neutral' : days < 0 ? 'red' : days <= EXPIRY_WARNING_DAYS ? 'amber' : 'green';
-  const text = days === null ? 'Not recorded' : days < 0 ? 'Expired' : days <= EXPIRY_WARNING_DAYS ? `${days} days left` : 'Valid';
+  const tone: Tone = days === null ? 'neutral' : days < 0 ? 'red' : days <= partnerRules().expiryWarningDays ? 'amber' : 'green';
+  const left = days === null ? 'Not recorded' : days < 0 ? 'Expired' : days === 0 ? 'Today' : days <= partnerRules().expiryWarningDays ? `${days} ${days === 1 ? 'day' : 'days'} left` : 'Valid';
+  if (oneLine) {
+    return (
+      // A row holding a button is not grouped into one spoken item, so the button can still be reached on its own.
+      <View style={[styles.docOne, !last && styles.line]} accessible={!onUpload} accessibilityLabel={onUpload ? undefined : `${label}, ${date ? `valid until ${displayDate(date)}` : 'awaiting verification'}, ${left}`}>
+        <Text style={[styles.docLabel, styles.docName]} numberOfLines={1}>{label}</Text>
+        <Text style={[styles.docDate, tone === 'red' && { color: TONE_TEXT.red }]} numberOfLines={1}>{date ? displayDate(date) : '—'}</Text>
+        {onUpload ? (
+          <View style={styles.uploadSlot}>
+            <Pressable onPress={onUpload} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Upload ${label}, ${left}`} style={({ pressed }) => [styles.upload, pressed && { opacity: 0.8 }]}>
+              <Ionicons name="cloud-upload-outline" size={13} color={colors.white} />
+              <Text style={styles.uploadText}>Upload</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Text style={[styles.docLeft, styles.docState, { color: TONE_TEXT[tone] }]} numberOfLines={1}>{left}</Text>
+        )}
+      </View>
+    );
+  }
   return (
-    <Between style={styles.docRow}>
-      <View style={{ flex: 1 }}>
+    <Between style={[styles.docRow, !last && styles.line]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.docLabel}>{label}</Text>
         <Small>{date ? `Valid until ${displayDate(date)}` : 'Awaiting verification'}</Small>
       </View>
-      <Badge label={text} tone={tone} />
+      <Text style={[styles.docLeft, { color: TONE_TEXT[tone] }]}>{left}</Text>
     </Between>
+  );
+}
+
+/** A plain tappable line: what it does, a short note at the right, and a chevron. */
+function ActionRow({ title, sub, onPress, last }: { title: string; sub?: string; onPress: () => void; last?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [styles.actionRow, !last && styles.line, pressed && { opacity: 0.6 }]}>
+      <Text style={styles.docLabel} numberOfLines={1}>{title}</Text>
+      <Text style={styles.actionSub} numberOfLines={1}>{sub}</Text>
+      <Ionicons name="chevron-forward" size={16} color="#A3A9B4" />
+    </Pressable>
   );
 }
 
 export function VehicleScreen() {
   const { params } = useRoute<RouteProp<RootStackParamList, 'Vehicle'>>();
   const d = useVendorData();
-  const [sheet, setSheet] = useState<'' | 'docs' | 'renew' | 'availability' | 'pair'>('');
+  const [sheet, setSheet] = useState<'' | 'docs' | 'renew' | 'pair'>('');
+  const [renewing, setRenewing] = useState<'insurance' | 'permit' | 'fitness'>('insurance');
   const v = d.vehicles.find((x) => x.id === params.id);
   if (!v) {
     return <Page title="Vehicle details"><Empty icon="car-sport-outline" title="Vehicle not found" text="It may have been removed from your fleet or moved to another partner." action={<Btn kind="secondary" icon="arrow-back" title="Fleet" onPress={() => goSection('Fleet')} />} /></Page>;
   }
   const doc = vehicleDocState(v);
   const upcoming = d.bookings.find((b) => b.vehicleId === v.id && ['Assigned', 'Ongoing'].includes(b.status));
-  const changeStatus = (status: VehicleStatus) => {
-    setVehicleStatus(v.id, status).then(() => flash(`${plate(v.vehicleNumber)} marked ${status === 'Active' ? 'In service' : status}.`), (e: unknown) => flash(describeDataError(e), 'error'));
-  };
-  const remove = () => Alert.alert('Remove vehicle?', `${plate(v.vehicleNumber)} will be removed from your fleet.`, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Remove', style: 'destructive', onPress: () => { deleteVehicle(v).then(() => { flash(`${plate(v.vehicleNumber)} removed.`); goSection('Fleet'); }, (e: unknown) => flash(e instanceof VendorActionError ? e.message : describeDataError(e), 'error')); } },
-  ]);
+
+  // Kept deliberately plain: white sheets, text and thin lines. No car picture, ticket strip, pills or boxed rows.
+  const facts: [string, string][] = [
+    ['Category', [v.category, v.seatingCapacity ? `${v.seatingCapacity} ${v.seatingCapacity === 1 ? 'seat' : 'seats'}` : '', v.fuelType].filter(Boolean).join(' · ') || '—'],
+    ['RC number', v.rcNumber || '—'],
+    ['Paired driver', v.assignedDriverName ? titleCaseName(v.assignedDriverName) : 'None'],
+    ...(upcoming ? [['Next duty', `${upcoming.bookingId} · ${firstPart(upcoming.pickupAddress)}`] as [string, string]] : []),
+    ['Car ID', shortId(v.id, 'NSM-CAR')],
+  ];
 
   const main = (
-    <>
-      <Panel>
-        <Between><Eyebrow>{shortId(v.id, 'NSM-CAR')}</Eyebrow><Badge label={doc} tone={docTone(doc)} /></Between>
-        <View style={styles.carHead}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.plate}>{plate(v.vehicleNumber)}</Text>
-            <Small>{[[v.make, v.model].filter(Boolean).join(' '), v.year, v.color].filter(Boolean).join(' · ') || 'Model not recorded'}</Small>
+    <View style={[styles.sheet, { paddingTop: 12 }]}>
+      {/* The back arrow sits inside the header, so it takes no line of its own above the card. */}
+      <View style={styles.header}>
+        <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} style={({ pressed }) => [styles.back, pressed && { opacity: 0.7 }]}>
+          <Ionicons name="arrow-back" size={16} color={colors.primary} />
+        </Pressable>
+        {/* Only the approval wait is named here: the dates, Upload buttons and the rejection box below show the rest. */}
+        {doc === 'Waiting for approval' ? <Text style={[styles.state, { color: TONE_TEXT[docTone(doc)] }]}>{doc}</Text> : null}
+        <Text style={styles.number} numberOfLines={1} adjustsFontSizeToFit>{plate(v.vehicleNumber)}</Text>
+        <Small style={styles.model} lines={1}>{[[v.make, v.model].filter(Boolean).join(' '), v.year, v.color].filter(Boolean).join(' · ') || 'Model not recorded'}</Small>
+      </View>
+      {v.docStatus === 'Rejected' ? <RejectedDocs reason={v.rejectionReason} onUpdate={() => setSheet('docs')} style={{ marginTop: 14 }} /> : null}
+      <View style={styles.facts}>
+        {facts.map(([k, value]) => (
+          <View key={k} style={styles.fact}>
+            <Text style={styles.factKey}>{k}</Text>
+            <Text style={styles.factValue} numberOfLines={1}>{value}</Text>
           </View>
-          <CarImage category={v.category} model={v.model} width={150} height={92} />
-        </View>
-        {v.docStatus === 'Rejected' ? <Notice tone="red" title="Documents rejected" text={v.rejectionReason || 'Upload corrected documents for office review.'} style={{ marginTop: 14 }} action={<Btn kind="secondary" small icon="cloud-upload-outline" title="Update documents" onPress={() => setSheet('docs')} />} /> : null}
-        <KV rows={[['Category', v.category || '—'], ['Seats', v.seatingCapacity ? String(v.seatingCapacity) : '—'], ['Fuel', v.fuelType || '—'], ['RC number', v.rcNumber || '—'], ['Paired driver', v.assignedDriverName || 'None'], upcoming ? ['Next duty', `${upcoming.bookingId} · ${firstPart(upcoming.pickupAddress)}`] : null]} />
-      </Panel>
-      <Panel>
-        <H2>Documents & validity</H2>
-        <Small style={{ marginTop: 4 }}>A hold applies only to this Car ID. Renewals are approved by the office.</Small>
-        <View style={{ marginTop: 10 }}>{VEHICLE_DOCS.map((x) => <ExpiryRow key={x.key} label={x.label} date={v[x.key]} />)}</View>
-        <Inline style={{ marginTop: 14, gap: 10 }}>
-          <Btn kind="secondary" small icon="refresh" title="Renew a document" disabled={v.docStatus !== 'Approved'} onPress={() => setSheet('renew')} />
-          <Btn kind="secondary" small icon="cloud-upload-outline" title="Update all documents" onPress={() => setSheet('docs')} />
-        </Inline>
-      </Panel>
-    </>
+        ))}
+      </View>
+      {/* The column names sit over their columns, so each document needs only one line. */}
+      <View style={styles.docHead}>
+        <Text style={[styles.heading, styles.docName]} accessibilityRole="header">Documents</Text>
+        <Text style={[styles.columnName, styles.docDateColumn]}>Valid until</Text>
+        <Text style={[styles.columnName, styles.docState]}>Status</Text>
+      </View>
+      {vehicleDocsFor(v).map((x, i, all) => {
+        // Upload appears only once a document's date is over (or an approved vehicle has no date for it). An approved
+        // vehicle renews that one document; otherwise the full document form opens, as renewal needs approval first.
+        const days = daysUntil(v[x.key]);
+        const due = days === null ? v.docStatus === 'Approved' : days < 0;
+        const upload = () => {
+          if (v.docStatus !== 'Approved') { setSheet('docs'); return; }
+          setRenewing(x.key === 'insuranceExpiry' ? 'insurance' : x.key === 'permitExpiry' ? 'permit' : 'fitness');
+          setSheet('renew');
+        };
+        return <ExpiryRow key={x.key} oneLine label={x.label} date={v[x.key]} last={i === all.length - 1} onUpload={due ? upload : undefined} />;
+      })}
+    </View>
   );
 
   const side = (
-    <>
-      <Panel>
-        <Eyebrow>SERVICE STATUS</Eyebrow>
-        <Text style={styles.status}>{vehicleStatusLabel(v)}</Text>
-        <Small style={{ marginBottom: 12 }}>Only vehicles In service with approved documents can be assigned.</Small>
-        <Segmented<VehicleStatus> options={[{ value: 'Active', label: 'In service' }, { value: 'Maintenance', label: 'Repair' }, { value: 'Inactive', label: 'Inactive' }]} value={v.status} onChange={changeStatus} />
-      </Panel>
-      <Panel style={{ paddingVertical: 8 }}>
-        <MenuItem icon="time-outline" title="Update availability" sub="When and where it is free" onPress={() => setSheet('availability')} />
-        <MenuItem icon="person-add-outline" title="Pair driver" sub={v.assignedDriverName || 'No paired driver'} onPress={() => setSheet('pair')} />
-        <MenuItem icon="trash-outline" title="Remove vehicle" danger last onPress={remove} />
-      </Panel>
-    </>
+    <View style={[styles.sheet, { paddingVertical: 6 }]}>
+      <ActionRow title="Pair driver" sub={v.assignedDriverName ? titleCaseName(v.assignedDriverName) : 'No paired driver'} last onPress={() => setSheet('pair')} />
+    </View>
   );
 
   return (
-    <Page title="Vehicle details" subtitle={plate(v.vehicleNumber)}>
+    <Page title="Vehicle details" subtitle={plate(v.vehicleNumber)} controls={false}>
       <DetailGrid main={main} side={side} />
       {sheet === 'docs' ? <VehicleForm existing={v} onClose={() => setSheet('')} onSaved={(m) => { setSheet(''); flash(m); }} /> : null}
-      {sheet === 'renew' ? <RenewSheet vehicle={v} onClose={() => setSheet('')} /> : null}
-      {sheet === 'availability' ? <AvailabilitySheet vehicle={v} onClose={() => setSheet('')} /> : null}
+      {sheet === 'renew' ? <RenewSheet vehicle={v} docKey={renewing} onClose={() => setSheet('')} /> : null}
       {sheet === 'pair' ? <PairSheet vehicle={v} onClose={() => setSheet('')} /> : null}
     </Page>
   );
@@ -121,13 +164,6 @@ export function DriverScreen() {
   const suspended = x.fleetStatus === 'Suspended';
   const duties = d.bookings.filter((b) => b.driverId === x.id && ['Assigned', 'Ongoing'].includes(b.status));
   const completed = d.bookings.filter((b) => b.driverId === x.id && b.status === 'Completed').length;
-  const toggle = () => {
-    const next = suspended ? 'Active' : 'Suspended';
-    Alert.alert(suspended ? `Reactivate ${x.name}?` : `Suspend ${x.name}?`, suspended ? 'They can be assigned to your duties again.' : 'They will not be assigned to your duties until reactivated.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: suspended ? 'Reactivate' : 'Suspend', style: suspended ? 'default' : 'destructive', onPress: () => { setDriverFleetStatus(x.id, next).then(() => flash(`${x.name} ${suspended ? 'reactivated' : 'suspended'}.`), (e: unknown) => flash(describeDataError(e), 'error')); } },
-    ]);
-  };
 
   const main = (
     <>
@@ -162,8 +198,7 @@ export function DriverScreen() {
   );
   const side = (
     <Panel style={{ paddingVertical: 8 }}>
-      <MenuItem icon="car-outline" title="Pair vehicle" sub={x.assignedVehicleNumber ? plate(x.assignedVehicleNumber) : 'No paired vehicle'} onPress={() => setPair(true)} />
-      <MenuItem icon={suspended ? 'play-circle-outline' : 'pause-circle-outline'} title={suspended ? 'Resume duties' : 'Suspend driver'} sub={suspended ? 'Allow assignments again' : 'Stop new assignments'} danger={!suspended} last onPress={toggle} />
+      <MenuItem icon="car-outline" title="Pair vehicle" sub={x.assignedVehicleNumber ? plate(x.assignedVehicleNumber) : 'No paired vehicle'} last onPress={() => setPair(true)} />
     </Panel>
   );
   return (
@@ -175,10 +210,38 @@ export function DriverScreen() {
 }
 
 const styles = StyleSheet.create({
-  carHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
+  sheet: { backgroundColor: colors.white, borderRadius: 16, padding: 20 },
+  // The header: short centred lines, kept clear of the back arrow at the left (the same room is left on the right).
+  header: { paddingHorizontal: 38 },
+  // Half way down the three lines: from the middle, up by half its own height.
+  back: { position: 'absolute', left: 0, top: '50%', marginTop: -15, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft, zIndex: 1 },
+  state: { fontFamily, fontSize: 11, lineHeight: 16, fontWeight: '600', textAlign: 'center' },
+  number: { fontFamily, fontSize: 21, lineHeight: 28, fontWeight: '700', letterSpacing: 0.2, color: colors.ink, textAlign: 'center' },
+  model: { fontSize: 11.5, lineHeight: 17, textAlign: 'center' },
+  facts: { marginTop: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#EEF0F3' },
+  fact: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 14, paddingVertical: 8 },
+  factKey: { fontFamily, fontSize: 12.5, lineHeight: 19, color: colors.muted },
+  factValue: { flexShrink: 1, fontFamily, fontSize: 13, lineHeight: 19, fontWeight: '600', color: colors.ink, textAlign: 'right' },
+  heading: { fontFamily, fontSize: 12.5, fontWeight: '700', color: colors.primary },
+  docHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 20, marginBottom: 2 },
+  // The same font, size and colour as "Documents", so the three headings read as one line.
+  columnName: { fontFamily, fontSize: 12.5, fontWeight: '700', color: colors.primary },
+  // The same three widths in the headings and in every row, so the columns line up.
+  docOne: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 42 },
+  docName: { flex: 1, minWidth: 0, marginBottom: 0 },
+  docDateColumn: { width: 86 },
+  docDate: { width: 86, fontFamily, fontSize: 12, color: colors.muted },
+  docState: { width: 82, textAlign: 'right' },
+  line: { borderBottomWidth: 1, borderBottomColor: '#EEF0F3' },
+  // The button sits in the status column, so the other two columns stay where they are.
+  uploadSlot: { width: 82, alignItems: 'flex-end' },
+  upload: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingHorizontal: 10, borderRadius: 999, backgroundColor: colors.primary },
+  uploadText: { fontFamily, fontSize: 11.5, lineHeight: 15, fontWeight: '700', color: colors.white },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingVertical: 6 },
+  actionSub: { flex: 1, minWidth: 0, fontFamily, fontSize: 12, color: colors.muted, textAlign: 'right' },
   person: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16 },
   plate: { fontFamily, fontSize: 21, fontWeight: '600', color: colors.ink, marginBottom: 4, letterSpacing: -0.2 },
-  status: { fontFamily, fontSize: 20, fontWeight: '600', color: colors.ink, marginTop: 10, marginBottom: 4 },
-  docRow: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F2F5' },
-  docLabel: { fontFamily, fontSize: 13, fontWeight: '500', color: colors.ink, marginBottom: 2 },
+  docRow: { paddingVertical: 12 },
+  docLabel: { fontFamily, fontSize: 13.5, fontWeight: '600', color: colors.ink, marginBottom: 1 },
+  docLeft: { fontFamily, fontSize: 12.5, fontWeight: '600' },
 });

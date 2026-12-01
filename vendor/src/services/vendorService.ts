@@ -1,3 +1,4 @@
+import { partnerRules } from '../utils/partnerRules';
 import { callBackend, settleBooking, settlePayout } from './backend';
 import { ActionError, callFunction } from './callables';
 // Vendor operations: marketplace, bidding, dispatch, fleet, drivers, invites
@@ -15,7 +16,6 @@ import { ActionError, callFunction } from './callables';
 import {
   collection,
   collectionGroup,
-  deleteDoc,
   doc,
   increment,
   limit as limitTo,
@@ -24,7 +24,6 @@ import {
   query,
   runTransaction,
   serverTimestamp,
-  setDoc,
   updateDoc,
   where,
   writeBatch,
@@ -35,6 +34,7 @@ import type {
   DriverInviteRecord,
   FleetDriver,
   FleetVehicle,
+  DocVerdict,
   DutyTerms,
   LedgerRecord,
   MarketTrip,
@@ -53,7 +53,8 @@ import { PICKUP_PIN, pickupLabel } from '../components/kit/format';
 import { emitWithPickupAreas } from './pickupAreas';
 import { mapLedgerEntry, mapWallet } from '../utils/wallet';
 
-export const MIN_PAYOUT = 500;
+/** The smallest payout that can be asked for (the office's setting). */
+export const minPayout = () => partnerRules().minPayout;
 export const DEFAULT_COMMISSION_RATE = 0.15;
 /** A counter-bid may not exceed this multiple of the offered payout. */
 export const MAX_COUNTER_MULTIPLE = 3;
@@ -612,6 +613,17 @@ export async function dispatchDriver(
 
 const VEHICLE_STATUSES: VehicleStatus[] = ['Active', 'Maintenance', 'Inactive'];
 
+/** The office saves its decision on each file with the review; a later review of the same file replaces an earlier one. */
+function verdictsOf(history: unknown): Record<string, DocVerdict> {
+  const out: Record<string, DocVerdict> = {};
+  for (const entry of Array.isArray(history) ? history : []) {
+    for (const x of Array.isArray(entry?.documents) ? entry.documents : []) {
+      if (str(x?.url)) out[str(x.url)] = { ok: x.ok === true, why: str(x.why), expiry: str(x.expiry) };
+    }
+  }
+  return out;
+}
+
 export function mapVehicle(id: string, d: DocumentData): FleetVehicle {
   const docStatus = str(d.docStatus);
   return {
@@ -625,8 +637,12 @@ export function mapVehicle(id: string, d: DocumentData): FleetVehicle {
     seatingCapacity: num(d.seatingCapacity || d.seats, 4),
     fuelType: str(d.fuelType || d.fuel),
     status: VEHICLE_STATUSES.includes(d.status) ? d.status : 'Active',
+    // Older records carry a suspension only in `status`; the admin app reads those the same way.
+    accountStatus: str(d.accountStatus) || (/suspend/i.test(str(d.status)) ? 'Suspended' : ''),
+    disputeStatus: str(d.disputeStatus),
     docStatus: docStatus === 'Approved' || docStatus === 'Rejected' ? docStatus : 'Pending',
     rejectionReason: str(d.rejectionReason),
+    docVerdicts: verdictsOf(d.approvalHistory),
     assignedDriverId: str(d.assignedDriverId),
     assignedDriverName: str(d.assignedDriverName),
     rcNumber: str(d.rcNumber),
@@ -638,6 +654,7 @@ export function mapVehicle(id: string, d: DocumentData): FleetVehicle {
     permitExpiry: str(d.permitExpiry),
     statePermitDocUrl: str(d.statePermitDocUrl),
     photoUrl: str(d.photoUrl),
+    backPhotoUrl: str(d.backPhotoUrl),
     roofCarrier: d.roofCarrier === true,
     roofCarrierPhotoUrl: str(d.roofCarrierPhotoUrl),
   };
@@ -654,51 +671,47 @@ export function subscribeToFleetVehicles(vendorId: string, cb: (v: FleetVehicle[
   );
 }
 
-export type VehicleInput = Omit<FleetVehicle, 'id' | 'docStatus' | 'rejectionReason' | 'assignedDriverId' | 'assignedDriverName'>;
+export type VehicleInput = Omit<FleetVehicle, 'id' | 'accountStatus' | 'disputeStatus' | 'docStatus' | 'rejectionReason' | 'docVerdicts' | 'assignedDriverId' | 'assignedDriverName'>;
 
 export function newVehicleId(): string {
   return doc(collection(db, 'vehicles')).id;
 }
 
-/** New vehicles always start docStatus 'Pending' for NESAM review (rules). */
-export function buildNewVehicleDoc(vendor: VendorIdentity, id: string, v: VehicleInput) {
-  return {
-    id,
-    ...v,
-    vehicleNumber: v.vehicleNumber.trim().toUpperCase(),
-    rcNumber: v.rcNumber.trim().toUpperCase(),
-    vendorId: vendor.id,
-    vendorName: vendor.companyName,
-    docStatus: 'Pending',
-    assignedDriverId: '',
-    assignedDriverName: '',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  };
+/**
+ * A Car ID and a driver invitation are made only by the server: one driving licence has one Driver ID and one
+ * registration number has one Car ID. The server's reason (for example "already registered") is shown as it is.
+ */
+async function numberCall(name: 'registerVehicle' | 'createDriverInvite' | 'revokeDriverInvite', data: Record<string, unknown>): Promise<void> {
+  try {
+    await callFunction(name, data);
+  } catch (err) {
+    if (err instanceof ActionError) throw new VendorActionError('failed-precondition', err.message);
+    throw err;
+  }
 }
 
-export async function addVehicle(vendor: VendorIdentity, id: string, v: VehicleInput, existing: FleetVehicle[]): Promise<void> {
+/** What a new vehicle sends. Its fleet, review status and pairing are the server's, so none of them is sent. */
+export function vehicleRegistration(v: VehicleInput) {
+  return { ...v, vehicleNumber: v.vehicleNumber.trim().toUpperCase(), rcNumber: v.rcNumber.trim().toUpperCase() };
+}
+
+export async function addVehicle(_vendor: VendorIdentity, id: string, v: VehicleInput, existing: FleetVehicle[]): Promise<void> {
   const reg = v.vehicleNumber.trim().toUpperCase().replace(/[\s-]/g, '');
   if (existing.some((x) => x.vehicleNumber.toUpperCase().replace(/[\s-]/g, '') === reg)) {
     throw new VendorActionError('duplicate', 'This vehicle is already in your fleet.');
   }
-  await withTimeout(setDoc(doc(db, 'vehicles', id), buildNewVehicleDoc(vendor, id, v)), 15000);
+  await numberCall('registerVehicle', { vehicleId: id, vehicle: vehicleRegistration(v) });
+}
+
+/** What a document update writes. The registration number is never part of it: only the NESAM office changes one. */
+export function vehicleDocumentPatch(patch: Partial<VehicleInput>): Partial<VehicleInput> {
+  const { vehicleNumber: _number, ...rest } = patch;
+  return rest;
 }
 
 /** Document changes send the vehicle back to NESAM review. */
 export async function updateVehicleDocuments(id: string, patch: Partial<VehicleInput>): Promise<void> {
-  await withTimeout(updateDoc(doc(db, 'vehicles', id), { ...patch, docStatus: 'Pending', updatedAt: serverTimestamp() }), 15000);
-}
-
-export async function setVehicleStatus(id: string, status: VehicleStatus): Promise<void> {
-  await withTimeout(updateDoc(doc(db, 'vehicles', id), { status, updatedAt: serverTimestamp() }), 15000);
-}
-
-export async function deleteVehicle(v: FleetVehicle): Promise<void> {
-  if (v.assignedDriverId) throw new VendorActionError('assigned', `Unassign ${v.assignedDriverName || 'the driver'} before removing this vehicle.`);
-  // firestore.rules: approved vehicles are kept for trip history; they can only be deactivated.
-  if (v.docStatus === 'Approved') throw new VendorActionError('approved', 'Approved vehicles can’t be removed. Set the vehicle to Inactive instead.');
-  await withTimeout(deleteDoc(doc(db, 'vehicles', v.id)), 15000);
+  await withTimeout(updateDoc(doc(db, 'vehicles', id), { ...vehicleDocumentPatch(patch), docStatus: 'Pending', updatedAt: serverTimestamp() }), 15000);
 }
 
 // ── Fleet drivers ──────────────────────────────────────────────────────────
@@ -762,10 +775,6 @@ export async function assignVehicle(driver: FleetDriver, vehicle: FleetVehicle |
   await withTimeout(batch.commit(), 15000);
 }
 
-export async function setDriverFleetStatus(driverId: string, fleetStatus: 'Active' | 'Suspended'): Promise<void> {
-  await withTimeout(updateDoc(doc(db, 'drivers', driverId), { fleetStatus, updatedAt: serverTimestamp() }), 15000);
-}
-
 // ── Driver invites ─────────────────────────────────────────────────────────
 
 export function subscribeToInvites(vendorId: string, cb: (i: DriverInviteRecord[]) => void): () => void {
@@ -796,30 +805,16 @@ export function subscribeToInvites(vendorId: string, cb: (i: DriverInviteRecord[
 export async function inviteDriver(vendor: VendorIdentity, mobile10: string, vehicleNumber: string, name = '', licence?: { number: string; photoUrl: string; selfieUrl: string }): Promise<void> {
   if (!/^[6-9]\d{9}$/.test(mobile10)) throw new VendorActionError('invalid-phone', 'Enter a valid 10-digit mobile number.');
   const phone = `+91${mobile10}`;
-  try {
-    await withTimeout(
-      setDoc(doc(db, 'driver_invites', phone), {
-        phone,
-        name: name.trim().slice(0, 80),
-        ...(licence ? { licenseNumber: licence.number.toUpperCase().replace(/[\s-]/g, ''), licenseDocUrl: licence.photoUrl, selfieUrl: licence.selfieUrl } : {}),
-        vendorId: vendor.id,
-        vendorName: vendor.companyName,
-        vehicleAssignment: vehicleNumber.trim().toUpperCase() || null,
-        preApproved: false,
-        createdAt: serverTimestamp(),
-      }),
-      15000,
-    );
-  } catch (err) {
-    if ((err as { code?: string })?.code === 'permission-denied') {
-      throw new VendorActionError('taken', 'This number has already been invited by another fleet or by NESAM.');
-    }
-    throw err;
-  }
+  await numberCall('createDriverInvite', {
+    phone,
+    name: name.trim().slice(0, 80),
+    ...(licence ? { licenseNumber: licence.number.toUpperCase().replace(/[\s-]/g, ''), licenseDocUrl: licence.photoUrl, selfieUrl: licence.selfieUrl } : {}),
+    vehicleAssignment: vehicleNumber.trim().toUpperCase() || null,
+  });
 }
 
 export async function revokeInvite(phone: string): Promise<void> {
-  await withTimeout(deleteDoc(doc(db, 'driver_invites', phone)), 15000);
+  await numberCall('revokeDriverInvite', { phone });
 }
 
 // ── Payouts ────────────────────────────────────────────────────────────────
@@ -878,7 +873,7 @@ export function subscribeToVendorPayouts(vendorId: string, cb: (p: VendorPayoutR
 export function validateVendorPayout(amount: number, available: number): string {
   if (!Number.isFinite(amount) || amount <= 0) return 'Enter an amount.';
   if (!Number.isInteger(amount)) return 'Enter a whole-rupee amount.';
-  if (amount < MIN_PAYOUT) return `Minimum payout is ₹${MIN_PAYOUT}.`;
+  if (amount < minPayout()) return `Minimum payout is ₹${minPayout()}.`;
   if (amount > available) return 'Amount exceeds your available balance.';
   return '';
 }

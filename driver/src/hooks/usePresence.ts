@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDriverData } from '../context/DriverData';
+import { useNow } from './useNow';
 import { setDriverPresence } from '../services/driverService';
 import { ActionError, onSelfieNeeded } from '../services/callables';
 import { runningDuty, switchDutyOff, switchDutyOn } from '../services/dutySwitch';
@@ -16,12 +17,13 @@ import { describeError } from '../utils/retry';
 export function usePresence(onMessage: (kind: 'ok' | 'error', text: string) => void) {
   const { account, activeTrip, shifts } = useDriverData();
   const [busy, setBusy] = useState(false);
+  const now = useNow(60_000);
   const status: DriverStatus = account.driver.presenceStatus;
   const online = status === 'Online' || status === 'On Trip';
 
   // More than one selfie a day (Admin → Driver verification): when the duty's selfie runs out while the driver is on duty
   // with no trip in hand, the selfie screen opens once for that due time. A trip in hand is never interrupted.
-  const running = runningDuty(shifts, Date.now());
+  const running = runningDuty(shifts, now);
   const dueMs = running?.selfieDueAt?.getTime() ?? null;
   const askedFor = useRef(0);
   // An order or a resume the server refuses for a missing selfie opens it too (services/callables.ts).

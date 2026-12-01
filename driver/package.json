@@ -60,6 +60,7 @@
   "private": true,
   "jest": {
     "preset": "jest-expo",
+    "maxWorkers": 2,
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/android/"

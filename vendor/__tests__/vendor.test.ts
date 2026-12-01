@@ -1,7 +1,8 @@
 import * as service from '../src/services/vendorService';
 import {
   buildDispatchRequest,
-  buildNewVehicleDoc,
+  vehicleDocumentPatch,
+  vehicleRegistration,
   canDispatch,
   defaultVehicleForDriver,
   dispatchBlocker,
@@ -90,8 +91,8 @@ describe('rules payloads', () => {
     expect(() => buildDispatchRequest({ id: 'b1' }, driver, { id: '', vehicleNumber: 'TN 01 AB 1234' })).toThrow(/Vehicle ID/);
     expect(() => buildDispatchRequest({ id: 'b1' }, driver, { id: 'veh1', vehicleNumber: '' })).toThrow(/registration number/);
   });
-  it('new vehicles always await NESAM review', () => {
-    const d = buildNewVehicleDoc(vendor, 'veh1', {
+  it('a new vehicle sends its details only; fleet, review and pairing are the server\'s', () => {
+    const d = vehicleRegistration({
       vehicleNumber: 'tn 01 ab 1234',
       category: 'Sedan',
       make: 'Toyota',
@@ -109,7 +110,11 @@ describe('rules payloads', () => {
       permitExpiry: '2099-01-01',
       statePermitDocUrl: 'u',
     });
-    expect(d).toMatchObject({ docStatus: 'Pending', vendorId: 'v1', vehicleNumber: 'TN 01 AB 1234', rcNumber: 'RC1' });
+    expect(d).toMatchObject({ vehicleNumber: 'TN 01 AB 1234', rcNumber: 'RC1' });
+    for (const key of ['docStatus', 'approvalStatus', 'accountStatus', 'vendorId', 'assignedDriverId', 'createdAt']) expect(d).not.toHaveProperty(key);
+  });
+  it('a document update never writes the registration number', () => {
+    expect(vehicleDocumentPatch({ vehicleNumber: 'TN01AB1234', insuranceExpiry: '2099-01-01' })).toEqual({ insuranceExpiry: '2099-01-01' });
   });
 });
 

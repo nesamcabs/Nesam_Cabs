@@ -2,6 +2,7 @@
 //   photos → Reached Pickup → boarding OTP → Trip Started → Trip End (km, tolls, collections).
 // Every step is a server call (advanceTrip / verifyBoarding / recordCollection) that checks the order and ignores a
 // repeated tap; this screen only presents them. The slide-to-confirm controls trigger the same calls.
+import { partnerRules } from '../utils/partnerRules';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -43,7 +44,6 @@ export { mapsDirections, mapsTour };
 const reason = (err: unknown, fallback: string) =>
   err instanceof ActionError || err instanceof DriverActionError || err instanceof LocationError ? err.message : describeError(err, fallback);
 
-const REVEAL_WINDOW_MS = 8 * 3600000;
 const TREATMENT: Record<string, string> = { included: 'Included', extra: 'Extra · customer pays separately', not_applicable: 'Not applicable' };
 type Closing = 'trip' | 'form' | 'review';
 const SLOT_ICON: Record<string, NxIconName> = { selfie: 'user', front: 'car', rear: 'car', interior: 'car' };
@@ -216,10 +216,12 @@ function TripFlow({ trip }: { trip: TripDetails }) {
   const labels = ['Start', 'Pickup', 'On trip', 'Close'];
 
   // ── Customer card ─────────────────────────────────────────────────────────
-  const unlockAt = trip.pickupAt ? trip.pickupAt.getTime() - REVEAL_WINDOW_MS : NaN;
-  // The server enforces the 8-hour window; an unknown pickup time or a number already held never blocks the call.
+  const revealHours = partnerRules().phoneRevealHours;
+  const unlockAt = trip.pickupAt ? trip.pickupAt.getTime() - revealHours * 3600000 : NaN;
+  // The server enforces the window; an unknown pickup time or a number already held never blocks the call.
   const contactOpen = !!(revealedPhone || trip.customerPhone) || !Number.isFinite(unlockAt) || now >= unlockAt;
-  const unlockText = Number.isFinite(unlockAt) ? `${new Date(unlockAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })} · ${formatTime12(new Date(unlockAt))} IST` : '8 hours before pickup';
+  const revealSpan = `${revealHours} ${revealHours === 1 ? 'hour' : 'hours'}`;
+  const unlockText = Number.isFinite(unlockAt) ? `${new Date(unlockAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })} · ${formatTime12(new Date(unlockAt))} IST` : `${revealSpan} before pickup`;
 
   const customerCard =
     !finished && !cancelled ? (
@@ -250,19 +252,19 @@ function TripFlow({ trip }: { trip: TripDetails }) {
             disabled={!contactOpen || calling}
             onPress={() => void callCustomer()}
             accessibilityRole="button"
-            accessibilityLabel={contactOpen ? 'Call customer' : 'Customer calling opens 8 hours before pickup'}
+            accessibilityLabel={contactOpen ? 'Call customer' : `Customer calling opens ${revealSpan} before pickup`}
           >
             <NxIcon name="phone" size={14} color={contactOpen && !calling ? nx.tripRed : '#9BA2AC'} />
             <Text style={[styles.callText, (!contactOpen || calling) && { color: '#9BA2AC' }]}>{calling ? '…' : 'Call'}</Text>
           </Pressable>
         </View>
         {contactOpen ? (
-          <Text style={styles.custNote}>Contact details are available from 8 hours before pickup. NESAM reveals the number only for your assigned trip.</Text>
+          <Text style={styles.custNote}>Contact details are available from {revealSpan} before pickup. NESAM reveals the number only for your assigned trip.</Text>
         ) : (
           <View style={styles.unlock}>
             <NxIcon name="clock" size={15} color={nx.muted} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.unlockTitle}>Opens 8 hours before pickup</Text>
+              <Text style={styles.unlockTitle}>Opens {revealSpan} before pickup</Text>
               <Text style={nxText.small}>{unlockText}</Text>
             </View>
           </View>

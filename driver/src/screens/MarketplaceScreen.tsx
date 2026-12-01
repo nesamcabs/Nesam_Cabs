@@ -23,14 +23,13 @@ import { goTab } from '../navigation/navItems';
 export default function MarketplaceScreen() {
   const navigation = useNavigation();
   const { notify } = useShell();
-  const { account, activeTrip, requestsPaused, offersError, myBookingsOffers, pendingTripRequestBookingIds, takenPriority, vehicleMissing } = useDriverData();
+  const { account, activeTrip, requestsPaused, offersError, myBookingsOffers, pendingTripRequestBookingIds, takenPriority, vehicleMissing, dutyTypesOff: typesOff } = useDriverData();
   const { driver } = account;
   const presence = usePresence(notify);
   const { mode } = useLayout();
   const phone = mode !== 'sidebar' && mode !== 'rail';
   const vendorDriver = isVendorDriver(driver);
   const prefs = useDrivePrefs(driver.id);
-  const typesOff = prefs.off;
   const heading = vendorDriver ? null : goToPlace(prefs);
   const stopGoTo = () => void updateDrivePrefs(driver.id, (p) => ({ ...p, goTo: '' }));
   const [dateFilter, setDateFilter] = useState('all');
@@ -111,7 +110,13 @@ export default function MarketplaceScreen() {
       {offersError ? <NxInfo tone="red" style={{ marginTop: 0, marginBottom: 14 }}>{offersError}</NxInfo> : null}
       {takenPriority?.length ? <NxInfo style={{ marginTop: 0, marginBottom: 14 }}>{`Duty already taken · ${takenPriority.map((t) => t.bookingId).join(', ')}`}</NxInfo> : null}
       {heading && feed.visible.length ? <Strip icon="home" text={`Go-To ${heading.name} is on. Only duties on your way are shown.`} action="Stop" onPress={stopGoTo} /> : null}
-      {typesOff.length ?<NxInfo style={{ marginTop: 0, marginBottom: 14 }}>{`Not showing ${[...typesOff].sort(byTripOrder).join(', ')} trips. Change this with the car button on the Drive page.`}</NxInfo> : null}
+      {typesOff.length ? (
+        <NxInfo style={{ marginTop: 0, marginBottom: 14 }}>
+          {vendorDriver
+            ? `The NESAM office has switched off ${[...typesOff].sort(byTripOrder).join(', ')} duties for you. Fleet-assigned trips still appear in My Trips.`
+            : `Not showing ${[...typesOff].sort(byTripOrder).join(', ')} trips. Change this with the car button on the Drive page.`}
+        </NxInfo>
+      ) : null}
       {body}
       <DutyDialog
         offer={detail}

@@ -1,9 +1,9 @@
 import { serviceLabel } from "../../domain/serviceNames";
 import DateTime12Input from "../DateTime12Input";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { ActionError, callFunction } from "../../services/callables";
 import { ref as storageRef, uploadBytes } from "firebase/storage";
-import { db, storage, auth } from "../../services/firebase";
+import { storage, auth } from "../../services/firebase";
 import type { Booking, Driver, Vehicle, Vendor } from "../../types";
 import { useOfficeData } from "../../hooks/useOfficeData";
 import { subscribeWallets, walletKey, type Wallet } from "../../services/earningsService";
@@ -21,6 +21,10 @@ import { Badge, Button, DataTable, EmptyState, Icon, PageHeader, Tabs, TableSkel
 import { StageBar } from "../ui/ListKit";
 import type { TabItem } from "../ui/Tabs";
 import QuickSwap from "./QuickSwap";
+import VehicleControls from "./VehicleControls";
+import PartnerOfficeControls from "./PartnerOfficeControls";
+import { VendorDriverDutiesButton, VendorDriverDutiesControl } from "./VendorDriverDuties";
+import WalletAdjustments from "./WalletAdjustments";
 import { InviteReviewDialog, inviteState, last10, useVendorInvites, type VendorInvite } from "./VendorAddedDrivers";
 import { useAccess, useAccountControl } from "../AccessContext";
 import { ExportDialog, Initials, SimplePager, useSelection, type ExportSpec } from "../ui/RecordKit";
@@ -205,7 +209,7 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
         <>{r.linked}</>,
         <Badge tone={exp ? "red" : r.approval === "Approved" ? "green" : "amber"}>{exp ? "Expired" : r.approval === "Approved" ? "Verified" : "Pending"}</Badge>,
         <Badge tone={toneForStatus(r.approval)}>{r.approval}</Badge>,
-        <Badge tone={toneForStatus(r.account === "Active" ? "Active" : r.account)}>{r.account}</Badge>,
+        <><Badge tone={toneForStatus(r.account === "Active" ? "Active" : r.account)}>{r.account}</Badge>{r.raw.status === "Maintenance" && !isHold(r.account) && <small>Under repair</small>}</>,
       ];
     }
     const person = <div className="ds-person"><Initials name={r.name} /><div><strong>{r.name}</strong><small>{r.code}</small></div></div>;
@@ -265,7 +269,7 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
             <select className="ds-select" value={account} onChange={(e) => { setAccount(e.target.value as typeof account); setPage(1); }}>{["All", ...ACCOUNTS].map((a) => <option key={a}>{a}</option>)}</select>
           </label>
         </div>
-        <div className="prg-actions">{aside}<Button icon="download" onClick={() => setExporting(true)}>Export data</Button>{(kind === "vendor-driver" || kind === "vehicle") && <Button icon="arrow-left-right" onClick={() => setQuickSwap(true)}>{kind === "vehicle" ? "Swap vehicle" : "Swap driver"}</Button>}{cfg.add && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "add" })}>{cfg.add}</Button>}</div>
+        <div className="prg-actions">{aside}{kind === "vendor-driver" && <VendorDriverDutiesButton onDone={show} />}<Button icon="download" onClick={() => setExporting(true)}>Export data</Button>{(kind === "vendor-driver" || kind === "vehicle") && <Button icon="arrow-left-right" onClick={() => setQuickSwap(true)}>{kind === "vehicle" ? "Swap vehicle" : "Swap driver"}</Button>}{cfg.add && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "add" })}>{cfg.add}</Button>}</div>
       </div>
       <div className="ds-toolbar-count">
         <strong>{filtered.length} records · {sel.ids.size} selected</strong>
@@ -349,6 +353,10 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
   const d = row.raw as unknown as Driver & Vehicle & Vendor & Raw;
   const phone = row.phone;
   const control = (a: AccountAction) => { setAction(a); setSheet("account"); };
+  const vehicleControls = row.kind === "vehicle" && (
+    <VehicleControls raw={row.raw} number={row.code} held={isHold(row.account)} onReactivate={() => control("Reactivate ID")}
+      onDone={onToast} onRemoved={(t) => { onClose(); onToast(t); }} />
+  );
 
   const overview = (
     <>
@@ -367,6 +375,7 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
         ] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
       {row.kind === "vendor" && !row.raw.__invite && <VendorReliabilityPanel vendorId={row.id} />}
+      {vehicleControls}
       <div className="flex flex-wrap gap-2 mt-5">
         <Button icon="shield-x" onClick={() => control(isHold(row.account) ? "Reactivate ID" : "Suspend ID")}>{isHold(row.account) ? "Reactivate ID" : "Suspend ID"}</Button>
         <Button icon="flag" onClick={() => control(row.dispute === "Open" ? "Resolve dispute" : "Open dispute")}>{row.dispute === "Open" ? "Resolve dispute" : "Open dispute"}</Button>
@@ -382,6 +391,8 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
           {phone ? <a className="ds-btn ds-btn-ghost" href={`tel:${phone.replace(/[^\d+]/g, "")}`}><Icon name="phone" size={14} />Call {cfg.singular}</a> : null}
         </div>
       )}
+      {row.kind !== "vehicle" && !row.raw.__invite && <PartnerOfficeControls kind={row.kind} raw={row.raw} name={row.name} onDone={onToast} />}
+      {row.kind === "vendor-driver" && !row.raw.__invite && <VendorDriverDutiesControl driverId={String(row.raw.id)} name={row.name} onDone={onToast} />}
       <p className="text-[11px] text-faint mt-2">Partner panel opens in read-only mode.</p>
       <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-line">
         <span className="text-[12px] text-muted">Approval</span><Badge tone={toneForStatus(row.approval)}>{row.approval}</Badge>
@@ -411,6 +422,7 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
             <Button icon="flag" onClick={() => control(row.dispute === "Open" ? "Resolve dispute" : "Open dispute")}>{row.dispute === "Open" ? "Resolve dispute" : "Open dispute"}</Button>
             <Button variant="ghost" icon="settings-2" onClick={() => control("Mark inactive")}>More controls</Button>
           </div>
+          {vehicleControls}
           <p className="text-[11px] text-faint mt-4">View record · {refDateTime(new Date())} · {auth.currentUser?.displayName || auth.currentUser?.email} · {row.code}</p>
         </>
       )}
@@ -459,11 +471,15 @@ function WalletTab({ row }: { row: PartnerRow }) {
   useEffect(() => subscribeWallets(setWallets, () => setWallets(new Map())), []);
   const w = wallets?.get(walletKey(row.kind === "vendor" ? "vendor" : "driver", row.id));
   if (wallets === null) return <p className="text-[12px] text-muted">Loading wallet…</p>;
-  if (!w) return <EmptyState title="No wallet entries yet" hint="The wallet opens with the first verified trip earning." />;
   return (
-    <dl className="ds-facts" data-cols={3}>
-      {([["Available", w.available], ["Pending", w.pending], ["Reserved for payout", w.reserved], ["Paid out", w.paidOut], ["Cash collected", w.cashCollected], ["Trip earnings", w.tripEarnings]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{rupee(v)}</dd></div>)}
-    </dl>
+    <>
+      {!w ? <EmptyState title="No wallet entries yet" hint="The wallet opens with the first verified trip earning or office adjustment." /> : (
+        <dl className="ds-facts" data-cols={3}>
+          {([["Available", w.available], ["Pending", w.pending], ["Reserved for payout", w.reserved], ["Paid out", w.paidOut], ["Cash collected", w.cashCollected], ["Trip earnings", w.tripEarnings]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{rupee(v)}</dd></div>)}
+        </dl>
+      )}
+      {(row.kind === "driver" || row.kind === "vendor") && !row.raw.__invite && <WalletAdjustments role={row.kind} partnerId={row.id} name={row.name} />}
+    </>
   );
 }
 
@@ -827,23 +843,24 @@ function AddSheet({ kind, onClose, onDone }: { kind: PartnerKind; onClose: () =>
     setBusy(true);
     try {
       const approvalStatus = approve && allOk ? "Approved" : f.shownNumber && f.validUntil ? "Unapproved" : "Incomplete";
-      const by = { createdBy: auth.currentUser?.uid ?? "", createdByName: auth.currentUser?.displayName || auth.currentUser?.email || "", createdAt: serverTimestamp(), source: "admin" };
-      const history = [{ action: "Audited office entry", reason: f.reference, remarks: f.note, byName: by.createdByName, at: new Date() }];
+      // The server makes the Driver ID / Car ID: one licence and one registration number have one each. It also records
+      // who added it and when.
+      const entry = { reason: f.reference, remarks: f.note };
       let id: string;
       if (isVehicle) {
-        const r = await addDoc(collection(db, "vehicles"), { ...by, vehicleNumber: code, number: code, make: f.make.trim(), model: f.model.trim(), category: f.category, vendorId: f.vendorId, vendorName: data.vendorById.get(f.vendorId)?.companyName || "", status: "Active", docStatus: approvalStatus === "Approved" ? "Approved" : "Pending", approvalStatus, accountStatus: "Active", insuranceExpiry: f.validUntil, statusHistory: history });
-        id = r.id;
+        const r = await callFunction<unknown, { vehicleId: string }>("registerVehicle", { entry, vehicle: { source: "admin", vehicleNumber: code, number: code, make: f.make.trim(), model: f.model.trim(), category: f.category, vendorId: f.vendorId, vendorName: data.vendorById.get(f.vendorId)?.companyName || "", status: "Active", docStatus: approvalStatus === "Approved" ? "Approved" : "Pending", approvalStatus, accountStatus: "Active", insuranceExpiry: f.validUntil } });
+        id = r.vehicleId;
       } else {
-        const r = await addDoc(collection(db, "drivers"), { ...by, name: f.name.trim(), phone: `+91${f.phone.replace(/\D/g, "").slice(-10)}`, licenseNumber: code, license: code, licenseExpiry: f.validUntil, licenceClass: f.licenceClass, vendorId: f.role === "Vendor Driver" ? f.vendorId : "", status: approvalStatus === "Approved" ? "Approved" : "Pending", docStatus: approvalStatus === "Approved" ? "Approved" : "Pending", verified: approvalStatus === "Approved", approvalStatus, accountStatus: "Active", fleetStatus: "Active", statusHistory: history });
-        id = r.id;
+        const r = await callFunction<unknown, { driverId: string }>("officeCreateDriver", { entry, name: f.name.trim(), phone: f.phone.replace(/\D/g, "").slice(-10), licenseNumber: code, licenseExpiry: f.validUntil, licenceClass: f.licenceClass, vendorId: f.role === "Vendor Driver" ? f.vendorId : "", status: approvalStatus === "Approved" ? "Approved" : "Pending", approvalStatus });
+        id = r.driverId;
       }
       for (const file of files) {
         const path = isVehicle ? `fleet/${id}/${Date.now()}-${file.name}` : `drivers/${id}/kyc/${Date.now()}-${file.name}`;
         await uploadBytes(storageRef(storage, path), file).catch(() => undefined);
       }
       onDone(`${isVehicle ? code : f.name.trim()} registered · ${approvalStatus}.`);
-    } catch {
-      setError("The record was not created. Check your permissions and try again.");
+    } catch (e) {
+      setError(e instanceof ActionError ? e.message : "The record was not created. Check your permissions and try again.");
       setBusy(false);
     }
   };

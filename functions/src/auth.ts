@@ -4,6 +4,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import { db } from './admin';
+import { requireSuperAdmin } from './shared';
 
 type Role = 'customer' | 'vendor' | 'driver';
 
@@ -66,13 +67,12 @@ export const registerUser = onCall(async (request) => {
 });
 
 /**
- * Admin-only. Directly assigns/changes a user's role and claims — used to
- * provision admin accounts and for manual overrides.
+ * Master account only. Directly assigns/changes a user's role and claims, for manual overrides.
+ * (The first admin is provisioned by scripts/set-admin-claim.mjs.) The staff record decides, not the sign-in token:
+ * a token claim says nothing about what that staff member may change today.
  */
 export const setUserRole = onCall(async (request) => {
-  if (request.auth?.token?.role !== 'admin') {
-    throw new HttpsError('permission-denied', 'Only admins can assign roles.');
-  }
+  await requireSuperAdmin(request.auth);
 
   const { uid, role, status, vendorId, driverId } = (request.data ?? {}) as {
     uid?: string;

@@ -93,8 +93,11 @@ test('yesterday’s selfie does not count today', async () => {
 
 test('only a driver’s own switch is automatic, and it stops where a planned duty begins', async () => {
   const startsAt = Date.now() + 3 * HOUR;
-  const planned = await ok(U.vendor, 'createLocalShift', { auto: true, driverId: U.fleet, vehicleId: 'adFleetVeh', cityName: 'Theni', services: ['rental'], startsAt, endsAt: startsAt + 4 * HOUR });
-  assert.equal((await duty(planned.shiftId)).auto, false, 'a fleet partner’s plan is never automatic');
+  const vendorDenied = await call(U.vendor, 'createLocalShift', { auto: true, driverId: U.fleet, vehicleId: 'adFleetVeh', cityName: 'Theni', services: ['rental'], startsAt, endsAt: startsAt + 4 * HOUR });
+  assert.equal(vendorDenied.ok, false);
+  assert.equal(vendorDenied.details?.code, 'vendor-local-duty-removed');
+  const planned = await ok(U.fleet, 'createLocalShift', { cityName: 'Theni', services: ['rental'], startsAt, endsAt: startsAt + 4 * HOUR });
+  assert.equal((await duty(planned.shiftId)).auto, false, 'a scheduled duty is not automatic');
   const made = await goOn(U.fleet);
   const s = await duty(made.shiftId);
   assert.equal(s.vendorId, U.vendor);

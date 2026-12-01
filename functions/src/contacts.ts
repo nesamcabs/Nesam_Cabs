@@ -7,6 +7,7 @@
 //   • The assigned driver gets the number from getCustomerContact, from 8 hours before pickup, for
 //     the current assignment only (a reassigned driver is refused at once).
 //   • Every reveal and every denied attempt is logged without the number in the log.
+import { partnerRulesOf } from './domain/partnerRules';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { DocumentData, FieldValue, Timestamp, Transaction } from 'firebase-admin/firestore';
 import { db } from './admin';
@@ -84,9 +85,11 @@ export const getCustomerContact = onCall({ timeoutSeconds: 30 }, async (request)
     if (!d.exists || !p || !approved(p.status) || p.fleetStatus === 'Suspended') return deny('driver', 'account-inactive', 'Your driver account is not active.');
     if (!['Assigned', 'Ongoing', 'Confirmed'].includes(b.status)) return deny('driver', `booking-${String(b.status).toLowerCase()}`, 'This trip is not active, so the number is not available.');
     const at = pickupInstant(b);
-    if (at && at.getTime() - Date.now() > REVEAL_WINDOW_MS) {
-      const opens = new Date(at.getTime() - REVEAL_WINDOW_MS);
-      return deny('driver', 'before-window', `The customer's number unlocks 8 hours before pickup (from ${opens.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}).`, 'before-window');
+    const revealHours = partnerRulesOf((await db.doc('settings/operations').get()).data()).phoneRevealHours;
+    const revealMs = revealHours * 3600000;
+    if (at && at.getTime() - Date.now() > revealMs) {
+      const opens = new Date(at.getTime() - revealMs);
+      return deny('driver', 'before-window', `The customer's number unlocks ${revealHours} ${revealHours === 1 ? 'hour' : 'hours'} before pickup (from ${opens.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}).`, 'before-window');
     }
     role = 'driver';
   } else {

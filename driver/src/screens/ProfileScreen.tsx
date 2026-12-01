@@ -20,6 +20,7 @@ import { requestAccountDeletion } from '../services/partnerRequests';
 import { formatINR } from '../utils/format';
 import { COPYRIGHT_HOLDER, SUPPORT_EMAIL } from '../config/constants';
 import { nx } from '../theme/nx';
+import { goTab } from '../navigation/navItems';
 
 function ActionRow({ icon, title, sub, onPress, danger, last }: { icon: NxIconName; title: string; sub?: string; onPress: () => void; danger?: boolean; last?: boolean }) {
   return (
@@ -39,7 +40,7 @@ export function ProfileScreen() {
   const signOut = useSignOut();
   const { openSupport } = useShell();
   const { wide, narrow } = useLayout();
-  const { account, cancelPolicy, penalties, unreadCount } = useDriverData();
+  const { account, cancelPolicy, penalties, unreadCount, upcomingTrips, autoOrBike } = useDriverData();
   const { driver } = account;
   const fleet = !!driver.vendorId;
   const [policyOpen, setPolicyOpen] = useState(false);
@@ -104,6 +105,8 @@ export function ProfileScreen() {
     <>
       <Text style={styles.group}>My profile</Text>
       <NxPanel style={styles.menu}>
+        {/* An auto or bike has no My Trips button in the bar: the page is opened from here. */}
+        {autoOrBike ? <ActionRow icon="routePins" title="My Trips" sub={upcomingTrips.length ? `${upcomingTrips.length} upcoming · and your completed rides` : 'Your upcoming and completed rides'} onPress={() => goTab('Trip')} /> : null}
         <ActionRow icon="user" title="Personal & vehicle" sub="Mobile, vehicle, registration, rating" onPress={() => open('details')} />
         <ActionRow icon="bank" title="Contact & payout account" sub="Email, address, emergency contact, bank, UPI" onPress={() => open('contact')} />
         <ActionRow icon="document" title="Document verification" sub={docSub} onPress={() => open('documents')} />

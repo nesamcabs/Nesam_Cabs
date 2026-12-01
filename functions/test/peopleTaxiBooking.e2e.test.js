@@ -38,6 +38,8 @@ test.before(async () => {
   for (const [id, p] of [['g-theni', theni], ['g-madurai', madurai], ['g-trichy', trichy]]) await db.doc(`locations/${id}`).set({ ...p, id, status: 'Active', state: '33', type: 'City', city: p.name });
   const saved = await call(U.admin, 'saveTariffConfig', { ...CONFIRMED_TARIFF_V2, enabled: true, reason: 'People Taxi payload fixture' });
   assert.equal(saved.ok, true, JSON.stringify(saved));
+  const rentalPkg = await call(U.admin, 'saveTariffSection', { section: 'rentalPackage', class: 'sedan', hours: 8, expectedVersion: saved.data.version, reason: 'People Taxi 8-hour local rental package fixture', data: { customerFare: 2000, partnerPayout: 1400, includedKm: 80, extraKmRate: 25, extraHourRate: 250, gstMode: 'included', enabled: true } });
+  assert.equal(rentalPkg.ok, true, JSON.stringify(rentalPkg));
 });
 test.after(async () => { if (routing) await new Promise((r) => routing.close(r)); });
 
@@ -46,7 +48,8 @@ const cases = {
   'Round Trip': { tripType: 'Round Trip', tripEndAt: inHours(80) },
   'Round Trip with a stop': { tripType: 'Round Trip', stops: [madurai], drop: theni, tripEndAt: inHours(80) },
   Multicity: { tripType: 'Multicity', stops: [madurai, trichy], drop: theni, tripEndAt: inHours(80) },
-  'Local Rental': { tripType: 'Local Rental', rentalHours: 8, drop: theni },
+  // People Taxi sends a synthetic disposal point next to pickup for hourly Local Rental trips.
+  'Local Rental': { tripType: 'Local Rental', rentalHours: 8, drop: { ...place('Local City Disposal', theni.lat + 0.003, theni.lng - 0.003), id: 'place-local-disposal', address: `${theni.name} & City Limits (Within city disposal)` } },
 };
 for (const [name, over] of Object.entries(cases)) {
   test(`People Taxi ${name} booking is accepted with the website's own payload`, async () => {

@@ -28,7 +28,19 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'Profile', label: 'Profile', icon: 'userCircle', phone: true },
 ];
 
-export const navItemsFor = (fleet: boolean) => NAV_ITEMS.filter((i) => !(fleet && i.ownerOnly) && !(!fleet && i.fleetOnly));
+// An auto or bike driver takes local rides only: there is no Bookings page, and My Trips is opened from Profile, not the bar.
+const NOT_ON_AN_AUTO_OR_BIKE_BAR: readonly TabName[] = ['Marketplace', 'Trip'];
+
+export const navItemsFor = (fleet: boolean, autoOrBike = false) =>
+  NAV_ITEMS.filter((i) => !(fleet && i.ownerOnly) && !(!fleet && i.fleetOnly) && !(autoOrBike && NOT_ON_AN_AUTO_OR_BIKE_BAR.includes(i.id)));
+
+// Whether the driver at the wheel is on an auto or bike, for links and highlights that are worked out outside any component.
+let autoOrBikeNav = false;
+export const setAutoOrBikeNav = (value: boolean) => {
+  autoOrBikeNav = value;
+};
+/** A link, notification tap or back button that points at Bookings opens Drive on an auto or bike. */
+const openTab = (screen: TabName): TabName => (autoOrBikeNav && screen === 'Marketplace' ? 'Local' : screen);
 
 /** Page heading and caption for each page (the reference's `titles` table). */
 export const PAGE_TITLES: Record<string, [string, string]> = {
@@ -49,7 +61,10 @@ export const PAGE_TITLES: Record<string, [string, string]> = {
 /** Which workspace page a route belongs to (a trip page highlights My Trips). */
 export function navOwner(route: string): TabName | null {
   if (route === 'Tabs') return 'Local';
-  if (route === 'TripFlow' || route === 'PreTrip') return 'Trip';
+  // On an auto or bike a ride is run from Drive, and My Trips sits under Profile.
+  if (route === 'TripFlow' || route === 'PreTrip') return autoOrBikeNav ? 'Local' : 'Trip';
+  if (autoOrBikeNav && route === 'Trip') return 'Profile';
+  if (autoOrBikeNav && route === 'Marketplace') return 'Local';
   if (route === 'UpdateDocuments' || route === 'ProfileSection') return 'Profile';
   return (['Home', 'Marketplace', 'Local', 'Trip', 'Earnings', 'Profile'] as string[]).includes(route) ? (route as TabName) : null;
 }
@@ -79,5 +94,6 @@ export function goTab(screen: TabName, params?: Record<string, unknown>) {
   const root = navigationRef.getRootState();
   const top = root?.routes[root.index ?? 0]?.name;
   if (top && top !== 'Tabs' && (root?.routes.length ?? 0) > 1) navigationRef.dispatch(StackActions.popToTop());
-  navigationRef.navigate('Tabs', { screen, params } as never);
+  const to = openTab(screen);
+  navigationRef.navigate('Tabs', { screen: to, params: to === screen ? params : undefined } as never);
 }

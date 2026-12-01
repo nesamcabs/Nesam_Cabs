@@ -1,7 +1,7 @@
 // Profile — everything about the partner on one page: who is signed in with Notifications and Call support, the wallet, the
 // account menu (business, bank, documents, agreements), support and sign out, then the wallet's transaction history.
 import React, { useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,7 +10,7 @@ import { useInbox } from '../../context/Inbox';
 import { useSignOut } from '../../navigation/signOut';
 import { Page } from '../../components/shell/Page';
 import { Sheet, TextField } from '../../components/ui';
-import { ActionButton, Btn, Eyebrow, Feedback, H2, KV, MenuItem, Panel, Small } from '../../components/kit/core';
+import { Btn,Eyebrow, Feedback, H2, KV, MenuItem, Panel, Small } from '../../components/kit/core';
 import { initials } from '../../components/kit/format';
 import { WalletActivity, WalletOverview } from '../money/WalletScreen';
 import type { RootStackParamList } from '../../navigation/types';
@@ -19,6 +19,18 @@ import { requestAccountDeletion, requestBankChange } from '../../services/partne
 import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../../config/constants';
 import { colors, fontFamily } from '../../theme';
 import { useLayout } from '../../theme/responsive';
+
+/** A slim pill under the partner's name: icon, whole label and any waiting count, centred in one line. */
+function HeaderButton({ icon, label, count, onPress }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; count?: number; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={count ? `${label}, ${count} awaiting action` : label}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.headerButton, (pressed || hovered) && styles.headerButtonOn]}>
+      <Ionicons name={icon} size={15} color={colors.primary} />
+      <Text style={styles.headerButtonText} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</Text>
+      {count ? <View style={styles.headerCount}><Text style={styles.headerCountText} maxFontSizeMultiplier={1}>{count > 9 ? '9+' : count}</Text></View> : null}
+    </Pressable>
+  );
+}
 
 export function AccountScreen() {
   const navigation = useNavigation();
@@ -71,8 +83,8 @@ export function AccountScreen() {
         </View>
       </View>
       <View style={styles.quick}>
-        <ActionButton icon="notifications-outline" label={narrow ? 'Alerts' : 'Notifications'} count={alerts || undefined} onPress={() => navigation.navigate('Alerts')} />
-        <ActionButton icon="call-outline" label={narrow ? 'Call' : 'Call support'} onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
+        <HeaderButton icon="notifications-outline" label={narrow ? 'Alerts' : 'Notifications'} count={alerts || undefined} onPress={() => navigation.navigate('Alerts')} />
+        <HeaderButton icon="call-outline" label={narrow ? 'Call' : 'Call support'} onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
       </View>
     </Panel>
   );
@@ -80,7 +92,7 @@ export function AccountScreen() {
   const menu = (
     <View style={{ gap: 16 }}>
       <View style={styles.section}>
-        <Eyebrow>ACCOUNT</Eyebrow>
+        <View style={{ alignItems: 'center' }}><Eyebrow>ACCOUNT</Eyebrow></View>
         <Panel style={styles.menuPanel}>
           <MenuItem icon="business-outline" title="Business details" onPress={() => navigation.navigate('Business')} />
           <MenuItem icon="card-outline" title="Bank details" sub={record.payoutSummary?.bankLast4 ? `Account ending ${record.payoutSummary.bankLast4}${bankPending ? ' · Change under review' : ''}` : 'Not added'} onPress={() => setBank(true)} />
@@ -89,7 +101,7 @@ export function AccountScreen() {
         </Panel>
       </View>
       <View style={styles.section}>
-        <Eyebrow>SUPPORT & SECURITY</Eyebrow>
+        <View style={{ alignItems: 'center' }}><Eyebrow>SUPPORT & SECURITY</Eyebrow></View>
         <Panel style={styles.menuPanel}>
           <MenuItem icon="mail-outline" title="Email support" sub={SUPPORT_EMAIL} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
           <MenuItem icon="trash-outline" title={deleting ? 'Sending request…' : 'Delete account'} onPress={confirmDeletion} />
@@ -173,7 +185,12 @@ const styles = StyleSheet.create({
   verifiedText: { fontFamily, fontSize: 11, lineHeight: 15, fontWeight: '700', color: colors.success },
   avatar: { width: 52, height: 52, borderRadius: 17, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily, fontSize: 16, fontWeight: '700', color: colors.white, letterSpacing: 0.4 },
-  quick: { flexDirection: 'row', gap: 10, marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  quick: { flexDirection: 'row', gap: 8, marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  headerButton: { flex: 1, minWidth: 0, height: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: colors.white },
+  headerButtonOn: { backgroundColor: colors.primarySoft },
+  headerButtonText: { flexShrink: 1, fontFamily, fontSize: 12.5, lineHeight: 17, fontWeight: '700', color: colors.ink },
+  headerCount: { minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  headerCountText: { fontFamily, fontSize: 9.5, lineHeight: 13, fontWeight: '700', color: colors.white },
   column: { flex: 1, minWidth: 0, gap: 16 },
   section: { gap: 8 },
   menuPanel: { paddingTop: 12, paddingBottom: 10, paddingHorizontal: 10 },

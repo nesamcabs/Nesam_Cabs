@@ -76,11 +76,6 @@ test('UI3. a bid goes in with the screens\' payload, is withdrawn by its id, and
   const id = await approvedBooking({ scheduledAt: inHours(90) });
   assert.equal((await call(U.admin, 'postBookingToMarketplace', { booking: id, mode: 'bid_review' })).ok, true);
 
-  // Accepting a bid-only duty is refused with the code the screens use to offer a bid instead.
-  const claim = await call(U.owner, 'claimMarketplaceDuty', { bookingId: id });
-  assert.equal(claim.ok, false);
-  assert.equal(claim.details?.code, 'bid-only');
-
   const bid = await call(U.owner, 'submitMarketplaceBid', { tripId: id, rate: 1700, note: 'Can do it' });
   assert.equal(bid.ok, true, JSON.stringify(bid));
   const stored = (await db.doc(`marketplace_trips/${id}/bids/driver_${U.owner}`).get()).data();
@@ -95,6 +90,11 @@ test('UI3. a bid goes in with the screens\' payload, is withdrawn by its id, and
   const twice = await call(U.owner, 'withdrawMarketplaceBid', { tripId: id, bidId: `driver_${U.owner}` });
   assert.equal(twice.ok, false);
   assert.equal((await market(id)).status, 'Open', 'with no bids left the duty reopens');
+
+  // Latest marketplace rule: a bid_review duty can also be claimed outright at its offered payout.
+  const directTake = await call(U.owner, 'claimMarketplaceDuty', { bookingId: id });
+  assert.equal(directTake.ok, true, JSON.stringify(directTake));
+  assert.equal((await booking(id)).assignedDriverId, U.owner);
 });
 
 test('UI4. the photo check: a session and a challenge per photo for the assigned driver only; four photos are required to finish', async () => {

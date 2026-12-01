@@ -50,6 +50,41 @@ service firebase.storage {
              && (isMasterRecord(adminData())
                  || (role is string && role.matches('^[A-Za-z0-9_-]{2,40}$') && p in adminData().get('permissions', [])));
     }
+    function isStaffId() {
+      return adminData().get('staffRole', '') == 'individual';
+    }
+    function staffMatrix() {
+      return adminData().get('staffAccess', {});
+    }
+    // ── Writing ──
+    // can(p) says who may SEE: a Staff ID holds the key p as soon as any module that gives it has View. No write rests on
+    // can(p) alone. A Staff ID changes records only through a module where it holds a right that changes something
+    // (create, edit, approve or send); view and export never do. Role-based staff have no view-only grant.
+    function holdsChange(module) {
+      return staffMatrix().get('modules', {}).get(module, []).hasAny(['create', 'edit', 'approve', 'send']);
+    }
+    // Permission p, used to change the records of `module`.
+    function changes(p, module) {
+      return can(p) && (!isStaffId() || holdsChange(module));
+    }
+    // Public catalogue artwork: the Settings edit right (never a Staff ID), as firestore.rules editsSettings.
+    function editsSettings(p) {
+      return can(p) && !isStaffId();
+    }
+    function partnerFlag(key) {
+      return isStaffId() && staffMatrix().get('partnerRights', {}).get(key, false) == true;
+    }
+    function changesVehicleFiles() {
+      return changes('fleet', 'Vehicles') || changes('fleet', 'Partners & Fleet')
+             || (can('fleet') && (partnerFlag('createVehicle') || partnerFlag('approveVehicleDocs')));
+    }
+    function changesDriverFiles() {
+      return changes('people', 'Driver Partners') || changes('people', 'Vendor Drivers') || changes('people', 'Partners & Fleet')
+             || (can('people') && (partnerFlag('createDriver') || partnerFlag('approveDriverDocs')));
+    }
+    function changesVendorFiles() {
+      return changes('people', 'Vendors') || changes('people', 'Partners & Fleet') || changesVehicleFiles();
+    }
     // Images or PDFs up to 10 MB. Deletes (request.resource == null) pass.
     function validUpload() {
       return request.resource == null || (
@@ -67,12 +102,12 @@ service firebase.storage {
     match /category-media/{categoryId}/{assetName} {
       allow get: if true;
       allow list: if can('pricing');
-      allow create: if can('pricing') && newObject()
+      allow create: if editsSettings('pricing') && newObject()
                        && request.resource.size > 0 && request.resource.size <= 5 * 1024 * 1024
                        && request.resource.contentType.matches('image/(jpeg|png|webp)')
                        && assetName.matches('(icon|car)-[A-Za-z0-9-]+\\.(jpg|png|webp)');
       allow update: if false;
-      allow delete: if can('pricing');
+      allow delete: if editsSettings('pricing');
     }
 
     // Vendor onboarding + business docs:
@@ -90,23 +125,23 @@ service firebase.storage {
       allow read: if isAdmin() || (isSignedIn() && uid() == vendorId);
       // Storage evaluates a content overwrite as 'create', so owners must
       // target a path that does not exist yet (resource == null).
-      allow create: if (can('people') || can('fleet') || (isSignedIn() && uid() == vendorId && newObject()))
+      allow create: if (changesVendorFiles() || (isSignedIn() && uid() == vendorId && newObject()))
                        && validUpload();
-      allow update: if (can('people') || can('fleet')) && validUpload();
-      allow delete: if can('people') || can('fleet') || (isSignedIn() && uid() == vendorId && vendorEditable(vendorId));
+      allow update: if changesVendorFiles() && validUpload();
+      allow delete: if changesVendorFiles() || (isSignedIn() && uid() == vendorId && vendorEditable(vendorId));
     }
 
     // Documents of NESAM-owned (non-vendor) vehicles, managed from the admin
     // panel: fleet/{vehicleId}/{kind}-{ts}.{ext}.
     match /fleet/{vehicleId}/{allPaths=**} {
       allow read: if isAdmin();
-      allow write: if can('fleet') && validUpload();
+      allow write: if changesVehicleFiles() && validUpload();
     }
 
     // Bills and payment receipts attached to the Accounts registers.
     match /accounts/{allPaths=**} {
       allow read: if isAdmin();
-      allow create: if can('finance') && validUpload();
+      allow create: if changes('finance', 'Accounts') && validUpload();
       allow update, delete: if false;
     }
 
@@ -114,7 +149,7 @@ service firebase.storage {
     // them through the download URL stored on the notification.
     match /notices/{allPaths=**} {
       allow read: if isSignedIn();
-      allow create: if can('engagement') && request.resource.size < 2 * 1024 * 1024
+      allow create: if changes('engagement', 'Communication') && request.resource.size < 2 * 1024 * 1024
                      && request.resource.contentType.matches('image/(jpeg|png|webp)');
       allow update, delete: if false;
     }
@@ -122,7 +157,7 @@ service firebase.storage {
     // Customer profile photos: customers/{uid}/profile/avatar-{ts}.jpg
     match /customers/{customerId}/{allPaths=**} {
       allow read: if isAdmin() || (isSignedIn() && uid() == customerId);
-      allow write: if (can('people') || (isSignedIn() && uid() == customerId)) && validUpload();
+      allow write: if (changes('people', 'Customers') || (isSignedIn() && uid() == customerId)) && validUpload();
     }
 
     // ── Drivers ─────────────────────────────────────────────────────────────
@@ -146,12 +181,12 @@ service firebase.storage {
     // re-submitting documents uploads new files; approved evidence is never
     // replaced in place.
     match /drivers/{driverId}/kyc/{file=**} {
-      allow create: if (can('people') || (isDriverOwner(driverId) && newObject())) && validUpload();
-      allow update, delete: if can('people');
+      allow create: if (changesDriverFiles() || (isDriverOwner(driverId) && newObject())) && validUpload();
+      allow update, delete: if changesDriverFiles();
     }
     match /drivers/{driverId}/vehicle/{file=**} {
-      allow create: if (can('people') || (isDriverOwner(driverId) && newObject())) && validUpload();
-      allow update, delete: if can('people');
+      allow create: if (changesDriverFiles() || (isDriverOwner(driverId) && newObject())) && validUpload();
+      allow update, delete: if changesDriverFiles();
     }
 
     // Pre-trip photos and toll receipts belong to one booking and may be added
@@ -168,7 +203,7 @@ service firebase.storage {
       // Vehicle verification photos have their own, stricter rule below.
       allow create: if isDriverOwner(driverId) && newObject() && liveTripOf(driverId, bookingId) && validUpload()
                        && !request.resource.name.matches('.*/verification/.*');
-      allow update, delete: if can('operations');
+      allow update, delete: if changes('operations', 'Bookings');
     }
 
     // Mandatory vehicle photos are taken live with the in-app camera inside a
@@ -184,7 +219,7 @@ service firebase.storage {
                        && request.resource.metadata.get('source', '') == 'camera_session'
                        && request.resource.metadata.get('sessionId', '') == sessionId
                        && slot.matches(request.resource.metadata.get('slot', 'none') + '-[0-9]+\\.jpg');
-      allow update, delete: if can('operations');
+      allow update, delete: if changes('operations', 'Bookings');
     }
 
     // A local duty is photo-checked once, before it starts (functions/src/vehicleVerification.ts, duty sessions):
@@ -203,7 +238,7 @@ service firebase.storage {
                        && request.resource.metadata.get('source', '') == 'camera_session'
                        && request.resource.metadata.get('sessionId', '') == sessionId
                        && slot.matches(request.resource.metadata.get('slot', 'none') + '-[0-9]+\\.jpg');
-      allow update, delete: if can('operations');
+      allow update, delete: if changes('operations', 'Bookings');
     }
 
     // Legacy toll receipt location: bookings/{bookingId}/tolls/{file}.
@@ -213,11 +248,11 @@ service firebase.storage {
                      && (firestore.get(fsDoc('bookings', bookingId)).data.get('assignedDriverId', '') == uid()
                          || firestore.get(fsDoc('bookings', bookingId)).data.get('customerId', '') == uid())
                    );
-      allow create: if (can('operations') || (
+      allow create: if (changes('operations', 'Bookings') || (
                         isSignedIn() && newObject()
                         && liveTripOf(uid(), bookingId)
                       )) && validUpload();
-      allow update, delete: if can('operations');
+      allow update, delete: if changes('operations', 'Bookings');
     }
 
     match /{allPaths=**} {

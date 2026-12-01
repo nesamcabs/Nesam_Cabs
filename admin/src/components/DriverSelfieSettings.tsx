@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { subscribeToDocument } from "../services/adminFirestoreService";
 import { ActionError } from "../services/callables";
 import { MAX_SELFIES_PER_DAY, saveSelfieRules, type SelfieService } from "../services/selfieRulesService";
-import { useCan } from "./AccessContext";
+import { useCan, useCanDo } from "./AccessContext";
 import { Notice, inputCls, primaryBtn } from "./FormKit";
 
 /** The services a Local Duty serves. Keep in step with functions/src/domain/selfieRules.ts. */
@@ -38,7 +38,9 @@ function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (v: 
  * the order, and the server refuses orders until it is taken.
  */
 export default function DriverSelfieSettings() {
-  const canEdit = useCan("pricing");
+  const holdsPricing = useCan("pricing");
+  const editsSettings = useCanDo("Settings", "edit");
+  const canEdit = holdsPricing && editsSettings;
   const [stored, setStored] = useState<Stored | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<Form>(DEFAULTS);

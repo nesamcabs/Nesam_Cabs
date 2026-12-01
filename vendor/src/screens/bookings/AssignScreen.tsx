@@ -110,7 +110,7 @@ export function AssignScreen() {
               </View>
             ) : null}
             {usable.length === 0 ? (
-              <Notice tone="amber" title="No approved vehicles in service" text="Vehicles become assignable once NESAM approves their documents and they are marked In service." action={<Btn kind="secondary" small icon="car-outline" title="Open Fleet" onPress={() => goSection('Fleet')} />} />
+              <Notice tone="amber" title="No approved vehicles in service" text="Vehicles become assignable once NESAM approves their documents. If an approved vehicle is missing here, contact NESAM." action={<Btn kind="secondary" small icon="car-outline" title="Open Fleet" onPress={() => goSection('Fleet')} />} />
             ) : usable.map((v) => (
               <Choice key={v.id} title={plate(v.vehicleNumber)} selected={vehicleId === v.id} onPress={() => { setVehicleId(v.id); setError(''); }}
                 sub={[[v.make, v.model].filter(Boolean).join(' '), v.category, v.assignedDriverName ? `Paired with ${v.assignedDriverName}` : ''].filter(Boolean).join(' · ')}

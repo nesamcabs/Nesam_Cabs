@@ -1,13 +1,13 @@
 // Fleet — "Drivers and vehicles. One permanent ID each." (reference vVehicles): Vehicles / Drivers tabs with counts,
 // search + status filter, linking and document shortcuts, and a card per vehicle or driver. Pending invitations show under Drivers.
 import React, { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
 import { Page } from '../../components/shell/Page';
-import { ActionButton, Avatar, Badge, Between, Btn, CarImage, Dropdown, Empty, Grid, Panel, SearchBox, SectionLine, Small, Tabs, TextLink, Toolbar, type Tone } from '../../components/kit/core';
+import { Avatar, Badge, Between, Btn, Dropdown, Empty, Grid, Panel, SearchBox, Small, TextLink, type Tone } from '../../components/kit/core';
 import { plate, shortId } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
 import { displayDate } from '../../components/fields';
@@ -16,8 +16,10 @@ import { formatPhone } from '../../utils/format';
 import { describeDataError } from '../../utils/retry';
 import type { FleetDriver, FleetVehicle } from '../../types/operations';
 import type { FleetTab, RootStackParamList } from '../../navigation/types';
-import { docTone, driverDocState, driverMatches, DRIVER_FILTERS, nextExpiry, vehicleDocState, vehicleMatches, VEHICLE_FILTERS, vehicleStatusLabel } from './logic';
+import { docTone, driverDocState, driverMatches, DRIVER_FILTERS, nextExpiry, titleCaseName, vehicleMatches, vehicleState, VEHICLE_FILTERS, type VehicleState } from './logic';
 import { SwapPanel } from './LinkingAndDocs';
+import { linkIsOpen } from '../../services/partnerLinks';
+import { partnerReason } from '../../components/fleet/RejectedDocs';
 import { colors, fontFamily } from '../../theme';
 import { useLayout } from '../../theme/responsive';
 
@@ -41,7 +43,15 @@ export function FleetScreen() {
   // The Swap panel opens under the buttons on this page; arriving with a `swap` token (from the Profile / Helpdesk menus) opens it too.
   const [swapOpen, setSwapOpen] = useState(!!route.params?.swap);
   const [swapSeen, setSwapSeen] = useState(route.params?.swap);
-  if (route.params?.swap !== swapSeen) { setSwapSeen(route.params?.swap); if (route.params?.swap) setSwapOpen(true); }
+  if (route.params?.swap !== swapSeen) {
+    setSwapSeen(route.params?.swap);
+    if (route.params?.swap) {
+      setSwapOpen(true);
+      // A "linking requests" link names no kind: when only driver requests are open, it lands on Drivers, where they are listed.
+      const openKinds = d.links.filter(linkIsOpen).map((l) => l.kind);
+      if (openKinds.length && !openKinds.includes('vehicle')) setTab('Drivers');
+    }
+  }
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('All');
   const vehicles = tab === 'Vehicles';
@@ -53,42 +63,44 @@ export function FleetScreen() {
   const switchTab = (t: FleetTab) => { setTab(t); setFilter('All'); setSwapOpen(false); };
   const tabItems = [{ id: 'Vehicles' as const, label: 'Vehicles', count: d.vehicles.length }, { id: 'Drivers' as const, label: 'Drivers', count: d.drivers.length + d.invites.length }];
   const noun = vehicles ? 'vehicle' : 'driver';
-  // Add and Swap: the same size as the tabs (46 high), side by side; on desktop they sit at the right end of the tab row.
+  // Add and Swap: two small pills side by side; on desktop they sit at the right end of the tab row.
   const actions = (
-    <View style={[styles.actionRow, wide && { width: 380, marginBottom: 0 }]}>
-      <ActionButton icon="add" label={`Add ${noun}`} onPress={() => navigation.navigate('FleetAdd', { kind: vehicles ? 'vehicle' : 'driver' })} />
-      <ActionButton icon="swap-horizontal" label={`Swap ${noun}`} count={d.actionLinks.length} active={swapOpen} onPress={() => setSwapOpen((o) => !o)} />
+    <View style={[styles.actionRow, wide && { flex: 1, marginTop: 0, marginBottom: 0 }]}>
+      <FleetAction icon="add" label={`Add ${noun}`} onPress={() => navigation.navigate('FleetAdd', { kind: vehicles ? 'vehicle' : 'driver' })} />
+      <FleetAction icon="swap-horizontal" label={`Swap ${noun}`} count={d.actionLinks.filter((l) => l.kind === noun).length} open={swapOpen} onPress={() => setSwapOpen((o) => !o)} />
     </View>
   );
 
-  const revoke = (phone: string) => Alert.alert('Withdraw invitation?', `${formatPhone(phone)} will no longer be linked to your fleet when they register.`, [
+  // Status filter: a slim button to the right of the search box, the same height as it.
+  const statusFilter = (
+    <Dropdown pill active={filter !== 'All'} label="Fleet status" icon="funnel-outline" value={filter} onChange={setFilter} options={(vehicles ? VEHICLE_FILTERS : DRIVER_FILTERS).map((x) => ({ value: x, label: x === 'All' ? 'All Status' : x }))} style={{ minHeight: 38 }} />
+  );
+
+  const revoke = (phone: string) =>Alert.alert('Withdraw invitation?', `${formatPhone(phone)} will no longer be linked to your fleet when they register.`, [
     { text: 'Keep', style: 'cancel' },
     { text: 'Withdraw', style: 'destructive', onPress: () => { revokeInvite(phone).then(() => flash('Invitation withdrawn.'), (e: unknown) => flash(describeDataError(e), 'error')); } },
   ]);
 
   return (
     <Page>
-      {wide ? (
-        <Tabs value={tab} onChange={switchTab} style={{ marginTop: 0, marginBottom: 16 }} items={tabItems} action={actions} />
-      ) : (
-        <>
-          <Tabs value={tab} onChange={switchTab} fill style={{ marginTop: 0, marginBottom: 10 }} items={tabItems} />
-          {actions}
-        </>
-      )}
-      {swapOpen ? <SwapPanel kind={vehicles ? 'vehicle' : 'driver'} onClose={() => setSwapOpen(false)} /> : null}
-      <Toolbar>
-        <SearchBox value={search} onChange={setSearch} placeholder={vehicles ? 'Registration, Car ID or model' : 'Name, mobile, DL or Driver ID'} />
-        <Dropdown label="Fleet status" icon="funnel-outline" value={filter} onChange={setFilter} options={(vehicles ? VEHICLE_FILTERS : DRIVER_FILTERS).map((x) => ({ value: x, label: x === 'All' ? 'All statuses' : x }))} style={{ minWidth: 170 }} />
-      </Toolbar>
-      <SectionLine meta={`${shown} ${vehicles ? (shown === 1 ? 'vehicle' : 'vehicles') : shown === 1 ? 'driver' : 'drivers'}`} />
+      <View style={wide ? styles.topWide : undefined}>
+        <FleetSwitch value={tab} onChange={switchTab} items={tabItems} style={wide ? { flex: 1 } : undefined} />
+        {actions}
+      </View>
+      {/* While Swap is open it has the page to itself; closing it brings the fleet's own list back. */}
+      {swapOpen ? <SwapPanel kind={vehicles ? 'vehicle' : 'driver'} onClose={() => setSwapOpen(false)} /> : (<>
+      {/* Search and the status filter share one line; the counts are already on the tabs above. */}
+      <View style={[styles.findRow, wide && { marginBottom: 20 }]}>
+        <SearchBox value={search} onChange={setSearch} placeholder={wide ? (vehicles ? 'Registration, Car ID or model' : 'Name, mobile, DL or Driver ID') : vehicles ? 'Search vehicle' : 'Search driver'} />
+        <View style={styles.findFilter}>{statusFilter}</View>
+      </View>
       {shown === 0 ? (
         <Empty icon={vehicles ? 'car-sport-outline' : 'people-outline'}
           title={search || filter !== 'All' ? `No matching ${vehicles ? 'vehicles' : 'drivers'}` : vehicles ? 'No vehicles in your fleet yet' : 'No drivers in your fleet yet'}
           text={search || filter !== 'All' ? 'Try another search or status. Add a new ID or link an existing one.' : vehicles ? 'Register your vehicle with its documents, or link one already on NESAM.' : 'Invite a new driver by mobile number, or link a driver already on NESAM.'}
           action={<Btn icon="add" title={vehicles ? 'Add vehicle' : 'Add driver'} onPress={() => navigation.navigate('FleetAdd', { kind: vehicles ? 'vehicle' : 'driver' })} />} />
       ) : (
-        <Grid>
+        <Grid gap={10}>
           {vehicles
             ? vList.map((v) => <VehicleCard key={v.id} v={v} />)
             : [
@@ -109,7 +121,7 @@ export function FleetScreen() {
                     {i.licenseNumber ? <Text style={styles.docDate}>DL · {i.licenseNumber}</Text> : null}
                     <Small style={{ marginTop: 12 }}>
                       {i.approval === 'Approved' ? 'Approved by NESAM. The driver joins your fleet after signing in to the NESAM Driver app with this number.'
-                        : i.approval === 'Rejected' ? i.rejectionReason || 'NESAM could not approve this driver. Withdraw and add the driver again with correct details.'
+                        : i.approval === 'Rejected' ? partnerReason(i.rejectionReason) || 'NESAM could not approve this driver. Withdraw and add the driver again with correct details.'
                         : 'NESAM is verifying the licence and selfie. You will see the driver here once approved.'}
                     </Small>
                     <View style={{ flex: 1 }} />
@@ -119,62 +131,150 @@ export function FleetScreen() {
               ]}
         </Grid>
       )}
+      </>)}
     </Page>
   );
 }
 
-/** One compact card for both tabs: picture and identity, the document line in its tone colour, then status, pairing and ID. */
-function FleetCard({ label, onPress, lead, children, doc, status, pairIcon, pair, id }: {
-  label: string; onPress: () => void; lead: React.ReactNode; children: React.ReactNode;
-  doc: { tone: Tone; text: string; right?: string };
-  status: { label: string; color: string }; pairIcon: 'person-outline' | 'car-outline'; pair: string; id: string;
+/**
+ * The one shape all four top buttons share, so they line up exactly: a round slot at the left, the name in the true middle,
+ * and an equal slot at the right (empty unless there is something waiting). `filled` is the open tab; `open` marks Swap
+ * while its panel shows.
+ */
+function FleetPill({ label, lead, tail, filled, open, onPress, role, a11y }: {
+  label: string; lead: React.ReactNode; tail?: React.ReactNode; filled?: boolean; open?: boolean; onPress: () => void; role: 'tab' | 'button'; a11y: string;
 }) {
-  const [bg, fg] = DOC_COLORS[doc.tone];
+  return (
+    <Pressable onPress={onPress} hitSlop={{ top: 4, bottom: 4 }} accessibilityRole={role} accessibilityState={role === 'tab' ? { selected: filled } : { expanded: open }} accessibilityLabel={a11y}
+      style={({ pressed }) => [styles.pill, open && styles.pillOpen, filled && styles.pillFilled, pressed && { opacity: 0.8 }]}>
+      <View style={[styles.pillLead, filled && { backgroundColor: colors.white }]}>{lead}</View>
+      <Text style={[styles.pillText, filled && { color: colors.white }]} numberOfLines={1}>{label}</Text>
+      <View style={styles.pillTail}>{tail}</View>
+    </Pressable>
+  );
+}
+
+/** The Vehicles / Drivers tabs: each count sits in the round slot. */
+function FleetSwitch({ items, value, onChange, style }: { items: { id: FleetTab; label: string; count: number }[]; value: FleetTab; onChange: (t: FleetTab) => void; style?: object }) {
+  return (
+    <View style={[styles.pillRow, style]} accessibilityRole="tablist">
+      {items.map((t) => (
+        <FleetPill key={t.id} role="tab" label={t.label} a11y={`${t.label}, ${t.count}`} filled={t.id === value} onPress={() => onChange(t.id)}
+          lead={<Text style={styles.pillLeadText}>{t.count}</Text>} />
+      ))}
+    </View>
+  );
+}
+
+/** Add and Swap: the icon sits in the round slot, a waiting count in the right one. */
+function FleetAction({ icon, label, onPress, count, open }: { icon: 'add' | 'swap-horizontal'; label: string; onPress: () => void; count?: number; open?: boolean }) {
+  return (
+    <FleetPill role="button" label={label} a11y={count ? `${label}, ${count} awaiting action` : label} open={open} onPress={onPress}
+      lead={<Ionicons name={icon} size={14} color={colors.primary} />}
+      tail={count ? <View style={styles.pillCount}><Text style={styles.pillCountText}>{count > 9 ? '9+' : count}</Text></View> : null} />
+  );
+}
+
+/** The compact driver card, kept plain: initials and identity, the document line as coloured text, then presence, pairing and ID. */
+function FleetCard({ label, onPress, lead, children, doc, status, pairIcon, pair, id }: {
+  label: string; onPress: () => void; lead?: React.ReactNode; children: React.ReactNode;
+  doc: { tone: Tone; text: string; right?: string };
+  status?: { label: string; color: string }; pairIcon: 'person-outline' | 'car-outline'; pair: string; id: string;
+}) {
+  const fg = DOC_COLORS[doc.tone][1];
   return (
     // The whole card opens the details: a button inside it would be a <button> in a <button> on the web.
-    <Panel onPress={onPress} label={label} style={styles.card}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
       <View style={styles.cardHead}>
         {lead}
         <View style={styles.cardInfo}>{children}</View>
-        <Ionicons name="chevron-forward" size={18} color="#A3A9B4" />
+        <Ionicons name="chevron-forward" size={16} color="#A3A9B4" />
       </View>
-      <View style={[styles.docStrip, { backgroundColor: bg }]}>
-        <Ionicons name={doc.tone === 'green' ? 'shield-checkmark-outline' : doc.tone === 'red' ? 'alert-circle-outline' : 'time-outline'} size={14} color={fg} />
+      <View style={styles.docLine}>
+        <Ionicons name={doc.tone === 'green' ? 'shield-checkmark-outline' : doc.tone === 'red' ? 'alert-circle-outline' : 'time-outline'} size={12} color={fg} />
         <Text style={[styles.docText, { color: fg }]} numberOfLines={2}>{doc.text}</Text>
         {doc.right ? <Text style={[styles.docRight, { color: fg }]}>{doc.right}</Text> : null}
       </View>
       <View style={{ flex: 1 }} />
       <View style={styles.cardFoot}>
-        <View style={styles.footItem}><View style={[styles.dot, { backgroundColor: status.color }]} /><Text style={styles.footStrong}>{status.label}</Text></View>
-        <View style={styles.footDivider} />
+        {status ? (
+          <>
+            <View style={styles.footItem}><View style={[styles.dot, { backgroundColor: status.color }]} /><Text style={styles.footStrong}>{status.label}</Text></View>
+            <View style={styles.footDivider} />
+          </>
+        ) : null}
         <View style={[styles.footItem, { flex: 1 }]}><Ionicons name={pairIcon} size={13} color="#6F7785" /><Text style={styles.footText} numberOfLines={1}>{pair}</Text></View>
         <Text style={styles.footId}>{id}</Text>
       </View>
-    </Panel>
+    </Pressable>
   );
 }
 
 const daysLeft = (days: number) => (days === 0 ? 'Today' : days === 1 ? '1 day left' : `${days} days left`);
 
+/** Each vehicle status has one colour (text, soft background) and one icon, used by its stripe, chip and document line. */
+const VEHICLE_LOOK: Record<VehicleState, { fg: string; soft: string; icon: React.ComponentProps<typeof Ionicons>['name'] }> = {
+  Active: { fg: '#167A50', soft: '#E9F7EF', icon: 'shield-checkmark-outline' },
+  Suspended: { fg: '#B4460E', soft: '#FFF0E6', icon: 'ban-outline' },
+  Inactive: { fg: '#5F6775', soft: '#F1F2F5', icon: 'pause-circle-outline' },
+  Dispute: { fg: '#6D3FC4', soft: '#F3EEFC', icon: 'warning-outline' },
+  Rejected: { fg: '#B81C2A', soft: '#FFF0F2', icon: 'close-circle-outline' },
+  Waiting: { fg: '#2F5BD3', soft: '#EEF3FF', icon: 'hourglass-outline' },
+  Expired: { fg: '#B81C2A', soft: '#FFF0F2', icon: 'alert-circle-outline' },
+  'Expiry soon': { fg: '#946000', soft: '#FFF5DE', icon: 'time-outline' },
+};
+
+/** The mark of an approved vehicle: a green ribbon hanging from the top of its card, notched at the foot. */
+const ApprovedRibbon = () => (
+  <View style={styles.ribbon} pointerEvents="none" accessible accessibilityLabel="Approved by NESAM">
+    <View style={styles.ribbonBody}><Ionicons name="shield-checkmark" size={15} color={colors.white} /></View>
+    <View style={styles.ribbonTail} />
+  </View>
+);
+
 function VehicleCard({ v }: { v: FleetVehicle }) {
   const navigation = useNavigation();
-  const state = vehicleDocState(v);
+  const state = vehicleState(v);
+  const look = VEHICLE_LOOK[state];
+  // Approved and fit for duties. An expired, held or disputed vehicle does not carry the mark.
+  const approved = state === 'Active' || state === 'Expiry soon';
   const n = nextExpiry(v);
-  const text = state === 'Rejected' ? v.rejectionReason || 'Upload a new document for review.'
-    : state === 'Waiting for approval' ? 'Document verification pending'
-    : !n ? `Documents ${state.toLowerCase()}`
-    : `${n.label} ${state === 'Expired' ? 'expired' : state === 'Expiring soon' ? 'expires' : 'valid until'} ${displayDate(n.date)}`;
+  const text = state === 'Suspended' ? (v.status === 'Active' ? 'Suspended by NESAM' : 'Suspended by NESAM · no duties')
+    : state === 'Dispute' ?(v.status === 'Active' ? 'Dispute open with NESAM' : 'On hold for a dispute · no duties')
+    : state === 'Inactive' ? (v.status === 'Maintenance' ? 'Under repair · no duties' : 'Out of service · no duties')
+    : state === 'Rejected' ? partnerReason(v.rejectionReason) || 'Upload a new document for review.'
+    : state === 'Waiting' ? 'Document verification pending'
+    : !n ? 'Documents verified'
+    : `${n.label} ${state === 'Expired' ? 'expired' : state === 'Expiry soon' ? 'expires' : 'valid until'} ${displayDate(n.date)}`;
   return (
-    <FleetCard label={`Vehicle ${v.vehicleNumber}`} onPress={() => navigation.navigate('Vehicle', { id: v.id })}
-      lead={<View style={styles.carThumb}><CarImage category={v.category} model={v.model} width={82} height={52} /></View>}
-      doc={{ tone: docTone(state), text, right: state === 'Expiring soon' && n ? daysLeft(n.days) : undefined }}
-      status={{ label: vehicleStatusLabel(v), color: v.status === 'Active' ? colors.success : '#C98A00' }}
-      pairIcon="person-outline" pair={v.assignedDriverName || 'No paired driver'} id={shortId(v.id, 'NSM-CAR')}>
-      {/* Yellow, like the plate on a commercial vehicle. */}
-      <View style={styles.numberPlate}><Text style={styles.plate} numberOfLines={1}>{plate(v.vehicleNumber)}</Text></View>
-      <Small lines={1}>{[[v.make, v.model].filter(Boolean).join(' ') || 'Model not recorded', v.color].filter(Boolean).join(' · ')}</Small>
-      <Text style={styles.kind} numberOfLines={1}>{[v.category, v.seatingCapacity ? `${v.seatingCapacity} seats` : ''].filter(Boolean).join(' · ')}</Text>
-    </FleetCard>
+    // The whole card opens the details: a button inside it would be a <button> in a <button> on the web.
+    <Pressable onPress={() => navigation.navigate('Vehicle', { id: v.id })} accessibilityRole="button" accessibilityLabel={`Vehicle ${v.vehicleNumber}, ${state}`}
+      style={({ pressed }) => [styles.card, approved && styles.cardApproved, pressed && { opacity: 0.85 }]}>
+      {approved ? <ApprovedRibbon /> : null}
+      <View style={[styles.vehicleHead, approved && styles.vehicleHeadApproved]}>
+        <View style={styles.plateRow}>
+          <Text style={[styles.plate, styles.vehiclePlate]} numberOfLines={1}>{plate(v.vehicleNumber)}</Text>
+          <View style={[styles.chip, { backgroundColor: look.soft }]}>
+            <View style={[styles.dot, { backgroundColor: look.fg }]} />
+            <Text style={[styles.chipText, { color: look.fg }]} numberOfLines={1}>{state}</Text>
+          </View>
+        </View>
+        <Text style={styles.sub} numberOfLines={1}>{[[v.make, v.model].filter(Boolean).join(' ') || 'Model not recorded', v.category, v.seatingCapacity ? `${v.seatingCapacity} ${v.seatingCapacity === 1 ? 'seat' : 'seats'}` : ''].filter(Boolean).join(' · ')}</Text>
+      </View>
+      <View style={styles.vehicleDoc}>
+        <Ionicons name={look.icon} size={13} color={look.fg} />
+        <Text style={[styles.docText, { color: look.fg }]} numberOfLines={2}>{text}</Text>
+        {state === 'Expiry soon' && n ? <View style={[styles.daysPill, { backgroundColor: look.soft }]}><Text style={[styles.daysText, { color: look.fg }]}>{daysLeft(n.days)}</Text></View> : null}
+      </View>
+      <View style={{ flex: 1 }} />
+      <View style={[styles.cardFoot, styles.vehicleFoot]}>
+        <View style={[styles.footItem, { flex: 1 }]}><Ionicons name="person-outline" size={13} color="#6F7785" /><Text style={styles.footText} numberOfLines={1}>{v.assignedDriverName ? titleCaseName(v.assignedDriverName) : 'No paired driver'}</Text></View>
+        <Text style={styles.footId}>{shortId(v.id, 'NSM-CAR')}</Text>
+        <Ionicons name="chevron-forward" size={14} color="#A3A9B4" />
+      </View>
+      {/* Drawn last, so the line above the footer does not cut across it. */}
+      <View style={[styles.stripe, { backgroundColor: look.fg }]} pointerEvents="none" />
+    </Pressable>
   );
 }
 
@@ -189,31 +289,62 @@ function DriverCard({ x }: { x: FleetDriver }) {
   const presence = suspended ? 'Suspended' : x.presenceStatus || 'Active';
   return (
     <FleetCard label={`Driver ${x.name}`} onPress={() => navigation.navigate('Driver', { id: x.id })}
-      lead={<Avatar name={x.name} size={52} />}
+      lead={<Avatar name={x.name} size={42} />}
       doc={{ tone: docTone(state), text }}
       status={{ label: presence, color: suspended ? colors.danger : presence === 'On Trip' ? '#2F5BD3' : presence === 'Online' || presence === 'Active' ? colors.success : '#A3A9B4' }}
       pairIcon="car-outline" pair={x.assignedVehicleNumber ? plate(x.assignedVehicleNumber) : 'No paired vehicle'} id={shortId(x.id, 'NSM-DR')}>
-      <Text style={styles.name} numberOfLines={1}>{x.name}</Text>
-      <Small lines={1}>{formatPhone(x.phone)}{x.rating ? ` · ★ ${x.rating.toFixed(1)}` : ''}</Small>
-      <Text style={styles.kind} numberOfLines={1}>DL · {x.licenseNumber || '—'}</Text>
+      <Text style={styles.plate} numberOfLines={1}>{x.name}</Text>
+      <Text style={styles.sub} numberOfLines={1}>{formatPhone(x.phone)}{x.rating ? ` · ★ ${x.rating.toFixed(1)}` : ''}</Text>
+      <Text style={styles.sub} numberOfLines={1}>DL · {x.licenseNumber || '—'}</Text>
     </FleetCard>
   );
 }
 
 const styles = StyleSheet.create({
-  actionRow: { flexDirection: 'row', gap: 10, marginBottom: 10 },
+  // The same 8 px gap across and down; on desktop the two pairs share one row, so all four stay equal.
+  topWide: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
+  pillRow: { flexDirection: 'row', gap: 8 },
+  findRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  // As wide as its text, but a long status never squeezes the search box away.
+  findFilter: { flexShrink: 0, maxWidth: '50%' },
+  actionRow: { flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 10 },
+  pill: { flex: 1, minWidth: 0, height: 36, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4, borderRadius: 999, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: colors.white },
+  pillOpen: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  pillFilled: { backgroundColor: colors.primary, borderColor: colors.primary },
+  pillLead: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
+  pillLeadText: { fontFamily, fontSize: 11.5, lineHeight: 15, fontWeight: '700', color: colors.primary },
+  pillText: { flex: 1, minWidth: 0, fontFamily, fontSize: 12, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  pillTail: { width: 26, alignItems: 'center', justifyContent: 'center' },
+  pillCount: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  pillCountText: { fontFamily, fontSize: 9.5, lineHeight: 12, fontWeight: '700', color: colors.white },
   eyebrow: { fontFamily, fontSize: 10, fontWeight: '600', letterSpacing: 1, color: '#8B919C' },
-  card: { flexGrow: 1, padding: 0, overflow: 'hidden' },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  card: { flexGrow: 1, minWidth: 0, backgroundColor: colors.white, borderWidth: 1, borderColor: '#E9ECF1', borderRadius: 14, overflow: 'hidden' },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingTop: 9, paddingBottom: 6 },
   cardInfo: { flex: 1, minWidth: 0 },
-  carThumb: { width: 92, height: 68, borderRadius: 12, backgroundColor: '#F6F7F9', alignItems: 'center', justifyContent: 'center' },
-  numberPlate: { alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: '#FFD43B', borderWidth: 1.5, borderColor: '#1D2430', borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2, marginBottom: 4 },
-  plate: { fontFamily, fontSize: 14, fontWeight: '700', color: '#111827', letterSpacing: 0.6 },
-  kind: { fontFamily, fontSize: 10.5, color: '#8B919C', lineHeight: 16 },
-  docStrip: { flexDirection: 'row', alignItems: 'center', gap: 7, marginHorizontal: 12, marginBottom: 10, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9 },
+  plate: { fontFamily, fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.ink, letterSpacing: 0.2 },
+  sub: { fontFamily, fontSize: 11, lineHeight: 16, color: colors.muted },
+  docLine: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingBottom: 7 },
   docText: { flex: 1, fontFamily, fontSize: 11, fontWeight: '600', lineHeight: 16 },
   docRight: { fontFamily, fontSize: 11, fontWeight: '700' },
-  cardFoot: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
+  // Vehicle card: a status stripe down the left edge; the other rows start clear of it.
+  cardApproved: { borderColor: '#CBE7D8' },
+  stripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
+  vehicleHead: { paddingLeft: 15, paddingRight: 12, paddingTop: 10, paddingBottom: 5 },
+  // Room for the ribbon.
+  vehicleHeadApproved: { paddingRight: 48 },
+  plateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 1 },
+  vehiclePlate: { flexShrink: 1 },
+  chip: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999 },
+  chipText: { fontFamily, fontSize: 10, lineHeight: 15, fontWeight: '700' },
+  ribbon: { position: 'absolute', top: 0, right: 14, width: 26, alignItems: 'center' },
+  ribbonBody: { width: 26, height: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: '#167A50' },
+  // Two side borders over a clear bottom one cut the notch.
+  ribbonTail: { width: 26, height: 0, borderLeftWidth: 13, borderRightWidth: 13, borderBottomWidth: 8, borderLeftColor: '#167A50', borderRightColor: '#167A50', borderBottomColor: 'transparent' },
+  vehicleDoc: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 15, paddingRight: 12, paddingBottom: 8 },
+  daysPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  daysText: { fontFamily, fontSize: 10.5, lineHeight: 15, fontWeight: '700' },
+  vehicleFoot: { paddingLeft: 15, paddingRight: 8 },
+  cardFoot: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
   footItem: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   footStrong: { fontFamily, fontSize: 11.5, fontWeight: '600', color: colors.ink },

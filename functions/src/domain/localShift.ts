@@ -221,11 +221,11 @@ export function radiusOf(v: unknown): number {
 }
 
 /** Why a duty window cannot be saved ('' when it can). `creating` also refuses a start that is long past. */
-export function shiftWindowProblem(startMs: number, endMs: number, nowMs: number, creating = true): string {
+export function shiftWindowProblem(startMs: number, endMs: number, nowMs: number, creating = true, maxMs = SHIFT_MAX_MS): string {
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return 'Choose when the local duty starts and ends.';
   if (endMs <= startMs) return 'The duty must end after it starts.';
   if (endMs - startMs < SHIFT_MIN_MS) return 'A local duty must be at least 1 hour long.';
-  if (endMs - startMs > SHIFT_MAX_MS) return 'A local duty can be at most 16 hours long.';
+  if (endMs - startMs > maxMs) return `A local duty can be at most ${Math.round(maxMs / 3600000)} hours long.`;
   if (endMs <= nowMs) return 'The end time has already passed.';
   if (creating && startMs < nowMs - 60 * 60000) return 'The start time has already passed. Start the duty from now.';
   if (startMs - nowMs > SHIFT_PLAN_AHEAD_MS) return 'A local duty can be planned up to 7 days ahead.';
@@ -248,10 +248,12 @@ export interface HeldOrder {
  * Hourly Rental keeps the car for the whole package, so nothing else can be taken while one is held. Returns '' when the
  * order may be taken, else the reason to show.
  */
-export function queueProblem(held: HeldOrder[], candidate: LocalMode): string {
+export function queueProblem(held: HeldOrder[], candidate: LocalMode, maxHeld: number = MAX_HELD_ORDERS): string {
   const rental = held.find((h) => h.mode === 'rental');
   if (rental) return `Finish your hourly rental${rental.code ? ` ${rental.code}` : ''} before taking another order.`;
-  if (held.length >= MAX_HELD_ORDERS) return 'You already have a current order and a next order. Finish the current one first.';
+  if (held.length >= maxHeld) {
+    return maxHeld > 1 ? 'You already have a current order and a next order. Finish the current one first.' : 'Finish your current order before taking another.';
+  }
   if (candidate === 'rental' && held.some((h) => h.subStatus === 'Not Started' && h.status !== 'Ongoing')) {
     return 'Start your next order before taking an hourly rental.';
   }

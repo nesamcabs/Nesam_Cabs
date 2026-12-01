@@ -74,10 +74,12 @@ const textOf = (tree: Tree) => tree.root.findAll((n) => (n.type as unknown) === 
 const pressable = (tree: Tree, match: (p: Record<string, any>) => boolean) => tree.root.findAll((n) => typeof n.props.onPress === 'function' && match(n.props))[0]!;
 const button = (tree: Tree, title: string) => pressable(tree, (p) => p.title === title);
 
+const mounted: Tree[] = [];
 async function mount(params: { shiftId?: string; bookingId?: string }) {
   const navigation = { navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true };
   let tree!: Tree;
   await act(async () => { tree = renderer.create(<PreTripScreen route={{ key: 'k', name: 'PreTrip', params } as never} navigation={navigation as never} />); });
+  mounted.push(tree);
   return { tree, navigation };
 }
 
@@ -98,6 +100,13 @@ beforeEach(() => {
   mockCalls.length = 0;
   mockShifts = [{ id: 'sh1', status: 'Scheduled', verified: false, cityName: 'Theni', vehicleNumber: 'TN00AB0000' }];
   mockBookings = [{ id: 't1', bookingId: 'NT-1', status: 'Assigned', subStatus: 'Not Started', verificationSubmitted: false, pickup: { address: 'Theni' } }];
+});
+
+afterEach(() => {
+  while (mounted.length) {
+    const t = mounted.pop()!;
+    act(() => t.unmount());
+  }
 });
 
 it('local duty: the photo is submitted only after the upload has finished', async () => {

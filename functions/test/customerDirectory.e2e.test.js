@@ -150,11 +150,12 @@ test('create: validated, normalised, and one customer per mobile in every spelli
   assert.equal((await mk({ phone: '5876543210' })).status, 'INVALID_ARGUMENT', 'must start 6-9');
   assert.equal((await mk({ phone: '9111111111', name: 'x' })).status, 'INVALID_ARGUMENT');
   assert.equal((await mk({ phone: '9111111111', gstin: '33BADGSTIN' })).status, 'INVALID_ARGUMENT');
+  assert.equal((await mk({ phone: '9111111111', gstin: '33aabcn1234f1z5' })).status, 'INVALID_ARGUMENT', 'invalid GSTIN check digit refused');
   assert.equal((await mk({ phone: '9111111111', leadSource: 'Made Up' })).status, 'INVALID_ARGUMENT');
   const noRight = await H.call(VIEWER, 'saveCustomerProfile', { name: 'Viewer Made', phone: '9444444444' });
   assert.equal(noRight.status, 'PERMISSION_DENIED');
 
-  const made = await mk({ phone: '+91 91111 11111', gstin: '33aabcn1234f1z5', company: 'Sri Tex', isCorporate: true });
+  const made = await mk({ phone: '+91 91111 11111', gstin: '33aabcn1234f1z3', company: 'Sri Tex', isCorporate: true });
   assert.ok(made.ok, JSON.stringify(made));
   const doc = (await H.db.doc(`customers/${made.data.id}`).get()).data();
   assert.equal(doc.phone, '+91 91111 11111');

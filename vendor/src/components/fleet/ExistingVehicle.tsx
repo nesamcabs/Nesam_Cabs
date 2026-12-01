@@ -72,9 +72,7 @@ export function ExistingVehiclePanel({
       {f.mine ? (
         <Notice tone="green" title="Already in your fleet" text="This vehicle is registered under your business." style={{ marginTop: 12 }}
           action={onOpenMine ? <Btn kind="secondary" small title="Open vehicle" onPress={onOpenMine} /> : undefined} />
-      ) : (
-        <Small style={{ marginTop: 10 }}>One car, one Car ID: it cannot be registered twice. Its documents and trip history stay valid after the swap.</Small>
-      )}
+      ) : null}
       {f.pendingLinkId && !f.mine ? <Notice tone="amber" title="Request already open" text="You already have an open request for this vehicle. Follow it under Fleet › Swap." style={{ marginTop: 12 }} /> : null}
 
       {!f.mine && !f.pendingLinkId ? <View style={{ marginTop: 14 }}><VehicleSwap found={f} reg={reg} onSent={onSent} /></View> : null}

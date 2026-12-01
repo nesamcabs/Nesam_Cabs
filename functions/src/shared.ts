@@ -207,6 +207,15 @@ export function requireAction(admin: AdminAccess, module: StaffModule, action: M
   throw new HttpsError('permission-denied', `Your Staff ID does not include ${module} · ${action}. Ask the Master account.`);
 }
 
+/**
+ * At least one of these module actions, or the separate right. For work that more than one right covers. Holding the
+ * permission key alone (which a View right gives) is never enough to change anything.
+ */
+export function requireOneAction(admin: AdminAccess, options: readonly (readonly [StaffModule, ModuleAction])[], flag?: readonly [FlagGroup, string]): void {
+  if (admin.isSuper || options.some(([module, action]) => matrixAllows(admin.matrix, module, action)) || (flag && matrixFlag(admin.matrix, flag[0], flag[1]))) return;
+  throw new HttpsError('permission-denied', `Your Staff ID does not include ${options.map(([m, a]) => `${m} · ${a}`).join(' or ')}. Ask the Master account.`);
+}
+
 /** The separate right (sensitive data, swaps, partner rights, privacy) must be in the effective matrix. */
 export function requireStaffFlag(admin: AdminAccess, group: FlagGroup, key: string, label: string): void {
   if (admin.isSuper || matrixFlag(admin.matrix, group, key)) return;

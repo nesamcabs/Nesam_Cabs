@@ -58,10 +58,9 @@ for(const brand of brands)for(const service of services)test(`${brand}/${service
   assert.ok(Math.abs(adjusted.payout-baseline.payout*.95)<=.01,'partner payout adjustment');await remove(r);
   r=await rule(brand,service,'availability',{availability:'Paused',schedule:{mode:'Range',from:istInstant(20,'08:00'),to:istInstant(21,'08:00')}});
   assert.equal(ok(await quote(brand,service)).total,baseline.total,'future pause not applied early');await remove(r);
-  for(const target of ['Customer fare','Partner payout']){
-    r=await rule(brand,service,'limit',{limit:{target,category:'Sedan',min:0,max:1,reference:'Synthetic limit'}});
-    assert.equal((await quote(brand,service)).ok,false,target+' limit enforced');await remove(r);
-  }
+  // Retired fare limits are refused by saveServiceRule instead of capping quotes.
+  const retiredLimit = await call(A, 'saveServiceRule', { reason: 'Synthetic controls audit', rule: { brand, fareService: service, kind: 'limit', name: 'Synthetic scoped limit', priority: 20, scope: { state: '', city: '', area: '', side: 'Pickup or drop' }, service: '', schedule: { mode: 'Always' }, limit: { target: 'Customer fare', category: 'Sedan', min: 0, max: 1, reference: 'Synthetic limit' } } });
+  assert.equal(retiredLimit.ok, false, 'retired limit rule is refused');
   if(service==='Multicity'){
     r=await rule(brand,service,'availability',{availability:'Paused',scope:{state:'33',city:'Controls Trichy',area:'',side:'Pickup or drop'}});
     assert.equal((await quote(brand,service)).ok,false,'intermediate stop pause enforced');await remove(r);
@@ -71,7 +70,9 @@ for(const brand of brands)for(const service of services)test(`${brand}/${service
 test('public Multicity cannot silently quote a One Way fare; nonstaff cannot change rates; stale saves refused',async()=>{
   const q=await call('control-customer','quoteBooking',{brand:'nesam',tripType:'Multicity',pickup,drop,scheduledAt});
   assert.equal(q.ok,false);assert.match(q.message,/Multicity|at least one city/i);
-  const booking=await call('control-customer','createBooking',{requestId:rid('invalid_direct_tour'),brand:'nesam',tripType:'Multicity',paymentMethod:'UPI'});
+  const noTerms=await call('control-customer','createBooking',{requestId:rid('no_terms_tour'),brand:'nesam',tripType:'Multicity',paymentMethod:'UPI'});
+  assert.equal(noTerms.ok,false);assert.equal(noTerms.status,'FAILED_PRECONDITION');
+  const booking=await call('control-customer','createBooking',{requestId:rid('invalid_direct_tour'),brand:'nesam',tripType:'Multicity',pickup,drop,scheduledAt,paymentMethod:'UPI',termsAccepted:true});
   assert.equal(booking.ok,false);assert.match(booking.message,/Multicity|at least one city/i);
   const version=(await db.doc('business_config/tariff_v2').get()).data().version;
   const i={section:'brandOverride',brand:'nesam',service:'One Way',class:'sedan',expectedVersion:version,reason:'Synthetic guarded write',data:{customerRate:30}};
@@ -84,13 +85,16 @@ test('every GST brand/service supports included/excluded, pickup-state override,
     const baseline=ok(await quote(brand,service));
     const save=async(state,rate,mode,clearOverride=false)=>{
       const version=(await db.doc('business_config/tariff_v2').get()).data().version;
-      return ok(await call(A,'saveTariffSection',{section:'fareGst',brand,service,expectedVersion:version,reason:'Synthetic approved GST control check',clearOverride,data:{state,rule:{supplierState:'33',rate,mode,classification:service==='Local Rental'?'rental':'passenger',reference:'Synthetic tax fixture only'}}}));
+      return ok(await call(A,'saveTariffSection',{section:'fareGst',brand,service,expectedVersion:version,reason:'Synthetic approved GST control check',clearOverride,data:{state,rule:{supplierState:'33',rate,mode,classification:service==='Local Rental'?'rental':'passenger',reference:'Synthetic tax fixture only',...(state?{policyBasis:'Approved tax-policy basis for Tamil Nadu'}:{})}}}));
     };
+    const noBasis=await call(A,'saveTariffSection',{section:'fareGst',brand,service,expectedVersion:(await db.doc('business_config/tariff_v2').get()).data().version,reason:'Missing state policy basis check',data:{state:'33',rule:{supplierState:'33',rate:.12,mode:'included',classification:service==='Local Rental'?'rental':'passenger',reference:'Synthetic tax fixture only'}}});
+    assert.equal(noBasis.ok,false,'pickup-state GST override requires policyBasis');
     await save('',.12,'excluded'); const excluded=ok(await quote(brand,service));
-    // Default (no rule): the entered rates already include 5% GST. A saved 12% 'excluded' rule adds 12% on top of the same rates.
-    assert.ok(Math.abs(excluded.total-baseline.total*1.12)<.03);
+    const baselineBase=service==='Local Rental'?baseline.total/1.05:baseline.total;
+    // Default (no rule): entered rates include 5% GST unless a rental package explicitly sets gstMode: 'excluded'. A saved 12% 'excluded' rule always wins and adds 12% on top of the entered rates.
+    assert.ok(Math.abs(excluded.total-baselineBase*1.12)<.03);
     await save('33',.12,'included');const included=ok(await quote(brand,service));
-    assert.ok(Math.abs(included.total-baseline.total)<.03,'12% included keeps the entered amount as the total');
+    assert.ok(Math.abs(included.total-baselineBase)<.03,'12% included keeps the entered amount as the total');
     assert.equal(included.payout,baseline.payout,'tax never changes agreed partner rate');
     const pricing=await rule(brand,service,'pricing',{customer:{mode:'Increase',percent:10},partner:{mode:'Normal',percent:0}});
     assert.ok(Math.abs(ok(await quote(brand,service)).total-included.total*1.1)<.03,'included GST plus scheduled adjustment applied once');
@@ -180,8 +184,9 @@ test('all brands/services carry tariff payout into independent-driver marketplac
       id=rid('control_owner_booking');
       ok(await call('control-customer','createBooking',{requestId:id,brand,categoryId:'control-sedan',tripType:service,pickup,drop,scheduledAt,tripEndAt,rentalHours:12,expectedFare:q.total,paymentMethod:'UPI',termsAccepted:true}));
     }
-    ok(await call(A,'approveBooking',{bookingId:id}));
-    ok(await call(A,'postBookingToMarketplace',{booking:id,mode:'accept_offer',note:'Synthetic owner price audit'}));
+    if (service === 'Local Rental') assert.equal((await db.doc('bookings/' + id).get()).data().status, 'Approved', 'Local Rental auto-releases as Approved');
+    else ok(await call(A, 'approveBooking', { bookingId: id }));
+    ok(await call(A, 'postBookingToMarketplace', { booking: id, mode: 'accept_offer', note: 'Synthetic owner price audit' }));
     assert.equal((await db.doc('marketplace_trips/'+id).get()).data().offeredPayout,q.payout);
     ok(await call(A,'assignIndependentDriver',{tripId:id,driverId}));
     assert.equal((await db.doc('bookings/'+id).get()).data().driverPayout,q.payout);

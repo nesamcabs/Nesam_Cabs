@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { subscribeToDocument } from "../services/adminFirestoreService";
 import { saveFareAdjustment } from "../services/bookingOpsService";
 import { ActionError } from "../services/callables";
-import { useCan } from "./AccessContext";
+import { useCan, useCanDo } from "./AccessContext";
 import { Field, Notice, inputCls, primaryBtn } from "./FormKit";
 import { isoDateIST } from "../utils/time";
 import { DateField } from "./DateTimePicker";
@@ -34,7 +34,9 @@ function status(s: Stored | null, today: string): { label: string; tone: "ok" | 
  * the base package — never compounded — and each booking shows it as its own line.
  */
 export default function FareAdjustmentCard() {
-  const canEdit = useCan("pricing");
+  const holdsPricing = useCan("pricing");
+  const editsSettings = useCanDo("Settings", "edit");
+  const canEdit = holdsPricing && editsSettings;
   const [stored, setStored] = useState<Stored | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ enabled: false, name: "", direction: "increase" as "increase" | "decrease", percent: "", startDate: "", endDate: "", reason: "" });

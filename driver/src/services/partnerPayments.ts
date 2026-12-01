@@ -14,8 +14,6 @@ export interface DuesOutcome { status: 'applied' | 'partly_applied' | 'held' | '
 export interface DepositOutcome { status: 'credited' | 'held' | 'pending'; amount?: number; message?: string }
 export interface DepositState { amount: number; status: string }
 
-export const DEPOSIT_TOPUP_MIN = 100;
-export const DEPOSIT_TOPUP_MAX = 100000;
 
 export const getDuesSummary = () => callFunction<Record<string, never>, DuesSummary>('getDuesSummary', {});
 export const createDuesPayment = () => callFunction<Record<string, never>, DuesOrder>('createDuesPayment', {});

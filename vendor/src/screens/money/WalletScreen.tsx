@@ -14,7 +14,7 @@ import { DepositSheet } from '../../components/DepositSheet';
 import { ActionButton, Badge, Btn, Empty, Eyebrow, Feedback, Grid, Notice, Panel, Small, Tabs, TextLink, type IconName, type Tone } from '../../components/kit/core';
 import { dayTime, rupees } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
-import { MIN_PAYOUT, requestVendorPayout, validateVendorPayout, VendorActionError } from '../../services/vendorService';
+import { minPayout, requestVendorPayout, validateVendorPayout, VendorActionError } from '../../services/vendorService';
 import { requestDepositRefund } from '../../services/partnerOps';
 import { describeDataError } from '../../utils/retry';
 import type { LedgerRecord } from '../../types/operations';
@@ -34,6 +34,7 @@ const ENTRY: Record<string, { label: string; tab: WalletTab; icon: IconName }> =
   wallet_recharge: { label: 'Wallet payment', tab: 'Payments', icon: 'add-circle-outline' },
   due_payment: { label: 'Dues payment', tab: 'Payments', icon: 'add-circle-outline' },
   due_payment_held: { label: 'Dues payment · held for review', tab: 'Payments', icon: 'add-circle-outline' },
+  office_adjustment: { label: 'NESAM office adjustment', tab: 'Payments', icon: 'swap-horizontal' },
 };
 const STATUS: Record<string, string> = {
   pending: 'Awaiting customer payment', available: 'Available', reserved: 'Held for payout', completed: 'Completed', cancelled: 'Released', held: 'Held by NESAM for review',
@@ -58,7 +59,7 @@ export function WalletOverview() {
   const processing = d.dues.filter((x) => ['Due', 'Processing', 'On Hold'].includes(x.status)).length;
   // One red button at a time: pay what is owed, else complete the recharge, else withdraw.
   const rechargeDue = !negative && remainingDeposit > 0;
-  const canWithdraw = withdrawable >= MIN_PAYOUT;
+  const canWithdraw = withdrawable >= minPayout();
 
   const askRefund = () => Alert.alert('Request recharge refund?', 'The recharge is refunded at Full & Final settlement, after account closure, completed duties and clearance of outstanding accounts.', [
     { text: 'Not now', style: 'cancel' },
@@ -79,7 +80,7 @@ export function WalletOverview() {
           <View style={styles.balanceStrip} pointerEvents="none"><NesamStrip /></View>
           <Eyebrow>WORKING WALLET</Eyebrow>
           <Text style={[styles.balanceValue, negative && { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>{rupees(w.available)}</Text>
-          <Small>{negative ? 'Outstanding amount. Upcoming earnings are adjusted first, or you can pay now.' : `Available balance · Minimum withdrawal ${rupees(MIN_PAYOUT)}`}</Small>
+          <Small style={styles.balanceHint}>{negative ? 'Outstanding amount. Upcoming earnings are adjusted first, or you can pay now.' : `Available balance · Minimum withdrawal ${rupees(minPayout())}`}</Small>
           {w.reserved ? <Text style={styles.held}>{rupees(w.reserved)} on hold for a pending bank payout</Text> : null}
           <View style={styles.balanceRow}>
             <Mini label="Pending" value={rupees(w.pending)} />
@@ -95,7 +96,7 @@ export function WalletOverview() {
               tone={depositClosed ? 'amber' : requiredDeposit ? (remainingDeposit > 0 ? 'red' : 'green') : dep?.status === 'Active' ? 'green' : 'neutral'} />
           </View>
           <Text style={styles.depositValue} numberOfLines={1}>{rupees(heldDeposit)}{requiredDeposit ? <Text style={styles.depositOf}> of {rupees(requiredDeposit)}</Text> : null}</Text>
-          <Small>{requiredDeposit && policy.message ? policy.message : `${requiredDeposit ? 'Mandatory and refundable' : 'Refundable'}. Held separately from your working wallet.`}</Small>
+          <Small style={styles.balanceHint}>{requiredDeposit && policy.message ? policy.message : `${requiredDeposit ? 'Mandatory and refundable' : 'Refundable'}. Held separately from your working wallet.`}</Small>
           {dep?.status === 'Active' && dep.amount > 0 ? <View style={{ marginTop: 8 }}><TextLink title="Request recharge refund" onPress={askRefund} /></View> : null}
           {dep?.status === 'Refund requested' ? <Small style={{ marginTop: 8 }}>The refund is processed after open duties and outstanding accounts are cleared.</Small> : null}
         </View>
@@ -122,7 +123,7 @@ export function WalletActivity({ asked }: { asked?: WalletTab }) {
 
   return (
     <View>
-      <Eyebrow>TRANSACTION HISTORY</Eyebrow>
+      <View style={{ alignItems: 'center' }}><Eyebrow>TRANSACTION HISTORY</Eyebrow></View>
       <Tabs value={tab} onChange={setTab} style={{ marginTop: 10, marginBottom: 12 }} items={(['All', 'Trips', 'Payments', 'Penalties', 'Payouts'] as WalletTab[]).map((id) => ({ id, label: id, count: id === 'Penalties' ? penalties.length || undefined : undefined }))} />
 
       {tab === 'Penalties' ? (
@@ -145,7 +146,7 @@ export function WalletActivity({ asked }: { asked?: WalletTab }) {
       {tab === 'Payouts' ? (
         d.payouts.length ? (
           <Panel style={{ marginBottom: 14, padding: 16 }}>
-            <Eyebrow>BANK PAYOUTS</Eyebrow>
+            <View style={{ alignItems: 'center' }}><Eyebrow>BANK PAYOUTS</Eyebrow></View>
             {d.payouts.map((p) => (
               <View key={p.id} style={styles.payRow}>
                 <View style={{ flex: 1 }}>
@@ -156,7 +157,7 @@ export function WalletActivity({ asked }: { asked?: WalletTab }) {
               </View>
             ))}
           </Panel>
-        ) : <View style={{ marginBottom: 18 }}><Empty icon="business-outline" title="No payout requests yet" text={`You can request a payout once your available balance reaches ${rupees(MIN_PAYOUT)}.`} /></View>
+        ) : <View style={{ marginBottom: 18 }}><Empty icon="business-outline" title="No payout requests yet" text={`You can request a payout once your available balance reaches ${rupees(minPayout())}.`} /></View>
       ) : null}
 
       {tab !== 'Penalties' || entries.length ? (
@@ -219,7 +220,7 @@ function PayoutSheet({ withdrawable, onClose }: { withdrawable: number; onClose:
   };
   return (
     <Sheet visible onClose={onClose} title="Request payout" dismissible={!busy}>
-      <Small style={{ marginBottom: 14 }}>Available {rupees(withdrawable)} · minimum {rupees(MIN_PAYOUT)}</Small>
+      <Small style={{ marginBottom: 14 }}>Available {rupees(withdrawable)} · minimum {rupees(minPayout())}</Small>
       <TextField label="Amount (₹)" value={amount} onChangeText={(t) => setAmount(t.replace(/\D/g, '').slice(0, 8))} keyboardType="number-pad" />
       <Segmented<'UPI' | 'Bank Transfer'> options={[{ value: 'Bank Transfer', label: 'Bank (NEFT/IMPS)' }, { value: 'UPI', label: 'UPI' }]} value={method} onChange={setMethod} />
       <Panel style={{ marginTop: 14, padding: 16, backgroundColor: colors.subtle }}>
@@ -237,15 +238,16 @@ function PayoutSheet({ withdrawable, onClose }: { withdrawable: number; onClose:
 const styles = StyleSheet.create({
   linkText: { fontFamily, fontSize: 12.5, fontWeight: '700', color: colors.primary, lineHeight: 32 },
   actionRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
-  balance: { overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 16, padding: 16, shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } },
+  balance: { overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 14, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } },
   balanceStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
-  balanceValue: { fontFamily, fontSize: 28, fontWeight: '700', letterSpacing: -0.8, color: colors.ink, marginTop: 8, marginBottom: 2 },
+  balanceHint: { fontSize: 11, lineHeight: 16 },
+  balanceValue: { fontFamily, fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.6, color: colors.ink, marginTop: 6 },
   held: { fontFamily, fontSize: 11, color: '#9D8353', marginTop: 8 },
-  balanceRow: { flexDirection: 'row', gap: 12, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
-  miniLabel: { fontFamily, fontSize: 10.5, color: '#8B919C' },
-  miniValue: { fontFamily, fontSize: 14, fontWeight: '600', color: '#424B5A', marginTop: 4 },
-  depositOf: { fontSize: 14, fontWeight: '600', color: '#8B919C' },
-  depositValue: { fontFamily, fontSize: 22, fontWeight: '700', color: '#424B5A', marginTop: 8, marginBottom: 2, letterSpacing: -0.5 },
+  balanceRow: { flexDirection: 'row', gap: 12, marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
+  miniLabel: { fontFamily, fontSize: 10, color: '#8B919C' },
+  miniValue: { fontFamily, fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: '#424B5A', marginTop: 1 },
+  depositOf: { fontSize: 12, fontWeight: '600', color: '#8B919C' },
+  depositValue: { fontFamily, fontSize: 18, lineHeight: 24, fontWeight: '700', color: '#424B5A', marginTop: 6, letterSpacing: -0.5 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   penaltyAmount: { fontFamily, fontSize: 24, fontWeight: '700', color: '#B81C2A', marginTop: 12 },
   penaltyReason: { fontFamily, fontSize: 13, color: colors.ink, marginTop: 4, lineHeight: 19 },

@@ -14,13 +14,13 @@ import { flash } from '../../components/kit/flash';
 import { linkIsOpen } from '../../services/partnerLinks';
 import { resolveFileUrl } from '../../services/storageService';
 import { BUSINESS_REG_TYPES, IDENTITY_PROOF_TYPES } from '../../config/onboarding';
-import { EXPIRY_WARNING_DAYS } from '../../config/constants';
+import { partnerRules } from '../../utils/partnerRules';
 import type { StoredFile } from '../../types/vendor';
 import { daysUntil } from '../../utils/wallet';
 import { describeDataError } from '../../utils/retry';
 import { CodePanel, fromLabel, linkText, linkTone } from './sheets';
 import { SwapDriver, SwapVehicle } from './SwapFlows';
-import { VEHICLE_DOCS } from './logic';
+import { vehicleDocsFor } from './logic';
 import { colors, fontFamily } from '../../theme';
 
 /**
@@ -34,7 +34,8 @@ export function SwapPanel({ kind, onClose }: { kind: 'vehicle' | 'driver'; onClo
   const [shown, setShown] = useState<string[]>([]);
 
   // Still open: mine waiting for a code or for the office, and other fleets asking to take one of mine.
-  const open = links.filter((l) => linkIsOpen(l) && !shown.includes(l.id) && (l.toVendorId === profile.id || l.fromVendorId === profile.id));
+  // Swap vehicle lists vehicle requests only, and Swap driver the driver ones.
+  const open = links.filter((l) => l.kind === kind && linkIsOpen(l) && !shown.includes(l.id) && (l.toVendorId === profile.id || l.fromVendorId === profile.id));
 
   return (
     <View style={{ marginBottom: 18 }}>
@@ -101,7 +102,7 @@ export function DocumentsScreen() {
   const rows = useMemo(() => {
     const out: { key: string; title: string; sub: string; date: string; days: number | null; onPress: () => void; pending: boolean; rejected: boolean }[] = [];
     for (const v of vehicles) {
-      for (const doc of VEHICLE_DOCS) {
+      for (const doc of vehicleDocsFor(v)) {
         out.push({ key: `${v.id}-${doc.key}`, title: plate(v.vehicleNumber), sub: `${doc.label} · Vehicle`, date: v[doc.key], days: daysUntil(v[doc.key]), onPress: () => navigation.navigate('Vehicle', { id: v.id }), pending: v.docStatus === 'Pending', rejected: v.docStatus === 'Rejected' });
       }
     }
@@ -129,8 +130,8 @@ export function DocumentsScreen() {
       {rows.length === 0 ? <Empty icon="document-text-outline" title="No fleet documents yet" text="Add vehicles and drivers in Fleet; their document validity appears here." /> : (
         <Panel style={{ paddingVertical: 6 }}>
           {rows.map((r, i) => {
-            const tone = r.rejected ? 'red' : r.pending ? 'amber' : r.days === null ? 'neutral' : r.days < 0 ? 'red' : r.days <= EXPIRY_WARNING_DAYS ? 'amber' : 'green';
-            const label = r.rejected ? 'Rejected' : r.pending ? 'Under review' : r.days === null ? 'Not recorded' : r.days < 0 ? 'Expired' : r.days <= EXPIRY_WARNING_DAYS ? 'Expiring soon' : 'Valid';
+            const tone = r.rejected ? 'red' : r.pending ? 'amber' : r.days === null ? 'neutral' : r.days < 0 ? 'red' : r.days <= partnerRules().expiryWarningDays ? 'amber' : 'green';
+            const label = r.rejected ? 'Rejected' : r.pending ? 'Under review' : r.days === null ? 'Not recorded' : r.days < 0 ? 'Expired' : r.days <= partnerRules().expiryWarningDays ? 'Expiring soon' : 'Valid';
             return (
               <Pressable key={r.key} onPress={r.onPress} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.docRow, i === rows.length - 1 && { borderBottomWidth: 0 }, hovered && { backgroundColor: '#FAFAFB' }]}>
                 <Ionicons name="document-text-outline" size={20} color="#8B919C" />

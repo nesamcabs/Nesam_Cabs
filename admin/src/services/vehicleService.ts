@@ -1,3 +1,4 @@
+import { isVehicleYear, maxVehicleYear, vehicleYearMessage } from "../domain/vehicleYear";
 import {
   collection,
   deleteDoc,
@@ -9,7 +10,9 @@ import {
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { db, storage } from "./firebase";
+import { isBikeCategory } from "../domain/verificationDocs";
 import { COLLECTIONS, describeDataError } from "./adminFirestoreService";
+import { ActionError, callFunction } from "./callables";
 import type {
   Booking,
   Driver,
@@ -80,6 +83,8 @@ export interface FleetVehicle {
   photoUrl?: string;
   roofCarrier?: boolean;
   roofCarrierPhotoUrl?: string;
+  /** A bike's back photo; its front photo is photoUrl. */
+  backPhotoUrl?: string;
 }
 
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -120,6 +125,7 @@ export function mapVehicle(v: Vehicle): FleetVehicle {
     permitExpiry: text(v.permitExpiry),
     statePermitDocUrl: text(v.statePermitDocUrl),
     photoUrl: text(v.photoUrl),
+    backPhotoUrl: text(v.backPhotoUrl),
     roofCarrier: v.roofCarrier === true,
     roofCarrierPhotoUrl: text(v.roofCarrierPhotoUrl),
   };
@@ -219,18 +225,24 @@ export function vehicleDocuments(v: FleetVehicle, now = new Date()): VehicleDocu
           : documentState(v.fitnessDocUrl, v.fitnessExpiry || undefined, now),
     },
   ];
-  return rows;
+  // A bike has no permit or FC; one that was uploaded anyway is still listed, but not required.
+  if (!isBikeCategory(v.category)) return rows;
+  return rows.filter((d) => d.key === "rc" || d.key === "insurance" || !!d.url).map((d) => (d.key === "permit" ? { ...d, required: false } : d));
 }
 
 /** Reasons the vehicle's documents cannot be approved yet ([] = approvable). */
 export function approvalBlockers(v: FleetVehicle, now = new Date()): string[] {
+  const photos = isBikeCategory(v.category)
+    ? [...(v.photoUrl ? [] : ["Front photo: missing"]), ...(v.backPhotoUrl ? [] : ["Back photo: missing"])]
+    : [];
   return vehicleDocuments(v, now)
     .filter((d) =>
       d.required
         ? d.state === "Missing" || d.state === "Expired"
         : d.state === "Expired",
     )
-    .map((d) => `${d.label}: ${d.state === "Expired" ? "expired" : "missing"}`);
+    .map((d) => `${d.label}: ${d.state === "Expired" ? "expired" : "missing"}`)
+    .concat(photos);
 }
 
 // ── Availability (derived from bookings) ────────────────────────────────────
@@ -333,13 +345,12 @@ export function validateVehicleInput(
   if (!input.categoryId && !input.category) errors.categoryId = "Choose a vehicle category.";
   if (!input.make.trim()) errors.make = "Make is required.";
   if (!input.model.trim()) errors.model = "Model is required.";
-  const year = Number(input.year);
-  const maxYear = (context.currentYear ?? new Date().getFullYear()) + 1;
-  if (!/^\d{4}$/.test(input.year.trim()) || year < 1990 || year > maxYear) {
-    errors.year = `Enter a year between 1990 and ${maxYear}.`;
-  }
-  if (!Number.isInteger(input.seatingCapacity) || input.seatingCapacity < 2 || input.seatingCapacity > 60) {
-    errors.seatingCapacity = "Seats must be a whole number between 2 and 60.";
+  const currentYear = context.currentYear ?? maxVehicleYear();
+  if (!isVehicleYear(input.year, currentYear)) errors.year = vehicleYearMessage(currentYear);
+  // A bike carries one passenger; every other vehicle at least two.
+  const minSeats = /bike|scooter|two[- ]?wheeler/i.test(input.category ?? "") ? 1 : 2;
+  if (!Number.isInteger(input.seatingCapacity) || input.seatingCapacity < minSeats || input.seatingCapacity > 60) {
+    errors.seatingCapacity = `Seats must be a whole number between ${minSeats} and 60.`;
   }
   if (!(FUEL_TYPES as readonly string[]).includes(input.fuelType)) errors.fuelType = "Choose a fuel type.";
   for (const key of ["insuranceExpiry", "permitExpiry", "fitnessExpiry"] as const) {
@@ -350,7 +361,6 @@ export function validateVehicleInput(
 
 /** Prototype-only fields removed on update so every reader sees one schema. */
 const LEGACY_FIELD_REMOVALS = {
-  number: deleteField(),
   seats: deleteField(),
   fuel: deleteField(),
   driver: deleteField(),
@@ -436,21 +446,31 @@ export async function saveVehicle(params: {
     }
   }
 
+  // The server makes the Car ID and writes the registration number: one number has one Car ID. Both can be refused, so
+  // they come before anything else is saved.
+  try {
+    if (!existing) {
+      await callFunction("registerVehicle", {
+        vehicleId: id,
+        // Admin-registered vehicles still go through document review. The driver is paired below.
+        vehicle: { ...vehiclePayload({ ...input, assignedDriverId: "" }, ""), docStatus: "Pending", rejectionReason: "" },
+      });
+    } else if (regKey(input.vehicleNumber) !== regKey(existing.vehicleNumber)) {
+      await callFunction("changeVehicleNumber", { vehicleId: id, vehicleNumber: formatRegNumber(input.vehicleNumber), mode: "correction", reason: "Changed on the vehicle form" });
+    }
+  } catch (err) {
+    if (err instanceof ActionError) throw new VehicleActionError(err.message);
+    throw err;
+  }
+
   const batch = writeBatch(db);
   const stamp = serverTimestamp();
   const vehicleRef = doc(db, COLLECTIONS.VEHICLES, id);
-  const payload = { ...vehiclePayload(input, driver?.name || ""), updatedAt: stamp };
+  const { vehicleNumber: _number, ...fields } = vehiclePayload(input, driver?.name || "");
   if (existing) {
-    batch.update(vehicleRef, { ...payload, ...LEGACY_FIELD_REMOVALS });
-  } else {
-    batch.set(vehicleRef, {
-      id,
-      ...payload,
-      // Admin-registered vehicles still go through document review.
-      docStatus: "Pending",
-      rejectionReason: "",
-      createdAt: stamp,
-    });
+    batch.update(vehicleRef, { ...fields, ...LEGACY_FIELD_REMOVALS, updatedAt: stamp });
+  } else if (input.assignedDriverId) {
+    batch.update(vehicleRef, { assignedDriverId: fields.assignedDriverId, assignedDriverName: fields.assignedDriverName, updatedAt: stamp });
   }
 
   const previousDriverId = existing?.assignedDriverId || "";
@@ -483,7 +503,7 @@ export async function saveVehicle(params: {
   try {
     await batch.commit();
   } catch (err) {
-    throw new VehicleActionError(describeDataError(err));
+    throw new VehicleActionError(existing ? describeDataError(err) : `The vehicle was registered, but the driver was not paired: ${describeDataError(err)}`);
   }
 }
 

@@ -152,12 +152,13 @@ export function TextField({
   prefix,
   required,
   style,
+  centeredLabel,
   ...input
-}: TextInputProps & { label?: string; error?: string; hint?: string; prefix?: string; required?: boolean }) {
+}: TextInputProps & { label?: string; error?: string; hint?: string; prefix?: string; required?: boolean; /** The heading in the middle, dark like a picker's. */ centeredLabel?: boolean }) {
   return (
     <View style={[{ marginBottom: space.md }, style as StyleProp<ViewStyle>]}>
       {label ? (
-        <Text style={styles.fieldLabel}>
+        <Text style={[styles.fieldLabel, centeredLabel && styles.fieldLabelMiddle]}>
           {label}
           {required ? <Text style={{ color: colors.primary }}> *</Text> : null}
         </Text>
@@ -515,6 +516,7 @@ const styles = StyleSheet.create({
   btnTextSmall: { fontSize: 13 },
   link: { color: colors.primary, fontWeight: '700', fontSize: 13 },
   fieldLabel: { fontSize: 12, fontWeight: '500', color: '#6F7785', marginBottom: 7, fontFamily },
+  fieldLabelMiddle: { textAlign: 'center', fontWeight: '600', color: colors.ink },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',

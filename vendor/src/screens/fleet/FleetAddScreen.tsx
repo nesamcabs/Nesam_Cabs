@@ -32,6 +32,7 @@ function AddDriver() {
 
 function AddVehicle() {
   const navigation = useNavigation();
+  const { params } = useRoute<RouteProp<RootStackParamList, 'FleetAdd'>>();
   const { vehicles } = useVendorData();
   const [reg, setReg] = useState('');
   const [found, setFound] = useState<VehicleLookup | null>(null);
@@ -61,7 +62,7 @@ function AddVehicle() {
       ) : null}
 
       {registering ? (
-        <VehicleForm existing={null} beforeAdd={beforeAdd} onClose={() => navigation.goBack()}
+        <VehicleForm existing={null} initialPlate={params.plate} beforeAdd={beforeAdd} onClose={() => navigation.goBack()}
           onSaved={(m) => { setRegistering(false); flash(m); goSection('Fleet', { tab: 'Vehicles' }); }} />
       ) : null}
     </Page>

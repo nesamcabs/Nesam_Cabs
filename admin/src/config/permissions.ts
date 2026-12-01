@@ -77,6 +77,7 @@ export const PAGE_ACCESS: Record<string, Permission | null | "super"> = {
   "driver-ratings": "engagement",
   support: "engagement",
   b2b: "system",
+  "partner-rules": "system",
   settings: "system",
   security: "system",
   legal: "system",
@@ -131,6 +132,7 @@ export const PAGE_MODULE: Record<string, StaffModule | StaffModule[]> = {
   security: "Settings",
   legal: "Settings",
   staff: "Staff & Access",
+  "partner-rules": "Settings",
 };
 
 /** Page-level action a Staff ID needs beyond View (none now: booking creation is checked on Quick Fare with Bookings → Create). */

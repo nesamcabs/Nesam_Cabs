@@ -1,6 +1,7 @@
 // Partner requests and partner operations for the Vendor app (functions/src/partnerOps.ts): duty cancellation,
 // bank change, security deposit, settlement statements and the office's operating limits. Lists are Firestore
 // listeners; every change goes through a server function.
+import { setPartnerRules } from '../utils/partnerRules';
 import { collection, doc, onSnapshot, query, where, type DocumentData, type Timestamp } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { callFunction } from './callables';
@@ -97,7 +98,10 @@ export const missedPenaltyOf = (ops: OperationsConfig, committed?: { amount: num
   committed ?? { amount: ops.missedAssignmentPenalty, automatic: ops.missedPenaltyAutomatic };
 
 export const subscribeToOperations = (cb: (c: OperationsConfig) => void) =>
-  onSnapshot(doc(db, 'settings', 'operations'), (snap) => cb(mapOperations(snap.data())), () => cb(mapOperations(undefined)));
+  onSnapshot(doc(db, 'settings', 'operations'), (snap) => {
+    setPartnerRules(snap.data());
+    cb(mapOperations(snap.data()));
+  }, () => cb(mapOperations(undefined)));
 
 export const subscribeToPartnerRequests = (vendorId: string, cb: (r: PartnerRequestRecord[]) => void) =>
   onSnapshot(query(collection(db, 'partner_requests'), where('vendorId', '==', vendorId)), (snap) => cb(snap.docs.map((x) => {
@@ -171,8 +175,6 @@ export const requestBankChange = (b: BankChangeInput) =>
 export const requestDepositRefund = () => callFunction('requestDepositRefund', {});
 
 /** When (and where) a fleet vehicle is free for new duties. */
-export const setVehicleAvailability = (vehicleId: string, availableFrom: Date, location: string) =>
-  callFunction('setVehicleAvailability', { vehicleId, availableFrom: availableFrom.toISOString(), location: location.trim() });
 
 /** The storage path inside a Firebase download URL (…/o/<encoded path>?alt=media…). */
 function storagePathOf(url: string): string {
@@ -207,8 +209,6 @@ export const verifyWalletRecharge = (orderId: string, paymentId: string, signatu
   callFunction<unknown, { status: string; message?: string }>('verifyWalletRecharge', { razorpayOrderId: orderId, razorpayPaymentId: paymentId, razorpaySignature: signature });
 
 /** Security deposit top-up: the amount is a whole-rupee choice; the deposit changes only after the server verifies the payment. */
-export const DEPOSIT_TOPUP_MIN = 100;
-export const DEPOSIT_TOPUP_MAX = 100000;
 export const createDepositPayment = (amount: number) => callFunction<{ amount: number }, RechargeOrder>('createDepositPayment', { amount });
 export const verifyDepositPayment = (orderId: string, paymentId: string, signature: string) =>
   callFunction<unknown, { status: 'credited' | 'held' | 'pending'; amount?: number; message?: string }>('verifyDepositPayment', { razorpayOrderId: orderId, razorpayPaymentId: paymentId, razorpaySignature: signature });

@@ -288,6 +288,8 @@ export function razorpayWebhookValid(raw: Buffer | string, signature: string, se
 
 export const createBookingPaymentLink = onCall({ secrets: [RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET] }, async (request) => {
   const admin = await (await import('./shared')).requirePermission(request.auth, 'operations');
+  // Sending a payment link belongs to taking or changing a booking; seeing bookings is not enough.
+  (await import('./shared')).requireOneAction(admin, [['Bookings', 'create'], ['Bookings', 'edit']]);
   const input = (request.data ?? {}) as { bookingId?: string; amount?: number; type?: 'advance' | 'full'; description?: string };
   const bookingId = (await import('./shared')).text(input.bookingId, 128);
   if (!bookingId || !/^[A-Za-z0-9_-]{1,128}$/.test(bookingId)) throw new HttpsError('invalid-argument', 'Valid bookingId is required.');

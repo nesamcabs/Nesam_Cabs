@@ -46,6 +46,7 @@ export const emptyVehicle = (): FleetVehicleDoc => ({
   fitnessFiles: [],
   permitFiles: [],
   frontPhotoFiles: [],
+  backPhotoFiles: [],
 });
 
 /** A vehicle known only by its registration number. */
@@ -61,13 +62,22 @@ export function validateVehicle(v: Pick<FleetVehicleDoc, 'registrationNumber'>, 
   return {};
 }
 
+/**
+ * The categories the fleet lists. firestore.rules reads exactly ['Bike'] as "only bikes" (no FC or permit needed), so a car
+ * that has no category yet must not be left out of a list that would otherwise say that.
+ */
+function vehicleTypesOf(vehicles: FleetVehicleDoc[]): string[] {
+  const types = [...new Set(vehicles.map((v) => v.category).filter(Boolean))];
+  return types.join() === 'Bike' && vehicles.some((v) => v.category !== 'Bike') ? [...types, 'Car'] : types;
+}
+
 /** The FleetDetails stored on vendors/{uid}: the vehicles plus per-document aggregates for the viewers. */
 export function buildFleetDetails(vehicles: FleetVehicleDoc[]): FleetDetails {
   return {
-    vehicleTypes: [...new Set(vehicles.map((v) => v.category).filter(Boolean))],
+    vehicleTypes: vehicleTypesOf(vehicles),
     fleetSize: vehicles.length,
     rcFiles: vehicles.flatMap((v) => v.rcFiles),
-    vehiclePhotos: vehicles.flatMap((v) => v.frontPhotoFiles),
+    vehiclePhotos: vehicles.flatMap((v) => [...v.frontPhotoFiles, ...(v.backPhotoFiles ?? [])]),
     insuranceFiles: vehicles.flatMap((v) => v.insuranceFiles),
     fcFiles: vehicles.flatMap((v) => v.fitnessFiles),
     permitFiles: vehicles.flatMap((v) => v.permitFiles),

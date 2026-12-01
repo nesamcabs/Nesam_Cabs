@@ -37,8 +37,12 @@ const denied = (promise) => assert.rejects(promise, (err) => err.code === 'stora
 
 const vehicle = (vendorId, driverId, number) => ({ vendorId, assignedDriverId: driverId, vehicleNumber: number, docStatus: 'Approved', status: 'Active', category: 'Sedan', make: 'Toyota', model: 'Etios', seatingCapacity: 5 });
 
-async function planDuty(driverId, vehicleId) {
-  const made = await ok(U.vendor, 'createLocalShift', { driverId, vehicleId, cityName: 'Theni', services: ['pickup_drop', 'rental'], startsAt: 'now', endsAt: Date.now() + 6 * 3600000, radiusKm: 15, note: '' });
+async function planDuty(driverId, _vehicleId) {
+  // Drivers go on Local Duty themselves; vendors can no longer create local shifts.
+  const denied = await call(U.vendor, 'createLocalShift', { driverId, vehicleId: _vehicleId, cityName: 'Theni', services: ['pickup_drop', 'rental'], startsAt: 'now', endsAt: Date.now() + 6 * 3600000, radiusKm: 15, note: '' });
+  assert.equal(denied.ok, false);
+  assert.equal(denied.details?.code, 'vendor-local-duty-removed');
+  const made = await ok(driverId, 'createLocalShift', { cityName: 'Theni', services: ['pickup_drop', 'rental'], startsAt: 'now', endsAt: Date.now() + 6 * 3600000, radiusKm: 15, note: '' });
   return made.shiftId;
 }
 

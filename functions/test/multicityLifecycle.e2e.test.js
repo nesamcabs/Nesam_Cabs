@@ -95,7 +95,7 @@ test('admin approves, publishes; the vendor sees the cities, bids, is awarded, d
   assert.equal(start.ok, true, JSON.stringify(start));
   assert.equal((await booking(id)).status, 'Ongoing');
 
-  const end = await call(U.driver, 'advanceTrip', { bookingId: id, to: 'Trip Ended', endOdometer: 5900, totalKm: 900, tolls: [], requestId: rid('e') });
+  const end = await call(U.driver, 'advanceTrip', { bookingId: id, to: 'Trip Ended', endOdometer: 6200, totalKm: 1200, tolls: [], requestId: rid('e') });
   assert.equal(end.ok, true, JSON.stringify(end));
   const done = await booking(id);
   assert.equal(done.status, 'Completed');
@@ -103,7 +103,7 @@ test('admin approves, publishes; the vendor sees the cities, bids, is awarded, d
   assert.deepEqual(done.stops.map((s) => s.name), ['Madurai', 'Trichy'], 'the itinerary survives completion');
   const booked = (await db.doc(`bookings/${id}`).get()).data();
   const final = await until(async () => (await db.doc(`bookings/${id}`).get()).data().finalFare, { what: 'final fare' });
-  // 900 km driven against a multi-day tour: the extra kilometres and the calendar days come from the saved Multicity snapshot.
+  // 1200 km driven against a multi-day tour (exceeds both 3-day and 4-day minimums): the extra kilometres and calendar days come from the saved Multicity snapshot.
   assert.ok(final.extraKm > 0, `extra km ${final.extraKm}`);
   assert.ok(final.days >= 3, `billed days ${final.days}`);
   assert.ok(final.finalFare > final.quotedFare, `final ${final.finalFare} vs quoted ${final.quotedFare}`);

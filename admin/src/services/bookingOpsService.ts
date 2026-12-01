@@ -23,6 +23,27 @@ export const publishToMarketplace = (bookingId: string, payout?: number, options
 export const overrideReachedPickup = (bookingId: string, reason: string) =>
   callFunction<unknown, { ok: boolean }>("overrideReachedPickup", { bookingId, reason });
 
+/** What the server will bill (preview) or billed for a trip the office closes. */
+export interface CloseSummary {
+  quotedFare: number; fare: number; totalKm: number | null; extraKm: number; extraKmAmount: number | null;
+  tollCharges: number; tolls: { name: string; amount: number }[]; amountDue: number; fareReview: boolean;
+}
+export interface OfficeCloseInput {
+  bookingId: string;
+  totalKm: number;
+  charges: { toll: number; parking: number; permit: number };
+  /** true = only work out the figures; nothing is saved. */
+  dryRun: boolean;
+  reason?: string;
+  requestId?: string;
+}
+export const officeCloseTrip = (i: OfficeCloseInput) => callFunction<OfficeCloseInput, { ok: boolean; duplicate: boolean; summary: CloseSummary }>("officeCloseTrip", i);
+
+export type OfficeDutyAction = "end" | "pause" | "resume" | "release";
+/** The office's control of a driver's local duty. "release" takes one not-yet-picked-up order off it. */
+export const officeLocalDuty = (i: { shiftId: string; action: OfficeDutyAction; reason: string; bookingId?: string }) =>
+  callFunction<typeof i, { ok: boolean; status: string }>("officeLocalDuty", i);
+
 /** Finance moves a partner settlement through Processing / Paid / Failed / On Hold. */
 export const updateSettlement = (i: { bookingId: string; action: "processing" | "paid" | "failed" | "hold" | "release"; reference?: string; method?: "UPI" | "Bank Transfer"; reason?: string; holdOwner?: string; holdDeadline?: string }) =>
   callFunction<typeof i, { ok: boolean }>("updateSettlement", i);

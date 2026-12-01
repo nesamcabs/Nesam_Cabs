@@ -2,6 +2,7 @@
 // Accept / Decline, like a ride request. Which duty rings, and when, is decided by utils/dispatch. Owner drivers and vendor
 // drivers, for the duties they may take themselves, while online and free. Accept takes the duty on the server
 // (claimMarketplaceDuty); Decline or running out of time moves to the next one.
+import { partnerRules } from '../utils/partnerRules';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Text } from './nx/Text';
@@ -26,7 +27,6 @@ import { describeError } from '../utils/retry';
 import { formatTime12 } from '../utils/time';
 import { nx } from '../theme/nx';
 
-export const REQUEST_SECONDS = 30;
 
 /** `onRequests` hears which duties ring here and whether one is on screen, so their notices need no popup (NotificationPopups). */
 export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests) => void }) {
@@ -72,7 +72,9 @@ export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests)
   const timerKey = asking && request ? missKey(request) : '';
   const [timer, setTimer] = useState({ key: '', at: 0 });
   if (timer.key !== timerKey) setTimer({ key: timerKey, at: now });
-  const left = Math.max(0, REQUEST_SECONDS - Math.floor((now - timer.at) / 1000));
+  // How long a request stays up (the office's setting).
+  const seconds = partnerRules().requestScreenSeconds;
+  const left = Math.max(0, seconds - Math.floor((now - timer.at) / 1000));
 
   useEffect(() => {
     if (!timerKey) return undefined;
@@ -80,7 +82,7 @@ export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests)
     const t = setTimeout(() => {
       setSkipped((l) => [...l, timerKey]);
       notify('ok', 'Request expired. You are still online.');
-    }, REQUEST_SECONDS * 1000);
+    }, partnerRules().requestScreenSeconds * 1000);
     return () => {
       clearTimeout(t);
       stop();
@@ -175,23 +177,27 @@ function BarcodeClock({ share, urgent }: { share: number; urgent: boolean }) {
   );
 }
 
-/** A place in the pass: short names large, long ones smaller and on two lines. */
+/** One end of the route. Both ends start on the same line and use one type size, so a longer name only runs further down. */
 function Place({ label, name, detail, right }: { label: string; name: string; detail: string; right?: boolean }) {
-  const size = name.length <= 8 ? 20 : name.length <= 12 ? 17 : name.length <= 17 ? 14.5 : 13;
+  const side = right && styles.placeRight;
   return (
-    <View style={[styles.place, right && { alignItems: 'flex-end' }]}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={[styles.placeName, { fontSize: size, lineHeight: size + 4 }, right && { textAlign: 'right' }]} numberOfLines={2}>{name}</Text>
-      {detail ? <Text style={[styles.placeDetail, right && { textAlign: 'right' }]} numberOfLines={1}>{detail}</Text> : null}
+    <View style={styles.place}>
+      <Text style={[styles.label, side]}>{label}</Text>
+      <Text style={[styles.placeName, side]} numberOfLines={3}>{name}</Text>
+      {detail ? <Text style={[styles.placeDetail, side]} numberOfLines={2}>{detail}</Text> : null}
     </View>
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+/** One of the four things a driver checks before answering: what it is, said in full, and its value in large type. */
+function Fact({ icon, label, value }: { icon: React.ComponentProps<typeof NxIcon>['name']; label: string; value: string }) {
   return (
     <View style={styles.fact}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.factValue} numberOfLines={2}>{value}</Text>
+      <View style={styles.factTile}><NxIcon name={icon} size={14} color={nx.red} strokeWidth={2.1} /></View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.label} numberOfLines={1}>{label}</Text>
+        <Text style={styles.factValue} numberOfLines={2}>{value}</Text>
+      </View>
     </View>
   );
 }
@@ -206,7 +212,7 @@ function RequestCard({ offer, left, away, busy, onDecline, onAccept, onDetails }
   const when = shownMs ? formatTime12(new Date(shownMs)) : 'Now';
   const distance = away == null ? '—' : away < 1 ? 'Under 1 km' : `${Math.round(away)} km`;
   const trip = rental ? offer.timePackage?.label || 'Package' : offer.distanceKm > 0 ? `${Math.round(offer.distanceKm)} km` : '—';
-  const share = Math.max(0, Math.min(1, left / REQUEST_SECONDS));
+  const share = Math.max(0, Math.min(1, left / partnerRules().requestScreenSeconds));
   const urgent = left <= 5;
   const from = placeName(offer.pickup.address);
   const to = rental ? 'Rental' : placeName(offer.drop.address);
@@ -240,10 +246,10 @@ function RequestCard({ offer, left, away, busy, onDecline, onAccept, onDetails }
             <Place label="TO" name={to} detail={rental ? offer.timePackage?.label || '' : placeDetail(offer.drop.address)} right />
           </View>
           <View style={styles.facts}>
-            <Fact label="REPORT BY" value={when} />
-            <Fact label="AWAY" value={distance === 'Under 1 km' ? '< 1 km' : distance} />
-            <Fact label="CAR" value={(offer.carName || offer.vehicleCategory || 'Any').replace(/ or similar$/i, '')} />
-            <Fact label={rental ? 'PACKAGE' : 'TRIP'} value={trip} />
+            <Fact icon="clock" label="REPORT BY" value={when} />
+            <Fact icon="pin" label="PICKUP DISTANCE" value={distance === 'Under 1 km' ? '< 1 km' : distance} />
+            <Fact icon="car" label="CAR BOOKED" value={(offer.carName || offer.vehicleCategory || 'Any').replace(/ or similar$/i, '')} />
+            <Fact icon="distance" label={rental ? 'PACKAGE' : 'TRIP DISTANCE'} value={trip} />
           </View>
         </Pressable>
       </View>
@@ -293,18 +299,21 @@ const styles = StyleSheet.create({
   clockNumber: { fontSize: 17, fontWeight: '900', color: INK, fontVariant: ['tabular-nums'] },
   clockUnit: { fontSize: 11, fontWeight: '800', color: nx.muted, marginLeft: 1 },
   body: { paddingHorizontal: 13, paddingTop: 11, paddingBottom: 11, gap: 10 },
-  route: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  route: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   place: { flex: 1, minWidth: 0 },
+  placeRight: { textAlign: 'right' },
   label: { fontSize: 8.5, fontWeight: '800', letterSpacing: 1.1, color: nx.muted },
-  placeName: { fontWeight: '900', letterSpacing: -0.3, color: INK, marginTop: 1 },
-  placeDetail: { fontSize: 10.5, color: nx.muted },
+  placeName: { fontSize: 14.5, lineHeight: 19, fontWeight: '900', letterSpacing: -0.3, color: INK, marginTop: 2 },
+  placeDetail: { fontSize: 10.5, lineHeight: 14, color: nx.muted, marginTop: 1 },
   mid: { width: 58, alignItems: 'center', gap: 2 },
   dashes: { flexDirection: 'row', gap: 2 },
   dash: { width: 5, height: 2, borderRadius: 1, backgroundColor: '#C9CFD8' },
   midText: { fontSize: 10, fontWeight: '700', color: nx.muted },
-  facts: { flexDirection: 'row', gap: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: '#EEF0F4' },
-  fact: { flex: 1, minWidth: 0, gap: 1 },
-  factValue: { fontSize: 12.5, fontWeight: '800', lineHeight: 16, color: INK },
+  // Two by two, so each name fits in full.
+  facts: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 9, columnGap: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#EEF0F4' },
+  fact: { flexBasis: '45%', flexGrow: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  factTile: { width: 28, height: 28, borderRadius: 9, backgroundColor: nx.redSoft, alignItems: 'center', justifyContent: 'center' },
+  factValue: { fontSize: 14, fontWeight: '800', lineHeight: 18, color: INK },
   seam: { position: 'absolute', left: R, right: R, top: -1, zIndex: 1, flexDirection: 'row', justifyContent: 'space-between' },
   seamDash: { width: 7, height: 2, borderRadius: 1, backgroundColor: '#D5DAE1' },
   stub: { borderRadius: R, backgroundColor: nx.white, paddingHorizontal: 13, paddingTop: 11, paddingBottom: 12, gap: 9 },

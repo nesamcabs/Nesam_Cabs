@@ -65,13 +65,14 @@ service cloud.firestore {
     function adminData() {
       return get(docPath('admins', uid())).data;
     }
+    // An active staff record. Staff IDs also carry a lifecycle status; only Active ones pass (others have none).
+    function isActiveStaffRecord(d) {
+      return d.role == 'admin' && d.status == 'active' && d.get('accountStatus', 'Active') == 'Active';
+    }
     function isAdmin() {
       return isSignedIn()
              && exists(docPath('admins', uid()))
-             && adminData().role == 'admin'
-             && adminData().status == 'active'
-             // Staff IDs also carry a lifecycle status; only Active ones pass (others have none).
-             && adminData().get('accountStatus', 'Active') == 'Active';
+             && isActiveStaffRecord(adminData());
     }
     // ── Identity kinds: the same interpretation as identityKindOf (functions/src/permissions.ts) ──
     // master: staffRole 'super_admin', or a pre-roles record carrying no other access data (made
@@ -95,9 +96,11 @@ service cloud.firestore {
     }
     // An active staff member whose record grants permission p.
     function can(p) {
-      return isAdmin()
-             && (isMasterRecord(adminData())
-                 || ((isStaffId() || isLegacyStaff()) && p in adminData().get('permissions', [])));
+      return isAdmin() && (isMasterRecord(adminData()) || holdsKey(adminData(), p));
+    }
+    function holdsKey(d, p) {
+      let role = d.get('staffRole', '');
+      return role is string && role != 'super_admin' && role.matches('^[A-Za-z0-9_-]{2,40}$') && p in d.get('permissions', []);
     }
     function staffMatrix() {
       return adminData().get('staffAccess', {});
@@ -108,6 +111,11 @@ service cloud.firestore {
       return adminData().get('permissions', []).hasAny(keys);
     }
     function moduleKeys(module) {
+      // Partner records first, without building the whole table (the engine counts every expression); same answers.
+      return module in ['Driver Partners', 'Vendors', 'Vendor Drivers'] ? ['people']
+             : module == 'Vehicles' ? ['fleet'] : otherModuleKeys(module);
+    }
+    function otherModuleKeys(module) {
       return {
         'Dashboard': ['operations', 'people', 'fleet', 'pricing', 'content', 'finance', 'compliance', 'reports', 'engagement', 'system'],
         'Bookings': ['operations'], 'Customers': ['people'], 'Partners & Fleet': ['people', 'fleet'], 'Accounts': ['finance'],
@@ -117,6 +125,10 @@ service cloud.firestore {
       }.get(module, []);
     }
     function legacyFlagKeys(group, key) {
+      return group == 'partnerRights' && key in ['approveDriverDocs', 'createDriver'] ? ['people']
+             : group == 'partnerRights' && key in ['approveVehicleDocs', 'createVehicle'] ? ['fleet'] : otherFlagKeys(group, key);
+    }
+    function otherFlagKeys(group, key) {
       return {
         'sensitive': {'vendorPayout': ['operations', 'finance', 'reports', 'compliance'], 'bankDetails': ['finance']},
         'privacy': {'temporaryReveal': ['operations'], 'requestApproval': ['operations'], 'copyAfterReveal': ['operations']},
@@ -126,20 +138,76 @@ service cloud.firestore {
       }.get(group, {}).get(key, []);
     }
     function canAct(module, action) {
-      return isSuperAdmin()
-             || (isAdmin() && isStaffId() && action in staffMatrix().get('modules', {}).get(module, []))
-             || (isAdmin() && isLegacyStaff() && module != 'Staff & Access' && legacyHas(moduleKeys(module)));
+      return isAdmin()
+             && (isMasterRecord(adminData())
+                 || (isStaffId() && action in staffMatrix().get('modules', {}).get(module, []))
+                 || (isLegacyStaff() && module != 'Staff & Access' && legacyHas(moduleKeys(module))));
     }
     function staffFlag(group, key) {
-      return isSuperAdmin()
-             || (isAdmin() && isStaffId() && staffMatrix().get(group, {}).get(key, false) == true)
-             || (isAdmin() && isLegacyStaff() && legacyHas(legacyFlagKeys(group, key)));
+      return isAdmin()
+             && (isMasterRecord(adminData())
+                 || (isStaffId() && staffMatrix().get(group, {}).get(key, false) == true)
+                 || (isLegacyStaff() && legacyHas(legacyFlagKeys(group, key))));
+    }
+    // ── Writing ──
+    // can(p) says who may SEE: a Staff ID holds the key p as soon as any module that gives it has View. No write rests on
+    // can(p) alone. A Staff ID changes records only through a module where it holds a right that changes something
+    // (create, edit, approve or send); view and export never do. Role-based staff have no view-only grant.
+    function holdsChange(module) {
+      return staffMatrix().get('modules', {}).get(module, []).hasAny(['create', 'edit', 'approve', 'send']);
+    }
+    function holdsChangeIn2(a, b) {
+      let m = staffMatrix().get('modules', {});
+      let w = ['create', 'edit', 'approve', 'send'];
+      return m.get(a, []).hasAny(w) || m.get(b, []).hasAny(w);
+    }
+    function holdsChangeIn4(a, b, c, d) {
+      let m = staffMatrix().get('modules', {});
+      let w = ['create', 'edit', 'approve', 'send'];
+      return m.get(a, []).hasAny(w) || m.get(b, []).hasAny(w) || m.get(c, []).hasAny(w) || m.get(d, []).hasAny(w);
+    }
+    // Permission p, used to change the records of `module`.
+    function changes(p, module) {
+      return can(p) && (!isStaffId() || holdsChange(module));
+    }
+    // Office settings and the public catalogue: the Settings edit right, which only the Master and role-based staff can
+    // hold (a Staff ID is limited to Settings view / export).
+    function editsSettings(p) {
+      return can(p) && canAct('Settings', 'edit');
+    }
+    // Staff who change partner or vehicle records through any of their module rights.
+    function changesPartners() {
+      return (can('people') && (!isStaffId() || holdsChangeIn4('Partners & Fleet', 'Driver Partners', 'Vendors', 'Vendor Drivers')))
+             || (can('fleet') && (!isStaffId() || holdsChangeIn2('Partners & Fleet', 'Vehicles')));
+    }
+    function changesDrivers() {
+      return can('people') && (!isStaffId() || holdsChangeIn4('Partners & Fleet', 'Driver Partners', 'Vendor Drivers', 'Vendor Drivers'));
+    }
+    // A Staff ID's separate suspend / reactivate / inactive / dispute right on this kind of record (role-based: controlOk).
+    function holdsControl(type) {
+      return isStaffId() && staffMatrix().get('accountControls', {}).get(type, []).size() > 0;
+    }
+    function holdsAnyControl() {
+      let c = staffMatrix().get('accountControls', {});
+      return isStaffId() && (c.get('Driver Partners', []).size() > 0 || c.get('Vendors', []).size() > 0
+                             || c.get('Vendor Drivers', []).size() > 0 || c.get('Vehicles', []).size() > 0);
+    }
+    // Staff who change something somewhere: what a staff-written history line or partner notice needs.
+    function staffChangesSomething() {
+      return isAdmin()
+             && (isMasterRecord(adminData())
+                 || (isLegacyStaff() && legacyHas(['operations', 'people', 'fleet', 'finance', 'compliance', 'engagement', 'system', 'pricing', 'content']))
+                 || (isStaffId() && (holdsChangeIn4('Bookings', 'Accounts', 'Invoices', 'Partners & Fleet')
+                                     || holdsChangeIn4('Driver Partners', 'Vendors', 'Vendor Drivers', 'Vehicles')
+                                     || holdsChangeIn4('Customers', 'Business accounts', 'Communication', 'Support')
+                                     || holdsChange('Penalties') || holdsAnyControl())));
     }
     // Settlement approval limit (₹): a Staff ID's own; legacy finance roles LEGACY_SETTLEMENT_LIMIT.
     function withinBankLimit(amount) {
-      return isSuperAdmin()
-             || (isAdmin() && isStaffId() && amount <= staffMatrix().get('bankLimit', 0))
-             || (isAdmin() && isLegacyStaff() && legacyHas(['finance']) && amount <= 100000000);
+      return isAdmin()
+             && (isMasterRecord(adminData())
+                 || (isStaffId() && amount <= staffMatrix().get('bankLimit', 0))
+                 || (isLegacyStaff() && legacyHas(['finance']) && amount <= 100000000));
     }
     // ── Partner and vehicle records (everyone except the Master) ──
     // Each account-status change needs the entity's own account control, approval decisions need
@@ -166,7 +234,12 @@ service cloud.firestore {
     // accountStatus or an approval decision. approvalKeys: fields only an approval writes.
     function staffPartnerOk(type, approveOk, editOk, holdKeys, approvalKeys) {
       return isSuperAdmin() || (
-        accountChangeOk(type)
+        // Some right that changes this record: edit; the approval right for an approval; or a Staff ID's account control for an
+        // account action. (A View right gives the permission key, which alone changes nothing.)
+        (editOk
+         || (approveOk && changedKeys().hasAny(approvalKeys.concat(['approvalHistory'])))
+         || (changedKeys().hasAny(['accountStatus', 'disputeStatus']) && holdsControl(type)))
+        && accountChangeOk(type)
         && (!changedKeys().hasAny(holdKeys) || changedKeys().hasAny(['accountStatus', 'approvalStatus']))
         && (!changedKeys().hasAny(approvalKeys) || approveOk)
         && (editOk || changedKeys().hasOnly(holdKeys.concat(approvalKeys).concat([
@@ -174,11 +247,25 @@ service cloud.firestore {
               'presenceStatus', 'updatedAt'])))
       );
     }
+    // Partner rights, for use only behind can('people') / can('fleet'): a role holding that key has every one of them.
+    // A Staff ID's own module action / partner right.
+    function idDoes(module, action) {
+      return isStaffId() && action in staffMatrix().get('modules', {}).get(module, []);
+    }
+    function idHasRight(key) {
+      return isStaffId() && staffMatrix().get('partnerRights', {}).get(key, false) == true;
+    }
+    function partnerEdit(type) {
+      return isLegacyStaff() || idDoes(type, 'edit');
+    }
+    function partnerApprove(type, flag) {
+      return isLegacyStaff() || (idDoes(type, 'approve') && idHasRight(flag));
+    }
     function staffDriverOk() {
       let type = resource.data.get('vendorId', '') == '' ? 'Driver Partners' : 'Vendor Drivers';
       return staffPartnerOk(type,
-        canAct(type, 'approve') && staffFlag('partnerRights', 'approveDriverDocs'),
-        canAct(type, 'edit'),
+        partnerApprove(type, 'approveDriverDocs'),
+        partnerEdit(type),
         ['status', 'fleetStatus'],
         ['approvalStatus', 'docStatus', 'verified', 'rejectionReason', 'reviewedAt', 'approvedAt']);
     }
@@ -304,12 +391,12 @@ service cloud.firestore {
       allow read: if isAdmin()
                   || (isSignedIn() && authPhone() == phone)
                   || (isVendor() && resource.data.vendorId == uid());
-      allow create: if can('people') || (
+      allow create: if (changesDrivers() || (can('people') && staffFlag('partnerRights', 'createDriver'))) || (
                        isApprovedVendor()
                        && request.resource.data.vendorId == uid()
                        && request.resource.data.get('preApproved', false) == false
                      );
-      allow update, delete: if can('people')
+      allow update, delete: if (changesDrivers() || (can('people') && staffFlag('partnerRights', 'createDriver')))
                              || (isVendor() && resource.data.vendorId == uid()
                                  && request.resource.data.get('vendorId', uid()) == uid()
                                  && request.resource.data.get('preApproved', false) == false);
@@ -317,7 +404,7 @@ service cloud.firestore {
 
     match /vendor_invites/{phone} {
       allow read: if isAdmin() || (isSignedIn() && authPhone() == phone);
-      allow write: if can('people');
+      allow write: if changes('people', 'Vendors') || changes('people', 'Partners & Fleet');
     }
 
     // ── Vendor registration: request → one-time invitation → account ────────
@@ -386,7 +473,8 @@ service cloud.firestore {
     // already submitted for review (PENDING_APPROVAL) and listing at least one vehicle. Only the
     // owner-writable keys may be present, so approval, review, commission and wallet fields can
     // never be set at sign-up; staff approval still decides whether the account is usable.
-    // Identity proof, and the fleet's RC, insurance, FC, permit and vehicle photo; business proof is optional (the same test
+    // Identity proof, and the fleet's RC, insurance and vehicle photo, with FC and permit unless every vehicle is a bike
+    // (vehicleTypes is the list of the vehicles' categories); business proof is optional (the same test
     // as the Partner app's vendorDocsComplete and functions/src/claims.ts). Approval by NESAM is the verification.
     function vendorDocsComplete(d) {
       return d.get('documents', null) is map
@@ -394,8 +482,9 @@ service cloud.firestore {
              && d.get('fleet', null) is map
              && d.fleet.get('rcFiles', []).size() > 0
              && d.fleet.get('insuranceFiles', []).size() > 0
-             && d.fleet.get('fcFiles', []).size() > 0
-             && d.fleet.get('permitFiles', []).size() > 0
+             && (d.fleet.get('vehicleTypes', []) == ['Bike']
+                 || (d.fleet.get('fcFiles', []).size() > 0
+                     && d.fleet.get('permitFiles', []).size() > 0))
              && d.fleet.get('vehiclePhotos', []).size() > 0;
     }
     // Approved / submitted without documents: the owner may only reopen the application to upload them.
@@ -428,7 +517,7 @@ service cloud.firestore {
       allow read: if isOwner(id) || isAdmin()
                   || (isDriver() && get(docPath('drivers', uid())).data.get('vendorId', '') == id);
       allow update: if (can('people')
-                        && staffPartnerOk('Vendors', canAct('Vendors', 'approve'), canAct('Vendors', 'edit'),
+                        && staffPartnerOk('Vendors', isLegacyStaff() || idDoes('Vendors', 'approve'), partnerEdit('Vendors'),
                                           ['status'], ['approvalStatus', 'verified', 'review', 'approvedAt'])) || (
                        isOwner(id)
                        && changedKeys().hasOnly(vendorOwnerKeys())
@@ -464,7 +553,7 @@ service cloud.firestore {
                        && vendorEditableStatus(get(docPath('vendors', id)).data.status)
                        && request.resource.data.keys().hasOnly(['identityProof', 'payout', 'updatedAt'])
                      );
-      allow delete: if can('people');
+      allow delete: if can('people') && canAct('Vendors', 'edit');
     }
 
     // ── Drivers ─────────────────────────────────────────────────────────────
@@ -487,7 +576,8 @@ service cloud.firestore {
              && d.get('verified', false) == false
              && d.get('walletBalance', 0) == 0
              && d.get('docStatus', 'Pending') == 'Pending'
-             && !d.keys().hasAny(['bank', 'identity'])
+             // The review history is the office's: the admin trusts the document decisions saved in it.
+             && !d.keys().hasAny(['bank', 'identity', 'approvalStatus', 'approvalHistory'])
              && d.get('rating', 5) == 5 && d.get('totalTrips', 0) == 0;
     }
     match /drivers/{id} {
@@ -496,7 +586,7 @@ service cloud.firestore {
                   || (isVendor() && resource.data.vendorId == uid());
       allow update: if (can('people') && staffDriverOk())
                     // Vehicle pairing from the admin fleet screen.
-                    || (can('fleet') && onlyChanges(['assignedVehicleId', 'assignedVehicleNumber', 'updatedAt']))
+                    || ((changes('fleet', 'Vehicles') || changes('fleet', 'Partners & Fleet') || (can('fleet') && staffFlag('fleetSwap', 'vehicle'))) && onlyChanges(['assignedVehicleId', 'assignedVehicleNumber', 'updatedAt']))
                     // The driver edits profile/KYC/presence, never approval —
                     // except resubmitting a rejected application for review.
                     || (isOwner(id)
@@ -532,13 +622,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['bank', 'identity', 'updatedAt'])
         && (!request.resource.data.keys().hasAny(['identity']) || (resource != null && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['identity']))
             || getAfter(docPath('drivers', id)).data.docStatus == 'Pending'));
-      allow delete: if can('people');
+      allow delete: if changesDrivers();
     }
 
     // ── Fleet ───────────────────────────────────────────────────────────────
     // Fields only a reviewer sets.
     function vehicleReviewKeys() {
-      return ['reviewedAt', 'reviewedBy', 'approvedAt'];
+      return ['reviewedAt', 'reviewedBy', 'approvedAt', 'approvalStatus', 'approvalHistory',
+              'accountStatus', 'disputeStatus', 'disputeHandler', 'holdUntil', 'statusHistory'];
     }
     match /vehicles/{vehicleId} {
       // Staff, the owning vendor, and the driver the vehicle is paired with.
@@ -556,21 +647,23 @@ service cloud.firestore {
       // document review.
       allow update: if (can('fleet')
                         && staffPartnerOk('Vehicles',
-                                          canAct('Vehicles', 'approve') && staffFlag('partnerRights', 'approveVehicleDocs'),
-                                          canAct('Vehicles', 'edit') || staffFlag('partnerRights', 'createVehicle'),
+                                          partnerApprove('Vehicles', 'approveVehicleDocs'),
+                                          partnerEdit('Vehicles') || idHasRight('createVehicle'),
                                           [], ['approvalStatus', 'docStatus', 'rejectionReason', 'reviewedAt', 'reviewedBy', 'approvedAt'])
                         // Vehicle `status` doubles as the older account hold (Inactive): a Staff ID changes it
                         // with an account action, or between Active and Maintenance as an ordinary edit.
-                        && (isSuperAdmin() || unchanged('status') || changedKeys().hasAny(['accountStatus', 'approvalStatus'])
-                            || (canAct('Vehicles', 'edit')
+                        && (unchanged('status') || isSuperAdmin() || changedKeys().hasAny(['accountStatus', 'approvalStatus'])
+                            || (partnerEdit('Vehicles')
                                 && request.resource.data.get('status', '') in ['Active', 'Maintenance']
                                 && resource.data.get('status', 'Active') in ['Active', 'Maintenance'])))
                     // Category rename keeps the copied name in step.
-                    || (can('pricing') && onlyChanges(['category', 'categoryId', 'updatedAt']))
+                    || (editsSettings('pricing') && onlyChanges(['category', 'categoryId', 'updatedAt']))
                     || (isApprovedVendor()
                         && resource.data.vendorId == uid()
                         && unchanged('vendorId')
                         && !changedKeys().hasAny(vehicleReviewKeys())
+                        // `status` is how a held vehicle is kept Inactive: the vendor cannot lift an office hold.
+                        && (unchanged('status') || resource.data.get('accountStatus', 'Active') == 'Active')
                         && ((unchanged('docStatus')
                              && onlyChanges(['status', 'assignedDriverId', 'assignedDriverName', 'updatedAt']))
                             || request.resource.data.docStatus == 'Pending'));
@@ -587,7 +680,7 @@ service cloud.firestore {
       // Active categories are the public list of cab types the booking pages show, so a visitor who has not signed in yet
       // sees the real categories (not the built-in defaults). Inactive ones stay visible to signed-in users only.
       allow read: if isSignedIn() || resource.data.status == 'Active';
-      allow write: if can('pricing');
+      allow write: if editsSettings('pricing');
     }
 
     // ── Bookings ────────────────────────────────────────────────────────────
@@ -609,8 +702,9 @@ service cloud.firestore {
     }
 
     // Customer may cancel (before the trip starts) or rate a completed trip.
-    // The cancellation fee the rider was quoted is recorded for the admin;
-    // it is informational (never a charge) and bounded.
+    // The amount the app writes with a cancellation is never the charge: the server calculates the fee from the booking and
+    // replaces it (functions/src/domain/customerCancellation.ts). It is bounded only so older apps keep working. The
+    // cancellation must say it is the customer's and carry the server's time, which the fee's timing depends on.
     function customerUpdateOk() {
       let d = request.resource.data;
       return (
@@ -618,6 +712,9 @@ service cloud.firestore {
                             'cancellationFee', 'updatedAt'])
                && d.status == 'Cancelled'
                && resource.data.status in ['Pending', 'Approved', 'Confirmed', 'Assigned']
+               && d.get('cancelledBy', '') == 'customer'
+               && d.get('cancelledAt', null) == request.time
+               && d.get('updatedAt', null) == request.time
                && d.get('cancellationFee', 0) is number
                && d.get('cancellationFee', 0) >= 0
                && d.get('cancellationFee', 0) <= 500
@@ -696,8 +793,8 @@ service cloud.firestore {
       // Customer contact details are not on this document (booking_contacts holds them; staff change
       // them with updateBookingContact). A marketplace claim is the claimMarketplaceDuty function:
       // no client write can assign a duty or set a payout.
-      allow update: if (can('operations') && onlyChanges(['notes', 'updatedAt']))
-                    || (can('finance') && onlyChanges(financeBookingKeys().concat(['updatedAt'])))
+      allow update: if (changes('operations', 'Bookings') && onlyChanges(['notes', 'updatedAt']))
+                    || ((changes('finance', 'Accounts') || changes('finance', 'Invoices')) && onlyChanges(financeBookingKeys().concat(['updatedAt'])))
                     || (isSignedIn() && resource.data.customerId == uid() && customerUpdateOk())
                     || driverProgressOk(bookingId);
       allow delete: if isSuperAdmin();
@@ -714,7 +811,7 @@ service cloud.firestore {
              || b.get('assignedVendorId', '') == uid();
     }
     match /bookings/{bookingId}/events/{eventId} {
-      allow create: if isAdmin() || (
+      allow create: if changes('operations', 'Bookings') || changes('finance', 'Accounts') || changes('finance', 'Invoices') || (
                        isSignedIn()
                        && request.resource.data.actorId == uid()
                        && bookingParticipantAfter(bookingId)
@@ -736,7 +833,7 @@ service cloud.firestore {
                      && request.resource.data.status == 'Open'
                      && booking(request.resource.data.bookingId).customerId == uid();
       allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == uid());
-      allow update, delete: if can('operations');
+      allow update, delete: if changes('operations', 'Bookings');
     }
 
     // Boarding OTP lives apart from the booking so drivers/vendors (who can
@@ -767,12 +864,12 @@ service cloud.firestore {
       // Created, priced, claimed and escalated only by the marketplace functions. The one client
       // write left is the customer withdrawing the offer when cancelling their own booking.
       allow create: if false;
-      allow update: if (can('operations') && !changedKeys().hasAny(['offeredPayout', 'escalation', 'mode', 'status', 'audience', 'assignedVendorId', 'assignedDriverId']))
+      allow update: if (changes('operations', 'Bookings') && !changedKeys().hasAny(['offeredPayout', 'escalation', 'mode', 'status', 'audience', 'assignedVendorId', 'assignedDriverId']))
                     || (isSignedIn()
                         && booking(tripId).customerId == uid()
                         && request.resource.data.status == 'Closed'
                         && onlyChanges(['status', 'updatedAt']));
-      allow delete: if can('operations');
+      allow delete: if changes('operations', 'Bookings');
 
       // Bids are submitted, withdrawn and awarded by submitMarketplaceBid / withdrawMarketplaceBid /
       // awardMarketplaceBid, which apply the same eligibility as a claim. Partners read their own.
@@ -892,8 +989,8 @@ service cloud.firestore {
     match /saved_places/{placeId} {
       allow create: if isSignedIn() && request.resource.data.ownerId == uid();
       allow read: if isAdmin() || (isSignedIn() && resource.data.ownerId == uid());
-      allow delete: if can('people') || (isSignedIn() && resource.data.ownerId == uid());
-      allow update: if can('people') || (
+      allow delete: if changes('people', 'Customers') || (isSignedIn() && resource.data.ownerId == uid());
+      allow update: if changes('people', 'Customers') || (
                        isSignedIn() && resource.data.ownerId == uid()
                        && request.resource.data.ownerId == uid()
                      );
@@ -909,25 +1006,26 @@ service cloud.firestore {
     // Invoice drafts saved while billing / tax details are checked; issuing assigns the number.
     match /invoice_drafts/{draftId} {
       allow read: if canReadFinance();
-      allow create, update: if can('finance') && request.resource.data.createdBy == uid();
-      allow delete: if can('finance');
+      allow create, update: if (changes('finance', 'Accounts') || changes('finance', 'Invoices')) && request.resource.data.createdBy == uid();
+      allow delete: if (changes('finance', 'Accounts') || changes('finance', 'Invoices'));
     }
     // Office accounting registers (Accounts). Entered once; only review / match / verification status
     // may change afterwards, and every change records who made it.
     match /accounts_register/{entryId} {
       allow read: if canReadPayouts();
-      allow create: if can('finance') && request.resource.data.createdBy == uid() && request.resource.data.amount is number;
-      allow update: if can('finance')
+      allow create: if changes('finance', 'Accounts') && request.resource.data.createdBy == uid() && request.resource.data.amount is number;
+      allow update: if changes('finance', 'Accounts')
                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['itcStatus', 'matchStatus', 'matchedRef', 'status', 'verifiedByName', 'verifiedAt']);
       allow delete: if false;
     }
     match /counters/accounts_closing {
-      allow read, write: if can('finance');
+      allow read: if can('finance');
+      allow write: if changes('finance', 'Accounts');
     }
     // Full & Final closures of partner IDs (append-only; reopening is a separate super-admin action).
     match /ff_records/{recordId} {
       allow read: if canReadFinance() || can('people');
-      allow create: if (can('people') || can('finance')) && request.resource.data.closedBy == uid();
+      allow create: if (changesPartners() || changes('finance', 'Accounts')) && request.resource.data.closedBy == uid();
       allow update: if isSuperAdmin();
       allow delete: if false;
     }
@@ -935,9 +1033,9 @@ service cloud.firestore {
     // cancel a schedule); only the server (sendNoticeCampaign / periodicJobs) schedules or sends.
     match /notice_campaigns/{campaignId} {
       allow read: if can('engagement');
-      allow create: if can('engagement') && request.resource.data.status == 'Draft'
+      allow create: if changes('engagement', 'Communication') && request.resource.data.status == 'Draft'
                      && request.resource.data.createdBy == uid();
-      allow update: if can('engagement') && (
+      allow update: if changes('engagement', 'Communication') && (
                        (resource.data.status == 'Draft' && request.resource.data.status in ['Draft', 'Cancelled']
                         && unchanged('createdBy'))
                        || (resource.data.status == 'Scheduled' && request.resource.data.status == 'Cancelled'
@@ -948,9 +1046,9 @@ service cloud.firestore {
     // Account notices: suspension / reactivation emails queued when an account status changes.
     match /account_notices/{noticeId} {
       allow read: if can('people') || can('engagement');
-      allow create: if (can('people') || can('fleet')) && request.resource.data.createdBy == uid()
+      allow create: if (changesPartners() || ((can('people') || can('fleet')) && holdsAnyControl())) && request.resource.data.createdBy == uid()
                      && request.resource.data.status in ['Queued', 'Email not supplied'];
-      allow update: if (can('people') || can('engagement'))
+      allow update: if (changesPartners() || ((can('people') || can('fleet')) && holdsAnyControl()) || changes('engagement', 'Communication'))
                      && onlyChanges(['status', 'preparedAt', 'preparedByName', 'attempts', 'error']);
       allow delete: if false;
     }
@@ -994,7 +1092,7 @@ service cloud.firestore {
     // follow-ups). Append-only: staff add a record, nobody edits or deletes one.
     match /office_followups/{followupId} {
       allow read: if can('operations');
-      allow create: if can('operations') && request.resource.data.createdBy == uid()
+      allow create: if changes('operations', 'Bookings') && request.resource.data.createdBy == uid()
                      && request.resource.data.kind in ['partner_call', 'driver_ack', 'customer_call', 'trip_issue']
                      && request.resource.data.bookingId is string;
       allow update, delete: if false;
@@ -1003,7 +1101,7 @@ service cloud.firestore {
     // records who made it.
     match /booking_ownership/{bookingId} {
       allow read: if can('operations');
-      allow create, update: if can('operations') && request.resource.data.assignedByUid == uid();
+      allow create, update: if changes('operations', 'Bookings') && request.resource.data.assignedByUid == uid();
       allow delete: if isSuperAdmin();
     }
     // Business accounts (agencies, hotels, corporate desks). People staff manage them; operations
@@ -1011,24 +1109,25 @@ service cloud.firestore {
     match /business_accounts/{accountId} {
       allow read: if can('people') || can('operations') || canReadFinance();
       // GSTIN verification is recorded by the server (verifyGstin), never typed by a client.
-      allow create: if can('people') && !request.resource.data.keys().hasAny(['gstinVerification']);
-      allow update: if can('people') && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['gstinVerification']);
+      allow create: if (changes('people', 'Business accounts') || changes('people', 'Customers')) && !request.resource.data.keys().hasAny(['gstinVerification']);
+      allow update: if (changes('people', 'Business accounts') || changes('people', 'Customers')) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['gstinVerification']);
       allow delete: if false;
       match /api_credentials/{credId} {
         allow read: if can('people') || can('system');
-        allow create: if (can('people') || can('system')) && request.resource.data.createdBy == uid() && request.resource.data.status == 'Active';
-        allow update: if (can('people') || can('system')) && request.resource.data.status == 'Revoked' && request.resource.data.hash == resource.data.hash;
+        allow create: if ((changes('people', 'Business accounts') || changes('people', 'Customers')) || editsSettings('system')) && request.resource.data.createdBy == uid() && request.resource.data.status == 'Active';
+        allow update: if ((changes('people', 'Business accounts') || changes('people', 'Customers')) || editsSettings('system')) && request.resource.data.status == 'Revoked' && request.resource.data.hash == resource.data.hash;
         allow delete: if false;
       }
       match /payments/{paymentId} {
         allow read: if can('people') || canReadFinance();
-        allow create: if (can('people') || can('finance')) && request.resource.data.createdBy == uid()
+        allow create: if ((changes('people', 'Business accounts') || changes('people', 'Customers')) || changes('finance', 'Accounts')) && request.resource.data.createdBy == uid()
                        && request.resource.data.amount is number && request.resource.data.amount > 0;
         allow update, delete: if false;
       }
     }
     match /counters/business_accounts {
-      allow read, write: if can('people');
+      allow read: if can('people');
+      allow write: if (changes('people', 'Business accounts') || changes('people', 'Customers'));
     }
     // Office phone enquiries & quotes (Master Admin → Bookings → Enquiries & quotes). Staff-only;
     // Conversion is server-only: createAdminBooking or convertMulticityEnquiry.
@@ -1036,11 +1135,11 @@ service cloud.firestore {
       // Customers use getCustomerEnquiries, which returns only the customer-facing fields.
       // Old enquiry records may contain partner pricing; document-level reads cannot redact it.
       allow read: if can('operations');
-      allow create: if can('operations')
+      allow create: if changes('operations', 'Bookings')
                      && request.resource.data.keys().hasAll(['code', 'status', 'pickup', 'drop', 'createdBy'])
                      && request.resource.data.createdBy == uid()
                      && request.resource.data.status in ['New', 'Call back', 'No response', 'Draft', 'Converted', 'Closed', 'Expired'];
-      allow update: if can('operations')
+      allow update: if changes('operations', 'Bookings')
                      && request.resource.data.status in ['New', 'Call back', 'No response', 'Draft', 'Quote sent', 'Customer accepted', 'Converted', 'Closed', 'Expired']
                      && request.resource.data.code == resource.data.code
                      && request.resource.data.createdBy == resource.data.createdBy;
@@ -1054,7 +1153,7 @@ service cloud.firestore {
                      && request.resource.data.customerId == uid()
                      && request.resource.data.status == 'Open';
       allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == uid());
-      allow update, delete: if can('engagement');
+      allow update, delete: if changes('engagement', 'Support');
     }
 
     // ── Notifications: one inbox per panel (functions/src/notify.ts) ────────────────────────────────────────
@@ -1071,26 +1170,26 @@ service cloud.firestore {
     }
     match /customer_notifications/{notifId} {
       allow read: if isAdmin() || ownInboxRecord();
-      allow update: if can('engagement') || (ownInboxRecord() && marksRead());
+      allow update: if (changes('engagement', 'Communication') || changes('engagement', 'Support')) || (ownInboxRecord() && marksRead());
       allow create: if false;
-      allow delete: if can('engagement');
+      allow delete: if (changes('engagement', 'Communication') || changes('engagement', 'Support'));
     }
     match /driver_notifications/{notifId} {
       allow read: if isAdmin() || ownInboxRecord();
-      allow update: if can('engagement') || (ownInboxRecord() && marksRead());
+      allow update: if (changes('engagement', 'Communication') || changes('engagement', 'Support')) || (ownInboxRecord() && marksRead());
       allow create: if false;
-      allow delete: if can('engagement');
+      allow delete: if (changes('engagement', 'Communication') || changes('engagement', 'Support'));
     }
     match /vendor_notifications/{notifId} {
       allow read: if isAdmin() || ownInboxRecord();
-      allow update: if can('engagement') || (ownInboxRecord() && marksRead());
+      allow update: if (changes('engagement', 'Communication') || changes('engagement', 'Support')) || (ownInboxRecord() && marksRead());
       allow create: if false;
-      allow delete: if can('engagement');
+      allow delete: if (changes('engagement', 'Communication') || changes('engagement', 'Support'));
     }
     // A staff decision (approve / reject / suspend a driver or vendor) asks the server to notify that partner
     // (admin services/partnerNotices.ts → functions/src/notificationTriggers.ts, which stores, pushes and logs it).
     match /partner_notice_requests/{requestId} {
-      allow create: if isAdmin()
+      allow create: if staffChangesSomething()
                      && request.resource.data.keys().hasOnly(['audience', 'recipientId', 'title', 'message', 'category', 'severity', 'sentBy', 'createdAt'])
                      && request.resource.data.audience in ['driver', 'vendor']
                      && request.resource.data.recipientId is string
@@ -1108,16 +1207,16 @@ service cloud.firestore {
     // The shared office inbox: every staff member reads it and may mark entries read.
     match /admin_notifications/{notifId} {
       allow read: if isAdmin();
-      allow update: if can('engagement') || (isAdmin() && onlyChanges(['read', 'readAt']));
+      allow update: if (changes('engagement', 'Communication') || changes('engagement', 'Support')) || (isAdmin() && onlyChanges(['read', 'readAt']));
       allow create: if false;
-      allow delete: if can('engagement');
+      allow delete: if (changes('engagement', 'Communication') || changes('engagement', 'Support'));
     }
     // Before the split every audience shared this collection. Kept read-only for staff until
     // scripts/migrate-notifications.cjs has copied it into the inboxes above; no app reads it any more.
     match /notifications/{notifId} {
       allow read: if isAdmin();
       allow create, update: if false;
-      allow delete: if can('engagement');
+      allow delete: if (changes('engagement', 'Communication') || changes('engagement', 'Support'));
     }
 
     // ── Content, Masters & Catalogs ─────────────────────────────────────────
@@ -1125,17 +1224,17 @@ service cloud.firestore {
     // writes are limited to exactly the copied fields.
     match /services/{serviceId} {
       allow read: if isAdmin();
-      allow write: if can('content');
-      allow update: if can('pricing') && onlyChanges(['allowedVehicleCategoryNames', 'updatedAt']);
+      allow write: if editsSettings('content');
+      allow update: if editsSettings('pricing') && onlyChanges(['allowedVehicleCategoryNames', 'updatedAt']);
     }
     match /tour_packages/{packageId} {
       allow read: if isAdmin();
-      allow write: if can('content');
-      allow update: if can('pricing') && onlyChanges(['allowedVehicleCategoryNames', 'updatedAt']);
+      allow write: if editsSettings('content');
+      allow update: if editsSettings('pricing') && onlyChanges(['allowedVehicleCategoryNames', 'updatedAt']);
     }
     match /locations/{locId} {
       allow read: if isSignedIn();
-      allow write: if can('content');
+      allow write: if editsSettings('content');
     }
     match /fare_rules/{ruleId} {
       allow read: if isSignedIn();
@@ -1147,7 +1246,7 @@ service cloud.firestore {
                     && request.resource.data.get('managed', false) != true;
       allow delete: if can('pricing') && canAct('Settings', 'edit')
                     && resource.data.get('managed', false) != true;
-      allow update: if can('content')
+      allow update: if editsSettings('content')
                      && onlyChanges(['serviceName', 'originLocationName', 'destinationLocationName', 'updatedAt']);
     }
     match /coupons/{couponId} {
@@ -1155,7 +1254,7 @@ service cloud.firestore {
                   || (isSignedIn() && !exists(docPath('admins', uid())));
       // Coupon setup is a Settings change: Master and legacy pricing roles (Staff IDs never hold Settings edit).
       allow write: if can('pricing') && canAct('Settings', 'edit');
-      allow update: if can('content') && onlyChanges(['serviceNames', 'updatedAt']);
+      allow update: if editsSettings('content') && onlyChanges(['serviceNames', 'updatedAt']);
     }
 
     // Customers may submit one review for their own completed trip; it
@@ -1164,7 +1263,7 @@ service cloud.firestore {
     match /reviews/{reviewId} {
       allow read: if isAdmin()
                   || (isSignedIn() && resource.data.customerId == uid());
-      allow create: if can('engagement') || (
+      allow create: if (changes('engagement', 'Communication') || changes('engagement', 'Support')) || (
                        isCustomer()
                        && reviewId == request.resource.data.bookingId
                        && request.resource.data.customerId == uid()
@@ -1175,7 +1274,7 @@ service cloud.firestore {
                        && request.resource.data.overallRating >= 1
                        && request.resource.data.overallRating <= 5
                      );
-      allow update, delete: if can('engagement');
+      allow update, delete: if (changes('engagement', 'Communication') || changes('engagement', 'Support'));
     }
 
     // One record per rated trip (booking id, or lt_<rideId> for a Local Taxi ride): stars, tags, and for a low rating the
@@ -1206,7 +1305,7 @@ service cloud.firestore {
     // signed-in user can read.
     match /gst_private/signature {
       allow read: if canReadFinance();
-      allow write: if can('finance')
+      allow write: if (changes('finance', 'Accounts') || changes('finance', 'Invoices'))
                    && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 80
                    && request.resource.data.get('image', '') is string && request.resource.data.get('image', '').size() <= 300000;
     }
@@ -1270,15 +1369,25 @@ service cloud.firestore {
       allow write: if false;
     }
     match /b2b_partners/{partnerId} {
-      allow read, write: if can('system');
+      allow read: if can('system');
+      allow write: if editsSettings('system');
     }
 
     match /settings/{docId} {
       allow read: if isSignedIn();
+      // The Rules & Limits fields change only through the server (savePartnerRules), which checks each value and records the
+      // old and new ones in the audit log. Other fields of the same document are saved as before.
+      function leavesPartnerRulesAlone() {
+        let locked = ['partnerRules', 'partnerRulesVersion', 'partnerRulesUpdatedBy', 'partnerRulesUpdatedByName', 'partnerRulesUpdatedAt'];
+        return docId != 'operations'
+               || (request.resource == null ? !resource.data.keys().hasAny(locked)
+                   : resource == null ? !request.resource.data.keys().hasAny(locked)
+                   : !request.resource.data.diff(resource.data).affectedKeys().hasAny(locked));
+      }
       // The invoice number counter advances only on the server, with the document it numbers.
-      allow write: if (can('system') && docId != 'invoice_sequence') || (docId == 'tax_policy' && can('finance'))
+      allow write: if (editsSettings('system') && docId != 'invoice_sequence' && leavesPartnerRulesAlone()) || (docId == 'tax_policy' && (changes('finance', 'Accounts') || changes('finance', 'Invoices')))
                    // The vendor security-deposit policy (Security Deposit page): a flag, a whole-rupee amount within the limit, a short note.
-                   || (docId == 'security_deposit' && can('finance')
+                   || (docId == 'security_deposit' && changes('finance', 'Accounts')
                        && request.resource.data.vendorRequired is bool
                        && request.resource.data.vendorAmount is int && request.resource.data.vendorAmount >= 0 && request.resource.data.vendorAmount <= 1000000
                        && request.resource.data.get('message', '') is string && request.resource.data.get('message', '').size() <= 240);
@@ -1334,7 +1443,7 @@ service cloud.firestore {
     }
     match /security_events/{eventId} {
       allow read: if isSuperAdmin() || can('system');
-      allow update: if (isSuperAdmin() || can('system'))
+      allow update: if (isSuperAdmin() || editsSettings('system'))
                        && onlyChanges(['resolved', 'resolvedBy', 'resolvedAt', 'resolutionNote']);
       allow create, delete: if false;
     }

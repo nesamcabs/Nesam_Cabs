@@ -45,14 +45,17 @@ export interface VendorReliability {
   rankingScore: number;
 }
 
-const measureOf = (good: number, total: number): ReliabilityMeasure => ({
-  rate: total >= RELIABILITY_MIN_RECORDS ? (good * 100) / total : null, good, total,
+const measureOf = (good: number, total: number, minRecords: number): ReliabilityMeasure => ({
+  rate: total >= minRecords ? (good * 100) / total : null, good, total,
 });
 
-export function reliabilityOf(completion: { good: number; total: number }, onTime: { good: number; total: number }): VendorReliability {
-  const c = measureOf(completion.good, completion.total);
-  const t = measureOf(onTime.good, onTime.total);
-  const rankingScore = RELIABILITY_WEIGHTS.completion * (c.rate ?? RELIABILITY_START) + RELIABILITY_WEIGHTS.onTime * (t.rate ?? RELIABILITY_START);
+export function reliabilityOf(
+  completion: { good: number; total: number }, onTime: { good: number; total: number },
+  limits: { minRecords: number; startScore: number } = { minRecords: RELIABILITY_MIN_RECORDS, startScore: RELIABILITY_START },
+): VendorReliability {
+  const c = measureOf(completion.good, completion.total, limits.minRecords);
+  const t = measureOf(onTime.good, onTime.total, limits.minRecords);
+  const rankingScore = RELIABILITY_WEIGHTS.completion * (c.rate ?? limits.startScore) + RELIABILITY_WEIGHTS.onTime * (t.rate ?? limits.startScore);
   return { completion: c, onTime: t, score: c.rate === null || t.rate === null ? null : rankingScore, rankingScore };
 }
 

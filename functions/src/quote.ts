@@ -535,14 +535,17 @@ function priceMulticityTour(i: PriceInput): PriceResult {
   const amounts = multicityBookingAmounts(q, { tariffVersion: tariff.version, tariffClass: cls, brand, pickupMs, endMs, durationMin: Math.round(i.route.durationMin), gst: tax, fuel: i.fuel });
   // Multicity discounts come off the taxable value; a "final price" basis is converted to it.
   const discount = tax?.discountBasis === 'final_price' ? r2(Math.max(0, i.discount ?? 0) / (1 + tax.rate)) : Math.max(0, i.discount ?? 0);
+  const inclusiveDiscount = tax?.discountBasis === 'final_price' ? Math.max(0, i.discount ?? 0) : r2(Math.max(0, i.discount ?? 0) * (1 + (tax?.rate ?? tariff.gstRate)));
   let fare = amounts.fare;
   if (i.adjustment || discount > 0) {
     if (i.adjustment) {
       amounts.pricing.adjustmentPercent = i.adjustment.percent;
       amounts.pricing.adjustmentDirection = i.adjustment.direction;
     }
+    if (amounts.pricing.gstInclusiveBase) amounts.pricing.gstInclusiveBase = { ...amounts.pricing.gstInclusiveBase, discount: inclusiveDiscount };
     amounts.pricing.discount = discount;
     fare = { ...finalizeFare({ pricing: amounts.pricing, totalKm: i.route.distanceKm, endMs }).fare, durationMin: Math.round(i.route.durationMin) };
+    amounts.pricing.discount = fare.discount;
     if (fare.globalAdjustment && i.adjustment) fare.globalAdjustment = { ...fare.globalAdjustment, id: i.adjustment.id, name: i.adjustment.name };
     if (tax) fare = { ...fare, gstDetails: { ...tax, ...gstComponents(fare.gst, tax.split) } };
   }

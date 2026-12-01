@@ -6,6 +6,7 @@
 // vendor. Dates are compared as local calendar days (the Web used UTC, which
 // misjudged expiry before 05:30 IST). The format validators below are shared
 // with the profile screen.
+import { MIN_VEHICLE_YEAR, isVehicleYear, maxVehicleYear } from '../utils/vehicleYear';
 import type { IdentityDetails, RegistrationData } from '../types/driver';
 
 export type Errors = Record<string, string>;
@@ -123,6 +124,8 @@ export function validateStep(step: number, d: RegistrationData, opts: ValidateOp
     else if (v.vahan.status === 'not_found') e.vehicleNumber = 'This registration number was not found in the vehicle register. Check it and try again.';
     else if (v.vahan.duplicate) e.vehicleNumber = 'This vehicle is already registered with another NESAM partner. Contact NESAM support.';
     else if (v.vahan.status !== 'found' && !v.vahan.manualType) e.vehicleType = 'Choose your vehicle type.';
+    // The year comes from the register look-up (there is no box to type it); one outside the rule is refused.
+    if (v.year && !isVehicleYear(v.year)) e.vehicleNumber = `The vehicle register shows the year ${v.year}. Vehicles made from ${MIN_VEHICLE_YEAR} to ${maxVehicleYear()} can be registered. Contact NESAM support.`;
     req('rcDocUrl', v.rcDocUrl, 'RC photo is required');
     req('insuranceDocUrl', v.insuranceDocUrl, 'Insurance photo is required');
     req('insuranceExpiry', v.insuranceExpiry);

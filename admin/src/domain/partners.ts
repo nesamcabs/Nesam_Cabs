@@ -11,7 +11,9 @@ import { arrayUnion, doc, serverTimestamp, Timestamp, updateDoc, addDoc, collect
 import { auth, db } from "../services/firebase";
 import { normalizeVendorStatus } from "../utils/vendorStatus";
 import { notifyPartner as sendPartnerNotice } from "../services/partnerNotices";
-import { formatRegNumber, regKey } from "../services/vehicleService";
+import { VehicleActionError, activeTripFor, formatRegNumber, mapVehicle, regKey, validateRegNumber } from "../services/vehicleService";
+import { ActionError, callFunction } from "../services/callables";
+import type { Booking, Vehicle } from "../types";
 
 export type PartnerKind = "driver" | "vendor-driver" | "vendor" | "vehicle";
 export const APPROVALS = ["Unapproved", "Changes requested", "Approved", "Rejected", "Incomplete"] as const;
@@ -22,7 +24,19 @@ export const HOLD_REASONS = ["Driver / cab not assigned", "Duty not fulfilled", 
 export const DURATIONS = [["1 day", 1], ["1 week", 7], ["1 month", 30], ["Custom", 0]] as const;
 export type AccountAction = "Suspend ID" | "Mark inactive" | "Permanent block" | "Open dispute" | "Reactivate ID" | "Resolve dispute";
 
+/** What the office decided about one uploaded file. The vendor app shows it beside that document. */
+export interface DocVerdict {
+  url: string;
+  ok: boolean;
+  why: string;
+  /** The expiry date that was checked: changing it needs a new check. */
+  expiry: string;
+  /** Which paper it is, so a later upload in its place is known as a re-upload. */
+  slot: string;
+}
+
 export interface HistoryEntry {
+  documents?: DocVerdict[];
   action: string;
   from?: string;
   to?: string;
@@ -72,7 +86,8 @@ export function accountOf(kind: PartnerKind, r: Raw): Account {
   if (kind === "vehicle") {
     const s = str(r.status);
     if (/suspend/i.test(s)) return "Suspended";
-    if (/inactive|maintenance/i.test(s)) return "Inactive";
+    // Maintenance ("Under repair") is the vehicle's service status, not an account hold.
+    if (/inactive/i.test(s)) return "Inactive";
     return "Active";
   }
   if (str(r.status) === "Suspended" || str(r.fleetStatus) === "Suspended") return "Suspended";
@@ -98,26 +113,48 @@ function clean(o: Record<string, unknown>) {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 }
 
-async function notifyPartner(kind: PartnerKind, id: string, title: string, message: string) {
-  if (kind === "vehicle") return;
-  await sendPartnerNotice(kind === "vendor" ? "vendor" : "driver", id, {
-    title, message, category: "approvals",
-    severity: /reject|suspend|block|hold|change/i.test(title) ? "warning" : "success",
-  });
+/** The documents the office rejected, which the partner has to upload again. */
+export interface Reupload {
+  /** Names as the reviewer saw them, e.g. "Insurance" or "Permit (TN01AB1234)". */
+  docs: string[];
+  /** Vendor applications: the parts of the form the vendor app opens for correction. */
+  sections?: ("documents" | "fleet")[];
+}
+
+async function notifyPartner(kind: PartnerKind, r: Raw, title: string, message: string, reupload?: Reupload) {
+  const warning = /reject|suspend|block|hold|change/i.test(title);
+  // The documents lead both lines, so they stay readable when a long message is cut short.
+  const names = reupload?.docs.join(", ");
+  const send = (audience: "driver" | "vendor", id: string, about: string) =>
+    sendPartnerNotice(audience, id, {
+      title: `${about}${names ? `Re-upload: ${names}` : title}`,
+      message: names ? `${title}. Please re-upload: ${names}.\n${message}` : message,
+      category: "approvals",
+      severity: warning ? "warning" : "success",
+    });
+  if (kind === "vehicle") {
+    // A vehicle has no app of its own: its vendor, or the paired owner-driver, is told when something must be fixed.
+    if (!warning) return;
+    const plate = str(r.vehicleNumber) || str(r.number) || "Vehicle";
+    const about = names ? `${plate} · ` : `${plate}: `;
+    if (str(r.vendorId)) await send("vendor", str(r.vendorId), about);
+    else if (str(r.assignedDriverId)) await send("driver", str(r.assignedDriverId), about);
+    return;
+  }
+  await send(kind === "vendor" ? "vendor" : "driver", r.id, "");
+  // The vendor looks after their own drivers' papers, so they hear what is wrong too.
+  if (kind === "vendor-driver" && names && str(r.vendorId)) await send("vendor", str(r.vendorId), `${str(r.name) || "Driver"} · `);
 }
 
 /**
  * An already-approved driver sent new documents that the office does not accept: the documents are rejected with the
  * reason, while the account itself keeps working (same as the KYC review desk).
  */
-export async function rejectDriverDocuments(kind: "driver" | "vendor-driver", r: Raw, reason: string) {
-  const entry: HistoryEntry = { action: "Documents rejected", from: "Approved", to: "Approved", reason, byName: who(), at: Timestamp.now() };
+export async function rejectDriverDocuments(kind: "driver" | "vendor-driver", r: Raw, reason: string, reupload?: Reupload, verdicts?: DocVerdict[]) {
+  const entry: HistoryEntry = { action: "Documents rejected", from: "Approved", to: "Approved", reason, byName: who(), at: Timestamp.now(), ...(verdicts?.length ? { documents: verdicts } : {}) };
   await updateDoc(doc(db, colOf(kind), r.id), { docStatus: "Rejected", rejectionReason: reason, reviewedAt: new Date().toISOString(), approvalHistory: arrayUnion(entry), updatedAt: serverTimestamp() });
-  await notifyPartner(kind, r.id, "Document update rejected", reason);
+  await notifyPartner(kind, r, "Document update rejected", reason, reupload?.docs.length ? reupload : undefined);
 }
-
-/** The car names the driver app offers at registration, as vehicle categories are named. */
-const REGISTERED_CATEGORY: Record<string, string> = { "Premium SUV": "Innova Crysta" };
 
 /**
  * Who already has this registration number: a vehicle record of a vendor, or one paired with a different driver. A number
@@ -148,46 +185,21 @@ export function plateHolder(driverId: string, plate: string, vehicles: readonly 
 export async function attachRegisteredVehicle(r: Raw): Promise<string | null> {
   if (str(r.vendorId) || str(r.assignedVehicleId)) return null;
   const info = (r.vehicleInfo && typeof r.vehicleInfo === "object" ? r.vehicleInfo : {}) as Record<string, unknown>;
-  const key = regKey(str(info.vehicleNumber) || str(r.vehicleNumber));
-  if (!key) return null;
-  const number = formatRegNumber(str(info.vehicleNumber) || str(r.vehicleNumber));
-  const driverName = str(r.name);
+  const typed = str(info.vehicleNumber) || str(r.vehicleNumber);
+  if (!regKey(typed)) return null;
+  const number = formatRegNumber(typed);
   try {
     const all = await getDocs(collection(db, "vehicles"));
     // Every record with this number is checked, so a free duplicate never gets round another partner's record.
     const taken = plateHolder(r.id, number, all.docs.map((d) => ({ ...d.data(), id: d.id })));
     if (taken) return `Vehicle ${number} is already registered to another partner: ${taken.holder}. Correct it in Vehicles before pairing this driver.`;
-    const same = all.docs.find((d) => regKey(str(d.data().vehicleNumber) || str(d.data().number)) === key);
-    const batch = writeBatch(db);
-    const stamp = serverTimestamp();
-    let id: string;
-    if (same) {
-      id = same.id;
-      batch.update(same.ref, { assignedDriverId: r.id, assignedDriverName: driverName, updatedAt: stamp });
-    } else {
-      const ref = doc(collection(db, "vehicles"));
-      id = ref.id;
-      const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v) || 0);
-      const type = str(info.vehicleType) || str(r.vehicleType);
-      batch.set(ref, {
-        id, vehicleNumber: number, vendorId: "", vendorName: "",
-        categoryId: "", category: REGISTERED_CATEGORY[type] ?? type,
-        make: str(info.make), model: str(info.model), year: str(info.year), seatingCapacity: n(info.capacity), fuelType: str(info.fuelType),
-        status: "Active", assignedDriverId: r.id, assignedDriverName: driverName,
-        rcNumber: key, rcDocUrl: str(info.rcDocUrl),
-        insuranceExpiry: str(info.insuranceExpiry), insuranceDocUrl: str(info.insuranceDocUrl),
-        fitnessExpiry: str(info.fitnessExpiry), fitnessDocUrl: str(info.fitnessDocUrl),
-        permitExpiry: str(info.permitExpiry), statePermitDocUrl: str(info.statePermitDocUrl),
-        photoUrl: str(info.frontPhotoUrl),
-        // Reviewed on its own in Verification, like any vehicle the office adds.
-        docStatus: "Pending", rejectionReason: "", source: "driver-registration", createdAt: stamp, updatedAt: stamp,
-      });
-    }
-    batch.update(doc(db, "drivers", r.id), { assignedVehicleId: id, assignedVehicleNumber: number, updatedAt: stamp });
-    await batch.commit();
-    return `Vehicle ${number} ${same ? "paired" : "added"}. Approve its documents in Verification to unlock duties.`;
-  } catch {
-    return `The vehicle ${number} could not be added automatically. Add it in Vehicles and pair this driver.`;
+    // The server makes or pairs the vehicle record: one registration number has one Car ID.
+    const done = await callFunction<{ driverId: string }, { added: boolean; paired: boolean }>("attachDriverVehicle", { driverId: r.id });
+    if (!done.paired) return null;
+    return `Vehicle ${number} ${done.added ? "added" : "paired"}. Approve its documents in Verification to unlock duties.`;
+  } catch (e) {
+    const why = e instanceof ActionError ? `${e.message} ` : "";
+    return `The vehicle ${number} could not be added automatically. ${why}Add it in Vehicles and pair this driver.`;
   }
 }
 
@@ -206,19 +218,21 @@ export function ownVehicleState(driver: Raw, vehicles: ReadonlyMap<string, { doc
 }
 
 /** Returns a line for the office when approving an owner-driver also added (or could not add) their vehicle. */
-export async function decideApproval(kind: PartnerKind, r: Raw, decision: Approval, reason: string): Promise<string | null> {
+export async function decideApproval(kind: PartnerKind, r: Raw, decision: Approval, reason: string, reupload?: Reupload, verdicts?: DocVerdict[]): Promise<string | null> {
+  const again = decision !== "Approved" && reupload?.docs.length ? reupload : undefined;
   const from = approvalOf(kind, r);
-  const entry: HistoryEntry = { action: `Approval: ${decision}`, from, to: decision, reason, byName: who(), at: Timestamp.now() };
+  const entry: HistoryEntry = { action: `Approval: ${decision}`, from, to: decision, reason, byName: who(), at: Timestamp.now(), ...(verdicts?.length ? { documents: verdicts } : {}) };
   const base: Record<string, unknown> = { approvalStatus: decision, approvalHistory: arrayUnion(entry), updatedAt: serverTimestamp() };
   if (kind === "vendor") {
     const status = { Approved: "APPROVED", "Changes requested": "CHANGES_REQUESTED", Rejected: "REJECTED", Incomplete: "INCOMPLETE", Unapproved: "PENDING_APPROVAL" }[decision];
     Object.assign(base, {
       status: isHold(accountOf(kind, r)) && decision === "Approved" ? "SUSPENDED" : status, verified: decision === "Approved",
-      review: { action: decision, note: reason, reviewedAt: serverTimestamp(), reviewedBy: auth.currentUser?.uid ?? "", reviewedByEmail: auth.currentUser?.email ?? "", flaggedSections: [] },
+      review: { action: decision, note: reason, reviewedAt: serverTimestamp(), reviewedBy: auth.currentUser?.uid ?? "", reviewedByEmail: auth.currentUser?.email ?? "", flaggedSections: again?.sections ?? [] },
       ...(decision === "Approved" ? { approvedAt: serverTimestamp() } : {}),
     });
   } else if (kind === "vehicle") {
-    Object.assign(base, { docStatus: decision === "Approved" ? "Approved" : decision === "Rejected" ? "Rejected" : "Pending", rejectionReason: decision === "Approved" ? "" : reason });
+    // With a rejected document the partner app has to show "Documents rejected" and offer the upload again.
+    Object.assign(base, { docStatus: decision === "Approved" ? "Approved" : decision === "Rejected" || again ? "Rejected" : "Pending", rejectionReason: decision === "Approved" ? "" : reason });
   } else {
     const hold = isHold(accountOf(kind, r));
     Object.assign(base, {
@@ -230,7 +244,7 @@ export async function decideApproval(kind: PartnerKind, r: Raw, decision: Approv
   }
   await updateDoc(doc(db, colOf(kind), r.id), base);
   const titles: Record<Approval, string> = { Approved: "Account approved", "Changes requested": "Application needs changes", Rejected: "Application rejected", Incomplete: "Application incomplete", Unapproved: "Application under review" };
-  await notifyPartner(kind, r.id, titles[decision], reason || (decision === "Approved" ? "Your NESAM partner account is approved." : "Open the app to see what to update."));
+  await notifyPartner(kind, r, titles[decision], reason || (decision === "Approved" ? "Your NESAM partner account is approved." : "Open the app to see what to update."), again);
   return kind === "driver" && decision === "Approved" ? attachRegisteredVehicle(r) : null;
 }
 
@@ -252,8 +266,10 @@ export async function changeAccount(kind: PartnerKind, r: Raw, action: AccountAc
     accountStatus: to, ...(dispute ? { disputeStatus: dispute, disputeHandler: p.handler ?? who() } : {}),
     holdUntil: p.until ? Timestamp.fromDate(p.until) : null, statusHistory: arrayUnion(entry), updatedAt: serverTimestamp(),
     ...legacyAccountFields(kind, approval, to),
+    // A vehicle under repair stays under repair when a dispute is opened or resolved; only Reactivate ID puts it back in service.
+    ...(kind === "vehicle" && to === "Active" && str(r.status) === "Maintenance" && action !== "Reactivate ID" ? { status: "Maintenance" } : {}),
   }));
-  if (from !== to) await notifyPartner(kind, r.id, to === "Active" ? "Account reactivated" : `Account ${to.toLowerCase()}`, p.reason);
+  if (from !== to && kind !== "vehicle") await notifyPartner(kind, r, to === "Active" ? "Account reactivated" : `Account ${to.toLowerCase()}`, p.reason);
   if (from !== to) await queueAccountNotice(kind, r, to, p.reason, p.until ?? null);
 }
 
@@ -274,6 +290,52 @@ async function queueAccountNotice(kind: PartnerKind, r: Raw, to: Account, reason
 
 export async function editPartnerProfile(kind: PartnerKind, id: string, patch: Record<string, unknown>, note: string) {
   await updateDoc(doc(db, colOf(kind), id), { ...patch, statusHistory: arrayUnion({ action: "Profile edited", reason: note, byName: who(), at: Timestamp.now() }), updatedAt: serverTimestamp() });
+}
+
+// ── Vehicle controls (the vendor app has no service status or remove: the office does both) ──
+
+/** Under repair (no new duties) or back in service. The account status is separate and is not touched. */
+export async function setVehicleRepair(r: Raw, underRepair: boolean, reason: string, bookings: Booking[]) {
+  const trip = underRepair ? activeTripFor(mapVehicle(r as unknown as Vehicle), bookings) : null;
+  if (trip) throw new VehicleActionError(`This vehicle is on duty ${trip.bookingId || trip.id}. Reassign that duty or wait for it to end.`);
+  const entry: HistoryEntry = {
+    action: underRepair ? "Marked under repair" : "Back in service", from: underRepair ? "In service" : "Under repair", to: underRepair ? "Under repair" : "In service",
+    reason, byName: who(), at: Timestamp.now(),
+  };
+  await updateDoc(doc(db, "vehicles", r.id), { status: underRepair ? "Maintenance" : "Active", statusHistory: arrayUnion(entry), updatedAt: serverTimestamp() });
+}
+
+/** Corrects a wrongly typed registration number, here and on the drivers paired with the vehicle. Earlier bookings keep the old one. */
+export async function correctVehicleNumber(r: Raw, number: string, reason: string, _drivers: readonly { id: string; assignedVehicleId?: string }[], bookings: Booking[]) {
+  const invalid = validateRegNumber(number);
+  if (invalid) throw new VehicleActionError(invalid);
+  const current = mapVehicle(r as unknown as Vehicle);
+  const oldKey = regKey(current.vehicleNumber);
+  const newKey = regKey(number);
+  if (newKey === oldKey) throw new VehicleActionError("This is already the vehicle's number.");
+  const trip = activeTripFor(current, bookings);
+  if (trip) throw new VehicleActionError(`This vehicle is on duty ${trip.bookingId || trip.id}. Change the number after that duty ends.`);
+  const all = await getDocs(collection(db, "vehicles"));
+  if (all.docs.some((d) => d.id !== r.id && regKey(str(d.data().vehicleNumber) || str(d.data().number)) === newKey)) {
+    throw new VehicleActionError(`${formatRegNumber(number)} is already on another vehicle record. Open that record first.`);
+  }
+  // The server writes the number, here and on the paired drivers, and keeps one Car ID per registration number.
+  try {
+    await callFunction("changeVehicleNumber", { vehicleId: r.id, vehicleNumber: formatRegNumber(number), mode: "correction", reason });
+  } catch (e) {
+    if (e instanceof ActionError) throw new VehicleActionError(e.message);
+    throw e;
+  }
+}
+
+/** Deletes a vehicle record (sold, or added by mistake) and unpairs its driver in the same write. */
+export async function removeVehicleRecord(r: Raw, drivers: readonly { id: string; assignedVehicleId?: string }[], bookings: Booking[]) {
+  const trip = activeTripFor(mapVehicle(r as unknown as Vehicle), bookings);
+  if (trip) throw new VehicleActionError(`This vehicle is on duty ${trip.bookingId || trip.id} and cannot be removed.`);
+  const batch = writeBatch(db);
+  for (const d of drivers) if (d.assignedVehicleId === r.id) batch.update(doc(db, "drivers", d.id), { assignedVehicleId: "", assignedVehicleNumber: "", updatedAt: serverTimestamp() });
+  batch.delete(doc(db, "vehicles", r.id));
+  await batch.commit();
 }
 
 /** Moves a driver or vehicle to another vendor (or out of one). Earlier trips stay with the old partner. */

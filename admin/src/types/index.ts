@@ -336,6 +336,8 @@ export interface Vehicle {
   photoUrl?: string;
   roofCarrier?: boolean;
   roofCarrierPhotoUrl?: string;
+  /** A bike's back photo. */
+  backPhotoUrl?: string;
   createdAt?: any;
   updatedAt?: any;
   // Legacy prototype fields (read-only).

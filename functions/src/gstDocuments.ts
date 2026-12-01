@@ -9,6 +9,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { FieldPath, FieldValue, Timestamp, type DocumentData, type Transaction } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { derivedPaymentFields, txnsRef } from './bookingPayments';
+import { settledCancellationCharge } from './domain/customerCancellation';
 import { requireAction, requirePermission } from './shared';
 import { gstComponents, gstState } from './domain/gst';
 import { gstinState, recordGstin } from './domain/gstin';
@@ -148,7 +149,7 @@ const noTaxByRule = (b: DocumentData) => { const g = b.fareBreakdown?.gstDetails
 // ── Trip invoices ────────────────────────────────────────────────────────────
 async function issueTripInvoice(ctx: Context, bookingId: string, b: DocumentData, txns: DocumentData[], manual: boolean): Promise<{ issued: number; review: string }> {
   const completed = b.status === 'Completed';
-  const charge = b.status === 'Cancelled' ? parseAmount(b.cancellation?.charge ?? b.cancellationFee) : 0;
+  const charge = b.status === 'Cancelled' ? parseAmount(settledCancellationCharge(b)) : 0;
   const nothing = { issued: 0, review: '' };
   if (!completed && !(charge > 0)) return nothing;
   const existing = (await db.collection('invoices').where('bookingDocumentId', '==', bookingId).get()).docs.map((d) => ({ ...d.data(), id: d.id }) as DocumentData);
@@ -346,7 +347,7 @@ export async function syncGstDocuments(bookingId: string, options: { manual?: bo
   const b = snap.data();
   if (!b) return { invoices: 0, receipts: 0, review: '' };
   const txns = (await txnsRef(bookingId).get()).docs.map((d) => ({ ...d.data(), id: d.id }) as DocumentData);
-  const billable = b.status === 'Completed' || (b.status === 'Cancelled' && parseAmount(b.cancellation?.charge ?? b.cancellationFee) > 0);
+  const billable = b.status === 'Completed' || (b.status === 'Cancelled' && parseAmount(settledCancellationCharge(b)) > 0);
   if (!billable && !txns.length && b.refund?.status !== 'Completed') {
     await setReview(bookingId, '', {});
     return { invoices: 0, receipts: 0, review: '' };

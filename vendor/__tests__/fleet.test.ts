@@ -2,7 +2,9 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { buildFleetDetails, displayPlate, emptyVehicle, fleetIsComplete, isPlate, normalizePlate, validateVehicle, vehicleFromPlate } from '../src/utils/fleet';
 import { buildVendorSignupRecord, missingSections, vehicleDocsMissing, vendorDocsComplete } from '../src/services/onboardingService';
-import type { FleetVehicleDoc, VendorRecord } from '../src/types/vendor';
+import type { FleetDriver, FleetVehicleDoc, VendorRecord } from '../src/types/vendor';
+import { driverDocState } from '../src/screens/fleet/logic';
+import { setPartnerRules } from '../src/utils/partnerRules';
 
 const vehicle = (plate = 'TN01AB1234'): FleetVehicleDoc => vehicleFromPlate(plate);
 
@@ -32,6 +34,60 @@ describe('fleet: a vehicle needs only its registration number', () => {
     expect(f.plates).toEqual(['TN01AB1234', 'TN02CD5678']);
     expect(f.vehicleTypes).toEqual(['SUV']);
     expect(f.rcFiles).toHaveLength(0);
+  });
+
+  it('only a fleet of bikes alone is listed as bikes only (the database rules rely on it)', () => {
+    const bike = { ...vehicle('TN01AB1234'), category: 'Bike' };
+    expect(buildFleetDetails([bike, { ...vehicle('TN02CD5678'), category: 'Bike' }]).vehicleTypes).toEqual(['Bike']);
+    expect(buildFleetDetails([bike, vehicle('TN02CD5678')]).vehicleTypes).toEqual(['Bike', 'Car']);
+    expect(buildFleetDetails([bike, { ...vehicle('TN02CD5678'), category: 'Auto' }]).vehicleTypes).toEqual(['Bike', 'Auto']);
+    expect(buildFleetDetails([vehicle()]).vehicleTypes).toEqual([]);
+  });
+
+  describe('documents by vehicle type', () => {
+    const file = (name: string) => ({ path: `vendor/${name}.jpg`, name, contentType: 'image/jpeg' }) as FleetVehicleDoc['rcFiles'][number];
+    const withDocs = (plate: string, category: string, keys: ('rcFiles' | 'insuranceFiles' | 'fitnessFiles' | 'permitFiles' | 'frontPhotoFiles' | 'backPhotoFiles')[]): FleetVehicleDoc =>
+      keys.reduce((v, k) => ({ ...v, [k]: [file(`${plate}-${k}`)] }), { ...vehicle(plate), category } as FleetVehicleDoc);
+    const CAR_KEYS = ['rcFiles', 'insuranceFiles', 'fitnessFiles', 'permitFiles', 'frontPhotoFiles'] as const;
+    const BIKE_KEYS = ['rcFiles', 'insuranceFiles', 'frontPhotoFiles', 'backPhotoFiles'] as const;
+    const application = (...fleet: FleetVehicleDoc[]) => ({ documents: { identityProof: { files: [file('id')] } }, fleet: buildFleetDetails(fleet) }) as unknown as VendorRecord;
+
+    it.each([['Car', ''], ['Auto', 'Auto']])('%s: RC, insurance, FC, permit and a vehicle photo, each one required', (_name, category) => {
+      const full = withDocs('TN01AB1234', category, [...CAR_KEYS]);
+      expect(vehicleDocsMissing(full)).toEqual([]);
+      expect(vendorDocsComplete(application(full))).toBe(true);
+      for (const key of CAR_KEYS) {
+        const gap = { ...full, [key]: [] };
+        expect(vehicleDocsMissing(gap)).toHaveLength(1);
+        expect(vendorDocsComplete(application(gap))).toBe(false);
+      }
+    });
+
+    it('Bike: RC, insurance, front and back photos; no FC or permit', () => {
+      const full = withDocs('TN01AB1234', 'Bike', [...BIKE_KEYS]);
+      expect(vehicleDocsMissing(full)).toEqual([]);
+      expect(vendorDocsComplete(application(full))).toBe(true);
+      expect(vehicleDocsMissing({ ...full, rcFiles: [] })).toEqual(['RC']);
+      expect(vehicleDocsMissing({ ...full, insuranceFiles: [] })).toEqual(['Insurance']);
+      expect(vehicleDocsMissing({ ...full, frontPhotoFiles: [] })).toEqual(['Front photo']);
+      expect(vehicleDocsMissing({ ...full, backPhotoFiles: [] })).toEqual(['Back photo']);
+    });
+
+    it('a mixed fleet checks every vehicle by its own type: bike papers never excuse a car or an auto', () => {
+      const bike = withDocs('TN01AB1111', 'Bike', [...BIKE_KEYS]);
+      for (const category of ['', 'Auto']) {
+        const other = withDocs('TN02CD2222', category, [...CAR_KEYS]);
+        const mixed = application(bike, other);
+        expect(vendorDocsComplete(mixed)).toBe(true);
+        expect((mixed.fleet?.vehicles ?? []).map((v) => vehicleDocsMissing(v))).toEqual([[], []]);
+        // The bike has no FC or permit, so the fleet has none once the other vehicle's are missing.
+        const bare = application(bike, { ...other, fitnessFiles: [], permitFiles: [] });
+        expect(vendorDocsComplete(bare)).toBe(false);
+        expect(vehicleDocsMissing(bare.fleet!.vehicles![1]!)).toEqual(['Fitness (FC)', 'Permit']);
+        expect(missingSections(bare)).toContain('fleet');
+        expect(bare.fleet?.vehicleTypes).not.toEqual(['Bike']);
+      }
+    });
   });
 
   it('a stored fleet is complete when it lists valid, unique plates', () => {
@@ -87,5 +143,41 @@ describe('sign-up with a vehicle number', () => {
     const allowed = new Set([...block![1].matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]));
     const extra = Object.keys(record).filter((k) => !allowed.has(k));
     expect(extra).toEqual([]);
+  });
+});
+
+describe('a bike in onboarding', () => {
+  const file = [{ path: 'p', name: 'a.jpg', contentType: 'image/jpeg', size: 1 }];
+  const bike = { ...emptyVehicle(), registrationNumber: 'TN01AB1234', category: 'Bike', rcFiles: file, insuranceFiles: file, frontPhotoFiles: file, backPhotoFiles: file };
+  const record = (vehicles: typeof bike[]) => ({ documents: { identityProof: { files: file } }, fleet: buildFleetDetails(vehicles) }) as never;
+
+  it('needs RC, insurance and both photos, never FC or permit', () => {
+    expect(vehicleDocsMissing(bike)).toEqual([]);
+    expect(vehicleDocsMissing({ ...bike, backPhotoFiles: [] })).toEqual(['Back photo']);
+    expect(vehicleDocsMissing({ ...emptyVehicle(), category: 'Bike' })).toEqual(['RC', 'Insurance', 'Front photo', 'Back photo']);
+    expect(vendorDocsComplete(record([bike]))).toBe(true);
+  });
+
+  it('still asks a fleet with a car for FC and permit', () => {
+    const car = { ...bike, registrationNumber: 'TN02CD5678', category: '', backPhotoFiles: [] };
+    expect(vendorDocsComplete(record([bike, car]))).toBe(false);
+    expect(vendorDocsComplete(record([bike, { ...car, fitnessFiles: file, permitFiles: file }]))).toBe(true);
+  });
+});
+
+describe('"Expiring soon" follows the office (Rules & Limits: expiryWarningDays)', () => {
+  const licence = (days: number) => ({ approvalStatus: 'Approved', licenseExpiry: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + days * 86400000)) }) as unknown as FleetDriver;
+  afterAll(() => setPartnerRules(undefined));
+
+  it('is 30 days unless changed', () => {
+    setPartnerRules(undefined);
+    expect([driverDocState(licence(45)), driverDocState(licence(20))]).toEqual(['Verified', 'Expiring soon']);
+  });
+
+  it('uses the saved number of days', () => {
+    setPartnerRules({ partnerRules: { expiryWarningDays: 60 } });
+    expect(driverDocState(licence(45))).toBe('Expiring soon');
+    setPartnerRules({ partnerRules: { expiryWarningDays: 10 } });
+    expect(driverDocState(licence(20))).toBe('Verified');
   });
 });

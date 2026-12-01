@@ -32,6 +32,7 @@ import {
   type VehicleFieldErrors,
   type VehicleInput,
 } from "../services/vehicleService";
+import { isBikeCategory } from "../domain/verificationDocs";
 import { normalizeVendorStatus } from "../utils/vendorStatus";
 import { ConfirmDialog, ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { DateField } from "../components/DateTimePicker";
@@ -677,13 +678,14 @@ function VehicleDetailModal({
           </div>
         </div>
 
-        {(v.photoUrl || v.roofCarrier || v.roofCarrierPhotoUrl || v.fuelType === "CNG") && (
+        {(v.photoUrl || v.roofCarrier || v.roofCarrierPhotoUrl || v.fuelType === "CNG" || isBikeCategory(v.category)) && (
           <div>
             <h4 className="text-[12px] font-bold text-gray-900 mb-2">Photos</h4>
             <div className="space-y-2">
               {[
-                { label: "Vehicle photo", url: v.photoUrl, show: true },
-                { label: "Roof carrier photo", url: v.roofCarrierPhotoUrl, show: !!v.roofCarrier || v.fuelType === "CNG", note: v.roofCarrier ? "Roof carrier fitted" : "CNG vehicle — roof carrier not declared" },
+                { label: isBikeCategory(v.category) ? "Front photo" : "Vehicle photo", url: v.photoUrl, show: true },
+                { label: "Back photo", url: v.backPhotoUrl, show: isBikeCategory(v.category) },
+                { label: "Roof carrier photo", url: v.roofCarrierPhotoUrl, show: !isBikeCategory(v.category) && (!!v.roofCarrier || v.fuelType === "CNG"), note: v.roofCarrier ? "Roof carrier fitted" : "CNG vehicle — roof carrier not declared" },
               ].filter((p) => p.show).map((p) => (
                 <div key={p.label} className="p-3 bg-gray-50 rounded-xl border border-gray-100 flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">

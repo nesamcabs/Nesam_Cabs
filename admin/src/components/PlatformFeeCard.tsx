@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { subscribeToDocument } from "../services/adminFirestoreService";
 import { savePlatformFee } from "../services/bookingOpsService";
 import { ActionError } from "../services/callables";
-import { useCan } from "./AccessContext";
+import { useCan, useCanDo } from "./AccessContext";
 import { Notice, inputCls, primaryBtn } from "./FormKit";
 
 /** The services a platform fee can be set for. Keep in step with functions/src/domain/platformFee.ts. */
@@ -70,7 +70,9 @@ function problemOf(f: Form): string | null {
  * minimum and never above a cap. It is added to new bookings automatically and shown to the customer as its own "Platform fee" line.
  */
 export default function PlatformFeeCard() {
-  const canEdit = useCan("pricing");
+  const holdsPricing = useCan("pricing");
+  const editsSettings = useCanDo("Settings", "edit");
+  const canEdit = holdsPricing && editsSettings;
   const [stored, setStored] = useState<Stored | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<Form>(blank);

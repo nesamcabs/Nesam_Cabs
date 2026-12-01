@@ -8,6 +8,7 @@
 // • wallets/{type}_{id} is recomputed from the ledger after every change;
 //   every app reads it and never calculates a balance of its own.
 // Clients can't write any of this (firestore.rules).
+import { partnerRulesOf } from './domain/partnerRules';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { DocumentData, FieldValue } from 'firebase-admin/firestore';
@@ -181,7 +182,9 @@ export const requestPartnerPayout = onCall(async (request) => {
   const input = request.data ?? {};
   if (!['driver', 'vendor'].includes(input.role)) throw new HttpsError('invalid-argument', 'Choose a partner role.');
   if (!Number.isSafeInteger(input.amount) || input.amount < 100 || input.amount > 10000000) throw new HttpsError('invalid-argument', 'Enter a valid payout amount of at least ₹100.');
-  if (input.role === 'vendor' && input.amount < 500) throw new HttpsError('invalid-argument', 'Minimum fleet payout is ₹500.');
+  // The office's minimum, for drivers and vendors alike.
+  const { minPayout } = partnerRulesOf((await db.doc('settings/operations').get()).data());
+  if (input.amount < minPayout) throw new HttpsError('invalid-argument', `Minimum ${input.role === 'vendor' ? 'fleet ' : ''}payout is ₹${minPayout}.`);
   if (!['UPI', 'Bank Transfer'].includes(input.method)) throw new HttpsError('invalid-argument', 'Invalid payout method.');
   const role: PartnerType = input.role;
   const key = `${role}Id`;

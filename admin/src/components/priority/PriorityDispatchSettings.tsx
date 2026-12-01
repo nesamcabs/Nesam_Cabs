@@ -223,7 +223,7 @@ export default function PriorityDispatchSettings() {
                   <tr key={r.driverId} data-tone={preview.group.includes(r.driverId) ? "green" : undefined} className="ds-row-stripe">
                     <td>{r.rank}{preview.group.includes(r.driverId) && <Badge tone="green">First group</Badge>}</td>
                     <td><strong>{r.name}</strong><small>Vendor</small></td>
-                    <td colSpan={3}>Duty Completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)<small>A rate without enough records ranks at 75</small></td>
+                    <td colSpan={3}>Duty Completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)<small>A rate without enough records ranks at the starting score (Rules &amp; Limits)</small></td>
                     <td className="ds-num"><strong>{r.display}</strong></td>
                   </tr>
                 ) : (

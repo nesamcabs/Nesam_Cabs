@@ -35,7 +35,9 @@ test('a trip is held until company and tax approval exist, then billed once by t
   assert.equal((await db.doc(`bookings/${run}_a`).get()).data().invoiceId, inv.id);
   const [voucher] = await receiptsOf(`${run}_a`);
   assert.equal(voucher.documentType, 'Receipt voucher');
-  assert.equal(voucher.totalTax, 23.81);
+  assert.equal(voucher.totalTax, 23.8);
+  assert.equal(voucher.cgst, 11.9);
+  assert.equal(voucher.sgst, 11.9);
   assert.equal((await db.doc(`gst_review/${run}_a`).get()).exists, false);
 
   await Promise.all([syncGstDocuments(`${run}_a`), syncGstDocuments(`${run}_a`), syncGstDocuments(`${run}_a`)]);
@@ -99,7 +101,10 @@ test('cancellation: charge billed, refund voucher issued; pending extras and unk
 
   await make(`${run}_p`, { extraUsage: { status: 'submitted' } });
   assert.match((await syncGstDocuments(`${run}_p`)).review, /waiting for approval/);
-  await make(`${run}_u`, { pickup: 'Bus stand', pickupAddress: 'Bus stand' });
+  await make(`${run}_u`, {
+    pickup: 'Bus stand', pickupAddress: 'Bus stand',
+    fareBreakdown: { baseFare: 1000, taxableAmount: 1000, gst: 50, gstRate: 0.05, total: 1050, gstDetails: { supplierState: '', boardingState: '', placeOfSupply: '', split: 'Pending verification', rate: 0.05, mode: 'excluded', classification: 'passenger' } },
+  });
   assert.match((await syncGstDocuments(`${run}_u`)).review, /place of supply/);
 });
 

@@ -61,6 +61,7 @@ jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { 
 jest.mock('../src/hooks/usePresence', () => ({ usePresence: () => ({ status: 'Online', online: true, busy: false, locked: false, change: jest.fn(), toggle: jest.fn() }) }));
 jest.mock('../src/navigation/MainNavigator', () => ({ useSignOut: () => jest.fn() }));
 jest.mock('../src/components/forms', () => ({ PhotoField: () => null, displayDate: (d: string) => d }));
+let mockAutoOrBike = false;
 jest.mock('../src/context/DriverData', () => ({
   useDriverData: () => {
     const byPickup = (a: TripDetails, b: TripDetails) => (a.pickupAt?.getTime() ?? Infinity) - (b.pickupAt?.getTime() ?? Infinity);
@@ -73,6 +74,8 @@ jest.mock('../src/context/DriverData', () => ({
       shifts: [],
       shiftsLoaded: true,
       refreshShifts: () => undefined,
+      dutyTypesOff: [],
+      autoOrBike: mockAutoOrBike,
       activeTrip: mockActiveTrip,
       upcomingTrips,
       nextTrip: upcomingTrips[0] ?? null,
@@ -114,7 +117,7 @@ import { NotificationsScreen } from '../src/screens/NotificationsScreen';
 import { NxSwipe } from '../src/components/nx/Swipe';
 import { ShellProvider } from '../src/components/nx/Shell';
 import { NxBrand } from '../src/components/nx/Brand';
-import { navItemsFor, navOwner } from '../src/navigation/navItems';
+import { navItemsFor, navOwner, setAutoOrBikeNav } from '../src/navigation/navItems';
 
 const mountedTrees: renderer.ReactTestRenderer[] = [];
 afterEach(() => {
@@ -240,6 +243,33 @@ describe('tab screens render', () => {
     expect(navOwner('TripFlow')).toBe('Trip');
     expect(navOwner('PreTrip')).toBe('Trip');
     expect(navOwner('Notifications')).toBeNull();
+  });
+
+  it('navigation: only auto and bike lose the Bookings and My Trips buttons; My Trips then sits under Profile', () => {
+    expect(navItemsFor(false, true).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Earnings', 'Profile']);
+    expect(navItemsFor(true, true).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Profile']);
+    // A car driver's bar is as it was.
+    expect(navItemsFor(false, false).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Bookings', 'My Trips', 'Earnings', 'Profile']);
+    expect(navItemsFor(true, false).filter((i) => i.phone).map((i) => i.label)).toEqual(['Drive', 'Bookings', 'My Trips', 'Profile']);
+    setAutoOrBikeNav(true);
+    expect(navOwner('Trip')).toBe('Profile');
+    expect(navOwner('TripFlow')).toBe('Local');
+    expect(navOwner('Marketplace')).toBe('Local');
+    setAutoOrBikeNav(false);
+    expect(navOwner('Trip')).toBe('Trip');
+    expect(navOwner('TripFlow')).toBe('Trip');
+    expect(navOwner('Marketplace')).toBe('Marketplace');
+  });
+
+  it('Profile offers My Trips to auto and bike drivers only', () => {
+    const rows = () => mount(<ProfileScreen />).root.findAll((n) => n.props.title === 'My Trips' && typeof n.props.onPress === 'function');
+    expect(rows()).toHaveLength(0);
+    mockAutoOrBike = true;
+    try {
+      expect(rows().length).toBeGreaterThan(0);
+    } finally {
+      mockAutoOrBike = false;
+    }
   });
 });
 

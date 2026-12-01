@@ -39,6 +39,7 @@ jest.mock('expo-font', () => ({ useFonts: () => [true, null], isLoaded: () => tr
 
 import { IncomingRequest } from '../src/components/IncomingRequest';
 import { isTripInHand, isWantedNow, ringsNow } from '../src/utils/dispatch';
+import { setPartnerRules } from '../src/utils/partnerRules';
 
 describe('which duty rings, and when', () => {
   it('rings only local and rental duties whose pickup is near', () => {
@@ -70,6 +71,23 @@ describe('which duty rings, and when', () => {
     expect(ringsNow(o, { now: NOW, here: FAR })).toBe(false);
     expect(ringsNow(o, { now: NOW, here: null })).toBe(false);
     expect(ringsNow(o, { now: NOW, here: FAR, headingThere: true })).toBe(true);
+    expect(ringsNow(o, { now: NOW + 2 * MIN, here: FAR })).toBe(true);
+  });
+
+  it('rings as far and as soon as the office says (Rules & Limits: ringNearKm, ringOthersAfterSeconds)', () => {
+    const o = offer();
+    const tenKmAway = { lat: HERE.lat + 0.09, lng: HERE.lng };
+    expect(ringsNow(o, { now: NOW, here: tenKmAway })).toBe(false);
+    setPartnerRules({ partnerRules: { ringNearKm: 12.5 } });
+    expect(ringsNow(o, { now: NOW, here: tenKmAway })).toBe(true);
+    expect(ringsNow(o, { now: NOW, here: FAR })).toBe(false);
+    setPartnerRules({ partnerRules: { ringOthersAfterSeconds: 30 } });
+    expect(ringsNow(o, { now: NOW + 29_000, here: FAR })).toBe(false);
+    expect(ringsNow(o, { now: NOW + 30_000, here: FAR })).toBe(true);
+    setPartnerRules({ partnerRules: { ringOthersAfterSeconds: 600 } });
+    expect(ringsNow(o, { now: NOW + 9 * MIN, here: FAR })).toBe(false);
+    expect(ringsNow(o, { now: NOW + 10 * MIN, here: FAR })).toBe(true);
+    setPartnerRules(undefined);
     expect(ringsNow(o, { now: NOW + 2 * MIN, here: FAR })).toBe(true);
   });
 
@@ -178,6 +196,21 @@ describe('the incoming request on screen', () => {
     expect(mockStop).toHaveBeenCalled();
     expect(text()).not.toContain('New local ride');
     expect(mockNotify).toHaveBeenCalledWith('ok', 'Request expired. You are still online.');
+  });
+
+  it('keeps a request up for as long as the office says (Rules & Limits: requestScreenSeconds)', () => {
+    setPartnerRules({ partnerRules: { requestScreenSeconds: 60 } });
+    show();
+    act(() => {
+      jest.advanceTimersByTime(59_000);
+    });
+    expect(text()).toContain('New local ride');
+    act(() => {
+      jest.advanceTimersByTime(1_000);
+    });
+    expect(text()).not.toContain('New local ride');
+    expect(mockNotify).toHaveBeenCalledWith('ok', 'Request expired. You are still online.');
+    setPartnerRules(undefined);
   });
 
   it('waits two minutes before ringing a driver who is far from the pickup', () => {

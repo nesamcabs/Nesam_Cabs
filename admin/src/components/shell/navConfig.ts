@@ -85,6 +85,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "staff", label: "Staff & Access", icon: "shield-user" },
       { id: "security", label: "Security & Audit", icon: "history" },
+      { id: "partner-rules", label: "Rules & Limits", icon: "shield-check" },
       { id: "settings", label: "Settings", icon: "settings" },
     ],
   },

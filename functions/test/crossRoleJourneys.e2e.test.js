@@ -71,8 +71,11 @@ test.before(async () => {
   });
 
   // 4. Vendors
+  const files = [{ url: 'https://example.com/doc.jpg', name: 'doc.jpg' }];
   await db.doc(`vendors/${U.vendorFleet}`).set({
     status: 'APPROVED', companyName: 'SuperFleet Travels', name: 'Anand', phone: '+919000000010',
+    documents: { businessRegistration: { files }, identityProof: { files } },
+    fleet: { rcFiles: files, insuranceFiles: files, fcFiles: files, permitFiles: files, vehiclePhotos: files },
   });
 
   // 5. Vehicles for Vendor
@@ -396,14 +399,16 @@ test('AP1: Customer cancellation while Pending is free; cancellation closes mark
 
   assert.equal((await market(id)).status, 'Open');
 
-  // Customer cancels ride through client update (matching rideService.ts)
-  const cancelRes = await clientPatch(U.custA, `bookings/${id}`, {
-    status: 'Cancelled',
-    cancelReason: 'Plans changed',
-    cancelledBy: 'customer',
-    cancellationFee: 0,
+  // Customer cancels ride through client update (matching rideService.ts, which stamps the server's time)
+  const cancelWrite = await fetch(`${H.FS}:commit`, {
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${await H.tokenFor(U.custA)}` },
+    body: JSON.stringify({ writes: [{
+      update: { name: `projects/demo-nesam/databases/(default)/documents/bookings/${id}`, fields: { status: { stringValue: 'Cancelled' }, cancelReason: { stringValue: 'Plans changed' }, cancelledBy: { stringValue: 'customer' }, cancellationFee: { integerValue: '0' } } },
+      updateMask: { fieldPaths: ['status', 'cancelReason', 'cancelledBy', 'cancellationFee'] },
+      updateTransforms: [{ fieldPath: 'cancelledAt', setToServerValue: 'REQUEST_TIME' }, { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+    }] }),
   });
-  assert.equal(cancelRes.ok, true, JSON.stringify(cancelRes));
+  assert.equal(cancelWrite.ok, true, await cancelWrite.text());
   await clientPatch(U.custA, `marketplace_trips/${id}`, {
     status: 'Closed',
     updatedAt: new Date().toISOString(),

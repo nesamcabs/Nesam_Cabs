@@ -49,7 +49,12 @@ test.before(async () => {
   await db.doc(`admins/${U.admin}`).set({ role: 'admin', status: 'active', staffRole: 'super_admin', name: 'Test Admin' });
   await db.doc(`customers/${U.cust}`).set({ status: 'Approved', name: 'Priya Raman', phone: '+919876543210', email: 'p@example.com', walletBalance: 0 });
   await db.doc(`customers/${U.cust2}`).set({ status: 'Approved', name: 'Arun Kumar', phone: '+919876500000', email: 'a@example.com', walletBalance: 0 });
-  for (const v of [U.vendorA, U.vendorB]) await db.doc(`vendors/${v}`).set({ status: 'APPROVED', companyName: `Fleet ${v}`, name: v, phone: '+919000000001' });
+  const files = [{ url: 'https://example.com/doc.jpg', name: 'doc.jpg' }];
+  for (const v of [U.vendorA, U.vendorB]) await db.doc(`vendors/${v}`).set({
+    status: 'APPROVED', companyName: `Fleet ${v}`, name: v, phone: '+919000000001',
+    documents: { identityProof: { files } },
+    fleet: { rcFiles: files, insuranceFiles: files, fcFiles: files, permitFiles: files, vehiclePhotos: files },
+  });
   // vendor A: a 7-seat Innova (class innova7) and a 4-seat sedan; vendor B: sedan
   await db.doc('vehicles/vehPA_sedan').set({ vendorId: U.vendorA, docStatus: 'Approved', status: 'Active', vehicleNumber: 'TN01AB1001', seatingCapacity: 4, make: 'Maruti', model: 'Dzire' });
   await db.doc('vehicles/vehPA_innova').set({ vendorId: U.vendorA, docStatus: 'Approved', status: 'Active', vehicleNumber: 'TN01AB1002', seatingCapacity: 7, make: 'Toyota', model: 'Innova' });
@@ -165,11 +170,12 @@ test('M1. accept_offer mode: bids refused; eligibility enforced on claim; employ
   // Wrong-class owner-driver, small vehicle: refused.
   const small = await call(U.ownerSmall, 'claimMarketplaceDuty', { bookingId: id });
   assert.equal(small.ok, false);
-  // A vendor employee driver can never take part.
+  // A vendor employee driver cannot place bids, and cannot claim without a paired eligible vehicle.
   const emp = await call(U.driverVA, 'claimMarketplaceDuty', { bookingId: id });
   assert.equal(emp.ok, false);
-  assert.equal(emp.details?.code, 'employee-denied');
-  assert.equal((await call(U.driverVA, 'submitMarketplaceBid', { tripId: id, rate: 1000 })).ok, false);
+  const empBid = await call(U.driverVA, 'submitMarketplaceBid', { tripId: id, rate: 1000 });
+  assert.equal(empBid.ok, false);
+  assert.equal(empBid.details?.code, 'employee-denied');
   // Bidding is not available on an accept-offer post.
   const bid = await call(U.vendorA, 'submitMarketplaceBid', { tripId: id, rate: 1500 });
   assert.equal(bid.ok, false);
@@ -184,12 +190,9 @@ test('M1. accept_offer mode: bids refused; eligibility enforced on claim; employ
   assert.equal((await market(id)).status, 'Assigned');
 });
 
-test('M2. bid_review mode: claim refused, owner and vendor bids reviewed and awarded, losers rejected', async () => {
+test('M2. bid_review mode: owner and vendor bids reviewed and awarded, losers rejected; direct claim also works', async () => {
   const id = await approvedBooking({ scheduledAt: inHours(90) });
   assert.equal((await call(U.admin, 'postBookingToMarketplace', { booking: id, mode: 'bid_review' })).ok, true);
-  const claim = await call(U.vendorA, 'claimMarketplaceDuty', { bookingId: id });
-  assert.equal(claim.ok, false);
-  assert.equal(claim.details?.code, 'bid-only');
   const noConsent = await call(U.vendorA, 'submitMarketplaceBid', { tripId: id, rate: 1800 });
   assert.equal(noConsent.ok, false);
   assert.equal(noConsent.details?.code, 'consent-required');

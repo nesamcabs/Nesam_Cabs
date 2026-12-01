@@ -25,7 +25,8 @@ import ReportingTime, { reportingText } from "../components/booking/ReportingTim
 import BookingHistory from "../components/booking/BookingHistory";
 import { differingVehicleFuel, requestedFuelOf } from "../domain/fuel";
 import { approvalOutcome, autoPublishNotice, samePayout, type BookingEvent } from "../domain/publishing";
-import { useAccess, useCan } from "../components/AccessContext";
+import { useAccess, useCan, useCanDo } from "../components/AccessContext";
+import OfficeCloseTripDialog from "../components/booking/OfficeCloseTripDialog";
 import ContactReveal from "../components/booking/ContactReveal";
 import { Badge, Button, DataTable, EmptyState, Icon, PageHeader, Tabs } from "../components/ui";
 import { subscribeToCollection, subscribeToDocument } from "../services/adminFirestoreService";
@@ -58,7 +59,7 @@ type Tab = (typeof TABS)[number];
 
 type Sheet =
   | "reject" | "assign-driver" | "vendor" | "publish" | "edit-payout" | "published" | "behalf" | "reached" | "cancel" | "no-show" | "pay" | "refund"
-  | "fare" | "verify" | "handler" | "issue" | "final" | "mail" | "terms" | "access" | null;
+  | "fare" | "verify" | "handler" | "issue" | "final" | "mail" | "terms" | "access" | "close-trip" | null;
 
 function Facts({ items, cols = 2 }: { items: ReadonlyArray<readonly [string, ReactNode]>; cols?: 1 | 2 | 3 | 4 }) {
   return (
@@ -105,6 +106,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
   const { toast, show } = useToast(9000);
   const canFinance = useCan("finance");
   const canOps = useCan("operations");
+  const mayEditBookings = useCanDo("Bookings", "edit");
   // Staff IDs never receive raw customer contacts with the booking; they reveal one booking at a time.
   const contactProtected = useAccess().kind === "staff";
   const now = useNow(30000);
@@ -468,6 +470,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
           </Card>
           <Card title="Office actions">
             <div className="flex flex-wrap gap-2">
+              {booking.status === "Ongoing" && canOps && canFinance && mayEditBookings && <Button icon="circle-check" onClick={() => setSheet("close-trip")}>Close trip from office</Button>}
               {open && <Button icon="pencil" onClick={() => setSheet("fare")} disabled={!canFinance}>Amend booking</Button>}
               {open && booking.assignedDriverId && <Button icon="user-round-x" onClick={() => setSheet("no-show")}>Verify no-show</Button>}
               <Button icon="triangle-alert" onClick={() => setSheet("issue")}>Report trip issue</Button>
@@ -520,6 +523,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
 
       {sheet === "reject" && <RejectDialog booking={booking} onClose={() => setSheet(null)} onDone={done} />}
       {sheet === "reached" && <ReachedOverrideDialog booking={booking} onClose={() => setSheet(null)} onDone={done} />}
+      {sheet === "close-trip" && <OfficeCloseTripDialog booking={booking} onClose={() => setSheet(null)} onDone={done} />}
       {sheet === "publish" && <PublishDutyDrawer booking={booking} canSetPayout={canFinance} onClose={() => setSheet(null)} onDone={done} />}
       {sheet === "edit-payout" && <PublishDutyDrawer booking={booking} market={market} edit canSetPayout={canFinance} onClose={() => setSheet(null)} onDone={done} />}
       {sheet === "published" && <PublishedDutyDrawer booking={booking} market={market} onClose={() => setSheet(null)} onEditPayout={() => setSheet("edit-payout")} onAllocate={() => setSheet("behalf")} onDone={done} />}

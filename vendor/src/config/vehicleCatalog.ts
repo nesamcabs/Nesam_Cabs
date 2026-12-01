@@ -6,6 +6,9 @@
 // The category is also settled by seats, the way dispatch classes a vehicle: 6 or more passengers is an SUV / MPV tier,
 // fewer than 6 is a hatchback or sedan tier. So a 5-seat crossover such as a Creta is the Sedan tier and a 7-seat Ertiga is
 // SUV, whatever they are marketed as, and a vehicle can never be offered duties of a bigger class than it can carry.
+//
+// Autos and bikes sit under their makes beside any cars. Their category stays Auto or Bike whatever the seats, which is how
+// dispatch knows to give them only their own duties.
 import { FLEET_CATEGORIES } from './constants';
 
 export type VehicleCategory = (typeof FLEET_CATEGORIES)[number];
@@ -25,8 +28,13 @@ const P: VehicleCategory = 'Premium SUV';
 const T: VehicleCategory = 'Tempo Traveller';
 const M: VehicleCategory = 'Mini Bus';
 const B: VehicleCategory = 'Bus';
+const A: VehicleCategory = 'Auto';
+const K: VehicleCategory = 'Bike';
 
 const m = (name: string, category: VehicleCategory, ...seats: number[]): CatalogModel => ({ name, category, seats });
+/** An auto: 3 passengers unless said otherwise. A bike: always 1. */
+const auto = (name: string, seats = 3) => m(name, A, seats);
+const bike = (name: string) => m(name, K, 1);
 
 export const VEHICLE_CATALOG: Record<string, CatalogModel[]> = {
   'Maruti Suzuki': [
@@ -51,6 +59,7 @@ export const VEHICLE_CATALOG: Record<string, CatalogModel[]> = {
     m('Scorpio-N', U, 6, 7), m('XUV300', U, 4), m('XUV 3XO', U, 4), m('XUV400', U, 4), m('XUV500', U, 5, 6), m('XUV700', U, 5, 6),
     m('Thar', U, 3, 4), m('Marazzo', U, 6, 7), m('Xylo', U, 6, 7, 8), m('TUV300', U, 6, 7), m('Quanto', U, 6, 7), m('BE 6', U, 4),
     m('XEV 9e', U, 4),
+    auto('Alfa'), auto('Treo'), auto('e-Alfa', 4),
   ],
   Toyota: [
     m('Etios Liva', H, 4), m('Etios', S, 4), m('Glanza', H, 4), m('Yaris', S, 4), m('Corolla Altis', S, 4), m('Camry', S, 4),
@@ -61,6 +70,7 @@ export const VEHICLE_CATALOG: Record<string, CatalogModel[]> = {
   Honda: [
     m('Brio', H, 4), m('Jazz', H, 4), m('Amaze', S, 4), m('City', S, 4), m('Civic', S, 4), m('Accord', S, 4), m('WR-V', U, 4),
     m('Elevate', U, 4), m('BR-V', U, 6, 7), m('Mobilio', U, 6, 7), m('CR-V', P, 4, 6),
+    bike('Shine'), bike('SP 125'), bike('Unicorn'), bike('Livo'), bike('CD 110 Dream'), bike('Hornet'), bike('Activa'), bike('Dio'),
   ],
   Kia: [m('Sonet', U, 4), m('Seltos', U, 4), m('Syros', U, 4), m('Carens', U, 5, 6), m('Carnival', P, 6, 7), m('EV6', P, 4)],
   Renault: [
@@ -110,6 +120,27 @@ export const VEHICLE_CATALOG: Record<string, CatalogModel[]> = {
   'Land Rover': [m('Range Rover Evoque', P, 4), m('Range Rover Sport', P, 4), m('Range Rover', P, 4, 6), m('Defender', P, 5, 6), m('Discovery', P, 6)],
   Jaguar: [m('XF', S, 4), m('XJ', S, 4), m('F-Pace', U, 4)],
   Mini: [m('Cooper', H, 3), m('Countryman', U, 4)],
+  // Autos and bikes.
+  Bajaj: [
+    auto('RE'), auto('RE E-TEC'), auto('Maxima'), auto('Maxima Z'), auto('Maxima X Wide'),
+    bike('CT 110'), bike('Platina'), bike('Pulsar'), bike('Avenger'), bike('Dominar'), bike('Freedom'), bike('Chetak'),
+  ],
+  TVS: [
+    auto('King'), auto('King Duramax'), auto('King EV Max'),
+    bike('XL100'), bike('Sport'), bike('Star City Plus'), bike('Radeon'), bike('Raider'), bike('Apache'), bike('Jupiter'),
+    bike('Ntorq'), bike('Scooty Pep+'), bike('iQube'),
+  ],
+  Piaggio: [auto('Ape City'), auto('Ape City Plus'), auto('Ape Auto DX'), auto('Ape E-City')],
+  Atul: [auto('Gem'), auto('Rik'), auto('Elite')],
+  Hero: [
+    bike('HF Deluxe'), bike('Splendor Plus'), bike('Super Splendor'), bike('Passion'), bike('Glamour'), bike('Xtreme'),
+    bike('Destini'), bike('Pleasure'), bike('Maestro'), bike('Xoom'),
+  ],
+  Suzuki: [bike('Access 125'), bike('Burgman Street'), bike('Avenis'), bike('Gixxer')],
+  Yamaha: [bike('FZ'), bike('MT-15'), bike('R15'), bike('Fascino'), bike('RayZR'), bike('Aerox')],
+  'Royal Enfield': [bike('Bullet 350'), bike('Classic 350'), bike('Hunter 350'), bike('Meteor 350'), bike('Himalayan')],
+  'Ola Electric': [bike('S1 Air'), bike('S1 X'), bike('S1 Pro')],
+  Ather: [bike('450S'), bike('450X'), bike('Rizta')],
 };
 
 /** The make shown last: anything not in the list above (a niche make, an imported or converted vehicle). */
@@ -140,13 +171,84 @@ export function matchModel(make: string, model: string): CatalogModel | undefine
 /** The category a model falls in for the passenger seats chosen (see the note at the top about seats deciding the tier). */
 export function categoryFor(model: Pick<CatalogModel, 'category'>, seats: number): VehicleCategory {
   const c = model.category;
-  if (c === 'Tempo Traveller' || c === 'Mini Bus' || c === 'Bus') return c;
+  if (c === 'Tempo Traveller' || c === 'Mini Bus' || c === 'Bus' || c === 'Auto' || c === 'Bike') return c;
   if (seats >= 6) return c === 'Premium SUV' ? 'Premium SUV' : 'SUV';
   return c === 'Hatchback' ? 'Hatchback' : 'Sedan';
 }
 
+/** The seats a model can be registered with. A hatchback or sedan duty carries 4, so a 5 is entered as 4. */
+export const seatChoices = (model: Pick<CatalogModel, 'seats'>): number[] => Array.from(new Set(model.seats.map((n) => (n === 5 ? 4 : n))));
+
+/**
+ * The fixed seat count of a Hatchback or Sedan: 4 (or 3 for a car sold only with fewer), so it is not chosen by hand.
+ * A bike always carries 1, and a listed auto the count it is sold with.
+ * 0 when the vendor chooses: another category, a model also sold with 6 or more seats (an Eeco), or an auto typed by hand.
+ */
+export function lockedSeats(category: string, model?: CatalogModel): number {
+  if (category === 'Bike') return 1;
+  if (category === 'Auto') return model?.category === 'Auto' && model.seats.length === 1 ? model.seats[0]! : 0;
+  if (category !== 'Hatchback' && category !== 'Sedan') return 0;
+  const choices = model ? seatChoices(model) : [4];
+  return choices.some((n) => n >= 6) ? 0 : Math.max(...choices);
+}
+
 /** The seat count preselected when a model is chosen: its usual configuration (the smallest it is sold with). */
-export const defaultSeats = (model: CatalogModel): number => model.seats[0] ?? 4;
+export const defaultSeats = (model: CatalogModel): number => {
+  const choices = seatChoices(model);
+  // A car that is only ever a hatchback or sedan gets its fixed count straight away.
+  return (choices.every((n) => n < 6) ? Math.max(...choices) : choices[0]) ?? 4;
+};
+
+// Models that run only on electricity.
+const ELECTRIC_MODELS = new Set([
+  'XUV400', 'BE 6', 'XEV 9e', 'EV6', 'Ioniq 5', 'e6', 'eMAX 7', 'Atto 3', 'Seal', 'eC3',
+  'RE E-TEC', 'Chetak', 'iQube', 'Treo', 'e-Alfa', 'Ape E-City',
+]);
+const ELECTRIC_MAKES = new Set(['Ola Electric', 'Ather']);
+// Makes whose passenger vehicles in this list are diesel.
+const DIESEL_MAKES = new Set(['Force Motors', 'Ashok Leyland', 'Eicher', 'SML Isuzu', 'Swaraj Mazda', 'BharatBenz', 'Isuzu']);
+// Models of other makes that are mostly seen as diesel.
+const DIESEL_MODELS = new Set([
+  'Indica', 'Indica Vista', 'Indigo', 'Indigo eCS', 'Sumo', 'Harrier', 'Safari', 'Winger', 'Starbus', 'Marcopolo',
+  'Verito', 'Logan', 'Bolero', 'Bolero Neo', 'Scorpio', 'Scorpio-N', 'XUV500', 'XUV700', 'Marazzo', 'Xylo', 'TUV300', 'Quanto',
+  'Etios Liva', 'Etios', 'Innova', 'Innova Crysta', 'Qualis', 'Fortuner', 'Legender', 'Hilux', 'Land Cruiser', 'Hiace',
+  'Carnival', 'Lodgy', 'Endeavour', 'Enjoy', 'Tavera', 'Pajero Sport', 'Meridian', 'B9R Coach', '9400 Coach', 'Sprinter',
+  'Alfa', 'Ape Auto DX', 'Gem',
+]);
+
+/**
+ * The fuel to preselect when a model is chosen. Many models are sold with more than one fuel (or were, in other years), so this
+ * is only a starting point and the vendor changes it to match the RC. CNG is never preselected: it makes a roof carrier mandatory.
+ */
+export function usualFuel(make: string, model: string): 'Diesel' | 'Petrol' | 'Electric' {
+  if (/\b(EV|Electric)\b/.test(model) || ELECTRIC_MODELS.has(model) || ELECTRIC_MAKES.has(make)) return 'Electric';
+  return DIESEL_MAKES.has(make) || DIESEL_MODELS.has(model) ? 'Diesel' : 'Petrol';
+}
+
+/** The catalogue make behind an RC's maker name ("HYUNDAI MOTOR INDIA LTD" → "Hyundai"); '' when there is none. */
+export function registerMake(maker: string): string {
+  const n = norm(maker);
+  if (!n) return '';
+  // Maruti's older records say only "Maruti", and some Mercedes ones only "Mercedes".
+  if (n.startsWith('maruti')) return 'Maruti Suzuki';
+  if (n.includes('yamaha')) return 'Yamaha';
+  if (n.startsWith('mercedes') || n.startsWith('daimler')) return n.includes('bharatbenz') ? 'BharatBenz' : 'Mercedes-Benz';
+  return Object.keys(VEHICLE_CATALOG).filter((k) => n.startsWith(norm(k.replace(/ Motors$/, '')))).sort((a, b) => b.length - a.length)[0] ?? '';
+}
+
+/**
+ * The catalogue model named inside an RC's model text ("GRAND I10 NIOS SPORTZ CNG" → "Grand i10 Nios"). The name must stand
+ * as whole words (spaces and hyphens may differ), and the longest one wins, so "Innova Crysta" beats "Innova".
+ */
+export function registerModel(make: string, text: string): CatalogModel | undefined {
+  const raw = text.toLowerCase();
+  return modelsOf(make)
+    .filter((x) => {
+      const letters = x.name.toLowerCase().replace(/[\s-]+/g, '').split('').map((c) => c.replace(/[+.]/, '\\$&'));
+      return new RegExp(`(^|[^a-z0-9])${letters.join('[\\s-]*')}($|[^a-z0-9+])`).test(raw);
+    })
+    .sort((a, b) => b.name.length - a.name.length)[0];
+}
 
 /** Every category the market has, for a vehicle that is not in the catalogue. */
 export const ALL_CATEGORIES: readonly VehicleCategory[] = FLEET_CATEGORIES;

@@ -21,7 +21,7 @@ import { ActionError, callFunction } from "../services/callables";
 import { StageBar } from "../components/ui/ListKit";
 import { auth, db } from "../services/firebase";
 import { ConfirmDialog, ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
-import { useCan } from "../components/AccessContext";
+import { useCan, useCanDo } from "../components/AccessContext";
 import { Badge, Button, DataTable, EmptyState, Icon, PageHeader } from "../components/ui";
 import MenuButton from "../components/ui/MenuButton";
 import { GST_STATES, stateOfGstin, gstStateLabel } from "../domain/gstStates";
@@ -480,8 +480,13 @@ function CreditNoteDialog({ invoice, onClose, onDone }: { invoice: Invoice; onCl
 }
 
 export function TaxPolicyDialog({ policy, onClose, onSaved }: { policy: TaxPolicy; onClose: () => void; onSaved: () => void }) {
-  const canFinance = useCan("finance");
-  const canSystem = useCan("system");
+  const holdsFinance = useCan("finance");
+  const holdsSystem = useCan("system");
+  const accountsRights = [useCanDo("Accounts", "create"), useCanDo("Accounts", "edit"), useCanDo("Accounts", "approve")];
+  const invoiceRights = [useCanDo("Invoices", "create"), useCanDo("Invoices", "edit"), useCanDo("Invoices", "approve")];
+  const editsSettings = useCanDo("Settings", "edit");
+  const canFinance = holdsFinance && [...accountsRights, ...invoiceRights].some(Boolean);
+  const canSystem = holdsSystem && editsSettings;
   const [scope, setScope] = useState("");
   const [p, setP] = useState<TaxPolicyEntry>(() => policyEntry(policy));
   const [baseline, setBaseline] = useState(() => JSON.stringify(policyEntry(policy)));

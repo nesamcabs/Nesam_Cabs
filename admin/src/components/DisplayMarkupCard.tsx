@@ -54,7 +54,7 @@ export default function DisplayMarkupCard({ scope }: { scope: FareWorkspaceScope
   };
 
   return (
-    <SettingCard title="Strike out price" className="fm-card--center"
+    <SettingCard title="Strike out price" className="fm-card--center fm-card--line"
       description="Shown crossed out above the real fare in the customer apps. Display only: the fare, GST and partner pay do not change."
       footer={<SaveBar reason={reason} onReason={setReason} onSave={save} busy={busy} disabled={invalid || !changed || !canEdit} message={message} note={`Applies to ${where}.`} />}>
       <CardBody>

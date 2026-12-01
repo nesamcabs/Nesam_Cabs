@@ -7,6 +7,7 @@
 // Firestore rules deny every client write that would assign a duty, so the same eligibility
 // (account approval, vendor ownership, vehicle class and seats, documents valid through the
 // trip, driver/vehicle schedule, single winner) is applied to every claimant.
+import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { DocumentData, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './admin';
@@ -78,7 +79,7 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
   const out = await db.runTransaction(async (tx) => {
     pushes.length = 0;
     dutyShiftId = '';
-    const [snap, m, settings, bids] = await Promise.all([tx.get(ref), tx.get(market), tx.get(db.doc('settings/operations')), tx.get(market.collection('bids'))]);
+    const [snap, m, settings, bids, officeDuties] = await Promise.all([tx.get(ref), tx.get(market), tx.get(db.doc('settings/operations')), tx.get(market.collection('bids')), tx.get(db.doc(VENDOR_DRIVER_DUTIES_PATH))]);
     if (!snap.exists || !m.exists) throw new HttpsError('failed-precondition', 'This trip is no longer available.', { code: 'taken' });
     const b = snap.data()!, offer = m.data()!;
     // The same partner asking again (a retry, a double tap, a refreshed app) gets the same answer: the duty is theirs.
@@ -93,6 +94,9 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
     // A duty published to one audience is never given to the other, whatever app or old notification asks. A vendor (fleet)
     // driver accepts on the drivers' side, so a Drivers-only or All-partners duty is open to them and a Vendors-only one is not.
     assertAudience(offer, party.kind);
+    // The office may have switched this duty type off for the vendor driver.
+    const switchedOff = party.kind === 'driver' ? dutyTypeBlocker(officeDuties.data(), party.uid, party.data, b) : '';
+    if (switchedOff) throw new HttpsError('failed-precondition', switchedOff, { code: 'duty-type-off' });
     // Immediate Local / Rental work is taken by drivers on duty only, never from the vendor's Open Duties.
     if (party.kind === 'vendor' && immediateLocalModeOf(offerDutyFacts(offer), offer.rideNow, (offer.publishedAt as Timestamp | undefined)?.toMillis?.() ?? null, pickupInstant(b)?.getTime() ?? null, Date.now())) {
       throw new HttpsError('failed-precondition', IMMEDIATE_IS_FOR_DRIVERS, { code: 'drivers-only-now' });
@@ -228,7 +232,7 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
   const bookingRef = db.doc(`bookings/${tripId}`);
   const bidRef = market.collection('bids').doc(`${party.kind}_${party.uid}`);
   return db.runTransaction(async (tx) => {
-    const [m, bs, existing, settings] = await Promise.all([tx.get(market), tx.get(bookingRef), tx.get(bidRef), tx.get(db.doc('settings/operations'))]);
+    const [m, bs, existing, settings, officeDuties] = await Promise.all([tx.get(market), tx.get(bookingRef), tx.get(bidRef), tx.get(db.doc('settings/operations')), tx.get(db.doc(VENDOR_DRIVER_DUTIES_PATH))]);
     if (!m.exists || !bs.exists || !['Open', 'Bidding'].includes(String(m.data()!.status)) || !awaitingFulfilment(bs.data()!)) {
       throw new HttpsError('failed-precondition', 'Bidding has closed on this trip.', { code: 'closed' });
     }
@@ -236,6 +240,8 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
     const mode = POSTING_MODES.includes(offer.mode) ? (offer.mode as PostingMode) : null;
     if (mode === 'accept_offer') throw new HttpsError('failed-precondition', 'This trip is taken by accepting the current offer, not by bidding.', { code: 'accept-only' });
     assertAudience(offer, party.kind);
+    const switchedOff = party.kind === 'driver' ? dutyTypeBlocker(officeDuties.data(), party.uid, party.data, b) : '';
+    if (switchedOff) throw new HttpsError('failed-precondition', switchedOff, { code: 'duty-type-off' });
     const cutoff = (offer.cutoffAt as Timestamp | undefined)?.toMillis?.();
     if (cutoff && Date.now() > cutoff) throw new HttpsError('failed-precondition', 'Bidding has closed on this trip.', { code: 'closed' });
     if (cutoffBlocker(b, bookingRulesOf(settings.data()), Date.now(), 'accept')) throw new HttpsError('failed-precondition', 'Bidding has closed on this trip.', { code: 'closed' });

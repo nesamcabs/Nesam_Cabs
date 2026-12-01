@@ -15,6 +15,7 @@ import { loadCommissionPolicy } from './commission';
 import { assertDriverEligible, assertScheduleFree, bookingDutyClass, loadHeldDuties, loadScheduleConfig } from './eligibility';
 import { vehicleServesDuty } from './domain/eligibility';
 import { REFUND_STATUSES, RefundStatus, maxRefund, refundBlocker, summarizePayments, transitionBlocker } from './domain/bookingFlow';
+import { customerCancellationFee } from './domain/customerCancellation';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { txnsRef } from './bookingPayments';
@@ -263,6 +264,7 @@ export const onBookingCancelled = onDocumentUpdated('bookings/{bookingId}', asyn
  * Gives a customer-cancelled booking its cancellation + refund record. Idempotent: it does
  * nothing unless the booking is Cancelled and has no refund record yet, so it can run from the
  * Firestore trigger, from the API right after a cancel, or from the reconcile sweep.
+ * The cancellation fee is calculated here (domain/customerCancellation.ts); the amount the app wrote is replaced.
  */
 export async function reconcileCancelledBooking(bookingId: string, previousStatus = 'unknown'): Promise<void> {
   const ref = db.doc(`bookings/${bookingId}`);
@@ -275,12 +277,23 @@ export async function reconcileCancelledBooking(bookingId: string, previousStatu
     const b = snap.data();
     if (!snap.exists || !b || b.refund || b.status !== 'Cancelled') return;
     const paid = summarizePayments(money(b.fare), all.docs.map((d) => ({ amount: d.data().amount, method: d.data().method, status: d.data().status, kind: d.data().kind, collectorType: d.data().collectorType }))).totalPaid;
-    const charge = Math.max(0, money(b.cancellationFee));
+    // The office and the system write their own cancellation record, which no app can. Without one, a customer's app
+    // cancelled the booking: the server works out the fee from the booking as saved, at the time of the cancellation.
+    const recorded = b.cancellation as { charge?: unknown } | undefined;
+    const written = (b.cancelledAt as Timestamp | undefined)?.toMillis?.() ?? null;
+    const saved = snap.updateTime?.toMillis?.() ?? Date.now();
+    const quote = recorded ? null : customerCancellationFee(b, written !== null && written <= saved + 60000 ? written : saved, before.status);
+    const charge = quote ? quote.fee : Math.max(0, money(recorded?.charge ?? b.cancellationFee));
     const refundable = maxRefund(paid, charge);
     const stamp = FieldValue.serverTimestamp();
-    const by = text(b.cancelledBy) || 'customer';
+    const by = quote ? 'customer' : text(b.cancelledBy) || 'customer';
     tx.update(ref, {
-      cancellation: { cancelledBy: { type: by, id: by === 'customer' ? text(b.customerId) : '', name: by === 'customer' ? text(b.customer) : '' }, reason: text(b.cancelReason), charge, at: b.cancelledAt ?? stamp, amountPaid: paid },
+      cancellationFee: charge, cancelledBy: by,
+      cancellation: {
+        cancelledBy: { type: by, id: by === 'customer' ? text(b.customerId) : '', name: by === 'customer' ? text(b.customer) : '' }, reason: text(b.cancelReason), charge, at: b.cancelledAt ?? stamp, amountPaid: paid,
+        // How the fee was decided, and what the app had written when it differs.
+        ...(quote ? { calculatedBy: 'server', rule: quote.rule, ...(money(b.cancellationFee) !== charge ? { appAmount: money(b.cancellationFee) } : {}) } : {}),
+      },
       refund: refundable > 0
         ? { status: 'Pending', eligible: true, amount: refundable, method: '', reference: '', requestedAt: stamp, history: [] }
         : { status: 'Not Applicable', eligible: false, amount: 0, method: '', reference: '', history: [] },

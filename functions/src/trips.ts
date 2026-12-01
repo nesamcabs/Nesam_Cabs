@@ -1,4 +1,5 @@
 import { DEFAULT_GST_RATE } from './domain/gst';
+import { partnerRulesOf } from './domain/partnerRules';
 import { passThroughTax } from './domain/passThrough';
 import { gstComponents } from './domain/gst';
 // Driver trip workflow, validated on the server:
@@ -50,8 +51,6 @@ function limitsOf(settings: Record<string, unknown> | undefined): TripLimits {
   };
 }
 const MAX_TOLLS = 50000;
-const BOARDING_MAX_ATTEMPTS = 5;
-const BOARDING_LOCK_MS = 10 * 60000;
 
 const docId = (v: unknown, what: string): string => {
   if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(v)) throw new HttpsError('invalid-argument', `Invalid ${what}.`);
@@ -346,7 +345,7 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
 
 const safeEqual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-/** The customer reads a 4-digit code to the driver at pickup. Five wrong tries lock the check for ten minutes. */
+/** The customer reads a 4-digit code to the driver at pickup. Too many wrong tries lock the check (five, for ten minutes, unless Rules & Limits says otherwise). */
 export const verifyBoarding = onCall(async (request) => {
   const driver = await activeDriver(request.auth?.uid);
   const bookingId = docId(request.data?.bookingId, 'booking');
@@ -354,9 +353,12 @@ export const verifyBoarding = onCall(async (request) => {
   if (!/^\d{4}$/.test(otp)) throw new HttpsError('invalid-argument', "Enter the 4-digit OTP from the customer's app or message.");
   const ref = db.doc(`bookings/${bookingId}`);
   let locked = false;
+  let lockMinutes = 0;
   const out = await db.runTransaction(async (tx) => {
     locked = false;
-    const [snap, secret] = await Promise.all([tx.get(ref), tx.get(db.doc(`booking_secrets/${bookingId}`))]);
+    const [snap, secret, opsSnap] = await Promise.all([tx.get(ref), tx.get(db.doc(`booking_secrets/${bookingId}`)), tx.get(db.doc('settings/operations'))]);
+    const { boardingAttempts: maxAttempts, boardingLockMinutes } = partnerRulesOf(opsSnap.data());
+    lockMinutes = boardingLockMinutes;
     if (!snap.exists) throw new HttpsError('not-found', 'This trip no longer exists.');
     const b = snap.data()!;
     if (b.assignedDriverId !== driver.uid) throw new HttpsError('permission-denied', 'This trip is not assigned to you.');
@@ -373,15 +375,15 @@ export const verifyBoarding = onCall(async (request) => {
       return { ok: true, already: false };
     }
     const count = (attempts.count ?? 0) + 1;
-    locked = count >= BOARDING_MAX_ATTEMPTS;
-    tx.update(ref, { boardingAttempts: { count: locked ? 0 : count, ...(locked ? { lockedUntil: Timestamp.fromMillis(Date.now() + BOARDING_LOCK_MS) } : {}) } });
-    return { ok: false, remaining: Math.max(0, BOARDING_MAX_ATTEMPTS - count), locked };
+    locked = count >= maxAttempts;
+    tx.update(ref, { boardingAttempts: { count: locked ? 0 : count, ...(locked ? { lockedUntil: Timestamp.fromMillis(Date.now() + boardingLockMinutes * 60000) } : {}) } });
+    return { ok: false, remaining: Math.max(0, maxAttempts - count), locked };
   });
   if (locked) {
     await logSecurityEvent({ type: 'otp_attempts_exceeded', severity: 'medium', userId: driver.uid, role: 'driver', bookingId, source: 'server', details: { purpose: 'boarding' }, ip: requestIp(request) }).catch(() => null);
   }
   if (!out.ok) {
-    throw new HttpsError('failed-precondition', locked ? 'Too many wrong codes. The check is locked for 10 minutes.' : `That code is not correct. ${out.remaining} attempt${out.remaining === 1 ? '' : 's'} left.`);
+    throw new HttpsError('failed-precondition', locked ? `Too many wrong codes. The check is locked for ${lockMinutes} ${lockMinutes === 1 ? 'minute' : 'minutes'}.` : `That code is not correct. ${out.remaining} attempt${out.remaining === 1 ? '' : 's'} left.`);
   }
   return out;
 });

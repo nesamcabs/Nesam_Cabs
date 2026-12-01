@@ -1,6 +1,6 @@
 // GENERATED from driver/web/src/components/nx/icons.ts — the reference's SVG symbols (first 23) plus the matching extras
 // (alert, logout, camera, edit, trash, plus, bank). Same 24-unit grid; drawn with 1.8 round strokes by Icon.tsx.
-export type NxIconName = 'home' | 'trip' | 'chart' | 'wallet' | 'user' | 'bell' | 'arrow' | 'chevron' | 'calendar' | 'clock' | 'pin' | 'car' | 'check' | 'shield' | 'help' | 'close' | 'refresh' | 'power' | 'info' | 'copy' | 'phone' | 'document' | 'distance' | 'alert' | 'logout' | 'camera' | 'edit' | 'trash' | 'plus' | 'bank' | 'marketplace' | 'taxi' | 'navigate' | 'pause' | 'play' | 'map' | 'list' | 'locate' | 'sliders' | 'steering' | 'search' | 'clipboard' | 'rupee' | 'userCircle' | 'routePins' | 'tripTypes';
+export type NxIconName = 'home' | 'trip' | 'chart' | 'wallet' | 'user' | 'bell' | 'arrow' | 'chevron' | 'calendar' | 'clock' | 'pin' | 'car' | 'check' | 'shield' | 'help' | 'close' | 'refresh' | 'power' | 'info' | 'copy' | 'phone' | 'document' | 'distance' | 'alert' | 'logout' | 'camera' | 'edit' | 'trash' | 'plus' | 'bank' | 'marketplace' | 'taxi' | 'navigate' | 'pause' | 'play' | 'map' | 'list' | 'locate' | 'sliders' | 'steering' | 'search' | 'clipboard' | 'rupee' | 'userCircle' | 'routePins' | 'tripTypes' | 'fleetDrive';
 
 export interface IconEl {
   tag: 'path' | 'circle' | 'rect' | 'line' | 'polyline';
@@ -46,8 +46,10 @@ export const ICON_DATA: Record<NxIconName, { viewBox: string; els: IconEl[] }> =
   map: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"}},{"tag":"path","a":{"d":"M9 4v13.5m6-11V20"}}] },
   locate: { viewBox: '0 0 24 24', els: [{"tag":"circle","a":{"cx":"12","cy":"12","r":"7"}},{"tag":"circle","a":{"cx":"12","cy":"12","r":"2"}},{"tag":"path","a":{"d":"M12 2v3m0 14v3M2 12h3m14 0h3"}}] },
   // Added by hand (not in the generated reference set): trip-type settings, the duty knob, and address search.
-  // Drive page trip types button: a duty ticket with a tick (the trips this driver takes).
-  tripTypes: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M4 6h16a1.5 1.5 0 0 1 1.5 1.5V10a2 2 0 0 0 0 4v2.5A1.5 1.5 0 0 1 20 18H4a1.5 1.5 0 0 1-1.5-1.5V14a2 2 0 0 0 0-4V7.5A1.5 1.5 0 0 1 4 6z"}},{"tag":"path","a":{"d":"M8.6 12.1l2.3 2.3 4.5-4.6"}}] },
+  // Drive page trip types button: pickup-to-drop route motif paired with staggered control sliders.
+  tripTypes: { viewBox: '0 0 24 24', els: [{"tag":"circle","a":{"cx":"5.5","cy":"7","r":"2.3"}},{"tag":"path","a":{"d":"M5.5 11.1v1.8"}},{"tag":"rect","a":{"x":"3.4","y":"14.9","width":"4.2","height":"4.2","rx":"1.1"}},{"tag":"path","a":{"d":"M10.2 7h4.7m4.6 0h1.3"}},{"tag":"circle","a":{"cx":"17.2","cy":"7","r":"2.3"}},{"tag":"path","a":{"d":"M10.2 17h1m4.6 0h5"}},{"tag":"circle","a":{"cx":"13.5","cy":"17","r":"2.3"}}] },
+  // Drive page Fleet Drive Controls button (vendor drivers): fleet shield framing a pickup-to-drop route.
+  fleetDrive: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M12 3 19.5 6v5.4c0 4.6-3.2 8.2-7.5 9.6-4.3-1.4-7.5-5-7.5-9.6V6L12 3Z"}},{"tag":"circle","a":{"cx":"9.2","cy":"9.2","r":"1.7"}},{"tag":"path","a":{"d":"M10.9 9.2h2.2a1.7 1.7 0 0 1 1.7 1.7v2.2"}},{"tag":"rect","a":{"x":"13.1","y":"13.1","width":"3.4","height":"3.4","rx":"0.9"}}] },
   sliders: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M4 8h8m7 0h1M4 16h1m7 0h8"}},{"tag":"circle","a":{"cx":"15.5","cy":"8","r":"3"}},{"tag":"circle","a":{"cx":"8.5","cy":"16","r":"3"}}] },
   steering: { viewBox: '0 0 24 24', els: [{"tag":"circle","a":{"cx":"12","cy":"12","r":"9"}},{"tag":"circle","a":{"cx":"12","cy":"12","r":"2"}},{"tag":"path","a":{"d":"M12 14v7m-2-9-6.8-2m10.8 2 6.8-2"}}] },
   search: { viewBox: '0 0 24 24', els: [{"tag":"circle","a":{"cx":"11","cy":"11","r":"7"}},{"tag":"path","a":{"d":"m20 20-4-4"}}] },

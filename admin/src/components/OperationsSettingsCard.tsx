@@ -3,7 +3,7 @@ import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { describeDataError, subscribeToDocument } from "../services/adminFirestoreService";
 import { DEFAULT_UNASSIGNED_THRESHOLDS } from "../domain/bookingFlow";
-import { useCan } from "./AccessContext";
+import { useCan, useCanDo } from "./AccessContext";
 import { Field, Notice, inputCls, primaryBtn } from "./FormKit";
 
 interface Ops { unassignedAlertHours?: number; unassignedCriticalHours?: number }
@@ -14,7 +14,9 @@ interface Sec { enforceIntegrity?: boolean; allowWebDriverTrips?: boolean; integ
  * Both are read by the server functions, not just by this screen.
  */
 export default function OperationsSettingsCard() {
-  const canEdit = useCan("system");
+  const holdsSystem = useCan("system");
+  const editsSettings = useCanDo("Settings", "edit");
+  const canEdit = holdsSystem && editsSettings;
   const [ops, setOps] = useState<Ops | null | undefined>(undefined);
   const [sec, setSec] = useState<Sec | null | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);

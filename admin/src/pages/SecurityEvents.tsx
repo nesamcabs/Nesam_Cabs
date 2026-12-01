@@ -4,7 +4,7 @@ import { auth, db } from "../services/firebase";
 import { describeDataError } from "../services/adminFirestoreService";
 import { ErrorBanner, Toast, useToast } from "../components/Feedback";
 import { inputCls, secondaryBtn } from "../components/FormKit";
-import { useCan } from "../components/AccessContext";
+import { useCan, useCanDo } from "../components/AccessContext";
 import { formatDateTime12, toDate } from "../utils/time";
 
 interface EventRow {
@@ -62,7 +62,9 @@ function Events({ onOpenBooking }: { onOpenBooking?: (id: string) => void }) {
   const [open, setOpen] = useState<"open" | "resolved" | "all">("open");
   const [q, setQ] = useState("");
   const { toast, show } = useToast();
-  const canResolve = useCan("system");
+  const holdsSystem = useCan("system");
+  const editsSettings = useCanDo("Settings", "edit");
+  const canResolve = holdsSystem && editsSettings;
   const shown = useMemo(() => (rows ?? []).filter((r) => (!sev || r.severity === sev) && (open === "all" || (open === "resolved") === !!r.resolved) && (!q.trim() || `${r.type} ${LABEL[r.type] ?? ""} ${r.userId} ${r.bookingId ?? ""}`.toLowerCase().includes(q.toLowerCase()))), [rows, sev, open, q]);
   const resolve = async (r: EventRow) => {
     try {

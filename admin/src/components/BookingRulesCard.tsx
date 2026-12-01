@@ -7,8 +7,8 @@ import { ActionError } from "../services/callables";
 import { useOperationsSettings, type OperationsSettings } from "../hooks/useOperationsSettings";
 import { MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, gracePreview, reportingPreview } from "../domain/bookingRules";
 import {
-  AUDIENCE_LABEL, AUTO_PUBLISH_TRIP_LABEL, AUTO_PUBLISH_TRIP_TYPES, BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, MODE_LABEL,
-  automationSummary, toggleTripType, type AutoPublishRule,
+  AUDIENCE_LABEL, AUTO_PUBLISH_TRIP_LABEL, AUTO_PUBLISH_TRIP_TYPES, MODE_LABEL,
+  automationSummary, biddingTermsText, toggleTripType, type AutoPublishRule,
 } from "../domain/publishing";
 
 /**
@@ -113,7 +113,7 @@ function Chips<T extends string>({ label, options, selected, onPick, disabled, s
 }
 
 /** The three Auto Publish choices, shown under the switch only while it is on. */
-function AutoPublishFields({ rule, onChange, disabled }: { rule: AutoPublishRule; onChange: (r: AutoPublishRule) => void; disabled?: boolean }) {
+function AutoPublishFields({ rule, onChange, disabled, terms }: { rule: AutoPublishRule; onChange: (r: AutoPublishRule) => void; disabled?: boolean; terms: Record<string, number> }) {
   const field = (n: number, title: string, help: string, control: ReactNode) => (
     <div className="grid gap-2 md:grid-cols-[150px_minmax(0,1fr)] md:gap-4">
       <div className="text-[13px] font-semibold text-ink">{n}. {title}</div>
@@ -129,7 +129,7 @@ function AutoPublishFields({ rule, onChange, disabled }: { rule: AutoPublishRule
       {field(2, "Publishing method",
         rule.mode === "fixed"
           ? "The booking’s saved payout and standard duty terms apply: driver bata is included; toll, parking, state tax and night allowance are paid at actuals; receipts are required."
-          : `Bidding starts from the saved payout. Bids can be up to ${Math.round((BID_CEILING_FACTOR - 1) * 100)}% higher, but never above the customer fare. Bidding closes ${BID_CLOSE_BEFORE_PICKUP_MINUTES / 60} hours before pickup. Select the winning bid from View dispatch or Vendor bids.`,
+          : biddingTermsText(terms),
         <Chips single label="Publish mode" disabled={disabled} selected={[rule.mode]} options={[["fixed", MODE_LABEL.fixed], ["bid", MODE_LABEL.bid]] as const} onPick={(mode) => onChange({ ...rule, mode })} />)}
       {field(3, "Send to",
         rule.audience === "drivers"
@@ -301,7 +301,7 @@ export default function BookingRulesCard() {
           <Effect on={form.autoPublish.enabled}>{form.autoPublish.enabled ? "Approved bookings that match the settings below are published automatically." : "The office team publishes bookings from To Publish."}</Effect></>}>
           <Switch label="Auto Publish" checked={form.autoPublish.enabled} disabled={off} onChange={(v) => set({ autoPublish: { ...form.autoPublish, enabled: v } })} />
         </Row>
-        {form.autoPublish.enabled && <AutoPublishFields rule={form.autoPublish} disabled={off} onChange={(autoPublish) => set({ autoPublish })} />}
+        {form.autoPublish.enabled && <AutoPublishFields rule={form.autoPublish} terms={ops.partnerRules} disabled={off} onChange={(autoPublish) => set({ autoPublish })} />}
       </Group>
 
       <Group title="Unclaimed Bookings">

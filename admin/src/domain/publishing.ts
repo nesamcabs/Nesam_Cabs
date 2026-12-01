@@ -72,7 +72,13 @@ export function automationSummary(autoApprove: boolean, rule: AutoPublishRule): 
   return `${who} ${tripTypesText(rule.tripTypes)} as ${MODE_LABEL[rule.mode]} to ${AUDIENCE_LABEL[rule.audience]}. Bookings already in To publish are not touched.`;
 }
 
-// ── Standard bidding and duty terms (the same values Auto Publish uses on the server) ───────
+/** How an automatically published bidding duty behaves, with the terms in force (Rules & Limits: bid…). */
+export function biddingTermsText(terms: Record<string, number>): string {
+  const closes = terms.bidCloseMinutes % 60 ? `${terms.bidCloseMinutes} minutes` : `${terms.bidCloseMinutes / 60} ${terms.bidCloseMinutes === 60 ? "hour" : "hours"}`;
+  return `Bidding starts from the saved payout. Bids can be up to ${Math.round((terms.bidCeilingTimes - 1) * 100)}% higher, but never above the customer fare. Bidding closes ${closes} before pickup. Select the winning bid from View dispatch or Vendor bids.`;
+}
+
+// ── Standard bidding and duty terms: what the publish-by-hand form starts with (Auto Publish uses Rules & Limits) ───────
 
 export const BID_CEILING_FACTOR = 1.2;
 export const BID_CLOSE_BEFORE_PICKUP_MINUTES = 120;

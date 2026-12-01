@@ -50,6 +50,7 @@ interface FleetVehicleDoc {
   fitnessFiles: StoredFile[];
   permitFiles: StoredFile[];
   frontPhotoFiles: StoredFile[];
+  backPhotoFiles?: StoredFile[];
 }
 
 /** vendor_requests/{uid}: a verified mobile asking for an account. */
@@ -431,12 +432,14 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
   // Approval is the verification: business details, bank details, identity proof, and the fleet's (business proof is optional)
   // RC, insurance, FC, permit and vehicle photo must all be on file (same test as firestore.rules vendorDocsComplete and
   // the duty functions, which refuse partners without them).
+  // With nothing but bikes there is no FC or permit.
+  const bikesOnly = !!f?.vehicles?.length && f.vehicles.every((v) => v.category === "Bike");
   const docGaps = [
     !d?.identityProof?.files?.length && "identity proof",
     !f?.rcFiles?.length && "vehicle RC",
     !f?.insuranceFiles?.length && "insurance",
-    !f?.fcFiles?.length && "fitness certificate",
-    !f?.permitFiles?.length && "permit",
+    !bikesOnly && !f?.fcFiles?.length && "fitness certificate",
+    !bikesOnly && !f?.permitFiles?.length && "permit",
     !f?.vehiclePhotos?.length && "vehicle photo",
   ].filter(Boolean) as string[];
   const incomplete = !b || !f || !p || !f.vehicles?.length || docGaps.length > 0;
@@ -566,14 +569,15 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
                     </div>
                     <VehicleRegisterCheck declared={{ plate: v.registrationNumber, category: v.category, insuranceUpto: v.insuranceUpto, fitnessUpto: v.fitnessUpto, permitUpto: v.permitUpto }} />
                     <Row label="Insurance valid till" value={v.insuranceUpto} />
-                    <Row label="FC valid till" value={v.fitnessUpto} />
-                    <Row label="Permit valid till" value={v.permitUpto} />
+                    {v.category !== "Bike" && <Row label="FC valid till" value={v.fitnessUpto} />}
+                    {v.category !== "Bike" && <Row label="Permit valid till" value={v.permitUpto} />}
                     <div className="grid gap-3">
                       <FileGroup label="RC" files={v.rcFiles} />
                       <FileGroup label="Insurance" files={v.insuranceFiles} />
-                      <FileGroup label="FC" files={v.fitnessFiles} />
-                      <FileGroup label="Permit" files={v.permitFiles} />
-                      <FileGroup label="Vehicle front" files={v.frontPhotoFiles} />
+                      {v.category !== "Bike" && <FileGroup label="FC" files={v.fitnessFiles} />}
+                      {v.category !== "Bike" && <FileGroup label="Permit" files={v.permitFiles} />}
+                      <FileGroup label={v.category === "Bike" ? "Bike front" : "Vehicle front"} files={v.frontPhotoFiles} />
+                      {v.category === "Bike" && <FileGroup label="Bike back" files={v.backPhotoFiles} />}
                     </div>
                   </div>
                 ))}

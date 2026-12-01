@@ -75,12 +75,13 @@ jest.mock('../src/components/nx/LiveMap', () => {
   return { LiveMap: ({ data }: { data: { markers: { label?: string }[] } }) => R.createElement(Text, null, `MAP ${data.markers.map((m) => m.label).join(',')}`) };
 });
 jest.mock('../src/context/DriverData', () => ({
-  useDriverData: () => ({ account: mockAccountFleet ? account : mockOwnerAccount, nextTrip: null, activeTrip: null, offers: mockOffers, cancelPolicy: { graceHours: 4, afterGraceCharge: 500, lastMinuteHours: 4, lastMinuteCharge: 1000 }, shifts: mockShifts, shiftsLoaded: true, refreshShifts: () => undefined, bookings: mockBookings, unreadCount: 0, upcomingTrips: [] }),
+  useDriverData: () => ({ account: mockAccountFleet ? account : mockOwnerAccount, nextTrip: null, activeTrip: null, offers: mockOffers, cancelPolicy: { graceHours: 4, afterGraceCharge: 500, lastMinuteHours: 4, lastMinuteCharge: 1000 }, shifts: mockShifts, shiftsLoaded: true, refreshShifts: () => undefined, dutyTypesOff: [], bookings: mockBookings, unreadCount: 0, upcomingTrips: [] }),
 }));
 
 import { LocalTaxiScreen } from '../src/screens/LocalTaxiScreen';
 import { ShellProvider } from '../src/components/nx/Shell';
 import { currentShift, liveTotals, localModeOf, pickupWhen, rentalClock, shiftOrders, takeBlockReason, clockText } from '../src/utils/localDuty';
+import { setPartnerRules } from '../src/utils/partnerRules';
 import { mapBooking } from '../src/services/driverService';
 
 const trees: renderer.ReactTestRenderer[] = [];
@@ -146,6 +147,11 @@ describe('local duty helpers', () => {
     expect(takeBlockReason([], 'pickup_drop')).toBe('');
     expect(takeBlockReason([ongoing], 'pickup_drop')).toBe('');
     expect(takeBlockReason([ongoing, trip({ id: 't2' })], 'pickup_drop')).toMatch(/current and a next/);
+    // The office can set one order at a time (Rules & Limits).
+    setPartnerRules({ partnerRules: { maxHeldOrders: 1 } });
+    expect(takeBlockReason([ongoing], 'pickup_drop')).toBe('Finish your current order before taking another.');
+    expect(takeBlockReason([], 'pickup_drop')).toBe('');
+    setPartnerRules(undefined);
     expect(takeBlockReason([trip({ localMode: 'rental', bookingId: 'NT-R' })], 'pickup_drop')).toMatch(/Finish your Rental NT-R/);
   });
 
@@ -210,10 +216,11 @@ describe('Local Taxi page', () => {
       textOfScreen();
       const tree = trees[trees.length - 1]!;
       act(() => {
-        tree.root.findAll((n) => n.props.accessibilityLabel === 'Trip types' && typeof n.props.onPress === 'function')[0]!.props.onPress();
+        tree.root.findAll((n) => n.props.accessibilityLabel === (fleet ? 'Fleet drive controls' : 'Trip types') && typeof n.props.onPress === 'function')[0]!.props.onPress();
       });
       const text = JSON.stringify(tree.toJSON());
       for (const name of ['Local', 'Rental', 'One Way', 'Round Trip', 'Multicity', 'Airport']) expect(text).toContain(name);
+      expect(text).toContain(fleet ? 'Fleet Drive Controls' : 'Trip types');
       expect(text).not.toContain('are not shown on this phone');
     }
   });

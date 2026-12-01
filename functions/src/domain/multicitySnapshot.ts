@@ -17,13 +17,16 @@ export function multicityBookingAmounts(q: MulticityQuote, meta: {
   tariffVersion: number; tariffClass: PricingSnapshot['tariffClass']; brand: string; pickupMs: number; endMs: number; durationMin: number; gst: GstSnapshot | null; fuel?: 'cng';
 }): { pricing: PricingSnapshot; fare: FareBreakdown } {
   const net = (value: number) => q.gstIncluded ? taxableFromInclusivePaise(value, q.gstRate) : value;
+  const extraKmRatePaise = paise(q.rates.extraKmRate);
+  const customerRatePaise = paise(q.rates.customerRate);
+  const customerBataPaise = paise(q.rates.customerBata);
   const distanceFare = net(q.distancePaise) / 100;
   const fare: FareBreakdown = {
     baseFare: 0, distanceFare, timeFare: 0, nightCharge: 0,
     driverAllowance: Math.round(q.taxablePaise - net(q.distancePaise)) / 100, minimumFareAdjustment: 0,
     subtotal: q.taxablePaise / 100, discount: 0, taxableAmount: q.taxablePaise / 100, gstRate: q.gstRate,
     gst: q.gstPaise / 100, total: q.totalPaise / 100, distanceKm: q.totalKm, durationMin: meta.durationMin,
-    perKmRate: net(paise(q.rates.customerRate)) / 100, perMinuteRate: 0,
+    perKmRate: net(customerRatePaise) / 100, perMinuteRate: 0,
     // Stored on the booking as they are, and Firestore refuses `undefined`: none applies to a plain tour, so they are null.
     discountDetail: null, globalAdjustment: null,
     ...(meta.gst ? { gstDetails: { ...meta.gst, ...gstComponents(q.gstPaise / 100, meta.gst.split) } } : {}),
@@ -31,10 +34,21 @@ export function multicityBookingAmounts(q: MulticityQuote, meta: {
   const pricing: PricingSnapshot = {
     schema: 2, source: 'tariff_v2', model: 'round_trip_calendar', tariffVersion: meta.tariffVersion,
     tariffClass: meta.tariffClass, brand: meta.brand, gstRate: q.gstRate, gstInFare: q.gstIncluded,
+    // Keep the entered GST-inclusive rates so quote displays and trip-end finalizeFare match every other tariff service.
+    ...(q.gstIncluded ? {
+      gstInclusiveBase: {
+        packagePaise: q.packagePaise,
+        customerRatePaise,
+        customerBataPaise,
+        extraKmRatePaise,
+        discount: 0,
+        adminAdjustment: 0,
+      },
+    } : {}),
     ...(meta.gst ? { gst: meta.gst } : {}),
     ...(meta.fuel === 'cng' ? { fuelType: 'cng' as const } : {}),
-    quotedKm: q.totalKm, includedKm: q.billableKm, extraKmRatePaise: net(paise(q.rates.extraKmRate)),
-    customerRatePaise: net(paise(q.rates.customerRate)), customerBataPaise: net(paise(q.rates.customerBata)),
+    quotedKm: q.totalKm, includedKm: q.billableKm, extraKmRatePaise: net(extraKmRatePaise),
+    customerRatePaise: net(customerRatePaise), customerBataPaise: net(customerBataPaise),
     days: q.days, minKmPerDay: q.rates.minKmPerDay, packagePaise: q.taxablePaise,
     discount: 0, adminAdjustment: 0, adjustmentPercent: 0, adjustmentDirection: 'increase',
     partner: { mode: 'NORMAL_RATE', ratePaise: paise(q.rates.partnerRate), bataPaise: paise(q.rates.partnerBata), minKm: q.rates.minKmPerDay, days: q.days, basePaise: q.partnerPaise },

@@ -18,6 +18,8 @@
 //   localShiftBoard    driver     nearby orders for the duty (also records the driver's position)
 //   takeLocalOrder     driver     take one order onto the duty
 //   releaseLocalOrder  driver     hand an order back to the fleet before reaching the pickup
+import { partnerRulesOf } from './domain/partnerRules';
+import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { DocumentData, FieldValue, Timestamp, Transaction } from 'firebase-admin/firestore';
 import { db } from './admin';
@@ -26,8 +28,8 @@ import { awaitingFulfilment } from './domain/advanceBooking';
 import { tripSubStatusOf } from './domain/bookingFlow';
 import { expiryMs, vehicleClassOf } from './domain/eligibility';
 import {
-  BOARD_LIMIT, LOCAL_MODE_LABEL, LocalMode, MAX_RELEASES_PER_SHIFT, OPEN_SHIFT_STATUSES, OVERDUE_GRACE_MS, pickupGone, RADIUS_DEFAULT_KM, RADIUS_MAX_KM, RADIUS_MIN_KM,
-  SHIFT_EARLY_START_MS, SHIFT_MAX_MS, bookingDutyFacts, dutyLocalMode, immediateDuty, isPoint, kmBetween, localDutyProblem, localModeOf, offerDutyFacts, overlaps, queueProblem, radiusOf, servicesOf, shiftTotals, shiftWindowProblem,
+  BOARD_LIMIT, LOCAL_MODE_LABEL, LocalMode, OPEN_SHIFT_STATUSES, OVERDUE_GRACE_MS, pickupGone, RADIUS_DEFAULT_KM, RADIUS_MAX_KM, RADIUS_MIN_KM,
+  SHIFT_EARLY_START_MS, bookingDutyFacts, dutyLocalMode, immediateDuty, isPoint, kmBetween, localDutyProblem, localModeOf, offerDutyFacts, overlaps, queueProblem, radiusOf, servicesOf, shiftTotals, shiftWindowProblem,
 } from './domain/localShift';
 import { vendorAssignmentMet } from './vendorReliability';
 import { commitmentFields } from './bookingLifecycle';
@@ -44,7 +46,7 @@ import { releaseBlocker, releaseConfigOf } from './release';
 import { assertPenaltiesAcknowledged } from './partnerOps';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { onlineDrivers, riderKindOf, type OnlineDriver, type RiderKind } from './riderVisibility';
-import { approved, inIndia, text } from './shared';
+import { approved, inIndia, requireAction, requireDuty, requirePermission, text } from './shared';
 
 const SHIFTS = 'local_shifts';
 /** A marketplace pickup is published rounded to two decimals (~1 km); allow for that when checking the duty area. */
@@ -143,10 +145,13 @@ export const createLocalShift = onCall({ timeoutSeconds: 60 }, async (request) =
   if (!services.length) throw bad('Choose Local, Rental or both.');
   const now = Date.now();
   const startMs = auto || input.startsAt == null || input.startsAt === 'now' ? now : instantOf(input.startsAt, 'start time');
-  let endMs = auto ? startMs + SHIFT_MAX_MS : instantOf(input.endsAt, 'end time');
-  const problem = shiftWindowProblem(startMs, endMs, now, true);
+  // The office's limits (Rules & Limits): how long a duty may run, and how wide an automatic duty's area is.
+  const limits = partnerRulesOf((await db.doc('settings/operations').get()).data());
+  const shiftMaxMs = limits.shiftMaxHours * 3600000;
+  let endMs = auto ? startMs + shiftMaxMs : instantOf(input.endsAt, 'end time');
+  const problem = shiftWindowProblem(startMs, endMs, now, true, shiftMaxMs);
   if (problem) throw bad(problem);
-  const radiusKm = radiusOf(input.radiusKm);
+  const radiusKm = radiusOf(input.radiusKm ?? limits.dutyRadiusKm);
   const note = text(input.note, 200);
 
   // The city: a master City (its centre, when saved, is the duty centre), or a name typed by the partner — then the duty
@@ -184,9 +189,9 @@ export const createLocalShift = onCall({ timeoutSeconds: 60 }, async (request) =
       // It stops where a duty already planned for this driver or vehicle begins.
       for (const x of openShifts([...driverShifts.docs, ...vehicleShifts.docs])) {
         const next = tsMs(x.data().startsAt) ?? 0;
-        if (next > startMs && next < startMs + SHIFT_MAX_MS) endMs = Math.min(endMs, next);
+        if (next > startMs && next < startMs + shiftMaxMs) endMs = Math.min(endMs, next);
       }
-      const short = shiftWindowProblem(startMs, endMs, now, true);
+      const short = shiftWindowProblem(startMs, endMs, now, true, shiftMaxMs);
       if (short) throw refused('A local duty already planned for you starts within the hour. It appears here when it is time.');
     }
     // The last selfie is carried onto the new duty while it still counts for the duty's services: once a day by default, or as
@@ -322,6 +327,7 @@ export const localShiftAction = onCall(async (request) => {
       return { ok: true, paused: true };
     }
     if (!s.paused) return { ok: true, paused: false, already: true };
+    if (s.pausedBy === 'office') throw refused(`The NESAM office paused this duty${s.pauseReason ? `: ${text(s.pauseReason)}` : ''}. Call the office to resume.`, { code: 'paused-by-office' });
     if (!selfieOk) throw refused(selfieNeededText(taken), { code: 'verification-required', shiftId });
     tx.update(ref, { paused: false, pausedAt: null, breakMs: breakSoFar(s, now), updatedAt: stamp });
     return { ok: true, paused: false };
@@ -378,11 +384,12 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
   const services = servicesOf(s.services);
   const vClass = text(s.vehicleClass);
 
-  const [fleet, market, settings, vendorSnap] = await Promise.all([
+  const [fleet, market, settings, vendorSnap, officeDuties] = await Promise.all([
     s.vendorId ? db.collection('bookings').where('assignedVendorId', '==', s.vendorId).where('status', '==', 'Confirmed').limit(200).get() : Promise.resolve(null),
     db.collection('marketplace_trips').where('status', 'in', ['Open', 'Bidding']).limit(300).get(),
     db.doc('settings/operations').get(),
     s.vendorId ? db.doc(`vendors/${s.vendorId}`).get() : Promise.resolve(null),
+    db.doc(VENDOR_DRIVER_DUTIES_PATH).get(),
   ]);
   const orders: BoardOrder[] = [];
   const seen = new Set<string>();
@@ -399,6 +406,7 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
     if (!fleetDriverMayTake(b.publishAudience)) continue;
     const mode = dutyLocalMode(bookingDutyFacts(b));
     if (!mode || !services.includes(mode) || !classOk(b)) continue;
+    if (dutyTypeBlocker(officeDuties.data(), driver.uid, driver.data, b, mode)) continue;
     const pick = { lat: Number(b.pickupLat), lng: Number(b.pickupLng) };
     if (!isPoint(pick) || kmBetween(pick, centre) > radiusKm) continue;
     const at = pickupInstant(b)?.getTime() ?? null;
@@ -433,6 +441,7 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
       const rating = typeof driver.data.rating === 'number' ? driver.data.rating : null;
       const mode = dutyLocalMode(offerDutyFacts(o));
       if (!mode || !services.includes(mode)) continue;
+      if (dutyTypeBlocker(officeDuties.data(), driver.uid, driver.data, o, mode)) continue;
       if (o.mode && !POSTING_MODES.includes(o.mode)) continue;
       const pick = { lat: Number(o.pickup?.lat), lng: Number(o.pickup?.lng) };
       if (!isPoint(pick) || kmBetween(pick, centre) > radiusKm + APPROX_TOLERANCE_KM) continue;
@@ -531,7 +540,7 @@ export async function localDutyForAccept(
   if (!found || !s || problem) throw refused(problem || 'Go on duty to take immediate Local and Rental orders.', { code: 'local-duty-required' });
   const shiftId = found.id;
   const inShift = await tx.get(db.collection('bookings').where('localShiftId', '==', shiftId).where('status', 'in', ['Assigned', 'Ongoing']));
-  const full = queueProblem(heldRows(inShift.docs.filter((x) => x.id !== bookingId)), need.mode);
+  const full = queueProblem(heldRows(inShift.docs.filter((x) => x.id !== bookingId)), need.mode, partnerRulesOf(opsSnap.data()).maxHeldOrders);
   if (full) throw refused(full, { code: 'queue-full' });
   return {
     shiftId,
@@ -555,10 +564,10 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
 
   const out = await db.runTransaction(async (tx) => {
     pushes.length = 0;
-    const [shiftSnap, snap, m, inShift, bids, cfg, opsSnap] = await Promise.all([
+    const [shiftSnap, snap, m, inShift, bids, cfg, opsSnap, officeDuties] = await Promise.all([
       tx.get(shiftRef), tx.get(ref), tx.get(market),
       tx.get(db.collection('bookings').where('localShiftId', '==', shiftId).where('status', 'in', ['Assigned', 'Ongoing'])),
-      tx.get(market.collection('bids')), loadScheduleConfig(tx), tx.get(db.doc('settings/operations')),
+      tx.get(market.collection('bids')), loadScheduleConfig(tx), tx.get(db.doc('settings/operations')), tx.get(db.doc(VENDOR_DRIVER_DUTIES_PATH)),
     ]);
     const s = shiftSnap.data();
     if (!shiftSnap.exists || !s || s.driverId !== driver.uid) throw new HttpsError('not-found', 'This local duty is not assigned to you.');
@@ -572,6 +581,8 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
     const mode = dutyLocalMode(bookingDutyFacts(b));
     const services = servicesOf(s.services);
     if (!mode || !services.includes(mode)) throw refused(`This order is not part of today’s duty (${servicesText(services)}).`);
+    const switchedOff = dutyTypeBlocker(officeDuties.data(), driver.uid, driver.data, b, mode);
+    if (switchedOff) throw refused(switchedOff, { code: 'duty-type-off' });
     const taken = selfieTakenMs(s.verification);
     if (!selfieFresh(taken, [mode], selfieRulesOf(opsSnap.data()), now)) throw refused(selfieNeededText(taken), { code: 'verification-required', shiftId });
     const centre = isPoint(s.centre) ? s.centre : null;
@@ -589,7 +600,7 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
     const marketOrder = !fleetOrder && !!offer && (priority || ['Open', 'Bidding'].includes(String(offer.status))) && awaitingFulfilment(b);
     if (!fleetOrder && !marketOrder) throw refused('Another driver or partner has taken this order.', { code: 'taken' });
 
-    const problem = queueProblem(heldRows(inShift.docs), mode);
+    const problem = queueProblem(heldRows(inShift.docs), mode, partnerRulesOf(opsSnap.data()).maxHeldOrders);
     if (problem) throw refused(problem, { code: 'queue-full' });
 
     let payout = 0;
@@ -698,6 +709,9 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
   return { ok: true, bookingId, mode: out.mode };
 });
 
+/** Who takes an order off a local duty: the duty's driver handing it back, or the office taking it back. */
+type HandBackBy = { office: false; id: string; name: string } | { office: true; id: string; name: string };
+
 /** Hands an order back to the fleet partner before the pickup is reached (the partner reassigns it). */
 export const releaseLocalOrder = onCall(async (request) => {
   const driver = await activeDriver(request.auth?.uid);
@@ -705,6 +719,11 @@ export const releaseLocalOrder = onCall(async (request) => {
   const bookingId = docId(request.data?.bookingId, 'order');
   const reason = text(request.data?.reason, 200);
   if (reason.length < 3) throw bad('Say why you are handing this order back.');
+  await handBack(shiftId, bookingId, reason, { office: false, id: driver.uid, name: driver.name });
+  return { ok: true };
+});
+
+async function handBack(shiftId: string, bookingId: string, reason: string, by: HandBackBy): Promise<void> {
   const shiftRef = db.doc(`${SHIFTS}/${shiftId}`);
   const ref = db.doc(`bookings/${bookingId}`);
   const pushes: { id: string; input: NotifyInput }[] = [];
@@ -713,13 +732,19 @@ export const releaseLocalOrder = onCall(async (request) => {
   await db.runTransaction(async (tx) => {
     pushes.length = 0;
     reopened = false;
-    const [shiftSnap, snap, ver, market] = await Promise.all([tx.get(shiftRef), tx.get(ref), tx.get(db.doc(`vehicle_verifications/${bookingId}`)), tx.get(db.doc(`marketplace_trips/${bookingId}`))]);
+    const [shiftSnap, snap, ver, market, opsSnap] = await Promise.all([tx.get(shiftRef), tx.get(ref), tx.get(db.doc(`vehicle_verifications/${bookingId}`)), tx.get(db.doc(`marketplace_trips/${bookingId}`)), tx.get(db.doc('settings/operations'))]);
+    const maxHandBacks = partnerRulesOf(opsSnap.data()).maxHandBacks;
     const s = shiftSnap.data();
-    if (!shiftSnap.exists || !s || s.driverId !== driver.uid) throw new HttpsError('not-found', 'This local duty is not assigned to you.');
+    if (!shiftSnap.exists || !s || (!by.office && s.driverId !== by.id)) throw new HttpsError('not-found', by.office ? 'This local duty no longer exists.' : 'This local duty is not assigned to you.');
+    const driver = { uid: String(s.driverId), name: by.office ? text(s.driverName) || 'Driver' : by.name };
+    const role = by.office ? 'admin' : 'driver';
     const b = snap.data();
-    if (!snap.exists || !b || b.localShiftId !== shiftId || b.assignedDriverId !== driver.uid) throw refused('This order is no longer yours.');
-    if (b.status !== 'Assigned' || tripSubStatusOf(b) !== 'Not Started') throw refused('After reaching the pickup an order can no longer be handed back. Call the office for help.');
-    if ((Number(s.releases) || 0) >= MAX_RELEASES_PER_SHIFT) throw refused(`You have already handed back ${MAX_RELEASES_PER_SHIFT} orders on this duty. Call your fleet partner.`);
+    if (!snap.exists || !b || b.localShiftId !== shiftId || b.assignedDriverId !== driver.uid) throw refused(by.office ? 'This order is no longer on this duty.' : 'This order is no longer yours.');
+    if (b.status !== 'Assigned' || tripSubStatusOf(b) !== 'Not Started') throw refused(by.office ? 'The driver has reached the pickup, so the order cannot be taken back. Use Close trip or Cancel booking.' : 'After reaching the pickup an order can no longer be handed back. Call the office for help.');
+    // The limit is on the driver handing orders back, not on the office taking one back.
+    if (!by.office && (Number(s.releases) || 0) >= maxHandBacks) {
+      throw refused(maxHandBacks ? `You have already handed back ${maxHandBacks} orders on this duty. Call your fleet partner.` : 'Orders cannot be handed back. Call your fleet partner.');
+    }
     const stamp = FieldValue.serverTimestamp();
     const del = FieldValue.delete();
     const owner = !s.vendorId;
@@ -733,19 +758,23 @@ export const releaseLocalOrder = onCall(async (request) => {
       ...(owner ? { driverPayout: del, payoutSource: del, acceptedAt: del, partnerCommitment: del } : {}),
       assignedDriverId: del, assignedDriverName: del, driver: del, driverPhone: del, assignedVehicleId: del, assignedVehicleNumber: del,
       localShiftId: del, localShift: del, vehicleVerification: del, preTrip: del, driverResponse: del,
-      lastAssignment: { action: 'release', by: driver.uid, byName: driver.name, reason, at: Timestamp.now() },
+      lastAssignment: { action: 'release', by: by.id, byName: by.name, reason, at: Timestamp.now() },
       assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
     });
     if (ver.exists && ver.data()!.inheritedFromShift === shiftId) tx.update(ver.ref, { status: 'Superseded', supersededAt: stamp });
-    tx.update(shiftRef, { releases: FieldValue.increment(1), updatedAt: stamp });
+    tx.update(shiftRef, { ...(by.office ? {} : { releases: FieldValue.increment(1) }), updatedAt: stamp });
     tx.create(ref.collection('assignments').doc(), {
       action: 'remove', oldDriver: { id: driver.uid, name: driver.name, vehicleId: text(b.assignedVehicleId), vehicleNumber: text(b.assignedVehicleNumber), vendorId: text(s.vendorId) },
-      newDriver: null, changedBy: driver.uid, changedByName: driver.name, reason: `Handed back on local duty: ${reason}`, shiftId, at: stamp,
+      newDriver: null, changedBy: by.id, changedByName: by.name, reason: `${by.office ? 'Taken back by the office' : 'Handed back'} on local duty: ${reason}`, shiftId, at: stamp,
     });
-    tx.create(ref.collection('events').doc(), { type: 'local_duty_released', actorId: driver.uid, actorRole: 'driver', shiftId, reason, at: stamp });
-    auditInTx(tx, { action: 'local_order_released', entity: 'booking', entityId: bookingId, performedBy: driver.uid, performedByName: driver.name, role: 'driver', bookingId, previous: { driverId: driver.uid, shiftId }, next: { status: 'Confirmed' }, reason });
+    tx.create(ref.collection('events').doc(), { type: 'local_duty_released', actorId: by.id, actorRole: role, shiftId, reason, at: stamp });
+    auditInTx(tx, { action: 'local_order_released', entity: 'booking', entityId: bookingId, performedBy: by.id, performedByName: by.name, role, bookingId, previous: { driverId: driver.uid, shiftId }, next: { status: 'Confirmed' }, reason });
     const label = code(b, bookingId);
-    const n = dutyNotice(s, shiftId, 'vendor', 'Order handed back', `${driver.name} handed back ${label} (${text(b.pickup)}): ${reason}. Assign another driver.`, 'warning');
+    if (by.office) {
+      const d = dutyNotice(s, shiftId, 'driver', 'Order taken back', `The NESAM office took ${label} (${text(b.pickup)}) off your duty: ${reason}`, 'warning');
+      if (d.recipientId) pushes.push({ id: notifyInTx(tx, d), input: d });
+    }
+    const n = dutyNotice(s, shiftId, 'vendor', by.office ? 'Order taken back' : 'Order handed back', `${by.office ? `The NESAM office took ${label} off ${driver.name}'s duty` : `${driver.name} handed back ${label}`} (${text(b.pickup)}): ${reason}. Assign another driver.`, 'warning');
     n.bookingId = bookingId;
     n.bookingCode = label;
     n.cta = { label: 'Assign driver', page: 'trips', bookingId };
@@ -755,7 +784,98 @@ export const releaseLocalOrder = onCall(async (request) => {
   // With Driver Priority on, the reopened duty is dispatched again.
   if (reopened) await prioritiseRepublished(bookingId).catch((err) => console.warn('priority after hand back failed', err));
   await refreshShiftSummary(shiftId).catch((err) => console.warn('local duty summary failed', err));
-  return { ok: true };
+}
+
+// ── Office: control a local duty ────────────────────────────────────────────
+
+const OFFICE_DUTY_TEXT: Record<string, (whose: string) => string> = {
+  Cancelled: (w) => `The NESAM office cancelled ${w}`,
+  Ended: (w) => `The NESAM office ended ${w}`,
+  Ending: (w) => `The NESAM office is ending ${w}. No new orders; it closes after the orders in hand`,
+  Paused: (w) => `The NESAM office paused ${w}`,
+  Active: (w) => `The NESAM office resumed ${w}`,
+  Unlocked: (w) => `The NESAM office lifted the pause on ${w}. A new duty photo is needed to resume in the app`,
+};
+
+/**
+ * The office ends, pauses or resumes a driver's local duty, or takes an order back from it. A reason is required and kept
+ * in the audit log. A pause set by the office can only be lifted by the office; resuming keeps the driver's photo check rule.
+ */
+export const officeLocalDuty = onCall(async (request) => {
+  const admin = await requirePermission(request.auth, 'operations');
+  requireAction(admin, 'Bookings', 'edit');
+  const input = request.data ?? {};
+  const shiftId = docId(input.shiftId, 'duty');
+  const action = (['end', 'pause', 'resume', 'release'] as const).find((x) => x === input.action);
+  if (!action) throw bad('Choose end, pause, resume or take back an order.');
+  const reason = text(input.reason, 200);
+  if (reason.length < 5) throw bad('Give the reason (at least 5 characters). It is kept on the duty record.');
+  if (action === 'release') {
+    requireDuty(admin, 'remove');
+    await handBack(shiftId, docId(input.bookingId, 'order'), reason, { office: true, id: admin.uid, name: admin.name });
+    return { ok: true, status: 'Released' };
+  }
+  const ref = db.doc(`${SHIFTS}/${shiftId}`);
+  const pushes: { id: string; input: NotifyInput }[] = [];
+  const out = await db.runTransaction(async (tx) => {
+    pushes.length = 0;
+    const [snap, held, opsSnap] = await Promise.all([tx.get(ref), tx.get(db.collection('bookings').where('localShiftId', '==', shiftId).where('status', 'in', ['Assigned', 'Ongoing'])), tx.get(db.doc('settings/operations'))]);
+    const s = snap.data();
+    if (!snap.exists || !s) throw new HttpsError('not-found', 'This local duty no longer exists.');
+    if (!OPEN_SHIFT_STATUSES.includes(s.status)) throw refused('This local duty is already closed.');
+    const now = Date.now();
+    const stamp = FieldValue.serverTimestamp();
+    let status = String(s.status);
+    let title: string;
+    if (action === 'end') {
+      if (s.status === 'Scheduled') {
+        tx.update(ref, { status: 'Cancelled', endedAt: stamp, endedBy: 'office', endReason: reason, updatedAt: stamp });
+        status = 'Cancelled';
+        title = 'Local duty cancelled';
+      } else if (held.empty) {
+        tx.update(ref, { status: 'Ended', endedAt: stamp, endedBy: 'office', endReason: reason, paused: false, pausedAt: null, pausedBy: FieldValue.delete(), breakMs: breakSoFar(s, now), updatedAt: stamp });
+        status = 'Ended';
+        title = 'Local duty ended';
+      } else {
+        // Orders in hand are finished first; the duty closes after the last one, and takes no new order meanwhile.
+        if (s.endRequestedAt) return { status: 'Ending', open: held.size };
+        tx.update(ref, { endRequestedAt: stamp, endRequestedBy: 'office', endReason: reason, updatedAt: stamp });
+        status = 'Ending';
+        title = 'Local duty ending';
+      }
+    } else {
+      if (s.status !== 'Active') throw refused('The driver has not started this duty.');
+      if (action === 'pause') {
+        // Also takes over a break the driver started, so the driver cannot resume it.
+        tx.update(ref, { paused: true, pausedAt: s.paused && s.pausedAt ? s.pausedAt : stamp, pausedBy: 'office', pauseReason: reason, updatedAt: stamp });
+        status = 'Paused';
+        title = 'Local duty paused';
+      } else {
+        if (!s.paused) throw refused('This duty is not paused.');
+        const taken = selfieTakenMs(s.verification);
+        if (!selfieFresh(taken, servicesOf(s.services), selfieRulesOf(opsSnap.data()), now)) {
+          // The office lock is lifted so the driver can take the photo and resume from the app.
+          tx.update(ref, { pausedBy: FieldValue.delete(), pauseReason: FieldValue.delete(), updatedAt: stamp });
+          status = 'Unlocked';
+          title = 'Local duty unlocked';
+        } else {
+          tx.update(ref, { paused: false, pausedAt: null, pausedBy: FieldValue.delete(), pauseReason: FieldValue.delete(), breakMs: breakSoFar(s, now), updatedAt: stamp });
+          status = 'Active';
+          title = 'Local duty resumed';
+        }
+      }
+    }
+    auditInTx(tx, { action: `local_duty_office_${action}`, entity: 'local_shift', entityId: shiftId, performedBy: admin.uid, performedByName: admin.name, role: 'admin', previous: { status: s.status, paused: !!s.paused }, next: { status }, reason });
+    for (const to of ['driver', 'vendor'] as const) {
+      const whose = to === 'vendor' ? `${text(s.driverName) || 'your driver'}'s local duty` : 'your local duty';
+      const n = dutyNotice(s, shiftId, to, title, `${OFFICE_DUTY_TEXT[status]?.(whose) ?? title} (${text(s.cityName)}): ${reason}`, action === 'resume' ? 'info' : 'warning');
+      if (n.recipientId) pushes.push({ id: notifyInTx(tx, n), input: n });
+    }
+    return { status, open: held.size };
+  });
+  await pushAfterCommit(pushes);
+  if (out.status === 'Ended') await refreshShiftSummary(shiftId).catch((err) => console.warn('local duty summary failed', err));
+  return { ok: true, ...out };
 });
 
 // ── Totals, closing and the vendor assignment hook ──────────────────────────

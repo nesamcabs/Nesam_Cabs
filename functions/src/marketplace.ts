@@ -1,4 +1,6 @@
 import { DEFAULT_GST_RATE } from './domain/gst';
+import { partnerRulesOf } from './domain/partnerRules';
+import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
 import { bookingAddOnsOf } from './domain/bookingAddOns';
 // Admin fulfilment actions for an approved booking. Approval alone never reaches
 // partners; an admin deliberately chooses ONE route:
@@ -37,7 +39,7 @@ import { openVendorAssignment } from './vendorReliability';
 import { bookingWindowFrom } from './domain/advanceBooking';
 import { commitmentFields, cutoffFields } from './bookingLifecycle';
 import {
-  BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT, DEFAULT_DUTY_TERMS, OFFER_AUDIENCES, OfferAudience,
+  DEFAULT_DUTY_TERMS, OFFER_AUDIENCES, OfferAudience,
   audienceAllows, audienceBlocker, offerAudienceOf,
 } from './domain/publishing';
 import { DISPATCHING, afterPriorityPublish, bookingPriorityOf, endPriorityDispatch, marketPriorityOf, planPriorityDispatch, priorityStartOf, writePriorityPublish, type PriorityPlan, type PriorityStart } from './priorityDispatch';
@@ -304,7 +306,7 @@ export async function releaseLocalBooking(bookingId: string, why: 'instant' | 'b
       // Being offered to priority drivers: that dispatch owns it.
       if (priorStatus === DISPATCHING) return { released: false, reason: 'priority dispatch' };
       const open = priorStatus === 'Open' || priorStatus === 'Bidding';
-      const label = why === 'instant' ? 'Auto approval · pickup within 15 minutes' : why === 'booked' ? 'Auto release · local booking, when booked' : 'Auto release · 30 minutes before pickup';
+      const label = why === 'instant' ? 'Auto approval · pickup within 15 minutes' : why === 'booked' ? 'Auto release · local booking, when booked' : `Auto release · ${partnerRulesOf(ops.data()).autoReleaseMinutes} minutes before pickup`;
       const booking = { ...b, status: 'Approved' };
       // Read before the first write: a Firestore transaction refuses a read that follows one.
       const categoryDoc = !open && text(b.vehicleCategoryId) ? await tx.get(db.doc(`vehicle_categories/${text(b.vehicleCategoryId)}`)) : null;
@@ -407,15 +409,16 @@ export async function prioritiseRepublished(bookingId: string): Promise<boolean>
   return true;
 }
 
-/** The periodic job: every customer local booking still without a partner 30 minutes before pickup. */
+/** The periodic job: every customer local booking still without a partner shortly before pickup (30 minutes unless Rules & Limits says otherwise). */
 export async function releaseDueLocalBookings(nowMs = Date.now()): Promise<{ checked: number; released: number }> {
   const snap = await db.collection('bookings').where('autoReleaseEligible', '==', true).where('status', 'in', ['Pending', 'Approved']).limit(300).get();
+  const releaseMs = partnerRulesOf((await db.doc('settings/operations').get()).data()).autoReleaseMinutes * 60000;
   let released = 0, checked = 0;
   for (const d of snap.docs) {
     const b = d.data();
     const at = pickupInstant(b)?.getTime() ?? 0;
-    // Due from 30 minutes before pickup until 15 minutes after it (a late start is still worth a driver).
-    if (!at || b.autoReleasedAt || at - nowMs > LOCAL_RELEASE_MINUTES * 60000 || nowMs - at > 15 * 60000) continue;
+    // Due from the office's lead time (30 minutes unless changed) until 15 minutes after pickup (a late start is still worth a driver).
+    if (!at || b.autoReleasedAt || at - nowMs > releaseMs || nowMs - at > 15 * 60000) continue;
     checked++;
     if ((await releaseLocalBooking(d.id, 'before_pickup')).released) released++;
   }
@@ -436,9 +439,10 @@ export async function announceToPartners(bookingId: string, b: DocumentData, off
 
 /** announceToPartners with the number of partners whose notice could not be stored, so Auto Publish can try those again. */
 async function announce(bookingId: string, b: DocumentData, offer: DocumentData, audience: Audience, topRatedMin: number, tag: string): Promise<{ sent: number; failed: number }> {
-  const [drivers, vendors] = await Promise.all([
+  const [drivers, vendors, officeDuties] = await Promise.all([
     db.collection('drivers').where('status', '==', 'Approved').where('presenceStatus', '==', 'Online').limit(300).get(),
     db.collection('vendors').where('status', 'in', ['APPROVED', 'Approved', 'Active']).limit(200).get(),
+    db.doc(VENDOR_DRIVER_DUTIES_PATH).get(),
   ]);
   const when = pickupInstant(b);
   const messageFor = (time: string) => `${partnerPickup(b)} → ${text(b.drop)}${time} · ${text(b.vehicleCategory)}${b.fuelType === 'cng' ? ' (CNG)' : ''} · payout ${inr(money(offer.offeredPayout))}`;
@@ -483,6 +487,8 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
     ...(audience === 'vendors' || !audienceAllows(offer, 'driver') ? [] : drivers.docs
       .filter((d) => d.data().fleetStatus !== 'Suspended' && !excluded.has(d.id) && !(d.data().vendorId && excluded.has(String(d.data().vendorId))))
       .filter((d) => (!onDuty || onDuty.has(d.id)) && mayTake(d.id, d.data()))
+      // A vendor driver is not told about a duty type the office has switched off for them.
+      .filter((d) => !dutyTypeBlocker(officeDuties.data(), d.id, d.data(), b))
       .filter((d) => {
         const top = typeof d.data().rating === 'number' && d.data().rating >= topRatedMin;
         return audience === 'all' || audience === 'drivers' || (audience === 'topOwners' ? top : !top);
@@ -662,11 +668,13 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
       const saved = (b.dutyTerms ?? {}) as { items?: Record<string, string>; receiptRequired?: boolean };
       termsInput = { items: { ...DEFAULT_DUTY_TERMS, ...saved.items }, receiptRequired: saved.receiptRequired !== false };
       if (mode === 'bid_review') {
-        const ceiling = Math.min(Math.ceil(payout.amount * BID_CEILING_FACTOR), Math.floor(money(b.fare)));
+        const terms = partnerRulesOf(ops.data());
+        const ceiling = Math.min(Math.ceil(payout.amount * terms.bidCeilingTimes), Math.floor(money(b.fare)));
         if (!(ceiling > payout.amount)) throw held('Bidding setup required', 'There is no room for a maximum payout between the starting payout and the customer fare.');
-        if (pickupAt!.getTime() - BID_CLOSE_BEFORE_PICKUP_MINUTES * 60000 <= Date.now()) throw held('Bidding setup required', 'Bidding closes 2 hours before pickup, and that time has passed.');
-        esc = { enabled: true, ceiling, stepPercent: BID_STEP_PERCENT, intervalMinutes: BID_INTERVAL_MINUTES };
-        cutoffMinutes = BID_CLOSE_BEFORE_PICKUP_MINUTES;
+        const lead = terms.bidCloseMinutes % 60 ? `${terms.bidCloseMinutes} minutes` : `${terms.bidCloseMinutes / 60} ${terms.bidCloseMinutes === 60 ? 'hour' : 'hours'}`;
+        if (pickupAt!.getTime() - terms.bidCloseMinutes * 60000 <= Date.now()) throw held('Bidding setup required', `Bidding closes ${lead} before pickup, and that time has passed.`);
+        esc = { enabled: true, ceiling, stepPercent: terms.bidStepPercent, intervalMinutes: terms.bidStepMinutes };
+        cutoffMinutes = terms.bidCloseMinutes;
       }
     }
     const terms = dutyTermsOf(termsInput, priced);

@@ -14,8 +14,8 @@ import { formatINR } from '../utils/format';
 
 export function HomeScreen() {
   const navigation = useNavigation();
-  const { account, nextTrip, upcomingTrips, completedTrips, bookingsError, deviceWarning, earnings, wallet } = useDriverData();
-  const { driver, vehicle } = account;
+  const { account, nextTrip, upcomingTrips, completedTrips, bookingsError, deviceWarning, earnings, wallet, vehicleMissing, pairedCar } = useDriverData();
+  const { driver } = account;
   const { dashboard } = useLayout();
   const fleet = !!driver.vendorId;
   const now = useNow();
@@ -31,7 +31,7 @@ export function HomeScreen() {
         )}
         <NxMetric label="Completed trips" value={String(completedTrips.length).padStart(2, '0')} foot={driver.rating != null ? `Rating ★ ${driver.rating.toFixed(1)}` : 'No ratings yet'} icon="check" onPress={() => goTab('Trip', { tab: 'completed' })} />
         {fleet ? (
-          <NxMetric label="Vehicle" value={vehicle.vehicleNumber || 'Assigned by fleet'} foot={vehicle.vehicleType || 'Fleet vehicle'} icon="car" small />
+          <NxMetric label="Vehicle" value={pairedCar?.number || (vehicleMissing ? 'Not paired yet' : 'Assigned by fleet')} foot={pairedCar?.category || 'Fleet vehicle'} icon="car" small />
         ) : (
           <NxMetric label="Wallet balance" value={formatINR(wallet.available)} foot="View settlement details" icon="wallet" onPress={() => goTab('Earnings')} />
         )}

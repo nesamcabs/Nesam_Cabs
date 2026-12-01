@@ -4,10 +4,11 @@
 // bookings/{id}.vendorAssignmentDuty.{vendorId} = { openedAt, assignBy, via, assignedAt?, assignedBy?, closedAt?, closedBy? }
 // bookings/{id}.vendorAssignmentAt = when the latest such obligation opened (for the 30-day query).
 // The record stays on the booking when the assignment is later released, changed or removed.
+import { partnerRulesOf } from './domain/partnerRules';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { DocumentData, Timestamp } from 'firebase-admin/firestore';
 import { db } from './admin';
-import { RELIABILITY_DAYS, VendorReliability, assignmentOutcomeOf, completionRecordsOf, reliabilityOf } from './domain/vendorReliability';
+import { VendorReliability, assignmentOutcomeOf, completionRecordsOf, reliabilityOf } from './domain/vendorReliability';
 import { requireAdmin, text } from './shared';
 
 const DAY_MS = 86400000;
@@ -41,7 +42,9 @@ export function closeVendorAssignment(b: DocumentData, vendorId: string, closedB
 export async function loadVendorReliability(vendorIds: readonly string[], nowMs = Date.now()): Promise<Map<string, VendorReliability>> {
   const out = new Map<string, VendorReliability>();
   if (!vendorIds.length) return out;
-  const sinceMs = nowMs - RELIABILITY_DAYS * DAY_MS;
+  const rules = partnerRulesOf((await db.doc('settings/operations').get()).data());
+  const limits = { minRecords: rules.reliabilityMinRecords, startScore: rules.reliabilityStartScore };
+  const sinceMs = nowMs - rules.reliabilityDays * DAY_MS;
   const since = Timestamp.fromMillis(sinceMs);
   const [completed, failed, cancelled, obligations] = await Promise.all([
     db.collection('bookings').where('status', '==', 'Completed').where('completedAt', '>=', since).limit(10000).get(),
@@ -69,7 +72,7 @@ export async function loadVendorReliability(vendorIds: readonly string[], nowMs 
   }
   for (const id of vendorIds) {
     const rows = [...(completion.get(id)?.values() ?? [])];
-    out.set(id, reliabilityOf({ good: rows.filter(Boolean).length, total: rows.length }, timing.get(id) ?? { good: 0, total: 0 }));
+    out.set(id, reliabilityOf({ good: rows.filter(Boolean).length, total: rows.length }, timing.get(id) ?? { good: 0, total: 0 }, limits));
   }
   return out;
 }
@@ -85,5 +88,6 @@ export const getVendorReliability = onCall({ timeoutSeconds: 60 }, async (reques
   if (!(await db.doc(`vendors/${vendorId}`).get()).exists) throw new HttpsError('not-found', 'Vendor not found.');
   const nowMs = Date.now();
   const reliability = (await loadVendorReliability([vendorId], nowMs)).get(vendorId)!;
-  return { vendorId, nowMs, windowDays: RELIABILITY_DAYS, ...reliability };
+  const rules = partnerRulesOf((await db.doc('settings/operations').get()).data());
+  return { vendorId, nowMs, windowDays: rules.reliabilityDays, minRecords: rules.reliabilityMinRecords, startScore: rules.reliabilityStartScore, ...reliability };
 });

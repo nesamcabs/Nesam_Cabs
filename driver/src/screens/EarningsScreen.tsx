@@ -15,7 +15,7 @@ import { NxBadge, NxButton, NxCardHeading, NxEmpty, NxField, NxFormError, NxInfo
 import { payoutLabel } from '../components/nx/tripFormat';
 import { DepositCard, DuesCard } from '../components/nx/PartnerPayments';
 import { goTab } from '../navigation/navItems';
-import { DriverActionError, MIN_PAYOUT, requestPayout, validatePayoutAmount } from '../services/driverService';
+import { DriverActionError, minPayout, requestPayout, validatePayoutAmount } from '../services/driverService';
 import { last7Days, tripEarningStatus } from '../utils/ledger';
 import { formatINR } from '../utils/format';
 import { formatDate, formatDateTime12 } from '../utils/time';
@@ -30,6 +30,7 @@ const ENTRY_LABEL: Record<string, string> = {
   cash_collected: 'Cash fare you collected',
   payout: 'Payout',
   penalty: 'Penalty',
+  office_adjustment: 'NESAM office adjustment',
 };
 const ENTRY_STATUS: Record<string, string> = {
   pending: 'Awaiting customer payment',
@@ -145,7 +146,7 @@ function BalanceCard() {
   const { wide } = useLayout();
   const [open, setOpen] = useState(false);
   const withdrawable = Math.max(0, Math.floor(wallet.available));
-  const canWithdraw = withdrawable >= MIN_PAYOUT;
+  const canWithdraw = withdrawable >= minPayout();
   const negative = wallet.available < 0;
   return (
     <>
@@ -159,7 +160,7 @@ function BalanceCard() {
           <NxButton title="Request payout" trailingIcon="arrow" disabled={!canWithdraw} onPress={() => setOpen(true)} style={styles.heroButton} />
           <View style={styles.heroFoot}>
             <NxIcon name="shield" size={13} color={nx.walletMuted} />
-            <Text style={styles.heroFootText}>{canWithdraw ? 'Approved settlements, ready to withdraw' : `Payouts open once ${formatINR(MIN_PAYOUT)} is available`}</Text>
+            <Text style={styles.heroFootText}>{canWithdraw ? 'Approved settlements, ready to withdraw' : `Payouts open once ${formatINR(minPayout())} is available`}</Text>
           </View>
         </View>
         <View style={[styles.heroFigures, wide ? styles.heroFiguresWide : styles.heroFiguresPhone]}>
@@ -426,7 +427,7 @@ function PayoutDialog({ withdrawable, onClose }: { withdrawable: number; onClose
     <NxDialog
       visible
       onClose={onClose}
-      eyebrow={`Available ${formatINR(withdrawable)} · minimum ${formatINR(MIN_PAYOUT)}`}
+      eyebrow={`Available ${formatINR(withdrawable)} · minimum ${formatINR(minPayout())}`}
       title={done ? 'Payout requested' : 'Request payout'}
       locked={submitting}
       footer={

@@ -5,6 +5,7 @@ import { db, storage } from "../services/firebase";
 import { callFunction } from "../services/callables";
 import { subscribeVendors } from "../services/adminFirestoreService";
 import { useCan } from "../components/AccessContext";
+import DriverTripRequests from "../components/priority/DriverTripRequests";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../components/FormKit";
 import { formatDateTime12 } from "../utils/time";
@@ -158,6 +159,8 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
           the charge shown is the one quoted when the request was submitted — you can apply or waive it.
         </p>
       </div>
+
+      <DriverTripRequests vendorName={vendorName} onOpenBooking={onOpenBooking} onDone={(t) => show(t)} />
 
       <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-3">
         {[

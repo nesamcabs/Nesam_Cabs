@@ -65,7 +65,7 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
 
   // What the line under the number says: how far the typing is, then what NESAM's records hold.
   const mobileStatus: { tone: StatusTone; text: string } = checking ? { tone: 'busy', text: 'Checking NESAM records…' }
-    : !mobile ? { tone: 'idle', text: 'We check NESAM records as soon as all 10 digits are in.' }
+    : !mobile ? { tone: 'idle', text: '' }
     : !/^[6-9]/.test(mobile) ? { tone: 'error', text: 'Mobile numbers start with 6, 7, 8 or 9.' }
     : !valid ? { tone: 'idle', text: `${mobile.length} of 10 digits entered` }
     : found ? { tone: 'info', text: 'This driver is already on NESAM.' }
@@ -73,19 +73,22 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
     : { tone: 'idle', text: '' };
 
   return (
-    <Sheet visible onClose={() => !busy && onClose()} dismissible={!busy} title="Add driver">
+    // A whole page, like registering a vehicle: the three steps and the button have the full height.
+    <Sheet visible fullScreen centeredTitle onClose={() => !busy && onClose()} dismissible={!busy} title="Add driver">
       <View>
-        <Section first number={1} title="Mobile number" text="The driver signs in to the NESAM Driver app with it." />
-        <PhoneInput
-          label="Driver’s mobile number"
-          required
-          value={mobile}
-          editable={!busy && !invited}
-          onChangeText={(t) => { setMobile(t); setError(''); }}
-          error={submitted && !valid ? 'Enter the 10-digit mobile number' : ''}
-          status={mobileStatus.text}
-          statusTone={mobileStatus.tone}
-        />
+        <Section number={1} title="Mobile number" done={!!isNew || !!found}>
+          <PhoneInput
+            centeredLabel
+            label="Driver’s mobile number"
+            required
+            value={mobile}
+            editable={!busy && !invited}
+            onChangeText={(t) => { setMobile(t); setError(''); }}
+            error={submitted && !valid ? 'Enter the 10-digit mobile number' : ''}
+            status={mobileStatus.text}
+            statusTone={mobileStatus.tone}
+          />
+        </Section>
         {valid && current?.status === 'error' ? <Notice tone="red" title="Couldn’t check NESAM records" text={current.message || 'Please try again.'} /> : null}
 
         {found ? (
@@ -100,8 +103,9 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           <>
-            <Section number={2} title="Driver details" text="As printed on the driving licence." />
+            <Section number={2} title="Driver details" done={!!name.trim() && isLicence(licence)}>
             <TextField
+              centeredLabel
               label="Full name"
               required
               value={name}
@@ -112,6 +116,7 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
               autoCapitalize="words"
             />
             <TextField
+              centeredLabel
               label="Driving licence number"
               required
               value={licence}
@@ -122,7 +127,8 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
               autoCorrect={false}
               placeholder="TN01 20110012345"
             />
-            <Section number={3} title="Licence and photo" text="NESAM verifies these before duties are assigned." />
+            </Section>
+            <Section number={3} title="Licence and photo" done={!!licenceUrl && !!selfieUrl}>
             <DocRow
               icon="card-outline"
               title="Driving licence photo"
@@ -147,8 +153,9 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
               error={submitted && !selfieUrl ? 'Upload a selfie of the driver' : ''}
               onBusyChange={(b) => setUploads((n) => Math.max(0, n + (b ? 1 : -1)))}
             />
+            </Section>
             <Feedback tone="error" message={error} />
-            <Btn title={busy ? 'Adding…' : uploads > 0 ? 'Uploading…' : 'Add driver'} icon="person-add-outline" busy={busy} disabled={checking || uploads > 0} full onPress={() => void invite()} />
+            <Btn title={busy ? 'Adding…' : uploads > 0 ? 'Uploading…' : 'Add driver'} icon="person-add-outline" busy={busy} disabled={checking || uploads > 0} full onPress={() => void invite()} style={{ borderRadius: 999, marginTop: 4 }} />
           </>
         )}
       </View>

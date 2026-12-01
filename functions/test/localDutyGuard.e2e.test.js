@@ -63,26 +63,33 @@ test.before(async () => {
   await db.doc(`drivers/${U.stranger}`).set({ status: 'Approved', vendorId: '', assignedVehicleId: '', name: 'LD Stranger' });
   await db.doc(`vehicles/ldVeh`).set(vehicle(U.vendor, U.drv, 'TN00LD0001'));
   await db.doc(`vehicles/ldOwnVeh`).set(vehicle('', U.owner, 'TN00LD0002'));
-  await db.doc(`admins/${U.admin}`).set({ role: 'admin', status: 'active', staffRole: 'super_admin', name: 'LD Admin' });
+  await db.doc(`admins/${U.admin}`).set({
+    role: 'admin', status: 'active', staffRole: 'super_admin', name: 'LD Admin',
+    permissions: ['operations', 'fleet'],
+  });
 });
 
-test('the fleet partner plans a duty through the server; a refused plan creates nothing', async () => {
+test('the driver starts a duty through the server; vendor creation and refused requests create nothing', async () => {
   const input = { driverId: U.drv, vehicleId: 'ldVeh', cityName: 'Theni', services: ['pickup_drop', 'rental'], startsAt: 'now', endsAt: inMs(8), radiusKm: 15, note: '' };
-  const made = await ok(U.vendor, 'createLocalShift', input);
+  const byVendor = await call(U.vendor, 'createLocalShift', input);
+  assert.equal(byVendor.ok, false);
+  assert.equal(byVendor.details?.code, 'vendor-local-duty-removed');
+  const byOtherVendor = await call(U.otherVendor, 'createLocalShift', input);
+  assert.equal(byOtherVendor.ok, false);
+  assert.equal(byOtherVendor.details?.code, 'vendor-local-duty-removed');
+
+  const made = await ok(U.drv, 'createLocalShift', { cityName: 'Theni', services: ['pickup_drop', 'rental'], startsAt: 'now', endsAt: inMs(8), radiusKm: 15, note: '' });
   shiftId = made.shiftId;
   assert.equal((await duty(shiftId)).status, 'Scheduled', 'a new duty waits for the driver’s photo check and start');
 
-  // The apps' built-in city list has no server records, so such an id is refused (the Vendor app sends the name alone).
+  // The apps' built-in city list has no server records, so such an id is refused.
   const unknownCity = await call(U.owner, 'createLocalShift', { cityId: 'erode', cityName: 'Erode', services: ['pickup_drop'], startsAt: 'now', endsAt: inMs(4) });
   assert.equal(unknownCity.ok, false);
   assert.match(unknownCity.message, /Choose an active city/);
 
-  const clash = await call(U.vendor, 'createLocalShift', input);
+  const clash = await call(U.drv, 'createLocalShift', { cityName: 'Theni', services: ['pickup_drop'], startsAt: 'now', endsAt: inMs(4) });
   assert.equal(clash.ok, false);
   assert.match(clash.message, /already has local duty/);
-  const foreign = await call(U.otherVendor, 'createLocalShift', input);
-  assert.equal(foreign.ok, false);
-  assert.match(foreign.message, /your own fleet/);
   const noVehicle = await call(U.stranger, 'createLocalShift', { cityName: 'Theni', services: ['pickup_drop'], startsAt: 'now', endsAt: inMs(8) });
   assert.equal(noVehicle.ok, false);
   assert.match(noVehicle.message, /has not linked/);
@@ -166,18 +173,20 @@ test('the active driver’s localShiftPing saves the position and riders nearby 
   assert.deepEqual(Object.keys(seen.drivers[0]).sort(), ['kind', 'lat', 'lng']);
 });
 
-test('the fleet partner changes the duty through the server; refused changes leave it as it was', async () => {
-  // One field at a time, as the Change sheet sends it.
-  assert.equal((await ok(U.vendor, 'updateLocalShift', { shiftId, radiusKm: 20 })).changed, true);
-  assert.equal((await duty(shiftId)).radiusKm, 20);
-  assert.equal((await ok(U.vendor, 'updateLocalShift', { shiftId, services: ['pickup_drop'] })).changed, true);
-  assert.deepEqual((await duty(shiftId)).services, ['pickup_drop']);
-  const endsAt = inMs(9);
-  assert.equal((await ok(U.vendor, 'updateLocalShift', { shiftId, endsAt })).changed, true);
-  assert.equal((await duty(shiftId)).endsAt.toMillis(), endsAt);
-  await refusedUnchanged(U.vendor, 'updateLocalShift', { shiftId, endsAt: Date.now() - 60000 }, shiftId, /at least 5 minutes/);
-  await refusedUnchanged(U.vendor, 'updateLocalShift', { shiftId, services: [] }, shiftId, /Choose Hourly Rental/);
-  await refusedUnchanged(U.otherVendor, 'updateLocalShift', { shiftId, radiusKm: 5 }, shiftId, /not found in your fleet/);
+test('NESAM office duty controls require staff and an audit reason; partners cannot run them', async () => {
+  await refusedUnchanged(U.vendor, 'officeLocalDuty', { shiftId, action: 'pause', reason: 'Vendor override attempt' }, shiftId);
+  await refusedUnchanged(U.drv, 'officeLocalDuty', { shiftId, action: 'pause', reason: 'Driver override attempt' }, shiftId);
+  await refusedUnchanged(U.admin, 'officeLocalDuty', { shiftId, action: 'pause', reason: 'abc' }, shiftId, /at least 5 characters/);
+
+  assert.equal((await ok(U.admin, 'officeLocalDuty', { shiftId, action: 'pause', reason: 'Compliance pause check' })).status, 'Paused');
+  assert.equal((await duty(shiftId)).paused, true);
+  assert.equal((await duty(shiftId)).pausedBy, 'office');
+
+  // A driver cannot resume an office-paused duty directly.
+  await refusedUnchanged(U.drv, 'localShiftAction', { shiftId, action: 'resume' }, shiftId);
+
+  assert.equal((await ok(U.admin, 'officeLocalDuty', { shiftId, action: 'resume', reason: 'Compliance check cleared' })).status, 'Active');
+  assert.equal((await duty(shiftId)).paused, false);
 });
 
 test('handing back an order that is not the driver’s is refused and changes nothing', async () => {
@@ -186,14 +195,15 @@ test('handing back an order that is not the driver’s is refused and changes no
   assert.deepEqual((await db.doc('bookings/ldBooking').get()).data(), { status: 'Confirmed', assignedDriverId: '', localShiftId: '' });
 });
 
-test('only the duty’s driver or fleet partner can end it; an ended duty cannot be revived', async () => {
+test('only the duty’s driver can end it; an ended duty cannot be revived', async () => {
   await refusedUnchanged(U.stranger, 'endLocalShift', { shiftId }, shiftId, /not yours/);
+  await refusedUnchanged(U.vendor, 'endLocalShift', { shiftId }, shiftId, /not yours/);
   await refusedUnchanged(U.otherVendor, 'endLocalShift', { shiftId }, shiftId, /not yours/);
   assert.equal((await ok(U.drv, 'endLocalShift', { shiftId, reason: 'Done for today' })).status, 'Ended');
   assert.equal((await duty(shiftId)).status, 'Ended');
   await refusedUnchanged(U.drv, 'localShiftAction', { shiftId, action: 'start', location: HERE }, shiftId, /closed/);
   await refusedUnchanged(U.drv, 'localShiftAction', { shiftId, action: 'resume' }, shiftId);
-  await refusedUnchanged(U.vendor, 'updateLocalShift', { shiftId, radiusKm: 10 }, shiftId);
+  await refusedUnchanged(U.admin, 'officeLocalDuty', { shiftId, action: 'pause', reason: 'Already closed' }, shiftId, /closed/);
   const before = await duty(shiftId);
   assert.deepEqual(await ok(U.drv, 'localShiftPing', { shiftId, location: HERE }), { ok: false });
   assert.deepEqual(await duty(shiftId), before);

@@ -39,6 +39,7 @@ import Penalties from "./pages/Penalties";
 import DriverEarnings from "./pages/DriverEarnings";
 import VendorFinance from "./pages/VendorFinance";
 import SecurityDeposit from "./pages/SecurityDeposit";
+import PartnerRules from "./pages/PartnerRules";
 import VendorBids from "./pages/VendorBids";
 import ReportsGst from "./pages/ReportsGst";
 import Communication from "./pages/Communication";
@@ -103,6 +104,7 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   earnings: { title: "Driver Earnings & TDS", breadcrumb: ["Finance", ""] },
   "vendor-finance": { title: "Vendor Finance & GST", breadcrumb: ["Finance", ""] },
   "security-deposit": { title: "Security Deposit", breadcrumb: ["Finance", ""] },
+  "partner-rules": { title: "Rules & Limits", breadcrumb: ["Administration", ""] },
   penalties: { title: "Penalties & Disputes", breadcrumb: ["Finance", ""] },
   reports: { title: "Reports & Analytics", breadcrumb: ["Finance", "Reports & Analytics"] },
   b2b: { title: "Corporate & B2B Integrations", breadcrumb: ["Office", ""] },
@@ -358,6 +360,8 @@ function AdminShell({ session }: { session: AdminSession }) {
         return <Reviews />;
       case "driver-ratings":
         return <DriverRatings onOpenBooking={(id) => openTarget("booking-detail", id)} />;
+      case "partner-rules":
+        return <PartnerRules onNavigate={navigate} />;
       case "settings":
         return <Settings />;
       case "security":

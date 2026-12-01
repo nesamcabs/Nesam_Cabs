@@ -3,7 +3,7 @@ import { collection, doc, onSnapshot, serverTimestamp, setDoc, type Timestamp } 
 import { db, auth } from "../services/firebase";
 import { callFunction } from "../services/callables";
 import { describeDataError, subscribeVendors } from "../services/adminFirestoreService";
-import { useCan } from "../components/AccessContext";
+import { useCan, useCanDo } from "../components/AccessContext";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../components/FormKit";
 import { formatDateTime12 } from "../utils/time";
@@ -38,7 +38,10 @@ const PILL = {
 interface Row { key: string; deposit: Deposit | null; partyType: "vendor" | "driver"; partyId: string; name: string; paid: number; required: number; due: number; state: "Complete" | "Partly paid" | "Not paid" | "Refund requested" | "Refunded" | "Adjusted" | "Not required" }
 
 export default function SecurityDeposit() {
-  const canFinance = useCan("finance");
+  // Changing needs finance access and an Accounts right that changes records; viewing Accounts is not enough.
+  const holdsFinance = useCan("finance");
+  const accountsRights = [useCanDo("Accounts", "create"), useCanDo("Accounts", "edit"), useCanDo("Accounts", "approve")];
+  const canFinance = holdsFinance && accountsRights.some(Boolean);
   const { toast, show } = useToast(6000);
   const [policy, setPolicy] = useState<Policy | null | undefined>(undefined);
   const [deposits, setDeposits] = useState<Deposit[]>([]);

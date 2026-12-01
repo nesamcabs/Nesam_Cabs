@@ -18,7 +18,8 @@ export type RootStackParamList = {
   Assign: { id: string };
   DriverTripRequests: undefined;
 
-  FleetAdd: { kind: 'vehicle' | 'driver' };
+  /** `plate`: the registration already typed (from Swap vehicle), so it is not typed again. */
+  FleetAdd: { kind: 'vehicle' | 'driver'; plate?: string };
   Vehicle: { id: string };
   Driver: { id: string };
   Documents: undefined;

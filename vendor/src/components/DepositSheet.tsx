@@ -8,7 +8,8 @@ import { WebView } from 'react-native-webview';
 import { Sheet, TextField } from './ui';
 import { Btn, Feedback } from './kit/core';
 import { CheckoutFrame, checkoutHtml } from './DuesPaymentSheet';
-import { createDepositPayment, verifyDepositPayment, DEPOSIT_TOPUP_MAX, DEPOSIT_TOPUP_MIN, type RechargeOrder } from '../services/partnerOps';
+import { createDepositPayment, verifyDepositPayment, type RechargeOrder } from '../services/partnerOps';
+import { partnerRules } from '../utils/partnerRules';
 import { formatINR } from '../utils/format';
 import { colors, fontFamily } from '../theme';
 
@@ -18,17 +19,19 @@ const friendly = (m: string) =>
   /PAYMENT_NOT_CONFIGURED/.test(m) ? 'Online payment is not switched on yet. Contact the NESAM office to recharge.' : m;
 
 export function DepositSheet({ current, required = 0, onClose, onDone }: { current: number; /** The mandatory deposit the office requires (0 = none set). */ required?: number; onClose: () => void; onDone: (message: string) => void }) {
+  // The smallest and largest single payment are the office's settings.
+  const { topupMin, topupMax } = partnerRules();
   const remaining = Math.max(0, required - current);
-  const [amount, setAmount] = useState(remaining >= DEPOSIT_TOPUP_MIN ? String(Math.min(remaining, DEPOSIT_TOPUP_MAX)) : remaining > 0 ? String(DEPOSIT_TOPUP_MIN) : '');
+  const [amount, setAmount] = useState(remaining >= topupMin ? String(Math.min(remaining, topupMax)) : remaining > 0 ? String(topupMin) : '');
   const [order, setOrder] = useState<RechargeOrder | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // With a mandatory deposit the amount is the one still needed: nothing else can be chosen. (A part above the per-payment limit is paid in rounds.)
   const fixed = required > 0;
-  const value = fixed ? (remaining > 0 ? Math.max(DEPOSIT_TOPUP_MIN, Math.min(remaining, DEPOSIT_TOPUP_MAX)) : 0) : Number(amount) || 0;
+  const value = fixed ? (remaining > 0 ? Math.max(topupMin, Math.min(remaining, topupMax)) : 0) : Number(amount) || 0;
 
   const pay = async () => {
-    if (value < DEPOSIT_TOPUP_MIN || value > DEPOSIT_TOPUP_MAX) { setError(`Enter an amount from ${formatINR(DEPOSIT_TOPUP_MIN)} to ${formatINR(DEPOSIT_TOPUP_MAX)}.`); return; }
+    if (value < topupMin || value > topupMax) { setError(`Enter an amount from ${formatINR(topupMin)} to ${formatINR(topupMax)}.`); return; }
     setBusy(true); setError('');
     try { setOrder(await createDepositPayment(value)); }
     catch (e) { setError(friendly((e as Error).message)); }
@@ -74,9 +77,9 @@ export function DepositSheet({ current, required = 0, onClose, onDone }: { curre
             )
           ) : (
             <>
-            <TextField label="Amount (₹)" prefix="₹" value={amount} onChangeText={(t) => { setAmount(t.replace(/\D/g, '').slice(0, 6)); setError(''); }} keyboardType="number-pad" placeholder="e.g. 5000" hint={`${formatINR(DEPOSIT_TOPUP_MIN)} to ${formatINR(DEPOSIT_TOPUP_MAX)} per payment`} editable={!busy} />
+            <TextField label="Amount (₹)" prefix="₹" value={amount} onChangeText={(t) => { setAmount(t.replace(/\D/g, '').slice(0, 6)); setError(''); }} keyboardType="number-pad" placeholder="e.g. 5000" hint={`${formatINR(topupMin)} to ${formatINR(topupMax)} per payment`} editable={!busy} />
             <View style={styles.chips}>
-              {[...(remaining >= DEPOSIT_TOPUP_MIN && remaining <= DEPOSIT_TOPUP_MAX && !QUICK.includes(remaining) ? [remaining] : []), ...QUICK].map((q) => {
+              {[...(remaining >= topupMin && remaining <= topupMax && !QUICK.includes(remaining) ? [remaining] : []), ...QUICK].map((q) => {
                 const on = value === q;
                 return (
                   <Pressable key={q} onPress={() => { setAmount(String(q)); setError(''); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.chip, on && styles.chipOn]}>
@@ -92,7 +95,7 @@ export function DepositSheet({ current, required = 0, onClose, onDone }: { curre
             <Btn title="Close" kind="secondary" full onPress={onClose} style={{ marginTop: 6 }} />
           ) : (
             <>
-              <Btn title={value >= DEPOSIT_TOPUP_MIN ? `Pay ${formatINR(value)}` : 'Continue to payment'} icon="arrow-forward" busy={busy} disabled={value < DEPOSIT_TOPUP_MIN} full onPress={() => void pay()} style={{ marginTop: 6 }} />
+              <Btn title={value >= topupMin ? `Pay ${formatINR(value)}` : 'Continue to payment'} icon="arrow-forward" busy={busy} disabled={value < topupMin} full onPress={() => void pay()} style={{ marginTop: 6 }} />
               <Text style={[styles.note, { textAlign: 'center', marginTop: 12 }]}>Secure payment by Razorpay · UPI, cards and net banking.</Text>
             </>
           )}

@@ -317,9 +317,19 @@ export const VEHICLE_DOC_LABELS: [keyof Pick<FleetVehicleDoc, 'rcFiles' | 'insur
   ['frontPhotoFiles', 'Vehicle photo'],
 ];
 
+/** A bike has no FC or permit: it needs its RC, insurance, and a front and a back photo showing the number plate. */
+const BIKE_DOC_LABELS: [keyof Pick<FleetVehicleDoc, 'rcFiles' | 'insuranceFiles' | 'frontPhotoFiles' | 'backPhotoFiles'>, string][] = [
+  ['rcFiles', 'RC'],
+  ['insuranceFiles', 'Insurance'],
+  ['frontPhotoFiles', 'Front photo'],
+  ['backPhotoFiles', 'Back photo'],
+];
+
+export const isBikeVehicle = (v: Pick<FleetVehicleDoc, 'category'>) => v.category === 'Bike';
+
 /** Labels of the documents a vehicle is still missing (empty = complete). */
 export function vehicleDocsMissing(v: FleetVehicleDoc): string[] {
-  return VEHICLE_DOC_LABELS.filter(([k]) => !(v[k]?.length)).map(([, label]) => label);
+  return (isBikeVehicle(v) ? BIKE_DOC_LABELS : VEHICLE_DOC_LABELS).filter(([k]) => !(v[k]?.length)).map(([, label]) => label);
 }
 
 /**
@@ -330,8 +340,11 @@ export function vehicleDocsMissing(v: FleetVehicleDoc): string[] {
 export function vendorDocsComplete(record: Pick<VendorRecord, 'documents' | 'fleet'>): boolean {
   const d = record.documents;
   const f = record.fleet;
+  // With nothing but bikes there is no FC or permit to upload.
+  const bikesOnly = !!f?.vehicles?.length && f.vehicles.every(isBikeVehicle);
   return !!d?.identityProof?.files?.length
-    && !!f?.rcFiles?.length && !!f?.insuranceFiles?.length && !!f?.fcFiles?.length && !!f?.permitFiles?.length && !!f?.vehiclePhotos?.length;
+    && !!f?.rcFiles?.length && !!f?.insuranceFiles?.length && !!f?.vehiclePhotos?.length
+    && (bikesOnly || (!!f.fcFiles?.length && !!f.permitFiles?.length));
 }
 
 /** Approved (or awaiting approval) but documents missing: the partner must upload them before using the workspace. */

@@ -384,7 +384,7 @@ export function Empty({ title, text, action, icon = 'clipboard-outline' }: { tit
 export function SearchBox({ value, onChange, placeholder, style }: { value: string; onChange: (v: string) => void; placeholder: string; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[s.search, style]}>
-      <View style={s.searchTile}><Ionicons name="search-outline" size={15} color="#2F5BD3" /></View>
+      <View style={s.searchTile}><Ionicons name="search-outline" size={13} color="#2F5BD3" /></View>
       <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor="#A9AEB8" style={s.searchInput} accessibilityLabel={placeholder} returnKeyType="search" autoCorrect={false} />
       {value ? (
         <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}>
@@ -398,7 +398,7 @@ export function SearchBox({ value, onChange, placeholder, style }: { value: stri
 export interface Option<T extends string> { value: T; label: string; hint?: string }
 
 /** A select box: tapping opens its option list right under the field (above it when there is no room below). */
-export function Dropdown<T extends string>({ value, options, onChange, label, icon, style, compact, bare }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; icon?: IconName; style?: StyleProp<ViewStyle>; /** The slim field of a page toolbar. */ compact?: boolean; /** A borderless segment inside a toolbar capsule. */ bare?: boolean }) {
+export function Dropdown<T extends string>({ value, options, onChange, label, icon, style, compact, bare, pill, active }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; icon?: IconName; style?: StyleProp<ViewStyle>; /** The slim field of a page toolbar. */ compact?: boolean; /** A borderless segment inside a toolbar capsule. */ bare?: boolean; /** A round filter button, as wide as its text. */ pill?: boolean; /** The pill's filter is narrowing the list. */ active?: boolean }) {
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const trigger = useRef<View>(null);
@@ -413,7 +413,8 @@ export function Dropdown<T extends string>({ value, options, onChange, label, ic
 
   // The list sits under the field, as wide as it (at least 200), kept inside the window; above it when below is too tight.
   const ROW = 46;
-  const want = Math.min(options.length * ROW + 12, 340);
+  // A filter pill's short list may stand taller, so all its choices show at once.
+  const want = Math.min(options.length * ROW + 12, pill ? 440 : 340);
   const menu = (() => {
     if (!box) return null;
     const below = winH - (box.y + box.h) - 16;
@@ -428,10 +429,11 @@ export function Dropdown<T extends string>({ value, options, onChange, label, ic
 
   return (
     <>
-      <Pressable ref={trigger} onPress={show} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}: ${current?.label ?? ''}`} style={({ pressed }) => [s.select, compact && s.selectCompact, !bare && open && s.selectOpen, bare && s.selectBare, pressed && { opacity: 0.85 }, style, bare && open && s.selectBareOpen]}>
-        {icon ? <Ionicons name={icon} size={bare ? 13 : 16} color={bare ? colors.primary : '#4B5563'} /> : null}
-        <Text style={[s.selectText, compact && s.selectTextCompact, bare && s.selectTextBare]} numberOfLines={1}>{current?.label ?? label}</Text>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={bare ? 11 : compact ? 13 : 15} color={bare ? colors.muted : '#4B5563'} />
+      <Pressable ref={trigger} onPress={show} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}: ${current?.label ?? ''}`} style={({ pressed }) => [s.select, compact && s.selectCompact, pill && s.selectPill, pill && active && s.selectPillOn, !bare && open && s.selectOpen, bare && s.selectBare, pressed && { opacity: 0.85 }, style, bare && open && s.selectBareOpen]}>
+        {icon && pill ? <View style={[s.pillTile, active && s.pillTileOn]}><Ionicons name={icon} size={13} color={active ? colors.white : colors.primary} /></View> : null}
+        {icon && !pill ? <Ionicons name={icon} size={bare ? 13 : 16} color={bare ? colors.primary : '#4B5563'} /> : null}
+        <Text style={[s.selectText, compact && s.selectTextCompact, bare && s.selectTextBare, pill && s.selectTextPill, pill && active && { color: colors.primary }]} numberOfLines={1}>{current?.label ?? label}</Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={bare ? 11 : compact || pill ? 13 : 15} color={bare ? colors.muted : active ? colors.primary : '#4B5563'} />
       </Pressable>
       {open && menu ? (
         <Modal visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
@@ -444,10 +446,11 @@ export function Dropdown<T extends string>({ value, options, onChange, label, ic
                   <Pressable key={o.value} onPress={() => { onChange(o.value); close(); }} accessibilityRole="menuitem" accessibilityState={{ selected: on }}
                     style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.menuItem, (on || hovered) && s.optionOn, pressed && { opacity: 0.8 }]}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[s.optionText, on && { color: colors.primary, fontWeight: '600' }]} numberOfLines={1}>{o.label}</Text>
-                      {o.hint ? <Text style={s.small}>{o.hint}</Text> : null}
+                      <Text style={[s.optionText, pill && s.optionTextCenter, on && { color: colors.primary, fontWeight: '600' }]} numberOfLines={1}>{o.label}</Text>
+                      {o.hint ? <Text style={[s.small, pill && { textAlign: 'center' }]}>{o.hint}</Text> : null}
                     </View>
-                    {on ? <Ionicons name="checkmark" size={17} color={colors.primary} /> : null}
+                    {/* In the centred list the tick floats at the right, so it does not push the text off centre. */}
+                    {on ? <Ionicons name="checkmark" size={17} color={colors.primary} style={pill ? s.menuTickFloat : undefined} /> : null}
                   </Pressable>
                 );
               })}
@@ -476,7 +479,7 @@ export function Toolbar({ children }: { children: React.ReactNode }) {
   if (wide) return <View style={s.toolbar}>{items}</View>;
   const [first, ...rest] = items;
   return (
-    <View style={{ gap: 10, marginBottom: 18 }}>
+    <View style={{ gap: 10, marginBottom: 10 }}>
       {first}
       {rest.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{rest.map((r, i) => <View key={i} style={{ flexGrow: 1, flexBasis: rest.length === 1 ? '100%' : '45%', minWidth: 0 }}>{r}</View>)}</View> : null}
     </View>
@@ -579,16 +582,14 @@ export function Meta({ items }: { items: ({ icon?: IconName; text: string; badge
 export function MenuItem({ icon, title, sub, onPress, danger, value, last }: { icon: IconName; title: string; sub?: string; onPress: () => void; danger?: boolean; value?: string; last?: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.menu, last && { marginBottom: 0 }, danger && s.menuDanger, (pressed || hovered) && { borderColor: '#C9D7FA', backgroundColor: '#F5F8FF' }]}>
-      <View style={[s.menuIcon, danger && { backgroundColor: '#FFE4E8' }]}>
-        <Ionicons name={icon} size={18} color={danger ? colors.danger : '#2F5BD3'} />
-      </View>
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.menu, last && { borderBottomWidth: 0 }, (pressed || hovered) && { backgroundColor: colors.primarySoft }]}>
+      <Ionicons name={icon} size={18} color={colors.primary} style={s.menuIcon} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[s.menuTitle, danger && { color: colors.danger }]} numberOfLines={1}>{title}</Text>
-        {sub ? <Text style={s.small} numberOfLines={2}>{sub}</Text> : null}
+        {sub ? <Text style={s.menuSub} numberOfLines={2}>{sub}</Text> : null}
       </View>
-      {value ? <Text style={[s.small, { maxWidth: 140 }]} numberOfLines={1}>{value}</Text> : null}
-      <View style={s.menuGo}><Ionicons name="chevron-forward" size={14} color={danger ? colors.danger : '#64748B'} /></View>
+      {value ? <Text style={[s.menuSub, { maxWidth: 140 }]} numberOfLines={1}>{value}</Text> : null}
+      <Ionicons name="chevron-forward" size={15} color={danger ? colors.danger : '#9AA3B2'} />
     </Pressable>
   );
 }
@@ -672,9 +673,9 @@ export const s = StyleSheet.create({
   emptyIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: '#F6F7F9', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, textAlign: 'center', fontFamily },
   emptyText: { fontSize: 12.5, color: colors.muted, textAlign: 'center', marginTop: 6, lineHeight: 19, maxWidth: 420, fontFamily },
-  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 999, paddingLeft: 7, paddingRight: 14, backgroundColor: colors.white, shadowColor: '#162033', shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
-  searchTile: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8EFFF' },
-  searchInput: { flex: 1, minWidth: 0, fontSize: 13.5, color: '#424B5A', paddingVertical: 10, fontFamily },
+  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 38, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 999, paddingLeft: 5, paddingRight: 12, backgroundColor: colors.white, shadowColor: '#162033', shadowOpacity: 0.04, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  searchTile: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8EFFF' },
+  searchInput: { flex: 1, minWidth: 0, fontSize: 12.5, color: '#424B5A', paddingVertical: 6, fontFamily },
   select: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, backgroundColor: colors.white, minWidth: 0 },
   selectText: { flex: 1, fontSize: 13.5, fontWeight: '600', color: colors.ink, fontFamily },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, marginBottom: 4 },
@@ -682,6 +683,11 @@ export const s = StyleSheet.create({
   selectOpen: { borderColor: colors.primary },
   selectCompact: { minHeight: 34, gap: 5, borderRadius: 10, paddingHorizontal: 10 },
   selectTextCompact: { fontSize: 12.5 },
+  selectPill: { minHeight: 36, gap: 7, borderRadius: 999, borderColor: '#E4E7EC', paddingLeft: 5, paddingRight: 12, shadowColor: '#162033', shadowOpacity: 0.04, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  selectPillOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  pillTile: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
+  pillTileOn: { backgroundColor: colors.primary },
+  selectTextPill: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', fontSize: 12 },
   selectBare: { minHeight: 32, height: 32, justifyContent: 'center', paddingHorizontal: 6, paddingVertical: 0, gap: 4, marginBottom: 0, borderWidth: 1.5, borderColor: colors.white, borderRadius: 9, backgroundColor: colors.white },
   selectBareOpen: { backgroundColor: colors.primarySoft },
   // The label and its chevron sit together in the middle of the block.
@@ -689,6 +695,8 @@ export const s = StyleSheet.create({
   dropMenu: { position: 'absolute', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 12, overflow: 'hidden', shadowColor: '#171B24', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.14, shadowRadius: 22, elevation: 12 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8 },
   optionText: { fontSize: 14, color: colors.ink, fontFamily },
+  optionTextCenter: { textAlign: 'center', paddingHorizontal: 16 },
+  menuTickFloat: { position: 'absolute', right: 10 },
   // On wide screens the filters sit at the right end of the row (a search box, when there is one, fills the space before them).
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginBottom: 20 },
   check: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, paddingVertical: 8 },
@@ -715,9 +723,9 @@ export const s = StyleSheet.create({
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14, rowGap: 8, marginTop: 11 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   metaText: { fontSize: 12, color: '#6F7785', fontFamily },
-  menu: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, marginBottom: 7, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
-  menuDanger: { borderColor: '#FAD0D7', backgroundColor: '#FFF7F8' },
-  menuGo: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DDE2E8', backgroundColor: colors.white },
-  menuIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#E8EFFF', alignItems: 'center', justifyContent: 'center' },
-  menuTitle: { fontSize: 13.5, fontWeight: '700', color: colors.ink, fontFamily },
+  // Menu rows are one list with a thin line between them, not a box each.
+  menu: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 9, paddingHorizontal: 6, borderBottomWidth: 1, borderColor: '#EDF0F4' },
+  menuIcon: { width: 22, textAlign: 'center' },
+  menuTitle: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: colors.ink, fontFamily },
+  menuSub: { fontSize: 11.5, lineHeight: 16, fontWeight: '400', color: colors.muted, fontFamily },
 });

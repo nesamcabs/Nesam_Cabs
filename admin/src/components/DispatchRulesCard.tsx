@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { describeDataError, subscribeToDocument } from "../services/adminFirestoreService";
-import { useCan } from "./AccessContext";
+import { useCan, useCanDo } from "./AccessContext";
 import { Field, Notice, inputCls, primaryBtn } from "./FormKit";
 
 type Ops = Record<string, any>;
@@ -48,7 +48,9 @@ const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
  * them from settings/operations and falls back to the same defaults when a field is absent.
  */
 export default function DispatchRulesCard() {
-  const canEdit = useCan("system");
+  const holdsSystem = useCan("system");
+  const editsSettings = useCanDo("Settings", "edit");
+  const canEdit = holdsSystem && editsSettings;
   const [ops, setOps] = useState<Ops | null | undefined>(undefined);
   const [form, setForm] = useState<Form>(DEFAULTS);
   const [dirty, setDirty] = useState(false);

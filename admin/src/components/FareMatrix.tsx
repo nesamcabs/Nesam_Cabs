@@ -369,13 +369,8 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", on
       {loadError && <div className="ds-error" role="alert"><Icon name="circle-alert" /> Fares could not be loaded: {loadError}</div>}
 
 
-      <SettingCard label={`Fares for ${where}`}
+      <SettingCard label={`Fares for ${where}`} className="fm-card--plain"
         title={<span className="flex flex-wrap items-center gap-2">{where}{isDirty ? <Badge tone="amber">Unsaved: {changed.map((c) => c.name).join(", ")}</Badge> : null}</span>}
-        description={isRental
-          ? "Each hour is one package. A package is offered once all five values are set (fare, payout, km, extra km, extra hour). Leave a box empty to use the shared price shown in grey."
-          : brand === "common"
-            ? "A price you change here is applied to every brand. To give one brand a different price, choose that brand above."
-            : "A price you type here is for this brand only. Leave a box empty to use the shared price shown in grey."}
         footer={canEdit ? <SaveBar note={<SharedLegend />} onSave={() => { setSaveError(null); setConfirmOpen(true); }} busy={busy} disabled={!isDirty || busy || !!loadError || invalid} /> : <div className="fm-foot"><SharedLegend /></div>}>
         {isRental && (
           <CardBody className="fm-body--inline">

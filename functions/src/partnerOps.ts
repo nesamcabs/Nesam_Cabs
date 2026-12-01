@@ -16,6 +16,7 @@
 //   requestDepositRefund      full & final settlement.
 //
 // Every record is server-written (firestore.rules deny client writes) and audited.
+import { partnerRulesOf } from './domain/partnerRules';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
@@ -514,8 +515,9 @@ const safeEq = (a: string, b: string) => a.length === b.length && timingSafeEqua
 export const createWalletRecharge = onCall({ secrets: [RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET] }, async (request) => {
   const party = await partyOf(request.auth?.uid);
   const amount = request.data?.amount;
-  if (!Number.isSafeInteger(amount) || amount < RECHARGE_MIN || amount > RECHARGE_MAX) {
-    throw new HttpsError('invalid-argument', `Enter an amount from ₹${RECHARGE_MIN} to ₹${RECHARGE_MAX.toLocaleString('en-IN')}, in whole rupees.`);
+  const { topupMin, topupMax } = partnerRulesOf((await db.doc('settings/operations').get()).data());
+  if (!Number.isSafeInteger(amount) || amount < topupMin || amount > topupMax) {
+    throw new HttpsError('invalid-argument', `Enter an amount from ₹${topupMin} to ₹${topupMax.toLocaleString('en-IN')}, in whole rupees.`);
   }
   const keyId = RAZORPAY_KEY_ID.value();
   const keySecret = RAZORPAY_KEY_SECRET.value();
@@ -576,7 +578,8 @@ export async function creditRecharge(orderId: string, paymentId: string, type: P
 // ── Outstanding dues payment ────────────────────────────────────────────────
 // A partner owes NESAM only what the ledger says is confirmed and not yet covered:
 //   • cash_collected — cash the partner collected on a trip whose customer payment the office has confirmed;
-//   • penalty_deduction — a finalised penalty.
+//   • penalty_deduction — a finalised penalty;
+//   • office_adjustment — a debit the Master account entered by hand (walletAdjustments.ts).
 // Both are `completed` debits, so wallets/{type}_{id}.available is already negative by the uncovered amount, and later trip
 // earnings (and any other available credit) are netted against it in AGGREGATE — the ledger does not record which debit an
 // earning offset. The amount to pay is therefore always derived here from the ledger, never from the client.
@@ -594,7 +597,7 @@ export async function creditRecharge(orderId: string, paymentId: string, type: P
 //              pending and earnings totals (so it cannot be withdrawn), linked to the order and payment.
 // applied + held = the verified captured amount. Everything is one transaction per payment, keyed by the provider payment id.
 
-const DUE_ENTRY_TYPES = ['cash_collected', 'penalty_deduction'];
+const DUE_ENTRY_TYPES = ['cash_collected', 'penalty_deduction', 'office_adjustment'];
 const DUES_ORDER_TTL_MS = 30 * 60 * 1000;
 const DUES_LOCK_MS = 60 * 1000;
 const FINAL_DUE_STATES = ['applied', 'partly_applied', 'held'];
@@ -673,7 +676,7 @@ async function duesParty(uid: string | undefined): Promise<Party> {
 
 const ledgerQuery = (party: { type: PartyType; uid: string }) => db.collection('wallet_ledger').where('walletId', '==', walletId(party.type, party.uid));
 const entriesOf = (snap: { docs: { id: string; data(): DocumentData }[] }) => snap.docs.map((d) => ({ id: d.id, data: d.data() }));
-const dueLabel = (a: DueAllocation) => `${a.type === 'penalty_deduction' ? 'Penalty' : 'Cash collected'} · ${a.reference}`;
+const dueLabel = (a: DueAllocation) => `${a.type === 'penalty_deduction' ? 'Penalty' : a.type === 'office_adjustment' ? 'NESAM office adjustment' : 'Cash collected'} · ${a.reference}`;
 const itemsOf = (allocations: DueAllocation[]) => allocations.map((a) => ({ label: dueLabel(a), amount: a.amountPaise / 100 }));
 
 /** Read-only: the payable amount and what it covers, so the partner sees the same figure the server will charge. */
@@ -975,8 +978,9 @@ const TOPUP_OPEN_STATES = ['Not paid', 'Active'];
 export const createDepositPayment = onCall({ secrets: [RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET] }, async (request) => {
   const party = await partyOf(request.auth?.uid);
   const amount = request.data?.amount;
-  if (!Number.isSafeInteger(amount) || amount < DEPOSIT_TOPUP_MIN || amount > DEPOSIT_TOPUP_MAX) {
-    throw new HttpsError('invalid-argument', `Enter an amount from ₹${DEPOSIT_TOPUP_MIN.toLocaleString('en-IN')} to ₹${DEPOSIT_TOPUP_MAX.toLocaleString('en-IN')}, in whole rupees.`);
+  const { topupMin, topupMax } = partnerRulesOf((await db.doc('settings/operations').get()).data());
+  if (!Number.isSafeInteger(amount) || amount < topupMin || amount > topupMax) {
+    throw new HttpsError('invalid-argument', `Enter an amount from ₹${topupMin.toLocaleString('en-IN')} to ₹${topupMax.toLocaleString('en-IN')}, in whole rupees.`);
   }
   const dep = await db.doc(`partner_deposits/${party.type}_${party.uid}`).get();
   const status = dep.exists ? String(dep.data()!.status) : 'Not paid';

@@ -25,6 +25,8 @@
 //   dispatch_offers/{bookingId}__{driverId}  what one driver sees (card, stage, countdown deadline, status)
 //   driver_activity/{driverId}               login / online / active-duty / trip seconds per India day, last offer time
 //   dispatch_config/priority + dispatch_config_history   the settings, versioned with who / when / why
+import { partnerRulesOf } from './domain/partnerRules';
+import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onTaskDispatched } from 'firebase-functions/v2/tasks';
 import { DocumentData, DocumentSnapshot, FieldValue, QueryDocumentSnapshot, Timestamp, Transaction } from 'firebase-admin/firestore';
@@ -150,13 +152,14 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
   const classes: string[] = Array.isArray(offer?.eligibleVehicleClasses) && offer!.eligibleVehicleClasses.length ? (offer!.eligibleVehicleClasses as string[]) : classesFor(bookingDutyClass(b));
   const excludedPartners = new Set(Array.isArray(offer?.excludedPartners) ? (offer!.excludedPartners as string[]) : []);
   const since = (days: number) => Timestamp.fromMillis(nowMs - days * P.DAY_MS);
-  const [driversSnap, heldSnap, opsSnap, penaltySnap, tripsSnap, ratingsSnap] = await Promise.all([
+  const [driversSnap, heldSnap, opsSnap, penaltySnap, tripsSnap, ratingsSnap, officeDuties] = await Promise.all([
     db.collection('drivers').where('status', '==', 'Approved').limit(500).get(),
     db.collection('bookings').where('status', 'in', ['Assigned', 'Ongoing']).limit(3000).get(),
     db.doc('settings/operations').get(),
     db.collection('penalties').where('requiresAcknowledgement', '==', true).where('acknowledged', '==', false).limit(2000).get(),
     db.collection('bookings').where('status', '==', 'Completed').where('completedAt', '>=', since(s.lookbackDays.trips)).limit(10000).get(),
     db.collection('driverRatings').where('createdAt', '>=', since(s.lookbackDays.rating)).limit(10000).get(),
+    db.doc(VENDOR_DRIVER_DUTIES_PATH).get(),
   ]);
   const cfg = scheduleConfigOf(opsSnap.data());
   // An immediate Local / Rental duty: a driver must also be online on a running Local Duty that serves it.
@@ -217,6 +220,7 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
     const out = (reason: string) => excluded.push({ driverId: snap.id, name, reason });
     const vendorId = text(d.vendorId);
     if (!accountActive(d)) { out('Account not active'); continue; }
+    if (dutyTypeBlocker(officeDuties.data(), snap.id, d, b)) { out('The office has switched this duty type off for this driver'); continue; }
     if (vendorId && !approved(vendorById.get(vendorId)?.status)) { out('Their vendor is not approved'); continue; }
     if (vendorId && !vendorDocsComplete(vendorById.get(vendorId)!)) { out('Their vendor’s documents are not verified'); continue; }
     if (d.docStatus === 'Rejected') { out('Driver documents rejected'); continue; }
@@ -230,7 +234,7 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
       const problem = localDutyProblem(duty?.data, { mode: localNow, classes, pickup: { lat: Number(b.pickupLat), lng: Number(b.pickupLng) }, pickupMs }, nowMs, selfieRulesOf(opsSnap.data()));
       if (problem) { out(problem); continue; }
       const inShift = heldSnap.docs.filter((h) => h.data().localShiftId === duty!.id).map((h) => ({ id: h.id, code: codeOf(h.data(), h.id), mode: dutyLocalMode(bookingDutyFacts(h.data())), status: String(h.data().status), subStatus: tripSubStatusOf(h.data()) }));
-      const full = queueProblem(inShift, localNow);
+      const full = queueProblem(inShift, localNow, partnerRulesOf(opsSnap.data()).maxHeldOrders);
       if (full) { out(full); continue; }
     }
     // Orders already on this duty do not clash with the next one (the duty's own queue rule above covers them).

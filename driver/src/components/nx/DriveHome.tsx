@@ -20,7 +20,7 @@ import { goToPlace, updateDrivePrefs, useDrivePrefs } from '../../services/drive
 import { haversineKm, ROAD_FACTOR } from '../../utils/geo';
 import { TRIP_NAMES } from '../../utils/tripName';
 import { LiveMap, type MapData } from './LiveMap';
-import { NxButton, placeName } from './primitives';
+import { NxButton, NxInfo, placeName } from './primitives';
 import { tripIsActive } from './tripFormat';
 import { runningDuty } from '../../services/dutySwitch';
 import { pingDuty } from '../../services/localDutyService';
@@ -80,7 +80,7 @@ export function DriveHome() {
   const navigation = useNavigation();
   const focused = useIsFocused();
   const { notify } = useShell();
-  const { account, nextTrip, activeTrip, requestsPaused, unreadCount, dutySince, shifts, shiftsLoaded, refreshShifts } = useDriverData();
+  const { account, nextTrip, activeTrip, requestsPaused, unreadCount, dutySince, shifts, shiftsLoaded, refreshShifts, vehicleMissing, dutyTypesOff: typesOff, autoOrBike, offersError } = useDriverData();
   // On the narrowest phones Go-To keeps only its icon, so the top line still fits.
   const narrow = useWindowDimensions().width < 360;
   const { driver } = account;
@@ -96,8 +96,21 @@ export function DriveHome() {
   const [locating, setLocating] = useState(false);
   const [panel, setPanel] = useState<'types' | 'goto' | null>(null);
   const prefs = useDrivePrefs(driver.id);
-  const typesOff = prefs.off;
   const heading = fleet ? null : goToPlace(prefs);
+  const localPaused = typesOff.includes('Local');
+  const rentalPaused = typesOff.includes('Rental');
+  const bothLocalPaused = localPaused && rentalPaused;
+  const fleetAlert = fleet && (driver.fleetSuspended || !!vehicleMissing);
+  const shownTypes = autoOrBike ? TRIP_NAMES.filter((n) => n === 'Local' || n === 'Rental') : TRIP_NAMES;
+  const offCount = shownTypes.filter((n) => typesOff.includes(n)).length;
+  const activeTypesCount = shownTypes.length - offCount;
+  const carButtonLabel = fleet
+    ? offCount
+      ? `Fleet drive controls, ${activeTypesCount} of ${shownTypes.length} duty types on`
+      : 'Fleet drive controls'
+    : offCount
+      ? `Trip types, ${activeTypesCount} of ${shownTypes.length} on`
+      : 'Trip types';
 
   const toggleOnline = () => {
     if (presence.locked) return notify('error', 'Finish your current trip before changing your duty status.');
@@ -195,18 +208,22 @@ export function DriveHome() {
 
   // Under the top line while online: who assigns the trips, or whether riders can see the car.
   const status = !presence.online || activeTrip ? null
-    : fleet ? { text: `${driver.vendorName || 'Your fleet'} assigns your trips, and you can accept open duties for them. All appear in My Trips.`, color: nx.muted }
+    : fleet ? { text: autoOrBike ? `${driver.vendorName || 'Your fleet'} assigns your trips. They appear here, and in My Trips under Profile.` : `${driver.vendorName || 'Your fleet'} assigns your trips, and you can accept open duties for them. All appear in My Trips.`, color: nx.muted }
     : { text: riders.state === 'visible' ? 'Riders nearby can see your vehicle.' : riders.state === 'hidden' ? `Riders cannot see you. ${riders.reason}` : 'Sharing your location with riders…', color: riders.state === 'visible' ? nx.green : riders.state === 'hidden' ? nx.amber : nx.muted };
 
   const overlay = (
     <>
-      {/* One size for all: two round buttons (trip types, notifications) and two equal pills (duty switch, Go-To). */}
+      {/* One size for all: two round buttons (trip types / fleet controls, notifications) and two equal pills (duty switch, Go-To). */}
       <View style={styles.topBar}>
-        <Pressable onPress={() => setPanel('types')} style={({ pressed }) => [styles.card, styles.carButton, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={typesOff.length ? `Trip types, ${TRIP_NAMES.length - typesOff.length} of ${TRIP_NAMES.length} on` : 'Trip types'}>
-          <NxIcon name="tripTypes" size={19} color={nx.white} strokeWidth={2.1} />
-          {typesOff.length ? (
+        <Pressable onPress={() => setPanel('types')} style={({ pressed }) => [styles.card, styles.carButton, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={carButtonLabel}>
+          <NxIcon name={fleet ? 'fleetDrive' : 'tripTypes'} size={22} color={nx.white} strokeWidth={1.9} />
+          {offCount ? (
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>{TRIP_NAMES.length - typesOff.length}</Text>
+              <Text style={styles.badgeText}>{activeTypesCount}</Text>
+            </View>
+          ) : fleetAlert ? (
+            <View style={[styles.badge, { backgroundColor: driver.fleetSuspended ? nx.red : nx.amber }]}>
+              <Text style={styles.badgeText}>!</Text>
             </View>
           ) : null}
         </Pressable>
@@ -342,11 +359,43 @@ export function DriveHome() {
           </>
         ) : localOff ? (
           <>
+            {offersError ? (
+              <NxInfo tone="red" icon="alert" style={{ marginTop: 0, marginBottom: 12 }}>
+                {`Couldn't load bookings. ${offersError}`}
+              </NxInfo>
+            ) : null}
             <Text style={styles.readyNote}>Local and Rental orders are off.</Text>
             <NxButton title="Turn on Local orders" trailingIcon="arrow" loading={presence.busy} onPress={() => void presence.change('Online')} style={{ marginTop: 12 }} />
           </>
+        ) : presence.online && bothLocalPaused ? (
+          <>
+            <Text style={styles.readyNote}>
+              {fleet
+                ? `The NESAM office has switched off Local and Rental orders for you. Fleet-assigned trips still arrive in My Trips${autoOrBike ? ' under Profile' : ''}.`
+                : 'Local and Rental orders are paused in Trip types.'}
+            </Text>
+            <NxButton
+              title={fleet ? 'See my duty types' : 'Open Trip types'}
+              variant="secondary"
+              compact
+              onPress={() => setPanel('types')}
+              style={{ marginTop: 12 }}
+            />
+          </>
+        ) : offersError ? (
+          <NxInfo tone="red" icon="alert" style={{ marginTop: 0 }}>
+            {`Couldn't load bookings. ${offersError}`}
+          </NxInfo>
         ) : (
-          <Text style={styles.readyNote}>{presence.online ? 'On duty: Local and Rental requests ring here.' : 'Go on duty to get Local and Rental requests.'}</Text>
+          <Text style={styles.readyNote}>
+            {!presence.online
+              ? 'Go on duty to get Local and Rental requests.'
+              : localPaused
+                ? 'On duty: Rental requests ring here (Local paused).'
+                : rentalPaused
+                  ? 'On duty: Local requests ring here (Rental paused).'
+                  : 'On duty: Local and Rental requests ring here.'}
+          </Text>
         )}
       </NxMapScreen>
       {panel === 'types' ? (

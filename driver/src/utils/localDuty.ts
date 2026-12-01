@@ -1,6 +1,7 @@
 // Local duty helpers for the driver app. The rules mirror functions/src/domain/localShift.ts (the server decides; these
 // only present what it decided): which kind of local order a booking is, the hourly-rental clock and duty time.
 import type { LocalMode, LocalShift, TripDetails } from '../types/driver';
+import { partnerRules } from './partnerRules';
 
 export const LOCAL_MODE_LABEL: Record<LocalMode, string> = { pickup_drop: 'Local', rental: 'Rental' };
 const LOCAL_PICKUP_DROP_MAX_KM = 40;
@@ -96,7 +97,9 @@ export function pickupWhen(ms: number | null, now: number): string {
 export function takeBlockReason(inHand: TripDetails[], mode: LocalMode): string {
   const rental = inHand.find((t) => t.localMode === 'rental');
   if (rental) return `Finish your Rental ${rental.bookingId} first.`;
-  if (inHand.length >= 2) return 'You already have a current and a next order.';
+  // How many orders a driver may hold is the office's rule (Rules & Limits).
+  const maxHeld = partnerRules().maxHeldOrders;
+  if (inHand.length >= maxHeld) return maxHeld > 1 ? 'You already have a current and a next order.' : 'Finish your current order before taking another.';
   if (mode === 'rental' && inHand.some((t) => t.subStatus === 'Not Started' && t.status !== 'Ongoing')) return 'Start your next order before taking a rental.';
   return '';
 }

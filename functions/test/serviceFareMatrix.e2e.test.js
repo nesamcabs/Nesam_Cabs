@@ -7,7 +7,7 @@ const { db, call, TS, rid, place, istInstant, rest } = H;
 const A = 'fare-matrix-master', V = 'fare-matrix-vendor';
 const brands = ['nesam', 'people_taxi', 'onewaycarrentals'];
 const scopes = ['common', ...brands], services = ['One Way', 'Round Trip', 'Airport Taxi', 'Local Rental', 'Multicity'];
-const classes = ['sedan', 'suv', 'innova', 'crysta'], names = ['Sedan', 'SUV 7+1', 'Innova', 'Innova Crysta'];
+const classes = ['sedan', 'suv7', 'innova', 'crysta'], names = ['Sedan', 'SUV 7+1', 'Innova', 'Innova Crysta'];
 const hours = [4, 6, 8, 10, 12];
 const report = { project: 'demo-nesam', productionModified: false, scopeCells: [], otherChecks: [], writes: 0, quotes: 0, bookings: 0, dispatches: 0 };
 let routing, ordinal = 0;
@@ -135,9 +135,8 @@ for (const brand of scopes) for (const service of services) for (const cls of cl
         }
         q = await staffQuote(brand, service, cls, index); check(service, data, q);
         const specificResult = await call(A, 'createAdminBooking', { requestId: rid('rental_cell'), brand: brand === 'common' ? 'nesam' : brand, categoryId: 'fare-' + cls, quoteOnly: true, ...q.trip, rentalHours: h, pickupPoint: q.trip.pickup, dropPoint: q.trip.drop });
-        if (h < data.minRentalHours) { assert.equal(specificResult.ok, false, 'below minimum package rejected'); continue; }
         const specific = ok(specificResult, 'Rental package cell');
-        if (h >= data.minRentalHours) assert.equal(specific.quote.total, Math.round(data.rentalPackages[h].customerFare * 105) / 100);
+        assert.equal(specific.quote.total, Math.round(data.rentalPackages[h].customerFare * 105) / 100);
       }
       const actual = brand === 'common' ? 'nesam' : brand;
       if (service !== 'Multicity') for (const webBrand of brand === 'common' ? brands : [actual]) {
@@ -152,7 +151,8 @@ for (const brand of scopes) for (const service of services) for (const cls of cl
       report.bookings++;
       const before = (await db.doc(`bookings/${id}`).get()).data(), privateBefore = (await db.doc(`booking_pricing_private/${id}`).get()).data();
       assert.equal(before.fare, q.fare.total); assert.equal(before.pricing.partner, null); assert.equal(privateBefore.partner.basePaise, q.pricing.partner.basePaise);
-      ok(await call(A, 'approveBooking', { bookingId: id }));
+      if (service === 'Local Rental') assert.equal(before.status, 'Approved', 'Local Rental auto-releases as Approved');
+      else ok(await call(A, 'approveBooking', { bookingId: id }));
       ok(await call(A, 'assignVendor', { bookingId: id, vendorId: V, reason: 'Synthetic scope matrix dispatch' }));
       const assigned = (await db.doc(`bookings/${id}`).get()).data(); assert.equal(Math.round(assigned.vendorPayout * 100), privateBefore.partner.basePaise);
       ok(await call(V, 'vendorAssignDriver', { bookingId: id, driverId: 'fare-driver-' + cls, vehicleId: 'fare-vehicle-' + cls })); report.dispatches++;

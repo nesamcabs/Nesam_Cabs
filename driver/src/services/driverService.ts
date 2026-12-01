@@ -1,6 +1,7 @@
+import { partnerRules } from '../utils/partnerRules';
 import { tripName } from '../utils/tripName';
 import { takesDirectly } from '../utils/driverRole';
-import { isLocalOrRental, isWantedNow } from '../utils/dispatch';
+import { isWantedNow } from '../utils/dispatch';
 import { callBackend, settleBooking, settlePayout } from './backend';
 import { ActionError, callFunction } from './callables';
 // Driver data layer. Copied from driver/web/src/services/driverFirestoreService.ts
@@ -23,7 +24,6 @@ import {
   onSnapshot,
   orderBy,
   query,
-  runTransaction,
   serverTimestamp,
   Timestamp,
   updateDoc,
@@ -62,6 +62,7 @@ import type {
   VehicleDetails,
 } from '../types/driver';
 import { withTimeout } from '../utils/retry';
+import { compactNumber, keepStoredNumbers, sameLicenceNumber, samePlateNumber, storedCabOf, storedLicenceOf } from '../utils/identityNumbers';
 import type { VehicleFacts } from '../utils/cabTier';
 import { normalizeAadhaar, normalizePan } from '../validation/kyc';
 import { toDate as toDateTime } from '../utils/time';
@@ -89,7 +90,8 @@ export const DRIVER_INVITES_COLLECTION = 'driver_invites';
 
 const WRITE_TIMEOUT_MS = 15000;
 /** Minimum payout withdrawal limit in rupees. */
-export const MIN_PAYOUT = 500;
+/** The smallest payout that can be asked for (the office's setting). */
+export const minPayout = () => partnerRules().minPayout;
 
 export class DriverActionError extends Error {
   constructor(
@@ -322,55 +324,50 @@ export async function getDriverInvite(phoneE164: string): Promise<DriverInvite |
   }
 }
 
+/**
+ * A Driver ID is created, and a licence or cab number written, only by the server: one licence has one Driver ID.
+ * The server's reason (for example "already registered") is shown to the driver as it is.
+ */
+async function numberCall(name: 'submitDriverRegistration' | 'changeDriverLicence' | 'changeDriverCab', data: Record<string, unknown>): Promise<void> {
+  try {
+    await callFunction(name, data);
+  } catch (err) {
+    if (err instanceof ActionError) throw new DriverActionError('failed-precondition', err.message);
+    throw err;
+  }
+}
+
 /** Write operational and private fields atomically; no bank/identity data leaks to vendor readers. */
-async function writeDriverProfile(uid: string, payload: Record<string, unknown>, create = false): Promise<void> {
+async function writeDriverProfile(uid: string, payload: Record<string, unknown>): Promise<void> {
   const { bank, identity, ...publicFields } = payload;
   const batch = writeBatch(db);
   const ref = doc(db, DRIVERS_COLLECTION, uid);
-  if (create) batch.set(ref, publicFields); else batch.update(ref, publicFields);
+  batch.update(ref, publicFields);
   if (bank || identity) batch.set(doc(db, 'driver_private', uid), {
     ...(bank ? { bank } : {}), ...(identity ? { identity } : {}), updatedAt: serverTimestamp(),
   }, { merge: true });
   await batch.commit();
 }
 
-/** Automatically claims/provisions an approved or vendor-invited driver document in drivers/{uid}. */
-export async function claimDriverInvite(uid: string, phoneE164: string, invite: DriverInvite): Promise<void> {
+/**
+ * Creates the account of a driver a fleet or NESAM invited, from the licence on the invitation. The server decides the
+ * status and the fleet from the invitation itself. An invitation without a licence number creates nothing: the driver
+ * enters it on the registration form.
+ */
+export async function claimDriverInvite(_uid: string, _phoneE164: string, invite: DriverInvite): Promise<void> {
   const licenceNo = (invite.licenseNumber || '').trim().toUpperCase();
-  const isApproved = invite.preApproved === true || invite.approvalStatus === 'Approved';
-  const docPayload: Record<string, unknown> = {
-    uid,
-    id: uid,
-    name: (invite.name || 'Driver').trim(),
-    phone: formatPhone(phoneE164),
-    phoneE164,
-    role: 'driver',
-    status: isApproved ? 'Approved' : 'Pending',
-    verified: false,
-    walletBalance: 0,
-    rating: 5,
-    totalTrips: 0,
-    photoUrl: invite.selfieUrl || '',
-    licenseInfo: {
-      number: licenceNo,
-      frontPhotoUrl: invite.licenseDocUrl || '',
-      expiryDate: invite.licenseExpiry || '',
+  if (!licenceNo) return;
+  await numberCall('submitDriverRegistration', {
+    profile: {
+      name: (invite.name || 'Driver').trim(),
+      photoUrl: invite.selfieUrl || '',
+      licenseInfo: { number: licenceNo, frontPhotoUrl: invite.licenseDocUrl || '', expiryDate: invite.licenseExpiry || '' },
+      licenseNumber: licenceNo,
+      licenseExpiry: invite.licenseExpiry || '',
     },
-    licenseNumber: licenceNo,
-    licenseExpiry: invite.licenseExpiry || '',
-    license: 'Submitted',
-    docStatus: 'Pending',
-    vendorId: invite.vendorId || '',
-    vendorName: invite.vendorName || '',
-    assignedVehicleNumber: invite.vehicleAssignment || '',
-    presenceStatus: 'Offline',
-    submittedAt: serverTimestamp(),
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  };
-
-  await withTimeout(writeDriverProfile(uid, docPayload, true), WRITE_TIMEOUT_MS);
+  });
 }
+
 /**
  * What onboarding writes (spec page 13): selfie, licence, and — for an owner
  * driver — the vehicle with its RC, insurance, FC, permit and front photo.
@@ -420,33 +417,21 @@ export function identityFields(data: RegistrationData, original?: Partial<Identi
   return Object.keys(entered).length ? { identity: entered } : {};
 }
 
-/** The drivers/{uid} document firestore.rules (driverSelfCreateOk) accepts. */
-export function buildNewDriverDoc(uid: string, phoneE164: string, data: RegistrationData, invite: DriverInvite | null) {
-  return {
-    ...registrationFields(data, { fleetDriver: !!invite?.vendorId }),
-    uid,
-    id: uid,
-    // An invitation may carry the name the vendor or NESAM entered; otherwise staff add it from the licence.
-    name: data.profile.name.trim(),
-    phone: phoneE164 ? formatPhone(phoneE164) : data.profile.phone,
-    phoneE164,
-    role: 'driver',
-    status: invite?.preApproved ? 'Approved' : 'Pending',
-    verified: false,
-    vendorId: invite?.vendorId || '',
-    vendorName: invite?.vendorName || '',
-    presenceStatus: 'Offline',
-    createdAt: serverTimestamp(),
-  };
+/**
+ * What a new driver sends to sign up: their own details and documents only. Status, role, fleet, phone and money are
+ * the server's, so none of them is sent.
+ */
+export function driverApplication(data: RegistrationData): Record<string, unknown> {
+  const sent: Record<string, unknown> = { ...registrationFields(data), name: data.profile.name.trim() };
+  for (const key of ['license', 'docStatus', 'submittedAt', 'updatedAt']) delete sent[key];
+  return sent;
 }
 
-/** Creates drivers/{uid}; Pending until an admin approves (unless pre-approved by invite). */
+/** Creates drivers/{uid} through the server; Pending until an admin approves (unless the office pre-approved this licence). */
 export async function registerDriver(data: RegistrationData): Promise<void> {
   const user = auth.currentUser;
   if (!user) throw new DriverActionError('unauthenticated', 'Your session has expired. Please sign in again.');
-  const phoneE164 = user.phoneNumber || '';
-  const invite = await getDriverInvite(phoneE164);
-  await withTimeout(writeDriverProfile(user.uid, { ...buildNewDriverDoc(user.uid, phoneE164, data, invite), ...identityFields(data) }, true), WRITE_TIMEOUT_MS);
+  await numberCall('submitDriverRegistration', { profile: driverApplication(data), ...identityFields(data) });
 }
 
 /**
@@ -454,9 +439,21 @@ export async function registerDriver(data: RegistrationData): Promise<void> {
  * review; an approved driver stays approved but docStatus drops to 'Pending'.
  */
 export async function resubmitDriverDocuments(uid: string, data: RegistrationData, currentStatus: ApprovalStatus, opts: { fleetDriver?: boolean; originalIdentity?: Partial<IdentityDetails> } = {}): Promise<void> {
+  const read = async () => (await withTimeout(getDoc(doc(db, DRIVERS_COLLECTION, uid)), WRITE_TIMEOUT_MS)).data() ?? {};
+  let stored = await read();
+  const fields: Record<string, unknown> = registrationFields(data, opts);
+  // A different number goes to the server first; it refuses one that belongs to somebody else, or that only the office
+  // may change. Nothing else is saved when it refuses.
+  const licence = String(fields.licenseNumber ?? '');
+  const cab = String(fields.vehicleNumber ?? '');
+  const newLicence = !!compactNumber(licence) && !sameLicenceNumber(licence, storedLicenceOf(stored));
+  const newCab = !!cab && !samePlateNumber(cab, storedCabOf(stored));
+  if (newLicence) await numberCall('changeDriverLicence', { licenseNumber: licence });
+  if (newCab) await numberCall('changeDriverCab', { vehicleNumber: cab });
+  if (newLicence || newCab) stored = await read();
   await withTimeout(
     writeDriverProfile(uid, {
-      ...registrationFields(data, opts),
+      ...keepStoredNumbers(fields, stored),
       ...identityFields(data, opts.originalIdentity),
       ...(currentStatus === 'Rejected' ? { status: 'Pending', rejectionReason: '' } : {}),
     }),
@@ -586,6 +583,24 @@ export function isScheduledOffer(o: Pick<MarketplaceOffer, 'service' | 'tripType
   return !isWantedNow(o, nowMs);
 }
 
+/** The operations settings, for the office's partner rules (utils/partnerRules.ts). */
+export function subscribeToPartnerRules(callback: (ops: unknown) => void): () => void {
+  return onSnapshot(
+    doc(db, 'settings', 'operations'),
+    (snap) => callback(snap.data()),
+    () => callback(undefined),
+  );
+}
+
+/** The office's duty switches for vendor drivers (utils/officeDuties.ts); null when none are saved or they cannot be read. */
+export function subscribeToOfficeDuties(callback: (settings: unknown) => void): () => void {
+  return onSnapshot(
+    doc(db, 'settings', 'vendor_driver_duties'),
+    (snap) => callback(snap.exists() ? snap.data() : null),
+    () => callback(null),
+  );
+}
+
 export function subscribeToOpenMarketplace(callback: (offers: MarketplaceOffer[]) => void, onError?: (e: unknown) => void) {
   // The security rules allow a list only for the offers this driver may see, so the query says which. Owner drivers and
   // vendor drivers see the same duties: Drivers-only and All partners. A Vendors-only duty is the vendor's alone.
@@ -643,11 +658,18 @@ export function mapDispatchOffer(data: DocumentData): (MarketplaceOffer & { upda
 }
 
 /** This driver's priority offers (only theirs: firestore.rules), newest first. Offered ones are live; Taken ones read "Duty already taken". */
-export function subscribeToMyDispatchOffers(driverId: string, callback: (offers: (MarketplaceOffer & { updatedMs: number })[]) => void): () => void {
+export function subscribeToMyDispatchOffers(
+  driverId: string,
+  callback: (offers: (MarketplaceOffer & { updatedMs: number })[]) => void,
+  onError?: (e: unknown) => void,
+): () => void {
   return onSnapshot(
     query(collection(db, 'dispatch_offers'), where('driverId', '==', driverId), orderBy('updatedAt', 'desc'), limit(30)),
     (snap) => callback(snap.docs.map((d) => mapDispatchOffer(d.data())).filter((o): o is MarketplaceOffer & { updatedMs: number } => o !== null)),
-    () => callback([]),
+    (err) => {
+      callback([]);
+      onError?.(err);
+    },
   );
 }
 
@@ -1042,7 +1064,7 @@ export async function updateDriverLocation(bookingId: string, loc: { lat: number
 export function validatePayoutAmount(amount: number, available: number): string {
   if (!Number.isFinite(amount) || amount <= 0) return 'Enter an amount.';
   if (!Number.isInteger(amount)) return 'Enter a whole-rupee amount.';
-  if (amount < MIN_PAYOUT) return `Minimum payout is ₹${MIN_PAYOUT}.`;
+  if (amount < minPayout()) return `Minimum payout is ₹${minPayout()}.`;
   if (amount > available) return 'Amount exceeds your available balance.';
   return '';
 }

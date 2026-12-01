@@ -1,6 +1,6 @@
 import * as service from '../src/services/driverService';
 import {
-  buildNewDriverDoc,
+  driverApplication,
   emptyRegistration,
   mapBooking,
   mapDriverDoc,
@@ -14,6 +14,10 @@ import type { DriverProfile, LedgerEntry } from '../src/types/driver';
 const driver = mapDriverDoc('drv1', { name: 'Murugan', phone: '+91 98765 43210', status: 'Approved' }).driver as DriverProfile;
 
 describe('rules payloads', () => {
+  it('maps an approved driver document without a vendor', () => {
+    expect(driver).toMatchObject({ id: 'drv1', name: 'Murugan', approvalStatus: 'Approved' });
+    expect(driver.vendorId).toBeUndefined();
+  });
   it('a marketplace claim is a server call: the app has no client write that could assign a duty', () => {
     expect((service as Record<string, unknown>).buildClaimUpdate).toBeUndefined();
     expect(typeof service.acceptMarketplaceTrip).toBe('function');
@@ -27,10 +31,9 @@ describe('rules payloads', () => {
   });
 
   it('a self-registered driver can never grant itself approval', () => {
-    const d = buildNewDriverDoc('drv1', '+919876543210', emptyRegistration('+91 98765 43210'), null);
-    expect(d).toMatchObject({ role: 'driver', status: 'Pending', verified: false, vendorId: '' });
-    const invited = buildNewDriverDoc('drv1', '+919876543210', emptyRegistration(''), { vendorId: 'v1', vendorName: 'Fleet', preApproved: false });
-    expect(invited).toMatchObject({ status: 'Pending', vendorId: 'v1' });
+    const sent = driverApplication(emptyRegistration('+91 98765 43210'));
+    // The server decides these; the app does not even send them.
+    for (const key of ['status', 'docStatus', 'approvalStatus', 'role', 'verified', 'vendorId', 'walletBalance', 'phone', 'phoneE164', 'createdAt']) expect(sent).not.toHaveProperty(key);
   });
 });
 

@@ -16,6 +16,9 @@ export { saveFareAdjustment } from './fareConfig';
 export { savePlatformFee } from './platformFeeConfig';
 export { saveBookingRules } from './bookingRulesConfig';
 export { saveSelfieRules } from './selfieRulesConfig';
+export { savePartnerRules } from './partnerRulesConfig';
+// One driving licence, one Driver ID; one registration number, one Car ID.
+export { submitDriverRegistration, createDriverInvite, revokeDriverInvite, officeCreateDriver, changeDriverLicence, changeDriverCab, registerVehicle, changeVehicleNumber, attachDriverVehicle } from './identityRegistration';
 export { saveNightAllowance } from './nightAllowanceConfig';
 export { saveNotificationSounds } from './notificationSounds';
 export { getVendorReliability } from './vendorReliability';
@@ -37,12 +40,13 @@ export { approveAdminRequest, rejectAdminRequest, updateAdminAccess, saveStaffRo
 export { awardMarketplaceBid, rejectMarketplaceBid, postBookingToMarketplace, assignIndependentDriver, assignVendor } from './marketplace';
 export { vendorAssignDriver } from './vendorDispatch';
 export { requestRoundTripDuty, decideDriverTripRequest } from './driverTripRequests';
-export { localDutyOptions, createLocalShift, endLocalShift, localShiftAction, localShiftBoard, takeLocalOrder, releaseLocalOrder, localShiftPing, nearbyLocalDrivers } from './localShifts';
+export { localDutyOptions, createLocalShift, endLocalShift, officeLocalDuty, localShiftAction, localShiftBoard, takeLocalOrder, releaseLocalOrder, localShiftPing, nearbyLocalDrivers } from './localShifts';
 export { driverPresencePing } from './riderVisibility';
 export { findPartnerDriver, findPartnerVehicle, requestDriverLink, requestVehicleLink, adminCreatePartnerLink, verifyPartnerLinkOtp, resendPartnerLinkOtp, requestPartnerLinkHelp, cancelPartnerLink, decidePartnerLink } from './partnerLinks';
 export { claimMarketplaceDuty, submitMarketplaceBid, withdrawMarketplaceBid } from './claims';
 export { declineDispatchOffer, priorityDispatchTick, priorityDispatchTask, savePriorityDispatchSettings, previewPriorityRanking, driverActivityPing, getDriverActivity, setRatingScoreExclusion } from './priorityDispatch';
 export { requestPartnerPayout, rebuildPartnerLedger, onBookingFinanceChange, onPayoutRequestWritten } from './ledger';
+export { officeWalletAdjustment } from './walletAdjustments';
 export { sendNotification } from './broadcast';
 export { onPartnerNoticeRequested } from './notificationTriggers';
 export { sendNoticeCampaign, retryFailedDeliveries } from './noticeCampaigns';

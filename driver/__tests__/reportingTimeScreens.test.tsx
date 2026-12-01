@@ -43,15 +43,18 @@ let line = '';
 let booked: Date | null = null;
 function NextTrip() {
   const { nextTrip } = useDriverData();
+  React.useEffect(() => {
+    if (!nextTrip) return;
+    line = dutyLine(nextTrip);
+    booked = nextTrip.pickupAt;
+  }, [nextTrip]);
   if (!nextTrip) return null;
-  line = dutyLine(nextTrip);
-  booked = nextTrip.pickupAt;
   return <TripCard trip={nextTrip} now={NOW} onOpen={() => undefined} />;
 }
 
 describe('the driver sees the reporting time', () => {
   let tree: renderer.ReactTestRenderer | null = null;
-  beforeEach(() => { jest.useFakeTimers({ now: NOW }); mockMinutes = null; });
+  beforeEach(() => { jest.useFakeTimers({ now: NOW }); mockMinutes = null; line = ''; booked = null; });
   afterEach(() => { act(() => tree?.unmount()); tree = null; jest.useRealTimers(); });
   const open = async () => {
     const account = { driver: { id: 'owner1', vendorId: undefined, presenceStatus: 'Online' }, vehicle: { vehicleType: 'Sedan' } } as unknown as DriverAccount;

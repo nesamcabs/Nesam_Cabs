@@ -3,7 +3,7 @@ import { subscribeToDocument } from "../services/adminFirestoreService";
 import { saveNightAllowance } from "../services/bookingOpsService";
 import { ActionError } from "../services/callables";
 import { CLASS_LABEL, TARIFF_CLASSES, type TariffClass } from "../services/tariffService";
-import { useCan } from "./AccessContext";
+import { useCan, useCanDo } from "./AccessContext";
 import { Notice, primaryBtn } from "./FormKit";
 import { CardBody, SettingCard } from "./RateTable";
 
@@ -19,7 +19,9 @@ const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
  * Each vehicle has what the customer pays (added to the total) and what the partner gets (added to the partner payout); 0 = none.
  */
 export default function NightAllowanceCard({ names = {} }: { names?: Partial<Record<TariffClass, string>> }) {
-  const canEdit = useCan("pricing");
+  const holdsPricing = useCan("pricing");
+  const editsSettings = useCanDo("Settings", "edit");
+  const canEdit = holdsPricing && editsSettings;
   const [stored, setStored] = useState<Stored | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [amounts, setAmounts] = useState<Amounts>({});

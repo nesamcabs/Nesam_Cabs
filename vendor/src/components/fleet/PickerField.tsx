@@ -1,12 +1,25 @@
-// A select box whose list opens right under it, on the same page (no second sheet): a short, scrollable panel with a search box
-// when the list is long (every make on the market). Used where a list is long or depends on another choice (models of the make).
-import React, { useMemo, useState } from 'react';
+// A select box whose list opens right under it, on the same page (no second sheet): a short, scrollable panel. In a searchable
+// one the box itself is typed in ("toyota"), so nobody has to scroll a long list. Used where a list is long or depends on
+// another choice (models of the make).
+import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text, TextInput } from '../kit/Text';
 import { colors, radius, space } from '../../theme';
 
 export interface PickerOption { value: string; label: string; hint?: string }
+
+/** Compared without spaces, hyphens or capitals, so "wagonr" finds "Wagon R". */
+const searchKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9+]/g, '');
+
+/** The options holding what was typed; those that begin with it come first, so Enter takes the likeliest one. */
+export function matchOptions(options: PickerOption[], typed: string): PickerOption[] {
+  const q = searchKey(typed);
+  if (!q) return options;
+  const found = options.filter((o) => searchKey(o.label).includes(q));
+  const first = (o: PickerOption) => (searchKey(o.label).startsWith(q) ? 0 : 1);
+  return found.sort((a, b) => first(a) - first(b));
+}
 
 export function PickerField({
   label,
@@ -16,13 +29,17 @@ export function PickerField({
   placeholder = 'Select',
   disabled,
   disabledText,
+  locked,
   error,
   hint,
   required,
   searchable = true,
   suffix = '',
   style,
+  centeredLabel,
 }: {
+  /** The heading in the middle. */
+  centeredLabel?: boolean;
   label: string;
   value: string;
   options: PickerOption[];
@@ -31,10 +48,12 @@ export function PickerField({
   /** Not choosable yet (e.g. the model before a make is picked); `disabledText` says why. */
   disabled?: boolean;
   disabledText?: string;
+  /** Filled automatically and not changeable: shown with a lock. Use together with `disabled`. */
+  locked?: boolean;
   error?: string;
   hint?: string;
   required?: boolean;
-  /** Show the search box (on by default for lists of more than 8). */
+  /** The box can be typed in to find an option (on by default). */
   searchable?: boolean;
   /** Appended to the shown value, e.g. " passengers". */
   suffix?: string;
@@ -42,35 +61,40 @@ export function PickerField({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const input = useRef<TextInput>(null);
   const current = options.find((o) => o.value === value);
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
-  }, [options, query]);
-  const showSearch = searchable && options.length > 8;
-  const close = () => { setOpen(false); setQuery(''); };
+  const matches = useMemo(() => matchOptions(options, query), [options, query]);
+  // With nothing matching, "Other" stays on offer for a make or model that is not in the list.
+  const shown = matches.length ? matches : options.filter((o) => o.label.startsWith('Other'));
+  const typing = searchable && !disabled;
+  const close = () => { setOpen(false); setQuery(''); input.current?.blur(); };
+  const pick = (v: string) => { onChange(v); close(); };
 
   return (
     <View style={[{ marginBottom: space.md }, style]}>
-      <Text style={styles.label}>
+      <Text style={[styles.label, centeredLabel && { textAlign: 'center' }]}>
         {label}
         {required ? <Text style={{ color: colors.primary }}> *</Text> : null}
       </Text>
-      {open && showSearch ? (
-        // A long list: the field itself becomes the search box, so there is one box to type in and the matches show below it.
-        <View style={[styles.field, styles.fieldOpen, !!error && styles.fieldError]}>
+      {typing ? (
+        // The box itself is typed in, and the matches show below it. Tapping into it shows the whole list.
+        <View style={[styles.field, open && styles.fieldOpen, !!error && styles.fieldError]}>
           <TextInput
-            autoFocus
-            value={query}
-            onChangeText={setQuery}
+            ref={input}
+            value={open ? query : current ? `${current.label}${suffix}` : ''}
+            onFocus={() => { setQuery(''); setOpen(true); }}
+            onPressIn={() => setOpen(true)}
+            onChangeText={(t) => { setQuery(t); setOpen(true); }}
+            onSubmitEditing={() => { const best = query.trim() ? shown[0] : undefined; if (best) pick(best.value); }}
+            returnKeyType="done"
             placeholder={current ? current.label : placeholder}
             placeholderTextColor={colors.faint}
             style={styles.searchInput}
             autoCorrect={false}
-            accessibilityLabel={`Search ${label}`}
+            accessibilityLabel={`${label}: type to search`}
           />
-          <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Close ${label} list`}>
-            <Ionicons name="chevron-up" size={17} color={colors.muted} />
+          <Pressable onPress={() => (open ? close() : input.current?.focus())} hitSlop={10} accessibilityRole="button" accessibilityLabel={`${open ? 'Close' : 'Open'} ${label} list`}>
+            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={17} color={colors.muted} />
           </Pressable>
         </View>
       ) : (
@@ -85,19 +109,19 @@ export function PickerField({
           <Text style={[styles.value, !current && styles.placeholder]} numberOfLines={1}>
             {current ? `${current.label}${suffix}` : disabled ? disabledText ?? placeholder : placeholder}
           </Text>
-          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={17} color={disabled ? '#C3C8D0' : colors.muted} />
+          <Ionicons name={locked ? 'lock-closed-outline' : open ? 'chevron-up' : 'chevron-down'} size={locked ? 15 : 17} color={locked ? colors.muted : disabled ? '#C3C8D0' : colors.muted} />
         </Pressable>
       )}
       {open ? (
         <View style={styles.panel}>
           <ScrollView style={styles.list} nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
-            {shown.length === 0 ? <Text style={styles.none}>Nothing matches “{query}”.</Text> : null}
+            {matches.length === 0 ? <Text style={[styles.none, shown.length > 0 && { paddingVertical: 10 }]}>Nothing matches “{query}”.</Text> : null}
             {shown.map((o) => {
               const on = o.value === value;
               return (
                 <Pressable
                   key={o.value}
-                  onPress={() => { onChange(o.value); close(); }}
+                  onPress={() => pick(o.value)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
                   style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.option, on && styles.optionOn, hovered && !on && { backgroundColor: colors.bg }]}

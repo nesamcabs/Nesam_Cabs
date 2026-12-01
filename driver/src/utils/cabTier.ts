@@ -4,9 +4,9 @@
 //
 //   Owner-cum-Driver: their own category and every one below it; an Ertiga, Carens or Innova owner also sees the next one
 //   up, view only. Vendor Driver: only the category of their paired vehicle. Auto and Bike: only their own.
-const norm = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase() : '');
-
 import type { DriverRole } from './driverRole';
+
+const norm = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase() : '');
 
 export interface VehicleFacts { vehicleClass?: unknown; category?: unknown; make?: unknown; model?: unknown; name?: unknown; seatingCapacity?: unknown; seats?: unknown }
 

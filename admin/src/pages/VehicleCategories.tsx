@@ -1,3 +1,4 @@
+import "../styles/vehicleCategories.css";
 import CategoryMediaField from '../components/CategoryMediaField';
 import BulkCarImages from '../components/BulkCarImages';
 import { categoryMediaProblem, compressCategoryImage, uploadCategoryMedia } from '../services/categoryMedia';
@@ -96,6 +97,14 @@ const toForm = (f: typeof defaultFormState): CategoryForm => ({
 
 const actionError = (e: unknown) =>
   e instanceof CategoryActionError ? e.message : "Something went wrong. Please try again.";
+
+/** "2" → "2 bags". Luggage is free text on older records, so words are shown as typed. */
+const luggageText = (v: unknown): string => {
+  const text = String(v ?? "").trim();
+  if (!text) return "Standard luggage";
+  if (!/^\d+$/.test(text)) return text;
+  return Number(text) === 0 ? "No luggage" : `${Number(text)} ${Number(text) === 1 ? "bag" : "bags"}`;
+};
 
 export default function VehicleCategories({ embedded = false }: { embedded?: boolean } = {}) {
   const [categories, setCategories] = useState<VehicleCategory[]>([]);
@@ -523,7 +532,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           {/* Controls Bar */}
           <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-3 bg-surface-2">
-            <div className="relative flex-1 min-w-[200px] max-w-md">
+            <div className="vcat-search relative flex-1 min-w-[200px] max-w-md">
               <svg
                 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-faint"
                 fill="none"
@@ -573,7 +582,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
 
           {/* Table */}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px]">
+            <table className="vcat-table w-full min-w-[760px]">
               <thead>
                 <tr className="bg-surface-2 border-b border-line">
                   <th className="px-4 py-3 text-left text-[11px] font-semibold text-faint uppercase tracking-wide">
@@ -596,7 +605,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
               <tbody>
                 {filteredCategories.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-[12px] text-faint">
+                    <td colSpan={5} className="px-4 py-8 text-center text-[12px] text-faint">
                       No vehicle categories match your search filters.
                     </td>
                   </tr>
@@ -610,7 +619,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
                       <tr key={cat.id} className="border-b border-hover hover:bg-surface-2 transition-colors">
                         {/* Category Name & Code */}
                         <td className="px-4 py-3.5">
-                          <div className="flex items-center gap-3">
+                          <div className="vcat-name flex items-center gap-3">
                             <div className="flex w-16 shrink-0 flex-col items-center gap-1">
                               <div className="w-10 h-10 rounded-xl bg-brand-soft flex items-center justify-center text-[20px] shrink-0 border border-[#FEE2E2]">
                                 {carImage || cat.iconUrl ? (
@@ -643,10 +652,10 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
                         {/* Seating */}
                         <td className="px-4 py-3.5 text-center">
                           <div className="text-[12px] font-bold text-ink">
-                            {cat.seatingCapacity} Seats
+                            {cat.seatingCapacity} {Number(cat.seatingCapacity) === 1 ? "Seat" : "Seats"}
                           </div>
                           <div className="text-[10px] text-faint">
-                            {cat.luggageCapacity || "Standard luggage"}
+                            {luggageText(cat.luggageCapacity)}
                           </div>
                         </td>
 
@@ -672,7 +681,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
 
                         {/* Actions */}
                         <td className="px-4 py-3.5 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                          <div className="vcat-actions flex items-center justify-end gap-1.5">
                             <button
                               onClick={() => handleOpenEdit(cat)}
                               className="px-2.5 py-1 text-[11px] font-medium rounded-lg border border-line text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
@@ -690,7 +699,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
                             <button
                               onClick={() => handleToggleStatus(cat)}
                               disabled={statusBusyId === cat.id}
-                              className={`px-2 py-1 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer disabled:opacity-50 ${
+                              className={`vcat-toggle px-2 py-1 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer disabled:opacity-50 ${
                                 status === "Active"
                                   ? "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
                                   : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"

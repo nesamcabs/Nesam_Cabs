@@ -66,9 +66,13 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ProfileSection'>;
 
 export function ProfileSectionScreen({ route }: Props) {
   const navigation = useNavigation();
-  const { account, completedTrips, penalties } = useDriverData();
+  const { account, completedTrips, penalties, pairedCar } = useDriverData();
   const { driver, identity, license, vehicle, bank } = account;
   const fleet = !!driver.vendorId;
+  // A vendor driver sees the car their vendor paired; an owner driver the one on their own profile.
+  const car = fleet
+    ? pairedCar ?? { number: '', category: '', model: '', seats: 0, fuel: '' }
+    : { number: vehicle.vehicleNumber, category: vehicle.vehicleType, model: [vehicle.make, vehicle.model].filter(Boolean).join(' '), seats: vehicle.capacity, fuel: vehicle.fuelType ?? '' };
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const section = route.params.section;
@@ -99,9 +103,9 @@ export function ProfileSectionScreen({ route }: Props) {
     body = (
       <NxPanel style={styles.card}>
         <NxRow label="Mobile" value={driver.phone || '—'} />
-        <NxRow label="Vehicle" value={[vehicle.make, vehicle.model].filter(Boolean).join(' ') || (fleet ? 'Assigned by fleet' : '—')} />
-        <NxRow label="Registration" value={vehicle.vehicleNumber || '—'} />
-        <NxRow label="Category" value={`${vehicle.vehicleType || '—'}${vehicle.capacity ? ` · ${vehicle.capacity} seats` : ''}${vehicle.fuelType ? ` · ${vehicle.fuelType}` : ''}`} />
+        <NxRow label="Vehicle" value={car.model || (fleet ? 'Assigned by fleet' : '—')} />
+        <NxRow label="Registration" value={car.number || '—'} />
+        <NxRow label="Category" value={`${car.category || '—'}${car.seats ? ` · ${car.seats} ${car.seats === 1 ? 'seat' : 'seats'}` : ''}${car.fuel ? ` · ${car.fuel}` : ''}`} />
         <NxRow label="Pickup zone" value={driver.city || '—'} />
         <NxRow label="Rating" value={driver.rating != null ? `★ ${driver.rating.toFixed(1)}${driver.ratingCount ? ` · ${driver.ratingCount} rating${driver.ratingCount === 1 ? '' : 's'}` : ''}` : 'No ratings yet'} />
         <NxRow label="Completed trips" value={String(completedTrips.length)} last={!driver.joiningDate} />

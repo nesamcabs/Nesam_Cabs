@@ -25,6 +25,7 @@ import { IncomingRequest } from '../components/IncomingRequest';
 import { markNotificationRead } from '../services/driverService';
 import { onPushOpened } from '../services/notificationService';
 import { openNotificationTarget } from './openNotification';
+import { goTab, setAutoOrBikeNav } from './navItems';
 import type { DriverNotification } from '../types/driver';
 import { nx } from '../theme/nx';
 import { POPPINS } from '../theme/fonts';
@@ -38,7 +39,13 @@ export { useSignOut } from './signOut';
 
 /** The workspace pages. Their navigation is drawn by AppFrame, so the tab navigator's own bar is hidden. */
 function Pages() {
-  const { account } = useDriverData();
+  const { account, autoOrBike } = useDriverData();
+  useEffect(() => {
+    setAutoOrBikeNav(autoOrBike);
+    // The vehicle is read after sign-in: Bookings opened before it arrived is left for Drive.
+    if (autoOrBike && navigationRef.isReady() && navigationRef.getCurrentRoute()?.name === 'Marketplace') goTab('Local');
+    return () => setAutoOrBikeNav(false);
+  }, [autoOrBike]);
   // A vendor's employee drives assigned trips only: no commission, wallet or payout pages. It still
   // gets Marketplace — its one direct request there is an Outstation Round Trip.
   const fleet = !!account.driver.vendorId;

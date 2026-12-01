@@ -17,7 +17,7 @@ import { notify } from './notify';
 import { sendEmail } from './providers';
 import { requestIp } from './security';
 import { rateLimited } from './http/util';
-import { requirePermission, text } from './shared';
+import { requireAction, requirePermission, text } from './shared';
 
 const bad = (m: string) => new HttpsError('invalid-argument', m);
 const CATEGORIES = ['Booking help', 'Change or cancel a booking', 'Fare or payment', 'Refund', 'Driver or vehicle', 'Lost item', 'Safety concern', 'Account deletion', 'Feedback', 'Corporate / business travel', 'Partner with us', 'AI assistant lead', 'Other'];
@@ -153,6 +153,7 @@ const STATUSES = ['In Progress', 'Resolved', 'Closed'] as const;
 
 export const updateSupportRequest = onCall({ timeoutSeconds: 30 }, async (request) => {
   const admin = await requirePermission(request.auth, 'engagement');
+  requireAction(admin, 'Support', 'edit');
   const input = (request.data ?? {}) as Record<string, unknown>;
   const ticketId = text(input.ticketId, 128);
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(ticketId)) throw bad('Invalid request.');

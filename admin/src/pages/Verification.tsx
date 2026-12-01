@@ -2,14 +2,21 @@ import { useEffect, useMemo, useState } from "react";
 import { doc, updateDoc } from "firebase/firestore";
 import type { Driver, Vehicle, Vendor } from "../types";
 import { useOfficeData } from "../hooks/useOfficeData";
-import { approvalOf, decideApproval, rejectDriverDocuments, type PartnerKind, type Raw } from "../domain/partners";
-import { isUploaded, partnerDocuments, readiness } from "../domain/verificationDocs";
+import { approvalOf, decideApproval, rejectDriverDocuments, type DocVerdict, type PartnerKind, type Raw, type Reupload } from "../domain/partners";
+import { docName, isUploaded, markKey, partnerDocuments, readiness, reviewMemory, slotOf, type DocMark } from "../domain/verificationDocs";
 import VerificationDocuments from "../components/partners/VerificationDocuments";
+import EditReviewDetails from "../components/partners/EditReviewDetails";
 import { db } from "../services/firebase";
 import { subscribeToDocument } from "../services/adminFirestoreService";
 import { getVendorKyc } from "../services/vendorReviewService";
 import { Modal, Toast, useToast } from "../components/Feedback";
-import { Badge, Button, EmptyState, Icon, PageHeader, toneForStatus } from "../components/ui";
+import { Badge, Button, EmptyState, Icon, PageHeader, toneForStatus, type IconName } from "../components/ui";
+import { formatDate } from "../utils/time";
+import { daysUntil } from "../services/vehicleService";
+import "../styles/verificationReview.css";
+
+/** "2026-12-24" inside a line reads as "24 Dec 2026". */
+const niceDates = (text: string) => text.replace(/\d{4}-\d{2}-\d{2}/g, (d) => formatDate(d) || d);
 
 interface Item {
   kind: PartnerKind;
@@ -73,55 +80,107 @@ export default function Verification({ onBack }: { onBack?: () => void }) {
     <div className="ds-page-body">
       <Toast toast={toast} />
       <PageHeader title="Verification" actions={onBack ? <Button icon="arrow-left" onClick={onBack}>Back</Button> : undefined} />
-      <section className="ds-panel ds-panel-pad">
-        <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-          <div>
-            <h2 className="text-[17px] font-bold text-ink" style={{ fontFamily: "var(--font-display)" }}>Account approvals</h2>
-            <p className="text-[12px] text-muted">Check the uploaded documents, then approve or reject.</p>
-          </div>
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by type">
+      <section className="vq">
+        <header className="vq-top">
+          <h2>Account approvals</h2>
+          <p>Check the uploaded documents, then approve or reject.</p>
+          <div className="vq-filters" role="group" aria-label="Filter by type">
             {FILTERS.map(([id, label]) => (
-              <Button key={id} size="sm" variant={filter === id ? "primary" : "secondary"} aria-pressed={filter === id} onClick={() => setFilter(id)}>
-                {label} ({items.filter((it) => matches(id, it.kind)).length})
-              </Button>
+              <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+                {label}<b>{items.filter((it) => matches(id, it.kind)).length}</b>
+              </button>
             ))}
           </div>
-        </div>
-        {rows.length === 0 ? <EmptyState title="Nothing waiting for verification" hint="New applications and document renewals appear here." /> : (
-          <ul className="grid gap-2.5">
-            {rows.map((it) => {
-              const count = partnerDocuments(it.kind, it.raw).filter(isUploaded).length;
-              return (
-                <li key={`${it.kind}-${it.id}`} className="ds-verify-row">
-                  <span className="ds-initials">{it.name.slice(0, 2).toUpperCase()}</span>
-                  <div className="min-w-0">
-                    <strong>{it.name}</strong>
-                    <small>{KIND_LABEL[it.kind]} · {it.code}</small>
-                  </div>
-                  <Badge tone={toneForStatus(it.status === "Renewal" ? "expiring" : it.status === "Documents updated" || it.status === "Unapproved" || it.status === "Changes requested" ? "pending" : it.status)}>{it.status}</Badge>
-                  <span className={`text-[12px] ${count ? "text-body" : "text-brand font-semibold"}`}>{count ? `${count} document${count === 1 ? "" : "s"}` : "No documents"}</span>
-                  {it.expiring.length > 0 && <span className="text-[11px] text-warn">{it.expiring.join(" · ")}</span>}
-                  <Button size="sm" variant="primary" icon="eye" onClick={() => setOpenKey(`${it.kind}-${it.id}`)}>Review</Button>
-                </li>
-              );
-            })}
+        </header>
+        {rows.length === 0 ? <div className="ds-panel ds-panel-pad"><EmptyState title="Nothing waiting for verification" hint="New applications and document renewals appear here." /></div> : (
+          <ul className="vq-grid">
+            {rows.map((it) => <QueueCard key={`${it.kind}-${it.id}`} it={it} onReview={() => setOpenKey(`${it.kind}-${it.id}`)} />)}
           </ul>
         )}
       </section>
-      {open && <ReviewApplication key={`${open.kind}-${open.id}`} it={open} onClose={() => setOpenKey(null)} onDone={(t) => { setOpenKey(null); show(t); }} />}
+      {open && <ReviewApplication key={`${open.kind}-${open.id}`} it={open} onEdited={(t) => show(t)} onClose={() => setOpenKey(null)} onDone={(t) => { setOpenKey(null); show(t); }} />}
     </div>
+  );
+}
+
+const KIND_ICON: Record<PartnerKind, IconName> = { driver: "user-round", "vendor-driver": "user-round", vendor: "building-2", vehicle: "car-front" };
+
+/** "Insurance 2026-12-04" → a calendar leaf: how many days are left, which paper, and the date. */
+function ExpiryLeaf({ text }: { text: string }) {
+  const found = /^(.*) (\d{4}-\d{2}-\d{2})$/.exec(text);
+  const days = found ? daysUntil(found[2]) : null;
+  if (!found || days === null) return <li className="vq-leaf" data-level="soon"><span className="vq-leaf-name">{niceDates(text)}</span></li>;
+  const level = days <= 7 ? "urgent" : "soon";
+  return (
+    <li className="vq-leaf" data-level={level}>
+      <span className="vq-leaf-name">{found[1]}</span>
+      <strong>{days < 0 ? "!" : days}</strong>
+      <span className="vq-leaf-left">{days < 0 ? "Expired" : days === 0 ? "Ends today" : days === 1 ? "day left" : "days left"}</span>
+      <small>{formatDate(found[2])}</small>
+    </li>
+  );
+}
+
+/** One application or renewal waiting for the office. */
+function QueueCard({ it, onReview }: { it: Item; onReview: () => void }) {
+  const docs = partnerDocuments(it.kind, it.raw);
+  const count = docs.filter(isUploaded).length;
+  const again = Object.keys(reviewMemory(it.raw.approvalHistory, docs).again).length;
+  return (
+    <li className="vq-card">
+      <div className="vq-card-head">
+        <span className="vq-icon" aria-hidden="true"><Icon name={KIND_ICON[it.kind]} size={20} /></span>
+        <div className="vq-who">
+          <strong>{it.name}</strong>
+          <small>{KIND_LABEL[it.kind]} · {it.code}</small>
+        </div>
+        <Badge tone={toneForStatus(it.status === "Renewal" ? "expiring" : it.status === "Documents updated" || it.status === "Unapproved" || it.status === "Changes requested" ? "pending" : it.status)}>{it.status}</Badge>
+      </div>
+      {again > 0 && <p className="vq-again"><Icon name="refresh-cw" size={13} />{again} re-uploaded · check only {again === 1 ? "this" : "these"}</p>}
+      {it.expiring.length > 0
+        ? <ul className="vq-leaves" aria-label="Papers running out">{it.expiring.map((x) => <ExpiryLeaf key={x} text={x} />)}</ul>
+        : <p className="vq-clear"><Icon name="shield-check" size={16} />No paper expiring in 30 days</p>}
+      <div className="vq-card-foot">
+        <span className={count ? "vq-count" : "vq-count vq-count--none"}><Icon name="file-text" size={14} />{count ? `${count} document${count === 1 ? "" : "s"}` : "No documents"}</span>
+        <Button size="sm" variant="primary" icon="eye" onClick={onReview}>Review</Button>
+      </div>
+    </li>
   );
 }
 
 type Action = "approve" | "changes" | "reject";
 
-function ReviewApplication({ it, onClose, onDone }: { it: Item; onClose: () => void; onDone: (t: string) => void }) {
+type Choices = Record<string, { mark: DocMark | null; why: string }>;
+function readChoices(key: string): Choices {
+  try {
+    return (JSON.parse(sessionStorage.getItem(key) ?? "null") as Choices | null) ?? {};
+  } catch {
+    return {};
+  }
+}
+function writeChoices(key: string, choices: Choices) {
+  try {
+    if (Object.keys(choices).length) sessionStorage.setItem(key, JSON.stringify(choices));
+    else sessionStorage.removeItem(key);
+  } catch {
+    // Storage off: the choices last while the popup is open.
+  }
+}
+
+function ReviewApplication({ it, onClose, onDone, onEdited }: { it: Item; onClose: () => void; onDone: (t: string) => void; onEdited: (t: string) => void }) {
   const driver = it.kind === "driver" || it.kind === "vendor-driver";
   const vendor = it.kind === "vendor";
   const [busy, setBusy] = useState<Action | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
+  // What the reviewer pressed in this review. Kept for the browser tab, so closing the popup half way loses nothing.
+  const draftKey = `nesam.verify.${it.kind}.${it.id}`;
+  const [choices, setChoices] = useState<Choices>(() => readChoices(draftKey));
+  useEffect(() => writeChoices(draftKey, choices), [draftKey, choices]);
+  const mark = (key: string, choice: DocMark | null, why?: string) => {
+    setChoices((c) => ({ ...c, [key]: { mark: choice, why: why ?? "" } }));
+    setError(null);
+  };
   const [name, setName] = useState(str(it.raw.name));
   // Aadhaar / PAN (drivers) and the full owner ID number (vendors) are kept in restricted records.
   const [privateData, setPrivateData] = useState<Record<string, unknown>>({});
@@ -141,6 +200,16 @@ function ReviewApplication({ it, onClose, onDone }: { it: Item; onClose: () => v
 
   const raw = it.raw;
   const docs = partnerDocuments(it.kind, raw, privateData);
+  // The reviewer's decision on each file: earlier ones that still stand, then what is pressed now. Opening decides nothing.
+  const memory = reviewMemory(raw.approvalHistory, docs);
+  const marks: Record<string, DocMark> = { ...memory.marks };
+  const reasons: Record<string, string> = { ...memory.reasons };
+  for (const [key, c] of Object.entries(choices)) {
+    delete marks[key];
+    delete reasons[key];
+    if (c.mark) marks[key] = c.mark;
+    if (c.mark === "bad") reasons[key] = c.why;
+  }
   const business = bag(raw.business);
   const bank = bag(raw.payoutSummary);
   const vendorDocsRecord = bag(raw.documents);
@@ -149,14 +218,31 @@ function ReviewApplication({ it, onClose, onDone }: { it: Item; onClose: () => v
   const needsName = driver && !str(raw.name);
 
   const missingDetails = vendor ? [...(str(business.businessName) ? [] : ["business details"]), ...(str(bank.bankLast4) ? [] : ["bank details"])] : [];
-  const ready = readiness(docs, seen, missingDetails);
+  const keysMarked = (choice: DocMark) => new Set(docs.filter((d) => marks[markKey(d)] === choice).map((d) => d.key));
+  const wrong = keysMarked("bad");
+  const ready = readiness(docs, keysMarked("ok"), missingDetails, wrong);
   const blocker = ready.blocker || (needsName && name.trim().length < 3 ? "Enter the driver’s name as printed on the licence." : "");
-  // Rejecting also means the reviewer looked: every uploaded document must have been opened.
-  const unopened = ready.uploaded - ready.checked;
+  // Rejecting also means the reviewer looked: every uploaded document must have a decision.
+  const undecided = ready.uploaded - ready.checked - wrong.size;
+
+  // The reasons picked on the rejected documents make the partner's message; the note only adds to it.
+  const badDocs = docs.filter((d) => marks[markKey(d)] === "bad");
+  const rejected = badDocs.map((d) => `${docName(d)}: ${reasons[markKey(d)]}`);
+  const reupload: Reupload = {
+    docs: badDocs.map(docName),
+    sections: vendor ? Array.from(new Set(badDocs.map((d) => (d.group === "Owner & business" ? "documents" as const : "fleet" as const)))) : undefined,
+  };
+
+  const verdicts: DocVerdict[] = docs.filter((d) => marks[markKey(d)]).map((d) => ({
+    url: d.url || d.path || "", ok: marks[markKey(d)] === "ok", why: reasons[markKey(d)] ?? "", expiry: d.expiry ?? "", slot: slotOf(d),
+  }));
 
   const decide = async (action: Action) => {
-    const reason = note.trim();
-    if (action !== "approve" && reason.length < 5) return setError("Write the reason, so the partner knows what to fix (at least 5 characters).");
+    // One line per document: the partner apps show them as a list.
+    const lines = action === "approve" ? [] : rejected;
+    const extra = note.trim();
+    const reason = [...lines, extra && lines.length ? `Office note: ${extra}` : extra].filter(Boolean).join("\n");
+    if (action !== "approve" && reason.length < 5) return setError("Reject a document and choose its reason, or write a note (at least 5 characters).");
     setError(null);
     setBusy(action);
     try {
@@ -164,12 +250,14 @@ function ReviewApplication({ it, onClose, onDone }: { it: Item; onClose: () => v
       let vehicleNote: string | null = null;
       if (action === "approve") {
         if (needsName) await updateDoc(doc(db, "drivers", it.id), { name: name.trim() });
-        vehicleNote = await decideApproval(it.kind, needsName ? { ...raw, name: name.trim() } : raw, "Approved", reason);
+        vehicleNote = await decideApproval(it.kind, needsName ? { ...raw, name: name.trim() } : raw, "Approved", reason, undefined, verdicts);
       } else if (driver && approved) {
-        await rejectDriverDocuments(it.kind as "driver" | "vendor-driver", raw, reason);
+        await rejectDriverDocuments(it.kind as "driver" | "vendor-driver", raw, reason, reupload, verdicts);
       } else {
-        await decideApproval(it.kind, raw, action === "reject" ? "Rejected" : "Changes requested", reason);
+        await decideApproval(it.kind, raw, action === "reject" ? "Rejected" : "Changes requested", reason, reupload, verdicts);
       }
+      // Saved on the record now.
+      writeChoices(draftKey, {});
       onDone(`${needsName ? name.trim() || it.name : it.name}: ${action === "approve" ? "approved" : action === "reject" ? "rejected" : "changes requested"}.${vehicleNote ? ` ${vehicleNote}` : ""}`);
     } catch {
       setError("The decision was not recorded. Check your permissions and try again.");
@@ -188,6 +276,8 @@ function ReviewApplication({ it, onClose, onDone }: { it: Item; onClose: () => v
         ["Licence no.", str(raw.licenseNumber) || str(bag(raw.licenseInfo).number)],
         ["Licence valid till", str(raw.licenseExpiry) || str(bag(raw.licenseInfo).expiryDate)],
         ["Vehicle", str(vehicleInfo.vehicleNumber) || str(raw.assignedVehicleNumber)],
+        // An owner driver's own cab, as they typed it on the application.
+        ...(str(vehicleInfo.vehicleNumber) ? [["Cab", [str(vehicleInfo.make), str(vehicleInfo.model)].filter(Boolean).join(" ")], ["Fuel type", str(vehicleInfo.fuelType)], ["Seats", String(Number(vehicleInfo.capacity) || "")]] as [string, string][] : []),
         ["Aadhaar no.", str(identity.aadhaarNumber)],
         ["PAN no.", str(identity.panNumber)],
       ]
@@ -203,6 +293,9 @@ function ReviewApplication({ it, onClose, onDone }: { it: Item; onClose: () => v
       : [
           ["Make / model", [str(raw.make), str(raw.model)].filter(Boolean).join(" ")],
           ["Category", str(raw.category)],
+          ["Fuel type", str(raw.fuelType) || str(raw.fuel)],
+          ["Seats", String(Number(raw.seatingCapacity ?? raw.seats) || "")],
+          ["Year", str(raw.year)],
           ["Owner", it.invitedBy === "Self registration" ? "NESAM fleet" : it.invitedBy],
           ["RC number", str(raw.rcNumber)],
         ];
@@ -215,33 +308,41 @@ function ReviewApplication({ it, onClose, onDone }: { it: Item; onClose: () => v
       onClose={onClose}
       busy={!!busy}
       size="lg"
-      footNote={blocker || "All documents checked."}
+      footNote={blocker || "All documents approved."}
       footer={
         <>
-          <Button variant="danger" loading={busy === "reject"} disabled={!!busy || unopened > 0} onClick={() => decide("reject")}>{driver && approved ? "Reject documents" : "Reject"}</Button>
+          <Button variant="danger" loading={busy === "reject"} disabled={!!busy || undecided > 0} onClick={() => decide("reject")}>{driver && approved ? "Reject documents" : "Reject"}</Button>
           {!(driver && approved) && <Button loading={busy === "changes"} disabled={!!busy} onClick={() => decide("changes")}>Request changes</Button>}
           <Button variant="primary" icon="circle-check" loading={busy === "approve"} disabled={!!busy || !!blocker} onClick={() => decide("approve")}>{driver && approved ? "Approve documents" : "Approve"}</Button>
         </>
       }
     >
-      <div className="ds-profile-head">
+      <div className="ds-profile-head vrf-head">
         <span className="ds-initials">{it.name.slice(0, 2).toUpperCase()}</span>
         <div><strong>{it.name}</strong><small>{KIND_LABEL[it.kind]} · {it.code}</small></div>
         <Badge tone={approved ? "green" : "amber"}>{approval}</Badge>
       </div>
       {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
-      <dl className="ds-facts" data-cols={3}>
-        {shown.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || "Not recorded"}</dd></div>)}
+      <dl className="ds-facts vrf-facts">
+        {shown.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{niceDates(v) || "Not recorded"}</dd></div>)}
       </dl>
+      <EditReviewDetails kind={it.kind} raw={raw} name={it.name} onSaved={onEdited} />
       {needsName && (
         <label className="ds-field mt-3"><span>Driver name, as printed on the licence</span><input className="ds-input" value={name} onChange={(e) => setName(e.target.value)} /></label>
       )}
-      {it.expiring.length > 0 && <p className="ds-note mt-3">Renewal due: {it.expiring.join(" · ")}</p>}
+      {it.expiring.length > 0 && <p className="vrf-renew mt-3"><Icon name="circle-alert" size={15} />Renewal due: {niceDates(it.expiring.join(" · "))}</p>}
       {privateError && <p className="ds-note mt-3">Restricted identity details are not available to your login.</p>}
 
-      <VerificationDocuments docs={docs} seen={seen} onSeen={(key) => setSeen((s) => (s.has(key) ? s : new Set(s).add(key)))} />
+      <VerificationDocuments docs={docs} marks={marks} reasons={reasons} again={memory.again} onMark={mark}
+        record={{ kind: it.kind, raw, name: it.name, facts: shown.filter(([k]) => k !== "Owner" && k !== "Invited by").map(([k, v]) => [k, niceDates(v)]) }} />
 
-      <label className="ds-field mt-5"><span>Reason / office note (required to reject or request changes)</span><textarea className="ds-input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+      {rejected.length > 0 && (
+        <section className="vrf-sent mt-5">
+          <h4>The partner will be told</h4>
+          <ul>{rejected.map((line) => <li key={line}>{line}</li>)}</ul>
+        </section>
+      )}
+      <label className="ds-field vrf-note mt-5"><span>{rejected.length ? "Extra office note (optional)" : "Office note (needed only when no document is rejected)"}</span><textarea className="ds-input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
     </Modal>
   );
 }

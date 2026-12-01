@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { subscribeToDocument } from "../services/adminFirestoreService";
 import { DEFAULT_UNASSIGNED_THRESHOLDS, normalizeThresholds, type UnassignedThresholds } from "../domain/bookingFlow";
 import { bookingRulesOf, type BookingRules } from "../domain/bookingRules";
+import { rulesInForce } from "../domain/partnerRules";
 
 export interface PartnerCancellationPolicy { lastMinuteHours: number; lastMinuteCharge: number; graceHours: number; afterGraceCharge: number }
 export const DEFAULT_PARTNER_CANCELLATION: PartnerCancellationPolicy = { lastMinuteHours: 4, lastMinuteCharge: 1000, graceHours: 4, afterGraceCharge: 500 };
@@ -13,6 +14,8 @@ export interface OperationsSettings extends UnassignedThresholds {
   rules: BookingRules;
   /** The partner cancellation charges (settings/operations.partnerCancellation, same fallbacks as the server). */
   partnerCancellation: PartnerCancellationPolicy;
+  /** Rules & Limits in force (Administration → Rules & Limits). */
+  partnerRules: Record<string, number>;
 }
 
 const hours = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 72 ? v : d);
@@ -26,14 +29,14 @@ function cancellationOf(v: unknown): PartnerCancellationPolicy {
 
 /** settings/operations — the unassigned-pickup alert windows and the booking rules, with safe defaults. */
 export function useOperationsSettings(): OperationsSettings {
-  const [s, setS] = useState<OperationsSettings>({ ...DEFAULT_UNASSIGNED_THRESHOLDS, loaded: false, rules: bookingRulesOf(null), partnerCancellation: DEFAULT_PARTNER_CANCELLATION });
+  const [s, setS] = useState<OperationsSettings>({ ...DEFAULT_UNASSIGNED_THRESHOLDS, loaded: false, rules: bookingRulesOf(null), partnerCancellation: DEFAULT_PARTNER_CANCELLATION, partnerRules: rulesInForce(null) });
   useEffect(
     () =>
       subscribeToDocument<Record<string, unknown>>(
         "settings/operations",
         (d) => setS({
           ...normalizeThresholds({ warningHours: d?.unassignedAlertHours, criticalHours: d?.unassignedCriticalHours }),
-          loaded: true, rules: bookingRulesOf(d ?? null), partnerCancellation: cancellationOf(d?.partnerCancellation),
+          loaded: true, rules: bookingRulesOf(d ?? null), partnerCancellation: cancellationOf(d?.partnerCancellation), partnerRules: rulesInForce(d),
         }),
         () => setS((p) => ({ ...p, loaded: true })),
       ),

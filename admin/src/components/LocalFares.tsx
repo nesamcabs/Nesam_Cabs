@@ -12,7 +12,7 @@ import {
   CLASS_LABEL, RENTAL_HOURS, TARIFF_CLASSES, inr, rentalMinHours, useTariff, validLocalFare, validPackage,
   type LocalFare, type RentalPackage, type TariffClass,
 } from "../services/tariffService";
-import { useCan } from "./AccessContext";
+import { useCan, useCanDo } from "./AccessContext";
 import { Modal } from "./Feedback";
 import ZonePincodes from "./ZonePincodes";
 import { Badge, Button, DataTable, EmptyState, Icon, toneForStatus } from "./ui";
@@ -30,7 +30,9 @@ const text = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Stri
 /** `only` shows a single section without the tab bar (rental packages are now edited in Brand & service fares). */
 export default function LocalFares({ initialTab = "Rental packages", initialCity = "", onToast, only, vehicles }: { initialTab?: Tab; initialCity?: string; onToast: (t: string) => void; only?: Tab; vehicles?: VehicleCol[] }) {
   const { tariff, error } = useTariff();
-  const canEdit = useCan("pricing");
+  const holdsPricing = useCan("pricing");
+  const editsSettings = useCanDo("Settings", "edit");
+  const canEdit = holdsPricing && editsSettings;
   const [tab, setTab] = useState<Tab>(only ?? initialTab);
   const [locations, setLocations] = useState<MasterLocation[]>([]);
   const [cityId, setCityId] = useState("");

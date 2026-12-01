@@ -240,6 +240,8 @@ export interface FleetVehicleDoc {
   fitnessFiles: StoredFile[];
   permitFiles: StoredFile[];
   frontPhotoFiles: StoredFile[];
+  /** A bike's back photo. */
+  backPhotoFiles?: StoredFile[];
 }
 
 export interface FleetDetails {

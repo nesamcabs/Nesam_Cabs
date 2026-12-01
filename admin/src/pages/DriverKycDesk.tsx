@@ -8,11 +8,11 @@ import {
   subscribeBookings,
   subscribeToCollection,
   updateFirestoreDocument,
-  setFirestoreDocument,
   COLLECTIONS,
 } from "../services/adminFirestoreService";
 import { notifyPartner } from "../services/partnerNotices";
 import { attachRegisteredVehicle } from "../domain/partners";
+import { ActionError, callFunction } from "../services/callables";
 
 // drivers/{uid} as written by the driver app's signup wizard.
 interface DriverDoc {
@@ -294,17 +294,12 @@ export default function DriverKycDesk() {
       return;
     }
     const e164 = `+91${digits}`;
-    const ok = await setFirestoreDocument("driver_invites", e164, {
-      phone: e164,
-      preApproved: invite.preApproved,
-      invitedBy: "admin",
-      createdAt: new Date().toISOString(),
-    });
-    if (ok) {
+    try {
+      await callFunction("createDriverInvite", { phone: e164, preApproved: invite.preApproved });
       setInviteMsg(`Invite saved. Ask the driver to sign up in the Driver app with ${e164}.`);
       setInvite({ phone: "", preApproved: false });
-    } else {
-      setInviteMsg("Could not save the invite.");
+    } catch (e) {
+      setInviteMsg(e instanceof ActionError ? e.message : "Could not save the invite.");
     }
   };
 
@@ -621,7 +616,7 @@ export default function DriverKycDesk() {
             <input value={invite.phone} placeholder="Mobile number (10 digits) *" type="tel" className="w-full p-2 border rounded text-xs" onChange={(e) => setInvite({ ...invite, phone: e.target.value })} />
             <label className="flex items-start gap-2 text-[12px] text-body">
               <input type="checkbox" checked={invite.preApproved} onChange={(e) => setInvite({ ...invite, preApproved: e.target.checked })} className="mt-0.5" />
-              Pre-approve — the driver can take trips right after submitting their details (documents still appear here for audit).
+              Pre-approve — counts only for a driving licence the office has already checked on this invite; otherwise the account waits for document review.
             </label>
             {inviteMsg && <p className="text-[12px] font-semibold text-body">{inviteMsg}</p>}
             <button onClick={createInvite} className="w-full p-2.5 bg-brand hover:bg-brand-dark text-white text-xs font-bold rounded-lg">

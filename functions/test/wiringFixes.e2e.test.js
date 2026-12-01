@@ -75,7 +75,7 @@ test('approved public projection excludes contacts, notes and payouts; hiding/de
   for(const kind of ['tour_packages','locations']) {
     await db.doc(`${kind}/fix-private`).set({status:'Active',name:'Public catalog',internalNotes:'PRIVATE_NOTE',partnerPayout:500});
     await syncPublicContent(kind,'fix-private');
-    assert.equal((await H.rest('fix-other-customer',`${kind}/fix-private`)).status,403);
+    assert.equal((await H.rest('fix-other-customer',`${kind}/fix-private`)).status,kind==='locations'?200:403);
     const visible=await fetch(base+`public_content/${kind}_fix-private`);assert.equal(visible.status,200);
     assert.equal(JSON.stringify(await visible.json()).includes('PRIVATE_NOTE'),false);
     await db.doc(`${kind}/fix-private`).delete();await syncPublicContent(kind,'fix-private');

@@ -2,13 +2,18 @@
 type Doc = Record<string, any>;
 const filesOf = (v: unknown): number => (Array.isArray(v) ? v.length : 0);
 
+/** Every vehicle in the application is a bike: a bike has no FC or permit to show. */
+export const bikesOnly = (vehicles: unknown): boolean => Array.isArray(vehicles) && vehicles.length > 0 && vehicles.every((v) => (v as Doc | null)?.category === 'Bike');
+
 /**
- * Identity proof, and the fleet's RC, insurance, FC, permit and vehicle photo (business proof is optional) — the same test as
- * firestore.rules vendorDocsComplete and the Partner app. Approval by NESAM after upload is the verification.
+ * Identity proof, and the fleet's RC, insurance and vehicle photo, with FC and permit unless every vehicle is a bike (business
+ * proof is optional) — the same test as firestore.rules vendorDocsComplete and the Partner app. Approval by NESAM after upload
+ * is the verification.
  */
 export function vendorDocsComplete(v: Doc): boolean {
   const d = (v.documents ?? {}) as Doc;
   const f = (v.fleet ?? {}) as Doc;
   return filesOf(d.identityProof?.files) > 0
-    && filesOf(f.rcFiles) > 0 && filesOf(f.insuranceFiles) > 0 && filesOf(f.fcFiles) > 0 && filesOf(f.permitFiles) > 0 && filesOf(f.vehiclePhotos) > 0;
+    && filesOf(f.rcFiles) > 0 && filesOf(f.insuranceFiles) > 0 && filesOf(f.vehiclePhotos) > 0
+    && (bikesOnly(f.vehicles) || (filesOf(f.fcFiles) > 0 && filesOf(f.permitFiles) > 0));
 }

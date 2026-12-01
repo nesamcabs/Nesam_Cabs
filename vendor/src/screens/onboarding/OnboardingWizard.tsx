@@ -27,6 +27,7 @@ import {
   EDITABLE_STATUSES,
   getVendorKyc,
   missingSections,
+  isBikeVehicle,
   vehicleDocsMissing,
   saveBusinessAccountStep,
   saveDocumentsStep,
@@ -66,7 +67,8 @@ import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { Badge, Button, FullScreenLoader, Notice, Row, Segmented, TextField } from '../../components/ui';
 import { PartnerBanner } from '../../components/shell/PartnerBanner';
 import { FileUploadField } from '../../components/FileUploadField';
-import { DateField, displayDate } from '../../components/fields';
+import { displayDate } from '../../components/fields';
+import { CalendarField } from '../../components/CalendarField';
 import { colors, radius, space, type } from '../../theme';
 
 
@@ -497,7 +499,11 @@ function DocumentsStep({
 
 // ── Step 2: fleet ────────────────────────────────────────────────────────────
 
-/** Each vehicle needs its RC, insurance, FC, permit and a front photo (with validity dates); NESAM verifies them before approval. */
+/** The kind of vehicle decides its documents. A car keeps whatever category it already has (none for a new one). */
+const VEHICLE_KINDS: { value: 'Car' | 'Auto' | 'Bike'; label: string }[] = [{ value: 'Car', label: 'Car' }, { value: 'Auto', label: 'Auto' }, { value: 'Bike', label: 'Bike' }];
+
+/** Each vehicle needs its RC, insurance, FC, permit and a front photo (with validity dates); a bike needs only its RC,
+ *  insurance and its front and back photos. NESAM verifies them before approval. */
 function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: () => void; onBack: () => void }) {
   const saved = useMemo(() => record.fleet?.vehicles ?? [], [record.fleet]);
   const [vehicles, setVehicles] = useState<FleetVehicleDoc[]>(saved);
@@ -511,7 +517,7 @@ function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: (
   const [stepError, setStepError] = useState('');
 
   const persisted = useMemo(
-    () => new Set(saved.flatMap((v) => [...v.rcFiles, ...v.insuranceFiles, ...v.fitnessFiles, ...v.permitFiles, ...v.frontPhotoFiles].map((f) => f.path))),
+    () => new Set(saved.flatMap((v) => [...v.rcFiles, ...v.insuranceFiles, ...v.fitnessFiles, ...v.permitFiles, ...v.frontPhotoFiles, ...(v.backPhotoFiles ?? [])].map((f) => f.path))),
     [saved],
   );
   const busySetter = useCallback((k: string) => (v: boolean) => setBusy((b) => (b[k] === v ? b : { ...b, [k]: v })), []);
@@ -520,11 +526,13 @@ function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: (
   const onFc = useMemo(() => busySetter('fc'), [busySetter]);
   const onPermit = useMemo(() => busySetter('permit'), [busySetter]);
   const onFront = useMemo(() => busySetter('front'), [busySetter]);
+  const onBackPhoto = useMemo(() => busySetter('back'), [busySetter]);
   const uploading = Object.values(busy).some(Boolean);
+  const bike = isBikeVehicle(draft);
 
   const plate = normalizePlate(draft.registrationNumber);
 
-  const setFiles = (key: 'rcFiles' | 'insuranceFiles' | 'fitnessFiles' | 'permitFiles' | 'frontPhotoFiles') => (files: StoredFile[]) =>
+  const setFiles = (key: 'rcFiles' | 'insuranceFiles' | 'fitnessFiles' | 'permitFiles' | 'frontPhotoFiles' | 'backPhotoFiles') => (files: StoredFile[]) =>
     setDraft((d) => ({ ...d, [key]: files }));
 
   const resetEditor = () => {
@@ -550,8 +558,11 @@ function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: (
     if (Object.keys(e).length || uploading) return;
     const missingDocs = vehicleDocsMissing(draft);
     if (missingDocs.length) { setStepError(`Upload the vehicle's ${missingDocs.join(', ')} to continue.`); return; }
-    if (!draft.insuranceUpto || !draft.fitnessUpto || !draft.permitUpto) { setStepError('Enter the insurance, FC and permit validity dates.'); return; }
-    setVehicles((list) => [...list, { ...draft, registrationNumber: plate, source: draft.source || 'manual' }]);
+    if (bike && !draft.insuranceUpto) { setStepError('Enter the insurance validity date.'); return; }
+    if (!bike && (!draft.insuranceUpto || !draft.fitnessUpto || !draft.permitUpto)) { setStepError('Enter the insurance, FC and permit validity dates.'); return; }
+    // Only the papers of the chosen kind are kept, in case the kind was changed after uploading.
+    const kept = bike ? { ...draft, fitnessFiles: [], permitFiles: [], fitnessUpto: '', permitUpto: '' } : { ...draft, backPhotoFiles: [] };
+    setVehicles((list) => [...list, { ...kept, registrationNumber: plate, source: draft.source || 'manual' }]);
     resetEditor();
     setAdding(false);
   };
@@ -603,7 +614,11 @@ function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: (
       {adding ? (
         <View style={styles.editor}>
           <Text style={[type.h3, { marginBottom: space.sm }]}>{editing ? `Documents for ${displayPlate(editing)}` : vehicles.length ? 'Add another vehicle' : 'Add a vehicle'}</Text>
-          <Text style={[type.small, { marginBottom: space.md }]}>RC, insurance, FC, permit and a front photo with the number plate are required. NESAM verifies them before approval.</Text>
+          <Segmented options={VEHICLE_KINDS} value={draft.category === 'Auto' || draft.category === 'Bike' ? draft.category : 'Car'}
+            onChange={(kind) => { setStepError(''); setDraft((d) => ({ ...d, category: kind === 'Car' ? (d.category === 'Auto' || d.category === 'Bike' ? '' : d.category) : kind })); }} />
+          <Text style={[type.small, { marginTop: space.sm, marginBottom: space.md }]}>
+            {bike ? 'RC, insurance, and a front and a back photo with the number plate are required.' : 'RC, insurance, FC, permit and a front photo with the number plate are required.'} NESAM verifies them before approval.
+          </Text>
           <TextField
             label="Registration number"
             required
@@ -620,12 +635,19 @@ function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: (
             <>
               <FileUploadField label="RC (registration certificate)" category="vehicle_rc" files={draft.rcFiles} onChange={setFiles('rcFiles')} persistedPaths={persisted} onBusyChange={onRc} max={2} />
               <FileUploadField label="Insurance" category="vehicle_insurance" files={draft.insuranceFiles} onChange={setFiles('insuranceFiles')} persistedPaths={persisted} onBusyChange={onIns} max={2} />
-              <DateField label="Insurance valid till" value={draft.insuranceUpto} onChange={(d) => setDraft((x) => ({ ...x, insuranceUpto: d }))} minimumDate={new Date()} />
-              <FileUploadField label="FC (fitness certificate)" category="vehicle_fc" files={draft.fitnessFiles} onChange={setFiles('fitnessFiles')} persistedPaths={persisted} onBusyChange={onFc} max={2} />
-              <DateField label="FC valid till" value={draft.fitnessUpto} onChange={(d) => setDraft((x) => ({ ...x, fitnessUpto: d }))} minimumDate={new Date()} />
-              <FileUploadField label="Permit" category="vehicle_permit" files={draft.permitFiles} onChange={setFiles('permitFiles')} persistedPaths={persisted} onBusyChange={onPermit} max={2} />
-              <DateField label="Permit valid till" value={draft.permitUpto} onChange={(d) => setDraft((x) => ({ ...x, permitUpto: d }))} minimumDate={new Date()} />
+              <CalendarField label="Insurance valid till" value={draft.insuranceUpto} onChange={(d) => setDraft((x) => ({ ...x, insuranceUpto: d }))} minimumDate={new Date()} />
+              {bike ? null : (
+                <>
+                  <FileUploadField label="FC (fitness certificate)" category="vehicle_fc" files={draft.fitnessFiles} onChange={setFiles('fitnessFiles')} persistedPaths={persisted} onBusyChange={onFc} max={2} />
+                  <CalendarField label="FC valid till" value={draft.fitnessUpto} onChange={(d) => setDraft((x) => ({ ...x, fitnessUpto: d }))} minimumDate={new Date()} />
+                  <FileUploadField label="Permit" category="vehicle_permit" files={draft.permitFiles} onChange={setFiles('permitFiles')} persistedPaths={persisted} onBusyChange={onPermit} max={2} />
+                  <CalendarField label="Permit valid till" value={draft.permitUpto} onChange={(d) => setDraft((x) => ({ ...x, permitUpto: d }))} minimumDate={new Date()} />
+                </>
+              )}
               <FileUploadField label="Vehicle front (with plate)" hint="Clear photo showing the number plate · JPG/PNG/WEBP" category="vehicle_photos" files={draft.frontPhotoFiles} onChange={setFiles('frontPhotoFiles')} persistedPaths={persisted} onBusyChange={onFront} max={1} />
+              {bike ? (
+                <FileUploadField label="Vehicle back (with plate)" hint="Clear photo showing the number plate · JPG/PNG/WEBP" category="vehicle_photos" files={draft.backPhotoFiles ?? []} onChange={setFiles('backPhotoFiles')} persistedPaths={persisted} onBusyChange={onBackPhoto} max={2} />
+              ) : null}
             </>
           )}
           <View style={styles.nav}>
@@ -705,7 +727,7 @@ function ReviewStep({ record, onEdit, onBack }: { record: VendorRecord; onEdit: 
           <Row
             key={v.registrationNumber}
             label={v.registrationNumber}
-            value={vehicleDocsMissing(v).length ? `Missing ${vehicleDocsMissing(v).join(', ')}` : 'RC, insurance, FC, permit & photo added'}
+            value={vehicleDocsMissing(v).length ? `Missing ${vehicleDocsMissing(v).join(', ')}` : isBikeVehicle(v) ? 'RC, insurance, front & back photos added' : 'RC, insurance, FC, permit & photo added'}
           />
         ))}
       </ReviewSection>

@@ -3,6 +3,7 @@
 //   DepositCard  the refundable security deposit and "Add to deposit"
 // Razorpay Checkout runs in a WebView (phone) or an iframe (web build). Nothing changes until the server verifies the captured
 // payment; the cards then show the server's own account of what happened.
+import { partnerRules } from '../../utils/partnerRules';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -14,8 +15,6 @@ import { nx } from '../../theme/nx';
 import { formatINR } from '../../utils/format';
 import { useDriverData } from '../../context/DriverData';
 import {
-  DEPOSIT_TOPUP_MAX,
-  DEPOSIT_TOPUP_MIN,
   createDepositPayment,
   createDuesPayment,
   duesOutcomeText,
@@ -35,9 +34,10 @@ type Success = { orderId: string; paymentId: string; signature: string };
 
 /** Full-screen Razorpay Checkout for one server order. */
 function CheckoutModal({ order, description, onSuccess, onClose }: { order: PartnerOrder | null; description: string; onSuccess: (r: Success) => void; onClose: () => void }) {
-  const [warning, setWarning] = useState('');
+  const [warningState, setWarningState] = useState<{ orderId: string; text: string } | null>(null);
+  const orderId = order?.orderId ?? '';
+  const warning = orderId && warningState?.orderId === orderId ? warningState.text : '';
   const html = useMemo(() => (order ? partnerCheckoutHtml(order, description) : ''), [order, description]);
-  useEffect(() => setWarning(''), [order]);
   const onMessage = useCallback(
     (raw: string) => {
       const m = parseCheckoutMessage(raw);
@@ -45,14 +45,14 @@ function CheckoutModal({ order, description, onSuccess, onClose }: { order: Part
       if ('ok' in m) return onSuccess(m);
       if ('dismissed' in m) return onClose();
       if (m.fatal) {
-        setWarning(m.reason);
+        setWarningState(orderId ? { orderId, text: m.reason } : null);
         return undefined;
       }
       // Razorpay keeps its window open after a failed attempt so the driver can retry.
-      setWarning(`${m.reason} You can try again.`);
+      setWarningState(orderId ? { orderId, text: `${m.reason} You can try again.` } : null);
       return undefined;
     },
-    [onSuccess, onClose],
+    [orderId, onSuccess, onClose],
   );
   return (
     <Modal visible={!!order} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -101,8 +101,12 @@ export function DuesCard() {
     }
   }, []);
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    getDuesSummary()
+      .then((s) => { if (active) setSummary(s); })
+      .catch(() => { if (active) setSummary(null); });
+    return () => { active = false; };
+  }, []);
 
   const pay = async () => {
     setBusy(true);
@@ -164,8 +168,9 @@ export function DepositCard() {
   const open = !deposit || deposit.status === 'Not paid' || deposit.status === 'Active';
   const start = async () => {
     const n = Number(amount);
-    if (!Number.isSafeInteger(n) || n < DEPOSIT_TOPUP_MIN || n > DEPOSIT_TOPUP_MAX) {
-      setError(`Enter an amount from ${formatINR(DEPOSIT_TOPUP_MIN)} to ${formatINR(DEPOSIT_TOPUP_MAX)}, in whole rupees.`);
+    const { topupMin, topupMax } = partnerRules();
+    if (!Number.isSafeInteger(n) || n < topupMin || n > topupMax) {
+      setError(`Enter an amount from ${formatINR(topupMin)} to ${formatINR(topupMax)}, in whole rupees.`);
       return;
     }
     setError('');
@@ -208,7 +213,7 @@ export function DepositCard() {
       <NxRow label="Status" value={deposit?.status ?? 'Not paid'} last />
       {open ? (
         <>
-          <NxField label="Add to deposit (₹)" value={amount} onChangeText={(v) => setAmount(v.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad" placeholder={`${DEPOSIT_TOPUP_MIN} – ${DEPOSIT_TOPUP_MAX}`} />
+          <NxField label="Add to deposit (₹)" value={amount} onChangeText={(v) => setAmount(v.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad" placeholder={`${partnerRules().topupMin} – ${partnerRules().topupMax}`} />
           <NxFormError message={error} />
           <NxButton title="Pay and add to deposit" icon="bank" variant="secondary" loading={busy} onPress={() => void start()} style={{ marginTop: 12 }} />
         </>

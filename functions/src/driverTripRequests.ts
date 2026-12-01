@@ -7,6 +7,7 @@
 // driver_trip_requests/{id}: { bookingId, bookingCode, driverId, driverName, vendorId, vehicleId,
 // vehicleNumber, status: 'Pending' | 'Approved' | 'Rejected' | 'Cancelled', requestedAt, decidedAt?,
 // decidedBy?, reason? } + /events (audit-style trail, mirrors partnerLinks.ts).
+import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { DocumentData, FieldValue } from 'firebase-admin/firestore';
 import { db } from './admin';
@@ -20,7 +21,7 @@ import { assertPenaltiesAcknowledged } from './partnerOps';
 import { vendorDocsComplete } from './domain/vendorDocs';
 import { VENDORS_ONLY_FOR_FLEET_DRIVER, fleetDriverMayTake, offerAudienceOf } from './domain/publishing';
 import { notifyInTx, pushAfterCommit, NotifyInput } from './notify';
-import { approved, text } from './shared';
+import { approved, requireAction, requireDuty, requirePermission, text } from './shared';
 
 const label = (b: DocumentData, id: string) => text(b.bookingId) || id;
 
@@ -44,8 +45,8 @@ export const requestRoundTripDuty = onCall({ timeoutSeconds: 60 }, async (reques
 
   const out = await db.runTransaction(async (tx) => {
     pushes.length = 0;
-    const [driverSnap, snap, m, scheduleCfg, ops] = await Promise.all([
-      tx.get(db.doc(`drivers/${uid}`)), tx.get(ref), tx.get(market), loadScheduleConfig(tx), tx.get(db.doc('settings/operations')),
+    const [driverSnap, snap, m, scheduleCfg, ops, officeDuties] = await Promise.all([
+      tx.get(db.doc(`drivers/${uid}`)), tx.get(ref), tx.get(market), loadScheduleConfig(tx), tx.get(db.doc('settings/operations')), tx.get(db.doc(VENDOR_DRIVER_DUTIES_PATH)),
     ]);
     if (!driverSnap.exists) throw new HttpsError('permission-denied', 'Only an approved driver can request a trip.');
     const driver = driverSnap.data()!;
@@ -59,6 +60,8 @@ export const requestRoundTripDuty = onCall({ timeoutSeconds: 60 }, async (reques
     // The request goes to the driver's vendor, so a Drivers-only duty is closed to it; a Vendors-only one is the vendor's
     // alone, who assigns it without being asked.
     assertAudience(offer, 'vendor');
+    const switchedOff = dutyTypeBlocker(officeDuties.data(), uid, driver, b);
+    if (switchedOff) throw new HttpsError('failed-precondition', switchedOff, { code: 'duty-type-off' });
     if (!fleetDriverMayTake(offerAudienceOf(offer))) throw new HttpsError('failed-precondition', VENDORS_ONLY_FOR_FLEET_DRIVER.message, { code: VENDORS_ONLY_FOR_FLEET_DRIVER.code });
     if (b.service !== 'Outstation' || b.tripType !== 'Round Trip') throw new HttpsError('failed-precondition', 'Only an Outstation Round Trip can be requested directly; other trips are assigned by your fleet.');
     if (b.fareVerified !== true) throw new HttpsError('failed-precondition', 'This trip is not ready to be taken yet.');
@@ -103,16 +106,29 @@ export const decideDriverTripRequest = onCall({ timeoutSeconds: 60 }, async (req
   const decision = request.data?.decision === 'reject' ? 'reject' as const : request.data?.decision === 'approve' ? 'approve' as const : null;
   if (!decision) throw new HttpsError('invalid-argument', 'Choose approve or reject.');
   const reason = text(request.data?.reason, 300);
+  // The vendor decides; the NESAM office can decide for them (vendor not answering). The same checks apply either way.
+  const asVendor = (await db.doc(`vendors/${uid}`).get()).exists;
+  let officeName = '';
+  if (!asVendor) {
+    const admin = await requirePermission(request.auth, 'operations');
+    requireAction(admin, 'Bookings', 'edit');
+    if (decision === 'approve') requireDuty(admin, 'assign');
+    if (reason.length < 5) throw new HttpsError('invalid-argument', 'Give the reason (at least 5 characters). It is kept on the request.');
+    officeName = admin.name;
+  }
+  const role = asVendor ? 'vendor' : 'admin';
   const reqRef = db.doc(`driver_trip_requests/${requestId}`);
   const pushes: { id: string; input: NotifyInput }[] = [];
 
   const out = await db.runTransaction(async (tx) => {
     pushes.length = 0;
-    const [vendorSnap, reqSnap] = await Promise.all([tx.get(db.doc(`vendors/${uid}`)), tx.get(reqRef)]);
-    if (!vendorSnap.exists || !approved(vendorSnap.data()!.status)) throw new HttpsError('permission-denied', 'Only an approved vendor can decide this.');
+    const reqSnap = await tx.get(reqRef);
     if (!reqSnap.exists) throw new HttpsError('not-found', 'Request not found.');
     const r = reqSnap.data()!;
-    if (r.vendorId !== uid) throw new HttpsError('permission-denied', 'This request is not for your fleet.');
+    const vendorId = asVendor ? uid : text(r.vendorId);
+    const vendorSnap = await tx.get(db.doc(`vendors/${vendorId}`));
+    if (!vendorSnap.exists || !approved(vendorSnap.data()!.status)) throw new HttpsError('permission-denied', asVendor ? 'Only an approved vendor can decide this.' : 'This fleet partner’s account is not active.');
+    if (asVendor && r.vendorId !== uid) throw new HttpsError('permission-denied', 'This request is not for your fleet.');
     if (r.status !== 'Pending') throw new HttpsError('failed-precondition', `This request was already ${String(r.status).toLowerCase()}.`);
     const bookingId = text(r.bookingId);
     const driverId = text(r.driverId);
@@ -120,16 +136,24 @@ export const decideDriverTripRequest = onCall({ timeoutSeconds: 60 }, async (req
     const market = db.doc(`marketplace_trips/${bookingId}`);
     const stamp = FieldValue.serverTimestamp();
     const vendorName = text(vendorSnap.data()!.companyName || vendorSnap.data()!.name);
+    const actorName = asVendor ? vendorName : officeName;
+    // After an office decision the vendor is told, as it is their driver and their payout.
+    const tellVendor = (title: string, message: string) => {
+      if (asVendor) return;
+      const v: NotifyInput = { recipientType: 'vendor', recipientId: vendorId, category: 'bookings', severity: 'info', sound: 'general', title, message, bookingId, bookingCode: text(r.bookingCode), push: true, sentBy: uid };
+      pushes.push({ id: notifyInTx(tx, v), input: v });
+    };
 
     if (decision === 'reject') {
       tx.update(reqRef, { status: 'Rejected', decidedAt: stamp, decidedBy: uid, reason, updatedAt: stamp });
-      tx.create(reqRef.collection('events').doc(), { type: 'rejected', actorId: uid, actorRole: 'vendor', reason, at: stamp });
+      tx.create(reqRef.collection('events').doc(), { type: 'rejected', actorId: uid, actorRole: role, reason, at: stamp });
       const toDriver: NotifyInput = {
         recipientType: 'driver', recipientId: driverId, category: 'approvals', severity: 'warning', sound: 'general',
         title: 'Round trip request declined', message: reason || `${vendorName} did not approve this request.`,
         bookingId, bookingCode: text(r.bookingCode), push: true, sentBy: uid,
       };
       pushes.push({ id: notifyInTx(tx, toDriver), input: toDriver });
+      tellVendor('Round trip request declined', `The NESAM office declined ${text(r.driverName) || 'your driver'}’s round trip request ${text(r.bookingCode)}: ${reason}`);
       return { status: 'Rejected' as const };
     }
 
@@ -148,41 +172,43 @@ export const decideDriverTripRequest = onCall({ timeoutSeconds: 60 }, async (req
     }
     // The audience may have changed since the request was filed.
     assertAudience(m.data(), 'vendor');
-    assertStillTakeable(m.data()!, b, ops.data(), [driverId, uid]);
+    assertStillTakeable(m.data()!, b, ops.data(), [driverId, vendorId]);
     // Approving is the vendor accepting the duty: the same account rules, and the same payout, as taking it themselves.
     if (!vendorDocsComplete(vendorSnap.data()!)) throw new HttpsError('failed-precondition', 'Upload your identity and vehicle documents in the Partner app. Duties unlock once NESAM verifies them.', { code: 'documents-required' });
-    await assertPenaltiesAcknowledged(tx, 'vendor', uid);
+    await assertPenaltiesAcknowledged(tx, 'vendor', vendorId);
     const payout = money(m.data()!.offeredPayout);
     if (!(payout > 0)) throw new HttpsError('failed-precondition', 'This trip has no valid offer.');
     const driver = driverSnap.data();
-    if (!driverSnap.exists || !driver || (driver.vendorId || '') !== uid) throw new HttpsError('failed-precondition', 'This driver is no longer in your fleet.');
+    if (!driverSnap.exists || !driver || (driver.vendorId || '') !== vendorId) throw new HttpsError('failed-precondition', 'This driver is no longer in your fleet.');
     if (!approved(driver.status)) throw new HttpsError('failed-precondition', `${text(driver.name) || 'This driver'} is not approved by NESAM yet.`);
     if (driver.fleetStatus === 'Suspended') throw new HttpsError('failed-precondition', `${text(driver.name) || 'This driver'} is suspended in your fleet.`);
     assertDriverEligible(driver, b, scheduleCfg);
-    const vehicle = await assignableVehicle(tx, text(r.vehicleId), uid, driverId, b);
+    const vehicle = await assignableVehicle(tx, text(r.vehicleId), vendorId, driverId, b);
     assertScheduleFree(driverHeld, text(driver.name) || 'This driver', b, bookingId, scheduleCfg);
     assertScheduleFree(vehicleHeld, vehicle.number ? `Vehicle ${vehicle.number}` : 'This vehicle', b, bookingId, scheduleCfg);
 
     const mine = label(b, bookingId);
-    const newDriver = { id: driverId, name: text(driver.name), vehicleId: vehicle.id, vehicleNumber: vehicle.number, vendorId: uid };
+    const assignReason = asVendor ? 'Driver-requested round trip, approved' : `Driver-requested round trip, approved by the office: ${reason}`;
+    const newDriver = { id: driverId, name: text(driver.name), vehicleId: vehicle.id, vehicleNumber: vehicle.number, vendorId };
     tx.update(ref, {
       status: 'Assigned', tripStage: 'Assigned', tripSubStatus: 'Not Started',
       assignedDriverId: driverId, assignedDriverName: text(driver.name), driver: text(driver.name), driverPhone: text(driver.phone),
-      assignedVehicleId: vehicle.id, assignedVehicleNumber: vehicle.number, assignedVendorId: uid, assignedVendorName: vendorName,
+      assignedVehicleId: vehicle.id, assignedVehicleNumber: vehicle.number, assignedVendorId: vendorId, assignedVendorName: vendorName,
       fulfilmentRoute: 'driver', assignedAt: stamp,
       // The vendor is the payee (once, when the trip completes) and the responsible partner.
       vendorPayout: payout, driverPayout: FieldValue.delete(), payoutSource: 'offered', confirmedAt: stamp, acceptedAt: stamp, assignedVendorAt: stamp,
-      ...commitmentFields(ops.data(), 'vendor', uid, vendorName, 'accepted'),
-      lastAssignment: { action: 'assign', by: uid, byName: vendorName, reason: 'Driver-requested round trip, approved', at: stamp },
+      ...commitmentFields(ops.data(), 'vendor', vendorId, vendorName, asVendor ? 'accepted' : 'office'),
+      lastAssignment: { action: 'assign', by: uid, byName: actorName, reason: assignReason, at: stamp },
       assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
     });
-    tx.update(market, { status: 'Assigned', assignedDriverId: driverId, assignedDriverName: text(driver.name), assignedVendorId: uid, assignedVendorName: vendorName, acceptedAt: stamp, updatedAt: stamp });
+    tx.update(market, { status: 'Assigned', assignedDriverId: driverId, assignedDriverName: text(driver.name), assignedVendorId: vendorId, assignedVendorName: vendorName, acceptedAt: stamp, updatedAt: stamp });
     if (verification.exists && verification.data()!.driverId !== driverId) tx.update(verification.ref, { status: 'Superseded', supersededAt: stamp });
-    tx.create(ref.collection('assignments').doc(), { action: 'assign', oldDriver: null, newDriver, changedBy: uid, changedByName: vendorName, reason: 'Driver-requested round trip, approved', at: stamp });
-    tx.create(ref.collection('events').doc(), { type: 'driver_assigned', actorId: uid, actorRole: 'vendor', driverId, at: stamp });
-    auditInTx(tx, { action: 'driver_assigned', entity: 'booking', entityId: bookingId, performedBy: uid, performedByName: vendorName, role: 'vendor', bookingId, previous: null, next: newDriver });
+    tx.create(ref.collection('assignments').doc(), { action: 'assign', oldDriver: null, newDriver, changedBy: uid, changedByName: actorName, reason: assignReason, at: stamp });
+    tx.create(ref.collection('events').doc(), { type: 'driver_assigned', actorId: uid, actorRole: role, driverId, at: stamp });
+    auditInTx(tx, { action: 'driver_assigned', entity: 'booking', entityId: bookingId, performedBy: uid, performedByName: actorName, role, bookingId, previous: null, next: newDriver, reason: assignReason });
     tx.update(reqRef, { status: 'Approved', decidedAt: stamp, decidedBy: uid, updatedAt: stamp });
-    tx.create(reqRef.collection('events').doc(), { type: 'approved', actorId: uid, actorRole: 'vendor', at: stamp });
+    tx.create(reqRef.collection('events').doc(), { type: 'approved', actorId: uid, actorRole: role, at: stamp });
+    tellVendor('Round trip request approved', `The NESAM office approved ${mine} for ${text(driver.name)} (${vehicle.number}): ${reason}`);
 
     const toDriver: NotifyInput = {
       recipientType: 'driver', recipientId: driverId, category: 'bookings', severity: 'success', sound: 'new_booking', event: 'new_duty',

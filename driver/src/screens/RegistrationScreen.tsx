@@ -192,7 +192,7 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
       detectSeq.current++;
       setDetection({ state: 'idle' });
       setDetected(null);
-      setVehicle({ vehicleNumber: upper, rcNumber: '', vahan: undefined });
+      setVehicle({ vehicleNumber: upper, rcNumber: '', vahan: undefined, year: '' });
     } else setVehicle({ vehicleNumber: upper });
   };
 

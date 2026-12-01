@@ -29,10 +29,10 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 // ── Sidebar / rail ──────────────────────────────────────────────────────────
 
 function Sidebar({ rail, width, route }: { rail: boolean; width: number; route: string }) {
-  const { account, upcomingTrips, unreadCount } = useDriverData();
+  const { account, upcomingTrips, unreadCount, autoOrBike } = useDriverData();
   const { openSupport } = useShell();
   const { driver } = account;
-  const items = navItemsFor(!!driver.vendorId);
+  const items = navItemsFor(!!driver.vendorId, autoOrBike);
   const owner = navOwner(route);
   const compact = width < 200;
   return (
@@ -135,9 +135,9 @@ export function Avatar({ name, photoUrl, size = 53 }: { name: string; photoUrl?:
 // ── Phone bottom bar ────────────────────────────────────────────────────────
 
 function BottomNav({ route }: { route: string }) {
-  const { account, upcomingTrips, unreadCount } = useDriverData();
+  const { account, upcomingTrips, unreadCount, autoOrBike } = useDriverData();
   const insets = useSafeAreaInsets();
-  const items = navItemsFor(!!account.driver.vendorId).filter((i) => i.phone);
+  const items = navItemsFor(!!account.driver.vendorId, autoOrBike).filter((i) => i.phone);
   // Overview has no slot on phones. The wallet and the notifications are on the Profile page, which shows their unread count.
   const owner = navOwner(route);
   return (

@@ -111,7 +111,12 @@ test.before(async () => {
   await db.doc('business_config/commission').set({ base: 'taxable', global: { rate: 10 }, services: {}, categories: {}, version: 1 });
   await db.doc(`admins/${U.admin}`).set({ role: 'admin', status: 'active', staffRole: 'super_admin', name: 'Test Admin' });
   await db.doc(`customers/${U.cust}`).set({ status: 'Approved', name: 'Priya', phone: '+919876543210', email: 'p@example.com', walletBalance: 0 });
-  for (const v of [U.vendorA, U.vendorB]) await db.doc(`vendors/${v}`).set({ status: 'APPROVED', companyName: `Fleet ${v}`, name: v });
+  const files = [{ url: 'https://example.com/doc.jpg', name: 'doc.jpg' }];
+  for (const v of [U.vendorA, U.vendorB]) await db.doc(`vendors/${v}`).set({
+    status: 'APPROVED', companyName: `Fleet ${v}`, name: v,
+    documents: { identityProof: { files } },
+    fleet: { rcFiles: files, insuranceFiles: files, fcFiles: files, permitFiles: files, vehiclePhotos: files },
+  });
   // Vendor A's fleet: one approved 4-seat vehicle (right for Sedan, too small for SUV).
   await db.doc('vehicles/vehA1').set({ vendorId: U.vendorA, docStatus: 'Approved', status: 'Active', vehicleNumber: 'TN01AB1001', seatingCapacity: 4, category: 'Sedan' });
   await db.doc('vehicles/vehB1').set({ vendorId: U.vendorB, docStatus: 'Approved', status: 'Active', vehicleNumber: 'TN02CD2002', seatingCapacity: 4, category: 'Sedan' });
@@ -383,7 +388,7 @@ test('12. historical bookings and the payment flow keep working', async () => {
     pickup: 'Theni', drop: 'Madurai', pickupLat: 10.01, pickupLng: 77.47, dropLat: 9.92, dropLng: 78.12, vehicleCategory: 'Sedan', vehicleCategoryId: 'sedan',
     rideTiming: 'now', date: '01 Oct 2026', time: 'Now', pickupAt: TS.fromMillis(Date.now() + 70 * 3600000), tripSubStatus: 'Not Started', createdAt: TS.now(),
   });
-  await db.doc(`marketplace_trips/${legacy}`).set({ id: legacy, status: 'Open', offeredPayout: 1500, vehicleCategoryId: 'sedan', eligibleVehicleTypes: ['sedan'], pickup: { address: 'Theni' }, drop: { address: 'Madurai' } });
+  await db.doc(`marketplace_trips/${legacy}`).set({ id: legacy, status: 'Open', audience: 'all', offeredPayout: 1500, vehicleCategoryId: 'sedan', eligibleVehicleTypes: ['sedan'], pickup: { address: 'Theni' }, drop: { address: 'Madurai' } });
   assert.equal((await rest(U.vendorB, `marketplace_trips/${legacy}`)).status, 200, 'an already-open duty stays open');
   const r = await call(U.admin, 'assignDriver', { bookingId: legacy, driverId: U.owner });
   assert.equal(r.ok, true, JSON.stringify(r));

@@ -1,6 +1,7 @@
 // Live data for an approved driver, subscribed once per session (mirrors
 // driver/web/src/DriverWorkspace.tsx). Screens read from here; every listener
 // is torn down on sign-out because the provider is keyed by uid.
+import { setPartnerRules } from '../utils/partnerRules';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import type {
@@ -22,6 +23,8 @@ import {
   subscribeToDriverNotifications,
   subscribeToDriverPenalties,
   subscribeToDriverWallet,
+  subscribeToOfficeDuties,
+  subscribeToPartnerRules,
   subscribeToOpenMarketplace,
   subscribeToCategoryNames,
   subscribeToLinkedVehicle,
@@ -37,7 +40,7 @@ import {
   type TripRules,
 } from '../services/driverService';
 import { EMPTY_WALLET, summarizeEarnings } from '../utils/ledger';
-import { driverDutyAccess, type VehicleFacts } from '../utils/cabTier';
+import { driverDutyAccess, type VehicleFacts, vehicleTierOf } from '../utils/cabTier';
 import { describeError } from '../utils/retry';
 import { describeSignals, runDeviceChecks } from '../services/deviceSecurity';
 import { registerForPush } from '../services/notificationService';
@@ -53,6 +56,8 @@ import { useDutySince } from '../services/dutyClock';
 import { useNow } from '../hooks/useNow';
 import { tripName } from '../utils/tripName';
 import { inInbox } from '../utils/notificationModel';
+import { pairedCarOf, type PairedCar } from '../utils/pairedCar';
+import { officeDutiesOff, officeTypeName } from '../utils/officeDuties';
 
 interface DriverDataValue {
   account: DriverAccount;
@@ -97,6 +102,14 @@ interface DriverDataValue {
   cancelPolicy: CancellationPolicy;
   /** A vendor driver whose vendor has paired no vehicle yet: no duty can be shown. */
   vehicleMissing?: boolean;
+  /** Counts changes to the office's partner rules, so screens that show one are drawn again. */
+  rulesVersion?: number;
+  /** The vehicle driven is an auto or a bike: local rides only, with no Bookings or My Trips pages. */
+  autoOrBike: boolean;
+  /** Trip types not offered to this driver: the office's switches for a vendor driver, the phone's own for an owner driver. */
+  dutyTypesOff: string[];
+  /** The car a vendor driver's vendor paired, to show on screen; null until there is one. Unused for an owner driver. */
+  pairedCar?: PairedCar | null;
   /** This driver's local duties (the On Duty switch starts them), newest first. */
   shifts: LocalShift[];
   shiftsLoaded: boolean;
@@ -130,7 +143,19 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
   }, [driverId]);
   // Driver Priority Dispatch offers: this driver's own (dispatch_offers), never the public feed.
   const [priorityOffers, setPriorityOffers] = useState<(MarketplaceOffer & { updatedMs: number })[]>([]);
-  useEffect(() => subscribeToMyDispatchOffers(driverId, setPriorityOffers), [driverId]);
+  const [dispatchOffersError, setDispatchOffersError] = useState('');
+  useEffect(
+    () =>
+      subscribeToMyDispatchOffers(
+        driverId,
+        (o) => {
+          setPriorityOffers(o);
+          setDispatchOffersError('');
+        },
+        (e) => setDispatchOffersError(describeError(e, 'Open trips are unavailable right now.')),
+      ),
+    [driverId],
+  );
   // When a first-stage countdown ends on this phone, the server is asked to open the duty (it decides by its own clock).
   const priorityDeadlines = priorityOffers.filter((o) => o.priority?.status === 'Offered' && o.priority.stage === 1 && o.priority.endsAtMs > 0).map((o) => `${o.id}:${o.priority!.endsAtMs}`).join(',');
   useEffect(() => {
@@ -242,7 +267,16 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
   // Ticks so a booked-ahead local duty moves from Bookings to live when its pickup comes near.
   const clock = useNow(15000);
   const drivePrefs = useDrivePrefs(driverId);
-  const typesOff = drivePrefs.off;
+  // A vendor driver's trip types are the office's to set (the server holds to them too); switches once saved on the phone
+  // no longer count for them. An owner driver keeps their own.
+  const [rulesVersion, setRulesVersion] = useState(0);
+  useEffect(() => subscribeToPartnerRules((ops) => {
+    setPartnerRules(ops);
+    setRulesVersion((n) => n + 1);
+  }), []);
+  const [officeDuties, setOfficeDuties] = useState<unknown>(null);
+  useEffect(() => (fleetVendor ? subscribeToOfficeDuties(setOfficeDuties) : undefined), [fleetVendor]);
+  const typesOff = useMemo(() => (fleetVendor ? officeDutiesOff(officeDuties, driverId) : drivePrefs.off), [fleetVendor, officeDuties, driverId, drivePrefs.off]);
   // Go-To narrows an owner-driver's open duties to the ones on the way; a fleet driver's trips come from the fleet.
   const heading = account.driver.vendorId ? null : goToPlace(drivePrefs);
   const here = useOwnPosition(!!heading);
@@ -310,7 +344,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     });
     const wanted: MarketplaceOffer[] = [
       ...livePriority.map(({ updatedMs: _u, ...o }) => named(o)),
-      ...forMyVehicle.filter((o) => requested.has(o.bookingId) || (!typesOff.includes(tripName(o)) && (!heading || isOnTheWay(o, heading, here)))),
+      ...forMyVehicle.filter((o) => requested.has(o.bookingId) || (!typesOff.includes(fleetVendor ? officeTypeName(o) : tripName(o)) && (!heading || isOnTheWay(o, heading, here)))),
     ];
     const takenPriority = priorityOffers.filter((o) => o.priority?.status === 'Taken' && clock - o.updatedMs < 10 * 60_000).map((o) => ({ id: o.id, bookingId: o.bookingId, atMs: o.updatedMs }));
     // Immediate Local / Rental duties show and ring only on a running Local Duty that serves them (online: canBrowse below).
@@ -331,7 +365,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       completedTrips,
       cancelledTrips,
       offers: canBrowse ? liveOffers : [],
-      offersError: canBrowse ? offersError : '',
+      offersError: canBrowse ? (offersError || dispatchOffersError) : '',
       myBookingsOffers,
       pendingTripRequestBookingIds: new Set(myTripRequests.map((r) => r.bookingId)),
       payouts,
@@ -351,8 +385,12 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       refreshShifts,
       takenPriority,
       vehicleMissing: !!fleetVendor && !myVehicle && (!pairedId || linked.id === pairedId),
+      pairedCar: fleetVendor && myVehicle ? pairedCarOf(myVehicle) : null,
+      dutyTypesOff: typesOff,
+      rulesVersion,
+      autoOrBike: !!myVehicle && ['auto', 'bike'].includes(String(vehicleTierOf(myVehicle))),
     };
-  }, [account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, heading, here, offersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id, reportingMinutes]);
+  }, [rulesVersion, account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, heading, here, offersError, dispatchOffersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id, reportingMinutes]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

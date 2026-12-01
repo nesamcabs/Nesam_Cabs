@@ -48,6 +48,8 @@ export interface LedgerEntry {
   bookingId: string;
   bookingCode: string;
   payoutRequestId: string;
+  /** The reason on an office adjustment. */
+  note?: string;
   createdAt: Date | null;
 }
 
@@ -88,6 +90,7 @@ function mapEntry(id: string, d: Record<string, unknown>): LedgerEntry | null {
     bookingId: str(d.bookingId),
     bookingCode: str(d.bookingCode),
     payoutRequestId: str(d.payoutRequestId),
+    note: str(d.note),
     createdAt: toDate(d.createdAt),
   };
 }

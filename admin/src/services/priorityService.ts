@@ -59,10 +59,11 @@ export function prioritySettingsOf(raw: unknown): PrioritySettings {
 export const savePrioritySettings = (settings: Omit<PrioritySettings, "version">, reason: string, expectedVersion: number) =>
   callFunction<unknown, { version: number }>("savePriorityDispatchSettings", { settings, reason, expectedVersion });
 
-/** Vendor Reliability (functions/src/domain/vendorReliability.ts). A rate is null with fewer than 5 records. */
+/** Vendor Reliability (functions/src/domain/vendorReliability.ts). A rate is null with too few records (Rules & Limits). */
 export interface ReliabilityMeasure { rate: number | null; good: number; total: number }
 export interface VendorReliabilityScore { completion: ReliabilityMeasure; onTime: ReliabilityMeasure; score: number | null }
-export interface VendorReliabilityResult extends VendorReliabilityScore { vendorId: string; nowMs: number; windowDays: number; rankingScore: number }
+/** minRecords and startScore are absent from a server that does not have Rules & Limits yet: 5 and 75 apply there. */
+export interface VendorReliabilityResult extends VendorReliabilityScore { vendorId: string; nowMs: number; windowDays: number; rankingScore: number; minRecords?: number; startScore?: number }
 export const getVendorReliability = (vendorId: string) => callFunction<unknown, VendorReliabilityResult>("getVendorReliability", { vendorId }, 90000);
 export const reliabilityRateText = (rate: number | null) => (rate === null ? "Not enough data" : `${rate.toFixed(1)}%`);
 export const reliabilityScoreText = (score: number | null) => (score === null ? "Not enough data" : `${score.toFixed(2)} / 100`);

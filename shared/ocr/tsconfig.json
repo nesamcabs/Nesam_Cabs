@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "strict": true, "target": "es2022", "module": "commonjs", "lib": ["es2022", "dom"], "types": [], "skipLibCheck": true, "noUncheckedIndexedAccess": true, "rootDir": "." },
+  "include": ["*.ts"]
+}

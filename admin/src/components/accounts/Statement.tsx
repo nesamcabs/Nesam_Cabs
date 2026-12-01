@@ -27,8 +27,8 @@ export function statementLines(account: AccountRef, ledger: LedgerEntry[], regis
   if (account.type === "vendor" || account.type === "driver") {
     for (const e of ledger) {
       if (e.actorType !== account.type || e.actorId !== account.id || e.status === "cancelled") continue;
-      const label = e.type === "cash_collected" ? "Fare collected by driver" : e.type === "trip_earning" ? "Agreed trip payout" : e.type === "toll_reimbursement" ? "Toll reimbursement" : e.type === "payout" ? "Payout paid" : e.type.replace(/_/g, " ");
-      const sub = e.type === "cash_collected" ? "Verified fare collection" : e.type === "trip_earning" ? "Verified closed bill" : e.status;
+      const label = e.type === "cash_collected" ? "Fare collected by driver" : e.type === "trip_earning" ? "Agreed trip payout" : e.type === "toll_reimbursement" ? "Toll reimbursement" : e.type === "payout" ? "Payout paid" : e.type === "office_adjustment" ? "Office adjustment" : e.type.replace(/_/g, " ");
+      const sub = e.type === "cash_collected" ? "Verified fare collection" : e.type === "trip_earning" ? "Verified closed bill" : e.type === "office_adjustment" && e.note ? e.note : e.status;
       lines.push({ date: e.createdAt ? isoDateIST(e.createdAt) : "", entry: label, sub, ref: e.bookingCode || e.payoutRequestId || "", source: "Ledger", debit: e.direction === "debit" ? e.netAmount : 0, credit: e.direction === "credit" ? e.netAmount : 0 });
     }
   } else {

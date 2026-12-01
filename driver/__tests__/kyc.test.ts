@@ -1,5 +1,5 @@
 import { AUTO_VEHICLE_DETECTION, ageOn, isFutureDate, isPlate, isValidAadhaar, localDateISO, maskAadhaar, maskAccount, normalizePlate, validateStep } from '../src/validation/kyc';
-import { buildNewDriverDoc, emptyRegistration, fallbackName, registrationFields } from '../src/services/driverService';
+import { driverApplication, emptyRegistration, fallbackName, registrationFields } from '../src/services/driverService';
 import { manualSnapshot, snapshotFrom, vehiclePatchFrom } from '../src/services/vehicleLookup';
 import type { DetectedVehicle, RegistrationData, VehicleLookupResult } from '../src/types/driver';
 
@@ -103,6 +103,13 @@ describe('onboarding validation (spec page 13)', () => {
     expect(validateStep(2, d, { today: TODAY, autoDetect: true })).toEqual({});
   });
 
+  it('a register year must be from 1990 to this year; no year at all is allowed', () => {
+    const thisYear = new Date().getFullYear();
+    const problem = (year: string) => validateStep(2, { ...filled(), vehicle: { ...filled().vehicle, year } }, { today: TODAY, autoDetect: true }).vehicleNumber;
+    for (const year of ['', '1990', '2005', String(thisYear)]) expect(problem(year)).toBeUndefined();
+    for (const year of ['1989', String(thisYear + 1), '26', 'abcd']) expect(problem(year)).toContain(`from 1990 to ${thisYear}`);
+  });
+
   it('manual entry (detection off): a valid plate and a chosen vehicle type are enough, no register lookup', () => {
     const d = filled();
     d.vehicle.vahan = undefined;
@@ -156,9 +163,8 @@ describe('what onboarding writes', () => {
     for (const k of ['bank', 'identity', 'email', 'dob', 'gender', 'address', 'city', 'pincode', 'emergencyContact', 'emergencyContactName', 'name']) expect(f).not.toHaveProperty(k);
   });
 
-  it("a vendor's employee is registered without a vehicle", () => {
-    const d = buildNewDriverDoc('drv1', '+919876543210', emptyRegistration('+91 98765 43210'), { vendorId: 'v1', vendorName: 'Fleet', preApproved: false });
-    expect(d).toMatchObject({ vendorId: 'v1', status: 'Pending', role: 'driver' });
+  it('a sign-up with no cab entered sends no vehicle', () => {
+    const d = driverApplication(emptyRegistration('+91 98765 43210'));
     expect(d).not.toHaveProperty('vehicleInfo');
     expect(d).not.toHaveProperty('vehicleNumber');
   });

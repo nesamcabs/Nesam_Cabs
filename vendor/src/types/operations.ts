@@ -164,6 +164,12 @@ export interface BookingPayment {
 
 export type VehicleStatus = 'Active' | 'Maintenance' | 'Inactive';
 export type ReviewStatus = 'Pending' | 'Approved' | 'Rejected';
+export interface DocVerdict {
+  ok: boolean;
+  why: string;
+  /** The expiry date the office checked. */
+  expiry: string;
+}
 
 export interface FleetVehicle {
   id: string;
@@ -179,8 +185,13 @@ export interface FleetVehicle {
   seatingCapacity: number;
   fuelType: string;
   status: VehicleStatus;
+  /** The office's hold on the vehicle and any dispute on it; only the office writes these. */
+  accountStatus?: string;
+  disputeStatus?: string;
   docStatus: ReviewStatus;
   rejectionReason: string;
+  /** The office's latest decision on each uploaded file, by its URL. */
+  docVerdicts?: Record<string, DocVerdict>;
   assignedDriverId: string;
   assignedDriverName: string;
   rcNumber: string;
@@ -191,8 +202,10 @@ export interface FleetVehicle {
   fitnessDocUrl: string;
   permitExpiry: string;
   statePermitDocUrl: string;
-  /** Optional photo of the vehicle (vehicles/{id}.photoUrl). */
+  /** Optional photo of the vehicle (vehicles/{id}.photoUrl). On a bike this is the front photo. */
   photoUrl?: string;
+  /** A bike's back photo (vehicles/{id}.backPhotoUrl). */
+  backPhotoUrl?: string;
   /** A roof carrier is fitted (offered for 6-passenger and CNG vehicles) and its photo. */
   roofCarrier?: boolean;
   roofCarrierPhotoUrl?: string;

@@ -37,6 +37,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   savePlatformFee: fns.savePlatformFee,
   saveBookingRules: fns.saveBookingRules,
   saveSelfieRules: fns.saveSelfieRules,
+  savePartnerRules: fns.savePartnerRules,
   saveNightAllowance: fns.saveNightAllowance,
   saveTariffConfig: fns.saveTariffConfig,
   saveTariffSection: fns.saveTariffSection,
@@ -47,6 +48,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   quoteBooking: fns.quoteBooking,
   requestPartnerPayout: fns.requestPartnerPayout,
   rebuildPartnerLedger: fns.rebuildPartnerLedger,
+  officeWalletAdjustment: fns.officeWalletAdjustment,
   updateSettlement: fns.updateSettlement,
   createRazorpayOrder,
   verifyRazorpayPayment,
@@ -90,6 +92,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   localDutyOptions: fns.localDutyOptions,
   createLocalShift: fns.createLocalShift,
   endLocalShift: fns.endLocalShift,
+  officeLocalDuty: fns.officeLocalDuty,
   localShiftAction: fns.localShiftAction,
   localShiftBoard: fns.localShiftBoard,
   localShiftPing: fns.localShiftPing,
@@ -176,6 +179,16 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   revokeVendorInvitation: fns.revokeVendorInvitation,
   redeemVendorInvitation: fns.redeemVendorInvitation,
   lookupVehicleByRegistration: fns.lookupVehicleByRegistration,
+  // one licence one Driver ID, one registration number one Car ID (identityRegistration.ts)
+  submitDriverRegistration: fns.submitDriverRegistration,
+  createDriverInvite: fns.createDriverInvite,
+  revokeDriverInvite: fns.revokeDriverInvite,
+  officeCreateDriver: fns.officeCreateDriver,
+  changeDriverLicence: fns.changeDriverLicence,
+  changeDriverCab: fns.changeDriverCab,
+  registerVehicle: fns.registerVehicle,
+  changeVehicleNumber: fns.changeVehicleNumber,
+  attachDriverVehicle: fns.attachDriverVehicle,
   // notifications
   sendNotification: fns.sendNotification,
   sendNoticeCampaign: fns.sendNoticeCampaign,
@@ -208,7 +221,7 @@ export const RECONCILES_BOOKING = new Set([
   'createBooking', 'createAdminBooking', 'overrideBookingFare', 'approveBooking', 'rejectBooking', 'cancelBooking', 'updateRefund',
   'assignDriver', 'recordPayment', 'voidPayment', 'advanceTrip', 'overrideReachedPickup', 'officeCloseTrip', 'verifyBoarding', 'awardMarketplaceBid', 'rejectMarketplaceBid', 'postBookingToMarketplace',
   'assignIndependentDriver', 'assignVendor', 'vendorAssignDriver', 'claimMarketplaceDuty', 'submitMarketplaceBid', 'withdrawMarketplaceBid', 'finalizeVehicleVerification',
-  'requestDutyCancellation', 'acknowledgeAssignment', 'reviewExtraUsage', 'takeLocalOrder', 'releaseLocalOrder', 'verifyRazorpayPayment', 'refundGatewayPayment',
+  'requestDutyCancellation', 'acknowledgeAssignment', 'reviewExtraUsage', 'takeLocalOrder', 'releaseLocalOrder', 'officeLocalDuty', 'verifyRazorpayPayment', 'refundGatewayPayment',
 ]);
 export const RECONCILES_PAYOUT = new Set(['requestPartnerPayout']);
 

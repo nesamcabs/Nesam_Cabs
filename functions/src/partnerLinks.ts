@@ -20,7 +20,7 @@ import { db } from './admin';
 import { audit, auditInTx } from './audit';
 import { deliveryRow, notify, notifyInTx, pushAfterCommit, NotifyInput } from './notify';
 import { mask, sendSms, sendWhatsApp, toDigits, SendResult } from './providers';
-import { approved, requirePermission, text } from './shared';
+import { approved, requireOneAction, requirePermission, text } from './shared';
 
 export const OPEN_STATUSES = ['Awaiting OTP', 'Office review'] as const;
 const CODE_TTL_MS = 5 * 60000;
@@ -454,10 +454,21 @@ export const requestVehicleLink = onCall(async (request) => {
   return createLink('vehicle', doc.id, vendor.id, vendor.name, { role: 'vendor', id: vendor.id, name: vendor.name }, request.data?.office !== true, receiver);
 });
 
+/**
+ * Staff who may change a driver's or vehicle's link: the permission key, and a right that changes that kind of record (or
+ * the swap right). A View right gives the key, so the key alone is not enough.
+ */
+async function linkStaff(auth: { uid: string } | undefined, kind: Kind) {
+  const admin = await requirePermission(auth, kind === 'driver' ? 'people' : 'fleet');
+  const modules = kind === 'driver' ? (['Vendor Drivers', 'Driver Partners', 'Partners & Fleet'] as const) : (['Vehicles', 'Partners & Fleet'] as const);
+  requireOneAction(admin, modules.flatMap((m) => [[m, 'create'], [m, 'edit']] as const), ['fleetSwap', kind]);
+  return admin;
+}
+
 /** Staff start a request for a vendor (assisted linking). `sendOtp:false` goes straight to the office queue. */
 export const adminCreatePartnerLink = onCall(async (request) => {
   const kind: Kind = request.data?.kind === 'vehicle' ? 'vehicle' : 'driver';
-  const admin = await requirePermission(request.auth, kind === 'driver' ? 'people' : 'fleet');
+  const admin = await linkStaff(request.auth, kind);
   const toVendorId = id(request.data?.toVendorId, 'vendor');
   const to = await db.doc(`vendors/${toVendorId}`).get();
   if (!to.exists || !approved(to.data()!.status)) throw new HttpsError('failed-precondition', 'Choose an approved vendor.');
@@ -479,7 +490,7 @@ async function authorizeLink(auth: { uid: string } | undefined, linkId: string, 
     return { link, actor: { role: 'vendor', id: v.id, name: v.name } as Actor };
   }
   if (opts.vendorOnly) throw new HttpsError('permission-denied', 'This request belongs to another vendor.');
-  const admin = await requirePermission(auth, link.kind === 'driver' ? 'people' : 'fleet');
+  const admin = await linkStaff(auth, link.kind === 'vehicle' ? 'vehicle' : 'driver');
   return { link, actor: { role: 'admin', id: admin.uid, name: admin.name } as Actor };
 }
 
