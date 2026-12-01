@@ -346,6 +346,8 @@ export interface MarketplaceOffer {
   viewOnly?: boolean;
   /** 'drivers' = a Drivers-only duty: a vendor driver may accept it directly too (functions/src/claims.ts). */
   audience?: 'drivers' | '';
+  /** Set when the office sent the duty to one kind of driver only: owner drivers, or vendor (fleet) drivers. */
+  driverGroup?: 'owner' | 'fleet';
   /** Set when this duty came to the driver through Driver Priority Dispatch. */
   priority?: PriorityOfferInfo;
   /** Set by the server on a local booking it may release by itself (an Hourly Rental or a city Pickup & Drop). */

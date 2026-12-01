@@ -25,6 +25,7 @@
 //   dispatch_offers/{bookingId}__{driverId}  what one driver sees (card, stage, countdown deadline, status)
 //   driver_activity/{driverId}               login / online / active-duty / trip seconds per India day, last offer time
 //   dispatch_config/priority + dispatch_config_history   the settings, versioned with who / when / why
+import { DriverGroup, driverGroupBlocker, driverGroupOf } from './domain/publishing';
 import { partnerRulesOf } from './domain/partnerRules';
 import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
@@ -108,6 +109,8 @@ export interface Exclusion { driverId: string; name: string; reason: string }
 export interface Ranking {
   /** 'drivers': a Drivers-only duty. 'all': vendors are ranked with the drivers. */
   audience: 'all' | 'drivers';
+  /** One kind of driver only, or '' for owner and vendor drivers. */
+  driverGroup: DriverGroup;
   service: P.PriorityService;
   requireOnline: boolean;
   eligible: Candidate[];
@@ -139,7 +142,7 @@ export function liveProblem(d: DocumentData, presence: DocumentData | undefined,
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 160);
 
 /** What the ranking needs to know about the offer: the published one, or what is about to be published. */
-export interface OfferHint { audience?: unknown; eligibleVehicleClasses?: unknown; excludedPartners?: unknown; rideNow?: unknown; publishedAt?: unknown }
+export interface OfferHint { driverGroup?: unknown; audience?: unknown; eligibleVehicleClasses?: unknown; excludedPartners?: unknown; rideNow?: unknown; publishedAt?: unknown }
 
 /**
  * Every approved driver (owner drivers and vendor drivers), and on an All-partners duty every approved vendor, checked against
@@ -149,6 +152,7 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
   const service = P.priorityServiceOf(b);
   const pickupMs = pickupInstant(b)?.getTime() ?? null;
   const audience = offer?.audience === 'all' ? 'all' as const : 'drivers' as const;
+  const driverGroup = driverGroupOf({ audience, driverGroup: offer?.driverGroup });
   const classes: string[] = Array.isArray(offer?.eligibleVehicleClasses) && offer!.eligibleVehicleClasses.length ? (offer!.eligibleVehicleClasses as string[]) : classesFor(bookingDutyClass(b));
   const excludedPartners = new Set(Array.isArray(offer?.excludedPartners) ? (offer!.excludedPartners as string[]) : []);
   const since = (days: number) => Timestamp.fromMillis(nowMs - days * P.DAY_MS);
@@ -220,6 +224,7 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
     const out = (reason: string) => excluded.push({ driverId: snap.id, name, reason });
     const vendorId = text(d.vendorId);
     if (!accountActive(d)) { out('Account not active'); continue; }
+    if (driverGroupBlocker({ audience, driverGroup }, !!vendorId)) { out(vendorId ? 'This duty is not sent to vendor drivers' : 'This duty is not sent to owner drivers'); continue; }
     if (dutyTypeBlocker(officeDuties.data(), snap.id, d, b)) { out('The office has switched this duty type off for this driver'); continue; }
     if (vendorId && !approved(vendorById.get(vendorId)?.status)) { out('Their vendor is not approved'); continue; }
     if (vendorId && !vendorDocsComplete(vendorById.get(vendorId)!)) { out('Their vendor’s documents are not verified'); continue; }
@@ -292,7 +297,7 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
     }
   }
   const ranked = P.rankDrivers(eligible);
-  return { audience, service, requireOnline, eligible: ranked, excluded, group: P.firstGroupOf(ranked, s.groupSize, audience) };
+  return { audience, driverGroup, service, requireOnline, eligible: ranked, excluded, group: P.firstGroupOf(ranked, s.groupSize, audience) };
 }
 
 /** A compact row for the stored ranking and the admin views. */

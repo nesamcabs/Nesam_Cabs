@@ -47,11 +47,13 @@ export type UploadSource = 'document' | 'camera' | 'library';
  * picker that is opened after a dialog or a permission prompt. On phones the chooser itself offers Camera, Photos and
  * Files. Large photos are shrunk to a JPEG so they stay within the upload limit.
  */
-function pickFromBrowser(): Promise<LocalFile | null> {
+function pickFromBrowser(camera = false): Promise<LocalFile | null> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'image/*,application/pdf';
+    input.accept = camera ? 'image/*' : 'image/*,application/pdf';
+    // A phone browser then opens the camera at once; a computer, which ignores this, asks for a picture.
+    if (camera) input.setAttribute('capture', 'environment');
     input.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none';
     let settled = false;
     const finish = (fn: () => void) => {
@@ -113,6 +115,11 @@ export async function pickUploadFile(chooseSource: () => Promise<UploadSource | 
   const source = await chooseSource();
   if (!source) return null;
   return source === 'document' ? pickDocument() : pickPhoto(source);
+}
+
+/** Scanning a paper or a vehicle: the camera only, with no file or gallery choice. Null when cancelled. */
+export function pickScanFile(): Promise<LocalFile | null> {
+  return Platform.OS === 'web' ? pickFromBrowser(true) : pickPhoto('camera');
 }
 
 /** A type the upload rules accept: fixes "image/jpg" and "application/octet-stream" using the file name. */

@@ -5,6 +5,12 @@
  */
 
 .dsh {
+  --dsh-font-body: 'Plus Jakarta Sans', 'Nesam Tamil', 'Segoe UI', Arial, sans-serif;
+  --dsh-font-display: 'Sora', 'Nesam Tamil', 'Segoe UI', Arial, sans-serif;
+  --dsh-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: var(--dsh-font-body);
+  --font-display: var(--dsh-font-display);
+  --font-mono: var(--dsh-font-mono);
   --d-red: #d6162a;
   --d-red-deep: #b30f20;
   --d-red-tint: #fff1f2;
@@ -14,7 +20,32 @@
   --d-line: #e3e7ee;
   --d-soft: #f8f9fc;
   color: var(--d-ink);
+  font-family: var(--dsh-font-body);
   font-variant-numeric: tabular-nums;
+}
+
+/* ── Typography (dashboard-only font pairing) ─────────────────────────── */
+.dsh :is(button, input, select, textarea, .recharts-wrapper, .recharts-text) {
+  font-family: inherit;
+}
+.dsh :is(h1, h2, h3, h4, .dsh-head h2, .dsh-head h3, .ds-section-head h2, .dsh-table th, .ds-table th),
+.dsh .dsh-stage > div > span:first-child,
+.dsh .dsh-stage > p:nth-of-type(1),
+.dsh .ds-queue > span,
+.dsh .ds-queue > strong,
+.dsh .dsh-kpi p,
+.dsh .dsh-gst p,
+.dsh .dsh-ticker p,
+.dsh .dsh-metric > div:first-child,
+.dsh .ds-kpi-value,
+.dsh .dsh-schedule p.font-extrabold,
+.dsh .dsh-card .text-xl.font-extrabold {
+  font-family: var(--dsh-font-display);
+}
+.dsh .font-mono,
+.dsh .dsh-row > div:first-child > div:first-child > span:first-child {
+  font-family: var(--dsh-font-mono);
+  font-feature-settings: "zero" 1, "cv05" 1;
 }
 
 /* ── Cards: one shape, one heading style, names in the centre ─────────── */

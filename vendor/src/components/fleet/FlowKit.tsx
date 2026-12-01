@@ -281,8 +281,13 @@ const REVIEW = {
   rejected: { color: colors.primary, soft: '#FFE1E5', bg: '#FFF7F8', line: '#F7CDD3', bar: colors.primary, text: 'Rejected', icon: 'close' },
 } as const;
 
-export function DocRow({ icon, title, vehicleId, kind, folder, value, onChange, onBusyChange, required, error, children, plain, review }: {
+export function DocRow({ icon, title, vehicleId, kind, folder, value, onChange, onBusyChange, required, error, children, plain, review, capture, onFile, note }: {
   review?: DocReview;
+  /** Camera only: 'scan' for a paper, 'photo' for the vehicle. Without it, a file is chosen and uploaded. */
+  capture?: 'scan' | 'photo';
+  onFile?: Parameters<typeof useDocUpload>[0]['onFile'];
+  /** What came of reading the scan. */
+  note?: string;
   /** No "Required" / "Optional" line under the title; the line appears only while uploading and once uploaded. */
   plain?: boolean;
   icon: IconName;
@@ -298,7 +303,7 @@ export function DocRow({ icon, title, vehicleId, kind, folder, value, onChange, 
   error?: string;
   children?: React.ReactNode;
 }) {
-  const { progress, uploadError, pick } = useDocUpload({ label: title, vehicleId, kind, onChange, onBusyChange, folder });
+  const { progress, uploadError, pick } = useDocUpload({ label: title, vehicleId, kind, onChange, onBusyChange, folder, camera: !!capture, onFile });
   const uploading = progress != null;
   const shown = uploadError || error;
   // A file the office has not approved is never shown as done: with no decision to show, it is just "Uploaded".
@@ -307,7 +312,9 @@ export function DocRow({ icon, title, vehicleId, kind, folder, value, onChange, 
   const rejected = state === 'rejected';
   // An approved file needs nothing more; its Replace button comes back only when the form finds a problem (an expired date).
   const done = state === 'approved' && !shown;
-  const action = rejected ? 'Re-upload' : value ? 'Replace' : 'Upload';
+  const action = capture === 'scan' ? (value ? 'Rescan' : 'Scan')
+    : capture === 'photo' ? (value ? 'Retake' : 'Camera')
+    : rejected ? 'Re-upload' : value ? 'Replace' : 'Upload';
   return (
     <View style={[k.doc, status && { backgroundColor: status.bg, borderColor: status.line, borderLeftColor: status.bar, borderLeftWidth: 4 }, !!shown && k.docError]}>
       <View style={k.docHead}>
@@ -323,7 +330,7 @@ export function DocRow({ icon, title, vehicleId, kind, folder, value, onChange, 
               <Text style={[k.docChipText, { color: status.color }]} numberOfLines={1}>{status.text}</Text>
             </View>
           ) : plain && !uploading ? null : (
-            <Text style={k.docState}>{uploading ? `Uploading ${progress}%` : required ? 'Required' : 'Optional · if applicable'}</Text>
+            <Text style={k.docState}>{uploading ? `${capture ? 'Saving' : 'Uploading'} ${progress}%` : required ? 'Required' : 'Optional · if applicable'}</Text>
           )}
         </View>
         {value && !uploading ? (
@@ -337,6 +344,7 @@ export function DocRow({ icon, title, vehicleId, kind, folder, value, onChange, 
       </View>
       {rejected && review?.why ? <Text style={k.docWhy}>{review.why}</Text> : null}
       {uploading ? <View style={k.docTrack}><View style={[k.docFill, { width: `${progress}%` }]} /></View> : null}
+      {note ? <Text style={k.docNote} accessibilityLiveRegion="polite">{note}</Text> : null}
       {children ? <View style={k.docBody}>{children}</View> : null}
       {shown ? <Text style={k.docErrorText}>{shown}</Text> : null}
     </View>
@@ -427,6 +435,7 @@ const k = StyleSheet.create({
   uploadText: { fontSize: 11.5, fontWeight: '700', color: colors.primary },
   docTrack: { height: 3, borderRadius: 2, backgroundColor: colors.divider, marginTop: 10, overflow: 'hidden' },
   docFill: { height: 3, backgroundColor: colors.primary },
+  docNote: { marginTop: 8, fontSize: 11.5, lineHeight: 16, fontWeight: '600', color: colors.ink },
   docBody: { marginTop: 10, marginBottom: -12 },
   docErrorText: { fontSize: 12, color: colors.primaryDark, marginTop: 8 },
 });

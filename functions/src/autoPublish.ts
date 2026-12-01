@@ -9,6 +9,7 @@ import { db } from './admin';
 import { auditInTx } from './audit';
 import { PAYOUT_NOT_SET } from './domain/finance';
 import { millisOf } from './domain/bookingRules';
+import { DRIVER_GROUPS, OFFER_AUDIENCES } from './domain/publishing';
 import { publishDuty, sendAutoPublishNotice } from './marketplace';
 import { notify } from './notify';
 import { text } from './shared';
@@ -47,9 +48,10 @@ async function recordFailure(bookingId: string, reason: string, detail: string, 
       return { state: 'queued' as const, code: '' };
     }
     const { mode, audience } = b.autoPublish;
+    const driverGroup = text(b.autoPublish.driverGroup);
     tx.update(ref, { 'autoPublish.state': 'review', 'autoPublish.reason': reason, 'autoPublish.detail': detail, 'autoPublish.attempts': attempts, 'autoPublish.failedAt': stamp, updatedAt: stamp });
-    tx.create(ref.collection('events').doc(), { type: 'auto_publish_failed', actorId: 'system', actorRole: 'system', auto: true, mode, audience, reason, note: detail, at: stamp });
-    auditInTx(tx, { action: 'booking_auto_publish_failed', entity: 'booking', entityId: bookingId, performedBy: 'system', performedByName: 'Auto publish', role: 'system', bookingId, next: { mode, audience, reason }, reason: detail });
+    tx.create(ref.collection('events').doc(), { type: 'auto_publish_failed', actorId: 'system', actorRole: 'system', auto: true, mode, audience, ...(driverGroup ? { driverGroup } : {}), reason, note: detail, at: stamp });
+    auditInTx(tx, { action: 'booking_auto_publish_failed', entity: 'booking', entityId: bookingId, performedBy: 'system', performedByName: 'Auto publish', role: 'system', bookingId, next: { mode, audience, ...(driverGroup ? { driverGroup } : {}), reason }, reason: detail });
     return { state: 'review' as const, code: text(b.bookingId) || bookingId };
   });
   if (!out) return result('skipped');
@@ -68,8 +70,8 @@ export async function runAutoPublish(bookingId: string): Promise<AutoPublishResu
   try {
     const queued = (await db.doc(`bookings/${bookingId}`).get()).data()?.autoPublish;
     if (queued?.state !== 'queued') return result('skipped');
-    if (queued.audience !== 'drivers' && queued.audience !== 'vendors') return await recordFailure(bookingId, 'Audience review required', 'The saved audience is not supported. Publish it yourself.', false);
-    const out = await publishDuty(bookingId, { kind: 'auto' }, { mode: queued.mode === 'bid' ? 'bid_review' : 'accept_offer', audience: queued.audience });
+    if (!OFFER_AUDIENCES.includes(queued.audience) || !DRIVER_GROUPS.includes(queued.driverGroup ?? '')) return await recordFailure(bookingId, 'Audience review required', 'The saved audience is not supported. Publish it yourself.', false);
+    const out = await publishDuty(bookingId, { kind: 'auto' }, { mode: queued.mode === 'bid' ? 'bid_review' : 'accept_offer', audience: queued.audience, driverGroup: queued.driverGroup ?? '' });
     return out.published ? result('published', '', out.partnersNotified) : result('skipped', out.skipped);
   } catch (err) {
     console.warn('auto publish failed', bookingId, err);

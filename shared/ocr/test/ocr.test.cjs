@@ -12,6 +12,79 @@ const ctx = { today: '2026-12-01' };
 const values = (r) => Object.fromEntries(Object.entries(r.fields).map(([k, v]) => [k, v.value]));
 const codes = (r) => r.warnings.map((w) => w.code);
 
+test('a letter read where a licence needs a digit is offered as the digit, and never taken unchecked', () => {
+  const r = ocr.parseDocument('licence', ['DL No : TNO1 2O19OOO1234', 'Valid Till (Transport) : 09-01-2029'], { today: '2026-12-01' });
+  assert.deepEqual(r.fields.licenceNumber, { value: 'TN0120190001234', confidence: 'check' });
+  assert.ok(r.warnings.some((w) => w.code === 'look-alike' && w.field === 'licenceNumber'));
+  assert.equal(ocr.reviewRows(r, { licenceNumber: '' })[0].preselected, false);
+  const clean = ocr.parseDocument('licence', ['DL No : TN01 20190001234'], { today: '2026-12-01' });
+  assert.equal(clean.fields.licenceNumber.confidence, 'good');
+});
+
+test('a registration number with no readable label is offered only to be checked', () => {
+  const r = ocr.parseDocument('rc', ['GOVERNMENT OF TAMIL NADU', 'TN 09 AB 0123', 'CHASSIS MA3EXAMPLE0000123'], { today: '2026-12-01' });
+  assert.deepEqual(r.fields.vehicleNumber, { value: 'TN09AB0123', confidence: 'check' });
+  const two = ocr.parseDocument('rc', ['TN 09 AB 0123', 'KA 01 CD 4567'], { today: '2026-12-01' });
+  assert.equal(two.fields.vehicleNumber, undefined);
+});
+
+test('a letter read where a registration number needs a digit is offered as the digit, to be checked', () => {
+  const r = ocr.parseDocument('rc', ['Regn No : TNO9AB0I23'], { today: '2026-12-01' });
+  assert.deepEqual(r.fields.vehicleNumber, { value: 'TN09AB0123', confidence: 'check' });
+  assert.ok(r.warnings.some((w) => w.code === 'look-alike' && w.field === 'vehicleNumber'));
+  assert.equal(ocr.parseDocument('insurance', ['Vehicle No: TN09AB0123', 'Valid up to: 01-01-2028'], { today: '2026-12-01' }).fields.vehicleNumber.confidence, 'good');
+});
+
+test('a misread maker or model is left to the person', () => {
+  const r = ocr.parseDocument('rc', ["Maker's Name: MARUT] SUZUKI", 'Model Name: DZIRE VX)'], { today: '2026-12-01' });
+  assert.deepEqual([r.fields.make, r.fields.model], [undefined, undefined]);
+});
+
+test('a smart card: the issue date is never the validity, and the transport date under "Valid till" is the one taken', () => {
+  const at = { today: '2026-12-01' };
+  const head = ['DL.No. TN99 20150000001', 'Date of Issue Valid Till'];
+  for (const rows of [['11-06-2015 NT 10-06-2035', 'T 20-01-2025'], ['11-06-2015 10-06-2035 NT', '20-01-2025 T']]) {
+    const r = ocr.parseDocument('licence', [...head, ...rows, 'Name', 'TEST PERSON'], at);
+    assert.equal(r.fields.issueDate.value, '2015-06-11');
+    assert.deepEqual(r.fields.expiryDate, { value: '2025-01-20', confidence: 'check' });
+    assert.ok(r.warnings.some((w) => w.code === 'expired'));
+    assert.equal(r.fields.name.value, 'TEST PERSON');
+  }
+  // The marks unreadable: the lower, earlier date is offered to be checked, with both dates shown.
+  for (const lines of [[...head, '11-06-2015 10-06-2035', '20-01-2025'], ['Date of Issue', '11-06-2015', 'Valid Till', '10-06-2035', '20-01-2025']]) {
+    const r = ocr.parseDocument('licence', lines, at);
+    assert.equal(r.fields.issueDate.value, '2015-06-11');
+    assert.deepEqual(r.fields.expiryDate, { value: '2025-01-20', confidence: 'check' });
+    assert.deepEqual(r.warnings.find((w) => w.code === 'transport-date-assumed').choices, ['2035-06-10', '2025-01-20']);
+    assert.ok(r.warnings.some((w) => w.code === 'expired'));
+    assert.equal(ocr.reviewRows(r, { expiryDate: '' }).find((x) => x.field === 'expiryDate').preselected, false);
+  }
+  // Not stacked, the lower one later, or three dates: nothing is picked.
+  for (const rows of [['11-06-2015 10-06-2035 20-01-2025'], ['11-06-2015 20-01-2025', '10-06-2035'], ['11-06-2015 10-06-2035', '20-01-2025', '05-05-2030']]) {
+    assert.equal(ocr.parseDocument('licence', [...head, ...rows], at).fields.expiryDate, undefined, rows.join(' | '));
+  }
+  const one = ocr.parseDocument('licence', ['Date of Issue : 11-06-2015 Valid Till : 10-06-2035'], at);
+  assert.deepEqual([one.fields.issueDate.value, one.fields.expiryDate.value], ['2015-06-11', '2035-06-10']);
+  const onlyIssue = ocr.parseDocument('licence', [...head, '11-06-2015'], at);
+  assert.equal(onlyIssue.fields.expiryDate, undefined);
+});
+
+test('a smart card as a phone reader returns it: broken labels, noise, and the name above the relation line', () => {
+  const r = ocr.parseDocument('licence', ['union oF INDIA Driving Licence (Tamil Nadu) { A', '@, oL.No. TN99 20150000001 =', 'Ir Date of Issue Valid Till i :', 'Td 11-06-2015 10-06-2035 EB', '. Lit © 20-01-2025', 'Date of Birth Blood Group... , :', 'Na 01-01-1990 & Bs =ia', 'TESTPERSON N a Espa', 'ay', 'S yughter/Wife of BaSak :', 'PARENTNAME'], { today: '2026-12-01' });
+  assert.equal(r.fields.licenceNumber.value, 'TN9920150000001');
+  assert.equal(r.fields.issueDate.value, '2015-06-11');
+  assert.deepEqual(r.fields.expiryDate, { value: '2025-01-20', confidence: 'check' });
+  assert.deepEqual(r.fields.name, { value: 'TESTPERSON N', confidence: 'check' });
+  const nameOf = (line) => ocr.parseDocument('licence', [line, 'Son/Daughter/Wife of', 'PARENT NAME'], { today: '2026-12-01' }).fields.name?.value;
+  // One initial survives the stray marks after it; a read vertical line or a run of lone letters does not.
+  assert.deepEqual([nameOf('TESTPERSON I a Espa'), nameOf('TESTPERSON N K a'), nameOf('TESTPERSON K. =ia'), nameOf('N a Espa')], ['TESTPERSON', 'TESTPERSON N', 'TESTPERSON K.', undefined]);
+  const clean = ocr.parseDocument('licence', ['TEST PERSON K', 'Son/Daughter/Wife of', 'PARENT NAME'], { today: '2026-12-01' });
+  assert.equal(clean.fields.name.value, 'TEST PERSON K');
+  for (const lines of [['Date of Birth', 'Son/Daughter/Wife of', 'PARENT NAME'], ['UNION OF INDIA', 'S/O PARENT NAME'], ['TEST PERSON']]) {
+    assert.equal(ocr.parseDocument('licence', lines, { today: '2026-12-01' }).fields.name, undefined, lines.join(' | '));
+  }
+});
+
 test('numbers written differently are one number', () => {
   for (const [raw, normal, ok] of vectors.licence) {
     assert.equal(ocr.normalizeLicenceNumber(raw), normal, raw);

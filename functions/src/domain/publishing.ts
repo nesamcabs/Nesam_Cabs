@@ -11,6 +11,24 @@ type Doc = Record<string, any>;
 export const offerAudienceOf = (offer: Doc | null | undefined): OfferAudience =>
   offer?.audience === 'drivers' || offer?.audience === 'vendors' ? offer.audience : 'all';
 
+/**
+ * Narrows the drivers' side of an offer to one kind: owner drivers, or vendor (fleet) drivers. '' is both. With `audience`
+ * this gives every choice of Vendors, Vendor drivers and Owner drivers.
+ */
+export type DriverGroup = '' | 'owner' | 'fleet';
+export const DRIVER_GROUPS: readonly DriverGroup[] = ['', 'owner', 'fleet'];
+export const driverGroupOf = (offer: Doc | null | undefined): DriverGroup =>
+  offerAudienceOf(offer) !== 'vendors' && (offer?.driverGroup === 'owner' || offer?.driverGroup === 'fleet') ? offer.driverGroup : '';
+
+/** Why this driver's kind is left out of an offer that goes to drivers, or null. `fleet`: a vendor driver. */
+export function driverGroupBlocker(offer: Doc | null | undefined, fleet: boolean): { message: string; code: 'owner-drivers-only' | 'vendor-drivers-only' } | null {
+  const group = driverGroupOf(offer);
+  if (!group || group === (fleet ? 'fleet' : 'owner')) return null;
+  return fleet
+    ? { message: 'This duty is not offered to vendor drivers. It reaches you when your vendor assigns it.', code: 'owner-drivers-only' }
+    : { message: 'This duty is not offered to owner drivers.', code: 'vendor-drivers-only' };
+}
+
 /** Whether an owner-driver ('driver') or a vendor may take part in this offer. */
 export function audienceAllows(offer: Doc | null | undefined, kind: 'driver' | 'vendor'): boolean {
   const a = offerAudienceOf(offer);
@@ -21,7 +39,7 @@ export function audienceAllows(offer: Doc | null | undefined, kind: 'driver' | '
  * Whether a vendor (fleet) driver may see or take something with this audience on their own (the Local Duty board, a take, a
  * Round Trip request). A Vendors-only duty is the vendor's alone: it reaches their driver only once the vendor assigns it.
  */
-export const fleetDriverMayTake = (audience: unknown): boolean => audience !== 'vendors';
+export const fleetDriverMayTake = (audience: unknown, group?: unknown): boolean => audience !== 'vendors' && group !== 'owner';
 export const VENDORS_ONLY_FOR_FLEET_DRIVER = { message: 'This duty is offered to vendors only. It reaches you when your vendor assigns it.', code: 'vendors-only' as const };
 
 /**
@@ -48,7 +66,8 @@ export interface AutoPublishRule {
   /** ['all'], or the trip types it applies to. */
   tripTypes: ('all' | AutoPublishTripType)[];
   mode: PostingModeKey;
-  audience: 'drivers' | 'vendors';
+  audience: OfferAudience;
+  driverGroup: DriverGroup;
 }
 
 export function autoPublishRuleOf(raw: unknown): AutoPublishRule {
@@ -58,9 +77,14 @@ export function autoPublishRuleOf(raw: unknown): AutoPublishRule {
     enabled: r.enabled === true,
     tripTypes: picked === null || picked.includes('all') ? ['all'] : (picked as AutoPublishTripType[]),
     mode: r.mode === 'bid' ? 'bid' : 'fixed',
-    audience: r.audience === 'vendors' ? 'vendors' : 'drivers',
+    audience: r.audience === 'vendors' || r.audience === 'all' ? r.audience : 'drivers',
+    driverGroup: driverGroupOf(r),
   };
 }
+
+/** Only owner drivers and vendors place bids, so bidding sent to vendor drivers alone could get none. */
+export const BIDDING_NEEDS_BIDDERS = 'Vendor drivers cannot bid. For Bidding, also choose Owner drivers or Vendors, or use Fixed payout.';
+export const hasNoBidder = (audience: unknown, group: unknown): boolean => audience === 'drivers' && group === 'fleet';
 
 const has = (re: RegExp, v: unknown[]) => v.some((x) => typeof x === 'string' && re.test(x));
 

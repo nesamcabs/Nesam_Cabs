@@ -2,6 +2,7 @@ import { serviceLabel } from "../../domain/serviceNames";
 import DateTime12Input from "../DateTime12Input";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { ActionError, callFunction } from "../../services/callables";
+import DocumentScan from "../DocumentScan";
 import { ref as storageRef, uploadBytes } from "firebase/storage";
 import { storage, auth } from "../../services/firebase";
 import type { Booking, Driver, Vehicle, Vendor } from "../../types";
@@ -829,9 +830,13 @@ function AddSheet({ kind, onClose, onDone }: { kind: PartnerKind; onClose: () =>
   const checkLabels = isVehicle
     ? ["Registration certificate checked against the vehicle", "Insurance, fitness and permit validity checked", "Current official record / uploaded documents checked by office"]
     : ["Driver identity and registered mobile consent checked", "Selfie checked against the DL identity", "Current official record / uploaded documents checked by office"];
-  const pending = checks.filter((c) => !c).length + (f.shownNumber ? 0 : 1) + (f.validUntil ? 0 : 1) + (f.reference ? 0 : 1) + (approve ? 0 : 1);
+  // A paper that has already run out never counts as checked, and cannot be approved (the server refuses it too).
+  const expired = !!f.validUntil && f.validUntil < isoDateIST(new Date());
+  const expiredText = expired ? `${isVehicle ? "The insurance" : "This driving licence"} expired on ${f.validUntil.split("-").reverse().join("-")}. It cannot be approved. Untick approval to save the record on hold, or enter the renewed validity.` : "";
+  const pending = checks.filter((c) => !c).length + (f.shownNumber ? 0 : 1) + (f.validUntil && !expired ? 0 : 1) + (f.reference ? 0 : 1) + (approve ? 0 : 1);
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (approve && expired) return setError(expiredText);
     const code = f.code.trim().toUpperCase();
     if (code.length < 6) return setError(isVehicle ? "Enter the registration number." : "Enter the DL number (Driver ID).");
     if (!isVehicle && (f.name.trim().length < 2 || !/^[6-9]\d{9}$/.test(f.phone.replace(/\D/g, "").slice(-10)))) return setError("Enter the driver name and a valid 10-digit registered mobile.");
@@ -878,6 +883,18 @@ function AddSheet({ kind, onClose, onDone }: { kind: PartnerKind; onClose: () =>
           }} />
           <p className="text-[11px] text-faint mt-2">{isVehicle ? "01 RC digital record · 02 Insurance" : "01 DL digital record · 02 Selfie"}. Unknown fields stay Check required.</p>
         </section>
+        {/* Scanning only fills the boxes below for the person to check; the "number shown on" cross-check stays typed by hand. */}
+        {isVehicle ? (
+          <div className="grid gap-2">
+            <DocumentScan type="rc" title="Scan the RC to fill the details" current={{ vehicleNumber: f.code, make: f.make, model: f.model }}
+              onUse={(v) => setF((x) => ({ ...x, code: v.vehicleNumber?.toUpperCase() ?? x.code, make: v.make ?? x.make, model: v.model ?? x.model }))} />
+            <DocumentScan type="insurance" title="Scan the insurance for its valid-until date" vehicleNumber={f.code} current={{ expiryDate: f.validUntil }}
+              onUse={(v) => setF((x) => ({ ...x, validUntil: v.expiryDate ?? x.validUntil }))} />
+          </div>
+        ) : (
+          <DocumentScan type="licence" title="Scan the driving licence to fill the details" current={{ licenceNumber: f.code, name: f.name, expiryDate: f.validUntil, licenceClass: f.licenceClass }}
+            onUse={(v) => setF((x) => ({ ...x, code: v.licenceNumber?.toUpperCase() ?? x.code, name: v.name ?? x.name, validUntil: v.expiryDate ?? x.validUntil, licenceClass: v.licenceClass ?? x.licenceClass }))} />
+        )}
         <h3 className="ds-step-title"><span className="ds-step-num">01</span>{isVehicle ? "Vehicle details" : "Driver details"}</h3>
         <div className="ds-form-grid">
           <label className="ds-field"><span>{isVehicle ? "Registration number · Vehicle ID" : "DL number · Driver ID"}</span><input className="ds-input" value={f.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} /></label>
@@ -903,6 +920,7 @@ function AddSheet({ kind, onClose, onDone }: { kind: PartnerKind; onClose: () =>
           <label className="ds-field"><span>{isVehicle ? "Number shown on RC" : "Number shown on DL"}</span><input className="ds-input" value={f.shownNumber} onChange={(e) => set({ shownNumber: e.target.value.toUpperCase() })} /></label>
           {!isVehicle && <label className="ds-field"><span>Name shown on DL</span><input className="ds-input" value={f.shownName} onChange={(e) => set({ shownName: e.target.value })} /></label>}
           <label className="ds-field"><span>{isVehicle ? "Insurance valid until" : "DL valid until"}</span><DateField label={isVehicle ? "Insurance valid until" : "DL valid until"} value={f.validUntil} onChange={(validUntil) => set({ validUntil })} /></label>
+          {expired && <p className="text-[12px] font-semibold text-brand" data-span="2" role="alert">{expiredText}</p>}
           {!isVehicle && <label className="ds-field"><span>Licence class / reference</span><input className="ds-input" value={f.licenceClass} onChange={(e) => set({ licenceClass: e.target.value })} /></label>}
           {checkLabels.map((l, i) => <label key={l} className="ds-check" data-span="2"><input type="checkbox" checked={checks[i]} onChange={(e) => setChecks(checks.map((c, j) => (j === i ? e.target.checked : c)))} />{l}</label>)}
           <label className="ds-field"><span>Verification / call reference</span><input className="ds-input" value={f.reference} onChange={(e) => set({ reference: e.target.value })} /></label>

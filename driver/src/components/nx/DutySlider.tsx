@@ -4,6 +4,7 @@
 // The Drive page's duty switch: a pill as tall as the buttons beside it, grey while off duty and green while on duty, with a
 // white power knob inside. The knob sits at the start while off duty and moves to the end while on duty. A tap or a slide
 // asks for the change; the knob moves only when the duty status really changes. On duty, the pill also says for how long.
+// Green means orders can reach the driver; on duty with something still missing it is amber and says "Not ready".
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
@@ -30,9 +31,11 @@ interface Props {
   onToggle: () => void;
   /** How long the driver has been on duty ("2 h 15 m"); empty while off duty. */
   time?: string;
+  /** On duty, but orders cannot reach the driver yet (the Drive page says why). */
+  notReady?: boolean;
 }
 
-export function DutySlider({ on, onTrip, busy, onToggle, time }: Props) {
+export function DutySlider({ on, onTrip, busy, onToggle, time, notReady }: Props) {
   const [x] = useState(() => new Animated.Value(on ? TRAVEL : 0));
 
   const live = useRef({ on, busy, toggle: onToggle });
@@ -76,24 +79,27 @@ export function DutySlider({ on, onTrip, busy, onToggle, time }: Props) {
   );
 
   const word = busy ? 'UPDATING' : onTrip ? 'ON TRIP' : on ? 'ON DUTY' : 'OFF DUTY';
+  const waiting = on && !onTrip && !busy && !!notReady;
+  const detail = waiting ? 'Not ready' : time;
+  const tint = waiting ? nx.amber : ON;
   return (
     <View style={styles.wrap} {...responder.panHandlers}>
       <Pressable
         onPress={tap}
         disabled={busy}
         hitSlop={6}
-        style={({ pressed }) => [styles.bar, on && styles.barOn, pressed && { opacity: 0.92 }]}
+        style={({ pressed }) => [styles.bar, on && { backgroundColor: tint }, pressed && { opacity: 0.92 }]}
         accessibilityRole="switch"
         accessibilityState={{ checked: on, disabled: busy, busy }}
-        accessibilityLabel={onTrip ? `On trip${time ? `, on duty for ${time}` : ''}. Duty status is locked` : on ? `On duty${time ? ` for ${time}` : ''}. Go offline` : 'Off duty. Go online'}
+        accessibilityLabel={onTrip ? `On trip${time ? `, on duty for ${time}` : ''}. Duty status is locked` : waiting ? 'On duty, not ready for orders yet. Go offline' : on ? `On duty${time ? ` for ${time}` : ''}. Go offline` : 'Off duty. Go online'}
       >
         {/* The word sits on the side the knob is not on. */}
         <View style={on ? { paddingRight: KNOB + INSET } : { paddingLeft: KNOB + INSET }} pointerEvents="none">
-          <Text style={[styles.word, on && !!time && styles.wordSmall]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{word}</Text>
-          {on && time ? <Text style={styles.time} numberOfLines={1} maxFontSizeMultiplier={1.1}>{time}</Text> : null}
+          <Text style={[styles.word, on && !!detail && styles.wordSmall]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{word}</Text>
+          {on && detail ? <Text style={[styles.time, waiting && styles.waiting]} numberOfLines={1} maxFontSizeMultiplier={1.1}>{detail}</Text> : null}
         </View>
         <Animated.View style={[styles.knob, { transform: [{ translateX: x }] }]} pointerEvents="none">
-          {busy ? <ActivityIndicator size="small" color={on ? ON : OFF} /> : <NxIcon name="power" size={16} color={on ? ON : OFF} strokeWidth={2.6} />}
+          {busy ? <ActivityIndicator size="small" color={on ? ON : OFF} /> : <NxIcon name="power" size={16} color={on ? tint : OFF} strokeWidth={2.6} />}
         </Animated.View>
       </Pressable>
     </View>
@@ -103,7 +109,7 @@ export function DutySlider({ on, onTrip, busy, onToggle, time }: Props) {
 const styles = StyleSheet.create({
   wrap: { width: WIDTH, ...(Platform.OS === 'web' ? ({ touchAction: 'pan-y' } as object) : null) },
   bar: { height: TOP_HEIGHT, borderRadius: TOP_HEIGHT / 2, backgroundColor: OFF, justifyContent: 'center', shadowColor: '#162033', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
-  barOn: { backgroundColor: ON },
+  waiting: { fontSize: 9.5 },
   word: { textAlign: 'center', fontSize: 10, lineHeight: 14, fontWeight: '800', letterSpacing: 0.6, color: nx.white },
   // With the time under it, the status word gets smaller so both fit the bar.
   wordSmall: { fontSize: 8, lineHeight: 10, opacity: 0.85 },

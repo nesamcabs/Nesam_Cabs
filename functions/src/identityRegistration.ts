@@ -11,6 +11,7 @@ import { approved, requireAction, requirePermission, text } from './shared';
 import type { AdminAccess, StaffModule } from './permissions';
 import { CLAIMS, IdentityInvalid, IdentityTaken, identitySecret, planIdentity, type Owner, type Want } from './identityClaims';
 import { partnerRulesOf } from './domain/partnerRules';
+import { isoDateIST } from './domain/time';
 import { claimId, compact, isLicenceNumber, isVehicleNumber, normalizeLicenceNumber, normalizeVehicleNumber, storedSpellings } from './domain/identityKeys';
 
 const OPTS = { timeoutSeconds: 60 } as const;
@@ -233,6 +234,16 @@ export const officeCreateDriver = onCall(OPTS, async (request) => {
   if (!isLicenceNumber(licence)) throw bad('Enter the DL number (Driver ID).');
   const name = text(request.data?.name, 80);
   if (name.length < 2) throw bad('Enter the driver name.');
+  // A licence that has run out, or whose validity was not entered, cannot be approved. The driver can still be added on hold.
+  if (approving) {
+    const until = text(request.data?.licenseExpiry, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) throw refused('Enter the date the driving licence is valid until before approving.', 'licence-expiry-required');
+    if (until < isoDateIST(new Date())) throw refused(`This driving licence expired on ${until.split('-').reverse().join('-')}, so the driver cannot be approved. Save without approval, or enter the renewed validity.`, 'licence-expired');
+  }
+  // The approval recorded must be the one actually given: only an approving request (which needs the approval right) may
+  // record "Approved".
+  const asked = text(request.data?.approvalStatus, 40);
+  const approvalStatus = !asked ? '' : approving ? 'Approved' : asked === 'Incomplete' ? 'Incomplete' : 'Unapproved';
 
   // The Driver ID is the sign-in account's own id, so the driver reaches this very record when they sign in with this
   // number and cannot end up with a second one.
@@ -262,7 +273,7 @@ export const officeCreateDriver = onCall(OPTS, async (request) => {
         ...(request.data?.entry ? { statusHistory: [officeEntry('Audited office entry', staff, noteOf(request.data.entry))] } : {}),
         uid, id: uid, role: 'driver', name, phone, phoneE164: phone, licenseNumber: licence, license: licence, licenseInfo: { number: licence },
         vendorId: text(request.data?.vendorId, 128), status: approving ? 'Approved' : 'Pending', docStatus: approving ? 'Approved' : 'Pending',
-        ...(typeof request.data?.approvalStatus === 'string' ? { approvalStatus: text(request.data.approvalStatus, 40) } : {}),
+        ...(approvalStatus ? { approvalStatus } : {}),
         presenceStatus: 'Offline', createdBy: staff.uid, createdByName: staff.name, source: 'admin', createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
       });
       auditInTx(tx, { action: 'driver_created_by_office', entity: 'driver', entityId: uid, performedBy: staff.uid, performedByName: staff.name, role: 'admin', next: { status: approving ? 'Approved' : 'Pending' } });

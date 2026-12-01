@@ -86,6 +86,8 @@ export interface VendorBooking {
   dropAddress: string;
   /** The assignment-missed penalty this duty was accepted on (Booking Rules & Penalties); null when none was recorded. */
   missedPenalty?: { amount: number; automatic: boolean } | null;
+  /** The driver no-show penalty and waiting time this duty was accepted on; null when none was recorded. */
+  noShow?: { amount: number; waitMinutes: number } | null;
   /** A tour's places between pickup and drop, in order (Multicity / round trip). */
   via?: string[];
   date: string;

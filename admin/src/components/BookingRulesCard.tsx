@@ -2,13 +2,15 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useCan, useCanDo } from "./AccessContext";
 import { Notice, inputCls, primaryBtn } from "./FormKit";
 import { Icon } from "./ui";
+import type { IconName } from "./ui/Icon";
+import "../styles/bookingRules.css";
 import { saveBookingRules } from "../services/bookingOpsService";
 import { ActionError } from "../services/callables";
 import { useOperationsSettings, type OperationsSettings } from "../hooks/useOperationsSettings";
 import { MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, gracePreview, reportingPreview } from "../domain/bookingRules";
 import {
-  AUDIENCE_LABEL, AUTO_PUBLISH_TRIP_LABEL, AUTO_PUBLISH_TRIP_TYPES, MODE_LABEL,
-  automationSummary, biddingTermsText, toggleTripType, type AutoPublishRule,
+  AUTO_PUBLISH_TRIP_LABEL, AUTO_PUBLISH_TRIP_TYPES, BIDDING_NEEDS_BIDDERS, MODE_LABEL, RECIPIENTS,
+  automationSummary, biddingTermsText, hasNoBidder, recipientsOf, sendToHelp, toggleRecipient, toggleTripType, type AutoPublishRule,
 } from "../domain/publishing";
 
 /**
@@ -58,6 +60,7 @@ const hoursOk = (v: string) => v.trim() !== "" && Number.isFinite(num(v)) && num
 
 function problemOf(f: Form): string | null {
   if (f.autoPublish.enabled && !f.autoPublish.tripTypes.length) return "Auto Publish: choose at least one trip type.";
+  if (f.autoPublish.enabled && f.autoPublish.mode === "bid" && hasNoBidder(f.autoPublish)) return `Auto Publish: ${BIDDING_NEEDS_BIDDERS}`;
   if (!whole(f.grace) || num(f.grace) > MAX_GRACE_MINUTES) return `Grace period: whole minutes from 0 to ${MAX_GRACE_MINUTES}.`;
   const anyHours = f.windowHours.trim() !== "" || f.beforeHours.trim() !== "";
   if (anyHours && (!hoursOk(f.windowHours) || !hoursOk(f.beforeHours) || num(f.windowHours) <= 0)) return "Vendor assignment deadline: enter both hour values (0–72; the window after accepting must be above 0).";
@@ -84,7 +87,7 @@ function problemOf(f: Form): string | null {
 function Switch({ checked, onChange, disabled, label }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-2.5">
-      <span aria-hidden="true" className={`w-[56px] text-right text-[12px] font-semibold ${checked ? "text-[#15803d]" : "text-muted"}`}>{checked ? "Enabled" : "Disabled"}</span>
+      <span aria-hidden="true" className={`min-w-[56px] whitespace-nowrap text-right text-[12px] font-semibold${checked ? "text-[#15803d]" : "text-muted"}`}>{checked ? "Enabled" : "Disabled"}</span>
       <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}
         className={`relative inline-block h-6 w-11 shrink-0 rounded-full transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-60 ${checked ? "bg-[#15803d]" : "bg-[#c3cbd6]"}`}>
         <span aria-hidden="true" className={`absolute left-[3px] top-[3px] h-[18px] w-[18px] rounded-full bg-white shadow transition-transform duration-200 ${checked ? "translate-x-5" : "translate-x-0"}`} />
@@ -93,18 +96,18 @@ function Switch({ checked, onChange, disabled, label }: { checked: boolean; onCh
   );
 }
 
-/** A row of choices; the chosen one is filled dark (Nesam red stays for the page's primary action). */
+/** A row of choices; the chosen one is outlined in Nesam red with a red tick. */
 function Chips<T extends string>({ label, options, selected, onPick, disabled, single }: {
   label: string; options: readonly (readonly [T, string])[]; selected: readonly string[]; onPick: (v: T) => void; disabled?: boolean; single?: boolean;
 }) {
   return (
-    <div role={single ? "radiogroup" : "group"} aria-label={label} className="flex flex-wrap gap-2">
+    <div role={single ? "radiogroup" : "group"} aria-label={label} className="brx-chips">
       {options.map(([value, text]) => {
         const on = selected.includes(value);
         return (
           <button key={value} type="button" role={single ? "radio" : undefined} aria-checked={single ? on : undefined} aria-pressed={single ? undefined : on} disabled={disabled} onClick={() => onPick(value)}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60 ${on ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-body hover:bg-[#f8fafc]"}`}>
-            {on && <Icon name="check" size={13} strokeWidth={3} />}{text}
+            className={`brx-chip ${on ? "is-on" : ""}`}>
+            {on && <span className="brx-chip__tick"><Icon name="check" size={11} strokeWidth={3.5} /></span>}{text}
           </button>
         );
       })}
@@ -112,32 +115,37 @@ function Chips<T extends string>({ label, options, selected, onPick, disabled, s
   );
 }
 
-/** The three Auto Publish choices, shown under the switch only while it is on. */
-function AutoPublishFields({ rule, onChange, disabled, terms }: { rule: AutoPublishRule; onChange: (r: AutoPublishRule) => void; disabled?: boolean; terms: Record<string, number> }) {
-  const field = (n: number, title: string, help: string, control: ReactNode) => (
-    <div className="grid gap-2 md:grid-cols-[150px_minmax(0,1fr)] md:gap-4">
-      <div className="text-[13px] font-semibold text-ink">{n}. {title}</div>
-      <div className="min-w-0">{control}<p className="mt-1.5 text-[12px] leading-relaxed text-muted">{help}</p></div>
+/** One numbered choice inside a panel that opens under a switch. */
+function PanelStep({ n, title, help, children }: { n: number; title: string; help: string; children: ReactNode }) {
+  return (
+    <div className="brx-panel__step">
+      <span className="brx-panel__no" aria-hidden="true">{n}</span>
+      <div className="brx-panel__title">{title}</div>
+      <div className="min-w-0">{children}<p className="brx-panel__help">{help}</p></div>
     </div>
   );
+}
+
+/** The three Auto Publish choices, shown under the switch only while it is on. */
+function AutoPublishFields({ rule, onChange, disabled, terms }: { rule: AutoPublishRule; onChange: (r: AutoPublishRule) => void; disabled?: boolean; terms: Record<string, number> }) {
   return (
-    <div className="mx-5 mb-4 grid gap-4 rounded-lg border border-line bg-[#f7f9fb] p-4" aria-label="Auto Publish settings">
-      {field(1, "Trip types", "Only the selected trip types are published automatically. All others wait in To Publish.",
+    <div className="brx-panel" aria-label="Auto Publish settings">
+      <PanelStep n={1} title="Trip types" help={"Only the selected trip types are published automatically. All others wait in To Publish."}>
         <Chips label="Apply to" disabled={disabled} selected={rule.tripTypes}
           options={(["all", ...AUTO_PUBLISH_TRIP_TYPES] as const).map((t) => [t, AUTO_PUBLISH_TRIP_LABEL[t]] as const)}
-          onPick={(t) => onChange({ ...rule, tripTypes: toggleTripType(rule.tripTypes, t) })} />)}
-      {field(2, "Publishing method",
-        rule.mode === "fixed"
+          onPick={(t) => onChange({ ...rule, tripTypes: toggleTripType(rule.tripTypes, t) })} />
+      </PanelStep>
+      <PanelStep n={2} title="Publishing method" help={rule.mode === "fixed"
           ? "The booking’s saved payout and standard duty terms apply: driver bata is included; toll, parking, state tax and night allowance are paid at actuals; receipts are required."
-          : biddingTermsText(terms),
-        <Chips single label="Publish mode" disabled={disabled} selected={[rule.mode]} options={[["fixed", MODE_LABEL.fixed], ["bid", MODE_LABEL.bid]] as const} onPick={(mode) => onChange({ ...rule, mode })} />)}
-      {field(3, "Send to",
-        rule.audience === "drivers"
-          ? "Visible to owner and vendor drivers in the Driver app, not in the Vendor app. Fixed payout bookings follow Driver priority when it is enabled for the service."
-          : "Visible only to vendors in the Vendor app. Owner-drivers cannot accept these bookings.",
-        <Chips single label="Publish to" disabled={disabled} selected={[rule.audience]} options={[["drivers", AUDIENCE_LABEL.drivers], ["vendors", AUDIENCE_LABEL.vendors]] as const} onPick={(audience) => onChange({ ...rule, audience })} />)}
-      <p className="flex items-start gap-2 border-t border-line pt-3 text-[12px] leading-relaxed text-muted">
-        <Icon name="info" size={14} className="mt-0.5 shrink-0" />
+          : biddingTermsText(terms)}>
+        <Chips single label="Publish mode" disabled={disabled} selected={[rule.mode]} options={[["fixed", MODE_LABEL.fixed], ["bid", MODE_LABEL.bid]] as const} onPick={(mode) => onChange({ ...rule, mode })} />
+      </PanelStep>
+      <PanelStep n={3} title="Send to" help={`Choose one, two or all three. ${sendToHelp(rule)}${rule.audience !== "vendors" ? " Fixed payout bookings follow Driver priority when it is enabled for the service." : ""}`}>
+        <Chips label="Publish to" disabled={disabled} selected={recipientsOf(rule)} options={RECIPIENTS} onPick={(r) => onChange(toggleRecipient(rule, r))} />
+      </PanelStep>
+      {rule.mode === "bid" && hasNoBidder(rule) && <Notice tone="warn">{BIDDING_NEEDS_BIDDERS}</Notice>}
+      <p className="brx-panel__foot">
+        <Icon name="info" size={14} />
         <span>Applies only to bookings approved after you save. Bookings already in To Publish remain with the office team. A booking without a payout or valid bidding setup stays in To Publish, with the reason shown.</span>
       </p>
     </div>
@@ -150,21 +158,16 @@ const LATE_SERVICE_LABEL: Record<"all" | (typeof AUTO_PUBLISH_TRIP_TYPES)[number
 function LateArrivalFields({ reporting, types, onTypes, disabled }: {
   reporting: string; types: AutoPublishRule["tripTypes"]; onTypes: (t: AutoPublishRule["tripTypes"]) => void; disabled?: boolean;
 }) {
-  const field = (n: number, title: string, help: string, control: ReactNode) => (
-    <div className="grid gap-2 md:grid-cols-[150px_minmax(0,1fr)] md:gap-4">
-      <div className="text-[13px] font-semibold text-ink">{n}. {title}</div>
-      <div className="min-w-0">{control}<p className="mt-1.5 text-[12px] leading-relaxed text-muted">{help}</p></div>
-    </div>
-  );
   return (
-    <div className="mx-5 my-3 grid gap-4 rounded-lg border border-line bg-[#f7f9fb] p-4" aria-label="Late arrival settings">
-      {field(1, "Late when",
-        "Times are read to the minute: with a 9:45 AM reporting time, 9:45 is on time and 9:46 is late. The minutes are set under Reporting Time above.",
-        <p className="text-[13px] font-semibold text-ink">“Reached pickup” is marked after the reporting time{/^\d+$/.test(reporting) ? ` (${reportingPreview(Number(reporting))})` : ""}.</p>)}
-      {field(2, "Services", types.length ? types.includes("all") ? "The penalty applies to all services." : `The penalty applies to ${types.map((t) => LATE_SERVICE_LABEL[t]).join(", ")}. Other services are not charged.` : "Choose at least one service.",
-        <div className="flex justify-center"><Chips label="Late arrival services" disabled={disabled} selected={types}
+    <div className="brx-panel" aria-label="Late arrival settings">
+      <PanelStep n={1} title="Late when" help="Times are read to the minute: with a 9:45 AM reporting time, 9:45 is on time and 9:46 is late. The minutes are set under Reporting Time above.">
+        <p className="pt-2 text-[13px] font-semibold text-ink">“Reached pickup” is marked after the reporting time{/^\d+$/.test(reporting) ? ` (${reportingPreview(Number(reporting))})` : ""}.</p>
+      </PanelStep>
+      <PanelStep n={2} title="Services" help={types.length ? types.includes("all") ? "The penalty applies to all services." : `The penalty applies to ${types.map((t) => LATE_SERVICE_LABEL[t]).join(", ")}. Other services are not charged.` : "Choose at least one service."}>
+        <Chips label="Late arrival services" disabled={disabled} selected={types}
           options={(["all", ...AUTO_PUBLISH_TRIP_TYPES] as const).map((t) => [t, LATE_SERVICE_LABEL[t]] as const)}
-          onPick={(t) => onTypes(toggleTripType(types, t))} /></div>)}
+          onPick={(t) => onTypes(toggleTripType(types, t))} />
+      </PanelStep>
     </div>
   );
 }
@@ -187,34 +190,61 @@ const NotSet = ({ children = "Not set" }: { children?: ReactNode }) => (
   <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800"><Icon name="triangle-alert" size={11} />{children}</span>
 );
 
-/** One policy section: a card of related settings. Its name is read by screen readers only. */
-function Group({ title, children }: { title: string; children: ReactNode }) {
+/** One stop on a booking's road: its number on the red line, its name, and a card of related settings. */
+function Group({ n, title, about, children }: { n: number; title: string; about: string; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-line bg-white shadow-sm" aria-label={title}>
-      <div className="min-w-0 divide-y divide-line">{children}</div>
+    <section className="brx-stop" aria-label={title}>
+      <span className="brx-stop__no" aria-hidden="true">{n}</span>
+      <div className="brx-stop__body">
+        <div className="brx-stop__head"><h3>{title}</h3><p>{about}</p></div>
+        <div className="brx-card">{children}</div>
+      </div>
     </section>
   );
 }
 
 /** What the system does right now, for the switch position shown. */
 const Effect = ({ on, children }: { on: boolean; children: ReactNode }) => (
-  <span className="mt-1.5 flex items-start gap-2 text-[12px] font-medium text-ink">
-    <span aria-hidden="true" className={`mt-[6px] h-1.5 w-1.5 shrink-0 rounded-full ${on ? "bg-[#15803d]" : "bg-[#9aa5b5]"}`} />
-    <span>{children}</span>
-  </span>
+  <span className={`brx-note ${on ? "is-on" : ""}`}><span aria-hidden="true" className="brx-note__dot" /><span>{children}</span></span>
 );
+
+/** The four things the switches decide, in the order a booking meets them. A dashed ring means the office does it. */
+function FlowStrip({ form }: { form: Form }) {
+  const steps: { icon: IconName; name: string; value: string; auto: boolean }[] = [
+    { icon: "badge-check", name: "New booking", value: form.autoApprove ? "Approved automatically" : "Office approves", auto: form.autoApprove },
+    { icon: "send", name: "Publishing", value: form.autoPublish.enabled ? "Published automatically" : "Office publishes", auto: form.autoPublish.enabled },
+    { icon: "calendar-x", name: "Not accepted", value: form.autoCancelUnclaimed ? "Cancelled automatically" : "Moves to Needs Attention", auto: form.autoCancelUnclaimed },
+    { icon: "refresh-cw", name: "Partner fails", value: form.republishOnFailure ? "Republished automatically" : "Office reassigns", auto: form.republishOnFailure },
+  ];
+  return (
+    <div className="brx-flow">
+      <ol className="brx-flow__steps" aria-label="What happens to a booking">
+        {steps.map((st) => (
+          <li key={st.name} className={`brx-flow__step ${st.auto ? "" : "is-manual"}`}>
+            <span className="brx-flow__ico"><Icon name={st.icon} size={17} /></span>
+            <span className="brx-flow__text"><span className="brx-flow__name">{st.name}</span><span className="brx-flow__value">{st.value}</span></span>
+          </li>
+        ))}
+      </ol>
+      <p className="brx-flow__summary" aria-live="polite"><Icon name="route" size={14} /><span>{automationSummary(form.autoApprove, form.autoPublish)}</span></p>
+    </div>
+  );
+}
 
 const PENALTY_COLS = "@[860px]:grid-cols-[minmax(0,1fr)_112px_180px_118px]";
 
-/** One setting: its name and a short line on the left, its control on the right. */
-function Row({ title, help, badge, children }: { title: string; help: ReactNode; badge?: ReactNode; children: ReactNode }) {
+/** One setting: its icon, name and a short line on the left, its control on the right. */
+function Row({ icon, title, help, badge, children }: { icon: IconName; title: string; help: ReactNode; badge?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2.5 px-5 py-3.5">
-      <div className="min-w-0 flex-1 basis-[300px]">
-        <div className="flex flex-wrap items-center gap-2"><span className="text-[13.5px] font-semibold text-ink">{title}</span>{badge}</div>
-        <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{help}</p>
+    <div className="brx-row">
+      <div className="brx-row__lead">
+        <span className="brx-row__ico" aria-hidden="true"><Icon name={icon} size={17} /></span>
+        <div className="brx-row__words">
+          <div className="brx-row__title"><span>{title}</span>{badge}</div>
+          <p className="brx-row__help">{help}</p>
+        </div>
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-2">{children}</div>
+      <div className="brx-row__control">{children}</div>
     </div>
   );
 }
@@ -229,7 +259,7 @@ function Penalty({ title, who, help, checked, onChange, disabled, children }: {
         <div className="text-[13.5px] font-semibold text-ink">{title}</div>
         <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{help}</p>
       </div>
-      <span><span className={`whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-bold ${who === "Vendor" ? "bg-indigo-50 text-indigo-700" : "bg-sky-50 text-sky-700"}`}>{who}</span></span>
+      <span><span className={`whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-bold ${who === "Vendor" ? "border border-[#f0d5d8] bg-[#fdf3f4] text-brand" : "border border-line-strong bg-white text-body"}`}>{who}</span></span>
       <div>{children}</div>
       <div className="flex justify-end"><Switch label={title} checked={checked} disabled={disabled} onChange={onChange} /></div>
     </div>
@@ -289,65 +319,68 @@ export default function BookingRulesCard() {
   };
 
   return (
-    <div className="@container w-full space-y-3.5" aria-label="Rules and penalties">
+    <div className="brx @container" aria-label="Rules and penalties">
       {!ops.loaded && <Notice tone="info">Loading the saved rules…</Notice>}
 
-      <Group title="Approval & Publishing">
-        <Row title="Auto Approve New Bookings" help={<>Approve new bookings without manual review.
+      <FlowStrip form={form} />
+
+      <div className="brx-stops">
+      <Group n={1} title="Approval & Publishing" about="What happens when a new booking arrives.">
+        <Row icon="badge-check" title="Auto Approve New Bookings" help={<>Approve new bookings without manual review.
           <Effect on={form.autoApprove}>{form.autoApprove ? "New bookings with a verified fare move to To Publish automatically." : "The office team approves each new booking."}</Effect></>}>
           <Switch label="Auto Approve New Bookings" checked={form.autoApprove} disabled={off} onChange={(v) => set({ autoApprove: v })} />
         </Row>
-        <Row title="Auto Publish" help={<>Send approved bookings to partners without manual publishing.
+        <Row icon="send" title="Auto Publish" help={<>Send approved bookings to partners without manual publishing.
           <Effect on={form.autoPublish.enabled}>{form.autoPublish.enabled ? "Approved bookings that match the settings below are published automatically." : "The office team publishes bookings from To Publish."}</Effect></>}>
           <Switch label="Auto Publish" checked={form.autoPublish.enabled} disabled={off} onChange={(v) => set({ autoPublish: { ...form.autoPublish, enabled: v } })} />
         </Row>
         {form.autoPublish.enabled && <AutoPublishFields rule={form.autoPublish} terms={ops.partnerRules} disabled={off} onChange={(autoPublish) => set({ autoPublish })} />}
       </Group>
 
-      <Group title="Unclaimed Bookings">
-        <Row title="Auto Cancel Unclaimed Bookings" help={<>No driver or vendor can accept a booking after its cutoff time.
+      <Group n={2} title="Unclaimed Bookings" about="When no one accepts in time, or a partner fails.">
+        <Row icon="calendar-x" title="Auto Cancel Unclaimed Bookings" help={<>No driver or vendor can accept a booking after its cutoff time.
           <Effect on={form.autoCancelUnclaimed}>{form.autoCancelUnclaimed ? "Bookings not accepted by the cutoff are cancelled automatically." : "Bookings not accepted by the cutoff move to Needs Attention."}</Effect></>}>
           <Switch label="Auto Cancel Unclaimed Bookings" checked={form.autoCancelUnclaimed} disabled={off} onChange={(v) => set({ autoCancelUnclaimed: v })} />
         </Row>
-        <Row title="Pickup Grace Period" help={<>Extra time after pickup during which a booking stays open. Published duties keep their original cutoff.
-          <span className="mt-1.5 flex items-center gap-1.5 text-[12px] font-medium text-ink"><Icon name="clock" size={12} />Example: {gracePreview(grace)}</span></>}>
+        <Row icon="hourglass" title="Pickup Grace Period" help={<>Extra time after pickup during which a booking stays open. Published duties keep their original cutoff.
+          <span className="brx-note"><Icon name="clock" size={12} />Example: {gracePreview(grace)}</span></>}>
           <NumberBox label="Grace period in minutes" value={form.grace} disabled={off} unit="min after pickup" unitWidth="w-[132px]" onChange={(v) => set({ grace: v })} />
         </Row>
-        <Row title="Republish After Partner Failure" help={<>Applies when the assigned driver or vendor fails before the cutoff.
+        <Row icon="refresh-cw" title="Republish After Partner Failure" help={<>Applies when the assigned driver or vendor fails before the cutoff.
           <Effect on={form.republishOnFailure}>{form.republishOnFailure ? "The same booking returns to Open Duties automatically." : "The office team reassigns the booking."}</Effect></>}>
           <Switch label="Republish After Partner Failure" checked={form.republishOnFailure} disabled={off} onChange={(v) => set({ republishOnFailure: v })} />
         </Row>
       </Group>
 
-      <Group title="Deadlines & Waiting Times">
-        <Row title="Reporting Time" help={<>When the driver has to be at the pickup. Shown on every duty. A duty already accepted keeps the time it was accepted with.
-          <span className="mt-1.5 flex items-center justify-center gap-1.5 text-[12px] font-medium text-ink"><Icon name="clock" size={12} />{whole(form.reporting) ? `Example: ${reportingPreview(num(form.reporting))}` : "Enter the minutes before pickup."}</span>
+      <Group n={3} title="Deadlines & Waiting Times" about="When partners must arrive, and how long they are waited for.">
+        <Row icon="alarm-clock" title="Reporting Time" help={<>When the driver has to be at the pickup. Shown on every duty. A duty already accepted keeps the time it was accepted with.
+          <span className="brx-note"><Icon name="clock" size={12} />{whole(form.reporting) ? `Example: ${reportingPreview(num(form.reporting))}` : "Enter the minutes before pickup."}</span>
           <span className="mt-1 block">If a duty is accepted too close to the pickup (or is a “Ride now”), the driver gets the same minutes from the time it was accepted.</span></>}>
           <NumberBox label="Reporting minutes before pickup" value={form.reporting} disabled={off} unit="min before pickup" unitWidth="w-[140px]" onChange={(v) => set({ reporting: v })} />
         </Row>
-        <Row title="Vendor Assignment Deadline" badge={configured ? undefined : <NotSet />}
+        <Row icon="user-round-check" title="Vendor Assignment Deadline" badge={configured ? undefined : <NotSet />}
           help={<>Time allowed for a vendor to assign a driver and vehicle. Vendors see this before accepting.{!ops.rules.vendorAssignment.configured && " Until saved, the Partner app shows 2 h / 1 h and no penalty applies."}</>}>
           <NumberBox decimal label="Hours after accepting" value={form.windowHours} disabled={off} placeholder="—" unit="h after accepting" onChange={(v) => set({ windowHours: v })} />
           <NumberBox decimal label="Hours before pickup" value={form.beforeHours} disabled={off} placeholder="—" unit="h before pickup" onChange={(v) => set({ beforeHours: v })} />
         </Row>
-        <Row title="Driver No-Show Wait" badge={form.driverWait.trim() === "" ? <NotSet /> : undefined}
-          help="A driver who has not marked “Reached pickup” within this time is recorded as a no-show. For vendor drivers, the office decides who is liable.">
+        <Row icon="clock-alert" title="Driver No-Show Wait" badge={form.driverWait.trim() === "" ? <NotSet /> : undefined}
+          help="A driver who has not marked “Reached pickup” within this time is recorded as a no-show. For a vendor’s driver the vendor is liable.">
           <NumberBox label="Driver no-show wait minutes" value={form.driverWait} disabled={off} placeholder="—" unit="min after pickup" unitWidth="w-[132px]" onChange={(v) => set({ driverWait: v })} />
         </Row>
-        <Row title="Customer No-Show Wait" badge={form.customerWait.trim() === "" ? <NotSet /> : undefined}
+        <Row icon="user-round-x" title="Customer No-Show Wait" badge={form.customerWait.trim() === "" ? <NotSet /> : undefined}
           help="The trip can be closed only after the driver marks “Reached pickup” and waits for this duration. No partner penalty applies.">
           <NumberBox label="Customer no-show wait minutes" value={form.customerWait} disabled={off} placeholder="—" unit="min after arrival" unitWidth="w-[132px]" onChange={(v) => set({ customerWait: v })} />
         </Row>
       </Group>
 
-      <Group title="Partner Penalties">
+      <Group n={4} title="Partner Penalties" about="What a driver or vendor is charged.">
         <div aria-hidden="true" className={`hidden gap-x-4 bg-[#f7f9fb] px-5 py-2 text-[10.5px] font-bold uppercase tracking-wider text-muted @[860px]:grid ${PENALTY_COLS}`}>
           <span>Violation</span><span>Applies to</span><span>Penalty amount</span><span className="text-right">Status</span>
         </div>
         <Penalty title="Assignment Missed" who="Vendor" help="Duty accepted, but no driver and vehicle assigned by the deadline." checked={form.vamOn} disabled={off} onChange={(v) => set({ vamOn: v })}>
           <NumberBox prefix="₹" width="w-24" label="Vendor assignment missed amount" value={form.vamAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ vamAmount: v })} />
         </Penalty>
-        <Penalty title="No-Show" who="Driver" help="Owner-driver did not reach the pickup point on time." checked={form.dnsOn} disabled={off} onChange={(v) => set({ dnsOn: v })}>
+        <Penalty title="No-Show" who="Driver / Vendor" help="The driver did not reach the pickup point on time. An owner-driver is charged; for a vendor’s driver the vendor is charged." checked={form.dnsOn} disabled={off} onChange={(v) => set({ dnsOn: v })}>
           <NumberBox prefix="₹" width="w-24" label="Driver no-show amount" value={form.dnsAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ dnsAmount: v })} />
         </Penalty>
         <Penalty title="Late Arrival" who="Driver / Vendor" help="Reached the pickup after the reporting time. The trip continues. The partner who accepted the duty is charged." checked={form.lateOn} disabled={off} onChange={(v) => set({ lateOn: v })}>
@@ -364,19 +397,19 @@ export default function BookingRulesCard() {
           <div className="text-[13.5px] font-bold text-ink">Cancellation Fee Schedule</div>
           <p className="mt-0.5 text-[12px] text-muted">The same fees apply to vendors and drivers. Partners see the fee before requesting a cancellation.</p>
         </div>
-        <Row title="Last-Minute Cancellation" help="Applies when the cancellation is close to pickup time.">
+        <Row icon="clock" title="Last-Minute Cancellation" help="Applies when the cancellation is close to pickup time.">
           <NumberBox decimal label="Last-minute hours" value={form.lastMinuteHours} disabled={off} unit="h or less to pickup" unitWidth="w-[160px]" onChange={(v) => set({ lastMinuteHours: v })} />
           <span className="w-12 text-center text-[12px] font-semibold text-muted">fee</span>
           <NumberBox prefix="₹" width="w-20" label="Last-minute charge" value={form.lastMinuteCharge} disabled={off} onChange={(v) => set({ lastMinuteCharge: v })} />
         </Row>
-        <Row title="After Free Cancellation Period" help="Applies once the free hours after accepting have passed.">
+        <Row icon="history" title="After Free Cancellation Period" help="Applies once the free hours after accepting have passed.">
           <NumberBox decimal label="Free hours after accepting" value={form.graceHours} disabled={off} unit="h free after accepting" unitWidth="w-[160px]" onChange={(v) => set({ graceHours: v })} />
           <span className="w-12 text-center text-[12px] font-semibold text-muted">fee</span>
           <NumberBox prefix="₹" width="w-20" label="After-grace charge" value={form.afterGraceCharge} disabled={off} onChange={(v) => set({ afterGraceCharge: v })} />
         </Row>
-        <div className="bg-[#f7f9fb] px-5 py-3 text-[12px] leading-relaxed text-muted">
+        <div className="bg-[#fafbfc] px-5 py-3 text-[12px] leading-relaxed text-muted">
           <div className="flex items-center gap-1.5 font-bold text-ink"><Icon name="info" size={13} />Good to know</div>
-          <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
+          <ul className="brx-notes mt-1.5 list-disc space-y-0.5 pl-5" style={{ marginTop: 6 }}>
             <li>The penalty amount is locked when the partner accepts the duty.</li>
             <li>Duties assigned by the office carry no automatic penalty.</li>
             <li>Assignment Missed, No-Show and Late Arrival appear as Pending on the Penalties page. Partners can dispute them, and Finance makes the deduction.</li>
@@ -385,16 +418,16 @@ export default function BookingRulesCard() {
           </ul>
         </div>
       </Group>
+      </div>
 
       {msg && <Notice tone={msg.tone === "ok" ? "ok" : "error"}>{msg.text}</Notice>}
-      <div className="sticky bottom-0 z-10 rounded-xl border border-line-strong bg-white px-4 py-2.5 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]">
-        <p className="mb-2 flex items-start gap-2 text-[12px] text-body" aria-live="polite"><span className="shrink-0 rounded bg-ink px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">Workflow</span><span className="pt-px">{automationSummary(form.autoApprove, form.autoPublish)}</span></p>
+      <div className="brx-save">
         {problem && dirty && <p className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-red-700" role="alert"><Icon name="triangle-alert" size={14} />{problem}</p>}
         <div className="flex flex-wrap items-center gap-3">
           {canEdit ? (
             <>
-              <input value={form.reason} onChange={(e) => set({ reason: e.target.value.slice(0, 300) })} className={box("flex-1 basis-[240px]")} aria-label="Reason for this change" placeholder="Reason for change (recorded in the audit log)" />
-              <span className={`text-[12px] font-bold ${dirty ? "text-amber-700" : "text-muted"}`}>{dirty ? "Unsaved changes" : "No changes"}</span>
+              <input value={form.reason} onChange={(e) => set({ reason: e.target.value.slice(0, 300) })} className={`${box("flex-1 basis-[240px]")} brx-reason`} aria-label="Reason for this change" placeholder="Reason for change (recorded in the audit log)" />
+              <span className={`brx-save__state ${dirty ? "is-dirty" : ""}`}>{dirty ? "Unsaved changes" : "No changes"}</span>
               {dirty && !busy && <button type="button" className="ds-btn ds-btn-secondary" onClick={() => { setDirty(false); setForm(formOf(ops)); setMsg(null); }}>Discard</button>}
               <button type="button" onClick={save} disabled={!dirty || !!problem || busy} className={primaryBtn}><Icon name="save" size={14} />{busy ? "Saving…" : "Save booking rules"}</button>
             </>

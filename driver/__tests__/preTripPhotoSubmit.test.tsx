@@ -159,7 +159,7 @@ it('local duty: one selfie finishes the check, with no odometer field and none s
   act(() => tree.unmount());
 });
 
-it('local duty: a duty the server refuses still puts the driver on duty, and says why local orders are off', async () => {
+it('local duty: a duty the server refuses still puts the driver on duty, and says why orders cannot reach them', async () => {
   mockStartDuty.mockImplementationOnce(async () => { throw new (require('../src/services/callables').ActionError)('Your fleet partner account is not active.'); });
   const { tree, navigation } = await mount({ shiftId: 'sh1' });
   await shootSelfie(tree);
@@ -168,7 +168,7 @@ it('local duty: a duty the server refuses still puts the driver on duty, and say
   await act(async () => { button(tree, 'Submit verification').props.onPress(); });
   await flush();
   expect(mockSetPresence).toHaveBeenCalledWith('d1', 'Online');
-  expect(mockNotify).toHaveBeenCalledWith('error', 'You are on duty, but Local and Rental orders are off: Your fleet partner account is not active.');
+  expect(mockNotify).toHaveBeenCalledWith('error', 'You are on duty, but orders cannot reach you yet: Your fleet partner account is not active.');
   expect(navigation.navigate).toHaveBeenCalledWith('Tabs', { screen: 'Local' });
   act(() => tree.unmount());
 });

@@ -6,6 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..', '..');
+const stale = require('./sync.cjs').drifted();
+if (stale.length) { console.error(`These copies differ from shared/ocr. Run node shared/ocr/sync.cjs:\n  ${stale.join('\n  ')}`); process.exit(1); }
 const tsc = ['admin', 'functions', 'driver'].map((a) => path.join(root, a, 'node_modules', 'typescript', 'bin', 'tsc')).find((p) => fs.existsSync(p));
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'nesam-ocr-'));
 try {

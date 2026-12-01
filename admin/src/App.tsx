@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { mountDomTranslator } from "./i18n/domTranslator";
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
 import Login from "./pages/Login";
@@ -443,6 +444,7 @@ export default function App() {
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
 
   useEffect(() => {
+    mountDomTranslator();
     return subscribeToAdminSession(setSession);
   }, []);
 

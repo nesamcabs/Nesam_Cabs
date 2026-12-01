@@ -17,6 +17,7 @@ import { NxBackLink, NxBadge, NxButton, NxEmpty, NxField, NxFormError, NxInfo, N
 import { ActionError } from '../services/callables';
 import { getCurrentPosition } from '../services/locationService';
 import { startDutyShift } from '../services/dutySwitch';
+import { dutyQueue, dutyReason, setAskedOffDuty, setDutyState } from '../services/dutyState';
 import { selfieValid } from '../utils/selfieDue';
 import { setDriverPresence } from '../services/driverService';
 import {
@@ -65,7 +66,7 @@ export function PreTripScreen({ route, navigation }: Props) {
       return (
         <NxScreen maxWidth={600} phoneHeading={false}>
           <NxBackLink label="Drive" onPress={toTrip} />
-          <NxEmpty icon="taxi" title="This local duty is closed" message="Your fleet partner may have changed or ended it." action={<NxButton title="Go to Drive" onPress={toLocal} />} />
+          <NxEmpty icon="taxi" title="This duty is closed" message="Your fleet partner may have changed or ended it." action={<NxButton title="Go to Drive" onPress={toLocal} />} />
         </NxScreen>
       );
     }
@@ -135,11 +136,14 @@ export function PreTripScreen({ route, navigation }: Props) {
       await finalizeVehicleVerification(session.sessionId, shift ? undefined : readingNum);
       if (shift) {
         // The selfie was for going on duty, so the duty starts and the driver goes on duty now, as the On Duty switch does
-        // (hooks/usePresence.ts). If the server refuses the duty, the driver is still on duty and is told why local orders are off.
-        const refused = await startDutyShift(shift.id).then(() => '', (e: unknown) => message(e, 'Please try again.'));
+        // (hooks/usePresence.ts). If the server refuses the duty, the driver is still on duty and the Drive page says why
+        // orders cannot reach them yet.
+        setAskedOffDuty(false);
+        const refused = await dutyQueue(() => startDutyShift(shift.id)).then(() => '', dutyReason);
+        setDutyState(refused ? { phase: 'blocked', reason: refused } : { phase: 'idle' });
         const offline = await setDriverPresence(account.driver.id, 'Online').then(() => '', (e: unknown) => message(e, 'Could not update your status.'));
         if (offline) notify('error', `${offline} Slide On Duty again.`);
-        else if (refused) notify('error', `You are on duty, but Local and Rental orders are off: ${refused}`);
+        else if (refused) notify('error', `You are on duty, but orders cannot reach you yet: ${refused}`);
         navigation.navigate('Tabs', { screen: 'Local' });
       } else navigation.navigate('TripFlow', { bookingId: trip!.id });
     } catch (e) {
@@ -154,7 +158,7 @@ export function PreTripScreen({ route, navigation }: Props) {
   return (
     <NxScreen maxWidth={600} phoneHeading={false}>
       {shift ? <NxBackLink label="Drive" onPress={toTrip} /> : <BackToTrip onPress={toTrip} />}
-      <Text style={styles.meta}>{shift ? `LOCAL DUTY · ${shift.vehicleNumber}` : trip!.bookingId}</Text>
+      <Text style={styles.meta}>{shift ? `ON DUTY · ${shift.vehicleNumber}` : trip!.bookingId}</Text>
       <Text style={nxText.routeTitle}>{shift ? 'Start-of-duty check' : 'Before you start'}</Text>
       <Text style={[nxText.copy, { marginTop: 8 }]}>
         {shift
@@ -165,7 +169,7 @@ export function PreTripScreen({ route, navigation }: Props) {
 
       <NxPanel style={{ marginTop: 18 }}>
         <View style={styles.panelTop}>
-          <NxBadge label={shift ? 'Local duty' : 'Confirmed duty'} tone="green" icon="check" />
+          <NxBadge label={shift ? 'On Duty' : 'Confirmed duty'} tone="green" icon="check" />
           <Text style={nxText.small}>
             {Object.keys(photos).length} of {slots.length} {slots.length === 1 ? 'photo' : 'photos'}
           </Text>

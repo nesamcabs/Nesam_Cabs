@@ -10,7 +10,7 @@ import { Avatar, BigAmount, Btn, CarImage, Check, Choice, Empty, Eyebrow, Feedba
 import { dayTime, firstPart, plate, rupees, tripTypeLabel } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
 import { defaultVehicleForDriver, dispatchBlocker, dispatchDriver, dispatchNote, isEligibleVehicle, resolveAssignedVehicle, VendorActionError } from '../../services/vendorService';
-import { assignDeadline, missedPenaltyOf, missedPenaltyText } from '../../services/partnerOps';
+import { assignDeadline, missedPenaltyOf, missedPenaltyText, noShowOf, noShowText } from '../../services/partnerOps';
 import { describeDataError } from '../../utils/retry';
 import { goSection } from '../../navigation/navigationRef';
 import type { RootStackParamList } from '../../navigation/types';
@@ -133,6 +133,7 @@ export function AssignScreen() {
                 b.includedKm ? ['Included distance', `${b.includedKm} km`] : null,
                 deadline ? ['Assignment deadline', dayTime(deadline)] : null,
                 ['Missed assignment deadline', missedPenaltyText(missedPenaltyOf(d.ops, b.missedPenalty))],
+                ['Driver no-show', noShowText(noShowOf(d.ops, b.noShow))],
                 [`Cancellation within ${d.ops.cancellation.lastMinuteHours} h of pickup`, rupees(d.ops.cancellation.lastMinuteCharge)],
               ]} />
               <Small style={{ marginTop: 8 }}>The driver collects toll, parking, state tax and hill charges from the customer and gives the customer a receipt for each. Only the confirmed driver and vehicle can operate this duty.</Small>

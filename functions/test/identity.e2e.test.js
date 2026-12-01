@@ -257,6 +257,25 @@ test('the office adds a driver under their own sign-in ID, and a refused request
   await assert.rejects(add('vendorA', phoneNo(), lic(81), 'Approved'), (e) => e.code === 'permission-denied');
 });
 
+test('an expired or undated licence cannot be approved, and "Approved" is recorded only when approval was given', async () => {
+  const add = (phone, licence, extra) => reg.officeCreateDriver.run(as('master', '', { phone, name: 'Office Added', licenseNumber: licence, ...extra }));
+  const refusedPhone = phoneNo();
+  await refusedWith(add(refusedPhone, lic(90), { status: 'Approved', approvalStatus: 'Approved', licenseExpiry: '2025-01-20' }), 'licence-expired');
+  await refusedWith(add(refusedPhone, lic(90), { status: 'Approved', approvalStatus: 'Approved' }), 'licence-expiry-required');
+  await refusedWith(add(refusedPhone, lic(90), { status: 'Approved', licenseExpiry: '20-01-2031' }), 'licence-expiry-required');
+  const { getAuth } = require(require.resolve('firebase-admin/auth', { paths: [lib] }));
+  await assert.rejects(getAuth().getUserByPhoneNumber(refusedPhone), (e) => e.code === 'auth/user-not-found');
+  // On hold it is saved, but never as approved, whatever the request calls it.
+  const held = await add(phoneNo(), lic(91), { status: 'Pending', approvalStatus: 'Approved', licenseExpiry: '2025-01-20' });
+  const h = (await db.doc(`drivers/${held.driverId}`).get()).data();
+  assert.deepEqual([h.status, h.approvalStatus, h.verified, h.docStatus], ['Pending', 'Unapproved', false, 'Pending']);
+  const incomplete = await add(phoneNo(), lic(92), { status: 'Pending', approvalStatus: 'Incomplete' });
+  assert.equal((await db.doc(`drivers/${incomplete.driverId}`).get()).data().approvalStatus, 'Incomplete');
+  const good = await add(phoneNo(), lic(93), { status: 'Approved', approvalStatus: 'Approved', licenseExpiry: '2031-01-01' });
+  const g = (await db.doc(`drivers/${good.driverId}`).get()).data();
+  assert.deepEqual([g.status, g.approvalStatus, g.verified], ['Approved', 'Approved', true]);
+});
+
 test('staff who may only look cannot create, change or pair anything through the server', async () => {
   const partnerRights = { createDriver: true, createVehicle: true, approveDriverDocs: true, approveVehicleDocs: true };
   const modules = (actions) => ({ 'Driver Partners': actions, 'Vendor Drivers': actions, Vehicles: actions });
@@ -271,7 +290,7 @@ test('staff who may only look cannot create, change or pair anything through the
   const actions = [
     ['createDriverInvite', { phone: invited, name: 'Desk Invite', licenseNumber: lic(102) }],
     ['revokeDriverInvite', { phone: invited }],
-    ['officeCreateDriver', { phone: added, name: 'Desk Added', licenseNumber: lic(103), status: 'Approved' }],
+    ['officeCreateDriver', { phone: added, name: 'Desk Added', licenseNumber: lic(103), licenseExpiry: '2031-01-01', status: 'Approved' }],
     ['changeDriverLicence', { driverId: 'vo-driver', licenseNumber: lic(104), mode: 'correction', reason: 'typo' }],
     ['registerVehicle', { vehicleId: 'voNew', vehicle: car('TN 66 VO 0003', { docStatus: 'Approved' }) }],
     ['changeVehicleNumber', { vehicleId: 'voCar', vehicleNumber: 'TN 66 VO 0004', mode: 'correction', reason: 'typo' }],

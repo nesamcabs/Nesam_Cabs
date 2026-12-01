@@ -138,11 +138,37 @@ test('an owner driver no-show is penalised on the owner driver’s ID kept on th
   assert.deepEqual(penalties(db), [['Driver', 'dA', 200]]);
 });
 
-test('a vendor driver’s no-show is never charged to the driver: the office decides, with the vendor on record', async (t) => {
+test('a vendor driver’s no-show is charged to the Vendor ID, never the driver, and the duty is taken back', async (t) => {
   const db = world(t, RIDE_NOW); withPenaltyRules(db); await publish({ audience: 'drivers' }); await claim('dF');
+  assert.match(await settleOverdueBooking('bk1', Date.now() + 50 * MIN), /^driver_no_show:/);
+  assert.deepEqual(penalties(db), [['Vendor', 'v1', 200]]);
+  assert.equal(booking(db).assignedDriverId, '');
+  assert.equal(booking(db).assignedVendorId, '');
+  // Running the job again charges nothing more.
+  await settleOverdueBooking('bk1', Date.now() + 60 * MIN);
+  assert.equal(penalties(db).length, 1);
+});
+
+test('a vendor’s duty accepted without a No-Show amount stays with the office', async (t) => {
+  const db = world(t, RIDE_NOW);
+  // The waiting time is set, the No-Show penalty is off.
+  db.store.set('settings/operations', { bookingRules: { graceMinutes: 120, driverNoShowWaitMinutes: 30 } });
+  await publish({ audience: 'drivers' }); await claim('dF');
   assert.equal(await settleOverdueBooking('bk1', Date.now() + 50 * MIN), 'attention:driver_no_show_review');
   assert.deepEqual(penalties(db), []);
   assert.deepEqual(liable(db), ['vendor', 'v1']);
+  assert.equal(booking(db).assignedDriverId, 'dF', 'nothing is taken away');
+});
+
+test('the office cannot raise a penalty on a vendor’s driver: it goes to the vendor', async (t) => {
+  const db = world(t, RIDE_NOW);
+  const { issuePenalty } = require('../lib/penalties');
+  const raise = (party, partyId) => issuePenalty.run(request('admin1', { party, partyId, category: 'No Show at Pickup', reason: 'Did not reach the pickup point', amount: 150, incidentDate: '2026-11-30' }));
+  await assert.rejects(raise('Driver', 'dF'), fails('vendor-driver'));
+  assert.deepEqual(penalties(db), []);
+  await raise('Vendor', 'v1');
+  await raise('Driver', 'dA');
+  assert.deepEqual(penalties(db).sort(), [['Driver', 'dA', 150], ['Vendor', 'v1', 150]]);
 });
 
 // ── Round Trip request ──────────────────────────────────────────────────────

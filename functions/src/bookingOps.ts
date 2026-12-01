@@ -70,7 +70,7 @@ async function approveCore(bookingId: string, actor: Approver, note: string, aut
     const byName = actor.role === 'system' ? 'Auto approval' : actor.name;
     // Auto Publish applies only to a booking approved while it is on: this stamp is what queues it (autoPublish.ts).
     const autoPublish = autoPublishApplies(rules.autoPublish, b) && !b.assignedVendorId && !b.assignedDriverId
-      ? { state: 'queued', mode: rules.autoPublish.mode, audience: rules.autoPublish.audience, attempts: 0, queuedAt: stamp }
+      ? { state: 'queued', mode: rules.autoPublish.mode, audience: rules.autoPublish.audience, driverGroup: rules.autoPublish.driverGroup, attempts: 0, queuedAt: stamp }
       : null;
     tx.update(ref, { status: 'Approved', approvedAt: stamp, approvedBy: actor.uid, approvedByName: byName, approvalNote: note, ...(auto ? { autoApproved: true } : {}), ...(autoPublish ? { autoPublish } : {}), updatedAt: stamp });
     // A draft record left by the older flow stays hidden; an admin publishes explicitly.

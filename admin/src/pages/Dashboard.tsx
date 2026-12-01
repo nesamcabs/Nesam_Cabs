@@ -1,6 +1,7 @@
 import { serviceLabel } from "../domain/serviceNames";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Icon from "../components/ui/Icon";
+import "../styles/dashboardFonts";
 import "../styles/dashboardLook.css";
 import {
   AreaChart,

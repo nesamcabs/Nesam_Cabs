@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LANGUAGES, setLanguage, useLanguage } from "../../i18n";
 import Icon, { type IconName } from "../ui/Icon";
 
 interface AuthShellProps {
@@ -12,6 +13,7 @@ interface AuthShellProps {
 
 /** Two-panel layout shared by sign-in and request-access (reference `en-login`). */
 export default function AuthShell({ icon = "shield-user", title, subtitle, children, footer }: AuthShellProps) {
+  const lang = useLanguage();
   return (
     <div className="ds-auth">
       <div className="ds-auth-card">
@@ -45,6 +47,19 @@ export default function AuthShell({ icon = "shield-user", title, subtitle, child
           </div>
         </aside>
         <main className="ds-auth-main">
+          <div className="ds-auth-lang" role="group" aria-label="Language" data-no-translate>
+            {LANGUAGES.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={lang === opt.id}
+                onClick={() => setLanguage(opt.id)}
+                title={opt.id === "ta" ? "தமிழ் (Tamil)" : "English"}
+              >
+                {opt.short}
+              </button>
+            ))}
+          </div>
           <span className="ds-auth-icon">
             <Icon name={icon} size={19} />
           </span>

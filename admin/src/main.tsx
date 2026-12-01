@@ -19,6 +19,8 @@ import './styles/adminTheme.css'
 import './styles/centerText.css'
 // Headings, figure cards and tab rows on the remaining pages. Keep it last.
 import './styles/pageTidy.css'
+// Tamil typography & language switcher styling (html[lang="ta"]).
+import './styles/adminTamil.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

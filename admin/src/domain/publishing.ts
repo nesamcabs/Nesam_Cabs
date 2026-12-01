@@ -14,14 +14,61 @@ export const AUTO_PUBLISH_TRIP_LABEL: Record<"all" | AutoPublishTripType, string
 export type PostingModeKey = "fixed" | "bid";
 export const MODE_LABEL: Record<PostingModeKey, string> = { fixed: "Fixed payout", bid: "Bidding" };
 export type OfferAudience = "all" | "drivers" | "vendors";
-export const AUDIENCE_LABEL: Record<OfferAudience, string> = { all: "Drivers and vendors", drivers: "Drivers", vendors: "Vendors" };
+/** One kind of driver only, or "" for owner and vendor drivers. */
+export type DriverGroup = "" | "owner" | "fleet";
+export const driverGroupOf = (offer: { audience?: unknown; driverGroup?: unknown } | null | undefined): DriverGroup =>
+  offer?.audience !== "vendors" && (offer?.driverGroup === "owner" || offer?.driverGroup === "fleet") ? offer.driverGroup : "";
+
+// ── Send to: any of Vendors, Vendor drivers and Owner drivers ───────────────
+
+export type Recipient = "vendor" | "fleet" | "owner";
+export const RECIPIENTS: readonly (readonly [Recipient, string])[] = [["vendor", "Vendors"], ["fleet", "Vendor drivers"], ["owner", "Owner drivers"]];
+export interface SendTo { audience: OfferAudience; driverGroup: DriverGroup }
+
+export function recipientsOf({ audience, driverGroup }: SendTo): Recipient[] {
+  const drivers: Recipient[] = audience === "vendors" ? [] : driverGroup ? [driverGroup] : ["fleet", "owner"];
+  return audience === "drivers" ? drivers : ["vendor", ...drivers];
+}
+
+/** What the server stores for a choice of recipients; null when none is chosen. */
+export function sendToOf(picked: readonly Recipient[]): SendTo | null {
+  const fleet = picked.includes("fleet"), owner = picked.includes("owner"), vendor = picked.includes("vendor");
+  if (!fleet && !owner) return vendor ? { audience: "vendors", driverGroup: "" } : null;
+  return { audience: vendor ? "all" : "drivers", driverGroup: fleet && owner ? "" : fleet ? "fleet" : "owner" };
+}
+
+/** A chip pressed: added or removed. The last one chosen stays, so a duty always goes to someone. */
+export function toggleRecipient<T extends SendTo>(current: T, picked: Recipient): T {
+  const now = recipientsOf(current);
+  const next = sendToOf(now.includes(picked) ? now.filter((r) => r !== picked) : [...now, picked]);
+  return next ? { ...current, ...next } : current;
+}
+
+export function sendToLabel(audience: OfferAudience, driverGroup: DriverGroup = ""): string {
+  const names = recipientsOf({ audience, driverGroup }).map((r) => RECIPIENTS.find(([k]) => k === r)![1]);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+}
+
+/** Who sees the duty with this choice, and who does not. */
+export function sendToHelp(to: SendTo): string {
+  const picked = recipientsOf(to);
+  const has = (r: Recipient) => picked.includes(r);
+  const drivers = has("fleet") && has("owner") ? "Owner and vendor drivers see it in the Driver app." : has("owner") ? "Owner drivers see it in the Driver app; vendor drivers cannot accept it on their own." : has("fleet") ? "Vendor drivers see it in the Driver app; owner drivers cannot accept it." : "";
+  const vendors = !has("vendor") ? "Vendors do not see it." : drivers ? "Vendors see it in the Vendor app. Immediate Local and Rental trips never go to vendors." : "Only vendors see it, in the Vendor app. A vendor driver gets it when their vendor assigns it.";
+  return [drivers, vendors].filter(Boolean).join(" ");
+}
+
+/** Only owner drivers and vendors place bids (the server refuses Bidding for vendor drivers alone). */
+export const BIDDING_NEEDS_BIDDERS = "Vendor drivers cannot bid. For Bidding, also choose Owner drivers or Vendors, or use Fixed payout.";
+export const hasNoBidder = (to: SendTo): boolean => to.audience === "drivers" && to.driverGroup === "fleet";
 
 export interface AutoPublishRule {
   enabled: boolean;
   /** ["all"], or the trip types it applies to. */
   tripTypes: ("all" | AutoPublishTripType)[];
   mode: PostingModeKey;
-  audience: "drivers" | "vendors";
+  audience: OfferAudience;
+  driverGroup: DriverGroup;
 }
 
 export function autoPublishRuleOf(raw: unknown): AutoPublishRule {
@@ -31,7 +78,8 @@ export function autoPublishRuleOf(raw: unknown): AutoPublishRule {
     enabled: r.enabled === true,
     tripTypes: picked === null || picked.includes("all") ? ["all"] : (picked as AutoPublishTripType[]),
     mode: r.mode === "bid" ? "bid" : "fixed",
-    audience: r.audience === "vendors" ? "vendors" : "drivers",
+    audience: r.audience === "vendors" || r.audience === "all" ? r.audience : "drivers",
+    driverGroup: driverGroupOf(r),
   };
 }
 
@@ -69,7 +117,7 @@ export function automationSummary(autoApprove: boolean, rule: AutoPublishRule): 
   }
   if (!rule.tripTypes.length) return "Auto Publish: choose at least one trip type.";
   const who = autoApprove ? "System approves eligible new bookings and publishes" : "After the office approves, the system publishes";
-  return `${who} ${tripTypesText(rule.tripTypes)} as ${MODE_LABEL[rule.mode]} to ${AUDIENCE_LABEL[rule.audience]}. Bookings already in To publish are not touched.`;
+  return `${who} ${tripTypesText(rule.tripTypes)} as ${MODE_LABEL[rule.mode]} to ${sendToLabel(rule.audience, rule.driverGroup)}. Bookings already in To publish are not touched.`;
 }
 
 /** How an automatically published bidding duty behaves, with the terms in force (Rules & Limits: bid…). */
@@ -151,6 +199,7 @@ export interface AutoPublishState {
   detail?: string;
   mode?: string;
   audience?: string;
+  driverGroup?: string;
   attempts?: number;
 }
 
@@ -191,13 +240,14 @@ export interface BookingEvent {
   auto?: boolean;
   mode?: string;
   audience?: string;
+  driverGroup?: string;
   payout?: number;
   payoutSource?: string;
   priorityGroupSize?: number;
 }
 
 const modeText = (m?: string) => (m === "bid" || m === "bid_review" ? MODE_LABEL.bid : m === "fixed" || m === "accept_offer" ? MODE_LABEL.fixed : "");
-const audienceText = (a?: string) => (a === "drivers" || a === "vendors" || a === "all" ? AUDIENCE_LABEL[a] : "");
+const audienceText = (a?: string, group?: string) => (a === "drivers" || a === "vendors" || a === "all" ? sendToLabel(a, driverGroupOf({ audience: a, driverGroup: group })) : "");
 
 /** A history row: approvals and publications say whether they were manual or automatic, how, to whom and why one failed. */
 export function describeEvent(e: BookingEvent, money: (n: number) => string): { title: string; detail: string } {
@@ -209,14 +259,14 @@ export function describeEvent(e: BookingEvent, money: (n: number) => string): { 
     return {
       title: `Published · ${how}`,
       detail: join(
-        modeText(e.mode), audienceText(e.audience) && `To ${audienceText(e.audience)}`,
+        modeText(e.mode), audienceText(e.audience) && `To ${audienceText(e.audience, e.driverGroup)}`,
         typeof e.payout === "number" && `Payout ${money(e.payout)}${e.payoutSource === "manual" ? " (set by office)" : ""}`,
         !!e.priorityGroupSize && `Priority group of ${e.priorityGroupSize}`, e.note,
       ),
     };
   }
   if (e.type === "auto_publish_failed") {
-    return { title: "Not published · automatic", detail: join(e.reason, modeText(e.mode), audienceText(e.audience) && `To ${audienceText(e.audience)}`, e.note !== e.reason && e.note) };
+    return { title: "Not published · automatic", detail: join(e.reason, modeText(e.mode), audienceText(e.audience) && `To ${audienceText(e.audience, e.driverGroup)}`, e.note !== e.reason && e.note) };
   }
   return { title: plain, detail: join(e.actorRole, e.reason || e.note) };
 }

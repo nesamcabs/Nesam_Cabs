@@ -164,7 +164,7 @@ export const savePlatformFee = (i: PlatformFeeInput) => callFunction<PlatformFee
 export interface BookingRulesInput {
   autoApprove: boolean;
   /** Auto Publish after approval (domain/publishing.ts). */
-  autoPublish?: { enabled: boolean; tripTypes: string[]; mode: "fixed" | "bid"; audience: "drivers" | "vendors" };
+  autoPublish?: { enabled: boolean; tripTypes: string[]; mode: "fixed" | "bid"; audience: "all" | "drivers" | "vendors"; driverGroup: "" | "owner" | "fleet" };
   autoCancelUnclaimed: boolean;
   graceMinutes: number;
   republishOnFailure: boolean;

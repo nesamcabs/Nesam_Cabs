@@ -4,6 +4,7 @@ import type { NavBadges } from "../../hooks/useNavBadges";
 import { subscribePayoutRequests, subscribeToCollection } from "../../services/adminFirestoreService";
 import { Button, KpiCard, KpiGrid, PageHeader } from "../ui";
 import type { IconName } from "../ui/Icon";
+import "../../styles/dashboardFonts";
 import "../../styles/dashboardLook.css";
 
 /** Desk a preset is built for: decides the order of the sections, never what is shown. */

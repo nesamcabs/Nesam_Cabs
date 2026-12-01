@@ -1,6 +1,6 @@
 import { serviceLabel } from "../../domain/serviceNames";
 import DateTime12Input from "../DateTime12Input";
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
 import type { Booking, Driver, MarketplaceTrip, Vehicle, Vendor } from "../../types";
 import { Modal } from "../Feedback";
@@ -15,8 +15,9 @@ import type { OfficeData } from "../../hooks/useOfficeData";
 import { fareOf, refDateTime, routeLabel, rupee, suggestedPayoutOf, tripTypeOf } from "../../domain/officeStage";
 import { requestedFuelOf } from "../../domain/fuel";
 import {
-  AUDIENCE_LABEL, BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT, DEFAULT_DUTY_TERMS, DUTY_TERM_ITEMS,
-  autoPublishNotice, autoPublishOf, payoutRequestOf, payoutText, samePayout, type DutyTermKey, type OfferAudience,
+  BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT, BIDDING_NEEDS_BIDDERS, DEFAULT_DUTY_TERMS, DUTY_TERM_ITEMS, RECIPIENTS,
+  autoPublishNotice, autoPublishOf, driverGroupOf, hasNoBidder, payoutRequestOf, payoutText, recipientsOf, samePayout, sendToHelp, sendToLabel, toggleRecipient,
+  type DutyTermKey, type OfferAudience, type SendTo,
 } from "../../domain/publishing";
 import { bookingPickupDate, isoDateIST, toDate } from "../../utils/time";
 import ReportingTime from "./ReportingTime";
@@ -98,9 +99,12 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
   const [items, setItems] = useState<Record<DutyTermKey, string>>(() => Object.fromEntries(DUTY_TERM_ITEMS.map(([k]) => [k, stored.items?.[k] ?? DEFAULT_DUTY_TERMS[k]])) as Record<DutyTermKey, string>);
   const [receipt, setReceipt] = useState(stored.receiptRequired !== false);
   // Who may take it. A published duty keeps the audience it was published with (the server does not change it on an edit).
-  const [audience, setAudience] = useState<OfferAudience>(
-    ((market as { audience?: OfferAudience } | undefined)?.audience) || (planned?.audience === "drivers" || planned?.audience === "vendors" ? planned.audience : "all"),
-  );
+  const [sendTo, setSendTo] = useState<SendTo>(() => {
+    const offered = market as { audience?: OfferAudience; driverGroup?: string } | undefined;
+    const from = offered?.audience ? offered : planned?.audience === "drivers" || planned?.audience === "vendors" || planned?.audience === "all" ? planned : null;
+    const audience = (from?.audience ?? "all") as OfferAudience;
+    return { audience, driverGroup: driverGroupOf({ audience, driverGroup: from?.driverGroup }) };
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -120,6 +124,7 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
       if (publishing > 0 && !(ceiling > publishing)) return setError("Maximum payout must be above the starting payout.");
       if (fare > 0 && ceiling > fare) return setError("Maximum payout cannot exceed the customer fare.");
     }
+    if (!edit && mode === "bid" && hasNoBidder(sendTo)) return setError(BIDDING_NEEDS_BIDDERS);
     if (edit && note.trim().length < 5) return setError("Record the reason for changing a published payout.");
     const closeAt = fromLocalInput(closes);
     const cutoffMinutes = mode === "bid" && closeAt && pickup ? Math.max(0, Math.round((pickup.getTime() - closeAt.getTime()) / 60000)) : undefined;
@@ -131,7 +136,7 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
         ...(mode === "bid" ? { escalation: { enabled: true, ceiling: Number(maximum), stepPercent: BID_STEP_PERCENT, intervalMinutes: BID_INTERVAL_MINUTES } } : {}),
         ...(cutoffMinutes !== undefined ? { cutoffMinutes } : {}),
         // A first Publish never overwrites a publication that landed meanwhile (Auto Publish, another staff member).
-        ...(edit ? (request.kind === "keep" ? { keepPayout: true } : {}) : { audience, republish: false }),
+        ...(edit ? (request.kind === "keep" ? { keepPayout: true } : {}) : { ...sendTo, republish: false }),
         // The extra-km rates are not asked for: the server takes them from the booking's saved tariff (Service & Fare Settings).
         terms: { items, receiptRequired: receipt },
         note: note.trim(),
@@ -173,14 +178,18 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
           {/* Named separately only when it is not simply the suggested amount. */}
           {(edit || overridden) && <div><dt>{mode === "bid" ? "Publish payout (start)" : "Publish payout"}</dt><dd>{startNum > 0 ? rupee(startNum) : "From the saved tariff"}{overridden ? " · office override" : ""}</dd></div>}
         </dl>
-        <label className="ds-field mb-2">
-          <span>Who can take it</span>
-          <select className="ds-select" value={audience} disabled={edit} onChange={(e) => setAudience(e.target.value as typeof audience)}>
-            <option value="all">Drivers and vendors</option>
-            <option value="drivers">Drivers only (never shown to vendors)</option>
-            <option value="vendors">Vendors only</option>
-          </select>
-        </label>
+        <div className="ds-field mb-1"><span>Who can take it · choose one or more</span></div>
+        <div className="ds-seg ds-seg-mode mb-2" role="group" aria-label="Who can take it" style={{ "--ds-seg": 3 } as CSSProperties}>
+          {RECIPIENTS.map(([value, label]) => {
+            const on = recipientsOf(sendTo).includes(value);
+            return (
+              <button key={value} type="button" aria-pressed={on} disabled={edit} onClick={() => setSendTo((s) => toggleRecipient(s, value))}>
+                {on && <Icon name="check" size={14} />}{label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[12px] text-muted mb-4">{sendToHelp(sendTo)}</p>
         {mode === "fixed" ? (
           <>
             <label className={`ds-field ${canSetPayout ? "mb-4" : "mb-2"}`}>
@@ -261,7 +270,7 @@ export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, on
     ),
     [booking.id],
   );
-  const offerInfo = market as { audience?: OfferAudience; status?: string } | undefined;
+  const offerInfo = market as { audience?: OfferAudience; driverGroup?: string; status?: string } | undefined;
   const offer = Number(market?.offeredPayout) || 0;
   const bidding = market?.mode === "bid_review" || Boolean(market?.escalation?.enabled);
   const max = market?.ceiling ?? (market?.escalation?.ceilingPaise ? market.escalation.ceilingPaise / 100 : undefined);
@@ -291,7 +300,7 @@ export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, on
       </dl>
       <div className="flex items-center gap-2 mb-5 flex-wrap">
         <span className="ds-badge" data-tone={bidding ? "amber" : "blue"}>{bidding ? "Bidding" : "Fixed payout"}</span>
-        <span className="ds-badge" data-tone="neutral">To {AUDIENCE_LABEL[offerInfo?.audience ?? "all"]}</span>
+        <span className="ds-badge" data-tone="neutral">To {sendToLabel(offerInfo?.audience ?? "all", driverGroupOf(offerInfo))}</span>
         <Button size="sm" icon="pencil" onClick={onEditPayout}>Edit payout</Button>
         <Button size="sm" icon="user-round-check" onClick={onAllocate}>Office allocation</Button>
       </div>

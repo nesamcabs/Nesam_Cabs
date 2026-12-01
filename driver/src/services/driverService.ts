@@ -518,6 +518,7 @@ export function mapOffer(id: string, data: DocumentData): MarketplaceOffer & { c
     offeredPayout: parseAmount(data.offeredPayout),
     mode: data.mode === 'bid_review' ? 'bid_review' : data.mode === 'accept_offer' ? 'accept_offer' : '',
     audience: data.audience === 'drivers' ? 'drivers' : '',
+    ...(data.driverGroup === 'owner' || data.driverGroup === 'fleet' ? { driverGroup: data.driverGroup as 'owner' | 'fleet' } : {}),
     eligibleClasses: Array.isArray(data.eligibleVehicleClasses) ? data.eligibleVehicleClasses.filter((x: unknown): x is string => typeof x === 'string') : [],
     publishedMs: toDate(data.publishedAt)?.getTime() ?? 0,
     createdMs: toDate(data.createdAt)?.getTime() ?? 0,

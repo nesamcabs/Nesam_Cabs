@@ -1,12 +1,12 @@
-// Full vehicle form, shown as a sheet in two steps (1 Vehicle details, 2 Photos & documents). Used to register a car that is new to NESAM and to resubmit documents;
+// Full vehicle form, shown as one page: vehicle details, then photos and documents taken with the camera. Used to register a car that is new to NESAM and to resubmit documents;
 // a new vehicle goes to NESAM review (docStatus 'Pending' — firestore.rules).
 //
 // Typing the registration number checks NESAM's records: a car that is already registered shows everything on record, who
 // registered it and a Send swap request button instead of the rest of the form. Choosing the make and model fills the category
 // and the passenger capacity (config/vehicleCatalog.ts), so neither is typed.
 import { isVehicleYear, vehicleYearMessage } from '../../utils/vehicleYear';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { Text } from '../kit/Text';
@@ -27,6 +27,9 @@ import { fixMessage } from '../../utils/validation';
 import { FUEL_TYPES } from '../../config/constants';
 import { ALL_CATEGORIES, GENERIC_SEATS, MAKES, OTHER_MAKE, OTHER_MODEL, categoryFor, defaultSeats, lockedSeats, seatChoices, matchMake, matchModel, modelsOf, registerMake, registerModel, usualFuel } from '../../config/vehicleCatalog';
 import { lookupRc, type RcVehicle } from '../../services/vehicleRc';
+import { canReadScans, readScan } from '../../services/docScan';
+import type { LocalFile } from '../../services/storageService';
+import type { DocumentType, FieldKey } from '../../ocr';
 import { useLayout } from '../../theme/responsive';
 import { colors, fontFamily } from '../../theme';
 
@@ -39,8 +42,6 @@ function Pair({ children, wide }: { children: React.ReactNode; wide: boolean }) 
     ? <View style={styles.pair}>{items.map((c, i) => <View key={i} style={{ flex: 1, minWidth: 0 }}>{c}</View>)}</View>
     : <View>{items}</View>;
 }
-
-const STEPS = ['Vehicle', 'Documents'] as const;
 
 /** A bike has no diesel version, so the form's starting fuel does not carry over to one. */
 const fuelFor = (category: string, fuel: string) => (category === 'Bike' && fuel === 'Diesel' ? 'Petrol' : fuel);
@@ -61,7 +62,7 @@ export function VehicleForm({
 }) {
   const navigation = useNavigation();
   const { wide } = useLayout();
-  // On a short screen only the gaps close up, so the first step fits; every box keeps its full size.
+  // On a short screen only the gaps close up; every box keeps its full size.
   const gap = useWindowDimensions().height < 860 ? styles.tight : undefined;
   const { identity, vehicles } = useVendorData();
   const [id] = useState(() => existing?.id ?? newVehicleId());
@@ -98,9 +99,8 @@ export function VehicleForm({
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // After a rejection the form opens on the documents, where the work is.
-  const [step, setStep] = useState(existing?.docStatus === 'Rejected' ? 1 : 0);
-  const [checked, setChecked] = useState(false); // "Continue" was pressed on step 1
+  // What came of reading each scan, shown under its row.
+  const [notes, setNotes] = useState<Partial<Record<DocumentType, string>>>({});
   const set = <K extends keyof VehicleInput>(k: K, v: VehicleInput[K]) => setForm((f) => ({ ...f, [k]: v }));
   const onBusy = (b: boolean) => setUploads((n) => Math.max(0, n + (b ? 1 : -1)));
   const today = todayIso();
@@ -206,6 +206,62 @@ export function VehicleForm({
     setForm((f) => ({ ...f, seatingCapacity: n, category: catalogModel ? categoryFor(catalogModel, n) : f.category }));
   };
 
+  // ── Fill the form from a scanned paper ──
+  // Reading takes some seconds, so the form is looked at again when the answer comes: nothing typed meanwhile is replaced.
+  const latest = useRef({ form, makeChoice });
+  latest.current = { form, makeChoice };
+  const note = (type: DocumentType, text: string) => setNotes((n) => ({ ...n, [type]: text }));
+  const readInto = (type: DocumentType) => (file: LocalFile) => {
+    if (!canReadScans) return;
+    note(type, 'Reading the details…');
+    const had = latest.current.form;
+    const asked: Partial<Record<FieldKey, string>> = type === 'rc'
+      ? { vehicleNumber: had.vehicleNumber, make: had.make, model: had.model, year: had.year, colour: had.color, fuelType: had.make ? had.fuelType : '' }
+      : { expiryDate: type === 'insurance' ? had.insuranceExpiry : type === 'permit' ? had.permitExpiry : had.fitnessExpiry };
+    void readScan(type, file, asked, today, isPlate(had.vehicleNumber) ? normalizePlate(had.vehicleNumber) : undefined).then((out) => {
+      if (!out.ok) return note(type, out.message);
+      const v = out.values;
+      const now = latest.current.form;
+      const filled: string[] = [];
+      const patch: Partial<VehicleInput> = {};
+      if (type === 'rc') {
+        if (v.vehicleNumber && !now.vehicleNumber && !existing && !initialPlate) {
+          patch.vehicleNumber = v.vehicleNumber.toUpperCase();
+          filled.push('number');
+        }
+        if (v.make && !now.make && !latest.current.makeChoice) {
+          const mk = registerMake(v.make);
+          const cm = mk && v.model ? registerModel(mk, v.model) : undefined;
+          setMakeChoice(mk || OTHER_MAKE);
+          setModelChoice(cm ? cm.name : v.model ? OTHER_MODEL : '');
+          patch.make = mk || v.make;
+          patch.model = cm?.name ?? v.model ?? '';
+          filled.push('make');
+          if (patch.model) filled.push('model');
+          if (mk && cm) {
+            patch.seatingCapacity = defaultSeats(cm);
+            patch.category = categoryFor(cm, patch.seatingCapacity);
+            patch.fuelType = usualFuel(mk, cm.name);
+          }
+        }
+        const fuel = FUEL_TYPES.find((x) => x.toLowerCase() === (v.fuelType ?? '').toLowerCase());
+        if (fuel) { patch.fuelType = fuel; filled.push('fuel'); }
+        if (v.year && !now.year) { patch.year = v.year; filled.push('year'); }
+        if (v.colour && !now.color) patch.color = v.colour;
+      } else if (v.expiryDate && v.expiryDate > today) {
+        const key = type === 'insurance' ? 'insuranceExpiry' : type === 'permit' ? 'permitExpiry' : 'fitnessExpiry';
+        if (!now[key]) { patch[key] = v.expiryDate; filled.push('valid till date'); }
+      }
+      setForm((f) => {
+        const next = { ...f, ...patch };
+        return { ...next, fuelType: fuelFor(next.category, next.fuelType) };
+      });
+      const done = filled.length ? `Filled: ${filled.join(', ')}. Please check.`
+        : type === 'rc' ? 'Nothing new was filled. Check the details above.' : 'Date not filled. Choose or check it below.';
+      return note(type, out.otherVehicle ? `This paper shows a different vehicle number. ${done}` : done);
+    });
+  };
+
   // A bike has no diesel version.
   const isBike = form.category === 'Bike';
   const fuelTypes = isBike ? FUEL_TYPES.filter((f) => f !== 'Diesel') : FUEL_TYPES;
@@ -225,14 +281,14 @@ export function VehicleForm({
     year: isVehicleYear(form.year) ? '' : vehicleYearMessage(),
     seatingCapacity: form.seatingCapacity >= (isBike ? 1 : 2) && form.seatingCapacity <= 60 ? '' : 'Choose the passenger capacity',
     // A bike needs its front and back photos, RC and insurance only: no permit or FC.
-    photoUrl: form.photoUrl ? '' : isBike ? 'Upload the front photo' : 'Upload a photo of the vehicle',
-    backPhotoUrl: isBike && !form.backPhotoUrl ? 'Upload the back photo' : '',
-    roofCarrierPhotoUrl: roofRequired && !form.roofCarrierPhotoUrl ? 'Upload a photo of the roof carrier' : '',
-    rcDocUrl: form.rcDocUrl ? '' : 'Upload the RC',
+    photoUrl: form.photoUrl ? '' : isBike ? 'Take the front photo' : 'Take a photo of the vehicle',
+    backPhotoUrl: isBike && !form.backPhotoUrl ? 'Take the back photo' : '',
+    roofCarrierPhotoUrl: roofRequired && !form.roofCarrierPhotoUrl ? 'Take a photo of the roof carrier' : '',
+    rcDocUrl: form.rcDocUrl ? '' : 'Scan the RC',
     insuranceExpiry: !form.insuranceExpiry ? 'Required' : form.insuranceExpiry <= today ? 'Insurance has expired' : '',
-    insuranceDocUrl: form.insuranceDocUrl ? '' : 'Upload the insurance policy',
+    insuranceDocUrl: form.insuranceDocUrl ? '' : 'Scan the insurance policy',
     permitExpiry: isBike ? '' : !form.permitExpiry ? 'Required' : form.permitExpiry <= today ? 'Permit has expired' : '',
-    statePermitDocUrl: isBike || form.statePermitDocUrl ? '' : 'Upload the permit',
+    statePermitDocUrl: isBike || form.statePermitDocUrl ? '' : 'Scan the permit',
     fitnessExpiry: !isBike && form.fitnessExpiry && form.fitnessExpiry <= today ? 'Fitness certificate has expired' : '',
   };
   const err = (k: keyof typeof errors) => (submitted ? errors[k] : '');
@@ -262,33 +318,17 @@ export function VehicleForm({
   // The RC number is the registration number printed on the RC, so it is not asked for again; a vehicle that already has one keeps it.
   const rcNumberFor = () => (existing?.rcNumber || normalizePlate(form.vehicleNumber)).trim().toUpperCase();
 
-  // Step 1 holds these; everything else is on step 2.
-  const detailKeys = ['vehicleNumber', 'make', 'model', 'category', 'year', 'seatingCapacity'] as const;
-  const detailErrors = Object.fromEntries(detailKeys.map((k) => [k, errors[k]]));
-  const detailErr = (k: (typeof detailKeys)[number]) => (checked || submitted ? errors[k] : '');
-  const toDocuments = () => {
-    setChecked(true);
-    setError('');
-    // Each wrong detail says so under its own field.
-    if (Object.values(detailErrors).some(Boolean)) return undefined;
-    setStep(1);
-    return undefined;
-  };
+  const detailErr = (k: 'vehicleNumber' | 'make' | 'model' | 'category' | 'year' | 'seatingCapacity') => (submitted ? errors[k] : '');
 
   const save = async () => {
     setSubmitted(true);
-    if (Object.values(detailErrors).some(Boolean)) {
-      setStep(0);
-      setError('');
-      return undefined;
-    }
     if (Object.values(errors).some(Boolean)) return setError(fixMessage(errors as Record<string, string>));
-    if (uploads > 0) return setError('Please wait for uploads to finish.');
+    if (uploads > 0) return setError('Please wait until the scans are saved.');
     const names = { photo: isBike ? 'Front photo' : 'Vehicle photo', back: 'Back photo', rc: 'RC', insurance: 'Insurance', permit: 'Permit', fitness: 'Fitness (FC)', roof: 'Roof carrier photo' };
     // Only the rows this vehicle shows can hold it back.
     const shown = (k: keyof typeof names) => (k === 'roof' ? roofOffered && roofOn : k === 'back' ? isBike : k === 'permit' || k === 'fitness' ? !isBike : true);
     const still = (Object.keys(names) as (keyof typeof names)[]).filter((k) => reviews[k]?.state === 'rejected' && shown(k));
-    if (still.length) return setError(`Re-upload the rejected documents: ${still.map((k) => names[k]).join(', ')}.`);
+    if (still.length) return setError(`Scan the rejected documents again: ${still.map((k) => names[k]).join(', ')}.`);
     setBusy(true);
     setError('');
     try {
@@ -327,37 +367,23 @@ export function VehicleForm({
   return (
     <Sheet fullScreen centeredTitle visible onClose={() => !busy && onClose()} dismissible={!busy} title={existing ? `Update ${existing.vehicleNumber}` : 'Register new vehicle'}>
       <View>
-        {/* The two steps as two equal pills; the open one is red. */}
-        {blocked ? null : (
-          <View style={[styles.pills, gap]}>
-            {STEPS.map((name, i) => (
-              <Pressable key={name} style={[styles.pill, step === i && styles.pillOn]} onPress={() => (i === 0 ? setStep(0) : toDocuments())} accessibilityRole="button"
-                accessibilityLabel={`Step ${i + 1}: ${name}`} accessibilityState={{ selected: step === i }}>
-                <Text style={[styles.pillText, step === i && styles.pillTextOn]}>{step > i ? '✓' : i + 1}  {name}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-
-        {step === 0 || blocked ? (
-          <PlateInput
-            centeredLabel
-            label="Registration number"
-            required
-            value={form.vehicleNumber}
-            onChangeText={(t) => set('vehicleNumber', t)}
-            editable={!existing && !initialPlate}
-            error={detailErr('vehicleNumber')}
-            status={checking ? 'Checking NESAM records…'
-              : mine ? 'Already in your fleet.'
-              : taken ? 'This vehicle is already on NESAM.'
-              : rcLoading ? 'Getting RC details…'
-              : rcFilled ? 'Filled from the RC. Please check the details.'
-              : checkable && current?.status === 'new' ? 'New to NESAM. You can register it.'
-              : 'Type it as on the RC.'}
-            statusTone={checking || rcLoading ? 'busy' : mine || taken ? 'info' : checkable && current?.status === 'new' ? 'ok' : 'idle'}
-          />
-        ) : null}
+        <PlateInput
+          centeredLabel
+          label="Registration number"
+          required
+          value={form.vehicleNumber}
+          onChangeText={(t) => set('vehicleNumber', t)}
+          editable={!existing && !initialPlate}
+          error={detailErr('vehicleNumber')}
+          status={checking ? 'Checking NESAM records…'
+            : mine ? 'Already in your fleet.'
+            : taken ? 'This vehicle is already on NESAM.'
+            : rcLoading ? 'Getting RC details…'
+            : rcFilled ? 'Filled from the RC. Please check the details.'
+            : checkable && current?.status === 'new' ? 'New to NESAM. You can register it.'
+            : 'Type it as on the RC.'}
+          statusTone={checking || rcLoading ? 'busy' : mine || taken ? 'info' : checkable && current?.status === 'new' ? 'ok' : 'idle'}
+        />
 
         {mine ? (
           <KitNotice tone="green" title="Already in your fleet" text="This registration is already one of your vehicles."
@@ -370,8 +396,11 @@ export function VehicleForm({
             onDifferent={() => set('vehicleNumber', '')} />
         ) : null}
 
-        {blocked ? null : step === 0 ? (
+        {blocked ? null : (
           <>
+            {/* The RC comes first: scanning it fills the details under it. */}
+            <DocRow plain capture="scan" onFile={readInto('rc')} note={notes.rc} review={reviews.rc} icon="document-text-outline" title="Registration certificate (RC)" vehicleId={id} kind="rc" required value={form.rcDocUrl}
+              onChange={(u) => set('rcDocUrl', u)} onBusyChange={onBusy} error={err('rcDocUrl')} />
             <Pair wide={wide}>
               <PickerField style={gap} centeredLabel label="Make" required value={makeChoice} placeholder="Type or choose make" error={detailErr('make') && !typedMake ? detailErr('make') : ''}
                 options={MAKES.map((mk) => ({ value: mk, label: mk }))} onChange={pickMake} />
@@ -426,35 +455,30 @@ export function VehicleForm({
                   );
                 })}
               </View>            </View>
-            <Button title="Continue to documents" onPress={() => void toDocuments()} />
-          </>
-        ) : (
-          <>
+            <Text style={styles.section} accessibilityRole="header">Photos & documents</Text>
             {isBike ? null : (
-              <DocRow plain review={reviews.photo} icon="camera-outline" title="Vehicle photo" vehicleId={id} kind="photo" required value={form.photoUrl ?? ''}
+              <DocRow plain capture="photo" review={reviews.photo} icon="camera-outline" title="Vehicle photo" vehicleId={id} kind="photo" required value={form.photoUrl ?? ''}
                 onChange={(u) => set('photoUrl', u)} onBusyChange={onBusy} error={err('photoUrl')} />
             )}
-            <DocRow plain review={reviews.rc} icon="document-text-outline" title="Registration certificate (RC)" vehicleId={id} kind="rc" required value={form.rcDocUrl}
-              onChange={(u) => set('rcDocUrl', u)} onBusyChange={onBusy} error={err('rcDocUrl')} />
-            <DocRow plain review={reviews.insurance} icon="shield-checkmark-outline" title="Insurance" vehicleId={id} kind="insurance" required value={form.insuranceDocUrl}
+            <DocRow plain capture="scan" onFile={readInto('insurance')} note={notes.insurance} review={reviews.insurance} icon="shield-checkmark-outline" title="Insurance" vehicleId={id} kind="insurance" required value={form.insuranceDocUrl}
               onChange={(u) => set('insuranceDocUrl', u)} onBusyChange={onBusy} error={err('insuranceDocUrl')}>
               <CalendarField label="Valid till" value={form.insuranceExpiry} onChange={(d) => set('insuranceExpiry', d)} minimumDate={new Date()} error={err('insuranceExpiry')} />
             </DocRow>
             {isBike ? (
               <>
                 <Text style={styles.photoNote}>Photos: the number plate must be clearly visible.</Text>
-                <DocRow plain review={reviews.photo} icon="camera-outline" title="Front photo" vehicleId={id} kind="photo" required value={form.photoUrl ?? ''}
+                <DocRow plain capture="photo" review={reviews.photo} icon="camera-outline" title="Front photo" vehicleId={id} kind="photo" required value={form.photoUrl ?? ''}
                   onChange={(u) => set('photoUrl', u)} onBusyChange={onBusy} error={err('photoUrl')} />
-                <DocRow plain review={reviews.back} icon="camera-outline" title="Back photo" vehicleId={id} kind="back-photo" required value={form.backPhotoUrl ?? ''}
+                <DocRow plain capture="photo" review={reviews.back} icon="camera-outline" title="Back photo" vehicleId={id} kind="back-photo" required value={form.backPhotoUrl ?? ''}
                   onChange={(u) => set('backPhotoUrl', u)} onBusyChange={onBusy} error={err('backPhotoUrl')} />
               </>
             ) : (
               <>
-                <DocRow plain review={reviews.permit} icon="ribbon-outline" title="Permit" vehicleId={id} kind="permit" required value={form.statePermitDocUrl}
+                <DocRow plain capture="scan" onFile={readInto('permit')} note={notes.permit} review={reviews.permit} icon="ribbon-outline" title="Permit" vehicleId={id} kind="permit" required value={form.statePermitDocUrl}
                   onChange={(u) => set('statePermitDocUrl', u)} onBusyChange={onBusy} error={err('statePermitDocUrl')}>
                   <CalendarField label="Valid till" value={form.permitExpiry} onChange={(d) => set('permitExpiry', d)} minimumDate={new Date()} error={err('permitExpiry')} />
                 </DocRow>
-                <DocRow plain review={reviews.fitness} icon="construct-outline" title="Fitness certificate (FC)" vehicleId={id} kind="fitness" value={form.fitnessDocUrl}
+                <DocRow plain capture="scan" onFile={readInto('fitness')} note={notes.fitness} review={reviews.fitness} icon="construct-outline" title="Fitness certificate (FC)" vehicleId={id} kind="fitness" value={form.fitnessDocUrl}
                   onChange={(u) => set('fitnessDocUrl', u)} onBusyChange={onBusy}>
                   <CalendarField label="Valid till" value={form.fitnessExpiry} onChange={(d) => set('fitnessExpiry', d)} minimumDate={new Date()} error={err('fitnessExpiry')} />
                 </DocRow>
@@ -464,19 +488,13 @@ export function VehicleForm({
               <View style={styles.roof}>
                 <Check checked={roofOn} disabled={roofRequired} onChange={(v) => set('roofCarrier', v)} label={roofRequired ? 'Roof carrier (mandatory for CNG)' : 'Roof carrier available'} />
                 {roofOn ? (
-                  <DocRow plain review={reviews.roof} icon="cube-outline" title="Roof carrier photo" vehicleId={id} kind="roof-carrier" required={roofRequired} value={form.roofCarrierPhotoUrl ?? ''}
+                  <DocRow plain capture="photo" review={reviews.roof} icon="cube-outline" title="Roof carrier photo" vehicleId={id} kind="roof-carrier" required={roofRequired} value={form.roofCarrierPhotoUrl ?? ''}
                     onChange={(u) => set('roofCarrierPhotoUrl', u)} onBusyChange={onBusy} error={err('roofCarrierPhotoUrl')} />
                 ) : null}
               </View>
             ) : null}
             <Notice message={error} />
-            <FinishBar
-              title={busy ? 'Saving…' : uploads > 0 ? 'Uploading…' : existing ? 'Save & resubmit' : 'Add vehicle'}
-              busy={busy}
-              waiting={uploads > 0}
-              onBack={() => { setError(''); setStep(0); }}
-              onSave={() => void save()}
-            />
+            <Button title={busy ? 'Saving…' : uploads > 0 ? 'Saving scans…' : existing ? 'Save & resubmit' : 'Add vehicle'} loading={busy} disabled={uploads > 0} onPress={() => void save()} />
           </>
         )}
       </View>
@@ -484,42 +502,10 @@ export function VehicleForm({
   );
 }
 
-/**
- * The last step's two actions in one rounded track: a round Back on the left, and the save pill filling the rest, with its
- * tick in a white circle at the end.
- */
-function FinishBar({ title, busy, waiting, onBack, onSave }: { title: string; busy: boolean; waiting: boolean; onBack: () => void; onSave: () => void }) {
-  const locked = busy || waiting;
-  return (
-    <View style={styles.finish}>
-      <Pressable onPress={onBack} disabled={busy} accessibilityRole="button" accessibilityLabel="Back" accessibilityState={{ disabled: busy }}
-        style={({ pressed }) => [styles.finishBack, pressed && { backgroundColor: colors.primarySoft }, busy && { opacity: 0.5 }]}>
-        <Ionicons name="arrow-back" size={19} color={colors.primary} />
-      </Pressable>
-      <Pressable onPress={onSave} disabled={locked} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: locked, busy }}
-        style={({ pressed }) => [styles.finishSave, pressed && { backgroundColor: colors.primaryDark }, waiting && !busy && { opacity: 0.6 }]}>
-        {/* An empty slot as wide as the circle, so the words sit in the true middle. */}
-        <View style={styles.finishSlot} />
-        <Text style={styles.finishText} numberOfLines={1}>{title}</Text>
-        <View style={[styles.finishSlot, styles.finishTick]}>
-          {locked ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="checkmark" size={19} color={colors.primary} />}
-        </View>
-      </Pressable>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  finish: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, padding: 5, borderRadius: 999, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: colors.primarySoft },
-  finishBack: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.primaryBorder, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  finishSave: { flex: 1, minWidth: 0, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 5, borderRadius: 999, backgroundColor: colors.primary },
-  finishSlot: { width: 34, height: 34 },
-  finishTick: { borderRadius: 17, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  finishText: { flexShrink: 1, fontFamily, fontSize: 14, fontWeight: '700', color: colors.white, textAlign: 'center' },
   pair: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   fieldLabel: { fontFamily, fontSize: 12, fontWeight: '600', color: colors.ink, marginBottom: 7, textAlign: 'center' },
-  // One pill shape for the steps and the fuel types.
-  pills: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  // The fuel types.
   pills2: { flexDirection: 'row', gap: 6 },
   pill: { flex: 1, minWidth: 0, height: 36, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderRadius: 999, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: colors.white },
   pillOn: { backgroundColor: colors.primary, borderColor: colors.primary },
@@ -529,6 +515,7 @@ const styles = StyleSheet.create({
   autoLabel: { fontFamily, fontSize: 12, fontWeight: '600', color: colors.muted },
   autoValue: { flex: 1, textAlign: 'right', fontFamily, fontSize: 13, fontWeight: '700', color: colors.ink },
   roof: { marginBottom: 6, gap: 8 },
+  section: { fontFamily, fontSize: 13, fontWeight: '700', color: colors.ink, textAlign: 'center', marginBottom: 10 },
   photoNote: { fontFamily, fontSize: 11.5, lineHeight: 17, color: colors.muted, textAlign: 'center', marginTop: 2, marginBottom: 8 },
   tight: { marginBottom: 7 },
 });

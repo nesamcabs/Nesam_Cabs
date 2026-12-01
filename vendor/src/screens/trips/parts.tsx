@@ -13,7 +13,7 @@ import { askForPosition, distanceAway, useOwnPosition } from '../../hooks/useOwn
 import { dayText, dayTime, marketFrom, marketPickup, marketTo, marketType, placeParts, rupees, stateRoute, timeText } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
 import { NesamStrip } from '../../components/kit/NesamStrip';
-import { missedPenaltyOf, missedPenaltyText } from '../../services/partnerOps';
+import { missedPenaltyOf, missedPenaltyText, noShowOf, noShowText } from '../../services/partnerOps';
 import { acceptOfferedRate, declinePriorityOffer, isEligibleVehicle, submitCounterBid, withdrawBid } from '../../services/vendorService';
 import type { DutyTerms, FleetDriver, FleetVehicle, MarketTrip, TermValue, VendorBid } from '../../types/operations';
 import { colors, fontFamily } from '../../theme';
@@ -293,6 +293,14 @@ export function AcceptDialog({ trip, onClose, onDone }: { trip: MarketTrip; onCl
             If missed: <Text style={ad.missStrong}>{missedPenaltyText(penalty)}</Text>
           </Text>
         </View>
+        {d.ops.noShowPenalty > 0 ? (
+          <View style={ad.miss}>
+            <Ionicons name="warning-outline" size={15} color="#B4232F" />
+            <Text style={ad.missText}>
+              Driver no-show: <Text style={ad.missStrong}>{noShowText(noShowOf(d.ops))}</Text>
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {warning ? <Notice tone="red" icon="car-outline" title="Check your fleet first" text={penalty.amount > 0 ? `${warning} Missing the assignment deadline leads to a ${rupees(penalty.amount)} penalty.` : warning} style={{ marginBottom: 12 }} /> : null}
@@ -371,6 +379,15 @@ export function BidDialog({ trip, onClose, onDone }: { trip: MarketTrip; onClose
           <Text style={[bd.tileValue, penalty.amount > 0 && bd.tileRed]}>{missedPenaltyText(penalty)}</Text>
         </View>
       </View>
+      {d.ops.noShowPenalty > 0 ? (
+        <View style={bd.tiles}>
+          <View style={bd.tile}>
+            <View style={bd.tileIcon}><Ionicons name="warning-outline" size={15} color={colors.primary} /></View>
+            <Text style={bd.tileLabel}>Driver no-show</Text>
+            <Text style={[bd.tileValue, bd.tileRed]}>{noShowText(noShowOf(d.ops))}</Text>
+          </View>
+        </View>
+      ) : null}
       <Text style={bd.help}>Confirm at least {d.ops.assignBeforePickupHours} hour before pickup where possible.</Text>
 
       {warning ? <Notice tone="red" icon="car-outline" title="Check your fleet first" text={warning} style={{ marginBottom: 8 }} /> : null}

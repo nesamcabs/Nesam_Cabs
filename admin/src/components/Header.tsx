@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { AlarmClock, Bell, Calculator, CalendarPlus, ClipboardClock, Lock, LogOut, Menu, Search, Settings2, ShieldCheck, UserRound, Volume2, VolumeX } from "lucide-react";
+import { AlarmClock, Calculator,CalendarPlus, ClipboardClock, Lock, LogOut, Menu, Search, Settings2, ShieldCheck, UserRound, Volume2, VolumeX } from "lucide-react";
 import { countAwaitingAssignment, countNewBookings } from "../hooks/useNavBadges";
 import { CATEGORY_LABEL, TONE_CLASSES, categoryOf, ctaLabelOf, toneOf } from "../services/notificationModel";
 import { useNotifications } from "./NotificationHost";
@@ -11,7 +11,9 @@ import { AlertsDialog, useBookingAlerts } from "./shell/AlertDialogs";
 import { LockScreen, PrivacyDialog, ProfileDialog, SearchDialog, SoundSettingsDialog } from "./shell/HeaderDialogs";
 import { SOURCE_CHOICES, useDesk, type DeskId } from "./shell/DeskContext";
 import SourcePicker from "./shell/SourcePicker";
+import BellRingIcon from "./shell/BellRingIcon";
 import { sourceCounts, type SourceScope } from "../domain/commandDesk";
+import { LANGUAGES, setLanguage, useLanguage } from "../i18n";
 import "../styles/shellHeader.css";
 
 interface HeaderProps {
@@ -111,6 +113,7 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
   const { rows: reminderRows, data } = useBookingAlerts(canOps);
   const { unread, loading: notificationsLoading, soundOn } = useNotifications();
   const desk = useDesk();
+  const lang = useLanguage();
   const displayName = userName || userEmail?.split("@")[0] || "Admin";
   const roleName = access.isSuper ? "Super Admin" : userRole || access.roleName || "Staff";
   const profileLabel = access.isSuper ? "Super Admin" : displayName;
@@ -159,8 +162,8 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
           </button>
 
           {/* 1 · Alerts: general notifications */}
-          <button type="button" onClick={() => setSheet("alerts")} aria-label={alertsText} title={alertsText} aria-haspopup="dialog" aria-busy={notificationsLoading || undefined} className={`${ICON_BUTTON} hdr-bell`}>
-            <Bell className={ICON} strokeWidth={STROKE} aria-hidden="true" />
+          <button type="button" onClick={() => setSheet("alerts")} aria-label={alertsText} title={alertsText} aria-haspopup="dialog" aria-busy={notificationsLoading || undefined} className={`${ICON_BUTTON} hdr-bell${!notificationsLoading && unread > 0 ? " has-unread" : ""}`}>
+            <BellRingIcon size={34} />
             {!notificationsLoading && unread > 0 && <CountBadge n={unread} />}
           </button>
 
@@ -238,6 +241,21 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
               <span className="whitespace-nowrap hidden @min-[740px]:inline">Quick Fare</span>
             </button>
           )}
+
+          {/* 7 · Language switch (English / தமிழ்) */}
+          <div role="group" aria-label="Language" data-no-translate
+            className={`hdr-lang inline-flex items-center shrink-0 ${SIZE} p-1 rounded-xl border border-slate-200/90 bg-slate-100`}>
+            {LANGUAGES.map((opt) => {
+              const on = lang === opt.id;
+              return (
+                <button key={opt.id} type="button" aria-pressed={on} onClick={() => setLanguage(opt.id)}
+                  title={opt.id === "ta" ? "தமிழ் (Tamil)" : "English"}
+                  className={`h-full px-2 rounded-lg text-[12px] whitespace-nowrap ${FOCUS} transition-colors ${on ? "bg-white text-[var(--color-brand)] font-bold shadow-xs" : "text-slate-500 font-semibold hover:text-slate-800"}`}>
+                  {opt.short}
+                </button>
+              );
+            })}
+          </div>
 
           {/* Narrow phones: the utilities take their own row, right-aligned, still in the same order. */}
           <span aria-hidden="true" className="basis-full h-0 @min-[520px]:hidden" />

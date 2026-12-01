@@ -41,6 +41,7 @@ import { commitmentFields, cutoffFields } from './bookingLifecycle';
 import {
   DEFAULT_DUTY_TERMS, OFFER_AUDIENCES, OfferAudience,
   audienceAllows, audienceBlocker, offerAudienceOf,
+  BIDDING_NEEDS_BIDDERS, DRIVER_GROUPS, DriverGroup, driverGroupBlocker, driverGroupOf, hasNoBidder,
 } from './domain/publishing';
 import { DISPATCHING, afterPriorityPublish, bookingPriorityOf, endPriorityDispatch, marketPriorityOf, planPriorityDispatch, priorityStartOf, writePriorityPublish, type PriorityPlan, type PriorityStart } from './priorityDispatch';
 import { asOffered, driverReportText } from './domain/driverReporting';
@@ -66,8 +67,9 @@ export const UNPUBLISHED = 'Unpublished';
 // ── Audience ────────────────────────────────────────────────────────────────
 
 /** Refuses the side a published offer is not for (domain/publishing.ts audienceBlocker). */
-export function assertAudience(offer: DocumentData | null | undefined, kind: 'driver' | 'vendor'): void {
-  const no = audienceBlocker(offer, kind);
+export function assertAudience(offer: DocumentData | null | undefined, kind: 'driver' | 'vendor', fleet?: boolean): void {
+  // For a driver, `fleet` also checks that their kind (owner / vendor driver) is one the offer goes to.
+  const no = audienceBlocker(offer, kind) ?? (kind === 'driver' && fleet !== undefined ? driverGroupBlocker(offer, fleet) : null);
   if (no) throw new HttpsError('failed-precondition', no.message, { code: no.code });
 }
 
@@ -285,7 +287,7 @@ export async function releaseLocalBooking(bookingId: string, why: 'instant' | 'b
     let plan: PriorityPlan | null = null;
     const wanted: OfferAudience = preMarket.exists ? offerAudienceOf(before) : 'all';
     if (pb && !pb.autoReleasedAt && pb.autoReleaseEligible === true && !pb.assignedVendorId && !pb.assignedDriverId && wanted !== 'vendors' && !['Open', 'Bidding', DISPATCHING].includes(String(before?.status))) {
-      plan = await planPriorityDispatch(bookingId, pb, { eligibleVehicleClasses: eligibleClassesFor(bookingDutyClass(pb)), excludedPartners: before?.excludedPartners, audience: wanted });
+      plan = await planPriorityDispatch(bookingId, pb, { eligibleVehicleClasses: eligibleClassesFor(bookingDutyClass(pb)), excludedPartners: before?.excludedPartners, audience: wanted, driverGroup: driverGroupOf(before) });
     }
     const out = await db.runTransaction(async (tx) => {
       const [snap, prior, policy, privatePricing, ops, prevDispatch] = await Promise.all([tx.get(ref), tx.get(market), loadCommissionPolicy(tx), loadPrivatePricing(tx, bookingId), tx.get(db.doc('settings/operations')), tx.get(db.doc(`priority_dispatch/${bookingId}`))]);
@@ -323,12 +325,13 @@ export async function releaseLocalBooking(bookingId: string, why: 'instant' | 'b
         const payout = resolvePayout(withPrivatePricing(b, privatePricing), policy, null, { uid: 'system', name: 'Auto release', permissions: [] } as unknown as AdminAccess, 'offer');
         // A duty restricted to one audience when it was published before stays restricted.
         const audience: OfferAudience = prior.exists ? offerAudienceOf(prior.data()) : 'all';
+        const group = driverGroupOf(prior.data());
         const base: Record<string, unknown> = {
           ...marketOfferBase(bookingId, b, category, payout.amount, pickupAt, ops.data()),
-          mode: 'accept_offer', startOffer: payout.amount, ...cutoffFields(b, rules), audience,
+          mode: 'accept_offer', startOffer: payout.amount, ...cutoffFields(b, rules), audience, ...(group ? { driverGroup: group } : {}),
         };
         const nowMs = Date.now();
-        if (plan && audience === plan.ranking.audience) {
+        if (plan && audience === plan.ranking.audience && group === plan.ranking.driverGroup) {
           start = priorityStartOf(prevDispatch, plan, nowMs);
           card = { ...base, publishedAt: Timestamp.fromMillis(nowMs), createdAt: Timestamp.fromMillis(nowMs) };
         }
@@ -486,7 +489,7 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
   const targets: { id: string; type: 'driver' | 'vendor' }[] = [
     ...(audience === 'vendors' || !audienceAllows(offer, 'driver') ? [] : drivers.docs
       .filter((d) => d.data().fleetStatus !== 'Suspended' && !excluded.has(d.id) && !(d.data().vendorId && excluded.has(String(d.data().vendorId))))
-      .filter((d) => (!onDuty || onDuty.has(d.id)) && mayTake(d.id, d.data()))
+      .filter((d) => (!onDuty || onDuty.has(d.id)) && mayTake(d.id, d.data()) && !driverGroupBlocker(offer, !!d.data().vendorId))
       // A vendor driver is not told about a duty type the office has switched off for them.
       .filter((d) => !dutyTypeBlocker(officeDuties.data(), d.id, d.data(), b))
       .filter((d) => {
@@ -545,6 +548,8 @@ export interface PublishRequest {
   mode: 'accept_offer' | 'bid_review';
   /** Not sent: a new duty is for everyone; a published one keeps its audience. */
   audience?: OfferAudience;
+  /** Sent with `audience`: one kind of driver only ('' or not sent: owner and vendor drivers). */
+  driverGroup?: DriverGroup;
   /** A payout set by the office (finance access); null / undefined uses the tariff's partner payout. */
   manual?: unknown;
   /** Re-publishing an open duty at the payout it has now. */
@@ -590,9 +595,10 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
     const [pre, preMarket] = await Promise.all([ref.get(), market.get()]);
     const before = preMarket.data();
     const wanted = req.audience ?? (isOpenStatus(before?.status) ? offerAudienceOf(before) : 'all');
+    const wantedGroup = req.audience ? driverGroupOf(req) : isOpenStatus(before?.status) ? driverGroupOf(before) : '';
     if (wanted !== 'vendors' && pre.exists && before?.status !== DISPATCHING && (!auto || pre.data()!.autoPublish?.state === 'queued')) {
       const pb = pre.data()!;
-      plan = await planPriorityDispatch(bookingId, pb, { eligibleVehicleClasses: eligibleClassesFor(bookingDutyClass(pb)), excludedPartners: before?.excludedPartners, audience: wanted });
+      plan = await planPriorityDispatch(bookingId, pb, { eligibleVehicleClasses: eligibleClassesFor(bookingDutyClass(pb)), excludedPartners: before?.excludedPartners, audience: wanted, driverGroup: wantedGroup });
     }
   }
 
@@ -638,6 +644,11 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
     const category = categoryDoc?.exists ? mapCategory(categoryDoc.id, categoryDoc.data()!) : null;
     const priced = withPrivatePricing(b, privatePricing);
     const audience: OfferAudience = req.audience ?? (open ? offerAudienceOf(prior.data()) : 'all');
+    const driverGroup: DriverGroup = req.audience ? driverGroupOf(req) : open ? driverGroupOf(prior.data()) : '';
+    if (mode === 'bid_review' && hasNoBidder(audience, driverGroup)) {
+      if (auto) throw held('Audience review required', BIDDING_NEEDS_BIDDERS);
+      throw new HttpsError('failed-precondition', BIDDING_NEEDS_BIDDERS, { code: 'no-bidder' });
+    }
     // Vendors never see immediate Local / Rental work, so a Vendors-only publish of it would reach nobody.
     const dueAt = pickupInstant(b)?.getTime() ?? null;
     if (audience === 'vendors' && immediateLocalModeOf(bookingDutyFacts(b), rideNowOf(b, dueAt, bookingWindowFrom(ops.data()).minLeadMinutes), Date.now(), dueAt, Date.now())) {
@@ -683,7 +694,7 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
     const by = actor.kind === 'admin' ? { id: actor.admin.uid, name: actor.admin.name, role: 'admin' as const } : { id: 'system', name: 'Auto publish', role: 'system' as const };
     const nowMs = Date.now();
     // The ranking must be for the audience being published (an unchanged audience read inside the transaction).
-    const start = plan && mode === 'accept_offer' && audience === plan.ranking.audience ? priorityStartOf(prevDispatch, plan, nowMs) : null;
+    const start = plan && mode === 'accept_offer' && audience === plan.ranking.audience && driverGroup === plan.ranking.driverGroup ? priorityStartOf(prevDispatch, plan, nowMs) : null;
     const base: Record<string, unknown> = {
       ...marketOfferBase(bookingId, b, category, payout.amount, pickupAt, ops.data()),
       mode, ...(escalation ? { escalation } : {}),
@@ -693,6 +704,7 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
       // The claim cutoff partners are shown is frozen now; a later change to the grace period does not move it.
       ...cutoffFields(b, rules),
       audience,
+      ...(driverGroup ? { driverGroup } : {}),
     };
     // What each offered driver sees on the duty card (the same fields as an Open duty).
     const card: Record<string, unknown> | null = start ? { ...base, publishedAt: Timestamp.fromMillis(nowMs), createdAt: Timestamp.fromMillis(nowMs) } : null;
@@ -708,6 +720,7 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
       ...(payout.commission ? { commission: payout.commission } : {}), payoutSource: payout.source,
       fulfilmentRoute: 'marketplace', marketplacePublishedAt: stamp, marketplacePublishedBy: by.id, updatedAt: stamp,
       ...cutoffFields(b, rules), needsAttention: FieldValue.delete(), publishAudience: audience,
+      publishDriverGroup: driverGroup || FieldValue.delete(),
       priorityDispatch: start ? bookingPriorityOf(start) : FieldValue.delete(),
       ...(terms ? { dutyTerms: terms } : {}), ...(note ? { publicationNote: note } : {}),
       // Settles the Auto Publish stamp, whoever published: it is never published automatically again.
@@ -716,12 +729,12 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
       ...(auto && !start ? { 'autoPublish.notified': false } : {}),
     });
     tx.create(ref.collection('events').doc(), {
-      type: 'posted_to_marketplace', actorId: by.id, actorRole: by.role, auto, mode: modeKey, audience, payout: payout.amount, payoutSource: payout.source,
+      type: 'posted_to_marketplace', actorId: by.id, actorRole: by.role, auto, mode: modeKey, audience, ...(driverGroup ? { driverGroup } : {}), payout: payout.amount, payoutSource: payout.source,
       ...(start ? { priorityCycle: start.cycle, priorityGroupSize: start.groupIds.length, priorityFirstStageSeconds: start.firstStageSeconds } : {}), ...(note ? { note } : {}), at: stamp,
     });
     auditInTx(tx, {
       action: 'booking_published', entity: 'booking', entityId: bookingId, performedBy: by.id, performedByName: by.name, role: by.role, bookingId,
-      previous: { marketplace: priorStatus || 'none' }, next: { marketplace: start ? DISPATCHING : 'Open', offeredPayout: payout.amount, payoutSource: payout.source, auto, mode: modeKey, audience, ...(start ? { priorityCycle: start.cycle, firstGroup: start.groupIds } : {}) },
+      previous: { marketplace: priorStatus || 'none' }, next: { marketplace: start ? DISPATCHING : 'Open', offeredPayout: payout.amount, payoutSource: payout.source, auto, mode: modeKey, audience, ...(driverGroup ? { driverGroup } : {}), ...(start ? { priorityCycle: start.cycle, firstGroup: start.groupIds } : {}) },
     });
     return { offeredPayout: payout.amount, booking: b, offer, republished: open, duplicate: false, audience, start, card };
   });
@@ -760,12 +773,14 @@ export const postBookingToMarketplace = onCall({ timeoutSeconds: 120 }, async (r
   const mode = request.data?.mode === 'bid_review' ? 'bid_review' as const : 'accept_offer' as const;
   const audience = request.data?.audience;
   if (audience !== undefined && !OFFER_AUDIENCES.includes(audience)) throw new HttpsError('invalid-argument', 'Choose who to publish to: Drivers, Vendors or both.');
+  const driverGroup = request.data?.driverGroup;
+  if (driverGroup !== undefined && !DRIVER_GROUPS.includes(driverGroup)) throw new HttpsError('invalid-argument', 'Choose who to publish to: Vendors, Vendor drivers, Owner drivers.');
   const cutoffMinutes = typeof request.data?.cutoffMinutes === 'number' && request.data.cutoffMinutes >= 0 && request.data.cutoffMinutes <= 10080 ? Math.round(request.data.cutoffMinutes) : 0;
   const byCode = await db.collection('bookings').where('bookingId', '==', value).get();
   if (byCode.size > 1) throw new HttpsError('failed-precondition', 'Duplicate booking code. Use the document ID.');
   const bookingId = byCode.empty ? docId(value, 'booking') : byCode.docs[0].id;
   const out = await publishDuty(bookingId, { kind: 'admin', admin }, {
-    mode, audience, manual: request.data?.payout ?? null, keepPayout: request.data?.keepPayout === true,
+    mode, audience, driverGroup, manual: request.data?.payout ?? null, keepPayout: request.data?.keepPayout === true,
     escalation: request.data?.escalation, cutoffMinutes, terms: request.data?.terms, note: text(request.data?.note, 300), onlyNew: request.data?.republish === false,
   });
   if (!out.published) throw new HttpsError('failed-precondition', out.skipped);
@@ -881,7 +896,7 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
       if (!ranked.length || ranked[0].id !== bidId) throw new HttpsError('failed-precondition', 'A lower bid is now available. Review the list again before assigning.', { code: 'not-lowest' });
     }
     const bid = winner.data()!;
-    assertAudience(m.data(), bid.bidderType === 'driver' ? 'driver' : 'vendor');
+    assertAudience(m.data(), bid.bidderType === 'driver' ? 'driver' : 'vendor', false);
     const bk = b.data()!;
     const payout = Number(bid.vendorCounterRate);
     if (!Number.isFinite(payout) || payout <= 0 || payout > money(bk.fare)) throw new HttpsError('failed-precondition', 'The counter payout must be positive and within the customer fare. Reprice the booking first if needed.');
@@ -970,7 +985,7 @@ export const assignIndependentDriver = onCall(async (request) => {
     if (!d.exists || !driver || driver.status !== 'Approved' || driver.vendorId || driver.presenceStatus !== 'Online' || driver.fleetStatus === 'Suspended') {
       throw new HttpsError('failed-precondition', 'Choose an available approved independent driver.');
     }
-    assertAudience(m.data(), 'driver');
+    assertAudience(m.data(), 'driver', false);
     const payout = Number(m.data()!.offeredPayout);
     if (!Number.isFinite(payout) || payout <= 0) throw new HttpsError('failed-precondition', 'This trip has no valid offer. Re-post it first.');
     // The driver's registered vehicle record, when there is one.

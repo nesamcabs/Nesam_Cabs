@@ -38,7 +38,7 @@ import { selfieDueAt, selfieFresh, selfieNeededText, selfieRulesOf, selfieTakenM
 import { sendCustomerMessage } from './customerComms';
 import { assertDriverCategory, assertDriverEligible, assertScheduleFree, bookingDutyClass, driverAccessTo, loadHeldDuties, loadScheduleConfig } from './eligibility';
 import { assertAudience, assignableVehicle, docId, eligibleClassesFor, money, prioritiseRepublished } from './marketplace';
-import { VENDORS_ONLY_FOR_FLEET_DRIVER, audienceAllows, fleetDriverMayTake, offerAudienceOf } from './domain/publishing';
+import { VENDORS_ONLY_FOR_FLEET_DRIVER, audienceAllows, driverGroupBlocker, fleetDriverMayTake, offerAudienceOf } from './domain/publishing';
 import { DISPATCHING, afterPriorityClaim, priorityClaimGate, priorityClaimWrites } from './priorityDispatch';
 import { POSTING_MODES } from './claims';
 import { vendorDocsComplete } from './domain/vendorDocs';
@@ -403,7 +403,7 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
     const b = d.data();
     if (b.assignedDriverId || tripSubStatusOf(b) !== 'Not Started') continue;
     // A Vendors-only duty the vendor has claimed waits for the vendor to assign it.
-    if (!fleetDriverMayTake(b.publishAudience)) continue;
+    if (!fleetDriverMayTake(b.publishAudience, b.publishDriverGroup)) continue;
     const mode = dutyLocalMode(bookingDutyFacts(b));
     if (!mode || !services.includes(mode) || !classOk(b)) continue;
     if (dutyTypeBlocker(officeDuties.data(), driver.uid, driver.data, b, mode)) continue;
@@ -434,7 +434,7 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
       if (seen.has(d.id)) continue;
       const o = d.data();
       const priority = o.status === DISPATCHING;
-      if (owner ? !audienceAllows(o, 'driver') : !fleetDriverMayTake(offerAudienceOf(o))) continue;
+      if ((owner ? !audienceAllows(o, 'driver') : !fleetDriverMayTake(offerAudienceOf(o))) || driverGroupBlocker(o, !owner)) continue;
       // A partner whose commitment on this duty failed does not get it again (owner driver, vendor driver or vendor).
       if (Array.isArray(o.excludedPartners) && (o.excludedPartners.includes(driver.uid) || (!owner && o.excludedPartners.includes(s.vendorId)))) continue;
       // Owner and vendor drivers both come in on the drivers' side (as in claimMarketplaceDuty); a vendor driver's vendor is paid.
@@ -594,6 +594,8 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
     if (driver.data.presenceStatus === 'Offline') throw refused('Go online to take orders.', { code: 'offline' });
     const fleetOrder = !owner && b.assignedVendorId === vendorId && b.status === 'Confirmed' && !b.assignedDriverId && tripSubStatusOf(b) === 'Not Started';
     if (fleetOrder && !fleetDriverMayTake(b.publishAudience)) throw refused(VENDORS_ONLY_FOR_FLEET_DRIVER.message, { code: VENDORS_ONLY_FOR_FLEET_DRIVER.code });
+    const vendorKept = fleetOrder ? driverGroupBlocker({ audience: b.publishAudience, driverGroup: b.publishDriverGroup }, true) : null;
+    if (vendorKept) throw refused(vendorKept.message, { code: vendorKept.code });
     const offer = m.exists ? m.data()! : null;
     // A priority duty is open to the drivers it is offered to; the gate below applies the dispatch's own rules.
     const priority = offer?.status === DISPATCHING;
@@ -609,8 +611,12 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
     let ops: DocumentData | undefined;
     if (marketOrder) {
       if (!centre || !isPoint(pick)) throw refused('This pickup cannot be checked against your duty area.');
-      if (owner) assertAudience(offer, 'driver');
+      if (owner) assertAudience(offer, 'driver', false);
       else if (!fleetDriverMayTake(offerAudienceOf(offer))) throw refused(VENDORS_ONLY_FOR_FLEET_DRIVER.message, { code: VENDORS_ONLY_FOR_FLEET_DRIVER.code });
+      else {
+        const leftOut = driverGroupBlocker(offer, true);
+        if (leftOut) throw refused(leftOut.message, { code: leftOut.code });
+      }
       if (Array.isArray(offer!.excludedPartners) && (offer!.excludedPartners.includes(driver.uid) || (!owner && offer!.excludedPartners.includes(vendorId)))) {
         throw refused('This trip was released from you and is offered to other partners.', { code: 'taken' });
       }

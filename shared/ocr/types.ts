@@ -24,7 +24,10 @@ export type WarningCode =
   | 'expired'
   | 'number-differs'
   | 'seats-may-include-driver'
-  | 'two-fuels';
+  | 'two-fuels'
+  | 'look-alike'
+  | 'transport-date-assumed'
+  | 'name-by-position';
 
 export interface Warning {
   code: WarningCode;

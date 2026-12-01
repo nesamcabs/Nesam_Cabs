@@ -82,6 +82,8 @@ import { LocalTaxiScreen } from '../src/screens/LocalTaxiScreen';
 import { ShellProvider } from '../src/components/nx/Shell';
 import { currentShift, liveTotals, localModeOf, pickupWhen, rentalClock, shiftOrders, takeBlockReason, clockText } from '../src/utils/localDuty';
 import { setPartnerRules } from '../src/utils/partnerRules';
+import { setDutyState } from '../src/services/dutyState';
+import { DriveHome } from '../src/components/nx/DriveHome';
 import { mapBooking } from '../src/services/driverService';
 
 const trees: renderer.ReactTestRenderer[] = [];
@@ -204,7 +206,7 @@ describe('Local Taxi page', () => {
       expect(text).toContain('Go-To');
       expect(text).toContain('Go on duty to get Local and Rental requests.');
       expect(text).not.toContain('Start Local Duty');
-      expect(text).not.toContain('Turn on Local orders');
+      expect(text).not.toContain('Getting you ready for orders');
       // No vehicle panel under the map.
       expect(text).not.toContain('TN33AB1234');
     }
@@ -231,17 +233,44 @@ describe('Local Taxi page', () => {
     const text = textOfScreen();
     expect(text).toContain('ON DUTY');
     expect(text).toContain('Sharing your location with riders');
-    expect(text).toContain('Local and Rental orders are off.');
-    expect(text).toContain('Turn on Local orders');
+    // No second switch: the app gets the duty ready by itself, and the slider says it is not ready yet.
+    expect(text).toContain('Getting you ready for orders');
+    expect(text).toContain('Not ready');
+    expect(text).not.toContain('Turn on Local orders');
     expect(text).not.toContain('assigns your trips');
   });
 
-  it('a fleet driver who is online is told who assigns the trips, and can turn Local orders on', () => {
+  it('a fleet driver who is online is told who assigns the trips', () => {
     mockOnline = true;
     const text = textOfScreen();
     expect(text).toContain('Kongu Travels assigns your trips, and you can accept open duties for them.');
-    expect(text).toContain('Turn on Local orders');
     expect(text).not.toContain('Sharing your location with riders');
+  });
+
+  it('on duty, the Drive page offers only what is missing: the selfie, or the server’s reason', () => {
+    mockOnline = true;
+    act(() => setDutyState({ phase: 'selfie', shiftId: 's1' }));
+    expect(textOfScreen()).toContain('Take selfie');
+    act(() => setDutyState({ phase: 'blocked', reason: 'Your vehicle is not approved yet.' }));
+    const blocked = textOfScreen();
+    expect(blocked).toContain('Your vehicle is not approved yet.');
+    expect(blocked).toContain('Try again');
+    // With the duty running, nothing is left to ask: even an old reason is no longer shown.
+    mockShifts = [shift({})];
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <ShellProvider>
+          <DriveHome />
+        </ShellProvider>,
+      );
+    });
+    trees.push(tree);
+    const ready = JSON.stringify(tree.toJSON());
+    expect(ready).toContain('On duty: Local and Rental requests ring here.');
+    expect(ready).not.toContain('Not ready');
+    expect(ready).not.toContain('Your vehicle is not approved yet.');
+    act(() => setDutyState({ phase: 'idle' }));
   });
 
   it('a refused End duty shows the server’s reason inside the dialog and the duty stays on', async () => {

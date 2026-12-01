@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDriverData } from '../context/DriverData';
 import { useNow } from './useNow';
 import { setDriverPresence } from '../services/driverService';
-import { ActionError, onSelfieNeeded } from '../services/callables';
+import { onSelfieNeeded } from '../services/callables';
 import { runningDuty, switchDutyOff, switchDutyOn } from '../services/dutySwitch';
+import { dutyQueue, dutyReason, setAskedOffDuty, setDutyState } from '../services/dutyState';
 import { selfieValid } from '../utils/selfieDue';
 import { openDutySelfie } from '../navigation/openDutySelfie';
 import type { DriverStatus } from '../types/driver';
@@ -12,7 +13,7 @@ import { describeError } from '../utils/retry';
 /**
  * Duty status (Online / Offline) for the top-bar switch and the Home screen. While a trip is assigned the status is
  * locked — it follows the trip (On Trip) and the server-side presence sync in DriverData flips it back afterwards.
- * The switch also turns Local and Rental orders on and off (services/dutySwitch.ts).
+ * It is the one switch for orders: On Duty starts what orders need and Off Duty pauses it (services/dutySwitch.ts).
  */
 export function usePresence(onMessage: (kind: 'ok' | 'error', text: string) => void) {
   const { account, activeTrip, shifts } = useDriverData();
@@ -52,23 +53,28 @@ export function usePresence(onMessage: (kind: 'ok' | 'error', text: string) => v
       }
       setBusy(true);
       try {
-        // Local orders never stop a driver from going on or off duty: what keeps them off is said, and the rest works.
-        let localOff = '';
-        if (next === 'Online') {
-          try {
-            const duty = await switchDutyOn(shifts, account.driver.city ?? '');
-            if (duty.kind === 'selfie') {
-              // Today's selfie first; the duty starts, and the driver goes on duty, when it is sent.
-              openDutySelfie(duty.shiftId);
-              return;
+        setAskedOffDuty(next === 'Offline');
+        await dutyQueue(async () => {
+          // A duty the server refuses never stops a driver from going on duty: the reason stays on the Drive page and the
+          // app keeps trying (hooks/useDutyKeeper), while trips already given to them go on working.
+          let refused = '';
+          if (next === 'Online') {
+            try {
+              const duty = await switchDutyOn(shifts, account.driver.city ?? '');
+              if (duty.kind === 'selfie') {
+                // Today's selfie first; the duty starts, and the driver goes on duty, when it is sent.
+                openDutySelfie(duty.shiftId);
+                return;
+              }
+            } catch (e) {
+              refused = dutyReason(e);
             }
-          } catch (e) {
-            localOff = e instanceof ActionError ? e.message : describeError(e, 'Please try again.');
           }
-        }
-        await setDriverPresence(account.driver.id, next);
-        if (localOff) onMessage('error', `You are on duty, but Local and Rental orders are off: ${localOff}`);
-        if (next === 'Offline') await switchDutyOff(shifts).catch(() => undefined);
+          setDutyState(refused ? { phase: 'blocked', reason: refused } : { phase: 'idle' });
+          await setDriverPresence(account.driver.id, next);
+          if (refused) onMessage('error', `You are on duty, but orders cannot reach you yet: ${refused}`);
+          if (next === 'Offline') await switchDutyOff(shifts).catch(() => undefined);
+        });
       } catch (e) {
         onMessage('error', describeError(e, 'Could not update your status.'));
       } finally {

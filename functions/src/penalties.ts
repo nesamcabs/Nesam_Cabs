@@ -57,6 +57,10 @@ export const issuePenalty = onCall(async (request) => {
     ]);
     if (existing.exists) return { id: ref.id, duplicate: true };
     if (!partner.exists) throw new HttpsError('not-found', `${party} not found.`);
+    // A vendor answers for its drivers: their penalties come from the vendor's wallet, never the driver's.
+    if (party === 'Driver' && text(partner.data()!.vendorId)) {
+      throw new HttpsError('failed-precondition', 'This driver belongs to a vendor. Issue the penalty to the vendor.', { code: 'vendor-driver' });
+    }
     let bookingCode = '';
     if (booking) {
       if (!booking.exists) throw new HttpsError('not-found', 'Booking not found.');

@@ -3,7 +3,7 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-n
 import { Text } from './kit/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { chooseFileSource } from './FileUploadField';
-import { PickerError, describePickerError, pickUploadFile, uploadVehicleDocument } from '../services/storageService';
+import { PickerError, describePickerError, pickScanFile, pickUploadFile, uploadVehicleDocument, type LocalFile } from '../services/storageService';
 import { describeDataError } from '../utils/retry';
 import { colors, radius, space, type } from '../theme';
 
@@ -23,13 +23,17 @@ export function todayIso(): string {
 }
 
 /** Pick a file and upload it as one vehicle document; `onChange` receives its download URL. */
-export function useDocUpload({ label, vehicleId, kind, onChange, onBusyChange, folder }: {
+export function useDocUpload({ label, vehicleId, kind, onChange, onBusyChange, folder, camera, onFile }: {
   label: string;
   vehicleId: string;
   kind: string;
   onChange: (url: string) => void;
   onBusyChange?: (busy: boolean) => void;
   folder?: 'vehicles' | 'drivers';
+  /** Scan with the camera instead of choosing a file. */
+  camera?: boolean;
+  /** The picture just taken, to be read while it is saved. */
+  onFile?: (file: LocalFile) => void;
 }) {
   const [progress, setProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState('');
@@ -38,10 +42,11 @@ export function useDocUpload({ label, vehicleId, kind, onChange, onBusyChange, f
     if (progress != null) return;
     setUploadError('');
     try {
-      const file = await pickUploadFile(() => chooseFileSource(label));
+      const file = camera ? await pickScanFile() : await pickUploadFile(() => chooseFileSource(label));
       if (!file) return;
       setProgress(0);
       onBusyChange?.(true);
+      onFile?.(file);
       onChange(await uploadVehicleDocument(vehicleId, kind, file, setProgress, folder));
     } catch (e) {
       setUploadError(e instanceof PickerError ? e.message : (e as { code?: string })?.code ? describeDataError(e) : describePickerError(e));

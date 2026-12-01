@@ -1,8 +1,8 @@
 // The Drive page: a full-screen map with the driver's car on it. One line on top holds the car
 // button (trip types on / off), the duty slider (the same duty status as everywhere else) and Go-To
-// (heading somewhere: only duties on the way are offered, and a card under the line says so). A panel opens from the bottom for a trip in progress or when Local orders are off; a live local or
+// (heading somewhere: only duties on the way are offered, and a card under the line says so). A panel opens from the bottom for a trip in progress or when something is still missing for orders; a live local or
 // rental request takes over the whole screen instead (components/IncomingRequest). On Duty is all a driver does for Local
-// and Rental orders (hooks/usePresence, services/dutySwitch). An online driver is shown
+// and Rental orders (hooks/usePresence, hooks/useDutyKeeper, services/dutySwitch). An online driver is shown
 // on riders' maps (services/riderVisibility.ts), and the line under the slider says whether they are.
 // The map follows the car until the driver drags it away; "Re-centre" brings it back. With no GPS fix it shows the region and
 // no car, and says what is wrong with the location and how to put it right (it also looks again by itself).
@@ -23,6 +23,8 @@ import { LiveMap, type MapData } from './LiveMap';
 import { NxButton, NxInfo, placeName } from './primitives';
 import { tripIsActive } from './tripFormat';
 import { runningDuty } from '../../services/dutySwitch';
+import { retryDuty, useDutyState } from '../../services/dutyState';
+import { openDutySelfie } from '../../navigation/openDutySelfie';
 import { pingDuty } from '../../services/localDutyService';
 import { useDriverData } from '../../context/DriverData';
 import { useNow } from '../../hooks/useNow';
@@ -168,8 +170,10 @@ export function DriveHome() {
     const timer = setInterval(send, DUTY_PING_MS);
     return () => clearInterval(timer);
   }, [focused, dutyId, hasFix]);
-  // Online but with no running duty (selfie not sent yet, a new day, or something the server refused): offer to turn them on.
-  const localOff = presence.online && shiftsLoaded && !dutyId;
+  // On duty but orders cannot reach the driver yet: the app is putting it right (hooks/useDutyKeeper), or says what it
+  // needs. Nothing to say while Local and Rental are both switched off.
+  const readiness = useDutyState();
+  const notReady = presence.online && shiftsLoaded && !dutyId && !bothLocalPaused;
 
   const live = !!fix;
   const data = useMemo<MapData>(
@@ -227,7 +231,7 @@ export function DriveHome() {
             </View>
           ) : null}
         </Pressable>
-        <DutySlider on={presence.online} onTrip={!!activeTrip} busy={presence.busy} onToggle={toggleOnline} time={presence.online && dutySince ? spanText(Math.floor((now - dutySince) / 60000)) : ''} />
+        <DutySlider on={presence.online} onTrip={!!activeTrip} busy={presence.busy || (notReady && readiness.phase === 'starting')} notReady={notReady} onToggle={toggleOnline}time={presence.online && dutySince ? spanText(Math.floor((now - dutySince) / 60000)) : ''} />
         <View style={styles.topEnd}>
           {/* White while off, blue while heading somewhere. */}
           <Pressable onPress={() => setPanel('goto')} style={({ pressed }) => [styles.card, styles.goTo, narrow && { width: TOP_HEIGHT }, heading && styles.goToOn, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={heading ? `Go-To on, heading to ${heading.name}` : 'Go-To saved locations'}>
@@ -357,15 +361,28 @@ export function DriveHome() {
             </View>
             <NxButton title="Resume duty" trailingIcon="arrow" onPress={() => navigation.navigate('TripFlow', { bookingId: activeTrip.id })} style={{ marginTop: 16 }} />
           </>
-        ) : localOff ? (
+        ) : notReady ? (
           <>
             {offersError ? (
               <NxInfo tone="red" icon="alert" style={{ marginTop: 0, marginBottom: 12 }}>
                 {`Couldn't load bookings. ${offersError}`}
               </NxInfo>
             ) : null}
-            <Text style={styles.readyNote}>Local and Rental orders are off.</Text>
-            <NxButton title="Turn on Local orders" trailingIcon="arrow" loading={presence.busy} onPress={() => void presence.change('Online')} style={{ marginTop: 12 }} />
+            {readiness.phase === 'selfie' ? (
+              <>
+                <Text style={styles.readyNote}>One selfie and orders start ringing.</Text>
+                <NxButton title="Take selfie" trailingIcon="arrow" onPress={() => openDutySelfie(readiness.shiftId)} style={{ marginTop: 12 }} />
+              </>
+            ) : readiness.phase === 'blocked' ? (
+              <>
+                <NxInfo tone="amber" icon="alert" style={{ marginTop: 0 }}>
+                  {`Orders cannot reach you yet. ${readiness.reason}`}
+                </NxInfo>
+                <NxButton title="Try again" trailingIcon="arrow" onPress={retryDuty} style={{ marginTop: 12 }} />
+              </>
+            ) : (
+              <Text style={styles.readyNote} accessibilityLiveRegion="polite">Getting you ready for orders…</Text>
+            )}
           </>
         ) : presence.online && bothLocalPaused ? (
           <>

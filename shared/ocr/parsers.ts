@@ -16,16 +16,41 @@ function take(out: Draft, field: FieldKey, candidates: readonly string[], requir
 
 // ── Registration number ────────────────────────────────────────────────────
 
-const PLATE_LABEL = /\b(?:(?:regn?|registration|reg)\.?\s*(?:no|number|mark)\.?|vehicle\s*(?:regn?\.?\s*)?(?:no|number)\.?)/i;
+const PLATE_LABEL = /\b(?:(?:regn?|regd|registration|reg)\.?\s*(?:no|number|mark)\.?|vehicle\s*(?:regn?\.?\s*)?(?:no|number)\.?)/i;
 const PLATE_IN_TEXT = /\b(?:[A-Z]{2}[ -]?\d{1,2}[ -]?[A-Z]{0,3}[ -]?\d{1,4}|\d{2}[ -]?BH[ -]?\d{4}[ -]?[A-Z]{1,2})\b/g;
 
-function vehicleNumbers(lines: readonly string[]): string[] {
-  return unique(besideLabel(lines, PLATE_LABEL).flatMap((v) => (v.toUpperCase().match(PLATE_IN_TEXT) ?? []).slice(0, 1))
+/**
+ * In "state, two district digits, series letters, four digits" a letter O or I standing for a digit is a misread: series
+ * letters never use O or I. The digits are offered, and the number is then never taken without the person checking it.
+ */
+const withDigits = (text: string): string => text.replace(/\b([A-Z]{2})([ -]?)([0-9OI]{2})([ -]?)([A-HJ-NP-Z]{1,3})([ -]?)([0-9OI]{4})\b/g,
+  (_all, state: string, a: string, district: string, b: string, series: string, c: string, number: string) => {
+    const digits = (v: string) => v.replace(/O/g, '0').replace(/I/g, '1');
+    return `${state}${a}${digits(district)}${b}${series}${c}${digits(number)}`;
+  });
+
+function vehicleNumbers(lines: readonly string[], fix: (text: string) => string = withDigits): string[] {
+  return unique(besideLabel(lines, PLATE_LABEL).flatMap((v) => (fix(v.toUpperCase()).match(PLATE_IN_TEXT) ?? []).slice(0, 1))
     .filter(isVehicleNumber).map(normalizeVehicleNumber));
 }
 
-function takeVehicleNumber(out: Draft, lines: readonly string[], ctx: ReadContext): void {
-  take(out, 'vehicleNumber', vehicleNumbers(lines), true);
+/** A full number with a real state code, wherever it is printed. */
+const FULL_PLATE = /\b(?:AN|AP|AR|AS|BR|CG|CH|DD|DL|DN|GA|GJ|HP|HR|JH|JK|KA|KL|LA|LD|MH|ML|MN|MP|MZ|NL|OD|OR|PB|PY|RJ|SK|TG|TN|TR|TS|UA|UK|UP|WB)[ -]?\d{2}[ -]?[A-Z]{1,3}[ -]?\d{4}\b/g;
+
+function takeVehicleNumber(out: Draft, lines: readonly string[], ctx: ReadContext, anywhere = false): void {
+  const labelled = vehicleNumbers(lines);
+  // Some registration cards print the number with no label the reader can see. On the vehicle's own certificate such
+  // a number is offered, only to be checked. Other papers keep to the label.
+  const loose = labelled.length || !anywhere ? [] : unique(lines.flatMap((l) => withDigits(l.toUpperCase()).match(FULL_PLATE) ?? []).map(normalizeVehicleNumber));
+  take(out, 'vehicleNumber', labelled.length ? labelled : loose, true);
+  if (loose.length === 1) out.fields.vehicleNumber!.confidence = 'check';
+  const chosen = out.fields.vehicleNumber;
+  // Was this number there exactly as printed, or only after reading a letter as a digit?
+  const asRead = [...vehicleNumbers(lines, (t) => t), ...lines.flatMap((l) => l.toUpperCase().match(FULL_PLATE) ?? []).map(normalizeVehicleNumber)];
+  if (chosen && !asRead.includes(chosen.value)) {
+    chosen.confidence = 'check';
+    out.warnings.push({ code: 'look-alike', field: 'vehicleNumber' });
+  }
   const read = out.fields.vehicleNumber;
   if (read && ctx.expectedVehicleNumber && !sameVehicleNumber(read.value, ctx.expectedVehicleNumber)) {
     read.confidence = 'check';
@@ -49,48 +74,151 @@ const VALID_UNTIL = /\b(?:valid(?:ity)?\s*(?:up\s*to|upto|till|until|thru|throug
 
 const LICENCE_LABEL = /\b(?:d\.?\s?l\.?\s*(?:no|number)\.?|(?:driving\s*)?licen[cs]e\s*(?:no|number)\.?)/i;
 const SARATHI = /\b[A-Z]{2}[ -]?\d{2}[ -]?(?:19|20)\d{2}[ -]?\d{7}\b/g;
+/**
+ * A licence in the national form is two state letters and thirteen digits. A letter O, I or L among those thirteen is a
+ * misread 0 or 1: the digit is offered, and the value is never taken without the person checking it.
+ */
+const asNationalLicence = (n: string): string => (/^[A-Z]{2}[0-9OIL]{13}$/.test(n) ? n.slice(0, 2) + n.slice(2).replace(/O/g, '0').replace(/[IL]/g, '1') : n);
 const CLASSES = ['LMV-NT', 'LMV-TR', 'LMV', 'MCWG', 'MCWOG', 'HGMV', 'HPMV', 'HMV', 'LGV', 'MGV', 'TRANS', '3W-NT', '3W-TR', 'PSVBUS'];
+
+const ISSUE_LABEL = /\b(?:date\s*of\s*(?:first\s*)?issue|issue\s*date|d\.?o\.?i\.?|issued\s*on)\b/i;
+const isValidityLine = (l: string): boolean => /valid|expiry/i.test(l) && (!/valid(?:ity)?\s*from/i.test(l) || /till|until|up\s*to/i.test(l));
+/** Words that start something else: the dates under "Valid till" end there. */
+const OTHER_FIELD = /\b(?:name|s\/o|d\/o|w\/o|s\/d\/w|dob|birth|address|class|cov|blood|signature|holder|dl|licen[cs]e)\b/i;
+type Mark = 'transport' | 'non-transport' | null;
+/** A validity date, the mark printed with it, and the line it stands on. */
+interface Validity { date: string; mark: Mark; row: number }
+const markOf = (text: string): Mark =>
+  /non[\s-]*transport|(?<![a-z])n\.?t\.?(?![a-z])/i.test(text) ? 'non-transport' : /transport|(?<![a-z])tr?(?![a-z])/i.test(text) ? 'transport' : null;
+
+/**
+ * Every date printed as a validity: on the "Valid till" line and stacked under it (a card shows the non-transport date
+ * above the transport one). Where "Date of issue" and "Valid till" head two columns of one line, the issue column's date
+ * is taken out and returned as the issue date.
+ */
+function validityDates(lines: readonly string[]): { dates: Validity[]; issue: string[] } {
+  const dates: Validity[] = [];
+  const issue: string[] = [];
+  lines.forEach((line, i) => {
+    if (!isValidityLine(line)) return;
+    const from = line.search(/valid|expiry/i);
+    const shared = line.search(ISSUE_LABEL);
+    const issueFirst = shared >= 0 && shared < from;
+    const own = datesIn(shared >= 0 ? line : line.slice(from));
+    const below: string[] = [];
+    for (let j = i + 1; j < lines.length && below.length < 3; j++) {
+      const next = lines[j]!;
+      if (OTHER_FIELD.test(next) || ISSUE_LABEL.test(next) || isValidityLine(next) || !datesIn(next).length) break;
+      below.push(next);
+    }
+    let waitingForIssue = shared >= 0;
+    const takeIssue = (found: string[]) => {
+      if (!waitingForIssue || !found.length) return found;
+      waitingForIssue = false;
+      issue.push(issueFirst ? found[0]! : found[found.length - 1]!);
+      return issueFirst ? found.slice(1) : found.slice(0, -1);
+    };
+    const headMark = markOf(line.slice(from));
+    for (const date of takeIssue(own)) dates.push({ date, mark: headMark, row: i });
+    below.forEach((next, n) => {
+      // A mark in the heading speaks for the one line under it; stacked lines carry their own.
+      const mark = markOf(next) ?? (below.length === 1 && !own.length ? headMark : null);
+      for (const date of takeIssue(datesIn(next))) dates.push({ date, mark, row: i + 1 + n });
+    });
+  });
+  return { dates, issue };
+}
+
+/** A taxi needs the transport validity. When the dates cannot be told apart, all are offered and none is filled in. */
+function takeLicenceValidity(out: Draft, found: readonly Validity[], ctx: ReadContext): void {
+  const all = unique(found.map((f) => f.date));
+  const marked = (mark: Mark) => unique(found.filter((f) => f.mark === mark).map((f) => f.date));
+  const transport = marked('transport');
+  const others = all.filter((d) => !marked('non-transport').includes(d));
+  if (transport.length) return takeExpiry(out, transport, ctx);
+  if (all.length < 2) {
+    takeExpiry(out, all, ctx);
+    if (out.fields.expiryDate && marked('non-transport').length) {
+      out.fields.expiryDate.confidence = 'check';
+      out.warnings.push({ code: 'non-transport-only', field: 'expiryDate' });
+    }
+    return;
+  }
+  // One date left beside the one marked non-transport is read as the transport date, to be checked.
+  if (others.length === 1) {
+    takeExpiry(out, others, ctx);
+    out.fields.expiryDate!.confidence = 'check';
+    return;
+  }
+  // The national smart card stacks two dates, transport below. With both marks unreadable the lower one is offered,
+  // only when it is also the earlier one, never as a value to take unchecked, and the other date is shown with it.
+  const [upper, lower] = [found[0], found[found.length - 1]];
+  if (all.length === 2 && upper && lower && !found.some((f) => f.mark) && lower.row > upper.row && lower.date === all[1] && lower.date < upper.date) {
+    takeExpiry(out, [lower.date], ctx);
+    out.fields.expiryDate!.confidence = 'check';
+    out.warnings.push({ code: 'transport-date-assumed', field: 'expiryDate', choices: all });
+    return;
+  }
+  takeExpiry(out, all, ctx);
+}
+
+/** "Son / Daughter / Wife of", also when the reader broke the first word. */
+const RELATION_LINE = /(?:\b(?:son|daughter|wife)|s\s*\/\s*d\s*\/\s*w|[\/|]\s*wife)\s*of\b|\bs\s*\/\s*[od]\b/i;
+/** Words printed on the card that are never a holder's name. */
+const CARD_WORDS = /\b(?:UNION|INDIA|INDIAN|DRIVING|LICEN[CS]E|GOVERNMENT|STATE|TAMIL|NADU|DATE|ISSUE|VALID|TILL|BIRTH|BLOOD|GROUP|NAME|ADDRESS|TRANSPORT|SIGNATURE|HOLDER)\b/;
+
+/**
+ * The holder's name on a card whose "Name" label was not read: the capital words that open a line just above the
+ * relation line. The parent's name stands after that line and is never looked at.
+ */
+function nameAboveRelation(lines: readonly string[]): string {
+  const at = lines.findIndex((l) => RELATION_LINE.test(l));
+  for (let i = at - 1; at > 0 && i >= Math.max(0, at - 3); i--) {
+    const words = lines[i]!.split(' ');
+    const stop = words.findIndex((w) => !/^[A-Z][A-Z.]*$/.test(w));
+    const name = stop < 0 ? words : words.slice(0, stop);
+    // Before stray marks, one capital after the name is kept as its initial (the whole name is offered only to be checked).
+    // More than one, or an "I" (what a vertical line is read as), is taken to be marks too.
+    const letters = (w: string | undefined) => (w ?? '').replace(/\./g, '');
+    if (stop >= 0) while (name.length > 1 && letters(name[name.length - 1]).length < 2 && (letters(name[name.length - 1]) === 'I' || letters(name[name.length - 2]).length < 2)) name.pop();
+    const text = name.join(' ');
+    if (/[A-Z]{3}/.test(text) && text.length <= 60 && !CARD_WORDS.test(text) && !/\d/.test(lines[i]!)) return text;
+  }
+  return '';
+}
 
 function parseLicence(lines: readonly string[], ctx: ReadContext): Draft {
   const out: Draft = { fields: {}, warnings: [] };
   const labelled = besideLabel(lines, LICENCE_LABEL).map((v) => (v.toUpperCase().match(/^[A-Z]{2}[A-Z0-9 \-/]{5,24}/)?.[0] ?? '').trim());
   const numbers = (labelled.some(isLicenceNumber) ? labelled : lines.flatMap((l) => l.toUpperCase().match(SARATHI) ?? []))
     .filter(isLicenceNumber).map(normalizeLicenceNumber);
-  take(out, 'licenceNumber', numbers, true);
+  take(out, 'licenceNumber', numbers.map(asNationalLicence), true);
+  const licence = out.fields.licenceNumber;
+  if (licence && numbers.some((n) => n !== asNationalLicence(n))) {
+    licence.confidence = 'check';
+    out.warnings.push({ code: 'look-alike', field: 'licenceNumber' });
+  }
 
   // Only the holder's own name: lines naming a parent or spouse are skipped.
   const RELATION = /\b(?:s\/o|d\/o|w\/o|s\/d\/w|son|daughter|wife|father|husband|mother)\b/i;
   take(out, 'name', besideLabel(lines, /^name\b/i, RELATION).filter((v) => /^[A-Za-z][A-Za-z .]{1,59}$/.test(v)).map((v) => v.replace(/\s+/g, ' ').trim()));
-
-  take(out, 'issueDate', datesBeside(lines, /\b(?:date\s*of\s*(?:first\s*)?issue|issue\s*date|d\.?o\.?i\.?|issued\s*on)\b/i));
-
-  const validLines = lines.filter((l) => /valid|expiry/i.test(l) && !/valid(?:ity)?\s*from/i.test(l));
-  const transport: string[] = [];
-  const nonTransport: string[] = [];
-  const unmarked: string[] = [];
-  for (const line of validLines) {
-    const date = datesIn(line).pop() ?? datesIn(lines[lines.indexOf(line) + 1] ?? '')[0] ?? '';
-    if (!date) continue;
-    if (/non[\s-]*transport|\(\s*nt\s*\)|\bnt\b/i.test(line)) nonTransport.push(date);
-    else if (/transport|\(\s*tr\s*\)|\btr\b/i.test(line)) transport.push(date);
-    else unmarked.push(date);
-  }
-  // A taxi needs the transport validity. A non-transport date alone is offered only to be checked.
-  if (transport.length) takeExpiry(out, transport, ctx);
-  else if (unmarked.length) takeExpiry(out, unmarked, ctx);
-  else {
-    takeExpiry(out, nonTransport, ctx);
-    if (out.fields.expiryDate) {
-      out.fields.expiryDate.confidence = 'check';
-      out.warnings.push({ code: 'non-transport-only', field: 'expiryDate' });
+  if (!out.fields.name && !out.warnings.some((w) => w.field === 'name')) {
+    const above = nameAboveRelation(lines);
+    if (above) {
+      out.fields.name = { value: above, confidence: 'check' };
+      out.warnings.push({ code: 'name-by-position', field: 'name' });
     }
   }
-  const e = out.fields.expiryDate?.value;
-  if (e && out.fields.issueDate && out.fields.issueDate.value >= e) {
+
+  const validity = validityDates(lines);
+  take(out, 'issueDate', validity.issue.length ? validity.issue : datesBeside(lines, ISSUE_LABEL));
+  // Nothing on or before the day the licence was issued is its validity.
+  const issued = out.fields.issueDate?.value;
+  const later = validity.dates.filter((d) => !issued || d.date > issued);
+  if (validity.dates.length && !later.length) {
     delete out.fields.issueDate;
-    delete out.fields.expiryDate;
     out.warnings.push({ code: 'dates-disagree' });
-  }
+  } else takeLicenceValidity(out, later, ctx);
 
   const classText = besideLabel(lines, /\b(?:class(?:\s*of\s*vehicle)?|c\.?o\.?v\.?|vehicle\s*class)\b/i).join(' ').toUpperCase();
   const found = CLASSES.filter((c) => new RegExp(`(?<![A-Z0-9-])${c}(?![A-Z0-9-])`).test(classText));
@@ -106,11 +234,14 @@ function fuelOf(text: string): string[] {
     .filter(([, re]) => (re as RegExp).test(t)).map(([name]) => name as string);
 }
 
+/** A maker or model name. A bracket, bar or other stray mark means the line was misread: the value is left to the person. */
+const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9 .,&()+'/-]{0,59}$/;
+
 function parseRc(lines: readonly string[], ctx: ReadContext): Draft {
   const out: Draft = { fields: {}, warnings: [] };
-  takeVehicleNumber(out, lines, ctx);
-  take(out, 'make', besideLabel(lines, /\b(?:maker(?:'?s)?\s*(?:name)?|make|manufacturer(?:'?s)?\s*name)\b/i, /class|date|month|year/i).filter((v) => /[A-Za-z]{2}/.test(v)));
-  take(out, 'model', besideLabel(lines, /\b(?:model(?:\s*name)?|maker'?s?\s*classification)\b/i, /year|month/i).filter((v) => /[A-Za-z0-9]{2}/.test(v)));
+  takeVehicleNumber(out, lines, ctx, true);
+  take(out, 'make', besideLabel(lines, /\b(?:maker(?:'?s)?\s*(?:name)?|make|manufacturer(?:'?s)?\s*name)\b/i, /class|date|month|year/i).filter((v) => /[A-Za-z]{2}/.test(v) && PLAIN_NAME.test(v)));
+  take(out, 'model', besideLabel(lines, /\b(?:model(?:\s*name)?|maker'?s?\s*classification)\b/i, /year|month/i).filter((v) => /[A-Za-z0-9]{2}/.test(v) && PLAIN_NAME.test(v) && v.split('(').length === v.split(')').length));
   const fuels = unique(besideLabel(lines, /\bfuel(?:\s*(?:type|used))?\b/i).flatMap(fuelOf));
   // "Petrol / CNG" names two fuels: the person says which one the vehicle runs on.
   if (fuels.length === 1) out.fields.fuelType = { value: fuels[0]!, confidence: 'good' };

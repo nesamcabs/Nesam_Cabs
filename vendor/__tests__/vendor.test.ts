@@ -18,6 +18,7 @@ import {
   validateVendorPayout,
   VendorActionError,
 } from '../src/services/vendorService';
+import { mapOperations, noShowOf, noShowText } from '../src/services/partnerOps';
 import { buildOnboardingPath, validateUploadFile } from '../src/services/storageService';
 import { daysUntil, mapLedgerEntry, mapWallet, monthEarnings, payoutText } from '../src/utils/wallet';
 import {
@@ -115,6 +116,25 @@ describe('rules payloads', () => {
   });
   it('a document update never writes the registration number', () => {
     expect(vehicleDocumentPatch({ vehicleNumber: 'TN01AB1234', insuranceExpiry: '2099-01-01' })).toEqual({ insuranceExpiry: '2099-01-01' });
+  });
+});
+
+describe('what a vendor is told about a driver no-show', () => {
+  const rules = (over: Record<string, unknown>) => ({ bookingRules: { driverNoShowWaitMinutes: 30, penalties: { driverNoShow: { enabled: true, amount: 200 } }, ...over } });
+  it('shows an amount only when the server would charge it: rule on, an amount and a waiting time', () => {
+    expect(noShowOf(mapOperations(rules({})))).toEqual({ amount: 200, waitMinutes: 30 });
+    for (const over of [{ driverNoShowWaitMinutes: null }, { penalties: { driverNoShow: { enabled: false, amount: 200 } } }, { penalties: { driverNoShow: { enabled: true } } }, { penalties: {} }]) {
+      expect(noShowText(noShowOf(mapOperations(rules(over))))).toBe('No automatic penalty');
+    }
+    expect(noShowText(noShowOf(mapOperations(undefined)))).toBe('No automatic penalty');
+    expect(noShowText({ amount: 200, waitMinutes: 30 })).toContain('₹200 penalty');
+  });
+  it('an accepted duty keeps the terms it was accepted on, whatever the office changes later', () => {
+    const accepted = (terms: Record<string, unknown>) => mapVendorBooking('b1', { partnerCommitment: { party: 'vendor', partyId: 'v1', terms } }).noShow;
+    expect(noShowOf(mapOperations(rules({})), accepted({ noShowPenalty: 150, driverNoShowWaitMinutes: 20 }))).toEqual({ amount: 150, waitMinutes: 20 });
+    // Accepted before the vendor was charged for a no-show: nothing is claimed for it now.
+    expect(noShowText(noShowOf(mapOperations(rules({})), accepted({ noShowPenalty: 0, driverNoShowWaitMinutes: 30 })))).toBe('No automatic penalty');
+    expect(mapVendorBooking('b1', {}).noShow).toBeNull();
   });
 });
 

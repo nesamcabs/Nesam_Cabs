@@ -93,7 +93,7 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
     }
     // A duty published to one audience is never given to the other, whatever app or old notification asks. A vendor (fleet)
     // driver accepts on the drivers' side, so a Drivers-only or All-partners duty is open to them and a Vendors-only one is not.
-    assertAudience(offer, party.kind);
+    assertAudience(offer, party.kind, !!fleetVendorId);
     // The office may have switched this duty type off for the vendor driver.
     const switchedOff = party.kind === 'driver' ? dutyTypeBlocker(officeDuties.data(), party.uid, party.data, b) : '';
     if (switchedOff) throw new HttpsError('failed-precondition', switchedOff, { code: 'duty-type-off' });
@@ -239,7 +239,8 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
     const offer = m.data()!, b = bs.data()!;
     const mode = POSTING_MODES.includes(offer.mode) ? (offer.mode as PostingMode) : null;
     if (mode === 'accept_offer') throw new HttpsError('failed-precondition', 'This trip is taken by accepting the current offer, not by bidding.', { code: 'accept-only' });
-    assertAudience(offer, party.kind);
+    // Vendor drivers cannot bid (above), so a bidding driver is an owner driver.
+    assertAudience(offer, party.kind, false);
     const switchedOff = party.kind === 'driver' ? dutyTypeBlocker(officeDuties.data(), party.uid, party.data, b) : '';
     if (switchedOff) throw new HttpsError('failed-precondition', switchedOff, { code: 'duty-type-off' });
     const cutoff = (offer.cutoffAt as Timestamp | undefined)?.toMillis?.();

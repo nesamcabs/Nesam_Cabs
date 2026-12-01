@@ -13,6 +13,10 @@ export interface OperationsConfig {
   missedAssignmentPenalty: number;
   /** True when that penalty is applied by the server itself (Booking Rules & Penalties); otherwise the office reviews it. */
   missedPenaltyAutomatic: boolean;
+  /** What the vendor pays when its driver does not show; 0 = no automatic penalty. */
+  noShowPenalty: number;
+  /** Minutes after pickup before a driver who has not marked "Reached pickup" counts as a no-show. */
+  noShowWaitMinutes: number;
   cancellation: { lastMinuteHours: number; lastMinuteCharge: number; graceHours: number; afterGraceCharge: number };
   supportPhone: string;
   /** Seconds after publication before vendors may accept or bid (settings/operations.dutyRelease); 0 = immediately. */
@@ -68,6 +72,11 @@ export function mapOperations(d: DocumentData | undefined): OperationsConfig {
   // is applied automatically, otherwise there is none. Before that the office's earlier flat amount applies, after its review.
   const saved = d?.bookingRules && typeof d.bookingRules === 'object' ? (d.bookingRules as { penalties?: { vendorAssignmentMissed?: { enabled?: unknown; amount?: unknown } } }) : null;
   const rule = saved?.penalties?.vendorAssignmentMissed;
+  // The same reading as the server: the No-Show penalty needs the rule on, an amount and a saved waiting time.
+  const noShow = (d?.bookingRules ?? {}) as { driverNoShowWaitMinutes?: unknown; penalties?: { driverNoShow?: { enabled?: unknown; amount?: unknown } } };
+  const noShowRule = noShow.penalties?.driverNoShow;
+  const noShowWait = rupees(noShow.driverNoShowWaitMinutes, 0);
+  const noShowAmount = noShowRule?.enabled === true && noShowWait > 0 ? rupees(noShowRule.amount, 0) : 0;
   const deadlineSaved = typeof d?.vendorAssignmentWindowHours === 'number' || typeof d?.vendorAssignBeforePickupHours === 'number';
   const automatic = rule?.enabled === true && rupees(rule.amount, 0) > 0 && deadlineSaved;
   return {
@@ -75,6 +84,8 @@ export function mapOperations(d: DocumentData | undefined): OperationsConfig {
     assignBeforePickupHours: hours(d?.vendorAssignBeforePickupHours, 1),
     missedAssignmentPenalty: saved ? (automatic ? rupees(rule?.amount, 0) : 0) : rupees(d?.missedAssignmentPenalty, 500),
     missedPenaltyAutomatic: automatic,
+    noShowPenalty: noShowAmount,
+    noShowWaitMinutes: noShowAmount > 0 ? noShowWait : 0,
     cancellation: { lastMinuteHours: hours(c.lastMinuteHours, 4), lastMinuteCharge: rupees(c.lastMinuteCharge, 1000), graceHours: hours(c.graceHours, 4), afterGraceCharge: rupees(c.afterGraceCharge, 500) },
     supportPhone: s(d?.supportPhone) || '+919025033330',
     // Same reading as functions/src/release.ts releaseConfigOf: waves are off unless enabled.
@@ -96,6 +107,16 @@ export function missedPenaltyText(p: { amount: number; automatic: boolean }): st
 /** The penalty for a duty: the one frozen when this vendor accepted it, else the one in force today. */
 export const missedPenaltyOf = (ops: OperationsConfig, committed?: { amount: number; automatic: boolean } | null) =>
   committed ?? { amount: ops.missedAssignmentPenalty, automatic: ops.missedPenaltyAutomatic };
+
+/** "₹200 penalty if your driver has not marked “Reached pickup” 30 min after pickup" · "No automatic penalty". */
+export function noShowText(p: { amount: number; waitMinutes: number }): string {
+  if (!(p.amount > 0 && p.waitMinutes > 0)) return 'No automatic penalty';
+  return `₹${p.amount.toLocaleString('en-IN')} penalty if your driver has not marked “Reached pickup” ${p.waitMinutes} min after pickup`;
+}
+
+/** The No-Show terms for a duty: the ones kept when this vendor accepted it, else the ones in force today. */
+export const noShowOf = (ops: OperationsConfig, committed?: { amount: number; waitMinutes: number } | null) =>
+  committed ?? { amount: ops.noShowPenalty, waitMinutes: ops.noShowWaitMinutes };
 
 export const subscribeToOperations = (cb: (c: OperationsConfig) => void) =>
   onSnapshot(doc(db, 'settings', 'operations'), (snap) => {

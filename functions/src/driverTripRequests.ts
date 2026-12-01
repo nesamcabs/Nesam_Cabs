@@ -19,7 +19,7 @@ import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
 import { commitmentFields } from './bookingLifecycle';
 import { assertPenaltiesAcknowledged } from './partnerOps';
 import { vendorDocsComplete } from './domain/vendorDocs';
-import { VENDORS_ONLY_FOR_FLEET_DRIVER, fleetDriverMayTake, offerAudienceOf } from './domain/publishing';
+import { VENDORS_ONLY_FOR_FLEET_DRIVER, driverGroupBlocker, fleetDriverMayTake, offerAudienceOf } from './domain/publishing';
 import { notifyInTx, pushAfterCommit, NotifyInput } from './notify';
 import { approved, requireAction, requireDuty, requirePermission, text } from './shared';
 
@@ -63,6 +63,7 @@ export const requestRoundTripDuty = onCall({ timeoutSeconds: 60 }, async (reques
     const switchedOff = dutyTypeBlocker(officeDuties.data(), uid, driver, b);
     if (switchedOff) throw new HttpsError('failed-precondition', switchedOff, { code: 'duty-type-off' });
     if (!fleetDriverMayTake(offerAudienceOf(offer))) throw new HttpsError('failed-precondition', VENDORS_ONLY_FOR_FLEET_DRIVER.message, { code: VENDORS_ONLY_FOR_FLEET_DRIVER.code });
+    assertAudience(offer, 'driver', true);
     if (b.service !== 'Outstation' || b.tripType !== 'Round Trip') throw new HttpsError('failed-precondition', 'Only an Outstation Round Trip can be requested directly; other trips are assigned by your fleet.');
     if (b.fareVerified !== true) throw new HttpsError('failed-precondition', 'This trip is not ready to be taken yet.');
     assertStillTakeable(offer, b, ops.data(), [uid, vendorId]);
@@ -172,6 +173,8 @@ export const decideDriverTripRequest = onCall({ timeoutSeconds: 60 }, async (req
     }
     // The audience may have changed since the request was filed.
     assertAudience(m.data(), 'vendor');
+    const leftOut = driverGroupBlocker(m.data(), true);
+    if (leftOut) throw new HttpsError('failed-precondition', leftOut.message, { code: leftOut.code });
     assertStillTakeable(m.data()!, b, ops.data(), [driverId, vendorId]);
     // Approving is the vendor accepting the duty: the same account rules, and the same payout, as taking it themselves.
     if (!vendorDocsComplete(vendorSnap.data()!)) throw new HttpsError('failed-precondition', 'Upload your identity and vehicle documents in the Partner app. Duties unlock once NESAM verifies them.', { code: 'documents-required' });

@@ -309,6 +309,15 @@ function committedPenaltyOf(d: DocumentData): { amount: number; automatic: boole
   return { amount, automatic: amount > 0 && c.terms.vendorDeadlineConfigured === true };
 }
 
+/** The No-Show terms frozen on the booking when this vendor committed to it; null on a duty without that record. */
+function committedNoShowOf(d: DocumentData): { amount: number; waitMinutes: number } | null {
+  const c = d.partnerCommitment;
+  if (!c || c.party !== 'vendor' || !c.terms) return null;
+  const amount = typeof c.terms.noShowPenalty === 'number' ? c.terms.noShowPenalty : 0;
+  const waitMinutes = typeof c.terms.driverNoShowWaitMinutes === 'number' ? c.terms.driverNoShowWaitMinutes : 0;
+  return { amount: waitMinutes > 0 ? amount : 0, waitMinutes };
+}
+
 /** A booking's own record of how long a round trip (days) or an hourly rental (hours) was booked for; '' for any other trip. */
 function bookedDurationOf(d: DocumentData): string {
   const round = d.tripType === 'Round Trip';
@@ -334,6 +343,7 @@ export function mapVendorBooking(id: string, d: DocumentData): VendorBooking {
     pickupAddress: pickupLabel(str(d.pickupAddress || d.pickup) || 'Pickup', str(d.pickup)),
     dropAddress: str(d.dropAddress || d.drop) || 'Destination',
     missedPenalty: committedPenaltyOf(d),
+    noShow: committedNoShowOf(d),
     via: viaOf(d),
     date: str(d.date),
     time: str(d.time),

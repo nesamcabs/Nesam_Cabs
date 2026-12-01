@@ -316,3 +316,88 @@ test('SELFIE resuming a duty after its selfie has run out asks for a new one', a
   await selfieAgo('dA', 60000);
   await L.localShiftAction.run(request('dA', { shiftId: 's_dA', action: 'resume' }));
 });
+
+// ── Send to: any of Vendors, Vendor drivers and Owner drivers (1 Dec 2026) ──────────────────────────────
+
+const OWNERS_ONLY = { audience: 'drivers', driverGroup: 'owner' };
+const FLEET_ONLY = { audience: 'drivers', driverGroup: 'fleet' };
+
+test('SEND TO owner drivers only: a vendor driver is not told, does not see or take it; an owner driver does', async (t) => {
+  const db = world(t, NOW_RENTAL); await publish(OWNERS_ONLY);
+  assert.equal(db.get('marketplace_trips/bk1').driverGroup, 'owner');
+  assert.deepEqual(told(db, 'driver_notifications'), OWNERS);
+  assert.deepEqual(told(db, 'vendor_notifications'), []);
+  assert.deepEqual(await ids('dF'), []);
+  await assert.rejects(take('dF'), fails('owner-drivers-only'));
+  await assert.rejects(claim('dF'), fails('owner-drivers-only'));
+  await assert.rejects(claim('v1'), fails('vendors-only', 'drivers-only'));
+  nothingAssigned(db);
+  await claim('dA');
+  assert.equal(db.get('bookings/bk1').assignedDriverId, 'dA');
+});
+
+test('SEND TO vendor drivers only: an owner driver does not see or take it; a vendor driver does and the vendor is paid', async (t) => {
+  const db = world(t, NOW_RENTAL); await publish(FLEET_ONLY);
+  assert.deepEqual(told(db, 'driver_notifications'), ['dF']);
+  assert.deepEqual(await ids('dA'), []);
+  await assert.rejects(take('dA'), fails('vendor-drivers-only'));
+  await assert.rejects(claim('dA'), fails('vendor-drivers-only'));
+  nothingAssigned(db);
+  await take('dF');
+  assert.deepEqual(payee(db), ['dF', 'v1', 2000, undefined]);
+});
+
+test('SEND TO vendors and owner drivers: the vendor claims it, and its driver gets it only when the vendor assigns it', async (t) => {
+  const db = world(t, { trip: 'rental' }); await publish({ audience: 'all', driverGroup: 'owner' });
+  await assert.rejects(claim('dF'), fails('owner-drivers-only'));
+  await claim('v1');
+  assert.equal(db.get('bookings/bk1').publishDriverGroup, 'owner');
+  assert.deepEqual(await ids('dF'), []);
+  await assert.rejects(take('dF'), fails('owner-drivers-only'));
+  assert.equal(db.get('bookings/bk1').assignedDriverId, undefined);
+  await assign();
+  assert.equal(db.get('bookings/bk1').assignedDriverId, 'dF');
+});
+
+test('SEND TO vendors and owner drivers: a vendor driver cannot request the Round Trip', async (t) => {
+  const db = world(t, { trip: 'roundTrip' }); await publish({ audience: 'all', driverGroup: 'owner' });
+  await assert.rejects(T.requestRoundTripDuty.run(request('dF', { bookingId: 'bk1' })), fails('owner-drivers-only'));
+  assert.equal(db.list('driver_trip_requests').length, 0);
+});
+
+test('SEND TO vendors and vendor drivers: an owner driver is refused', async (t) => {
+  const db = world(t, { trip: 'rental' }); await publish({ audience: 'all', driverGroup: 'fleet' });
+  await assert.rejects(claim('dA'), fails('vendor-drivers-only'));
+  await claim('v1');
+  assert.equal(db.get('bookings/bk1').assignedVendorId, 'v1');
+});
+
+test('SEND TO all three: no group is stored', async (t) => {
+  const db = world(t, { trip: 'rental' }); await publish({ audience: 'all', driverGroup: '' });
+  assert.equal(db.get('marketplace_trips/bk1').driverGroup, undefined);
+});
+
+test('SEND TO Driver priority offers only the chosen kind of driver', async (t) => {
+  const db = world(t, { ...NOW_RENTAL, priority: true }); await publish(OWNERS_ONLY);
+  const d = db.get('priority_dispatch/bk1');
+  assert.equal(d.eligibleCount, OWNERS.length);
+  assert.ok(!d.ranking.some((r) => r.driverId === 'dF'));
+});
+
+test('SEND TO Auto Publish sends the saved choice, all three included', async (t) => {
+  for (const choice of [OWNERS_ONLY, FLEET_ONLY, { audience: 'all', driverGroup: '' }]) {
+    await t.test(`${choice.audience}/${choice.driverGroup || 'both'}`, async (st) => {
+      const db = world(st, { status: 'Pending', autoPublish: choice });
+      await approveBooking.run(request('admin1', { bookingId: 'bk1' }));
+      await runAutoPublish('bk1');
+      const offer = db.get('marketplace_trips/bk1');
+      assert.deepEqual([offer.status, offer.audience, offer.driverGroup ?? ''], ['Open', choice.audience, choice.driverGroup]);
+      assert.equal(db.get('bookings/bk1').autoPublish.state, 'published');
+    });
+  }
+});
+
+test('SEND TO bidding for vendor drivers alone is refused, as nobody could bid', async (t) => {
+  const db = world(t); await assert.rejects(bidding(FLEET_ONLY), fails('no-bidder'));
+  assert.equal(db.get('marketplace_trips/bk1'), undefined);
+});

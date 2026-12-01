@@ -11,7 +11,7 @@ import { Badge, Between, BigAmount, BulletList, Btn, Empty, Eyebrow, H2, Inline,
 import { dayTime, firstPart, plate, rupees, tripTypeLabel } from '../../components/kit/format';
 import { goSection } from '../../navigation/navigationRef';
 import { SUPPORT_PHONE } from '../../config/constants';
-import { assignDeadline, missedPenaltyOf, missedPenaltyText, type PartnerRequestRecord } from '../../services/partnerOps';
+import { assignDeadline, missedPenaltyOf, missedPenaltyText, noShowOf, noShowText, type PartnerRequestRecord } from '../../services/partnerOps';
 import type { RootStackParamList } from '../../navigation/types';
 import { CancellationSheet } from './CancellationSheet';
 import { TripSummary, TripTimeline } from './TripTimeline';
@@ -142,6 +142,7 @@ export function BookingDetailScreen() {
             b.includedKm ? ['Included distance', `${b.includedKm} km`] : null,
             ['Assignment deadline', deadline ? dayTime(deadline) : '—'],
             ['Missed assignment deadline', missedPenaltyText(missedPenaltyOf(d.ops, b.missedPenalty))],
+            ['Driver no-show', noShowText(noShowOf(d.ops, b.noShow))],
             [`Cancellation within ${d.ops.cancellation.graceHours} h of accepting`, rupees(0)],
             [`Cancellation after ${d.ops.cancellation.graceHours} h of accepting`, rupees(d.ops.cancellation.afterGraceCharge)],
             [`Cancellation within ${d.ops.cancellation.lastMinuteHours} h of pickup`, rupees(d.ops.cancellation.lastMinuteCharge)],

@@ -54,6 +54,8 @@ import { isTripInHand, onDutyFor } from '../utils/dispatch';
 import { DEFAULT_REPORTING_MINUTES, reportingMs, tripReportAt } from '../utils/reporting';
 import { useDutySince } from '../services/dutyClock';
 import { useNow } from '../hooks/useNow';
+import { useDutyKeeper } from '../hooks/useDutyKeeper';
+import { offeredToDriver } from '../utils/driverRole';
 import { tripName } from '../utils/tripName';
 import { inInbox } from '../utils/notificationModel';
 import { pairedCarOf, type PairedCar } from '../utils/pairedCar';
@@ -300,6 +302,8 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
   // trip in hand. (A booking for later also marks the driver "On Trip", so the status alone cannot tell.)
   const requestsPaused = bookings.some((b) => isTripInHand(b, clock));
   const canBrowse = presence !== 'Offline' && !requestsPaused;
+  // On duty must mean orders can reach the driver: the app starts or resumes the duty behind the switch by itself.
+  useDutyKeeper({ status: presence, city: account.driver.city ?? '', shifts, shiftsLoaded, busyWithTrip: requestsPaused });
 
   const [myTripRequests, setMyTripRequests] = useState<DriverTripRequest[]>([]);
   useEffect(() => subscribeToMyOpenTripRequests(driverId, setMyTripRequests), [driverId]);
@@ -332,7 +336,8 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     const livePriority = priorityOffers.filter((o) => o.priority?.status === 'Offered');
     const priorityIds = new Set(livePriority.map((o) => o.id));
     const named = (o: MarketplaceOffer) => ({ ...o, reportMs: o.pickupMs ? reportingMs(o.pickupMs, reportingMinutes, clock) : undefined, carName: categoryNames.byId[o.vehicleCategoryId ?? ''] || categoryNames.byName[o.vehicleCategory.trim().toLowerCase()] || o.carName });
-    const namedOffers = rawOffers.filter((o) => !priorityIds.has(o.id)).map(named);
+    // A duty the office sent to the other kind of driver only is not listed (the server refuses it too).
+    const namedOffers = rawOffers.filter((o) => !priorityIds.has(o.id) && offeredToDriver(account.driver, o)).map(named);
     // A trip type the driver switched off (Drive page → car button) is not offered; a request already sent stays listed.
     const requested = new Set(myTripRequests.map((r) => r.bookingId));
     // The category rule (utils/cabTier.ts): another category is not listed at all; one step above an Ertiga, Carens or

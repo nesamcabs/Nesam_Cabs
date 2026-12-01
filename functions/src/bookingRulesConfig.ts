@@ -9,7 +9,7 @@ import { db } from './admin';
 import { auditInTx } from './audit';
 import { BookingRules, MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, PENALTY_KEYS, bookingRulesOf } from './domain/bookingRules';
 import { cancellationPolicyOf } from './partnerOps';
-import { AUTO_PUBLISH_TRIP_TYPES } from './domain/publishing';
+import { AUTO_PUBLISH_TRIP_TYPES, BIDDING_NEEDS_BIDDERS, DRIVER_GROUPS, OFFER_AUDIENCES, driverGroupOf, hasNoBidder } from './domain/publishing';
 import { requireAction, requirePermission } from './shared';
 
 export const OPERATIONS_DOC = 'settings/operations';
@@ -84,7 +84,8 @@ export const saveBookingRules = onCall(async (request) => {
     if (!types.every((t) => t === 'all' || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad('Auto Publish: choose valid trip types.');
     if (ap.enabled && !types.length) bad('Auto Publish: choose at least one trip type.');
     if (ap.mode !== 'fixed' && ap.mode !== 'bid') bad('Auto Publish: choose Fixed payout or Bidding.');
-    if (ap.audience !== 'drivers' && ap.audience !== 'vendors') bad('Auto Publish: choose Drivers or Vendors.');
+    if (!OFFER_AUDIENCES.includes(ap.audience) || !DRIVER_GROUPS.includes(ap.driverGroup ?? '')) bad('Auto Publish: choose who to send to: Vendors, Vendor drivers, Owner drivers.');
+    if (ap.mode === 'bid' && hasNoBidder(ap.audience, ap.driverGroup)) bad(`Auto Publish: ${BIDDING_NEEDS_BIDDERS}`);
   }
   const reason = String(input.reason ?? '').trim().slice(0, 300);
 
@@ -105,7 +106,7 @@ export const saveBookingRules = onCall(async (request) => {
         : { enabled: la.enabled, amount: la.amount || null, tripTypes: la.tripTypes.includes('all') ? ['all'] : [...new Set(la.tripTypes as string[])] },
       updatedBy: actor.uid, updatedByName: actor.name, updatedAt: FieldValue.serverTimestamp(),
       autoPublish: ap === undefined ? before.autoPublish
-        : { enabled: ap.enabled, tripTypes: ap.tripTypes.includes('all') || !ap.tripTypes.length ? ['all'] : [...new Set(ap.tripTypes as string[])], mode: ap.mode, audience: ap.audience },
+        : { enabled: ap.enabled, tripTypes: ap.tripTypes.includes('all') || !ap.tripTypes.length ? ['all'] : [...new Set(ap.tripTypes as string[])], mode: ap.mode, audience: ap.audience, driverGroup: driverGroupOf(ap) },
     };
     const write: Record<string, unknown> = { bookingRules, updatedAt: FieldValue.serverTimestamp() };
     if (va) { write.vendorAssignmentWindowHours = va.windowHours; write.vendorAssignBeforePickupHours = va.beforePickupHours; }

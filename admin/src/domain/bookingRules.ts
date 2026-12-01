@@ -183,7 +183,8 @@ export function commitmentFor(party: 'vendor' | 'driver', partyId: string, party
     id: `${party}_${partyId}_${nowMs}`.slice(0, 120), party, partyId, partyName, source, atMs: nowMs,
     terms: {
       assignmentMissedPenalty: party === 'vendor' ? amount('vendorAssignmentMissed') : 0,
-      noShowPenalty: party === 'driver' ? amount('driverNoShow') : 0,
+      // A vendor answers for its own driver, so the vendor's commitment keeps the same No-Show amount.
+      noShowPenalty: amount('driverNoShow'),
       cancellationCharges: rules.penalties[party === 'vendor' ? 'vendorCancellation' : 'driverCancellation'].enabled,
       cancellationPolicy,
       vendorDeadlineConfigured: rules.vendorAssignment.configured,
@@ -319,8 +320,11 @@ export function lifecycleActionOf(b: Doc, rules: BookingRules, nowMs: number): L
     const wait = terms ? terms.driverNoShowWaitMinutes : rules.driverNoShowWaitMinutes;
     if (wait !== null && wait !== undefined && nowMs >= due + wait * 60000) {
       if (!c) return { kind: 'attention', reason: 'no_commitment' };
-      // An owner-driver who accepted is liable; a vendor's driver is the vendor's commitment, so the office decides.
-      if (c.party !== 'driver' || c.partyId !== b.assignedDriverId || b.assignedVendorId) return { kind: 'attention', reason: 'driver_no_show_review' };
+      // An owner-driver who accepted is liable. For a vendor's driver the vendor is, when the No-Show amount was kept on
+      // the vendor's commitment; one made without it (rule off, assigned by the office, or older) stays with the office.
+      const ownerLiable = c.party === 'driver' && c.partyId === b.assignedDriverId && !b.assignedVendorId;
+      const vendorLiable = c.party === 'vendor' && c.partyId === b.assignedVendorId && Number(terms!.noShowPenalty) > 0;
+      if (!ownerLiable && !vendorLiable) return { kind: 'attention', reason: 'driver_no_show_review' };
       return { kind: 'failure', failure: 'driver_no_show', commitment: c, penalty: terms!.noShowPenalty };
     }
     return nowMs >= due + grace ? { kind: 'attention', reason: 'not_started' } : null;

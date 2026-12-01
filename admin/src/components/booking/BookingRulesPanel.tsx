@@ -32,7 +32,8 @@ export default function BookingRulesPanel({ booking, rules, nowMs }: { booking: 
     rows.push(
       ["Partner commitment", `${c.partyName || c.partyId} (${c.party}) · ${SOURCE[c.source] ?? c.source} · ${at((b.partnerCommitment as Doc).at) || refDateTime(new Date(c.atMs))}`],
       ["Terms when committed", [
-        c.party === "vendor" ? `Assignment missed: ${t.assignmentMissedPenalty > 0 ? rupee(t.assignmentMissedPenalty) : "no penalty"}` : `No-show: ${t.noShowPenalty > 0 ? rupee(t.noShowPenalty) : "no penalty"}`,
+        ...(c.party === "vendor" ? [`Assignment missed: ${t.assignmentMissedPenalty > 0 ? rupee(t.assignmentMissedPenalty) : "no penalty"}`] : []),
+        `No-show: ${t.noShowPenalty > 0 ? rupee(t.noShowPenalty) : "no penalty"}`,
         `Cancellation charges ${t.cancellationCharges ? "on" : "off"}`,
         t.lateArrival ? `Late arrival: ${rupee(Number(t.lateArrival.amount))} after the reporting time (${tripTypesText(t.lateArrival.tripTypes)})` : "Late arrival: no penalty",
         c.party === "driver" ? `Driver no-show wait ${t.driverNoShowWaitMinutes ? `${t.driverNoShowWaitMinutes} min` : "not configured"}` : `Deadline ${t.vendorDeadlineConfigured ? "configured" : "not configured"}`,
