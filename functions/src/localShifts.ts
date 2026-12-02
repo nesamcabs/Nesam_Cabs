@@ -639,7 +639,7 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
       if (!(payout > 0)) throw refused('This order has no valid offer.');
       if (priority) gate = await priorityClaimGate(tx, bookingId, driver.uid, 'driver', driver.data, b, now);
       await assertPenaltiesAcknowledged(tx, 'driver', driver.uid);
-      if (!owner && offerAudienceOf(offer) === 'all') await assertPenaltiesAcknowledged(tx, 'vendor', vendorId);
+      if (!owner && offerAudienceOf(offer) === 'all') await assertPenaltiesAcknowledged(tx, 'vendor', vendorId, 'fleet');
       await assertDutyWallet(tx, ops, owner ? 'driver' : 'vendor', owner ? driver.uid : vendorId, owner ? 'self' : 'fleet');
     }
 

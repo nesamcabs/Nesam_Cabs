@@ -1,0 +1,64 @@
+/*
+ * 2 Dec tidy of the admin pages that had not been designed yet. Look only, no behaviour.
+ * Every rule is tied to a page by [data-route], so the designed pages (Dashboard, Bookings, Trips, Customers,
+ * registers, Verification, Fare settings, Communication, Support, Rules & Limits, header) are not touched.
+ * To undo, remove its one import in main.tsx. Uses the --th-* colours of adminTheme.css.
+ */
+@media screen {
+  /* ── No second page name: the menu already names the page (same as the pages built on PageHeader) ──
+     The title and its line stay for screen readers; any buttons beside them stay on screen. */
+  html body .ds-workspace:is([data-route='partner-requests'], [data-route='partner-links'], [data-route='payments'], [data-route='vendor-finance'], [data-route='security-deposit'], [data-route='services'], [data-route='packages'], [data-route='locations'], [data-route='reviews'], [data-route='legal'], [data-route='b2b'], [data-route='staff'], [data-route='security'])
+    .ds-main :is(div:has(> h1:not(.sr-only)):not(:has(button, input, select, table)), header.tidy-head > div:first-child, .tidy-head:not(:has(button, input, select))) {
+    position: absolute; width: 1px; height: 1px; min-width: 0; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+
+  /* Reports → Business analytics: the tab already names the view; the month and Export stay. */
+  html body .ds-workspace[data-route='reports'] .ds-main div.flex > div:has(> h2 + p):not(:has(button, input, select)):has(+ div select[aria-label='Report month']) {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+
+  /* Add / edit popups of Locations and Tour Packages: the close mark in the corner, not on its own line. */
+  html body .ds-workspace:is([data-route='locations'], [data-route='packages']) .ds-main .fixed div.flex.justify-between:has(> div > h3):has(> button) { position: relative; padding-inline: 56px; }
+  html body .ds-workspace:is([data-route='locations'], [data-route='packages']) .ds-main .fixed div.flex.justify-between:has(> div > h3) > button { position: absolute; top: 12px; right: 14px; }
+
+  /* A button left on its own once the page name is hidden sits in the middle. */
+  html body .ds-workspace[data-route='legal'] .ds-main div.flex:has(> div > h1) { justify-content: center; }
+
+  /* ── Search boxes wide enough to read what they search ─────────────── */
+  html body .ds-workspace:is([data-route='vendor-bids'], [data-route='partner-links'], [data-route='earnings'], [data-route='vendor-finance'], [data-route='security-deposit'], [data-route='security'], [data-route='offers'], [data-route='payments'])
+    .ds-main input:is([placeholder^='Search']) { min-width: min(19rem, 70vw); }
+
+  /* Accounts on a phone: the four figures two to a row, so their names are not broken up. */
+  @media (max-width: 640px) {
+    html body .ds-workspace[data-route='accounts'] .ds-main .ds-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  }
+
+  /* ── One choice on its own: no tall box around it ───────────────────── */
+  html body .ds-workspace:is([data-route='local-duties'], [data-route='penalties']) .ds-main .ds-filterbar { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  html body .ds-workspace:is([data-route='local-duties'], [data-route='penalties']) .ds-main .ds-filterbar > .ds-field { flex-direction: row; align-items: center; gap: 10px; }
+
+  /* ── Underline tabs become the same red pills as every other page ───── */
+  html body .ds-workspace:is([data-route='security'], [data-route='staff']) .ds-main [role='tablist'] { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: fit-content; min-width: 0; max-width: 100%; margin-inline: auto; padding: 5px; border: 1px solid var(--th-line); border-radius: 22px; background: #fff; }
+  html body .ds-workspace:is([data-route='security'], [data-route='staff']) .ds-main [role='tablist'] > [role='tab'] { height: auto; margin: 0; padding: 8px 15px; border: 0; border-radius: 999px; color: var(--th-text); font-weight: 600; }
+  html body .ds-workspace:is([data-route='security'], [data-route='staff']) .ds-main [role='tablist'] > [role='tab']:hover { background: var(--th-tint); color: var(--th-red-deep); }
+  html body .ds-workspace:is([data-route='security'], [data-route='staff']) .ds-main [role='tablist'] > [role='tab'][aria-selected='true'] { background: var(--th-red); color: #fff; }
+  html body .ds-workspace[data-route='staff'] .ds-main div:has(> [role='tablist']) { padding-block: 10px; background: #fff; }
+
+  /* ── Staff & Access: every role chip visible, and the extra button in theme ── */
+  html body .ds-workspace[data-route='staff'] .ds-main [role='group'].w-max { flex-wrap: wrap; justify-content: center; width: auto; }
+  html body .ds-workspace[data-route='staff'] .ds-main header button.bg-amber-50 { border-color: var(--th-red); background: #fff; color: var(--th-red-deep); }
+  html body .ds-workspace[data-route='staff'] .ds-main header button.bg-amber-50 svg { color: var(--th-red); }
+
+  /* ── Terms & Privacy: each document reads from the left; the blue note goes to theme ── */
+  html body .ds-workspace[data-route='legal'] .ds-main li > div:first-child { text-align: left; }
+  html body .ds-workspace:is([data-route='legal'], [data-route='settings']) .ds-main .bg-info-bg { border-color: var(--th-line); background: var(--th-tint); color: var(--th-ink); }
+}
+
+/* ── Accounts: the eleven sections in two even rows instead of a ragged second line ── */
+@media screen and (min-width: 900px) {
+  html body .ds-workspace[data-route='accounts'] .ds-main .acc-bar > .ds-stage-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: 100%; border-radius: 18px; }
+  html body .ds-workspace[data-route='accounts'] .ds-main .acc-bar > .ds-stage-tabs > .ds-tab { justify-content: center; }
+}
+@media screen and (min-width: 1700px) {
+  html body .ds-workspace[data-route='accounts'] .ds-main .acc-bar > .ds-stage-tabs { grid-template-columns: repeat(11, minmax(0, 1fr)); }
+}

@@ -165,13 +165,6 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
             Verified customer payments for completed trips. Customers pay online (Razorpay), by UPI to the company, or cash to the driver.
           </p>
         </div>
-        <button
-          onClick={() => setTab("awaiting")}
-          className="flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 cursor-pointer transition-all"
-          style={{ background: "#d6162a" }}
-        >
-          Record Payment ({awaiting.length} awaiting)
-        </button>
       </div>
 
       <GatewayPanel onToast={(t) => show(t)} />

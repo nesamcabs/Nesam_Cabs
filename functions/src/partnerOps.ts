@@ -26,6 +26,7 @@ import { db } from './admin';
 import { auditInTx } from './audit';
 import { pickupInstant } from './domain/time';
 import { walletTotals } from './domain/finance';
+import { penaltyAwaitsAck } from './domain/bookingFlow';
 import { recomputeWallet, walletId } from './ledger';
 import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { mailOfficePartnerRequest } from './officeMail';
@@ -944,10 +945,15 @@ export const requestDepositRefund = onCall(async (request) => {
  * New duty acceptance waits until every penalty notice that needs acknowledgement has been read.
  * Running and accepted duties are not affected.
  */
-export async function assertPenaltiesAcknowledged(tx: Transaction, kind: PartyType, uid: string): Promise<void> {
-  const open = await tx.get(db.collection('penalties').where(kind === 'vendor' ? 'vendorId' : 'driverId', '==', uid).where('requiresAcknowledgement', '==', true).where('acknowledged', '==', false).limit(1));
-  if (!open.empty) {
-    throw new HttpsError('failed-precondition', 'Acknowledge your penalty notice before accepting a new duty.', { code: 'penalty-ack', penaltyId: open.docs[0].id });
+export async function assertPenaltiesAcknowledged(tx: Transaction, kind: PartyType, uid: string, reader: 'self' | 'fleet' = 'self'): Promise<void> {
+  // No limit(1): a settled notice that was never read matches the query too, and must not hide a pending one.
+  const unread = await tx.get(db.collection('penalties').where(kind === 'vendor' ? 'vendorId' : 'driverId', '==', uid).where('requiresAcknowledgement', '==', true).where('acknowledged', '==', false));
+  const open = unread.docs.find((p) => penaltyAwaitsAck(p.data()));
+  if (open) {
+    // A vendor driver cannot see or acknowledge the vendor's notice, so they are told who has to.
+    const message = reader === 'fleet' ? 'Your fleet partner has a penalty notice to acknowledge. Ask them to open it in the Partner app, then try again.'
+      : 'Acknowledge your penalty notice before accepting a new duty.';
+    throw new HttpsError('failed-precondition', message, { code: 'penalty-ack', penaltyId: open.id });
   }
 }
 

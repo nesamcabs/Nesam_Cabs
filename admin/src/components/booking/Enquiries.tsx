@@ -1,4 +1,6 @@
 import { serviceLabel } from "../../domain/serviceNames";
+import { BrandLogo } from "./BrandLogo";
+import { brandLookOf } from "../../domain/brandLook";
 import DateTime12Input from "../DateTime12Input";
 import { categoryTitle } from "../../domain/categoryLabel";
 import { localOnlyClassOf } from "../../domain/localPricing";
@@ -127,8 +129,9 @@ export default function Enquiries({ stageCounts, onStage, onBack, onQuickFare }:
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-faint">
                   <span>{e.code}</span>
                   {e.brand && (
-                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-slate-100 text-slate-700 font-medium">
-                      {e.brand === "onewaycarrentals" ? "One Way Car Rentals" : e.brand === "people_taxi" ? "People Taxi" : "NESAM"}
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-slate-100 text-slate-700 font-medium">
+                      <BrandLogo brand={e.brand} size={14} />
+                      {brandLookOf(e.brand)?.name ?? "Nesam Cabs"}
                     </span>
                   )}
                 </div>
@@ -200,7 +203,7 @@ function QuoteDetails({ e, onBack, onConvert, onCopy, onSent, onHandler }: { e: 
               {fact("WhatsApp", e.whatsapp || (e.phone ? `+91 ${e.phone.replace(/^\+91/, "")}` : "+91"))}
               {fact("Quote valid until", e.validUntil ? refDateTime(e.validUntil) : "Not set")}
               {fact("Follow-up", e.followUpAt ? refDateTime(e.followUpAt) : "Not set")}
-              {e.brand ? fact("Brand", e.brand === "onewaycarrentals" ? "One Way Car Rentals" : e.brand === "people_taxi" ? "People Taxi" : "NESAM") : null}
+              {e.brand ? fact("Brand", brandLookOf(e.brand)?.name ?? "Nesam Cabs") : null}
               {fact("Source", e.source || "Phone")}
               {e.sentAt ? fact("Quote sent", refDateTime(e.sentAt)) : null}
             </dl>
@@ -310,7 +313,7 @@ function MulticityPricer({ e }: { e: Enquiry }) {
   return (
     <section className="ds-panel ds-panel-pad">
       <h3 className="text-[15px] font-bold text-ink">Price Multicity quote</h3>
-      <p className="text-[12px] text-muted mb-3">Uses the {e.brand === "onewaycarrentals" ? "One Way Car Rentals" : e.brand === "people_taxi" ? "People Taxi" : "NESAM"} Multicity rates in Service &amp; Fare Settings: road distance of every leg, daily minimum KM, daily driver bata and the brand GST setting.</p>
+      <p className="text-[12px] text-muted mb-3">Uses the {brandLookOf(e.brand)?.name ?? "Nesam Cabs"} Multicity rates in Service &amp; Fare Settings: road distance of every leg, daily minimum KM, daily driver bata and the brand GST setting.</p>
       {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
       <div className="flex flex-wrap items-end gap-3">
         <label className="ds-field"><span>Verified pickup master · GST state</span><select className="ds-select" value={matchingPickups.some(l => l.id === pickupLocationId) ? pickupLocationId : ''} onChange={event => { setPickupLocationId(event.target.value); setPreview(null); setSaved(false); }}><option value="">Use pickup's saved master reference</option>{matchingPickups.map(location => <option key={location.id} value={location.id}>{location.name} · {location.state}</option>)}</select><small className="text-muted">Only master locations matching the pickup coordinates can verify its state. State-specific GST requires a verified pickup.</small></label>
@@ -369,7 +372,7 @@ export function FareBreakupCard({ vehicle, lines, total, gstRate, gstAmount, ext
       <p className="text-[11px] text-muted mt-3">Price entered: <strong>{priceEntered}</strong>{extraKm ? ` · Extra km ${rupee(extraKm)}` : ""}</p>
       {payout !== null && (
         <div className="mt-4 pt-4 border-t border-dashed border-line">
-          <span className="block text-[11px] text-muted">Standard NESAM partner payout</span>
+          <span className="block text-[11px] text-muted">Standard Nesam partner payout</span>
           <strong className="block text-[19px] text-muted mt-1">{rupee(payout)}</strong>
           <span className="block text-[9px] text-faint mt-1">Office only</span>
         </div>

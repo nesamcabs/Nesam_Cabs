@@ -29,4 +29,12 @@ export const TA_WALLET: Record<string, string> = {
   '{amount} paid from your wallet. Balance {balance}.': 'வாலெட்டில் இருந்து {amount} செலுத்தப்பட்டது. மீதம் {balance}.',
   '{amount} paid from your wallet. Thank you!': 'வாலெட்டில் இருந்து {amount} செலுத்தப்பட்டது. நன்றி!',
   'The wallet payment did not go through. Please try again.': 'வாலெட் கட்டணம் நிறைவேறவில்லை. மீண்டும் முயலவும்.',
+  'Pay with': 'செலுத்தும் முறை',
+  'Payment options': 'கட்டண முறைகள்',
+  'Paid from your wallet': 'வாலெட்டில் இருந்து செலுத்தப்பட்டது',
+  '{amount} paid from your wallet.': 'வாலெட்டில் இருந்து {amount} செலுத்தப்பட்டது.',
+  'Wallet payment not done': 'வாலெட் கட்டணம் நிறைவேறவில்லை',
+  'The wallet payment did not go through. Please pay your driver at the end of the trip.': 'வாலெட் கட்டணம் நிறைவேறவில்லை. பயண முடிவில் ஓட்டுநரிடம் செலுத்துங்கள்.',
+  'Payment and booking options': 'கட்டணம் மற்றும் முன்பதிவு விருப்பங்கள்',
+  'Nesam wallet': 'Nesam வாலெட்',
 };

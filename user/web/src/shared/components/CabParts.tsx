@@ -145,12 +145,16 @@ export function LocateIcon({ size = 22 }: { size?: number }) {
   );
 }
 
-/** A solid clock, for the pickup time. */
+/** A solid clock, for the pickup time. Its hands turn (a minute hand every few seconds, the hour hand slowly), so time looks like it is running. */
 export function ClockIcon({ size = 24 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false">
+    <svg className="clock-icon" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false">
       <circle cx="12" cy="12" r="10.5" fill="currentColor" />
-      <path d="M12 6.5V12l3.6 2.2" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <g fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path className="clock-icon__hour" d="M12 12l3.2 1.9" />
+        <path className="clock-icon__min" d="M12 12V6.5" />
+      </g>
+      <circle cx="12" cy="12" r="1.2" fill="#fff" />
     </svg>
   );
 }

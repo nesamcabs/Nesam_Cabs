@@ -4,12 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..', '..');
-const COMMON = ['types.ts', 'ids.ts', 'text.ts', 'parsers.ts', 'autofill.ts', 'engine.ts', 'index.ts'];
+const COMMON = ['types.ts', 'ids.ts', 'text.ts', 'parsers.ts', 'autofill.ts', 'engine.ts', 'odometer.ts', 'index.ts'];
 // `as`: a different name for the copy. Expo's bundler would load a file named engine.web.ts in place of engine.ts on
 // the web, so the Vendor app's copy of the browser reader is webEngine.ts.
 const TARGETS = [
   { dir: 'admin/src/ocr', files: [...COMMON, 'engine.web.ts'] },
   { dir: 'vendor/src/ocr', files: [...COMMON, 'engine.web.ts'], as: { 'engine.web.ts': 'webEngine.ts' } },
+  // The Driver app reads the odometer from a photo (web only; the phone app has no reader yet).
+  { dir: 'driver/src/ocr', files: [...COMMON, 'engine.web.ts'], as: { 'engine.web.ts': 'webEngine.ts' } },
 ];
 const copyName = (name, as) => (as && as[name]) || name;
 const header = (name) => `// Copy of shared/ocr/${name}. Do not edit here: change it there and run node shared/ocr/sync.cjs.\n`;

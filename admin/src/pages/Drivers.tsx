@@ -11,7 +11,7 @@ export default function Drivers({ onOpenBooking, onNavigate, initialProfile }: {
   if (view === "kyc") {
     return (
       <div>
-        <div className="ds-page-body" style={{ paddingBottom: 0 }}><Button icon="arrow-left" onClick={() => setView("registry")}>Back to NESAM Drivers</Button></div>
+        <div className="ds-page-body" style={{ paddingBottom: 0 }}><Button icon="arrow-left" onClick={() => setView("registry")}>Back to Nesam Drivers</Button></div>
         <DriverKycDesk />
       </div>
     );
@@ -19,7 +19,7 @@ export default function Drivers({ onOpenBooking, onNavigate, initialProfile }: {
   if (view === "activity") {
     return (
       <div className="ds-page-body">
-        <PageHeader title="Activity & Ratings" actions={<Button icon="arrow-left" onClick={() => setView("registry")}>Back to NESAM Drivers</Button>} />
+        <PageHeader title="Activity & Ratings" actions={<Button icon="arrow-left" onClick={() => setView("registry")}>Back to Nesam Drivers</Button>} />
         <DriverActivityBoard onOpen={(id) => { setProfile(id); setView("registry"); }} />
       </div>
     );

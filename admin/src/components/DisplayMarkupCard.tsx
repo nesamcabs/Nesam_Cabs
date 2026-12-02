@@ -5,6 +5,7 @@ import { ActionError } from "../services/callables";
 import { BRANDS, BRAND_LABELS, useTariff, type FareWorkspaceScope } from "../services/tariffService";
 import { useCan, useCanDo } from "./AccessContext";
 import { CardBody, SaveBar, SettingCard } from "./RateTable";
+import InfoTip from "./ui/InfoTip";
 
 /**
  * Strike-through price: the real fare is shown as this % off a crossed-out price (15% → ₹1,000 under ₹1,176, "15% OFF").
@@ -54,8 +55,7 @@ export default function DisplayMarkupCard({ scope }: { scope: FareWorkspaceScope
   };
 
   return (
-    <SettingCard title="Strike out price" className="fm-card--center fm-card--line"
-      description="Shown crossed out above the real fare in the customer apps. Display only: the fare, GST and partner pay do not change."
+    <SettingCard label="Strike out price" title={<>Strike out price<InfoTip title="Strike out price" what="Shown crossed out above the real fare in the customer apps." caution="Display only: the fare, GST and partner pay do not change." /></>} className="fm-card--center fm-card--line"
       footer={<SaveBar reason={reason} onReason={setReason} onSave={save} busy={busy} disabled={invalid || !changed || !canEdit} message={message} note={`Applies to ${where}.`} />}>
       <CardBody>
         <fieldset disabled={!canEdit || busy} className="min-w-0">

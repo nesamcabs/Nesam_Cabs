@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useCan, useCanDo } from "../AccessContext";
 import { Notice, inputCls } from "../FormKit";
+import InfoTip, { type InfoContent } from "../ui/InfoTip";
+import { PRIORITY_HELP } from "../../domain/helpContent";
 import { Badge, Button, DataTable, EmptyState, Icon } from "../ui";
 import { subscribeToCollection, subscribeToDocument } from "../../services/adminFirestoreService";
 import { ActionError } from "../../services/callables";
@@ -43,14 +45,14 @@ function settingsOf(f: Form): Omit<PrioritySettings, "version"> {
 const weightTotal = (f: Form) => Math.round((num(f.wTrips) + num(f.wHours) + num(f.wRating)) * 100) / 100;
 const msg = (e: unknown, fallback: string) => (e instanceof ActionError || e instanceof Error ? e.message || fallback : fallback);
 
-function NumberField({ label, value, onChange, unit, hint, disabled }: { label: string; value: string; onChange: (v: string) => void; unit?: string; hint?: string; disabled?: boolean }) {
-  return (
+function NumberField({ label, value, onChange, unit, info, current, disabled }: { label: string; value: string; onChange: (v: string) => void; unit?: string; info?: InfoContent; current?: string | number; disabled?: boolean }) {
+  const field = (
     <label className="ds-field">
       <span>{label}{unit ? ` · ${unit}` : ""}</span>
       <input className={inputCls} inputMode="decimal" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, "").slice(0, 7))} />
-      {hint && <small className="text-[11px] text-faint">{hint}</small>}
     </label>
   );
+  return info ? <div className="inf-field"><InfoTip {...info} current={current === undefined ? undefined : String(current)} />{field}</div> : field;
 }
 
 interface HistoryRow { id: string; version: number; reason: string; byName: string; at?: unknown; previous?: Partial<PrioritySettings>; next?: Partial<PrioritySettings> }
@@ -138,7 +140,7 @@ export default function PriorityDispatchSettings() {
             <h2 className="text-[17px] font-bold text-ink" style={{ fontFamily: "var(--font-display)" }}>Driver priority</h2>
             <p className="text-[12px] text-muted mt-1 max-w-[720px]">
               For a <strong>Drivers only</strong> or <strong>All eligible partners</strong> duty published at a fixed payout: the top {form.groupSize || "N"} eligible partners get it together for {form.firstStageSeconds || "—"} seconds
-              and any of them may accept (first valid accept wins). Drivers are ranked by the priority score below; on an All-partners duty NESAM partners are ranked by NESAM Partner Reliability, and the group takes the best NESAM partner, the best fleet driver and the best NESAM driver first (a place nobody on that side can fill goes to the next best eligible partner). If nobody takes it, or all of them decline, every other eligible partner gets it at the same moment. With a service switched off, the duty opens to everyone eligible at once.
+              and any of them may accept (first valid accept wins). Drivers are ranked by the priority score below; on an All-partners duty Nesam partners are ranked by Nesam Partner Reliability, and the group takes the best Nesam partner, the best fleet driver and the best Nesam driver first (a place nobody on that side can fill goes to the next best eligible partner). If nobody takes it, or all of them decline, every other eligible partner gets it at the same moment. With a service switched off, the duty opens to everyone eligible at once.
             </p>
           </div>
           <Badge tone={saved.version ? "blue" : "neutral"}>{saved.version ? `Version ${saved.version}${saved.updatedByName ? ` · ${saved.updatedByName}` : ""}` : "Not saved yet"}</Badge>
@@ -152,19 +154,19 @@ export default function PriorityDispatchSettings() {
               {SERVICE_KEYS.map((k) => (
                 <div key={k} className="rounded-xl border border-line p-3 grid gap-2">
                   <label className="ds-check"><input type="checkbox" disabled={off} checked={form[`${k}On`] === "on"} onChange={(e) => set(`${k}On`)(e.target.checked ? "on" : "off")} /><strong>{PRIORITY_SERVICE_LABEL[k]}</strong></label>
-                  <NumberField label="Service area" unit="km from pickup" hint="0 = no area limit" value={form[`${k}Km`]} onChange={set(`${k}Km`)} disabled={off} />
+                  <NumberField label="Service area" unit="km from pickup" info={PRIORITY_HELP.radius} current={saved.services[k].radiusKm} value={form[`${k}Km`]} onChange={set(`${k}Km`)} disabled={off} />
                 </div>
               ))}
             </div>
           </div>
           <div className="ds-form-grid">
-            <NumberField label="First group size" unit="partners" hint="0 opens the duty to every eligible partner at once" value={form.groupSize} onChange={set("groupSize")} disabled={off} />
-            <NumberField label="First stage time" unit="seconds" hint="10 – 600" value={form.firstStageSeconds} onChange={set("firstStageSeconds")} disabled={off} />
-            <NumberField label="Online-now window" unit="minutes" hint="Pickups this soon need drivers online now" value={form.onlineWithinMinutes} onChange={set("onlineWithinMinutes")} disabled={off} />
-            <NumberField label="Stale session after" unit="seconds" hint="Time between heartbeats beyond this is not counted" value={form.staleSeconds} onChange={set("staleSeconds")} disabled={off} />
+            <NumberField label="First group size" unit="partners" info={PRIORITY_HELP.groupSize} current={saved.groupSize} value={form.groupSize} onChange={set("groupSize")} disabled={off} />
+            <NumberField label="First stage time" unit="seconds" info={PRIORITY_HELP.firstStageSeconds} current={saved.firstStageSeconds} value={form.firstStageSeconds} onChange={set("firstStageSeconds")} disabled={off} />
+            <NumberField label="Online-now window" unit="minutes" info={PRIORITY_HELP.onlineWithinMinutes} current={saved.onlineWithinMinutes} value={form.onlineWithinMinutes} onChange={set("onlineWithinMinutes")} disabled={off} />
+            <NumberField label="Stale session after" unit="seconds" info={PRIORITY_HELP.staleSeconds} current={saved.staleSeconds} value={form.staleSeconds} onChange={set("staleSeconds")} disabled={off} />
           </div>
           <div>
-            <h3 className="text-[13px] font-bold text-ink mb-2">Score weights <span className={Math.abs(total - 100) > 1e-6 ? "text-bad" : "text-muted"}>· total {total} / 100</span></h3>
+            <h3 className="text-[13px] font-bold text-ink mb-2">Score weights <span className={Math.abs(total - 100) > 1e-6 ? "text-bad" : "text-muted"}>· total {total} / 100</span><InfoTip {...PRIORITY_HELP.weights} current={`${saved.weights.trips} · ${saved.weights.hours} · ${saved.weights.rating}`} /></h3>
             <div className="ds-form-grid">
               <NumberField label="Regular trips" unit="points" value={form.wTrips} onChange={set("wTrips")} disabled={off} />
               <NumberField label="Active Duty Hours" unit="points" value={form.wHours} onChange={set("wHours")} disabled={off} />
@@ -172,18 +174,18 @@ export default function PriorityDispatchSettings() {
             </div>
           </div>
           <div className="ds-form-grid">
-            <NumberField label="Trips lookback" unit="days" value={form.lbTrips} onChange={set("lbTrips")} disabled={off} />
-            <NumberField label="Trip target" unit="trips" hint="Full trip points at this many" value={form.tripTarget} onChange={set("tripTarget")} disabled={off} />
-            <NumberField label="Duty hours lookback" unit="days" value={form.lbHours} onChange={set("lbHours")} disabled={off} />
-            <NumberField label="Hours target" unit="hours" hint="Full hour points at this many eligible hours" value={form.hoursTarget} onChange={set("hoursTarget")} disabled={off} />
-            <NumberField label="Daily scoring cap" unit="hours" hint="Score only; hours shown are never capped" value={form.dailyCapHours} onChange={set("dailyCapHours")} disabled={off} />
-            <NumberField label="Ratings lookback" unit="days" hint="Verified completed-trip reviews" value={form.lbRating} onChange={set("lbRating")} disabled={off} />
+            <NumberField label="Trips lookback" unit="days" info={PRIORITY_HELP.lbTrips} current={saved.lookbackDays.trips} value={form.lbTrips} onChange={set("lbTrips")} disabled={off} />
+            <NumberField label="Trip target" unit="trips" info={PRIORITY_HELP.tripTarget} current={saved.tripTarget} value={form.tripTarget} onChange={set("tripTarget")} disabled={off} />
+            <NumberField label="Duty hours lookback" unit="days" info={PRIORITY_HELP.lbHours} current={saved.lookbackDays.hours} value={form.lbHours} onChange={set("lbHours")} disabled={off} />
+            <NumberField label="Hours target" unit="hours" info={PRIORITY_HELP.hoursTarget} current={saved.hoursTarget} value={form.hoursTarget} onChange={set("hoursTarget")} disabled={off} />
+            <NumberField label="Daily scoring cap" unit="hours" info={PRIORITY_HELP.dailyCapHours} current={saved.dailyCapHours} value={form.dailyCapHours} onChange={set("dailyCapHours")} disabled={off} />
+            <NumberField label="Ratings lookback" unit="days" info={PRIORITY_HELP.lbRating} current={saved.lookbackDays.rating} value={form.lbRating} onChange={set("lbRating")} disabled={off} />
           </div>
           <p className="ds-note">
             Score = trips × min(trips ÷ target, 1) + hours × min(eligible hours ÷ target, 1) + rating × adjusted ÷ 5, with adjusted = (rating sum + 5 × 4.5) ÷ (reviews + 5), so one first review cannot move a driver to the top.
             Equal scores: the driver whose last priority offer was longest ago goes first, then the driver ID.
           </p>
-          <p className="text-[12px] text-muted">NESAM Drivers and fleet drivers are ranked together. A fleet driver needs their own NESAM partner's approved vehicle, and an approved NESAM partner with verified documents. A Drivers-only duty is never shown in the NESAM partner panel. For an immediate Local or Rental duty a driver must also be online on a running Local Duty with a suitable vehicle, covering the pickup.</p>
+          <p className="text-[12px] text-muted">Nesam Drivers and fleet drivers are ranked together. A fleet driver needs their own Nesam partner's approved vehicle, and an approved Nesam partner with verified documents. A Drivers-only duty is never shown in the Nesam partner panel. For an immediate Local or Rental duty a driver must also be online on a running Local Duty with a suitable vehicle, covering the pickup.</p>
           <label className="ds-field">
             <span>Reason for this change</span>
             <input className={inputCls} maxLength={300} disabled={off} value={form.reason} onChange={(e) => set("reason")(e.target.value)} placeholder="e.g. Start priority for local rides" />
@@ -222,7 +224,7 @@ export default function PriorityDispatchSettings() {
                 <tbody>{preview.eligible.map((r) => (r.kind === "vendor" ? (
                   <tr key={r.driverId} data-tone={preview.group.includes(r.driverId) ? "green" : undefined} className="ds-row-stripe">
                     <td>{r.rank}{preview.group.includes(r.driverId) && <Badge tone="green">First group</Badge>}</td>
-                    <td><strong>{r.name}</strong><small>NESAM Partner</small></td>
+                    <td><strong>{r.name}</strong><small>Nesam Partner</small></td>
                     <td colSpan={3}>Duty Completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)<small>A rate without enough records ranks at the starting score (Rules &amp; Limits)</small></td>
                     <td className="ds-num"><strong>{r.display}</strong></td>
                   </tr>

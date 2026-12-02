@@ -36,7 +36,7 @@ function badgeFor(id: string, b: NavBadges): number {
 
 export default function Sidebar({ activePage, onNavigate, collapsed, onToggleCollapse, mobileOpen, onCloseMobile, userName, userEmail, access, badges, homePage = "dashboard" }: SidebarProps) {
   const groups = NAV_GROUPS
-    .map((g) => ({ ...g, items: g.items.filter((i) => canAccessPage(access, i.id)) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden && canAccessPage(access, i.id)) }))
     .filter((g) => g.items.length > 0);
   const displayName = userName || userEmail?.split("@")[0] || "Admin";
 

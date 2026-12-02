@@ -4,6 +4,7 @@ import { ActionError } from "../services/callables";
 import { useTariff } from "../services/tariffService";
 import { useCan, useCanDo } from "./AccessContext";
 import { CardBody, SaveBar, SettingCard } from "./RateTable";
+import InfoTip from "./ui/InfoTip";
 
 /**
  * The four rules every waiting / hill / roof-carrier charge needs before it can be billed automatically
@@ -54,8 +55,8 @@ export default function ExtraChargeRulesCard() {
   };
 
   return (
-    <SettingCard id="fare-extra-settings" title="Rules for extra charges"
-      description="Used for waiting, hill and roof carrier charges on every brand, service and vehicle. Until all four are set, extras wait for office review."
+    <SettingCard id="fare-extra-settings" label="Rules for extra charges" title={<>Rules for extra charges<InfoTip title="Rules for extra charges" what="Used for waiting, hill and roof carrier charges on every brand, service and vehicle." /></>}
+      description="Until all four are set, extras wait for office review."
       aside={<span className={`fm-chip fm-chip--${complete ? "ok" : "warn"}`}>{complete ? "Set" : "Not complete"}</span>}
       footer={<SaveBar onSave={save} busy={busy} disabled={!changed || !canEdit} message={message} saveLabel="Save rules" />}>
       <CardBody>

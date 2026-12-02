@@ -5,7 +5,8 @@ import { EDITABLE_RULES, FIXED_RULES, RULE_GROUPS, SET_ELSEWHERE, ruleProblem, r
 import { useAccess, useCan, useCanDo } from "../components/AccessContext";
 import IdentityRecordsCard from "../components/IdentityRecordsCard";
 import { Notice, inputCls, primaryBtn } from "../components/FormKit";
-import { Button, PageHeader } from "../components/ui";
+import { Button, InfoTip, PageHeader } from "../components/ui";
+import { RULE_APP_NOTE, RULE_HELP } from "../domain/helpContent";
 
 interface Stored { partnerRules?: Record<string, unknown>; partnerRulesVersion?: number; partnerRulesUpdatedByName?: string }
 
@@ -31,18 +32,18 @@ function RuleRow({ rule, value, saved, disabled, onChange, toggle }: { rule: Edi
   const problem = ruleProblem(rule, value);
   const changed = !problem && Number(value) !== saved;
   const id = `rule-${rule.key}`;
+  const help = RULE_HELP[rule.key] ?? {};
+  const withUnit = (n: number) => `${n} ${rule.unit}`.trim();
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-4">
       <div className="flex-1 min-w-0">
-        <label htmlFor={id} className="block text-[13px] font-semibold">
-          {rule.label}
+        <div className="text-[13px] font-semibold">
+          <label htmlFor={id}>{rule.label}</label>
+          <InfoTip title={rule.label} what={rule.help} current={withUnit(saved)} usual={withUnit(rule.def)} allowed={`${rule.min} – ${rule.max} ${rule.unit}`.trim()}
+            example={help.example} affects={help.affects ?? rule.app} caution={help.caution ?? (rule.app ? RULE_APP_NOTE : undefined)} />
           {rule.app ? <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-[10px] font-bold text-muted">{rule.app}</span> : null}
-        </label>
-        <p className="text-[12px] text-muted mt-0.5">{rule.help}</p>
-        <p className="text-[11px] text-faint mt-0.5">
-          Usual value {rule.def} · allowed {rule.min} to {rule.max}
-          {!disabled && value !== String(rule.def) ? <button type="button" className="ml-2 font-semibold text-brand hover:underline" onClick={() => onChange(String(rule.def))}>Use usual value</button> : null}
-        </p>
+        </div>
+        {!disabled && value !== String(rule.def) ? <button type="button" className="text-[11px] font-semibold text-brand hover:underline" onClick={() => onChange(String(rule.def))}>Use usual value</button> : null}
       </div>
       <div className="sm:w-[230px]">
         <div className="flex items-center gap-2">
@@ -111,7 +112,6 @@ export default function PartnerRules({ onNavigate }: { onNavigate?: (page: strin
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Rules & Limits" />
-      <p className="text-[13px] text-muted -mt-2">Driver and NESAM partner rules in one place. Change a number, then save. A rule marked with an app name reaches partners once they use the new app version.</p>
       {loadError ? <Notice tone="error">The rules could not be read: {loadError}</Notice> : null}
       {!canEdit ? <Notice tone="info">You can see these rules. Changing them needs the Settings permission.</Notice> : null}
 

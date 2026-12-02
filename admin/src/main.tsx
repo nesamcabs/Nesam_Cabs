@@ -19,6 +19,16 @@ import './styles/adminTheme.css'
 import './styles/centerText.css'
 // Headings, figure cards and tab rows on the remaining pages. Keep it last.
 import './styles/pageTidy.css'
+// Nesam red + white on the pages after Bookings (no navy or black fills).
+import './styles/nesamLook.css'
+// 2 Dec tidy of the not-yet-designed pages, tied to each page by [data-route].
+import './styles/neatPages.css'
+// Plain figure cards on every page: no tint gradients or heavy bars.
+import './styles/calmLook.css'
+// One look for the eight Operations pages and their popups, tied to them by [data-route].
+import './styles/operationsLook.css'
+// One look for the eight People & Fleet pages and their popups, tied to them by [data-route].
+import './styles/peopleFleetLook.css'
 // Tamil typography & language switcher styling (html[lang="ta"]).
 import './styles/adminTamil.css'
 

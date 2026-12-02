@@ -35,7 +35,7 @@ import { send as queueSend } from '@vercel/queue';
 import { db } from './admin';
 import { auditInTx } from './audit';
 import { awaitingFulfilment } from './domain/advanceBooking';
-import { tripSubStatusOf } from './domain/bookingFlow';
+import { penaltyAwaitsAck, tripSubStatusOf } from './domain/bookingFlow';
 import { bookingRulesOf, claimCutoffMs, millisOf } from './domain/bookingRules';
 import { CLASS_MATRIX, VEHICLE_CLASSES, scheduleConfigOf, vehicleClassOf, type DutyClass } from './domain/eligibility';
 import { bookingDutyFacts, dutyLocalMode, immediateLocalModeOf, isPoint, kmBetween, localDutyProblem, queueProblem, rideNowOf } from './domain/localShift';
@@ -186,8 +186,9 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
   const vehicleById = new Map(vehicles.map((v) => [v.id, v.data()]));
   const presenceById = new Map(presence.map((p) => [p.id, p.data()]));
   const activityById = new Map(activity.map((a) => [a.id, a.data()]));
-  const penalised = new Set(penaltySnap.docs.map((p) => text(p.data().driverId)).filter(Boolean));
-  const penalisedVendors = new Set(penaltySnap.docs.map((p) => text(p.data().vendorId)).filter(Boolean));
+  const unreadNotices = penaltySnap.docs.map((p) => p.data()).filter(penaltyAwaitsAck);
+  const penalised = new Set(unreadNotices.map((p) => text(p.driverId)).filter(Boolean));
+  const penalisedVendors = new Set(unreadNotices.map((p) => text(p.vendorId)).filter(Boolean));
   const heldByDriver = new Map<string, QueryDocumentSnapshot[]>();
   const heldByVehicle = new Map<string, QueryDocumentSnapshot[]>();
   for (const h of heldSnap.docs) {

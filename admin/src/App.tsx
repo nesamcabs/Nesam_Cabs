@@ -83,10 +83,10 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   "booking-detail": { title: "Bookings", breadcrumb: ["Operations", "Bookings", "Details"] },
   trips: { title: "Live Trips", breadcrumb: ["Operations", "Trips"] },
   marketplace: { title: "Open Trip Marketplace", breadcrumb: ["Operations", "Open Marketplace"] },
-  "vendor-bids": { title: "NESAM Partner Bids", breadcrumb: ["Operations", "NESAM Partner Bids"] },
+  "vendor-bids": { title: "Nesam Partner Bids", breadcrumb: ["Operations", "Nesam Partner Bids"] },
   customers: { title: "Customers", breadcrumb: ["People & Fleet", ""] },
-  vendors: { title: "NESAM Partner Management", breadcrumb: ["People & Fleet", ""] },
-  drivers: { title: "Drivers", breadcrumb: ["People & Fleet", "NESAM Drivers"] },
+  vendors: { title: "Nesam Partner Management", breadcrumb: ["People & Fleet", ""] },
+  drivers: { title: "Drivers", breadcrumb: ["People & Fleet", "Nesam Drivers"] },
   "partner-links": { title: "Partner Links", breadcrumb: ["People & Fleet", ""] },
   "partner-requests": { title: "Partner Requests", breadcrumb: ["Operations", ""] },
   vehicles: { title: "Vehicles", breadcrumb: ["People & Fleet", ""] },
@@ -103,7 +103,7 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   payments: { title: "Payments", breadcrumb: ["Finance", ""] },
   invoices: { title: "Invoices", breadcrumb: ["Finance", ""] },
   earnings: { title: "Driver Earnings & TDS", breadcrumb: ["Finance", ""] },
-  "vendor-finance": { title: "NESAM Partner Finance & GST", breadcrumb: ["Finance", ""] },
+  "vendor-finance": { title: "Nesam Partner Finance & GST", breadcrumb: ["Finance", ""] },
   "security-deposit": { title: "Security Deposit", breadcrumb: ["Finance", ""] },
   "partner-rules": { title: "Rules & Limits", breadcrumb: ["Administration", ""] },
   penalties: { title: "Penalties & Disputes", breadcrumb: ["Finance", ""] },
@@ -409,6 +409,7 @@ function AdminShell({ session }: { session: AdminSession }) {
 
       <div className="ds-main-wrap">
         <Header
+          pageId={currentPage}
           title={meta.title}
           breadcrumb={meta.breadcrumb}
           onNavigate={navigate}

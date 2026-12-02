@@ -57,9 +57,21 @@ export function AutoPublishHold({ b }: { b: Booking }) {
 }
 
 /** The fuel the customer booked, as a small neutral label. */
+/** A small picture for the fuel: a leaf for CNG (the clean fuel), a fuel pump for Diesel. */
+function FuelIcon({ fuel }: { fuel: string }) {
+  if (fuel === "CNG") return <svg className="ds-fuel__icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M20 4C11 4 5 8.5 5 14.5c0 1.4.4 2.6 1 3.5C7.2 19.2 8.6 20 10.5 20 16 20 20 14 20 4Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M4 21c2-4 5-7 9-10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
+  if (fuel === "Diesel") return <svg className="ds-fuel__icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M15 9h2.5a2 2 0 0 1 2 2v5.5a1.5 1.5 0 0 0 3 0V8l-3-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /><path d="M7 8h5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
+  return null;
+}
+
 export function FuelTag({ b }: { b: Booking }) {
   const fuel = requestedFuelOf(b);
-  return <span className="ds-fuel" data-unknown={fuel === FUEL_NOT_SPECIFIED ? "true" : undefined} title="Fuel the customer booked">{fuel}</span>;
+  return (
+    <span className="ds-fuel" data-fuel={fuel === FUEL_NOT_SPECIFIED ? undefined : fuel.toLowerCase()} data-unknown={fuel === FUEL_NOT_SPECIFIED ? "true" : undefined} title="Fuel the customer booked">
+      <span className="ds-fuel__dot" aria-hidden="true"><FuelIcon fuel={fuel} /></span>
+      <span className="ds-fuel__name">{fuel}</span>
+    </span>
+  );
 }
 
 /** Driver priority state of a booking that is (or was) dispatched to priority drivers; "Unassigned" when the cutoff passed. */
@@ -79,12 +91,12 @@ export function TripTypeCell({ b }: { b: Booking }) {
   );
 }
 
-export function VehicleCell({ b, data }: { b: Booking; data: OfficeData }) {
+export function VehicleCell({ b, data, showFuel = true }: { b: Booking; data: OfficeData; /** false where the fuel has a column of its own. */ showFuel?: boolean }) {
   const v = b.assignedVehicleId ? data.vehicleById.get(b.assignedVehicleId) : undefined;
   return (
     <>
       <strong>{b.vehicleCategory || b.vehicle}</strong>
-      <div><FuelTag b={b} /></div>
+      {showFuel && <div><FuelTag b={b} /></div>}
       {v?.model && <small>{v.model}</small>}
     </>
   );
@@ -150,11 +162,11 @@ export function PayoutCell({ b, market, stage }: { b: Booking; market?: Marketpl
 function partnerOf(b: Booking, data: OfficeData) {
   if (b.assignedVendorId) {
     const v = data.vendorById.get(b.assignedVendorId);
-    return { name: b.assignedVendorName || v?.companyName || v?.name || "NESAM Partner", role: "NESAM Partner", id: b.assignedVendorId, phone: v?.phone || "" };
+    return { name: b.assignedVendorName || v?.companyName || v?.name || "Nesam Partner", role: "Nesam Partner", id: b.assignedVendorId, phone: v?.phone || "" };
   }
   if (b.assignedDriverId) {
     const d = data.driverById.get(b.assignedDriverId);
-    if (d && !d.vendorId) return { name: b.assignedDriverName || d.name, role: "NESAM Driver", id: d.id, phone: b.driverPhone || d.phone || "" };
+    if (d && !d.vendorId) return { name: b.assignedDriverName || d.name, role: "Nesam Driver", id: d.id, phone: b.driverPhone || d.phone || "" };
   }
   return null;
 }

@@ -17,9 +17,9 @@ describe('reporting time', () => {
     expect(shownAt({ pickupAt, reportAt })).toEqual(at('07:45'));
   });
 
-  it('shows the same on an open duty, and keeps the date filter on the travel date', () => {
-    const shown = offerWhen({ travelDate: '2026-12-01', pickupTime: '08:00', reportMs: at('07:45').getTime() });
-    expect(shown.time.replace(/\s+/g, ' ').toUpperCase()).toContain('7:45 AM');
+  it('shows the booked pickup time on an open duty, and keeps the date filter on the travel date', () => {
+    const shown = offerWhen({ travelDate: '2026-12-01', pickupTime: '08:00', pickupMs: at('08:00').getTime() });
+    expect(shown.time.replace(/\s+/g, ' ').toUpperCase()).toContain('8:00 AM');
     expect(shown.key).toBe('2026-12-01');
     expect(offerWhen({ travelDate: '2026-12-01', pickupTime: '08:00' })).toEqual({ date: '2026-12-01', time: '08:00', key: '2026-12-01' });
   });

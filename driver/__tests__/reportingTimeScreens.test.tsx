@@ -65,11 +65,11 @@ describe('the driver sees the reporting time', () => {
     return JSON.stringify(tree!.toJSON()).replace(/[  ]/g, ' ').toUpperCase();
   };
 
-  it('shows 7:45 AM, not 8:00 AM, on the trip card and the home line', async () => {
+  it('shows 7:45 AM as the reporting time and 8:00 AM as the pickup time on the trip card; the home line says 7:45 AM', async () => {
     mockBookings = [trip()];
     const screen = await open();
     expect(screen).toContain('REPORT BY 07:45 AM');
-    expect(screen).not.toContain('8:00 AM');
+    expect(screen).toContain('PICKUP TIME 08:00 AM');
     expect(line.toUpperCase()).toMatch(/^0?7:45\sAM · /);
     expect(booked).toEqual(new Date(PICKUP));
   });

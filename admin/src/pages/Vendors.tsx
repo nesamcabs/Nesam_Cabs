@@ -9,7 +9,7 @@ export default function Vendors({ onOpenBooking, onNavigate }: { onOpenBooking: 
   if (desk) {
     return (
       <div>
-        <div className="ds-page-body" style={{ paddingBottom: 0 }}><Button icon="arrow-left" onClick={() => setDesk(false)}>Back to NESAM Partners</Button></div>
+        <div className="ds-page-body" style={{ paddingBottom: 0 }}><Button icon="arrow-left" onClick={() => setDesk(false)}>Back to Nesam Partners</Button></div>
         <VendorApplications />
       </div>
     );

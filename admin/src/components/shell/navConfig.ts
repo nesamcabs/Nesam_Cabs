@@ -4,6 +4,8 @@ export interface NavItem {
   id: string;
   label: string;
   icon: IconName;
+  /** Not listed in the menu; the page itself and its permission stay. */
+  hidden?: boolean;
 }
 
 export interface NavGroup {
@@ -26,7 +28,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "trips", label: "Trips", icon: "route" },
       { id: "local-duties", label: "Local Duties", icon: "route" },
       { id: "marketplace", label: "Open Marketplace", icon: "radio-tower" },
-      { id: "vendor-bids", label: "NESAM Partner Bids", icon: "badge-indian-rupee" },
+      { id: "vendor-bids", label: "Nesam Partner Bids", icon: "badge-indian-rupee" },
       { id: "partner-requests", label: "Partner Requests", icon: "inbox" },
       { id: "support", label: "Support", icon: "headset" },
     ],
@@ -36,8 +38,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "customers", label: "Customers", icon: "contact-round" },
       { id: "business", label: "Business accounts", icon: "building-2" },
-      { id: "drivers", label: "NESAM Drivers", icon: "user-round-check" },
-      { id: "vendors", label: "NESAM Partners", icon: "building" },
+      { id: "drivers", label: "Nesam Drivers", icon: "user-round-check" },
+      { id: "vendors", label: "Nesam Partners", icon: "building" },
       { id: "vendor-drivers", label: "Fleet Drivers", icon: "users-round" },
       { id: "vehicles", label: "Vehicles", icon: "car-front" },
       { id: "verification", label: "Verification", icon: "file-check-2" },
@@ -52,7 +54,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "invoices", label: "Invoices", icon: "files" },
       { id: "accounts", label: "Accounts", icon: "wallet-cards" },
       { id: "earnings", label: "Driver Earnings", icon: "wallet" },
-      { id: "vendor-finance", label: "NESAM Partner Finance", icon: "landmark" },
+      { id: "vendor-finance", label: "Nesam Partner Finance", icon: "landmark" },
       { id: "penalties", label: "Penalties", icon: "shield-alert" },
       { id: "full-final", label: "Full & Final", icon: "clipboard-check" },
       { id: "security-deposit", label: "Security Deposit", icon: "shield-check" },
@@ -77,7 +79,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "reviews", label: "Reviews", icon: "star" },
       { id: "driver-ratings", label: "Driver Ratings", icon: "user-round-check" },
       { id: "legal", label: "Terms & Privacy", icon: "file-text" },
-      { id: "b2b", label: "B2B Integrations", icon: "globe" },
+      // Hidden 2 Dec: it only reads b2b_partners and nothing in any app or server writes it. Business accounts is the working page.
+      { id: "b2b", label: "B2B Integrations", icon: "globe", hidden: true },
     ],
   },
   {

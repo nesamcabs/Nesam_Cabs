@@ -106,7 +106,7 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
     const gate = priority ? await priorityClaimGate(tx, bookingId, party.uid, party.kind, party.data, b, Date.now()) : null;
     await assertPenaltiesAcknowledged(tx, party.kind, party.uid);
     // On a duty open to vendors too, a vendor with an unread penalty notice cannot take it through its driver either.
-    if (fleetVendorId && offerAudienceOf(offer) === 'all') await assertPenaltiesAcknowledged(tx, 'vendor', fleetVendorId);
+    if (fleetVendorId && offerAudienceOf(offer) === 'all') await assertPenaltiesAcknowledged(tx, 'vendor', fleetVendorId, 'fleet');
     await assertDutyWallet(tx, settings.data(), fleetVendorId ? 'vendor' : party.kind, fleetVendorId || party.uid, fleetVendorId ? 'fleet' : 'self');
     const mode = POSTING_MODES.includes(offer.mode) ? (offer.mode as PostingMode) : null;
     // A bidding duty can also be taken outright at its current payout (the same as a bid equal to it); the lowest amount a

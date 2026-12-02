@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { Button, Icon } from "./ui";
+import InfoTip, { type InfoContent } from "./ui/InfoTip";
 import type { TariffClass } from "../services/tariffService";
 
 // One look for every fare setting on Service & Fare Settings: a card with a title, a table with the rates down the side and the
@@ -54,6 +55,8 @@ export interface RateCell {
 }
 export interface RateRow {
   key: string; label: string; unit?: string; required?: boolean; cell: (column: string) => RateCell;
+  /** An ⓘ beside the row name. */
+  info?: InfoContent;
   /** A setting that is the same for every vehicle (a package's name, hours ...): one control spanning all the vehicle columns. */
   shared?: ReactNode;
   /** A control beside the row name, in the column that stays visible when the table scrolls sideways. */
@@ -109,6 +112,7 @@ export function RateTable({ label, columns, groups, disabled, corner = "", corne
                     <th scope="row" className="fm-field">
                       <span className="fm-field__row">
                         <span className="fm-field__label">{r.label}{r.required ? <b className="fm-req" title="Required">*</b> : null}</span>
+                        {r.info ? <InfoTip {...r.info} /> : null}
                         {r.unit ? <span className="fm-field__unit">{r.unit}</span> : null}
                         {r.action}
                       </span>

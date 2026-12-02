@@ -1,0 +1,198 @@
+/*
+ * The look of the admin Dashboard: Command Desk, All Trips, Revenue & GST, Dispatch Desk and the staff dashboard.
+ * Look only. Everything is under .dsh (the dashboard's root), so no other page is touched. These rules are outside any
+ * cascade layer, so they win over the utility classes; the extra class also outweighs the shared ds-* rules.
+ */
+
+.dsh {
+  --dsh-font-body: 'Plus Jakarta Sans', 'Nesam Tamil', 'Segoe UI', Arial, sans-serif;
+  --dsh-font-display: 'Sora', 'Nesam Tamil', 'Segoe UI', Arial, sans-serif;
+  --dsh-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: var(--dsh-font-body);
+  --font-display: var(--dsh-font-display);
+  --font-mono: var(--dsh-font-mono);
+  --d-red: #d6162a;
+  --d-red-deep: #b30f20;
+  --d-red-tint: #fff1f2;
+  --d-ink: #111827;
+  --d-text: #374151;
+  --d-muted: #5f6b7a;
+  --d-line: #e3e7ee;
+  --d-soft: #f8f9fc;
+  color: var(--d-ink);
+  font-family: var(--dsh-font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Typography (dashboard-only font pairing) ─────────────────────────── */
+.dsh :is(button, input, select, textarea, .recharts-wrapper, .recharts-text) {
+  font-family: inherit;
+}
+.dsh :is(h1, h2, h3, h4, .dsh-head h2, .dsh-head h3, .ds-section-head h2, .dsh-table th, .ds-table th),
+.dsh .dsh-stage > div > span:first-child,
+.dsh .dsh-stage > p:nth-of-type(1),
+.dsh .ds-queue > span,
+.dsh .ds-queue > strong,
+.dsh .dsh-kpi p,
+.dsh .dsh-gst p,
+.dsh .dsh-ticker p,
+.dsh .dsh-metric > div:first-child,
+.dsh .ds-kpi-value,
+.dsh .dsh-schedule p.font-extrabold,
+.dsh .dsh-card .text-xl.font-extrabold {
+  font-family: var(--dsh-font-display);
+}
+.dsh .font-mono,
+.dsh .dsh-row > div:first-child > div:first-child > span:first-child {
+  font-family: var(--dsh-font-mono);
+  font-feature-settings: "zero" 1, "cv05" 1;
+}
+
+/* ── Cards: one shape, one heading style, names in the centre ─────────── */
+.dsh .dsh-card { border: 1px solid var(--d-line); border-radius: 16px; background: #fff; box-shadow: 0 10px 26px -22px rgb(15 23 42 / .45); }
+.dsh .dsh-head { position: relative; flex-direction: column; justify-content: center; gap: 7px; padding: 14px 16px 12px; border-bottom: 1px solid var(--d-line); text-align: center; }
+.dsh .dsh-head > div { flex-direction: column; justify-content: center; gap: 6px; text-align: center; }
+.dsh .dsh-head h2, .dsh .dsh-head h3 { color: var(--d-ink); font-size: 13px; font-weight: 800; letter-spacing: .04em; line-height: 1.35; }
+.dsh .dsh-head h2::after, .dsh .dsh-head h3::after { content: ""; display: block; width: 34px; height: 3px; margin: 6px auto 0; border-radius: 3px; background: var(--d-red); }
+.dsh .dsh-head p { color: var(--d-muted); font-size: 11.5px; }
+.dsh .dsh-head > button { padding: 4px 14px; border: 1px solid #f6c9ce; border-radius: 999px; background: var(--d-red-tint); color: var(--d-red-deep); font-size: 11px; font-weight: 700; text-decoration: none; }
+.dsh .dsh-head > button:hover { border-color: var(--d-red); background: var(--d-red); color: #fff; }
+
+/* ── Pipeline: one slim flow strip; each stage is a segment with an arrow into the next ── */
+.dsh .dsh-pipeline { grid-template-columns: repeat(auto-fit, minmax(196px, 1fr)); gap: 0; overflow: hidden; border: 1px solid var(--d-line); border-radius: 14px; background: #fff; box-shadow: 0 10px 24px -22px rgb(15 23 42 / .5); }
+.dsh .dsh-stage { --s: var(--d-red); position: relative; display: grid; grid-template-areas: "icon name count"; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; align-items: center; column-gap: 10px; min-height: 52px; margin: 0; padding: 8px 20px 8px 18px; border: 0; border-radius: 0; background: #fff; text-align: center; box-shadow: 1px 0 0 var(--d-line), 0 1px 0 var(--d-line); transition: background-color .16s; }
+.dsh .dsh-stage:hover { background: color-mix(in srgb, var(--s) 6%, #fff); }
+.dsh .dsh-stage:focus-visible { outline: 2px solid var(--s); outline-offset: -3px; }
+/* The arrow into the next stage: a corner of a small square on the dividing line. */
+.dsh .dsh-stage:not(:last-child)::after { content: ""; position: absolute; top: 50%; right: -6px; z-index: 2; width: 11px; height: 11px; border-top: 1px solid var(--d-line); border-right: 1px solid var(--d-line); background: inherit; transform: translateY(-50%) rotate(45deg); }
+.dsh .dsh-stage--new { --s: #c2610c; }
+.dsh .dsh-stage--publish { --s: #1d6fd8; }
+.dsh .dsh-stage--published { --s: #5b4bd1; }
+.dsh .dsh-stage--assign { --s: #d6162a; }
+.dsh .dsh-stage--attention { --s: #a16207; }
+.dsh .dsh-stage--ontrip { --s: #0f8a5f; }
+.dsh .dsh-stage > div { display: contents; }
+.dsh .dsh-stage__icon { grid-area: icon; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--s) 12%, #fff); color: var(--s); transition: background-color .16s, color .16s; }
+.dsh .dsh-stage:hover .dsh-stage__icon { background: var(--s); color: #fff; }
+.dsh .dsh-stage > div > span:first-child { grid-area: name; align-self: center;overflow: hidden; color: color-mix(in srgb, var(--s) 82%, #000); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.dsh .dsh-stage > p:nth-of-type(1) { grid-area: count; margin: 0; color: var(--d-ink); font-size: 22px; font-weight: 800; line-height: 1; }
+/* The strip shows only each stage's name and count: the short description line is left out. */
+.dsh .dsh-stage > p:nth-of-type(2) { display: none; }
+
+/* ── Work queues: centred rows ────────────────────────────────────────── */
+.dsh .dsh-queue .dsh-head > div > span:first-child { display: none; }
+.dsh .dsh-row { flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--d-line); border-radius: 14px; background: var(--d-soft); text-align: center; }
+.dsh .dsh-row:hover { border-color: #f2b8be; background: #fff; }
+.dsh .dsh-row--assign { border-color: #f6c9ce; background: #fff7f8; }
+.dsh .dsh-row > div:first-child { width: 100%; }
+.dsh .dsh-row > div:first-child > div { justify-content: center; }
+.dsh .dsh-row > div > button { padding: 6px 16px; border-radius: 999px; }
+
+/* ── Today and tomorrow ───────────────────────────────────────────────── */
+.dsh .dsh-schedule .dsh-head > div > span:first-child { width: 38px; height: 38px; border-radius: 12px; background: var(--d-red); color: #fff; }
+.dsh .dsh-schedule--tomorrow .dsh-head > div > span:first-child { background: #1d6fd8; }
+.dsh .dsh-schedule--tomorrow .dsh-head h3::after { background: #1d6fd8; }
+.dsh .dsh-schedule .dsh-head > span { background: var(--d-red-tint); color: var(--d-red-deep); }
+.dsh .dsh-schedule--tomorrow .dsh-head > span { background: #eaf2fd; color: #17579f; }
+
+/* ── Booking sources: centred brand chips ─────────────────────────────── */
+.dsh .dsh-sources { justify-content: center; border: 1px solid var(--d-line); border-radius: 999px; text-align: center; }
+.dsh .dsh-sources > div { justify-content: center; }
+.dsh .dsh-sources > div > span { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; color: var(--d-text); font-size: 0; }
+.dsh .dsh-src { --b: var(--d-red); display: inline-flex; align-items: center; gap: 7px; padding: 5px 13px; border: 1px solid color-mix(in srgb, var(--b) 26%, #fff); border-radius: 999px; background: color-mix(in srgb, var(--b) 7%, #fff); color: color-mix(in srgb, var(--b) 85%, #000); font-size: 12px; font-weight: 700; }
+.dsh .dsh-src::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--b); }
+.dsh .dsh-src--people { --b: #1665e8; }
+.dsh .dsh-src--oneway { --b: #047857; }
+.dsh .dsh-sources > button { padding: 6px 15px; border-radius: 999px; background: var(--d-red); color: #fff; font-size: 12px; text-decoration: none; }
+.dsh .dsh-sources > button:hover { background: var(--d-red-deep); }
+
+/* ── Revenue, toggles and small figure tiles ──────────────────────────── */
+.dsh .dsh-card h3 { color: var(--d-ink); }
+.dsh .dsh-card:not(.dsh-queue, .dsh-schedule, .dsh-tablecard, .dsh-filters, .dsh-gstcard, .dsh-trips, .dsh-nodriver) > div:first-child { flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.dsh .dsh-card:not(.dsh-queue, .dsh-schedule, .dsh-tablecard, .dsh-filters, .dsh-gstcard, .dsh-trips, .dsh-nodriver) > div:first-child > div > div { justify-content: center; }
+.dsh .dsh-card > h3 { text-align: center; }
+.dsh .dsh-toggle { border: 1px solid var(--d-line); border-radius: 999px; background: var(--d-soft); }
+.dsh .dsh-toggle > button { border-radius: 999px; padding-inline: 13px; }
+.dsh .dsh-ticker { border: 1px solid var(--d-line); border-top: 3px solid var(--d-red); border-radius: 12px; background: #fff; }
+.dsh .dsh-ticker:nth-child(2) { border-top-color: #1d6fd8; }
+.dsh .dsh-ticker:nth-child(3) { border-top-color: #0f8a5f; }
+.dsh .dsh-ticker:nth-child(4) { border-top-color: #c2610c; }
+.dsh .dsh-ticker:nth-child(5) { border-top-color: #5b4bd1; }
+.dsh .dsh-ticker p:first-child { color: var(--d-muted); letter-spacing: .04em; }
+.dsh .dsh-ticker p:last-child { color: var(--d-ink); font-size: 13px; }
+
+/* ── Tables: red-lined heading, everything centred ────────────────────── */
+.dsh .dsh-tablecard > div:first-child:not(:only-child) { flex-direction: column; justify-content: center; gap: 8px; text-align: center; }
+.dsh .dsh-tablecard h3::after { content: ""; display: block; width: 34px; height: 3px; margin: 6px auto 0; border-radius: 3px; background: var(--d-red); }
+.dsh .dsh-table th, .dsh .ds-table th { background: var(--d-red-tint); color: var(--d-red-deep); font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-align: center; box-shadow: inset 0 -2px 0 var(--d-red); }
+.dsh .dsh-table td, .dsh .ds-table td { text-align: center; }
+.dsh .dsh-table td > div, .dsh .ds-table td .flex, .dsh .ds-table td.ds-actions > div { justify-content: center; }
+.dsh .ds-table th.ds-num, .dsh .ds-table td.ds-num, .dsh .ds-table .ds-money-cell { text-align: center; }
+.dsh .dsh-table tbody tr:hover > td, .dsh .ds-table tbody tr:not(.ds-expand-row):hover > td { background: #fffafb; }
+.dsh .ds-table th.ds-actions { background: var(--d-red-tint); }
+
+/* ── All Trips filters ────────────────────────────────────────────────── */
+.dsh .dsh-filters, .dsh .dsh-filters > div { justify-content: center; text-align: center; }
+.dsh .dsh-filters > div > div { justify-content: center; }
+.dsh .dsh-filters button { border-radius: 999px; }
+.dsh .dsh-filters input { border-radius: 999px; text-align: center; }
+
+/* ── Revenue & GST page ───────────────────────────────────────────────── */
+.dsh .dsh-kpi { --k: var(--d-red); position: relative; overflow: hidden; padding-block: 18px; border: 1px solid color-mix(in srgb, var(--k) 22%, #fff); border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--k) 7%, #fff), #fff 70%); text-align: center; }
+.dsh .dsh-kpi::before { content: ""; position: absolute; top: 0; right: 0; left: 0; height: 4px; background: var(--k); }
+.dsh .dsh-kpi:nth-child(1) { --k: #1d6fd8; }
+.dsh .dsh-kpi:nth-child(2) { --k: #0f8a5f; }
+.dsh .dsh-kpi p:first-child { color: color-mix(in srgb, var(--k) 82%, #000); }
+.dsh .dsh-gstcard { text-align: center; }
+.dsh .dsh-gstcard > div:first-child { flex-direction: column; justify-content: center; gap: 8px; }
+.dsh .dsh-gst { border: 1px solid var(--d-line); border-top: 3px solid var(--d-red); border-radius: 12px; background: #fff; text-align: center; }
+.dsh .dsh-gst p:first-child { color: var(--d-muted); letter-spacing: .05em; }
+
+/* ── Dispatch Desk: queue tiles and office sections ───────────────────── */
+.dsh .ds-queue-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; overflow: hidden; border: 1px solid var(--d-line); border-radius: 14px; background: #fff; }
+.dsh .ds-queue { --q: var(--d-red); position: relative; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; min-height: 62px; padding: 9px 20px 11px 16px; border: 0; border-radius: 0; background: #fff; box-shadow: 1px 0 0 var(--d-line), 0 1px 0 var(--d-line); text-align: center; transition: background-color .16s; }
+.dsh .ds-queue:hover { background: color-mix(in srgb, var(--q) 6%, #fff); }
+.dsh .ds-queue:nth-child(1) { --q: #c2610c; }
+.dsh .ds-queue:nth-child(2) { --q: #1d6fd8; }
+.dsh .ds-queue:nth-child(3) { --q: #5b4bd1; }
+.dsh .ds-queue:nth-child(5) { --q: #a16207; }
+.dsh .ds-queue:nth-child(6) { --q: #0f8a5f; }
+.dsh .ds-queue > span { gap: 9px; min-width: 0; color: color-mix(in srgb, var(--q) 82%, #000); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; line-height: 1.35; text-align: left; text-transform: uppercase; }
+.dsh .ds-queue > span svg { box-sizing: border-box; flex: none; width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--q) 12%, #fff); color: var(--q); }
+.dsh .ds-queue > strong { color: var(--d-ink); font-size: 22px; }
+.dsh .ds-queue > svg:last-child { top: 6px; right: 8px; bottom: auto; width: 11px; height: 11px; color: color-mix(in srgb, var(--q) 60%, #fff); }
+
+.dsh .ds-section { border-radius: 16px; overflow: hidden; }
+.dsh .ds-section > .ds-section-head { flex-direction: column; justify-content: center; gap: 9px; text-align: center; }
+.dsh .ds-section > .ds-section-head h2 { color: var(--d-ink); font-size: 15px; }
+.dsh .ds-section > .ds-section-head h2::after { content: ""; display: block; width: 34px; height: 3px; margin: 6px auto 0; border-radius: 3px; background: var(--d-red); }
+.dsh .ds-section .ds-btn, .dsh .ds-chip-row .ds-btn, .dsh .ds-gst-strip .ds-btn, .dsh .ds-ack-strip .ds-btn { border-radius: 999px; }
+.dsh .ds-chip-row { justify-content: center; }
+.dsh .ds-ack-strip, .dsh .ds-gst-strip { justify-content: center; flex-wrap: wrap; border-radius: 999px; text-align: center; }
+.dsh .ds-ack-strip .ds-btn, .dsh .ds-gst-strip .ds-btn { margin-left: 0; }
+.dsh .ds-empty > svg { box-sizing: border-box; width: 52px; height: 52px; padding: 14px; border-radius: 16px; background: var(--d-red-tint); color: var(--d-red); }
+.dsh .ds-empty > strong { color: var(--d-ink); font-size: 14px; }
+
+.dsh .dsh-ops .dsh-metric { position: relative; overflow: hidden; padding-block: 16px; border-radius: 14px; text-align: center; }
+.dsh .dsh-ops .dsh-metric::before { content: ""; position: absolute; top: 0; right: 0; left: 0; height: 4px; background: #94a3b8; }
+.dsh .dsh-ops .dsh-metric--red::before { background: var(--d-red); }
+.dsh .dsh-ops .dsh-metric--amber::before { background: #c2610c; }
+.dsh .dsh-ops .dsh-metric--green::before { background: #0f8a5f; }
+.dsh .dsh-ops .dsh-metric--blue::before { background: #1d6fd8; }
+.dsh .dsh-trips, .dsh .dsh-nodriver { text-align: center; }
+.dsh .dsh-trips > div:first-child { flex-direction: column; align-items: center; gap: 4px; }
+.dsh .dsh-trips > div:first-child h3::after, .dsh .dsh-nodriver > h3::after { content: ""; display: block; width: 34px; height: 3px; margin: 6px auto 0; border-radius: 3px; background: var(--d-red); }
+.dsh .dsh-trips li button, .dsh .dsh-nodriver li button { text-align: center; }
+.dsh .dsh-trips li button div, .dsh .dsh-nodriver li button div { justify-content: center; }
+
+/* ── Staff dashboard ──────────────────────────────────────────────────── */
+.dsh section > h2 { text-align: center; }
+.dsh .ds-kpi { align-items: center; border-top: 4px solid var(--d-red); border-radius: 14px; text-align: center; }
+.dsh .ds-kpi-label { justify-content: center; color: var(--d-text); font-weight: 600; }
+
+@media (max-width: 1180px) { .dsh .ds-queue-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .dsh .ds-queue-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dsh .dsh-sources, .dsh .ds-ack-strip, .dsh .ds-gst-strip { border-radius: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .dsh .dsh-stage, .dsh .ds-queue { transition: none; } }

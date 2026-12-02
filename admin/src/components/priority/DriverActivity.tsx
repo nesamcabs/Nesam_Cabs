@@ -23,7 +23,7 @@ export function DriverActivityBoard({ onOpen }: { onOpen?: (driverId: string) =>
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <input className={inputCls} style={{ maxWidth: 300 }} placeholder="Search name, mobile or NESAM partner" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={inputCls} style={{ maxWidth: 300 }} placeholder="Search name, mobile or Nesam partner" value={q} onChange={(e) => setQ(e.target.value)} />
         <Button size="sm" icon="refresh-cw" onClick={load}>Refresh</Button>
         <span className="text-[12px] text-muted">Hours: last {data.lookbackDays.hours} days · trips: last {data.lookbackDays.trips} days · score reviews: last {data.lookbackDays.rating} days · settings v{data.settingsVersion}</span>
       </div>
@@ -32,7 +32,7 @@ export function DriverActivityBoard({ onOpen }: { onOpen?: (driverId: string) =>
           <thead><tr><th>DRIVER</th><th>LOGIN</th><th>ONLINE</th><th>ACTIVE DUTY</th><th>TRIP</th><th>COMPLETED TRIPS</th><th>ACTUAL RATING</th><th>REVIEWS</th><th className="ds-num">PRIORITY SCORE</th><th className="ds-actions">ACTION</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.driverId}>
-              <td><strong>{r.name}</strong><small>{r.phone}{r.vendorId ? ` · ${r.vendorName || "vendor driver"}` : " · NESAM driver"}</small></td>
+              <td><strong>{r.name}</strong><small>{r.phone}{r.vendorId ? ` · ${r.vendorName || "Fleet Driver"}` : " · Nesam driver"}</small></td>
               <td>{hoursText(r.hours.week.login)}</td>
               <td>{hoursText(r.hours.week.online)}</td>
               <td>{hoursText(r.hours.week.active)}<small>{hoursText(r.hours.week.eligible)} counted</small></td>

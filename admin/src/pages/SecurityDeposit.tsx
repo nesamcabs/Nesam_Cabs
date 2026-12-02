@@ -6,6 +6,8 @@ import { describeDataError, subscribeVendors } from "../services/adminFirestoreS
 import { useCan, useCanDo } from "../components/AccessContext";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../components/FormKit";
+import InfoTip from "../components/ui/InfoTip";
+import { MORE_HELP } from "../domain/helpContent";
 import { formatDateTime12 } from "../utils/time";
 import type { Vendor } from "../types";
 
@@ -125,7 +127,7 @@ export default function SecurityDeposit() {
   const value = Number(amount);
   const problem = required && (!amount || !Number.isSafeInteger(value) || value < 1 || value > MAX_AMOUNT) ? `Enter the required deposit in whole rupees (up to ${rupee(MAX_AMOUNT)}).` : null;
   const driverValue = Number(driverAmount);
-  const driverProblem = driverRequired && (!driverAmount || !Number.isSafeInteger(driverValue) || driverValue < 1 || driverValue > MAX_AMOUNT) ? `Enter the NESAM driver recharge in whole rupees (up to ${rupee(MAX_AMOUNT)}).` : null;
+  const driverProblem = driverRequired && (!driverAmount || !Number.isSafeInteger(driverValue) || driverValue < 1 || driverValue > MAX_AMOUNT) ? `Enter the Nesam driver recharge in whole rupees (up to ${rupee(MAX_AMOUNT)}).` : null;
   const stored = policy ? { required: policy.vendorRequired, amount: policy.vendorAmount, driverRequired: policy.driverRequired, driverAmount: policy.driverAmount, message: policy.message } : { required: false, amount: 0, driverRequired: false, driverAmount: 0, message: "" };
   const changed = dirty && (required !== stored.required || (required && value !== stored.amount) || driverRequired !== stored.driverRequired || (driverRequired && driverValue !== stored.driverAmount) || message.trim() !== stored.message);
 
@@ -143,7 +145,7 @@ export default function SecurityDeposit() {
         updatedBy: auth.currentUser?.uid ?? "",
       }, { merge: true });
       setDirty(false);
-      show(`Saved. NESAM Partners: ${required ? rupee(value) : "not mandatory"} · NESAM Drivers: ${driverRequired ? rupee(driverValue) : "not set"}.`);
+      show(`Saved. Nesam Partners: ${required ? rupee(value) : "not mandatory"} · Nesam Drivers: ${driverRequired ? rupee(driverValue) : "not set"}.`);
     } catch (e) {
       setFormError(describeDataError(e));
     } finally {
@@ -158,16 +160,16 @@ export default function SecurityDeposit() {
       <div>
         <h1 className="text-xl font-bold text-ink">Security deposit</h1>
         <p className="text-sm text-muted">
-          Set the refundable deposit every NESAM partner and NESAM driver must hold with NESAM. It is kept apart from the working wallet and refunded at full &amp; final settlement.
-          The vendor and driver apps show it with the amount still to pay.
+          Set the refundable deposit every Nesam partner and Nesam driver must hold with NESAM. It is kept apart from the working wallet and refunded at full &amp; final settlement.
+          The Nesam Partner and Nesam Driver apps show it with the amount still to pay.
         </p>
       </div>
 
       <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: "Required per NESAM partner", value: policy === undefined ? "—" : policy?.vendorRequired ? rupee(policy.vendorAmount) : "Not set", tone: policy?.vendorRequired ? "text-ink" : "text-muted" },
-          { label: "NESAM Partners complete", value: `${completeCount} / ${vendorRows.length}`, tone: "text-ok" },
-          { label: "NESAM Partners with deposit due", value: dueCount, tone: dueCount ? "text-amber-700" : "" },
+          { label: "Required per Nesam partner", value: policy === undefined ? "—" : policy?.vendorRequired ? rupee(policy.vendorAmount) : "Not set", tone: policy?.vendorRequired ? "text-ink" : "text-muted" },
+          { label: "Nesam Partners complete", value: `${completeCount} / ${vendorRows.length}`, tone: "text-ok" },
+          { label: "Nesam Partners with deposit due", value: dueCount, tone: dueCount ? "text-amber-700" : "" },
           { label: "Deposits held", value: rupee(held), tone: "" },
         ].map((c) => (
           <div key={c.label} className="bg-white rounded-xl border border-line shadow-sm p-4">
@@ -180,11 +182,10 @@ export default function SecurityDeposit() {
       <section className="bg-white rounded-xl border border-line shadow-sm">
         <div className="px-5 py-4 border-b border-line flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-brand" />Deposit policy</h2>
-            <p className="text-sm text-muted mt-1">NESAM Partners and NESAM drivers have their own amount. Changing an amount updates what is still to pay; deposits already received are not touched.</p>
+            <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-brand" />Deposit policy<InfoTip {...MORE_HELP.deposit} /></h2>
           </div>
           <span className={`inline-block px-2.5 py-1 rounded-md border text-xs font-semibold whitespace-nowrap ${policy?.vendorRequired ? PILL.ok : PILL.neutral}`}>
-            {policy === undefined ? "Loading…" : policy?.vendorRequired ? "Mandatory for NESAM partners" : "Not mandatory for NESAM partners"}
+            {policy === undefined ? "Loading…" : policy?.vendorRequired ? "Mandatory for Nesam partners" : "Not mandatory for Nesam partners"}
           </span>
         </div>
 
@@ -196,26 +197,26 @@ export default function SecurityDeposit() {
                 <input type="checkbox" className="w-4 h-4 mt-0.5 accent-brand" checked={required} onChange={(e) => { setRequired(e.target.checked); setDirty(true); setFormError(""); }} />
                 <span>
                   <span className="block text-sm font-semibold text-ink">Security deposit is mandatory</span>
-                  <span className="block text-xs text-muted mt-0.5">NESAM Partners see it as required on their Wallet until it is fully paid.</span>
+                  <span className="block text-xs text-muted mt-0.5">Nesam Partners see it as required on their Wallet until it is fully paid.</span>
                 </span>
               </label>
-              <Field label="Required deposit (₹)" required={required} hint={required ? "Whole rupees. NESAM Partners pay this in full or in parts." : "Turn the option on to set an amount."}>
+              <Field label="Required deposit (₹)" required={required} hint={required ? "Whole rupees. Nesam Partners pay this in full or in parts." : "Turn the option on to set an amount."}>
                 <input className={inputCls} inputMode="numeric" value={amount} disabled={!required} placeholder="e.g. 25000"
                   onChange={(e) => { setAmount(e.target.value.replace(/\D/g, "").slice(0, 7)); setDirty(true); setFormError(""); }} />
               </Field>
               <label className={`flex items-start gap-3 rounded-lg border p-3.5 cursor-pointer ${driverRequired ? "border-brand bg-brand-soft/40" : "border-line bg-surface-2"}`}>
                 <input type="checkbox" className="w-4 h-4 mt-0.5 accent-brand" checked={driverRequired} onChange={(e) => { setDriverRequired(e.target.checked); setDirty(true); setFormError(""); }} />
                 <span>
-                  <span className="block text-sm font-semibold text-ink">NESAM Driver recharge</span>
-                  <span className="block text-xs text-muted mt-0.5">NESAM Drivers pay this fixed amount once. While it is off, they cannot recharge.</span>
+                  <span className="block text-sm font-semibold text-ink">Nesam Driver recharge</span>
+                  <span className="block text-xs text-muted mt-0.5">Nesam Drivers pay this fixed amount once. While it is off, they cannot recharge.</span>
                 </span>
               </label>
-              <Field label="NESAM Driver amount (₹)" required={driverRequired} hint={driverRequired ? "Whole rupees. Paid in one payment." : "Turn the option on to set an amount."}>
+              <Field label="Nesam Driver amount (₹)" required={driverRequired} hint={driverRequired ? "Whole rupees. Paid in one payment." : "Turn the option on to set an amount."}>
                 <input className={inputCls} inputMode="numeric" value={driverAmount} disabled={!driverRequired} placeholder="e.g. 2000"
                   onChange={(e) => { setDriverAmount(e.target.value.replace(/\D/g, "").slice(0, 7)); setDirty(true); setFormError(""); }} />
               </Field>
             </div>
-            <Field label="Note shown to NESAM partners (optional)" hint="One or two lines on the Wallet, for example why it is needed or how to pay." className="flex flex-col">
+            <Field label="Note shown to Nesam partners (optional)" hint="One or two lines on the Wallet, for example why it is needed or how to pay." className="flex flex-col">
               <textarea className={`${inputCls} min-h-[150px] flex-1 resize-y`} maxLength={240} value={message} onChange={(e) => { setMessage(e.target.value); setDirty(true); }} />
               <span className="block text-right text-xs text-muted mt-1">{message.length} / 240</span>
             </Field>
@@ -236,7 +237,7 @@ export default function SecurityDeposit() {
       <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
         <div className="px-4 py-3 border-b border-line bg-surface-2 flex flex-wrap items-center gap-2 justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            <input className={`${inputCls} !w-56`} placeholder="Search NESAM partner or ID" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search deposits" />
+            <input className={`${inputCls} !w-56`} placeholder="Search Nesam partner or ID" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search deposits" />
             <select className={`${inputCls} !w-44`} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter deposits">
               <option value="all">All partners</option>
               <option value="due">Deposit due</option>
@@ -255,7 +256,7 @@ export default function SecurityDeposit() {
               <tbody className="divide-y divide-line">
                 {shown.map((r) => (
                   <tr key={r.key} className="hover:bg-surface-2">
-                    <td className="px-4 py-3"><div className="font-semibold text-ink">{r.name}</div><div className="text-xs text-muted">{r.partyType === "vendor" ? "NESAM Partner" : "NESAM Driver"}</div></td>
+                    <td className="px-4 py-3"><div className="font-semibold text-ink">{r.name}</div><div className="text-xs text-muted">{r.partyType === "vendor" ? "Nesam Partner" : "Nesam Driver"}</div></td>
                     <td className="px-4 py-3 text-body">{r.required ? rupee(r.required) : "—"}</td>
                     <td className="px-4 py-3 font-semibold">{rupee(r.paid)}</td>
                     <td className={`px-4 py-3 ${r.due > 0 ? "font-semibold text-amber-700" : "text-muted"}`}>{r.due > 0 ? rupee(r.due) : "—"}</td>
@@ -329,20 +330,20 @@ function DepositSheet({ initial, vendors, onClose, onDone }: { initial: Partial<
         {!editing && (
           <Field label="Partner type">
             <select className={inputCls} value={partyType} onChange={(e) => { setPartyType(e.target.value as "vendor" | "driver"); setPartyId(""); }}>
-              <option value="vendor">NESAM Partner</option>
-              <option value="driver">NESAM Driver</option>
+              <option value="vendor">Nesam Partner</option>
+              <option value="driver">Nesam Driver</option>
             </select>
           </Field>
         )}
         {!editing && partyType === "vendor" ? (
-          <Field label="NESAM Partner" required>
+          <Field label="Nesam Partner" required>
             <select className={inputCls} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
-              <option value="">Select a NESAM partner</option>
+              <option value="">Select a Nesam partner</option>
               {vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name || v.id}</option>)}
             </select>
           </Field>
         ) : !editing ? (
-          <Field label="Driver ID" required hint="The driver's account ID (NESAM Drivers → driver → ID).">
+          <Field label="Driver ID" required hint="The driver's account ID (Nesam Drivers → driver → ID).">
             <input className={inputCls} value={partyId} onChange={(e) => setPartyId(e.target.value.trim())} />
           </Field>
         ) : null}

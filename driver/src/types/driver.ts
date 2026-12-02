@@ -34,6 +34,8 @@ export interface DriverProfile {
   joiningDate: string;
   vendorId?: string;
   vendorName?: string;
+  /** Set by the office on a test account: the trip photo check may be skipped. */
+  photoCheckTest?: boolean;
   /** Vehicle record paired with this driver by NESAM/vendor; a claim must name it. */
   assignedVehicleId?: string;
   approvalStatus: ApprovalStatus;

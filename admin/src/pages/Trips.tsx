@@ -18,7 +18,7 @@ import { DateField } from "../components/DateTimePicker";
 import type { IconName } from "../components/ui/Icon";
 import "../styles/tripsLook.css";
 
-const TRIP_TABS = ["Assigned", "Unassigned", "On trip", "Completed", "Cancelled", "Deadline missed"] as const;
+const TRIP_TABS = ["Unassigned", "Assigned", "On trip", "Completed", "Cancelled", "Deadline missed"] as const;
 type TripTab = (typeof TRIP_TABS)[number];
 /** Each status tile's picture; the empty list shows the same one. */
 const TAB_ICONS: Record<TripTab, IconName> = {

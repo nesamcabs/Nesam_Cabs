@@ -70,7 +70,7 @@ import { parseDutyCommitment, parseReportingMinutes } from '../utils/reporting';
 import { tripSubStatusOf } from '../utils/tripFlow';
 import { localModeOf } from '../utils/localDuty';
 import { tripDurationOf } from '../utils/tripDuration';
-import { pickupLabel } from '../utils/places';
+import { namesAPlace, pickupLabel } from '../utils/places';
 import { emitWithPickupAreas } from './pickupAreas';
 import { mapLedgerEntry, mapWallet } from '../utils/ledger';
 import { categoryOf, ctaOf, severityOf, soundOf } from '../utils/notificationModel';
@@ -237,6 +237,7 @@ export function mapDriverDoc(uid: string, data: DocumentData): DriverAccount {
     joiningDate: created ? created.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : str(data.joiningDate) || 'New Partner',
     vendorId: data.vendorId || undefined,
     vendorName: data.vendorName || undefined,
+    photoCheckTest: data.photoCheckTest === true ? true : undefined,
     assignedVehicleId: str(data.assignedVehicleId) || undefined,
     approvalStatus: approval,
     docStatus,
@@ -868,7 +869,9 @@ function readLocation(data: DocumentData, key: 'pickup' | 'drop', fallback: stri
 /** A booking's pickup: its address, or its saved name when the address is only a map pin. */
 function readPickup(data: DocumentData) {
   const pickup = readLocation(data, 'pickup', 'Pickup location');
-  return { ...pickup, address: pickupLabel(pickup.address, str(data.pickup)) };
+  // An address that is only "Tamil Nadu" must not hide the town the customer chose ("Chennai"): use the saved name then.
+  const named = namesAPlace(pickup.address) ? pickup.address : (namesAPlace(str(data.pickup)) ? str(data.pickup) : pickup.address);
+  return { ...pickup, address: pickupLabel(named, str(data.pickup)) };
 }
 
 /** The places a tour passes through between pickup and drop: names on a published duty (`via`), stop objects on a booking (`stops`). */

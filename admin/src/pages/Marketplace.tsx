@@ -199,19 +199,8 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
     <div className="w-full min-w-0 space-y-4">
       <Toast toast={toast} />
 
-      {/* The page title is not shown (screen readers still get it); only the posting button sits here, on the right. */}
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <h1 className="sr-only">Open Trip Marketplace</h1>
-        <button
-          type="button"
-          onClick={() => setShowPostingForm((prev) => !prev)}
-          className={`px-3.5 py-2 rounded-lg text-[13px] font-semibold transition-all shadow-sm shrink-0 ${
-            showPostingForm ? "bg-gray-100 text-body border border-line-strong hover:bg-gray-200" : primaryBtn
-          }`}
-        >
-          {showPostingForm ? "✕ Close" : "+ Post booking"}
-        </button>
-      </div>
+      {/* The page title is not shown (screen readers still get it). The posting button now sits in the filter row, beside the search. */}
+      <h1 className="sr-only">Open Trip Marketplace</h1>
 
       {actionError && (
         <Notice tone="error">
@@ -296,7 +285,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
             <PostingOptions value={posting.value} onChange={posting.set} />
 
             <p className="text-xs text-faint bg-gray-50 rounded-lg p-2.5 border border-gray-100">
-              ℹ️ When posted, vendors will see this trip under their Marketplace offers. If no custom payout is specified by Finance, the offer is the tariff's partner payout.
+              ℹ️ When posted, Nesam partners will see this trip under their Marketplace offers. If no custom payout is specified by Finance, the offer is the tariff's partner payout.
             </p>
           </form>
         </section>
@@ -325,14 +314,25 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
             </button>
           ))}
         </div>
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search booking ID, route or vehicle"
-          aria-label="Search marketplace trips"
-          className={`${inputCls} !w-full sm:!w-72`}
-        />
+        <div className="mk-tools flex flex-wrap items-center gap-2.5">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search booking ID, route or vehicle"
+            aria-label="Search marketplace trips"
+            className={`${inputCls} !w-full sm:!w-72`}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPostingForm((prev) => !prev)}
+            className={`mk-post px-3.5 py-2 rounded-lg text-[13px] font-semibold transition-all shrink-0 ${
+              showPostingForm ? "bg-gray-100 text-body border border-line-strong hover:bg-gray-200" : primaryBtn
+            }`}
+          >
+            {showPostingForm ? "✕ Close" : "+ Post booking"}
+          </button>
+        </div>
       </div>
 
       {/* Trips as a compact list */}
@@ -377,13 +377,18 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
             const dropAddr = addressText(trip.drop);
             const payoutAmount = rupees(trip.offeredPayout);
             const code = trip.bookingId || trip.id;
-            const vehicle = trip.vehicleCategory || trip.vehicleType || "Standard";
+            // One spelling for every row: "HATCHBACK" and "Hatchback" both read "Hatchback".
+            const vehicleRaw = String(trip.vehicleCategory || trip.vehicleType || "Standard").trim();
+            const vehicle = vehicleRaw === vehicleRaw.toUpperCase() || vehicleRaw === vehicleRaw.toLowerCase()
+              ? vehicleRaw.toLowerCase().replace(/(^|[\s/-])([a-z])/g, (_m, a, b) => a + b.toUpperCase())
+              : vehicleRaw;
+            const canAssign = ["Open", "Bidding"].includes(trip.status);
             const modeText = trip.mode === "bid_review" ? "Bids reviewed by NESAM" : trip.mode === "accept_offer" ? "Accept current offer" : "Offer or bid";
             const escalation = trip.escalation?.enabled ? ` · +${trip.escalation.stepPercent ?? 5}% / ${trip.escalation.intervalMinutes ?? 60} min (step ${trip.escalation.step ?? 0})` : "";
 
             return (
               <article key={trip.id} className={isExpanded ? "bg-red-50/30" : ""}>
-                <div className={`px-4 py-2.5 space-y-1 md:space-y-0 hover:bg-surface-2 ${ROW}`}>
+                <div className={`mk-row px-4 py-3 space-y-1 md:space-y-0 hover:bg-surface-2 ${ROW}`}>
                   <div className="min-w-0">
                     <div className="text-[13px] font-bold text-ink">{code}</div>
                     {onSelectBooking && (
@@ -426,7 +431,10 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
                       }`}
                       aria-expanded={isExpanded}
                     >
-                      {isExpanded ? "Hide ▲" : "Bids & assign ▼"}
+                      {isExpanded ? "Hide" : canAssign ? "Bids & assign" : "View bids"}
+                      <svg className={`mk-chev ${isExpanded ? "mk-chev--up" : ""}`} width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+                        <path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
                     </button>
                   </div>
                 </div>
@@ -438,7 +446,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <h3 className="text-sm font-bold text-ink uppercase tracking-wide flex items-center gap-2">
-                          <span>NESAM Partner Bids</span>
+                          <span>Nesam Partner Bids</span>
                           <span className="text-xs bg-gray-200 text-gray-800 px-2 py-0.5 rounded-full font-semibold">
                             {bids.length}
                           </span>
@@ -454,7 +462,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
 
                       {!bidsLoading && bids.length === 0 && (
                         <div className="bg-white rounded-xl border border-dashed border-line-strong p-4 text-center text-xs text-faint">
-                          No vendor bids received yet for this listing.
+                          No Nesam partner bids received yet for this listing.
                         </div>
                       )}
 
@@ -472,7 +480,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
                               >
                                 <div className="flex items-start justify-between gap-2">
                                   <div>
-                                    <div className="text-sm font-bold text-ink">{b.vendorName || (b.bidderType === "driver" ? "NESAM Driver" : "NESAM Partner")}{b.bidderType === "driver" ? " · NESAM driver" : ""}</div>
+                                    <div className="text-sm font-bold text-ink">{b.vendorName || (b.bidderType === "driver" ? "Nesam Driver" : "Nesam Partner")}{b.bidderType === "driver" ? " · Nesam driver" : ""}</div>
                                     <div className="text-xs text-muted font-mono mt-0.5">ID: {b.vendorId || b.id}</div>
                                   </div>
                                   <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${statusCls}`}>

@@ -59,12 +59,12 @@ test('the four switch combinations each have their own one-line summary naming t
   const on = P.autoPublishRuleOf({ enabled: true, tripTypes: ['rental', 'airport'], mode: 'bid', audience: 'vendors' });
   assert.match(P.automationSummary(false, off), /office approves each booking and publishes/);
   assert.match(P.automationSummary(true, off), /wait in To publish/);
-  assert.equal(P.automationSummary(false, on), 'After the office approves, the system publishes Rental, Airport as Bidding to Vendors. Bookings already in To publish are not touched.');
-  assert.equal(P.automationSummary(true, { ...on, tripTypes: ['all'], mode: 'fixed', audience: 'drivers' }), 'System approves eligible new bookings and publishes all trips as Fixed payout to Vendor drivers and Owner drivers. Bookings already in To publish are not touched.');
+  assert.equal(P.automationSummary(false, on), 'After the office approves, the system publishes Rental, Airport as Bidding to Nesam Partners. Bookings already in To publish are not touched.');
+  assert.equal(P.automationSummary(true, { ...on, tripTypes: ['all'], mode: 'fixed', audience: 'drivers' }), 'System approves eligible new bookings and publishes all trips as Fixed payout to Fleet Drivers and Nesam Drivers. Bookings already in To publish are not touched.');
   assert.match(P.automationSummary(true, { ...on, tripTypes: [] }), /choose at least one trip type/);
 });
 
-test('Send to: any one, two or all three of Vendors, Vendor drivers and Owner drivers, and the server keeps the choice', () => {
+test('Send to: any one, two or all three of Nesam Partners, Fleet Drivers and Nesam Drivers, and the server keeps the choice', () => {
   const all = ['vendor', 'fleet', 'owner'];
   const choices = [['vendor'], ['fleet'], ['owner'], ['vendor', 'fleet'], ['vendor', 'owner'], ['fleet', 'owner'], all];
   for (const picked of choices) {
@@ -89,8 +89,8 @@ test('Send to: any one, two or all three of Vendors, Vendor drivers and Owner dr
   rule = P.toggleRecipient(P.toggleRecipient(rule, 'vendor'), 'fleet');
   assert.deepEqual(P.recipientsOf(rule), ['owner']);
   assert.deepEqual(P.recipientsOf(P.toggleRecipient(rule, 'owner')), ['owner']);
-  assert.equal(P.sendToLabel('all'), 'Vendors, Vendor drivers and Owner drivers');
-  assert.equal(P.sendToLabel('all', 'owner'), 'Vendors and Owner drivers');
+  assert.equal(P.sendToLabel('all'), 'Nesam Partners, Fleet Drivers and Nesam Drivers');
+  assert.equal(P.sendToLabel('all', 'owner'), 'Nesam Partners and Nesam Drivers');
 });
 
 test('a saved partner payout with paise is the same on the table, in the drawer and in what the server publishes', () => {
@@ -148,11 +148,11 @@ test('history says manual or automatic, mode, audience and why an automatic publ
   assert.equal(P.describeEvent({ type: 'approved', actorRole: 'admin' }, money).title, 'Approved · manual');
   assert.equal(P.describeEvent({ type: 'approved', actorRole: 'system', auto: true }, money).title, 'Approved · automatic');
   assert.deepEqual(P.describeEvent({ type: 'posted_to_marketplace', actorRole: 'system', auto: true, mode: 'fixed', audience: 'drivers', payout: 5338.02, priorityGroupSize: 3 }, money),
-    { title: 'Published · automatic', detail: 'Fixed payout · To Vendor drivers and Owner drivers · Payout ₹5,338.02 · Priority group of 3' });
+    { title: 'Published · automatic', detail: 'Fixed payout · To Fleet Drivers and Nesam Drivers · Payout ₹5,338.02 · Priority group of 3' });
   assert.deepEqual(P.describeEvent({ type: 'posted_to_marketplace', actorRole: 'admin', auto: false, mode: 'bid', audience: 'vendors', payout: 2400, payoutSource: 'manual' }, money),
-    { title: 'Published · manual', detail: 'Bidding · To Vendors · Payout ₹2,400 (set by office)' });
+    { title: 'Published · manual', detail: 'Bidding · To Nesam Partners · Payout ₹2,400 (set by office)' });
   assert.deepEqual(P.describeEvent({ type: 'auto_publish_failed', actorRole: 'system', mode: 'fixed', audience: 'drivers', reason: 'Payout review required', note: 'No partner payout is set.' }, money),
-    { title: 'Not published · automatic', detail: 'Payout review required · Fixed payout · To Vendor drivers and Owner drivers · No partner payout is set.' });
+    { title: 'Not published · automatic', detail: 'Payout review required · Fixed payout · To Fleet Drivers and Nesam Drivers · No partner payout is set.' });
   // An older record without these fields shows only what it has.
   assert.deepEqual(P.describeEvent({ type: 'posted_to_marketplace', actorRole: 'admin', payout: 100 }, money), { title: 'Published · manual', detail: 'Payout ₹100' });
 });

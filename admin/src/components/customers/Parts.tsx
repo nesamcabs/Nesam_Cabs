@@ -3,6 +3,7 @@ import Icon, { type IconName } from "../ui/Icon";
 import type { Kpis } from "../../domain/customerDirectory";
 import { inr, isActiveStatus, isBlockedStatus, statusLabel } from "../../domain/customerDirectory";
 import type { NumberViews } from "../../services/customerDirectoryService";
+import { BrandLogo } from "../booking/BrandLogo";
 
 export const CARD = "bg-white rounded-[16px] border border-slate-200/90 shadow-xs";
 
@@ -28,7 +29,7 @@ export const StatusChip = ({ status }: { status: string }) =>
 const BRAND_TONE: Record<string, string> = { "Nesam Cabs": "nesam", "People Taxi": "people", "One Way Car Rentals": "oneway" };
 
 export const BrandChip = ({ children }: { children: ReactNode }) => (
-  <span className={`cd-brand cd-brand--${(typeof children === "string" && BRAND_TONE[children]) || "other"}`}>{children}</span>
+  <span className={`cd-brand cd-brand--${(typeof children === "string" && BRAND_TONE[children]) || "other"}`}>{typeof children === "string" && <BrandLogo brand={children} size={14} />}{children}</span>
 );
 
 function Kpi({ label, icon, tone, value, sub }: { label: string; icon: IconName; tone: "total" | "vip" | "corporate" | "due"; value: string; sub: string }) {

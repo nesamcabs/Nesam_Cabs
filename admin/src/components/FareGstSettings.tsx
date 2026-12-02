@@ -14,6 +14,7 @@ import GstRegistrations, { type GstRegistrationRow } from './GstRegistrations';
 import { Badge, Button } from './ui';
 import { useCan, useCanDo } from './AccessContext';
 import { DateField } from "./DateTimePicker";
+import InfoTip from "./ui/InfoTip";
 
 interface GstStatus {
   mapsKeyConfigured: boolean; companyProblems: string[]; registrations: (GstRegistrationRow & { problem: string; state: string })[];
@@ -185,7 +186,7 @@ export default function FareGstSettings({ scope, onDirtyChange, onBusyChange, ru
 
     <section className="ds-panel ds-panel-pad" aria-label="GST rate rules">
       <h2 className="text-[17px] font-bold">3. GST rate and treatment</h2>
-      <p className="text-[12px] text-muted mb-2">{scopeName} → {serviceLabel(scope.service)} · every vehicle. Order used: this brand's pickup-state rate, then this brand's default, then the shared pickup-state rate, then the shared default.</p>
+      <p className="text-[12px] text-muted mb-2">{scopeName} → {serviceLabel(scope.service)} · every vehicle<InfoTip title="GST rate and treatment" how="Order used: this brand's pickup-state rate, then this brand's default, then the shared pickup-state rate, then the shared default." /></p>
       <p className="ds-note mb-3"><strong>Active now:</strong> {active ? `${describe(active)} (from ${activeFrom}${active.effectiveFrom ? `, effective ${active.effectiveFrom}` : ''})` : `No saved rule: ${defaultRate} GST included in the fare (district fares keep their own setting).`}
         {scheduled.map((s) => <span key={s.rule.effectiveFrom} className="block">Scheduled from {s.rule.effectiveFrom}: {describe(s.rule)}</span>)}</p>
       <fieldset disabled={busy || !canEdit || tariff === undefined || !!loadError}>

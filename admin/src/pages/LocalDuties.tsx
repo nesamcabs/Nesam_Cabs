@@ -6,6 +6,8 @@ import { ErrorBanner, Toast, useToast } from "../components/Feedback";
 import LocalDutyControlDialog from "../components/priority/LocalDutyControlDialog";
 import { Badge, Button, DataTable, EmptyState, KpiCard, KpiGrid, PageHeader, toneForStatus } from "../components/ui";
 import { StageBar } from "../components/ui/ListKit";
+import InfoTip from "../components/ui/InfoTip";
+import { LOCAL_DUTY_HELP } from "../domain/helpContent";
 import { rupee } from "../domain/officeStage";
 import { formatDateTime12 } from "../utils/time";
 
@@ -114,10 +116,10 @@ export default function LocalDuties() {
       {error && <ErrorBanner message={error} />}
       <PageHeader title="Local duties" />
       <KpiGrid>
-        <KpiCard label="On duty now" value={String(running.filter((d) => !d.paused).length)} note={`${running.filter((d) => d.paused).length} on a break`} />
-        <KpiCard label="Planned" value={String(counts.planned)} note="Waiting to start" />
-        <KpiCard label="Orders completed" value={String(orders)} note="Running and closed duties" />
-        <KpiCard label="Cash with drivers" value={rupee(cash)} note="Running duties, to settle" />
+        <KpiCard label="On duty now" value={String(running.filter((d) => !d.paused).length)} note={<InfoTip {...LOCAL_DUTY_HELP.onDuty} current={`${running.filter((d) => !d.paused).length} on duty · ${running.filter((d) => d.paused).length} on a break`} />} />
+        <KpiCard label="Planned" value={String(counts.planned)} note={<InfoTip {...LOCAL_DUTY_HELP.planned} current={String(counts.planned)} />} />
+        <KpiCard label="Orders completed" value={String(orders)} note={<InfoTip {...LOCAL_DUTY_HELP.orders} current={String(orders)} />} />
+        <KpiCard label="Cash with drivers" value={rupee(cash)} note={<InfoTip {...LOCAL_DUTY_HELP.cash} current={rupee(cash)} />} />
       </KpiGrid>
       <StageBar label="Duty status" tabs={(["running", "planned", "closed", "all"] as const).map((t) => ({ id: t, label: labels[t], count: counts[t] }))} value={tab} onChange={setTab} />
       <div className="ds-filterbar">
@@ -132,7 +134,6 @@ export default function LocalDuties() {
         </label>
       </div>
       <div className="ds-toolbar-count"><strong>{rows.length} duties</strong></div>
-      <p className="ds-note mb-3">Fleet partners plan duties from the NESAM partner app; the driver does the photo check and starts the duty from Drive. Orders taken on a duty open in Bookings.</p>
       {raw === null ? (
         <p className="text-[12px] text-muted">Loading local duties…</p>
       ) : rows.length === 0 ? (

@@ -69,9 +69,9 @@ export default function DispatchHistory({ bookingId }: { bookingId: string }) {
           <DataTable label="First group" minWidth={640} hideTools>
             <thead><tr><th>#</th><th>PARTNER</th><th>TRIPS</th><th>HOURS</th><th>RATING</th><th className="ds-num">SCORE</th></tr></thead>
             <tbody>{group.map((r) => (r.kind === "vendor" ? (
-              <tr key={r.driverId}><td>{r.rank}</td><td><strong>{r.name}</strong><small>NESAM Partner</small></td><td colSpan={3}>Duty Completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)</td><td className="ds-num"><strong>{r.display}</strong></td></tr>
+              <tr key={r.driverId}><td>{r.rank}</td><td><strong>{r.name}</strong><small>Nesam Partner</small></td><td colSpan={3}>Duty Completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)</td><td className="ds-num"><strong>{r.display}</strong></td></tr>
             ) : (
-              <tr key={r.driverId}><td>{r.rank}</td><td><strong>{r.name}</strong><small>{r.vehicleNumber}{r.vendorId ? " · fleet driver" : " · NESAM driver"}</small></td><td>{r.trips} · {r.tripPoints.toFixed(2)}</td><td>{r.hours.toFixed(1)}h · {r.hourPoints.toFixed(2)}</td><td>{r.ratingAverage === null ? "No ratings yet" : `${r.ratingAverage.toFixed(2)}★ × ${r.ratingCount}`} · {r.ratingPoints.toFixed(2)}</td><td className="ds-num"><strong>{r.display}</strong></td></tr>
+              <tr key={r.driverId}><td>{r.rank}</td><td><strong>{r.name}</strong><small>{r.vehicleNumber}{r.vendorId ? " · fleet driver" : " · Nesam driver"}</small></td><td>{r.trips} · {r.tripPoints.toFixed(2)}</td><td>{r.hours.toFixed(1)}h · {r.hourPoints.toFixed(2)}</td><td>{r.ratingAverage === null ? "No ratings yet" : `${r.ratingAverage.toFixed(2)}★ × ${r.ratingCount}`} · {r.ratingPoints.toFixed(2)}</td><td className="ds-num"><strong>{r.display}</strong></td></tr>
             )))}</tbody>
           </DataTable>
         )}

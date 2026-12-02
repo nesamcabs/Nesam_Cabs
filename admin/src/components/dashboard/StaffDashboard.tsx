@@ -81,7 +81,7 @@ export default function StaffDashboard({ access, badges, onNavigate, workspace }
     { desk: "dispatch", page: "trips", label: "Live trips", value: count(b?.trips), note: "Assigned and on trip", icon: "route" },
     { desk: "dispatch", page: "marketplace", label: "Open marketplace", value: count(b?.marketplace), note: "Published duties without a partner", icon: "radio-tower" },
     { desk: "partners", page: "drivers", label: "Driver reviews", value: count(b?.drivers), note: "Applications and re-uploaded documents", icon: "user-round-check" },
-    { desk: "partners", page: "vendors", label: "NESAM Partner applications", value: count(b?.vendors), note: "Waiting for review", icon: "building-2" },
+    { desk: "partners", page: "vendors", label: "Nesam Partner applications", value: count(b?.vendors), note: "Waiting for review", icon: "building-2" },
     { desk: "finance", page: "accounts", label: "Settlements open", value: finance.dues?.open ?? null, note: finance.dues ? `${finance.dues.overdue} overdue` : "Partner settlements", icon: "wallet-cards" },
     { desk: "finance", page: "accounts", label: "Payout requests", value: finance.payouts, note: "Requested by partners", icon: "receipt-indian-rupee" },
     { desk: "support", page: "support", label: "Open support tickets", value: count(b?.support), note: "Waiting for a reply", icon: "headset" },

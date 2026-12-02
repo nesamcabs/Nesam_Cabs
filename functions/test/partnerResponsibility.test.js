@@ -218,6 +218,25 @@ test('All partners: a vendor with an unread penalty cannot take the duty through
   const db = world(t); await publish({ audience: 'all' });
   db.store.set('penalties/p1', { vendorId: 'v1', requiresAcknowledgement: true, acknowledged: false });
   await assert.rejects(claim('dF'), fails('penalty-ack'));
+  await assert.rejects(claim('dF'), /Your fleet partner has a penalty notice/);
+  await assert.rejects(claim('v1'), fails('penalty-ack'));
+  nothingAssigned(db);
+});
+
+// The apps cannot show or acknowledge these, so blocking on them would stop the partner for good.
+for (const status of ['Disputed', 'Paid', 'Deducted', 'Waived']) {
+  test(`A ${status} penalty that was never acknowledged does not stop a new duty`, async (t) => {
+    const db = world(t); await publish({ audience: 'all' });
+    db.store.set('penalties/p1', { vendorId: 'v1', status, requiresAcknowledgement: true, acknowledged: false });
+    await claim('v1');
+    assert.equal(booking(db).assignedVendorId, 'v1');
+  });
+}
+
+test('A pending unread penalty still stops the duty when a settled one is listed first', async (t) => {
+  const db = world(t); await publish({ audience: 'all' });
+  db.store.set('penalties/p1', { vendorId: 'v1', status: 'Waived', requiresAcknowledgement: true, acknowledged: false });
+  db.store.set('penalties/p2', { vendorId: 'v1', status: 'Pending', requiresAcknowledgement: true, acknowledged: false });
   await assert.rejects(claim('v1'), fails('penalty-ack'));
   nothingAssigned(db);
 });

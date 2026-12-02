@@ -290,3 +290,18 @@ test('RC: a label standing beside "Colour" is not taken as the colour', () => {
   assert.equal(ocr.parseDocument('rc', ['Colour Fuel', 'WHITE PETROL/CNG'], ctx).fields.colour, undefined);
   assert.equal(ocr.parseDocument('rc', ['Colour: PEARL WHITE'], ctx).fields.colour.value, 'PEARL WHITE');
 });
+
+test('odometer: the whole number beside km is taken; the trip meter, clock and year are not', () => {
+  const km = (lines) => ocr.parseOdometer(lines)?.km;
+  assert.equal(km(['ODO', '048210 km']), '48210');
+  assert.equal(km(['TRIP A 123.4 km', 'ODO 56789 km', '12:45']), '56789');
+  assert.equal(km(['48 210']), '48210');
+  assert.equal(km(['48,210 KM']), '48210');
+  assert.equal(km(['123456', '98765']), '123456');
+  assert.equal(km(['TRIP 245.6', 'Model 2021', '12:30']), undefined);
+  assert.equal(km(['ODO 2021 km']), '2021');
+  assert.equal(km(['80 km/h', '95 C']), undefined);
+  assert.equal(km([]), undefined);
+  assert.equal(ocr.parseOdometer(['ODO 70123 km']).labelled, true);
+  assert.equal(ocr.parseOdometer(['70123']).labelled, false);
+});

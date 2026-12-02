@@ -241,7 +241,6 @@ export default function Invoices() {
         {view !== "held" && <Button icon="download" onClick={() => void downloadAll()} loading={working?.job === "zip"} disabled={!!working || !downloadable.length}>Download all ({downloadable.length})</Button>}
         {canFinance && <><Button icon="rotate-ccw" onClick={() => void generate()} loading={working?.job === "generate"} disabled={!!working}>Generate pending bills</Button><Button variant="primary" icon="plus" onClick={() => setCreate("new")}>Create invoice</Button><Button icon="settings-2" onClick={() => setShowPolicy(true)}>Tax automation</Button><Button icon="file-check-2" onClick={() => setShowSignature(true)}>Signature</Button></>}
       </>} />
-      <p className="ds-note mb-3">GST bills are issued automatically when a trip completes, and receipts when a payment is recorded, once the company details and Tax automation are approved. Anything that cannot be confirmed is listed under Needs attention.</p>
       {working && <p className="ds-note mb-3" role="status">{working.note} Keep this page open.</p>}
       <StageBar label="GST documents" tabs={[{ id: "invoices" as View, label: `Invoices (${invoices.length})` }, { id: "receipts" as View, label: `Receipts & vouchers (${receipts.length})` }, { id: "held" as View, label: `Needs attention (${held.length})` }]} value={view} onChange={setView} />
       {view !== "held" && <div className="ds-filterbar">

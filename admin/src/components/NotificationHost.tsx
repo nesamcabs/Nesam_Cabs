@@ -126,7 +126,7 @@ export function NotificationProvider({ onOpen, children }: { onOpen: (page: stri
   return (
     <NotificationsContext.Provider value={value}>
       {children}
-      <div className="fixed bottom-20 right-4 sm:right-6 z-[70] w-[min(24rem,calc(100vw-2rem))] space-y-2 pointer-events-none flex flex-col" aria-live="polite">
+      <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[70] w-[min(26rem,calc(100vw-1.5rem))] space-y-2 pointer-events-none flex flex-col" aria-live="polite">
         {visible.map((p) => (
           <PopupCard key={p.key} n={p.n} onClose={() => close(p.key)} onAct={() => { close(p.key); open(p.n); }} />
         ))}
@@ -146,18 +146,18 @@ function PopupCard({ n, onClose, onAct }: { n: NotificationRecord; onClose: () =
   }, [sev, onClose]);
   const ref = n.bookingCode || n.bookingId;
   return (
-    <div role={sev === "critical" ? "alert" : "status"} className="pointer-events-auto relative overflow-hidden rounded-[10px] border border-line bg-white shadow-xl" style={{ borderTop: `3px solid ${sev === "critical" ? "#d6162a" : tone.dot}` }}>
-      <div className="px-[18px] py-4">
-        <div className="flex items-start justify-between gap-2">
-          <span className="flex items-center gap-2 text-[12px] font-semibold" style={{ color: sev === "critical" ? "#b62025" : tone.dot }}>
+    <div role={sev === "critical" ? "alert" : "status"} className="pointer-events-auto relative overflow-hidden rounded-xl border border-line bg-white shadow-xl" style={{ borderTop: `3px solid ${sev === "critical" ? "#d6162a" : tone.dot}` }}>
+      <div className="px-4 py-3 text-center">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex min-w-0 items-center gap-2 text-[12px] font-semibold" style={{ color: sev === "critical" ? "#b62025" : tone.dot }}>
             <Icon name="bell-ring" size={15} />
             {n.title || (sev === "critical" ? "Critical" : CATEGORY_LABEL[categoryOf(n)])}
           </span>
           <Button variant="ghost" size="sm" iconOnly icon="x" onClick={onClose} aria-label="Dismiss notification" />
         </div>
-        <div className="text-[17px] font-bold text-ink-2 leading-snug mt-1">{n.message}</div>
-        <p className="text-[11px] text-faint mt-2">{ref ? `${ref} · ` : ""}{CATEGORY_LABEL[categoryOf(n)]} · {formatDateTime12(n.createdAt as never) || "Just now"}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="text-[14px] font-bold text-ink-2 leading-snug mt-1">{n.message}</div>
+        <p className="text-[11px] text-faint mt-1.5">{ref ? `${ref} · ` : ""}{CATEGORY_LABEL[categoryOf(n)]} · {formatDateTime12(n.createdAt as never) || "Just now"}</p>
+        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
           <Button size="sm" icon="arrow-up-right" onClick={onAct}>{ctaLabelOf(n)}</Button>
           <Button size="sm" variant="ghost" onClick={onClose}>Dismiss</Button>
         </div>

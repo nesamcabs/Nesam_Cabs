@@ -61,7 +61,7 @@ export default function Penalties({ onOpenBooking, onNavigate }: { onOpenBooking
             return (
               <tr key={p.id} className="ds-row-stripe" data-tone={p.status === "Waived" ? "green" : p.status === "Disputed" ? "amber" : "red"}>
                 <td><strong>{stamp(p.createdAt)}</strong><small>{p.id.slice(0, 12).toUpperCase()}</small></td>
-                <td><strong>{p.bookingCode || "No duty"}</strong><small>{p.partyName}</small><small>{p.party === "Vendor" ? "NESAM Partner" : "NESAM Driver"}</small></td>
+                <td><strong>{p.bookingCode || "No duty"}</strong><small>{p.partyName}</small><small>{p.party === "Vendor" ? "Nesam Partner" : "Nesam Driver"}</small></td>
                 <td><span className="ds-cell-clip">{p.reason}</span><small>{b ? `${b.pickup} → ${b.drop}` : p.category}</small></td>
                 <td className="ds-num"><strong>{rupee(p.amount)}</strong></td>
                 <td>{p.acknowledged ? <><Badge tone="green">Acknowledged</Badge><small>{stamp(p.acknowledgedAt)}</small></> : <Badge tone="amber">Not acknowledged</Badge>}</td>
@@ -87,7 +87,7 @@ export default function Penalties({ onOpenBooking, onNavigate }: { onOpenBooking
 function ApplySheet({ onClose, onDone }: { onClose: () => void; onDone: (t: string) => void }) {
   const data = useOfficeData();
   const partners = [
-    ...data.vendors.map((v) => ({ key: `NESAM Partner:${v.id}`, label: `${v.companyName || v.name} · NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, name: v.companyName || v.name })),
+    ...data.vendors.map((v) => ({ key: `Nesam Partner:${v.id}`, label: `${v.companyName || v.name} · NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, name: v.companyName || v.name })),
     ...data.drivers.filter((d) => !d.vendorId).map((d) => ({ key: `Driver:${d.id}`, label: `${d.name} · ${d.licenseNumber || d.id.slice(0, 10)}`, name: d.name })),
   ];
   const [key, setKey] = useState("");
@@ -102,7 +102,7 @@ function ApplySheet({ onClose, onDone }: { onClose: () => void; onDone: (t: stri
   const duties = (data.bookings ?? []).filter((b) => !partyId || (party === "Vendor" ? b.assignedVendorId === partyId : b.assignedDriverId === partyId));
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!key) return setError("Select the NESAM Partner / NESAM Driver.");
+    if (!key) return setError("Select the Nesam Partner / Nesam Driver.");
     if (!reason) return setError("Select the reason.");
     if (explanation.trim().length < 10) return setError("Explain the penalty / policy calculation (at least 10 characters).");
     setBusy(true);
@@ -119,7 +119,7 @@ function ApplySheet({ onClose, onDone }: { onClose: () => void; onDone: (t: stri
     <Modal title="Apply partner penalty" onClose={onClose} busy={busy} footer={<Button variant="danger" type="submit" form="apply-penalty" loading={busy}>Verify &amp; apply penalty</Button>}>
       <form id="apply-penalty" onSubmit={save} className="grid gap-4" noValidate>
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
-        <label className="ds-field"><span>Financial partner</span><select className="ds-select" value={key} onChange={(e) => { setKey(e.target.value); setBookingId(""); }}><option value="">Select NESAM Partner / NESAM Driver</option>{partners.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
+        <label className="ds-field"><span>Financial partner</span><select className="ds-select" value={key} onChange={(e) => { setKey(e.target.value); setBookingId(""); }}><option value="">Select Nesam Partner / Nesam Driver</option>{partners.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
         <label className="ds-field"><span>Related duty</span><select className="ds-select" value={bookingId} onChange={(e) => setBookingId(e.target.value)}><option value="">Select related duty</option>{duties.map((b) => <option key={b.id} value={b.id}>{b.bookingId || b.id} · {b.pickup} → {b.drop}</option>)}</select></label>
         <label className="ds-field"><span>Penalty amount · ₹</span><input className="ds-input" type="number" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label className="ds-field"><span>Reason</span><select className="ds-select" value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Select reason</option>{REFERENCE_REASONS.map((r) => <option key={r}>{r}</option>)}</select></label>

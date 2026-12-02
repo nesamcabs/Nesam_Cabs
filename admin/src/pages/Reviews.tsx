@@ -15,6 +15,7 @@ import {
   subscribeCustomers,
   updateFirestoreDocument,
 } from "../services/adminFirestoreService";
+import { EmptyState } from "../components/ui/States";
 
 export default function Reviews() {
   const [reviews, setReviews] = useState<CustomerReview[]>([]);
@@ -464,29 +465,8 @@ export default function Reviews() {
 
       {/* Main Reviews Management View */}
       {reviews.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 p-12 text-center max-w-2xl mx-auto my-8 shadow-sm">
-          <div className="w-16 h-16 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg
-              className="w-8 h-8"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888"
-              />
-            </svg>
-          </div>
-          <h2 className="text-xl font-bold text-gray-900 mb-2">
-            Reviews & Ratings
-          </h2>
-          <p className="text-sm text-gray-600 mb-6 max-w-md mx-auto leading-relaxed">
-            Moderate customer reviews and ratings for drivers and overall
-            service quality. Flag abuse and respond to negative feedback.
-          </p>
+        <div className="ds-panel">
+          <EmptyState icon="star" title="No customer reviews yet" hint="Reviews appear here when customers rate completed trips." />
         </div>
       ) : (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">

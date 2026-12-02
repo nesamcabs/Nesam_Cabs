@@ -1,0 +1,475 @@
+{
+ "layout": [
+  {
+   "route": "customers",
+   "size": "desktop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "business",
+   "size": "desktop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "drivers",
+   "size": "desktop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "vendors",
+   "size": "desktop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "vendor-drivers",
+   "size": "desktop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "vehicles",
+   "size": "desktop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "verification",
+   "size": "desktop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "partner-links",
+   "size": "desktop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "customers",
+   "size": "laptop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "business",
+   "size": "laptop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "drivers",
+   "size": "laptop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "vendors",
+   "size": "laptop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "vendor-drivers",
+   "size": "laptop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "vehicles",
+   "size": "laptop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "verification",
+   "size": "laptop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "partner-links",
+   "size": "laptop",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "customers",
+   "size": "tablet",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "business",
+   "size": "tablet",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "drivers",
+   "size": "tablet",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "vendors",
+   "size": "tablet",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "vendor-drivers",
+   "size": "tablet",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "vehicles",
+   "size": "tablet",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "verification",
+   "size": "tablet",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": [
+    "Kannan Perumal",
+    "Lakshmanan Nair",
+    "Madurai Metro Cabs",
+    "Pandian Fleet Services"
+   ]
+  },
+  {
+   "route": "partner-links",
+   "size": "tablet",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "customers",
+   "size": "mobile",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "business",
+   "size": "mobile",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "drivers",
+   "size": "mobile",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "vendors",
+   "size": "mobile",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "vendor-drivers",
+   "size": "mobile",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "vehicles",
+   "size": "mobile",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  },
+  {
+   "route": "verification",
+   "size": "mobile",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": [
+    "Southern Star Travels"
+   ]
+  },
+  {
+   "route": "partner-links",
+   "size": "mobile",
+   "page": -10,
+   "main": 0,
+   "outside": [],
+   "clipped": []
+  }
+ ],
+ "functional": [
+  {
+   "name": "drivers: each status tile opens the matching list (7 tiles)",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "drivers: search narrows the list",
+   "pass": true,
+   "note": "0 records"
+  },
+  {
+   "name": "drivers: account-status filter works",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "drivers: profile opens and all 9 tabs switch",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "drivers: profile closes with the corner button",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "drivers: Review approval popup opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "drivers: Add form opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "drivers: pager goes to page 2",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vendors: each status tile opens the matching list (7 tiles)",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vendors: search narrows the list",
+   "pass": true,
+   "note": "1 records"
+  },
+  {
+   "name": "vendors: account-status filter works",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vendors: profile opens and all 8 tabs switch",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vendors: profile closes with the corner button",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vendors: Review approval popup opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vendor-drivers: each status tile opens the matching list (7 tiles)",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vendor-drivers: search narrows the list",
+   "pass": true,
+   "note": "3 records"
+  },
+  {
+   "name": "vendor-drivers: account-status filter works",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vendor-drivers: profile opens and all 9 tabs switch",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vendor-drivers: profile closes with the corner button",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vendor-drivers: Review approval popup opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vendor-drivers: Add form opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vendor-drivers: pager goes to page 2",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vehicles: each status tile opens the matching list (7 tiles)",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vehicles: search narrows the list",
+   "pass": true,
+   "note": "3 records"
+  },
+  {
+   "name": "vehicles: account-status filter works",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vehicles: profile opens and all 6 tabs switch",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vehicles: profile closes with the corner button",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vehicles: Review approval popup opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vehicles: Add form opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "vehicles: pager goes to page 2",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "customers: each group chip lists its customers (7 chips)",
+   "pass": false,
+   "note": "0:14/11 1:10/11 2:4/5 3:3/4 4:3/4 5:4/5 6:1/2"
+  },
+  {
+   "name": "customers: search narrows the list",
+   "pass": false,
+   "note": ""
+  },
+  {
+   "name": "customers: profile drawer opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "customers: Add Customer form opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "business: each status tab lists its accounts (4 tabs)",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "business: profile opens and all 5 tabs switch",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "business: Add business form opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "verification: each filter lists its applications (4 filters)",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "verification: Review application opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "verification: document viewer opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "partner links: flow",
+   "pass": false,
+   "note": "locator.click: Timeout 10000ms exceeded."
+  }
+ ],
+ "errors": []
+}

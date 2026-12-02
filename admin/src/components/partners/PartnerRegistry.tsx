@@ -18,7 +18,8 @@ import { refDateTime, rupee, tripTypeOf } from "../../domain/officeStage";
 import { bookingPickupDate, isoDateIST } from "../../utils/time";
 import ReportingTime from "../booking/ReportingTime";
 import { ErrorBanner, Modal, Toast, useToast } from "../Feedback";
-import { Badge, Button, DataTable, EmptyState, Icon, PageHeader, Tabs, TableSkeleton, toneForStatus } from "../ui";
+import { Badge, Button, DataTable, EmptyState, Icon, InfoTip, PageHeader, Tabs, TableSkeleton, toneForStatus } from "../ui";
+import { PEOPLE_FLEET_HELP } from "../../domain/helpContent";
 import { StageBar } from "../ui/ListKit";
 import type { TabItem } from "../ui/Tabs";
 import QuickSwap from "./QuickSwap";
@@ -53,12 +54,14 @@ export interface PartnerRow {
 }
 
 const s = (v: unknown) => (typeof v === "string" ? v : "");
+/** Look only: "Unapproved" is waiting, not approved, so its chip is amber (the shared tone map reads "approved" inside the word as green). */
+const approvalTone = (a: string) => (a === "Unapproved" ? ("amber" as const) : toneForStatus(a));
 
 function rowOf(kind: PartnerKind, raw: Raw, vendors: Map<string, Vendor>): PartnerRow {
   const vendor = vendors.get(s(raw.vendorId));
   if (kind === "vendor") {
     const v = raw as unknown as Vendor & Raw;
-    return { id: v.id, kind, name: v.companyName || v.name || "NESAM Partner", code: s(raw.vendorCode) || `NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, phone: v.phone || "", email: v.email || "", linked: v.companyName || v.name || "", linkedId: v.id, approval: approvalOf(kind, raw), account: accountOf(kind, raw), dispute: disputeOf(raw), raw };
+    return { id: v.id, kind, name: v.companyName || v.name || "Nesam Partner", code: s(raw.vendorCode) || `NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, phone: v.phone || "", email: v.email || "", linked: v.companyName || v.name || "", linkedId: v.id, approval: approvalOf(kind, raw), account: accountOf(kind, raw), dispute: disputeOf(raw), raw };
   }
   if (kind === "vehicle") {
     const v = raw as unknown as Vehicle & Raw;
@@ -69,9 +72,9 @@ function rowOf(kind: PartnerKind, raw: Raw, vendors: Map<string, Vendor>): Partn
 }
 
 const CONFIG: Record<PartnerKind, { title: string; plural: string; singular: string; add?: string; idLabel: string }> = {
-  driver: { title: "NESAM Drivers", plural: "NESAM Drivers", singular: "NESAM Driver", add: "Add driver", idLabel: "Driver ID" },
+  driver: { title: "Nesam Drivers", plural: "Nesam Drivers", singular: "Nesam Driver", add: "Add driver", idLabel: "Driver ID" },
   "vendor-driver": { title: "Fleet Drivers", plural: "Fleet Drivers", singular: "Fleet Driver", add: "Add driver", idLabel: "Driver ID" },
-  vendor: { title: "NESAM Partners", plural: "NESAM Partners", singular: "NESAM Partner", idLabel: "Permanent ID" },
+  vendor: { title: "Nesam Partners", plural: "Nesam Partners", singular: "Nesam Partner", idLabel: "Permanent ID" },
   vehicle: { title: "Vehicles", plural: "Vehicles", singular: "Vehicle", add: "Add vehicle", idLabel: "Vehicle ID" },
 };
 
@@ -198,7 +201,7 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
 
   const cells = (r: PartnerRow): ReactNode[] => {
     const statusCells = [
-      <Badge key="a" tone={toneForStatus(r.approval)}>{r.approval}</Badge>,
+      <Badge key="a" tone={approvalTone(r.approval)}>{r.approval}</Badge>,
       <><Badge tone={toneForStatus(r.account === "Active" ? "Active" : r.account)}>{r.account}</Badge>{r.dispute !== "None" && <small>Dispute {r.dispute.toLowerCase()}</small>}</>,
     ];
     if (kind === "vehicle") {
@@ -209,7 +212,7 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
         <strong>{v.category || "—"}</strong>,
         <>{r.linked}</>,
         <Badge tone={exp ? "red" : r.approval === "Approved" ? "green" : "amber"}>{exp ? "Expired" : r.approval === "Approved" ? "Verified" : "Pending"}</Badge>,
-        <Badge tone={toneForStatus(r.approval)}>{r.approval}</Badge>,
+        <Badge tone={approvalTone(r.approval)}>{r.approval}</Badge>,
         <><Badge tone={toneForStatus(r.account === "Active" ? "Active" : r.account)}>{r.account}</Badge>{r.raw.status === "Maintenance" && !isHold(r.account) && <small>Under repair</small>}</>,
       ];
     }
@@ -264,16 +267,17 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
         <div className="ds-filterbar" role="search">
           <div className="ds-search" style={{ flex: "1 1 280px" }}>
             <Icon name="search" />
-            <input type="search" className="ds-input" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={kind === "vehicle" ? "Registration, model or partner" : kind === "vendor" ? "NESAM Partner name, mobile or ID" : "Name, mobile, DL number"} aria-label={`Search ${cfg.plural}`} />
+            <input type="search" className="ds-input" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={kind === "vehicle" ? "Registration, model or partner" : kind === "vendor" ? "Nesam Partner name, mobile or ID" : "Name, mobile, DL number"} aria-label={`Search ${cfg.plural}`} />
           </div>
-          <label className="ds-field"><span>Account status</span>
+          <label className="ds-field"><span>Account status<InfoTip {...PEOPLE_FLEET_HELP.account} /></span>
             <select className="ds-select" value={account} onChange={(e) => { setAccount(e.target.value as typeof account); setPage(1); }}>{["All", ...ACCOUNTS].map((a) => <option key={a}>{a}</option>)}</select>
           </label>
         </div>
-        <div className="prg-actions">{aside}{kind === "vendor-driver" && <VendorDriverDutiesButton onDone={show} />}<Button icon="download" onClick={() => setExporting(true)}>Export data</Button>{(kind === "vendor-driver" || kind === "vehicle") && <Button icon="arrow-left-right" onClick={() => setQuickSwap(true)}>{kind === "vehicle" ? "Swap vehicle" : "Swap driver"}</Button>}{cfg.add && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "add" })}>{cfg.add}</Button>}</div>
+        <div className="prg-actions">{aside}{kind === "vendor-driver" && <VendorDriverDutiesButton onDone={show} />}<Button icon="download" onClick={() => setExporting(true)}>Export data</Button>{(kind === "vendor-driver" || kind === "vehicle") && <><Button icon="arrow-left-right" onClick={() => setQuickSwap(true)}>{kind === "vehicle" ? "Swap vehicle" : "Swap driver"}</Button><InfoTip {...PEOPLE_FLEET_HELP.swap} /></>}{cfg.add && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "add" })}>{cfg.add}</Button>}</div>
       </div>
       <div className="ds-toolbar-count">
         <strong>{filtered.length} records · {sel.ids.size} selected</strong>
+        <InfoTip {...PEOPLE_FLEET_HELP.stages} />
         <Button variant="ghost" size="sm" icon="rotate-ccw" disabled={!q && account === "All" && tab === "All" && !sel.ids.size} onClick={() => { setQ(""); setAccount("All"); setTab("All"); sel.clear(); }}>Clear filters</Button>
       </div>
       {rows === null ? <div className="ds-panel"><TableSkeleton rows={4} cols={head.length} /></div> : filtered.length === 0 ? <div className="ds-panel"><EmptyState /></div> : (
@@ -369,7 +373,7 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
           ["Registered mobile", phone || "Not provided"],
           ["Email", row.email || "Not supplied"],
           ["Status", row.account],
-          ["Linked business", row.kind === "driver" ? `${row.name} · NESAM Driver` : row.linked || "—"],
+          ["Linked business", row.kind === "driver" ? `${row.name} · Nesam Driver` : row.linked || "—"],
           ...(row.kind === "vehicle" ? [["Make / model", [d.make, d.model].filter(Boolean).join(" · ") || "Not recorded"], ["Category", d.category || "—"], ["Roof carrier", (row.raw.roofCarrier as boolean) ? "Available" : "Not available"]] as const
             : row.kind === "vendor" ? [["City", d.city || "—"], ["GSTIN", d.gstin || d.gst || "Not supplied"]] as const
             : [["Driving licence", d.licenseNumber || d.license || "—"], ["Licence valid until", d.licenseExpiry || "—"]] as const),
@@ -396,7 +400,7 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
       {row.kind === "vendor-driver" && !row.raw.__invite && <VendorDriverDutiesControl driverId={String(row.raw.id)} name={row.name} onDone={onToast} />}
       <p className="text-[11px] text-faint mt-2">Partner panel opens in read-only mode.</p>
       <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-line">
-        <span className="text-[12px] text-muted">Approval</span><Badge tone={toneForStatus(row.approval)}>{row.approval}</Badge>
+        <span className="text-[12px] text-muted">Approval</span><Badge tone={approvalTone(row.approval)}>{row.approval}</Badge>
         <Button size="sm" onClick={onReview}>Review approval</Button>
         {row.kind !== "vehicle" && <Button size="sm" variant="ghost" onClick={() => setTab("Accounts")}>Monthly statement</Button>}
         {row.kind !== "vendor" && <Button size="sm" variant="ghost" onClick={() => setSheet("transfer")}>Transfer attachment</Button>}
@@ -693,7 +697,7 @@ function EditSheet({ row, onClose, onDone }: { row: PartnerRow; onClose: () => v
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const labels: Record<string, string> = { name: "Name", email: "Email", phone: "Registered mobile", companyName: "NESAM Partner name", city: "City", model: "Model", make: "Make", category: "Category" };
+  const labels: Record<string, string> = { name: "Name", email: "Email", phone: "Registered mobile", companyName: "Nesam Partner name", city: "City", model: "Model", make: "Make", category: "Category" };
   return (
     <Modal title={`Edit ${CONFIG[row.kind].plural}`} onClose={onClose} busy={busy} footNote="Permanent ID retained" footer={<Button variant="primary" loading={busy} onClick={async () => {
       if (Object.values(f).some((v, i) => i === 0 && String(v).trim().length < 2)) return setError("Enter the name.");
@@ -789,10 +793,10 @@ function TransferSheet({ row, duties, onClose, onDone }: { row: PartnerRow; duti
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (duties.length) return setError(`${duties.length} assigned / running duties block this transfer. Complete the trip or resolve the allocation before continuing.`);
-    if (!to) return setError("Choose the destination NESAM partner.");
+    if (!to) return setError("Choose the destination Nesam partner.");
     if (row.kind !== "vehicle" && !consent) return setError("Record the driver's consent to the change.");
     if (reason.trim().length < 5) return setError("Record the reason for transfer.");
-    if (!ok) return setError("Confirm you verified the driver / vehicle and destination NESAM partner.");
+    if (!ok) return setError("Confirm you verified the driver / vehicle and destination Nesam partner.");
     setBusy(true);
     const v = to === "__own" ? null : vendors.find((x) => x.id === to)!;
     try { await transferAttachment(row.kind as "driver" | "vendor-driver" | "vehicle", row.id, v ? { id: v.id, name: v.companyName || v.name } : null, reason.trim(), ref.trim()); onDone(`${row.name} transferred.`); }
@@ -801,16 +805,16 @@ function TransferSheet({ row, duties, onClose, onDone }: { row: PartnerRow; duti
   return (
     <Modal title="Verified manual transfer" onClose={onClose} busy={busy} footer={<Button variant="primary" type="submit" form="transfer-form" loading={busy}>Confirm transfer</Button>}>
       <form id="transfer-form" onSubmit={save} className="grid gap-4" noValidate>
-        <div><strong className="text-[14px] text-ink">Move an existing driver or vehicle to another NESAM partner</strong><p className="text-[12px] text-muted">Select → Verify → Confirm. Permanent IDs and earlier trip / account history continue.</p></div>
+        <div><strong className="text-[14px] text-ink">Move an existing driver or vehicle to another Nesam partner</strong><p className="text-[12px] text-muted">Select → Verify → Confirm. Permanent IDs and earlier trip / account history continue.</p></div>
         <ErrorLine text={error} />
         <div className="ds-sheet-card" style={{ marginBottom: 0 }}><span>Driver / vehicle</span><strong>{row.name}</strong><small>{row.code}{row.phone ? ` · +91 ${row.phone.replace(/^\+?91/, "")}` : ""} · {row.account}</small></div>
-        <dl className="ds-facts" data-cols={1}><div><dt>FROM VENDOR · AUTOMATIC</dt><dd>{row.linked || `${row.name} · NESAM Driver`}</dd></div></dl>
-        <label className="ds-field"><span>To NESAM partner</span><select className="ds-select" value={to} onChange={(e) => setTo(e.target.value)}><option value="">Choose NESAM partner</option>{row.linkedId && row.kind !== "vehicle" && <option value="__own">NESAM Driver (own vehicle)</option>}{vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}</option>)}</select><span className="text-[11px] text-faint">Approved + Active NESAM partners only · Current NESAM partner excluded</span></label>
+        <dl className="ds-facts" data-cols={1}><div><dt>FROM VENDOR · AUTOMATIC</dt><dd>{row.linked || `${row.name} · Nesam Driver`}</dd></div></dl>
+        <label className="ds-field"><span>To Nesam partner</span><select className="ds-select" value={to} onChange={(e) => setTo(e.target.value)}><option value="">Choose Nesam partner</option>{row.linkedId && row.kind !== "vehicle" && <option value="__own">Nesam Driver (own vehicle)</option>}{vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}</option>)}</select><span className="text-[11px] text-faint">Approved + Active Nesam partners only · Current Nesam partner excluded</span></label>
         {duties.length > 0 && <div className="ds-error"><Icon name="triangle-alert" />{duties.length} assigned / running duties block this transfer.</div>}
-        {row.kind !== "vehicle" && <label className="ds-check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />Driver consents to changing {row.kind === "driver" ? "NESAM Driver to Fleet Driver" : "the linked NESAM partner"}</label>}
+        {row.kind !== "vehicle" && <label className="ds-check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />Driver consents to changing {row.kind === "driver" ? "Nesam Driver to Fleet Driver" : "the linked Nesam partner"}</label>}
         <label className="ds-field"><span>Reason for transfer</span><input className="ds-input" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <label className="ds-field"><span>Verification / call reference · Optional</span><input className="ds-input" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
-        <label className="ds-check"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />I have verified the selected driver / vehicle and destination NESAM partner</label>
+        <label className="ds-check"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />I have verified the selected driver / vehicle and destination Nesam partner</label>
       </form>
     </Modal>
   );
@@ -820,7 +824,7 @@ function TransferSheet({ row, duties, onClose, onDone }: { row: PartnerRow; duti
 function AddSheet({ kind, onClose, onDone }: { kind: PartnerKind; onClose: () => void; onDone: (t: string) => void }) {
   const data = useOfficeData();
   const isVehicle = kind === "vehicle";
-  const [f, setF] = useState({ code: "", name: "", phone: "", role: kind === "vendor-driver" ? "Fleet Driver" : "NESAM Driver", vendorId: "", shownNumber: "", shownName: "", validUntil: "", licenceClass: "", make: "", model: "", category: "", reference: "", note: "" });
+  const [f, setF] = useState({ code: "", name: "", phone: "", role: kind === "vendor-driver" ? "Fleet Driver" : "Nesam Driver", vendorId: "", shownNumber: "", shownName: "", validUntil: "", licenceClass: "", make: "", model: "", category: "", reference: "", note: "" });
   const [checks, setChecks] = useState([false, false, false]);
   const [approve, setApprove] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -840,7 +844,7 @@ function AddSheet({ kind, onClose, onDone }: { kind: PartnerKind; onClose: () =>
     const code = f.code.trim().toUpperCase();
     if (code.length < 6) return setError(isVehicle ? "Enter the registration number." : "Enter the DL number (Driver ID).");
     if (!isVehicle && (f.name.trim().length < 2 || !/^[6-9]\d{9}$/.test(f.phone.replace(/\D/g, "").slice(-10)))) return setError("Enter the driver name and a valid 10-digit registered mobile.");
-    if (f.role === "Fleet Driver" && !f.vendorId && !isVehicle) return setError("Choose the NESAM partner this driver works for.");
+    if (f.role === "Fleet Driver" && !f.vendorId && !isVehicle) return setError("Choose the Nesam partner this driver works for.");
     if (f.shownNumber && f.shownNumber.trim().toUpperCase() !== code) return setError(`The number shown on the ${isVehicle ? "RC" : "DL"} does not match. Keep the record on Hold.`);
     const dup = isVehicle ? data.vehicles.some((v) => (v.vehicleNumber || v.number || "").toUpperCase() === code) : data.drivers.some((d) => (d.licenseNumber || "").toUpperCase() === code);
     if (dup) return setError(`${isVehicle ? "This registration" : "This DL number"} already has a permanent ID.`);
@@ -870,7 +874,7 @@ function AddSheet({ kind, onClose, onDone }: { kind: PartnerKind; onClose: () =>
     }
   };
   return (
-    <Modal title={isVehicle ? "Add vehicle" : `Add ${kind === "vendor-driver" ? "Fleet Driver" : "NESAM Driver"}`} onClose={onClose} busy={busy} size="lg" footNote="Permanent ID · Audited office entry" footer={<Button variant="primary" type="submit" form="add-form" loading={busy}>Verify</Button>}>
+    <Modal title={isVehicle ? "Add vehicle" : `Add ${kind === "vendor-driver" ? "Fleet Driver" : "Nesam Driver"}`} onClose={onClose} busy={busy} size="lg" footNote="Permanent ID · Audited office entry" footer={<Button variant="primary" type="submit" form="add-form" loading={busy}>Verify</Button>}>
       <form id="add-form" onSubmit={save} className="grid gap-4" noValidate>
         <div><span className="ds-eyebrow">ADMIN ASSISTED REGISTRATION</span><strong className="block text-[14px] text-ink">{isVehicle ? "Vehicle ID = registration" : "Driver ID = DL number"}</strong></div>
         <ErrorLine text={error} />
@@ -903,15 +907,15 @@ function AddSheet({ kind, onClose, onDone }: { kind: PartnerKind; onClose: () =>
               <label className="ds-field"><span>Make</span><input className="ds-input" value={f.make} onChange={(e) => set({ make: e.target.value })} /></label>
               <label className="ds-field"><span>Model</span><input className="ds-input" value={f.model} onChange={(e) => set({ model: e.target.value })} /></label>
               <label className="ds-field"><span>Category</span><select className="ds-select" value={f.category} onChange={(e) => set({ category: e.target.value })}><option value="">Choose category</option>{Array.from(new Set(data.vehicles.map((v) => v.category).filter(Boolean))).concat(["Sedan", "SUV", "Innova", "Innova Crysta"]).filter((v, i, a) => a.indexOf(v) === i).map((c) => <option key={c}>{c}</option>)}</select></label>
-              <label className="ds-field" data-span="2"><span>Linked partner</span><select className="ds-select" value={f.vendorId} onChange={(e) => set({ vendorId: e.target.value })}><option value="">NESAM fleet / NESAM Driver</option>{data.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}</option>)}</select></label>
+              <label className="ds-field" data-span="2"><span>Linked partner</span><select className="ds-select" value={f.vendorId} onChange={(e) => set({ vendorId: e.target.value })}><option value="">NESAM fleet / Nesam Driver</option>{data.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}</option>)}</select></label>
             </>
           ) : (
             <>
               <label className="ds-field"><span>Driver name</span><input className="ds-input" value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
               <label className="ds-field"><span>Registered mobile</span><input className="ds-input" inputMode="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} /></label>
-              <div className="ds-field"><span>Account role</span><div className="ds-seg">{(["Fleet Driver", "NESAM Driver"] as const).map((r) => <button key={r} type="button" aria-pressed={f.role === r} onClick={() => set({ role: r })}>{r}</button>)}</div></div>
-              {f.role === "Fleet Driver" && <label className="ds-field" data-span="2"><span>NESAM Partner</span><select className="ds-select" value={f.vendorId} onChange={(e) => set({ vendorId: e.target.value })}><option value="">Choose NESAM partner</option>{data.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}</option>)}</select></label>}
-              {f.role === "NESAM Driver" && <p className="text-[11px] text-faint" data-span="2">NESAM Driver is self-driven. Attach the own vehicle from Vehicles after creating the DL record.</p>}
+              <div className="ds-field"><span>Account role</span><div className="ds-seg">{(["Fleet Driver", "Nesam Driver"] as const).map((r) => <button key={r} type="button" aria-pressed={f.role === r} onClick={() => set({ role: r })}>{r}</button>)}</div></div>
+              {f.role === "Fleet Driver" && <label className="ds-field" data-span="2"><span>Nesam Partner</span><select className="ds-select" value={f.vendorId} onChange={(e) => set({ vendorId: e.target.value })}><option value="">Choose Nesam partner</option>{data.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}</option>)}</select></label>}
+              {f.role === "Nesam Driver" && <p className="text-[11px] text-faint" data-span="2">Nesam Driver is self-driven. Attach the own vehicle from Vehicles after creating the DL record.</p>}
             </>
           )}
         </div>

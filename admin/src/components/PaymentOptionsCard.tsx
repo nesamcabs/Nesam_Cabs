@@ -9,6 +9,8 @@ import {
 import { useCan, useCanDo } from "./AccessContext";
 import { Notice, inputCls, primaryBtn, secondaryBtn } from "./FormKit";
 import { DateField } from "./DateTimePicker";
+import InfoTip from "./ui/InfoTip";
+import { MORE_HELP } from "../domain/helpContent";
 
 /**
  * Service & Fare Settings › Payment options. The three choices a customer sees when booking — "Book now, pay later", "Pay part now"
@@ -198,8 +200,7 @@ export default function PaymentOptionsCard() {
       <section className="bg-white rounded-2xl border border-line shadow-sm p-5 space-y-4" aria-label="Payment options">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-ink">Payment options</h2>
-            <p className="text-sm text-muted">The choices customers see when they book, on all three websites (Nesam Cabs, People Taxi, One Way Car Rentals) and in the app. Show or hide each one, run it between dates, and limit it to some pickup districts. A district is decided by the trip's pickup place, so the towns inside it count too (Erode covers Gobichettipalayam).</p>
+            <h2 className="text-base font-bold text-ink">Payment options<InfoTip {...MORE_HELP.paymentOptions} current={saved ? `${PAY_OPTION_IDS.filter((id) => form.options[id].visible).length} of 3 shown` : undefined} /></h2>
           </div>
           <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${saved ? "bg-green-50 text-green-800 border-green-300" : "bg-gray-100 text-gray-700 border-gray-300"}`}>
             {saved ? `${PAY_OPTION_IDS.filter((id) => form.options[id].visible).length} of 3 shown` : error ? "Not loaded" : "Loading…"}

@@ -251,9 +251,9 @@ export function subscribeAdminNotifications(
         type: "vendor",
         category: "approvals",
         severity: "info",
-        cta: { label: "Review NESAM partner", page: "vendors" },
-        title: "NESAM Partner Onboarding Pending",
-        message: `${v.companyName || v.name || "Vendor"} submitted registration for fleet onboarding.`,
+        cta: { label: "Review Nesam partner", page: "vendors" },
+        title: "Nesam Partner Onboarding Pending",
+        message: `${v.companyName || v.name || "Nesam Partner"} submitted registration for fleet onboarding.`,
         actionUrl: "vendors",
         priority: "normal",
         isSystemAlert: true,
@@ -262,7 +262,7 @@ export function subscribeAdminNotifications(
       }));
       publish();
     },
-    (err) => console.warn("NESAM Partner alerts listener error:", err),
+    (err) => console.warn("Nesam Partner alerts listener error:", err),
   );
 
   // 5. Real-time Emergency SOS Alerts

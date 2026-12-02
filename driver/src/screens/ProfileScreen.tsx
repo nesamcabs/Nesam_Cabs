@@ -135,7 +135,7 @@ export function ProfileScreen() {
   const left = (
     <>
       <NxSheet style={styles.overview}>
-        <DriverBadge driverId={driver.id} name={driver.name} photoUrl={driver.photoUrl} status={driver.approvalStatus} rating={driver.rating} ratingCount={driver.ratingCount} role={fleet ? `Fleet driver · ${driver.vendorName || 'Fleet operator'}` : 'Single vehicle owner / driver'} />
+        <DriverBadge driverId={driver.id} name={driver.name} status={driver.approvalStatus} rating={driver.rating} ratingCount={driver.ratingCount} role={fleet ? `Fleet Driver · ${driver.vendorName || 'Fleet operator'}` : 'DCO'} />
         <View style={styles.quick}>
           <HeaderButton icon="bell" label="Notifications" count={unreadCount || undefined} onPress={() => navigation.navigate('Notifications')} />
           <HeaderButton icon="phone" label="Help & SOS" ringing onPress={() => openSupport()} />

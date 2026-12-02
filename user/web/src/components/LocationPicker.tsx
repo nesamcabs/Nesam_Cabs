@@ -10,6 +10,10 @@ export interface PickerConfig {
   popularLabel?: string;
   near?: LatLng | null;
   pinMode?: 'pickup' | 'drop';
+  /** The booking form's pickup/drop fields: which end of the trip this is. The page then shows a From / To card. */
+  end?: 'pickup' | 'drop';
+  /** The other end, shown as the card's second row; tapping it switches the same page to that end. */
+  pair?: { config: PickerConfig; value: GeoPlace | null; onSelect: (p: GeoPlace) => void };
   // Airport-only pickers: search shows just the places this accepts (plus matching `popular` entries).
   resultFilter?: (p: GeoPlace) => boolean;
   subtitle?: string;

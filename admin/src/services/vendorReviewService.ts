@@ -98,10 +98,10 @@ export async function createVendorInvite(input: VendorInviteInput): Promise<void
 
 export function describeAdminError(error: unknown): string {
   const code = (error as { code?: string })?.code ?? "";
-  console.error("[NESAM Partner review]", code, error);
+  console.error("[Nesam Partner review]", code, error);
   if (typeof navigator !== "undefined" && !navigator.onLine) return "You're offline. Reconnect and try again.";
   if (code.includes("permission-denied")) return "Permission denied — this account is not an admin in Firestore (admins/{uid}.role).";
-  if (code.includes("not-found")) return "This NESAM partner no longer exists.";
+  if (code.includes("not-found")) return "This Nesam partner no longer exists.";
   if (code.includes("unavailable")) return "Firestore is unreachable. Check your connection and retry.";
   return (error as { message?: string })?.message || "Something went wrong. Please try again.";
 }

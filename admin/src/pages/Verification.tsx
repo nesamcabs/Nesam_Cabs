@@ -11,7 +11,8 @@ import { formatName } from "../domain/names";
 import { subscribeToDocument } from "../services/adminFirestoreService";
 import { getVendorKyc } from "../services/vendorReviewService";
 import { Modal, Toast, useToast } from "../components/Feedback";
-import { Badge, Button, EmptyState, Icon, PageHeader, toneForStatus, type IconName } from "../components/ui";
+import { Badge, Button, EmptyState, Icon, InfoTip, PageHeader, toneForStatus, type IconName } from "../components/ui";
+import { PEOPLE_FLEET_HELP } from "../domain/helpContent";
 import { formatDate } from "../utils/time";
 import { daysUntil } from "../services/vehicleService";
 import "../styles/verificationReview.css";
@@ -31,8 +32,8 @@ interface Item {
 }
 
 type Filter = "all" | "driver" | "vendor" | "vehicle";
-const FILTERS: [Filter, string][] = [["all", "All"], ["driver", "Drivers"], ["vendor", "NESAM Partners"], ["vehicle", "Vehicles"]];
-const KIND_LABEL: Record<PartnerKind, string> = { driver: "NESAM Driver", "vendor-driver": "Fleet Driver", vendor: "NESAM Partner", vehicle: "Vehicle" };
+const FILTERS: [Filter, string][] = [["all", "All"], ["driver", "Drivers"], ["vendor", "Nesam Partners"], ["vehicle", "Vehicles"]];
+const KIND_LABEL: Record<PartnerKind, string> = { driver: "Nesam Driver", "vendor-driver": "Fleet Driver", vendor: "Nesam Partner", vehicle: "Vehicle" };
 const matches = (f: Filter, k: PartnerKind) => f === "all" || k === f || (f === "driver" && k === "vendor-driver");
 
 const soon = (d?: string) => !!d && Date.parse(d) < Date.now() + 30 * 86400000;
@@ -48,7 +49,7 @@ export default function Verification({ onBack }: { onBack?: () => void }) {
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
-    const vName = (id?: string) => (id ? data.vendorById.get(id)?.companyName || data.vendorById.get(id)?.name || "NESAM Partner" : "Self registration");
+    const vName = (id?: string) => (id ? data.vendorById.get(id)?.companyName || data.vendorById.get(id)?.name || "Nesam Partner" : "Self registration");
     for (const d of data.drivers as unknown as (Driver & Raw)[]) {
       const kind: PartnerKind = d.vendorId ? "vendor-driver" : "driver";
       const a = approvalOf(kind, d);
@@ -67,7 +68,7 @@ export default function Verification({ onBack }: { onBack?: () => void }) {
       const a = approvalOf("vendor", v);
       if (a === "Approved") continue;
       const business = str(bag(v.business).businessName);
-      out.push({ kind: "vendor", id: v.id, name: business || v.companyName || v.name || "NESAM Partner", code: [`NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, v.phone].filter(Boolean).join(" · "), status: a, invitedBy: "Self registration", expiring: [], raw: v });
+      out.push({ kind: "vendor", id: v.id, name: business || v.companyName || v.name || "Nesam Partner", code: [`NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, v.phone].filter(Boolean).join(" · "), status: a, invitedBy: "Self registration", expiring: [], raw: v });
     }
     // New applications first; renewals of working accounts after them.
     return out.sort((x, y) => Number(x.status === "Renewal") - Number(y.status === "Renewal") || x.name.localeCompare(y.name));
@@ -80,10 +81,11 @@ export default function Verification({ onBack }: { onBack?: () => void }) {
   return (
     <div className="ds-page-body">
       <Toast toast={toast} />
-      <PageHeader title="Verification" actions={onBack ? <Button icon="arrow-left" onClick={onBack}>Back</Button> : undefined} />
+      <PageHeader title="Verification" />
       <section className="vq">
         <header className="vq-top">
-          <h2>Account approvals</h2>
+          {onBack && <Button size="sm" icon="arrow-left" className="vq-back" onClick={onBack}>Back</Button>}
+          <h2>Account approvals<InfoTip {...PEOPLE_FLEET_HELP.approvals} /></h2>
           <p>Check the uploaded documents, then approve or reject.</p>
           <div className="vq-filters" role="group" aria-label="Filter by type">
             {FILTERS.map(([id, label]) => (
@@ -94,9 +96,12 @@ export default function Verification({ onBack }: { onBack?: () => void }) {
           </div>
         </header>
         {rows.length === 0 ? <div className="ds-panel ds-panel-pad"><EmptyState title="Nothing waiting for verification" hint="New applications and document renewals appear here." /></div> : (
-          <ul className="vq-grid">
-            {rows.map((it) => <QueueCard key={`${it.kind}-${it.id}`} it={it} onReview={() => setOpenKey(`${it.kind}-${it.id}`)} />)}
-          </ul>
+          <div className="vq-sheet">
+            <div className="vq-cols" aria-hidden="true"><span>Applicant</span><span>Papers running out</span><span>Documents</span><span>Status</span><span>Action</span></div>
+            <ul className="vq-list">
+              {rows.map((it) => <QueueRow key={`${it.kind}-${it.id}`} it={it} onReview={() => setOpenKey(`${it.kind}-${it.id}`)} />)}
+            </ul>
+          </div>
         )}
       </section>
       {open && <ReviewApplication key={`${open.kind}-${open.id}`} it={open} onEdited={(t) => show(t)} onClose={() => setOpenKey(null)} onDone={(t) => { setOpenKey(null); show(t); }} />}
@@ -106,45 +111,42 @@ export default function Verification({ onBack }: { onBack?: () => void }) {
 
 const KIND_ICON: Record<PartnerKind, IconName> = { driver: "user-round", "vendor-driver": "user-round", vendor: "building-2", vehicle: "car-front" };
 
-/** "Insurance 2026-12-04" → a calendar leaf: how many days are left, which paper, and the date. */
-function ExpiryLeaf({ text }: { text: string }) {
+/** "Insurance 2026-12-04" → a small tag: which paper, how many days are left, and the date. */
+function ExpiryTag({ text }: { text: string }) {
   const found = /^(.*) (\d{4}-\d{2}-\d{2})$/.exec(text);
   const days = found ? daysUntil(found[2]) : null;
-  if (!found || days === null) return <li className="vq-leaf" data-level="soon"><span className="vq-leaf-name">{niceDates(text)}</span></li>;
+  if (!found || days === null) return <li className="vq-paper" data-level="soon"><strong>{niceDates(text)}</strong></li>;
   const level = days <= 7 ? "urgent" : "soon";
   return (
-    <li className="vq-leaf" data-level={level}>
-      <span className="vq-leaf-name">{found[1]}</span>
-      <strong>{days < 0 ? "!" : days}</strong>
-      <span className="vq-leaf-left">{days < 0 ? "Expired" : days === 0 ? "Ends today" : days === 1 ? "day left" : "days left"}</span>
+    <li className="vq-paper" data-level={level}>
+      <strong>{found[1]}</strong>
+      <span>{days < 0 ? "Expired" : days === 0 ? "Ends today" : days === 1 ? "1 day left" : `${days} days left`}</span>
       <small>{formatDate(found[2])}</small>
     </li>
   );
 }
 
 /** One application or renewal waiting for the office. */
-function QueueCard({ it, onReview }: { it: Item; onReview: () => void }) {
+function QueueRow({ it, onReview }: { it: Item; onReview: () => void }) {
   const docs = partnerDocuments(it.kind, it.raw);
   const count = docs.filter(isUploaded).length;
   const again = Object.keys(reviewMemory(it.raw.approvalHistory, docs).again).length;
   return (
-    <li className="vq-card">
-      <div className="vq-card-head">
-        <span className="vq-icon" aria-hidden="true"><Icon name={KIND_ICON[it.kind]} size={20} /></span>
+    <li className="vq-row">
+      <div className="vq-id">
+        <span className="vq-icon" aria-hidden="true"><Icon name={KIND_ICON[it.kind]} size={18} /></span>
         <div className="vq-who">
           <strong>{it.name}</strong>
-          <small>{KIND_LABEL[it.kind]} · {it.code}</small>
+          <small>{[KIND_LABEL[it.kind], it.code].filter(Boolean).join(" · ")}</small>
+          {again > 0 && <p className="vq-again"><Icon name="refresh-cw" size={12} />{again} re-uploaded · check only {again === 1 ? "this" : "these"}</p>}
         </div>
-        <Badge tone={toneForStatus(it.status === "Renewal" ? "expiring" : it.status === "Documents updated" || it.status === "Unapproved" || it.status === "Changes requested" ? "pending" : it.status)}>{it.status}</Badge>
       </div>
-      {again > 0 && <p className="vq-again"><Icon name="refresh-cw" size={13} />{again} re-uploaded · check only {again === 1 ? "this" : "these"}</p>}
       {it.expiring.length > 0
-        ? <ul className="vq-leaves" aria-label="Papers running out">{it.expiring.map((x) => <ExpiryLeaf key={x} text={x} />)}</ul>
-        : <p className="vq-clear"><Icon name="shield-check" size={16} />No paper expiring in 30 days</p>}
-      <div className="vq-card-foot">
-        <span className={count ? "vq-count" : "vq-count vq-count--none"}><Icon name="file-text" size={14} />{count ? `${count} document${count === 1 ? "" : "s"}` : "No documents"}</span>
-        <Button size="sm" variant="primary" icon="eye" onClick={onReview}>Review</Button>
-      </div>
+        ? <ul className="vq-papers" aria-label="Papers running out">{it.expiring.map((x) => <ExpiryTag key={x} text={x} />)}</ul>
+        : <p className="vq-clear"><Icon name="shield-check" size={15} />No paper expiring in 30 days</p>}
+      <span className={count ? "vq-count" : "vq-count vq-count--none"}><Icon name="file-text" size={14} />{count ? `${count} document${count === 1 ? "" : "s"}` : "No documents"}</span>
+      <span className="vq-status"><Badge tone={toneForStatus(it.status === "Renewal" ? "expiring" : it.status === "Documents updated" || it.status === "Unapproved" || it.status === "Changes requested" ? "pending" : it.status)}>{it.status}</Badge></span>
+      <Button size="sm" variant="primary" icon="eye" className="vq-open" onClick={onReview}>Review</Button>
     </li>
   );
 }

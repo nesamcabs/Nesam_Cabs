@@ -4,6 +4,8 @@ import { ActionError } from "../services/callables";
 import { MAX_SELFIES_PER_DAY, saveSelfieRules, type SelfieService } from "../services/selfieRulesService";
 import { useCan, useCanDo } from "./AccessContext";
 import { Notice, inputCls, primaryBtn } from "./FormKit";
+import InfoTip from "./ui/InfoTip";
+import { MORE_HELP } from "../domain/helpContent";
 
 /** The services a Local Duty serves. Keep in step with functions/src/domain/selfieRules.ts. */
 const SERVICES: { id: SelfieService; label: string; hint: string }[] = [
@@ -85,8 +87,7 @@ export default function DriverSelfieSettings() {
     <section className="bg-white rounded-2xl border border-line shadow-sm p-5 space-y-4" aria-label="Driver verification">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-ink">Driver verification</h2>
-          <p className="text-sm text-muted">The live selfie a driver takes to go On Duty for Local and Rental orders. Camera only; gallery photos are refused.</p>
+          <h2 className="text-base font-bold text-ink">Driver verification<InfoTip {...MORE_HELP.selfie} current={stored === undefined ? undefined : fromStored(stored).enabled ? "Selfie on" : "Selfie off"} /></h2>
         </div>
         <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${form.enabled ? "bg-green-50 text-green-800 border-green-300" : "bg-gray-100 text-gray-700 border-gray-300"}`}>
           {stored === undefined ? "Loading…" : form.enabled ? "Selfie on" : "Selfie off"}
@@ -125,11 +126,6 @@ export default function DriverSelfieSettings() {
           </div>
         ))}
       </div>
-      <p className="text-xs text-muted">
-        A driver on duty for both services is asked by the stricter one. A new selfie is asked only between trips: an order the driver
-        already has is never stopped, and a driver whose selfie has run out is not offered new orders of that service until it is taken.
-      </p>
-
       <Notice tone="info">
         Face matching with the KYC selfie, liveness (fake photo) checks, new-device checks and random checks are not set up yet.
         They need a face-verification service; until then NESAM reviews flagged selfies.

@@ -31,7 +31,7 @@ export interface PaymentRow {
   voidReason?: string;
 }
 
-const COLLECTOR: Record<string, string> = { admin: "Admin / office", driver: "Driver", vendor: "NESAM Partner", staff: "Staff", system: "System" };
+const COLLECTOR: Record<string, string> = { admin: "Admin / office", driver: "Driver", vendor: "Nesam Partner", staff: "Staff", system: "System" };
 
 export function PaymentsPanel({
   booking, rows, error, canRecord, canVoid, onRecord, onVoid, onRefund,
@@ -53,7 +53,7 @@ export function PaymentsPanel({
         <div><dt className="text-xs font-semibold text-muted uppercase">Total paid</dt><dd className="font-bold text-green-700">{rupees(pay.totalPaid)}</dd></div>
         <div><dt className="text-xs font-semibold text-muted uppercase">Balance due</dt><dd className={`font-bold ${pay.balanceDue > 0 ? "text-brand" : "text-ink"}`}>{rupees(pay.balanceDue)}</dd></div>
         <div><dt className="text-xs font-semibold text-muted uppercase">Advance</dt><dd className="font-bold text-ink">{rupees(pay.advancePaid)}</dd></div>
-        {pay.partnerCashHeld > 0 && <div className="col-span-2"><dt className="text-xs font-semibold text-muted uppercase">Collected directly by driver / NESAM partner</dt><dd className="font-bold text-ink">{rupees(pay.partnerCashHeld)}</dd></div>}
+        {pay.partnerCashHeld > 0 && <div className="col-span-2"><dt className="text-xs font-semibold text-muted uppercase">Collected directly by driver / Nesam partner</dt><dd className="font-bold text-ink">{rupees(pay.partnerCashHeld)}</dd></div>}
       </dl>
       {error && <Notice tone="error">{error}</Notice>}
       {rows === null && !error && <p className="text-sm text-muted" role="status">Loading payment history…</p>}
@@ -164,7 +164,9 @@ export function VehicleVerificationPanel({ doc, error }: { doc: VerificationDoc 
   if (error) return <Notice tone="error">{error}</Notice>;
   if (doc === undefined) return <p className="text-sm text-muted" role="status">Loading verification…</p>;
   if (!doc || (doc.status !== "Submitted" && doc.status !== "InProgress" && doc.status !== "Superseded")) return <p className="text-sm text-muted">No vehicle photos have been submitted for this trip yet.</p>;
-  const slots: ["front" | "rear" | "interior", string][] = [["front", "Vehicle front"], ["rear", "Vehicle rear"], ["interior", "Dashboard / interior"]];
+  // Rear and dashboard are no longer asked for; they show only on trips that have them.
+  const all: ["front" | "rear" | "interior", string][] = [["front", "Vehicle front"], ["rear", "Vehicle rear"], ["interior", "Dashboard / interior"]];
+  const slots = all.filter(([slot]) => slot === "front" || doc.photos?.[slot]);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">

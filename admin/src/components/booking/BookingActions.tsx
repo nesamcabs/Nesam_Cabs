@@ -29,7 +29,7 @@ export function ApproveDialog({ booking, onClose, onDone }: { booking: Booking; 
     try {
       const r = await approveBooking(booking.id, note);
       const failed = r.customerChannels.filter((c) => c.status !== "sent");
-      onDone(`${code(booking)} approved — it is not visible to partners yet. Now choose how to fulfil it: publish to the marketplace, assign a NESAM partner, or assign a NESAM driver.${failed.length ? ` Customer message issue: ${failed.map((f) => `${f.channel} ${f.status === "not_configured" ? "not set up" : "failed"}`).join(", ")}.` : ""}`);
+      onDone(`${code(booking)} approved — it is not visible to partners yet. Now choose how to fulfil it: publish to the marketplace, assign a Nesam partner, or assign a Nesam driver.${failed.length ? ` Customer message issue: ${failed.map((f) => `${f.channel} ${f.status === "not_configured" ? "not set up" : "failed"}`).join(", ")}.` : ""}`);
     } catch (e) {
       setError(msg(e, "The booking was not approved."));
       setBusy(false);
@@ -40,7 +40,7 @@ export function ApproveDialog({ booking, onClose, onDone }: { booking: Booking; 
       title="Approve booking" confirmLabel="Approve" busy={busy} error={error} onConfirm={go} onCancel={onClose}
       message={
         <div className="space-y-3">
-          <p>Approving <strong>{code(booking)}</strong> confirms the request is valid and tells the customer it is being arranged. It does <strong>not</strong> publish the booking: afterwards you choose to publish it to the marketplace, assign a NESAM partner, or assign a NESAM driver.</p>
+          <p>Approving <strong>{code(booking)}</strong> confirms the request is valid and tells the customer it is being arranged. It does <strong>not</strong> publish the booking: afterwards you choose to publish it to the marketplace, assign a Nesam partner, or assign a Nesam driver.</p>
           <Field label="Note (optional)"><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className={inputCls} /></Field>
         </div>
       }
@@ -160,7 +160,7 @@ export function AssignDriverModal({ booking, drivers, vehicles, vendors, onClose
         {error && <Notice tone="error">{error}</Notice>}
         {(hasDriver || hasVendorOnly) && (
           <div className="rounded-lg border border-line bg-gray-50 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div><div className="text-xs font-semibold text-muted uppercase">Current driver</div><div className="font-semibold text-ink">{booking.assignedDriverName || booking.driver || (hasVendorOnly ? `Held by ${booking.assignedVendorName || "a vendor"} (no driver yet)` : "—")}</div></div>
+            <div><div className="text-xs font-semibold text-muted uppercase">Current driver</div><div className="font-semibold text-ink">{booking.assignedDriverName || booking.driver || (hasVendorOnly ? `Held by ${booking.assignedVendorName || "a Nesam partner"} (no driver yet)` : "—")}</div></div>
             <div><div className="text-xs font-semibold text-muted uppercase">Current vehicle</div><div className="font-semibold text-ink">{oldVehicle}</div></div>
           </div>
         )}
@@ -248,7 +248,7 @@ export function PublishDialog({ booking, canSetPayout, onClose, onDone }: { book
     setError(null);
     try {
       const r = await publishToMarketplace(booking.id, manual, opts.data);
-      onDone(`${code(booking)} published at ${rupees(r.offeredPayout)} payout. ${r.partnersNotified} driver/vendor${r.partnersNotified === 1 ? "" : "s"} notified.`);
+      onDone(`${code(booking)} published at ${rupees(r.offeredPayout)} payout. ${r.partnersNotified} driver/Nesam partner${r.partnersNotified === 1 ? "" : "s"} notified.`);
     } catch (e) {
       setError(msg(e, "The booking was not published."));
       setBusy(false);
@@ -259,7 +259,7 @@ export function PublishDialog({ booking, canSetPayout, onClose, onDone }: { book
       title="Publish to marketplace" confirmLabel="Publish to Open Duties" busy={busy} error={error} onConfirm={go} onCancel={onClose}
       message={
         <div className="space-y-3">
-          <p><strong>{code(booking)}</strong> becomes visible in Open Duties to eligible approved NESAM drivers and NESAM partners, and they are notified. The first valid claim (or an awarded bid) takes it.</p>
+          <p><strong>{code(booking)}</strong> becomes visible in Open Duties to eligible approved Nesam drivers and Nesam partners, and they are notified. The first valid claim (or an awarded bid) takes it.</p>
           {canSetPayout ? (
             <Field label="Partner payout (₹)" hint="Leave blank to use the tariff's partner payout."><input value={payout} onChange={(e) => setPayout(e.target.value.replace(/\D/g, ""))} inputMode="numeric" className={inputCls} /></Field>
           ) : (
@@ -284,30 +284,30 @@ export function AssignVendorModal({ booking, vendors, canSetPayout, onClose, onD
   const [error, setError] = useState<string | null>(null);
   const chosen = eligible.find((v) => v.id === vendorId);
   const go = async () => {
-    if (!vendorId) return setError("Choose a NESAM partner.");
+    if (!vendorId) return setError("Choose a Nesam partner.");
     const manual = payout.trim() ? Number(payout) : undefined;
     if (manual !== undefined && (!Number.isSafeInteger(manual) || manual <= 0)) return setError("Enter the payout in whole rupees, or leave it blank to use the tariff's partner payout.");
     setBusy(true);
     setError(null);
     try {
       const r = await assignVendor({ bookingId: booking.id, vendorId, ...(manual !== undefined ? { payout: manual } : {}), reason: reason.trim() });
-      onDone(`${code(booking)} reserved to ${r.vendorName} at ${rupees(r.payout)} payout. The NESAM partner now assigns a driver and vehicle.`);
+      onDone(`${code(booking)} reserved to ${r.vendorName} at ${rupees(r.payout)} payout. The Nesam partner now assigns a driver and vehicle.`);
     } catch (e) {
-      setError(msg(e, "The NESAM partner was not assigned."));
+      setError(msg(e, "The Nesam partner was not assigned."));
       setBusy(false);
     }
   };
   return (
     <Modal
-      title="Assign NESAM partner" subtitle={`Booking ${code(booking)} · ${routeLabel(booking)}`} onClose={onClose} busy={busy}
-      footer={<><button onClick={onClose} disabled={busy} className={secondaryBtn}>Cancel</button><button onClick={go} disabled={busy} className={primaryBtn}>{busy ? "Assigning…" : "Assign NESAM partner"}</button></>}
+      title="Assign Nesam partner" subtitle={`Booking ${code(booking)} · ${routeLabel(booking)}`} onClose={onClose} busy={busy}
+      footer={<><button onClick={onClose} disabled={busy} className={secondaryBtn}>Cancel</button><button onClick={go} disabled={busy} className={primaryBtn}>{busy ? "Assigning…" : "Assign Nesam partner"}</button></>}
     >
       <div className="space-y-4 text-sm">
         {error && <Notice tone="error">{error}</Notice>}
-        <Notice tone="info">The NESAM partner holds the booking and then assigns its own driver and vehicle. The customer is told a partner has confirmed and driver details will follow — not that a driver is assigned.</Notice>
-        <Field label="Approved NESAM partner" required>
+        <Notice tone="info">The Nesam partner holds the booking and then assigns its own driver and vehicle. The customer is told a partner has confirmed and driver details will follow — not that a driver is assigned.</Notice>
+        <Field label="Approved Nesam partner" required>
           <select value={vendorId} onChange={(e) => setVendorId(e.target.value)} className={inputCls}>
-            <option value="">Choose a NESAM partner…</option>
+            <option value="">Choose a Nesam partner…</option>
             {eligible.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}{v.phone ? ` · ${v.phone}` : ""}</option>)}
           </select>
         </Field>
@@ -380,7 +380,7 @@ export function CancelBookingModal({ booking, canCharge, onClose, onDone }: { bo
                 ? reachedPickup(booking)
                   ? `Driver app record: Reached pickup was marked${booking.reachedPickupAt ? ` at ${formatDateTime12(booking.reachedPickupAt)}` : ""}. Confirm with the customer.`
                   : "Driver app record: Reached pickup was not marked. Confirm with the driver and the customer."
-                : "A NESAM partner accepted this booking but no driver is set. Confirm with the NESAM partner and the customer."}
+                : "A Nesam partner accepted this booking but no driver is set. Confirm with the Nesam partner and the customer."}
             </Notice>
             {(Object.keys(FAULT_LABEL) as CancelFault[]).map((k) => (
               <label key={k} className="flex items-center gap-2 font-semibold">
@@ -457,7 +457,7 @@ export function RecordPaymentModal({ booking, onClose, onDone }: { booking: Book
             <select value={collector} onChange={(e) => setCollector(e.target.value as CollectorType)} className={inputCls}>
               <option value="admin">Admin / office</option>
               {booking.assignedDriverId && <option value="driver">Driver — {booking.assignedDriverName || booking.driver}</option>}
-              {booking.assignedVendorId && <option value="vendor">NESAM Partner — {booking.assignedVendorName}</option>}
+              {booking.assignedVendorId && <option value="vendor">Nesam Partner — {booking.assignedVendorName}</option>}
               <option value="staff">Other staff</option>
             </select>
           </Field>

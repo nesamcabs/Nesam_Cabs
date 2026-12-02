@@ -337,10 +337,7 @@ export default function TourPackages() {
       ) : tourPackages.length === 0 ? (
         <div className="bg-white rounded-xl border border-line shadow-sm p-16 flex flex-col items-center text-center">
           <h2 className="text-[18px] font-bold text-ink mb-2">No tour packages found.</h2>
-          <p className="text-[13px] text-faint max-w-sm mb-6">Create a tour package with its itinerary, pricing and allowed vehicle categories to get started.</p>
-          <button onClick={() => openForm(null)} className="px-6 py-2.5 text-[13px] font-semibold text-white rounded-lg hover:opacity-90 shadow-sm" style={{ background: "#d6162a" }}>
-            + Add Tour Package
-          </button>
+          <p className="text-[13px] text-faint max-w-sm">Create a tour package with its itinerary, pricing and allowed vehicle categories to get started.</p>
         </div>
       ) : (
         <div className="space-y-4">

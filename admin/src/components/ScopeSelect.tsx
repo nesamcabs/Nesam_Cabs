@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./ui";
 import type { IconName } from "./ui/Icon";
+import { BrandLogo } from "./booking/BrandLogo";
+import { brandLookOf } from "../domain/brandLook";
 
 export interface ScopeOption {
   value: string;
@@ -8,6 +10,8 @@ export interface ScopeOption {
   /** One short line under the name. */
   hint: string;
   icon: IconName;
+  /** A booking source / brand ("people_taxi", "People Taxi", ...): its current logo is shown in place of the icon. */
+  brand?: string;
 }
 
 /**
@@ -66,7 +70,7 @@ export default function ScopeSelect({ label, icon, value, options, onChange }: {
             setOpen(false);
           }
         }}>
-        <span className="fs-pick__badge" aria-hidden="true"><Icon name={icon} size={18} /></span>
+        <span className={`fs-pick__badge ${brandLookOf(current?.brand) ? "fs-pick__badge--logo" : ""}`} aria-hidden="true">{brandLookOf(current?.brand) ? <BrandLogo brand={current?.brand} size={28} /> : <Icon name={icon} size={18} />}</span>
         <span className="fs-pick__text">
           <small>{label}</small>
           <strong>{current?.label}</strong>
@@ -78,7 +82,7 @@ export default function ScopeSelect({ label, icon, value, options, onChange }: {
           {options.map((o, i) => (
             <li key={o.value} id={`${id}-${i}`} role="option" aria-selected={o.value === value} className={`fs-pick__opt ${i === active ? "is-active" : ""}`}
               onMouseEnter={() => setActive(i)} onClick={() => pick(o)}>
-              <span className="fs-pick__icon" aria-hidden="true"><Icon name={o.icon} size={16} /></span>
+              <span className={`fs-pick__icon ${brandLookOf(o.brand) ? "fs-pick__icon--logo" : ""}`} aria-hidden="true">{brandLookOf(o.brand) ? <BrandLogo brand={o.brand} size={24} /> : <Icon name={o.icon} size={16} />}</span>
               <span className="fs-pick__name"><strong>{o.label}</strong><small>{o.hint}</small></span>
               {o.value === value && <Icon name="check" size={16} strokeWidth={3} className="fs-pick__tick" />}
             </li>

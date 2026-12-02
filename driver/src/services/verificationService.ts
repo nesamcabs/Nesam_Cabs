@@ -1,5 +1,5 @@
 /**
- * Pre-trip evidence: the driver's own selfie, then vehicle front, rear and dashboard/interior, taken live with
+ * Pre-trip evidence: the driver's own selfie, then the vehicle front, taken live with
  * the in-app camera inside a short-lived session the server issues. Each photo is
  * uploaded to a path the server named and then checked by the server; a retake
  * is a brand-new upload. The gallery is never offered, and nothing here can mark
@@ -12,12 +12,10 @@ import { callFunction } from './callables';
 import { uriToBlob } from './storageService';
 import type { Fix } from './tripService';
 
-export type Slot = 'selfie' | 'front' | 'rear' | 'interior';
+export type Slot = 'selfie' | 'front';
 export const SLOTS: { slot: Slot; label: string; hint: string }[] = [
   { slot: 'selfie', label: 'Driver Selfie', hint: 'Face the camera with your face fully visible. Remove sunglasses and keep your cap off.' },
   { slot: 'front', label: 'Vehicle Front', hint: 'Stand in front so the whole front and the number plate are visible.' },
-  { slot: 'rear', label: 'Vehicle Rear', hint: 'Stand behind the vehicle so the whole rear and the number plate are visible.' },
-  { slot: 'interior', label: 'Dashboard / Interior', hint: 'Show the dashboard, steering wheel and odometer.' },
 ];
 
 export interface CaptureSession {
@@ -59,3 +57,7 @@ export const submitCapturePhoto = (args: { sessionId: string; slot: Slot; storag
 /** A trip needs the odometer reading; a local duty (selfie only) sends none. */
 export const finalizeVehicleVerification = (sessionId: string, odometerReading?: number) =>
   callFunction<unknown, { ok: boolean; flagged: boolean }>('finalizeVehicleVerification', { sessionId, odometerReading });
+
+/** Test accounts only (the office turns it on for a driver): finishes the trip's check without photos. The server refuses anyone else. */
+export const finalizeVehicleVerificationTest = (sessionId: string, odometerReading: number) =>
+  callFunction<unknown, { ok: boolean; flagged: boolean }>('finalizeVehicleVerification', { sessionId, odometerReading, skipPhotos: true });

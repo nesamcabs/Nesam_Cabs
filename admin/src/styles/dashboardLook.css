@@ -196,3 +196,27 @@
   .dsh .dsh-sources, .dsh .ds-ack-strip, .dsh .ds-gst-strip { border-radius: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .dsh .dsh-stage, .dsh .ds-queue { transition: none; } }
+
+/* ── Nesam theme pass (2 Dec): the dashboard speaks red and white only. Blue, purple, green and amber accents become the
+   Nesam red family; the writing stays near-black and there are no dark fills. Look only: nothing here changes what a
+   screen does. Appended last so it wins over the rules above (same weight, later). ───────────────────────────────── */
+.dsh .dsh-stage--new, .dsh .dsh-stage--publish, .dsh .dsh-stage--published, .dsh .dsh-stage--assign, .dsh .dsh-stage--attention, .dsh .dsh-stage--ontrip { --s: var(--d-red); }
+.dsh .ds-queue:nth-child(n) { --q: var(--d-red); }
+.dsh .dsh-stage > div > span:first-child { color: var(--d-red-deep); }
+.dsh .ds-queue > span { color: var(--d-red-deep); }
+.dsh .dsh-schedule--tomorrow .dsh-head > div > span:first-child { background: var(--d-red-deep); }
+.dsh .dsh-schedule--tomorrow .dsh-head h3::after { background: var(--d-red-deep); }
+.dsh .dsh-schedule--tomorrow .dsh-head > span { background: var(--d-red-tint); color: var(--d-red-deep); }
+.dsh .dsh-src--people { --b: var(--d-red-deep); }
+.dsh .dsh-src--oneway { --b: #e8606c; }
+.dsh .dsh-kpi:nth-child(n) { --k: var(--d-red); }
+.dsh .dsh-ticker:nth-child(n) { border-top-color: var(--d-red); }
+.dsh .dsh-ops .dsh-metric--amber::before, .dsh .dsh-ops .dsh-metric--green::before, .dsh .dsh-ops .dsh-metric--blue::before, .dsh .dsh-ops .dsh-metric::before { background: var(--d-red); }
+/* Pieces still coloured by utility classes: the greys that read as dark, and the old status hues. */
+.dsh .bg-slate-900 { background: var(--d-red); }
+.dsh .bg-amber-500, .dsh .bg-emerald-500 { background: var(--d-red); }
+.dsh :is(.bg-amber-100, .bg-amber-50) { background: var(--d-red-tint); border-color: #f6c9ce; color: var(--d-red-deep); }
+.dsh :is(.text-amber-800, .text-amber-900, .text-indigo-700, .text-blue-700) { color: var(--d-red-deep); }
+.dsh .dsh-ops :is(.bg-amber-50, .bg-blue-50, .bg-green-50) { background: var(--d-red-tint); border-color: #f6c9ce; color: var(--d-ink); }
+.dsh .dsh-ops :is(.border-amber-300, .border-blue-200, .border-green-200) { border-color: #f6c9ce; }
+.dsh :is(.hover\:border-amber-400:hover, .hover\:border-blue-400:hover, .hover\:border-indigo-400:hover) { border-color: var(--d-red); }

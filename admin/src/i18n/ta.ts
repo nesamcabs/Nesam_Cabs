@@ -1,5 +1,7 @@
 // Master Tamil dictionary for the entire NESAM Admin Panel.
 // Exact English string keys + dynamic `{var}` patterns for counts, dates, times, and statuses.
+import { HELP_TA } from "../domain/helpContent";
+import { TA_HELP } from "./ta.help";
 import { TA_SHELL } from "./ta.shell";
 import { TA_DASHBOARD } from "./ta.dashboard";
 import { TA_OPERATIONS } from "./ta.operations";
@@ -8,6 +10,9 @@ import { TA_FINANCE } from "./ta.finance";
 import { TA_OFFICE } from "./ta.office";
 
 export const TA: Record<string, string> = {
+  // Text of the ⓘ popovers. First, so a line the screens already translate keeps its own wording.
+  ...HELP_TA,
+  ...TA_HELP,
   ...TA_SHELL,
   ...TA_DASHBOARD,
   ...TA_OPERATIONS,
@@ -52,7 +57,7 @@ export const TA: Record<string, string> = {
   "Credit notes: {n}": "கிரெடிட் நோட்கள்: {n}",
   "Debit notes: {n}": "டெபிட் நோட்கள்: {n}",
   "Notifications · {n} unread": "அறிவிப்புகள் · {n} படிக்காதவை",
-  "Search bookings, drivers, NESAM partners and customers ({key})": "முன்பதிவுகள், ஓட்டுநர்கள், விற்பனையாளர்கள் & வாடிக்கையாளர்களைத் தேடு ({key})",
+  "Search bookings, drivers, Nesam partners and customers ({key})": "முன்பதிவுகள், ஓட்டுநர்கள், விற்பனையாளர்கள் & வாடிக்கையாளர்களைத் தேடு ({key})",
   "All Sources ({n})": "அனைத்து தளங்கள் ({n})",
   "Nesam Cabs ({n})": "Nesam Cabs ({n})",
   "PeopleTaxi.in ({n})": "PeopleTaxi.in ({n})",
@@ -61,7 +66,7 @@ export const TA: Record<string, string> = {
   "Dashboard booking source (counts unavailable: {err})": "முகப்பு முன்பதிவு தளம் (எண்ணிக்கை கிடைக்கவில்லை: {err})",
   "Fare: {v}": "கட்டணம்: {v}",
   "Pickup: {v}": "பிக்கப்: {v}",
-  "NESAM Partner: {name}": "விற்பனையாளர்: {name}",
+  "Nesam Partner: {name}": "விற்பனையாளர்: {name}",
   "Driver: {name}": "ஓட்டுநர்: {name}",
   "Vehicle: {name}": "வாகனம்: {name}",
   "in this tab": "இந்தத் தாவலில்",

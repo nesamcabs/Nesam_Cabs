@@ -37,13 +37,13 @@ function usePeople() {
     }
     for (const v of vendors.rows ?? []) {
       const raw = v as unknown as Raw;
-      rows.push({ group: "Vendors", active: approvalOf("vendor", raw) === "Approved" && accountOf("vendor", raw) === "Active", name: v.companyName || v.name || "NESAM Partner", phone: v.phone || "", email: v.email || "", code: s(raw.vendorCode) || `NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, account: { type: "vendor", id: v.id } });
+      rows.push({ group: "Vendors", active: approvalOf("vendor", raw) === "Approved" && accountOf("vendor", raw) === "Active", name: v.companyName || v.name || "Nesam Partner", phone: v.phone || "", email: v.email || "", code: s(raw.vendorCode) || `NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, account: { type: "vendor", id: v.id } });
     }
     return rows;
   }, [customers.rows, drivers.rows, vendors.rows]);
 }
 type Person = ReturnType<typeof usePeople>[number];
-const ROLE: Record<Group, string> = { Customers: "Customer", "Driver Partners": "NESAM Driver", Vendors: "NESAM Partner", "Vendor Drivers": "Fleet Driver" };
+const ROLE: Record<Group, string> = { Customers: "Customer", "Driver Partners": "Nesam Driver", Vendors: "Nesam Partner", "Vendor Drivers": "Fleet Driver" };
 
 /** Merges people who share a mobile number (or email) into one recipient with every linked account. */
 function mergeRecipients(people: Person[]): Recipient[] {
@@ -79,7 +79,7 @@ export default function MessagesPanel({ canSend }: { canSend: boolean }) {
       <section className="com-hero" aria-label="Create a notification">
         <span className="com-hero__icon" aria-hidden="true"><Icon name="send" size={22} /></span>
         <h2>Send a notification</h2>
-        <p>Choose Customers, NESAM Drivers, NESAM Partners and Fleet Drivers independently. Personal warnings go to one profile.</p>
+        <p>Choose Customers, Nesam Drivers, Nesam Partners and Fleet Drivers independently. Personal warnings go to one profile.</p>
         <ul className="com-hero__who">
           <li><Icon name="globe" size={13} />Everyone</li>
           <li><Icon name="users-round" size={13} />Groups</li>

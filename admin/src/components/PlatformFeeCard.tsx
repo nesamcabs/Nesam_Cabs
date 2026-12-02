@@ -4,6 +4,8 @@ import { savePlatformFee } from "../services/bookingOpsService";
 import { ActionError } from "../services/callables";
 import { useCan, useCanDo } from "./AccessContext";
 import { Notice, inputCls, primaryBtn } from "./FormKit";
+import InfoTip from "./ui/InfoTip";
+import { MORE_HELP } from "../domain/helpContent";
 
 /** The services a platform fee can be set for. Keep in step with functions/src/domain/platformFee.ts. */
 const SERVICES = [
@@ -125,8 +127,7 @@ export default function PlatformFeeCard() {
     <section className="bg-white rounded-2xl border border-line shadow-sm p-5 space-y-4" aria-label="Platform fee">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-ink">Platform fee</h2>
-          <p className="text-sm text-muted">One common setting for every brand. Switch it on for the services that should carry a fee.</p>
+          <h2 className="text-base font-bold text-ink">Platform fee<InfoTip {...MORE_HELP.platformFee} current={stored === undefined ? undefined : activeCount ? `On for ${activeCount} of ${SERVICES.length} services` : "Off for all services"} /></h2>
         </div>
         <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${activeCount ? "bg-green-50 text-green-800 border-green-300" : "bg-gray-100 text-gray-700 border-gray-300"}`}>
           {stored === undefined ? "Loading…" : activeCount ? `On for ${activeCount} of ${SERVICES.length} services` : "Off for all services"}
@@ -134,16 +135,9 @@ export default function PlatformFeeCard() {
       </div>
       {error && <Notice tone="error">{error}</Notice>}
 
-      <div className="rounded-xl border border-line bg-gray-50 px-3 py-2 text-sm grid gap-1 sm:grid-cols-[auto_1fr_auto] sm:items-center sm:gap-4">
-        <strong className="text-ink">Hybrid</strong>
-        <span className="text-muted">Combines vehicle, distance and fare: a percentage of the fare, kept between a minimum and a cap.</span>
-        <span className="font-semibold text-body">5% with ₹50 minimum and ₹250 cap</span>
-      </div>
-
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <label htmlFor="pf-sample" className="font-semibold text-body">Preview with a fare of ₹</label>
         <input id="pf-sample" value={sample} onChange={(e) => setSample(number(e.target.value))} inputMode="decimal" className={`${inputCls} w-28`} />
-        <span className="text-xs text-muted">The fee is worked out on the fare before GST, including any night allowance and add-ons.</span>
       </div>
 
       <div className="overflow-x-auto">

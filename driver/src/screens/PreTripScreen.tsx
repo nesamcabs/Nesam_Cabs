@@ -1,5 +1,5 @@
-// Mandatory evidence before the driver heads to the pickup: a live selfie of the driver plus the vehicle front, rear and
-// dashboard/interior, all taken with the in-app camera. There is no gallery picker. For every photo the server issues a
+// Mandatory evidence before the driver heads to the pickup: a live selfie of the driver plus the vehicle front,
+// both taken with the in-app camera. There is no gallery picker. For every photo the server issues a
 // random instruction and code; the photo is uploaded to the path it names and checked there. A retake is a new
 // instruction and a new upload. (Reference "Trip checks" / camera pages; the server session flow is unchanged.)
 // A local duty asks only for the driver's camera selfie: no instruction or code is shown and no odometer is entered.
@@ -16,6 +16,7 @@ import { NxIcon, NxIconName } from '../components/nx/Icon';
 import { NxBackLink, NxBadge, NxButton, NxEmpty, NxField, NxFormError, NxInfo, NxPanel, isHovered, nxText } from '../components/nx/primitives';
 import { ActionError } from '../services/callables';
 import { getCurrentPosition } from '../services/locationService';
+import { stampPhoto } from '../services/photoStamp';
 import { startDutyShift } from '../services/dutySwitch';
 import { dutyQueue, dutyReason, setAskedOffDuty, setDutyState } from '../services/dutyState';
 import { selfieValid } from '../utils/selfieDue';
@@ -37,8 +38,8 @@ import { nx } from '../theme/nx';
 type Props = NativeStackScreenProps<RootStackParamList, 'PreTrip'>;
 
 const message = (e: unknown, fallback: string) => (e instanceof ActionError ? e.message : describeError(e, fallback));
-const SLOT_ICON: Record<Slot, NxIconName> = { selfie: 'user', front: 'car', rear: 'car', interior: 'car' };
-const SUBJECT: Record<Slot, string> = { selfie: 'selfie', front: 'vehicle front', rear: 'vehicle rear', interior: 'dashboard' };
+const SLOT_ICON: Record<Slot, NxIconName> = { selfie: 'user', front: 'car' };
+const SUBJECT: Record<Slot, string> = { selfie: 'selfie', front: 'vehicle front' };
 
 function BackToTrip({ onPress }: { onPress: () => void }) {
   return <NxBackLink label="Trip" onPress={onPress} />;
@@ -128,7 +129,7 @@ export function PreTripScreen({ route, navigation }: Props) {
 
   const finish = async () => {
     if (!session) return;
-    if (!allTaken) return setError(shift ? 'Take your selfie first.' : 'Take all four photos first.');
+    if (!allTaken) return setError(shift ? 'Take your selfie first.' : 'Take both photos first.');
     if (!shift && !(readingNum > 0)) return setError('Enter the starting odometer reading.');
     setError('');
     setBusy(true);
@@ -153,21 +154,20 @@ export function PreTripScreen({ route, navigation }: Props) {
     return undefined;
   };
 
-  const capturingIndex = capturing ? slots.findIndex((s) => s.slot === capturing) : -1;
-
   return (
     <NxScreen maxWidth={600} phoneHeading={false}>
       {shift ? <NxBackLink label="Drive" onPress={toTrip} /> : <BackToTrip onPress={toTrip} />}
-      <Text style={styles.meta}>{shift ? `ON DUTY · ${shift.vehicleNumber}` : trip!.bookingId}</Text>
-      <Text style={nxText.routeTitle}>{shift ? 'Start-of-duty check' : 'Before you start'}</Text>
-      <Text style={[nxText.copy, { marginTop: 8 }]}>
-        {shift
-          ? 'Take today’s selfie to go on duty. It is asked once a day — no photos are needed per order.'
-          : 'Take your live selfie and the vehicle photos, one at a time, then enter the starting odometer reading. This safety check is required before the trip can start.'}
-      </Text>
-      <NxInfo tone="amber" icon="camera">{shift ? 'Take the selfie now with the camera. Photos from the gallery are not accepted.' : 'Take each photo now with the camera, following the instruction shown. Photos from the gallery or screenshots are not accepted, and every photo is checked by NESAM.'}</NxInfo>
+      {/* A trip's check opens straight on its photo list; only the local duty keeps an introduction. */}
+      {shift ? (
+        <>
+          <Text style={styles.meta}>{`ON DUTY · ${shift.vehicleNumber}`}</Text>
+          <Text style={nxText.routeTitle}>Start-of-duty check</Text>
+          <Text style={[nxText.copy, { marginTop: 8 }]}>Take today’s selfie to go on duty. It is asked once a day — no photos are needed per order.</Text>
+          <NxInfo tone="amber" icon="camera">Take the selfie now with the camera. Photos from the gallery are not accepted.</NxInfo>
+        </>
+      ) : null}
 
-      <NxPanel style={{ marginTop: 18 }}>
+      <NxPanel style={{ marginTop: shift ? 18 : 6 }}>
         <View style={styles.panelTop}>
           <NxBadge label={shift ? 'On Duty' : 'Confirmed duty'} tone="green" icon="check" />
           <Text style={nxText.small}>
@@ -230,7 +230,7 @@ export function PreTripScreen({ route, navigation }: Props) {
                   keyboardType="number-pad"
                   placeholder="e.g. 48210"
                   suffix="km"
-                  hint="Read it from the dashboard photo you just took."
+                  hint="Read it from the vehicle’s dashboard."
                 />
                 <Text style={[nxText.small, { marginTop: 10 }]}>
                   Photos captured: {Object.keys(photos).length} of {slots.length}
@@ -252,7 +252,6 @@ export function PreTripScreen({ route, navigation }: Props) {
           key={capturing}
           session={session}
           slot={capturing}
-          index={capturingIndex}
           simple={!!shift}
           onClose={() => setCapturing(null)}
           onDone={(slot, uri) => {
@@ -266,7 +265,7 @@ export function PreTripScreen({ route, navigation }: Props) {
 }
 
 /** `simple` (local duty): a plain camera selfie. The server's upload path is fetched on capture and nothing about it is shown. */
-function CaptureModal({ session, slot, index, simple, onClose, onDone }: { session: CaptureSession; slot: Slot; index: number; simple: boolean; onClose: () => void; onDone: (slot: Slot, uri: string) => void }) {
+export function CaptureModal({ session, slot, simple, onClose, onDone }: { session: CaptureSession; slot: Slot; simple: boolean; onClose: () => void; onDone: (slot: Slot, uri: string) => void }) {
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
@@ -276,7 +275,6 @@ function CaptureModal({ session, slot, index, simple, onClose, onDone }: { sessi
   const [error, setError] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(0);
   const selfie = slot === 'selfie';
-  const label = SLOTS.find((s) => s.slot === slot)!;
 
   const loadChallenge = async () => {
     setError('');
@@ -316,12 +314,16 @@ function CaptureModal({ session, slot, index, simple, onClose, onDone }: { sessi
     try {
       setStatus('Taking photo…');
       const target = simple ? await getSlotChallenge(session.sessionId, slot) : challenge!;
+      // The position is read at the moment of the shot, so the time and place printed on the photo go together.
+      const herePromise = getCurrentPosition(6000).catch(() => null);
       const pic = await camera.current.takePictureAsync({ quality: 0.7, skipProcessing: false, shutterSound: false, imageType: 'jpg' });
       const capturedAt = Date.now();
+      const here = await herePromise;
       setStatus('Uploading…');
-      await uploadCapture(target, session.sessionId, pic.uri);
+      // The photo carries its date, time and place; a copy that could not be stamped goes as taken.
+      const stamped = await stampPhoto(pic.uri, capturedAt, here);
+      await uploadCapture(target, session.sessionId, stamped);
       setStatus('Checking…');
-      const here = await getCurrentPosition(6000).catch(() => null);
       await submitCapturePhoto({
         sessionId: session.sessionId,
         slot,
@@ -329,7 +331,7 @@ function CaptureModal({ session, slot, index, simple, onClose, onDone }: { sessi
         capturedAt,
         gps: here ? { lat: here.lat, lng: here.lng, accuracy: here.accuracy } : null,
       });
-      onDone(slot, pic.uri);
+      onDone(slot, stamped);
     } catch (e) {
       setError(message(e, 'That photo could not be sent. Please take it again.'));
       // The instruction is single-use: a retry needs a fresh one.
@@ -349,24 +351,20 @@ function CaptureModal({ session, slot, index, simple, onClose, onDone }: { sessi
             <NxIcon name="back" size={16} color={nx.muted} />
             <Text style={styles.backText}>Trip checks</Text>
           </Pressable>
-          {!simple ? (
-            <View style={styles.top}>
-              <Text style={nxText.eyebrow}>
-                STEP {index + 1} OF {SLOTS.length}
-              </Text>
+          <View style={styles.top}>
+            <Text style={[nxText.routeTitle, styles.topTitle]}>{simple ? 'Take your selfie' : selfie ? 'Take a live selfie' : 'Vehicle front'}</Text>
+            {!simple ? (
               <View style={styles.live}>
                 <View style={styles.liveDot} />
                 <Text style={styles.liveText}>Live camera</Text>
               </View>
-            </View>
-          ) : null}
-          <Text style={nxText.routeTitle}>{simple ? 'Take your selfie' : selfie ? 'Take a live selfie' : `Capture ${SUBJECT[slot]}`}</Text>
-          <Text style={[nxText.copy, { marginTop: 8 }]}>{label.hint}</Text>
+            ) : null}
+          </View>
 
           {!permission ? null : !permission.granted ? (
             <View style={styles.permission}>
               <NxIcon name="camera" size={34} color={nx.muted} />
-              <Text style={[nxText.copy, { textAlign: 'center' }]}>{simple ? 'NESAM Driver needs the camera to take your selfie.' : 'NESAM Driver needs the camera to take your selfie and the vehicle photos.'}</Text>
+              <Text style={[nxText.copy, { textAlign: 'center' }]}>{simple ? 'NESAM Driver needs the camera to take your selfie.' : 'NESAM Driver needs the camera to take your selfie and the vehicle photo.'}</Text>
               <NxButton title={permission.canAskAgain ? 'Allow camera' : 'Camera is blocked in Settings'} disabled={!permission.canAskAgain} onPress={() => void requestPermission()} />
             </View>
           ) : (
@@ -423,7 +421,8 @@ const styles = StyleSheet.create({
   cameraOnly: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 18 },
   modal: { flex: 1, backgroundColor: nx.page },
   modalBody: { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 17, paddingTop: 8, paddingBottom: 16 },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, marginTop: 4 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 2 },
+  topTitle: { flex: 1, minWidth: 0, fontSize: 18, lineHeight: 24 },
   live: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: nx.redSoft, borderRadius: 7, paddingVertical: 5, paddingHorizontal: 8 },
   liveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: nx.red },
   liveText: { fontSize: 11, fontWeight: '600', color: nx.red },

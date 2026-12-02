@@ -98,7 +98,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                   : String(a.fare).startsWith("₹")
                     ? a.fare
                     : `₹${a.fare}`,
-            vendor: a.assignedVendorId ? a.assignedVendorName || a.vendor || "NESAM Partner fleet" : a.assignedDriverId ? "Independent driver" : "—",
+            vendor: a.assignedVendorId ? a.assignedVendorName || a.vendor || "Nesam Partner fleet" : a.assignedDriverId ? "Independent driver" : "—",
             driverPhone: a.driverPhone || a.assignedDriverPhone || "",
             preTrip: a.preTrip || null,
             vehicleVerification: a.vehicleVerification || null,
@@ -325,7 +325,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                   {[
                     { label: "Driver", value: trip.driver },
                     { label: "Vehicle", value: trip.vehicle },
-                    { label: "NESAM Partner", value: trip.vendor },
+                    { label: "Nesam Partner", value: trip.vendor },
                     { label: "Started", value: trip.startedAt },
                     { label: "Fare", value: trip.fare },
                   ].map((f) => (
@@ -408,12 +408,13 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
 
             {/* Pre-Trip Verification Photos */}
             {(() => {
+              // Rear and dashboard are no longer asked for; they show only on trips that have them.
               const photos = [
                 { label: "Driver Selfie", src: trip.preTrip?.driverSelfie },
                 { label: "Vehicle Front", src: trip.preTrip?.vehicleFront },
-                { label: "Vehicle Rear", src: trip.preTrip?.vehicleRear },
-                { label: "Dashboard / Interior", src: trip.preTrip?.vehicleInterior },
-              ];
+                { label: "Vehicle Rear", src: trip.preTrip?.vehicleRear, old: true },
+                { label: "Dashboard / Interior", src: trip.preTrip?.vehicleInterior, old: true },
+              ].filter((p) => !p.old || p.src);
               const submitted = photos.filter(
                 (p) => typeof p.src === "string" && p.src.length > 0,
               );
@@ -426,15 +427,15 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                     />
                     Pre-Trip Verification Photos
                     <span
-                      className={`ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full ${trip.hasVerificationPhotos || submitted.length === 4 ? "text-green-600 bg-green-50" : "text-faint bg-hover"}`}
+                      className={`ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full ${trip.hasVerificationPhotos || submitted.length === photos.length ?"text-green-600 bg-green-50" : "text-faint bg-hover"}`}
                     >
-                      {trip.hasVerificationPhotos ? "Camera verification submitted" : `${submitted.length}/4 Submitted`}
+                      {trip.hasVerificationPhotos ? "Camera verification submitted" : `${submitted.length}/${photos.length} Submitted`}
                     </span>
                   </h4>
                   {trip.hasVerificationPhotos ? (
                     <div className="py-3 text-[12px] text-body space-y-2">
                       <div>
-                        The driver's selfie and the front, rear and dashboard photos were captured live with the camera
+                        The driver's selfie and the vehicle photos were captured live with the camera
                         {trip.vehicleVerification?.riskLevel ? ` — fraud risk: ${String(trip.vehicleVerification.riskLevel).toUpperCase()}` : ""}.
                       </div>
                       {onOpenBooking && (

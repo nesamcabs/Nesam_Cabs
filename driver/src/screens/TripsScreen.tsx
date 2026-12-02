@@ -9,7 +9,7 @@ import { useNow } from '../hooks/useNow';
 import { useDriverData } from '../context/DriverData';
 import { NxScreen } from '../components/nx/Shell';
 import { NxGrid } from '../components/nx/layout';
-import { NxButton, NxNote, NxTextButton, placeName } from '../components/nx/primitives';
+import { NxButton, NxTextButton, placeName } from '../components/nx/primitives';
 import { EmptyRoad, PastTrips, StageRoad, type TripStage } from '../components/nx/TripRoad';
 import { TripTicket } from '../components/nx/TripTicket';
 import { NxIcon } from '../components/nx/Icon';
@@ -136,7 +136,7 @@ export function TripsScreen({ route }: Partial<BottomTabScreenProps<TabParamList
       {body}
       {/* An empty current list still leads to the past trips. */}
       {!total && (tab === 'upcoming' || tab === 'active') ? <PastTrips counts={counts} onChange={setTab} /> : null}
-      <NxNote>Duty changes and cancellation requests are reviewed by NESAM. Call the office from Help if you need a change.</NxNote>
+      <Text style={styles.foot}>Need a change or cancellation? Call the office from Help.</Text>
     </NxScreen>
   );
 }
@@ -185,7 +185,8 @@ const styles = StyleSheet.create({
   strip: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 17, borderRadius: 13, borderWidth: 1, borderColor: '#D6EEE2', backgroundColor: nx.greenSoft },
   stripTitle: { fontSize: 12, fontWeight: '700', color: nx.green },
   stripSub: { fontSize: 10.5, color: nx.green, marginTop: 1 },
-  head: { marginBottom: 10 },
-  headTitle: { fontSize: 15, fontWeight: '700', color: nx.ink, letterSpacing: -0.3 },
-  headMeta: { fontSize: 11.5, color: nx.muted, marginTop: 1 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 },
+  headTitle: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: nx.ink, letterSpacing: -0.3 },
+  headMeta: { fontSize: 11.5, color: nx.muted },
+  foot: { fontSize: 11, lineHeight: 17, color: nx.muted, textAlign: 'center', marginTop: 12 },
 });

@@ -21,6 +21,7 @@ import { Modal, Toast, useToast } from "./Feedback";
 import { CardBody, Problems, RateTable, SaveBar, SettingCard, SharedLegend, vehicleColumns, type VehicleCol } from "./RateTable";
 import { NUM_KEYS, OLD_RULE_KEYS, PKG_FIELDS, emptyForm, formOf, type Form, type NumKey, type PkgField } from "./fareForm";
 import RentalPackageBuilder from "./RentalPackageBuilder";
+import { fareHelp } from "../domain/helpContent";
 import { brandSyncFor } from "../services/fareBrandSync";
 
 // One table for a Brand → Service: the fields run down the side, the vehicles run across the top. Each vehicle is still saved as its own
@@ -401,7 +402,7 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", on
             tone: g,
             title: showCng && g !== "extras" ? `CNG · ${GROUP_TITLE[g]}` : GROUP_TITLE[g],
             rows: baseRows.map((r, i) => ({ r, i })).filter(({ r }) => r.group === g).map(({ r, i }) => ({
-              key: r.def.key, label: r.label, unit: r.sub, required: !!r.def.need,
+              key: r.def.key, label: r.label, unit: r.sub, required: !!r.def.need, info: fareHelp(r.label, scope.service),
               cell: (cls: string) => {
                 const k = cls as TariffClass;
                 const def = (rowsByCard.get(k) ?? [])[i]?.def ?? r.def;

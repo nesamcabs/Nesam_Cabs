@@ -237,7 +237,8 @@ export function ReviewStep() {
       const res = await createRideRequest({
         awaitPayment: payOnline,
         paymentOption: payChoice.id,
-        fuelType: draft.fuelType === 'cng' ? 'cng' : undefined,
+        // Diesel is saved too when the page offered a fuel choice (a cab with a CNG rate): the customer saw Diesel selected. With no choice offered nothing is saved.
+        fuelType: draft.fuelType === 'cng' ? 'cng' : [...q.entries.values()].some((e) => !!e?.cng) ? 'diesel' : undefined,
         profile,
         pickup,
         drop,
@@ -394,7 +395,7 @@ export function ReviewStep() {
               <div className={`rx-row${emailError ? ' is-invalid' : ''}`}>
                 <span className="rx-row__icon" aria-hidden="true"><MailIcon /></span>
                 <div className="rx-row__body">
-                  <label htmlFor="booking-email">{t('Email address (optional)')}</label>
+                  <label htmlFor="booking-email">{t('Email address')}</label>
                   <input
                     id="booking-email"
                     className="cb-input"

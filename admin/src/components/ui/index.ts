@@ -1,4 +1,6 @@
 export { default as Icon } from "./Icon";
+export { default as InfoTip } from "./InfoTip";
+export type { InfoContent } from "./InfoTip";
 export type { IconName } from "./Icon";
 export { default as Button } from "./Button";
 export { default as Badge, StatusBadge, toneForStatus } from "./Badge";

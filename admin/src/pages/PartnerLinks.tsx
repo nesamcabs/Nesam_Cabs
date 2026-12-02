@@ -7,6 +7,8 @@ import { useCan } from "../components/AccessContext";
 import { ConfirmDialog, ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../components/FormKit";
 import { formatDateTime12 } from "../utils/time";
+import InfoTip from "../components/ui/InfoTip";
+import { PEOPLE_FLEET_HELP } from "../domain/helpContent";
 import type { Vendor } from "../types";
 
 type LinkStatus = "Awaiting OTP" | "Office review" | "Completed" | "Rejected" | "Cancelled";
@@ -73,7 +75,7 @@ const pill: Record<LinkStatus, string> = {
 };
 
 const fromLabel = (l: PartnerLink) =>
-  l.fromVendorName || (l.fromType === "owner_driver" ? "NESAM Driver" : l.fromType === "unattached" ? "Not attached" : "—");
+  l.fromVendorName || (l.fromType === "owner_driver" ? "Nesam Driver" : l.fromType === "unattached" ? "Not attached" : "—");
 
 function mapLink(id: string, d: Record<string, unknown>): PartnerLink {
   return {
@@ -156,7 +158,7 @@ export default function PartnerLinks() {
       <div>
         <h1 className="text-xl font-bold text-ink">Partner links</h1>
         <p className="text-sm text-muted">
-          Owner-drivers and vendor drivers joining a fleet, and vehicles changing hands. A driver confirms with a code sent to their own phone; a vehicle is confirmed by the driver of its last trip.
+          Nesam Drivers and Fleet Drivers joining a fleet, and vehicles changing hands. A driver confirms with a code sent to their own phone; a vehicle is confirmed by the driver of its last trip.
           Anything that cannot finish automatically waits here for you.
         </p>
       </div>
@@ -187,7 +189,7 @@ export default function PartnerLinks() {
       {(tab === "review" || tab === "all") && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           <div className="px-4 py-3 border-b border-line bg-surface-2 flex flex-wrap items-center gap-2">
-            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search driver, plate or NESAM partner…" aria-label="Search requests" className={`${inputCls} min-w-[14rem] !w-auto`} />
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search driver, plate or Nesam partner…" aria-label="Search requests" className={`${inputCls} min-w-[14rem] !w-auto`} />
             <select aria-label="Type" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as typeof kindFilter)} className={`${inputCls} !w-auto`}>
               <option value="All">Drivers & vehicles</option>
               <option value="driver">Drivers</option>
@@ -202,14 +204,14 @@ export default function PartnerLinks() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-muted bg-surface-2">
-                  <tr><th className="px-4 py-2.5">Request</th><th className="px-4 py-2.5">From</th><th className="px-4 py-2.5">To NESAM partner</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5">Asked</th><th className="px-4 py-2.5" /></tr>
+                  <tr><th className="px-4 py-2.5">Request</th><th className="px-4 py-2.5">From</th><th className="px-4 py-2.5">To Nesam partner</th><th className="px-4 py-2.5">Status<InfoTip {...PEOPLE_FLEET_HELP.requestStatus} /></th><th className="px-4 py-2.5">Asked</th><th className="px-4 py-2.5" /></tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {list.map((l) => (
                     <tr key={l.id} className="hover:bg-surface-2">
                       <td className="px-4 py-3">
                         <div className="font-semibold text-ink">{l.subjectLabel}</div>
-                        <div className="text-xs text-muted">{l.kind === "driver" ? (l.subjectKind === "owner_driver" ? "NESAM Driver joins a fleet" : "Driver changes fleet") : "Vehicle attachment"}</div>
+                        <div className="text-xs text-muted">{l.kind === "driver" ? (l.subjectKind === "owner_driver" ? "Nesam Driver joins a fleet" : "Driver changes fleet") : "Vehicle attachment"}</div>
                       </td>
                       <td className="px-4 py-3 text-body">{fromLabel(l)}</td>
                       <td className="px-4 py-3 text-body">{l.toVendorName}</td>
@@ -236,7 +238,7 @@ export default function PartnerLinks() {
       {tab === "agreements" && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           <div className="px-4 py-3 border-b border-line bg-surface-2 text-sm text-muted">
-            Who accepted which version of the NESAM partner and driver agreements, and when. Texts are edited under Terms &amp; Privacy.
+            Who accepted which version of the Nesam partner and driver agreements, and when. Texts are edited under Terms &amp; Privacy.
           </div>
           {acceptances.length === 0 ? <div className="py-12 text-center text-sm text-muted">No acceptances recorded yet.</div> : (
             <div className="overflow-x-auto">
@@ -290,10 +292,10 @@ function StartLink({ vendors, canPeople, canFleet, onDone, onError }: {
     try {
       if (kind === "driver") {
         const r = await callFunction<{ phone: string }, { found: boolean; name?: string; kind?: string; fleet?: string; phoneMask?: string; approved?: boolean; openDuties?: number; onHold?: boolean }>("findPartnerDriver", { phone: subject });
-        if (!r.found) setError("No NESAM driver uses that number.");
+        if (!r.found) setError("No Nesam driver uses that number.");
         else setFound({
           label: `${r.name} · ${r.phoneMask}`,
-          lines: [r.kind === "owner_driver" ? "NESAM Driver (works for themselves)" : `Driver of ${r.fleet}`, r.approved ? "Approved by NESAM" : "Not approved yet", `${r.openDuties ?? 0} open duties`],
+          lines: [r.kind === "owner_driver" ? "Nesam Driver (works for themselves)" : `Driver of ${r.fleet}`, r.approved ? "Approved by NESAM" : "Not approved yet", `${r.openDuties ?? 0} open duties`],
           warn: !r.approved ? "An unapproved driver cannot be linked." : r.onHold ? "This driver is on hold." : (r.openDuties ?? 0) > 0 ? "Open duties must be reassigned before the move." : undefined,
         });
       } else {
@@ -319,7 +321,7 @@ function StartLink({ vendors, canPeople, canFleet, onDone, onError }: {
 
   return (
     <div className="bg-white rounded-xl border border-line shadow-sm p-5 max-w-2xl space-y-4">
-      <p className="text-sm text-muted">Start a link on a NESAM partner's behalf, for example when they phone the office. You can send the confirmation code, or put it straight in the queue and approve it yourself with a written reason.</p>
+      <p className="text-sm text-muted">Start a link on a Nesam partner's behalf, for example when they phone the office. You can send the confirmation code, or put it straight in the queue and approve it yourself with a written reason.</p>
       <div className="flex gap-2">
         {([["driver", "Driver", canPeople], ["vehicle", "Vehicle", canFleet]] as const).map(([k, label, ok]) => (
           <button key={k} disabled={!ok} onClick={() => { setKind(k); setFound(null); setError(""); setSubject(""); }}
@@ -341,9 +343,9 @@ function StartLink({ vendors, canPeople, canFleet, onDone, onError }: {
         </div>
       )}
       {found && (
-        <Field label="Move to NESAM partner">
+        <Field label="Move to Nesam partner">
           <select className={inputCls} value={toVendorId} onChange={(e) => setToVendorId(e.target.value)}>
-            <option value="">Choose an approved NESAM partner</option>
+            <option value="">Choose an approved Nesam partner</option>
             {vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.id}</option>)}
           </select>
         </Field>
@@ -398,13 +400,13 @@ function LinkDialog({ link, canAct, onClose, onToast }: { link: PartnerLink; can
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-block px-2 py-0.5 rounded-md border text-xs font-semibold ${pill[link.status]}`}>{link.status}</span>
-          {link.officeHelp && <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-0.5">NESAM Partner asked for help</span>}
+          {link.officeHelp && <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2 py-0.5">Nesam Partner asked for help</span>}
           {link.method && <span className="text-xs text-muted">Finished by: {link.method}</span>}
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-sm">
           <Info label="From" value={fromLabel(link)} />
-          <Info label="To NESAM partner" value={link.toVendorName} />
+          <Info label="To Nesam partner" value={link.toVendorName} />
           <Info label="Requested by" value={`${link.requestedByName} (${link.requestedByRole})`} />
           <Info label="Asked" value={formatDateTime12(link.createdAt) || "—"} />
           {link.kind === "driver"
@@ -433,7 +435,7 @@ function LinkDialog({ link, canAct, onClose, onToast }: { link: PartnerLink; can
 
             {!confirmed && <Notice tone="warn">{link.kind === "driver" ? "The driver's consent is not confirmed yet." : "The last-trip driver has not confirmed with a code."} You can still approve with an override, which is recorded with your name and reason.</Notice>}
             {confirmed && (
-              <label className="flex items-center gap-2 text-sm text-body"><input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} /> Approve as an override (hold or verification skipped)</label>
+              <label className="flex items-center gap-2 text-sm text-body"><input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} /> Approve as an override (hold or verification skipped)<InfoTip {...PEOPLE_FLEET_HELP.override} /></label>
             )}
             {overrideNeeded && (
               <>
@@ -473,7 +475,7 @@ function LinkDialog({ link, canAct, onClose, onToast }: { link: PartnerLink; can
         <RejectDialog busy={busy} error={error} onCancel={() => setConfirm(null)} onConfirm={(r) => run("decidePartnerLink", { decision: "reject", reason: r }, "Declined.", true)} />
       )}
       {confirm === "cancel" && (
-        <ConfirmDialog title="Cancel this request?" message="The NESAM partner will see it as cancelled and any pending code stops working." confirmLabel="Cancel request" danger busy={busy} error={error}
+        <ConfirmDialog title="Cancel this request?" message="The Nesam partner will see it as cancelled and any pending code stops working." confirmLabel="Cancel request" danger busy={busy} error={error}
           onCancel={() => setConfirm(null)} onConfirm={() => run("cancelPartnerLink", {}, "Request cancelled.", true)} />
       )}
     </Modal>
@@ -485,7 +487,7 @@ function RejectDialog({ busy, error, onCancel, onConfirm }: { busy: boolean; err
   return (
     <Modal title="Decline this request" onClose={onCancel} busy={busy}
       footer={<><button className={secondaryBtn} onClick={onCancel} disabled={busy}>Back</button><button className={primaryBtn} disabled={busy || reason.trim().length < 3} onClick={() => onConfirm(reason.trim())}>Decline</button></>}>
-      <Field label="Reason shown to the NESAM partner" required>
+      <Field label="Reason shown to the Nesam partner" required>
         <input className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
       </Field>
       {error && <Notice tone="error">{error}</Notice>}

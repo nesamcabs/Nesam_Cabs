@@ -173,11 +173,11 @@ export function NxTextButton({ title, onPress, icon, trailingIcon, color = nx.re
 }
 
 /** "‹ My Trips" style back link at the top of a page (the reference's `.trip-back`). */
-export function NxBackLink({ label, onPress }: { label: string; onPress: () => void }) {
+export function NxBackLink({ label, onPress, small }: { label: string; onPress: () => void; /** The shorter pill that shares a toolbar row. */ small?: boolean }) {
   return (
-    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Back to ${label}`} style={(s) => [styles.back, isHovered(s) && { opacity: 0.7 }]}>
-      <NxIcon name="back" size={15} color={nx.red} />
-      <Text style={styles.backText}>{label}</Text>
+    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Back to ${label}`} style={(s) => [styles.back, isHovered(s) && { opacity: 0.7 }, small && styles.backSmall]}>
+      <NxIcon name="back" size={small ? 13 : 15} color={nx.red} />
+      <Text style={[styles.backText, small && styles.backTextSmall]}>{label}</Text>
     </Pressable>
   );
 }
@@ -614,6 +614,9 @@ const styles = StyleSheet.create({
   textButtonText: { fontSize: 12, fontWeight: '700' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, marginBottom: 10, paddingLeft: 11, paddingRight: 15, borderRadius: 19, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: nx.white, alignSelf: 'flex-start' },
   backText: { fontSize: 12.5, fontWeight: '700', color: nx.ink },
+  // hitSlop keeps the small pill easy to tap.
+  backSmall: { minHeight: 30, marginBottom: 0, gap: 4, paddingLeft: 8, paddingRight: 11, borderRadius: 15 },
+  backTextSmall: { fontSize: 11 },
   iconButton: { borderRadius: 12, backgroundColor: nx.white, borderWidth: 1, borderColor: nx.line, alignItems: 'center', justifyContent: 'center' },
   iconDot: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: nx.red, borderWidth: 2, borderColor: nx.white },
   switch: { width: 47, height: 27, borderRadius: 14, padding: 4, justifyContent: 'center' },

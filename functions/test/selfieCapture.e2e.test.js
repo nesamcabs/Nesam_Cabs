@@ -125,35 +125,60 @@ test('S6. the finished check cannot be submitted again, and an old photo file is
   await refused(U.other, 'submitCapturePhoto', tagged, 'FAILED_PRECONDITION', 'metadata-mismatch');
 });
 
-test('T1. a normal trip still needs all four photos and the odometer reading', async () => {
+test('T1. a normal trip needs the selfie, the vehicle front and the odometer reading', async () => {
   await db.doc(`bookings/${TRIP}`).set({
     id: TRIP, bookingId: 'NT-SC-1', status: 'Assigned', tripStage: 'Assigned', tripSubStatus: 'Not Started', customerId: U.rider,
     assignedDriverId: U.tripDrv, assignedVehicleId: 'scVeh3', assignedVehicleNumber: 'TN00SC0003',
   });
   const session = await ok(U.tripDrv, 'createCaptureSession', { bookingId: TRIP, platform: 'web' });
-  assert.deepEqual(session.slots.map((s) => s.slot), ['selfie', 'front', 'rear', 'interior']);
+  assert.deepEqual(session.slots.map((s) => s.slot), ['selfie', 'front']);
   const paths = {};
-  for (const slot of ['selfie', 'front', 'rear']) {
+  const shoot = async (slot) => {
     const photo = await openSlot(U.tripDrv, session.sessionId, slot);
+    assert.match(photo.storagePath, new RegExp(`^drivers/${U.tripDrv}/trips/${TRIP}/verification/`));
     await uploadAsApp(await as(U.tripDrv), photo.storagePath, session.sessionId, slot);
     await ok(U.tripDrv, 'submitCapturePhoto', photo);
     paths[slot] = photo.storagePath;
-  }
+  };
+  await shoot('selfie');
   await refused(U.tripDrv, 'finalizeVehicleVerification', { sessionId: session.sessionId }, 'INVALID_ARGUMENT');
   await refused(U.tripDrv, 'finalizeVehicleVerification', { sessionId: session.sessionId, odometerReading: 48210 }, 'FAILED_PRECONDITION');
-  const interior = await openSlot(U.tripDrv, session.sessionId, 'interior');
-  assert.match(interior.storagePath, new RegExp(`^drivers/${U.tripDrv}/trips/${TRIP}/verification/`));
-  await uploadAsApp(await as(U.tripDrv), interior.storagePath, session.sessionId, 'interior');
-  await ok(U.tripDrv, 'submitCapturePhoto', interior);
-  await refused(U.tripDrv, 'finalizeVehicleVerification', { sessionId: session.sessionId }, 'INVALID_ARGUMENT');
+  await shoot('front');
   await ok(U.tripDrv, 'finalizeVehicleVerification', { sessionId: session.sessionId, odometerReading: 48210 });
   const b = (await db.doc(`bookings/${TRIP}`).get()).data();
   assert.equal(b.startOdometer, 48210);
   assert.equal(b.preTrip.odometerReading, 48210);
   assert.equal(b.driverSelfiePhoto, paths.selfie);
   assert.equal(b.vehicleFrontPhoto, paths.front);
-  assert.equal(b.vehicleRearPhoto, paths.rear);
-  assert.equal(b.vehicleInteriorPhoto, interior.storagePath);
+  assert.equal(b.vehicleRearPhoto, '');
+  assert.equal(b.vehicleInteriorPhoto, '');
+});
+
+test('T2. test mode: only a driver the office flagged may finish a trip check without photos', async () => {
+  const TEST_DRV = 'scTestDriver';
+  const TEST_TRIP = 'scTestTrip';
+  await db.doc(`drivers/${TEST_DRV}`).set({ status: 'Approved', name: TEST_DRV, photoCheckTest: true });
+  for (const [uid, id] of [[TEST_DRV, TEST_TRIP], [U.tripDrv, 'scNoTestTrip']]) {
+    await db.doc(`bookings/${id}`).set({
+      id, bookingId: `NT-${id}`, status: 'Assigned', tripStage: 'Assigned', tripSubStatus: 'Not Started', customerId: U.rider,
+      assignedDriverId: uid, assignedVehicleId: 'scVeh3', assignedVehicleNumber: 'TN00SC0003',
+    });
+  }
+  // A driver without the flag is refused, and nothing is saved.
+  const plain = await ok(U.tripDrv, 'createCaptureSession', { bookingId: 'scNoTestTrip', platform: 'web' });
+  await refused(U.tripDrv, 'finalizeVehicleVerification', { sessionId: plain.sessionId, odometerReading: 100, skipPhotos: true }, 'PERMISSION_DENIED', 'test-mode-off');
+  assert.equal((await db.doc('bookings/scNoTestTrip').get()).data().vehicleVerification, undefined);
+  // The flagged driver finishes it with the odometer alone.
+  const session = await ok(TEST_DRV, 'createCaptureSession', { bookingId: TEST_TRIP, platform: 'web' });
+  await refused(TEST_DRV, 'finalizeVehicleVerification', { sessionId: session.sessionId, skipPhotos: true }, 'INVALID_ARGUMENT');
+  await ok(TEST_DRV, 'finalizeVehicleVerification', { sessionId: session.sessionId, odometerReading: 48210, skipPhotos: true });
+  const b = (await db.doc(`bookings/${TEST_TRIP}`).get()).data();
+  assert.equal(b.startOdometer, 48210);
+  assert.equal(b.vehicleVerification.status, 'Submitted');
+  assert.equal(b.vehicleVerification.testSkip, true);
+  assert.equal(b.vehicleVerification.flagged, false);
+  assert.equal(b.driverSelfiePhoto, '');
+  assert.equal((await db.doc(`vehicle_verifications/${TEST_TRIP}`).get()).data().testSkip, true);
 });
 
 // The Admin SDK's getDownloadURL cannot work against the Storage emulator (it sends no credentials there), so these two run

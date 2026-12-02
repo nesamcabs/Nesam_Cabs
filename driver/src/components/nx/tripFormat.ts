@@ -28,9 +28,13 @@ export function tripWhen(t: Pick<TripDetails, 'pickupAt' | 'reportAt' | 'schedul
   return { date: t.scheduledDate || 'Date to be confirmed', time: t.scheduledTime || '' };
 }
 
-export function offerWhen(o: Pick<MarketplaceOffer, 'travelDate' | 'pickupTime' | 'reportMs'>): { date: string; time: string; key: string } {
+/** The booked pickup time of an assigned duty ("08:45 PM"); '' when the booking does not say. The reporting time comes earlier. */
+export const pickupTimeText = (t: Pick<TripDetails, 'pickupAt'>): string => (t.pickupAt ? formatTime12(t.pickupAt) : '');
+
+/** The date and time shown for an open duty: the booked pickup time as it was. The reporting time shows once the duty is taken. */
+export function offerWhen(o: Pick<MarketplaceOffer, 'travelDate' | 'pickupTime' | 'pickupMs'>): { date: string; time: string; key: string } {
   // The date filter keeps grouping by the travel date.
-  if (o.reportMs) return { date: formatDate(new Date(o.reportMs)), time: formatTime12(new Date(o.reportMs)), key: o.travelDate || '' };
+  if (o.pickupMs) return { date: formatDate(new Date(o.pickupMs)), time: formatTime12(new Date(o.pickupMs)), key: o.travelDate || '' };
   return { date: o.travelDate || 'Date to be confirmed', time: o.pickupTime || '', key: o.travelDate || '' };
 }
 

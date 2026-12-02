@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown, Layers, ListFilter } from "lucide-react";
+import { Check, ChevronDown, Layers } from "lucide-react";
+import { BrandLogo } from "../booking/BrandLogo";
+import { brandLookOf } from "../../domain/brandLook";
 import "../../styles/sourcePicker.css";
 
 export interface SourceOption {
@@ -9,7 +11,7 @@ export interface SourceOption {
   count: number | null;
 }
 
-/** A short mark and the brand's own colour for each source; "All Sources" has an icon instead. */
+/** A short mark and the brand's own colour for each source; "All Sources" shows the three logos together. */
 const LOOK: Record<string, { mark: string; tone: string }> = {
   nesam: { mark: "NC", tone: "nesam" },
   people_taxi: { mark: "PT", tone: "people" },
@@ -73,8 +75,9 @@ export default function SourcePicker({ value, options, onChange, className, titl
             setOpen(false);
           }
         }}>
-        <span className="src-card__icon" aria-hidden="true"><ListFilter size={15} strokeWidth={2} /></span>
-        <span className="src-card__text">{current ? text(current) : ""}</span>
+        <span className={`src-card__icon ${brandLookOf(value) ? "src-card__icon--logo" : "src-card__icon--all"}`} aria-hidden="true">{brandLookOf(value) ? <BrandLogo brand={brandLookOf(value)} size={24} /> : <span className="src-card__all">{Object.keys(LOOK).map((brand) => <BrandLogo key={brand} brand={brandLookOf(brand)} size={18} />)}</span>}</span>
+        <span className="src-card__text">{current?.name ?? ""}</span>
+        {current && current.count !== null && <span className="src-card__count" aria-hidden="true">{current.count}</span>}
         <ChevronDown className="src-card__chevron" size={16} strokeWidth={2} aria-hidden="true" />
       </button>
       {open && (
@@ -87,7 +90,7 @@ export default function SourcePicker({ value, options, onChange, className, titl
               return (
                 <li key={o.value} id={`${id}-${i}`} role="option" aria-selected={o.value === value} aria-label={text(o)}
                   className={`src-opt src-opt--${look?.tone ?? "all"} ${i === active ? "is-active" : ""}`} onMouseEnter={() => setActive(i)} onClick={() => pick(o)}>
-                  <span className="src-opt__mark" aria-hidden="true">{look ? look.mark : <Layers size={16} strokeWidth={2} />}</span>
+                  <span className="src-opt__mark" aria-hidden="true">{look ? <BrandLogo brand={brandLookOf(o.value)} size={26} /> : <Layers size={16} strokeWidth={2} />}</span>
                   <span className="src-opt__body" aria-hidden="true">
                     <span className="src-opt__name">{o.name}{o.value === value && <Check className="src-opt__tick" size={14} strokeWidth={3} />}</span>
                     <span className="src-opt__bar"><i style={{ width: `${share ?? 0}%` }} /></span>

@@ -45,8 +45,8 @@ export default function DriverTripRequests({ vendorName, onOpenBooking, onDone }
   if (!rows.length) return null;
   return (
     <section className="ds-panel ds-panel-pad">
-      <h2 className="text-[15px] font-bold text-ink">Round trip requests waiting for the NESAM partner · {rows.length}</h2>
-      <p className="text-[12px] text-muted mt-1 mb-3">Decide here only when the NESAM partner cannot.</p>
+      <h2 className="text-[15px] font-bold text-ink">Round trip requests waiting for the Nesam partner · {rows.length}</h2>
+      <p className="text-[12px] text-muted mt-1 mb-3">Decide here only when the Nesam partner cannot.</p>
       <ul className="grid gap-2">
         {rows.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-2">
@@ -85,12 +85,12 @@ function DecideDialog({ row, decision, vendor, onClose, onDone }: { row: TripReq
     }
   };
   return (
-    <Modal title={approve ? "Approve for the NESAM partner" : "Decline for the NESAM partner"} subtitle={`${row.bookingCode} · ${row.driverName}`} onClose={onClose} busy={busy}
+    <Modal title={approve ? "Approve for the Nesam partner" : "Decline for the Nesam partner"} subtitle={`${row.bookingCode} · ${row.driverName}`} onClose={onClose} busy={busy}
       footer={<Button variant={approve ? "primary" : "danger"} loading={busy} onClick={save}>{approve ? "Approve request" : "Decline request"}</Button>}>
       <div className="grid gap-3">
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
-        {approve && <div className="ds-note"><strong>This commits {vendor} to the duty.</strong><br />The driver and vehicle are assigned, and the NESAM partner becomes responsible for it, including any penalty. Confirm with the NESAM partner first.</div>}
-        <label className="ds-field"><span>{approve ? "Reason · e.g. how the NESAM partner agreed" : "Reason · shown to the driver and NESAM partner"}</span><input className="ds-input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
+        {approve && <div className="ds-note"><strong>This commits {vendor} to the duty.</strong><br />The driver and vehicle are assigned, and the Nesam partner becomes responsible for it, including any penalty. Confirm with the Nesam partner first.</div>}
+        <label className="ds-field"><span>{approve ? "Reason · e.g. how the Nesam partner agreed" : "Reason · shown to the driver and Nesam partner"}</span><input className="ds-input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
       </div>
     </Modal>
   );

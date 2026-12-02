@@ -1,7 +1,7 @@
 /* eslint-disable import/first, @typescript-eslint/no-require-imports -- jest.mock() calls must precede the imports they replace, and mocks need require() */
 // The photo check screen, driven with a fake camera: the server is asked to check a photo only AFTER its upload has
 // finished, never after a failed upload; a local duty takes the selfie alone (no instruction, code or odometer) and a trip
-// still takes four photos and the odometer reading.
+// still takes two photos and the odometer reading.
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 
@@ -42,8 +42,6 @@ jest.mock('../src/services/verificationService', () => ({
   SLOTS: [
     { slot: 'selfie', label: 'Driver Selfie', hint: 'Face the camera.' },
     { slot: 'front', label: 'Vehicle Front', hint: 'Front.' },
-    { slot: 'rear', label: 'Vehicle Rear', hint: 'Rear.' },
-    { slot: 'interior', label: 'Dashboard / Interior', hint: 'Dashboard.' },
   ],
   createCaptureSession: jest.fn(async () => ({ sessionId: 'sess1', expiresAtMs: Date.now() + 900000, vehicleNumber: 'TN00AB0000' })),
   getSlotChallenge: jest.fn(async (_session: string, slot: string) => {
@@ -173,12 +171,11 @@ it('local duty: a duty the server refuses still puts the driver on duty, and say
   act(() => tree.unmount());
 });
 
-it('a trip still asks for four photos and the odometer, and still shows the instruction and code', async () => {
+it('a trip still asks for two photos and the odometer, and still shows the instruction and code', async () => {
   const { tree } = await mount({ bookingId: 't1' });
   const camera = await shootSelfie(tree);
   expect(camera).toContain('Live camera');
   expect(camera).toContain('4321');
-  expect(camera).toMatch(/STEP .*1.* OF .*4|STEP 1 OF 4/);
   await act(async () => { mockFinishUpload(); });
   await flush();
   const text = textOf(tree);

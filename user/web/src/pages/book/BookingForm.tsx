@@ -201,7 +201,7 @@ export function BookingForm({
   const recent = NO_RECENT;
 
   const airportField: 'pickup' | 'drop' = direction === 'to' ? 'drop' : 'pickup';
-  const pickerConfig = (f: 'pickup' | 'drop'): PickerConfig => {
+  const endConfig = (f: 'pickup' | 'drop'): PickerConfig => {
     const airportOnly = service === 'airport' && f === airportField;
     return {
       title: t(f === 'pickup' ? (service === 'rental' ? 'Choose your pickup location' : 'Pickup location') : 'Drop location'),
@@ -210,9 +210,18 @@ export function BookingForm({
       popularLabel: t(airportOnly ? 'Airports' : service === 'rental' && f === 'pickup' ? 'Your city' : 'Popular locations'),
       near: f === 'drop' ? (pickup ?? position) : position,
       pinMode: airportOnly ? undefined : f,
+      end: f,
       ...(airportOnly ? { resultFilter: isAirportPlace, subtitle: t('Search for an airport.'), placeholder: t('Search airport'), emptyText: t('No airports found. Try the airport or city name.') } : {}),
       check: airportOnly ? (p) => (isAirportPlace(p) ? '' : t('Choose an airport for this transfer.')) : service === 'airport' ? (p) => (isAirportPlace(p) ? t('The other end of an airport transfer should be your city address, not an airport.') : '') : undefined,
     };
+  };
+
+  // A rental has no drop, so its page keeps the From line alone.
+  const pickerConfig = (f: 'pickup' | 'drop'): PickerConfig => {
+    const config = endConfig(f);
+    if (service === 'rental') return config;
+    const to = f === 'pickup' ? 'drop' : 'pickup';
+    return { ...config, pair: { config: endConfig(to), value: (to === 'pickup' ? pickup : drop) ?? null, onSelect: (p) => setField(to, p) } };
   };
 
   const setField = (f: 'pickup' | 'drop', p: GeoPlace) => {

@@ -4,6 +4,8 @@ import { db } from "../services/firebase";
 import { describeDataError, subscribeToDocument } from "../services/adminFirestoreService";
 import { useCan, useCanDo } from "./AccessContext";
 import { Field, Notice, inputCls, primaryBtn } from "./FormKit";
+import InfoTip from "./ui/InfoTip";
+import { OPS_HELP } from "../domain/helpContent";
 
 type Ops = Record<string, any>;
 
@@ -76,7 +78,7 @@ export default function DispatchRulesCard() {
     : !(num(form.buffer) >= 0 && num(form.buffer) <= 600) ? "The operating buffer must be 0 to 600 minutes."
     : !(num(form.speed) >= 10 && num(form.speed) <= 120) ? "Repositioning speed must be 10 to 120 km/h."
     : !(num(form.tripMin) >= 30 && num(form.tripMin) <= 2880) ? "Default trip length must be 30 to 2,880 minutes."
-    : !(num(form.ownersAll) >= 0 && num(form.vendors) >= num(form.ownersAll)) ? "NESAM Partners open at or after the NESAM driver wave."
+    : !(num(form.ownersAll) >= 0 && num(form.vendors) >= num(form.ownersAll)) ? "Nesam Partners open at or after the Nesam driver wave."
     : !(num(form.topRated) >= 0 && num(form.topRated) <= 5) ? "Top-rated threshold must be 0 to 5."
     : !(num(form.settleSmall) >= 0) || !(num(form.settleHours) >= 0 && num(form.settleHours) <= 168) ? "Check the settlement values."
     : null;
@@ -104,8 +106,14 @@ export default function DispatchRulesCard() {
   };
 
   const heading = (t: string) => <h3 className="text-[15px] font-bold text-ink flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-brand" />{t}</h3>;
-  const text = (label: string, k: keyof Form, hint?: string) => (
-    <Field label={label} hint={hint}><input value={String(form[k])} onChange={(e) => set(k, digits(e.target.value) as never)} inputMode="decimal" disabled={!canEdit} className={inputCls} /></Field>
+  // The saved value (else the usual one), for the ⓘ.
+  const saved = fromOps(ops ?? null);
+  const shownNow = (k: keyof Form) => (k === "waves" ? (saved.waves ? "On" : "Off")
+    : k === "settleMode" ? (saved.settleMode === "wallet" ? "Keep in the wallet for withdrawal" : "Pay on the same schedule")
+    : String(saved[k]));
+  const info = (k: keyof Form) => <InfoTip {...OPS_HELP[k]} current={ops === undefined ? undefined : shownNow(k)} />;
+  const text = (label: string, k: keyof Form) => (
+    <Field label={label} info={info(k)}><input value={String(form[k])} onChange={(e) => set(k, digits(e.target.value) as never)} inputMode="decimal" disabled={!canEdit} className={inputCls} /></Field>
   );
 
   return (
@@ -123,8 +131,8 @@ export default function DispatchRulesCard() {
       <section className="space-y-3">
         {heading("Trip start and pickup gate")}
         <div className="grid sm:grid-cols-2 gap-3">
-          {text("Pickup radius (km)", "radius", "Reached is refused beyond this distance, on the server.")}
-          {text("Start window (minutes before pickup)", "startWindow", "Earliest a driver may start for pickup.")}
+          {text("Pickup radius (km)", "radius")}
+          {text("Start window (minutes before pickup)", "startWindow")}
           {text("Location must be fresher than (seconds)", "fixAge")}
           {text("Location accuracy no worse than (metres)", "fixAcc")}
         </div>
@@ -132,7 +140,6 @@ export default function DispatchRulesCard() {
 
       <section className="space-y-3">
         {heading("Driver and vehicle scheduling")}
-        <p className="text-sm text-muted">A duty is allowed when the resource finishes its earlier trip, repositions and clears this buffer before the next pickup.</p>
         <div className="grid sm:grid-cols-3 gap-3">
           {text("Operating buffer (minutes)", "buffer")}
           {text("Repositioning speed (km/h)", "speed")}
@@ -142,10 +149,10 @@ export default function DispatchRulesCard() {
 
       <section className="space-y-3">
         {heading("Duty release")}
-        <label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.waves} onChange={(e) => set("waves", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Release a published duty in waves (top-rated NESAM drivers, then others, then NESAM partners)</label>
+        <div className="inf-line"><label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.waves} onChange={(e) => set("waves", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Release a published duty in waves (top-rated Nesam drivers, then others, then Nesam partners)</label>{info("waves")}</div>
         <div className="grid sm:grid-cols-3 gap-3">
-          {text("Other NESAM drivers after (seconds)", "ownersAll")}
-          {text("NESAM Partners after (seconds)", "vendors")}
+          {text("Other Nesam drivers after (seconds)", "ownersAll")}
+          {text("Nesam Partners after (seconds)", "vendors")}
           {text("Top-rated at or above", "topRated")}
         </div>
       </section>
@@ -155,7 +162,7 @@ export default function DispatchRulesCard() {
         <div className="grid sm:grid-cols-3 gap-3">
           {text("Payout due after completion (hours)", "settleHours")}
           {text("Small amount below (₹)", "settleSmall")}
-          <Field label="Small amounts">
+          <Field label="Small amounts" info={info("settleMode")}>
             <select value={form.settleMode} onChange={(e) => set("settleMode", e.target.value as Form["settleMode"])} disabled={!canEdit} className={inputCls}>
               <option value="payout">Pay on the same schedule</option>
               <option value="wallet">Keep in the wallet for withdrawal</option>

@@ -52,6 +52,9 @@ export function placeParts(address: string): string[] {
     .filter((p) => p && !/^india$/i.test(p) && !STATES.some(([re]) => re.test(p) && !p.replace(re, '').trim()));
 }
 
+/** True when an address names a place of its own, not only a state, a PIN code or the country ("Tamil Nadu, India" does not). */
+export const namesAPlace = (address: string): boolean => placeParts(address).length > 0;
+
 /** The town of an address: its last part before the state ("Theni"). */
 export const townOf = (address: string): string => placeParts(address).pop() || (address || '').trim() || '—';
 

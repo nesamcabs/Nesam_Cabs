@@ -11,7 +11,7 @@ interface Props {
   now: Date;
   thresholds: UnassignedThresholds;
   loading: boolean;
-  onNavigate: (page: string) => void;
+  onNavigate: (page: string, tab?: string) => void;
   onSelectBooking: (id: string) => void;
 }
 
@@ -32,7 +32,7 @@ function TripCard({ b, now, thresholds, onOpen }: { b: Booking; now: Date; thres
         <div className="text-sm text-body truncate">{b.pickup} → {b.drop}</div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-muted">
           <span>{b.vehicleCategory || b.vehicle}</span>
-          <span className={b.assignedDriverId ? "" : "font-semibold text-red-700"}>{b.assignedDriverName || b.driver || (b.assignedVendorName ? `NESAM Partner: ${b.assignedVendorName}` : "No driver assigned")}</span>
+          <span className={b.assignedDriverId ? "" : "font-semibold text-red-700"}>{b.assignedDriverName || b.driver || (b.assignedVendorName ? `Nesam Partner: ${b.assignedVendorName}` : "No driver assigned")}</span>
           {p && b.status !== "Completed" && <span>{relativeFromNow(p, now)}</span>}
         </div>
         {sev !== "none" && sev !== "normal" && <div className="mt-1"><AlertBadge severity={sev} /></div>}
@@ -89,10 +89,9 @@ export default function OperationsSection({ bookings, penalties, now, thresholds
 
   const rupees = (n: number) => { const v = Math.round(n * 100) / 100; return `₹${v.toLocaleString("en-IN", Number.isInteger(v) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
   const critical = data.unassigned.filter((u) => u.sev === "critical").length;
-  const cards: { label: string; value: string; sub?: string; tone: "red" | "amber" | "blue" | "green" | "neutral"; go: string }[] = [
-    { label: "Approved", value: String(data.approved), sub: "Open to partners", tone: "neutral", go: "bookings" },
-    { label: "Unassigned trips", value: String(data.unassigned.length), sub: critical ? `${critical} urgent` : undefined, tone: critical ? "red" : data.unassigned.length ? "amber" : "neutral", go: "bookings" },
-    { label: "Completed today", value: String(data.completedToday), tone: "green", go: "bookings" },
+  const cards: { label: string; value: string; sub?: string; tone: "red" | "amber" | "blue" | "green" | "neutral"; go: string; tab?: string }[] = [
+    // Approved (open to partners) and Unassigned trips are the Published and Assignment pending cards above, so they are not repeated here.
+    { label: "Completed today", value: String(data.completedToday), tone: "green", go: "trips", tab: "Completed" },
     { label: "Pending payments", value: String(data.paymentsDue), sub: data.paymentsDue ? rupees(data.paymentsDueAmount) : undefined, tone: data.paymentsDue ? "amber" : "neutral", go: "payments" },
     { label: "Pending refunds", value: String(data.refundsPending), sub: data.refundsPending ? rupees(data.refundsPendingAmount) : undefined, tone: data.refundsPending ? "amber" : "neutral", go: "bookings" },
     { label: "Open penalties", value: String(data.penaltiesOpen), tone: data.penaltiesOpen ? "amber" : "neutral", go: "penalties" },
@@ -101,9 +100,9 @@ export default function OperationsSection({ bookings, penalties, now, thresholds
 
   return (
     <div className="dsh-ops space-y-5">
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         {cards.map((c) => (
-          <button key={c.label} type="button" onClick={() => onNavigate(c.go)} className={`dsh-metric dsh-metric--${c.go} dsh-metric--${c.tone} text-left rounded-xl border p-3.5 hover:shadow-md transition-shadow focus:outline-none focus:ring-2 focus:ring-brand ${tone[c.tone]}`}>
+          <button key={c.label} type="button" onClick={() => onNavigate(c.go, c.tab)} className={`dsh-metric dsh-metric--${c.go} dsh-metric--${c.tone} text-left rounded-xl border p-3.5 hover:shadow-md transition-shadow focus:outline-none focus:ring-2 focus:ring-brand ${tone[c.tone]}`}>
             <div className="text-2xl font-extrabold leading-tight">{loading ? "…" : c.value}</div>
             <div className="text-sm font-semibold mt-0.5">{c.label}</div>
             {c.sub && <div className="text-xs font-semibold opacity-80 mt-0.5">{c.sub}</div>}
@@ -129,7 +128,7 @@ export default function OperationsSection({ bookings, penalties, now, thresholds
               );
             })}
           </ul>
-          {data.unassigned.length > 6 && <button onClick={() => onNavigate("bookings")} className="mt-2 text-sm font-semibold text-brand hover:underline">View all {data.unassigned.length}</button>}
+          {data.unassigned.length > 6 && <button onClick={() => onNavigate("trips", "Unassigned")} className="mt-2 text-sm font-semibold text-brand hover:underline">View all {data.unassigned.length}</button>}
         </section>
       )}
 

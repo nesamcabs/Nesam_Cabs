@@ -5,6 +5,8 @@ import { subscribeServices, subscribeVehicleCategories } from "../services/admin
 import { DEFAULT_SERVICES, ServiceActionError, seedDefaultServices } from "../services/serviceMasterService";
 import { auth, db } from "../services/firebase";
 import { ErrorBanner, Toast, useToast } from "../components/Feedback";
+import InfoTip from "../components/ui/InfoTip";
+import { MORE_HELP } from "../domain/helpContent";
 import { useCan, useCanDo } from "../components/AccessContext";
 
 /**
@@ -103,7 +105,7 @@ export default function Services() {
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-wide text-faint" style={{ borderBottom: "1px solid var(--color-line)" }}>
               <th className="px-4 py-3 font-semibold">Service</th>
-              <th className="px-4 py-3 font-semibold" style={{ width: 230 }}>Status</th>
+              <th className="px-4 py-3 font-semibold" style={{ width: 230 }}>Status<InfoTip {...MORE_HELP.services} /></th>
               <th className="px-4 py-3 font-semibold">Vehicles</th>
             </tr>
           </thead>

@@ -44,7 +44,7 @@ export default function QuickSwap({ kind, onClose, onDone }: { kind: "vendor-dri
     if (!found) { setError(isVehicle ? "Enter a registration number that is on NESAM." : "Enter a mobile number that is on NESAM."); return; }
     if (duties.length) { setError(`${duties.length} booked or running ${duties.length === 1 ? "duty blocks" : "duties block"} this swap. Finish or reassign ${duties.length === 1 ? "it" : "them"} first.`); return; }
     const vendor = vendors.find((v) => v.id === to);
-    if (!vendor) { setError("Choose the NESAM partner to move it to."); return; }
+    if (!vendor) { setError("Choose the Nesam partner to move it to."); return; }
     setBusy(true); setError("");
     try {
       await transferAttachment(isVehicle ? "vehicle" : "vendor-driver", found.id, { id: vendor.id, name: vendor.companyName || vendor.name }, "Direct swap by admin (no OTP)", note.trim());
@@ -79,12 +79,12 @@ export default function QuickSwap({ kind, onClose, onDone }: { kind: "vendor-dri
         ) : null}
 
         <label className="ds-field">
-          <span>Move to NESAM partner</span>
+          <span>Move to Nesam partner</span>
           <select className="ds-select" value={to} onChange={(e) => { setTo(e.target.value); setError(""); }} disabled={!found}>
-            <option value="">Choose NESAM partner</option>
+            <option value="">Choose Nesam partner</option>
             {vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}</option>)}
           </select>
-          <span className="text-[11px] text-faint">Approved, active NESAM partners only.</span>
+          <span className="text-[11px] text-faint">Approved, active Nesam partners only.</span>
         </label>
         <label className="ds-field"><span>Note · optional</span><input className="ds-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Owner asked on call" /></label>
         {error ? <div className="ds-error" role="alert">{error}</div> : null}

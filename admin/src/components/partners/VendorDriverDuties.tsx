@@ -77,7 +77,7 @@ function DutySheet({ driver, settings, onClose, onDone }: { driver?: { id: strin
     <Modal title={driver ? "Duty types for this driver" : "Duty types for all fleet drivers"} subtitle={driver?.name} onClose={onClose} busy={busy}
       footer={<Button variant="primary" loading={busy} onClick={() => void save()}>Save</Button>}>
       <p className="text-[12px] text-muted mb-3">
-        A type that is off is not rung, listed or accepted for {driver ? "this driver" : "fleet drivers"}. Trips the office or the vendor assigns directly still reach them.
+        A type that is off is not rung, listed or accepted for {driver ? "this driver" : "fleet drivers"}. Trips the office or the Nesam partner assigns directly still reach them.
       </p>
       {driver ? (
         <div className="flex flex-col gap-2 mb-3" role="radiogroup" aria-label="Which setting this driver follows">

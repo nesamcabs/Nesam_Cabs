@@ -5,6 +5,8 @@ import { MAX_POPUP_SHOWS, MAX_POPUP_WINDOW_HOURS, saveRatingPopupRules } from ".
 import { useCan, useCanDo } from "./AccessContext";
 import { Switch } from "./DriverSelfieSettings";
 import { Notice, inputCls, primaryBtn } from "./FormKit";
+import InfoTip from "./ui/InfoTip";
+import { MORE_HELP } from "../domain/helpContent";
 
 interface Stored { ratingPopup?: { enabled?: boolean; maxShows?: number; windowHours?: number; version?: number; updatedByName?: string } }
 /** The numbers are kept as typed text, so a box can be emptied while it is being changed. */
@@ -98,8 +100,7 @@ export default function RatingPopupSettings() {
     <section className="bg-white rounded-2xl border border-line shadow-sm p-5 space-y-4" aria-label="Rating popup">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-ink">Rating popup after a trip</h2>
-          <p className="text-sm text-muted">People Taxi asks the customer for a star rating in a popup after the trip is completed.</p>
+          <h2 className="text-base font-bold text-ink">Rating popup after a trip<InfoTip {...MORE_HELP.ratingPopup} current={stored === undefined ? undefined : fromStored(stored).enabled ? "Popup on" : "Popup off"} /></h2>
         </div>
         <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${form.enabled ? "bg-green-50 text-green-800 border-green-300" : "bg-gray-100 text-gray-700 border-gray-300"}`}>
           {stored === undefined ? "Loading…" : form.enabled ? "Popup on" : "Popup off"}
@@ -119,11 +120,6 @@ export default function RatingPopupSettings() {
         {number("maxShows", "Times to show", "The most times for one trip. It stops as soon as the customer rates.", times === 1 ? "time" : "times", MAX_POPUP_SHOWS, timesOk)}
         {number("windowHours", "Hours after the trip", "Counted from trip completion. After this the popup never shows.", hours === 1 ? "hour" : "hours", MAX_POPUP_WINDOW_HOURS, hoursOk)}
       </div>
-      <p className="text-xs text-muted">
-        “Later” closes the popup. It can come again after 30 minutes or more, when the customer opens People Taxi again or comes back
-        to it. The count is kept on the customer&apos;s own phone or browser.
-      </p>
-
       {msg && <Notice tone={msg.tone === "ok" ? "ok" : "error"}>{msg.text}</Notice>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-muted">{by ? `Last saved by ${by}` : "Not saved yet: on, 3 times within 24 hours."}</span>

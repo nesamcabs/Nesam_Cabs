@@ -51,43 +51,61 @@
   html body .ds-overlay .ds-dialog-body:has(> .vrf-head) :is(.ds-field > span, .ds-input) { color: #334155; }
 }
 
-/* ── The waiting list: one card for each application or renewal. Red, white and soft grey; no black. ───── */
+/* ── The waiting list: a register, one row for each application or renewal. Red and white; no black fills. ── */
 @media screen {
-  html body .ds-main .vq-top { display: grid; justify-items: center; gap: 3px; margin-bottom: 12px; text-align: center; }
-  html body .ds-main .vq-top h2 { margin: 0; font: 800 16.5px/1.3 var(--font-display); color: #C8102E; }
-  html body .ds-main .vq-top p { margin: 0; font-size: 11.5px; color: #64748B; }
-  html body .ds-main .vq-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; padding: 3px; border: 1px solid #F6D3D8; border-radius: 999px; background: #fff; }
-  html body .ds-main .vq-filters > button { display: inline-flex; align-items: center; gap: 6px; min-height: 27px; padding: 0 6px 0 12px; border: 0; border-radius: 999px; background: transparent; color: #475569; font-size: 11.5px; font-weight: 700; cursor: pointer; }
-  html body .ds-main .vq-filters > button:hover { background: #FFF1F3; color: #C8102E; }
-  html body .ds-main .vq-filters b { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #FFF1F3; color: #C8102E; font-size: 10px; }
-  html body .ds-main .vq-filters > button[aria-pressed='true'] { background: #D6162A; color: #fff; }
+  html body .ds-main .vq { container-type: inline-size; width: 100%; max-width: 1120px; margin-inline: auto; }
+  html body .ds-main .vq-top { position: relative; display: grid; justify-items: center; gap: 3px; margin-bottom: 14px; text-align: center; }
+  html body .ds-main .vq-top .vq-back { position: absolute; top: 0; left: 0; border: 1px solid #F3C3C8; border-radius: 999px; background: #fff; color: #B30F27; font-weight: 700; }
+  html body .ds-main .vq-top h2 { margin: 0; font: 800 17px/1.3 var(--font-display); color: #C8102E; }
+  html body .ds-main .vq-top p { margin: 0; font-size: 11.5px; color: #5B6675; }
+  html body .ds-main .vq-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 8px; padding: 4px; border: 1px solid #F6D3D8; border-radius: 999px; background: #fff; }
+  html body .ds-main .vq-filters > button { display: inline-flex; align-items: center; gap: 7px; min-height: 29px; padding: 0 7px 0 14px; border: 0; border-radius: 999px; background: transparent; color: #374151; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+  html body .ds-main .vq-filters > button:hover { background: #FFF1F2; color: #C8102E; }
+  html body .ds-main .vq-filters b { display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: #FFF1F2; color: #C8102E; font-size: 10px; }
+  html body .ds-main .vq-filters > button[aria-pressed='true'] { background: #D6162A; color: #fff; box-shadow: 0 8px 16px -10px #D6162A; }
   html body .ds-main .vq-filters > button[aria-pressed='true'] b { background: #fff; }
 
-  html body .ds-main .vq-grid { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 11px; margin: 0; padding: 0; list-style: none; }
-  html body .ds-main .vq-card { display: flex; flex-direction: column; flex: 0 1 284px; min-width: min(256px, 100%); overflow: hidden; border: 1px solid #EEDDE0; border-radius: 14px; background: #fff; box-shadow: 0 14px 30px -24px rgba(200, 16, 46, .55); transition: transform 160ms ease, box-shadow 160ms ease; }
-  html body .ds-main .vq-card:hover { transform: translateY(-2px); box-shadow: 0 20px 36px -24px rgba(200, 16, 46, .7); }
+  /* One sheet: a red line on top, the column names, then the rows. */
+  html body .ds-main .vq-sheet { overflow: hidden; border: 1px solid #EEDDE0; border-top: 3px solid #D6162A; border-radius: 16px; background: #fff; box-shadow: 0 16px 34px -28px rgba(200, 16, 46, .55); }
+  html body .ds-main :is(.vq-cols, .vq-row) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.5fr) 112px 138px 96px; align-items: center; column-gap: 12px; padding-inline: 16px; }
+  html body .ds-main .vq-cols { padding-block: 8px; border-bottom: 1px solid #F6D3D8; background: #FFF1F2; color: #B30F27; font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; text-align: center; }
+  html body .ds-main .vq-cols > span:first-child { padding-left: 46px; text-align: left; }
+  html body .ds-main .vq-list { margin: 0; padding: 0; list-style: none; }
+  html body .ds-main .vq-row { min-height: 68px; padding-block: 9px; transition: background 140ms ease; }
+  html body .ds-main .vq-row + .vq-row { border-top: 1px solid #F3E4E6; }
+  html body .ds-main .vq-row:hover { background: #FFF9FA; }
 
-  html body .ds-main .vq-card-head { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-bottom: 1px dashed #F1C9CF; background: linear-gradient(120deg, #FFF1F3, #fff 75%); text-align: left; }
-  html body .ds-main .vq-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(135deg, #E8243A, #C8102E); color: #fff; box-shadow: 0 8px 16px -8px rgba(200, 16, 46, .7); }
-  html body .ds-main .vq-who { flex: 1; min-width: 0; }
-  html body .ds-main .vq-who strong { display: block; overflow: hidden; font-size: 13px; font-weight: 800; letter-spacing: .3px; color: #B30F27; text-overflow: ellipsis; white-space: nowrap; }
-  html body .ds-main .vq-who small { display: block; font-size: 10.5px; line-height: 1.4; color: #64748B; overflow-wrap: anywhere; }
+  html body .ds-main .vq-id { display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left; }
+  html body .ds-main .vq-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 11px; background: linear-gradient(135deg, #E8243A, #C8102E); color: #fff; box-shadow: 0 8px 14px -9px rgba(200, 16, 46, .8); }
+  html body .ds-main .vq-who { min-width: 0; }
+  html body .ds-main .vq-who strong { display: block; overflow: hidden; color: #111827; font-size: 13px; font-weight: 800; letter-spacing: .3px; text-overflow: ellipsis; white-space: nowrap; }
+  html body .ds-main .vq-who small { display: block; color: #5B6675; font-size: 10.5px; line-height: 1.45; overflow-wrap: anywhere; }
 
-  html body .ds-main .vq-leaves { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; flex: 1; gap: 6px; margin: 0; padding: 10px; list-style: none; }
-  html body .ds-main .vq-leaf { display: grid; justify-items: center; width: 80px; overflow: hidden; padding-bottom: 4px; border: 1px solid #F4DB9B; border-radius: 9px; background: #FFFBEF; text-align: center; }
-  html body .ds-main .vq-leaf-name { justify-self: stretch; overflow: hidden; padding: 2px 4px; background: #FFEFC2; color: #8A5000; font-size: 9.5px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-  html body .ds-main .vq-leaf strong { margin-top: 3px; font: 800 17px/1.15 var(--font-display); color: #A15C07; }
-  html body .ds-main .vq-leaf-left { font-size: 9px; font-weight: 700; color: #A15C07; }
-  html body .ds-main .vq-leaf small { margin-top: 1px; font-size: 9px; color: #64748B; }
-  html body .ds-main .vq-leaf[data-level='urgent'] { border-color: #F7C3CB; background: #FFF6F7; }
-  html body .ds-main .vq-leaf[data-level='urgent'] .vq-leaf-name { background: #D6162A; color: #fff; }
-  html body .ds-main .vq-leaf[data-level='urgent'] :is(strong, .vq-leaf-left) { color: #C8102E; }
-  html body .ds-main .vq-clear { display: flex; align-items: center; justify-content: center; flex: 1; gap: 7px; min-height: 66px; margin: 0; padding: 10px; color: #64748B; font-size: 11px; font-weight: 600; }
+  html body .ds-main .vq-papers { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  html body .ds-main .vq-paper { display: grid; justify-items: center; min-width: 104px; padding: 4px 9px; border: 1px solid #F4DB9B; border-radius: 10px; background: #FFFBEF; line-height: 1.35; text-align: center; }
+  html body .ds-main .vq-paper strong { color: #111827; font-size: 10.5px; font-weight: 800; }
+  html body .ds-main .vq-paper span { color: #A15C07; font-size: 11px; font-weight: 800; }
+  html body .ds-main .vq-paper small { color: #5B6675; font-size: 9.5px; }
+  html body .ds-main .vq-paper[data-level='urgent'] { border-color: #F3B8C0; background: #FFF1F2; }
+  html body .ds-main .vq-paper[data-level='urgent'] span { color: #C8102E; }
+  html body .ds-main .vq-clear { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0; color: #5B6675; font-size: 11px; font-weight: 600; text-align: center; }
 
-  html body .ds-main .vq-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 11px; border-top: 1px solid #F3E4E6; }
-  html body .ds-main .vq-count { display: inline-flex; align-items: center; gap: 6px; color: #475569; font-size: 11px; font-weight: 700; }
+  html body .ds-main .vq-count { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: #374151; font-size: 11px; font-weight: 700; white-space: nowrap; }
   html body .ds-main .vq-count--none { color: #C8102E; }
-  html body .ds-main .vq-card-foot .ds-btn { min-width: 88px; min-height: 28px; justify-content: center; border-radius: 999px; }
+  html body .ds-main .vq-status { display: flex; justify-content: center; text-align: center; }
+  html body .ds-main .vq-row .vq-open { justify-self: center; justify-content: center; min-width: 92px; min-height: 30px; border-radius: 999px; }
+
+  /* Narrow screens: no column names; name and status on top, papers in the middle, count and button below. */
+  @container (max-width: 760px) {
+    html body .ds-main .vq-top .vq-back { position: static; margin-bottom: 4px; }
+    html body .ds-main .vq-cols { display: none; }
+    html body .ds-main .vq-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id status" "papers papers" "count open"; row-gap: 8px; padding-inline: 12px; }
+    html body .ds-main .vq-id { grid-area: id; }
+    html body .ds-main .vq-status { grid-area: status; }
+    html body .ds-main :is(.vq-papers, .vq-clear) { grid-area: papers; }
+    html body .ds-main .vq-count { grid-area: count; justify-self: start; }
+    html body .ds-main .vq-row .vq-open { grid-area: open; justify-self: end; }
+  }
 }
 
 /* ── One document, full screen: light, so the paper reads clearly. Each one is approved or marked here by hand. ── */
@@ -164,7 +182,7 @@
   html body .ds-overlay .vrf-again strong { color: #1D4FA8; font-size: 12.5px; font-weight: 800; }
   html body .ds-overlay .vrf-again span { color: #475569; font-size: 11px; font-weight: 600; }
   html body .vrf-viewer .vrf-again-note { margin: 0; padding: 6px 14px; background: #EFF5FF; color: #1D4FA8; font-size: 12px; font-weight: 700; }
-  html body .ds-main .vq-again { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 5px 10px; background: #EFF5FF; color: #1D4FA8; font-size: 11px; font-weight: 800; }
+  html body .ds-main .vq-again { display: inline-flex; align-items: center; gap: 5px; margin: 3px 0 0; padding: 2px 8px; border-radius: 999px; background: #EFF5FF; color: #1D4FA8; font-size: 10px; font-weight: 800; }
 }
 
 /* Approve and Reject: the same width, side by side. */

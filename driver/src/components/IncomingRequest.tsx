@@ -208,8 +208,8 @@ function RequestCard({ offer, left, away, busy, onDecline, onAccept, onDetails }
   const bid = offer.mode === 'bid_review';
   const tone = rental ? RENTAL : LOCAL;
   const pay = formatINR(offer.offeredPayout);
-  const shownMs = offer.reportMs ?? offer.pickupMs;
-  const when = shownMs ? formatTime12(new Date(shownMs)) : 'Now';
+  // Before accepting, the booked pickup time; the reporting time shows once the ride is taken.
+  const when = offer.pickupMs ? formatTime12(new Date(offer.pickupMs)) : 'Now';
   const distance = away == null ? '—' : away < 1 ? 'Under 1 km' : `${Math.round(away)} km`;
   const trip = rental ? offer.timePackage?.label || 'Package' : offer.distanceKm > 0 ? `${Math.round(offer.distanceKm)} km` : '—';
   const share = Math.max(0, Math.min(1, left / partnerRules().requestScreenSeconds));
@@ -219,7 +219,7 @@ function RequestCard({ offer, left, away, busy, onDecline, onAccept, onDetails }
   const label = bid ? 'Place bid' : `Accept ${rental ? 'rental' : 'ride'}`;
   return (
     <View style={[styles.pass, { width: Math.min(PASS_MAX, width - 28) }, NO_RING]} focusable accessibilityRole="alert"
-      accessibilityLabel={`${rental ? 'New rental' : 'New local ride'}. ${bid ? 'NESAM offer' : 'Your payout'} ${pay}. Report by ${when}, ${distance} away.`}>
+      accessibilityLabel={`${rental ? 'New rental' : 'New local ride'}. ${bid ? 'NESAM offer' : 'Your payout'} ${pay}. Pickup at ${when}, ${distance} away.`}>
       <View style={styles.sheet}>
         <View style={[styles.band, { backgroundColor: tone.fg }]}>
           <View style={styles.bandLeft}>
@@ -246,7 +246,7 @@ function RequestCard({ offer, left, away, busy, onDecline, onAccept, onDetails }
             <Place label="TO" name={to} detail={rental ? offer.timePackage?.label || '' : placeDetail(offer.drop.address)} right />
           </View>
           <View style={styles.facts}>
-            <Fact icon="clock" label="REPORT BY" value={when} />
+            <Fact icon="clock" label="PICKUP TIME" value={when} />
             <Fact icon="pin" label="PICKUP DISTANCE" value={distance === 'Under 1 km' ? '< 1 km' : distance} />
             <Fact icon="car" label="CAR BOOKED" value={(offer.carName || offer.vehicleCategory || 'Any').replace(/ or similar$/i, '')} />
             <Fact icon="distance" label={rental ? 'PACKAGE' : 'TRIP DISTANCE'} value={trip} />

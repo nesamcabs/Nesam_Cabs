@@ -13,7 +13,8 @@ import {
 import { subscribeLocations, subscribeServices, subscribeVehicleCategories } from "../services/adminFirestoreService";
 import { useBookings } from "../hooks/useOfficeData";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
-import { Badge, Button, DataTable, EmptyState, PageHeader, Tabs, TableSkeleton, toneForStatus } from "../components/ui";
+import { Badge, Button, DataTable, EmptyState, InfoTip, PageHeader, Tabs, TableSkeleton, toneForStatus } from "../components/ui";
+import { PEOPLE_FLEET_HELP } from "../domain/helpContent";
 import { StageBar } from "../components/ui/ListKit";
 import { Initials } from "../components/ui/RecordKit";
 import { exportRows } from "../utils/exportData";
@@ -71,7 +72,7 @@ export default function BusinessAccounts({ onQuote }: { onQuote: (businessId: st
       {rows === null ? <div className="ds-panel"><TableSkeleton rows={3} cols={5} /></div> : shown.length === 0 ? <div className="ds-panel"><EmptyState /></div> : (
         <DataTable label="Business accounts" minWidth={1040} fixed hasActions>
           <colgroup><col style={{ width: 250 }} /><col style={{ width: 220 }} /><col style={{ width: 170 }} /><col style={{ width: 220 }} /><col style={{ width: 100 }} /><col style={{ width: 160 }} /></colgroup>
-          <thead><tr><th>BUSINESS / ID</th><th>TYPE / CONTACT</th><th>PAYMENT TERMS</th><th>OUTSTANDING / RESERVED</th><th>STATUS</th><th className="ds-actions">ACTIONS</th></tr></thead>
+          <thead><tr><th>BUSINESS / ID</th><th>TYPE / CONTACT</th><th>PAYMENT TERMS<InfoTip {...PEOPLE_FLEET_HELP.terms} /></th><th>OUTSTANDING / RESERVED</th><th>STATUS</th><th className="ds-actions">ACTIONS</th></tr></thead>
           <tbody>{shown.map((a) => {
             const due = dueOf(a);
             const reserved = reservedOf(a, bookings);
@@ -216,7 +217,7 @@ function BusinessProfile({ a, bookings, onClose, onEdit, onQuote, onToast }: { a
       )}
       {tab === "API access" && (
         <>
-          <div className="ds-note mb-4"><strong>API integration · Not connected</strong><br />Credentials are issued and logged here. External booking calls need the NESAM partner API to be connected for this business.</div>
+          <div className="ds-note mb-4"><strong>API integration · Not connected</strong><br />Credentials are issued and logged here. External booking calls need the Nesam partner API to be connected for this business.</div>
           <div className="flex items-start justify-between gap-3 mb-3">
             <div><strong className="text-[15px] text-ink">Business API access</strong><p className="text-[12px] text-muted">Separate credentials and scopes for this business.</p></div>
             <Button icon="key-round" disabledReason="The external B2B booking API is not connected yet." onClick={() => setSheet("cred")}>Create credential</Button>

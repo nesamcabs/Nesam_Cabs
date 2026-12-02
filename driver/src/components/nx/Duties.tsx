@@ -109,9 +109,8 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
     return () => clearInterval(timer);
   }, []);
   const w = offerWhen(offer);
-  // Shown to the driver: the reporting time, and the time left to it.
-  const shownMs = offer.reportMs ?? offer.pickupMs;
-  const at = shownMs ? new Date(shownMs) : null;
+  // Shown to the driver before accepting: the booked pickup time, and the time left to it. The reporting time shows after accepting.
+  const at = offer.pickupMs ? new Date(offer.pickupMs) : null;
   const untilMs = at ? at.getTime() - now : 0;
   const pay = formatINR(offer.offeredPayout);
   const tags = dutyTags(offer);
@@ -397,8 +396,8 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
   ];
   const w = offer ? offerWhen(offer) : null;
   const facts = offer && w ? [
-    ['Reporting date', w.date],
-    ...(w.time ? [['Reporting time', `${w.time} IST`]] : []),
+    ['Pickup date', w.date],
+    ...(w.time ? [['Pickup time', `${w.time} IST`]] : []),
     ['Vehicle', offer.vehicleCategory || 'Any vehicle'],
     ...(offer.distanceKm > 0 ? [['Estimated distance', kmText(offer.distanceKm)]] : []),
   ] : [];

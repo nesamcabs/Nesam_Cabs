@@ -9,6 +9,7 @@ import {
 } from "../services/serviceRulesService";
 import { CardBody, SettingCard, type VehicleCol } from "./RateTable";
 import PlacePicker, { choiceOf, useAreaNames, usePlaceScope, type PlaceChoice } from "./PlacePicker";
+import InfoTip from "./ui/InfoTip";
 
 // Date-based, special and inherited rules, all inside the page (no side drawer): a filterable list, and the add / edit / switch on-off /
 // remove / details panels open right under the row they belong to. Every rule is an ordinary service_rules document that the booking
@@ -99,8 +100,7 @@ export default function DateRules({ rules, allRules, isOwn, fareScope, vehicles,
   const sourceTag = (r: ServiceRule) => isOwn(r) ? null : <span className="fm-tag" title={r.brand ? "An older rule saved for every service of this brand. Change it by editing the rule in the old list or removing it." : "Shared by every brand. Change it under Brand → All brands (shared)."}>{r.brand ? "Older rule" : "Shared"}</span>;
 
   return (
-    <SettingCard id="rules-dates" label="Date-based and special rules" title="Date-based, special and inherited rules"
-      description="Rules that run on pickup dates (festivals, strikes, peak days), pickup-only or drop-only rules, switched-off rules, and rules inherited from All brands. While a date rule is on, it overrides the table for its place when its priority is higher."
+    <SettingCard id="rules-dates" label="Date-based and special rules" title={<>Date-based, special and inherited rules<InfoTip title="Date-based, special and inherited rules" what="Rules that run on pickup dates (festivals, strikes, peak days), pickup-only or drop-only rules, switched-off rules, and rules inherited from All brands." how="While a date rule is on, it overrides the table for its place when its priority is higher." /></>}
       aside={canEdit && loaded && !loadError ? (
         <div className="fm-seg" role="group" aria-label="Add a rule">
           {(["availability", "categories", "pricing"] as RuleKind[]).map((k) => (

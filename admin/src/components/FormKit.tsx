@@ -6,10 +6,10 @@ export const inputCls =
 export const inputErrCls = "border-bad";
 
 export function Field({
-  label, required, hint, error, children, className = "",
-}: { label: string; required?: boolean; hint?: string; error?: string | null; children: ReactNode; className?: string }) {
-  return (
-    <label className={`block ${className}`}>
+  label, required, hint, error, children, className = "", info,
+}: { label: string; required?: boolean; hint?: string; error?: string | null; children: ReactNode; className?: string; /** An ⓘ for this field; it stays outside the label, so it never takes the field's focus. */ info?: ReactNode }) {
+  const field = (
+    <label className={`block ${info ? "" : className}`}>
       <span className="block text-[12px] font-medium text-muted mb-1.5">
         {label}
         {required && <span className="text-brand"> *</span>}
@@ -19,6 +19,7 @@ export function Field({
       {error && <span role="alert" className="block text-xs font-semibold text-bad mt-1">{error}</span>}
     </label>
   );
+  return info ? <div className={`inf-field ${className}`}>{info}{field}</div> : field;
 }
 
 export function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {

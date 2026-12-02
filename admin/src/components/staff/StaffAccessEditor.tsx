@@ -999,7 +999,7 @@ export default function StaffAccessEditor({
                           onChange={(e) => toggleFlag("sensitive", "vendorPayout", e.target.checked)}
                           className="rounded border-slate-300 text-[#d6162a]"
                         />
-                        <span className="font-medium text-slate-700">View NESAM Partner Margin</span>
+                        <span className="font-medium text-slate-700">View Nesam Partner Margin</span>
                       </label>
                       <label className="inline-flex items-center gap-2 cursor-pointer">
                         <input
@@ -1016,7 +1016,7 @@ export default function StaffAccessEditor({
 
                 {/* Account Controls Matrix */}
                 <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5 shadow-xs">
-                  <h4 className="text-xs font-bold text-slate-900">Account Controls (Driver / NESAM Partner / Vehicle)</h4>
+                  <h4 className="text-xs font-bold text-slate-900">Account Controls (Driver / Nesam Partner / Vehicle)</h4>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>

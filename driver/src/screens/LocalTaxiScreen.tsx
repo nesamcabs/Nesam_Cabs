@@ -36,7 +36,7 @@ import { formatINR } from '../utils/format';
 import { LOCAL_MODE_LABEL, currentShift, dutyMinutes, liveTotals, pickupWhen, shiftOrders, spanText, takeBlockReason } from '../utils/localDuty';
 import { describeError } from '../utils/retry';
 import { formatTime12 } from '../utils/time';
-import { DEFAULT_REPORTING_MINUTES, reportingMs, shownAt } from '../utils/reporting';
+import { DEFAULT_REPORTING_MINUTES, shownAt } from '../utils/reporting';
 import { nx } from '../theme/nx';
 import { mapsDirections } from './TripFlowScreen';
 
@@ -626,8 +626,8 @@ function MapLegend() {
 function orderTitle(o: BoardOrder) {
   return o.mode === 'rental' ? placeName(o.pickup.name) : `${placeName(o.pickup.name)} → ${placeName(o.drop?.name ?? '')}`;
 }
-/** "in 25 min", "at 4:30 PM" …: counted to the reporting time of an order taken now. */
-const reportWhen = (pickupAtMs: number | null, now: number, minutes: number) => pickupWhen(pickupAtMs == null ? null : reportingMs(pickupAtMs, minutes, now), now);
+/** "in 25 min", "at 4:30 PM" …: counted to the booked pickup time of an order not yet taken (the reporting time shows after taking it). */
+const reportWhen = (pickupAtMs: number | null, now: number, _minutes: number) => pickupWhen(pickupAtMs, now);
 const useReportingMinutes = () => useDriverData().rules?.reportingMinutes ?? DEFAULT_REPORTING_MINUTES;
 
 function orderMeta(o: BoardOrder, now: number, reportingMinutes: number) {
@@ -829,7 +829,7 @@ function TakeDialog({ order, queued, busy, now, onClose, onTake }: { order: Boar
       {order ? (
         <>
           <View style={styles.routeBox}>
-            <RouteLine dot="from" name={placeName(order.pickup.name)} detail={`${order.awayKm} km from you · report ${reportWhen(order.pickupAtMs, now, reportingMinutes).toLowerCase()}`} />
+            <RouteLine dot="from" name={placeName(order.pickup.name)} detail={`${order.awayKm} km from you · pickup ${reportWhen(order.pickupAtMs, now, reportingMinutes).toLowerCase()}`} />
             {order.mode === 'rental' ? null : <RouteLine dot="to" name={placeName(order.drop?.name ?? '')} detail={order.tripKm ? `${order.tripKm} km trip` : 'Drop'} />}
           </View>
           <View style={[styles.spread, { marginTop: 4 }]}>

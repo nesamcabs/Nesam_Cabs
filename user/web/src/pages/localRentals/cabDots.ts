@@ -4,26 +4,17 @@ import type { NearbyDot, NearbyKind } from '@/lib/nearbyDrivers';
 
 const SVG: Record<NearbyKind, string> = {
   cab:
-    // NESAM Cabs: logo-red body, charcoal roof with a gold N.
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 36" width="17" height="31" aria-hidden="true">' +
-    '<path d="M2.6 12.2.6 13.6M17.4 12.2l2 1.4" stroke="#c8181f" stroke-width="1.8" stroke-linecap="round"/>' +
-    '<path d="M10 1.4C14.6 1.4 17.1 3.2 17.4 7L17.8 12V29.2C17.8 32.7 15.2 34.6 10 34.6S2.2 32.7 2.2 29.2V12L2.6 7C2.9 3.2 5.4 1.4 10 1.4Z" fill="#c8181f" stroke="#fff" stroke-width="1.5"/>' +
-    '<path d="M4.2 11.6Q10 8.2 15.8 11.6L14.8 15.6Q10 14.2 5.2 15.6Z" fill="#14171c"/>' +
-    '<rect x="5" y="16.4" width="10" height="9.6" rx="2.6" fill="#14171c" stroke="#e5b95c" stroke-width=".7"/>' +
-    '<path d="M7.7 23.9V18.5L12.3 23.9V18.5" fill="none" stroke="#e5b95c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<path d="M5.2 27Q10 28.4 14.8 27L15.5 29.9Q10 32 4.5 29.9Z" fill="#14171c"/>' +
-    '<rect x="4" y="3.4" width="3.2" height="1.7" rx=".85" fill="#fde68a"/><rect x="12.8" y="3.4" width="3.2" height="1.7" rx=".85" fill="#fde68a"/>' +
-    '<rect x="4.1" y="32.1" width="2.8" height="1.2" rx=".6" fill="#ff8a80"/><rect x="13.1" y="32.1" width="2.8" height="1.2" rx=".6" fill="#ff8a80"/>' +
-    '</svg>',
+    // NESAM Cabs: the office's own top-view photo of a white sedan, nose up. The logo badge is laid on its roof by cabDotHtml.
+    '<img src="/nesam/cab-top.png" width="37" height="80" alt="" draggable="false">',
   auto:
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 32" width="17" height="27" aria-hidden="true">' +
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 32" width="38" height="61" aria-hidden="true">' +
     '<path d="M10 1.5c4 0 7 3 7 7V28a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 3 28V8.5c0-4 3-7 7-7z" fill="#facc15" stroke="#14171c" stroke-width="1.3"/>' +
     '<rect x="4.6" y="11" width="10.8" height="17" rx="2.5" fill="#1e293b"/>' +
     '<path d="M6 8Q10 5.5 14 8L13.5 10.5Q10 9.2 6.5 10.5Z" fill="#f9dcdd"/>' +
     '<rect x="4.6" y="25" width="10.8" height="3" fill="#16a34a"/>' +
     '</svg>',
   bike:
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 30" width="11" height="27" aria-hidden="true">' +
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 30" width="24" height="60" aria-hidden="true">' +
     '<rect x="4.5" y=".8" width="3" height="6" rx="1.5" fill="#14171c"/><rect x="4.5" y="23" width="3" height="6.2" rx="1.5" fill="#14171c"/>' +
     '<path d="M1 7.5h10" stroke="#14171c" stroke-width="1.6" stroke-linecap="round"/>' +
     '<rect x="3" y="6.5" width="6" height="17" rx="3" fill="#c8181f" stroke="#14171c" stroke-width="1"/>' +
@@ -46,5 +37,47 @@ export function mostKind(cabs: NearbyDot[]): NearbyKind {
   return n.bike > n.cab && n.bike >= n.auto ? 'bike' : n.auto > n.cab && n.auto > n.bike ? 'auto' : 'cab';
 }
 
-/** The marker's inner HTML: fixed artwork only. */
-export const cabDotHtml = (d: NearbyDot) => `<span class="lr-cabdot lr-cabdot--${d.kind}" style="transform:rotate(${angleOf(d)}deg)">${SVG[d.kind]}</span>`;
+/** The roof is this far behind the middle of the picture (px at the size drawn), so the logo has to follow the car's turn. */
+const ROOF_BACK = 7;
+
+/** Where the roof is once the car is turned: the logo's shift from the marker's centre. */
+const roofShift = (deg: number) => {
+  const a = (deg * Math.PI) / 180;
+  return `translate(${(-Math.sin(a) * ROOF_BACK).toFixed(1)}px,${(Math.cos(a) * ROOF_BACK).toFixed(1)}px)`;
+};
+
+// The server rounds every position to about 100 m, so drivers standing together arrive on the same spot and would be drawn
+// exactly on top of each other (two drivers looking like one).
+const TOGETHER = 0.0015; // degrees, about 160 m
+const together = (a: NearbyDot, b: NearbyDot) => Math.abs(a.lat - b.lat) <= TOGETHER && Math.abs(a.lng - b.lng) <= TOGETHER;
+const GAP_X = 42;
+const GAP_Y = 84;
+const PER_ROW = 4;
+
+/** How far (px) a driver is moved from their spot so that those standing together are side by side; null for one on their own. */
+export function sideBySide(d: NearbyDot, all: NearbyDot[]): { x: number; y: number } | null {
+  const groups: NearbyDot[][] = [];
+  for (const c of all) {
+    const g = groups.find((x) => together(x[0]!, c));
+    if (g) g.push(c);
+    else groups.push([c]);
+  }
+  const group = groups.find((g) => g.includes(d));
+  if (!group || group.length < 2) return null;
+  const i = group.indexOf(d);
+  const row = Math.floor(i / PER_ROW);
+  const inRow = Math.min(PER_ROW, group.length - row * PER_ROW);
+  // Measured from the first one's spot, so the whole group stays together.
+  return { x: ((i % PER_ROW) - (inRow - 1) / 2) * GAP_X, y: row * GAP_Y };
+}
+
+/** The marker's inner HTML: fixed artwork only. The car turns; the NESAM logo on a cab's roof stays upright. */
+export const cabDotHtml = (d: NearbyDot, all: NearbyDot[] = []) => {
+  const move = sideBySide(d, all);
+  // Standing together they are drawn upright, like parked cars, so turned ones cannot cross each other.
+  const angle = move ? 0 : angleOf(d);
+  const place = move ? `;transform:translate(${move.x}px,${move.y}px)` : '';
+  return `<span class="lr-cabdot lr-cabdot--${d.kind}" style="--d:-${(angleOf(d) % 24) / 10}s${place}"><span class="lr-cabdot__car" style="transform:rotate(${angle}deg)">${SVG[d.kind]}</span>${
+    d.kind === 'cab' ? `<img class="lr-cabdot__logo" src="/nesam/emblem.webp" alt="" width="19" height="19" draggable="false" style="transform:${roofShift(angle)}">` : ''
+  }</span>`;
+};

@@ -221,7 +221,7 @@ export default function DriverKycDesk() {
           d.status === "Approved" ? "Documents verified" : "Account approved",
           d.status === "Approved"
             ? "Your updated documents have been verified."
-            : "Your NESAM driver account is approved. Go online to start accepting trips.",
+            : "Your Nesam driver account is approved. Go online to start accepting trips.",
         );
         // An owner-driver's duties need a vehicle record paired with them (same step as approval in Verification).
         setVehicleNote((await attachRegisteredVehicle({ ...d, name })) ?? "");
@@ -488,7 +488,7 @@ export default function DriverKycDesk() {
                     className="w-full p-2 border border-line rounded-lg text-[12px] mb-1"
                   />
                   <Detail label="Mobile" value={d.phone} />
-                  <Detail label="NESAM Partner" value={d.vendorName || "NESAM Driver (independent)"} />
+                  <Detail label="Nesam Partner" value={d.vendorName || "Nesam Driver (independent)"} />
                   {d.email && <Detail label="Email" value={d.email} />}
                   {d.dob && <Detail label="DOB" value={d.dob} />}
                   {d.address && <Detail label="Address" value={[d.address, d.city, d.pincode].filter(Boolean).join(", ")} />}

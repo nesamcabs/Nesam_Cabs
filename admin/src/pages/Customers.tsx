@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Customer, MasterCoupon } from "../types";
 import "../styles/customersDirectory.css";
 import Icon from "../components/ui/Icon";
+import InfoTip from "../components/ui/InfoTip";
+import { PEOPLE_FLEET_HELP } from "../domain/helpContent";
 import ScopeSelect from "../components/ScopeSelect";
 import { ExportDialog, type ExportSpec } from "../components/ui/RecordKit";
 import { csv, type ExportFormat } from "../utils/exportData";
@@ -243,6 +245,7 @@ export default function Customers({ onNavigate, onBookCustomer }: {
               <button key={t.id} type="button" aria-pressed={segment === t.id} onClick={() => { setSegment(t.id); setPage(1); }}
                 className={`cd-seg cd-seg--${t.id.toLowerCase()}`}>{t.label} <span className="cd-seg__count">{counts[t.id]}</span></button>
             ))}
+            <InfoTip {...PEOPLE_FLEET_HELP.groups} />
           </div>
           <div className="flex items-center gap-2 flex-wrap @min-[640px]:flex-nowrap">
             <div className="relative w-full @min-[640px]:w-72">
@@ -254,7 +257,7 @@ export default function Customers({ onNavigate, onBookCustomer }: {
               <ScopeSelect label="Brand" icon="building-2" value={brand} onChange={(v) => { setBrand(v); setPage(1); }}
                 options={[
                   { value: "all", label: "All Brands", hint: "Customers of every brand", icon: "globe" },
-                  ...BRANDS.map((b) => ({ value: b.id as string, label: b.label as string, hint: "Only this brand's customers", icon: "car" as const })),
+                  ...BRANDS.map((b) => ({ value: b.id as string, label: b.label as string, hint: "Only this brand's customers", icon: "car" as const, brand: b.id as string })),
                   ...extraBrands.map((b) => ({ value: b, label: brandLabel(b), hint: "Only this brand's customers", icon: "car" as const })),
                 ]} />
             </div>

@@ -255,7 +255,7 @@ export function lateArrivalChargeOf(b: Doc, reachedMs: number): { commitment: Pa
 
 export type FailureKind = 'vendor_assignment_missed' | 'driver_no_show' | 'partner_cancelled';
 export const FAILURE_LABEL: Record<FailureKind, string> = {
-  vendor_assignment_missed: 'NESAM Partner Missed Assignment Deadline',
+  vendor_assignment_missed: 'Nesam Partner Missed Assignment Deadline',
   driver_no_show: 'Driver No-Show',
   partner_cancelled: 'Partner Cancelled',
 };
@@ -267,7 +267,7 @@ export const ATTENTION_LABEL: Record<AttentionReason, string> = {
   past_cutoff: 'Claim cutoff passed with no partner',
   unclaimed_past_cutoff: 'Claim cutoff passed (auto-cancel is off)',
   no_pickup_time: 'No valid pickup time',
-  assignment_overdue: 'NESAM Partner assignment overdue (deadline not configured)',
+  assignment_overdue: 'Nesam Partner assignment overdue (deadline not configured)',
   not_started: 'Pickup passed, trip not started',
   driver_no_show_review: 'Possible driver no-show: decide who is liable',
   customer_wait_unconfigured: 'Driver at pickup, customer not boarded',

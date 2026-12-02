@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { AlarmClock, Calculator,CalendarPlus, ClipboardClock, Lock, LogOut, Menu, Search, Settings2, ShieldCheck, UserRound, Volume2, VolumeX } from "lucide-react";
+import { AlarmClock, Bell, Calculator,CalendarPlus, ClipboardClock, Lock, LogOut, Menu, Search, Settings2, ShieldCheck, UserRound, Volume2, VolumeX } from "lucide-react";
 import { countAwaitingAssignment, countNewBookings } from "../hooks/useNavBadges";
 import { CATEGORY_LABEL, TONE_CLASSES, categoryOf, ctaLabelOf, toneOf } from "../services/notificationModel";
 import { useNotifications } from "./NotificationHost";
@@ -11,13 +11,16 @@ import { AlertsDialog, useBookingAlerts } from "./shell/AlertDialogs";
 import { LockScreen, PrivacyDialog, ProfileDialog, SearchDialog, SoundSettingsDialog } from "./shell/HeaderDialogs";
 import { SOURCE_CHOICES, useDesk, type DeskId } from "./shell/DeskContext";
 import SourcePicker from "./shell/SourcePicker";
-import BellRingIcon from "./shell/BellRingIcon";
 import { sourceCounts, type SourceScope } from "../domain/commandDesk";
 import { LANGUAGES, setLanguage, useLanguage } from "../i18n";
+import InfoTip from "./ui/InfoTip";
+import { PAGE_HELP } from "../domain/helpContent";
 import "../styles/shellHeader.css";
 
 interface HeaderProps {
   title: string;
+  /** The open page; picks the text of the "About this page" ⓘ. */
+  pageId?: string;
   breadcrumb: string[];
   onNavigate: (page: string) => void;
   /** Opens a page or, with a booking id, that booking's details. */
@@ -104,7 +107,7 @@ function StatusCount({ icon: Icon, label, value, loading, error, iconClass, desc
  * Alerts · New / Pending / Reminders / Sound · Command / Dispatch Desk · All Sources · Search records · Quick Fare ·
  * Lock · Sign out · Security · Profile. Wide screens keep one row; narrower ones wrap in the same order.
  */
-export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenMenu, userName, userEmail, userRole, onSignOut }: HeaderProps) {
+export default function Header({ pageId, title, onNavigate, onOpen, onQuickFare, onOpenMenu, userName, userEmail, userRole, onSignOut }: HeaderProps) {
   const [sheet, setSheet] = useState<Sheet>(null);
   const [locked, setLocked] = useState(false);
   const access = useAccess();
@@ -163,7 +166,7 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
 
           {/* 1 · Alerts: general notifications */}
           <button type="button" onClick={() => setSheet("alerts")} aria-label={alertsText} title={alertsText} aria-haspopup="dialog" aria-busy={notificationsLoading || undefined} className={`${ICON_BUTTON} hdr-bell${!notificationsLoading && unread > 0 ? " has-unread" : ""}`}>
-            <BellRingIcon size={34} />
+            <Bell className={ICON} strokeWidth={STROKE} aria-hidden="true" />
             {!notificationsLoading && unread > 0 && <CountBadge n={unread} />}
           </button>
 
@@ -204,7 +207,7 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
                     <button key={d.id} type="button" aria-pressed={on} onClick={() => desk.selectDesk(d.id)} title={`Open the Dashboard on the ${d.label}`}
                       className={`h-full px-2 @min-[740px]:px-2.5 @min-[1340px]:px-2 @min-[1540px]:px-3 rounded-lg text-[13px] whitespace-nowrap ${FOCUS} transition-colors ${on ? "bg-white text-[var(--color-brand)] font-bold shadow-xs" : "text-slate-500 font-semibold hover:text-slate-800"}`}>
                       {/* Phones and the compact one-row tier show "Command" / "Dispatch"; the full name stays in the accessible name. */}
-                      {d.label.replace(" Desk", "")}<span className="@max-[740px]:sr-only @min-[1340px]:@max-[1539px]:sr-only"> Desk</span>
+                      {d.label.replace(" Desk", "")}<span className="@max-[880px]:sr-only @min-[1340px]:@max-[1539px]:sr-only"> Desk</span>
                     </button>
                   );
                 })}
@@ -213,7 +216,7 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
               {/* 4 · Booking source for the Dashboard: kept while navigating */}
               <SourcePicker value={desk.source} onChange={(v) => desk.setSource(v as SourceScope)}
                 options={SOURCE_CHOICES.map((c) => ({ value: c.value, name: c.name, count: sourceCount(c.value) }))}
-                className={`hdr-source relative inline-flex items-center flex-1 min-w-[112px] max-w-[320px] @min-[1340px]:flex-auto @min-[1340px]:min-w-[160px] @min-[1340px]:max-w-[184px] @min-[1540px]:min-w-[188px] @min-[1540px]:max-w-[220px] ${SIZE} rounded-xl border bg-white transition-colors ${desk.source !== "ALL" ? "border-[var(--color-brand)]/45" : "border-slate-200/90"}`}
+                className={`hdr-source relative inline-flex items-center flex-1 min-w-[112px] max-w-[320px] @min-[1340px]:flex-auto @min-[1340px]:min-w-[176px] @min-[1340px]:max-w-[214px] @min-[1540px]:min-w-[224px] @min-[1540px]:max-w-[240px] ${SIZE} rounded-xl border bg-white transition-colors ${desk.source !== "ALL" ? "border-[var(--color-brand)]/45" : "border-slate-200/90"}`}
                 title={bookingsError ? `Dashboard booking source (counts unavailable: ${bookingsError})` : `Dashboard booking source: ${sourceLabel(desk.source, SOURCE_CHOICES.find((c) => c.value === desk.source)?.name ?? "All Sources")}`} />
             </>
           )}
@@ -224,13 +227,13 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
 
           {/* 5 · Search records: an input-style trigger for the one global search dialog (Ctrl/⌘ K) */}
           <button type="button" onClick={() => setSheet("search")} aria-label="Search records" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog"
-            title={`Search bookings, drivers, NESAM partners and customers (${isMac ? "⌘K" : "Ctrl+K"})`}
+            title={`Search bookings, drivers, Nesam partners and customers (${isMac ? "⌘K" : "Ctrl+K"})`}
             className={`hdr-search group inline-flex items-center gap-2 ${SIZE} pl-3 pr-2.5 rounded-xl border border-slate-200/90 bg-slate-50 text-left cursor-text
               hover:bg-white hover:border-slate-300 ${FOCUS} focus-visible:bg-white focus-visible:border-[var(--color-brand)] transition-colors
               flex-1 min-w-0 @min-[740px]:min-w-[200px] @min-[1340px]:flex-none @min-[1340px]:min-w-0 @min-[1340px]:w-[176px] @min-[1540px]:w-[220px]`}>
             <Search className="w-[18px] h-[18px] shrink-0 text-slate-400 group-hover:text-slate-500" strokeWidth={STROKE} aria-hidden="true" />
             <span className="flex-1 min-w-0 text-[13px] font-medium text-slate-500 truncate">Search records…</span>
-            <kbd className="hidden @min-[1540px]:inline shrink-0 px-1.5 py-0.5 rounded-md border border-slate-200 bg-white text-[10.5px] font-semibold text-slate-400">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+            <kbd className="hidden @min-[740px]:inline @min-[1340px]:@max-[1539px]:hidden shrink-0 px-1.5 py-0.5 rounded-md border border-slate-200 bg-white text-[10.5px] font-semibold text-slate-400">{isMac ? "⌘K" : "Ctrl K"}</kbd>
           </button>
 
           {/* 6 · Quick Fare */}
@@ -256,6 +259,9 @@ export default function Header({ title, onNavigate, onOpen, onQuickFare, onOpenM
               );
             })}
           </div>
+
+          {/* About the open page: what it is for, in a popover instead of a line under a heading. */}
+          {pageId && PAGE_HELP[pageId] && <InfoTip key={pageId} className="inf-btn--page" {...PAGE_HELP[pageId]} />}
 
           {/* Narrow phones: the utilities take their own row, right-aligned, still in the same order. */}
           <span aria-hidden="true" className="basis-full h-0 @min-[520px]:hidden" />

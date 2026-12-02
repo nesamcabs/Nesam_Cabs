@@ -320,7 +320,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
     <>
       <ScopeSelect label="Brand" icon="building-2" value={fareScope.brand}
         options={[
-          ...BRANDS.map((b) => ({ value: b.id as string, label: b.name, hint: "Settings for this brand only", icon: "car" as IconName })),
+          ...BRANDS.map((b) => ({ value: b.id as string, label: b.name, hint: "Settings for this brand only", icon: "car" as IconName, brand: b.id as string })),
           { value: "common", label: "All brands (shared)", hint: "Shared by every brand", icon: "globe" },
         ]}
         onChange={(value) => {

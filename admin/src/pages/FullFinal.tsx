@@ -53,7 +53,7 @@ export default function FullFinal({ initialTab, onOpenBooking }: { initialTab?: 
           <tbody>{sorted.map((r) => (
             <tr key={r.id}>
               <td><strong>NSM-FF-{r.id.slice(0, 6).toUpperCase()}</strong><div><Badge tone={r.status === "Closed" ? "neutral" : "green"}>{r.status}</Badge></div></td>
-              <td><strong>{r.partnerName}</strong><small>{r.partnerKind === "vendor" ? "NESAM Partner" : r.partnerKind === "vehicle" ? "Vehicle" : "Driver"} · {r.partnerId.slice(0, 10)}</small></td>
+              <td><strong>{r.partnerName}</strong><small>{r.partnerKind === "vendor" ? "Nesam Partner" : r.partnerKind === "vehicle" ? "Vehicle" : "Driver"} · {r.partnerId.slice(0, 10)}</small></td>
               <td className="ds-num"><strong>{rupee(Math.abs(r.balance))}</strong><small>{r.balance > 0 ? "Paid to account holder" : r.balance < 0 ? "Collected" : "Nil"}</small></td>
               <td className="ds-num">{rupee(r.depositRefund)}</td>
               <td>{r.reference}<small>{r.reason}</small></td>

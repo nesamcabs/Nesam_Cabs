@@ -52,8 +52,6 @@ jest.mock('../src/services/verificationService', () => ({
   SLOTS: [
     { slot: 'selfie', label: 'Driver Selfie', hint: 'Face the camera.' },
     { slot: 'front', label: 'Vehicle Front', hint: 'Front and number plate.' },
-    { slot: 'rear', label: 'Vehicle Rear', hint: 'Rear and number plate.' },
-    { slot: 'interior', label: 'Dashboard / Interior', hint: 'Dashboard and odometer.' },
   ],
 }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null], isLoaded: () => true, isLoading: () => false, loadAsync: jest.fn(), processFontFamily: (f: string) => f }));
@@ -288,8 +286,10 @@ describe('trip flow stages', () => {
 
   it('before the photos: asks for the live photo check', () => {
     const text = flow(trip({}));
-    expect(text).toContain('Before you start');
-    expect(text).toContain('Start photo check');
+    expect(text).toContain('Driver Selfie');
+    expect(text).toContain('Take photo');
+    expect(text).toContain('Starting odometer reading');
+    expect(text).toContain('Submit verification');
     expect(text).toContain('Customer details');
   });
 
@@ -332,7 +332,7 @@ describe('trip flow stages', () => {
     expect(text).toContain('Marking arrival opens');
     expect(text).toContain('6 hours before the pickup time');
     // the photo check is preparation and stays available
-    expect(flow(trip({ pickupAt: at(20) }))).toContain('Start photo check');
+    expect(flow(trip({ pickupAt: at(20) }))).toContain('Take photo');
     mockRules = null;
   });
 

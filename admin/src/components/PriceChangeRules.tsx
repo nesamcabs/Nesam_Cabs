@@ -4,6 +4,7 @@ import { BRAND_LABELS, serviceLabel, useTariff, type FareWorkspaceScope } from "
 import { Button } from "./ui";
 import PlacePicker, { emptyChoice, useAreaNames, usePlaceScope } from "./PlacePicker";
 import { CardBody, Problems, SaveBar, SettingCard } from "./RateTable";
+import InfoTip from "./ui/InfoTip";
 
 // Price changes: one row per rule. Every row names the place, the SERVICE the change is for (One Way, Round Trip, Airport, Hourly
 // Rental, Multicity) and, for a Round Trip, which time-based PACKAGES it covers (all, or e.g. only the 5-hour and 3-hour slabs).
@@ -172,8 +173,7 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
 
   const total = rows.length;
   return (
-    <SettingCard id="rules-prices" label="Price changes" title="Price changes by service"
-      description="Raise or lower the customer fare or the partner pay for a place, for the services you choose. A Round Trip change can cover all packages or only some (for example just the short hour slabs). A rule for one service beats an all-services rule; a rule for named packages beats an all-packages rule."
+    <SettingCard id="rules-prices" label="Price changes" title={<>Price changes by service<InfoTip title="Price changes by service" what="Raise or lower the customer fare or the partner pay for a place, for the services you choose." how="A Round Trip change can cover all packages or only some (for example just the short hour slabs). A rule for one service beats an all-services rule; a rule for named packages beats an all-packages rule." /></>}
       footer={canEdit
         ? <SaveBar reason={reason} onReason={setReason} onSave={save} busy={busy} disabled={!pending || problems.length > 0 || !loaded || !!loadError} message={message}
             note={pending ? `${ops.length} change${ops.length === 1 ? "" : "s"} not saved yet.` : "Type 10 for +10%, -5 for −5%. Shared rows come from All brands and are changed there."} />

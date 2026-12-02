@@ -5,6 +5,8 @@ import { describeDataError, subscribeToDocument } from "../services/adminFiresto
 import { DEFAULT_UNASSIGNED_THRESHOLDS } from "../domain/bookingFlow";
 import { useCan, useCanDo } from "./AccessContext";
 import { Field, Notice, inputCls, primaryBtn } from "./FormKit";
+import InfoTip from "./ui/InfoTip";
+import { OPS_HELP } from "../domain/helpContent";
 
 interface Ops { unassignedAlertHours?: number; unassignedCriticalHours?: number }
 interface Sec { enforceIntegrity?: boolean; allowWebDriverTrips?: boolean; integrityTtlHours?: number }
@@ -41,6 +43,15 @@ export default function OperationsSettingsCard() {
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setDirty(true); setMsg(null); };
   const warn = Number(form.warn), crit = Number(form.crit), ttl = Number(form.ttl);
+  // The saved value (else the usual one), for the ⓘ.
+  const now = {
+    warn: String(ops?.unassignedAlertHours ?? DEFAULT_UNASSIGNED_THRESHOLDS.warningHours),
+    crit: String(ops?.unassignedCriticalHours ?? DEFAULT_UNASSIGNED_THRESHOLDS.criticalHours),
+    enforce: sec?.enforceIntegrity === true ? "On" : "Off",
+    allowWeb: sec?.allowWebDriverTrips !== false ? "On" : "Off",
+    ttl: String(sec?.integrityTtlHours ?? 24),
+  };
+  const info = (k: keyof typeof now) => <InfoTip {...OPS_HELP[k]} current={ops === undefined || sec === undefined ? undefined : now[k]} />;
   const problem =
     !(warn > 0 && warn <= 72) ? "The warning window must be between 1 and 72 hours."
     : !(crit > 0 && crit <= warn) ? "The urgent window must be more than 0 and no longer than the warning window."
@@ -68,20 +79,18 @@ export default function OperationsSettingsCard() {
       {loadError && <Notice tone="error">{loadError}</Notice>}
       <section className="space-y-3">
         <h3 className="text-[15px] font-bold text-ink flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-brand" />Unassigned booking alerts</h3>
-        <p className="text-sm text-muted">Approved or confirmed bookings with no driver are flagged on the dashboard and staff are notified as the pickup gets close — once per level, so alerts do not repeat.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Warning before pickup (hours)" hint="Normal above this; warning at or below it."><input value={form.warn} onChange={(e) => set("warn", e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" disabled={!canEdit} className={inputCls} /></Field>
-          <Field label="Urgent before pickup (hours)" hint="Critical at or below this."><input value={form.crit} onChange={(e) => set("crit", e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" disabled={!canEdit} className={inputCls} /></Field>
+          <Field label="Warning before pickup (hours)" info={info("warn")}><input value={form.warn} onChange={(e) => set("warn", e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" disabled={!canEdit} className={inputCls} /></Field>
+          <Field label="Urgent before pickup (hours)" info={info("crit")}><input value={form.crit} onChange={(e) => set("crit", e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" disabled={!canEdit} className={inputCls} /></Field>
         </div>
       </section>
 
       <section className="space-y-3">
         <h3 className="text-[15px] font-bold text-ink flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-brand" />Driver device security</h3>
-        <p className="text-sm text-muted">When on, a driver’s Android phone must pass Google Play Integrity (genuine, unmodified device running the published app) before it can start, reach or end a trip. Failures are logged under Security events.</p>
         <Notice tone="warn">Turn this on only after Play Integrity is configured on the server (PLAY_INTEGRITY_PACKAGE_NAME and a service account) — otherwise Android drivers will be refused.</Notice>
-        <label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.enforce} onChange={(e) => set("enforce", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Require a verified device for trip actions</label>
-        <label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.allowWeb} onChange={(e) => set("allowWeb", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Allow drivers to run trips from the web portal (a browser cannot be verified)</label>
-        <Field label="Re-check device every (hours)"><input value={form.ttl} onChange={(e) => set("ttl", e.target.value.replace(/\D/g, ""))} inputMode="numeric" disabled={!canEdit} className={`${inputCls} max-w-[10rem]`} /></Field>
+        <div className="inf-line"><label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.enforce} onChange={(e) => set("enforce", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Require a verified device for trip actions</label>{info("enforce")}</div>
+        <div className="inf-line"><label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.allowWeb} onChange={(e) => set("allowWeb", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Allow drivers to run trips from the web portal (a browser cannot be verified)</label>{info("allowWeb")}</div>
+        <Field label="Re-check device every (hours)" info={info("ttl")}><input value={form.ttl} onChange={(e) => set("ttl", e.target.value.replace(/\D/g, ""))} inputMode="numeric" disabled={!canEdit} className={`${inputCls} max-w-[10rem]`} /></Field>
       </section>
 
       {problem && dirty && <p className="text-sm font-semibold text-red-700" role="alert">{problem}</p>}

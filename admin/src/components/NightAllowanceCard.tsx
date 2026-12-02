@@ -6,6 +6,8 @@ import { CLASS_LABEL, TARIFF_CLASSES, type TariffClass } from "../services/tarif
 import { useCan, useCanDo } from "./AccessContext";
 import { Notice, primaryBtn } from "./FormKit";
 import { CardBody, SettingCard } from "./RateTable";
+import InfoTip from "./ui/InfoTip";
+import { MORE_HELP } from "../domain/helpContent";
 
 interface Stored { enabled?: boolean; amount?: number; classes?: Partial<Record<TariffClass, number>>; partnerClasses?: Partial<Record<TariffClass, number>>; version?: number; updatedByName?: string }
 type Amounts = Partial<Record<TariffClass, string>>;
@@ -96,8 +98,7 @@ export default function NightAllowanceCard({ names = {} }: { names?: Partial<Rec
   );
 
   return (
-    <SettingCard title="Night allowance" className="fm-card--center"
-      description={<>Added automatically to a booking whose pickup is between <strong className="text-ink">11:00 PM and 6:00 AM</strong> (India time), on every service and brand. Set the amounts for each vehicle; 0 means none.</>}
+    <SettingCard title={<>Night allowance<InfoTip {...MORE_HELP.nightAllowance} current={stored === undefined ? undefined : enabled ? "On" : "Off"} /></>} label="Night allowance" className="fm-card--center"
       footer={<>
         <div className="fm-foot">
           <div className="fm-foot__row">

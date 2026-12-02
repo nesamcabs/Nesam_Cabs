@@ -382,18 +382,9 @@ export default function Locations() {
             </svg>
           </div>
           <h2 className="text-lg font-bold text-ink mb-2">No locations found.</h2>
-          <p className="text-xs text-muted mb-6 leading-relaxed max-w-md mx-auto">
+          <p className="text-xs text-muted leading-relaxed max-w-md mx-auto">
             Add the cities, airports, stations and pickup points your services operate from.
           </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            <button
-              onClick={handleOpenCreate}
-              className="w-full sm:w-auto px-6 py-2.5 text-xs font-semibold text-white rounded-xl hover:opacity-90 transition-all shadow-md"
-              style={{ background: "#d6162a" }}
-            >
-              Add Location
-            </button>
-          </div>
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-line p-4 sm:p-5 space-y-4 shadow-xs">

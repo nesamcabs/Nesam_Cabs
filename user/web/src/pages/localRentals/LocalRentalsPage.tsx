@@ -13,12 +13,11 @@ import { reverseGeocode } from '@core/services/geoService';
 import { cancellationQuote, createRideRequest, subscribeToBoardingOtp, subscribeToBooking } from '@core/services/rideService';
 import { scheduleProblem } from '@core/utils/bookingRules';
 import { isOutstation } from '@core/services/pricingService';
-import { formatINR, localMobile } from '@core/utils/format';
+import { formatINR, isValidIndianMobile, localMobile } from '@core/utils/format';
 import { haversineKm, isValidLatLng } from '@core/utils/geo';
 import { describeError } from '@core/utils/retry';
 import { breakupFromFare } from '@core/utils/fareBreakup';
 import { gstViewOfFare } from '@core/utils/gst';
-import { GstBreakdown } from '@/components/GstBreakdown';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/ui';
 import { LocationPicker } from '@/components/LocationPicker';
@@ -44,6 +43,9 @@ import { useToasts } from '@/state/Toasts';
 import { useQuietBookingConfirmed } from '@/state/Inbox';
 import { FareDialog } from '@/pages/book/parts';
 import { OutstationDialog } from './OutstationDialog';
+import { payBookingOnline, usePaymentChoices } from '@/lib/onlinePayment';
+import { holdBookingConfirmed } from '@/lib/paymentHold';
+import { advanceOf, type PayChoiceId } from '@core/services/paymentService';
 import { RideKindIcon } from '@/components/RideKindIcon';
 import { forKind, rideKind } from '@/lib/rideKind';
 import { useNearbyDrivers, type NearbyDot } from '@/lib/nearbyDrivers';
@@ -51,6 +53,9 @@ import { cabArt, cabDotHtml, cabDotKey, mostKind } from './cabDots';
 import { isCurrentLocalRide, isFindingRide } from '@/lib/findingRide';
 import { clearLocalSpots, loadLocalSpots, saveLocalSpots, type LocalSpots } from '@/lib/localSheetMemory';
 import { RideKeyIcon } from './RideKeyIcon';
+import { RideOptionsMenu, BookingForSwitch, type RideOptions } from './RideOptionsMenu';
+import { composeNotes } from '@/lib/notes';
+import { newWalletRequestId, payFromWallet } from '@core/services/walletService';
 import './localRentals.css';
 
 type Mode = 'hourly' | 'pickup';
@@ -153,7 +158,7 @@ function LeafletPinMap({ picking, target, pins, sheetH, onPick, me, road, pulse,
     if (!g) return;
     g.clearLayers();
     for (const d of cabs) {
-      L.marker([d.lat, d.lng], { icon: L.divIcon({ className: 'lr-cabwrap', html: cabDotHtml(d), iconSize: [32, 32], iconAnchor: [16, 16] }), keyboard: false, interactive: false, zIndexOffset: -50 }).addTo(g);
+      L.marker([d.lat, d.lng], { icon: L.divIcon({ className: 'lr-cabwrap', html: cabDotHtml(d, cabs), iconSize: [120, 120], iconAnchor: [60, 60] }), keyboard: false, interactive: false, zIndexOffset: -50 }).addTo(g);
     }
   }, [cabDotKey(cabs)]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -301,7 +306,7 @@ function GooglePinMap({ picking, target, pins, sheetH, onPick, onFail, me, road,
     cabMarks.current = cabs.map((d) => {
       const holder = document.createElement('div');
       holder.className = 'lr-cabwrap lr-cabwrap--g';
-      holder.innerHTML = cabDotHtml(d);
+      holder.innerHTML = cabDotHtml(d, cabs);
       const ov = new maps.OverlayView();
       ov.onAdd = () => ov.getPanes().overlayLayer.appendChild(holder);
       ov.draw = () => {
@@ -375,7 +380,9 @@ function GooglePinMap({ picking, target, pins, sheetH, onPick, onFail, me, road,
       m.setZoom(15);
     } else {
       // On a phone the map ends at the sheet; on desktop it runs under the floating sheet, so keep the trip clear of it.
-      m.fitBounds(bounds, { top: 100, right: 48, bottom: window.innerWidth >= 900 ? live.current.sheetH + 30 : 40, left: window.innerWidth >= 900 ? 420 : 48 });
+      // A tall sheet leaves only a short strip of map: the gaps shrink with it, or Google zooms out to show a whole country.
+      const h = host.current?.clientHeight || 600;
+      m.fitBounds(bounds, { top: Math.min(100, Math.round(h * 0.4)), right: 48, bottom: window.innerWidth >= 900 ? live.current.sheetH + 30 : Math.min(40, Math.round(h * 0.15)), left: window.innerWidth >= 900 ? 420 : 48 });
       maps.event.addListenerOnce(m, 'idle', () => { if (m.getZoom() > 15) m.setZoom(15); });
     }
   }, [pins.map((p) => `${p.kind}:${p.place.lat},${p.place.lng},${p.place.name}`).join('|'), picking, ready, window.innerWidth >= 900 ? sheetH : 0, roadKeyOf(road)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -401,6 +408,21 @@ export function LocalRentalsPage() {
   const [params] = useSearchParams();
   if (isDesktop) return <Navigate to={`/book?service=${params.get('mode') === 'hourly' ? 'rental' : 'pickup'}`} replace />;
   return <LocalRentalsSheet />;
+}
+
+/** The two small icons of "Ride now" (a lightning bolt that pulses) and "Schedule" (a clock whose minute hand turns). */
+function WhenIcon({ kind }: { kind: 'now' | 'later' }) {
+  return kind === 'now' ? (
+    <svg className="lr-whenicon lr-whenicon--bolt" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M13.4 2.5 5 13.6h5.6l-1 7.9 8.4-11.2h-5.6l1-7.8z" fill="currentColor" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+    </svg>
+  ) : (
+    <svg className="lr-whenicon lr-whenicon--clock" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5V12" />
+      <path className="lr-whenicon__min" d="M12 12l3.6 2.2" />
+    </svg>
+  );
 }
 
 function LocalRentalsSheet() {
@@ -447,6 +469,14 @@ function LocalRentalsSheet() {
   const [outstationAsk, setOutstationAsk] = useState<GeoPlace | null>(null);
   const [booking, setBooking] = useState(false);
   const bookingRef = useRef(false);
+  // Pay now or pay later: the office decides what is offered for this pickup district and day (the same list the Outstation review shows).
+  const [payPick] = useState<PayChoiceId>('later');
+  // The small box beside Ride now / Schedule: pay with the Nesam wallet or cash, and who the booking is for.
+  const [opts, setOpts] = useState<RideOptions>({ payWith: 'cash', forOther: false, passengerName: '', passengerMobile: '' });
+  const useWallet = opts.payWith === 'wallet' && (profile?.walletBalance ?? 0) >= 1; // no payment picker on this page: pay the driver at the end of the trip
+  const { choices: payChoices } = usePaymentChoices(!!profile, { pickup: draft.pickup, scheduledAt: when === 'now' ? new Date(nowMs) : draft.scheduledAt });
+  const payChoice = payChoices.find((c) => c.id === payPick) ?? payChoices.find((c) => c.id === 'later') ?? payChoices[0]!;
+  const payOnline = payChoice.id !== 'later';
   const [cand, setCand] = useState<GeoPlace | null>(null);
   const [resolving, setResolving] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
@@ -576,6 +606,33 @@ function LocalRentalsSheet() {
   }, []);
 
   const leave = useCallback(() => navigate('/book?service=outstation'), [navigate]);
+  // The X beside Book ride: drop this whole booking and stay on the page, asking the pickup again from the beginning.
+  const startOver = () => {
+    resolveToken.current += 1;
+    setResolving(false);
+    const others = { ...kept.current };
+    delete others[mode];
+    kept.current = others;
+    saveLocalSpots(others);
+    wantedCab.current = '';
+    reset();
+    setPickup(null);
+    setDrop(null);
+    setHours(null);
+    setChosen(null);
+    setCand(null);
+    setError('');
+    setPeek(false);
+    setOpts((o) => ({ ...o, forOther: false, passengerName: '', passengerMobile: '' }));
+    setStage('pickup');
+    // As on a first visit: the pickup starts where the rider is, or on the whole state until that is known.
+    userMoved.current = false;
+    if (position) {
+      const at = { lat: position.lat, lng: position.lng };
+      flyTo(at);
+      resolveAt(at);
+    } else setTarget({ ...STATE_VIEW, n: ++seq.current });
+  };
   const back = useCallback(() => {
     if (stage === 'drop') enter('pickup');
     else if (stage === 'when') enter(mode === 'pickup' ? 'drop' : 'pickup');
@@ -660,12 +717,12 @@ function LocalRentalsSheet() {
       if (mode === 'pickup') {
         resolveToken.current += 1;
         setResolving(false);
-        if (drop && haversineKm(cand, drop) <= CITY_LIMIT_KM) { setStage('when'); setError(''); }
-        else {
-          // The new pickup puts the drop already chosen outside the city: offer Outstation for it too.
-          if (drop) setOutstationAsk(drop);
-          setDrop(null); setStage('drop'); setError(''); setCand(null); flyTo(cand, 14);
-        }
+        // Pickup & Drop always asks the drop again after the pickup is confirmed (coming back from the drop step lands here too).
+        // A drop chosen before stays filled in, one tap to confirm, as long as it is still inside the city.
+        const keep = drop && haversineKm(cand, drop) <= CITY_LIMIT_KM ? drop : null;
+        // The new pickup puts the drop already chosen outside the city: offer Outstation for it too.
+        if (drop && !keep) setOutstationAsk(drop);
+        setDrop(keep); setStage('drop'); setError(''); setCand(keep); flyTo(keep ?? cand, keep ? 16 : 14);
       } else enter('when');
     } else if (stage === 'drop') {
       // Outside the city (e.g. Theni → Madurai): offer Outstation, or stay here to pick another drop.
@@ -803,6 +860,8 @@ function LocalRentalsSheet() {
     if (!pickup) return setError(msg('Choose your pickup location.'));
     if (mode === 'pickup' && !drop) return setError(msg('Choose your drop location.'));
     if (needsHours) return setError(msg('Select how many hours you need the car.'));
+    if (opts.forOther && !opts.passengerName.trim()) return setError(msg('Enter the passenger’s name.'));
+    if (opts.forOther && !isValidIndianMobile(opts.passengerMobile)) return setError(msg('Enter the passenger’s 10-digit mobile number.'));
     if (roadTooFar && drop) return setOutstationAsk(drop);
     if (when === 'later') {
       if (!date) return setError(msg('Choose a pickup date.'));
@@ -827,9 +886,11 @@ function LocalRentalsSheet() {
     // Unlock audio inside this tap, so the confirmation chime can play on the next screen (iPhones need this).
     primeChime();
     try {
+      // Paying online: hold the "Booking confirmed" popup until the payment is done, and tell the server to wait for it as well.
+      holdBookingConfirmed(payOnline);
       const res = await createRideRequest({
-        awaitPayment: false,
-        paymentOption: 'later',
+        awaitPayment: payOnline,
+        paymentOption: payChoice.id,
         profile,
         pickup: draft.pickup,
         drop: draft.drop,
@@ -841,7 +902,7 @@ function LocalRentalsSheet() {
         multicity: false,
         paymentMethod: 'Cash',
         couponCode: q.coupon?.code ?? '',
-        notes: '',
+        notes: composeNotes({ passengerName: opts.forOther ? opts.passengerName : '', passengerMobile: opts.forOther ? opts.passengerMobile : '' }),
         // Ride now: the current time. The server then sends the duty to the drivers at once.
         scheduledAt: when === 'now' ? ridenowBookingTime(draft.scheduledAt, Date.now(), RIDE_NOW_LEAD_MIN) : draft.scheduledAt,
         pickupChoice: when === 'now' ? 'now' : 'scheduled',
@@ -855,10 +916,29 @@ function LocalRentalsSheet() {
         bookingSource: 'nesam',
         brand: 'nesam',
       });
+      // The Nesam wallet: the booking exists now, so take the fare from the wallet (up to its balance). If that does not go through, the rider pays the driver as usual.
+      if (useWallet && !payOnline) {
+        try {
+          const w = await payFromWallet(res.id, newWalletRequestId());
+          push({ title: msg('Paid from your wallet'), message: w.balanceDue > 0 ? t('{amount} paid from your wallet. Balance {balance}.', { amount: formatINR(w.paid), balance: formatINR(w.balanceDue) }) : t('{amount} paid from your wallet.', { amount: formatINR(w.paid) }) });
+        } catch {
+          push({ title: msg('Wallet payment not done'), message: msg('The wallet payment did not go through. Please pay your driver at the end of the trip.') });
+        }
+      }
+      // Paying online: the booking exists now, so open Razorpay for the amount chosen. Closing it or a failed payment never loses the booking.
+      const payResult = payOnline
+        ? await payBookingOnline(res.id, 'Ride booking', { name: profile.name || '', contact: profile.phone || '', email: profile.email || undefined }, undefined, payChoice.id === 'part')
+        : null;
       reset();
       kept.current = {};
       clearLocalSpots();
       setBookingAnother(false);
+      setOpts((o) => ({ ...o, forOther: false, passengerName: '', passengerMobile: '' }));
+      if (payResult && payResult.status !== 'paid') {
+        // Not paid yet (closed, failed or still confirming): the confirmation page says so and lets the rider pay from there.
+        navigate(`/book/done/${res.id}`, { replace: true, state: { confirmed: true, payment: payResult, online: true } });
+        return;
+      }
       if (when === 'now') {
         // For now: stay right here. The map's pickup starts its radar while a cab is found, and the driver and cab show in this sheet.
         setPeek(false);
@@ -886,6 +966,7 @@ function LocalRentalsSheet() {
       }
       setError(describeError(e, msg('We couldn’t book your cab. Please check your connection and try again.')));
     } finally {
+      holdBookingConfirmed(false);
       bookingRef.current = false;
       setBooking(false);
     }
@@ -931,7 +1012,7 @@ function LocalRentalsSheet() {
   const addrLine = place && place.address && place.address !== place.name ? place.address : '';
   const pickerFor = picker ? (
     <LocationPicker
-      config={{ title: t(picker === 'pickup' ? 'Pickup location' : 'Drop location'), allowCurrent: true, popular: QUICK_CITIES, popularLabel: t('Popular locations'), near: picker === 'drop' ? pickup : position ? { lat: position.lat, lng: position.lng } : null, pinMode: picker }}
+      config={{ title: t(picker === 'pickup' ? 'Pickup location' : 'Drop location'), allowCurrent: true, popular: QUICK_CITIES, popularLabel: t('Popular locations'), near: picker === 'drop' ? pickup : position ? { lat: position.lat, lng: position.lng } : null, pinMode: picker, end: picker }}
       saved={[]}
       recent={[]}
       onClose={() => setPicker(null)}
@@ -969,20 +1050,24 @@ function LocalRentalsSheet() {
     if (next === when) return;
     setChosen(next === 'now' ? null : { date: firstDay, time: firstTime });
   };
-  const whenDay = combineDateTime(date, time) ?? new Date(nowMs);
+  // Just the two names: no second line under them (the chosen date and time show in the row below once "Schedule" is on).
   const whenOptions = [
-    { id: 'now', icon: 'clock', label: t('Ride now'), sub: t('Pickup now') },
-    { id: 'later', icon: 'calendar', label: t('Schedule'), sub: chosen ? `${whenDay.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' })}, ${formatTime12(time)}` : t('Pick date & time') },
+    { id: 'now', label: t('Ride now') },
+    { id: 'later', label: t('Schedule') },
   ] as const;
   const whenBlock = (
     <>
+      <BookingForSwitch value={opts} onChange={setOpts} disabled={booking} />
+      <div className="lr-whenrow">
+      <RideOptionsMenu value={opts} onChange={setOpts} walletBalance={profile?.walletBalance ?? 0} disabled={booking} />
       <div className="lr-whenpick" role="radiogroup" aria-label={t('When do you need the cab?')}>
         {whenOptions.map((o) => (
           <button key={o.id} type="button" role="radio" aria-checked={when === o.id} className={`lr-whenpick__opt ${when === o.id ? 'is-on' : ''}`} onClick={() => pickWhen(o.id)}>
-            <span className="lr-whenpick__icon" aria-hidden="true"><Icon name={o.icon} size={18} /></span>
-            <span className="lr-whenpick__text"><strong>{o.label}</strong><small>{o.sub}</small></span>
+            <span className="lr-whenpick__icon" aria-hidden="true"><WhenIcon kind={o.id} /></span>
+            <span className="lr-whenpick__text"><strong>{o.label}</strong></span>
           </button>
         ))}
+      </div>
       </div>
       {scheduleOpen ? <div className="lr-dtrow">{scheduleFields}</div> : null}
     </>
@@ -1236,6 +1321,12 @@ function LocalRentalsSheet() {
         </div>
       </header>
 
+      {/* Closes the whole page (Back only steps back one stage at a time). */}
+      {/* On the Book ride sheet the X sits beside Book ride instead (so the map stays clear), and there it starts the booking over. */}
+      {!rideSheet && stage === 'when' ? null : (
+        <button type="button" className="lr-close" aria-label={t('Close')} onClick={leave}><Icon name="close" size={20} /></button>
+      )}
+
       {picking ? (
         <>
           <div className="lr-find">
@@ -1405,14 +1496,21 @@ function LocalRentalsSheet() {
             )}
 
             {cabList}
-            {canBook && bookFare?.gstDetails ? <GstBreakdown view={gstViewOfFare(bookFare)!} /> : null}
             </div>
             <div className="lr-foot">
               {error ? <p className="lr-warn" role="alert">{t(error)}</p> : null}
               {!online ? <p className="lr-warn" role="alert">{t('You’re offline. Reconnect to book.')}</p> : null}
-              <button type="button" className="lr-cta" onClick={() => void book()} disabled={booking} aria-busy={booking || undefined}>
-                {t(booking ? 'Booking…' : when === 'now' ? 'Book ride' : 'Schedule ride')}
-              </button>
+              <div className="lr-foot__row">
+                <button type="button" className="lr-foot__back" aria-label={t('Back')} onClick={back} disabled={booking}>
+                  <Icon name="arrow-left" size={18} />
+                </button>
+                <button type="button" className="lr-cta" onClick={() => void book()} disabled={booking} aria-busy={booking || undefined}>
+                  {booking ? t('Booking…') : payOnline && bookFare ? t('Pay {amount} & confirm', { amount: formatINR(advanceOf(bookFare.total, payChoice.percent)) }) : t(when === 'now' ? 'Book ride' : 'Schedule ride')}
+                </button>
+                <button type="button" className="lr-foot__back lr-foot__close" aria-label={t('Close')} onClick={startOver} disabled={booking}>
+                  <Icon name="close" size={18} />
+                </button>
+              </div>
             </div>
           </section>
         ))}

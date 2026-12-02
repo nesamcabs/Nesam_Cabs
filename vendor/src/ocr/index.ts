@@ -9,6 +9,7 @@ export * from './ids';
 export * from './parsers';
 export * from './autofill';
 export * from './engine';
+export * from './odometer';
 
 /** What each paper is scanned for. A reading with all of it needs no second try. */
 const WANTED: Record<DocumentType, readonly FieldKey[]> = {

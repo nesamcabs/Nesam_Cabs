@@ -48,6 +48,10 @@
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
 .lr-round:active { transform: scale(0.94); }
+/* The X at the top right of the map: leaves the whole page. */
+.lr-close { position: absolute; z-index: 7; top: 10px; right: 12px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--surface, #fff); color: var(--ink, #14171c); box-shadow: 0 6px 18px rgb(15 23 42 / 0.2); cursor: pointer; transition: transform 160ms ease; }
+.lr-close:active { transform: scale(0.94); }
+.lr-close:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 /* ── Search and city chips, under the top bar while a place is being chosen ── */
 .lr-find {
@@ -198,8 +202,15 @@
 
 /* Drivers on local duty nearby: small top-down cars on the map, and how many beside the locate button. */
 .lr-cabwrap { display: grid; place-items: center; border: 0; background: none; pointer-events: none; }
-.lr-cabwrap--g { position: absolute; width: 32px; height: 32px; margin: -16px 0 0 -16px; }
-.lr-cabdot { display: grid; place-items: center; place-content: center; width: 32px; height: 32px; filter: drop-shadow(0 2px 2px rgb(15 23 42 / 0.35)); }
+.lr-cabwrap--g { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; }
+.lr-cabdot { position: relative; display: grid; place-items: center; place-content: center; width: 120px; height: 120px; filter: drop-shadow(0 2px 3px rgb(15 23 42 / 0.4)); }
+.lr-cabdot__car { position: relative; z-index: 1; display: grid; place-items: center; }
+/* A cab breathes: a soft red ring spreads out under it (each one a little out of step). */
+.lr-cabdot--cab::before { content: ''; position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgb(200 24 31 / 0.2); border: 1.5px solid rgb(200 24 31 / 0.45); opacity: 0; animation: lr-cab-ping 2.4s ease-out infinite; animation-delay: var(--d, 0s); }
+@keyframes lr-cab-ping { 0% { opacity: 0.9; transform: scale(0.55); } 100% { opacity: 0; transform: scale(1.7); } }
+@media (prefers-reduced-motion: reduce) { .lr-cabdot--cab::before { animation: none; opacity: 0.35; transform: scale(1.1); } }
+/* The NESAM logo sits on the cab's roof as a round badge and is not turned with the car. */
+.lr-cabdot__logo { position: absolute; z-index: 2; left: 50%; top: 50%; width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; border-radius: 50%; background: #fff; object-fit: cover; box-shadow: 0 0 0 1.5px #fff; }
 /* The bar: a radar with the same car that is on the map, a LIVE / searching line and the count, then the locate button.
    Live: brand radar with rings going out. None: a pale radar that keeps sweeping, so it reads as "still looking". */
 .lr-mapbar.has-near {
@@ -271,7 +282,7 @@
 }
 .lr-near__radar::after { animation-delay: 1.2s; }
 .lr-near__art { display: grid; place-items: center; width: 100%; height: 100%; }
-.lr-near__art svg { width: auto; height: 22px; filter: drop-shadow(0 1px 1.5px rgb(15 23 42 / 0.4)); }
+.lr-near__art :is(svg, img) { width: auto; height: 22px; filter: drop-shadow(0 1px 1.5px rgb(15 23 42 / 0.4)); }
 
 /* None: a pale radar with a turning beam, and the car greyed inside it. */
 .lr-near.is-none .lr-near__radar {
@@ -292,7 +303,7 @@
 }
 .lr-near.is-none .lr-near__radar::after { display: none; }
 .lr-near.is-none .lr-near__art { position: relative; z-index: 1; }
-.lr-near.is-none .lr-near__art svg { height: 19px; filter: grayscale(1) opacity(0.55); }
+.lr-near.is-none .lr-near__art :is(svg, img) { height: 19px; filter: grayscale(1) opacity(0.55); }
 
 .lr-near__text { display: grid; gap: 0; min-width: 0; padding: 1px 0; line-height: 1.2; }
 .lr-near__eyebrow span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -719,28 +730,28 @@
   position: relative;
   box-sizing: border-box;
   min-width: 0;
-  height: 56px;
+  height: 46px;
   border: 1px solid color-mix(in srgb, var(--brand) 22%, #e3e8f1);
-  border-radius: 18px;
+  border-radius: 14px;
   background: #fff;
   color: var(--ink);
   font: inherit;
 }
 .lr-dt:focus-within, .lr-dt--time:focus-visible { border-color: var(--brand); }
-.lr-dt__label { position: absolute; z-index: 1; left: 13px; top: 8px; color: var(--ink); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; line-height: 14px; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+.lr-dt__label { position: absolute; z-index: 1; left: 13px; top: 6px; color: var(--ink); font-size: 0.64rem; font-weight: 800; letter-spacing: 0.06em; line-height: 14px; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
 .lr-dt__date {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  padding: 22px 34px 3px 13px;
+  padding: 18px 30px 2px 13px;
   border: 0;
   border-radius: inherit;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 1rem;
+  font-size: 0.9rem;
   font-weight: 600;
   outline: none;
   cursor: pointer;
@@ -753,29 +764,29 @@
   position: absolute;
   top: 50%;
   right: 11px;
-  width: 21px;
-  height: 21px;
+  width: 17px;
+  height: 17px;
   translate: 0 -50%;
   background: var(--ink, #20252d);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3.5'/%3E%3Cpath d='M8 3v4M16 3v4M3.5 10h17'/%3E%3Cpath d='M8.5 14.2h.01M12 14.2h.01M15.5 14.2h.01M8.5 17.2h.01M12 17.2h.01M15.5 17.2h.01' stroke-width='2.4'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3.5'/%3E%3Cpath d='M8 3v4M16 3v4M3.5 10h17'/%3E%3Cpath d='M8.5 14.2h.01M12 14.2h.01M15.5 14.2h.01M8.5 17.2h.01M12 17.2h.01M15.5 17.2h.01' stroke-width='2.4'/%3E%3C/svg%3E") center / contain no-repeat;
   pointer-events: none;
 }
-.lr-dt__chip { position: absolute; z-index: 2; top: -10px; right: 14px; padding: 2px 10px; border: 0; border-radius: 999px; background: var(--brand); box-shadow: 0 3px 8px -3px rgb(var(--brand-rgb) / 0.6); color: #fff; font: inherit; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.02em; line-height: 1.3; cursor: pointer; touch-action: manipulation; }
+.lr-dt__chip { position: absolute; z-index: 2; top: -8px; right: 12px; padding: 1px 8px; border: 0; border-radius: 999px; background: var(--brand); box-shadow: 0 3px 8px -3px rgb(var(--brand-rgb) / 0.6); color: #fff; font: inherit; font-size: 0.625rem; font-weight: 800; letter-spacing: 0.02em; line-height: 1.3; cursor: pointer; touch-action: manipulation; }
 .lr-dt__chip::before { content: ''; position: absolute; inset: -8px -6px; }
 .lr-dt__chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.lr-dt--time { padding: 22px 36px 3px 13px; text-align: left; cursor: pointer; }
-.lr-dt__value { display: block; overflow: hidden; font-size: 1rem; font-weight: 600; line-height: 26px; white-space: nowrap; text-overflow: ellipsis; }
-.lr-dt--time svg { position: absolute; top: 50%; right: 12px; translate: 0 -50%; }
+.lr-dt--time { padding: 18px 30px 2px 13px; text-align: left; cursor: pointer; }
+.lr-dt__value { display: block; overflow: hidden; font-size: 0.9rem; font-weight: 600; line-height: 24px; white-space: nowrap; text-overflow: ellipsis; }
+.lr-dt--time svg { position: absolute; top: 50%; right: 12px; width: 17px; height: 17px; translate: 0 -50%; }
 /* The smallest phones: tighter, so the whole date and both labels stay readable. */
 @media (max-width: 379.98px) {
   .lr-dtrow { gap: 8px; }
   .lr-dt__label { left: 10px; font-size: 0.62rem; letter-spacing: 0.03em; }
-  .lr-dt__date { padding: 22px 25px 3px 10px; font-size: 0.86rem; }
+  .lr-dt__date { padding: 18px 25px 2px 10px; font-size: 0.82rem; }
   .lr-dt__date::-webkit-datetime-edit, .lr-dt__date::-webkit-datetime-edit-fields-wrapper { padding: 0; }
   .lr-dt--date::after { right: 7px; width: 17px; height: 17px; }
-  .lr-dt--time { padding: 22px 27px 3px 10px; }
-  .lr-dt__value { font-size: 0.9rem; }
+  .lr-dt--time { padding: 18px 27px 2px 10px; }
+  .lr-dt__value { font-size: 0.82rem; }
   .lr-dt--time svg { right: 7px; width: 18px; height: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -836,23 +847,49 @@
   .lr-whenpick__text strong { font-size: 0.82rem; }
   .lr-whenpick__text small { font-size: 0.68rem; }
 }
+/* Small icon motion: the bolt pulses, the clock's minute hand goes round. Still for people who prefer less motion. */
+.lr-whenicon { display: block; width: 16px; height: 16px; }
+.lr-whenicon__min { transform-box: view-box; transform-origin: 12px 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .lr-whenicon--bolt { animation: lr-bolt 1.6s ease-in-out infinite; }
+  .lr-whenicon__min { animation: lr-tick 5s linear infinite; }
+}
+@keyframes lr-bolt {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  45% { transform: scale(1.2) rotate(-6deg); opacity: 0.85; }
+  60% { transform: scale(1); opacity: 1; }
+}
+@keyframes lr-tick { to { transform: rotate(360deg); } }
+/* The name sits in the middle of the whole button; the round icon stays on the left edge. */
+.lr-whenpick__opt { position: relative; justify-content: center; }
+.lr-whenpick__icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); }
+.lr-whenpick__text { flex: 0 1 auto; padding-inline: 36px; text-align: center; }
+@media (max-width: 899.98px) {
+  .lr-whenpick__icon { left: 7px; }
+  /* On a phone the name keeps the space after the icon whole (no "Rid…"), centred in what is left. */
+  .lr-whenpick__text { padding-inline: 34px 6px; }
+  .lr-whenpick__text strong { overflow: visible; text-overflow: clip; }
+  .lr-opts__btn { padding-inline: 7px; }
+}
 
 /* Pickup and drop in one card: two slim rows joined by a dotted line (Uber style), leaving more of the sheet for the rides. */
 .lr-sheet--tall .lr-trip { position: relative; gap: 0; overflow: hidden; border: 1px solid var(--line-strong, #d5dae2); border-radius: 14px; background: var(--surface, #fff); }
-.lr-sheet--tall .lr-trip::before { content: ''; position: absolute; z-index: 1; left: 18px; top: 26px; bottom: 26px; border-left: 2px dotted #c3cddd; pointer-events: none; }
-.lr-sheet--tall .lr-trip button { position: relative; min-height: 44px; padding: 6px 12px; gap: 10px; border: 0; border-radius: 0; }
-.lr-sheet--tall .lr-trip button + button::after { content: ''; position: absolute; top: 0; left: 38px; right: 12px; border-top: 1px solid #eef1f6; }
+.lr-sheet--tall .lr-trip::before { content: ''; position: absolute; z-index: 1; left: 16px; top: 22px; bottom: 22px; border-left: 2px dotted #c3cddd; pointer-events: none; }
+.lr-sheet--tall .lr-trip button { position: relative; min-height: 36px; padding: 3px 12px; gap: 9px; border: 0; border-radius: 0; }
+.lr-sheet--tall .lr-trip button + button::after { content: ''; position: absolute; top: 0; left: 33px; right: 12px; border-top: 1px solid #eef1f6; }
 .lr-sheet--tall .lr-trip button:hover { background: #f7f9fd; }
 .lr-sheet--tall .lr-trip button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-.lr-sheet--tall .lr-trip strong { font-size: 0.9rem; }
-.lr-sheet--tall .lr-trip em { font-size: 0.76rem; }
+.lr-sheet--tall .lr-trip strong { font-size: 0.8rem; }
+.lr-sheet--tall .lr-trip .lr-dot { width: 10px; height: 10px; border-width: 2px; }
+.lr-sheet--tall .lr-trip em { font-size: 0.68rem; }
 @media (max-width: 899.98px) {
   .lr-sheet--tall .lr-trip { border-radius: 10px; }
-  .lr-sheet--tall .lr-trip::before { left: 14px; top: 22px; bottom: 22px; }
-  .lr-sheet--tall .lr-trip button { min-height: 31px; padding: 2px 10px; gap: 8px; }
-  .lr-sheet--tall .lr-trip button + button::after { left: 29px; right: 10px; }
-  .lr-sheet--tall .lr-trip strong { font-size: 0.79rem; line-height: 1.25; }
-  .lr-sheet--tall .lr-trip em { font-size: 0.7rem; }
+  .lr-sheet--tall .lr-trip::before { left: 13px; top: 18px; bottom: 18px; }
+  .lr-sheet--tall .lr-trip button { min-height: 27px; padding: 1px 10px; gap: 7px; }
+  .lr-sheet--tall .lr-trip .lr-dot { width: 9px; height: 9px; }
+  .lr-sheet--tall .lr-trip button + button::after { left: 26px; right: 10px; }
+  .lr-sheet--tall .lr-trip strong { font-size: 0.73rem; line-height: 1.2; }
+  .lr-sheet--tall .lr-trip em { font-size: 0.64rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lr-whenpick__opt { transition: none; }
@@ -864,6 +901,14 @@
 
 /* ── Desktop: the booking form's service buttons and a back button at the top left; the map runs to the bottom ── */
 .lr-top__row { display: none; }
+/* Phones: Back sits at the left of the Book ride button, as on the review page. */
+.lr-foot__row { display: flex; align-items: stretch; gap: 10px; }
+.lr-foot__row .lr-cta { flex: 1; min-width: 0; }
+.lr-foot__back { flex: none; align-self: center; display: grid; place-items: center; box-sizing: border-box; width: 38px; min-width: 38px; max-width: 38px; height: 38px; min-height: 38px; max-height: 38px; padding: 0; border: 1.5px solid var(--brand); border-radius: 12px; background: var(--brand-soft); color: var(--brand); box-shadow: 0 6px 14px -6px rgb(var(--brand-rgb) / 0.55); cursor: pointer; transition: background-color 140ms ease, color 140ms ease, transform 140ms ease; }
+.lr-foot__back svg { width: 18px; height: 18px; stroke-width: 2.6; }
+.lr-foot__back:hover { background: var(--brand); color: #fff; }
+.lr-foot__back:active { transform: scale(0.95); }
+.lr-foot__back:disabled { opacity: 0.5; cursor: not-allowed; }
 @media (min-width: 900px) {
   .lr-top { flex-direction: column; align-items: flex-start; gap: 10px; right: auto; }
   .lr-top__row { display: flex; align-items: center; gap: 10px; }
@@ -1260,3 +1305,140 @@
   .lr-finding__beacon, .lr-dots i, .lr-finding__steps li.is-now::before, .lr-finding__steps li.is-now::after { animation: none; }
   .lr-dots i { opacity: 1; }
 }
+
+/* The small payment and booking-for box left of Ride now / Schedule */
+.lr-whenrow { position: relative; display: flex; align-items: stretch; gap: 8px; }
+.lr-whenrow > .lr-whenpick { flex: 1; min-width: 0; }
+.lr-opts { position: relative; flex: none; }
+.lr-opts__btn { box-sizing: border-box; position: relative; display: flex; align-items: center; justify-content: center; gap: 3px; height: 100%; min-height: 48px; padding: 4px 9px; border: 1px solid var(--line-strong, #d5dae2); border-radius: 14px; background: var(--surface, #fff); color: var(--brand); font: inherit; cursor: pointer; transition: border-color 160ms ease, background 160ms ease; }
+.lr-opts__btn:hover, .lr-opts__btn.is-open { border-color: var(--brand); background: var(--brand-soft); }
+.lr-opts__btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.lr-opts__btn:disabled { opacity: .6; cursor: not-allowed; }
+.lr-opts__face { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--brand-soft); font-size: 14px; }
+.lr-opts__face b { font-weight: 900; line-height: 1; }
+.lr-opts__chev { transition: transform 160ms ease; }
+.lr-opts__btn.is-open .lr-opts__chev { transform: rotate(180deg); }
+.lr-opts__dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 2px #fff; }
+.lr-opts__panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; display: grid; gap: 8px; width: min(300px, calc(100vw - 32px)); padding: 12px; border: 1px solid var(--line, #e3e7ee); border-radius: 18px; background: #fff; box-shadow: 0 20px 38px -16px rgb(15 23 42 / .35); }
+/* Each section is a centred heading between two red dots, then two tiles side by side; the chosen tile has a red edge and a tick. */
+.lr-opts__head { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 0; color: var(--muted, #5b6472); font-size: .64rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
+.lr-opts__head::before, .lr-opts__head::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--brand); }
+/* The sliding switch: a pale track with a red thumb that glides to the chosen side. */
+.lr-seg { --at: 0; position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 4px; border-radius: 999px; background: #f1f3f7; box-shadow: inset 0 1px 3px rgb(15 23 42 / .12); }
+.lr-seg[data-at='1'] { --at: 1; }
+.lr-seg__thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 2); border-radius: 999px; background: linear-gradient(135deg, var(--brand), var(--brand-hover, var(--brand))); box-shadow: 0 6px 12px -6px rgb(var(--brand-rgb) / .8); transform: translateX(calc(var(--at) * 100%)); transition: transform 260ms cubic-bezier(.3, .9, .3, 1); }
+.lr-seg__opt { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 40px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: var(--muted, #5b6472); font: inherit; font-size: .8rem; font-weight: 800; white-space: nowrap; cursor: pointer; transition: color 200ms ease; }
+.lr-seg__opt > svg, .lr-seg__opt > b { flex: none; width: 16px; text-align: center; }
+.lr-seg__opt > b { font-size: .95rem; line-height: 1; }
+.lr-seg__opt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lr-seg__opt.is-on { color: #fff; }
+.lr-seg__opt:disabled { opacity: .45; cursor: not-allowed; }
+.lr-seg__opt:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.lr-opts__note { margin: -2px 6px 2px; color: var(--muted, #5b6472); font-size: .68rem; font-weight: 700; line-height: 1.35; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .lr-seg__thumb, .lr-seg__opt { transition: none; } }
+/* The box sits just above the Book ride bar, so the list opens upwards instead of hiding behind it. */
+.lr-opts__panel { position: fixed; top: auto; z-index: 2000; overflow: visible; gap: 6px; width: min(256px, calc(100vw - 32px)); padding: 10px 10px 8px; border-radius: 16px; box-shadow: 0 16px 30px -14px rgb(15 23 42 / .35); }
+/* Pay with: a small speech bubble pointing at the ₹ box, holding a short receipt-style list (a row per way to pay). */
+.lr-opts__arrow { position: absolute; top: -6px; width: 11px; height: 11px; margin-left: -5px; border: solid var(--line, #e3e7ee); border-width: 1px 0 0 1px; background: #fff; transform: rotate(45deg); }
+.lr-opts__who { display: grid; gap: 6px; }
+/* "Booking for" switch above Ride now / Schedule: always visible, name + mobile open under it. */
+.lr-for { display: grid; gap: 8px; margin-bottom: 10px; }
+.lr-for__bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 0 2px; }
+.lr-for__label { flex: none; color: var(--muted, #5b6472); font-size: .64rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+.lr-for__chips { display: flex; gap: 6px; min-width: 0; }
+.lr-for__chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 30px; padding: 0 12px 0 9px; border: 1.5px solid var(--line-strong, #d5dae2); border-radius: 999px; background: #fff; color: var(--muted, #5b6472); font: inherit; font-size: .76rem; font-weight: 800; white-space: nowrap; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease; }
+.lr-for__chip > i { flex: none; width: 12px; height: 12px; border: 2px solid #cfd5df; border-radius: 50%; background: #fff; transition: border-color 140ms ease, background 140ms ease; }
+.lr-for__chip.is-on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink, var(--brand)); }
+.lr-for__chip.is-on > i { border-color: var(--brand); background: radial-gradient(circle, var(--brand) 0 38%, #fff 42%); }
+.lr-for__chip:disabled { opacity: .55; cursor: not-allowed; }
+.lr-for__chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.lr-for { margin-bottom: 6px; }
+/* Passenger name and number, as on the review page: outlined icons joined by a dashed line, the label over the value, a fine rule under each. */
+.lr-who { position: relative; display: grid; gap: 2px; padding: 2px 2px 10px; }
+.lr-who::before { content: ''; position: absolute; top: 34px; bottom: 34px; left: 17px; border-left: 2px dashed var(--brand-tint, #f6d3d7); pointer-events: none; }
+.lr-who__row { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 3px 2px; }
+.lr-who__icon { position: relative; z-index: 1; display: grid; flex: none; place-items: center; width: 28px; height: 28px; box-sizing: border-box; border: 1.5px solid var(--brand-line, #f3c9ce); border-radius: 50%; background: #fff; color: var(--brand); transition: background-color 150ms ease, color 150ms ease; }
+.lr-who__icon svg { width: 14px; height: 14px; }
+.lr-who__row:focus-within .lr-who__icon { border-color: var(--brand); background: var(--brand); color: #fff; }
+.lr-who__body { display: grid; flex: 1; min-width: 0; padding-bottom: 3px; border-bottom: 1px solid var(--brand-soft); transition: border-color 150ms ease; }
+.lr-who__row:focus-within .lr-who__body { border-bottom-color: var(--brand); }
+.lr-who__body label { overflow: hidden; color: var(--muted, #5b6472); font-size: .62rem; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.lr-who .lr-who__body input { box-sizing: border-box; width: 100%; height: 22px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; color: var(--ink, #14171c); font: inherit; font-size: .8rem; font-weight: 800; text-align: left; text-overflow: ellipsis; }
+.lr-who .lr-who__body input::placeholder { color: var(--faint, #9aa6ba); font-weight: 500; }
+/* A small OK at the right end of the mobile number line, in the free space beside the number. */
+.lr-who__ok { flex: none; align-self: center; box-sizing: border-box; min-width: 46px; min-height: 26px; margin-bottom: 0; padding: 0 13px; border: 0; border-radius: 999px; background: var(--brand); color: #fff; font: inherit; font-size: .72rem; font-weight: 800; letter-spacing: .02em; cursor: pointer; box-shadow: none; transition: opacity 140ms ease, transform 140ms ease; }
+.lr-who__ok:active:not(:disabled) { transform: scale(.97); }
+.lr-who__ok:disabled { opacity: .4; box-shadow: none; cursor: not-allowed; }
+.lr-who-sum { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 2px 2px 0; }
+.lr-who-sum > .lr-who__icon { width: 28px; height: 28px; }
+.lr-who-sum > .lr-who__icon svg { width: 14px; height: 14px; }
+/* Icon at the left, name and number together on one line, Edit at the right. */
+.lr-who-sum__text { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; }
+.lr-who-sum__text small { flex: none; white-space: nowrap; }
+.lr-who-sum__text strong { min-width: 0; overflow: hidden; color: var(--ink, #14171c); font-size: .8rem; font-weight: 800; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.lr-who-sum__text small { color: var(--muted, #5b6472); font-size: .68rem; font-weight: 700; }
+.lr-who-sum__edit { flex: none; min-height: 24px; padding: 0 11px; border: 1.5px solid var(--brand); border-radius: 999px; background: #fff; color: var(--brand); font: inherit; font-size: .68rem; font-weight: 800; cursor: pointer; }
+.lr-who__pax { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lr-who__pax input { flex: 1; min-width: 0; }
+.lr-who__code { flex: none; padding: 1px 6px; border: 1px solid var(--brand-tint, #f6d3d7); border-radius: 8px; background: var(--brand-soft); color: var(--ink, #14171c); font-size: .68rem; font-weight: 800; line-height: 1.4; }
+.lr-opts__who input { box-sizing: border-box; width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--line-strong, #d5dae2); border-radius: 12px; background: #fff; color: var(--ink, #14171c); font: inherit; font-size: .88rem; font-weight: 700; }
+.lr-opts__who input:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px var(--brand-soft); }
+
+/* The ₹ box, Ride now and Schedule: a size smaller on phones, same look. */
+@media (max-width: 899.98px) {
+  .lr-whenrow { gap: 6px; }
+  .lr-whenpick { gap: 6px; }
+  .lr-whenpick__opt { min-height: 38px; padding: 2px 8px; border-radius: 11px; }
+  .lr-whenpick__icon { left: 6px; width: 22px; height: 22px; }
+  .lr-whenpick__icon svg { width: 12px; height: 12px; }
+  .lr-whenpick__text { padding-inline: 30px 4px; }
+  .lr-whenpick__text strong { font-size: 0.76rem; }
+  .lr-opts__btn { min-height: 38px; padding-inline: 6px; border-radius: 11px; }
+  .lr-opts__face { width: 22px; height: 22px; font-size: 12px; }
+  .lr-opts__face svg { width: 13px; height: 13px; }
+}
+
+/* The NESAM pay marks (rupee note / wallet) in the ₹ box: the note sways a little now and then. */
+.lr-paymark { display: block; overflow: visible; }
+.lr-opts__face .lr-paymark--cash { transform-origin: 50% 60%; animation: lr-paymark-sway 3.6s ease-in-out infinite; }
+@keyframes lr-paymark-sway { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-9deg); } 86% { transform: rotate(7deg); } 94% { transform: rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) { .lr-opts__face .lr-paymark--cash { animation: none; } }
+
+.lr-pay__head { display: flex; align-items: center; gap: 8px; margin: 0 2px 2px; color: var(--muted, #5b6472); font-size: .6rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
+.lr-pay__head::after { content: ''; flex: 1; border-top: 1.5px dashed #dfe3ea; }
+.lr-pay { display: grid; gap: 4px; }
+.lr-pay__row { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 10px 7px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ink, #14171c); font: inherit; text-align: left; cursor: pointer; transition: background 140ms ease; }
+.lr-pay__row:hover:not(:disabled):not(.is-on) { background: #f6f7f9; }
+.lr-pay__row:disabled { opacity: .5; cursor: not-allowed; }
+.lr-pay__row:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.lr-pay__row.is-on { background: var(--brand-soft, #fdecee); }
+.lr-pay__row.is-on::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--brand); }
+.lr-pay__ico { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: #f1f3f6; color: var(--muted, #5b6472); }
+.lr-pay__row.is-on .lr-pay__ico { background: #fff; color: var(--brand); box-shadow: 0 1px 4px rgb(15 23 42 / .12); }
+.lr-pay__txt { display: grid; flex: 1; min-width: 0; gap: 1px; }
+.lr-pay__txt strong { font-size: .82rem; font-weight: 800; line-height: 1.2; }
+.lr-pay__txt small { color: var(--muted, #5b6472); font-size: .64rem; font-weight: 600; line-height: 1.3; }
+.lr-pay__radio { flex: none; width: 16px; height: 16px; box-sizing: border-box; border: 2px solid #c9cfd8; border-radius: 50%; background: #fff; }
+.lr-pay__row.is-on .lr-pay__radio { border-color: var(--brand); background: radial-gradient(circle, var(--brand) 0 38%, #fff 42%); }
+
+/* Compact Back · Book ride · Close bar. */
+.lr-foot .lr-foot__row { align-items: center; margin-top: 6px; }
+.lr-foot .lr-foot__row .lr-cta { min-height: 40px; margin: 0; border-radius: 11px; font-size: 0.875rem; }
+.lr-foot .lr-foot__row .lr-foot__back { width: 34px; min-width: 34px; max-width: 34px; height: 34px; min-height: 34px; max-height: 34px; border-radius: 10px; }
+.lr-foot .lr-foot__row .lr-foot__back svg { width: 16px; height: 16px; }
+
+/* The collapse handle: a small two-wing arrow in the brand colour. Points down while the sheet is open, up once it is closed. */
+.lr-gripbtn { height: 16px; }
+.lr-gripbtn::before, .lr-gripbtn::after { content: ''; position: absolute; left: 50%; top: 5px; width: 11px; height: 3px; border-radius: 3px; background: var(--brand); transition: rotate 220ms ease, opacity 140ms ease; }
+.lr-gripbtn::before { margin-left: -10px; rotate: 18deg; }
+.lr-gripbtn::after { margin-left: -1px; rotate: -18deg; }
+.lr-gripbtn[aria-expanded='false']::before { rotate: -18deg; }
+.lr-gripbtn[aria-expanded='false']::after { rotate: 18deg; }
+.lr-gripbtn:active::before, .lr-gripbtn:active::after { opacity: 0.6; }
+.lr-gripbtn:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .lr-gripbtn::before, .lr-gripbtn::after { transition: none; } }
+.lr-sheet--ride .lr-grip { width: 20px; height: 3px; margin: 2px auto 8px; border-radius: 3px; background: var(--brand); } /* Booked ride sheet: the same small brand mark; nothing to tap here, so no arrow. */
+
+/* The vehicle photos here are cropped close, so they sit inside the picture box: the same size on screen as People Taxi's. */
+.lr-cab__photo img { box-sizing: border-box; padding: 4px 3px; }
+@media (max-width: 899.98px) { .lr-cab__photo img { padding: 3px 2px; } }

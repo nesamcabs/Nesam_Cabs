@@ -97,7 +97,7 @@ test('UI3. a bid goes in with the screens\' payload, is withdrawn by its id, and
   assert.equal((await booking(id)).assignedDriverId, U.owner);
 });
 
-test('UI4. the photo check: a session and a challenge per photo for the assigned driver only; four photos are required to finish', async () => {
+test('UI4. the photo check: a session and a challenge per photo for the assigned driver only; selfie and front photos are required to finish', async () => {
   const id = await approvedBooking({ scheduledAt: inHours(30) });
   assert.equal((await call(U.admin, 'assignDriver', { bookingId: id, driverId: U.owner })).ok, true);
 
@@ -108,7 +108,7 @@ test('UI4. the photo check: a session and a challenge per photo for the assigned
   assert.equal(session.ok, true, JSON.stringify(session));
   assert.ok(session.data.sessionId);
 
-  for (const slot of ['selfie', 'front', 'rear', 'interior']) {
+  for (const slot of ['selfie', 'front']) {
     const c = await call(U.owner, 'getSlotChallenge', { sessionId: session.data.sessionId, slot });
     assert.equal(c.ok, true, `${slot}: ${JSON.stringify(c)}`);
     assert.equal(c.data.slot, slot);
@@ -116,7 +116,7 @@ test('UI4. the photo check: a session and a challenge per photo for the assigned
   }
   assert.equal((await call(U.stranger, 'getSlotChallenge', { sessionId: session.data.sessionId, slot: 'front' })).ok, false);
 
-  // Nothing was photographed, so the check cannot be completed — the screens only offer Submit after all four.
+  // Nothing was photographed, so the check cannot be completed — the screens only offer Submit after both.
   const early = await call(U.owner, 'finalizeVehicleVerification', { sessionId: session.data.sessionId, odometerReading: 48210 });
   assert.equal(early.ok, false);
   const v = (await db.doc(`vehicle_verifications/${id}`).get()).data();

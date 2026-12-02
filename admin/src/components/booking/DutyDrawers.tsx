@@ -317,7 +317,7 @@ export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, on
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <strong className="text-[13px] text-ink">{i + 1}. {bid.vendorName || bid.driverName || "Partner"}</strong>
-                  <div className="text-[11px] text-faint">{bid.bidderType === "driver" ? "Driver" : "NESAM Partner"} · {bid.vendorId || bid.driverId}</div>
+                  <div className="text-[11px] text-faint">{bid.bidderType === "driver" ? "Driver" : "Nesam Partner"} · {bid.vendorId || bid.driverId}</div>
                 </div>
                 <div className="text-right">
                   <strong className="text-[15px] text-ink">{rupee(Number(bid.vendorCounterRate ?? bid.amount) || 0)}</strong>
@@ -399,8 +399,8 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
     e.preventDefault();
     setError(null);
     if (step === 1) {
-      if (!vendorId || !driverId) return setError("Choose NESAM partner and driver.");
-      const why = driver ? driverBlock(driver) : "Choose NESAM partner and driver.";
+      if (!vendorId || !driverId) return setError("Choose Nesam partner and driver.");
+      const why = driver ? driverBlock(driver) : "Choose Nesam partner and driver.";
       if (why) return setError(why);
       return setStep(2);
     }
@@ -410,7 +410,7 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
       if (why) return setError(why);
       return setStep(3);
     }
-    if (reference.trim().length < 3) return setError("Record the NESAM partner request / call reference.");
+    if (reference.trim().length < 3) return setError("Record the Nesam partner request / call reference.");
     if (!checked) return setError("Review the payout details and tick the confirmation.");
     setBusy(true);
     try {
@@ -452,12 +452,12 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
         {step === 1 && (
           <>
             {vendorFixed ? (
-              <div className="ds-note mb-4"><span className="block text-[11px] text-muted">Accepted NESAM partner</span><strong>{vendor?.companyName || vendor?.name || booking.assignedVendorName} · {vendorFixed.slice(0, 12)}</strong></div>
+              <div className="ds-note mb-4"><span className="block text-[11px] text-muted">Accepted Nesam partner</span><strong>{vendor?.companyName || vendor?.name || booking.assignedVendorName} · {vendorFixed.slice(0, 12)}</strong></div>
             ) : (
               <label className="ds-field mb-4">
-                <span>NESAM Partner</span>
+                <span>Nesam Partner</span>
                 <select className="ds-select" value={vendorId} onChange={(e) => { setVendorId(e.target.value); setDriverId(""); setVehicleId(""); }}>
-                  <option value="">Choose NESAM partner</option>
+                  <option value="">Choose Nesam partner</option>
                   {vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name} · {v.id.slice(0, 12)}</option>)}
                 </select>
               </label>
@@ -489,7 +489,7 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
         {step === 3 && (
           <>
             <dl className="ds-facts mb-4" data-cols={2}>
-              <div><dt>NESAM Partner</dt><dd>{vendor?.companyName || vendor?.name} · {vendorId.slice(0, 12)}</dd></div>
+              <div><dt>Nesam Partner</dt><dd>{vendor?.companyName || vendor?.name} · {vendorId.slice(0, 12)}</dd></div>
               <div><dt>Driver</dt><dd>{driver?.name} · {licence(driver)}</dd></div>
               <div><dt>Vehicle</dt><dd>{vehicle?.vehicleNumber || vehicle?.number} · {vehicle?.model || vehicle?.category}</dd></div>
               <div><dt>Agreed payout</dt><dd>{rupee(agreedPayout)}</dd></div>
@@ -500,7 +500,7 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
               Toll, parking and state tax are extra at actuals unless the duty terms say otherwise. Only this confirmed driver and vehicle can operate the duty.
             </div>
             <label className="ds-field mb-3">
-              <span>NESAM Partner request / call reference</span>
+              <span>Nesam Partner request / call reference</span>
               <input className="ds-input" maxLength={200} value={reference} onChange={(e) => setReference(e.target.value)} />
             </label>
             <label className="ds-check">

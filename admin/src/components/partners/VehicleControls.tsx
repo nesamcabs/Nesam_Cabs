@@ -6,8 +6,8 @@ import { useAccess, useCan, useCanDo } from "../AccessContext";
 import { Modal } from "../Feedback";
 import { Badge, Button, Icon } from "../ui";
 
-const REPAIR_REASONS = ["Breakdown", "Service / repair", "Accident", "NESAM Partner asked to stop duties", "Other"];
-const REMOVE_REASONS = ["Vehicle sold", "Added by mistake", "Duplicate record", "NESAM Partner asked to remove", "Other"];
+const REPAIR_REASONS = ["Breakdown", "Service / repair", "Accident", "Nesam Partner asked to stop duties", "Other"];
+const REMOVE_REASONS = ["Vehicle sold", "Added by mistake", "Duplicate record", "Nesam Partner asked to remove", "Other"];
 
 type Sheet = "repair" | "number" | "remove";
 
@@ -55,7 +55,7 @@ export default function VehicleControls({ raw, number, held, onReactivate, onDon
       <p className="text-[12px] text-muted mt-1">
         {held ? "The account is on hold. Reactivate ID puts the vehicle back in service."
           : offRoad ? "No new duties go to this vehicle until it is back in service."
-          : "The NESAM partner cannot change this. Mark it here when the vehicle breaks down or goes for repair."}
+          : "The Nesam partner cannot change this. Mark it here when the vehicle breaks down or goes for repair."}
       </p>
       <div className="flex flex-wrap gap-2 mt-3">
         {held ? <Button icon="shield-x" onClick={onReactivate}>Reactivate ID</Button>

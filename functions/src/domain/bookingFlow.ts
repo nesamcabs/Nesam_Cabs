@@ -274,6 +274,15 @@ export function penaltyStatusOf(v: unknown): PenaltyStatusName {
   return LEGACY_PENALTY_STATUS[s] ?? 'Pending';
 }
 
+/**
+ * True while a notice still waits to be read, which stops new duties. Only a Pending penalty can be acknowledged, so a
+ * disputed, paid, deducted or waived one never blocks, even if it was settled before the partner read it. The partner
+ * apps show the notice by this same rule.
+ */
+export function penaltyAwaitsAck(p: { status?: unknown; requiresAcknowledgement?: unknown; acknowledged?: unknown }): boolean {
+  return p.requiresAcknowledgement === true && p.acknowledged === false && penaltyStatusOf(p.status) === 'Pending';
+}
+
 const PENALTY_NEXT: Record<PenaltyStatusName, readonly PenaltyStatusName[]> = {
   Pending: ['Acknowledged', 'Disputed', 'Waived', 'Paid', 'Deducted'],
   Acknowledged: ['Paid', 'Deducted', 'Waived', 'Disputed'],

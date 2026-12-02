@@ -6,10 +6,13 @@
 import { createHash, createHmac, randomInt } from 'crypto';
 import * as jpeg from 'jpeg-js';
 
-// The driver's own live selfie (identity) plus the vehicle front, rear and dashboard. All are taken live
-// with the in-app camera; the selfie slot is what Tariff & Operations v2 p.11 requires before departure.
+// The driver's own live selfie (identity) plus the vehicle front. Both are taken live with the in-app camera;
+// the selfie slot is what Tariff & Operations v2 p.11 requires before departure. Rear and dashboard are no longer
+// asked for, but are still accepted so a driver app that has not been updated can finish its check.
 export const VEHICLE_SLOTS = ['selfie', 'front', 'rear', 'interior'] as const;
 export type VehicleSlot = (typeof VEHICLE_SLOTS)[number];
+/** What a trip's check needs before it can be submitted. */
+export const TRIP_SLOTS: readonly VehicleSlot[] = ['selfie', 'front'];
 /** A local duty's check is the driver's camera selfie alone: no vehicle photos and no odometer reading. */
 export const SHIFT_SLOTS: readonly VehicleSlot[] = ['selfie'];
 

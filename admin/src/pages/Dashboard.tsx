@@ -6,8 +6,6 @@ import "../styles/dashboardLook.css";
 import {
   AreaChart,
   Area,
-  BarChart,
-  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -19,6 +17,8 @@ import {
 } from "recharts";
 import type { Booking, Driver, Vehicle, Customer, PenaltyRecord, MarketplaceTrip } from "../types";
 import { StatusBadge, PaymentBadge, BookingSourceBadge, bookingSourceRowCls } from "../components/booking/BookingBadges";
+import { BrandLogo } from "../components/booking/BrandLogo";
+import { BRAND_LOOK } from "../domain/brandLook";
 import OperationsSection from "../components/dashboard/OperationsSection";
 import ScheduleCards from "../components/dashboard/ScheduleCards";
 import OfficeDashboard from "../components/dashboard/OfficeDashboard";
@@ -37,10 +37,7 @@ import {
   subscribeCustomers,
   subscribePenalties,
   subscribeMarketplace,
-  subscribeInvoices,
 } from "../services/adminFirestoreService";
-import { documentCounts, gstTotals } from "../domain/gstLedger";
-import type { Invoice } from "../types";
 import { approveBooking } from "../services/bookingOpsService";
 import {
   formatINR,
@@ -56,7 +53,6 @@ import {
   sourceCounts,
   deskStageOf,
   inScope,
-  filterRows,
   scheduleSplit,
   periodWindow,
   revenueSummary,
@@ -66,7 +62,6 @@ import {
   assigneeOf,
   buildDutySlip,
   serviceKeyOf,
-  SERVICE_PILLS,
   SERVICE_KEYS,
   SERVICE_NAME,
   SOURCE_NAME,
@@ -74,23 +69,12 @@ import {
   type DeskStage,
   type TripRow,
   type Period,
-  type StageFilter,
   type ServicePill,
-  type TripFilters,
-  NO_TRIP_FILTERS,
 } from "../domain/commandDesk";
 import { getBookingSourceDisplay } from "../domain/bookingSource";
 import { fareOf, rupee } from "../domain/officeStage";
 import { approvalOutcome } from "../domain/publishing";
 import ReportingTime, { reportingText } from "../components/booking/ReportingTime";
-
-const categoryColors: Record<string, string> = {
-  "Airport Taxi": "#d6162a",
-  "Outstation Cab": "#3B82F6",
-  "One Way Taxi": "#10B981",
-  "Local Rental": "#F59E0B",
-  "Tour Package": "#8B5CF6",
-};
 
 interface DashboardProps {
   onNavigate: (page: string, tab?: string) => void;
@@ -116,9 +100,7 @@ export default function Dashboard(props: DashboardProps) {
   return <StaffDashboard access={access} badges={props.badges} onNavigate={props.onNavigate} onQuickFare={props.onQuickFare} workspace={workspace} />;
 }
 
-type DashboardView = "command" | "trips" | "analytics" | "dispatch";
-/** Command Desk drill-downs ("All Trips" and "Revenue & GST" open from its cards and links). */
-type CommandView = "command" | "trips" | "analytics";
+type DashboardView = "command" | "dispatch";
 
 function MasterDashboard({
   onNavigate,
@@ -126,14 +108,10 @@ function MasterDashboard({
   onQuickFare,
 }: DashboardProps) {
   // The desk and booking source are chosen in the app header (on every page) and kept while navigating.
-  const { desk, request: deskRequest, source: sourceScope } = useDesk();
-  const [commandView, setCommandView] = useState<CommandView>("command");
-  // Choosing a desk in the header (again) returns to that desk's main view, also from a drill-down.
-  useEffect(() => setCommandView("command"), [deskRequest]);
-  const activeView: DashboardView = desk === "dispatch" ? "dispatch" : commandView;
+  // Each desk is one view; lists, trips and reports open the real pages from the sidebar, never a copy here.
+  const { desk, source: sourceScope } = useDesk();
+  const activeView: DashboardView = desk === "dispatch" ? "dispatch" : "command";
   const [cmdPeriod, setCmdPeriod] = useState<Period>("Today");
-  const [analyticsPeriod, setAnalyticsPeriod] = useState<Period>("Month");
-  const [filters, setFilters] = useState<TripFilters>(NO_TRIP_FILTERS);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -149,11 +127,6 @@ function MasterDashboard({
   const [liveCustomers, setLiveCustomers] = useState<Customer[]>([]);
   const [livePenalties, setLivePenalties] = useState<PenaltyRecord[]>([]);
   const [liveMarketplace, setLiveMarketplace] = useState<MarketplaceTrip[]>([]);
-
-  // The GST card reads the issued documents themselves; staff without finance access simply cannot read them.
-  const [gstDocuments, setGstDocuments] = useState<Invoice[] | null>(null);
-  const [gstDenied, setGstDenied] = useState(false);
-  useEffect(() => subscribeInvoices((d) => { setGstDocuments(d); setGstDenied(false); }, () => setGstDenied(true)), [retryKey]);
 
   useEffect(() => {
     setLoadError(null);
@@ -203,13 +176,6 @@ function MasterDashboard({
   const cmdPrevSummary = useMemo(() => revenueSummary(scopedBookings, cmdWin.prevStart, cmdWin.prevEnd), [scopedBookings, cmdWin]);
   const cmdChange = useMemo(() => changeOf(cmdSummary.booked, cmdPrevSummary.booked), [cmdSummary.booked, cmdPrevSummary.booked]);
 
-  // Analytics Revenue Window & Summary
-  const anWin = useMemo(() => periodWindow(analyticsPeriod, now), [analyticsPeriod, now]);
-  const anSummary = useMemo(() => revenueSummary(scopedBookings, anWin.start, anWin.end, anWin.buckets), [scopedBookings, anWin]);
-
-  // All Trips Explorer Rows
-  const tripsFiltered = useMemo(() => filterRows(allRows, sourceScope, filters), [allRows, sourceScope, filters]);
-
   // Actions
   const handleApproveDuty = useCallback(async (bookingId: string) => {
     if (approvingId) return;
@@ -240,9 +206,16 @@ function MasterDashboard({
     }
   }, [showToast, ops.rules]);
 
+  // A stage opens the same sidebar page and tab the Dispatch Desk cards open (Bookings, or Trips for duties on the road).
   const handleStageCardClick = (stage: DeskStage) => {
-    setFilters((f) => ({ ...f, stage }));
-    setCommandView("trips");
+    const [page, tab]: [string, string] =
+      stage === "new" ? ["bookings", "New bookings"]
+      : stage === "publish" ? ["bookings", "To publish"]
+      : stage === "published" ? ["bookings", "Published"]
+      : stage === "attention" ? ["bookings", "Needs attention"]
+      : stage === "assign" ? ["trips", "Unassigned"]
+      : ["trips", "On trip"];
+    onNavigate(page, tab);
   };
 
   return (
@@ -293,7 +266,7 @@ function MasterDashboard({
                 <span className="dsh-stage__icon" aria-hidden="true"><Icon name="radio-tower" size={17} /></span>
               </div>
               <p className="text-2xl font-extrabold text-slate-900 mt-1.5">{shown(stageC.published)}</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">Open NESAM partner bidding</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Open Nesam partner bidding</p>
             </button>
 
             <button
@@ -388,7 +361,7 @@ function MasterDashboard({
                           type="button"
                           disabled={approvingId === r.b.id}
                           onClick={() => handleApproveDuty(r.b.id)}
-                          className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-colors disabled:opacity-50"
+                          className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#D6162A] hover:bg-[#B30F20] text-white shadow-2xs transition-colors disabled:opacity-50"
                         >
                           {approvingId === r.b.id ? "Approving..." : "Approve Duty"}
                         </button>
@@ -412,7 +385,7 @@ function MasterDashboard({
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#D6162A] animate-pulse" />
                   <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                    Assignment Priority (Own Cab / Vendor)
+                    Assignment Priority (Own Cab / Nesam Partner)
                   </h2>
                 </div>
                 <button
@@ -482,14 +455,14 @@ function MasterDashboard({
           <section className="dsh-sources flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-white border border-slate-200/90 text-xs shadow-2xs">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-slate-600 font-medium">
-                Sources: <strong className="dsh-src dsh-src--nesam text-[#D6162A]">Nesam Cabs ({shown(srcC.nesam)})</strong> •{" "}
-                <strong className="dsh-src dsh-src--people text-emerald-700">PeopleTaxi.in ({shown(srcC.people_taxi)})</strong> •{" "}
-                <strong className="dsh-src dsh-src--oneway text-blue-700">One Way Car Rentals ({shown(srcC.onewaycarrentals)})</strong>
+                Sources: <strong className="dsh-src dsh-src--nesam text-[#D6162A]"><BrandLogo brand={BRAND_LOOK.nesam} size={18} />{BRAND_LOOK.nesam.name} ({shown(srcC.nesam)})</strong> •{" "}
+                <strong className="dsh-src dsh-src--people text-emerald-700"><BrandLogo brand={BRAND_LOOK.people_taxi} size={18} />{BRAND_LOOK.people_taxi.name} ({shown(srcC.people_taxi)})</strong> •{" "}
+                <strong className="dsh-src dsh-src--oneway text-blue-700"><BrandLogo brand={BRAND_LOOK.onewaycarrentals} size={18} />{BRAND_LOOK.onewaycarrentals.name} ({shown(srcC.onewaycarrentals)})</strong>
               </span>
             </div>
             <button
               type="button"
-              onClick={() => setCommandView("analytics")}
+              onClick={() => onNavigate("reports", "Business analytics")}
               className="text-xs font-bold text-[#D6162A] hover:underline flex items-center gap-1 cursor-pointer"
             >
               <span>GST &amp; Revenue Report →</span>
@@ -597,7 +570,7 @@ function MasterDashboard({
                   const bkg = cmdSummary.bySource[s];
                   const totalBooked = Math.max(1, cmdSummary.booked);
                   const pct = Math.round((bkg.booked / totalBooked) * 100);
-                  const colorCls = s === "nesam" ? "bg-[#D6162A]" : s === "people_taxi" ? "bg-emerald-600" : "bg-blue-600";
+                  const colorCls = s === "nesam" ? "bg-[#D6162A]" : s === "people_taxi" ? "bg-[#E8606C]" : "bg-[#B30F20]";
                   return (
                     <div key={s} className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
@@ -630,7 +603,7 @@ function MasterDashboard({
               </div>
               <button
                 type="button"
-                onClick={() => setCommandView("trips")}
+                onClick={() => onNavigate("bookings")}
                 className="text-xs font-bold text-[#D6162A] hover:underline cursor-pointer"
               >
                 Full Explorer →
@@ -645,7 +618,7 @@ function MasterDashboard({
                     <th className="py-3 px-4">Service</th>
                     <th className="py-3 px-4">Route</th>
                     <th className="py-3 px-4">Pickup</th>
-                    <th className="py-3 px-4">Driver / NESAM Partner</th>
+                    <th className="py-3 px-4">Driver / Nesam Partner</th>
                     <th className="py-3 px-4">Fare</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-5 text-right">Actions</th>
@@ -719,318 +692,6 @@ function MasterDashboard({
                 </tbody>
               </table>
             </div>
-          </section>
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* VIEW 2: ALL TRIPS EXPLORER                                */}
-      {/* ========================================================= */}
-      {activeView === "trips" && (
-        <div className="space-y-4 fade-in">
-          {/* Filter Bar & Tabs */}
-          <div className="dsh-card dsh-filters bg-white rounded-2xl border border-slate-200/90 p-4 space-y-3 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {[
-                  { id: "all" as StageFilter, label: "All Trips", count: scopedRows.length },
-                  { id: "new" as StageFilter, label: "New bookings", count: stageC.new },
-                  { id: "publish" as StageFilter, label: "To publish", count: stageC.publish },
-                  { id: "published" as StageFilter, label: "Published", count: stageC.published },
-                  { id: "assign" as StageFilter, label: "Assign pending", count: stageC.assign },
-                  { id: "attention" as StageFilter, label: "Needs attention", count: stageC.attention },
-                  { id: "ontrip" as StageFilter, label: "Ongoing", count: stageC.ontrip },
-                  { id: "assigned" as StageFilter, label: "Assigned", count: stageC.assigned },
-                  { id: "completed" as StageFilter, label: "Completed", count: stageC.completed },
-                  { id: "cancelled" as StageFilter, label: "Cancelled", count: stageC.cancelled },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setFilters((f) => ({ ...f, stage: t.id }))}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                      filters.stage === t.id
-                        ? "bg-[#D6162A] text-white shadow-2xs"
-                        : "bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium"
-                    }`}
-                  >
-                    <span>{t.label}</span>
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                      filters.stage === t.id ? "bg-white/20 text-white" : "bg-white text-slate-700 font-bold"
-                    }`}>
-                      {shown(t.count)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <span className="text-xs font-semibold text-slate-500">
-                {bookingsReady ? `${tripsFiltered.length} matching records` : pendingText}
-              </span>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {SERVICE_PILLS.map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setFilters((f) => ({ ...f, service: p }))}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                      filters.service === p
-                        ? "bg-slate-900 text-white"
-                        : "bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/80"
-                    }`}
-                  >
-                    {serviceLabel(p)}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={filters.search}
-                  onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
-                  placeholder="Filter by ID, city, customer..."
-                  aria-label="Filter trips by booking ID, city or customer"
-                  className="h-8 px-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#D6162A] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setFilters(NO_TRIP_FILTERS)}
-                  className="h-8 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Full Trips Table */}
-          <div className="dsh-card dsh-tablecard bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-x-auto">
-            <table className="dsh-table w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  <th className="py-3 px-5">Booking ID &amp; Source</th>
-                  <th className="py-3 px-4">Customer</th>
-                  <th className="py-3 px-4">Service</th>
-                  <th className="py-3 px-4">Route</th>
-                  <th className="py-3 px-4">Pickup</th>
-                  <th className="py-3 px-4">Driver / NESAM Partner</th>
-                  <th className="py-3 px-4">Fare</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-5 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {tripsFiltered.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="py-12 text-center text-slate-400" role={listNotice ? "status" : undefined}>
-                      {listNotice ?? "No bookings match the selected filters."}
-                    </td>
-                  </tr>
-                ) : (
-                  tripsFiltered.map((r) => {
-                    const as = assigneeOf(r);
-                    return (
-                      <tr key={r.b.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 px-5">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-mono font-bold text-[#D6162A]">{r.b.bookingId || r.b.id}</span>
-                            <BookingSourceBadge booking={r.b} size="sm" />
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 font-medium text-slate-900">
-                          {r.b.customer || r.b.customerName || "Customer"}
-                        </td>
-                        <td className="py-3 px-4 text-slate-600">
-                          {serviceLabel(r.b.service || r.b.serviceType || "Taxi")}
-                        </td>
-                        <td className="py-3 px-4">
-                          <p className="font-medium text-slate-900">{r.b.pickup}</p>
-                          <p className="text-[11px] text-slate-500">→ {r.b.drop}</p>
-                        </td>
-                        <td className="py-3 px-4">
-                          <p className="font-medium text-slate-900">{r.b.date}</p>
-                          <p className="text-[11px] text-slate-500">{r.b.time}</p>
-                          <ReportingTime b={r.b} />
-                        </td>
-                        <td className="py-3 px-4">
-                          <p className="font-semibold text-slate-800">{as.primary}</p>
-                          {as.secondary && <p className="text-[11px] text-slate-500">{as.secondary}</p>}
-                        </td>
-                        <td className="py-3 px-4 font-bold text-slate-900">
-                          {formatINR(fareOf(r.b))}
-                        </td>
-                        <td className="py-3 px-4">
-                          <StatusBadge status={r.b.status} />
-                        </td>
-                        <td className="py-3 px-5 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleCopyDutySlip(r)}
-                              className="px-2 py-1 rounded text-[11px] font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700 transition-colors"
-                              title="Copy WhatsApp Duty Slip"
-                            >
-                              Slip
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onSelectBooking(r.b.id)}
-                              className="px-2.5 py-1 rounded text-[11px] font-bold bg-[#D6162A] hover:bg-[#B30F20] text-white transition-colors"
-                            >
-                              Manage
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* VIEW 3: REVENUE & GST ANALYTICS                           */}
-      {/* ========================================================= */}
-      {activeView === "analytics" && (
-        <div className="space-y-5 fade-in">
-          {/* Top KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="dsh-kpi bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Bookings</p>
-              <p className="text-2xl font-extrabold text-slate-900 mt-1">{shown(scopedBookings.length)}</p>
-            </div>
-            <div className="dsh-kpi bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active On-Road Trips</p>
-              <p className="text-2xl font-extrabold text-emerald-700 mt-1">{shown(stageC.ontrip)}</p>
-            </div>
-            <div className="dsh-kpi bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pipeline Gross Value</p>
-              <p className="text-2xl font-extrabold text-[#D6162A] mt-1">{money(pipelineGross)}</p>
-            </div>
-          </div>
-
-          {/* Revenue Chart + Booking Types Split */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="dsh-card lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Revenue Overview</h3>
-                  <p className="text-xs font-semibold text-emerald-700">Total in Period: {money(anSummary.booked)}</p>
-                </div>
-                <div className="dsh-toggle flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-                  {(["Today", "Week", "Month", "Year"] as Period[]).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setAnalyticsPeriod(p)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                        analyticsPeriod === p
-                          ? "bg-[#D6162A] text-white shadow-2xs"
-                          : "text-slate-600 hover:text-slate-900 font-medium"
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="h-44 w-full">
-                {!bookingsReady ? (
-                  <div className="h-full flex items-center justify-center text-[11px] text-slate-400" role="status">{listNotice}</div>
-                ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={anWin.buckets.map((b, i) => ({ label: b.label, amount: anSummary.buckets[i] ?? 0 }))}
-                    margin={{ top: 5, right: 5, left: -20, bottom: 0 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                    <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#94A3B8" }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 10, fill: "#94A3B8" }} axisLine={false} tickLine={false} tickFormatter={(v) => `₹${v >= 1000 ? (v / 1000).toFixed(0) + "k" : v}`} />
-                    <Tooltip formatter={(val: any) => [formatINR(Number(val) || 0), "Revenue"]} />
-                    <Bar dataKey="amount" fill="#D6162A" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-                )}
-              </div>
-            </div>
-
-            {/* Booking Types Distribution */}
-            <div className="dsh-card lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
-              <h3 className="text-sm font-bold text-slate-900">Booking Types Split</h3>
-              <div className="space-y-3">
-                {[
-                  "Local Rental",
-                  "One Way Taxi",
-                  "Outstation Cab",
-                  "Airport Taxi",
-                  "Tour Package",
-                ].map((cat) => {
-                  const count = scopedBookings.filter((b) => (b.service || b.serviceType || "").includes(cat)).length;
-                  const total = Math.max(1, scopedBookings.length);
-                  const pct = Math.round((count / total) * 100);
-                  const color = categoryColors[cat] || "#D6162A";
-                  return (
-                    <div key={cat} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-slate-800">{serviceLabel(cat)}</span>
-                        <span className="font-bold text-slate-900">{bookingsReady ? `${count} trips (${pct}%)` : pendingText}</span>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                        <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: color }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* GST from the issued documents of the period: stored figures only, split as each document records it. */}
-          <section className="dsh-card dsh-gstcard bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">GST summary · issued documents</h3>
-                <p className="text-[11px] text-slate-500">Tax invoices, bills of supply and debit notes dated in this period, less credit notes. Pro formas and voided documents are left out.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate("reports-gst")}
-                className="text-xs font-bold text-[#D6162A] hover:underline"
-              >
-                Detailed GST Ledger →
-              </button>
-            </div>
-
-            {(() => {
-              if (gstDenied) return <p className="text-xs text-slate-500">Invoices can be read only with finance, reports or compliance access.</p>;
-              if (!gstDocuments) return <p className="text-xs text-slate-500">Loading invoices…</p>;
-              const inPeriod = (i: Invoice) => { const at = Date.parse(`${i.invoiceDate}T12:00:00+05:30`); return at >= anWin.start && at < anWin.end; };
-              const t = gstTotals(gstDocuments, inPeriod);
-              const rupees = (v: number) => "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-              const cards: [string, number][] = [["Taxable value", t.taxable], ["CGST", t.cgst], ["SGST", t.sgst], ["UTGST", t.utgst], ["IGST", t.igst], ["Total GST", t.totalTax], ["Gross billed", t.gross], ["Net of GST", t.net]];
-              return (
-                <>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                    {cards.map(([label, value]) => (
-                      <div key={label} className="dsh-gst p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase">{label}</p>
-                        <p className="text-lg font-extrabold text-slate-900 mt-1">{rupees(value)}</p>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-[11px] text-slate-500">
-                    {documentCounts(gstDocuments, inPeriod).map((c) => `${c.label}: ${c.count}`).join(" · ") || "No documents in this period."}
-                    {t.unsplitTax ? ` · ${rupees(t.unsplitTax)} of tax has no recorded split: check those documents.` : ""}
-                  </p>
-                </>
-              );
-            })()}
           </section>
         </div>
       )}

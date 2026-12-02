@@ -2,12 +2,15 @@ import { gstinProblem } from "../domain/gstin";
 import { useState, useEffect } from "react";
 import OperationsSettingsCard from "../components/OperationsSettingsCard";
 import DispatchRulesCard from "../components/DispatchRulesCard";
+import InfoTip from "../components/ui/InfoTip";
+import { MORE_HELP } from "../domain/helpContent";
 import {
   subscribeSettings,
   saveSettings,
 } from "../services/adminFirestoreService";
 
-const tabs = ["Company", "Booking", "Payment", "Notifications", "General", "Operations & Security"];
+// The booking window (furthest pickup, minimum notice) is set once, under Operations & Security.
+const tabs = ["Company", "Payment", "Notifications", "General", "Operations & Security"];
 
 // Everything starts empty: company identity, tax and payment details are
 // entered by the operator and never pre-filled with sample values.
@@ -18,8 +21,6 @@ const EMPTY_SETTINGS: Record<string, string | boolean> = {
   email: "",
   website: "",
   address: "",
-  advanceBookingLimit: "",
-  minBookingNotice: "",
   cancelWindow: "",
   cancelCharge: "",
   allowCod: false,
@@ -68,7 +69,8 @@ export default function Settings() {
     }
     setSaving(true);
     // Gateway secrets are never stored in Firestore.
-    const { rzpKey: _k, rzpSecret: _s, updatedAt: _u, ...safeData } = formData;
+    // The booking window is saved by Operations & Security only, so it is not written again from here.
+    const { rzpKey: _k, rzpSecret: _s, updatedAt: _u, advanceBookingLimit: _a, minBookingNotice: _m, ...safeData } = formData;
     const ok = await saveSettings({ ...safeData, gst });
     setSaving(false);
     if (!ok) {
@@ -115,7 +117,7 @@ export default function Settings() {
                   className="w-1 h-4 rounded-full"
                   style={{ background: "#d6162a" }}
                 />
-                Company Information
+                Company Information<InfoTip {...MORE_HELP.company} />
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[
@@ -159,53 +161,14 @@ export default function Settings() {
           </div>
         )}
 
-        {activeTab === "Booking" && (
-          <div className="space-y-5 max-w-xl mx-auto">
-            <p className="ds-note">Booking horizon and minimum notice update the server booking rules. Cash availability applies to new bookings. Customer cancellation charges follow the published cancellation policy (Terms &amp; Privacy); partner cancellation charges are set under Partner Requests.</p>
-            <h3 className="text-[15px] font-bold text-ink flex items-center gap-2">
-              <span
-                className="w-1 h-4 rounded-full"
-                style={{ background: "#d6162a" }}
-              />
-              Booking Rules
-            </h3>
-            {[
-              {
-                label: "Advance Booking Limit (days)",
-                key: "advanceBookingLimit",
-              },
-              {
-                label: "Minimum Booking Notice (hours)",
-                key: "minBookingNotice",
-              },
-            ].map((f) => (
-              <div key={f.label}>
-                <label className="text-[11px] font-semibold text-faint uppercase tracking-wide block mb-1.5">
-                  {f.label}
-                </label>
-                <input
-                  type="number"
-                  value={formData[f.key] || ""}
-                  onChange={(e) =>
-                    setFormData({ ...formData, [f.key]: e.target.value })
-                  }
-                  className="w-full px-3 py-2 text-[13px] border border-line rounded-lg focus:outline-none focus:border-brand text-ink"
-                />
-              </div>
-            ))}
-            <p className="ds-note">Pay later, pay part now and pay in full now are controlled from Service &amp; Fare Settings › Payment options.</p>
-          </div>
-        )}
-
         {activeTab === "Notifications" && (
           <div className="space-y-4 max-w-xl mx-auto">
-            <p className="ds-note">These switches control NESAM server delivery. A channel must also have a configured provider. Firebase sign-in OTP is managed separately by Firebase Authentication.</p>
             <h3 className="text-[15px] font-bold text-ink flex items-center gap-2">
               <span
                 className="w-1 h-4 rounded-full"
                 style={{ background: "#d6162a" }}
               />
-              Notification Channels
+              Notification Channels<InfoTip {...MORE_HELP.channels} />
             </h3>
             {[
               {
@@ -260,13 +223,12 @@ export default function Settings() {
 
         {activeTab === "General" && (
           <div className="space-y-5 max-w-xl mx-auto">
-            <p className="ds-note">Fixed for the NESAM platform. GST on fares is set in Service &amp; Fare Settings; invoice tax rules are under Invoices → Tax automation.</p>
             <h3 className="text-[15px] font-bold text-ink flex items-center gap-2">
               <span
                 className="w-1 h-4 rounded-full"
                 style={{ background: "#d6162a" }}
               />
-              General Settings
+              General Settings<InfoTip {...MORE_HELP.general} />
             </h3>
             <div className="grid grid-cols-2 gap-4">
               {[

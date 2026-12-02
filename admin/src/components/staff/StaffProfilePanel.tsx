@@ -22,7 +22,7 @@ const AUDIT_TEXT: Record<string, string> = {
   staff_password_reset: "Password reset by Master",
 };
 const FLAG_TEXT: Record<string, string> = {
-  vendorPayout: "NESAM Partner payout / margin", bankDetails: "Bank settlement details", temporaryReveal: "Temporary reveal (handled bookings)",
+  vendorPayout: "Nesam Partner payout / margin", bankDetails: "Bank settlement details", temporaryReveal: "Temporary reveal (handled bookings)",
   requestApproval: "Request reveal approval", copyAfterReveal: "Copy after reveal", driver: "Driver swap", vehicle: "Vehicle swap",
   viewCoupons: "View coupons", applyCoupon: "Apply coupon", createVehicle: "Create / update vehicle", createDriver: "Create / update driver",
   approveVehicleDocs: "Approve vehicle documents", approveDriverDocs: "Approve driver documents",

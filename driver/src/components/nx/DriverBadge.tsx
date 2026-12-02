@@ -1,10 +1,9 @@
-// The top of My Profile, the same centred header as the vendor app's Profile: the photo (or initials) in a dashed seal
-// with a tick, the name and role, the customer star rating, then one pill with the driver ID and the office's status.
+// The top of My Profile, the same header as the vendor app's Profile: the NESAM logo on the left with a tick, and on the right the
+// name and role, the customer star rating, then the driver ID with the office's status. The group sits in the middle of the card.
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Text';
-import { initials } from '../../utils/format';
 import { nx } from '../../theme/nx';
 
 /** Five stars filled to the nearest half, then the average and how many customer ratings stand behind it. */
@@ -29,55 +28,49 @@ interface Props {
   driverId: string;
   name: string;
   role: string;
-  photoUrl?: string;
   status: string;
   /** Null until a customer has rated this driver. */
   rating: number | null;
   ratingCount?: number;
 }
 
-export function DriverBadge({ driverId, name, role, photoUrl, status, rating, ratingCount = 0 }: Props) {
+export function DriverBadge({ driverId, name, role, status, rating, ratingCount = 0 }: Props) {
   const approved = status === 'Approved';
   const tone = approved ? nx.green : nx.amber;
   const shownId = `NSM-DR-${driverId.slice(0, 6).toUpperCase()}`;
   return (
     <View style={styles.head}>
       <View style={styles.seal}>
-        <View style={styles.avatar}>
-          {photoUrl ? (
-            <Image source={{ uri: photoUrl }} style={styles.photo} accessibilityIgnoresInvertColors />
-          ) : (
-            <Text style={styles.avatarText} maxFontSizeMultiplier={1.1}>{initials(name)}</Text>
-          )}
-        </View>
+        <Image source={require('../../../assets/brand/nesam-n-logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="NESAM" accessibilityIgnoresInvertColors />
         <View style={styles.sealTick}><Ionicons name={approved ? 'checkmark-circle' : 'time'} size={15} color={tone} /></View>
       </View>
-      <Text style={styles.name} numberOfLines={2}>{name}</Text>
-      <Text style={styles.role} numberOfLines={2}>{role}</Text>
-      <StarRating rating={rating} count={ratingCount} />
-      <View style={styles.idPill}>
-        <Text style={styles.idText} maxFontSizeMultiplier={1.15}>{shownId}</Text>
-        <View style={styles.idDot} />
-        <Text style={[styles.statusText, { color: tone }]} maxFontSizeMultiplier={1.15}>{approved ? 'Verified' : status}</Text>
+      <View style={styles.details}>
+        <Text style={styles.name} numberOfLines={2}>{name}</Text>
+        <Text style={styles.role} numberOfLines={2}>{role}</Text>
+        <StarRating rating={rating} count={ratingCount} />
+        <View style={styles.idPill}>
+          <Text style={styles.idText} maxFontSizeMultiplier={1.15}>{shownId}</Text>
+          <View style={styles.idDot} />
+          <Text style={[styles.statusText, { color: tone }]} maxFontSizeMultiplier={1.15}>{approved ? 'Verified' : status}</Text>
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { alignItems: 'center', gap: 4 },
-  seal: { width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#E58B97', alignItems: 'center', justifyContent: 'center' },
-  sealTick: { position: 'absolute', right: -3, bottom: -1, width: 17, height: 17, borderRadius: 9, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center' },
-  avatar: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden', backgroundColor: nx.red, alignItems: 'center', justifyContent: 'center' },
-  photo: { width: '100%', height: '100%' },
-  avatarText: { fontSize: 14, fontWeight: '700', color: nx.white, letterSpacing: 0.4 },
-  name: { alignSelf: 'stretch', textAlign: 'center', fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: -0.2, color: nx.ink, textTransform: 'capitalize' },
-  role: { alignSelf: 'stretch', textAlign: 'center', fontSize: 10.5, lineHeight: 14, color: nx.muted, marginTop: -2 },
-  rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 5, maxWidth: '100%' },
-  stars: { flexDirection: 'row', gap: 1.5 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 4 },
+  details: { flexShrink: 1, minWidth: 0, alignItems: 'flex-start', gap: 3 },
+  seal: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center' },
+  sealTick: { position: 'absolute', right: -2, bottom: 0, width: 17, height: 17, borderRadius: 9, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 58, height: 58 },
+  name: { textAlign: 'left', fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: -0.2, color: nx.ink, textTransform: 'capitalize' },
+  role: { textAlign: 'left', fontSize: 10.5, lineHeight: 14, color: nx.muted, marginTop: -2 },
+  rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-start', columnGap: 5, maxWidth: '100%' },
+  stars: { flexDirection: 'row', gap: 1.5, marginLeft: -1 },
   ratingValue: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: nx.ink },
   ratingCount: { fontSize: 10.5, lineHeight: 14, fontWeight: '600', color: nx.text },
-  idPill: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 7, rowGap: 2, maxWidth: '100%', paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: '#F7CDD3', backgroundColor: '#FFF8F9' },
+  idPill: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-start', alignSelf: 'flex-start', columnGap: 7, rowGap: 2, maxWidth: '100%' },
   idText: { fontSize: 10.5, lineHeight: 14, fontWeight: '600', letterSpacing: 0.5, color: nx.text },
   idDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#E58B97' },
   statusText: { fontSize: 10.5, lineHeight: 14, fontWeight: '700' },

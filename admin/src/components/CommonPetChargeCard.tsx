@@ -3,6 +3,7 @@ import { useCan, useCanDo } from './AccessContext';
 import { useTariff } from '../services/tariffService';
 import { saveTariffSection } from '../services/bookingOpsService';
 import { CardBody, SaveBar, SettingCard } from './RateTable';
+import InfoTip from "./ui/InfoTip";
 
 export default function CommonPetChargeCard() {
   const { tariff } = useTariff();
@@ -27,7 +28,7 @@ export default function CommonPetChargeCard() {
   };
   const canSave = !busy && valid && Number(amount) !== saved && canPrice && canEditSettings && tariff !== undefined;
   return (
-    <SettingCard title="Pet travel charge" description="One amount per trip for every brand, service and vehicle."
+    <SettingCard label="Pet travel charge" title={<>Pet travel charge<InfoTip title="Pet travel charge" what="One amount per trip for every brand, service and vehicle." /></>}
       footer={<SaveBar onSave={() => void save()} busy={busy} disabled={!canSave} message={message ? { ok: !/could not|error/i.test(message), text: message } : null} />}>
       <CardBody>
         <label className="fm-inline-field">

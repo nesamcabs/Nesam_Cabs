@@ -199,7 +199,7 @@ export const TA_OFFICE: Record<string, string> = {
   "What happens when a new booking arrives.": "புதிய முன்பதிவு வந்ததும் என்ன நடக்கிறது.",
   "When no one accepts in time, or a partner fails.": "நேரத்திற்குள் யாரும் ஏற்காவிட்டால், அல்லது கூட்டாளர் தவறினால்.",
   "When partners must arrive, and how long they are waited for.": "கூட்டாளர் எப்போது வர வேண்டும், எவ்வளவு நேரம் காத்திருப்பது.",
-  "What a driver or NESAM partner is charged.": "ஓட்டுநர் அல்லது விற்பனையாளரிடம் என்ன கட்டணம் வசூலிக்கப்படும்.",
+  "What a driver or Nesam partner is charged.": "ஓட்டுநர் அல்லது விற்பனையாளரிடம் என்ன கட்டணம் வசூலிக்கப்படும்.",
   "Cancellation Policy": "ரத்து கொள்கை",
   "Cancellation Fee Schedule": "ரத்துக் கட்டண அட்டவணை",
   "After Free Cancellation Period": "இலவச ரத்து காலத்திற்குப் பிறகு",

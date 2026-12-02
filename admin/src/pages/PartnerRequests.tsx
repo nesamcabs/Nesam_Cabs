@@ -202,7 +202,7 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
                         <div className="font-semibold text-ink">{TYPE_LABEL[r.type]}</div>
                         <div className="text-xs text-muted">{r.type === "cancellation" ? r.bookingCode : r.type === "document_renewal" ? `${r.documentLabel} · ${r.entityName}` : `Account ending ${r.accountLast4}`}</div>
                       </td>
-                      <td className="px-4 py-3 text-body">{r.partyName || r.partyId}<div className="text-xs text-muted">{r.partyType === "vendor" ? "NESAM Partner" : "NESAM Driver"}</div></td>
+                      <td className="px-4 py-3 text-body">{r.partyName || r.partyId}<div className="text-xs text-muted">{r.partyType === "vendor" ? "Nesam Partner" : "Nesam Driver"}</div></td>
                       <td className="px-4 py-3 text-body max-w-[22rem]">
                         {r.type === "cancellation" ? <>{r.reasonLabel} · potential charge {rupee(r.quotedPenalty)}<div className="text-xs text-muted">{r.ruleLabel}</div></>
                           : r.type === "document_renewal" ? <>New expiry {r.expiry}{r.previousExpiry ? <span className="text-muted"> (was {r.previousExpiry.slice(0, 10)})</span> : null}</>
@@ -290,7 +290,7 @@ function RequestSheet({ request: r, onClose, onDone, onError, onOpenBooking }: {
   };
 
   return (
-    <Modal title={TYPE_LABEL[r.type]} subtitle={`${r.partyName} · ${r.partyType === "vendor" ? "NESAM Partner" : "NESAM Driver"}`} onClose={onClose} busy={busy} size="lg"
+    <Modal title={TYPE_LABEL[r.type]} subtitle={`${r.partyName} · ${r.partyType === "vendor" ? "Nesam Partner" : "Nesam Driver"}`} onClose={onClose} busy={busy} size="lg"
       footer={pending ? (
         <div className="flex flex-wrap gap-2 justify-end">
           <button className={secondaryBtn} disabled={busy} onClick={() => decide("decline")}>Decline</button>

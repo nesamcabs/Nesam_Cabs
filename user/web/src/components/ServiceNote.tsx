@@ -42,34 +42,11 @@ export function ServiceNote({ kind, className = '' }: { kind: ServiceNoteKind; c
         <span className="svc-lamp__tag" aria-hidden="true">{copy.heading}</span>
         {/* All the points share one cell, so the box keeps the height of the longest one and never jumps. */}
         <span className="svc-lamp__view" aria-hidden="true">
-          {points.map((p, i) => {
-            const no = p.en.startsWith('No ');
-            return (
-              <span key={`${kind}-${i}`} className={`svc-lamp__point ${i === active ? 'is-on' : ''}`}>
-                <svg className="svc-lamp__mark" viewBox="0 0 22 22" fill="none">
-                  <circle cx="11" cy="11" r="10" />
-                  <path d={no ? 'M7 11h8' : 'M6.5 11.5l3 3 6-7'} />
-                </svg>
-                <span>{p.text}</span>
-              </span>
-            );
-          })}
-        </span>
-        <span className="svc-lamp__steps" aria-hidden="true">
-          {points.map((_, i) => (
-            <i key={i} className={i === active ? 'is-on' : undefined} />
+          {points.map((p, i) => (
+            <span key={`${kind}-${i}`} className={`svc-lamp__point ${i === active ? 'is-on' : ''}`}>
+              <span>{p.text}</span>
+            </span>
           ))}
-        </span>
-        {/* A map pin (the one in the NESAM logo) with an "i" in it, standing on a ripple. */}
-        <span className="svc-lamp__info" aria-hidden="true">
-          <svg viewBox="0 0 24 30" fill="none">
-            <ellipse className="svc-lamp__ripple" cx="12" cy="27.4" rx="6" ry="2" />
-            <g className="svc-lamp__pin">
-              <path className="svc-lamp__pin-body" d="M12 1C6.5 1 2.5 5 2.5 10.2c0 6.3 7.3 14.6 9 16.4.3.3.7.3 1 0 1.7-1.8 9-10.1 9-16.4C21.5 5 17.5 1 12 1z" />
-              <circle cx="12" cy="7" r="1.6" fill="#fff" />
-              <rect x="10.8" y="10" width="2.4" height="7" rx="1.2" fill="#fff" />
-            </g>
-          </svg>
         </span>
       </button>
       {open ? (
