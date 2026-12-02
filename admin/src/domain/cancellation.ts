@@ -13,7 +13,7 @@ const AUTO_LABEL: Record<string, string> = {
   not_published: "Auto · Approved, not published",
   not_accepted: "Auto · Approved, nobody accepted",
   bid_not_awarded: "Auto · Bids not awarded",
-  vendor_assignment_missed: "Auto · Vendor missed assignment deadline",
+  vendor_assignment_missed: "Auto · NESAM Partner missed assignment deadline",
   driver_no_show: "Auto · Driver no-show",
   partner_cancelled: "Partner cancelled",
   customer_no_show: "Auto · Customer no-show",

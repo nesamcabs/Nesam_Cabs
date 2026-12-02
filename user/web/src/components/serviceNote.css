@@ -44,11 +44,11 @@ html body .bf .svc-note.svc-note--lamp:focus-visible { outline: 2px solid var(--
   width: max-content;
   max-width: calc(100% - 30px);
   overflow: hidden;
-  padding: 1px 10px;
-  border: 1.5px solid var(--sun-hover, #f5b514);
-  border-radius: 7px 7px 3px 3px;
-  background: var(--sun);
-  color: #3d2a00;
+  /* Just the name: no yellow lamp. The white behind it only opens a gap in the frame line, so the text sits clear of it. */
+  padding: 0 10px;
+  border: 0;
+  background: #fff;
+  color: var(--brand);
   font-size: 0.5625rem;
   font-weight: 900;
   letter-spacing: 0.14em;
@@ -56,12 +56,8 @@ html body .bf .svc-note.svc-note--lamp:focus-visible { outline: 2px solid var(--
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
-  /* The lamp drives along the top edge when the trip changes: it pulls away gently and slows before it stops. */
-  transition: left 1.4s cubic-bezier(0.45, 0, 0.25, 1), transform 1.4s cubic-bezier(0.45, 0, 0.25, 1);
 }
-/* One Way parks it on the left, Round Trip on the right; the other services keep it in the centre. */
-.svc-note--oneway .svc-lamp__tag { left: 15px; transform: translateX(0); }
-.svc-note--roundtrip .svc-lamp__tag { left: calc(100% - 15px); transform: translateX(-100%); }
+/* The name stays fixed in the centre for every service and trip. */
 .svc-lamp__view { flex: 1; min-width: 0; display: grid; overflow: hidden; }
 .svc-lamp__point {
   grid-area: 1 / 1;
@@ -82,7 +78,21 @@ html body .bf .svc-note.svc-note--lamp:focus-visible { outline: 2px solid var(--
 .svc-lamp__steps { flex: none; display: flex; flex-direction: column; gap: 3px; }
 .svc-lamp__steps i { width: 5px; height: 5px; border-radius: 3px; background: var(--brand-line); transition: height 0.25s ease, background 0.25s ease; }
 .svc-lamp__steps i.is-on { height: 12px; background: var(--brand); }
-.svc-lamp__info { flex: none; display: grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border: 1.5px solid var(--brand); border-radius: 50%; color: var(--brand); font-size: 0.8125rem; font-weight: 900; line-height: 1; }
+/* The info mark: the NESAM map pin with an "i", bobbing gently over a small ripple. */
+.svc-lamp__info { flex: none; display: grid; place-items: center; width: 24px; height: 30px; color: var(--brand); }
+.svc-lamp__info svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.svc-lamp__pin-body { fill: var(--brand); }
+.svc-lamp__pin { transform-origin: 12px 27px; animation: svc-lamp-pin 2.4s ease-in-out infinite; }
+.svc-lamp__ripple { fill: none; stroke: var(--brand); stroke-width: 1.2; transform-origin: 12px 27.4px; opacity: 0.5; animation: svc-lamp-ripple 2.4s ease-out infinite; }
+@keyframes svc-lamp-pin {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-2.5px); }
+}
+@keyframes svc-lamp-ripple {
+  0% { transform: scale(0.5); opacity: 0.6; }
+  70%, 100% { transform: scale(1.5); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .svc-lamp__pin, .svc-lamp__ripple { animation: none; } .svc-lamp__ripple { opacity: 0.35; } }
 @keyframes svc-lamp-up {
   from { transform: translateY(110%); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }

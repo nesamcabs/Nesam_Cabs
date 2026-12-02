@@ -24,7 +24,7 @@ const typeIcon: Record<string, { label: string; color: string; bg: string }> = {
   payout: { label: "Payout", color: "#16A34A", bg: "#F0FDF4" },
   trip: { label: "Trip", color: "#d6162a", bg: "#FEF2F2" },
   alert: { label: "Alert", color: "#DC2626", bg: "#FEF2F2" },
-  vendor: { label: "Vendor", color: "#7C3AED", bg: "#F5F3FF" },
+  vendor: { label: "NESAM Partner", color: "#7C3AED", bg: "#F5F3FF" },
   driver: { label: "Driver", color: "#2563EB", bg: "#EFF6FF" },
   penalty: { label: "Penalty", color: "#D97706", bg: "#FFFBEB" },
   marketplace: { label: "Marketplace", color: "#D97706", bg: "#FFFBEB" },
@@ -127,7 +127,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
         ...prev.filter((u) => u.type !== "vendor"),
         ...vends.map((v) => ({
           id: v.id,
-          name: `${v.companyName || v.name || "Vendor"} (${v.phone || "Vendor"})`,
+          name: `${v.companyName || v.name || "NESAM Partner"} (${v.phone || "NESAM Partner"})`,
           type: "vendor" as const,
         })),
       ]),
@@ -621,7 +621,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
                   { id: "admin", label: "Super Admin" },
                   { id: "all_drivers", label: "All Drivers" },
                   { id: "all_customers", label: "All Customers" },
-                  { id: "all_vendors", label: "All Vendors" },
+                  { id: "all_vendors", label: "All NESAM Partners" },
                   { id: "single_user", label: "Specific User" },
                 ].map((t) => (
                   <button
@@ -716,7 +716,7 @@ export default function NotificationsPage(_props: NotificationsPageProps) {
                 <option value="alert">General Alert &amp; Warning</option>
                 <option value="driver">Driver Compliance / Operation</option>
                 <option value="booking">Booking &amp; Trip Notice</option>
-                <option value="vendor">Vendor Notification</option>
+                <option value="vendor">NESAM Partner Notification</option>
                 <option value="payment">Payment &amp; Wallet</option>
                 <option value="system">System Maintenance</option>
               </select>

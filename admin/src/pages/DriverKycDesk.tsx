@@ -488,7 +488,7 @@ export default function DriverKycDesk() {
                     className="w-full p-2 border border-line rounded-lg text-[12px] mb-1"
                   />
                   <Detail label="Mobile" value={d.phone} />
-                  <Detail label="Vendor" value={d.vendorName || "Owner-driver (independent)"} />
+                  <Detail label="NESAM Partner" value={d.vendorName || "NESAM Driver (independent)"} />
                   {d.email && <Detail label="Email" value={d.email} />}
                   {d.dob && <Detail label="DOB" value={d.dob} />}
                   {d.address && <Detail label="Address" value={[d.address, d.city, d.pincode].filter(Boolean).join(", ")} />}

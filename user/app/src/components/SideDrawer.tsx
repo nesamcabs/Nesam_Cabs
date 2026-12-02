@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     elevation: 24,
   },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingLeft: 20, paddingRight: 12, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.white },
-  logo: { width: 116, height: 38 },
+  logo: { width: 124, height: 30 },
   close: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   body: { padding: 14 },
 });

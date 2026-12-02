@@ -43,7 +43,7 @@ export function Agreement({ className = 'login-modal__agree' }: { className?: st
 function SignInBrand() {
   return (
     <span className="lg-brand" aria-hidden="true">
-      <img src="/nesam/logo.webp" alt="" width={92} height={30} />
+      <img src="/nesam/logo-line.png" alt="" width={124} height={30} />
       <span className="lg-brand__road">
         <i><Icon name="car" size={12} /></i>
         <b />

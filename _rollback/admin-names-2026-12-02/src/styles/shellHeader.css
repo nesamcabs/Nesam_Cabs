@@ -1,0 +1,161 @@
+/*
+ * The look of the admin header (components/Header.tsx) and of the sidebar's collapse button. Colour and shape only: white,
+ * and a clear, bright Nesam red. The header's widths, rows and what each screen size shows stay with the utility classes in the component. These
+ * rules are outside any cascade layer, so they win over those utilities. The sidebar logo is not styled.
+ */
+
+.ds-header, .ds-sidebar .ds-collapse {
+  --hdr-red: #e11d2e;
+  --hdr-main: #d6162a;
+  --hdr-main-deep: #b30f20;
+  --hdr-tint: #ffeef0;
+  --hdr-ink: #111827;
+  --hdr-line: #dde2ea;
+  --hdr-line-strong: #bcc5d3;
+  --hdr-soft: #f7f9fc;
+  --hdr-muted: #374151;
+  /* The component's own red utilities (count badges) follow the same red. */
+  --color-brand: #e11d2e;
+}
+
+/*
+ * "Red thread" header: red and white design, with black writing. Every control is the same white capsule with one rose line
+ * and black writing. Solid red is kept for four things: Alerts and Account (the two ends), the open desk and Quick Fare.
+ */
+.ds-header {
+  --hdr-text: #111827;
+  --hdr-text-soft: #111827;
+  --hdr-line: #ec8d97;
+  --hdr-line-strong: #e0525f;
+  --hdr-tint: #ffeef0;
+  --hdr-soft: #fff7f8;
+}
+
+/* A white bar, with a thin red thread along its top edge and a fine rose line under it. */
+.ds-header { background: #fff; border-bottom: 1px solid var(--hdr-line); box-shadow: 0 8px 18px -16px rgb(184 18 36 / .4); }
+.ds-header::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--hdr-main-deep), var(--hdr-red) 50%, var(--hdr-main-deep)); pointer-events: none; }
+
+/* Round controls, the same for every button. */
+.ds-header .hdr-icon { border: 1px solid var(--hdr-line); border-radius: 999px; background: #fff; color: var(--hdr-main); transition: background-color .15s, border-color .15s, color .15s; }
+.ds-header .hdr-icon:hover { border-color: var(--hdr-main); background: var(--hdr-tint); color: var(--hdr-main); }
+
+/* Count badges: one style everywhere. */
+.ds-header .hdr-icon > span.absolute, .ds-header .hdr-mini > span { background: var(--hdr-red); color: #fff; box-shadow: 0 0 0 2px #fff; }
+
+/* Alerts: the People Taxi bell (shell/BellRingIcon.tsx). As there, the picture is the button face: no circle or border,
+   a warm tint on hover, a red count on its corner, and the bell swings while something is unread. */
+.ds-header .hdr-bell { border-color: transparent; background: transparent; }
+.ds-header .hdr-bell:hover { border-color: transparent; background: #fff9ee; }
+.ds-header .hdr-bell-art { filter: drop-shadow(0 2px 2px rgb(27 42 107 / .12)); }
+.ds-header .hdr-bell.has-unread { margin-right: 5px; }
+.ds-header .hdr-icon.hdr-bell > span.absolute { top: -6px; right: -10px; min-width: 17px; height: 16px; padding: 0 3px; font-size: 9.5px; line-height: 16px; background: #e5484d; color: #fff; box-shadow: 0 0 0 2px #fff, 0 3px 6px -2px rgb(229 72 77 / .6); }
+.ds-header .hdr-bell-art__swing { transform-box: fill-box; transform-origin: 50% 0; }
+.ds-header .hdr-bell.has-unread .hdr-bell-art__swing { animation: hdr-bell-ring 4s ease-in-out infinite; }
+@keyframes hdr-bell-ring {
+  0%, 70%, 100% { transform: rotate(0deg); }
+  74% { transform: rotate(14deg); }
+  78% { transform: rotate(-12deg); }
+  82% { transform: rotate(8deg); }
+  86% { transform: rotate(-5deg); }
+  90% { transform: rotate(2deg); }
+}
+@media (prefers-reduced-motion: reduce) { .ds-header .hdr-bell.has-unread .hdr-bell-art__swing { animation: none; } }
+
+/* Live bookings: one white capsule. Both counts are solid red. */
+.ds-header .hdr-live { gap: 2px; padding-inline: 3px; border: 1px solid var(--hdr-line); border-radius: 999px; background: #fff; }
+.ds-header .hdr-live > span[aria-hidden='true'] { display: none; }
+.ds-header .hdr-stat { height: 32px; border-radius: 999px; color: var(--hdr-text); }
+.ds-header .hdr-stat:hover { background: var(--hdr-tint); color: var(--hdr-text); }
+.ds-header .hdr-stat > span { font-weight: 600; }
+.ds-header .hdr-stat > svg { color: var(--hdr-main); }
+.ds-header .hdr-stat > b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 11.5px; }
+.ds-header .hdr-stat--new > b { background: var(--hdr-red); color: #fff; }
+.ds-header .hdr-stat--pending > b { background: var(--hdr-red); color: #fff; }
+/* New and Pending look the same, with equal room and one short line between them. */
+.ds-header .hdr-live .hdr-stat { gap: 7px; padding-inline: 10px; }
+.ds-header .hdr-live .hdr-stat--pending { position: relative; margin-left: 7px; }
+.ds-header .hdr-live .hdr-stat--pending::before { content: ""; position: absolute; left: -5px; top: 7px; bottom: 7px; width: 1px; background: var(--hdr-line); }
+@container (max-width: 1539px) { .ds-header .hdr-live .hdr-stat { gap: 5px; padding-inline: 7px; } }
+.ds-header .hdr-mini { height: 30px; width: 30px; border-radius: 999px; border: 1px solid var(--hdr-line); background: #fff; color: var(--hdr-main); }
+.ds-header .hdr-live .hdr-mini { margin-left: 6px; }
+.ds-header .hdr-live { padding-right: 6px; }
+.ds-header .hdr-live .hdr-mini > span.absolute { top: -6px; right: -8px; }
+.ds-header .hdr-live .hdr-mini:hover { background: var(--hdr-main); color: #fff; }
+
+/* Desk switch: the open desk is the solid red capsule. */
+.ds-header .hdr-desk { gap: 2px; padding: 3px; border: 1px solid var(--hdr-line); border-radius: 999px; background: #fff; }
+.ds-header .hdr-desk > button { border-radius: 999px; color: var(--hdr-text); box-shadow: none; }
+.ds-header .hdr-desk > button:hover { background: var(--hdr-tint); color: var(--hdr-text); }
+.ds-header .hdr-desk > button[aria-pressed='true'] { background: var(--hdr-main); color: #fff; box-shadow: 0 6px 12px -8px var(--hdr-main); }
+
+/* Booking source: a white capsule with its icon in a rose circle. */
+.ds-header .hdr-source { border: 1px solid var(--hdr-line); border-radius: 999px; background: #fff; }
+.ds-header .hdr-source:hover { border-color: var(--hdr-main); }
+.ds-header .hdr-source .src-card__icon { border-radius: 999px; background: var(--hdr-tint); color: var(--hdr-main); }
+.ds-header .hdr-source .src-card__text, .ds-header .hdr-source .src-opt__name, .ds-header .hdr-source .src-opt__count b { color: var(--hdr-text); }
+.ds-header .hdr-source .src-opt__count small { color: var(--hdr-text-soft); }
+.ds-header .hdr-source .src-card__chevron { color: var(--hdr-main); }
+.ds-header .hdr-source[data-filtered='true'] { border-color: var(--hdr-red); background: var(--hdr-tint); }
+.ds-header .hdr-source[data-filtered='true'] .src-card__icon { background: var(--hdr-red); color: #fff; }
+
+/* Search: pure white, with bold writing. */
+.ds-header .hdr-search { border: 1px solid var(--hdr-line); border-radius: 999px; background: #fff; }
+.ds-header .hdr-search:hover { border-color: var(--hdr-line-strong); background: #fff; }
+.ds-header .hdr-search:focus-visible { border-color: var(--hdr-main); background: #fff; }
+.ds-header .hdr-search > svg { color: var(--hdr-main); }
+.ds-header .hdr-search > span { color: var(--hdr-text-soft); font-weight: 700; }
+.ds-header .hdr-search > kbd { border: 1px solid var(--hdr-line); border-radius: 999px; padding-inline: 8px; background: #fff; color: var(--hdr-text); font-weight: 700; }
+
+/* Quick Fare: the main action. */
+.ds-header .hdr-quick { border-radius: 999px; background: var(--hdr-red); box-shadow: 0 10px 18px -12px var(--hdr-red); transition: filter .15s; }
+.ds-header .hdr-quick:hover { background: var(--hdr-red); filter: brightness(.9); }
+
+/* Lock, Sign out, Security and Account: one capsule; Account is the solid red circle that ends the bar. */
+.ds-header .hdr-utils { gap: 2px; padding: 0 3px; height: 40px; align-items: center; border: 1px solid var(--hdr-line); border-radius: 999px; background: #fff; }
+.ds-header .hdr-utils > span[aria-hidden='true'] { display: none; }
+.ds-header .hdr-utils .hdr-icon { height: 32px; border: 0; border-radius: 999px; background: transparent; color: var(--hdr-main); }
+.ds-header .hdr-utils .hdr-icon:not(.hdr-account) { width: 34px; }
+.ds-header .hdr-utils .hdr-icon:hover { background: var(--hdr-tint); }
+.ds-header .hdr-utils .hdr-icon--out:hover { background: var(--hdr-red); color: #fff; }
+/* The account button keeps its own width: it grows to show the name on very wide headers. */
+.ds-header .hdr-utils .hdr-account { min-width: 32px; background: var(--hdr-main); color: #fff; }
+.ds-header .hdr-utils .hdr-account > span { color: #fff; }
+.ds-header .hdr-utils .hdr-account:hover { background: var(--hdr-main-deep); color: #fff; }
+.ds-header .hdr-utils .hdr-icon:focus-visible { outline: 2px solid var(--hdr-red); outline-offset: -2px; }
+@media (max-width: 330px) {
+  .ds-header .hdr-utils { height: 36px; }
+  .ds-header .hdr-utils .hdr-icon { height: 28px; }
+}
+
+/* The name block at the top of the sidebar is exactly as tall as the one-row header (var(--size-header) less 1px), and
+   the same fine line runs under it, so the two read as one band. The picture itself is not changed, only its box and size.
+   (aside.ds-sidebar: heavier than the shared rule in index.css, which loads after this file.) */
+aside.ds-sidebar { padding-top: 0; }
+.ds-sidebar .ds-brand { position: relative; flex: none; justify-content: center; width: calc(100% + 26px); height: calc(var(--size-header) - 1px); min-height: 0; margin: 0 -13px; padding: 0; border-bottom: 1px solid #e3e7ee; box-shadow: 0 6px 18px -16px rgb(15 23 42 / .45); }
+.ds-sidebar .ds-brand .ds-brand__banner { width: auto; max-width: calc(100% - 26px); height: 56px; }
+.ds-sidebar[data-collapsed='true'] .ds-brand { width: calc(100% + 20px); margin-inline: -10px; }
+@media (max-width: 1023px) {
+  .ds-sidebar[data-collapsed='true'] .ds-brand { width: calc(100% + 26px); margin-inline: -13px; justify-content: center; }
+}
+
+/* The sidebar's open / close button: a small pill in the middle of a thin line, under the logo. The whole row is the
+   button, so it is easy to press. */
+.ds-sidebar .ds-collapse { display: flex; flex: none; align-items: center; gap: 8px; width: 100%; height: 34px; margin: 10px 0 6px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--hdr-main); }
+.ds-sidebar .ds-collapse:hover { background: transparent; color: var(--hdr-main); }
+.ds-sidebar .ds-collapse::before, .ds-sidebar .ds-collapse::after { content: ""; flex: 1; height: 1px; }
+.ds-sidebar .ds-collapse::before { background: linear-gradient(90deg, transparent, var(--hdr-line-strong)); }
+.ds-sidebar .ds-collapse::after { background: linear-gradient(90deg, var(--hdr-line-strong), transparent); }
+.ds-sidebar .ds-collapse:focus-visible { outline: none; }
+.ds-collapse__pill { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px 0 3px; border: 1px solid var(--hdr-line); border-radius: 9px; background: #fff; box-shadow: 0 4px 10px -8px rgb(15 23 42 / .5); font: 700 11px/1 var(--font-sans); white-space: nowrap; transition: background .18s, border-color .18s, color .18s; }
+.ds-collapse__icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--hdr-main); color: #fff; transition: background .18s, color .18s; }
+.ds-collapse__icon svg { transition: transform .18s; }
+.ds-sidebar .ds-collapse:hover .ds-collapse__pill { border-color: var(--hdr-main); background: var(--hdr-main); color: #fff; }
+.ds-sidebar .ds-collapse:hover .ds-collapse__icon { background: var(--hdr-red); color: #fff; }
+.ds-sidebar .ds-collapse:hover .ds-collapse__icon svg { transform: translateX(-2px); }
+.ds-sidebar[data-collapsed='true'] .ds-collapse:hover .ds-collapse__icon svg { transform: translateX(2px); }
+.ds-sidebar .ds-collapse:focus-visible .ds-collapse__pill { outline: 2px solid var(--hdr-red); outline-offset: 2px; }
+/* The narrow sidebar has room for the round icon only. */
+.ds-sidebar[data-collapsed='true'] .ds-collapse { gap: 4px; }
+.ds-sidebar[data-collapsed='true'] .ds-collapse__pill { padding: 0 2px; }
+/* On phones the sidebar is a drawer and has no collapse button. */
+@media (max-width: 1023px) { .ds-sidebar .ds-collapse { display: none; } }

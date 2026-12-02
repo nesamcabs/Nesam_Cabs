@@ -52,7 +52,7 @@ export default function GatewayPanel({ onToast }: { onToast?: (text: string) => 
         <div>
           <h2 id="gw-title" className="text-[15px] font-bold text-ink">Online payments · Razorpay</h2>
           <p className="text-[12px] text-muted mt-0.5">
-            Customers pay a booking's balance by UPI, card, net banking or wallet. Drivers and vendors pay dues and deposits. Money counts only after the server verifies it with Razorpay.
+            Customers pay a booking's balance by UPI, card, net banking or wallet. Drivers and NESAM partners pay dues and deposits. Money counts only after the server verifies it with Razorpay.
           </p>
         </div>
         {s && (

@@ -300,10 +300,10 @@ export function assigneeOf(r: TripRow): Assignee {
       ? { primary: `Bidding · ${rupee(offer)}${cap ? ` → ${rupee(cap)}` : ""}`, secondary: "Open to partners", tone: "info" }
       : { primary: `Fixed ${rupee(offer)}`, secondary: "Open to partners", tone: "info" };
   }
-  if (stage === "assign") return { primary: b.assignedVendorName ? `Vendor: ${b.assignedVendorName}` : "Accepted", secondary: "Needs driver & cab", tone: "warn" };
-  if (stage === "attention") return { primary: driver || (b.assignedVendorName ? `Vendor: ${b.assignedVendorName}` : "No partner"), secondary: "Needs attention", tone: "warn" };
+  if (stage === "assign") return { primary: b.assignedVendorName ? `NESAM Partner: ${b.assignedVendorName}` : "Accepted", secondary: "Needs driver & cab", tone: "warn" };
+  if (stage === "attention") return { primary: driver || (b.assignedVendorName ? `NESAM Partner: ${b.assignedVendorName}` : "No partner"), secondary: "Needs attention", tone: "warn" };
   return {
-    primary: driver || (b.assignedVendorName ? `Vendor: ${b.assignedVendorName}` : "Assigned"),
+    primary: driver || (b.assignedVendorName ? `NESAM Partner: ${b.assignedVendorName}` : "Assigned"),
     secondary: [driver && b.assignedVendorName ? b.assignedVendorName : "", b.assignedVehicleNumber ?? ""].filter(Boolean).join(" · "),
     tone: "ok",
   };
@@ -330,16 +330,16 @@ export function buildDutySlip(b: Booking, ctx: SlipContext): string {
   const collect = `Fare ${rupee(fareOf(b))} · Paid ${rupee(pay.totalPaid)} · Collect from customer *${rupee(pay.balanceDue)}*`;
   const lines: string[] = [];
   if (b.assignedVendorName && !b.assignedDriverId) {
-    lines.push(`*${brand.toUpperCase()} — VENDOR DUTY SLIP*`, `Booking ID: *${b.bookingId || b.id}*`, `Vendor: *${b.assignedVendorName}*`);
+    lines.push(`*${brand.toUpperCase()} — VENDOR DUTY SLIP*`, `Booking ID: *${b.bookingId || b.id}*`, `NESAM Partner: *${b.assignedVendorName}*`);
   } else if (b.assignedVendorName) {
-    lines.push(`*${brand.toUpperCase()} — VENDOR DUTY SLIP*`, `Booking ID: *${b.bookingId || b.id}*`, `Vendor: *${b.assignedVendorName}*`);
+    lines.push(`*${brand.toUpperCase()} — VENDOR DUTY SLIP*`, `Booking ID: *${b.bookingId || b.id}*`, `NESAM Partner: *${b.assignedVendorName}*`);
   } else {
     lines.push(`*${brand.toUpperCase()} — DRIVER DUTY SLIP*`, `Booking ID: *${b.bookingId || b.id}*`);
   }
   lines.push(`Service: ${displayTripType(b.service || b.serviceType || b.tripType || "")}`, `Pickup: *${ctx.pickupText}*`, ...(ctx.reportingText ? [`Reporting time: *${ctx.reportingText}*`] : []), `Route: *${b.pickup} → ${b.drop}*`, `Customer: ${customer}`);
   lines.push(`Driver: *${b.assignedDriverName || b.driver || "To be updated by vendor"}*${b.driverPhone ? ` (${e164(String(b.driverPhone)) || b.driverPhone})` : ""}`);
   lines.push(`Cab: *${b.assignedVehicleNumber || b.vehicleCategory || b.vehicle || "To be updated"}*`, collect);
-  if (b.assignedVendorName && ctx.payout) lines.push(`Vendor agreed amount: *${rupee(ctx.payout)}*`);
+  if (b.assignedVendorName && ctx.payout) lines.push(`NESAM Partner agreed amount: *${rupee(ctx.payout)}*`);
   lines.push(extras, b.assignedVendorName ? "_Collect toll, parking & permit actuals with receipt_" : "_Collect toll, parking & permit actuals with receipt. Safe drive!_");
   return lines.join("\n");
 }

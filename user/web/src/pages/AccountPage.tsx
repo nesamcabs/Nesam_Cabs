@@ -123,7 +123,6 @@ export function AccountPage({ variant = 'page', onClose }: { variant?: 'page' | 
           <section className="drawer-welcome" aria-label={t('Sign in')}>
             <span className="drawer-welcome__eyebrow">{t('Welcome to NESAM Cabs')}</span>
             <strong className="drawer-welcome__title">{t('Sign in to your account')}</strong>
-            <p className="drawer-welcome__text">{t('Manage your bookings, payments and saved details in one place.')}</p>
             <div className="drawer-welcome__foot">
               <button type="button" className="drawer-welcome__btn" onClick={() => { onClose?.(); openLoginModal({ title: msg('Sign in to account') }); }}>
                 {t('Sign in')}

@@ -101,7 +101,7 @@ interface VendorDoc {
 type TabKey = "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "INCOMPLETE" | "APPROVED" | "REJECTED" | "SUSPENDED" | "ALL";
 
 const TABS: { key: TabKey; label: string }[] = [
-  { key: "PENDING_APPROVAL", label: "Unapproved Vendors" },
+  { key: "PENDING_APPROVAL", label: "Unapproved NESAM Partners" },
   { key: "CHANGES_REQUESTED", label: "Changes Requested" },
   { key: "APPROVED", label: "Approved" },
   { key: "REJECTED", label: "Rejected" },
@@ -129,7 +129,7 @@ const toDate = (ts: any): Date | null => {
 const fmtDate = (ts: any) =>
   formatDateTime12(toDate(ts)) || "—";
 
-const displayName = (v: VendorDoc) => v.business?.businessName || v.companyName || v.name || "Unnamed vendor";
+const displayName = (v: VendorDoc) => v.business?.businessName || v.companyName || v.name || "Unnamed NESAM partner";
 const ownerName = (v: VendorDoc) => v.business?.vendorName || v.contactPerson || v.owner || "—";
 
 // ─── Page ───────────────────────────────────────────────────────────────────
@@ -189,7 +189,7 @@ export default function VendorApplications() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Total Vendors", value: counts.ALL ?? 0, color: "#d6162a" },
+          { label: "Total NESAM Partners", value: counts.ALL ?? 0, color: "#d6162a" },
           { label: "Approved", value: counts.APPROVED ?? 0, color: "#10B981" },
           { label: "Awaiting Approval", value: counts.PENDING_APPROVAL ?? 0, color: "#F59E0B" },
           { label: "Changes Requested", value: counts.CHANGES_REQUESTED ?? 0, color: "#F97316" },
@@ -243,17 +243,17 @@ export default function VendorApplications() {
           <table className="w-full min-w-[900px]">
             <thead>
               <tr className="bg-surface-2 border-b border-line">
-                {["Vendor", "Owner / Phone", "City", "Fleet", "Submitted", "Status", ""].map((h) => (
+                {["NESAM Partner", "Owner / Phone", "City", "Fleet", "Submitted", "Status", ""].map((h) => (
                   <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold text-faint uppercase tracking-wide whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {loading && (
-                <tr><td colSpan={7} className="px-4 py-10 text-center text-[12px] text-faint">Loading vendors…</td></tr>
+                <tr><td colSpan={7} className="px-4 py-10 text-center text-[12px] text-faint">Loading NESAM partners…</td></tr>
               )}
               {!loading && rows.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-10 text-center text-[12px] text-faint">No vendors in this view.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-10 text-center text-[12px] text-faint">No NESAM partners in this view.</td></tr>
               )}
               {rows.map((v) => {
                 const meta = VENDOR_STATUS_META[v.status];
@@ -446,15 +446,15 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
 
   const act = async (action: ReviewAction) => {
     if ((action === "request_changes" || action === "reject" || action === "suspend") && note.trim().length < 5) {
-      setError("Please write a note for the vendor (at least 5 characters).");
+      setError("Please write a note for the NESAM partner (at least 5 characters).");
       return;
     }
     if (action === "request_changes" && sections.length === 0) {
-      setError("Select at least one section the vendor needs to fix.");
+      setError("Select at least one section the NESAM partner needs to fix.");
       return;
     }
     if (action === "approve" && incomplete) {
-      setError(`Cannot approve: ${docGaps.length ? `missing ${docGaps.join(", ")}` : "business, bank or vehicle details are missing"}. Use "Request changes" so the vendor uploads them.`);
+      setError(`Cannot approve: ${docGaps.length ? `missing ${docGaps.join(", ")}` : "business, bank or vehicle details are missing"}. Use "Request changes" so the NESAM partner uploads them.`);
       return;
     }
     setBusy(action);
@@ -652,10 +652,10 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
                 autoFocus
                 placeholder={
                   mode === "request_changes"
-                    ? "What should the vendor fix? e.g. RC for TN09AB1234 is blurry — please re-upload."
+                    ? "What should the NESAM partner fix? e.g. RC for TN09AB1234 is blurry — please re-upload."
                     : mode === "reject"
-                      ? "Reason for rejection (shown to the vendor)"
-                      : "Reason for suspension (shown to the vendor)"
+                      ? "Reason for rejection (shown to the NESAM partner)"
+                      : "Reason for suspension (shown to the NESAM partner)"
                 }
                 className="w-full px-3 py-2 text-[12px] border border-line rounded-lg focus:outline-none focus:border-brand"
               />
@@ -684,19 +684,19 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
                     <button onClick={() => setMode("request_changes")} className="px-4 py-2 text-[12px] font-bold border border-orange-300 text-orange-700 rounded-lg hover:bg-orange-50">
                       Request changes
                     </button>
-                    <Btn action="approve" label="✓ Approve vendor" tone="green" />
+                    <Btn action="approve" label="✓ Approve NESAM partner" tone="green" />
                   </>
                 )}
                 {s === "APPROVED" && docGaps.length > 0 && (
-                  <span className="text-[12px] font-semibold text-orange-700 self-center">Documents missing ({docGaps.join(", ")}) — duties are locked until the vendor uploads them and you approve again.</span>
+                  <span className="text-[12px] font-semibold text-orange-700 self-center">Documents missing ({docGaps.join(", ")}) — duties are locked until the NESAM partner uploads them and you approve again.</span>
                 )}
                 {s === "APPROVED" && (
                   <button onClick={() => setMode("suspend")} className="px-4 py-2 text-[12px] font-bold border border-line text-body rounded-lg hover:bg-hover">
                     Suspend vendor
                   </button>
                 )}
-                {s === "SUSPENDED" && <Btn action="reinstate" label="Reinstate vendor" tone="green" />}
-                {s === "INCOMPLETE" && <span className="text-[12px] text-faint self-center">Waiting for the vendor to submit their application.</span>}
+                {s === "SUSPENDED" && <Btn action="reinstate" label="Reinstate NESAM partner" tone="green" />}
+                {s === "INCOMPLETE" && <span className="text-[12px] text-faint self-center">Waiting for the NESAM partner to submit their application.</span>}
               </>
             )}
           </div>
@@ -750,21 +750,21 @@ function InviteVendorModal({ initial, onClose }: { initial: { phone10?: string; 
 
   const share = issued?.link || issued?.token || "";
   const message = issued
-    ? `NESAM Tours & Travels fleet partner invitation: ${issued.link || `open the NESAM Vendor app and paste this code: ${issued.token}`}\nThis link works once, for ${issued.phone}, until ${new Date(issued.expiresAtMs).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`
+    ? `NESAM Tours & Travels fleet partner invitation: ${issued.link || `open the NESAM Partner app and paste this code: ${issued.token}`}\nThis link works once, for ${issued.phone}, until ${new Date(issued.expiresAtMs).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`
     : "";
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
         <div className="flex items-center justify-between border-b pb-3">
-          <h3 className="text-[15px] font-bold text-ink">Issue vendor invitation</h3>
+          <h3 className="text-[15px] font-bold text-ink">Issue NESAM partner invitation</h3>
           <button onClick={onClose} className="text-faint hover:text-ink">✕</button>
         </div>
         {issued ? (
           <div className="space-y-3" data-testid="issued-invitation">
             <p className="text-[13px] text-body">
               Invitation issued for <span className="font-semibold">{issued.phone}</span>. It works <span className="font-semibold">once</span> and expires{" "}
-              {new Date(issued.expiresAtMs).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}. Send it to the vendor now — it
+              {new Date(issued.expiresAtMs).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}. Send it to the NESAM partner now — it
               cannot be shown again.
             </p>
             {issued.link ? (
@@ -774,7 +774,7 @@ function InviteVendorModal({ initial, onClose }: { initial: { phone10?: string; 
               </div>
             ) : (
               <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                No vendor portal address is configured on the server (VENDOR_PORTAL_URL), so only the code is shown. The vendor pastes it into the Vendor app or portal.
+                No NESAM partner portal address is configured on the server (VENDOR_PORTAL_URL), so only the code is shown. The NESAM partner pastes it into the NESAM Partner app or portal.
               </div>
             )}
             <div className="space-y-1">
@@ -805,13 +805,13 @@ function InviteVendorModal({ initial, onClose }: { initial: { phone10?: string; 
         ) : (
           <div className="space-y-3">
             <p className="text-[12px] text-muted">
-              The vendor signs in to the Vendor app or portal with this number and opens the link. They then enter business and account details and
+              The NESAM partner signs in to the NESAM Partner app or portal with this number and opens the link. They then enter business and account details and
               document each vehicle; you review the application before approval.
             </p>
             <div className="flex items-center border border-line rounded-lg px-3 focus-within:border-brand">
               <span className="text-[12px] font-bold text-brand mr-2">+91</span>
               <input
-                placeholder="Vendor mobile number *"
+                placeholder="NESAM Partner mobile number *"
                 inputMode="numeric"
                 maxLength={10}
                 value={phone10}
@@ -823,7 +823,7 @@ function InviteVendorModal({ initial, onClose }: { initial: { phone10?: string; 
             <label className="flex items-start gap-2 text-[12px] text-body">
               <input type="checkbox" className="mt-0.5 accent-brand" checked={preApproved} onChange={(e) => setPreApproved(e.target.checked)} />
               <span>
-                Pre-approve — skip manual review when this vendor submits.
+                Pre-approve — skip manual review when this NESAM partner submits.
                 <span className="block text-[11px] text-faint">They must still complete every onboarding step.</span>
               </span>
             </label>

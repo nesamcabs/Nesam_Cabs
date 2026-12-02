@@ -72,7 +72,7 @@ function HeroCopy({ service, trip }: { service: ServiceId; trip: 'One Way' | 'Ro
     <div className="hero-copy">
       <div className="hero-logo" ref={logo}>
         <span className="logo-anim">
-          <img className="people-wordmark" src="/nesam/logo.webp" alt="NESAM Cabs" width={760} height={249} />
+          <img className="people-wordmark" src="/nesam/logo-line.png" alt="NESAM Cabs" width={960} height={232} />
         </span>
       </div>
       {headline || subtitle ? (

@@ -1,6 +1,6 @@
 // Business & contact (approved vendors may update contact details only — firestore.rules) and Agreements accepted.
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useVendorData } from '../../context/VendorData';
@@ -10,7 +10,8 @@ import { SelectField } from '../../components/SelectField';
 import { Badge, Between, Btn, Empty, Feedback, Grid, H2, Notice, Panel, Small } from '../../components/kit/core';
 import { dayTime, initials } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
-import { updateApprovedContactInfo } from '../../services/onboardingService';
+import { updateApprovedContactInfo, updateVendorProfilePhoto } from '../../services/onboardingService';
+import { PickerError, pickUploadFile, uploadVendorProfilePhoto, type UploadSource } from '../../services/storageService';
 import { currentTextOf, subscribeToMyAcceptances, type Acceptance } from '../../services/agreements';
 import { INDIAN_STATES } from '../../config/onboarding';
 import { digitsOnly, hasErrors, normalizeSpaces, validateAltPhone, validateEmail, validatePincode, validateRequired } from '../../utils/validation';
@@ -49,6 +50,31 @@ export function BusinessScreen() {
     } catch (e) { setError(describeDataError(e)); } finally { setBusy(false); }
   };
 
+  // The owner's own photo: taken or picked here, saved on the business record, shown in place of the initials.
+  const [newPhoto, setPhotoUrl] = useState('');
+  const photoUrl = newPhoto || b?.profilePhotoUrl || '';
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const chooseSource = () => new Promise<UploadSource | null>((resolve) => {
+    Alert.alert('Profile photo', 'Take a new photo or choose one from your gallery.', [
+      { text: 'Take photo', onPress: () => resolve('camera') },
+      { text: 'Gallery', onPress: () => resolve('library') },
+    ], { cancelable: true, onDismiss: () => resolve(null) });
+  });
+  const changePhoto = async () => {
+    if (!b || photoBusy) return;
+    try {
+      const file = await pickUploadFile(chooseSource);
+      if (!file) return;
+      setPhotoBusy(true);
+      const url = await uploadVendorProfilePhoto(file, () => undefined);
+      await updateVendorProfilePhoto(b, url);
+      setPhotoUrl(url);
+      flash('Profile photo updated.');
+    } catch (e) {
+      flash(e instanceof PickerError ? e.message : describeDataError(e), 'error');
+    } finally { setPhotoBusy(false); }
+  };
+
   const business = profile.companyName || '—';
   const facts = [
     ['GSTIN', profile.gstin || ''],
@@ -71,7 +97,15 @@ export function BusinessScreen() {
             <View style={styles.ringBig} pointerEvents="none" />
             <View style={styles.ringSmall} pointerEvents="none" />
             <View style={styles.visitTop}>
-              <View style={styles.monogram}><Text style={styles.monogramText}>{initials(profile.companyName)}</Text></View>
+              <Pressable onPress={() => void changePhoto()} disabled={photoBusy || !b} accessibilityRole="button" accessibilityLabel={photoUrl ? 'Change profile photo' : 'Add profile photo'} style={styles.photoWrap}>
+                <View style={styles.monogram}>
+                  {photoUrl
+                    ? <Image source={{ uri: photoUrl }} style={styles.photo} accessibilityIgnoresInvertColors />
+                    : <Text style={styles.monogramText}>{initials(profile.companyName)}</Text>}
+                  {photoBusy ? <View style={styles.photoBusy}><ActivityIndicator size="small" color={colors.primary} /></View> : null}
+                </View>
+                <View style={styles.photoBadge}><Ionicons name="camera" size={11} color={colors.primary} /></View>
+              </Pressable>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.visitName} numberOfLines={2} accessibilityRole="header">{business}</Text>
                 <Text style={styles.visitOwner} numberOfLines={1}>{profile.contactPerson || b?.vendorName || '—'}</Text>
@@ -183,7 +217,11 @@ const styles = StyleSheet.create({
   ringBig: { position: 'absolute', top: -58, right: -40, width: 140, height: 140, borderRadius: 70, borderWidth: 18, borderColor: 'rgba(255,255,255,0.10)' },
   ringSmall: { position: 'absolute', top: -22, right: -4, width: 68, height: 68, borderRadius: 34, borderWidth: 8, borderColor: 'rgba(255,255,255,0.10)' },
   visitTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  monogram: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  photoWrap: { width: 52, height: 52 },
+  monogram: { width: 52, height: 52, borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  photo: { width: 52, height: 52 },
+  photoBusy: { ...(StyleSheet.absoluteFill as object), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.7)' },
+  photoBadge: { position: 'absolute', right: -3, bottom: -3, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.primaryBorder },
   monogramText: { fontFamily, fontSize: 15, fontWeight: '700', color: colors.primary },
   visitName: { fontFamily, fontSize: 17, fontWeight: '700', color: colors.white, textTransform: 'capitalize', letterSpacing: -0.3 },
   visitOwner: { fontFamily, fontSize: 12, color: '#FFE3E7', textTransform: 'capitalize' },

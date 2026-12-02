@@ -57,7 +57,7 @@ export function InviteReviewDialog({ invite: i, onClose, onDone }: { invite: Ven
   const added = dateOf(i.createdAt);
 
   const decide = async (approve: boolean) => {
-    if (!approve && !reason.trim()) { setError("Enter a reason for the vendor."); return; }
+    if (!approve && !reason.trim()) { setError("Enter a reason for the NESAM partner."); return; }
     setBusy(true); setError("");
     const by = auth.currentUser?.email || auth.currentUser?.uid || "admin";
     const ok = await updateFirestoreDocument("driver_invites", i.id, approve
@@ -65,7 +65,7 @@ export function InviteReviewDialog({ invite: i, onClose, onDone }: { invite: Ven
       : { preApproved: false, approvalStatus: "Rejected", rejectionReason: reason.trim(), reviewedBy: by });
     setBusy(false);
     if (!ok) { setError("Could not save the decision. Try again."); return; }
-    onDone(approve ? `${i.name || "Driver"} approved. They join ${i.vendorName || "the fleet"} when they sign in to the Driver app.` : `${i.name || "Driver"} rejected. The vendor can see the reason.`);
+    onDone(approve ? `${i.name || "Driver"} approved. They join ${i.vendorName || "the fleet"} when they sign in to the Driver app.` : `${i.name || "Driver"} rejected. The NESAM partner can see the reason.`);
   };
 
   const row = (label: string, value: React.ReactNode) => (
@@ -76,8 +76,8 @@ export function InviteReviewDialog({ invite: i, onClose, onDone }: { invite: Ven
 
   return (
     <Modal
-      title={i.name || "Vendor driver"}
-      subtitle="Added by a vendor · waiting for NESAM to verify"
+      title={i.name || "Fleet Driver"}
+      subtitle="Added by a NESAM partner · waiting for NESAM to verify"
       onClose={onClose}
       busy={busy}
       centered
@@ -94,7 +94,7 @@ export function InviteReviewDialog({ invite: i, onClose, onDone }: { invite: Ven
     >
       <div>
         {row("Mobile", i.phone || i.id)}
-        {row("Fleet (vendor)", i.vendorName || "Vendor")}
+        {row("Fleet (NESAM partner)", i.vendorName || "NESAM Partner")}
         {row("Driving licence number", <code>{i.licenseNumber || "Not provided"}</code>)}
         {row("Licence valid till", i.licenseExpiry || "Not provided")}
         {row("Licence photo", i.licenseDocUrl ? <a href={i.licenseDocUrl} target="_blank" rel="noopener noreferrer">Open file</a> : "Not uploaded")}
@@ -106,7 +106,7 @@ export function InviteReviewDialog({ invite: i, onClose, onDone }: { invite: Ven
         {st === "Rejected" && i.rejectionReason ? row("Rejection reason", i.rejectionReason) : null}
         {rejecting ? (
           <div style={{ marginTop: 12 }}>
-            <label htmlFor="invite-reject" style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Reason shown to the vendor</label>
+            <label htmlFor="invite-reject" style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Reason shown to the NESAM partner</label>
             <textarea id="invite-reject" className="ds-input" rows={3} style={{ width: "100%" }} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Licence photo is unreadable. Please add the driver again." />
           </div>
         ) : null}

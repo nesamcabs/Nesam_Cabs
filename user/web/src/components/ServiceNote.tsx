@@ -60,7 +60,17 @@ export function ServiceNote({ kind, className = '' }: { kind: ServiceNoteKind; c
             <i key={i} className={i === active ? 'is-on' : undefined} />
           ))}
         </span>
-        <span className="svc-lamp__info" aria-hidden="true">i</span>
+        {/* A map pin (the one in the NESAM logo) with an "i" in it, standing on a ripple. */}
+        <span className="svc-lamp__info" aria-hidden="true">
+          <svg viewBox="0 0 24 30" fill="none">
+            <ellipse className="svc-lamp__ripple" cx="12" cy="27.4" rx="6" ry="2" />
+            <g className="svc-lamp__pin">
+              <path className="svc-lamp__pin-body" d="M12 1C6.5 1 2.5 5 2.5 10.2c0 6.3 7.3 14.6 9 16.4.3.3.7.3 1 0 1.7-1.8 9-10.1 9-16.4C21.5 5 17.5 1 12 1z" />
+              <circle cx="12" cy="7" r="1.6" fill="#fff" />
+              <rect x="10.8" y="10" width="2.4" height="7" rx="1.2" fill="#fff" />
+            </g>
+          </svg>
+        </span>
       </button>
       {open ? (
         <Dialog title={copy.heading} onClose={() => setOpen(false)} className="svc-dialog" footer={<button type="button" className="svc-dialog__ok" onClick={() => setOpen(false)}>{t('Understood')}</button>}>

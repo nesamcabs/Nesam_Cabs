@@ -65,7 +65,7 @@ function DutySheet({ driver, settings, onClose, onDone }: { driver?: { id: strin
       else if (separate) await setDoc(ref, { drivers: { [driver.id]: { off } }, ...stamp() }, { merge: true });
       // Following the general list again removes the driver's own; with nothing saved yet there is nothing to remove.
       else if (settings) await updateDoc(ref, { [`drivers.${driver.id}`]: deleteField(), ...stamp() });
-      onDone(driver ? `${driver.name}: ${separate ? offSummary(off) : "follows the general setting"}.` : `All vendor drivers: ${offSummary(off)}.`);
+      onDone(driver ? `${driver.name}: ${separate ? offSummary(off) : "follows the general setting"}.` : `All fleet drivers: ${offSummary(off)}.`);
     } catch (e) {
       setError(describeDataError(e));
       setBusy(false);
@@ -74,10 +74,10 @@ function DutySheet({ driver, settings, onClose, onDone }: { driver?: { id: strin
 
   const own = settings?.drivers ? Object.keys(settings.drivers).length : 0;
   return (
-    <Modal title={driver ? "Duty types for this driver" : "Duty types for all vendor drivers"} subtitle={driver?.name} onClose={onClose} busy={busy}
+    <Modal title={driver ? "Duty types for this driver" : "Duty types for all fleet drivers"} subtitle={driver?.name} onClose={onClose} busy={busy}
       footer={<Button variant="primary" loading={busy} onClick={() => void save()}>Save</Button>}>
       <p className="text-[12px] text-muted mb-3">
-        A type that is off is not rung, listed or accepted for {driver ? "this driver" : "vendor drivers"}. Trips the office or the vendor assigns directly still reach them.
+        A type that is off is not rung, listed or accepted for {driver ? "this driver" : "fleet drivers"}. Trips the office or the vendor assigns directly still reach them.
       </p>
       {driver ? (
         <div className="flex flex-col gap-2 mb-3" role="radiogroup" aria-label="Which setting this driver follows">

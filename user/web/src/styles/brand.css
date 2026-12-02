@@ -196,3 +196,9 @@ html body .shell .topbar .topbar__inner {
 .setting--lang.setting--blue {
   --tone: var(--brand);
 }
+
+/* The NESAM Cabs logo and name sit a little higher on the home page; the headline under them stays where it is. */
+html body .home-hero .hero-copy .hero-logo {
+  position: relative;
+  top: -8px !important;
+}

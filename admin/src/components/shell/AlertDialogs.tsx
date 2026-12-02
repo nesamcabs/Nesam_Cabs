@@ -60,7 +60,7 @@ export function AlertsTable({ rows, onOpenBooking, own, empty }: { rows: AlertRo
                 <td><strong>{refDate(r.pickup)}</strong><small>{refTime(r.pickup).toLowerCase()}</small><ReportingTime b={r.b} /></td>
                 <td><button type="button" className="text-left" onClick={() => onOpenBooking(r.b.id)}><strong className="ds-cell-clip">{r.b.pickup} → {r.b.drop}</strong></button><small>{r.b.bookingId || r.b.id}</small></td>
                 <td><strong>{serviceLabel(tripTypeOf(r.b))}</strong><small>{r.b.vehicleCategory || r.b.vehicle}</small></td>
-                <td>{r.accepted ? <><strong>{r.b.assignedVendorName || vendor?.companyName || vendor?.name}</strong><small>Vendor</small></> : <><strong>Not accepted</strong><small>Partner allocation pending</small></>}</td>
+                <td>{r.accepted ? <><strong>{r.b.assignedVendorName || vendor?.companyName || vendor?.name}</strong><small>NESAM Partner</small></> : <><strong>Not accepted</strong><small>Partner allocation pending</small></>}</td>
                 <td>
                   <Badge tone={r.missed ? "red" : r.status === "New booking" ? "blue" : "amber"}>{r.missed ? "Deadline missed" : r.status}</Badge>
                   <small>{r.accepted && r.deadline ? remainingLabel(r.deadline, now) : `Pickup ${remainingLabel(r.pickup, now)}`}</small>
@@ -69,7 +69,7 @@ export function AlertsTable({ rows, onOpenBooking, own, empty }: { rows: AlertRo
                   <div style={{ flexDirection: "column", alignItems: "flex-start" }}>
                     {r.accepted ? (
                       <>
-                        {vendor?.phone ? <a className="ds-btn ds-btn-secondary ds-btn-sm" href={tel(vendor.phone)}><Icon name="phone" size={13} />Call Vendor</a> : <Button size="sm" icon="phone" onClick={() => setCall(r.b)}>Call Vendor</Button>}
+                        {vendor?.phone ? <a className="ds-btn ds-btn-secondary ds-btn-sm" href={tel(vendor.phone)}><Icon name="phone" size={13} />Call NESAM Partner</a> : <Button size="sm" icon="phone" onClick={() => setCall(r.b)}>Call NESAM Partner</Button>}
                         <Button size="sm" variant="ghost" icon="user-round-check" onClick={() => setAssign(r.b)}>Assign on behalf</Button>
                       </>
                     ) : (
@@ -104,8 +104,8 @@ export function AlertsDialog({ onClose, onOpenBooking, children }: { onClose: ()
 export function PartnerCallDialog({ booking, onClose }: { booking: Booking; onClose: () => void }) {
   const data = useOfficeData();
   const partners = useMemo(() => [
-    ...data.drivers.filter((d) => !d.vendorId && /approved/i.test(d.status)).map((d) => ({ key: `driver:${d.id}`, label: `Driver Partner · ${d.name}`, phone: d.phone, name: d.name, type: "driver" as const, id: d.id })),
-    ...data.vendors.filter((v) => /approved|active/i.test(String(v.status))).map((v) => ({ key: `vendor:${v.id}`, label: `Vendor · ${v.companyName || v.name}`, phone: v.phone, name: v.companyName || v.name, type: "vendor" as const, id: v.id })),
+    ...data.drivers.filter((d) => !d.vendorId && /approved/i.test(d.status)).map((d) => ({ key: `driver:${d.id}`, label: `NESAM Driver · ${d.name}`, phone: d.phone, name: d.name, type: "driver" as const, id: d.id })),
+    ...data.vendors.filter((v) => /approved|active/i.test(String(v.status))).map((v) => ({ key: `vendor:${v.id}`, label: `NESAM Partner · ${v.companyName || v.name}`, phone: v.phone, name: v.companyName || v.name, type: "vendor" as const, id: v.id })),
   ], [data.drivers, data.vendors]);
   const [key, setKey] = useState(booking.assignedVendorId ? `vendor:${booking.assignedVendorId}` : "");
   const [outcome, setOutcome] = useState<string>(CALL_OUTCOMES[0]);

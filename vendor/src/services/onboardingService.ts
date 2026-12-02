@@ -503,6 +503,17 @@ export async function submitForReview(record: VendorRecord): Promise<void> {
 }
 
 /** Approved vendors may update contact details only — never legal names or bank info. */
+/** Saves the vendor's own profile photo on the business record (an approved vendor may change `business`; the names stay fixed). */
+export async function updateVendorProfilePhoto(business: BusinessInfo, profilePhotoUrl: string): Promise<void> {
+  const uid = requireUid();
+  await withTimeout(
+    updateDoc(doc(db, VENDORS, uid), {
+      business: { ...business, profilePhotoUrl },
+      updatedAt: serverTimestamp(),
+    }),
+  );
+}
+
 export async function updateApprovedContactInfo(
   business: BusinessInfo,
   changes: Pick<BusinessInfo, 'email' | 'altPhone' | 'address'>,

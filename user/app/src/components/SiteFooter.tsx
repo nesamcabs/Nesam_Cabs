@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 32, alignItems: 'flex-start' },
   brandCol: { flexBasis: 260, flexGrow: 1.2, gap: 14, minWidth: 220 },
   logoChip: { alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.white },
-  logo: { width: 138, height: 45 },
+  logo: { width: 150, height: 36 },
   blurb: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 22, color: 'rgba(255,255,255,0.82)' },
   col: { flexBasis: 170, flexGrow: 1, gap: 10, minWidth: 150 },
   colTitle: { marginBottom: 6, fontFamily: fonts.extraBold, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', color: '#FFD76A' },

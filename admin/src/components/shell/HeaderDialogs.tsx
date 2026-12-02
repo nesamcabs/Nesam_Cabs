@@ -38,13 +38,13 @@ interface Hit { role: string; status: string; exact: boolean; name: string; reco
 const SCOPES = [
   { id: "all", label: "All records", roles: null },
   { id: "bookings", label: "Bookings & trips", roles: ["Bookings"] },
-  { id: "partners", label: "Drivers & vendors", roles: ["Vendors", "Vendor Drivers", "Driver Partners"] },
+  { id: "partners", label: "Drivers & NESAM partners", roles: ["NESAM Partners", "Fleet Drivers", "NESAM Drivers"] },
   { id: "customers", label: "Customers", roles: ["Customers"] },
 ] as const;
 type ScopeId = (typeof SCOPES)[number]["id"];
 const SCOPE_ICON: Record<ScopeId, IconName> = { all: "layers-2", bookings: "calendar-clock", partners: "users-round", customers: "user-round" };
 const RESULT_LIMIT = 60;
-const ROLE_ICON: Record<string, IconName> = { Bookings: "calendar-clock", Vendors: "building-2", "Vendor Drivers": "users-round", "Driver Partners": "users-round", Customers: "user-round" };
+const ROLE_ICON: Record<string, IconName> = { Bookings: "calendar-clock", "NESAM Partners": "building-2", "Fleet Drivers": "users-round", "NESAM Drivers": "users-round", Customers: "user-round" };
 
 export function SearchDialog({ onClose, onOpen }: { onClose: () => void; onOpen: (page: string, bookingId?: string) => void }) {
   const data = useOfficeData();
@@ -60,8 +60,8 @@ export function SearchDialog({ onClose, onOpen }: { onClose: () => void; onOpen:
     const has = (...v: (string | undefined)[]) => v.some((x) => (x || "").toLowerCase().includes(term)) || (!!d && d.length >= 4 && v.some((x) => digits(x || "").includes(d)));
     const pending = (pred: (b: { assignedVendorId?: string; assignedDriverId?: string; status: string }) => boolean) => (data.bookings ?? []).filter((b) => pred(b) && ["Approved", "Confirmed", "Assigned"].includes(b.status)).length;
     const out: Hit[] = [];
-    for (const v of data.vendors) if (has(v.companyName, v.name, v.phone, v.id)) out.push({ role: "Vendors", status: String(v.status), exact: mobileHit(v.phone), name: v.companyName || v.name, id: v.id, contact: v.phone, assignment: `${pending((b) => b.assignedVendorId === v.id && !b.assignedDriverId)} pending`, page: "vendors", phone: v.phone });
-    for (const dr of data.drivers) if (has(dr.name, dr.phone, dr.id, dr.licenseNumber)) out.push({ role: dr.vendorId ? "Vendor Drivers" : "Driver Partners", status: dr.status, exact: mobileHit(dr.phone), name: dr.name, id: dr.id, contact: dr.phone, assignment: `${pending((b) => b.assignedDriverId === dr.id)} assigned`, page: dr.vendorId ? "vendor-drivers" : "drivers", phone: dr.phone });
+    for (const v of data.vendors) if (has(v.companyName, v.name, v.phone, v.id)) out.push({ role: "NESAM Partners", status: String(v.status), exact: mobileHit(v.phone), name: v.companyName || v.name, id: v.id, contact: v.phone, assignment: `${pending((b) => b.assignedVendorId === v.id && !b.assignedDriverId)} pending`, page: "vendors", phone: v.phone });
+    for (const dr of data.drivers) if (has(dr.name, dr.phone, dr.id, dr.licenseNumber)) out.push({ role: dr.vendorId ? "Fleet Drivers" : "NESAM Drivers", status: dr.status, exact: mobileHit(dr.phone), name: dr.name, id: dr.id, contact: dr.phone, assignment: `${pending((b) => b.assignedDriverId === dr.id)} assigned`, page: dr.vendorId ? "vendor-drivers" : "drivers", phone: dr.phone });
     for (const c of customers.rows ?? []) if (has(c.name, c.phone, c.id)) out.push({ role: "Customers", status: c.status, exact: mobileHit(c.phone), name: c.name, id: c.id, contact: c.phone, assignment: "—", page: "customers", phone: c.phone });
     for (const b of data.bookings ?? []) if (has(b.bookingId, b.id, b.customer, b.phone)) out.push({ role: "Bookings", status: b.status, exact: false, name: `${b.pickup} → ${b.drop}`, id: b.bookingId || b.id, contact: "", assignment: "—", page: "booking-detail", bookingId: b.id });
     return out.sort((a, b) => Number(b.exact) - Number(a.exact));
@@ -76,7 +76,7 @@ export function SearchDialog({ onClose, onOpen }: { onClose: () => void; onOpen:
   const scopeLabel = SCOPES.find((s) => s.id === scope)?.label.toLowerCase() ?? "records";
 
   return (
-    <Modal title="Search all records" subtitle="Bookings, driver partners, vendors and customers" onClose={onClose} centered size="xl">
+    <Modal title="Search all records" subtitle="Bookings, NESAM drivers, NESAM partners and customers" onClose={onClose} centered size="xl">
       <form role="search" onSubmit={(e) => { e.preventDefault(); setSubmitted(q); }} className="ds-gsearch-form">
         <div className="ds-search">
           <Icon name="search" />
@@ -414,8 +414,8 @@ export function LockScreen({ email, onUnlock, onSignOut }: { email: string; onUn
 
 type SoundTab = "office" | SoundAudience;
 type AppDraft = Record<SoundAudience, Partial<Record<SoundEvent, AppSound>>>;
-const SOUND_TABS: { id: SoundTab; label: string }[] = [{ id: "office", label: "Office" }, { id: "customer", label: "Customer" }, { id: "driver", label: "Driver" }, { id: "vendor", label: "Vendor" }];
-const AUDIENCE_NAME: Record<SoundAudience, string> = { customer: "Customer", driver: "Driver", vendor: "Vendor" };
+const SOUND_TABS: { id: SoundTab; label: string }[] = [{ id: "office", label: "Office" }, { id: "customer", label: "Customer" }, { id: "driver", label: "Driver" }, { id: "vendor", label: "NESAM Partner" }];
+const AUDIENCE_NAME: Record<SoundAudience, string> = { customer: "Customer", driver: "Driver", vendor: "NESAM Partner" };
 const sameOffice = (a: SoundConfig, b: SoundConfig) => ALERT_KINDS.every((k) => a[k].tone === b[k].tone && a[k].volume === b[k].volume && a[k].on === b[k].on && a[k].repeat === b[k].repeat);
 /** Each event's sound: the saved choice, else its default. Events the server does not send are left out. */
 const appDraftOf = (saved: AppSoundChoices | undefined): AppDraft => Object.fromEntries(SOUND_AUDIENCES.map((a) => [a, Object.fromEntries(
@@ -594,7 +594,7 @@ export function SoundSettingsDialog({ onClose }: { onClose: () => void }) {
         </>
       ) : <Button onClick={close}>Close</Button>}>
       <div className="flex items-center justify-between gap-3 mb-3">
-        <div><strong className="text-[15px] text-ink">Notification sounds</strong><p className="text-[12px] text-muted">Office alerts on every computer, and the tone each notification plays on the customer, driver and vendor apps.</p></div>
+        <div><strong className="text-[15px] text-ink">Notification sounds</strong><p className="text-[12px] text-muted">Office alerts on every computer, and the tone each notification plays on the customer, driver and NESAM partner apps.</p></div>
         <div className="flex items-center gap-3">
           <span className="text-[12px] font-semibold text-ink" title="Only on this computer">{soundOn ? "Sound on" : "Sound off"}</span>
           <button type="button" role="switch" aria-checked={soundOn} aria-label={soundOn ? "Turn sound off on this computer" : "Turn sound on on this computer"} onClick={() => { stopPreview(); setSoundOn(!soundOn); }}

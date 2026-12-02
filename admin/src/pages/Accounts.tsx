@@ -105,7 +105,7 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
               <Button icon="chart-no-axes-combined" onClick={() => onNavigate("reports", "GST Reports")}>Open GST reports</Button>
             </div>
           )}
-          <p className="ds-note mb-5"><Icon name="info" size={14} /> Customer receipts, vendor payout working and tax deposits are separate registers. They are not a final profit calculation.</p>
+          <p className="ds-note mb-5"><Icon name="info" size={14} /> Customer receipts, NESAM partner payout working and tax deposits are separate registers. They are not a final profit calculation.</p>
           <h2 className="text-[17px] font-bold text-ink mb-3" style={{ fontFamily: "var(--font-display)" }}>Recent recorded tax payments</h2>
           <TaxTable rows={by("tax").slice(0, 5)} />
         </section>
@@ -255,7 +255,7 @@ function StatementPicker({ initial, customers, business, vendors, drivers }: { i
         <select className="ds-select" value={key} onChange={(e) => setKey(e.target.value)}>
           {customers.length > 0 && <optgroup label="Customers">{customers.map(opt)}</optgroup>}
           {business.length > 0 && <optgroup label="Business accounts">{business.map(opt)}</optgroup>}
-          {vendors.length > 0 && <optgroup label="Vendors">{vendors.map(opt)}</optgroup>}
+          {vendors.length > 0 && <optgroup label="NESAM Partners">{vendors.map(opt)}</optgroup>}
           {drivers.length > 0 && <optgroup label="Drivers">{drivers.map(opt)}</optgroup>}
         </select>
       </label>
@@ -276,7 +276,7 @@ function WalletDeposit({ wallets, ledger, register, vendors }: { wallets: Map<st
   ].sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0));
   return (
     <section className="ds-panel ds-panel-pad">
-      <label className="ds-field mb-4" style={{ maxWidth: 400 }}><span>Vendor</span><select className="ds-select" value={v.id} onChange={(e) => setId(e.target.value)}>{vendors.map((x) => <option key={x.id} value={x.id}>{x.name} · NSM-VN-{x.id.slice(0, 6).toUpperCase()}</option>)}</select></label>
+      <label className="ds-field mb-4" style={{ maxWidth: 400 }}><span>NESAM Partner</span><select className="ds-select" value={v.id} onChange={(e) => setId(e.target.value)}>{vendors.map((x) => <option key={x.id} value={x.id}>{x.name} · NSM-VN-{x.id.slice(0, 6).toUpperCase()}</option>)}</select></label>
       <div className="ds-kpi-grid" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
         <div className="ds-kpi"><span className="ds-kpi-label">Working wallet</span><span className="ds-kpi-value">{rupee(w ? w.available + w.pending : 0)}</span><span className="ds-kpi-note">Separate operating balance</span></div>
         <div className="ds-kpi"><span className="ds-kpi-label">Security deposit</span><span className="ds-kpi-value">{rupee(dep)}</span><span className="ds-kpi-note">{dep ? "Active · Refund at F&F only" : "Not recorded"}</span></div>

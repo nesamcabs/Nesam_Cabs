@@ -171,7 +171,7 @@ export function plateHolder(driverId: string, plate: string, vehicles: readonly 
     const pairedWith = str(v.assignedDriverId);
     if (!vendorId && (!pairedWith || pairedWith === driverId)) continue;
     const driver = pairedWith && pairedWith !== driverId ? `driver ${str(v.assignedDriverName) || "(name not recorded)"}` : "";
-    const holder = vendorId ? [`vendor ${str(v.vendorName) || "(name not recorded)"}`, driver].filter(Boolean).join(" · ") : driver;
+    const holder = vendorId ? [`NESAM partner ${str(v.vendorName) || "(name not recorded)"}`, driver].filter(Boolean).join(" · ") : driver;
     return { vehicleId: str(v.id), holder };
   }
   return null;
@@ -342,10 +342,10 @@ export async function removeVehicleRecord(r: Raw, drivers: readonly { id: string
 
 /** Moves a driver or vehicle to another vendor (or out of one). Earlier trips stay with the old partner. */
 export async function transferAttachment(kind: "driver" | "vendor-driver" | "vehicle", id: string, toVendor: { id: string; name: string } | null, reason: string, reference: string) {
-  const entry = { action: `Transferred to ${toVendor?.name ?? "Driver Partner (own vehicle)"}`, reason, remarks: reference, byName: who(), at: Timestamp.now() };
+  const entry = { action: `Transferred to ${toVendor?.name ?? "NESAM Driver (own vehicle)"}`, reason, remarks: reference, byName: who(), at: Timestamp.now() };
   await updateDoc(doc(db, colOf(kind), id), {
     vendorId: toVendor?.id ?? "", ...(kind === "vehicle" ? { vendorName: toVendor?.name ?? "" } : { vendor: toVendor?.name ?? null }),
-    statusHistory: arrayUnion(entry), transfers: arrayUnion({ to: toVendor?.name ?? "Driver Partner", toId: toVendor?.id ?? "", reason, reference, byName: who(), at: Timestamp.now() }),
+    statusHistory: arrayUnion(entry), transfers: arrayUnion({ to: toVendor?.name ?? "NESAM Driver", toId: toVendor?.id ?? "", reason, reference, byName: who(), at: Timestamp.now() }),
     updatedAt: serverTimestamp(),
   });
 }

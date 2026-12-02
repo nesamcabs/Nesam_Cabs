@@ -356,3 +356,84 @@
   .lp-table tr[data-acc] td:not(.lp-table__cat):not(.lp-table__fare):not(.lp-table__end) { border-top-color: color-mix(in srgb, var(--a) 28%, #c3d2ee); }
   .lp-table tr[data-acc] td.lp-table__end .btn { min-height: 46px; font-size: 1rem; }
 }
+
+/* ── Service page top, tidied (2 Dec) ──
+   The breadcrumb stays on one line (the long page name is cut with …, the H1 right below says it in full),
+   and the hero title is a size smaller on a phone so it wraps in fewer lines. */
+.lp-crumbs ol { flex-wrap: nowrap; }
+.lp-crumbs li { flex: none; }
+.lp-crumbs li[aria-current="page"] { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-hero h1 { font-size: clamp(1.75rem, 1.15rem + 2.6vw, 3.5rem); }
+
+/* Calm red/green hero: one flat brand colour with a soft white disc, white lead text, and a white main button
+   (the muddy gold button, the purple glow and the pink-grey text are gone). */
+.lp-hero {
+  background:
+    radial-gradient(circle at 95% 10%, rgb(255 255 255 / 0.12) 0 52px, transparent 53px),
+    var(--brand-gradient);
+}
+.lp-hero__lead { color: rgb(255 255 255 / 0.92); }
+.lp-hero .btn--sun {
+  --btn-bg: #fff;
+  --btn-fg: var(--brand);
+  --btn-line: #fff;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.18);
+}
+.lp-hero .btn--sun:hover:not(:disabled) {
+  --btn-bg: #fff4f4;
+  --btn-line: #fff4f4;
+}
+
+/* ── Service page body, tidied (2 Dec) ──
+   One calm card shape for the whole page: left-aligned headings, plain white cards with a thin line (no random pastel
+   colours), a tighter rhythm between sections, and a Tariff & Billing list that reads as clean label / value rows. */
+.service-page .band { padding-block: clamp(18px, 3vw, 40px); }
+.service-page .sec-head { justify-items: start; max-width: none; margin: 0 0 14px; text-align: left; }
+.service-page .sec-head h2 { font-size: clamp(1.2rem, 1rem + 1vw, 1.75rem); letter-spacing: -0.02em; line-height: 1.2; }
+
+.service-page .lp-grid { gap: 10px; }
+.service-page .lp-tile,
+.service-page .lp-tile:nth-child(n) {
+  gap: 3px;
+  padding: 13px 16px 13px 18px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--brand);
+  border-radius: var(--r-md);
+  background: #fff;
+}
+.service-page .lp-tile:hover { transform: none; }
+.service-page .lp-tile strong,
+.service-page .lp-tile h3 { font-size: 1rem; }
+.service-page .lp-tile p { font-size: 0.875rem; line-height: 1.5; }
+
+.service-page .lp-prose { max-width: 720px; margin-inline: 0; font-size: 0.95rem; line-height: 1.7; }
+.service-page .lp-prose p + p { margin-top: 12px; }
+
+.service-page .lp-rules {
+  max-width: 720px;
+  margin: 22px 0 0;
+  padding: 4px 16px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: #fff;
+}
+.service-page .lp-rules h3 { margin: 12px 0 6px; font-size: 1.05rem; }
+.service-page .lp-rules li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); }
+.service-page .lp-rules strong { font-size: 0.95rem; }
+.service-page .lp-rules span { font-size: 0.875rem; line-height: 1.45; }
+@media (min-width: 640px) {
+  .service-page .lp-rules li { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; }
+  .service-page .lp-rules span { text-align: right; }
+}
+
+.service-page .lp-faq { max-width: 720px; margin-inline: 0; gap: 8px; }
+.service-page .lp-faq .faq__item { box-shadow: none; }
+.service-page .lp-faq .faq__item summary { gap: 12px; padding: 12px 12px 12px 16px; font-size: 0.95rem; }
+.service-page .lp-faq .faq__icon { width: 30px; height: 30px; }
+.service-page .lp-faq .faq__item p { padding: 0 16px 14px; font-size: 0.9rem; line-height: 1.55; }
+
+.service-page .lp-link-card { gap: 3px; padding: 13px 16px; border-radius: var(--r-md); box-shadow: none; }
+.service-page .lp-link-card:hover { transform: none; box-shadow: var(--shadow-1); }
+.service-page .lp-link-card strong { font-size: 1rem; }
+.service-page .lp-link-card span { font-size: 0.875rem; line-height: 1.45; }
+.service-page .lp-link-card em { margin-top: 4px; font-size: 0.875rem; }

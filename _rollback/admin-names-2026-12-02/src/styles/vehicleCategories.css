@@ -1,0 +1,15 @@
+/*
+ * Vehicle Categories table. The panel is centred (centerText.css); here the name column and the search box read from
+ * the left, so the car pictures and names line up in one straight line. Look only.
+ */
+@media screen {
+  /* One fixed-width block in the middle of the column: pictures and names start at the same place on every row. */
+  html body .vcat-table .vcat-name { width: 260px; max-width: 100%; margin-inline: auto; justify-content: flex-start; text-align: left; }
+
+  html body .vcat-search > input { height: 38px; padding-left: 36px; padding-right: 12px; text-align: left; border: 1px solid #E5E7EB; }
+  html body .vcat-search > input:focus { border-color: var(--th-red, #D71920); }
+
+  /* The same width for each button on every row, whatever its word. */
+  html body .vcat-table .vcat-actions > button { min-width: 64px; }
+  html body .vcat-table .vcat-actions > button.vcat-toggle { min-width: 84px; }
+}

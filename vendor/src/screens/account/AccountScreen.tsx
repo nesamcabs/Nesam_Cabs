@@ -233,21 +233,21 @@ export function BankSheet({ onClose, pending, summary }: { onClose: () => void; 
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 4 },
-  details: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 3 },
-  seal: { width: 56, height: 56, borderRadius: 28, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#E58B97', alignItems: 'center', justifyContent: 'center' },
-  sealTick: { position: 'absolute', right: -3, bottom: -1, width: 17, height: 17, borderRadius: 9, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  name: { alignSelf: 'stretch', textAlign: 'left', fontFamily, fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: -0.2, color: colors.ink, textTransform: 'capitalize' },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 4 },
+  details: { flexShrink: 1, minWidth: 0, alignItems: 'flex-start', gap: 3 },
+  seal: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center' },
+  sealTick: { position: 'absolute', right: -2, bottom: 0, width: 17, height: 17, borderRadius: 9, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  name: { textAlign: 'left', fontFamily, fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: -0.2, color: colors.ink, textTransform: 'capitalize' },
   rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-start', columnGap: 5, maxWidth: '100%' },
-  stars: { flexDirection: 'row', gap: 1.5 },
+  stars: { flexDirection: 'row', gap: 1.5, marginLeft: -1 },
   ratingValue: { fontFamily, fontSize: 12, lineHeight: 16, fontWeight: '700', color: colors.ink },
   ratingCount: { fontFamily, fontSize: 10.5, lineHeight: 14, fontWeight: '600', color: colors.text },
-  idPill: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-start', alignSelf: 'flex-start', columnGap: 7, rowGap: 2, maxWidth: '100%', paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: '#FFF8F9' },
+  idPill: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-start', alignSelf: 'flex-start', columnGap: 7, rowGap: 2, maxWidth: '100%' },
   idText: { fontFamily, fontSize: 10.5, lineHeight: 14, fontWeight: '600', letterSpacing: 0.5, color: colors.text },
   idDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#E58B97' },
   verifiedText: { fontFamily, fontSize: 10.5, lineHeight: 14, fontWeight: '700', color: colors.success },
-  // Clear space all round, so the dashed ring never touches the logo's own ring.
-  logo: { width: 34, height: 34 },
+  // The logo alone, full size: no outer ring around it.
+  logo: { width: 58, height: 58 },
   quick: { flexDirection: 'row', gap: 8, marginTop: 8, paddingTop: 7, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   headerButton: { flex: 1, minWidth: 0, paddingTop: 14 },
   headerBox: { height: 42, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 6, paddingBottom: 5, borderRadius: 12, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: '#FFF8F9' },

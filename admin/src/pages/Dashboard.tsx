@@ -293,7 +293,7 @@ function MasterDashboard({
                 <span className="dsh-stage__icon" aria-hidden="true"><Icon name="radio-tower" size={17} /></span>
               </div>
               <p className="text-2xl font-extrabold text-slate-900 mt-1.5">{shown(stageC.published)}</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">Open vendor bidding</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Open NESAM partner bidding</p>
             </button>
 
             <button
@@ -645,7 +645,7 @@ function MasterDashboard({
                     <th className="py-3 px-4">Service</th>
                     <th className="py-3 px-4">Route</th>
                     <th className="py-3 px-4">Pickup</th>
-                    <th className="py-3 px-4">Driver / Vendor</th>
+                    <th className="py-3 px-4">Driver / NESAM Partner</th>
                     <th className="py-3 px-4">Fare</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-5 text-right">Actions</th>
@@ -815,7 +815,7 @@ function MasterDashboard({
                   <th className="py-3 px-4">Service</th>
                   <th className="py-3 px-4">Route</th>
                   <th className="py-3 px-4">Pickup</th>
-                  <th className="py-3 px-4">Driver / Vendor</th>
+                  <th className="py-3 px-4">Driver / NESAM Partner</th>
                   <th className="py-3 px-4">Fare</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-5 text-right">Action</th>

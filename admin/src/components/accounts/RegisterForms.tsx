@@ -82,7 +82,7 @@ export function SupplierBillForm({ onClose, onDone }: { onClose: () => void; onD
       () => (!f.payee.trim() || !f.reference.trim() ? "Enter the supplier and bill reference." : !(Number(f.taxable) > 0) ? "Enter the taxable value." : f.tax === "" ? "Enter the tax amount (0 if none)." : f.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(f.gstin) ? "Enter a valid supplier GSTIN or leave it blank." : null),
       () => ({ kind: "supplier_bill", date: f.date, payee: f.payee.trim(), reference: f.reference.trim(), taxable: Number(f.taxable), tax: Number(f.tax), amount: Number(f.taxable) + Number(f.tax), gstin: f.gstin, category: "Supplier bill", itcStatus: "Unreviewed" }),
       "Supplier bill recorded."); }}>
-      <label className="ds-field"><span>Supplier / vendor name *</span><input className="ds-input" value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} /></label>
+      <label className="ds-field"><span>Supplier / NESAM partner name *</span><input className="ds-input" value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} /></label>
       <label className="ds-field"><span>Bill reference *</span><input className="ds-input" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></label>
       <label className="ds-field"><span>Bill date *</span><DateField label="Bill date" value={f.date} onChange={(date) => setF({ ...f, date })} /></label>
       <label className="ds-field"><span>Taxable value *</span><input className="ds-input" type="number" min={0} value={f.taxable} onChange={(e) => setF({ ...f, taxable: e.target.value })} /></label>

@@ -12,7 +12,7 @@ import { NxIcon } from './Icon';
 import { NxBadge, NxButton, NxCardHeading, NxEyebrow, NxFormError, NxInfo, NxRow, NxSheet, NxTextButton } from './primitives';
 import { NxDialog } from './Dialog';
 import { nx } from '../../theme/nx';
-import { formatINR } from '../../utils/format';
+import { formatDateTime, formatINR } from '../../utils/format';
 import { useDriverData } from '../../context/DriverData';
 import {
   createDepositPayment,
@@ -26,7 +26,9 @@ import {
   verifyDepositPayment,
   verifyDuesPayment,
   watchDeposit,
+  watchDepositPayments,
   watchDepositPolicy,
+  type DepositPayment,
   type DepositState,
   type DuesSummary,
   type PartnerOrder,
@@ -172,6 +174,11 @@ export function useSecurityRecharge() {
   const [msg, setMsg] = useState<Msg>(null);
   useEffect(() => (uid ? watchDeposit(uid, setDeposit, () => setDeposit(null)) : undefined), [uid]);
   useEffect(() => watchDepositPolicy(setRequired), []);
+  // Every recharge payment, listened to only while the history dialog is open.
+  const [history, setHistory] = useState(false);
+  const [payments, setPayments] = useState<DepositPayment[] | null>(null);
+  const [paymentsFailed, setPaymentsFailed] = useState(false);
+  useEffect(() => (history && uid ? watchDepositPayments(uid, setPayments, () => setPaymentsFailed(true)) : undefined), [history, uid]);
 
   // Once a refund is requested or the recharge is settled, only the office changes it.
   const closed = !!deposit && ['Refund requested', 'Refunded', 'Adjusted'].includes(deposit.status);
@@ -247,6 +254,7 @@ export function useSecurityRecharge() {
         {required ? <Text style={styles.rechargeOf}> of {formatINR(required)}</Text> : null}
       </Text>
       {!required && !closed && !held ? <Text style={styles.rechargeNote}>NESAM has not set the recharge amount yet.</Text> : null}
+      <View style={styles.refund}><NxTextButton title="Recharge history" onPress={() => setHistory(true)} /></View>
       {deposit?.status === 'Active' && deposit.amount > 0 ? <View style={styles.refund}><NxTextButton title="Request recharge refund" onPress={askRefund} /></View> : null}
       {deposit?.status === 'Refund requested' ? <Text style={styles.rechargeNote}>The refund is processed after open duties and outstanding accounts are cleared.</Text> : null}
     </View>
@@ -267,6 +275,22 @@ export function useSecurityRecharge() {
           <Text style={styles.fine}>Razorpay · UPI, cards and net banking</Text>
         </NxDialog>
       ) : null}
+      {history ? (
+        <NxDialog visible compact onClose={() => setHistory(false)} title="Recharge history">
+          {paymentsFailed ? <NxFormError message="The history could not be loaded. Please try again." /> : null}
+          {!paymentsFailed && payments === null ? <Text style={styles.rechargeNote}>Loading…</Text> : null}
+          {payments && !payments.length ? <Text style={styles.rechargeNote}>No recharges yet. Your security recharge payments will appear here.</Text> : null}
+          {payments?.map((p, i) => (
+            <View key={p.id} style={[styles.payRow, i === payments.length - 1 && { borderBottomWidth: 0 }]}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.payTitle} numberOfLines={1}>{p.status === 'Added' ? 'Added to your recharge' : 'Held for NESAM review'}</Text>
+                <Text style={styles.rechargeNote} numberOfLines={1}>{formatDateTime(p.at)}</Text>
+              </View>
+              <Text style={[styles.payAmount, p.status === 'Added' && { color: nx.green }]}>{p.status === 'Added' ? '+' : ''}{formatINR(p.amount)}</Text>
+            </View>
+          ))}
+        </NxDialog>
+      ) : null}
       <CheckoutModal order={order} description="Security recharge" onSuccess={(r) => void done(r)} onClose={() => setOrder(null)} />
     </>
   );
@@ -282,6 +306,9 @@ const styles = StyleSheet.create({
   rechargeOf: { fontSize: 11, fontWeight: '600', color: nx.faint },
   rechargeNote: { fontSize: 10.5, lineHeight: 15, color: nx.muted, marginTop: 3 },
   refund: { alignSelf: 'flex-start', marginTop: 6 },
+  payRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E7EAF0' },
+  payTitle: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: nx.ink },
+  payAmount: { fontSize: 14, fontWeight: '700', color: nx.text },
   // The pay popup: one card with the amount, then what kind of money it is along its foot.
   fixed: { borderRadius: 12, borderWidth: 1, borderColor: '#F7CDD3', overflow: 'hidden' },
   fixedTop: { alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12 },

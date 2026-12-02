@@ -27,10 +27,10 @@ export function Brand({ compact = false, light = false }: { compact?: boolean; l
   const t = useT();
   const img = (
     <img
-      src={compact ? '/nesam/emblem.webp' : '/nesam/logo.webp'}
+      src={compact ? '/nesam/emblem.webp' : '/nesam/logo-line.png'}
       alt="NESAM Cabs"
-      width={compact ? 44 : 192}
-      height={compact ? 44 : 44}
+      width={compact ? 44 : 190}
+      height={compact ? 44 : 46}
       style={{ objectFit: 'contain' }}
     />
   );

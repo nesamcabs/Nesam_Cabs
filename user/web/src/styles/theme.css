@@ -3216,13 +3216,12 @@ html[data-hero-logo='in'] .ride-chip {
 
 /* Uploaded wordmark: responsive proportions and a gentle entrance. */
 .hero-logo img.people-wordmark {
-  width: clamp(260px, 78vw, 380px);
+  width: clamp(220px, 64vw, 340px);
   max-width: 100%;
   height: auto;
   object-fit: contain;
   mix-blend-mode: normal;
-}
-@keyframes people-wordmark-enter {
+}@keyframes people-wordmark-enter {
   from { opacity: 0; transform: translateY(-8px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }

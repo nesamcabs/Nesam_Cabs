@@ -111,7 +111,7 @@ export default function PartnerRules({ onNavigate }: { onNavigate?: (page: strin
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Rules & Limits" />
-      <p className="text-[13px] text-muted -mt-2">Driver and vendor rules in one place. Change a number, then save. A rule marked with an app name reaches partners once they use the new app version.</p>
+      <p className="text-[13px] text-muted -mt-2">Driver and NESAM partner rules in one place. Change a number, then save. A rule marked with an app name reaches partners once they use the new app version.</p>
       {loadError ? <Notice tone="error">The rules could not be read: {loadError}</Notice> : null}
       {!canEdit ? <Notice tone="info">You can see these rules. Changing them needs the Settings permission.</Notice> : null}
 

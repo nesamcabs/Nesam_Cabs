@@ -280,6 +280,17 @@ export async function uploadVehicleDocument(vehicleId: string, kind: string, fil
   return withRetry(() => getDownloadURL(ref(storage, path)));
 }
 
+/** The owner's own profile photo (vendors/{uid}/profile/photo-{ts}.jpg). Images only. Returns its download URL. */
+export async function uploadVendorProfilePhoto(file: LocalFile, onProgress: (pct: number) => void): Promise<string> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw Object.assign(new Error('Your session has expired. Please sign in again.'), { code: 'unauthenticated' });
+  if (!/^image\/(jpeg|png|webp)$/.test(file.mimeType)) throw new PickerError('Choose a JPG, PNG or WEBP photo.');
+  const ext = file.mimeType === 'image/png' ? 'png' : file.mimeType === 'image/webp' ? 'webp' : 'jpg';
+  const path = `vendors/${uid}/profile/photo-${Date.now()}.${ext}`;
+  await upload(path, file, onProgress, 'profile_photo').promise;
+  return withRetry(() => getDownloadURL(ref(storage, path)));
+}
+
 /** Best-effort delete — a missing object is treated as success. */
 export async function deleteVendorFile(path: string): Promise<void> {
   try {

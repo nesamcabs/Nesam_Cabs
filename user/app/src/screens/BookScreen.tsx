@@ -359,7 +359,7 @@ export function BookScreen() {
             <View style={[desktop && styles.main, wide && styles.mainWide]}>
               <View style={wide ? styles.leftCol : undefined}>
             <View style={styles.hero}>
-              <Image source={NESAM.logo} style={{ width: logoW, height: logoW / 3.05 }} resizeMode="contain" accessibilityLabel="NESAM Cabs" />
+              <Image source={NESAM.logo} style={{ width: logoW, height: logoW / 4.14 }} resizeMode="contain" accessibilityLabel="NESAM Cabs" />
               {headline || subline ? (
                 <Text style={[styles.slogan, isMulti && styles.sloganBig]} accessibilityRole="header" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.15}>
                   {headline}

@@ -17,7 +17,7 @@ import './done.css';
 
 import { msg, useT } from '@/i18n';
 
-const BRAND_LOGO = { src: '/nesam/logo.webp', alt: 'NESAM Cabs' };
+const BRAND_LOGO = { src: '/nesam/logo-line.png', alt: 'NESAM Cabs' };
 
 const tripTypeLabel = (t: TripType): string => {
   if (t === 'One Way') return msg('One Way Drop');
@@ -108,7 +108,7 @@ export function DonePage() {
           <section className={`dn-card dn-card--${h.tone}`} aria-label={t('Trip summary')}>
             <div className="dn-card__top">
               <div className="dn-card__head">
-                <img src="/nesam/logo.webp" alt="NESAM Cabs" width={92} height={30} />
+                <img src="/nesam/logo-line.png" alt="NESAM Cabs" width={124} height={30} />
                 <span className="dn-card__tag">
                   <Icon name={cancelled ? 'cross' : awaitingPayment ? 'clock' : 'check'} size={13} /> {tag}
                 </span>

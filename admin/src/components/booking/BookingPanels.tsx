@@ -31,7 +31,7 @@ export interface PaymentRow {
   voidReason?: string;
 }
 
-const COLLECTOR: Record<string, string> = { admin: "Admin / office", driver: "Driver", vendor: "Vendor", staff: "Staff", system: "System" };
+const COLLECTOR: Record<string, string> = { admin: "Admin / office", driver: "Driver", vendor: "NESAM Partner", staff: "Staff", system: "System" };
 
 export function PaymentsPanel({
   booking, rows, error, canRecord, canVoid, onRecord, onVoid, onRefund,
@@ -53,7 +53,7 @@ export function PaymentsPanel({
         <div><dt className="text-xs font-semibold text-muted uppercase">Total paid</dt><dd className="font-bold text-green-700">{rupees(pay.totalPaid)}</dd></div>
         <div><dt className="text-xs font-semibold text-muted uppercase">Balance due</dt><dd className={`font-bold ${pay.balanceDue > 0 ? "text-brand" : "text-ink"}`}>{rupees(pay.balanceDue)}</dd></div>
         <div><dt className="text-xs font-semibold text-muted uppercase">Advance</dt><dd className="font-bold text-ink">{rupees(pay.advancePaid)}</dd></div>
-        {pay.partnerCashHeld > 0 && <div className="col-span-2"><dt className="text-xs font-semibold text-muted uppercase">Collected directly by driver / vendor</dt><dd className="font-bold text-ink">{rupees(pay.partnerCashHeld)}</dd></div>}
+        {pay.partnerCashHeld > 0 && <div className="col-span-2"><dt className="text-xs font-semibold text-muted uppercase">Collected directly by driver / NESAM partner</dt><dd className="font-bold text-ink">{rupees(pay.partnerCashHeld)}</dd></div>}
       </dl>
       {error && <Notice tone="error">{error}</Notice>}
       {rows === null && !error && <p className="text-sm text-muted" role="status">Loading payment history…</p>}

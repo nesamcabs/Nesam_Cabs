@@ -71,7 +71,7 @@
   html body .home .hero-logo img.people-wordmark {
     width: auto;
     max-width: 100%;
-    height: clamp(36px, calc(var(--pt-vh) * 10), 92px);
+    height: clamp(28px, calc(var(--pt-vh) * 6.2), 56px);
   }
   html body .home .hero-copy h1,
   html body .home .hero-copy h1.journey-slogan {
@@ -106,7 +106,7 @@
     --pt-swap: clamp(26px, calc(var(--pt-vh) * 4), 36px);
   }
   html body .home .home-hero:has(.bf-route--round, .bf-multicity) .hero-logo img.people-wordmark {
-    height: clamp(28px, calc(var(--pt-vh) * 6.4), 64px);
+    height: clamp(22px, calc(var(--pt-vh) * 4.8), 46px);
   }
   html body .home .home-hero > .bf { padding: var(--pt-pad); }
 

@@ -63,11 +63,11 @@ function problemOf(f: Form): string | null {
   if (f.autoPublish.enabled && f.autoPublish.mode === "bid" && hasNoBidder(f.autoPublish)) return `Auto Publish: ${BIDDING_NEEDS_BIDDERS}`;
   if (!whole(f.grace) || num(f.grace) > MAX_GRACE_MINUTES) return `Grace period: whole minutes from 0 to ${MAX_GRACE_MINUTES}.`;
   const anyHours = f.windowHours.trim() !== "" || f.beforeHours.trim() !== "";
-  if (anyHours && (!hoursOk(f.windowHours) || !hoursOk(f.beforeHours) || num(f.windowHours) <= 0)) return "Vendor assignment deadline: enter both hour values (0–72; the window after accepting must be above 0).";
+  if (anyHours && (!hoursOk(f.windowHours) || !hoursOk(f.beforeHours) || num(f.windowHours) <= 0)) return "NESAM Partner assignment deadline: enter both hour values (0–72; the window after accepting must be above 0).";
   for (const [v, what] of [[f.driverWait, "Driver no-show waiting time"], [f.customerWait, "Customer no-show waiting time"]] as const) {
     if (v.trim() !== "" && (!whole(v) || num(v) < 1 || num(v) > MAX_WAIT_MINUTES)) return `${what}: whole minutes from 1 to ${MAX_WAIT_MINUTES}, or leave it empty (not configured).`;
   }
-  for (const [on, v, what] of [[f.vamOn, f.vamAmount, "Vendor Assignment Missed"], [f.dnsOn, f.dnsAmount, "Driver No-Show"]] as const) {
+  for (const [on, v, what] of [[f.vamOn, f.vamAmount, "NESAM Partner Assignment Missed"], [f.dnsOn, f.dnsAmount, "Driver No-Show"]] as const) {
     if (v.trim() !== "" && (!whole(v) || num(v) < 1 || num(v) > MAX_RULE_PENALTY)) return `${what}: whole rupees from 1 to ${MAX_RULE_PENALTY.toLocaleString("en-IN")}.`;
     if (on && v.trim() === "") return `${what}: enter the amount before switching it on.`;
   }
@@ -76,7 +76,7 @@ function problemOf(f: Form): string | null {
   if (late !== "" && (!whole(late) || num(late) < 1 || num(late) > MAX_RULE_PENALTY)) return `Late Arrival: whole rupees from 1 to ${MAX_RULE_PENALTY.toLocaleString("en-IN")}.`;
   if (f.lateOn && late === "") return "Late Arrival: enter the amount before switching it on.";
   if (f.lateOn && !f.lateTypes.length) return "Late Arrival: choose at least one service.";
-  if (f.vamOn && !anyHours) return "Vendor Assignment Missed needs the vendor assignment deadline. Set it above first.";
+  if (f.vamOn && !anyHours) return "NESAM Partner Assignment Missed needs the NESAM partner assignment deadline. Set it above first.";
   if (f.dnsOn && f.driverWait.trim() === "") return "Driver No-Show needs the driver no-show waiting time. Set it above first.";
   if (!hoursOk(f.lastMinuteHours) || !hoursOk(f.graceHours)) return "Cancellation charges: hours from 0 to 72.";
   if (!whole(f.lastMinuteCharge) || !whole(f.afterGraceCharge) || num(f.lastMinuteCharge) > MAX_RULE_PENALTY || num(f.afterGraceCharge) > MAX_RULE_PENALTY) return "Cancellation charges: whole rupees.";
@@ -251,7 +251,7 @@ function Row({ icon, title, help, badge, children }: { icon: IconName; title: st
 
 /** One line of the penalty table: the violation, who pays, the amount (or where it comes from) and its switch. */
 function Penalty({ title, who, help, checked, onChange, disabled, children }: {
-  title: string; who: "Vendor" | "Driver" | "Driver / Vendor"; help: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; children: ReactNode;
+  title: string; who: "NESAM Partner" | "Driver" | "Driver / NESAM Partner"; help: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; children: ReactNode;
 }) {
   return (
     <div className={`flex flex-wrap items-center gap-x-4 gap-y-2.5 px-5 py-3 @[860px]:grid ${PENALTY_COLS}`}>
@@ -259,7 +259,7 @@ function Penalty({ title, who, help, checked, onChange, disabled, children }: {
         <div className="text-[13.5px] font-semibold text-ink">{title}</div>
         <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{help}</p>
       </div>
-      <span><span className={`whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-bold ${who === "Vendor" ? "border border-[#f0d5d8] bg-[#fdf3f4] text-brand" : "border border-line-strong bg-white text-body"}`}>{who}</span></span>
+      <span><span className={`whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-bold ${who === "NESAM Partner" ? "border border-[#f0d5d8] bg-[#fdf3f4] text-brand" : "border border-line-strong bg-white text-body"}`}>{who}</span></span>
       <div>{children}</div>
       <div className="flex justify-end"><Switch label={title} checked={checked} disabled={disabled} onChange={onChange} /></div>
     </div>
@@ -338,7 +338,7 @@ export default function BookingRulesCard() {
       </Group>
 
       <Group n={2} title="Unclaimed Bookings" about="When no one accepts in time, or a partner fails.">
-        <Row icon="calendar-x" title="Auto Cancel Unclaimed Bookings" help={<>No driver or vendor can accept a booking after its cutoff time.
+        <Row icon="calendar-x" title="Auto Cancel Unclaimed Bookings" help={<>No driver or NESAM partner can accept a booking after its cutoff time.
           <Effect on={form.autoCancelUnclaimed}>{form.autoCancelUnclaimed ? "Bookings not accepted by the cutoff are cancelled automatically." : "Bookings not accepted by the cutoff move to Needs Attention."}</Effect></>}>
           <Switch label="Auto Cancel Unclaimed Bookings" checked={form.autoCancelUnclaimed} disabled={off} onChange={(v) => set({ autoCancelUnclaimed: v })} />
         </Row>
@@ -346,7 +346,7 @@ export default function BookingRulesCard() {
           <span className="brx-note"><Icon name="clock" size={12} />Example: {gracePreview(grace)}</span></>}>
           <NumberBox label="Grace period in minutes" value={form.grace} disabled={off} unit="min after pickup" unitWidth="w-[132px]" onChange={(v) => set({ grace: v })} />
         </Row>
-        <Row icon="refresh-cw" title="Republish After Partner Failure" help={<>Applies when the assigned driver or vendor fails before the cutoff.
+        <Row icon="refresh-cw" title="Republish After Partner Failure" help={<>Applies when the assigned driver or NESAM partner fails before the cutoff.
           <Effect on={form.republishOnFailure}>{form.republishOnFailure ? "The same booking returns to Open Duties automatically." : "The office team reassigns the booking."}</Effect></>}>
           <Switch label="Republish After Partner Failure" checked={form.republishOnFailure} disabled={off} onChange={(v) => set({ republishOnFailure: v })} />
         </Row>
@@ -358,13 +358,13 @@ export default function BookingRulesCard() {
           <span className="mt-1 block">If a duty is accepted too close to the pickup (or is a “Ride now”), the driver gets the same minutes from the time it was accepted.</span></>}>
           <NumberBox label="Reporting minutes before pickup" value={form.reporting} disabled={off} unit="min before pickup" unitWidth="w-[140px]" onChange={(v) => set({ reporting: v })} />
         </Row>
-        <Row icon="user-round-check" title="Vendor Assignment Deadline" badge={configured ? undefined : <NotSet />}
-          help={<>Time allowed for a vendor to assign a driver and vehicle. Vendors see this before accepting.{!ops.rules.vendorAssignment.configured && " Until saved, the Partner app shows 2 h / 1 h and no penalty applies."}</>}>
+        <Row icon="user-round-check" title="NESAM Partner Assignment Deadline" badge={configured ? undefined : <NotSet />}
+          help={<>Time allowed for a NESAM partner to assign a driver and vehicle. NESAM Partners see this before accepting.{!ops.rules.vendorAssignment.configured && " Until saved, the Partner app shows 2 h / 1 h and no penalty applies."}</>}>
           <NumberBox decimal label="Hours after accepting" value={form.windowHours} disabled={off} placeholder="—" unit="h after accepting" onChange={(v) => set({ windowHours: v })} />
           <NumberBox decimal label="Hours before pickup" value={form.beforeHours} disabled={off} placeholder="—" unit="h before pickup" onChange={(v) => set({ beforeHours: v })} />
         </Row>
         <Row icon="clock-alert" title="Driver No-Show Wait" badge={form.driverWait.trim() === "" ? <NotSet /> : undefined}
-          help="A driver who has not marked “Reached pickup” within this time is recorded as a no-show. For a vendor’s driver the vendor is liable.">
+          help="A driver who has not marked “Reached pickup” within this time is recorded as a no-show. For a NESAM partner’s driver the NESAM partner is liable.">
           <NumberBox label="Driver no-show wait minutes" value={form.driverWait} disabled={off} placeholder="—" unit="min after pickup" unitWidth="w-[132px]" onChange={(v) => set({ driverWait: v })} />
         </Row>
         <Row icon="user-round-x" title="Customer No-Show Wait" badge={form.customerWait.trim() === "" ? <NotSet /> : undefined}
@@ -373,29 +373,29 @@ export default function BookingRulesCard() {
         </Row>
       </Group>
 
-      <Group n={4} title="Partner Penalties" about="What a driver or vendor is charged.">
+      <Group n={4} title="Partner Penalties" about="What a driver or NESAM partner is charged.">
         <div aria-hidden="true" className={`hidden gap-x-4 bg-[#f7f9fb] px-5 py-2 text-[10.5px] font-bold uppercase tracking-wider text-muted @[860px]:grid ${PENALTY_COLS}`}>
           <span>Violation</span><span>Applies to</span><span>Penalty amount</span><span className="text-right">Status</span>
         </div>
-        <Penalty title="Assignment Missed" who="Vendor" help="Duty accepted, but no driver and vehicle assigned by the deadline." checked={form.vamOn} disabled={off} onChange={(v) => set({ vamOn: v })}>
-          <NumberBox prefix="₹" width="w-24" label="Vendor assignment missed amount" value={form.vamAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ vamAmount: v })} />
+        <Penalty title="Assignment Missed" who="NESAM Partner" help="Duty accepted, but no driver and vehicle assigned by the deadline." checked={form.vamOn} disabled={off} onChange={(v) => set({ vamOn: v })}>
+          <NumberBox prefix="₹" width="w-24" label="NESAM Partner assignment missed amount" value={form.vamAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ vamAmount: v })} />
         </Penalty>
-        <Penalty title="No-Show" who="Driver / Vendor" help="The driver did not reach the pickup point on time. An owner-driver is charged; for a vendor’s driver the vendor is charged." checked={form.dnsOn} disabled={off} onChange={(v) => set({ dnsOn: v })}>
+        <Penalty title="No-Show" who="Driver / NESAM Partner" help="The driver did not reach the pickup point on time. A NESAM driver is charged; for a NESAM partner’s driver the NESAM partner is charged." checked={form.dnsOn} disabled={off} onChange={(v) => set({ dnsOn: v })}>
           <NumberBox prefix="₹" width="w-24" label="Driver no-show amount" value={form.dnsAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ dnsAmount: v })} />
         </Penalty>
-        <Penalty title="Late Arrival" who="Driver / Vendor" help="Reached the pickup after the reporting time. The trip continues. The partner who accepted the duty is charged." checked={form.lateOn} disabled={off} onChange={(v) => set({ lateOn: v })}>
+        <Penalty title="Late Arrival" who="Driver / NESAM Partner" help="Reached the pickup after the reporting time. The trip continues. The partner who accepted the duty is charged." checked={form.lateOn} disabled={off} onChange={(v) => set({ lateOn: v })}>
           <NumberBox prefix="₹" width="w-24" label="Late arrival penalty amount" value={form.lateAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ lateAmount: v })} />
         </Penalty>
         {form.lateOn && <LateArrivalFields reporting={form.reporting} types={form.lateTypes} disabled={off} onTypes={(lateTypes) => set({ lateTypes })} />}
-        <Penalty title="Cancellation" who="Vendor" help="Office approves the vendor’s request to cancel an accepted duty." checked={form.vcOn} disabled={off} onChange={(v) => set({ vcOn: v })}>
+        <Penalty title="Cancellation" who="NESAM Partner" help="Office approves the NESAM partner’s request to cancel an accepted duty." checked={form.vcOn} disabled={off} onChange={(v) => set({ vcOn: v })}>
           <span className="text-[12px] text-muted">As per fee schedule below</span>
         </Penalty>
-        <Penalty title="Cancellation" who="Driver" help="Office approves the owner-driver’s request to cancel an accepted duty." checked={form.dcOn} disabled={off} onChange={(v) => set({ dcOn: v })}>
+        <Penalty title="Cancellation" who="Driver" help="Office approves the NESAM driver’s request to cancel an accepted duty." checked={form.dcOn} disabled={off} onChange={(v) => set({ dcOn: v })}>
           <span className="text-[12px] text-muted">As per fee schedule below</span>
         </Penalty>
         <div className="border-l-[3px] border-l-brand bg-[#f7f9fb] px-5 py-2.5">
           <div className="text-[13.5px] font-bold text-ink">Cancellation Fee Schedule</div>
-          <p className="mt-0.5 text-[12px] text-muted">The same fees apply to vendors and drivers. Partners see the fee before requesting a cancellation.</p>
+          <p className="mt-0.5 text-[12px] text-muted">The same fees apply to NESAM partners and drivers. Partners see the fee before requesting a cancellation.</p>
         </div>
         <Row icon="clock" title="Last-Minute Cancellation" help="Applies when the cancellation is close to pickup time.">
           <NumberBox decimal label="Last-minute hours" value={form.lastMinuteHours} disabled={off} unit="h or less to pickup" unitWidth="w-[160px]" onChange={(v) => set({ lastMinuteHours: v })} />

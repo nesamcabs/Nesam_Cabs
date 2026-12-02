@@ -365,17 +365,17 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
           <Card title="Partner acceptance">
             <Facts items={[
               ["Accepted by", booking.assignedVendorName || vendor?.companyName || (booking.assignedDriverId && !driver?.vendorId ? booking.assignedDriverName : "") || "Not accepted"],
-              ["Role", booking.assignedVendorId ? "Vendor" : booking.assignedDriverId ? "Driver Partner" : "Not allocated"],
+              ["Role", booking.assignedVendorId ? "NESAM Partner" : booking.assignedDriverId ? "NESAM Driver" : "Not allocated"],
               ["Partner / Driver ID", booking.assignedVendorId || driver?.licenseNumber || booking.assignedDriverId || "—"],
               ["Mobile", vendor?.phone || (booking.assignedDriverId && !booking.assignedVendorId ? booking.driverPhone : "") || "Not provided"],
               ["Accepted at", refDateTime((b.acceptedAt ?? b.assignedVendorAt) as never) || (booking.assignedVendorId || booking.assignedDriverId ? "Acceptance time not recorded" : "Not accepted")],
               ["Agreed payout", rupee(agreed || null)],
-              ["Source", booking.payoutSource === "bid" ? "Awarded bid" : booking.fulfilmentRoute === "marketplace" ? `${booking.assignedVendorId ? "Vendor" : "Driver Partner"} accepted` : booking.fulfilmentRoute ? "Office allocation" : "—"],
+              ["Source", booking.payoutSource === "bid" ? "Awarded bid" : booking.fulfilmentRoute === "marketplace" ? `${booking.assignedVendorId ? "NESAM Partner" : "NESAM Driver"} accepted` : booking.fulfilmentRoute ? "Office allocation" : "—"],
               ["Published", refDateTime(booking.marketplacePublishedAt) || "Not recorded"],
             ]} />
             {canOps && (
               <div className="flex flex-wrap gap-2 mt-4">
-                {stage === "To publish" && <><Button variant="primary" icon="send" onClick={() => setSheet("publish")}>Publish</Button><Button icon="building-2" onClick={() => setSheet("vendor")}>Assign vendor</Button><Button icon="user-round-check" onClick={() => setSheet("assign-driver")}>Assign owner driver</Button></>}
+                {stage === "To publish" && <><Button variant="primary" icon="send" onClick={() => setSheet("publish")}>Publish</Button><Button icon="building-2" onClick={() => setSheet("vendor")}>Assign NESAM partner</Button><Button icon="user-round-check" onClick={() => setSheet("assign-driver")}>Assign NESAM driver</Button></>}
                 {stage === "Published" && <Button icon="radio-tower" onClick={() => setSheet("published")}>Manage published duty</Button>}
               </div>
             )}
@@ -429,7 +429,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
           </Card>
           <Card title="Partner payout & extras">
             <Facts items={[
-              ["Vendor payout", rupee(payout ?? null)],
+              ["NESAM Partner payout", rupee(payout ?? null)],
               ["Customer fare / payout difference", payout ? rupee(fare - payout) : "—"],
               ["Toll / parking / state tax", terms?.items?.toll === "Included" ? "Included in the fare" : "Extra at verified actuals"],
               ["Hill / roof carrier", "As recorded in the accepted quote"],
@@ -438,7 +438,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
               ...(booking.tollCharges ? [["Tolls", `${rupee(booking.tollCharges)} ${booking.tollsApproved ? "(approved)" : "(awaiting approval)"}`] as const] : []),
             ]} />
             {canFinance && booking.tollCharges && !booking.tollsApproved ? <Button className="mt-3" loading={busy === "tolls"} onClick={approveTolls}>Approve toll receipts</Button> : null}
-            <p className="text-[11px] text-faint mt-4">Customer fare and vendor payout remain separate. Collections and settlement entries use verified records.</p>
+            <p className="text-[11px] text-faint mt-4">Customer fare and NESAM partner payout remain separate. Collections and settlement entries use verified records.</p>
           </Card>
           <Card title="Fare breakup"><FareBreakupView breakup={booking.fareBreakup} total={fare} /></Card>
           <div className="grid gap-5 content-start">

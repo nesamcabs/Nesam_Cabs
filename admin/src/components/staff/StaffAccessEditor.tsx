@@ -62,6 +62,7 @@ const ACTION_LABEL: Record<ModuleAction, string> = {
 
 export { ROLE_PRESETS_META, MODULE_GROUPS, type RolePresetMeta } from "./rolePresets";
 import { ROLE_PRESETS_META, MODULE_GROUPS, type RolePresetMeta } from "./rolePresets";
+import { partnerLabel } from "../../domain/partnerLabels";
 
 const SHIFT_OPTIONS = [
   "General Day Shift (09:00 AM – 06:00 PM)",
@@ -820,7 +821,7 @@ export default function StaffAccessEditor({
                                 return (
                                   <tr key={m} className="hover:bg-slate-50/50">
                                     <td className="px-4 py-2.5 font-semibold text-slate-800">
-                                      {m}
+                                      {partnerLabel(m)}
                                       {isMasterOnly && (
                                         <span className="block text-[10px] font-normal text-amber-700">Master Only</span>
                                       )}
@@ -998,7 +999,7 @@ export default function StaffAccessEditor({
                           onChange={(e) => toggleFlag("sensitive", "vendorPayout", e.target.checked)}
                           className="rounded border-slate-300 text-[#d6162a]"
                         />
-                        <span className="font-medium text-slate-700">View Vendor Margin</span>
+                        <span className="font-medium text-slate-700">View NESAM Partner Margin</span>
                       </label>
                       <label className="inline-flex items-center gap-2 cursor-pointer">
                         <input
@@ -1015,7 +1016,7 @@ export default function StaffAccessEditor({
 
                 {/* Account Controls Matrix */}
                 <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5 shadow-xs">
-                  <h4 className="text-xs font-bold text-slate-900">Account Controls (Driver / Vendor / Vehicle)</h4>
+                  <h4 className="text-xs font-bold text-slate-900">Account Controls (Driver / NESAM Partner / Vehicle)</h4>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
@@ -1031,7 +1032,7 @@ export default function StaffAccessEditor({
                       <tbody className="divide-y divide-slate-100">
                         {ACCOUNT_TYPES.map((t) => (
                           <tr key={t}>
-                            <td className="py-2 font-medium text-slate-800">{t}</td>
+                            <td className="py-2 font-medium text-slate-800">{partnerLabel(t)}</td>
                             {ACCOUNT_ACTIONS.map((a) => (
                               <td key={a} className="py-2 text-center">
                                 <input

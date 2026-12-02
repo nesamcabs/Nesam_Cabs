@@ -132,7 +132,7 @@ export default function LocalDuties() {
         </label>
       </div>
       <div className="ds-toolbar-count"><strong>{rows.length} duties</strong></div>
-      <p className="ds-note mb-3">Fleet partners plan duties from the vendor app; the driver does the photo check and starts the duty from Drive. Orders taken on a duty open in Bookings.</p>
+      <p className="ds-note mb-3">Fleet partners plan duties from the NESAM partner app; the driver does the photo check and starts the duty from Drive. Orders taken on a duty open in Bookings.</p>
       {raw === null ? (
         <p className="text-[12px] text-muted">Loading local duties…</p>
       ) : rows.length === 0 ? (

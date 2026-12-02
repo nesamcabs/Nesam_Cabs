@@ -193,6 +193,8 @@ export interface BusinessInfo {
   operatingCity?: string;
   operatingAreas?: string[];
   estimatedFleetSize?: number;
+  /** The owner's own profile photo (download URL), added by the vendor from Business & contact. */
+  profilePhotoUrl?: string;
 }
 
 export type BusinessRegType = 'GST' | 'BUSINESS_REGISTRATION' | 'TRADE_LICENSE';

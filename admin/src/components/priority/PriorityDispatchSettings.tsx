@@ -138,7 +138,7 @@ export default function PriorityDispatchSettings() {
             <h2 className="text-[17px] font-bold text-ink" style={{ fontFamily: "var(--font-display)" }}>Driver priority</h2>
             <p className="text-[12px] text-muted mt-1 max-w-[720px]">
               For a <strong>Drivers only</strong> or <strong>All eligible partners</strong> duty published at a fixed payout: the top {form.groupSize || "N"} eligible partners get it together for {form.firstStageSeconds || "—"} seconds
-              and any of them may accept (first valid accept wins). Drivers are ranked by the priority score below; on an All-partners duty vendors are ranked by Vendor Reliability, and the group takes the best vendor, the best vendor driver and the best owner driver first (a place nobody on that side can fill goes to the next best eligible partner). If nobody takes it, or all of them decline, every other eligible partner gets it at the same moment. With a service switched off, the duty opens to everyone eligible at once.
+              and any of them may accept (first valid accept wins). Drivers are ranked by the priority score below; on an All-partners duty NESAM partners are ranked by NESAM Partner Reliability, and the group takes the best NESAM partner, the best fleet driver and the best NESAM driver first (a place nobody on that side can fill goes to the next best eligible partner). If nobody takes it, or all of them decline, every other eligible partner gets it at the same moment. With a service switched off, the duty opens to everyone eligible at once.
             </p>
           </div>
           <Badge tone={saved.version ? "blue" : "neutral"}>{saved.version ? `Version ${saved.version}${saved.updatedByName ? ` · ${saved.updatedByName}` : ""}` : "Not saved yet"}</Badge>
@@ -183,7 +183,7 @@ export default function PriorityDispatchSettings() {
             Score = trips × min(trips ÷ target, 1) + hours × min(eligible hours ÷ target, 1) + rating × adjusted ÷ 5, with adjusted = (rating sum + 5 × 4.5) ÷ (reviews + 5), so one first review cannot move a driver to the top.
             Equal scores: the driver whose last priority offer was longest ago goes first, then the driver ID.
           </p>
-          <p className="text-[12px] text-muted">Owner drivers and vendor drivers are ranked together. A vendor driver needs their own vendor's approved vehicle, and an approved vendor with verified documents. A Drivers-only duty is never shown in the vendor panel. For an immediate Local or Rental duty a driver must also be online on a running Local Duty with a suitable vehicle, covering the pickup.</p>
+          <p className="text-[12px] text-muted">NESAM Drivers and fleet drivers are ranked together. A fleet driver needs their own NESAM partner's approved vehicle, and an approved NESAM partner with verified documents. A Drivers-only duty is never shown in the NESAM partner panel. For an immediate Local or Rental duty a driver must also be online on a running Local Duty with a suitable vehicle, covering the pickup.</p>
           <label className="ds-field">
             <span>Reason for this change</span>
             <input className={inputCls} maxLength={300} disabled={off} value={form.reason} onChange={(e) => set("reason")(e.target.value)} placeholder="e.g. Start priority for local rides" />
@@ -222,14 +222,14 @@ export default function PriorityDispatchSettings() {
                 <tbody>{preview.eligible.map((r) => (r.kind === "vendor" ? (
                   <tr key={r.driverId} data-tone={preview.group.includes(r.driverId) ? "green" : undefined} className="ds-row-stripe">
                     <td>{r.rank}{preview.group.includes(r.driverId) && <Badge tone="green">First group</Badge>}</td>
-                    <td><strong>{r.name}</strong><small>Vendor</small></td>
+                    <td><strong>{r.name}</strong><small>NESAM Partner</small></td>
                     <td colSpan={3}>Duty Completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)<small>A rate without enough records ranks at the starting score (Rules &amp; Limits)</small></td>
                     <td className="ds-num"><strong>{r.display}</strong></td>
                   </tr>
                 ) : (
                   <tr key={r.driverId} data-tone={preview.group.includes(r.driverId) ? "green" : undefined} className="ds-row-stripe">
                     <td>{r.rank}{preview.group.includes(r.driverId) && <Badge tone="green">First group</Badge>}</td>
-                    <td><strong>{r.name}</strong><small>{r.vehicleNumber}{r.vendorId ? " · vendor driver" : ""}{r.online ? " · online" : ""}{r.awayKm !== null ? ` · ${r.awayKm} km away` : ""}</small></td>
+                    <td><strong>{r.name}</strong><small>{r.vehicleNumber}{r.vendorId ? " · fleet driver" : ""}{r.online ? " · online" : ""}{r.awayKm !== null ? ` · ${r.awayKm} km away` : ""}</small></td>
                     <td>{r.trips}<small>{r.tripPoints.toFixed(2)} pts</small></td>
                     <td>{r.hours.toFixed(1)} h<small>{r.hourPoints.toFixed(2)} pts</small></td>
                     <td>{r.ratingAverage === null ? "No ratings yet" : `${r.ratingAverage.toFixed(2)}★ × ${r.ratingCount}`}<small>{r.ratingPoints.toFixed(3)} pts (score uses {r.ratingAdjusted.toFixed(3)})</small></td>

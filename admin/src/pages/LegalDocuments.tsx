@@ -13,9 +13,9 @@ interface LegalDoc {
   version: number; status: "Template" | "Draft" | "Published"; draftRevision?: number; changeSummary?: string; publishedAt?: unknown; publishedByName?: string;
 }
 
-const ROLE_LABEL: Record<string, string> = { customer: "Customers", driver: "Drivers", vendor: "Vendors", admin: "Staff" };
+const ROLE_LABEL: Record<string, string> = { customer: "Customers", driver: "Drivers", vendor: "NESAM Partners", admin: "Staff" };
 const TYPE_LABEL: Record<string, string> = {
-  terms: "Terms & Conditions", privacy: "Privacy Policy", driver_terms: "Driver Terms", vendor_terms: "Vendor Terms", cancellation: "Cancellation Policy",
+  terms: "Terms & Conditions", privacy: "Privacy Policy", driver_terms: "Driver Terms", vendor_terms: "NESAM Partner Terms", cancellation: "Cancellation Policy",
   refund: "Refund Policy", payment: "Payment Terms", vehicle_verification_consent: "Vehicle photo consent", location_consent: "Location permission",
 };
 

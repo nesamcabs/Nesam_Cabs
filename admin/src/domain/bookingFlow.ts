@@ -231,7 +231,7 @@ export const FULFILMENT_LABEL: Record<Fulfilment, string> = {
   awaiting_review: "Pending review",
   awaiting_fulfilment: "Approved · awaiting fulfilment",
   published: "Published to marketplace",
-  vendor_assigned: "Vendor assigned · driver pending",
+  vendor_assigned: "NESAM Partner assigned · driver pending",
   driver_assigned: "Driver & vehicle assigned",
   in_progress: "Trip in progress",
   completed: "Completed",

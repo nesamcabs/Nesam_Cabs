@@ -162,7 +162,7 @@ export default function DriverRatings({ onOpenBooking }: { onOpenBooking?: (id: 
               <thead><tr><th>DRIVER</th><th>RATING</th><th>SPREAD</th><th className="ds-num">LOW (≤{LOW_RATING_MAX}★)</th><th className="ds-num">LAST 30 DAYS</th><th>STANDING</th><th>LAST RATED</th><th className="ds-actions">ACTION</th></tr></thead>
               <tbody>{driverRows.map((r) => (
                 <tr key={r.driverId} className="ds-row-stripe" data-tone={r.standing === "At risk" ? "red" : r.standing === "Watch" ? "amber" : undefined}>
-                  <td><strong>{r.name}</strong><small>{r.vehicleNumber || "No vehicle"}{r.isVendorDriver ? " · Vendor driver" : ""}</small>{r.phone && <small>{r.phone}</small>}</td>
+                  <td><strong>{r.name}</strong><small>{r.vehicleNumber || "No vehicle"}{r.isVendorDriver ? " · Fleet Driver" : ""}</small>{r.phone && <small>{r.phone}</small>}</td>
                   <td>{r.count ? <><strong className="ds-rating-num">{avg(r.average)}</strong> <Stars value={r.average} /><small>{r.count} rating{r.count === 1 ? "" : "s"}</small></> : <small>No ratings yet</small>}</td>
                   <td>{r.count ? <Spread row={r} /> : <small>—</small>}</td>
                   <td className="ds-num">{r.low ? <><strong>{r.low}</strong><small>{Math.round(r.lowShare * 100)}%{r.open ? ` · ${r.open} open` : ""}</small></> : "0"}</td>

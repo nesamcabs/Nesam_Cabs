@@ -1,7 +1,7 @@
 // The wallet, shown on the Profile page in two parts: the working balance with a separate refundable deposit (reference
 // qWalletView), and the activity. Every number is the server's (wallets/vendor_{uid}, wallet_ledger); the app never
 // computes a balance. Activity tabs: All · Trips · Payments · Penalties · Payouts.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,7 +15,8 @@ import { ActionButton, Badge, Btn, Empty, Eyebrow, Feedback, Grid, Notice, Panel
 import { dayTime, rupees } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
 import { minPayout, requestVendorPayout, validateVendorPayout, VendorActionError, withdrawOn } from '../../services/vendorService';
-import { requestDepositRefund } from '../../services/partnerOps';
+import { requestDepositRefund, subscribeToDepositPayments, type DepositPaymentRecord } from '../../services/partnerOps';
+import { auth } from '../../config/firebase';
 import { describeDataError } from '../../utils/retry';
 import type { LedgerRecord } from '../../types/operations';
 import type { WalletTab } from '../../navigation/types';
@@ -44,7 +45,7 @@ const STATUS: Record<string, string> = {
 export function WalletOverview() {
   const d = useVendorData();
   const { wide } = useLayout();
-  const [sheet, setSheet] = useState<'' | 'payout' | 'dues' | 'deposit'>('');
+  const [sheet, setSheet] = useState<'' | 'payout' | 'dues' | 'deposit' | 'history'>('');
   const w = d.wallet;
   const withdrawable = Math.max(0, Math.floor(w.available));
   const negative = w.available < 0;
@@ -76,7 +77,7 @@ export function WalletOverview() {
         <ActionButton primary={rechargeDue} icon="add" label="Recharge" disabled={depositClosed} onPress={() => setSheet('deposit')} />
       </View>
       <Grid columns={wide ? 2 : 1} gap={10}>
-        <View style={[styles.balance, { flexGrow: 1 }]}>
+        <View style={[styles.balance, { flexGrow: 1, alignItems: 'center' }]}>
           <View style={styles.balanceStrip} pointerEvents="none"><NesamStrip /></View>
           <Eyebrow small>WORKING WALLET</Eyebrow>
           <Text style={[styles.balanceValue, negative && { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>{rupees(w.available)}</Text>
@@ -87,17 +88,18 @@ export function WalletOverview() {
             <Mini label="Total paid out" value={rupees(w.paidOut)} />
           </View>
         </View>
-        <View style={[styles.balance, { flexGrow: 1 }]}>
+        <View style={[styles.balance, { flexGrow: 1, alignItems: 'center' }]}>
           <View style={styles.balanceStrip} pointerEvents="none"><NesamStrip /></View>
-          <View style={styles.between}>
-            <Eyebrow small>SECURITY RECHARGE</Eyebrow>
+          <View style={[styles.between, { justifyContent: 'center' }]}>
+            <Eyebrow small>SECURITY DEPOSIT</Eyebrow>
             <Badge
               label={depositClosed ? (dep?.status ?? '') : requiredDeposit ? (remainingDeposit > 0 ? `${rupees(remainingDeposit)} due` : 'Paid') : (dep?.status ?? 'Not recorded')}
               tone={depositClosed ? 'amber' : requiredDeposit ? (remainingDeposit > 0 ? 'red' : 'green') : dep?.status === 'Active' ? 'green' : 'neutral'} />
           </View>
           <Text style={styles.depositValue} numberOfLines={1}>{rupees(heldDeposit)}{requiredDeposit ? <Text style={styles.depositOf}> of {rupees(requiredDeposit)}</Text> : null}</Text>
-          {dep?.status === 'Active' && dep.amount > 0 ? <View style={{ marginTop: 8 }}><TextLink title="Request recharge refund" onPress={askRefund} /></View> : null}
-          {dep?.status === 'Refund requested' ? <Small style={{ marginTop: 8 }}>The refund is processed after open duties and outstanding accounts are cleared.</Small> : null}
+          <View style={{ marginTop: 8 }}><TextLink title="Recharge history" onPress={() => setSheet('history')} /></View>
+          {dep?.status === 'Active' && dep.amount > 0 ? <View style={{ marginTop: 6 }}><TextLink title="Request recharge refund" onPress={askRefund} /></View> : null}
+          {dep?.status === 'Refund requested' ? <Small style={{ marginTop: 8, textAlign: 'center' }}>The refund is processed after open duties and outstanding accounts are cleared.</Small> : null}
         </View>
       </Grid>
 
@@ -105,6 +107,7 @@ export function WalletOverview() {
 
       {sheet === 'payout' ? <PayoutSheet withdrawable={withdrawable} onClose={() => setSheet('')} /> : null}
       {sheet === 'deposit' ? <DepositSheet current={heldDeposit} required={requiredDeposit} onClose={() => setSheet('')} onDone={(m) => { setSheet(''); flash(m); }} /> : null}
+      {sheet === 'history' ? <DepositHistorySheet onClose={() => setSheet('')} /> : null}
       {sheet === 'dues' ? <DuesPaymentSheet onClose={() => setSheet('')} onDone={(m) => { setSheet(''); flash(m); }} /> : null}
     </View>
   );
@@ -179,7 +182,7 @@ export function WalletActivity({ asked }: { asked?: WalletTab }) {
 
 function Mini({ label, value }: { label: string; value: string }) {
   return (
-    <View style={{ flex: 1, minWidth: 0 }}>
+    <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
       <Text style={styles.miniLabel} numberOfLines={1}>{label}</Text>
       <Text style={styles.miniValue} numberOfLines={1}>{value}</Text>
     </View>
@@ -201,6 +204,40 @@ function LedgerRow({ e, last }: { e: LedgerRecord; last: boolean }) {
       </View>
       <Text style={[styles.ledgerAmount, { color: credit ? colors.success : colors.danger }]}>{credit ? '+' : '−'}{rupees(e.amount)}</Text>
     </Pressable>
+  );
+}
+
+/** Every security-deposit (recharge) payment: when, how much, and whether it was added or is held for review. */
+function DepositHistorySheet({ onClose }: { onClose: () => void }) {
+  const [list, setList] = useState<DepositPaymentRecord[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return undefined;
+    return subscribeToDepositPayments(uid, setList, () => setFailed(true));
+  }, []);
+  return (
+    <Sheet visible onClose={onClose} title="Recharge history">
+      {failed ? <Feedback tone="error" message="The history could not be loaded. Please try again." /> : null}
+      {!failed && list === null ? <Small>Loading…</Small> : null}
+      {list && !list.length ? <Empty icon="receipt-outline" title="No recharges yet" text="Your security deposit payments will appear here." /> : null}
+      {list?.length ? (
+        <Panel style={{ paddingVertical: 4, paddingHorizontal: 6 }}>
+          {list.map((p, i) => (
+            <View key={p.id} style={[styles.ledger, i === list.length - 1 && { borderBottomWidth: 0 }]}>
+              <View style={[styles.ledgerIcon, { backgroundColor: p.status === 'Added' ? '#EDF7F1' : '#FFF6E5' }]}>
+                <Ionicons name={p.status === 'Added' ? 'add-circle-outline' : 'time-outline'} size={17} color={p.status === 'Added' ? '#3D7D5E' : '#9A6A2D'} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.ledgerTitle} numberOfLines={1}>Security deposit recharge</Text>
+                <Small lines={1}>{[p.at ? dayTime(p.at) : '', p.status === 'Added' ? 'Added to your deposit' : 'Held for NESAM review'].filter(Boolean).join(' · ')}</Small>
+              </View>
+              <Text style={[styles.ledgerAmount, { color: p.status === 'Added' ? colors.success : colors.text }]}>{p.status === 'Added' ? '+' : ''}{rupees(p.amount)}</Text>
+            </View>
+          ))}
+        </Panel>
+      ) : null}
+    </Sheet>
   );
 }
 
@@ -245,14 +282,14 @@ const styles = StyleSheet.create({
   actionRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   balance: { overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 12, paddingHorizontal: 12, paddingTop: 9, paddingBottom: 7, shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } },
   balanceStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
-  balanceHint: { fontSize: 10, lineHeight: 14 },
+  balanceHint: { fontSize: 10, lineHeight: 14, textAlign: 'center' },
   balanceValue: { fontFamily, fontSize: 18, lineHeight: 23, fontWeight: '700', letterSpacing: -0.4, color: colors.ink, marginTop: 4 },
-  held: { fontFamily, fontSize: 10, color: '#9D8353', marginTop: 5 },
-  balanceRow: { flexDirection: 'row', gap: 12, marginTop: 6, paddingTop: 5, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
-  miniLabel: { fontFamily, fontSize: 9.5, lineHeight: 13, color: '#8B919C' },
-  miniValue: { fontFamily, fontSize: 11.5, lineHeight: 15, fontWeight: '600', color: '#424B5A' },
+  held: { fontFamily, fontSize: 10, color: '#9D8353', marginTop: 5, textAlign: 'center' },
+  balanceRow: { alignSelf: 'stretch', flexDirection: 'row', gap: 12, marginTop: 6, paddingTop: 5, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
+  miniLabel: { fontFamily, fontSize: 9.5, lineHeight: 13, color: '#8B919C', textAlign: 'center' },
+  miniValue: { fontFamily, fontSize: 11.5, lineHeight: 15, fontWeight: '600', color: '#424B5A', textAlign: 'center' },
   depositOf: { fontSize: 11, fontWeight: '600', color: '#8B919C' },
-  depositValue: { fontFamily, fontSize: 15.5, lineHeight: 20, fontWeight: '700', color: '#424B5A', marginTop: 4, letterSpacing: -0.4 },
+  depositValue: { fontFamily, fontSize: 15.5, lineHeight: 20, fontWeight: '700', color: '#424B5A', marginTop: 4, letterSpacing: -0.4, textAlign: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   penalty: { flexGrow: 1, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 9 },
   penaltyAmount: { fontFamily, fontSize: 16, lineHeight: 21, fontWeight: '700', color: '#B81C2A' },

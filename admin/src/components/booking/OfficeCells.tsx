@@ -150,11 +150,11 @@ export function PayoutCell({ b, market, stage }: { b: Booking; market?: Marketpl
 function partnerOf(b: Booking, data: OfficeData) {
   if (b.assignedVendorId) {
     const v = data.vendorById.get(b.assignedVendorId);
-    return { name: b.assignedVendorName || v?.companyName || v?.name || "Vendor", role: "Vendor", id: b.assignedVendorId, phone: v?.phone || "" };
+    return { name: b.assignedVendorName || v?.companyName || v?.name || "NESAM Partner", role: "NESAM Partner", id: b.assignedVendorId, phone: v?.phone || "" };
   }
   if (b.assignedDriverId) {
     const d = data.driverById.get(b.assignedDriverId);
-    if (d && !d.vendorId) return { name: b.assignedDriverName || d.name, role: "Driver Partner", id: d.id, phone: b.driverPhone || d.phone || "" };
+    if (d && !d.vendorId) return { name: b.assignedDriverName || d.name, role: "NESAM Driver", id: d.id, phone: b.driverPhone || d.phone || "" };
   }
   return null;
 }

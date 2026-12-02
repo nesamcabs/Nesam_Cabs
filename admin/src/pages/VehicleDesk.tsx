@@ -177,7 +177,7 @@ export default function VehicleDesk() {
 
   const vendorNames = useMemo(() => new Map(vendors.map((v) => [v.id, vendorDisplayName(v)])), [vendors]);
   const driverNames = useMemo(() => new Map(drivers.map((d) => [d.id, d.name || ""])), [drivers]);
-  const vendorName = (id: string, fallback: string) => vendorNames.get(id) || fallback || "Vendor";
+  const vendorName = (id: string, fallback: string) => vendorNames.get(id) || fallback || "NESAM Partner";
   const driverName = (v: FleetVehicle) => v.assignedDriverName || driverNames.get(v.assignedDriverId) || "";
 
   const rows = useMemo(
@@ -223,7 +223,7 @@ export default function VehicleDesk() {
     return [...ids]
       .map((id) => ({
         id,
-        name: vendorNames.get(id) || vehicles.find((v) => v.vendorId === id)?.vendorName || "Vendor",
+        name: vendorNames.get(id) || vehicles.find((v) => v.vendorId === id)?.vendorName || "NESAM Partner",
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [vehicles, vendorNames]);
@@ -971,7 +971,7 @@ function VehicleFormModal({
               })}
             </select>
             <p className="text-[10px] text-gray-500 mt-1">
-              {input.vendorId ? "Approved drivers of this vendor's fleet." : "Approved independent drivers (not attached to a vendor)."}
+              {input.vendorId ? "Approved drivers of this NESAM partner's fleet." : "Approved independent drivers (not attached to a NESAM partner)."}
             </p>
           </div>
         </div>

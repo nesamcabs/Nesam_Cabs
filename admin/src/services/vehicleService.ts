@@ -519,7 +519,7 @@ export async function reviewVehicleDocuments(
     const blockers = approvalBlockers(v);
     if (blockers.length) throw new VehicleActionError(`Cannot approve yet — ${blockers.join("; ")}.`);
   } else if (!reason.trim()) {
-    throw new VehicleActionError("Give the vendor a reason so they know what to fix.");
+    throw new VehicleActionError("Give the NESAM partner a reason so they know what to fix.");
   }
   try {
     await updateDoc(doc(db, COLLECTIONS.VEHICLES, v.id), {

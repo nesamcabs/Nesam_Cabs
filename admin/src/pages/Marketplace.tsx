@@ -438,7 +438,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <h3 className="text-sm font-bold text-ink uppercase tracking-wide flex items-center gap-2">
-                          <span>Vendor Bids</span>
+                          <span>NESAM Partner Bids</span>
                           <span className="text-xs bg-gray-200 text-gray-800 px-2 py-0.5 rounded-full font-semibold">
                             {bids.length}
                           </span>
@@ -472,7 +472,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
                               >
                                 <div className="flex items-start justify-between gap-2">
                                   <div>
-                                    <div className="text-sm font-bold text-ink">{b.vendorName || (b.bidderType === "driver" ? "Owner driver" : "Partner Vendor")}{b.bidderType === "driver" ? " · owner-driver" : ""}</div>
+                                    <div className="text-sm font-bold text-ink">{b.vendorName || (b.bidderType === "driver" ? "NESAM Driver" : "NESAM Partner")}{b.bidderType === "driver" ? " · NESAM driver" : ""}</div>
                                     <div className="text-xs text-muted font-mono mt-0.5">ID: {b.vendorId || b.id}</div>
                                   </div>
                                   <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${statusCls}`}>

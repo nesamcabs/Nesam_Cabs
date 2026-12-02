@@ -17,7 +17,7 @@ export interface EditableRule {
   /** false: a decimal is allowed. */
   whole?: false;
   /** The rule is applied by a partner app, so it reaches partners only once they run an app version that reads it. */
-  app?: "Driver app" | "Vendor app" | "Partner apps";
+  app?: "Driver app" | "NESAM Partner app" | "Partner apps";
   /** An on/off switch (1 or 0), shown on the row of the rule with this key. */
   beside?: string;
 }
@@ -41,15 +41,15 @@ export const RULE_GROUPS: RuleGroup[] = [
   {
     title: "Documents",
     rules: [
-      { key: "expiryWarningDays", label: "Show “Expiring soon”", help: "A vehicle or licence is marked this many days before its document ends.", unit: "days before expiry", def: 30, min: 7, max: 90, app: "Vendor app" },
+      { key: "expiryWarningDays", label: "Show “Expiring soon”", help: "A vehicle or licence is marked this many days before its document ends.", unit: "days before expiry", def: 30, min: 7, max: 90, app: "NESAM Partner app" },
     ],
   },
   {
     title: "Money",
     rules: [
-      { key: "minPayout", label: "Smallest payout", help: "The least a driver or vendor may ask to withdraw. With Withdraw off, nobody can ask for a payout; requests already made are not affected.", unit: "₹", def: 500, min: 100, max: 10000 },
+      { key: "minPayout", label: "Smallest payout", help: "The least a driver or NESAM partner may ask to withdraw. With Withdraw off, nobody can ask for a payout; requests already made are not affected.", unit: "₹", def: 500, min: 100, max: 10000 },
       { key: "withdrawOn", label: "Withdraw", help: "Turns payout requests on or off.", unit: "", def: 1, min: 0, max: 1, beside: "minPayout" },
-      { key: "minDutyWallet", label: "Wallet needed to take a duty", help: "A driver or vendor whose wallet is below this cannot accept, bid on or request a new duty. A vendor driver needs it in the vendor's wallet. Duties already taken and the office's own assignments are not affected. 0 means no limit.", unit: "₹", def: 0, min: 0, max: 10000 },
+      { key: "minDutyWallet", label: "Wallet needed to take a duty", help: "A driver or NESAM partner whose wallet is below this cannot accept, bid on or request a new duty. A fleet driver needs it in the NESAM partner's wallet. Duties already taken and the office's own assignments are not affected. 0 means no limit.", unit: "₹", def: 0, min: 0, max: 10000 },
       { key: "topupMin", label: "Smallest recharge or deposit payment", help: "For one online payment.", unit: "₹", def: 100, min: 1, max: 10000 },
       { key: "topupMax", label: "Largest recharge or deposit payment", help: "For one online payment. The total deposit limit is not changed.", unit: "₹", def: 100000, min: 10000, max: 100000 },
     ],
@@ -69,7 +69,7 @@ export const RULE_GROUPS: RuleGroup[] = [
       { key: "phoneRevealHours", label: "Customer number opens to the driver", help: "How long before pickup the assigned driver may see the customer's number.", unit: "hours before pickup", def: 8, min: 1, max: 48 },
       { key: "boardingAttempts", label: "Wrong boarding OTPs allowed", help: "After this many wrong codes the OTP locks.", unit: "tries", def: 5, min: 3, max: 10 },
       { key: "boardingLockMinutes", label: "Boarding OTP stays locked", help: "How long the lock lasts.", unit: "minutes", def: 10, min: 1, max: 60 },
-      { key: "reliabilityDays", label: "Vendor reliability looks back", help: "Duties in this period make up a vendor's reliability.", unit: "days", def: 30, min: 7, max: 180 },
+      { key: "reliabilityDays", label: "NESAM Partner reliability looks back", help: "Duties in this period make up a NESAM partner's reliability.", unit: "days", def: 30, min: 7, max: 180 },
       { key: "reliabilityMinRecords", label: "Records needed for a rate", help: "With fewer records the app shows “Not enough data”.", unit: "records", def: 5, min: 1, max: 20 },
       { key: "reliabilityStartScore", label: "Ranking score until then", help: "The score the priority ranking uses while there is not enough data.", unit: "out of 100", def: 75, min: 0, max: 100 },
     ],
@@ -87,19 +87,19 @@ export const EDITABLE_RULES: EditableRule[] = RULE_GROUPS.flatMap((g) => g.rules
 export interface FixedRule { title: string; value: string; why: string }
 
 export const FIXED_RULES: FixedRule[] = [
-  { title: "Drivers: one driving licence, one Driver ID", value: "However the number is typed, a second Driver ID for it is refused when the registration is submitted. This covers drivers who sign up, vendor drivers and drivers the office adds.", why: "Identity protection. Locked." },
-  { title: "Vehicles: one registration number, one Car ID", value: "A second vehicle record for the same number is refused. A vehicle keeps its Car ID when its papers are renewed or it moves to another vendor.", why: "Identity protection. Locked." },
-  { title: "Who may change a licence or vehicle number", value: "A driver may correct their own number only while the application is not yet approved. A vendor never changes a vehicle number. After approval only the office changes a number, with a reason that is recorded.", why: "A checked identity cannot be swapped without the office. Locked." },
+  { title: "Drivers: one driving licence, one Driver ID", value: "However the number is typed, a second Driver ID for it is refused when the registration is submitted. This covers drivers who sign up, fleet drivers and drivers the office adds.", why: "Identity protection. Locked." },
+  { title: "Vehicles: one registration number, one Car ID", value: "A second vehicle record for the same number is refused. A vehicle keeps its Car ID when its papers are renewed or it moves to another NESAM partner.", why: "Identity protection. Locked." },
+  { title: "Who may change a licence or vehicle number", value: "A driver may correct their own number only while the application is not yet approved. A NESAM partner never changes a vehicle number. After approval only the office changes a number, with a reason that is recorded.", why: "A checked identity cannot be swapped without the office. Locked." },
   { title: "Pre-approved driver invitations", value: "An account starts approved only when the office approved the invitation with the same licence number. Otherwise it waits for document review.", why: "An invitation never skips the document check. Locked." },
-  { title: "Which cab category a driver gets", value: "Hatchback, Sedan, Ertiga, Carens, Innova, Crysta. An owner driver takes their own category and below; an Ertiga, Carens or Innova owner also sees the next one up. A vendor driver takes only the paired vehicle's category. Auto and Bike take only their own.", why: "Your core rule. The office can give one booking to another category from Assign driver, with the customer's agreement." },
-  { title: "Vendor drivers and audiences", value: "A vendor driver never takes a Vendors-only duty. Immediate Local and Rental duties never go to vendors.", why: "Your core rule." },
+  { title: "Which cab category a driver gets", value: "Hatchback, Sedan, Ertiga, Carens, Innova, Crysta. A NESAM driver takes their own category and below; an Ertiga, Carens or Innova owner also sees the next one up. A fleet driver takes only the paired vehicle's category. Auto and Bike take only their own.", why: "Your core rule. The office can give one booking to another category from Assign driver, with the customer's agreement." },
+  { title: "Fleet Drivers and audiences", value: "A fleet driver never takes a NESAM Partners-only duty. Immediate Local and Rental duties never go to NESAM partners.", why: "Your core rule." },
   { title: "What counts as a Local trip", value: "A One Way trip of up to 40 km inside a city.", why: "The server, both partner apps and bookings all sort trips by it, so changing it needs all of them updated together." },
   { title: "When a scheduled Pickup & Drop starts ringing", value: "15 minutes before pickup. A booking made within 40 minutes of pickup counts as Ride now.", why: "Used by the server and both partner apps together." },
-  { title: "Documents that are required", value: "Cars and autos: RC, insurance, permit; FC when a vendor applies. Bikes: RC, insurance, front and back photo. Drivers: selfie and driving licence.", why: "Each document has its own upload step in the apps, so adding or removing one needs new app screens." },
+  { title: "Documents that are required", value: "Cars and autos: RC, insurance, permit; FC when a NESAM partner applies. Bikes: RC, insurance, front and back photo. Drivers: selfie and driving licence.", why: "Each document has its own upload step in the apps, so adding or removing one needs new app screens." },
   { title: "Trip-start photos", value: "Selfie, front, rear and interior. A local duty asks for the selfie only (set under Service & Fare Settings → Driver verification).", why: "The camera steps in the driver app are built for these photos." },
   { title: "Safety limits on money", value: "One penalty or one wallet adjustment: at most ₹1,00,000. Total security deposit: at most ₹10,00,000.", why: "A guard against typing mistakes." },
   { title: "Night hours", value: "Night Bata (night allowance): 11 PM to 6 AM. Local night fare: 10 PM to 5 AM. The amounts are editable in Service & Fare Settings.", why: "Two separate business rules. Their hours are part of the fares customers pay, so they are not changed here." },
-  { title: "Owner driver's own switches", value: "An owner driver chooses their duty types and Go-To places in their app.", why: "Saved only on their phone, so the office cannot see them. Vendor drivers' duty types are set under Vendor Drivers → Duty types." },
+  { title: "NESAM Driver's own switches", value: "A NESAM driver chooses their duty types and Go-To places in their app.", why: "Saved only on their phone, so the office cannot see them. Fleet Drivers' duty types are set under Fleet Drivers → Duty types." },
 ];
 
 /** Where the other driver and vendor rules are already set. */
@@ -108,8 +108,8 @@ export const SET_ELSEWHERE: { what: string; page: string; where: string }[] = [
   { what: "Who gets a priority duty first", page: "pricing", where: "Service & Fare Settings → Driver priority" },
   { what: "Selfie to go On Duty", page: "pricing", where: "Service & Fare Settings → Driver verification" },
   { what: "Booking window, trip-start distance, schedule gaps, duty release, settlement", page: "settings", where: "Settings → Operations & Security" },
-  { what: "Vendor security deposit", page: "security-deposit", where: "Security Deposit" },
-  { what: "Duty types a vendor driver gets", page: "vendor-drivers", where: "Vendor Drivers → Duty types" },
+  { what: "NESAM Partner security deposit", page: "security-deposit", where: "Security Deposit" },
+  { what: "Duty types a fleet driver gets", page: "vendor-drivers", where: "Fleet Drivers → Duty types" },
 ];
 
 type Stored = { partnerRules?: Record<string, unknown> } | null | undefined;

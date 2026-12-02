@@ -2,7 +2,7 @@
 // did not cover) and the refundable security deposit. The server decides the dues amount from confirmed ledger debits, creates
 // the order, and changes nothing until it has verified the captured payment (functions/src/partnerOps.ts). The app only opens
 // Razorpay Checkout for that order and hands the result back. A driver employed by a fleet settles through the fleet instead.
-import { doc, onSnapshot } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { ActionError, callFunction } from './callables';
 
@@ -48,7 +48,31 @@ export function watchDepositPolicy(onChange: (required: number) => void): () => 
   );
 }
 
-export const requestDepositRefund = () => callFunction<Record<string, never>, { ok: boolean }>('requestDepositRefund', {});
+/** One security-recharge payment: added to the recharge, or held for the office to review. */
+export interface DepositPayment { id: string; amount: number; status: 'Added' | 'Held for review'; at: Date | null }
+
+/** The driver's own recharge payments, newest first (deposit_payments, read by driverId). Unpaid orders are not history. */
+export function watchDepositPayments(uid: string, onChange: (list: DepositPayment[]) => void, onError?: () => void): () => void {
+  return onSnapshot(
+    query(collection(db, 'deposit_payments'), where('driverId', '==', uid)),
+    (snap) => {
+      const when = (v: unknown) => (v && typeof (v as { toDate?: unknown }).toDate === 'function' ? (v as { toDate: () => Date }).toDate() : null);
+      onChange(
+        snap.docs
+          .flatMap((x) => {
+            const d = x.data();
+            if (d.status !== 'credited' && d.status !== 'held') return [];
+            const amount = typeof d.amount === 'number' && Number.isFinite(d.amount) ? d.amount : 0;
+            return [{ id: x.id, amount, status: d.status === 'credited' ? 'Added' : 'Held for review', at: when(d.creditedAt) ?? when(d.heldAt) ?? when(d.createdAt) } as DepositPayment];
+          })
+          .sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0)),
+      );
+    },
+    () => onError?.(),
+  );
+}
+
+export const requestDepositRefund =() => callFunction<Record<string, never>, { ok: boolean }>('requestDepositRefund', {});
 
 /** A payment error in words a driver can act on. */
 export function partnerPaymentError(err: unknown): string {

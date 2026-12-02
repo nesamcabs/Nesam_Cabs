@@ -197,7 +197,7 @@ export default function ReportsAnalytics() {
     } else if (activeTab === "revenue") {
       downloadCsv(`nesam_revenue_trend_${period}.csv`, ["Month", "Completed Trips", "Completed Trip Revenue", "Collected"], revenueTrend.map((r) => [r.month, r.trips, r.completed, r.collected]));
     } else if (activeTab === "vendors") {
-      downloadCsv(`nesam_vendor_report_${period}.csv`, ["Vendor", "Status", "Completed Trips", "Gross Fares", "Vendor Earnings", "Platform Share"], vendorRows.map((r) => [vendorName(r.v), VENDOR_STATUS_META[r.status].label, r.s.completedTrips, r.s.grossFares, r.s.earnings, r.s.platformShare]));
+      downloadCsv(`nesam_vendor_report_${period}.csv`, ["NESAM Partner", "Status", "Completed Trips", "Gross Fares", "NESAM Partner Earnings", "Platform Share"], vendorRows.map((r) => [vendorName(r.v), VENDOR_STATUS_META[r.status].label, r.s.completedTrips, r.s.grossFares, r.s.earnings, r.s.platformShare]));
     } else if (activeTab === "cancellations") {
       downloadCsv(`nesam_cancellations_${period}.csv`, ["Cancellation Reason", "Bookings", "Share"], cancellationReasons.map((c) => [c.reason, c.count, c.pct]));
     } else {
@@ -214,7 +214,7 @@ export default function ReportsAnalytics() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-[18px] font-bold text-ink">Reports & Business Analytics</h2>
-          <p className="text-[12px] text-muted">All figures are calculated from live bookings, vendors and the partner ledger.</p>
+          <p className="text-[12px] text-muted">All figures are calculated from live bookings, NESAM partners and the partner ledger.</p>
         </div>
         <div className="flex items-center gap-2">
           <select aria-label="Report month" value={period} onChange={(e) => setPeriod(e.target.value)} className="px-3 py-2 text-[12px] border border-line rounded-lg bg-white">
@@ -248,7 +248,7 @@ export default function ReportsAnalytics() {
         {[
           { key: "bookings" as const, label: "Bookings" },
           { key: "revenue" as const, label: "Revenue" },
-          { key: "vendors" as const, label: "Vendor Reports" },
+          { key: "vendors" as const, label: "NESAM Partner Reports" },
           { key: "cancellations" as const, label: "Cancellations" },
           { key: "gst" as const, label: "GST Summary" },
         ].map((t) => (
@@ -332,13 +332,13 @@ export default function ReportsAnalytics() {
       {activeTab === "vendors" && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-line">
-            <span className="text-[13px] font-bold text-ink">Vendor Performance — {periodLabel} ({vendorRows.length})</span>
+            <span className="text-[13px] font-bold text-ink">NESAM Partner Performance — {periodLabel} ({vendorRows.length})</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[800px]">
               <thead>
                 <tr className="bg-surface-2 border-b border-line">
-                  {["Vendor", "Status", "Completed Trips", "Gross Fares", "Vendor Earnings", "Platform Share"].map((h) => (
+                  {["NESAM Partner", "Status", "Completed Trips", "Gross Fares", "NESAM Partner Earnings", "Platform Share"].map((h) => (
                     <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold text-faint uppercase tracking-wide whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -358,7 +358,7 @@ export default function ReportsAnalytics() {
                 ))}
               </tbody>
             </table>
-            {vendorRows.length === 0 && <Empty text="No approved vendors or vendor trips yet." />}
+            {vendorRows.length === 0 && <Empty text="No approved NESAM partners or NESAM partner trips yet." />}
           </div>
         </div>
       )}

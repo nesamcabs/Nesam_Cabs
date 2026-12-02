@@ -76,7 +76,7 @@ export default function DispatchRulesCard() {
     : !(num(form.buffer) >= 0 && num(form.buffer) <= 600) ? "The operating buffer must be 0 to 600 minutes."
     : !(num(form.speed) >= 10 && num(form.speed) <= 120) ? "Repositioning speed must be 10 to 120 km/h."
     : !(num(form.tripMin) >= 30 && num(form.tripMin) <= 2880) ? "Default trip length must be 30 to 2,880 minutes."
-    : !(num(form.ownersAll) >= 0 && num(form.vendors) >= num(form.ownersAll)) ? "Vendors open at or after the owner-driver wave."
+    : !(num(form.ownersAll) >= 0 && num(form.vendors) >= num(form.ownersAll)) ? "NESAM Partners open at or after the NESAM driver wave."
     : !(num(form.topRated) >= 0 && num(form.topRated) <= 5) ? "Top-rated threshold must be 0 to 5."
     : !(num(form.settleSmall) >= 0) || !(num(form.settleHours) >= 0 && num(form.settleHours) <= 168) ? "Check the settlement values."
     : null;
@@ -142,10 +142,10 @@ export default function DispatchRulesCard() {
 
       <section className="space-y-3">
         {heading("Duty release")}
-        <label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.waves} onChange={(e) => set("waves", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Release a published duty in waves (top-rated owner-drivers, then others, then vendors)</label>
+        <label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.waves} onChange={(e) => set("waves", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Release a published duty in waves (top-rated NESAM drivers, then others, then NESAM partners)</label>
         <div className="grid sm:grid-cols-3 gap-3">
-          {text("Other owner-drivers after (seconds)", "ownersAll")}
-          {text("Vendors after (seconds)", "vendors")}
+          {text("Other NESAM drivers after (seconds)", "ownersAll")}
+          {text("NESAM Partners after (seconds)", "vendors")}
           {text("Top-rated at or above", "topRated")}
         </div>
       </section>

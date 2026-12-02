@@ -34,7 +34,7 @@ export { PressableScale };
 
 /** The website's header logo (wordmark), optionally tappable. */
 export function BrandMark({ onPress, height = 38 }: { title?: string; subtitle?: string; onPress?: () => void; height?: number }) {
-  const body = <Image source={NESAM.logo} style={{ width: Math.round(height * 3.05), height }} resizeMode="contain" accessible={false} />;
+  const body = <Image source={NESAM.logo} style={{ width: Math.round(height * 4.14), height }} resizeMode="contain" accessible={false} />;
   if (!onPress) return <View accessibilityRole="header">{body}</View>;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="NESAM Cabs, book a ride" hitSlop={6}>

@@ -98,7 +98,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                   : String(a.fare).startsWith("₹")
                     ? a.fare
                     : `₹${a.fare}`,
-            vendor: a.assignedVendorId ? a.assignedVendorName || a.vendor || "Vendor fleet" : a.assignedDriverId ? "Independent driver" : "—",
+            vendor: a.assignedVendorId ? a.assignedVendorName || a.vendor || "NESAM Partner fleet" : a.assignedDriverId ? "Independent driver" : "—",
             driverPhone: a.driverPhone || a.assignedDriverPhone || "",
             preTrip: a.preTrip || null,
             vehicleVerification: a.vehicleVerification || null,
@@ -325,7 +325,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                   {[
                     { label: "Driver", value: trip.driver },
                     { label: "Vehicle", value: trip.vehicle },
-                    { label: "Vendor", value: trip.vendor },
+                    { label: "NESAM Partner", value: trip.vendor },
                     { label: "Started", value: trip.startedAt },
                     { label: "Fare", value: trip.fare },
                   ].map((f) => (

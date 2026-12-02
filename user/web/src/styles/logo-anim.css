@@ -35,8 +35,8 @@
     background-size: 260% 100%;
     background-position: 160% 0;
     /* contain + center matches the picture's object-fit, so the shine stays on the letters when the logo is squeezed. */
-    -webkit-mask: url('/nesam/logo.webp') center / contain no-repeat;
-    mask: url('/nesam/logo.webp') center / contain no-repeat;
+    -webkit-mask: url('/nesam/logo-line.png') center / contain no-repeat;
+    mask: url('/nesam/logo-line.png') center / contain no-repeat;
     animation: logo-shine 6s ease-in-out 1.8s infinite;
   }
 

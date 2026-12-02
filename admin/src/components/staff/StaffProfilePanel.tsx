@@ -8,6 +8,7 @@ import { EXPIRE_MS, revokeStaffSessions } from "../../services/staffSessionServi
 import { formatDateTime12 } from "../../utils/time";
 import { Modal } from "../Feedback";
 import { Badge, Button, Tabs } from "../ui";
+import { partnerLabel } from "../../domain/partnerLabels";
 
 type Tab = "overview" | "access" | "sessions" | "activity";
 type Next = "Active" | "Inactive" | "Suspended";
@@ -21,7 +22,7 @@ const AUDIT_TEXT: Record<string, string> = {
   staff_password_reset: "Password reset by Master",
 };
 const FLAG_TEXT: Record<string, string> = {
-  vendorPayout: "Vendor payout / margin", bankDetails: "Bank settlement details", temporaryReveal: "Temporary reveal (handled bookings)",
+  vendorPayout: "NESAM Partner payout / margin", bankDetails: "Bank settlement details", temporaryReveal: "Temporary reveal (handled bookings)",
   requestApproval: "Request reveal approval", copyAfterReveal: "Copy after reveal", driver: "Driver swap", vehicle: "Vehicle swap",
   viewCoupons: "View coupons", applyCoupon: "Apply coupon", createVehicle: "Create / update vehicle", createDriver: "Create / update driver",
   approveVehicleDocs: "Approve vehicle documents", approveDriverDocs: "Approve driver documents",
@@ -212,7 +213,7 @@ export default function StaffProfilePanel({ account, onClose, onEdit, onInvite, 
               <dl className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div><dt className="text-[11px] text-faint">Duty permissions</dt><dd className="text-ink">{DUTY_ACTIONS.filter(([k]) => p.duty.includes(k)).map(([, l]) => l).join(", ") || "None"}</dd></div>
                 <div><dt className="text-[11px] text-faint">Settlement approval limit</dt><dd className="text-ink">{p.matrix.bankLimit > 0 ? `₹${p.matrix.bankLimit.toLocaleString("en-IN")} per settlement` : "None"}</dd></div>
-                <div><dt className="text-[11px] text-faint">Account controls</dt><dd className="text-ink">{ACCOUNT_TYPES.filter((t) => (p.matrix.accountControls[t] ?? []).length).map((t) => `${t}: ${p.matrix.accountControls[t]!.join(", ")}`).join(" · ") || "None"}</dd></div>
+                <div><dt className="text-[11px] text-faint">Account controls</dt><dd className="text-ink">{ACCOUNT_TYPES.filter((t) => (p.matrix.accountControls[t] ?? []).length).map((t) => `${partnerLabel(t)}: ${p.matrix.accountControls[t]!.join(", ")}`).join(" · ") || "None"}</dd></div>
                 <div><dt className="text-[11px] text-faint">Separate rights</dt><dd className="text-ink">{flags.join(", ") || "None"}</dd></div>
               </dl>
               <p className="text-[11px] text-muted">Full customer contact, permanent block / unblock and reopening closed accounts stay Master-only.</p>

@@ -369,7 +369,7 @@ export function FareBreakupCard({ vehicle, lines, total, gstRate, gstAmount, ext
       <p className="text-[11px] text-muted mt-3">Price entered: <strong>{priceEntered}</strong>{extraKm ? ` · Extra km ${rupee(extraKm)}` : ""}</p>
       {payout !== null && (
         <div className="mt-4 pt-4 border-t border-dashed border-line">
-          <span className="block text-[11px] text-muted">Standard vendor payout</span>
+          <span className="block text-[11px] text-muted">Standard NESAM partner payout</span>
           <strong className="block text-[19px] text-muted mt-1">{rupee(payout)}</strong>
           <span className="block text-[9px] text-faint mt-1">Office only</span>
         </div>

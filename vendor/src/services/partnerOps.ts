@@ -181,7 +181,21 @@ export const subscribeToPartnerRequests = (vendorId: string, cb: (r: PartnerRequ
 export const subscribeToDeposit = (vendorId: string, cb: (d: SecurityDeposit | null) => void) =>
   onSnapshot(doc(db, 'partner_deposits', `vendor_${vendorId}`), (snap) => cb(snap.exists() ? { amount: n(snap.data().amount), status: s(snap.data().status) || 'Not paid' } : null), () => cb(null));
 
-export const subscribeToDepositPolicy = (cb: (p: DepositPolicy) => void) =>
+/** One security-deposit payment: added to the deposit, or held for the office to review. */
+export interface DepositPaymentRecord { id: string; amount: number; status: 'Added' | 'Held for review'; at: Date | null; reference: string; note: string }
+
+/** The vendor's own deposit payments, newest first. Unpaid orders (status 'created') are not history. Rules: deposit_payments read by vendorId. */
+export const subscribeToDepositPayments = (vendorId: string, cb: (list: DepositPaymentRecord[]) => void, onError?: () => void) =>
+  onSnapshot(query(collection(db, 'deposit_payments'), where('vendorId', '==', vendorId)), (snap) => cb(snap.docs.flatMap((x) => {
+    const d = x.data();
+    if (d.status !== 'credited' && d.status !== 'held') return [];
+    return [{
+      id: x.id, amount: n(d.amount), status: d.status === 'credited' ? 'Added' : 'Held for review',
+      at: date(d.creditedAt) ?? date(d.heldAt) ?? date(d.createdAt), reference: s(d.paymentId), note: d.status === 'held' ? s(d.heldReason) : '',
+    } as DepositPaymentRecord];
+  }).sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0))), () => (onError ? onError() : cb([])));
+
+export const subscribeToDepositPolicy =(cb: (p: DepositPolicy) => void) =>
   onSnapshot(doc(db, 'settings', 'security_deposit'), (snap) => {
     const d = snap.data();
     cb(d && d.vendorRequired === true && rupees(d.vendorAmount, 0) > 0 ? { required: true, amount: rupees(d.vendorAmount, 0), message: s(d.message) } : NO_DEPOSIT_POLICY);

@@ -15,6 +15,7 @@ import { customerCode } from "../../pages/Customers";
 import { Modal, Toast, useToast } from "../Feedback";
 import { Badge, Button, DataTable, EmptyState, Icon, PageHeader, toneForStatus } from "../ui";
 import { Pager, usePaging } from "../ui/ListKit";
+import { partnerLabel } from "../../domain/partnerLabels";
 
 const STATUS_TABS = ["All", "Draft", "Scheduled", "Sent", "Cancelled"] as const;
 const s = (v: unknown) => (typeof v === "string" ? v : "");
@@ -36,13 +37,13 @@ function usePeople() {
     }
     for (const v of vendors.rows ?? []) {
       const raw = v as unknown as Raw;
-      rows.push({ group: "Vendors", active: approvalOf("vendor", raw) === "Approved" && accountOf("vendor", raw) === "Active", name: v.companyName || v.name || "Vendor", phone: v.phone || "", email: v.email || "", code: s(raw.vendorCode) || `NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, account: { type: "vendor", id: v.id } });
+      rows.push({ group: "Vendors", active: approvalOf("vendor", raw) === "Approved" && accountOf("vendor", raw) === "Active", name: v.companyName || v.name || "NESAM Partner", phone: v.phone || "", email: v.email || "", code: s(raw.vendorCode) || `NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, account: { type: "vendor", id: v.id } });
     }
     return rows;
   }, [customers.rows, drivers.rows, vendors.rows]);
 }
 type Person = ReturnType<typeof usePeople>[number];
-const ROLE: Record<Group, string> = { Customers: "Customer", "Driver Partners": "Driver Partner", Vendors: "Vendor", "Vendor Drivers": "Vendor Driver" };
+const ROLE: Record<Group, string> = { Customers: "Customer", "Driver Partners": "NESAM Driver", Vendors: "NESAM Partner", "Vendor Drivers": "Fleet Driver" };
 
 /** Merges people who share a mobile number (or email) into one recipient with every linked account. */
 function mergeRecipients(people: Person[]): Recipient[] {
@@ -78,7 +79,7 @@ export default function MessagesPanel({ canSend }: { canSend: boolean }) {
       <section className="com-hero" aria-label="Create a notification">
         <span className="com-hero__icon" aria-hidden="true"><Icon name="send" size={22} /></span>
         <h2>Send a notification</h2>
-        <p>Choose Customers, Driver Partners, Vendors and Vendor Drivers independently. Personal warnings go to one profile.</p>
+        <p>Choose Customers, NESAM Drivers, NESAM Partners and Fleet Drivers independently. Personal warnings go to one profile.</p>
         <ul className="com-hero__who">
           <li><Icon name="globe" size={13} />Everyone</li>
           <li><Icon name="users-round" size={13} />Groups</li>
@@ -118,7 +119,7 @@ export default function MessagesPanel({ canSend }: { canSend: boolean }) {
               <div className="flex-1 min-w-[240px]">
                 <h3 className="text-[14px] font-bold text-ink">{m.title}</h3>
                 <p className="text-[12px] text-body mt-1">{m.body.slice(0, 130)}</p>
-                <small className="text-[11px] text-muted">{m.code} · {m.target === "Groups" ? m.groups.join(", ") : m.target} · {m.recipients.length} unique recipients{m.sendAt && m.status === "Scheduled" ? ` · ${refDateTime(m.sendAt)}` : ""}</small>
+                <small className="text-[11px] text-muted">{m.code} · {m.target === "Groups" ? m.groups.map(partnerLabel).join(", ") : m.target} · {m.recipients.length} unique recipients{m.sendAt && m.status === "Scheduled" ? ` · ${refDateTime(m.sendAt)}` : ""}</small>
               </div>
               <Badge tone={m.status === "Sent" ? "green" : m.status === "Cancelled" ? "red" : "blue"}>{m.status}</Badge>
               <Button size="sm" icon="arrow-up-right" onClick={() => setSheet({ kind: "open", id: m.id })}>Open</Button>
@@ -236,7 +237,7 @@ function CreateSheet({ editing, onClose, onSaved }: { editing?: Campaign; onClos
           </div>
           {effTarget !== "Everyone" && (
             <div className="cn-chips">
-              {GROUPS.map((g) => <label key={g} className="cn-chip"><input type="checkbox" checked={groups.includes(g)} onChange={(e) => setGroups(e.target.checked ? [...groups, g] : groups.filter((x) => x !== g))} /><span>{g}</span></label>)}
+              {GROUPS.map((g) => <label key={g} className="cn-chip"><input type="checkbox" checked={groups.includes(g)} onChange={(e) => setGroups(e.target.checked ? [...groups, g] : groups.filter((x) => x !== g))} /><span>{partnerLabel(g)}</span></label>)}
             </div>
           )}
           <label className="cn-switch"><span>Active accounts only</span><input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} /></label>
@@ -347,7 +348,7 @@ function CampaignSheet({ m, canSend, onEdit, onClose, onDone }: { m: Campaign; c
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
         <div className="ds-profile-head"><div><h3>{m.title}</h3><p>{m.code} · {m.kind}</p></div><Badge tone={m.status === "Sent" ? "green" : m.status === "Cancelled" ? "red" : "blue"}>{m.status}</Badge></div>
         <NoticePreview title={m.title} body={m.body} image={m.image?.url} label={`NESAM CABS · ${m.language}`} footer={m.requiresAck ? "பார்த்தேன் · Acknowledge required" : undefined} />
-        <p className="text-[13px] text-body"><b>{m.recipients.length}</b> unique recipients · {m.target === "Groups" ? m.groups.join(", ") : m.target}{m.sendAt ? ` · ${refDateTime(m.sendAt)}` : ""}{m.trip ? ` · ${m.trip}` : ""}</p>
+        <p className="text-[13px] text-body"><b>{m.recipients.length}</b> unique recipients · {m.target === "Groups" ? m.groups.map(partnerLabel).join(", ") : m.target}{m.sendAt ? ` · ${refDateTime(m.sendAt)}` : ""}{m.trip ? ` · ${m.trip}` : ""}</p>
         <p className="text-[11px] text-muted">In-app{m.push ? " · Push" : ""}{m.channels.map((c) => ` · ${EXTRA_CHANNELS.find(([k]) => k === c)?.[1] ?? c}`).join("")}</p>
         <details className="ds-disclosure" open>
           <summary>Chosen recipients</summary>

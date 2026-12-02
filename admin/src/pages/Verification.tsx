@@ -31,8 +31,8 @@ interface Item {
 }
 
 type Filter = "all" | "driver" | "vendor" | "vehicle";
-const FILTERS: [Filter, string][] = [["all", "All"], ["driver", "Drivers"], ["vendor", "Vendors"], ["vehicle", "Vehicles"]];
-const KIND_LABEL: Record<PartnerKind, string> = { driver: "Driver Partner", "vendor-driver": "Vendor Driver", vendor: "Vendor", vehicle: "Vehicle" };
+const FILTERS: [Filter, string][] = [["all", "All"], ["driver", "Drivers"], ["vendor", "NESAM Partners"], ["vehicle", "Vehicles"]];
+const KIND_LABEL: Record<PartnerKind, string> = { driver: "NESAM Driver", "vendor-driver": "Fleet Driver", vendor: "NESAM Partner", vehicle: "Vehicle" };
 const matches = (f: Filter, k: PartnerKind) => f === "all" || k === f || (f === "driver" && k === "vendor-driver");
 
 const soon = (d?: string) => !!d && Date.parse(d) < Date.now() + 30 * 86400000;
@@ -48,7 +48,7 @@ export default function Verification({ onBack }: { onBack?: () => void }) {
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
-    const vName = (id?: string) => (id ? data.vendorById.get(id)?.companyName || data.vendorById.get(id)?.name || "Vendor" : "Self registration");
+    const vName = (id?: string) => (id ? data.vendorById.get(id)?.companyName || data.vendorById.get(id)?.name || "NESAM Partner" : "Self registration");
     for (const d of data.drivers as unknown as (Driver & Raw)[]) {
       const kind: PartnerKind = d.vendorId ? "vendor-driver" : "driver";
       const a = approvalOf(kind, d);
@@ -67,7 +67,7 @@ export default function Verification({ onBack }: { onBack?: () => void }) {
       const a = approvalOf("vendor", v);
       if (a === "Approved") continue;
       const business = str(bag(v.business).businessName);
-      out.push({ kind: "vendor", id: v.id, name: business || v.companyName || v.name || "Vendor", code: [`NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, v.phone].filter(Boolean).join(" · "), status: a, invitedBy: "Self registration", expiring: [], raw: v });
+      out.push({ kind: "vendor", id: v.id, name: business || v.companyName || v.name || "NESAM Partner", code: [`NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, v.phone].filter(Boolean).join(" · "), status: a, invitedBy: "Self registration", expiring: [], raw: v });
     }
     // New applications first; renewals of working accounts after them.
     return out.sort((x, y) => Number(x.status === "Renewal") - Number(y.status === "Renewal") || x.name.localeCompare(y.name));

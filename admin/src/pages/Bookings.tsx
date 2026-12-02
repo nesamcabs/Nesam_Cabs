@@ -179,7 +179,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
   };
 
   const exportCsv = () => {
-    const headers = ["Booking ID", "Stage", "Pickup date", "Pickup time", "Pickup", "Drop", "Trip type", "Vehicle", "Fuel", "Customer", "Mobile", "Customer group", "Customer fare", "Vendor payout", "Payment status"];
+    const headers = ["Booking ID", "Stage", "Pickup date", "Pickup time", "Pickup", "Drop", "Trip type", "Vehicle", "Fuel", "Customer", "Mobile", "Customer group", "Customer fare", "NESAM Partner payout", "Payment status"];
     const rows = filtered.map((b) => {
       const p = bookingPickupDate(b);
       return [b.bookingId || b.id, officeStatusLabel(b, data.marketById.get(b.id)), p ? formatDate(p) : b.date, p ? formatTime12(p) : b.time, b.pickup, b.drop, serviceLabel(b.service), b.vehicleCategory || b.vehicle, requestedFuelOf(b), b.customer, b.phone || "", groups.get(b.id) ?? "", fareOf(b), agreedPayoutOf(b) || "", paymentOf(b).status];
@@ -212,8 +212,8 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
     const s = stageOf(b);
     if (s === "New bookings") items.push({ label: "Reject", icon: "circle-x", danger: true, onSelect: () => setSheet({ kind: "reject", b }) });
     if (s === "To publish") {
-      items.push({ label: "Assign vendor", icon: "building-2", onSelect: () => setSheet({ kind: "vendor", b }) });
-      items.push({ label: "Assign owner driver", icon: "user-round-check", onSelect: () => setSheet({ kind: "driver", b }) });
+      items.push({ label: "Assign NESAM partner", icon: "building-2", onSelect: () => setSheet({ kind: "vendor", b }) });
+      items.push({ label: "Assign NESAM driver", icon: "user-round-check", onSelect: () => setSheet({ kind: "driver", b }) });
     }
     if (s === "Accepted" && b.assignedDriverId) items.push({ label: "Change / remove driver", icon: "user-round-cog", onSelect: () => setSheet({ kind: "driver", b }) });
     if (["Approved", "Confirmed", "Assigned"].includes(b.status)) items.push({ label: "Cancel booking", icon: "ban", danger: true, onSelect: () => setSheet({ kind: "cancel", b }) });

@@ -52,7 +52,7 @@ export const SOUND_EVENTS: Readonly<Record<SoundAudience, readonly SoundEventInf
     { key: 'driver_request', label: 'Driver request', defaultSound: 'general', sent: true, covers: '"Driver requests a round trip"' },
     { key: 'cancelled', label: 'Cancelled', defaultSound: 'general', sent: true, covers: '"Trip cancelled" by NESAM' },
     { key: 'penalty', label: 'Penalty', defaultSound: 'general', sent: true, covers: '"Penalty issued" and later penalty decisions' },
-    { key: 'payment', label: 'Payment', defaultSound: 'general', sent: false, covers: 'No payment or payout notification is sent to vendors yet' },
+    { key: 'payment', label: 'Payment', defaultSound: 'general', sent: false, covers: 'No payment or payout notification is sent to NESAM partners yet' },
     { key: 'documents_approved', label: 'Documents approved', defaultSound: 'approval', sent: true, covers: 'Staff approvals ("Account approved", "Account reactivated")' },
   ],
 };
