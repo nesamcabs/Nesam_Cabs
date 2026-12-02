@@ -88,6 +88,8 @@ export interface QuoteRequest {
   tripType: TripType | 'Multicity';
   /** ISO-8601 with an offset. */
   scheduledAt: string;
+  /** A Local / Rental "Ride now": the server quotes the current time, without the minimum notice. */
+  pickupChoice?: 'now';
   tripEndAt?: string | null;
   /** Round Trip: the trip days the customer chose. The return time is never asked; it follows from the days and the package. */
   tripDays?: number | null;

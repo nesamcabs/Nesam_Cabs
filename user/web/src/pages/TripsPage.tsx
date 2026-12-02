@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { TripRecord } from '@core/types';
 import { useCustomerData } from '@core/context/CustomerData';
@@ -12,13 +12,13 @@ import { TourQuotes } from '@/components/TourQuotes';
 import { tripCategoryName, tripCategoryPhoto } from '@/lib/categories';
 import { statusTag } from '@/lib/driverNote';
 import './trips-corp.css';
+import { isFindingRide } from '@/lib/findingRide';
 import { useSeo } from '@/lib/seo';
 import { useAuth } from '@/state/Auth';
 import { useBooking } from '@/state/Booking';
 import { CancelDialog } from './ride/dialogs';
 
 import { msg, useT } from '@/i18n';
-import { tripLabel } from '@core/utils/tripLabel';
 
 const TABS: TripTab[] = ['Upcoming', 'Completed', 'Cancelled'];
 const PAGE = 12;
@@ -37,13 +37,14 @@ function BoardingOtp({ id }: { id: string }) {
   if (!otp) return null;
   return (
     <div className="bk__otp">
-      <span>
+      <span className="bk__otp-badge" aria-hidden="true"><Icon name="shield-check" size={15} /></span>
+      <span className="bk__otp-text">
         <strong>{t('Boarding OTP')}</strong>
         <small>{t('Share only after you board the cab')}</small>
       </span>
-      <b className="num" aria-label={`${t('Boarding OTP')} ${otp.split('').join(' ')}`}>
-        {otp}
-      </b>
+      <span className="bk__otp-code num" role="img" aria-label={`${t('Boarding OTP')} ${otp.split('').join(' ')}`}>
+        {otp.split('').map((digit, i) => <b key={i} aria-hidden="true">{digit}</b>)}
+      </span>
     </div>
   );
 }
@@ -51,8 +52,8 @@ function BoardingOtp({ id }: { id: string }) {
 /** Corporate wording for what is still to be paid. */
 const SETTLEMENT: Record<string, string> = { 'Pay at drop': 'Payable at drop', 'Pay by UPI': 'Payable via UPI' };
 
-/** One booking, one card: date and status on top, the route, then vehicle and fare. The card opens the booking;
- *  the actions sit on their own line underneath. */
+/** One booking, one ticket: date and time on the top band, the route and status, then vehicle and fare under the tear line. The
+ *  card opens the booking; the actions sit on their own line underneath. */
 function TripRow({ trip, onCancel }: { trip: TripRecord; onCancel: (t: TripRecord) => void }) {
   const navigate = useNavigate();
   const t = useT();
@@ -67,24 +68,39 @@ function TripRow({ trip, onCancel }: { trip: TripRecord; onCancel: (t: TripRecor
   const canRebook = trip.status === 'Completed' && isValidLatLng(trip.pickup) && isValidLatLng(trip.drop);
   const drop = trip.drop.id === 'place-local-disposal' ? t('Within the city') : trip.drop.name;
 
+  const upcoming = tabOfTrip(trip) === 'Upcoming';
+
   return (
-    <li className="bk">
+    <li className={`bk${tabOfTrip(trip) === 'Cancelled' ? ' bk--bad' : ''}`}>
       <Link className="bk__link" to={`/trips/${trip.id}`} aria-label={t('Booking from {from} to {to}, {status}', { from: trip.pickup.name, to: drop, status: t(tag) })}>
-        <span className="bk__top">
-          <span className="bk__when">{when ? `${formatDate(when)} · ${formatTime(when)}` : trip.date}</span>
-          <span className="bk__tag" style={{ color: chip.fg, background: chip.bg }}>
+        {/* The same ticket as the trip summary on "Choose your cab": date and time band, then Pickup → Drop. */}
+        <span className="bk__band">
+          <span><Icon name="calendar" size={14} />{when ? formatDate(when) : trip.date}</span>
+          {when ? <span className="bk__time"><Icon name="clock" size={14} />{formatTime(when)}</span> : null}
+        </span>
+        <span className="bk__mid">
+          <span className="bk__stops">
+            <span className="bk__stop bk__stop--from">
+              <span className="bk__dot" aria-hidden="true" />
+              <small>{t('Pickup')}</small>
+              <b>{trip.pickup.name}</b>
+            </span>
+            <span className="bk__stop">
+              <span className="bk__pin" aria-hidden="true"><Icon name="map-pin" size={15} /></span>
+              <small>{t('Drop')}</small>
+              <b>{drop}</b>
+            </span>
+          </span>
+          {/* White pill in the theme blue, its dot in the status colour. On a cancelled ticket it is the rubber stamp. */}
+          <span className="bk__tag" style={{ '--dot': chip.fg } as CSSProperties}>
             {t(tag)}
           </span>
-        </span>
-        <span className="bk__route">
-          <span className="bk__from">{trip.pickup.name}</span>
-          <span className="bk__to">{drop}</span>
         </span>
         <span className="bk__foot">
           <img className="bk__art" src={tripCategoryPhoto(categories, trip)} alt="" width={52} height={34} loading="lazy" decoding="async" />
           <span className="bk__cab">
             <strong>{tripCategoryName(categories, trip)}</strong>
-            <small>{t(tripLabel(trip))}</small>
+            <small>{t(trip.tripType)}</small>
           </span>
           <span className="bk__fare">
             <strong className="num">{total > 0 || trip.status === 'Completed' ? formatINR(total) : ''}</strong>
@@ -92,7 +108,7 @@ function TripRow({ trip, onCancel }: { trip: TripRecord; onCancel: (t: TripRecor
           </span>
         </span>
       </Link>
-      {tabOfTrip(trip) === 'Upcoming' ? <BoardingOtp id={trip.id} /> : null}
+      {upcoming ? <BoardingOtp id={trip.id} /> : null}
       <div className="bk__actions">
         {canCancel ? (
           <button type="button" className="bk__act bk__act--danger" onClick={() => onCancel(trip)}>
@@ -130,13 +146,16 @@ export function TripsPage() {
   const { trips, tripsLoading, tripsError, retryTrips, profile } = useCustomerData();
   const { openLoginModal } = useAuth();
   const [tab, setTab] = useState<TripTab>('Upcoming');
+  // Which way the tab highlight is travelling: its front edge leaves first.
+  const [slide, setSlide] = useState<'next' | 'back'>('next');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const [cancelTrip, setCancelTrip] = useState<TripRecord | null>(null);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = trips.filter((t) => tabOfTrip(t) === tab && (!q || [t.pickup.name, t.drop.name, t.bookingId, t.categoryName].some((s) => s.toLowerCase().includes(q))));
+    // A "Ride now" still looking for its driver is not a booking to list yet; it joins Upcoming once one accepts.
+    const list = trips.filter((t) => tabOfTrip(t) === tab && !isFindingRide(t) && (!q || [t.pickup.name, t.drop.name, t.bookingId, t.categoryName].some((s) => s.toLowerCase().includes(q))));
     // Upcoming: soonest pickup first. History: newest first.
     const pickupAt = (t: TripRecord) => (t.scheduledAt ?? t.createdAt)?.getTime() ?? 0;
     const closedAt = (t: TripRecord) => (t.completedAt ?? t.cancelledAt ?? t.createdAt)?.getTime() ?? 0;
@@ -181,7 +200,7 @@ export function TripsPage() {
       <div className="page page--bookings">
         <TourQuotes brand="nesam" />
         <div className="toolbar">
-          <div className="tabs tabs--trips" role="tablist" aria-label={tr('Trip status')}>
+          <div className="tabs tabs--trips" role="tablist" aria-label={tr('Trip status')} data-pos={TABS.indexOf(tab)} data-dir={slide}>
             {TABS.map((t) => (
               <button
                 key={t}
@@ -190,6 +209,7 @@ export function TripsPage() {
                 aria-selected={tab === t}
                 className="tab"
                 onClick={() => {
+                  if (t !== tab) setSlide(TABS.indexOf(t) > TABS.indexOf(tab) ? 'next' : 'back');
                   setTab(t);
                   setLimit(PAGE);
                 }}

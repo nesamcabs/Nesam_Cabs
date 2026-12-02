@@ -6,12 +6,11 @@ import type { RideCategory } from '@core/types';
 import type { ServerCategoryQuote, ServerTimePackage } from '@core/services/quoteService';
 import { formatINR } from '@core/utils/format';
 import { Icon } from '@/components/Icon';
-import { ChooseHero } from './parts';
 import './roundVehicle.css';
 import { categoryName, categoryPhoto } from '@/lib/categories';
-import { FuelPick, type FuelChoice } from '@/components/CabParts';
+import type { FuelChoice } from '@/shared/components/CabParts';
 import { packageClock, packageDay, packageRuleText } from '@core/utils/timePackages';
-import { msg, useT, type Translate } from '@/i18n';
+import { useT, type Translate } from '@/i18n';
 
 /** The short class name on a vehicle tab: "Sedan", "SUV", "Innova", "Crysta". */
 export function vehicleTabLabel(name: string): string {
@@ -32,14 +31,12 @@ interface Props {
   selectedPackage: ServerTimePackage | null;
   autoDays: boolean;
   fuel: FuelChoice;
-  hasCng: boolean;
   scheduledAt: Date | null;
   loading: boolean;
   /** The booking server is still pricing this trip. */
   quoteLoading?: boolean;
   onPickVehicle: (c: RideCategory) => void;
   onPickPackage: (id: string) => void;
-  onFuel: (c: RideCategory, f: FuelChoice) => void;
   onFareDetails: (c: RideCategory) => void;
 }
 
@@ -82,7 +79,8 @@ export function RoundVehiclePackage(p: Props) {
   const standard = packages.find((x) => x.id === 'same:full') ?? packages.find((x) => x.id === 'next');
   /** The package that costs least for every km it includes: only meaningful when there is a choice. */
   const bestValue = (() => {
-    if (packages.length < 2) return null;
+    // Compared on the diesel fares, so it is not claimed while the booking is on CNG.
+    if (packages.length < 2 || p.fuel === 'cng') return null;
     const perKm = packages.filter((x) => x.includedKm > 0).map((x) => ({ x, r: x.fare.total / x.includedKm })).sort((a, b) => a.r - b.r);
     return perKm.length > 1 && perKm[0].r < perKm[1].r ? perKm[0].x : null;
   })();
@@ -94,7 +92,7 @@ export function RoundVehiclePackage(p: Props) {
     return null;
   };
   const savingText = (x: ServerTimePackage) => {
-    const save = standard && standard !== x ? standard.fare.total - x.fare.total : 0;
+    const save = p.fuel !== 'cng' && standard && standard !== x ? standard.fare.total - x.fare.total : 0;
     return save > 0 ? t('{amount} less than {name}', { amount: formatINR(save), name: standard!.label }) : undefined;
   };
   const endParts = (x: ServerTimePackage) => {
@@ -114,12 +112,27 @@ export function RoundVehiclePackage(p: Props) {
   const from = (c: RideCategory): number | null => {
     const e = p.entries.get(c.id);
     if (!e?.ok) return null;
+    // On CNG the tile shows the server's CNG fare for this cab.
+    if (p.fuel === 'cng') return e.cng ? e.cng.fare.taxableAmount : null;
     const list = e.packages?.length ? e.packages.map((x) => x.fare.taxableAmount) : e.fare ? [e.fare.taxableAmount] : [];
     return list.length ? Math.min(...list) : null;
   };
   const reason = selected ? p.unavailable.get(selected.id) : '';
   const fare = selected && entry?.ok ? entry.fare : undefined;
-  const extraKm = p.selectedPackage?.extraKmRate ?? packages[0]?.extraKmRate ?? entry?.extraKmRate;
+  const extraKm = (p.fuel === 'cng' && entry?.ok ? entry.cng?.extraKmRate : undefined) ?? p.selectedPackage?.extraKmRate ?? packages[0]?.extraKmRate ?? entry?.extraKmRate;
+
+  // The CNG fare of the trip on screen, when CNG is chosen: its card shows that fare, never the diesel one.
+  const cng = p.fuel === 'cng' && entry?.ok ? entry.cng ?? null : null;
+  const shownFare = cng ? cng.fare : fare;
+  /** The foot of the trip's card: what the fare is made of. */
+  const cardFoot = (c: RideCategory) => (
+    <div className="rvp__extra">
+      <button type="button" className="rvp__details" onClick={() => p.onFareDetails(c)}>
+        <Icon name="receipt" size={15} /> {t('Fare details & exclusions')} <Icon name="arrow-right" size={13} />
+      </button>
+    </div>
+  );
+  const hasCard = packages.length > 0 || !!(fare && selected);
 
   const stat = (icon: string, top: ReactNode, bottom: ReactNode) => (
     <span className="rvp__stat">
@@ -130,7 +143,7 @@ export function RoundVehiclePackage(p: Props) {
 
   return (
     <section className="rvp" aria-labelledby="rvp-title">
-      <ChooseHero id="rvp-title" title={msg('Select Vehicle & Package')} sub={msg('Flexible duration · Clear kilometre limits')} />
+      <h2 id="rvp-title" className="rvp-title">{t('Select Vehicle & Package')}</h2>
 
       <div className="rvp__tabs" role="radiogroup" aria-label={t('Vehicle')}>
         {p.categories.map((c) => {
@@ -141,7 +154,7 @@ export function RoundVehiclePackage(p: Props) {
             <button key={c.id} type="button" role="radio" aria-checked={on} disabled={off} className={`rvp__tab ${on ? 'is-on' : ''}`} onClick={() => p.onPickVehicle(c)} title={off ? t(p.unavailable.get(c.id) ?? '') : undefined}>
               <img src={categoryPhoto(c)} alt="" loading="lazy" decoding="async" />
               <span className="rvp__tabname">{vehicleTabLabel(c.name)}</span>
-              {f ? <small className="rvp__from">{t('From {amount}', { amount: formatINR(f) })}</small> : null}
+              {f ? <small className="rvp__from">{p.fuel === 'cng' ? `CNG ${formatINR(f)}` : t('From {amount}', { amount: formatINR(f) })}</small> : null}
             </button>
           );
         })}
@@ -183,7 +196,8 @@ export function RoundVehiclePackage(p: Props) {
             const tag = badge(x);
             const nm = nameParts(x, t);
             return (
-              <button key={x.id} type="button" role="radio" aria-checked={on} data-acc={ACCENTS[i % ACCENTS.length]} title={savingText(x)} className={`rvp__pkg ${on ? 'is-on' : ''} ${tag ? 'has-tag' : ''}`} onClick={() => p.onPickPackage(x.id)}>
+              <div key={x.id} className={`rvp__item${on ? ' is-on' : ''}`} role="none">
+              <button type="button" role="radio" aria-checked={on} data-acc={ACCENTS[i % ACCENTS.length]} title={savingText(x)} className={`rvp__pkg ${on ? 'is-on' : ''} ${tag ? 'has-tag' : ''}`} onClick={() => p.onPickPackage(x.id)}>
                 {tag ? <span className={`rvp__badge rvp__badge--${tag.tone}`}><Icon name={tag.icon} size={11} /> {tag.text}</span> : null}
                 <span className="rvp__top">
                   <span className="rvp__icon" aria-hidden="true"><Icon name={iconOf(x)} size={26} /></span>
@@ -191,7 +205,7 @@ export function RoundVehiclePackage(p: Props) {
                     <strong className="rvp__name">{nm.pre}<em>{nm.hl}</em>{nm.post}</strong>
                     <small className="rvp__tag">{taglineOf(x, t)}</small>
                   </span>
-                  <b className="rvp__price">{formatINR(x.fare.total)}</b>
+                  {p.fuel === 'cng' && !(on && cng) ? <small className="rvp__tapfare">{t('Tap for CNG fare')}</small> : <b className="rvp__price">{formatINR(on && cng ? cng.fare.total : x.fare.total)}</b>}
                   <span className="rvp__tick" aria-hidden="true">{on ? <Icon name="check" size={14} /> : null}</span>
                 </span>
                 <span className="rvp__body">
@@ -199,31 +213,34 @@ export function RoundVehiclePackage(p: Props) {
                     {stat('route', `${x.includedKm} km`, t('included'))}
                     {stat('steering', t('Driver bata'), t(x.days > 1 ? (x.days === 2 ? 'for both days' : 'for all days') : 'included'))}
                     {stat('clock', t('Return by'), endParts(x))}
-                    {stat('coins', t('Extra'), `${formatINR(x.extraKmRate)}/km`)}
+                    {p.fuel === 'cng' && !(on && cng) ? null : stat('coins', t('Extra'), `${formatINR(on && cng ? cng.extraKmRate : x.extraKmRate)}/km`)}
                   </span>
                   {photo ? <img className="rvp__car" src={photo} alt="" loading="lazy" decoding="async" /> : null}
                 </span>
                 {on ? upgradeNote(x) : null}
               </button>
+              {on && selected ? cardFoot(selected) : null}
+              </div>
             );
           })}
         </div>
       ) : fare && selected ? (
-        <div className="rvp__pkg rvp__pkg--static is-on" data-acc="blue" role="status">
-          <span className="rvp__top">
+        <div className="rvp__pkg rvp__pkg--static is-on" data-acc="blue">
+          <span className="rvp__top" role="status">
             <span className="rvp__icon" aria-hidden="true"><Icon name="calendar-check" size={26} /></span>
             <span className="rvp__ttl">
               <strong className="rvp__name">{t('Round Trip')}{entry?.days ? <> · <em>{entry.days === 1 ? t('1 Day') : t('{n} Days', { n: entry.days })}</em></> : null}</strong>            </span>
-            <b className="rvp__price">{formatINR(fare.total)}</b>
+            <b className="rvp__price">{formatINR((shownFare ?? fare).total)}</b>
           </span>
           <span className="rvp__body">
             <span className="rvp__stats">
               {stat('route', entry?.includedKm ? `${entry.includedKm} km` : t('Distance'), t(entry?.includedKm ? 'included' : 'per quote'))}
               {stat('steering', t('Driver bata'), t('included'))}
-              {entry?.extraKmRate ? stat('coins', t('Extra'), `${formatINR(entry.extraKmRate)}/km`) : null}
+              {entry?.extraKmRate ? stat('coins', t('Extra'), `${formatINR(cng ? cng.extraKmRate : entry.extraKmRate)}/km`) : null}
             </span>
             {photo ? <img className="rvp__car" src={photo} alt="" loading="lazy" decoding="async" /> : null}
           </span>
+          {cardFoot(selected)}
         </div>
       ) : null}
 
@@ -246,14 +263,12 @@ export function RoundVehiclePackage(p: Props) {
         </div>
       ) : null}
 
-      {selected && p.hasCng ? <FuelPick name={`fuel-${selected.id}`} value={p.fuel} onChange={(f) => p.onFuel(selected, f)} /> : null}
-
       <div className="pkgs__fine">
         <ul>
-          <li><Icon name="info" size={14} /> <span>{t('Toll, parking & state permit tax extra.')}</span></li>
-          <li><Icon name="info" size={14} /> <span>{t('Your package is the minimum charge; a longer or farther trip moves to the next package.')}</span></li>
+          <li><Icon name="coins" size={14} /> <span>{t('Toll, parking & state permit tax extra.')}</span></li>
+          <li><Icon name="route" size={14} /> <span>{t('Your package is the minimum charge; a longer or farther trip moves to the next package.')}</span></li>
         </ul>
-        {selected ? (
+        {selected && !hasCard ? (
           <button type="button" className="rvp__details" onClick={() => p.onFareDetails(selected)}>
             <Icon name="receipt" size={16} /> {t('Fare details & exclusions')} <Icon name="arrow-right" size={14} />
           </button>

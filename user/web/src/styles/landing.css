@@ -1,4 +1,4 @@
-/* Route and service landing pages (SEO pages). Same NESAM Cabs language as the home: a rounded blue hero,
+/* Route and service landing pages (SEO pages). Same People Taxi language as the home: a rounded blue hero,
    pastel tiles, a soft fare table and round accordions. */
 
 .lp-crumbs {
@@ -31,8 +31,8 @@
   margin: 4px auto 0;
   border-radius: var(--r-xl);
   background:
-    radial-gradient(circle at 95% 10%, rgb(var(--sun-rgb) / 0.95) 0 52px, transparent 53px),
-    radial-gradient(60% 90% at 100% 100%, rgb(var(--brand-rgb) / 0.5), transparent 70%),
+    radial-gradient(circle at 95% 10%, rgb(255 197 61 / 0.95) 0 52px, transparent 53px),
+    radial-gradient(60% 90% at 100% 100%, rgb(76 155 255 / 0.5), transparent 70%),
     var(--brand-gradient);
   color: var(--on-dark);
   /* Contains the decorative circle that extends past the card's edge. */
@@ -78,7 +78,7 @@
   }
   .lp-hero__inner:has(.lp-facts) .lp-facts li {
     padding: 18px 24px 18px 20px;
-    border-radius: 10px;
+    border-radius: 28px;
   }
 }
 .lp-hero h1 {
@@ -335,7 +335,7 @@
 }
 
 /* Route fare chart, colourful: each vehicle row takes its own accent (same palette as the booking cards). */
-.lp-table tr[data-acc] { --a: #c8181f; --a-ink: #8f1117; --a-wash: #fdf1f1; }
+.lp-table tr[data-acc] { --a: var(--brand); --a-ink: var(--brand-ink); --a-wash: #e9f2ff; }
 .lp-table tr[data-acc='green'] { --a: #12a150; --a-ink: #0b6b34; --a-wash: #e4f8ec; }
 .lp-table tr[data-acc='orange'] { --a: #f26b0f; --a-ink: #a84300; --a-wash: #fff0e0; }
 .lp-table tr[data-acc='purple'] { --a: #7a4dff; --a-ink: #4b25c4; --a-wash: #f0eaff; }
@@ -343,7 +343,7 @@
 .lp-table tr[data-acc='pink'] { --a: #e0287a; --a-ink: #a1135a; --a-wash: #ffe8f2; }
 .lp-table tr[data-acc] td.lp-table__cat { color: var(--ink); font-weight: 900; box-shadow: inset 4px 0 0 var(--a); }
 .lp-table tr[data-acc] td.lp-table__fare { color: var(--a-ink); font-weight: 900; }
-.lp-table tr[data-acc] .btn--primary { border: 0; border-radius: var(--r-pill); background: var(--brand-gradient); box-shadow: 0 8px 14px -6px rgb(20 23 28 / .6); font-weight: 800; }
+.lp-table tr[data-acc] .btn--primary { border: 0; border-radius: var(--r-pill); background: var(--brand-gradient); box-shadow: 0 8px 14px -6px rgb(var(--brand-rgb) / .6); font-weight: 800; }
 @media (min-width: 721px) {
   .lp-table tr[data-acc]:hover td { background: var(--a-wash); }
 }
@@ -353,6 +353,6 @@
   .lp-table tr[data-acc] td { position: relative; }
   .lp-table tr[data-acc] td.lp-table__cat { box-shadow: none; font-size: 1.1rem; }
   .lp-table tr[data-acc] td.lp-table__fare { align-self: center; padding: 6px 14px; border-radius: 14px; background: #fff; font-size: 1.25rem; box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--a) 40%, transparent), 0 0 0 1px color-mix(in srgb, var(--a) 16%, transparent); }
-  .lp-table tr[data-acc] td:not(.lp-table__cat):not(.lp-table__fare):not(.lp-table__end) { border-top-color: color-mix(in srgb, var(--a) 28%, #f9dcdd); }
+  .lp-table tr[data-acc] td:not(.lp-table__cat):not(.lp-table__fare):not(.lp-table__end) { border-top-color: color-mix(in srgb, var(--a) 28%, #c3d2ee); }
   .lp-table tr[data-acc] td.lp-table__end .btn { min-height: 46px; font-size: 1rem; }
 }

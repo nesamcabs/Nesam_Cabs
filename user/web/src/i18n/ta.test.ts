@@ -46,7 +46,7 @@ describe('Tamil translations', () => {
 
   it('are not left in English', () => {
     // A Tamil line identical to its key is a forgotten translation (brand words such as "OTP" are allowed).
-    const same = Object.entries(TA).filter(([en, ta]) => en === ta && /[a-z]{3}/.test(en.replace(/OTP|UPI|SMS|GST|CNG|SOS|NESAM|People Taxi|WhatsApp|AC/g, '')));
+    const same = Object.entries(TA).filter(([en, ta]) => en === ta && /[a-z]{3}/.test(en.replace(/OTP|UPI|SMS|GST|CNG|SOS|NESAM|NESAM Cabs|WhatsApp|AC/g, '')));
     expect(same).toEqual([]);
   });
 });

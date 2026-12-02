@@ -1,0 +1,45 @@
+/* A customer review (PublicContentSections.tsx): the rider's words in a speech bubble, and under its tail who said them.
+   The selectors start with html body so the home page's shared text and card styles do not override them. */
+html body .reviews__grid > .rv { display: flex; flex-direction: column; min-width: 0; margin: 0; }
+
+html body .rv__bubble {
+  position: relative; flex: 1; display: grid; align-content: start; gap: 8px; padding: 18px 18px 16px; border: 1.5px solid var(--brand-tint); border-radius: 20px;
+  background: linear-gradient(180deg, #fff 0%, var(--brand-soft) 100%);
+}
+/* The tail: a turned square that carries the bubble's own bottom colour and two of its edges. */
+html body .rv__bubble::after {
+  content: ''; position: absolute; left: 26px; bottom: -8.5px; width: 15px; height: 15px; border: solid var(--brand-tint); border-width: 0 1.5px 1.5px 0;
+  border-bottom-right-radius: 4px; background: var(--brand-soft); transform: rotate(45deg);
+}
+/* A large quote mark resting in the top corner. */
+html body .rv__bubble::before {
+  content: '\201D'; position: absolute; top: 4px; right: 16px; color: var(--brand); font-family: Georgia, 'Times New Roman', serif;
+  font-size: 3.4rem; line-height: 1; opacity: .16; pointer-events: none;
+}
+
+/* The stars sit on a small taxi-yellow plate. */
+html body .rv__stars {
+  justify-self: start; display: inline-flex; padding: 3px 11px 4px; border: 1px solid var(--sun-line, #ffe08a); border-radius: 999px;
+  background: var(--sun-soft, #fff6d9); color: #eb9b00; font-size: .84rem; line-height: 1.2; letter-spacing: 2px;
+}
+html body .rv__stars-off { color: #dfd3a8; }
+
+html body .rv__text { margin: 0; color: var(--ink, var(--ink)); font-size: .98rem; font-weight: 800; line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
+
+html body .rv__reply { display: grid; gap: 1px; margin-top: 2px; padding-top: 9px; border-top: 1.5px dashed var(--brand-tint); text-align: left; }
+html body .rv__reply strong { color: var(--brand); font-size: .72rem; font-weight: 900; }
+html body .rv__reply p { margin: 0; color: var(--muted, var(--muted)); font-size: .78rem; font-weight: 700; line-height: 1.45; }
+
+/* Who said it: initial in a yellow ring, name, and the verified mark under it. */
+html body .rv__who { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 11px; align-items: center; margin: 15px 0 0; padding: 0 0 6px 12px; text-align: left; }
+html body .rv__avatar {
+  grid-row: span 2; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--brand); color: #fff;
+  font-size: 1.05rem; font-weight: 900; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--sun);
+}
+html body .rv__name { align-self: end; overflow: hidden; color: var(--ink, var(--ink)); font-size: .88rem; font-weight: 900; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+html body .rv__tag { align-self: start; display: inline-flex; align-items: center; gap: 4px; color: #12803f; font-size: .72rem; font-weight: 800; line-height: 1.35; }
+
+/* One review on a phone fills the row. */
+@media (max-width: 767.98px) {
+  html body .reviews__grid > .rv:only-child { flex-basis: 100%; }
+}

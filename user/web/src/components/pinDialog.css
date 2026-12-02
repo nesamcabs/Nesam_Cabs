@@ -1,0 +1,35 @@
+/* "Choose on map": a short heading, the map from edge to edge with its hint floating on it, and below it a small
+   "pin tab" with the chosen spot, sitting on the edge of a low dock that holds the buttons. */
+
+/* Heading: the title alone, centred, with the close button beside it. */
+html body .dialog.pin-sheet .dialog__head { position: relative; justify-content: center; padding: 12px 56px; text-align: center; }
+html body .dialog.pin-sheet .dialog__head > div { flex: 1; min-width: 0; }
+html body .dialog.pin-sheet .dialog__head h2 { margin: 0; color: var(--ink); font-size: 1.1rem; font-weight: 900; line-height: 32px; }
+html body .dialog.pin-sheet .dialog__head > .icon-btn { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; min-height: 0; border: 0; border-radius: 50%; background: var(--brand-soft); color: var(--ink); }
+
+/* Map, edge to edge. The hint lets touches through to the map. The body must not clip: the tab hangs below it. */
+html body .dialog.pin-sheet .dialog__body { padding: 0; overflow: visible; }
+html body .dialog.pin-sheet .pin-stage { position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+html body .dialog.pin-sheet .pinmap { border-radius: 0; }
+html body .dialog.pin-sheet .pin-hint { position: absolute; top: 10px; left: 50%; z-index: 1; width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 7px 14px; border: 1px solid var(--brand-line); border-radius: 18px; background: #fff; box-shadow: 0 6px 18px rgb(15 23 19 / 0.14); color: var(--ink); font-size: 0.75rem; font-weight: 700; line-height: 1.4; text-align: center; text-wrap: balance; pointer-events: none; transform: translateX(-50%); }
+html body .dialog.pin-sheet .pin-note { margin: 8px 16px 0; }
+
+/* The tab: the chosen spot, as wide as its words. One line each, so the map doesn't resize while the address loads. */
+html body .dialog.pin-sheet .pin-card { position: relative; z-index: 1; display: flex; align-items: center; align-self: center; gap: 8px; max-width: calc(100% - 40px); min-height: 0; margin: 8px 20px -12px; padding: 5px 18px 5px 5px; border: 1.5px solid var(--brand-line); border-radius: 999px; background: #fff; box-shadow: 0 8px 14px -10px rgb(15 23 19 / 0.6); }
+html body .dialog.pin-sheet .pin-card > div { gap: 0; min-width: 0; }
+html body .dialog.pin-sheet .pin-card strong,
+html body .dialog.pin-sheet .pin-card small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html body .dialog.pin-sheet .pin-card strong { color: var(--ink); font-size: 0.9rem; font-weight: 900; line-height: 1.25; }
+html body .dialog.pin-sheet .pin-card small { min-height: 1.25em; font-size: 0.7rem; font-weight: 700; line-height: 1.25; }
+html body .dialog.pin-sheet .pin-card__mark { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sun); }
+html body .dialog.pin-sheet .pin-card__mark .icon { color: var(--ink); }
+
+/* The dock: a round Back, then Confirm. */
+html body .dialog.pin-sheet .dialog__foot { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 8px; margin: 0 10px 10px; padding: 19px 8px 8px; border: 1px solid var(--brand-tint); border-radius: 22px; background: var(--brand-soft); box-shadow: 0 10px 20px -16px rgb(15 23 19 / 0.7); }
+html body .dialog.pin-sheet .dialog__foot > .btn { box-sizing: border-box; width: 100%; height: 42px; min-height: 42px; margin: 0; border-radius: 999px; }
+html body .dialog.pin-sheet .dialog__foot > .btn:first-child { padding: 0; border: 1.5px solid var(--brand-line); background: #fff; color: var(--brand); }
+/* No border on Confirm: under one, the gradient repeats and shows as a dark rim at each end. */
+html body .dialog.pin-sheet .dialog__foot > .btn:last-child { gap: 8px; padding: 0 14px; border: 0; font-size: 0.9rem; font-weight: 900; }
+html body .dialog.pin-sheet .dialog__foot > .btn:last-child:not(:disabled) { background: var(--brand-gradient); box-shadow: 0 6px 14px -6px rgb(var(--brand-rgb) / 0.65); }
+/* Disabled (address still loading) is pale, so it doesn't look ready to tap. */
+html body .dialog.pin-sheet .dialog__foot > .btn:last-child:disabled { background: var(--brand-line); color: #fff; box-shadow: none; }

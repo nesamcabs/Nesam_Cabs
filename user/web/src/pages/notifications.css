@@ -1,79 +1,80 @@
 /* ── Notification centre ──
-   A blue header card, filter pills, then one card per update under its day. A booking update reads like a ticket:
-   reference, route, then pickup and fare. Unread cards carry a blue edge and a dot. */
-html body .nc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; width: 100%; max-width: 720px; margin-inline: auto; }
-html body .nc ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
+   A plain heading, a segmented filter bar, then each update as a message bubble with its icon standing outside, under
+   its day. Theme colours only: blue and taxi yellow (red is kept for problem notices). An unread bubble has a blue
+   outline and a yellow ring round its icon. */
+html body .nc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; width: 100%; max-width: 720px; margin-inline: auto; }
+html body .nc ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin: 0; padding: 0 0 0 40px; list-style: none; }
 
-html body .nc-head {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 14px 16px; border-radius: 18px; background: linear-gradient(135deg, #14171c, #c8181f);
-  box-shadow: 0 14px 28px -18px rgb(20 23 28 / .8); color: #fff;
-}
-html body .nc-head h2 { margin: 0; color: #fff; font-size: 1.02rem; font-weight: 900; line-height: 1.3; }
-html body .nc-head p { margin: 2px 0 0; color: #fcd34d; font-size: .76rem; font-weight: 800; }
+/* One compact row: title with the unread count under it, the button level with the pair on the right. */
+html body .nc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 2px; color: var(--ink); }
+html body .nc-head > div { display: grid; flex: 1 1 140px; gap: 1px; min-width: 0; }
+html body .nc-head h2 { margin: 0; color: var(--ink); font-size: .94rem; font-weight: 900; letter-spacing: -0.01em; line-height: 1.25; }
+html body .nc-head h2::after { content: none; }
+html body .nc-head p { margin: 0; color: #5d6980; font-size: .66rem; font-weight: 800; line-height: 1.35; }
 html body .nc-head__btn {
-  display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; border: 1px solid rgb(255 255 255 / .35);
-  border-radius: 999px; background: rgb(255 255 255 / .12); color: #fff; font: inherit; font-size: .74rem; font-weight: 800; cursor: pointer;
+  display: inline-flex; flex: none; align-items: center; gap: 4px; min-height: 28px; margin: 0 0 0 auto; padding: 0 11px 0 9px; border: 1px solid var(--brand-line);
+  border-radius: 999px; background: #fff; color: var(--brand); font: inherit; font-size: .65rem; font-weight: 800; line-height: 1; white-space: nowrap; cursor: pointer;
 }
 html body .nc-head__btn:disabled { opacity: .6; cursor: default; }
+html body .nc-head__btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
-html body .nc-filters { display: flex; gap: 6px; min-width: 0; padding: 2px; overflow-x: auto; scrollbar-width: none; }
+html body .nc-filters { display: flex; gap: 4px; min-width: 0; padding: 4px; overflow-x: auto; border-radius: 14px; background: #e6eefc; scrollbar-width: none; }
 html body .nc-filters::-webkit-scrollbar { display: none; }
 html body .nc-filter {
-  display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid #f9dcdd;
-  border-radius: 10px; background: #fff; color: #14171c; font: inherit; font-size: .76rem; font-weight: 800; cursor: pointer;
+  display: inline-flex; flex: 1 0 auto; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 0;
+  border-radius: 10px; background: none; color: #43506b; font: inherit; font-size: .76rem; font-weight: 800; cursor: pointer;
 }
-html body .nc-filter b { color: #66615a; font-size: .7rem; font-weight: 900; }
-html body .nc-filter[aria-pressed='true'] { border-color: var(--brand); background: var(--brand); color: #fff; }
-html body .nc-filter[aria-pressed='true'] b { color: #fff; }
+html body .nc-filter b { color: #5d6980; font-size: .7rem; font-weight: 900; }
+html body .nc-filter[aria-pressed='true'] { background: #fff; color: var(--brand); box-shadow: 0 3px 8px -4px rgb(15 23 19 / .4); }
+html body .nc-filter[aria-pressed='true'] b { color: var(--brand); }
+html body .nc-filter:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 
-html body .nc-day { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
-html body .nc-day h3 {
-  display: flex; align-items: center; gap: 10px; margin: 4px 2px 0; color: #66615a; font-size: .66rem; font-weight: 900;
-  letter-spacing: .14em; text-transform: uppercase;
-}
-html body .nc-day h3::after { content: ''; flex: 1; height: 1px; background: #f9dcdd; }
+html body .nc-day { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+html body .nc-day h3 { margin: 2px 2px 0; color: #5d6980; font-size: .6rem; font-weight: 900; letter-spacing: .14em; text-align: center; text-transform: uppercase; }
 
 html body .nc-card {
-  --tone: #c8181f; --tone-soft: #fdf1f1;
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; width: 100%; min-width: 0; padding: 12px 14px;
-  border: 1px solid #f9dcdd; border-radius: 14px; background: #fff; color: #14171c; font: inherit; text-align: left; cursor: pointer;
+  --tone: var(--brand);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; width: 100%; min-width: 0; padding: 7px 10px;
+  border: 0; border-radius: 4px 14px 14px 14px; background: #fff; box-shadow: 0 8px 18px -18px rgb(15 23 19 / .7);
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
 }
-html body .nc-card.tone-green { --tone: #15803d; --tone-soft: #e8f8ee; }
-html body .nc-card.tone-amber, html body .nc-card.tone-orange { --tone: #b45309; --tone-soft: #fff6e0; }
-html body .nc-card.tone-red { --tone: #b42318; --tone-soft: #fff0ee; }
-html body .nc-card.is-unread { border-color: #f9dcdd; box-shadow: inset 3px 0 0 #c8181f, 0 10px 22px -18px rgb(20 23 28 / .7); }
-html body .nc-card:hover { border-color: #f1cfd1; }
-html body .nc-card:focus-visible { outline: 2px solid #c8181f; outline-offset: 2px; }
+html body .nc-card.tone-red { --tone: var(--danger-ink); }
+html body .nc-card:hover { box-shadow: 0 12px 22px -16px rgb(15 23 19 / .6); }
+html body .nc-card.is-unread { outline: 1.5px solid var(--brand-line); }
+html body .nc-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
-html body .nc-card__top { display: flex; align-items: center; gap: 10px; min-width: 0; }
-html body .nc-card__icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--tone-soft); color: var(--tone); }
+html body .nc-card__top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+html body .nc-card__icon {
+  position: absolute; top: 0; left: -40px; display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px;
+  border: 1.5px solid var(--brand-tint); border-radius: 11px; background: #fff; color: var(--tone);
+}
+html body .nc-card.is-unread .nc-card__icon { border: 2px solid var(--sun); }
+html body .nc-art { display: block; }
+html body .nc-art .y { fill: var(--sun); stroke: none; }
 html body .nc-card__title { display: grid; flex: 1; min-width: 0; }
-html body .nc-card__title strong { font-size: .86rem; font-weight: 900; line-height: 1.3; }
-html body .nc-card__title small { color: #66615a; font-size: .68rem; font-weight: 800; letter-spacing: .04em; overflow-wrap: anywhere; }
-html body .nc-card__top time { flex: none; align-self: flex-start; color: #66615a; font-size: .68rem; font-weight: 700; }
-html body .nc-card__dot { flex: none; align-self: flex-start; width: 8px; height: 8px; margin: 4px -2px 0 -4px; border-radius: 50%; background: #c8181f; }
+html body .nc-card__title strong { font-size: .76rem; font-weight: 900; line-height: 1.25; }
+html body .nc-card__title small { color: #66728a; font-size: .58rem; line-height: 1.35; font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
+html body .nc-card__top time { flex: none; align-self: flex-start; color: #66728a; font-size: .6rem; font-weight: 700; }
 
-html body .nc-route { display: grid; grid-template-columns: fit-content(45%) minmax(32px, 1fr) fit-content(45%); align-items: center; gap: 8px; min-width: 0; font-size: .82rem; font-weight: 800; line-height: 1.35; }
+/* A booking update: from → to on one line, wrapping when the names are long. */
+html body .nc-route { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; font-size: .7rem; font-weight: 800; line-height: 1.3; }
 html body .nc-route > span:not(.sr-only) { min-width: 0; overflow-wrap: break-word; }
-html body .nc-route > span:last-child { text-align: right; }
-html body .nc-route i { position: relative; height: 2px; background: linear-gradient(90deg, #c8181f, #f59e0b); }
-html body .nc-route i::before, html body .nc-route i::after { content: ''; position: absolute; top: -2px; width: 6px; height: 6px; border-radius: 50%; }
-html body .nc-route i::before { left: 0; background: #c8181f; }
-html body .nc-route i::after { right: 0; background: #f59e0b; }
+html body .nc-route i { position: relative; flex: none; width: 15px; height: 2px; background: var(--brand); }
+html body .nc-route i::after { content: ''; position: absolute; top: -3px; right: -1px; box-sizing: border-box; width: 6px; height: 6px; border: solid var(--brand); border-width: 2px 2px 0 0; rotate: 45deg; }
 
 html body .nc-card__msg {
-  display: -webkit-box; overflow: hidden; color: #66615a; font-size: .76rem; font-weight: 600; line-height: 1.45;
+  display: -webkit-box; overflow: hidden; color: #4b5872; font-size: .68rem; font-weight: 600; line-height: 1.4;
   -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
-html body .nc-card__foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 14px; padding-top: 9px; border-top: 1px dashed #f9dcdd; }
+/* Pickup time and fare; their names are read out by screen readers only. */
+html body .nc-card__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; line-height: 1.3; }
 html body .nc-fact { display: grid; }
-html body .nc-fact small { color: #8a94a8; font-size: .6rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
-html body .nc-fact b { font-size: .74rem; font-weight: 800; }
-html body .nc-card__cta { margin-left: auto; color: #c8181f; font-size: .74rem; font-weight: 900; }
+html body .nc-fact b { font-size: .65rem; font-weight: 800; }
+html body .nc-fact--fare b { color: var(--brand); }
+html body .nc-card__cta { margin-left: auto; color: var(--brand); font-size: .65rem; font-weight: 900; }
 
-/* Wide screens already show the "Notifications" page title above, so the card keeps only the unread line. */
+/* Wide screens already show the "Notifications" page title above, so the heading keeps only the unread line. */
 @media (min-width: 1000px) {
   html body .nc-head h2 { display: none; }
-  html body .nc-head p { margin: 0; font-size: .95rem; }
+  html body .nc-head p { font-size: .86rem; }
 }

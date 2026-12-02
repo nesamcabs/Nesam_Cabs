@@ -17,10 +17,10 @@ export const setMaxAdvanceDays = (days: number) => {
  * Why a pickup can't be booked, or '' when it can. Every booking is an advance booking, so a
  * pickup date and time is required; the server enforces the same window and is the authority.
  */
-export function scheduleProblem(at: Date | null, now = Date.now()): string {
+export function scheduleProblem(at: Date | null, now = Date.now(), minLead = SCHEDULE_MIN_LEAD_MIN): string {
   if (!at) return 'Choose your pickup date and time.';
   const lead = (at.getTime() - now) / 60000;
-  if (lead < SCHEDULE_MIN_LEAD_MIN) return `Choose a pickup at least ${SCHEDULE_MIN_LEAD_MIN} minutes from now.`;
+  if (lead < minLead) return `Choose a pickup at least ${minLead} minutes from now.`;
   if (lead > maxAdvanceDays * 1440) return `You can book up to ${maxAdvanceDays} days ahead.`;
   return '';
 }

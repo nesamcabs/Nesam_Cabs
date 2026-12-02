@@ -51,7 +51,7 @@ export function OutstationDialog({
       </div>
 
       <p className="ostn__text">
-        {richText(t('{local} covers travel within one city. We recommend booking this journey as an {outstation} trip.'), { local: <b key="l">{t('Local')}</b>, outstation: <b key="o">{t('Outstation')}</b> })}
+        {richText(t('{local} covers travel within one city. We recommend booking this journey as an {outstation} trip.'), { local: <b key="l">{t('Local Pickup & Drop')}</b>, outstation: <b key="o">{t('Outstation')}</b> })}
       </p>
     </Dialog>
   );

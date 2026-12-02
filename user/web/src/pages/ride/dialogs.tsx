@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { LatLng, TripRecord, UserProfile } from '@core/types';
 import { cancelRide, cancellationQuote, raiseSos } from '@core/services/rideService';
 import { getCurrentPosition } from '@core/services/geoService';
-import { CANCEL_REASONS, EMERGENCY_NUMBER, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { CANCEL_REASONS, EMERGENCY_NUMBER, SEARCHING_CANCEL_REASONS, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
 import { formatPhone, localMobile } from '@core/utils/format';
 import { describeError } from '@core/utils/retry';
 import { Button, Dialog, Notice, TextArea } from '@/components/ui';
@@ -29,7 +29,10 @@ export function CancelDialog({ trip, onClose }: { trip: TripRecord; onClose: () 
   }, []);
 
   const quote = cancellationQuote(trip);
-  const finalReason = reason === 'Other' ? other.trim() : reason;
+  const reasons = trip.driver ? CANCEL_REASONS : SEARCHING_CANCEL_REASONS;
+  // A driver can be assigned while the sheet is open: a choice that is no longer listed doesn't count.
+  const picked = reasons.includes(reason) ? reason : '';
+  const finalReason = picked === 'Other' ? other.trim() : picked;
 
   const confirm = async () => {
     if (!finalReason) {
@@ -53,7 +56,7 @@ export function CancelDialog({ trip, onClose }: { trip: TripRecord; onClose: () 
   const stripped = quote.fee ? quote.explanation : quote.explanation.replace(/^free cancellation\s*[—–-]\s*/i, '');
   const feeNote = stripped ? stripped.charAt(0).toUpperCase() + stripped.slice(1) : '';
   // The route under the title (an hourly rental has no drop to name).
-  const route = trip.tripType === 'Local Rental' || trip.drop.id === 'place-local-disposal' ? `${trip.pickup.name} · ${t('Rental')}` : `${trip.pickup.name} → ${trip.drop.name}`;
+  const route = trip.tripType === 'Local Rental' || trip.drop.id === 'place-local-disposal' ? `${trip.pickup.name} · ${t('Hourly rental')}` : `${trip.pickup.name} → ${trip.drop.name}`;
 
   return (
     <Dialog
@@ -96,16 +99,16 @@ export function CancelDialog({ trip, onClose }: { trip: TripRecord; onClose: () 
           <fieldset className="cx-reasons">
             <legend>{t('Why are you cancelling?')}</legend>
             <div className="cx-list">
-              {CANCEL_REASONS.map((r) => (
-                <label key={r} className={`cx-row ${reason === r ? 'is-on' : ''}`}>
-                  <input type="radio" name="cancel-reason" className="sr-only" checked={reason === r} onChange={() => { setReason(r); setError(''); }} />
+              {reasons.map((r) => (
+                <label key={r} className={`cx-row ${picked === r ? 'is-on' : ''}`}>
+                  <input type="radio" name="cancel-reason" className="sr-only" checked={picked === r} onChange={() => { setReason(r); setError(''); }} />
                   <span className="cx-row__label">{t(r)}</span>
                   <span className="cx-row__radio" aria-hidden="true" />
                 </label>
               ))}
             </div>
           </fieldset>
-          {reason === 'Other' ? <TextArea label={t('Tell us more')} value={other} onChange={(e) => setOther(e.target.value.slice(0, 200))} /> : null}
+          {picked === 'Other' ? <TextArea label={t('Tell us more')} value={other} onChange={(e) => setOther(e.target.value.slice(0, 200))} /> : null}
           {error ? <Notice tone="error">{t(error)}</Notice> : null}
           <div className="cx-policies">
             <PolicyLinks ids={['cancellation', 'refund']} newTab />

@@ -16,9 +16,15 @@ import { tripCategoryName } from '@/lib/categories';
 import './done.css';
 
 import { msg, useT } from '@/i18n';
-import { tripLabel } from '@core/utils/tripLabel';
 
 const BRAND_LOGO = { src: '/nesam/logo.webp', alt: 'NESAM Cabs' };
+
+const tripTypeLabel = (t: TripType): string => {
+  if (t === 'One Way') return msg('One Way Drop');
+  if (t === 'Round Trip') return msg('Round Trip');
+  if (t === 'Local Rental') return msg('Hourly Rental');
+  return msg('Airport Taxi');
+};
 
 const headline = (t: TripRecord): { title: string; text: string; tone: 'pending' | 'ok' | 'bad' } => {
   if (t.status === 'Cancelled' || t.status === 'Rejected') {
@@ -76,6 +82,15 @@ export function DonePage() {
       ? { title: msg('Confirming your payment'), text: msg('We are confirming your payment. Your booking is confirmed as soon as it is received.'), tone: 'pending' as const }
       : { title: msg('Complete your payment to confirm'), text: msg('Your booking is saved. It is confirmed once your online payment is completed.'), tone: 'pending' as const }
     : headline(trip);
+  // What has really been paid: an online payment is never shown as "Cash to driver".
+  const partPaid = !paidInFull && !!trip.paid && trip.paid.totalPaid > 0;
+  const paymentText = paidInFull
+    ? msg('Paid online')
+    : partPaid
+      ? msg('Part paid · rest to driver')
+      : awaitingPayment
+        ? msg('Online payment pending')
+        : trip.paymentMethod === 'UPI' ? msg('UPI to driver') : msg('Cash to driver');
   const at = trip.scheduledAt;
   const dropName = trip.drop.id === 'place-local-disposal' ? t('Within the city') : trip.drop.name;
   const cancelled = h.tone === 'bad';
@@ -134,10 +149,12 @@ export function DonePage() {
                 <dd>{tripCategoryName(categories, trip)}</dd>
               </div>
               <div>
-                <dt>{t('Service · Settlement')}</dt>
-                <dd>
-                  {t(tripLabel(trip))} · {t(trip.paymentMethod === 'UPI' ? 'UPI to driver' : 'Cash to driver')}
-                </dd>
+                <dt>{t('Service')}</dt>
+                <dd>{t(tripTypeLabel(trip.tripType))}</dd>
+              </div>
+              <div>
+                <dt>{t('Payment')}</dt>
+                <dd>{t(paymentText)}</dd>
               </div>
             </dl>
           </section>

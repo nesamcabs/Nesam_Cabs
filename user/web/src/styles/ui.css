@@ -1,5 +1,5 @@
 /* Components: buttons, fields, chips, notices, dialogs, toasts, cards.
-   NESAM Cabs: round, soft and tactile. Pills everywhere, springy hovers, blue-tinted shadows. */
+   People Taxi: round, soft and tactile. Pills everywhere, springy hovers, blue-tinted shadows. */
 
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
 .btn {
@@ -13,7 +13,7 @@
   min-height: 52px;
   padding: 0 26px;
   border: 2px solid var(--btn-line);
-  border-radius: var(--r-ctl);
+  border-radius: var(--r-pill);
   background: var(--btn-bg);
   color: var(--btn-fg);
   font-size: var(--fs-body);
@@ -41,12 +41,12 @@
   --btn-bg: var(--brand);
   --btn-fg: #fff;
   --btn-line: var(--brand);
-  box-shadow: 0 10px 22px rgb(20 23 28 / 0.22);
+  box-shadow: 0 10px 22px rgb(var(--brand-rgb) / 0.32);
 }
 .btn--primary:hover:not(:disabled) {
   --btn-bg: var(--brand-hover);
   --btn-line: var(--brand-hover);
-  box-shadow: 0 14px 28px rgb(20 23 28 / 0.22);
+  box-shadow: 0 14px 28px rgb(var(--brand-rgb) / 0.4);
 }
 .btn--primary:active:not(:disabled) {
   --btn-bg: var(--brand-press);
@@ -353,7 +353,7 @@
   display: inline-flex;
   gap: 4px;
   padding: 5px;
-  border-radius: var(--r-ctl);
+  border-radius: var(--r-pill);
   background: var(--surface);
   box-shadow: var(--shadow-1);
   border: 1px solid var(--line);
@@ -365,7 +365,7 @@
   min-height: 44px;
   padding: 0 22px;
   border: 0;
-  border-radius: var(--r-ctl);
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--muted);
   font-weight: 800;
@@ -377,7 +377,7 @@
 .tab[aria-selected='true'] {
   background: var(--brand);
   color: #fff;
-  box-shadow: 0 6px 14px rgb(20 23 28 / 0.22);
+  box-shadow: 0 6px 14px rgb(var(--brand-rgb) / 0.3);
 }
 
 .badge {
@@ -586,7 +586,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgb(20 23 28 / 0.55);
+  background: rgb(12 27 61 / 0.55);
   backdrop-filter: blur(6px);
   animation: fade 160ms var(--ease-out);
 }
@@ -792,7 +792,7 @@
   padding-top: 4px;
 }
 
-/* ── Flow Steps, Tabs & Dialog Overlays (NESAM Cabs) ── */
+/* ── Flow Steps, Tabs & Dialog Overlays (People Taxi) ── */
 .flow-steps {
   display: flex;
   gap: 8px;
@@ -872,7 +872,7 @@
   min-height: 40px;
   padding: 8px 16px;
   border: 1.5px solid var(--line);
-  border-radius: var(--r-ctl);
+  border-radius: var(--r-pill);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--fs-xs);
@@ -911,7 +911,7 @@
   .dialog--sheet {
     width: 100%;
     max-height: min(92dvh, var(--app-h, 100dvh));
-    border-radius: 7px 7px 0 0;
+    border-radius: 20px 20px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
     animation: sheet 200ms var(--ease);
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scheduleProblem } from '@core/utils/bookingRules';
-import { combineDateTime, earliestPickup, earliestSlot, latestPickup, pickerSlots, pickupTimeOptions, quickDaySwitch, leadMinutesFrom, maxAdvanceDaysFrom, ridenowBookingTime, ridenowPickup, ridenowStale, timeForDay, toDateInput, toTimeInput } from './schedule';
+import { combineDateTime, earliestPickup, earliestSlot, latestPickup, localLeadMinutes, pickerSlots, pickupTimeOptions, quickDaySwitch, leadMinutesFrom, maxAdvanceDaysFrom, ridenowBookingTime, ridenowPickup, ridenowStale, timeForDay, toDateInput, toTimeInput } from './schedule';
 
 describe('pickup scheduling', () => {
   it('round-trips the date and time inputs', () => {
@@ -153,5 +153,25 @@ describe('ride now follows the server minimum notice', () => {
     const priced = ridenowPickup(now, 30);
     expect(ridenowBookingTime(priced, now, 30)).toBe(priced);
     expect((priced.getTime() - now) / 60000).toBeGreaterThanOrEqual(31);
+  });
+});
+
+describe('Local / Rental notice: 5 minutes, or the server minimum when that is longer', () => {
+  const now = new Date(2026, 10, 29, 1, 43).getTime();
+
+  it('never goes under 5 minutes and never under what the server accepts', () => {
+    expect([0, 3, 5, 10, 30, 60].map(localLeadMinutes)).toEqual([5, 5, 5, 10, 30, 60]);
+  });
+
+  it('offers the next 5 minute times: at 1:43 the first is 1:50', () => {
+    expect(pickerSlots('2026-11-29', now, 5).slice(0, 3)).toEqual(['01:50', '01:55', '02:00']);
+    expect(toTimeInput(earliestSlot(now, 5 + 1))).toBe('01:50');
+    expect(scheduleProblem(new Date(2026, 10, 29, 1, 50), now, 5)).toBe('');
+    expect(scheduleProblem(new Date(2026, 10, 29, 1, 45), now, 5)).toBe('Choose a pickup at least 5 minutes from now.');
+  });
+
+  it('leaves every other booking form at 30 minutes', () => {
+    expect(pickerSlots('2026-11-29', now)[0]).toBe('02:15');
+    expect(scheduleProblem(new Date(2026, 10, 29, 1, 50), now)).toBe('Choose a pickup at least 30 minutes from now.');
   });
 });

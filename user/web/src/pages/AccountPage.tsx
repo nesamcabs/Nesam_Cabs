@@ -1,16 +1,14 @@
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useCustomerData } from '@core/context/CustomerData';
-import { updateCustomerProfile } from '@core/services/userService';
 import { COMPANY_LEGAL_NAME } from '@core/config/constants';
-import { formatINR, formatPhone } from '@core/utils/format';
-import { describeError } from '@core/utils/retry';
-import { Avatar, Button, Dialog, EmptyState, Notice, PageHead } from '@/components/ui';
+import { formatPhone } from '@core/utils/format';
+import { WalletPocket } from '@/components/WalletPocket';
+import { Button, Dialog, EmptyState, Notice, PageHead } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { BrandIcon, type BrandIconName } from '@/components/BrandIcon';
 import { DrawerIcon, hasDrawerIcon } from '@/components/DrawerIcons';
 import { EmergencyContactForm, PersonalDetailsForm } from '@/components/ProfileForms';
-import { PhotoError, uploadProfilePhoto } from '@/lib/avatarUpload';
 import { useSeo } from '@/lib/seo';
 import { useAuth } from '@/state/Auth';
 import { msg, useT } from '@/i18n';
@@ -106,8 +104,6 @@ export function AccountPage({ variant = 'page', onClose }: { variant?: 'page' | 
   const inDrawer = variant === 'drawer';
   const { profile } = useCustomerData();
   const { signOut, openLoginModal } = useAuth();
-  const file = useRef<HTMLInputElement>(null);
-  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
   // Drawer only: whether the profile editor is open in place.
@@ -123,14 +119,16 @@ export function AccountPage({ variant = 'page', onClose }: { variant?: 'page' | 
     const signedOut = (
       <>
         {inDrawer ? (
-          /* The drawer's welcome card: the same deep navy as the signed-in account card. */
+          /* The drawer's welcome card: the same light ticket as the signed-in account card. */
           <section className="drawer-welcome" aria-label={t('Sign in')}>
             <span className="drawer-welcome__eyebrow">{t('Welcome to NESAM Cabs')}</span>
             <strong className="drawer-welcome__title">{t('Sign in to your account')}</strong>
             <p className="drawer-welcome__text">{t('Manage your bookings, payments and saved details in one place.')}</p>
-            <button type="button" className="drawer-welcome__btn" onClick={() => { onClose?.(); openLoginModal({ title: msg('Sign in to account') }); }}>
-              {t('Sign in')}
-            </button>
+            <div className="drawer-welcome__foot">
+              <button type="button" className="drawer-welcome__btn" onClick={() => { onClose?.(); openLoginModal({ title: msg('Sign in to account') }); }}>
+                {t('Sign in')}
+              </button>
+            </div>
           </section>
         ) : (
         <div className="card card--center">
@@ -148,7 +146,7 @@ export function AccountPage({ variant = 'page', onClose }: { variant?: 'page' | 
         </div>
         )}
         {/* Offers and Help are here too, because narrower desktop headers move them into this menu. */}
-        <section className="group" style={inDrawer ? undefined : { marginTop: 16 }}>
+        <section className="group group--help" style={inDrawer ? undefined : { marginTop: 16 }}>
           <h2 className="eyebrow">{t('Support & information')}</h2>
           <div className="card card--list">
             <Row icon="offers" label={t('Offers & promotions')} hint={t('Current fare offers')} to="/offers" />
@@ -172,54 +170,34 @@ export function AccountPage({ variant = 'page', onClose }: { variant?: 'page' | 
     );
   }
 
-  const onFile = async (f: File | undefined) => {
-    if (!f) return;
-    setError('');
-    setProgress(0);
-    try {
-      const url = await uploadProfilePhoto(profile.uid, f, setProgress);
-      await updateCustomerProfile(profile.uid, { photoUrl: url });
-    } catch (e) {
-      setError(e instanceof PhotoError ? e.message : describeError(e, 'We couldn’t update your photo.'));
-    } finally {
-      setProgress(null);
-      if (file.current) file.current.value = '';
-    }
-  };
-
   const body = (
     <>
         {error ? <Notice tone="error">{t(error)}</Notice> : null}
 
         <div className={`account ${inDrawer ? 'account--drawer' : ''}`}>
           <aside className="account__side">
-            {/* The profile card: photo, name and number (tap the name to edit, no separate pencil). The editor opens under it and
-                holds the personal details and the emergency contact. */}
+            {/* The wallet, at the top of the profile, above the profile card, in the drawer and on the page. */}
+            <WalletPocket balance={profile.walletBalance} holder={profile.name} to="/account/wallet" onOpen={onClose} />
+
+            {/* The profile card: name and number (tap to edit, no separate pencil). The editor opens under it and holds the
+                personal details and the emergency contact. */}
             <section className="profile-card profile-card--combined" aria-label={t('Your profile')}>
               <div className="profile-card__head">
-                <button type="button" className="profile-card__photo" onClick={() => file.current?.click()} disabled={progress != null} aria-label={t('Change profile photo')}>
-                  <Avatar name={profile.name} photoUrl={profile.photoUrl} size={42} />
-                  <span className="profile-card__cam">
-                    <Icon name={progress != null ? 'document-upload' : 'camera'} size={12} />
-                  </span>
-                </button>
-                <input ref={file} type="file" accept="image/*" hidden onChange={(e) => void onFile(e.target.files?.[0])} />
                 {(() => {
                   const info = (
                     <>
                       <span className="profile-card__info">
-                        {inDrawer ? (
-                          <span className="profile-card__eyebrow">
-                            {t('My account')}
+                        <span className="profile-card__who">
+                          <span className="profile-card__name truncate">{profile.name}</span>
+                          {inDrawer ? (
                             <span className="profile-card__badge">
                               <DrawerIcon name="verified" size={10} strokeWidth={3} />
                               {t('Verified')}
                             </span>
-                          </span>
-                        ) : null}
-                        <span className="profile-card__name truncate">{profile.name}</span>
-                        <span className="profile-card__sub truncate">{progress != null ? t('Uploading photo… {n}%', { n: progress }) : formatPhone(profile.phone)}</span>
-                        {profile.email && !inDrawer && progress == null ? <span className="profile-card__sub truncate">{profile.email}</span> : null}
+                          ) : null}
+                        </span>
+                        <span className="profile-card__sub truncate">{formatPhone(profile.phone)}</span>
+                        {profile.email && !inDrawer ? <span className="profile-card__sub truncate">{profile.email}</span> : null}
                       </span>
                       <Icon name="chevron-right" size={18} />
                     </>
@@ -243,20 +221,10 @@ export function AccountPage({ variant = 'page', onClose }: { variant?: 'page' | 
                 </div>
               ) : null}
             </section>
-
-            {/* Refund credits live on the Payments page; the drawer stays a short menu. */}
-            {inDrawer ? null : (
-            <Link className="credit-row" to="/account/payments">
-              <Icon name="wallet" size={18} />
-              <span>{t('Refund credits')}</span>
-              <strong className="num">{formatINR(profile.walletBalance)}</strong>
-              <Icon name="chevron-right" size={16} />
-            </Link>
-            )}
           </aside>
 
           <div className="account__groups">
-            <section className="group">
+            <section className="group group--trips">
               <h2 className="eyebrow">{t('Bookings & payments')}</h2>
               <div className="card card--list">
                 <Row icon="trip-history" label={t('My bookings')} hint={t('Upcoming and completed trips')} to="/trips" />
@@ -265,7 +233,7 @@ export function AccountPage({ variant = 'page', onClose }: { variant?: 'page' | 
               </div>
             </section>
             <LanguageSetting />
-            <section className="group">
+            <section className="group group--help">
               <h2 className="eyebrow">{t('Support & information')}</h2>
               <div className="card card--list">
                 <Row icon="support" label={t('Customer support')} hint={t('24/7 assistance by call or chat')} to="/support" />
@@ -305,7 +273,13 @@ export function AccountPage({ variant = 'page', onClose }: { variant?: 'page' | 
 
       {confirm ? (
         <Dialog
-          title={t('Log out of NESAM Cabs?')}
+          className="dlg-out"
+          title={
+            <>
+              <span className="dlg-out__mark" aria-hidden="true"><span><DrawerIcon name="logout" size={22} strokeWidth={2.2} /></span></span>
+              {t('Log out of NESAM Cabs?')}
+            </>
+          }
           onClose={() => setConfirm(false)}
           footer={
             <>

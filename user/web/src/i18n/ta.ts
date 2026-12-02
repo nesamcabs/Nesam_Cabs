@@ -6,11 +6,13 @@
 import { TA_BOOKING } from './ta.booking';
 import { TA_TRIPS } from './ta.trips';
 import { TA_HOME } from './ta.home';
+import { TA_WALLET } from './ta.wallet';
 
 export const TA: Record<string, string> = {
   ...TA_BOOKING,
   ...TA_TRIPS,
   ...TA_HOME,
+  ...TA_WALLET,
   // ── Shared ───────────────────────────────────────────────────────────────────────────────────────────────────────
   Back: 'பின்செல்',
   Optional: 'விருப்பம்',
@@ -90,7 +92,7 @@ export const TA: Record<string, string> = {
   'Sign in to book': 'முன்பதிவு செய்ய உள்நுழையவும்',
   'Sign in to NESAM Cabs': 'NESAM Cabs-இல் உள்நுழையவும்',
   'Sign in to account': 'கணக்கில் உள்நுழையவும்',
-  'By continuing you agree to NESAM Cabs’ {terms} and {privacy}.': 'தொடர்வதன் மூலம் NESAM Cabs-இன் {terms}, {privacy} ஆகியவற்றை ஏற்கிறீர்கள்.',
+  'By continuing you agree to NESAM Cabs’s {terms} and {privacy}.': 'தொடர்வதன் மூலம் NESAM Cabs-இன் {terms}, {privacy} ஆகியவற்றை ஏற்கிறீர்கள்.',
   'Terms & Conditions': 'விதிமுறைகள் & நிபந்தனைகள்',
   'Privacy & Location Policy': 'தனியுரிமை & இருப்பிடக் கொள்கை',
   '(opens in a new tab)': '(புதிய டேபில் திறக்கும்)',

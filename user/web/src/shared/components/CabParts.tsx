@@ -3,7 +3,7 @@ import { msg, translate } from '@/i18n';
 import './cabParts.css';
 
 // Colourful icons and the fuel picker used on the vehicle cards of all three customer sites. Plain React and inline SVG only,
-// so NESAM, One Way Car Rentals and People Taxi can share it (it imports nothing from any site).
+// so NESAM, One Way Car Rentals and NESAM Cabs can share it (it imports nothing from any site).
 
 export type CabIconKind = 'seat' | 'ac' | 'bag' | 'driver' | 'road' | 'cng' | 'diesel' | 'info';
 
@@ -96,8 +96,7 @@ export function FuelPick({ name, value, onChange }: { name: string; value: FuelC
       <div className="cabx-fuel__opts">
         {opts.map((o) => (
           <label key={o.id} className={`cabx-fuel__opt cabx-fuel__opt--${o.id} ${value === o.id ? 'is-on' : ''}`}>
-            {/* onClick too: clicking the fuel already shown is the rider choosing it, and fires no change event. */}
-            <input type="radio" name={name} value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} onClick={() => onChange(o.id)} />
+            <input type="radio" name={name} value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} />
             <CabIcon kind={o.id} size={22} />
             <span>{translate(o.label)}</span>
           </label>

@@ -8,7 +8,7 @@ import { reverseGeocode } from '@core/services/geoService';
 import { isValidLatLng } from '@core/utils/geo';
 import { Spinner } from './ui';
 import { Icon } from './Icon';
-import { LocateIcon } from '@/components/CabParts';
+import { LocateIcon } from '@/shared/components/CabParts';
 import type { PickerConfig } from './LocationPicker';
 import { PinDialog } from './PinDialog';
 import { PlaceIcon } from './placeSearch/PlaceIcon';

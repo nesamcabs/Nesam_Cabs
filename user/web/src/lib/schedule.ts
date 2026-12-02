@@ -22,8 +22,8 @@ export function combineDateTime(date: string, time: string): Date | null {
  * minimum notice from now (with a minute to spare, so the first one is still valid at Confirm); a later day has them all.
  * Empty when nothing is left on the day.
  */
-export function pickerSlots(day: string, now = Date.now()): string[] {
-  const soonest = now + (SCHEDULE_MIN_LEAD_MIN + 1) * 60000;
+export function pickerSlots(day: string, now = Date.now(), minLead = SCHEDULE_MIN_LEAD_MIN): string[] {
+  const soonest = now + (minLead + 1) * 60000;
   return Array.from({ length: 288 }, (_, i) => `${pad(Math.floor(i / 12))}:${pad((i % 12) * 5)}`).filter((hhmm) => {
     const at = combineDateTime(day, hhmm);
     return !!at && at.getTime() >= soonest;
@@ -34,20 +34,20 @@ export function pickerSlots(day: string, now = Date.now()): string[] {
  * The quick day button above the pickup date. "Tomorrow" moves the date to tomorrow; once the date is tomorrow it offers
  * "Today" instead, but only while a pickup can still be booked today (late at night there is none, so no button).
  */
-export function quickDaySwitch(date: string, now = Date.now()): { label: 'Today' | 'Tomorrow'; to: string } | null {
+export function quickDaySwitch(date: string, now = Date.now(), minLead = SCHEDULE_MIN_LEAD_MIN): { label: 'Today' | 'Tomorrow'; to: string } | null {
   const base = new Date(now);
   const today = toDateInput(base);
   const tomorrow = toDateInput(new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1));
   if (date !== tomorrow) return { label: 'Tomorrow', to: tomorrow };
-  return toDateInput(earliestSlot(now)) === today ? { label: 'Today', to: today } : null;
+  return toDateInput(earliestSlot(now, minLead)) === today ? { label: 'Today', to: today } : null;
 }
 
 /** The pickup time to keep when the day is switched: the same time when it can still be booked on that day, otherwise the
  *  earliest slot when that falls on the day, otherwise unchanged (the usual check then explains what is wrong). */
-export function timeForDay(day: string, time: string, now = Date.now()): string {
+export function timeForDay(day: string, time: string, now = Date.now(), minLead = SCHEDULE_MIN_LEAD_MIN): string {
   const at = combineDateTime(day, time);
-  if (at && !scheduleProblem(at, now)) return time;
-  const first = earliestSlot(now);
+  if (at && !scheduleProblem(at, now, minLead)) return time;
+  const first = earliestSlot(now, minLead);
   return toDateInput(first) === day ? toTimeInput(first) : time;
 }
 
@@ -59,14 +59,20 @@ export function earliestPickup(now = Date.now()): Date {
   return t;
 }
 
-/** The earliest pickup a rider can choose: the minimum lead time (30 min) after now, rounded up to the next 5 minutes. */
-export function earliestSlot(now = Date.now()): Date {
-  return new Date(Math.ceil((now + SCHEDULE_MIN_LEAD_MIN * 60000) / 300000) * 300000);
+/** The earliest pickup a rider can choose: the minimum lead time (30 min unless given) after now, rounded up to the next 5 minutes. */
+export function earliestSlot(now = Date.now(), minLead = SCHEDULE_MIN_LEAD_MIN): Date {
+  return new Date(Math.ceil((now + minLead * 60000) / 300000) * 300000);
 }
 
+/** Local Pickup & Drop and Rental offer pickups from this many minutes ahead … */
+export const LOCAL_MIN_LEAD_MIN = 5;
+/** … or from the booking server's own minimum notice when that is longer: it refuses anything sooner. */
+export const localLeadMinutes = (serverLeadMin: number): number => Math.max(LOCAL_MIN_LEAD_MIN, serverLeadMin);
+
 // ── Ride now (Local / Rental) ──
-// The booking server's own minimum notice (admin → Settings → Operations & Security → "Minimum notice before pickup", saved as
-// settings/operations.bookingMinLeadMinutes) decides how soon "Ride now" can be. At 0 it is the current time.
+// "Ride now" is the current time: the booking server's minimum notice (admin → "Minimum notice before pickup") is for
+// scheduled rides only (functions/src/domain/advanceBooking.ts rideNowWindow).
+export const RIDE_NOW_LEAD_MIN = 0;
 
 /** "Ride now" keeps this much clear of the minimum notice, so the pickup is still valid when the booking reaches the server. */
 const NOW_MARGIN_MS = 60000;
@@ -125,6 +131,12 @@ export function pickupTimeOptions(date: string, slots: readonly string[], now = 
 }
 
 export const latestPickup = (now = Date.now()) => new Date(now + getMaxAdvanceDays() * 86400000);
+
+// A ride the rider gave their own time to (Local / Rental): its screen says it is booked, never "finding your cab", even
+// when that time is close. Remembered on this device.
+const SCHEDULED_KEY = 'nesam.scheduled.';
+export const markScheduled = (id: string): void => { try { localStorage.setItem(SCHEDULED_KEY + id, '1'); } catch { /* storage unavailable */ } };
+export const wasScheduled = (id: string): boolean => { try { return localStorage.getItem(SCHEDULED_KEY + id) === '1'; } catch { return false; } };
 
 /** Location problems explained for a browser (the shared texts talk about phone settings). */
 export const LOCATION_HELP: Record<LocationErrorKind, string> = {

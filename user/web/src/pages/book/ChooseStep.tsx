@@ -12,8 +12,8 @@ import { StrikeOffer } from '@/components/StrikeOffer';
 import { useBooking, useBookingQuote } from '@/state/Booking';
 import { useOnline } from '@/lib/hooks';
 import { categoryGroup, categoryName, categoryPhoto, isLocalOnlyCategory, localOnlyTrip, type CategoryGroup } from '@/lib/categories';
-import { draftTripLabel } from '@core/utils/tripLabel';
-import type { FuelChoice } from '@/components/CabParts';
+import { tripTypeLabel } from '@/lib/services';
+import type { FuelChoice } from '@/shared/components/CabParts';
 import { draftFuelOf, fuelOfDraft, lowestTaxable, quoteForFuel, quoteMatchesFuel, type Fuel } from '@/lib/fuelQuote';
 import { FareDialog, FlowBar, PromoControl } from './parts';
 import { ACCENTS, RoundVehiclePackage, vehicleTabLabel } from './RoundVehiclePackage';
@@ -63,11 +63,10 @@ function SharedFuel({ value, onChange }: { value: Fuel; onChange: (v: Fuel) => v
   ];
   return (
     <div className="cs-sfuel">
-      <div className="cs-sfuel__seg" role="radiogroup" aria-label={t('Fuel')}>
+      <div className="cs-sfuel__seg" role="radiogroup" aria-label={t('Fuel')} data-fuel={value}>
         {opts.map((o) => (
           <label key={o.id} className={`cs-sfuel__opt cs-sfuel__opt--${o.id} ${value === o.id ? 'is-on' : ''}`}>
-            {/* onClick too: clicking the fuel already shown is the rider choosing it, and fires no change event. */}
-            <input type="radio" name="booking-fuel" value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} onClick={() => onChange(o.id)} />
+            <input type="radio" name="booking-fuel" value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} />
             <LineIcon name={o.icon} size={18} />
             <span>{t(o.label)}</span>
           </label>
@@ -87,9 +86,6 @@ export function ChooseStep() {
   const [editOpen, setEditOpen] = useState(false);
   const [group, setGroup] = useState<'All' | CategoryGroup>('All');
   const [sort, setSort] = useState<Sort>('recommended');
-  // The fuel chosen on each card (CNG is offered only on vehicles whose CNG rates the admin has saved).
-  // The fuel chosen on each card. CNG is offered only on the cab types the admin enabled it for (and that have CNG rates saved).
-  const [fuelPick, setFuelPick] = useState<Record<string, FuelChoice>>({});
   const { pickup, drop, tripType, scheduledAt, categoryId } = draft;
   // A Round Trip always ends back at the pickup: the drop is simply the last place visited.
   const sameAsPickup = !!pickup && !!drop && Math.abs(pickup.lat - drop.lat) < 0.0001 && Math.abs(pickup.lng - drop.lng) < 0.0001;
@@ -98,12 +94,13 @@ export function ChooseStep() {
   const roundVia = draft.multicity ? draft.stops : returnsToPickup ? [...draft.stops, ...(sameAsPickup || !drop ? [] : [drop])] : [];
 
   // A cab type the office turned off for this location is left out completely: no card, no tab.
-  // Auto / Bike appear only once the server has priced them for this trip (local ride or hourly rental).
-  const localTrip = localOnlyTrip({ tripType, multicity: draft.multicity, distanceKm: route?.distanceKm });
+  // Auto / Bike have no schedule: they appear only for a "ride now" Pickup & Drop trip from the Local sheet (it marks the
+  // draft with `pickupWhen`; every form with its own date and time clears it), and only once the server has priced them.
+  const localTrip = draft.pickupWhen === 'now' && localOnlyTrip({ tripType, multicity: draft.multicity, distanceKm: route?.distanceKm, localRide: true });
   const visible = useMemo(() => categories.filter((c) => !q.hidden.has(c.id) && (!isLocalOnlyCategory(c) || (localTrip && q.entries.get(c.id)?.ok === true))), [categories, q.hidden, q.entries, localTrip]);
   // With CNG chosen for the booking, only cabs with a CNG fare are listed: a cab type with CNG turned off (or with no CNG
-  // rates) is left out. Until the server has answered, every cab stays listed. (A Round Trip chooses fuel per cab.)
-  const cngView = draft.fuelType === 'cng' && !(tripType === 'Round Trip' && !draft.multicity);
+  // rates) is left out. Until the server has answered, every cab stays listed. The same for every service.
+  const cngView = draft.fuelType === 'cng';
   const listed = useMemo(() => (cngView ? visible.filter((c) => !q.entries.has(c.id) || !!q.entries.get(c.id)?.cng) : visible), [cngView, visible, q.entries]);
   const groups = useMemo(() => {
     const present = new Set(listed.map(categoryGroup));
@@ -137,13 +134,6 @@ export function ChooseStep() {
     if (next) update({ categoryId: next.id });
   }, [categoryId, q.hidden, q.unavailable, visible, update, localTrip, categories]);
 
-  // A Round Trip shows its fuel choice only on a cab that has a CNG fare. A CNG choice carried over from another trip or
-  // cab would otherwise stay on the booking with no way to switch it off (and the server refuses it), so it is cleared.
-  const roundWithoutCng = tripType === 'Round Trip' && !draft.multicity && draft.fuelType === 'cng' && !!q.entries.get(categoryId)?.ok && !q.entries.get(categoryId)?.cng;
-  useEffect(() => {
-    if (roundWithoutCng) update({ fuelType: '' });
-  }, [roundWithoutCng, update]);
-
   if (!pickup || !drop) return null;
 
   const tooFar = !!route && route.distanceKm > TOO_FAR_KM;
@@ -158,19 +148,10 @@ export function ChooseStep() {
   const offersCng = sharedFuel === 'cng' || visible.some((c) => !!cngOf(c));
   const chooseSharedFuel = (f: Fuel) => update({ fuelType: draftFuelOf(f) });
   // Continue: a quoted cab, and the booking's current quote must be that cab's quote on the chosen fuel.
-  const canContinue = q.authoritative && !!quote && !tooFar && !!selected && !q.unavailable.has(selected.id) && (roundPick || quoteMatchesFuel(quote, q.entries.get(selected.id), sharedFuel));
-  // Round trips keep their own per-vehicle fuel choice inside the Vehicle & Package view (package fares are per vehicle).
-  const fuelOf = (c: RideCategory): FuelChoice => (cngOf(c) ? fuelPick[c.id] ?? (c.id === categoryId && draft.fuelType === 'cng' ? 'cng' : 'diesel') : 'diesel');
-  // Picking a cab is not picking a fuel: the draft keeps only a fuel the rider picked (on this cab, or its own earlier pick).
-  const pickedFuelFor = (c: RideCategory) => {
-    if (c.id === categoryId) return draft.fuelType === 'cng' && !cngOf(c) ? '' : draft.fuelType;
-    return cngOf(c) ? fuelPick[c.id] ?? '' : '';
-  };
-  const chooseCategory = (c: RideCategory) => (roundPick ? update({ categoryId: c.id, fuelType: pickedFuelFor(c) }) : update({ categoryId: c.id }));
-  const chooseFuel = (c: RideCategory, f: FuelChoice) => {
-    setFuelPick((p) => ({ ...p, [c.id]: f }));
-    update({ categoryId: c.id, fuelType: f });
-  };
+  const canContinue = q.authoritative && !!quote && !tooFar && !!selected && (localTrip || !isLocalOnlyCategory(selected)) && !q.unavailable.has(selected.id) &&((roundPick && sharedFuel === 'diesel') || quoteMatchesFuel(quote, q.entries.get(selected.id), sharedFuel));
+  // The booking's fuel, as it applies to one cab.
+  const fuelOf = (c: RideCategory): FuelChoice => (sharedFuel === 'cng' && cngOf(c) ? 'cng' : 'diesel');
+  const chooseCategory = (c: RideCategory) => update({ categoryId: c.id });
   const breakupFor = (c: RideCategory) => {
     if (!roundPick) return fuelQuote(c)?.breakup ?? (fuelQuote(c) ? breakupFromFare(fuelQuote(c)!.fare) : null);
     const alt = fuelOf(c) === 'cng' ? cngOf(c) : null;
@@ -213,9 +194,8 @@ export function ChooseStep() {
                 ) : null}
                 <div className="ts2__mid">
                   <div className="ts2__route">
-                    <p className="ts2__stop ts2__stop--from"><span className="ts2__dot" aria-hidden="true" /><span className="sr-only">{t('From')} </span><strong>{pickup.name}</strong></p>
-                    <span className="ts2__line" aria-hidden="true" />
-                    <p className="ts2__stop ts2__stop--to"><span className="ts2__pin" aria-hidden="true"><LineIcon name="pin" size={18} /></span><span className="sr-only">{t('To')} </span><strong>{returnsToPickup ? pickup.name : drop.id === 'place-local-disposal' ? t('Local City Disposal') : drop.name}</strong></p>
+                    <p className="ts2__stop ts2__stop--from"><span className="ts2__dot" aria-hidden="true" /><small>{t('Pickup')}</small><strong>{pickup.name}</strong></p>
+                    <p className="ts2__stop ts2__stop--to"><span className="ts2__pin" aria-hidden="true"><LineIcon name="pin" size={18} /></span><small>{t('Drop')}</small><strong>{returnsToPickup ? pickup.name : drop.id === 'place-local-disposal' ? t('Local City Disposal') : drop.name}</strong></p>
                     {roundVia.length ? <p className="trip-sum__via ts2__via"><LineIcon name="road" size={14} /> {t('Via {places}', { places: roundVia.map((stop) => stop.name).join(' → ') })}</p> : null}
                     {roundPick && q.selectedPackage ? (
                       <p className="trip-sum__via ts2__via"><LineIcon name="clock" size={14} /> {q.selectedPackage.days === 1 ? t('1 calendar day') : t('{n} calendar days', { n: q.selectedPackage.days })} · {t('Return by {when}', { when: `${packageDay(new Date(q.selectedPackage.endAt))}, ${packageClock(new Date(q.selectedPackage.endAt))}` })}</p>
@@ -228,7 +208,7 @@ export function ChooseStep() {
                   ) : null}
                 </div>
                 <div className="ts2__strip">
-                  <span className="ts2__type">{t(draftTripLabel({ tripType, multicity: draft.multicity, local: localTrip }))}</span>
+                  <span className="ts2__type">{t(tripTypeLabel(draft.multicity ? 'Multicity' : tripType))}</span>
                   {route && tripType !== 'Local Rental' ? (
                     <>
                       <span className="ts2__sep" aria-hidden="true" />
@@ -308,28 +288,26 @@ export function ChooseStep() {
               </Notice>
             ) : null}
 
+            {offersCng ? <SharedFuel value={sharedFuel} onChange={chooseSharedFuel} /> : null}
+
             {roundPick ? (
               <RoundVehiclePackage
-                categories={visible}
+                categories={listed}
                 selected={selected}
                 entries={q.entries}
                 unavailable={q.unavailable}
                 packages={q.packages}
                 selectedPackage={q.selectedPackage}
                 autoDays={q.autoDays}
-                fuel={selected ? fuelOf(selected) : 'diesel'}
-                hasCng={!!selected && !!cngOf(selected)}
+                fuel={sharedFuel}
                 scheduledAt={scheduledAt}
                 loading={categoryStatus === 'loading'}
                 quoteLoading={q.quoteLoading}
                 onPickVehicle={chooseCategory}
                 onPickPackage={(id) => update({ timePackage: id })}
-                onFuel={chooseFuel}
                 onFareDetails={setFareFor}
               />
             ) : null}
-
-            {roundPick || !offersCng ? null : <SharedFuel value={sharedFuel} onChange={chooseSharedFuel} />}
 
             {roundPick ? null : <div className="fcabs" role="radiogroup" aria-label={t('Available cabs')}>
               {categoryStatus === 'loading' && categories.length === 0 ? (
@@ -461,7 +439,7 @@ export function ChooseStep() {
             <div className="sel-card">
               <div className="sel-card__top">
                 <span className="sel-card__eyebrow">{t('Trip Summary')}</span>
-                <Badge variant="blue">{t(draftTripLabel({ tripType, multicity: draft.multicity, local: localTrip }))}</Badge>
+                <Badge variant="blue">{t(tripTypeLabel(draft.multicity ? 'Multicity' : tripType))}</Badge>
               </div>
 
               {selected ? (

@@ -1,7 +1,7 @@
 // About NESAM Cabs: what the brand offers, who runs it and how to reach it. Every fact here is already
 // published elsewhere on this site (service pages, structured data, footer and support page).
 import { Link } from 'react-router-dom';
-import { COMPANY_LEGAL_NAME, COPYRIGHT_HOLDER, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { COMPANY_LEGAL_NAME, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
 import { PageHead } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { CONTACT } from '@/lib/contact';
@@ -17,10 +17,10 @@ const FACTS = [
 ];
 
 const SERVICES = [
-  { to: '/services/one-way-drop-taxi', label: 'One Way', icon: 'one-way' },
-  { to: '/services/outstation-round-trip', label: 'Round Trip', icon: 'round-trip' },
-  { to: '/services/airport-taxi', label: 'Airport', icon: 'outstation' },
-  { to: '/services/local-rental', label: 'Rental', icon: 'local-rental' },
+  { to: '/services/one-way-drop-taxi', label: 'One-way drop taxi', icon: 'one-way' },
+  { to: '/services/outstation-round-trip', label: 'Round trips', icon: 'round-trip' },
+  { to: '/services/airport-taxi', label: 'Airport transfers', icon: 'outstation' },
+  { to: '/services/local-rental', label: 'Local rental', icon: 'local-rental' },
   { to: '/services/pilgrimage-tours', label: 'Temple & pilgrimage tours', icon: 'tour-package' },
   { to: '/?service=multicity', label: 'Multicity itineraries', icon: 'route' },
 ];
@@ -114,7 +114,7 @@ export function AboutPage() {
         </section>
 
         <p className="about-legal">
-          © {new Date().getFullYear()} {COPYRIGHT_HOLDER}. All rights reserved.
+          © {new Date().getFullYear()} {COMPANY_LEGAL_NAME}. All rights reserved.
         </p>
       </div>
     </>

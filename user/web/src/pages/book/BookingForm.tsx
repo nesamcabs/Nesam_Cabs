@@ -21,13 +21,14 @@ import { useAuth } from '@/state/Auth';
 import { setPendingReturn } from '@/lib/pendingReturn';
 import { saveDraft, RENTAL_PACKAGE_HOURS } from '@/lib/draft';
 import { useDeviceLocation, useLivePickupDefault, useOnline, useToday } from '@/lib/hooks';
-import { ClockIcon, SwapIcon } from '@/components/CabParts';
+import { ClockIcon, SwapIcon } from '@/shared/components/CabParts';
 import { combineDateTime, defaultPickup, latestPickup, quickDaySwitch, timeForDay, toDateInput } from '@/lib/schedule';
 import { isOvernightPickup } from '@core/utils/timePackages';
 import { ServiceNote } from '@/components/ServiceNote';
 import { SERVICE_TITLE, isLocalRentals, type ServiceId } from '@/lib/services';
 import { AIRPORTS, QUICK_CITIES, isAirportPlace } from './content';
 import { MulticityForm } from './MulticityForm';
+import { OutstationDialog } from '@/pages/localRentals/OutstationDialog';
 import { FindCabLabel } from './FindCabLabel';
 import { SERVICE_BAR, isBarActive, useActiveService } from '@/components/serviceBar';
 import { dateLocale, msg, translate, useLanguage, useT } from '@/i18n';
@@ -68,6 +69,9 @@ const dayHint = (iso: string): string => {
 
 /** No recent-place suggestions in the booking form (see `recent` below). */
 const NO_RECENT: GeoPlace[] = [];
+
+/** Pickup & Drop is for one city; a longer trip is Outstation (the same limit as the phone sheet and the server). */
+const CITY_LIMIT_KM = 40;
 
 /** Round trips are booked for up to this many days (the server's roundTrip.maxDays). */
 const RT_MAX_DAYS = 30;
@@ -224,6 +228,26 @@ export function BookingForm({
     setErrors({});
   };
 
+  // ── Local is for one city ───────────────────────────────────────────────
+  // A drop outside the city asks, as the phone sheet does, whether to book the trip as Outstation instead.
+  const cityTrip = service === 'pickup' || service === 'local';
+  const cityKm = cityTrip && pickup && drop && drop.id !== 'place-local-disposal' && isValidLatLng(pickup) && isValidLatLng(drop) ? haversineKm(pickup, drop) : 0;
+  const [askOutstation, setAskOutstation] = useState(false);
+  const placesKey = `${pickup?.lat},${pickup?.lng}|${drop?.lat},${drop?.lng}`;
+  // Asked when the rider changes a place, not just for opening this form on an earlier long trip.
+  const askedFor = useRef(placesKey);
+  useEffect(() => {
+    if (askedFor.current === placesKey) return;
+    askedFor.current = placesKey;
+    setAskOutstation(cityKm > CITY_LIMIT_KM);
+  }, [placesKey, cityKm]);
+  const goOutstation = () => {
+    setAskOutstation(false);
+    setErrors({});
+    update({ tripType: 'One Way', rentalHours: null, stops: [], multicity: false, tripEndAt: null });
+    navigate('/book?service=outstation&trip=one-way');
+  };
+
   // ── Validation ──────────────────────────────────────────────────────────
   const validate = (): Errors => {
     const e: Errors = {};
@@ -238,7 +262,7 @@ export function BookingForm({
     const pickupOk = !!pickup && isValidLatLng(pickup);
     const dropOk = !!drop && isValidLatLng(drop);
     if (service === 'rental' && !draft.rentalHours) e.hours = msg('Select the rental hours.');
-    if (service === 'pickup' && pickupOk && dropOk && haversineKm(pickup, drop) > 40) e.drop = msg('Local is for trips inside one city. For a longer trip choose Outstation.');
+    if (cityKm > CITY_LIMIT_KM) e.drop = msg('Pickup & Drop is for trips inside one city. For a longer trip choose Outstation.');
     if (service === 'airport') {
       const ap = airportField === 'pickup' ? pickup : drop;
       if (ap && !isAirportPlace(ap)) e[airportField] = msg('Choose an airport for this transfer.');
@@ -263,6 +287,7 @@ export function BookingForm({
     if (service === 'rental' && pickup && isValidLatLng(pickup) && !isDisposalFor(drop, pickup)) update({ drop: disposalFor(pickup) });
     const e = validate();
     setErrors(e);
+    if (cityKm > CITY_LIMIT_KM) setAskOutstation(true);
     const first = (['pickup', 'stops', 'drop', 'hours', 'date', 'time', 'retDate', 'retTime'] as Field[]).find((f) => e[f]);
     if (first) {
       refs.current[first]?.focus();
@@ -340,9 +365,11 @@ export function BookingForm({
     const id = `bf-stop-${index}`;
     return (
       <div className="bf-field bf-stop-field" key={index === 'new' ? 'new-stop' : `${stop?.id}-${index}`} data-pf-anchor>
+        <span className="bf-pin bf-pin--stop" aria-hidden="true">{n}</span>
         <div className="bf-field__main">
           <label className="bf-label" id={`${id}-label`} htmlFor={`${id}-input`}>{t('Stop {n}', { n })}</label>
-          <PlaceField inputId={`${id}-input`} inputClassName="bf-trigger" value={stop} config={{ ...stopConfig(t('Stop {n}', { n })), placeholder: t('Add an itinerary stop') }} saved={savedPlaces} recent={recent} onSelect={(place) => putStop(index, place)} />
+          {/* No locate button in a stop row: the delete button has that place (the search page still offers the current location). */}
+          <PlaceField showLocate={false} inputId={`${id}-input`} inputClassName="bf-trigger" value={stop} config={{ ...stopConfig(t('Stop {n}', { n })), placeholder: t('Add an itinerary stop') }} saved={savedPlaces} recent={recent} onSelect={(place) => putStop(index, place)} />
         </div>
         <button type="button" className="bf-stop-remove" aria-label={t('Delete stop {n}', { n })} title={t('Delete stop {n}', { n })} onClick={() => (index === 'new' ? setAddingStop(false) : update((d) => ({ stops: d.stops.filter((_, i) => i !== index) })))}><Icon name="trash" size={17} /></button>
       </div>
@@ -601,6 +628,9 @@ export function BookingForm({
             setDateOpen(false);
           }}
         />
+      ) : null}
+      {askOutstation && cityKm > CITY_LIMIT_KM && pickup && drop ? (
+        <OutstationDialog from={pickup.name} to={drop.name} km={Math.round(cityKm)} onStay={() => setAskOutstation(false)} onSwitch={goOutstation} />
       ) : null}
       {timeFor ? (
         <TimePicker

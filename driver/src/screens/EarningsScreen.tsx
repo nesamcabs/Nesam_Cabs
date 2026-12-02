@@ -151,11 +151,8 @@ function WalletOverview() {
   const rechargeFirst = recharge.canRecharge && !negative;
   return (
     <>
-      <View style={styles.actionRow}>
-        <WalletAction icon="arrow" turn label="Withdraw" primary={canWithdraw && !rechargeFirst} disabled={!canWithdraw} onPress={() => setOpen(true)} />
-        <WalletAction icon="plus" label="Recharge" primary={rechargeFirst} disabled={!recharge.canRecharge} onPress={recharge.ask} />
-      </View>
       <View style={styles.balance}>
+        <View style={styles.balanceBody}>
         <NxEyebrow>WORKING WALLET</NxEyebrow>
         <Text style={[styles.balanceValue, negative && { color: nx.red }]} numberOfLines={1} adjustsFontSizeToFit>
           {formatINR(wallet.available)}
@@ -169,6 +166,12 @@ function WalletOverview() {
           <Figure label="Total paid out" value={wallet.paidOut} />
           <Figure label="Cash collected" value={wallet.cashCollected} />
         </View>
+        </View>
+        {/* The two actions are the foot strip of the wallet card. */}
+        <View style={styles.actionStrip}>
+          <WalletAction icon="arrow" turn label="Withdraw" primary={canWithdraw && !rechargeFirst} disabled={!canWithdraw} onPress={() => setOpen(true)} />
+          <WalletAction icon="plus" label="Recharge" divided primary={rechargeFirst} disabled={!recharge.canRecharge} onPress={recharge.ask} />
+        </View>
       </View>
       {recharge.card}
       {recharge.message ? <NxInfo tone={recharge.message.tone} style={styles.walletNote}>{recharge.message.text}</NxInfo> : null}
@@ -178,19 +181,17 @@ function WalletOverview() {
   );
 }
 
-/** One of the two buttons over the wallet: a small icon tile and its name; `turn` points the arrow up. */
-function WalletAction({ icon, turn, label, primary, disabled, onPress }: { icon: NxIconName; turn?: boolean; label: string; primary?: boolean; disabled?: boolean; onPress: () => void }) {
+/** One half of the wallet card's foot strip: a small icon and its name; `turn` points the arrow up. */
+function WalletAction({ icon, turn, label, primary, disabled, divided, onPress }: { icon: NxIconName; turn?: boolean; label: string; primary?: boolean; disabled?: boolean; divided?: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
-      style={(s) => [styles.walletAction, primary && styles.walletActionPrimary, disabled && styles.walletActionOff, !disabled && s.pressed && { opacity: 0.85 }]}
+      style={(s) => [styles.walletAction, divided && styles.walletActionDivided, primary && styles.walletActionPrimary, disabled && styles.walletActionOff, !disabled && s.pressed && { opacity: 0.85 }]}
     >
-      <View style={[styles.walletActionTile, primary && styles.walletActionTilePrimary, disabled && styles.walletActionTileOff]}>
-        <View style={turn ? styles.turnUp : undefined}><NxIcon name={icon} size={14} color={primary ? nx.white : disabled ? nx.muted : nx.red} strokeWidth={2.2} /></View>
-      </View>
+      <View style={turn ? styles.turnUp : undefined}><NxIcon name={icon} size={13} color={primary ? nx.white : disabled ? nx.muted : nx.red} strokeWidth={2.2} /></View>
       <Text style={[styles.walletActionText, primary && { color: nx.white }, disabled && { color: nx.muted }]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
@@ -512,7 +513,8 @@ const styles = StyleSheet.create({
 
   // The Profile page's wallet cards share its card shape: corner 14, side padding 12, 10 below.
   walletNote: { marginTop: 0, marginBottom: 10 },
-  balance: { backgroundColor: nx.white, borderWidth: 1, borderColor: '#E7EAF0', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 11, marginBottom: 10 },
+  balance: { backgroundColor: nx.white, borderWidth: 1, borderColor: '#E7EAF0', borderRadius: 14, overflow: 'hidden', marginBottom: 10 },
+  balanceBody: { paddingHorizontal: 12, paddingVertical: 11 },
   balanceValue: { fontSize: 22, lineHeight: 29, fontWeight: '700', letterSpacing: -0.5, color: nx.ink, marginTop: 5 },
   balanceHint: { fontSize: 10.5, lineHeight: 15, color: nx.muted },
   reserved: { fontSize: 10.5, lineHeight: 15, color: nx.amber, marginTop: 3 },
@@ -520,15 +522,13 @@ const styles = StyleSheet.create({
   figure: { flex: 1, minWidth: 0 },
   figureLabel: { fontSize: 10, lineHeight: 14, color: nx.faint },
   figureValue: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: nx.text },
-  actionRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  walletAction: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, paddingHorizontal: 10, borderWidth: 1, borderColor: '#F7CDD3', borderRadius: 14, backgroundColor: nx.white },
-  walletActionPrimary: { backgroundColor: nx.red, borderColor: nx.red },
+  actionStrip: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#F1F2F5', backgroundColor: '#FFF8F9' },
+  walletAction: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingHorizontal: 10, backgroundColor: 'transparent' },
+  walletActionDivided: { borderLeftWidth: 1, borderLeftColor: '#F7CDD3' },
+  walletActionPrimary: { backgroundColor: nx.red },
   // A button that cannot be used yet stays readable: grey, not faded.
-  walletActionOff: { borderColor: '#E7EAF0' },
-  walletActionTile: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.redSoft },
-  walletActionTilePrimary: { backgroundColor: 'rgba(255,255,255,0.2)' },
-  walletActionTileOff: { backgroundColor: nx.page },
-  walletActionText: { flexShrink: 1, fontSize: 12.5, fontWeight: '600', color: nx.ink },
+  walletActionOff: { backgroundColor: 'transparent' },
+  walletActionText: { flexShrink: 1, fontSize: 12.5, fontWeight: '600', color: nx.red },
   turnUp: { transform: [{ rotate: '-90deg' }] },
 
   // Credited: the week in a red block beside the other totals

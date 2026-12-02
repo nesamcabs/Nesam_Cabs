@@ -16,11 +16,11 @@
   --tap: 44px;
   --field-h: 46px;
   /* Less bubbly, more corporate corners. */
-  --r-xs: 3px;
-  --r-sm: 4px;
-  --r-md: 5px;
-  --r-lg: 6px;
-  --r-xl: 8px;
+  --r-xs: 8px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-xl: 24px;
 }
 
 /* ── Page header: a small back button, a modest title, a slim progress bar ──────────────────────────── */
@@ -38,7 +38,7 @@
 .back-btn {
   width: 36px;
   height: 36px;
-  border-radius: 6px;
+  border-radius: 10px;
 }
 .page-head > .back-btn {
   margin-top: 0;
@@ -81,7 +81,7 @@
 .notif__icon {
   width: 34px;
   height: 34px;
-  border-radius: 6px;
+  border-radius: 10px;
 }
 .notif__head strong {
   font-size: var(--fs-body);
@@ -279,7 +279,7 @@
     height: min(540px, calc(var(--vvh, 100dvh) - 24px));
     max-height: calc(var(--vvh, 100dvh) - 24px);
     border: 1px solid var(--line, #e2e8f0);
-    border-radius: 6px;
+    border-radius: 16px;
     box-shadow: 0 18px 44px rgb(15 23 42 / 0.28), 0 4px 12px rgb(15 23 42 / 0.1);
   }
   .ai-chat-input {
@@ -321,7 +321,7 @@
   z-index: 300;
   display: flex;
 }
-/* Popups opened from the drawer (e.g. "Log out of NESAM Cabs?") render into <body> with the dialog z-index (200),
+/* Popups opened from the drawer (e.g. "Log out of People Taxi?") render into <body> with the dialog z-index (200),
    which sits under the open drawer. While the drawer is open, lift them above it so they can be seen and tapped. */
 body:has(.drawer) > .overlay { z-index: 310; }
 .drawer__backdrop {

@@ -8,10 +8,8 @@ import type { FareBreakup } from '@core/utils/fareBreakup';
 
 export type Fuel = 'diesel' | 'cng';
 
-/** The fare shown for the draft: the standard (Diesel) rate until CNG is picked. Showing it is not the rider choosing Diesel. */
-export const fuelOfDraft = (fuelType: '' | 'cng' | 'diesel' | undefined): Fuel => (fuelType === 'cng' ? 'cng' : 'diesel');
-/** What the draft keeps when the rider picks a fuel. */
-export const draftFuelOf = (fuel: Fuel): 'cng' | 'diesel' => fuel;
+export const fuelOfDraft = (fuelType: '' | 'cng' | undefined): Fuel => (fuelType === 'cng' ? 'cng' : 'diesel');
+export const draftFuelOf = (fuel: Fuel): '' | 'cng' => (fuel === 'cng' ? 'cng' : '');
 
 export interface FuelQuote {
   fare: FareBreakdown;

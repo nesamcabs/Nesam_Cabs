@@ -3,7 +3,7 @@
 // rates) and opens the normal flow: cabs with their fares, review, then Confirm booking.
 import { FindCabLabel } from './FindCabLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ClockIcon } from '@/components/CabParts';
+import { ClockIcon } from '@/shared/components/CabParts';
 import { useNavigate } from 'react-router-dom';
 import type { GeoPlace } from '@core/types';
 import { scheduleProblem } from '@core/utils/bookingRules';

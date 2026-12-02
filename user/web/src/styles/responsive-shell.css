@@ -51,7 +51,7 @@
     place-items: center;
     flex: none;
   }
-  html body .topbar .topnav__icon .hdr-icon { display: block; filter: drop-shadow(0 2px 2px rgb(20 23 28 / 0.16)); }
+  html body .topbar .topnav__icon .hdr-icon { display: block; filter: drop-shadow(0 2px 2px rgb(27 42 107 / 0.16)); }
   html body .topbar .topnav__link .count {
     position: absolute;
     top: -6px;
@@ -103,8 +103,8 @@
     font-weight: 800;
   }
   html body .topbar__right .support-menu__btn:hover,
-  html body .topbar__right .support-menu__btn.is-open { background: var(--brand-soft, #fdf1f1); }
-  html body .topbar__right .support-menu__btn .hdr-icon { flex: none; filter: drop-shadow(0 2px 2px rgb(20 23 28 / 0.16)); }
+  html body .topbar__right .support-menu__btn.is-open { background: var(--brand-soft, var(--brand-soft)); }
+  html body .topbar__right .support-menu__btn .hdr-icon { flex: none; filter: drop-shadow(0 2px 2px rgb(27 42 107 / 0.16)); }
   html body .topbar__right .support-menu__btn .hdr-btn__live {
     position: absolute;
     top: 6px;
@@ -170,9 +170,6 @@ html body .topbar .ride-chip .ride-chip__text small.ride-chip__route {
   html body .bf .bf-services--five .bf-service.is-off { opacity: 0.55; cursor: not-allowed; }
   html body .bf .bf-services--five .bf-service__off { font-size: 10px; line-height: 1.2; }
 }
-
-/* ─── Ride notes: the one-line running strip (serviceNote.css) stays inside its box at every width. ─── */
-html body .bf .svc-note.svc-note--ticker { min-width: 0; max-width: 100%; overflow: hidden; }
 
 /* ─── Home hero tagline (narrow laptops, 900–1180px): the logo panel sits beside the booking form with less room, so
    the two-line tagline wraps (balanced) inside its panel instead of running on under the form. ─── */

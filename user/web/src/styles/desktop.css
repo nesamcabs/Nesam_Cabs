@@ -9,7 +9,7 @@
   - page titles above lists and settings, and a readable 1120px column for those pages;
   - forms and summaries in two columns, with the booking action bar laid out in one row;
   - cards that share one radius, border and shadow, with roomier rows and larger text.
-  Colours come from the site's own tokens, so NESAM Cabs and One Way keep their own brand.
+  Colours come from the site's own tokens, so People Taxi and One Way keep their own brand.
 */
 
 /* Desktop-only page title (rendered by PageHead). Hidden everywhere; shown again inside the desktop query below. */
@@ -20,8 +20,8 @@
     --max: 1440px;
     --dt-col: 1120px;
     --dt-radius: var(--r-md, 20px);
-    --dt-border: 1px solid var(--line, #f9dcdd);
-    --dt-shadow: var(--shadow-2, 0 8px 24px rgb(20 23 28 / 0.08));
+    --dt-border: 1px solid var(--line, #dde6f6);
+    --dt-shadow: var(--shadow-2, 0 8px 24px rgb(15 23 19 / 0.08));
   }
 
   /* ── Header and footer share the page grid ─────────────────────────────────────────────────────────── */
@@ -46,13 +46,13 @@
   }
   .page-head__text .dt-pagetitle { padding: 0; max-width: none; margin: 0; }
   .dt-pagetitle__title {
-    color: var(--ink, #14171c);
+    color: var(--ink, var(--ink));
     font-size: clamp(1.75rem, 2.2vw, 2.25rem);
     font-weight: 800;
     letter-spacing: -0.02em;
     line-height: 1.15;
   }
-  .dt-pagetitle__text { max-width: 62ch; color: var(--muted, #66615a); font-size: 1.0625rem; line-height: 1.5; }
+  .dt-pagetitle__text { max-width: 62ch; color: var(--muted, var(--muted)); font-size: 1.0625rem; line-height: 1.5; }
   .page-head.page-head--slim {
     width: 100%;
     max-width: var(--dt-col);
@@ -71,7 +71,7 @@
      Two columns: who is travelling on the left; add-ons, payment and coupon on the right.
      The action bar is one row: terms on the left, back / total / confirm on the right. */
   .cb {
-    background: var(--paper, #fdf1f1);
+    background: var(--paper, var(--brand-soft));
   }
   .cb .cb__wrap {
     display: grid;
@@ -96,7 +96,7 @@
   .cb .cb__wrap > .cb__section[aria-label="Payment"]::before {
     display: block;
     margin-bottom: 4px;
-    color: var(--cb-ink, #14171c);
+    color: var(--cb-ink, #0f1f4d);
     font-size: 1.25rem;
     font-weight: 800;
     letter-spacing: -0.01em;
@@ -109,9 +109,9 @@
 
   .cb .cb-bar {
     border-radius: 0;
-    border-top: 1px solid var(--cb-line, #f9dcdd);
+    border-top: 1px solid var(--cb-line, #d3e0f5);
     background: rgb(255 255 255 / 0.97);
-    box-shadow: 0 -8px 28px rgb(20 23 28 / 0.08);
+    box-shadow: 0 -8px 28px rgb(15 23 19 / 0.08);
   }
   .cb .cb-bar__in {
     display: flex;
@@ -204,15 +204,15 @@
     color: inherit;
     text-decoration: none;
   }
-  .pay-row:hover { background: var(--paper, #fdf1f1); text-decoration: none; }
+  .pay-row:hover { background: var(--paper, var(--brand-soft)); text-decoration: none; }
   .pay-row__main { display: grid; gap: 3px; min-width: 0; }
-  .pay-row__main strong { color: var(--ink, #14171c); font-size: 1.0625rem; font-weight: 800; }
+  .pay-row__main strong { color: var(--ink, var(--ink)); font-size: 1.0625rem; font-weight: 800; }
   .pay-row__main small { font-size: 0.875rem; }
   .pay-row__refund { color: var(--green, #0f8a4a); font-weight: 700; }
   .pay-row__amount { display: grid; justify-items: end; gap: 6px; }
-  .pay-row__amount strong { color: var(--ink, #14171c); font-size: 1.25rem; font-weight: 800; }
+  .pay-row__amount strong { color: var(--ink, var(--ink)); font-size: 1.25rem; font-weight: 800; }
   .pay-row > .icon { color: var(--faint, #98a3bd); }
-  .pay-list > li + li { border-top: 1px solid var(--line, #f9dcdd); }
+  .pay-list > li + li { border-top: 1px solid var(--line, #dde6f6); }
   .pay-row__pay { padding: 0 26px 18px; }
 
   /* ── Help and support ──────────────────────────────────────────────────────────────────────────────── */

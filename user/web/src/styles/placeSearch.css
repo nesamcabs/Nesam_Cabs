@@ -42,56 +42,67 @@
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: none; }
 }
+/* Header: a soft brand wash with a curved foot; the back button and search card share one row. */
 .ps-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   flex: none;
-  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 10px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface, #fff);
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 14px;
+  border-radius: 0 0 22px 22px;
+  background: linear-gradient(180deg, var(--brand-tint) 0%, var(--brand-soft) 100%);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--brand) 12%, transparent);
+  position: relative;
+  z-index: 1;
 }
-.ps-bar__title { padding: 0 4px 8px 44px; }
-.ps-bar__title h2 {
-  margin: 0;
-  color: var(--ink);
-  font-family: var(--font-display, var(--font));
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-}
-.ps-bar__title h2::after { content: none; }
-.ps-bar__title p { margin: 1px 0 0; color: var(--muted); font-size: 0.74rem; line-height: 1.35; }
-.ps-bar__row { display: flex; align-items: center; gap: 4px; }
 .ps-page .ps-back {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
+  width: 40px;
   height: 40px;
+  min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--brand) 22%, transparent);
+  color: var(--brand);
   cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
 }
-.ps-back:hover { background: var(--sunken, #f1f3f6); }
+.ps-page .ps-back:hover { background: var(--brand); color: #fff; }
+.ps-page .ps-back:active { transform: scale(0.93); }
 .ps-search {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
-  height: 44px;
-  padding: 0 6px 0 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: var(--sunken, #f1f3f6);
-  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  height: 54px;
+  padding: 0 8px 0 7px;
+  border: 1.5px solid transparent;
+  border-radius: 18px;
+  background: var(--surface, #fff);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--brand) 14%, transparent);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.ps-search:focus-within { border-color: var(--brand); background: var(--surface, #fff); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent); }
-.ps-search__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent); }
-.ps-page[data-mode='pickup'] .ps-search__dot { background: #12854a; box-shadow: 0 0 0 3px rgb(18 133 74 / 0.16); }
-.ps-page[data-mode='drop'] .ps-search__dot { border-radius: 2px; background: #d62f26; box-shadow: 0 0 0 3px rgb(214 47 38 / 0.15); }
+.ps-search:focus-within { border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 16%, transparent), 0 6px 16px color-mix(in srgb, var(--brand) 16%, transparent); }
+/* The marker sits in its own tile: a green dot for pickup, a red square for drop. */
+.ps-search__mark {
+  --ps-mark: var(--brand);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--ps-mark) 11%, var(--surface, #fff));
+}
+.ps-search__dot { width: 11px; height: 11px; border-radius: 50%; background: var(--ps-mark); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ps-mark) 22%, transparent); }
+.ps-page[data-mode='pickup'] .ps-search__mark { --ps-mark: #12854a; }
+.ps-page[data-mode='drop'] .ps-search__mark { --ps-mark: #d62f26; }
+.ps-page[data-mode='drop'] .ps-search__dot { border-radius: 3px; }
 /* 16px text: phones zoom the page into smaller fields. */
 .ps-page .ps-search input.ps-search__input {
   flex: 1;
@@ -135,10 +146,11 @@
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
-/* Keyboard up: the title makes room for the suggestions. */
-.ps-page.is-compact .ps-bar { padding-top: calc(env(safe-area-inset-top, 0px) + 8px); padding-bottom: 8px; }
-.ps-page.is-compact .ps-bar__title { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.ps-page.is-compact .ps-search { height: 42px; }
+/* Keyboard up: the header tightens to make room for the suggestions. The back button stays. */
+.ps-page.is-compact .ps-bar { padding-top: calc(env(safe-area-inset-top, 0px) + 6px); padding-bottom: 8px; border-radius: 0 0 16px 16px; }
+.ps-page.is-compact .ps-back { width: 34px; height: 34px; border-radius: 11px; }
+.ps-page.is-compact .ps-search { height: 46px; border-radius: 15px; }
+.ps-page.is-compact .ps-search__mark { width: 33px; height: 33px; border-radius: 10px; }
 
 @media (min-width: 900px) and (min-height: 600px) {
   .ps-overlay { display: grid; place-items: start center; padding: 8vh 24px 24px; background: rgb(12 18 32 / 0.55); backdrop-filter: blur(4px); }
@@ -167,14 +179,14 @@
 .ps-shortcuts .ps-shortcut:hover:not(:disabled) { border-color: var(--brand); background: var(--brand-soft); }
 .ps-shortcuts .ps-ico { width: 28px; height: 28px; }
 .ps-shortcuts .ps-row__text strong { font-size: 0.82rem; font-weight: 600; line-height: 1.25; }
-.ps-shortcuts .ps-row__text small { font-size: 0.7rem; }
+.ps-shortcuts .ps-row__text small { font-size: 0.7rem; white-space: normal; }
 .ps-shortcut:disabled { cursor: progress; }
 .ps-shortcut .spinner { width: 14px; height: 14px; }
 
 /* ── Headings, tabs, chips ────────────────────────────────────────────────── */
 .ps-head {
   margin: 0;
-  padding: 18px 2px 8px;
+  padding: 18px 0 8px;
   color: var(--muted);
   font-size: 0.66rem;
   font-weight: 700;
@@ -219,6 +231,12 @@
 }
 .ps-chip svg { width: 14px; height: 14px; color: var(--ps-tone); }
 .ps-chips .ps-chip:hover, .ps-chips .ps-chip.is-active { border-color: var(--brand); background: var(--brand-soft); }
+/* Phone page: popular places line up in equal columns, and the state tabs scroll to the screen's edges. */
+.ps-page .ps-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.ps-page .ps-chips .ps-chip { justify-content: center; gap: 5px; min-width: 0; min-height: 36px; padding: 4px 6px; line-height: 1.25; }
+.ps-page .ps-chip svg { flex: none; }
+.ps-page .ps-chip span { min-width: 0; overflow-wrap: anywhere; }
+.ps-page .ps-tabs { margin: 0 -14px; padding: 0 14px 10px; }
 
 /* ── Rows and the tree ────────────────────────────────────────────────────── */
 .ps-list--tree { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface, #fff); }
@@ -347,7 +365,7 @@
   line-height: 1.45;
 }
 .ps-note .icon { flex: none; margin-top: 1px; }
-.ps-note--error { background: color-mix(in srgb, var(--danger, #c8181f) 9%, transparent); color: var(--danger, #c8181f); }
+.ps-note--error { background: color-mix(in srgb, var(--danger, #e03a2e) 9%, transparent); color: var(--danger, #e03a2e); }
 .ps-loading { display: grid; gap: 10px; padding: 16px 4px; }
 .ps-loading i {
   display: block;

@@ -4,6 +4,7 @@
 import { Fragment, useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useT } from '@/i18n';
+import { Icon } from '@/components/Icon';
 import {
   COMPANY_LEGAL_NAME,
   FREE_CANCEL_AFTER_ASSIGN_MS,
@@ -721,12 +722,11 @@ const POLICIES: Policy[] = [
 ];
 
 function BlockView({ block }: { block: Block }): ReactNode {
-  if ('h' in block) return <h3 style={{ marginTop: 20, fontSize: '1rem' }}>{block.h}</h3>;
-  if ('p' in block) return <p style={{ marginTop: 8, lineHeight: 1.75 }}>{block.p}</p>;
+  if ('h' in block) return <h3>{block.h}</h3>;
+  if ('p' in block) return <p>{block.p}</p>;
   const items = 'ul' in block ? block.ul : block.ol;
-  const style = { marginTop: 8, paddingLeft: 22, lineHeight: 1.75, display: 'grid', gap: 6 } as const;
   const li = items.map((text, i) => <li key={i}>{text}</li>);
-  return 'ul' in block ? <ul style={style}>{li}</ul> : <ol style={style}>{li}</ol>;
+  return 'ul' in block ? <ul>{li}</ul> : <ol>{li}</ol>;
 }
 
 export function PolicySections() {
@@ -735,46 +735,50 @@ export function PolicySections() {
   // unchanged, on a fresh load and after this lazily loaded page mounts.
   useEffect(() => {
     if (!hash) return undefined;
-    const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }));
+    const frame = requestAnimationFrame(() => {
+      const section = document.getElementById(hash.slice(1));
+      if (section instanceof HTMLDetailsElement) section.open = true;
+      section?.scrollIntoView({ block: 'start' });
+    });
     return () => cancelAnimationFrame(frame);
   }, [hash, key]);
 
   return (
     <section className="stack policies" aria-label="Customer policies">
-      <div className="card">
+      <div className="pol-intro">
         <h2>{BRAND} customer policies</h2>
-        <p style={{ marginTop: 8, lineHeight: 1.75 }}>
+        <p>
           Last updated {UPDATED}. These policies explain how booking, fares, payments, cancellations, refunds, safety and your data work with {BRAND}. We have written them in plain language. If anything is unclear, call us on{' '}
           <a href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE_DISPLAY}</a> and we will explain.
         </p>
-        <nav aria-label="Policy contents" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', marginTop: 12 }}>
-          {POLICIES.map((p) => (
-            <Link key={p.id} to={`/legal#${p.id}`}>
-              {POLICY_TITLES[p.id]}
-            </Link>
-          ))}
-        </nav>
       </div>
-      {POLICIES.map((p) => (
-        <section className="card" key={p.id} id={p.id} aria-labelledby={`${p.id}-title`} style={{ scrollMarginTop: 120 }}>
-          <h2 id={`${p.id}-title`}>{POLICY_TITLES[p.id]}</h2>
-          <div style={{ marginTop: 12, padding: '12px 16px', borderRadius: 10, background: 'var(--brand-soft)', borderLeft: '4px solid var(--brand)' }}>
-            <strong>In short</strong>
-            <ul style={{ marginTop: 6, paddingLeft: 20, lineHeight: 1.7, display: 'grid', gap: 4 }}>
-              {p.short.map((s, i) => (
-                <li key={i}>{s}</li>
-              ))}
-            </ul>
+      {/* One numbered line per policy: tap to read it. A link to a section (/legal#refund) opens that one. */}
+      {POLICIES.map((p, index) => (
+        <details className="pol" key={p.id} id={p.id}>
+          <summary>
+            <b aria-hidden="true">{index + 1}</b>
+            <h2 id={`${p.id}-title`}>{POLICY_TITLES[p.id]}</h2>
+            <Icon name="chevron-down" size={17} />
+          </summary>
+          <div className="pol__body">
+            <div className="pol__short">
+              <strong>In short</strong>
+              <ul>
+                {p.short.map((s, i) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ul>
+            </div>
+            {p.blocks.map((b, i) => (
+              <BlockView key={i} block={b} />
+            ))}
           </div>
-          {p.blocks.map((b, i) => (
-            <BlockView key={i} block={b} />
-          ))}
-        </section>
+        </details>
       ))}
-      <div className="card">
+      <div className="pol-intro">
         <h2>Contact us</h2>
-        <p style={{ marginTop: 8, lineHeight: 1.75 }}>{COMPANY_LEGAL_NAME}, {ADDRESS}</p>
-        <p style={{ marginTop: 8, lineHeight: 1.75 }}>
+        <p>{COMPANY_LEGAL_NAME}, {ADDRESS}</p>
+        <p>
           Call <a href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE_DISPLAY}</a>, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> or <Link to="/support">open support</Link> for help with bookings, payments, refunds, privacy and account deletion.
         </p>
       </div>

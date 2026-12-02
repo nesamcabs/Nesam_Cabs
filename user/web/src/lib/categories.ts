@@ -16,15 +16,7 @@ export function categoryGroup(c: Pick<RideCategory, 'name' | 'seats'>): Category
 export function categoryPhoto(c: Pick<RideCategory, 'name' | 'seats'> & { imageUrl?: string }): string {
   if (c.imageUrl) return c.imageUrl;
   if (isLocalOnlyCategory(c)) return `/vehicles/${/auto|rickshaw/i.test(c.name) ? 'auto' : 'bike'}.svg`;
-  const n = c.name.toLowerCase();
-  if (/crysta|hycross/.test(n)) return '/nesam/cars/crysta.webp';
-  if (/innova/.test(n)) return '/nesam/cars/innova.webp';
-  if (/carens|xl6/.test(n)) return '/nesam/cars/carens.webp';
-  if (/ertiga/.test(n)) return '/nesam/cars/ertiga.webp';
   const art = vehicleArtFor(c);
-  if (art === 'sedan' || art === 'premium-sedan') return '/nesam/cars/sedan.webp';
-  if (art === 'mpv') return c.seats >= 7 ? '/nesam/cars/innova.webp' : '/nesam/cars/ertiga.webp';
-  if (art === 'suv') return c.seats >= 7 ? '/nesam/cars/carens.webp' : '/nesam/cars/ertiga.webp';
   return `/vehicles/${art}.webp`;
 }
 
@@ -77,18 +69,18 @@ export function categoryModels(c: Pick<RideCategory, 'name' | 'seats'>): string 
   return '';
 }
 
-/** Auto and Bike: local rides and hourly rental only. The same names the booking server recognises. */
+/** Auto and Bike: Local Pickup & Drop only on this site. The same names the booking server recognises. */
 export function isLocalOnlyCategory(c: { name: string }): boolean {
   const n = c.name.trim().toLowerCase();
   return /(^|[^a-z])(bike|scooter|scooty|motor ?cycle|two[- ]?wheeler)s?([^a-z]|$)/.test(n) || /^(e[- ]?|electric |cng )?auto(?![a-z])|rickshaw/.test(n);
 }
 
 /**
- * Whether Auto / Bike may be offered for this trip: an hourly rental, or a One Way ride inside the local distance. Outstation,
- * round trip, airport and multicity trips never list them, even when an older booking server prices them.
+ * Whether Auto / Bike may be offered for this trip: only a Local Pickup & Drop ride (`localRide`: booked on the Local sheet)
+ * inside the local distance. Hourly rental, Outstation (One Way or Round Trip, however short), multicity and airport trips
+ * never list them, even when the booking server prices them.
  */
-export function localOnlyTrip(t: { tripType: string; multicity?: boolean; distanceKm?: number | null }): boolean {
+export function localOnlyTrip(t: { tripType: string; multicity?: boolean; distanceKm?: number | null; localRide?: boolean }): boolean {
   if (t.multicity) return false;
-  if (t.tripType === 'Local Rental') return true;
-  return t.tripType === 'One Way' && typeof t.distanceKm === 'number' && !isOutstation(t.distanceKm);
+  return t.localRide === true && t.tripType === 'One Way' && typeof t.distanceKm === 'number' && !isOutstation(t.distanceKm);
 }

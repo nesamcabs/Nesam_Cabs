@@ -595,7 +595,7 @@ export function HeroRentalMap({
             </span>
           ) : farApart ? (
             <span className="hero-map__status hero-map__status--warn" role="alert">
-              {t('A Local trip must be within {km} km', { km: CITY_LIMIT_KM })}
+              {t('Pickup & Drop must be within {km} km', { km: CITY_LIMIT_KM })}
             </span>
           ) : null}
         </div>

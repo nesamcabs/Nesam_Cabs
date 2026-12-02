@@ -1,5 +1,5 @@
 import { serviceSlogan } from '@/lib/serviceSlogan';
-import { ReviewsSection, CatalogSection } from '@/components/PublicContentSections';
+import { ReviewsSection, CatalogSection } from '@/shared/components/PublicContentSections';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { GeoPlace, TripType } from '@core/types';

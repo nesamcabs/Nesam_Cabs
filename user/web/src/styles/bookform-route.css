@@ -41,11 +41,64 @@
   margin: 0 8px 0 3px;
   border: 0;
   border-radius: 50% 50% 50% 0;
-  background: #c8181f;
+  background: #e8344c;
   rotate: -45deg;
 }
 .bf .bf-form .bf-route.bf-route--round .bf-field {
   padding-left: 14px;
+}
+
+/* Pickup, every stop and drop: each pin takes the same 24px, so all the labels and place names start on one line.
+   A stop's pin is a small blue circle with its number. */
+html body .bf .bf-form .bf-route.bf-route--round .bf-pin.bf-pin--drop {
+  margin: 0 4px 0 3px;
+}
+html body .bf .bf-form .bf-route.bf-route--round .bf-pin.bf-pin--stop {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  margin: 0 4px 0 0;
+  border: 0;
+  background: var(--bfx, var(--brand));
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 1;
+}
+/* The place name sits straight under its label. */
+html body .bf .bf-form .bf-route.bf-route--round .bf-field .bf-trigger {
+  padding-left: 0;
+}
+/* "Add stop": a small pill. The selector is long on purpose, to outrank the sizes in phone-fit.css. */
+html body .bf.bf.bf .bf-form .bf-route.bf-route--round .bf-route__tools .bf-round-stop-add.bf-round-stop-add {
+  position: relative;
+  min-height: 30px;
+  padding: 0 12px;
+  gap: 4px;
+  border-radius: 9px;
+  font-size: 0.8125rem;
+}
+html body .bf .bf-form .bf-route.bf-route--round .bf-route__tools .bf-round-stop-add svg {
+  width: 13px;
+  height: 13px;
+}
+/* The tap area stays finger-sized. */
+html body .bf .bf-form .bf-route.bf-route--round .bf-route__tools .bf-round-stop-add::before {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
+}
+/* A stop's delete button sits where pickup and drop have their location button. */
+html body .bf .bf-form .bf-route.bf-route--round > .bf-stop-field {
+  position: relative;
+}
+html body .bf .bf-form .bf-route.bf-route--round > .bf-stop-field .bf-stop-remove {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  translate: 0 -50%;
 }
 
 /* ── Multicity ── */
@@ -86,138 +139,20 @@
   margin: 0 8px 0 3px;
   border: 0;
   border-radius: 50% 50% 50% 0;
-  background: #c8181f;
+  background: #e8344c;
   rotate: -45deg;
 }
 .bf .bf-multicity .bf-field {
   padding-left: 14px;
 }
 
-/* Round Trip: date, time and the number of days sit on one row (the days cell is a compact stepper). */
-.bf .bf-form .bf-row.bf-row--round-schedule {
-  grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr) minmax(0, 1.12fr);
-  gap: 8px;
-  align-items: stretch;
-}
-.bf .bf-form .bf-row--round-schedule .bf-cell--schedule .bf-datewrap .bf-input,
-.bf .bf-form .bf-row--round-schedule .bf-cell--schedule .bf-time {
-  padding: 22px 24px 5px 8px;
-  font-size: clamp(0.6875rem, 3.3vw, 0.8125rem);
-  letter-spacing: 0;
-}
-.bf .bf-form .bf-row--round-schedule .bf-cell--schedule .bf-label {
-  left: 9px;
-  font-size: 0.625rem;
-}
-.bf .bf-form .bf-row--round-schedule .bf-cell--schedule .bf-datewrap .bf-input {
-  min-width: 0;
-}
-.bf .bf-form .bf-row--round-schedule .bf-time .icon,
-.bf .bf-form .bf-row--round-schedule .bf-datewrap .icon,
-.bf .bf-form .bf-row--round-schedule .bf-time svg,
-.bf .bf-form .bf-row--round-schedule .bf-datewrap svg {
-  width: 17px;
-  height: 17px;
-}
-.bf .bf-form .bf-row--round-schedule .bf-datewrap::after,
-.bf .bf-form .bf-row--round-schedule .bf-time::after {
-  right: 6px;
-}
-/* The days cell: "DAYS 3 days" over a red slider, with the end date underneath. */
-.bf .bf-form .bf-row--round-schedule .bf-round-days {
-  grid-column: auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto auto;
-  align-content: center;
-  gap: 4px;
-  box-sizing: border-box;
-  height: 62px;
-  padding: 6px 10px 6px 9px;
-}
-.bf .bf-form .bf-round-days > .bf-label--out {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px;
-  margin: 0;
-  font-size: 0.625rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.bf .bf-form .bf-round-days .bf-days__value {
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--brand);
-  white-space: nowrap;
-}
-.bf .bf-form .bf-round-days .bf-days__end {
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.5625rem;
-  line-height: 1.1;
-  color: var(--muted);
-}
-.bf-days__slider {
-  --fill: 0%;
-  -webkit-appearance: none;
-  appearance: none;
-  display: block;
-  width: 100%;
-  height: 22px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.bf-days__slider:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-.bf-days__slider::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--brand) 0 var(--fill), #f3d3d5 var(--fill) 100%);
-}
-.bf-days__slider::-moz-range-track {
-  height: 6px;
-  border-radius: 999px;
-  background: #f3d3d5;
-}
-.bf-days__slider::-moz-range-progress {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--brand);
-}
-.bf-days__slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 20px;
-  height: 20px;
-  margin-top: -7px;
-  border: 3px solid var(--brand);
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 6px rgb(var(--brand-rgb) / 0.35);
-  transition: transform 120ms ease;
-}
-.bf-days__slider::-moz-range-thumb {
-  box-sizing: border-box;
-  width: 20px;
-  height: 20px;
-  border: 3px solid var(--brand);
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 6px rgb(var(--brand-rgb) / 0.35);
-}
-.bf-days__slider:active::-webkit-slider-thumb {
-  transform: scale(1.15);
-}
+/* "Add stop" on Round Trip and Multicity: the same button, a size smaller. The selector is long on purpose, to outrank the
+   earlier sizes (theme.css, phone-fit.css and the rule above). */
+html body .bf.bf.bf.bf.bf.bf .bf-route__tools .bf-round-stop-add.bf-round-stop-add.bf-round-stop-add { position: relative; min-height: 26px; padding: 0 10px; gap: 3px; font-size: 0.72rem; }
+html body .bf.bf.bf.bf.bf.bf .bf-route__tools .bf-round-stop-add.bf-round-stop-add.bf-round-stop-add svg { width: 11px; height: 11px; }
+/* Light blue border, bold black words, blue plus. A missed stop (Multicity) keeps its red border. */
+html body .bf.bf.bf.bf.bf.bf .bf-route__tools .bf-round-stop-add.bf-round-stop-add.bf-round-stop-add { color: #000; font-weight: 800; }
+html body .bf.bf.bf.bf.bf.bf .bf-route__tools .bf-round-stop-add.bf-round-stop-add.bf-round-stop-add:not(.is-invalid) { border: 1.5px solid #b7d3ff; background: #fff; }
+html body .bf.bf.bf.bf.bf.bf .bf-route__tools .bf-round-stop-add.bf-round-stop-add.bf-round-stop-add svg { color: var(--brand); stroke-width: 3; }
+/* The tap area stays finger-sized. */
+html body .bf .bf-route__tools .bf-round-stop-add::before { content: ''; position: absolute; inset: -8px -6px; }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { subscribePublicContent, type PublicContent } from '@core/services/catalogService';
 import { SUPPORT_PHONE } from '@core/config/constants';
 import { formatINR } from '@core/utils/format';
+import './reviewBubble.css';
 
 export interface PublicContentProps {
   brand?: string;
@@ -12,7 +13,7 @@ export function detectBrand(explicit?: string): string {
   if (typeof document !== 'undefined') {
     const title = document.title.toLowerCase();
     if (title.includes('one way')) return 'One Way Car Rentals';
-    if (title.includes('people taxi')) return 'People Taxi';
+    if (title.includes('people taxi')) return 'NESAM Cabs';
   }
   return 'NESAM';
 }
@@ -44,31 +45,39 @@ export function ReviewsSection({ brand }: PublicContentProps = {}) {
 
         {reviews.length > 0 ? (
           <div className="reviews__grid" aria-label="Published customer reviews">
-            {reviews.slice(0, 6).map((r) => (
-              <article key={r.id} className="review-card">
-                <div className="review-card__head">
-                  <div className="review-card__user">
-                    <span className="review-card__avatar" aria-hidden="true">
+            {reviews.slice(0, 6).map((r) => {
+              const stars = Math.max(1, Math.min(5, Math.round(Number(r.rating) || 5)));
+              return (
+                <article key={r.id} className="rv">
+                  {/* What the rider said, in a speech bubble that points down to who said it. */}
+                  <div className="rv__bubble">
+                    <span className="rv__stars" role="img" aria-label={`Rating: ${stars} out of 5`}>
+                      <span aria-hidden="true">{'★'.repeat(stars)}</span>
+                      {stars < 5 ? <span className="rv__stars-off" aria-hidden="true">{'★'.repeat(5 - stars)}</span> : null}
+                    </span>
+                    <p className="rv__text">{r.text}</p>
+                    {r.response ? (
+                      <div className="rv__reply">
+                        <strong>{brandName}</strong>
+                        <p>{r.response}</p>
+                      </div>
+                    ) : null}
+                  </div>
+                  <footer className="rv__who">
+                    <span className="rv__avatar" aria-hidden="true">
                       {r.name ? r.name.charAt(0).toUpperCase() : '★'}
                     </span>
-                    <div>
-                      <strong className="review-card__name">{r.name || 'Verified Rider'}</strong>
-                      <span className="review-card__tag">Verified trip</span>
-                    </div>
-                  </div>
-                  <div className="review-card__stars" aria-label={`Rating: ${r.rating || 5} out of 5`}>
-                    {'★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 5)))}
-                  </div>
-                </div>
-                <p className="review-card__text">“{r.text}”</p>
-                {r.response ? (
-                  <div className="review-card__reply">
-                    <strong>{brandName}:</strong>
-                    <p>{r.response}</p>
-                  </div>
-                ) : null}
-              </article>
-            ))}
+                    <strong className="rv__name">{r.name || 'Verified Rider'}</strong>
+                    <span className="rv__tag">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                      Verified trip
+                    </span>
+                  </footer>
+                </article>
+              );
+            })}
           </div>
         ) : (
           <div className="reviews__empty">

@@ -1,24 +1,24 @@
 /* Shared look of every "choose your fare" screen (round-trip packages, one-way vehicles, rentals): the bottom bar. */
 .flow-page--choose .flow-bar .flow-bar__total--with-icons { gap: 12px; }
-.flow-page--choose .flow-bar .flow-bar__total--with-icons .btn { min-height: 56px; border: 0; border-radius: 18px; background: var(--brand-gradient); color: #fff; font-size: 1.1rem; font-weight: 800; box-shadow: 0 12px 22px -8px rgb(20 23 28 / .65); transition: box-shadow var(--dur), transform var(--dur), filter var(--dur); }
-.flow-page--choose .flow-bar .flow-bar__total--with-icons .btn:hover:not(:disabled) { filter: brightness(1.06); box-shadow: 0 16px 26px -8px rgb(20 23 28 / .75); }
+.flow-page--choose .flow-bar .flow-bar__total--with-icons .btn { min-height: 56px; border: 0; border-radius: 18px; background: var(--brand-gradient); color: #fff; font-size: 1.1rem; font-weight: 800; box-shadow: 0 12px 22px -8px rgb(var(--brand-rgb) / .65); transition: box-shadow var(--dur), transform var(--dur), filter var(--dur); }
+.flow-page--choose .flow-bar .flow-bar__total--with-icons .btn:hover:not(:disabled) { filter: brightness(1.06); box-shadow: 0 16px 26px -8px rgb(var(--brand-rgb) / .75); }
 .flow-page--choose .flow-bar .flow-bar__total--with-icons .btn:active:not(:disabled) { transform: translateY(1px); }
 .flow-page--choose .flow-bar .flow-bar__total--with-icons .btn:disabled { background: var(--sunken); color: var(--faint); box-shadow: none; }
-.flow-page--choose .flow-bar .flow-bar__icon { width: 56px; height: 56px; border: 0; border-radius: 18px; background: #fff; color: var(--brand); box-shadow: 0 6px 16px -6px rgb(20 23 28 / .4), 0 0 0 1px var(--line) inset; transition: box-shadow var(--dur), transform var(--dur); }
-.flow-page--choose .flow-bar .flow-bar__icon:hover { color: var(--brand-ink); box-shadow: 0 10px 20px -6px rgb(20 23 28 / .5), 0 0 0 1px var(--brand-line) inset; }
+.flow-page--choose .flow-bar .flow-bar__icon { width: 56px; height: 56px; border: 0; border-radius: 18px; background: #fff; color: var(--brand); box-shadow: 0 6px 16px -6px rgb(22 70 160 / .4), 0 0 0 1px var(--line) inset; transition: box-shadow var(--dur), transform var(--dur); }
+.flow-page--choose .flow-bar .flow-bar__icon:hover { color: var(--brand-ink); box-shadow: 0 10px 20px -6px rgb(22 70 160 / .5), 0 0 0 1px var(--brand-line) inset; }
 .flow-page--choose .flow-bar .flow-bar__icon:active { transform: translateY(1px); background: var(--brand-soft); }
 @media (prefers-reduced-motion: reduce) { .flow-page--choose .flow-bar .btn, .flow-page--choose .flow-bar .flow-bar__icon { transition: none; } }
 
 /* ── Heading card (choose screens): a slim white card with a theme-colour edge and icon tile ─── */
 .chero {
-  position: relative; display: flex; align-items: center; gap: 11px; margin: 0 0 10px; padding: 9px 12px 9px 14px; overflow: hidden; border: 1px solid var(--brand-line, #f1cfd1); border-radius: 12px;
-  background: linear-gradient(90deg, var(--brand-soft, #fdf1f1) 0%, var(--surface, #fff) 70%);
+  position: relative; display: flex; align-items: center; gap: 11px; margin: 0 0 10px; padding: 9px 12px 9px 14px; overflow: hidden; border: 1px solid var(--brand-line, var(--brand-line)); border-radius: 12px;
+  background: linear-gradient(90deg, var(--brand-soft, var(--brand-soft)) 0%, var(--surface, #fff) 70%);
 }
 .chero::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 4px; background: var(--brand-gradient); }
 .rvp .chero { margin: 0; }
 .chero__icon { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--brand-gradient); color: #fff; }
 .chero__text { display: grid; gap: 1px; min-width: 0; }
-.chero__title { margin: 0; color: var(--ink, #14171c); font-size: .95rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; }
+.chero__title { margin: 0; color: var(--ink, var(--ink)); font-size: .95rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; }
 .chero p { margin: 0; color: var(--muted, #5b6472); font-size: .7rem; font-weight: 500; line-height: 1.35; }
 @media (min-width: 680px) {
   .chero { padding: 12px 18px 12px 20px; }
@@ -29,7 +29,7 @@
 
 /* ── Vehicle cards (One Way · Airport · Rental · Multicity) ────────────────────────────────── */
 .fcabs { display: grid; gap: 12px; padding-top: 6px; }
-.fcab { --a: #c8181f; --a-ink: #8f1117; --a-wash: #fdf1f1; }
+.fcab { --a: var(--brand); --a-ink: var(--brand-ink); --a-wash: #e9f2ff; }
 .fcab[data-acc='green'] { --a: #12a150; --a-ink: #0b6b34; --a-wash: #e4f8ec; }
 .fcab[data-acc='orange'] { --a: #f26b0f; --a-ink: #a84300; --a-wash: #fff0e0; }
 .fcab[data-acc='purple'] { --a: #7a4dff; --a-ink: #4b25c4; --a-wash: #f0eaff; }
@@ -55,11 +55,11 @@
 .fcab.is-on { border-color: var(--a); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 14%, transparent), 0 10px 20px -10px color-mix(in srgb, var(--a) 60%, transparent); }
 .fcab.is-disabled { cursor: not-allowed; opacity: .6; filter: grayscale(.4); }
 
-.fcab__badge { position: absolute; top: -9px; left: 12px; display: inline-flex; align-items: center; gap: 3px; padding: 1px 9px 1px 7px; border-radius: var(--r-pill); background: linear-gradient(135deg, #20c46b, #0e8f46); color: #fff; font-size: .66rem; font-weight: 800; line-height: 1.5; box-shadow: 0 4px 10px -2px rgb(20 23 28 / .3); }
+.fcab__badge { position: absolute; top: -9px; left: 12px; display: inline-flex; align-items: center; gap: 3px; padding: 1px 9px 1px 7px; border-radius: var(--r-pill); background: linear-gradient(135deg, #20c46b, #0e8f46); color: #fff; font-size: .66rem; font-weight: 800; line-height: 1.5; box-shadow: 0 4px 10px -2px rgb(12 27 61 / .3); }
 
 .fcab__top { display: flex; align-items: center; gap: 9px; }
 .fcab__photo { flex: none; display: grid; place-items: center; width: 68px; height: 46px; border-radius: 12px; background: #fff; box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--a) 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--a) 14%, transparent); }
-.fcab__photo img { width: 64px; height: 40px; object-fit: contain; filter: drop-shadow(0 4px 4px rgb(20 23 28 / .2)); }
+.fcab__photo img { width: 64px; height: 40px; object-fit: contain; filter: drop-shadow(0 4px 4px rgb(12 27 61 / .2)); }
 .fcab__ttl { flex: 1; display: grid; gap: 1px; min-width: 0; }
 .fcab__ttl strong { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: .92rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }
 .fcab__icon { flex: none; border-radius: 6px; object-fit: contain; }
@@ -72,7 +72,7 @@
 .fcab__price small { color: var(--muted); font-size: .68rem; font-weight: 700; white-space: nowrap; }
 .fcab__na { max-width: 120px; color: var(--danger-ink); font-size: .74rem; font-weight: 700; line-height: 1.3; text-align: left; }
 .fcab__price-skel { display: block; width: 70px; height: 24px; border-radius: 8px; }
-.fcab__tick { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border: 2px solid color-mix(in srgb, var(--a) 30%, #f9dcdd); border-radius: 50%; background: #fff; color: #fff; transition: border-color var(--dur), background-color var(--dur), transform var(--dur); }
+.fcab__tick { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border: 2px solid color-mix(in srgb, var(--a) 30%, #c3d2ee); border-radius: 50%; background: #fff; color: #fff; transition: border-color var(--dur), background-color var(--dur), transform var(--dur); }
 .fcab.is-on .fcab__tick { border-color: var(--a); background: var(--a); transform: scale(1.06); box-shadow: 0 4px 10px -2px color-mix(in srgb, var(--a) 70%, transparent); }
 
 .fcab__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 0; padding: 0; list-style: none; }
@@ -82,7 +82,7 @@
 .fcab__facts li > .icon { flex: none; color: var(--a); }
 .fcab__facts b { color: var(--ink); font-weight: 800; }
 
-.fcab__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 0; padding-top: 7px; border-top: 1px dashed color-mix(in srgb, var(--a) 28%, #f9dcdd); }
+.fcab__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 0; padding-top: 7px; border-top: 1px dashed color-mix(in srgb, var(--a) 28%, #c3d2ee); }
 .fcab__foot-price { display: grid; justify-items: start; gap: 3px; min-width: 0; }
 .fcab__details { flex: none; align-self: center; }
 .fcab__saving { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--green-soft); color: var(--green); font-size: .7rem; font-weight: 800; }

@@ -52,13 +52,13 @@ export function PaymentsPage() {
 
       <div className="page">
         <section className="pay-summary" aria-label={t('Payment summary')}>
-          <div className="pay-summary__item">
+          <Link className="pay-summary__item" to="/account/wallet">
             <span className="pay-summary__icon"><Icon name="wallet" size={18} /></span>
             <span className="pay-summary__text">
-              <small>{t('Refund credits')}</small>
+              <small>{t('Wallet balance')}</small>
               <strong className="num">{formatINR(profile.walletBalance)}</strong>
             </span>
-          </div>
+          </Link>
           <div className="pay-summary__item">
             <span className="pay-summary__icon pay-summary__icon--green"><Icon name="success" size={18} /></span>
             <span className="pay-summary__text">

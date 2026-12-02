@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useCustomerData } from '@core/context/CustomerData';
 import { formatPhone } from '@core/utils/format';
-import { COPYRIGHT_HOLDER, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { COMPANY_LEGAL_NAME, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
 import { useInbox } from '@/state/Inbox';
 import { useAuth } from '@/state/Auth';
 import { useBooking } from '@/state/Booking';
@@ -13,8 +13,9 @@ import { Icon } from './Icon';
 import { BrandIcon } from './BrandIcon';
 import { SERVICE_BAR, isBarActive, useActiveService, type BarId } from './serviceBar';
 import { RideBanner } from './RideBanner';
-import { BellRingIcon, BookingCarIcon, MenuIcon, SupportChatIcon } from './HeaderIcons';
-import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
+import { RatingPopup } from './RatingPopup';
+import { BellRingIcon, BookingIcon, MenuIcon, SupportChatIcon } from './HeaderIcons';
+import { RouteErrorBoundary } from '@/shared/components/RouteErrorBoundary';
 import { SideDrawer } from './SideDrawer';
 import { HeaderNotice } from './HeaderNotice';
 import { useBackToHome } from '@/lib/backToHome';
@@ -52,7 +53,7 @@ const TOP_NAV: readonly TopNavItem[] = [
   { to: '/notifications', label: msg('Notifications'), short: msg('Alerts') },
 ];
 function TopNavIcon({ to }: { to: string }) {
-  if (to === '/trips') return <BookingCarIcon size={28} />;
+  if (to === '/trips') return <BookingIcon size={28} />;
   if (to === '/notifications') return <BellRingIcon size={28} />;
   if (to === '/offers') return <BrandIcon name="offers" size={26} />;
   return <Icon name="car" size={20} />;
@@ -193,7 +194,7 @@ function BottomNav() {
   );
 }
 
-/** One header button that opens two choices: chat with the AI assistant, or call the 24/7 desk. */
+/** One header button that opens two choices side by side: chat with the AI assistant, or call the 24/7 desk. */
 function SupportMenu({ onAsk, phone = false }: { onAsk: () => void; phone?: boolean }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -239,44 +240,37 @@ function SupportMenu({ onAsk, phone = false }: { onAsk: () => void; phone?: bool
             <strong>{t('Customer support')}</strong>
             <span>{t('Available 24/7')}</span>
           </p>
-          <button
-            type="button"
-            role="menuitem"
-            className="support-menu__item"
-            onClick={() => {
-              setOpen(false);
-              onAsk();
-            }}
-          >
-            <span className="support-menu__icon support-menu__icon--ai" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" focusable="false">
-                <path d="M10 3l2 6.2 6.2 2-6.2 2-2 6.2-2-6.2-6.2-2 6.2-2z" />
-                <path d="M19 2l.9 2.1L22 5l-2.1.9L19 8l-.9-2.1L16 5l2.1-.9z" />
-              </svg>
-            </span>
-            <span className="support-menu__text">
-              <strong>{t('Chat with NESAM')}</strong>
-              <small>{t('Virtual assistant for instant answers')}</small>
-            </span>
-          </button>
-          <a role="menuitem" className="support-menu__item" href={`tel:${SUPPORT_PHONE}`} onClick={() => setOpen(false)}>
-            <span className="support-menu__icon support-menu__icon--call" aria-hidden="true">
-              <BrandIcon name="contact" size={24} />
-            </span>
-            <span className="support-menu__text">
-              <strong>{t('Call the support desk')}</strong>
-              <small className="num">{SUPPORT_PHONE_DISPLAY}</small>
-            </span>
-          </a>
-          <Link role="menuitem" className="support-menu__item" to="/support" onClick={() => setOpen(false)}>
-            <span className="support-menu__icon support-menu__icon--help" aria-hidden="true">
-              <BrandIcon name="support" size={24} />
-            </span>
-            <span className="support-menu__text">
-              <strong>{t('Help centre')}</strong>
-              <small>{t('FAQs, policies and service requests')}</small>
-            </span>
-          </Link>
+          <div className="support-menu__choices" role="none">
+            <button
+              type="button"
+              role="menuitem"
+              className="support-menu__item"
+              onClick={() => {
+                setOpen(false);
+                onAsk();
+              }}
+            >
+              <span className="support-menu__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" focusable="false">
+                  <path d="M10 3l2 6.2 6.2 2-6.2 2-2 6.2-2-6.2-6.2-2 6.2-2z" />
+                  <path d="M19 2l.9 2.1L22 5l-2.1.9L19 8l-.9-2.1L16 5l2.1-.9z" />
+                </svg>
+              </span>
+              <span className="support-menu__text">
+                <strong>{t('Chat with NESAM')}</strong>
+                <small>{t('Virtual assistant for instant answers')}</small>
+              </span>
+            </button>
+            <a role="menuitem" className="support-menu__item support-menu__item--call" href={`tel:${SUPPORT_PHONE}`} onClick={() => setOpen(false)}>
+              <span className="support-menu__icon" aria-hidden="true">
+                <Icon name="phone" size={21} />
+              </span>
+              <span className="support-menu__text">
+                <strong>{t('Call the support desk')}</strong>
+                <small className="num">{SUPPORT_PHONE_DISPLAY}</small>
+              </span>
+            </a>
+          </div>
         </div>
       ) : null}
     </div>
@@ -339,6 +333,9 @@ function ProfileMenu() {
           </Link>
           <Link role="menuitem" to="/account/places">
             <Icon name="saved-place" /> {t('Saved places')}
+          </Link>
+          <Link role="menuitem" to="/account/wallet">
+            <Icon name="wallet" /> {t('My wallet')}
           </Link>
           <Link role="menuitem" to="/account/payments">
             <BrandIcon name="payments" size={22} /> {t('Payments')}
@@ -415,16 +412,16 @@ function Footer() {
             <h2>{t('Services')}</h2>
             <ul>
               <li>
-                <Link to="/services/one-way-drop-taxi">{t('One Way')}</Link>
+                <Link to="/services/one-way-drop-taxi">{t('One Way Drop Taxi')}</Link>
               </li>
               <li>
-                <Link to="/services/outstation-round-trip">{t('Round Trip')}</Link>
+                <Link to="/services/outstation-round-trip">{t('Round Trips')}</Link>
               </li>
               <li>
-                <Link to="/services/airport-taxi">{t('Airport')}</Link>
+                <Link to="/services/airport-taxi">{t('Airport Transfers')}</Link>
               </li>
               <li>
-                <Link to="/services/local-rental">{t('Rental')}</Link>
+                <Link to="/services/local-rental">{t('Hourly City Rental')}</Link>
               </li>
               <li>
                 <Link to="/services/pilgrimage-tours">{t('Temple & Pilgrimage Tours')}</Link>
@@ -488,7 +485,7 @@ function Footer() {
           </nav>
         </div>
         <div className="footer__legal">
-          <span>© {new Date().getFullYear()} NESAM Cabs · {t('A Unit of {company}', { company: COPYRIGHT_HOLDER })}</span>
+          <span>© {new Date().getFullYear()} NESAM Cabs · {t('A Unit of {company}', { company: COMPANY_LEGAL_NAME })}</span>
           <span>{t('Cash or UPI to your driver · nothing is charged when you book')}</span>
         </div>
       </div>
@@ -634,7 +631,7 @@ export function Shell() {
             </nav>
             <RideBanner />
             <div className="topbar__right">
-              {/* Help: the same button and choices as on phones (Ask NESAM, Call us, Help centre), with its label. */}
+              {/* Help: the same button and choices as on phones (Ask NESAM, Call us), with its label. */}
               <SupportMenu onAsk={() => setAiOpen(true)} />
               <ProfileMenu />
             </div>
@@ -646,7 +643,7 @@ export function Shell() {
                 aria-label={t('My trips')}
                 title={t('My trips')}
               >
-                <BookingCarIcon size={32} />
+                <BookingIcon size={32} />
               </NavLink>
               {!profile ? (
                 <Button
@@ -692,6 +689,8 @@ export function Shell() {
       </Suspense>
 
       {!isFlow ? <BottomNav /> : null}
+      {/* Asks for a rating after a completed trip; stays away from the choose-a-cab and review steps. */}
+      <RatingPopup blocked={hideHeader} />
       <SideDrawer open={menuOpen} onClose={() => setMenuOpen(false)} brand={<Brand />} />
       {/* Support lives in the header (Ask AI / Call us): no floating buttons to cover fares or actions. */}
       <AiChatbot

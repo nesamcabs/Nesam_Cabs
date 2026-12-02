@@ -77,7 +77,7 @@
   padding: 10px 10px 8px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: var(--paper, #fdf1f1);
+  background: var(--paper, #f7f9fc);
 }
 .dpk__head {
   display: flex;
@@ -99,7 +99,7 @@
   border-radius: 50%;
   background: var(--surface, #fff);
   color: var(--brand);
-  box-shadow: 0 1px 3px rgb(20 23 28 / 0.12);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.12);
 }
 .dpk .dpk__nav:disabled {
   opacity: 0.35;

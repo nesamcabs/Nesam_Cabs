@@ -1,5 +1,5 @@
 /* Booking flow: choose your cab, review & book, confirmation; shared map, fare and flow bar.
-   NESAM Cabs — cobalt blue, taxi-yellow warmth, soft sky paper, friendly rounded curves, Nunito type. */
+   People Taxi — cobalt blue, taxi-yellow warmth, soft sky paper, friendly rounded curves, Nunito type. */
 
 .flow-page {
   min-height: 60vh;
@@ -121,7 +121,7 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--r-lg);
   background: #fff;
-  box-shadow: 0 4px 16px -2px rgb(20 23 28 / 0.06), 0 1px 3px rgb(0 0 0 / 0.04);
+  box-shadow: 0 4px 16px -2px rgb(22 70 160 / 0.06), 0 1px 3px rgb(0 0 0 / 0.04);
   margin-bottom: 20px;
 }
 .trip-sum__top {
@@ -180,7 +180,7 @@
   gap: 6px;
   padding: 6px 14px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--r-ctl);
+  border-radius: var(--r-pill);
   background: #fff;
   color: var(--brand-ink);
   font-size: var(--fs-xs);
@@ -254,17 +254,17 @@
   background: #fff;
   cursor: pointer;
   transition: all var(--dur) var(--ease);
-  box-shadow: 0 3px 12px rgb(20 23 28 / 0.04);
+  box-shadow: 0 3px 12px rgba(22, 101, 232, 0.04);
 }
 .cab:hover {
   border-color: var(--brand-line);
-  box-shadow: 0 8px 24px rgb(20 23 28 / 0.08);
+  box-shadow: 0 8px 24px rgba(22, 101, 232, 0.08);
   transform: translateY(-1px);
 }
 .cab.is-selected {
   border-color: var(--brand);
-  background: var(--brand-soft);
-  box-shadow: 0 0 0 2px var(--brand), 0 8px 24px rgb(20 23 28 / 0.1);
+  background: #f8fbff;
+  box-shadow: 0 0 0 2px var(--brand), 0 8px 24px rgba(22, 101, 232, 0.12);
 }
 .cab.is-disabled {
   cursor: not-allowed;
@@ -411,7 +411,7 @@
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: #fff;
-  box-shadow: 0 8px 30px rgb(20 23 28 / 0.06);
+  box-shadow: 0 8px 30px rgb(var(--brand-rgb) / 0.06);
 }
 .sel-card__top {
   display: flex;
@@ -762,7 +762,7 @@
   border-radius: 50%;
   background: var(--sun-soft);
   color: var(--sun-ink);
-  box-shadow: 0 4px 16px rgb(20 23 28 / 0.12);
+  box-shadow: 0 4px 16px rgb(var(--brand-rgb) / 0.12);
 }
 .journey-art.is-done .journey-art__badge {
   background: var(--green-soft);
@@ -784,7 +784,7 @@
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: #fff;
-  box-shadow: 0 10px 32px rgb(20 23 28 / 0.08);
+  box-shadow: 0 10px 32px rgb(var(--brand-rgb) / 0.08);
   overflow: hidden;
 }
 .ticket__head {
@@ -1162,7 +1162,7 @@
     padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--line);
     background: rgb(255 255 255 / 0.98);
-    box-shadow: 0 -6px 20px rgb(20 23 28 / 0.08);
+    box-shadow: 0 -6px 20px rgb(22 70 160 / 0.08);
   }
   .flow-bar__nav {
     display: flex;
@@ -1198,7 +1198,7 @@
     font-size: var(--fs-md);
     font-weight: 700;
     white-space: nowrap;
-    box-shadow: 0 4px 14px rgb(20 23 28 / 0.28);
+    box-shadow: 0 4px 14px rgb(22 70 160 / 0.28);
   }
   .done {
     grid-template-columns: minmax(0, 1fr);
@@ -1212,7 +1212,7 @@
     display: grid;
     gap: 8px;
     padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    box-shadow: 0 -6px 20px rgb(20 23 28 / 0.08);
+    box-shadow: 0 -6px 20px rgb(22 70 160 / 0.08);
   }
   .done-actions .btn--primary {
     min-width: 0;
@@ -1331,7 +1331,7 @@
   width: 100%;
   min-height: 52px;
   padding: 0 20px;
-  border-radius: 6px;
+  border-radius: 12px;
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -1343,12 +1343,12 @@
 
 /* ── Fare breakup: total card on top, then the lines ── */
 .fare { gap: 10px; }
-.fare__hero { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--brand-soft, #eaf1ff); }
+.fare__hero { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--brand-soft, var(--brand-soft)); }
 .fare__hero-main { display: grid; gap: 1px; min-width: 0; }
 .fare__hero-label { color: var(--muted); font-size: 0.78rem; font-weight: 600; }
 .fare__hero-amount { color: var(--ink); font-size: 1.5rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
 .fare__hero-badge { display: inline-flex; align-items: center; flex: none; gap: 6px; color: var(--ink); font-size: 0.78rem; font-weight: 700; }
-.fare__hero-badge svg { width: 18px; height: 18px; color: var(--brand, #1665e8); }
+.fare__hero-badge svg { width: 18px; height: 18px; color: var(--brand); }
 .fare__heading { margin: 2px 0 0; color: var(--ink); font-size: 0.95rem; font-weight: 800; }
 .fare__rows { gap: 10px; }
 .fare .fare__label { font-size: 0.86rem; font-weight: 650; }

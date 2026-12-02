@@ -15,7 +15,7 @@ import { AccountHold, AuthFlow, LoadError, ProfileSetup } from '@/pages/auth/Aut
 import { LegalGate } from '@/pages/auth/LegalGate';
 import { LoginModal } from '@/components/LoginModal';
 
-// Pages load on demand: the booking map (Leaflet) and the other screens stay out of the first download.
+// Page load on demand: the booking map (Leaflet) and the other screens stay out of the first download.
 const page = <K extends string>(load: () => Promise<Record<K, React.ComponentType<never>>>, name: K) =>
   lazy(async () => ({ default: (await load())[name] as React.ComponentType }));
 const loadBookPage = () => import('@/pages/book/BookPage');
@@ -34,6 +34,7 @@ const EditProfilePage = page(() => import('@/pages/EditProfilePage'), 'EditProfi
 const EmergencyContactPage = page(() => import('@/pages/EmergencyContactPage'), 'EmergencyContactPage');
 const SavedPlacesPage = page(() => import('@/pages/SavedPlacesPage'), 'SavedPlacesPage');
 const PaymentsPage = page(() => import('@/pages/PaymentsPage'), 'PaymentsPage');
+const WalletPage = page(() => import('@/pages/WalletPage'), 'WalletPage');
 const OffersPage = page(() => import('@/pages/OffersPage'), 'OffersPage');
 const SupportPage = page(() => import('@/pages/SupportPage'), 'SupportPage');
 const LegalPage = page(() => import('@/pages/LegalPage'), 'LegalPage');
@@ -123,8 +124,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route element={<Shell />}>
-        {/* The site opens on the booking home with Local Pickup & Drop selected: on desktop the booking form sits beside the map; phones get the full-screen map sheet. */}
-        <Route index element={<BookPage step="plan" defaultService="pickup" />} />
+        {/* The site opens on the booking home with Outstation selected. Local Pickup & Drop and Hourly Rental open from the service bar. */}
+        <Route index element={<BookPage step="plan" defaultService="outstation" />} />
         <Route path="/book" element={<BookPage step="plan" />} />
         <Route path="/book/ride" element={<BookPage step="choose" />} />
         <Route path="/book/confirm" element={<BookPage step="review" />} />
@@ -141,6 +142,7 @@ export function AppRoutes() {
         <Route path="/account/emergency" element={<EmergencyContactPage />} />
         <Route path="/account/places" element={<SavedPlacesPage />} />
         <Route path="/account/payments" element={<PaymentsPage />} />
+        <Route path="/account/wallet" element={<WalletPage />} />
         <Route path="/offers" element={<OffersPage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="/legal" element={<LegalPage />} />

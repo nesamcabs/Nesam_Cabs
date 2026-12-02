@@ -80,22 +80,3 @@ describe('booking draft persistence', () => {
     expect(loadDraft()).toEqual(EMPTY_DRAFT);
   });
 });
-
-describe('fuel on the booking draft', () => {
-  beforeEach(() => {
-    (globalThis as unknown as { sessionStorage: MemoryStorage }).sessionStorage = new MemoryStorage();
-  });
-  afterEach(() => {
-    delete (globalThis as unknown as { sessionStorage?: MemoryStorage }).sessionStorage;
-  });
-
-  it('starts with no fuel picked, keeps a picked Diesel or CNG across a reload, and invents none', () => {
-    expect(EMPTY_DRAFT.fuelType).toBe('');
-    for (const fuelType of ['diesel', 'cng', ''] as const) {
-      saveDraft({ ...EMPTY_DRAFT, fuelType });
-      expect(loadDraft().fuelType).toBe(fuelType);
-    }
-    sessionStorage.setItem('nesam.booking.v1', JSON.stringify({ fuelType: 'petrol' }));
-    expect(loadDraft().fuelType).toBe('');
-  });
-});

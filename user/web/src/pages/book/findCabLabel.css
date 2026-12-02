@@ -1,7 +1,7 @@
-/* "Find Cab" on the home booking form: NESAM Cabs blue, white cab inside a soft radar pulse. Scoped to the form's submit button. */
-html body .bf .bf-submit.bf-submit--findcab { background: #c8181f; background-image: none; color: #fff; }
-html body .bf .bf-submit.bf-submit--findcab:hover:not(:disabled) { background: #c8181f; }
-html body .bf .bf-submit.bf-submit--findcab:focus-visible { outline: 3px solid rgb(20 23 28 / .45); outline-offset: 2px; }
+/* "Find Cab" on the home booking form: People Taxi blue, white cab inside a soft radar pulse. Scoped to the form's submit button. */
+html body .bf .bf-submit.bf-submit--findcab { background: var(--brand); background-image: none; color: #fff; }
+html body .bf .bf-submit.bf-submit--findcab:hover:not(:disabled) { background: var(--brand-press); }
+html body .bf .bf-submit.bf-submit--findcab:focus-visible { outline: 3px solid rgb(21 94 239 / .45); outline-offset: 2px; }
 
 .bf-findcab { display: inline-flex; align-items: center; justify-content: center; gap: 12px; }
 
@@ -11,7 +11,7 @@ html body .bf .bf-submit.bf-submit--findcab:focus-visible { outline: 3px solid r
 .bf-findcab__cab { position: relative; z-index: 1; display: block; color: #fff; }
 .bf-findcab__ring {
   position: absolute; top: 50%; left: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; box-sizing: border-box;
-  border: 1.5px solid rgb(249 220 221 / .95); border-radius: 50%; pointer-events: none;
+  border: 1.5px solid rgb(224 236 255 / .95); border-radius: 50%; pointer-events: none;
   opacity: 0; transform: scale(.65); will-change: transform, opacity;
   animation: bf-findcab-radar 2.4s cubic-bezier(.25, .6, .35, 1) infinite;
 }

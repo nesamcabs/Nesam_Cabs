@@ -7,6 +7,7 @@ import type { NotificationCategory, PartnerNotification } from '@core/types/noti
 import { describeError } from '@core/utils/retry';
 import { Button, EmptyState, LinkButton, Notice, PageHead } from '@/components/ui';
 import { Icon } from '@/components/Icon';
+import { NotificationIcon } from '@/components/NotificationIcon';
 import { pathForPage, useInbox } from '@/state/Inbox';
 import { useAuth } from '@/state/Auth';
 import { useSeo } from '@/lib/seo';
@@ -14,15 +15,6 @@ import { dayLabel, parseBookingNotice } from '@/lib/notificationView';
 import './notifications.css';
 
 type Filter = 'all' | 'unread' | NotificationCategory;
-
-const ICON: Record<NotificationCategory, string> = {
-  bookings: 'booking',
-  approvals: 'verified',
-  trips: 'route',
-  payments: 'wallet',
-  penalties: 'warning',
-  general: 'notifications',
-};
 
 import { dateLocale, msg, useT } from '@/i18n';
 
@@ -108,14 +100,15 @@ export function NotificationsPage() {
         <button type="button" className={`nc-card tone-${toneOf(n)} ${n.read ? '' : 'is-unread'}`} onClick={() => open(n)}>
           <span className="nc-card__top">
             <span className="nc-card__icon">
-              <Icon name={ICON[n.category]} size={18} />
+              <NotificationIcon category={n.category} />
             </span>
             <span className="nc-card__title">
               <strong>{t(n.title)}</strong>
               {code ? <small>{code}</small> : null}
             </span>
             <time>{time}</time>
-            {!n.read ? <span className="nc-card__dot" role="img" aria-label={t('Unread')} /> : null}
+            {/* The outline and the yellow icon ring show this on screen. */}
+            {!n.read ? <span className="sr-only">{t('Unread')}</span> : null}
           </span>
 
           {booking ? (
@@ -136,13 +129,13 @@ export function NotificationsPage() {
             <span className="nc-card__foot">
               {booking ? (
                 <span className="nc-fact">
-                  <small>{t('Pickup')}</small>
+                  <small className="sr-only">{t('Pickup')}</small>
                   <b>{booking.pickup}</b>
                 </span>
               ) : null}
               {booking?.fare ? (
-                <span className="nc-fact">
-                  <small>{t('Fare')}</small>
+                <span className="nc-fact nc-fact--fare">
+                  <small className="sr-only">{t('Fare')}</small>
                   <b>{booking.fare}</b>
                 </span>
               ) : null}
@@ -189,7 +182,7 @@ export function NotificationsPage() {
               </div>
               {unread.length > 0 ? (
                 <button type="button" className="nc-head__btn" disabled={busy} onClick={() => void markAll()}>
-                  <Icon name="check" size={16} />
+                  <Icon name="check" size={13} />
                   {t(busy ? 'Updating…' : 'Mark all as read')}
                 </button>
               ) : null}

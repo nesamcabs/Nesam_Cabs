@@ -64,7 +64,7 @@ function AuthLayout({ art, title, subtitle, children }: { art: string; title: st
           {children}
           <p className="auth__legal">
             {richText(t('Need help? Call {phone}.'), { phone: <a key="phone" href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE_DISPLAY}</a> })}{' '}
-            {richText(t('By continuing you agree to NESAM Cabs’ {terms} and {privacy}.'), {
+            {richText(t('By continuing you agree to NESAM Cabs’s {terms} and {privacy}.'), {
               terms: <Link key="terms" to="/legal#terms" target="_blank" rel="noopener">{t('Terms & Conditions')}<span className="sr-only"> {t('(opens in a new tab)')}</span></Link>,
               privacy: <Link key="privacy" to="/legal#privacy" target="_blank" rel="noopener">{t('Privacy & Location Policy')}<span className="sr-only"> {t('(opens in a new tab)')}</span></Link>,
             })}

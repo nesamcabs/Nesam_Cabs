@@ -143,10 +143,12 @@ export function FlowBar({
   const t = useT();
   backLabel = t(backLabel);
   nextLabel = t(nextLabel);
+  // With the fare hidden, the main row (the Back / Continue pair) stays even when there is no quote yet.
+  const mainRow = !!onNext && (total !== undefined || hideFare);
   return (
     <div className="flow-bar">
       {above}
-      {total !== undefined && onNext ? (
+      {mainRow ? (
         <div className={`flow-bar__total ${hideFare ? 'flow-bar__total--solo' : ''} ${hideFare && (onBack || onHome) ? 'flow-bar__total--with-icons' : ''}`}>
           {hideFare && onBack ? (
             <button type="button" className={`flow-bar__icon ${backText ? 'flow-bar__icon--text' : ''}`} aria-label={backText ? undefined : backLabel} title={backText ? undefined : backLabel} onClick={onBack}>
@@ -157,7 +159,7 @@ export function FlowBar({
           {hideFare ? null : (
             <div>
               <small>{t('Estimated Fare')}</small>
-              <strong>{formatINR(total)}</strong>
+              <strong>{formatINR(total ?? 0)}</strong>
             </div>
           )}
           <Button
@@ -178,7 +180,7 @@ export function FlowBar({
         </div>
       ) : null}
 
-      {(showBack && onBack) || (total === undefined && onBack) || secondary ? (
+      {(showBack && onBack) || (!mainRow && total === undefined && onBack) || secondary ? (
         <div className="flow-bar__nav">
           {onBack ? (
             <Button variant="secondary" size="md" onClick={onBack} icon="arrow-left">
@@ -186,7 +188,7 @@ export function FlowBar({
             </Button>
           ) : null}
           {secondary}
-          {total === undefined && onNext ? (
+          {!mainRow && total === undefined && onNext ? (
             <Button
               variant="primary"
               size="md"

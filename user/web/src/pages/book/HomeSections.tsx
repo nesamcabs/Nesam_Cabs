@@ -1,6 +1,7 @@
 // The sections under the booking console: what the site offers and why to trust it.
 // Every card either fills the console (so a visitor is one tap from fares) or links somewhere real.
 // Layout language: centred headings, pastel cards, a bento of routes, round destination avatars and a fleet carousel.
+// Phones get the plainer gallery look in HomeGallery.tsx.
 import { Link } from 'react-router-dom';
 import { SCHEDULED_CANCELLATION_FEE, SCHEDULED_FREE_CANCEL_BEFORE_MS, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
 import { formatINR } from '@core/utils/format';
@@ -10,6 +11,10 @@ import { ASSURANCE, CORRIDORS, DESTINATIONS, FAQS, FEATURES, IMG, MORE_CORRIDORS
 import { findRouteBySlug } from '../routes/routesData';
 import { categoryName, categoryPhoto, isLocalOnlyCategory } from '@/lib/categories';
 import { msg, useT, type Translate } from '@/i18n';
+import { useMediaQuery } from '@/lib/hooks';
+import { DestinationsGallery, FaqGallery, FleetGallery, HowGallery, RoutesGallery, ServicesGallery } from './HomeGallery';
+
+const usePhone = () => useMediaQuery('(max-width: 767.98px)');
 
 /** "3 hr 10 min" with the units in the current language. */
 const duration = (t: Translate, s: string) => s.replace(/(\d+) hr/, (_, h) => t('{h} hr', { h })).replace(/(\d+) min/, (_, m) => t('{m} min', { m }));
@@ -57,6 +62,8 @@ export function TrustStrip() {
 
 export function ServicesSection({ onPick }: { onPick: (s: Service) => void }) {
   const t = useT();
+  const phone = usePhone();
+  if (phone) return <ServicesGallery onPick={onPick} pages={SERVICE_PAGE} />;
   return (
     <section className="band" aria-labelledby="sec-services" id="sec-services-band">
       <div className="wrap">
@@ -111,6 +118,8 @@ export function ServicesSection({ onPick }: { onPick: (s: Service) => void }) {
 
 export function RoutesSection({ onRoute }: { onRoute: (c: Corridor) => void }) {
   const t = useT();
+  const phone = usePhone();
+  if (phone) return <RoutesGallery onRoute={onRoute} guideHref={routeHref} duration={duration} />;
   return (
     <section className="band band--paper" aria-labelledby="sec-routes">
       <div className="wrap">
@@ -167,6 +176,8 @@ export function RoutesSection({ onRoute }: { onRoute: (c: Corridor) => void }) {
 
 export function DestinationsSection({ onPick }: { onPick: (d: Destination) => void }) {
   const t = useT();
+  const phone = usePhone();
+  if (phone) return <DestinationsGallery onPick={onPick} />;
   return (
     <section className="band" aria-labelledby="sec-destinations" id="sec-destinations-band">
       <div className="wrap">
@@ -205,6 +216,13 @@ export function FleetSection({ onPick }: { onPick: () => void }) {
   const { categories } = useBooking();
   const live = categories.filter((c) => !isLocalOnlyCategory(c)).slice(0, 8);
   const t = useT();
+  const phone = usePhone();
+  if (phone) {
+    const vehicles = live.length
+      ? live.map((c) => ({ id: c.id, name: categoryName(c), image: categoryPhoto(c), seats: c.seats }))
+      : FALLBACK_FLEET.map((v) => ({ id: v.art, name: t(v.name), image: `/vehicles/${v.art}.webp` }));
+    return <FleetGallery vehicles={vehicles} onPick={onPick} />;
+  }
   return (
     <section className="band band--paper" aria-labelledby="sec-fleet">
       <div className="wrap">
@@ -248,6 +266,8 @@ export function FleetSection({ onPick }: { onPick: () => void }) {
 
 export function HowSection() {
   const t = useT();
+  const phone = usePhone();
+  if (phone) return <HowGallery />;
   return (
     <section className="band band--dark" aria-labelledby="sec-how" id="sec-how-band">
       <div className="wrap how">
@@ -337,6 +357,8 @@ export function Banners() {
 
 export function FaqSection() {
   const t = useT();
+  const phone = usePhone();
+  if (phone) return <FaqGallery />;
   return (
     <section className="band" aria-labelledby="sec-faq" id="sec-faq-band">
       <div className="wrap faq-band">

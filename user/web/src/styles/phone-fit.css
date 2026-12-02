@@ -267,6 +267,28 @@
   html body .home .home-hero > .bf .bf-multicity .bf-submit { min-height: var(--pt-btn); }
 }
 
+/* ═══ One page: on phones the first screen is only the logo, the slogan and the booking card ════════════════════════
+   The hero is at least as tall as the screen under the header, with its content in the middle of the space above the
+   bottom bar. The next section starts below the screen, so nothing peeks out from behind the bar until the page is
+   scrolled. A form taller than the screen simply makes the hero taller, as before. */
+@media (max-width: 767.98px) {
+  html body .home .home-hero {
+    box-sizing: border-box;
+    justify-content: center;
+    min-height: calc(var(--pt-vh) * 100 - var(--nav-h));
+    padding-bottom: var(--tabbar-occupied);
+  }
+}
+/* Shorter phones: the "Tomorrow" / "Today" pill is smaller and sits a little higher, clear of the "Pickup date" label. */
+@media (max-width: 767.98px) and (max-height: 780px) {
+  html body .home .home-hero > .bf .bf-form .bf-chip.bf-chip--switch {
+    top: calc(var(--pt-gap) * -1 - 3px);
+    padding-block: 0;
+    font-size: 0.625rem;
+    line-height: 1.5;
+  }
+}
+
 /* ═══ Short phones: the least important lines give way, in steps, so the form still fits above the bar ═════════════ */
 /* Service note: the detail line shortens to one line, then goes (its "Details" button still opens everything). */
 @media (max-width: 767.98px) and (max-height: 620px) {

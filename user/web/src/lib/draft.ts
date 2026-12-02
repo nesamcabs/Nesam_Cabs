@@ -24,8 +24,8 @@ export interface BookingDraft {
   categoryId: string;
   /** The booking server records Cash or UPI. */
   payment: PaymentMethod;
-  /** The fuel the rider picked; '' until they pick one (the standard Diesel rate is shown, but nothing is chosen for them). */
-  fuelType: '' | 'cng' | 'diesel';
+  /** 'cng' when the rider picked the CNG option of the chosen vehicle. */
+  fuelType: '' | 'cng';
   /** A code the rider has applied (re-validated against every fare). */
   promoCode: string;
   notes: string;
@@ -41,6 +41,8 @@ export interface BookingDraft {
   forOther: boolean;
   passengerName: string;
   passengerMobile: string;
+  /** Dial code of the passenger's number; '+91' unless another is picked. */
+  passengerCode: string;
   /** Airport transfers: optional flight number (sent inside the notes). */
   flight: string;
   /** Local Rental package hours; null = the shortest package each car offers. */
@@ -83,6 +85,7 @@ export const EMPTY_DRAFT: BookingDraft = {
   forOther: false,
   passengerName: '',
   passengerMobile: '',
+  passengerCode: '+91',
   flight: '',
   rentalHours: null,
   multicity: false,
@@ -127,11 +130,11 @@ export function loadDraft(): BookingDraft {
       // The end only makes sense after a still-valid pickup.
       tripDays: typeof d.tripDays === 'number' && Number.isInteger(d.tripDays) && d.tripDays >= 1 && d.tripDays <= 60 ? d.tripDays : 1,
       daysAuto: d.daysAuto === true,
-      timePackage: typeof d.timePackage === 'string' && /^(same:(five|eight|full|h([1-9]|1\d|2[0-3]))|next|morning)$/.test(d.timePackage) ? d.timePackage : '',
+      timePackage: typeof d.timePackage === 'string' && /^(same:(five|eight|full)|next|morning)$/.test(d.timePackage) ? d.timePackage : '',
       tripEndAt: scheduled && endAt && !Number.isNaN(endAt.getTime()) && endAt.getTime() >= scheduled.getTime() ? endAt : null,
       categoryId: typeof d.categoryId === 'string' ? d.categoryId : '',
       payment: d.payment === 'UPI' ? 'UPI' : 'Cash',
-      fuelType: d.fuelType === 'cng' || d.fuelType === 'diesel' ? d.fuelType : '',
+      fuelType: d.fuelType === 'cng' ? 'cng' : '',
       promoCode: typeof d.promoCode === 'string' ? d.promoCode : '',
       notes: typeof d.notes === 'string' ? d.notes.slice(0, 300) : '',
       roofCarrier: d.roofCarrier === true,
@@ -144,6 +147,7 @@ export function loadDraft(): BookingDraft {
       forOther: d.forOther === true,
       passengerName: typeof d.passengerName === 'string' ? d.passengerName.slice(0, 60) : '',
       passengerMobile: typeof d.passengerMobile === 'string' ? d.passengerMobile.slice(0, 16) : '',
+      passengerCode: typeof d.passengerCode === 'string' && /^\+\d{1,4}$/.test(d.passengerCode) ? d.passengerCode : '+91',
       flight: typeof d.flight === 'string' ? d.flight.slice(0, 12) : '',
       rentalHours: typeof d.rentalHours === 'number' && RENTAL_PACKAGE_HOURS.includes(d.rentalHours) ? d.rentalHours : null,
       multicity: d.multicity === true && d.tripType === 'Round Trip',

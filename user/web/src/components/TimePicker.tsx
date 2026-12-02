@@ -71,6 +71,7 @@ export function TimePicker({
   onClose,
   validate = 'pickup',
   notBefore,
+  minLead,
 }: {
   title?: string;
   date: string;
@@ -80,6 +81,8 @@ export function TimePicker({
   onClose: () => void;
   validate?: 'pickup' | 'after';
   notBefore?: Date | null;
+  /** Minutes of notice a pickup needs; left out = the usual 30. */
+  minLead?: number;
 }) {
   const t = useT();
   const [error, setError] = useState('');
@@ -87,7 +90,7 @@ export function TimePicker({
   const today = toDateInput(new Date());
   const day = date && date < today ? today : date;
   const slots = validate === 'pickup'
-    ? day ? pickerSlots(day) : ALL_SLOTS
+    ? day ? pickerSlots(day, Date.now(), minLead) : ALL_SLOTS
     : ALL_SLOTS.filter((s) => {
         const when = day ? combineDateTime(day, s) : null;
         return !notBefore || !when || when.getTime() > notBefore.getTime();
@@ -126,7 +129,7 @@ export function TimePicker({
   const confirm = () => {
     const at = day && chosen ? combineDateTime(day, chosen) : null;
     if (at) {
-      const problem = validate === 'pickup' ? scheduleProblem(at) : notBefore && at.getTime() <= notBefore.getTime() ? msg('The return must be after the pickup.') : '';
+      const problem = validate === 'pickup' ? scheduleProblem(at, Date.now(), minLead) : notBefore && at.getTime() <= notBefore.getTime() ? msg('The return must be after the pickup.') : '';
       if (problem) {
         setError(problem);
         return;

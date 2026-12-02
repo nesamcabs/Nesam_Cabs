@@ -9,12 +9,12 @@ const base = (size: number, cls: string, viewBox = '0 0 24 24') => ({ viewBox, w
 export function HeadsetIcon({ size = 22 }: P) {
   return (
     <svg {...base(size, 'hdr-icon--headset')}>
-      <path d="M4.6 14v-2.4a7.4 7.4 0 0 1 14.8 0V14" fill="none" stroke="#8f1117" strokeWidth="2.1" strokeLinecap="round" />
-      <rect x="2.6" y="12.4" width="4.8" height="7.2" rx="2.1" fill="#c8181f" />
+      <path d="M4.6 14v-2.4a7.4 7.4 0 0 1 14.8 0V14" fill="none" stroke="#8e0f14" strokeWidth="2.1" strokeLinecap="round" />
+      <rect x="2.6" y="12.4" width="4.8" height="7.2" rx="2.1" fill="#e02d34" />
       <rect x="16.6" y="12.4" width="4.8" height="7.2" rx="2.1" fill="#c8181f" />
       <rect x="5.7" y="13.6" width="1.7" height="4.8" rx="0.85" fill="#f9dcdd" />
-      <rect x="16.6" y="13.6" width="1.7" height="4.8" rx="0.85" fill="#f1cfd1" />
-      <path d="M19 19.6c0 1.6-1.6 2.5-4 2.5h-1.4" fill="none" stroke="#8f1117" strokeWidth="1.6" strokeLinecap="round" />
+      <rect x="16.6" y="13.6" width="1.7" height="4.8" rx="0.85" fill="#f4b9bb" />
+      <path d="M19 19.6c0 1.6-1.6 2.5-4 2.5h-1.4" fill="none" stroke="#8e0f14" strokeWidth="1.6" strokeLinecap="round" />
       <rect x="10.6" y="20.9" width="3.4" height="2.4" rx="1.2" fill="#ef4444" />
     </svg>
   );
@@ -58,40 +58,45 @@ export function BellIcon({ size = 22 }: P) {
    shared id would point the phone copy at that hidden gradient, which does not paint, so the shape would show empty. */
 const INK = '#14171c';
 const BRAND = '#c8181f';
-const BrandFill = ({ id }: { id: string }) => (
+/** Each header button has a colour of its own: Help teal, My bookings violet, Notifications warm gold. */
+type Palette = { fill: [string, string, string]; ink: string; accent: string; tint: string };
+const HELP: Palette = { fill: ['#2dd4bf', '#0d9488', '#0f766e'], ink: '#083f3b', accent: '#0d9488', tint: '#ccfbf1' };
+const BOOKING: Palette = { fill: ['#a78bfa', '#7c3aed', '#5b21b6'], ink: '#2e1065', accent: '#7c3aed', tint: '#ede9fe' };
+const BELL: Palette = { fill: ['#ffd54a', '#f59e0b', '#ea580c'], ink: '#6b2d06', accent: '#ea7a0c', tint: '#ffedd5' };
+const BrandFill = ({ id, c }: { id: string; c: Palette }) => (
   <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stopColor="#d62830" />
-    <stop offset="0.55" stopColor="#c8181f" />
-    <stop offset="1" stopColor="#8f1117" />
+    <stop offset="0" stopColor={c.fill[0]} />
+    <stop offset="0.55" stopColor={c.fill[1]} />
+    <stop offset="1" stopColor={c.fill[2]} />
   </linearGradient>
 );
-const TintFill = ({ id }: { id: string }) => (
+const TintFill = ({ id, c }: { id: string; c: Palette }) => (
   <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stopColor="#ffffff" />
-    <stop offset="1" stopColor="#f9dcdd" />
+    <stop offset="1" stopColor={c.tint} />
   </linearGradient>
 );
 
-/** Help: a white chat bubble with three brand-blue dots, and a brand-blue phone handset in front of it. */
+/** Help: a white chat bubble with three teal dots, and a teal phone handset in front of it. */
 export function SupportChatIcon({ size = 34 }: P) {
   const uid = useId();
   const b = `${uid}sup-b`;
   const t = `${uid}sup-t`;
   return (
-    <svg {...base(size, 'hdr-icon--support', '0 0 48 48')}>
+    <svg {...base(size, 'hdr-icon--support', '-1.95 0.45 51 51')}>
       <defs>
-        <BrandFill id={b} />
-        <TintFill id={t} />
+        <BrandFill id={b} c={HELP} />
+        <TintFill id={t} c={HELP} />
       </defs>
-      <path d="M25 7.5h11a9.5 9.5 0 0 1 0 19h-5l-6.6 5.4.7-5.5A9.5 9.5 0 0 1 25 7.5z" fill={`url(#${t})`} stroke={INK} strokeWidth="2.2" strokeLinejoin="round" />
-      <circle cx="25" cy="17" r="2.1" fill={BRAND} />
-      <circle cx="30.5" cy="17" r="2.1" fill={BRAND} />
-      <circle cx="36" cy="17" r="2.1" fill={BRAND} />
+      <path d="M25 7.5h11a9.5 9.5 0 0 1 0 19h-5l-6.6 5.4.7-5.5A9.5 9.5 0 0 1 25 7.5z" fill={`url(#${t})`} stroke={HELP.ink} strokeWidth="2.2" strokeLinejoin="round" />
+      <circle cx="25" cy="17" r="2.1" fill={HELP.accent} />
+      <circle cx="30.5" cy="17" r="2.1" fill={HELP.accent} />
+      <circle cx="36" cy="17" r="2.1" fill={HELP.accent} />
       <g transform="translate(-1 17) scale(1.25)">
         <path
           d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"
           fill={`url(#${b})`}
-          stroke={INK}
+          stroke={HELP.ink}
           strokeWidth="1.76"
           strokeLinejoin="round"
         />
@@ -102,72 +107,48 @@ export function SupportChatIcon({ size = 34 }: P) {
   );
 }
 
-/** My bookings: a corporate look — a brand-blue executive sedan (side view, light glass, white trim) in front of a booking
- *  calendar with a brand-blue header band and a confirmed tick. */
-export function BookingCarIcon({ size = 34 }: P) {
+/** My bookings: a booking calendar — white page, violet header band with two white rings, and a large "confirmed"
+ *  tick. Framed so it sits dead centre at the same visual size as the icons beside it. */
+export function BookingIcon({ size = 34 }: P) {
   const uid = useId();
-  const body = `${uid}car-body`;
-  const glass = `${uid}car-glass`;
+  const band = `${uid}book-band`;
+  const page = `${uid}book-page`;
   return (
-    <svg {...base(size, 'hdr-icon--booking', '0 0 48 48')}>
+    <svg {...base(size, 'hdr-icon--booking', '-0.5 -1.3 49 49')}>
       <defs>
-        <BrandFill id={body} />
-        <linearGradient id={glass} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="1" stopColor="#f1cfd1" />
-        </linearGradient>
+        <BrandFill id={band} c={BOOKING} />
+        <TintFill id={page} c={BOOKING} />
       </defs>
-      <g transform="translate(0 2.5)">
-        {/* Booking calendar: white card, brand-blue header band, white binder rings, brand-blue tick. */}
-        <rect x="22" y="4.5" width="22" height="20" rx="3" fill="#fff" stroke={INK} strokeWidth="2.2" />
-        <path d="M23.1 11.5v-4a1.9 1.9 0 0 1 1.9-1.9h16a1.9 1.9 0 0 1 1.9 1.9v4z" fill={BRAND} />
-        <path d="M22 11.5h22" stroke={INK} strokeWidth="1.6" />
-        <rect x="26.6" y="2" width="2.6" height="5.4" rx="1.3" fill="#fff" stroke={INK} strokeWidth="1.4" />
-        <rect x="36.8" y="2" width="2.6" height="5.4" rx="1.3" fill="#fff" stroke={INK} strokeWidth="1.4" />
-        <path d="M29 15.8l2.5 2.5 5-5.2" fill="none" stroke={BRAND} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        {/* Executive sedan, facing right. */}
-        <path
-          d="M3 34v-2.6c0-1.2.8-2.2 2-2.5l6-1.3 4.4-5.2c.8-.9 1.9-1.4 3.1-1.4h10.1c1.2 0 2.3.5 3.1 1.4l4.5 5 5.6 1.2c1.3.3 2.2 1.4 2.2 2.8V34c0 1.1-.9 2-2 2h-1.8a5.2 5.2 0 0 0-10.4 0H17.2a5.2 5.2 0 0 0-10.4 0H5c-1.1 0-2-.9-2-2z"
-          fill={`url(#${body})`}
-          stroke={INK}
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-        />
-        <path d="M15.9 27l3-3.6c.3-.4.8-.6 1.3-.6H28c.5 0 1 .2 1.3.6l3.3 3.6z" fill={`url(#${glass})`} stroke={INK} strokeWidth="1.4" strokeLinejoin="round" />
-        <path d="M24.4 22.8V27" stroke={INK} strokeWidth="1.8" />
-        <path d="M6.5 29.7H40.5" stroke="#fff" strokeOpacity="0.6" strokeWidth="1.1" strokeLinecap="round" />
-        <path d="M19.6 31.6h2.4M27.4 31.6h2.4" stroke="#fff" strokeWidth="1.3" strokeLinecap="round" />
-        <rect x="40.8" y="30.2" width="2.6" height="1.6" rx="0.8" fill="#fff6d9" />
-        <rect x="3.6" y="30.4" width="1.8" height="1.6" rx="0.6" fill="#ff6b5e" />
-        <circle cx="12" cy="36" r="3.9" fill={INK} />
-        <circle cx="35" cy="36" r="3.9" fill={INK} />
-        <circle cx="12" cy="36" r="1.6" fill="#fff" />
-        <circle cx="35" cy="36" r="1.6" fill="#fff" />
-      </g>
+      <rect x="7" y="9" width="34" height="32" rx="7" fill={`url(#${page})`} stroke={BOOKING.ink} strokeWidth="2.4" />
+      <path d="M8.2 20v-4c0-3.2 2.6-5.8 5.8-5.8h20c3.2 0 5.8 2.6 5.8 5.8v4z" fill={`url(#${band})`} />
+      <path d="M7 20h34" stroke={BOOKING.ink} strokeWidth="1.8" />
+      <rect x="13.6" y="5" width="4.6" height="10" rx="2.3" fill="#fff" stroke={BOOKING.ink} strokeWidth="1.8" />
+      <rect x="29.8" y="5" width="4.6" height="10" rx="2.3" fill="#fff" stroke={BOOKING.ink} strokeWidth="1.8" />
+      <path d="M16.2 30.4l5.4 5.4 10.4-10.6" fill="none" stroke={BOOKING.accent} strokeWidth="4.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
-/** Notifications: an upright brand-blue bell with a white band, a light clapper and brand-blue sound waves either side.
+/** Notifications: an upright gold bell with a white band, a light clapper and orange sound waves either side.
  *  The `.hdr-icon__bell` group swings when something is unread (the waves stay still). */
 export function BellRingIcon({ size = 34 }: P) {
   const uid = useId();
   const body = `${uid}bell-body`;
   const t = `${uid}bell-t`;
   return (
-    <svg {...base(size, 'hdr-icon--bell', '0 0 48 48')}>
+    <svg {...base(size, 'hdr-icon--bell', '1 0.25 46 46')}>
       <defs>
-        <BrandFill id={body} />
-        <TintFill id={t} />
+        <BrandFill id={body} c={BELL} />
+        <TintFill id={t} c={BELL} />
       </defs>
-      <path d="M9.2 10.8C7.4 12.8 6.4 15.6 6.4 18.6M38.8 10.8c1.8 2 2.8 4.8 2.8 7.8" fill="none" stroke={BRAND} strokeWidth="2.8" strokeLinecap="round" />
+      <path d="M9.2 10.8C7.4 12.8 6.4 15.6 6.4 18.6M38.8 10.8c1.8 2 2.8 4.8 2.8 7.8" fill="none" stroke={BELL.accent} strokeWidth="2.8" strokeLinecap="round" />
       <g className="hdr-icon__bell">
-        <circle cx="24" cy="38.2" r="3.4" fill={`url(#${t})`} stroke={INK} strokeWidth="2" />
-        <circle cx="24" cy="7.6" r="2.6" fill={`url(#${body})`} stroke={INK} strokeWidth="2" />
+        <circle cx="24" cy="38.2" r="3.4" fill={`url(#${t})`} stroke={BELL.ink} strokeWidth="2" />
+        <circle cx="24" cy="7.6" r="2.6" fill={`url(#${body})`} stroke={BELL.ink} strokeWidth="2" />
         <path
           d="M24 9.6c-6.6 0-11 5-11 11.6v7.4l-3.2 4c-.7.9-.1 2.2 1 2.2h26.4c1.1 0 1.7-1.3 1-2.2l-3.2-4v-7.4c0-6.6-4.4-11.6-11-11.6z"
           fill={`url(#${body})`}
-          stroke={INK}
+          stroke={BELL.ink}
           strokeWidth="2.2"
           strokeLinejoin="round"
         />

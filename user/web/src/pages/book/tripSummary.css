@@ -1,4 +1,4 @@
-/* Trip summary card on "Choose your vehicle" — NESAM Cabs: route up top, Edit pill on the right, trip facts as icon chips.
+/* Trip summary card on "Choose your vehicle" — People Taxi: route up top, Edit pill on the right, trip facts as icon chips.
    Selectors start with `.choose` so they win over the older compact/theme/desktop rules for this card. */
 .choose .trip-sum.trip-sum--compact {
   display: block;

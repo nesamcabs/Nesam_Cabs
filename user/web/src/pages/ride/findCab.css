@@ -1,18 +1,18 @@
 /* Local / Rental ride screen: the Ola / Uber style "finding your cab" card (Ride now) or "ride scheduled" card, then the
-   driver with the OTP once a driver has accepted, the trip, and help. NESAM Cabs blue; the radar calms down for reduced motion. */
+   driver with the OTP once a driver has accepted, the trip, and help. People Taxi blue; the radar calms down for reduced motion. */
 .find-cab {
   display: grid;
   justify-items: center;
   gap: 8px;
   margin-bottom: 14px;
   padding: 22px 18px 18px;
-  border: 1px solid #f9dcdd;
+  border: 1px solid var(--brand-tint);
   border-radius: 20px;
-  background: linear-gradient(180deg, #fdf1f1 0%, #fff 70%);
-  box-shadow: 0 6px 22px rgb(20 23 28 / 0.08);
+  background: linear-gradient(180deg, var(--brand-soft) 0%, #fff 70%);
+  box-shadow: 0 6px 22px rgb(15 23 42 / 0.08);
   text-align: center;
 }
-.find-cab h2 { margin: 6px 0 0; color: var(--ink, #14171c); font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; }
+.find-cab h2 { margin: 6px 0 0; color: var(--ink, var(--ink)); font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; }
 .find-cab > p { max-width: 34ch; margin: 0; color: var(--muted, #5b6472); font-size: 0.86rem; font-weight: 600; line-height: 1.45; }
 .find-cab .btn { margin-top: 6px; min-width: 150px; }
 
@@ -36,7 +36,7 @@
   width: 54px;
   height: 54px;
   border-radius: 50%;
-  background: var(--brand, #c8181f);
+  background: var(--brand);
   color: #fff;
   box-shadow: 0 6px 18px rgb(var(--brand-rgb, 22 101 232) / 0.45);
 }
@@ -56,8 +56,8 @@
   font-weight: 700;
   line-height: 1.3;
 }
-.find-cab__steps li.is-done { border-top-color: var(--brand, #c8181f); color: var(--ink, #14171c); }
-.find-cab__steps li.is-now { border-top-color: var(--brand, #c8181f); color: var(--brand-ink, var(--brand, #c8181f)); animation: find-cab-step 1.6s ease-in-out infinite; }
+.find-cab__steps li.is-done { border-top-color: var(--brand); color: var(--ink, var(--ink)); }
+.find-cab__steps li.is-now { border-top-color: var(--brand); color: var(--brand-ink, var(--brand)); animation: find-cab-step 1.6s ease-in-out infinite; }
 @keyframes find-cab-step {
   50% { border-top-color: rgb(var(--brand-rgb, 22 101 232) / 0.35); }
 }
@@ -75,8 +75,8 @@
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  background: var(--brand-soft, #fdf1f1);
-  color: var(--brand, #c8181f);
+  background: var(--brand-soft, var(--brand-soft));
+  color: var(--brand);
 }
 
 /* ── Local / Rental ride screen: short, clean, corporate ── */
@@ -105,39 +105,39 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px dashed #f9dcdd;
+  border: 1px dashed #b9cdf5;
   border-radius: 12px;
-  background: #fdf1f1;
+  background: var(--brand-soft);
 }
 .lride-otp > span:first-child { display: grid; gap: 1px; min-width: 0; }
-.lride-otp strong { color: #14171c; font-size: 0.66rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
-.lride-otp small { color: #66615a; font-size: 0.72rem; font-weight: 700; line-height: 1.35; }
-.lride-otp__code { flex: none; color: var(--brand, #c8181f); font-size: 1.5rem; font-weight: 900; letter-spacing: 0.22em; }
+.lride-otp strong { color: var(--ink); font-size: 0.66rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
+.lride-otp small { color: #66728a; font-size: 0.72rem; font-weight: 700; line-height: 1.35; }
+.lride-otp__code { flex: none; color: var(--brand); font-size: 1.5rem; font-weight: 900; letter-spacing: 0.22em; }
 .lride-otp.is-arrived { border-color: #16a34a; background: #eefaf2; }
 .lride-otp.is-arrived .lride-otp__code { color: #067647; }
 
 /* Trip: status tag and reference, pickup → drop, then cab · fare · payment on one line. */
 .lride-trip { display: grid; gap: 12px; }
 .lride-trip__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.lride-trip__tag { padding: 4px 10px; border-radius: 999px; background: #fdf1f1; color: var(--brand-ink, var(--brand, #c8181f)); font-size: 0.64rem; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; }
-.lride-trip__ref { color: #66615a; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em; }
+.lride-trip__tag { padding: 4px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink, var(--brand)); font-size: 0.64rem; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; }
+.lride-trip__ref { color: #66728a; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.04em; }
 .lride-trip__route { position: relative; display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .lride-trip__route::before { content: ''; position: absolute; left: 5px; top: 16px; bottom: 16px; border-left: 2px dotted #c9d3e3; }
 .lride-trip__route li { display: flex; align-items: flex-start; gap: 12px; }
 .lride-trip__route li > span { min-width: 0; display: grid; gap: 1px; }
-.lride-trip__route small { color: #66615a; font-size: 0.68rem; font-weight: 800; }
-.lride-trip__route strong { overflow: hidden; color: #14171c; font-size: 0.92rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.lride-trip__route small { color: var(--muted); font-size: 0.68rem; font-weight: 800; }
+.lride-trip__route strong { overflow: hidden; color: var(--ink); font-size: 0.92rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
 .lride-dot { position: relative; flex: none; width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 3px #dcfce7; }
 .lride-dot--to { border-radius: 3px; background: #dc2626; box-shadow: 0 0 0 3px #fee2e2; }
 .lride-trip__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-top: 1px solid #eef1f6; }
 .lride-trip__facts > div { min-width: 0; padding: 10px 8px 0 0; }
 .lride-trip__facts > div + div { padding-left: 10px; border-left: 1px solid #eef1f6; }
-.lride-trip__facts dt { color: #66615a; font-size: 0.6rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
-.lride-trip__facts dd { overflow: hidden; margin: 2px 0 0; color: #14171c; font-size: 0.84rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.lride-trip__facts dt { color: var(--muted); font-size: 0.6rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
+.lride-trip__facts dd { overflow: hidden; margin: 2px 0 0; color: var(--ink); font-size: 0.84rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Completed: one line, then the rating and the invoice. */
 .lride-done { display: flex; align-items: center; gap: 12px; color: #067647; }
-.lride-done h2 { margin: 0; color: #14171c; font-size: 1rem; font-weight: 800; }
+.lride-done h2 { margin: 0; color: var(--ink); font-size: 1rem; font-weight: 800; }
 .lride-done p { margin: 2px 0 0; }
 
 /* Help: one quiet row of equal buttons; Cancel as a plain red link under it. */
@@ -151,7 +151,7 @@
   border: 1px solid #e3e8f1;
   border-radius: 14px;
   background: #fff;
-  color: #14171c;
+  color: var(--ink);
   font: inherit;
   font-size: 0.72rem;
   font-weight: 800;
@@ -160,11 +160,11 @@
   transition: border-color 160ms ease, background 160ms ease;
 }
 .lride-help > a .icon,
-.lride-help > button .icon { color: var(--brand, #c8181f); }
+.lride-help > button .icon { color: var(--brand); }
 .lride-help > a:hover,
-.lride-help > button:hover { border-color: #f1cfd1; background: #fdf1f1; }
+.lride-help > button:hover { border-color: var(--brand-line); background: var(--brand-soft); }
 .lride-help > a:focus-visible,
-.lride-help > button:focus-visible { outline: 2px solid var(--brand, #c8181f); outline-offset: 2px; }
+.lride-help > button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .lride-help > .is-danger { color: #b42318; }
 .lride-help > .is-danger .icon { color: #d92d20; }
 .lride-cancel {
@@ -183,3 +183,72 @@
 @media (prefers-reduced-motion: reduce) {
   .lride-help > a, .lride-help > button { transition: none; }
 }
+
+/* ── A cancelled ride ──
+   A red crest says what happened, the trip becomes a voided ticket with a "Cancelled" rubber stamp, and the next step is
+   one blue button. Everything here is under .lride--off, so rides in any other state look as before. The selectors start
+   with html body to settle the shared button rules. */
+html body .ride--local .lride--off { gap: 10px; }
+html body .ride--local .lride-off {
+  position: relative; overflow: hidden; display: grid; justify-items: center; gap: 4px; padding: 12px 14px 13px; border-radius: 20px; color: #fff; text-align: center;
+  background: radial-gradient(70% 90% at 100% 0, rgb(255 255 255 / .22), transparent 70%), linear-gradient(135deg, #f43f5e 0%, #d61f3d 55%, #a30f2d 100%);
+  box-shadow: 0 14px 24px -18px rgb(163 15 45 / .9);
+}
+/* Two faint rings spread behind the cross. */
+html body .ride--local .lride-off::before {
+  content: ''; position: absolute; left: 50%; top: -41px; width: 150px; height: 150px; border-radius: 50%; translate: -50% 0; pointer-events: none;
+  background: radial-gradient(circle, transparent 34px, rgb(255 255 255 / .12) 35px 49px, transparent 50px 58px, rgb(255 255 255 / .07) 59px 74px, transparent 75px);
+}
+html body .ride--local .lride-off__mark { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #d61f3d; box-shadow: 0 0 0 5px rgb(255 255 255 / .22); }
+html body .ride--local .lride-off__mark svg { stroke-width: 2.8; }
+html body .ride--local .lride-off h2 { position: relative; margin: 6px 0 0; color: #fff; font-size: 1rem; font-weight: 900; line-height: 1.3; }
+html body .ride--local .lride-off p { position: relative; margin: 0; padding: 2px 12px; border-radius: 999px; background: rgb(255 255 255 / .16); font-size: .7rem; font-weight: 800; line-height: 1.6; }
+html body .ride--local .lride-off p.is-fee { border-radius: 12px; background: #fff; color: #a30f2d; }
+
+/* The voided ticket. */
+html body .ride--local .lride--off .lride-trip { gap: 9px; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 12px 22px -20px rgb(15 23 19 / .65); }
+html body .ride--local .lride--off .lride-trip__head { justify-content: center; padding: 6px 14px; background: linear-gradient(180deg, var(--brand-soft), var(--brand-soft)); }
+html body .ride--local .lride--off .lride-trip__ref { color: var(--brand-press); font-size: .72rem; font-weight: 900; letter-spacing: .1em; }
+/* The status becomes a rubber stamp over the right side of the route. */
+html body .ride--local .lride--off .lride-trip__tag {
+  position: absolute; right: 14px; top: 38px; z-index: 1; padding: 2px 10px; border: 2px solid currentColor; border-radius: 7px; background: transparent; color: #d61f3d;
+  outline: 1px solid currentColor; outline-offset: 2px; rotate: -10deg; opacity: .78; font-size: .62rem; letter-spacing: .16em; pointer-events: none;
+}
+html body .ride--local .lride--off .lride-trip { position: relative; }
+html body .ride--local .lride--off .lride-trip__route { gap: 9px; padding: 0 14px; }
+html body .ride--local .lride--off .lride-trip__route::before { left: 19px; border-left-color: #b6ccf8; }
+html body .ride--local .lride--off .lride-trip__route li:first-child > span { padding-right: 104px; }
+html body .ride--local .lride--off .lride-trip__route strong { font-size: .86rem; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+html body .ride--local .lride--off .lride-trip__route small { font-size: .62rem; }
+/* The drop was never reached: its mark is hollow. */
+html body .ride--local .lride--off .lride-dot--to { background: #fff; box-shadow: 0 0 0 2px #dc2626 inset, 0 0 0 3px #fee2e2; }
+/* A tear line with a notch on each side, then cab, fare and payment in the middle of their columns. */
+html body .ride--local .lride--off .lride-trip__facts {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); padding: 7px 8px 9px; border-top: 2px dashed #bcd0f5; text-align: center;
+  background: radial-gradient(circle at 0 0, var(--paper, var(--brand-soft)) 8px, transparent 8.5px), radial-gradient(circle at 100% 0, var(--paper, var(--brand-soft)) 8px, transparent 8.5px), #fbfdff;
+}
+html body .ride--local .lride--off .lride-trip__facts > div { padding: 0 5px; }
+html body .ride--local .lride--off .lride-trip__facts > div + div { border-left: 1px dashed #d6e0f3; }
+html body .ride--local .lride--off .lride-trip__facts dt { font-size: .52rem; }
+html body .ride--local .lride--off .lride-trip__facts dd { font-size: .74rem; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
+/* The fare was not taken, so it is struck through when nothing is owed. */
+html body .ride--local .lride--off .lride-trip__facts.is-free > div:nth-child(2) dd { color: #8a96ab; text-decoration: line-through; text-decoration-color: #d61f3d; }
+
+/* Help: two pills, each with its icon in a round badge. */
+html body .ride--local .lride--off .lride-help > a,
+html body .ride--local .lride--off .lride-help > button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 4px 8px; border: 1.5px solid var(--brand-tint); border-radius: 999px; color: var(--brand-press); font-size: .74rem; font-weight: 900; }
+html body .ride--local .lride--off .lride-help .icon { box-sizing: border-box; width: 28px !important; height: 28px !important; padding: 6px; border-radius: 50%; background: var(--brand-soft); }
+
+/* Book again: the blue button, its arrow in a white badge. */
+html body .ride--local .lride--off > .btn {
+  position: relative; min-height: 46px; padding: 0 48px; border: 0; border-radius: 999px; color: #fff; font-size: .92rem; font-weight: 900;
+  background: linear-gradient(135deg, var(--brand) 0%, var(--brand) 55%, var(--brand-press) 100%); box-shadow: 0 12px 20px -12px rgb(var(--brand-rgb) / .9);
+}
+html body .ride--local .lride--off > .btn > .icon { position: absolute; right: 6px; top: 50%; box-sizing: border-box; width: 34px !important; height: 34px !important; padding: 8px; border-radius: 50%; translate: 0 -50%; background: #fff; color: var(--brand); }
+
+@media (prefers-reduced-motion: no-preference) {
+  html body .ride--local .lride-off__mark { animation: lride-off-pop .5s cubic-bezier(.34, 1.7, .5, 1) both; }
+  html body .ride--local .lride--off .lride-trip__tag { animation: lride-off-stamp .45s cubic-bezier(.3, 1.5, .5, 1) .25s both; }
+}
+@keyframes lride-off-pop { from { transform: scale(.3) rotate(-90deg); opacity: 0; } }
+@keyframes lride-off-stamp { from { transform: scale(2.2); opacity: 0; } }

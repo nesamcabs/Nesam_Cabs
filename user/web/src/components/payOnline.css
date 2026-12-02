@@ -1,4 +1,56 @@
 .pay-online { display: grid; gap: 8px; margin-top: 12px; }
 .pay-online--compact { margin-top: 8px; justify-items: start; }
-.pay-online__fine { margin: 0; color: var(--muted, #5b6472); font-size: 0.75rem; text-align: center; }
+.pay-online__fine { margin: 0; color: var(--muted, #5b6472); font-size: 0.68rem; font-weight: 700; line-height: 1.4; text-align: center; text-wrap: balance; }
+/* The shield sits in the line, right before the first word, also when the text takes two lines. */
+.pay-online__fine > .icon { margin-right: 5px; color: #16a34a; vertical-align: -3px; }
+
+/* The full "Pay online" button: a bar in the theme blue with a wallet badge on the left and the amount on a white ticket on
+   the right, notched where it tears off. A shine crosses it now and then. The selectors start with html body to settle
+   the shared .btn rules, including the faded look of a busy button. */
+html body .pay-online .btn.pay-key {
+  position: relative; overflow: hidden; isolation: isolate; justify-content: flex-start; gap: 10px; width: 100%; min-height: 50px; padding: 5px;
+  border: 0; border-radius: 15px; background: linear-gradient(135deg, var(--brand) 0%, var(--brand) 55%, var(--brand-press) 100%); color: #fff; text-align: left;
+  box-shadow: 0 10px 20px -12px rgb(var(--brand-rgb) / .9); opacity: 1;
+  transition: transform .35s cubic-bezier(.34, 1.8, .5, 1), box-shadow .25s ease;
+}
+html body .pay-online .btn.pay-key:active:not(:disabled) { transform: scale(.965); transition-duration: .08s; }
+html body .pay-online .btn.pay-key:disabled { cursor: progress; }
+html body .pay-online .btn.pay-key > .spinner { flex: none; margin: 0 9px; }
+.pay-key__badge { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid rgb(255 255 255 / .26); border-radius: 11px; background: rgb(255 255 255 / .12); }
+.pay-key__label { flex: 1; min-width: 0; font-size: .88rem; font-weight: 900; line-height: 1.25; letter-spacing: .02em; white-space: normal; }
+/* The ticket: a half-circle bitten out of its left edge, top to bottom dashed like a tear line. */
+.pay-key__amount {
+  position: relative; flex: none; display: flex; align-items: center; align-self: stretch; min-height: 40px; padding: 0 12px 0 16px;
+  border-radius: 11px; color: var(--brand); font-size: 1.08rem; font-weight: 900; white-space: nowrap;
+  background: radial-gradient(circle at 0 50%, transparent 6px, #fff 6.5px);
+}
+.pay-key__amount::before { content: ''; position: absolute; left: 7px; top: 7px; bottom: 7px; border-left: 2px dashed #c3d4f7; }
+@media (hover: hover) {
+  html body .pay-online .btn.pay-key:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 15px 24px -12px rgb(var(--brand-rgb) / .95); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html body .pay-online .btn.pay-key:not(:disabled)::before {
+    content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: 0; width: 35%; pointer-events: none;
+    background: linear-gradient(105deg, transparent 20%, rgb(255 255 255 / .3) 50%, transparent 80%);
+    translate: -130% 0; animation: pay-key-shine 3.6s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) { html body .pay-online .btn.pay-key { transition: none; } }
+@keyframes pay-key-shine { 0%, 50% { translate: -130% 0; } 90%, 100% { translate: 320% 0; } }
 .pay-row__pay { padding: 0 14px 12px; }
+
+/* "Pay from wallet": a taxi-yellow strip above the online button, and the one-line question the first tap opens. */
+.pay-wallet {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 14px; border: 1.5px dashed var(--sun-hover, #f5b514); border-radius: 14px;
+  background: var(--sun-soft, #fff6d9); color: var(--sun-ink); font: inherit; text-align: left; cursor: pointer;
+}
+.pay-wallet:disabled { cursor: progress; }
+.pay-wallet__label { display: grid; flex: 1; min-width: 0; font-size: .84rem; font-weight: 900; line-height: 1.25; }
+.pay-wallet__label > small { font-size: .68rem; font-weight: 700; }
+.pay-wallet > strong { flex: none; font-size: 1rem; font-weight: 900; white-space: nowrap; }
+.pay-wallet--ask { flex-wrap: wrap; gap: 8px; cursor: default; }
+.pay-wallet__question { flex: 1 1 150px; font-size: .82rem; font-weight: 900; line-height: 1.3; }
+.pay-wallet__no, .pay-wallet__yes { flex: none; min-height: 34px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: .78rem; font-weight: 900; cursor: pointer; }
+.pay-wallet__no { border: 1.5px solid var(--sun-hover, #f5b514); background: #fff; color: var(--sun-ink); }
+.pay-wallet__yes { border: 0; background: var(--brand); color: #fff; }
+.pay-online--compact .pay-wallet { width: auto; min-width: min(100%, 260px); }

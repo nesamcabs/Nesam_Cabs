@@ -9,6 +9,7 @@ import { RouteMap } from './RouteMap';
 import { useDeviceLocation } from '@/lib/hooks';
 import { LOCATION_HELP } from '@/lib/schedule';
 import { msg, useT } from '@/i18n';
+import './pinDialog.css';
 
 /** Within this distance of the field's selection the map still "is" that place (map projection rounding, not a move). */
 const SAME_SPOT_KM = 0.01;
@@ -107,20 +108,22 @@ export function PinDialog({
       variant="page"
       className={`pin-sheet ${closing ? 'is-closing' : ''}`}
       title={title}
-      subtitle={t('Move the map so the pin sits on the exact spot.')}
       onClose={close}
       footer={
         <>
           <Button variant="secondary" icon="arrow-left" onClick={close}>
-            {t('Back')}
+            <span className="sr-only">{t('Back')}</span>
           </Button>
-          <Button disabled={!place || busy} onClick={confirm}>
+          <Button iconTrailing="arrow-right" disabled={!place || busy} onClick={confirm}>
             {t('Confirm location')}
           </Button>
         </>
       }
     >
-      <RouteMap className="pinmap" label={t('Choose a place on the map')} pinMode={mode} pinStart={start} userLocation={position} onCenterChange={onCenterChange} onLocate={locate} />
+      <div className="pin-stage">
+        <RouteMap className="pinmap" label={t('Choose a place on the map')} pinMode={mode} pinStart={start} userLocation={position} onCenterChange={onCenterChange} onLocate={locate} />
+        <p className="pin-hint">{t('Move the map so the pin sits on the exact spot.')}</p>
+      </div>
       {locating ? (
         <p className="pin-note muted" role="status">
           {t('Finding your location…')}
@@ -136,7 +139,9 @@ export function PinDialog({
         </p>
       ) : null}
       <div className="pin-card" aria-live="polite">
-        <Icon name="map-pin" size={20} />
+        <span className="pin-card__mark" aria-hidden="true">
+          <Icon name="map-pin" size={17} />
+        </span>
         <div>
           <strong>{place ? t(place.name) : t('Move the map…')}</strong>
           <small className="muted">{busy ? t('Finding address…') : place && place.address !== place.name ? place.address : ''}</small>

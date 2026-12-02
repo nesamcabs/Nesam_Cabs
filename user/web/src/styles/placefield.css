@@ -193,8 +193,8 @@
   margin-top: 1px;
 }
 .pf-note--error {
-  background: color-mix(in srgb, var(--danger, #c8181f) 9%, transparent);
-  color: var(--danger, #c8181f);
+  background: color-mix(in srgb, var(--danger, #e03a2e) 9%, transparent);
+  color: var(--danger, #e03a2e);
 }
 .pf-note--status {
   align-items: center;
@@ -238,7 +238,7 @@
 }
 .lr-place--field:focus-within {
   background: var(--sunken, #f7f8fb);
-  box-shadow: inset 0 0 0 2px var(--brand, #c8181f);
+  box-shadow: inset 0 0 0 2px var(--brand);
 }
 .lr-place--field .pf {
   flex: 1;

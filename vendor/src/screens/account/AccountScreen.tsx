@@ -1,7 +1,7 @@
 // Profile — everything about the partner on one page: who is signed in with Notifications and Call support, the wallet, the
 // account menu (business, bank, documents, agreements), support and sign out, then the wallet's transaction history.
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Alert, Animated, Easing, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, Easing, Image, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,7 +12,6 @@ import { Page } from '../../components/shell/Page';
 import { Sheet, TextField } from '../../components/ui';
 import { Btn,Eyebrow, Feedback, MenuItem, Panel, Small } from '../../components/kit/core';
 import { ApprovalNote, CurrentAccount, LiveCheque } from './BankCheque';
-import { initials } from '../../components/kit/format';
 import { WalletActivity, WalletOverview } from '../money/WalletScreen';
 import type { RootStackParamList } from '../../navigation/types';
 import { flash } from '../../components/kit/flash';
@@ -127,18 +126,20 @@ export function AccountScreen() {
   // What the header used to hold: who is signed in, Notifications and the office call.
   const identity = (
     <Panel style={{ padding: 10 }}>
-      {/* Centred: the initials in a seal with a tick, then the name, then one pill with the partner ID and the verified mark. */}
+      {/* Logo on the left in its seal with a tick; the name, stars and one ID pill sit to the right. */}
       <View style={styles.head}>
         <View style={styles.seal}>
-          <View style={styles.avatar}><Text style={styles.avatarText} maxFontSizeMultiplier={1.1}>{initials(name)}</Text></View>
+          <Image source={require('../../../assets/brand/nesam-n-logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="NESAM" accessibilityIgnoresInvertColors />
           <View style={styles.sealTick}><Ionicons name="checkmark-circle" size={15} color={colors.success} /></View>
         </View>
-        <Text style={styles.name} numberOfLines={2}>{name}</Text>
-        <StarRating rating={profile.rating} count={profile.ratingCount} />
-        <View style={styles.idPill}>
-          <Text style={styles.idText} maxFontSizeMultiplier={1.15}>{vendorId}</Text>
-          <View style={styles.idDot} />
-          <Text style={styles.verifiedText} maxFontSizeMultiplier={1.15}>Verified</Text>
+        <View style={styles.details}>
+          <Text style={styles.name} numberOfLines={2}>{name}</Text>
+          <StarRating rating={profile.rating} count={profile.ratingCount} />
+          <View style={styles.idPill}>
+            <Text style={styles.idText} maxFontSizeMultiplier={1.15}>{vendorId}</Text>
+            <View style={styles.idDot} />
+            <Text style={styles.verifiedText} maxFontSizeMultiplier={1.15}>Verified</Text>
+          </View>
         </View>
       </View>
       <View style={styles.quick}>
@@ -232,20 +233,21 @@ export function BankSheet({ onClose, pending, summary }: { onClose: () => void; 
 }
 
 const styles = StyleSheet.create({
-  head: { alignItems: 'center', gap: 4 },
-  seal: { width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#E58B97', alignItems: 'center', justifyContent: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 4 },
+  details: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 3 },
+  seal: { width: 56, height: 56, borderRadius: 28, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#E58B97', alignItems: 'center', justifyContent: 'center' },
   sealTick: { position: 'absolute', right: -3, bottom: -1, width: 17, height: 17, borderRadius: 9, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  name: { alignSelf: 'stretch', textAlign: 'center', fontFamily, fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: -0.2, color: colors.ink, textTransform: 'capitalize' },
-  rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 5, maxWidth: '100%' },
+  name: { alignSelf: 'stretch', textAlign: 'left', fontFamily, fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: -0.2, color: colors.ink, textTransform: 'capitalize' },
+  rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-start', columnGap: 5, maxWidth: '100%' },
   stars: { flexDirection: 'row', gap: 1.5 },
   ratingValue: { fontFamily, fontSize: 12, lineHeight: 16, fontWeight: '700', color: colors.ink },
   ratingCount: { fontFamily, fontSize: 10.5, lineHeight: 14, fontWeight: '600', color: colors.text },
-  idPill: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 7, rowGap: 2, maxWidth: '100%', paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: '#FFF8F9' },
+  idPill: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-start', alignSelf: 'flex-start', columnGap: 7, rowGap: 2, maxWidth: '100%', paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: '#FFF8F9' },
   idText: { fontFamily, fontSize: 10.5, lineHeight: 14, fontWeight: '600', letterSpacing: 0.5, color: colors.text },
   idDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#E58B97' },
   verifiedText: { fontFamily, fontSize: 10.5, lineHeight: 14, fontWeight: '700', color: colors.success },
-  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily, fontSize: 14, fontWeight: '700', color: colors.white, letterSpacing: 0.4 },
+  // Clear space all round, so the dashed ring never touches the logo's own ring.
+  logo: { width: 34, height: 34 },
   quick: { flexDirection: 'row', gap: 8, marginTop: 8, paddingTop: 7, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   headerButton: { flex: 1, minWidth: 0, paddingTop: 14 },
   headerBox: { height: 42, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 6, paddingBottom: 5, borderRadius: 12, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: '#FFF8F9' },

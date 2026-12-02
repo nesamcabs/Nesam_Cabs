@@ -6,7 +6,7 @@ import './additionalCharges.css';
 
 // The "Additional charges" card of the fare breakup: what is payable separately and not in the total.
 // Extra KM and waiting are shown as two rate tiles; toll, parking, permit and the rest as chips (their actual
-// amount is paid on the day). Shared by NESAM, One Way Car Rentals and People Taxi, so it imports only React
+// amount is paid on the day). Shared by NESAM, One Way Car Rentals and NESAM Cabs, so it imports only React
 // types and @core; each site's own colour (--brand) and font are used.
 
 const RATE = /₹\s?[\d,]+(?:\.\d+)?/;

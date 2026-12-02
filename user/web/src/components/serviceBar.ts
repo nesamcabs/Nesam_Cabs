@@ -10,11 +10,11 @@ import { msg } from '@/i18n';
 export type BarId = 'pickup' | 'rental' | 'outstation' | 'multicity' | 'airport';
 
 export const SERVICE_BAR: readonly { id: BarId; label: string; full: string; to: string; image: string; size: number; wide?: boolean }[] = [
-  { id: 'pickup', label: msg('Local'), full: msg('Local'), to: '/local-rentals?mode=pickup', image: navIconSrc('local'), size: 44, wide: true },
-  { id: 'rental', label: msg('Rental'), full: msg('Rental'), to: '/local-rentals?mode=hourly', image: navIconSrc('rental'), size: 44, wide: true },
+  { id: 'pickup', label: msg('Local'), full: msg('Local Pickup & Drop'), to: '/local-rentals?mode=pickup', image: navIconSrc('local'), size: 44, wide: true },
+  { id: 'rental', label: msg('Rental'), full: msg('Hourly Rental'), to: '/local-rentals?mode=hourly', image: navIconSrc('rental'), size: 44, wide: true },
   { id: 'outstation', label: msg('Outstation'), full: msg('Outstation'), to: serviceHref('outstation'), image: navIconSrc('outstation'), size: 46 },
   { id: 'multicity', label: msg('Multicity'), full: msg('Multicity'), to: serviceHref('multicity'), image: navIconSrc('multicity'), size: 44 },
-  { id: 'airport', label: msg('Airport'), full: msg('Airport'), to: serviceHref('airport'), image: navIconSrc('airport'), size: 44 },
+  { id: 'airport', label: msg('Airport'), full: msg('Airport Taxi'), to: serviceHref('airport'), image: navIconSrc('airport'), size: 44 },
 ];
 
 /** The service the rider is on, read from the page and its URL (so it survives a resize or a rotation), or null. */
@@ -25,7 +25,7 @@ export function useActiveService(): ServiceId | null {
   const onHome = location.pathname === '/book' || location.pathname === '/';
   const onRentals = /^\/local-rentals(\/|$)/.test(location.pathname);
   if (onRentals) return params.get('mode') === 'hourly' ? 'rental' : 'pickup';
-  if (onHome) return parseService(params.get('service')) ?? (location.pathname === '/' ? 'pickup' : serviceOfTrip(draft.tripType, draft.multicity));
+  if (onHome) return parseService(params.get('service')) ?? (location.pathname === '/' ? 'outstation' : serviceOfTrip(draft.tripType, draft.multicity));
   return null;
 }
 

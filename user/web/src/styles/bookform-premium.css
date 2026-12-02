@@ -5,11 +5,11 @@
 
 .bf.bf {
   background: #fff;
-  border: 1px solid rgb(20 23 28 / 0.06);
+  border: 1px solid rgb(15 23 42 / 0.06);
   box-shadow:
-    0 1px 2px rgb(20 23 28 / 0.05),
-    0 10px 28px -10px rgb(20 23 28 / 0.18),
-    0 30px 60px -28px rgb(20 23 28 / 0.28);
+    0 1px 2px rgb(15 23 42 / 0.05),
+    0 10px 28px -10px rgb(15 35 80 / 0.18),
+    0 30px 60px -28px rgb(var(--brand-rgb) / 0.28);
 }
 
 /* One Way / Round Trip (and To / From airport): white track, the blue frame stays. */
@@ -23,9 +23,11 @@
   border-color: var(--bfx-line, #d9dfe9);
 }
 
-/* The running note under the tabs: every point is bold, not only the first. */
-.svc-note--ticker .svc-tick__item {
-  font-weight: 800;
+/* Trip days: "Days" and the line under it sit in the middle of the space left of the − / + control. */
+.bf .bf-form .bf-row--round-schedule .bf-round-days > .bf-label--out,
+.bf .bf-form .bf-row--round-schedule .bf-round-days .bf-days__end {
+  justify-self: center;
+  text-align: center;
 }
 
 /* Field labels (PICKUP LOCATION, DROP LOCATION, STOP n, PICKUP DATE, PICKUP TIME): small, extra-bold, slightly spaced,
@@ -36,7 +38,7 @@ html body .bf.bf .bf-form .bf-route .bf-field .bf-label.bf-label,
 html body .bf.bf .bf-form .bf-cell--schedule > .bf-label--out.bf-label,
 html body .bf.bf .bf-multicity .bf-field .bf-label.bf-label,
 html body .bf.bf .bf-multicity .bf-cell--schedule > .bf-label--out.bf-label {
-  color: #14171c;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -50,8 +52,8 @@ html body .bf.bf .bf-multicity .bf-cell--schedule > .bf-label--out.bf-label {
 html body .bf .bf-chip.bf-chip--switch {
   z-index: 3;
   border: 0;
-  background: var(--bfx, var(--brand, #c8181f));
-  box-shadow: 0 3px 8px -3px rgb(20 23 28 / 0.6);
+  background: var(--bfx, var(--brand));
+  box-shadow: 0 3px 8px -3px rgb(var(--brand-rgb) / 0.6);
   color: #fff;
   font: inherit;
   font-size: 0.6875rem;
@@ -69,6 +71,6 @@ html body .bf .bf-chip.bf-chip--switch::before {
   position: absolute;
   inset: -8px -6px;
 }
-html body .bf .bf-chip.bf-chip--switch:hover { background: var(--brand-hover, #b3141a); }
+html body .bf .bf-chip.bf-chip--switch:hover { background: var(--brand-hover, var(--brand-press)); }
 html body .bf .bf-chip.bf-chip--switch:active { transform: scale(0.94); }
-html body .bf .bf-chip.bf-chip--switch:focus-visible { outline: 2px solid var(--bfx, #c8181f); outline-offset: 2px; }
+html body .bf .bf-chip.bf-chip--switch:focus-visible { outline: 2px solid var(--bfx, var(--brand)); outline-offset: 2px; }

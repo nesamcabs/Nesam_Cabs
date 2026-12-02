@@ -62,8 +62,8 @@ export function EditTripDialog({ onClose }: { onClose: () => void }) {
     if (problem) return setError(problem);
     update(
       round
-        ? { scheduledAt: at, scheduleByRider: true, tripEndAt: combineDateTime(addDaysISO(date, days - 1), time), tripDays: days, daysAuto: false, timePackage: '' }
-        : { scheduledAt: at, scheduleByRider: true, tripEndAt: null, timePackage: '' },
+        ? { scheduledAt: at, scheduleByRider: true, tripEndAt: combineDateTime(addDaysISO(date, days - 1), time), tripDays: days, daysAuto: false, timePackage: '', pickupWhen: '' }
+        : { scheduledAt: at, scheduleByRider: true, tripEndAt: null, timePackage: '', pickupWhen: '' },
     );
     onClose();
   };

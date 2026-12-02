@@ -5,7 +5,6 @@ import { useCustomerData } from '@/state/customer';
 import { createRideRequest } from '@core/services/rideService';
 import { breakupFromFare } from '@core/utils/fareBreakup';
 import { gstViewOfFare } from '@core/utils/gst';
-import { GstBreakdown } from '@/components/GstBreakdown';
 import { packageClock, packageDay, requestedTripDays } from '@core/utils/timePackages';
 import { scheduleProblem } from '@core/utils/bookingRules';
 import { formatDate, formatDistance, formatDuration, formatINR, formatTime, isValidEmail, isValidIndianMobile } from '@core/utils/format';
@@ -16,7 +15,6 @@ import { useBooking, useBookingQuote } from '@/state/Booking';
 import { useAuth } from '@/state/Auth';
 import { useOnline } from '@/lib/hooks';
 import { composeNotes, notesRoom } from '@/lib/notes';
-import { PolicyLinks } from '@/pages/PolicySections';
 import { categoryName, categoryPhoto } from '@/lib/categories';
 import { FareDialog } from './parts';
 import { payBookingOnline, usePaymentChoices } from '@/lib/onlinePayment';
@@ -27,6 +25,10 @@ import { primeChime } from '@/lib/confirmChime';
 import { DIAL_CODES, splitPhone } from '@/lib/countryCodes';
 import { msg, richText, useT } from '@/i18n';
 import './review.css';
+import './reviewPass.css';
+import '../ride/rideTicket.css';
+import CabStage from './CabStage';
+import { tripTypeLabel } from '@/lib/services';
 
 const UNIQUE_DIAL_CODES = [...new Set(DIAL_CODES.map((item) => item.code))].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
 
@@ -58,6 +60,8 @@ export function ReviewStep() {
   const initialPhone = splitPhone(profile?.phone ?? '');
   const [contactCode, setContactCode] = useState(initialPhone.code);
   const [contactNumber, setContactNumber] = useState(initialPhone.local);
+  // Booking for someone else puts the rider's own details away; they stay open when one of them still needs filling in.
+  const [keepBooker, setKeepBooker] = useState(false);
   const submittingRef = useRef(false);
   const termsRef = useRef<HTMLDivElement>(null);
 
@@ -76,6 +80,10 @@ export function ReviewStep() {
     passengerMobile,
     flight,
   } = draft;
+  const passengerCode = draft.passengerCode || '+91';
+  const passengerIndian = passengerCode === '+91';
+  // As written into the booking: an Indian number as before, any other with its country code in front.
+  const passengerNumber = passengerIndian || !passengerMobile ? passengerMobile : `${passengerCode} ${passengerMobile}`;
   const category = q.category;
   const { choices: payChoices } = usePaymentChoices(!!profile, { pickup, scheduledAt });
   const payChoice = payChoices.find((c) => c.id === payPick) ?? payChoices.find((c) => c.id === 'later') ?? payChoices[0]!;
@@ -148,6 +156,8 @@ export function ReviewStep() {
   // Display only: a higher struck-out price above the fare (set in admin → Pricing → Base rates).
   const strikeOf = (draft.fuelType === 'cng' ? q.entries.get(category.id)?.cng?.strikeTotal : q.entries.get(category.id)?.strikeTotal) ?? 0;
   const quote = q.quote;
+  const offer = strikeOf > quote.total ? strikeOf - quote.total : 0;
+  const offerPercent = offer > 0 ? Math.round((offer / strikeOf) * 100) : 0;
   const gst = gstViewOfFare(quote);
   const breakup = q.breakup ?? breakupFromFare(quote);
   const airport = tripType === 'Airport Taxi';
@@ -161,15 +171,17 @@ export function ReviewStep() {
   const passengerError = forOther
     ? !passengerName.trim()
       ? msg('Enter the passenger’s name.')
-      : !isValidIndianMobile(passengerMobile.replace(/\s+/g, ''))
+      : passengerIndian && !isValidIndianMobile(passengerMobile.replace(/\s+/g, ''))
         ? msg('Enter the passenger’s 10-digit mobile number.')
-        : ''
+        : !passengerIndian && (passengerMobile.length < 6 || passengerMobile.length > 14)
+          ? msg('Enter a valid mobile number.')
+          : ''
     : '';
   const room = notesRoom({
     customerName: bookerNote,
     flight: airport ? flight : '',
     passengerName: forOther ? passengerName : '',
-    passengerMobile: forOther ? passengerMobile : '',
+    passengerMobile: forOther ? passengerNumber : '',
   });
   const morning = tripType === 'Round Trip' && !draft.multicity && q.selectedPackage?.kind === 'morning' ? q.selectedPackage : null;
   const cutoffKey = morning ? `${morning.id}|${morning.endAt}` : '';
@@ -178,7 +190,8 @@ export function ReviewStep() {
   const cutoffError = tried && !cutoffAccepted ? msg('Please accept the 9:00 AM cutoff and the automatic upgrade to confirm.') : '';
   const blocker = !online
     ? msg('You’re offline. Reconnect to book.')
-    : scheduleProblem(scheduledAt) ||
+    // A "Ride now" is for the current time, so the notice a scheduled pickup needs does not apply to it.
+    : (draft.pickupWhen === 'now' ? '' : scheduleProblem(scheduledAt)) ||
       (!q.authoritative
         ? q.quoteLoading
           ? msg('Confirming fare with NESAM Cabs…')
@@ -186,8 +199,12 @@ export function ReviewStep() {
         : '') ||
       (!addOnsConfirmed ? msg('Confirming carrier and pet charges. Please retry if pricing is unavailable.') : nameError || contactError || emailError || passengerError ? msg('Check your contact details below.') : '');
 
+  const bookerMissing = !!(nameError || contactError || emailError);
+  const bookerHidden = forOther && !keepBooker;
+
   const submit = async () => {
     setTried(true);
+    if (forOther && bookerMissing) setKeepBooker(true);
     if (!termsAccepted || !cutoffAccepted) {
       termsRef.current?.querySelector<HTMLInputElement>(!cutoffAccepted && termsAccepted ? 'input[data-cutoff]' : 'input')?.focus();
       return;
@@ -212,7 +229,7 @@ export function ReviewStep() {
         customerName: bookerNote,
         flight: airport ? flight : '',
         passengerName: forOther ? passengerName : '',
-        passengerMobile: forOther ? passengerMobile : '',
+        passengerMobile: forOther ? passengerNumber : '',
         notes,
       });
       // Paying online: hold the "Booking confirmed" popup until the payment is done, and tell the server to wait for it as well.
@@ -220,9 +237,7 @@ export function ReviewStep() {
       const res = await createRideRequest({
         awaitPayment: payOnline,
         paymentOption: payChoice.id,
-        fuelType: draft.fuelType || undefined,
-        // The Local / Rental sheet's "Ride now"; any date and time the rider set is a scheduled one.
-        pickupChoice: draft.pickupWhen === 'now' ? 'now' : 'scheduled',
+        fuelType: draft.fuelType === 'cng' ? 'cng' : undefined,
         profile,
         pickup,
         drop,
@@ -236,6 +251,7 @@ export function ReviewStep() {
         couponCode: q.coupon?.code ?? '',
         notes: fullNotes,
         scheduledAt,
+        ...(draft.pickupWhen === 'now' ? { pickupChoice: 'now' as const } : {}),
         tripEndAt: tripType === 'Round Trip' ? tripEndAt : null,
         tripDays: tripType === 'Round Trip' && !draft.multicity ? requestedTripDays(draft) : null,
         timePackage: tripType === 'Round Trip' && !draft.multicity ? q.selectedPackage?.id ?? null : null,
@@ -273,6 +289,8 @@ export function ReviewStep() {
 
 
   const applied = quote.discount > 0 && !!draft.promoCode;
+  // "Optional services" is only there when this cab has a priced one.
+  const hasAddOns = hasCarrier || hasPets;
   const showBlocker = tried && !!blocker && !submitting;
 
   return (
@@ -285,150 +303,185 @@ export function ReviewStep() {
           </p>
         ) : null}
 
-        {/* What is being booked, as a boarding pass: from → to on top, date, time and cab on the stub */}
-        <section className="cb-pass" aria-label={t('Booking summary')}>
-          <div className="cb-pass__top">
-            <div className="cb-pass__head">
-              <img src="/nesam/logo.webp" alt="NESAM Cabs" width={76} height={25} />
-              <span>{t('Booking summary')}</span>
-            </div>
-            <div className="cb-pass__route">
-              <p>
-                <small>{t('From')}</small>
+        {/* What is being booked, as the same ride ticket as Booking details (pages/ride/rideTicket.css). */}
+        <section className="rtk" aria-label={t('Booking summary')}>
+          <p className="rtk__when num">
+            <span><Icon name="calendar" size={15} /> {scheduledAt ? formatDate(scheduledAt) : '—'}</span>
+            {scheduledAt ? <span><Icon name="clock" size={14} /> {formatTime(scheduledAt)}</span> : null}
+          </p>
+          <div className="rtk__mid">
+            <div className="rtk__route">
+              <p className="rtk__stop rtk__stop--from">
+                <span className="rtk__dot" aria-hidden="true" />
+                <small>{t('Pickup')}</small>
                 <strong>{pickup.name}</strong>
               </p>
-              <span className="cb-pass__line" aria-hidden="true">
-                <span>
-                  <Icon name="car" size={16} />
-                </span>
-              </span>
-              <p>
-                <small>{t('To')}</small>
+              <p className="rtk__stop">
+                <span className="rtk__pin" aria-hidden="true"><Icon name="map-pin" size={15} /></span>
+                <small>{t('Drop')}</small>
                 <strong>{drop.id === 'place-local-disposal' ? t('Within the city') : drop.name}</strong>
               </p>
             </div>
+            <p className="rtk__cab rtk__cab--live">
+              <CabStage />
+              <small>{t('Cab')}</small>
+              <strong>{categoryName(category)}</strong>
+            </p>
           </div>
-          <dl className="cb-pass__stub">
-            <div>
-              <dt>{t('Date')}</dt>
-              <dd>{scheduledAt ? formatDate(scheduledAt) : '—'}</dd>
-            </div>
-            <div>
-              <dt>{t('Time')}</dt>
-              <dd>{scheduledAt ? formatTime(scheduledAt) : '—'}</dd>
-            </div>
-            <div>
-              <dt>{t('Cab')}</dt>
-              <dd>{categoryName(category)}</dd>
-            </div>
-          </dl>
+          <p className="rtk__strip num">
+            <span className="rtk__type">{t(tripTypeLabel(draft.multicity ? 'Multicity' : tripType))}</span>
+            {route && tripType !== 'Local Rental' ? (
+              <>
+                <span><Icon name="route" size={13} /> <b>{formatDistance(q.trip?.distanceKm ?? route.totalDistanceKm ?? route.distanceKm)}</b></span>
+                <span><Icon name="clock" size={13} /> {t('about {time}', { time: formatDuration(q.trip?.durationMin ?? route.totalDurationMin ?? route.durationMin) })}</span>
+              </>
+            ) : null}
+          </p>
         </section>
 
-        <section className="cb__section" aria-label={t('Passenger & Contact Details')}>
+        <section className="cb__section rx" aria-label={t('Passenger & Contact Details')}>
           <h2 className="cb__h2">{t('Passenger information')}</h2>
-          <div className={`cb-field${nameError && tried ? ' is-invalid' : ''}`}>
-            <label className="cb-field__label" htmlFor="booking-name">{t('Full name')}</label>
-            <input
-              id="booking-name"
-              className="cb-input"
-              type="text"
-              autoComplete="name"
-              autoCapitalize="words"
-              placeholder={t('Your full name')}
-              maxLength={60}
-              value={customerName}
-              aria-invalid={!!nameError && tried}
-              onChange={(e) => update({ customerName: e.target.value })}
-            />
-          </div>
-          {tried && nameError ? <p className="cb-error">{t(nameError)}</p> : null}
-
-          <div className={`cb-field${contactError && tried ? ' is-invalid' : ''}`}>
-            <div className="cb-phone">
-              <div className="cb-phone__cell cb-phone__cell--code">
-                <label className="cb-field__label" htmlFor="booking-country-code">{t('Code')}</label>
-                <div className="cb-phone__code">
-                  <select id="booking-country-code" value={contactCode} onChange={(e) => setContactCode(e.target.value)}>
-                    {UNIQUE_DIAL_CODES.map((code) => <option key={code} value={code}>{code}</option>)}
-                  </select>
-                  <Icon name="chevron-down" size={16} />
+          {/* One sheet, a line per detail: its icon, the small label and what was typed. */}
+          {bookerHidden ? null : (
+            <div className="rx-sheet">
+              <div className={`rx-row${nameError && tried ? ' is-invalid' : ''}`}>
+                <span className="rx-row__icon" aria-hidden="true"><Icon name="user" size={17} /></span>
+                <div className="rx-row__body">
+                  <label htmlFor="booking-name">{t('Full name')}</label>
+                  <input
+                    id="booking-name"
+                    className="cb-input"
+                    type="text"
+                    autoComplete="name"
+                    autoCapitalize="words"
+                    placeholder={t('Your full name')}
+                    maxLength={60}
+                    value={customerName}
+                    aria-invalid={!!nameError && tried}
+                    onChange={(e) => update({ customerName: e.target.value })}
+                  />
                 </div>
               </div>
-              <span className="cb-phone__sep" aria-hidden="true" />
-              <div className="cb-phone__cell cb-phone__cell--num">
-                <label className="cb-field__label" htmlFor="booking-mobile">{t('Contact number')}</label>
-                <input
-                  id="booking-mobile"
-                  className="cb-input"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  placeholder={t('Mobile number')}
-                  value={contactNumber}
-                  aria-invalid={!!contactError && tried}
-                  onChange={(e) => setContactNumber(e.target.value.replace(/\D/g, '').slice(0, 14))}
-                />
+              {tried && nameError ? <p className="cb-error">{t(nameError)}</p> : null}
+
+              <div className={`rx-row${contactError && tried ? ' is-invalid' : ''}`}>
+                <span className="rx-row__icon" aria-hidden="true"><Icon name="phone" size={17} /></span>
+                <div className="rx-row__body">
+                  <label htmlFor="booking-mobile">{t('Contact number')}</label>
+                  <div className="rx-pax">
+                    <div className="rx-code rx-code--mini">
+                      <select aria-label={t('Country code')} value={contactCode} onChange={(e) => setContactCode(e.target.value)}>
+                        {UNIQUE_DIAL_CODES.map((code) => <option key={code} value={code}>{code}</option>)}
+                      </select>
+                      <Icon name="chevron-down" size={12} />
+                    </div>
+                    <input
+                      id="booking-mobile"
+                      className="cb-input"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      placeholder={t('Mobile number')}
+                      value={contactNumber}
+                      aria-invalid={!!contactError && tried}
+                      onChange={(e) => setContactNumber(e.target.value.replace(/\D/g, '').slice(0, 14))}
+                    />
+                  </div>
+                </div>
               </div>
+              {tried && contactError ? <p className="cb-error">{t(contactError)}</p> : null}
+
+              <div className={`rx-row${emailError ? ' is-invalid' : ''}`}>
+                <span className="rx-row__icon" aria-hidden="true"><MailIcon /></span>
+                <div className="rx-row__body">
+                  <label htmlFor="booking-email">{t('Email address (optional)')}</label>
+                  <input
+                    id="booking-email"
+                    className="cb-input"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="name@example.com"
+                    value={email}
+                    aria-invalid={!!emailError}
+                    onChange={(e) => update({ email: e.target.value })}
+                  />
+                </div>
+              </div>
+              {emailError ? <p className="cb-error">{t(emailError)}</p> : null}
             </div>
-          </div>
-          {tried && contactError ? <p className="cb-error">{t(contactError)}</p> : null}
+          )}
 
-          <div className={`cb-field${emailError ? ' is-invalid' : ''}`}>
-            <label className="cb-field__label" htmlFor="booking-email">{t('Email address (optional)')}</label>
-            <input
-              id="booking-email"
-              className="cb-input"
-              type="email"
-              autoComplete="email"
-              placeholder="name@example.com"
-              value={email}
-              aria-invalid={!!emailError}
-              onChange={(e) => update({ email: e.target.value })}
-            />
-          </div>
-          {emailError ? <p className="cb-error">{t(emailError)}</p> : null}
-
-          <div className="cb-switch-row">
-            <span id="cb-other-label">{t('Booking on behalf of another passenger')}</span>
+          <div className={`rx-other${forOther ? ' is-on' : ''}`}>
+            <span id="cb-other-label">{t('Booking for someone else')}</span>
             <button
               type="button"
               role="switch"
               aria-checked={forOther}
               aria-labelledby="cb-other-label"
               className="cb-switch"
-              onClick={() => update({ forOther: !forOther })}
+              onClick={() => {
+                setKeepBooker(!forOther && bookerMissing);
+                update({ forOther: !forOther });
+              }}
             >
               <span className="cb-switch__thumb" />
             </button>
           </div>
 
+          {bookerHidden && contactNumber ? <p className="rx-updates">{t('Ride updates go to your number {phone}', { phone: `${contactCode} ${contactNumber}` })}</p> : null}
+
           {forOther ? (
-            <div className="cb-other">
-              <PolicyLinks lead={t('Add another passenger’s mobile number only with their permission.')} ids={['privacy']} newTab />
-              <div className={`cb-field${tried && !passengerName.trim() ? ' is-invalid' : ''}`}>
-                <label className="cb-field__label" htmlFor="booking-pax-name">{t('Passenger name')}</label>
-                <input id="booking-pax-name" className="cb-input" placeholder={t('Full name')} value={passengerName} onChange={(e) => update({ passengerName: e.target.value })} />
+            <div className="rx-sheet">
+              <div className={`rx-row${tried && !passengerName.trim() ? ' is-invalid' : ''}`}>
+                <span className="rx-row__icon" aria-hidden="true"><Icon name="user" size={17} /></span>
+                <div className="rx-row__body">
+                  <label htmlFor="booking-pax-name">{t('Passenger name')}</label>
+                  <input id="booking-pax-name" className="cb-input" placeholder={t('Full name')} value={passengerName} onChange={(e) => update({ passengerName: e.target.value })} />
+                </div>
               </div>
-              <div className={`cb-field${tried && passengerError ? ' is-invalid' : ''}`}>
-                <label className="cb-field__label" htmlFor="booking-pax-mobile">{t('Passenger 10-digit mobile')}</label>
-                <input id="booking-pax-mobile" className="cb-input" type="tel" inputMode="numeric" placeholder="9876543210" value={passengerMobile} onChange={(e) => update({ passengerMobile: e.target.value })} />
+              <div className={`rx-row${tried && passengerError ? ' is-invalid' : ''}`}>
+                <span className="rx-row__icon" aria-hidden="true"><Icon name="phone" size={17} /></span>
+                <div className="rx-row__body">
+                  <label htmlFor="booking-pax-mobile">{t('Passenger mobile number')}</label>
+                  {/* A small country code inside the same field, ahead of the number. */}
+                  <div className="rx-pax">
+                    <div className="rx-code rx-code--mini">
+                      <select
+                        aria-label={t('Country code')}
+                        value={passengerCode}
+                        onChange={(e) => update({ passengerCode: e.target.value, passengerMobile: passengerMobile.replace(/\D/g, '').slice(0, e.target.value === '+91' ? 10 : 14) })}
+                      >
+                        {UNIQUE_DIAL_CODES.map((code) => <option key={code} value={code}>{code}</option>)}
+                      </select>
+                      <Icon name="chevron-down" size={12} />
+                    </div>
+                    <input id="booking-pax-mobile" className="cb-input" type="tel" inputMode="numeric" placeholder={passengerIndian ? '9876543210' : t('Mobile number')} value={passengerMobile} onChange={(e) => update({ passengerMobile: e.target.value.replace(/\D/g, '').slice(0, passengerIndian ? 10 : 14) })} />
+                  </div>
+                </div>
               </div>
               {tried && passengerError ? <p className="cb-error">{t(passengerError)}</p> : null}
             </div>
           ) : null}
 
           {airport ? (
-            <div className="cb-field">
-              <label className="cb-field__label" htmlFor="booking-flight">{t('Flight number (optional)')}</label>
-              <input id="booking-flight" className="cb-input" placeholder={t('e.g. 6E 214')} value={flight} onChange={(e) => update({ flight: e.target.value.toUpperCase() })} />
-              <p className="cb-field__hint">{t('Our driver will track flight delays and adjust pickup time automatically.')}</p>
-            </div>
+            <>
+              <div className="rx-sheet">
+                <div className="rx-row">
+                  <span className="rx-row__icon" aria-hidden="true"><Icon name="plane" size={17} /></span>
+                  <div className="rx-row__body">
+                    <label htmlFor="booking-flight">{t('Flight number (optional)')}</label>
+                    <input id="booking-flight" className="cb-input" placeholder={t('e.g. 6E 214')} value={flight} onChange={(e) => update({ flight: e.target.value.toUpperCase() })} />
+                  </div>
+                </div>
+              </div>
+              <p className="rx-hint">{t('Our driver will track flight delays and adjust pickup time automatically.')}</p>
+            </>
           ) : null}
         </section>
 
         <hr className="cb__rule" />
 
-        {hasCarrier || hasPets ? (
+        {hasAddOns ? (
           <>
             <section className="cb__section cb__section--addons" aria-labelledby="cb-addons-head">
               <h2 id="cb-addons-head" className="cb__h2">{t('Optional services')}</h2>
@@ -446,15 +499,13 @@ export function ReviewStep() {
                   <span className="cb-addon__price">+{formatINR(petCharge)}</span>
                 </label>
               ) : null}
-              <p className="cb__note">{t('Billed once per trip and reflected in your final invoice.')}</p>
             </section>
 
             <hr className="cb__rule" />
           </>
         ) : null}
 
-        <section className="cb__section" aria-label={t('Payment')}>
-          {gst ? <GstBreakdown view={gst} /> : null}
+        <section className="cb__section rx" aria-label={t('Payment')}>
           <PaymentChoice choices={payChoices} value={payChoice.id} onChange={setPayPick} total={quote.total} disabled={submitting} />
 
           {applied ? (
@@ -519,15 +570,28 @@ export function ReviewStep() {
             <button type="button" className="cb-iconbtn" aria-label={t('Back to vehicles')} title={t('Back to vehicles')} onClick={() => navigate('/book/ride')}>
               <Icon name="arrow-left" size={22} />
             </button>
-            <button type="button" className={`cb-total${q.quoteLoading ? ' is-loading' : ''}`} aria-busy={q.quoteLoading} onClick={() => setShowFare(true)} aria-label={t('Total {amount}. View fare details', { amount: formatINR(quote.total) })}>
-              <small>{t('Total payable')} <Icon name="info" size={13} /></small>
-              <strong key={quote.total} className="num">{formatINR(quote.total)}</strong>
-              {strikeOf > 0 ? <s>{formatINR(strikeOf)}</s> : null}
+            <button type="button" className={`cb-total${offer > 0 ? ' has-offer' : ''}${q.quoteLoading ? ' is-loading' : ''}`} aria-busy={q.quoteLoading} onClick={() => setShowFare(true)} aria-label={`${t('Total {amount}. View fare details', { amount: formatINR(quote.total) })}${offer > 0 ? `. ${t('Save {amount}', { amount: formatINR(offer) })}` : ''}`}>
+              {/* One line: the old fare, the offer, what is paid. The keys replay the offer animation when the fare changes. */}
+              {offer > 0 ? (
+                <>
+                  <s key={`was-${strikeOf}`} className="cb-total__was num">{formatINR(strikeOf)}</s>
+                  <span key={`offer-${offer}`} className={`cb-offer${offerPercent > 0 ? ' has-two' : ''}`}>
+                    <span className="cb-offer__flap">
+                      <b>{t('Save {amount}', { amount: formatINR(offer) })}</b>
+                      {offerPercent > 0 ? <b>{t('{percent}% off', { percent: offerPercent })}</b> : null}
+                    </span>
+                  </span>
+                </>
+              ) : null}
+              <span className="cb-total__pay">
+                <small>{offer > 0 ? t('You pay') : t('Total payable')} <Icon name="info" size={12} /></small>
+                <strong key={quote.total} className="num">{formatINR(quote.total)}</strong>
+              </span>
             </button>
             <button type="button" className="cb-confirm" disabled={submitting} onClick={submit}>
               {submitting ? <span className="cb-confirm__spin" aria-hidden="true" /> : null}
               <span>{profile ? (payOnline ? t('Pay {amount} & confirm', { amount: formatINR(advanceOf(quote.total, payChoice.percent)) }) : t('Confirm booking')) : t('Sign in')}</span>
-              <span className="cb-confirm__arrow" aria-hidden="true"><Icon name="arrow-right" size={20} /></span>
+              <span className="cb-confirm__arrow" aria-hidden="true"><Icon name="arrow-right" size={18} /></span>
             </button>
           </div>
         </div>
@@ -539,6 +603,10 @@ export function ReviewStep() {
 }
 
 const iconProps = { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+
+function MailIcon() {
+  return <svg {...iconProps} width="17" height="17" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m4 7.5 8 6 8-6" /></svg>;
+}
 
 function TicketIcon() {
   return (

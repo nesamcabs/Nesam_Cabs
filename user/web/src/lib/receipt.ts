@@ -4,8 +4,7 @@ import { COMPANY_NAME, GST_RATE } from '@core/config/constants';
 import { escapeHtml, formatDateTime, formatDistance, formatDuration } from '@core/utils/format';
 import { tripFareLines } from './fareLines';
 import { GST_LINE_KEYS, gstReceiptHtml, gstViewOfFare, type GstView } from '@core/utils/gst';
-import { payableAmount } from './tripMoney';
-import { tripLabel } from '@core/utils/tripLabel';
+import { isPaid, payableAmount } from './tripMoney';
 
 const money = (n: number) => `${n < 0 ? '−' : ''}₹${Math.abs(Math.round(n * 100) / 100).toLocaleString('en-IN', Number.isInteger(Math.round(Math.abs(n) * 100) / 100) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -23,7 +22,8 @@ export function receiptHtml(trip: TripRecord, customerName: string, gst: GstView
     .map(([label, amount]) => `<tr><td>${escapeHtml(label)}</td><td class="r">${escapeHtml(money(amount))}</td></tr>`)
     .join('');
   const extras = lines.filter((l) => l.treatment === 'extra');
-  const paidRows = trip.paid
+  // Only money that is on record: a trip with none recorded prints no "balance due" (a cash trip is paid to the driver).
+  const paidRows = trip.paid && trip.paid.totalPaid > 0
     ? `<table class="paid"><tr><td>Paid so far</td><td class="r">${escapeHtml(money(trip.paid.totalPaid))}</td></tr><tr><td>Balance due</td><td class="r">${escapeHtml(money(trip.paid.balanceDue))}</td></tr></table>`
     : '';
   const extrasBox = extras.length
@@ -46,10 +46,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:6px 0;border
 <h1>${escapeHtml(COMPANY_NAME)}</h1><div class="muted">Ride receipt · Booking ${escapeHtml(trip.bookingId)}</div>
 <div class="box"><b>Customer:</b> ${escapeHtml(customerName)}<br>
 <b>Trip:</b> ${escapeHtml(trip.pickup.name)} → ${escapeHtml(trip.drop.name)}<br>
-<b>Service:</b> ${escapeHtml(tripLabel(trip))} · ${escapeHtml(trip.categoryName)}<br>
+<b>Service:</b> ${escapeHtml(trip.service)} · ${escapeHtml(trip.tripType)} · ${escapeHtml(trip.categoryName)}<br>
 <b>Started:</b> ${escapeHtml(formatDateTime(trip.startedAt))} · <b>Completed:</b> ${escapeHtml(formatDateTime(trip.completedAt))}<br>
 ${trip.driver ? `<b>Driver:</b> ${escapeHtml(trip.driver.name)} · ${escapeHtml(trip.driver.vehicleNumber)}<br>` : ''}
-<b>Payment:</b> ${escapeHtml(trip.paymentMethod)} (${escapeHtml(trip.paymentStatus)})</div>
+<b>Payment:</b> ${escapeHtml(trip.paymentMethod)}${isPaid(trip) ? ' (Paid)' : ''}</div>
 <table>${rows}<tr class="total"><td>Total</td><td class="r">${escapeHtml(money(payableAmount(trip)))}</td></tr></table>
 ${gstBox}${paidRows}${extrasBox}
 <p class="muted">${gstNote} Upfront fare based on ${escapeHtml(formatDistance(trip.distanceKm))} / ${escapeHtml(formatDuration(trip.durationMin))} estimated. Thank you for riding with NESAM Cabs.</p>

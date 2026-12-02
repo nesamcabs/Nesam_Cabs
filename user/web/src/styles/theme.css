@@ -36,8 +36,8 @@
    highlights. Behaviour and layout stay the same as the other two customer sites. */
 
 :root {
-  --shadow-1: 0 3px 10px rgb(20 23 28 / 0.08);
-  --shadow-2: 0 10px 28px rgb(20 23 28 / 0.14);
+  --shadow-1: 0 3px 10px rgb(var(--brand-rgb) / 0.08);
+  --shadow-2: 0 10px 28px rgb(var(--brand-rgb) / 0.14);
 }
 
 /* ── Headlines: round and heavy ──────────────────────────────────────────────────────────────────── */
@@ -65,13 +65,13 @@ h2,
 
 /* ── Buttons: pills with a gradient ──────────────────────────────────────────────────────────────── */
 .btn {
-  border-radius: var(--r-ctl);
+  border-radius: 999px;
   font-weight: 800;
 }
 .btn--primary {
   border-color: transparent;
   background: var(--brand);
-  box-shadow: 0 10px 22px -10px rgb(20 23 28 / 0.22);
+  box-shadow: 0 10px 22px -10px rgb(var(--brand-rgb) / 0.75);
 }
 .btn--primary:hover:not(:disabled) {
   filter: brightness(1.06);
@@ -99,35 +99,35 @@ h2,
 /* ── Booking form: pill tabs with a gradient when chosen ─────────────────────────────────────────── */
 .bf-services {
   gap: 6px;
-  border-radius: var(--r-ctl);
+  border-radius: 999px;
   background: var(--brand-soft);
 }
 .bf-service {
-  border-radius: var(--r-ctl);
+  border-radius: 999px;
   font-weight: 700;
 }
 .bf-service.is-active {
   border-color: transparent;
   background: var(--brand);
   color: #fff;
-  box-shadow: 0 8px 18px -8px rgb(20 23 28 / 0.22);
+  box-shadow: 0 8px 18px -8px rgb(var(--brand-rgb) / 0.8);
 }
 .bf-service.is-active .icon {
   color: #fff;
 }
 .bf-journey.tabs {
-  border-radius: var(--r-ctl);
+  border-radius: 999px;
 }
 .bf-journey.tabs .tab {
-  border-radius: var(--r-ctl);
+  border-radius: 999px;
 }
 .bf-submit {
   min-height: 54px;
-  border-radius: var(--r-ctl);
+  border-radius: 999px;
   font-size: 1rem;
 }
 .bf-add-city {
-  border-radius: var(--r-ctl);
+  border-radius: 999px;
 }
 
 /* ── Cards: soft and floating ────────────────────────────────────────────────────────────────────── */
@@ -154,11 +154,11 @@ h2,
   border-radius: 0 var(--r-lg) var(--r-lg) 0;
 }
 .drawer__call {
-  border-radius: var(--r-ctl);
+  border-radius: 999px;
   background: var(--brand);
 }
 .drawer__quick a {
-  border-radius: var(--r-ctl);
+  border-radius: 999px;
 }
 
 /* Crystal clear: a flat white page, solid buttons, no glow, no moving decoration. */
@@ -376,7 +376,6 @@ html[data-hero-logo='in'] .topbar .brand {
 }
 
 /* ── Fonts (bundled; latin) ─────────────────────────────────────────────────────────────────────── */
-
 /* ── Icons: soft rounded lines, set in tinted bubbles on the service buttons ─────────────────────── */
 .icon svg {
   stroke-width: 1.7;
@@ -692,7 +691,7 @@ html[data-hero-logo='in'] .topbar .brand {
 /* ── Booking done: the success mark (a ring that draws, a disc that pops, a tick, ripples, confetti) ── */
 .success-burst {
   --sb: var(--brand);
-  --sb-gold: var(--sun);
+  --sb-gold: #ffc53d;
   --sb-soft: var(--brand-line);
   position: relative;
   display: grid;
@@ -864,7 +863,7 @@ html[data-hero-logo='in'] .topbar .brand {
   gap: 0 12px;
   margin-bottom: 14px;
   padding: 10px 14px;
-  border-radius: 6px;
+  border-radius: 18px;
 }
 .trip-sum--compact .back-btn {
   width: 36px;
@@ -1174,7 +1173,7 @@ html[data-hero-logo='in'] .topbar .brand {
   width: 52px;
   height: 52px;
   border: 1px solid var(--line-strong, var(--line));
-  border-radius: 6px;
+  border-radius: 12px;
   background: #fff;
   color: var(--ink);
   cursor: pointer;
@@ -1224,7 +1223,7 @@ html[data-hero-logo='in'] .topbar .brand {
 /* The main bottom-bar button: bold, full width, soft corners, no arrow. */
 .flow-bar .flow-bar__total--with-icons .btn {
   min-height: 52px;
-  border-radius: 6px;
+  border-radius: 12px;
   font-size: 1.0625rem;
   font-weight: 700;
   letter-spacing: 0;
@@ -1379,7 +1378,7 @@ html[data-hero-logo='in'] .topbar .brand {
    a "Tomorrow" tag on the date, and a round swap button between the two places. Every colour comes from the
    site's own accent (--brand, or --red on NESAM), so the same form looks right in each theme. Flat colours only. */
 .bf.bf {
-  --bfx: var(--brand, var(--red, #c8181f));
+  --bfx: var(--brand, var(--red, var(--brand)));
   --bfx-raise: 8px 10px 20px -10px rgb(15 23 42 / 0.22), -6px -6px 14px rgb(255 255 255 / 0.95);
   background: color-mix(in srgb, var(--bfx) 6%, #fff);
 }
@@ -1393,13 +1392,13 @@ html[data-hero-logo='in'] .topbar .brand {
   margin: 0 auto;
   padding: 6px;
   border: 0;
-  border-radius: var(--r-ctl);
+  border-radius: 999px;
   background: color-mix(in srgb, var(--bfx) 13%, #fff);
   box-shadow: inset 3px 3px 8px rgb(15 23 42 / 0.1), inset -3px -3px 8px rgb(255 255 255 / 0.7);
 }
 .bf .bf-journey.tabs .tab {
   min-height: 48px;
-  border-radius: var(--r-ctl);
+  border-radius: 999px;
   background: transparent;
   box-shadow: none;
   color: color-mix(in srgb, var(--bfx) 55%, var(--ink, #20252d));
@@ -1445,7 +1444,7 @@ html[data-hero-logo='in'] .topbar .brand {
   min-height: 76px;
   padding: 12px 16px 12px 20px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 20px;
   background: #fff;
   box-shadow: var(--bfx-raise);
 }
@@ -1494,7 +1493,7 @@ html[data-hero-logo='in'] .topbar .brand {
   width: 17px;
   height: 17px;
   border-radius: 50% 50% 50% 0;
-  background: #c8181f;
+  background: #ef4444;
   box-shadow: none;
   rotate: -45deg;
 }
@@ -1550,7 +1549,7 @@ html[data-hero-logo='in'] .topbar .brand {
   min-height: 60px;
   padding: 0 16px;
   border: 1.5px solid color-mix(in srgb, var(--bfx) 22%, #cfd6e4);
-  border-radius: 7px;
+  border-radius: 20px;
   background: transparent;
   box-shadow: none;
   color: var(--ink, #20252d);
@@ -1578,7 +1577,7 @@ html[data-hero-logo='in'] .topbar .brand {
   min-height: 60px;
   padding: 0 18px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 20px;
   background: #fff;
   box-shadow: var(--bfx-raise);
   color: var(--ink, #20252d);
@@ -1609,7 +1608,7 @@ html[data-hero-logo='in'] .topbar .brand {
    red pin, a drop card set in from the pickup card, a round swap button between them, an outlined date with a tag on its
    edge and a raised time card. Colours follow each site's accent. */
 .bf.bf {
-  --bfx: var(--brand, var(--red, #c8181f));
+  --bfx: var(--brand, var(--red, var(--brand)));
   --bfx-bg: color-mix(in srgb, var(--bfx) 7%, #eceff5);
   --bfx-raise: 7px 7px 16px rgb(15 23 42 / 0.13), -6px -6px 14px rgb(255 255 255 / 0.92);
   background: var(--bfx-bg);
@@ -1654,7 +1653,7 @@ html[data-hero-logo='in'] .topbar .brand {
 .bf .bf-form .bf-route .bf-field {
   min-height: 76px;
   padding: 12px 18px 12px 20px;
-  border-radius: 8px;
+  border-radius: 22px;
   background: var(--bfx-bg);
   box-shadow: var(--bfx-raise);
 }
@@ -1686,7 +1685,7 @@ html[data-hero-logo='in'] .topbar .brand {
   left: -23px;
   width: 18px;
   height: 18px;
-  background: #c8181f;
+  background: #e8344c;
   box-shadow: none;
 }
 .bf .bf-form .bf-route .bf-swap {
@@ -1707,7 +1706,7 @@ html[data-hero-logo='in'] .topbar .brand {
 .bf .bf-datewrap .bf-input {
   min-height: 52px;
   padding: 0 14px;
-  border-radius: 7px;
+  border-radius: 20px;
   font-size: 1.0625rem;
   font-weight: 600;
 }
@@ -1721,7 +1720,7 @@ html[data-hero-logo='in'] .topbar .brand {
 .bf .bf-form .bf-row .bf-time {
   min-height: 52px;
   padding: 0 18px;
-  border-radius: 7px;
+  border-radius: 20px;
   background: var(--bfx-bg);
   font-size: 1.0625rem;
   font-weight: 600;
@@ -1753,7 +1752,7 @@ html[data-hero-logo='in'] .topbar .brand {
    No shadows. A white panel; cards are told apart by a thin line in the site's accent. The green start dot has a ring,
    the drop is a red map pin, the swap is two arrows, the date has the dotted calendar and the time a solid clock. */
 .bf.bf {
-  --bfx: var(--brand, var(--red, #c8181f));
+  --bfx: var(--brand, var(--red, var(--brand)));
   --bfx-line: color-mix(in srgb, var(--bfx) 16%, #d9dfe9);
   --bfx-bg: #fff;
   --bfx-raise: none;
@@ -1800,7 +1799,7 @@ html[data-hero-logo='in'] .topbar .brand {
   min-height: 64px;
   padding: 9px 14px 9px 16px;
   border: 1px solid var(--bfx-line);
-  border-radius: 6px;
+  border-radius: 18px;
   background: #fff;
   box-shadow: none;
 }
@@ -1835,7 +1834,7 @@ html[data-hero-logo='in'] .topbar .brand {
   width: 18px;
   height: 18px;
   border: 0;
-  background: #c8181f;
+  background: #e8344c;
   box-sizing: border-box;
   translate: 0 -50%;
 }
@@ -1861,7 +1860,7 @@ html[data-hero-logo='in'] .topbar .brand {
   min-height: 48px;
   padding: 0 46px 0 14px;
   border: 1px solid var(--bfx-line);
-  border-radius: 6px;
+  border-radius: 18px;
   font-size: 1rem;
 }
 .bf .bf-datewrap .bf-input::-webkit-calendar-picker-indicator {
@@ -1895,7 +1894,7 @@ html[data-hero-logo='in'] .topbar .brand {
   min-height: 48px;
   padding: 0 14px 0 16px;
   border: 1px solid var(--bfx-line);
-  border-radius: 6px;
+  border-radius: 18px;
   background: #fff;
   box-shadow: none;
   font-size: 1rem;
@@ -2203,7 +2202,7 @@ html[data-hero-logo='in'] .topbar .brand {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 6px;
     padding: 6px;
-    border-radius: 7px;
+    border-radius: 20px;
     background: color-mix(in srgb, var(--brand) 9%, #fff);
     box-shadow: none;
   }
@@ -2215,7 +2214,7 @@ html[data-hero-logo='in'] .topbar .brand {
     gap: 6px;
     min-height: 82px;
     padding: 10px 4px 9px;
-    border-radius: 6px;
+    border-radius: 16px;
     background: transparent;
     box-shadow: none;
     color: var(--ink);
@@ -2233,7 +2232,7 @@ html[data-hero-logo='in'] .topbar .brand {
     width: 38px;
     height: 38px;
     margin: 0;
-    border-radius: 6px;
+    border-radius: 12px;
     background: #fff;
     color: var(--brand);
   }
@@ -2253,19 +2252,19 @@ html[data-hero-logo='in'] .topbar .brand {
   .home-hero > .bf .bf-services {
     gap: 4px;
     padding: 4px;
-    border-radius: 6px;
+    border-radius: 16px;
   }
   .home-hero > .bf .bf-service {
     min-height: 64px;
     gap: 4px;
     padding: 7px 4px 6px;
-    border-radius: 6px;
+    border-radius: 13px;
     font-size: 0.8125rem;
   }
   .home-hero > .bf .bf-service__icon {
     width: 30px;
     height: 30px;
-    border-radius: 6px;
+    border-radius: 10px;
   }
 }
 
@@ -2286,7 +2285,7 @@ html[data-hero-logo='in'] .topbar .brand {
     width: fit-content;
     max-width: 100%;
     padding: clamp(16px, 1.8vw, 26px) clamp(20px, 2.4vw, 34px);
-    border-radius: 7px;
+    border-radius: 20px;
     background: #fff;
   }
 }
@@ -2300,7 +2299,7 @@ html[data-hero-logo='in'] .topbar .brand {
   width: auto;
   max-width: none;
   margin: 0 14px 10px;
-  border-radius: 6px;
+  border-radius: 14px;
   box-shadow: none;
 }
 .topbar .ride-banner > .wrap {
@@ -2414,13 +2413,13 @@ html[data-hero-logo='in'] .ride-chip {
    then a small caps label over the route, and a round arrow. Ongoing trips turn the stub green, "rate your trip" turns it amber.
    The label has a short form on phones, and a route wider than the chip scrolls slowly (pauses on touch / hover) instead of being cut off with "…". */
 .ride-chip {
-  --chip-a: var(--brand, #c8181f);
-  --chip-b: var(--brand-press, #8f1117);
-  --chip-ink: var(--brand-ink, #8f1117);
+  --chip-a: var(--brand);
+  --chip-b: var(--brand-press);
+  --chip-ink: var(--brand-ink, var(--brand-ink));
   gap: 8px;
   padding: 3px 6px 3px 3px;
-  border: 1px solid var(--brand-line, #f1cfd1);
-  background: linear-gradient(180deg, #fff 0%, var(--brand-soft, #fdf1f1) 100%);
+  border: 1px solid var(--brand-line, var(--brand-line));
+  background: linear-gradient(180deg, #fff 0%, var(--brand-soft, var(--brand-soft)) 100%);
   color: var(--ink);
   box-shadow: 0 6px 14px -10px color-mix(in srgb, var(--chip-a) 70%, transparent);
 }
@@ -2584,7 +2583,7 @@ html[data-hero-logo='in'] .ride-chip {
   min-height: 64px;
   padding: 9px 14px 9px 16px;
   border: 1px solid var(--bfx-line, #d9dfe9);
-  border-radius: 6px;
+  border-radius: 18px;
   background: #fff;
   box-shadow: none;
   overflow: visible;
@@ -2641,7 +2640,7 @@ html[data-hero-logo='in'] .ride-chip {
   margin: 0;
   border: 0;
   border-radius: 50% 50% 50% 0;
-  background: #c8181f;
+  background: #e8344c;
   box-sizing: border-box;
   rotate: -45deg;
   translate: -50% -50%;
@@ -2663,7 +2662,7 @@ html[data-hero-logo='in'] .ride-chip {
   gap: 8px;
   min-height: 46px;
   border: 1.5px dashed color-mix(in srgb, var(--bfx, var(--brand, var(--red))) 40%, #cfd6e4);
-  border-radius: 6px;
+  border-radius: 18px;
   background: color-mix(in srgb, var(--bfx, var(--brand, var(--red))) 5%, #fff);
   color: var(--ink, #20252d);
   font-size: 0.9375rem;
@@ -2696,7 +2695,7 @@ html[data-hero-logo='in'] .ride-chip {
   min-height: 48px;
   padding: 0 46px;
   border: 1px solid var(--bfx-line, #d9dfe9);
-  border-radius: 6px;
+  border-radius: 18px;
   background: transparent;
   box-shadow: none;
   font-size: 1rem;
@@ -2744,7 +2743,7 @@ html[data-hero-logo='in'] .ride-chip {
   min-height: 48px;
   padding: 0 46px;
   border: 1px solid var(--bfx-line, #d9dfe9);
-  border-radius: 6px;
+  border-radius: 18px;
   background: #fff;
   box-shadow: none;
   font-size: 1rem;
@@ -2764,8 +2763,8 @@ html[data-hero-logo='in'] .ride-chip {
 .bf .bf-form .bf-stop-field .bf-field__main { min-width: 0; }
 .bf .bf-form .bf-stop-field .bf-stop-remove { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; padding: 0; border: 1px solid color-mix(in srgb, var(--danger, #d92d20) 30%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--danger, #d92d20) 6%, white); color: var(--danger, #d92d20); cursor: pointer; }
 .bf .bf-form .bf-stop-field .bf-stop-remove:hover { background: color-mix(in srgb, var(--danger, #d92d20) 12%, white); }
-.bf .bf-form .bf-round-stop-add { min-height: 46px; margin-left: 26px; border: 1px dashed var(--bfx, var(--brand)); border-radius: 6px; background: color-mix(in srgb, var(--bfx, var(--brand)) 5%, white); color: var(--ink, #20252d); display: flex; align-items: center; justify-content: center; gap: 8px; font: inherit; cursor: pointer; }
-.bf .bf-form .bf-round-stop-add svg { color: #c8181f; }
+.bf .bf-form .bf-round-stop-add { min-height: 46px; margin-left: 26px; border: 1px dashed var(--bfx, #2563eb); border-radius: 18px; background: color-mix(in srgb, var(--bfx, #2563eb) 5%, white); color: var(--ink, #20252d); display: flex; align-items: center; justify-content: center; gap: 8px; font: inherit; cursor: pointer; }
+.bf .bf-form .bf-round-stop-add svg { color: #e8344c; }
 @media (max-width: 560px) {
   .bf .bf-multicity .bf-datewrap .bf-input,
   .bf .bf-multicity .bf-row .bf-time {
@@ -2836,7 +2835,7 @@ html[data-hero-logo='in'] .ride-chip {
   padding: 0 18px;
   gap: 6px;
   border: 1.5px solid color-mix(in srgb, var(--bfx) 35%, #d9dfe9);
-  border-radius: 6px;
+  border-radius: 12px;
   background: #fff;
   color: var(--ink, #20252d);
   font-size: 0.9375rem;
@@ -2885,7 +2884,7 @@ html[data-hero-logo='in'] .ride-chip {
   max-height: 80dvh;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   border: 0;
-  border-radius: 8px 8px 0 0;
+  border-radius: 22px 22px 0 0;
   animation: pin-sheet-up 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .dialog.pin-sheet.is-closing {
@@ -2964,7 +2963,7 @@ html[data-hero-logo='in'] .ride-chip {
   width: 100%;
   padding: 11px 14px 11px 12px;
   border: 1px solid var(--pick-line);
-  border-radius: 6px;
+  border-radius: 16px;
   background: var(--pick-bg);
   color: var(--ink, #20252d);
   font: inherit;
@@ -2998,7 +2997,7 @@ html[data-hero-logo='in'] .ride-chip {
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 6px;
+  border-radius: 14px;
   background: var(--pick-tile);
   color: var(--pick-ink);
 }
@@ -3068,14 +3067,14 @@ html[data-hero-logo='in'] .ride-chip {
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--brand, #c8181f) 35%, #fff);
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, #fff);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--brand, #c8181f) 8%, #fff);
-  color: var(--brand, #c8181f);
+  background: color-mix(in srgb, var(--brand) 8%, #fff);
+  color: var(--brand);
   cursor: pointer;
 }
 .rv-info-btn:hover {
-  background: color-mix(in srgb, var(--brand, #c8181f) 16%, #fff);
+  background: color-mix(in srgb, var(--brand) 16%, #fff);
 }
 
 /* Confirmation page: Home and View Booking in one compact row. */
@@ -3121,8 +3120,8 @@ html[data-hero-logo='in'] .ride-chip {
   min-height: 38px;
   margin: 0;
   padding: 0 18px;
-  border: 1.5px solid color-mix(in srgb, var(--bfx, var(--brand, #c8181f)) 35%, #d9dfe9);
-  border-radius: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--bfx, var(--brand)) 35%, #d9dfe9);
+  border-radius: 12px;
   background: #fff;
   color: var(--ink, #20252d);
   font: inherit;
@@ -3131,7 +3130,7 @@ html[data-hero-logo='in'] .ride-chip {
   cursor: pointer;
 }
 .bf .bf-multicity .bf-round-stop-add svg {
-  color: var(--bfx, var(--brand, #c8181f));
+  color: var(--bfx, var(--brand));
 }
 .bf .bf-multicity .bf-round-stop-add.is-invalid {
   border-color: var(--danger, #d92d20);
@@ -3152,7 +3151,7 @@ html[data-hero-logo='in'] .ride-chip {
   min-height: 44px;
   padding: 0 12px;
   border: 1.5px solid #d9dfe9;
-  border-radius: 6px;
+  border-radius: 14px;
   background: #fff;
   color: var(--ink, #20252d);
   font: inherit;
@@ -3172,7 +3171,7 @@ html[data-hero-logo='in'] .ride-chip {
   color: #11773a;
 }
 .cabx-fuelbar__btn:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--brand, #c8181f) 40%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--brand) 40%, transparent);
   outline-offset: 2px;
 }
 
@@ -3200,20 +3199,20 @@ html[data-hero-logo='in'] .ride-chip {
 .bf .bf-form .bf-row--round-schedule .bf-cell--schedule .bf-time { box-sizing: border-box; height: 62px; min-height: 62px; padding: 22px 36px 5px 12px; font-size: 0.9375rem; text-align: left; }
 .bf .bf-form .bf-row--round-schedule .bf-time { justify-content: flex-start; }
 .bf .bf-form .bf-row--round-schedule .bf-chip { display: none; }
-.bf .bf-form .bf-row--round-schedule .bf-round-days { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(100px, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--bfx-line, #e3dcd6); border-radius: 6px; }
+.bf .bf-form .bf-row--round-schedule .bf-round-days { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(100px, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--bfx-line, #d5deed); border-radius: 14px; }
 .bf .bf-form .bf-round-days > .bf-label--out { margin: 0; text-align: left; }
-.bf .bf-form .bf-round-days .bf-days__input { width: 100%; min-width: 0; height: 42px; border-radius: 6px; }
+.bf .bf-form .bf-round-days .bf-days__input { width: 100%; min-width: 0; height: 42px; border-radius: 10px; }
 .bf .bf-form .bf-round-days .bf-days__end { margin: 0; font-size: 0.7rem; color: var(--muted); }
 
 /* Compact trip duration card with accessible day controls. */
-.bf .bf-form .bf-row--round-schedule .bf-round-days { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 14px; padding: 12px 14px; background: linear-gradient(120deg, #fbf6f6, #fff); border-color: #f1cfd1; border-radius: 6px; }
-.bf .bf-form .bf-round-days > .bf-label--out { grid-column: 1; grid-row: 1; font-size: 0.75rem; font-weight: 800; color: #14171c; text-transform: none; }
-.bf .bf-form .bf-round-days .bf-days__end { grid-column: 1; grid-row: 2; color: #66615a; font-size: 0.7rem; }
-.bf-duration-stepper { grid-column: 2; grid-row: 1 / 3; display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid #eadede; border-radius: 6px; background: #fff; box-shadow: 0 3px 9px rgb(20 23 28 / 0.05); }
-.bf-duration-stepper button { display: grid; place-items: center; width: 32px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: #fff1f1; color: #c8181f; font: inherit; font-size: 1.25rem; font-weight: 700; cursor: pointer; }
+.bf .bf-form .bf-row--round-schedule .bf-round-days { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 14px; padding: 12px 14px; background: linear-gradient(120deg, #f2f7ff, #fff); border-color: #c8d9f7; border-radius: 16px; }
+.bf .bf-form .bf-round-days > .bf-label--out { grid-column: 1; grid-row: 1; font-size: 0.75rem; font-weight: 800; color: #142b50; text-transform: none; }
+.bf .bf-form .bf-round-days .bf-days__end { grid-column: 1; grid-row: 2; color: #65758c; font-size: 0.7rem; }
+.bf-duration-stepper { grid-column: 2; grid-row: 1 / 3; display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid #dae5f6; border-radius: 13px; background: #fff; box-shadow: 0 3px 9px rgb(var(--brand-rgb) / 0.05); }
+.bf-duration-stepper button { display: grid; place-items: center; width: 32px; height: 34px; padding: 0; border: 0; border-radius: 9px; background: #eaf2ff; color: var(--brand); font: inherit; font-size: 1.25rem; font-weight: 700; cursor: pointer; }
 .bf-duration-stepper button:disabled { opacity: 0.35; cursor: default; }
-.bf-duration-stepper button:focus-visible { outline: 2px solid #c8181f; outline-offset: 2px; }
-.bf .bf-form .bf-round-days .bf-duration-stepper .bf-days__input { width: 68px; height: 34px; padding: 0 2px; border: 0; background: transparent; appearance: none; text-align: center; color: #14171c; font-size: 0.875rem; font-weight: 800; cursor: pointer; }
+.bf-duration-stepper button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.bf .bf-form .bf-round-days .bf-duration-stepper .bf-days__input { width: 68px; height: 34px; padding: 0 2px; border: 0; background: transparent; appearance: none; text-align: center; color: #142b50; font-size: 0.875rem; font-weight: 800; cursor: pointer; }
 
 /* Uploaded wordmark: responsive proportions and a gentle entrance. */
 .hero-logo img.people-wordmark {
@@ -3236,7 +3235,7 @@ html[data-hero-logo='in'] .ride-chip {
   width: 100%;
   max-width: 32ch;
   margin: 4px auto 0;
-  color: #c8181f;
+  color: var(--brand);
   text-align: center;
   font-size: clamp(1rem, 4.65vw, 1.65rem);
   line-height: 1.25;
@@ -3264,7 +3263,7 @@ html[data-hero-logo='in'] .ride-chip {
   width: 100%;
   max-width: 30ch;
   margin: 4px auto 0;
-  color: #c8181f;
+  color: var(--brand);
   text-align: center;
   font-size: clamp(1.25rem, 6.4vw, 1.65rem);
   line-height: 1.18;

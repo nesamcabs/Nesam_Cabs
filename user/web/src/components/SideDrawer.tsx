@@ -1,9 +1,11 @@
 // The profile drawer, opened by the header's menu button: the compact profile row and the account menu (the same
 // content as /account). Tapping the pencil or Emergency contact expands that edit form right below it, in the drawer.
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from './Icon';
-import { AccountPage } from '@/pages/AccountPage';
+import { PageLoader } from './ui';
 import { useT } from '@/i18n';
+
+const AccountPage = lazy(() => import('@/pages/AccountPage').then((m) => ({ default: m.AccountPage })));
 
 const FOCUSABLE = 'a[href],button:not([disabled]),summary,input:not([type="hidden"]):not([hidden])';
 
@@ -56,7 +58,9 @@ export function SideDrawer({ open, onClose, brand }: { open: boolean; onClose: (
           </button>
         </div>
         <div className="drawer__body">
-          <AccountPage variant="drawer" onClose={onClose} />
+          <Suspense fallback={<PageLoader />}>
+            <AccountPage variant="drawer" onClose={onClose} />
+          </Suspense>
         </div>
       </div>
     </div>

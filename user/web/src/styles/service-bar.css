@@ -1,4 +1,4 @@
-/* NESAM Cabs phone service bar (Shell BottomNav, `.tabbar`): approved white bar with a blue outline. Presentation only;
+/* People Taxi phone service bar (Shell BottomNav, `.tabbar`): approved white bar with a blue outline. Presentation only;
    loaded last so it settles the earlier bar rules (bottom-nav, brand-icons, colour-bars). Position, size and the
    selected service (`.is-active`, from the existing route state) are unchanged. */
 @media (max-width: 899.98px) {
@@ -6,13 +6,13 @@
     border: 0;
     background: #fff;
     background-image: none;
-    box-shadow: 0 6px 18px -8px rgb(20 23 28 / 0.18), 0 1px 3px rgb(20 23 28 / 0.06);
+    box-shadow: 0 6px 18px -8px rgb(15 23 42 / 0.18), 0 1px 3px rgb(15 23 42 / 0.06);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
   /* Five equal columns; every label the same size so they share one baseline. */
-  html body .tabbar .tabbar__link { color: #14171c; }
-  html body .tabbar .tabbar__link.is-active { color: #c8181f; }
+  html body .tabbar .tabbar__link { color: var(--ink); }
+  html body .tabbar .tabbar__link.is-active { color: var(--brand); }
   html body .tabbar .tabbar__label,
   html body .tabbar .tabbar__link--wide .tabbar__label {
     font-size: clamp(10px, 2.9vw, 13px);
@@ -22,12 +22,12 @@
     white-space: nowrap;
   }
   /* Selected (and hovered, as before): a white disc with a blue outline behind the existing 3D icon, gently raised. */
-  html body .tabbar .tabbar__icon::before { border: 2px solid #c8181f; background: #fff; }
+  html body .tabbar .tabbar__icon::before { border: 2px solid var(--brand); background: #fff; }
   html body .tabbar .tabbar__link.is-active .tabbar__icon::before {
     background: #fff;
-    box-shadow: 0 6px 12px -6px rgb(20 23 28 / 0.28);
+    box-shadow: 0 6px 12px -6px rgb(15 23 42 / 0.28);
   }
-  html body .tabbar .tabbar__link:focus-visible { outline: 2px solid #c8181f; outline-offset: 3px; border-radius: 12px; }
+  html body .tabbar .tabbar__link:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 12px; }
 
   /* ── Outline: a blue line round the bar that rises in a smooth bump over the selected ring (drawn by BottomNav as an SVG
      path, `.tabbar__outline`). Where the ring sits inside the bar it has no line, so circle and bar read as one shape. ── */
@@ -46,11 +46,11 @@
     overflow: visible;
     pointer-events: none;
     /* A soft blue glow along the outline, then the usual lift shadow. */
-    filter: drop-shadow(0 0 6px rgb(20 23 28 / 0.4)) drop-shadow(0 6px 10px rgb(20 23 28 / 0.12));
+    filter: drop-shadow(0 0 6px rgb(21 94 239 / 0.4)) drop-shadow(0 6px 10px rgb(15 23 42 / 0.12));
   }
   html body .tabbar .tabbar__outline path {
     fill: #fff;
-    stroke: #c8181f;
+    stroke: var(--brand);
     stroke-width: 2;
     stroke-linejoin: round;
   }
@@ -81,7 +81,7 @@
     animation: tabbar-zoom 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2), tabbar-drive 2.6s ease-in-out 0.5s infinite;
   }
   html body .tabbar .tabbar__link.is-active .tabbar__label {
-    background: linear-gradient(100deg, #c8181f 0 40%, #f1cfd1 50%, #c8181f 60% 100%);
+    background: linear-gradient(100deg, var(--brand) 0 40%, #8ab8ff 50%, var(--brand) 60% 100%);
     background-size: 250% 100%;
     -webkit-background-clip: text;
     background-clip: text;
@@ -110,7 +110,7 @@
   }
   html body .tabbar.tabbar--outlined .tabbar__link--airport.is-active .tabbar__icon::before {
     background-color: transparent;
-    background-image: linear-gradient(180deg, #f9dcdd 0%, #fdf1f1 60%, #fff 100%);
+    background-image: linear-gradient(180deg, #dcebff 0%, #f4f9ff 60%, #fff 100%);
   }
   html body .tabbar .tabbar__link--airport.is-active .tabbar__icon::after {
     content: '';
@@ -159,8 +159,8 @@
   to { background-position: calc(var(--cloud-w, 54px) * -1) 0; }
 }
 @keyframes tabbar-ripple {
-  0% { box-shadow: 0 0 0 0 rgb(20 23 28 / 0.35), 0 6px 12px -6px rgb(20 23 28 / 0.28); }
-  100% { box-shadow: 0 0 0 12px rgb(20 23 28 / 0), 0 6px 12px -6px rgb(20 23 28 / 0.28); }
+  0% { box-shadow: 0 0 0 0 rgb(21 94 239 / 0.35), 0 6px 12px -6px rgb(15 23 42 / 0.28); }
+  100% { box-shadow: 0 0 0 12px rgb(21 94 239 / 0), 0 6px 12px -6px rgb(15 23 42 / 0.28); }
 }
 @keyframes tabbar-drive {
   0%, 100% { transform: translateY(0) rotate(0deg); }

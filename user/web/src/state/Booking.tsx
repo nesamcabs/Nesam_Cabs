@@ -3,7 +3,7 @@
 // adjustment and coupons. Subscribed once for the session so moving between steps
 // (or editing an earlier one) never re-reads them or loses the draft; the draft
 // survives a page reload for the length of the tab.
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AppliedCoupon, Coupon, FareBreakdown, GeoPlace, RideCategory, RouteInfo } from '@core/types';
 import {
   isOutstation,
@@ -18,12 +18,11 @@ import {
 } from '@core/services/pricingService';
 import { getRoute } from '@core/services/geoService';
 import { loadDraft, saveDraft, type BookingDraft } from '@/lib/draft';
-import { BookingCtx } from './bookingContext';
 import { useServerQuotes, type ServerQuoteState } from '@core/hooks/useServerQuotes';
 import type { HillStationInfo, ServerCategoryQuote, ServerTimePackage } from '@core/services/quoteService';
 import { requestedTripDays } from '@core/utils/timePackages';
 import { scheduleProblem } from '@core/utils/bookingRules';
-import { ridenowPickup, ridenowStale } from '@/lib/schedule';
+import { localLeadMinutes, RIDE_NOW_LEAD_MIN, ridenowPickup, ridenowStale } from '@/lib/schedule';
 import { useServerLeadMinutes } from '@/lib/bookingWindow';
 import { useCustomerData } from '@core/context/CustomerData';
 import { useAuth } from '@/state/Auth';
@@ -32,7 +31,7 @@ export type { BookingDraft };
 
 export type RouteStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-export interface BookingValue {
+interface BookingValue {
   draft: BookingDraft;
   update: (patch: Partial<BookingDraft> | ((d: BookingDraft) => Partial<BookingDraft>)) => void;
   /** After a booking: clears the destination, schedule and notes (pickup and preferences stay). */
@@ -48,11 +47,11 @@ export interface BookingValue {
   coupons: Coupon[];
   /** The booking server's own quotes for this trip (the only fare that can be booked). */
   serverQuote: ServerQuoteState;
-  /** The server's minimum notice before pickup, in minutes (admin setting). "Ride now" is the current time when it is 0. */
-  rideNowLead: number;
+  /** The server's minimum notice before pickup, in minutes (admin setting). A scheduled ride keeps it; "Ride now" does not. */
+  serverLead: number;
 }
 
-const Ctx = BookingCtx;
+const Ctx = createContext<BookingValue | null>(null);
 
 export function useBooking(): BookingValue {
   const v = useContext(Ctx);
@@ -78,14 +77,14 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   // current draft even when the trip itself has not changed.
   const { state: auth } = useAuth();
   const { profile: signedIn } = useCustomerData();
-  // The server's minimum notice before pickup (admin setting): "Ride now" is the current time when it is 0.
-  const rideNowLead = useServerLeadMinutes(auth.status === 'ready');
+  // The server's minimum notice before pickup (admin setting), for scheduled rides.
+  const serverLead = useServerLeadMinutes(auth.status === 'ready');
 
-  // "Ride now" (Local / Rental): the pickup is the soonest the server accepts (the current time when the minimum notice is 0).
-  // Keep moving it forward while the rider picks a cab, so it never falls under that notice (which would drop the fare and block booking).
+  // "Ride now" (Local / Rental): the pickup is the current time, whatever the minimum notice.
+  // Keep moving it forward while the rider picks a cab, so the fare on screen stays for a time still ahead.
   useEffect(() => {
     if (draft.pickupWhen !== 'now') return undefined;
-    const keep = () => setDraft((d) => (d.pickupWhen === 'now' && ridenowStale(d.scheduledAt, Date.now(), rideNowLead) ? { ...d, scheduledAt: ridenowPickup(Date.now(), rideNowLead) } : d));
+    const keep = () => setDraft((d) => (d.pickupWhen === 'now' && ridenowStale(d.scheduledAt, Date.now(), RIDE_NOW_LEAD_MIN) ? { ...d, scheduledAt: ridenowPickup(Date.now(), RIDE_NOW_LEAD_MIN) } : d));
     keep();
     const id = window.setInterval(keep, 15000);
     const onVisible = () => document.visibilityState === 'visible' && keep();
@@ -94,7 +93,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [draft.pickupWhen, rideNowLead]);
+  }, [draft.pickupWhen]);
 
   useEffect(
     () =>
@@ -172,8 +171,8 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   // round trip); the same answer is shared by the Choose and Review steps.
   const quoteRequest = useMemo(() => {
     const { pickup, drop, scheduledAt, tripEndAt, tripType, promoCode } = draft;
-    // Ride now follows the server's own minimum notice (it may be under the 30 minutes every other booking keeps).
-    const timeOk = draft.pickupWhen === 'now' ? !!scheduledAt && scheduledAt.getTime() - Date.now() >= rideNowLead * 60000 : !!scheduledAt && !scheduleProblem(scheduledAt);
+    // Ride now needs no notice; every other booking keeps its minimum.
+    const timeOk = draft.pickupWhen === 'now' ? !!scheduledAt && scheduledAt.getTime() > Date.now() : !!scheduledAt && !scheduleProblem(scheduledAt, Date.now(), draft.pickupWhen === 'later' ? localLeadMinutes(serverLead) : undefined);
     if (!pickup || !drop || !scheduledAt || !timeOk) return null;
     if (tripType === 'Round Trip' && (!tripEndAt || tripEndAt.getTime() < scheduledAt.getTime())) return null;
     return {
@@ -182,6 +181,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       stops: tripType === 'Round Trip' ? draft.stops.map((p) => ({ id: p.id, name: p.name, address: p.address, lat: p.lat, lng: p.lng, type: p.type })) : [],
       tripType: draft.multicity && tripType === 'Round Trip' ? ('Multicity' as const) : tripType,
       scheduledAt: scheduledAt.toISOString(),
+      ...(draft.pickupWhen === 'now' ? { pickupChoice: 'now' as const } : {}),
       tripEndAt: tripType === 'Round Trip' && tripEndAt ? tripEndAt.toISOString() : null,
       rentalHours: tripType === 'Local Rental' ? draft.rentalHours : null,
       addOns: { roofCarrier: draft.roofCarrier, pets: draft.pets },
@@ -190,7 +190,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       tripDays: tripType === 'Round Trip' && !draft.multicity ? requestedTripDays(draft) : null,
       brand: 'nesam',
     };
-  }, [draft, rideNowLead]);
+  }, [draft, serverLead]);
   // Signing in or a changed GSTIN also changes the GST of a quote.
   // Anything the admin changes that prices a trip (vehicle fares, the price adjustment, coupons) arrives
   // live; its fingerprint makes the quote ask the server again, so new prices show within seconds.
@@ -201,8 +201,8 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const serverQuote = useServerQuotes(quoteRequest, auth.status === 'ready', pricingStamp);
 
   const value = useMemo<BookingValue>(
-    () => ({ draft, update, reset, startFrom, route, routeStatus, retryRoute, categories, categoryStatus, adjustment, coupons, serverQuote, rideNowLead }),
-    [draft, update, reset, startFrom, route, routeStatus, retryRoute, categories, categoryStatus, adjustment, coupons, serverQuote, rideNowLead],
+    () => ({ draft, update, reset, startFrom, route, routeStatus, retryRoute, categories, categoryStatus, adjustment, coupons, serverQuote, serverLead }),
+    [draft, update, reset, startFrom, route, routeStatus, retryRoute, categories, categoryStatus, adjustment, coupons, serverQuote, serverLead],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -283,8 +283,7 @@ export function useBookingQuote(): BookingQuote {
     // The CNG rate card applies when the rider picked CNG and this vehicle offers it. With CNG picked and no CNG rate card
     // for this vehicle there is no matching fare: the Diesel fare must not stand in for it (the booking would say CNG).
     const cngChoice = draft.fuelType === 'cng' && chosen?.ok && chosen.cng ? chosen.cng : null;
-    // (Time-based round trips keep their own per-vehicle fuel choice and previous behaviour.)
-    const strictFuel = draft.fuelType === 'cng' && !(tripType === 'Round Trip' && !draft.multicity);
+    const strictFuel = draft.fuelType === 'cng';
     const serverFare = strictFuel ? cngChoice?.fare ?? null : cngChoice ? cngChoice.fare : chosen?.ok && chosen.fare ? chosen.fare : null;
     const authoritative = !!serverFare;
     const checkCoupon = (code: string): CouponResult => {

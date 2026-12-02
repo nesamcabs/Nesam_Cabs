@@ -20,7 +20,7 @@ export function RideKindIcon({ kind, size = 26 }: { kind: RideKind; size?: numbe
           <path d="M4 10c.3-3.4 3-5.5 6.4-5.5h3.2c3.4 0 6.1 2.1 6.4 5.5z" fill="#fcd34d" />
           <path d="M7.3 13.2l.6-2.6a.8.8 0 0 1 .8-.6h6.6a.8.8 0 0 1 .8.6l.6 2.6z" fill="#c8181f" />
           <circle cx="12" cy="15.4" r="1.1" fill="#fcd34d" />
-          <path d="M5.2 17h2.6v2.2a.8.8 0 0 1-.8.8h-1a.8.8 0 0 1-.8-.8zM16.2 17h2.6v2.2a.8.8 0 0 1-.8.8h-1a.8.8 0 0 1-.8-.8zM10.7 17h2.6v2.6a.9.9 0 0 1-.9.9h-.8a.9.9 0 0 1-.9-.9z" fill="#f1cfd1" />
+          <path d="M5.2 17h2.6v2.2a.8.8 0 0 1-.8.8h-1a.8.8 0 0 1-.8-.8zM16.2 17h2.6v2.2a.8.8 0 0 1-.8.8h-1a.8.8 0 0 1-.8-.8zM10.7 17h2.6v2.6a.9.9 0 0 1-.9.9h-.8a.9.9 0 0 1-.9-.9z" fill="#f4b9bb" />
         </>
       ) : (
         <>
@@ -30,7 +30,7 @@ export function RideKindIcon({ kind, size = 26 }: { kind: RideKind; size?: numbe
           <circle cx="7.4" cy="14.3" r="1.15" fill="#fcd34d" />
           <circle cx="16.6" cy="14.3" r="1.15" fill="#fcd34d" />
           <path d="M10.2 15.1h3.6" stroke="#14171c" strokeWidth="1.3" strokeLinecap="round" />
-          <path d="M5.7 18v1.2a.9.9 0 0 0 .9.9h.8a.9.9 0 0 0 .9-.9V18zM15.7 18v1.2a.9.9 0 0 0 .9.9h.8a.9.9 0 0 0 .9-.9V18z" fill="#f1cfd1" />
+          <path d="M5.7 18v1.2a.9.9 0 0 0 .9.9h.8a.9.9 0 0 0 .9-.9V18zM15.7 18v1.2a.9.9 0 0 0 .9.9h.8a.9.9 0 0 0 .9-.9V18z" fill="#f4b9bb" />
         </>
       )}
     </svg>

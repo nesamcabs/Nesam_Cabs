@@ -1,10 +1,10 @@
 import type { FareLine } from '@core/types';
 import { formatINR } from '@core/utils/format';
 import { PolicyLinks, type PolicyId } from '@/pages/PolicySections';
-import { AdditionalCharges } from '@/components/AdditionalCharges';
+import { AdditionalCharges } from '@/shared/components/AdditionalCharges';
+import { useT, type Translate } from '@/i18n';
 import { GstBreakdown } from '@/components/GstBreakdown';
 import { GST_LINE_KEYS, type GstView } from '@core/utils/gst';
-import { useT, type Translate } from '@/i18n';
 import './fare.css';
 
 const money = (n: number) => (n < 0 ? `−${formatINR(-n)}` : formatINR(n));

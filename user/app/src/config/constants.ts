@@ -63,6 +63,17 @@ export const SCHEDULED_CANCELLATION_FEE = 100;
 /** Local Pickup & Drop and Hourly Rental: free until the driver reaches the pickup; this fee once the driver is there. */
 export const LOCAL_ARRIVED_CANCELLATION_FEE = 50;
 
+/** Reasons while no driver is assigned yet (still searching), so none of them is about a driver's conduct. */
+export const SEARCHING_CANCEL_REASONS = [
+  'Taking too long to find a driver',
+  'Changed my plans',
+  'Booked by mistake',
+  'Wrong pickup location',
+  'Found another ride',
+  'Other',
+];
+
+/** Reasons once a driver is assigned. */
 export const CANCEL_REASONS = [
   'Driver is taking too long',
   'Driver asked me to cancel',

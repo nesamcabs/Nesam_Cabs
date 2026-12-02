@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useCustomerData } from '@core/context/CustomerData';
 import { translate } from '@/i18n';
+import { isFindingRide } from '@/lib/findingRide';
 
 /** The ride in progress, the next booking, or a trip waiting for a rating: one small chip in the middle of the header.
  *  The label has a long and a short form, and a route that is wider than the chip slowly scrolls so all of it can be read. */
@@ -30,8 +31,9 @@ export function RideBanner() {
   if (!trip) return null;
   const live = !!liveRide;
   const ongoing = trip.status === 'Ongoing';
-  const longLabel = translate(live ? (ongoing ? 'Trip in progress' : 'Upcoming booking') : 'How was your journey?');
-  const shortLabel = translate(live ? (ongoing ? 'On trip' : 'Upcoming') : 'Rate trip');
+  const finding = live && isFindingRide(trip);
+  const longLabel = translate(finding ? 'Finding your cab' : live ? (ongoing ? 'Trip in progress' : 'Upcoming booking') : 'How was your journey?');
+  const shortLabel = translate(finding ? 'Finding' : live ? (ongoing ? 'On trip' : 'Upcoming') : 'Rate trip');
   return (
     <Link
       className={`ride-chip ${live ? '' : 'ride-chip--soft'} ${ongoing ? 'ride-chip--ongoing' : ''}`}

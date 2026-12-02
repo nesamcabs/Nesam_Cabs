@@ -1,0 +1,114 @@
+/* Booking details, drawn as the ride ticket of "Choose your cab" (pages/book/cabSelect.css): a white card, a blue band
+   on top with a white pill, the Pickup → Drop timeline, and a notched tear line above the foot.
+   `:not(.ride--local)` keeps the Local ride screen as it is. */
+html body .ride.ride--corp:not(.ride--local) {
+  --rtk-blue: var(--brand);
+  --rtk-ink: var(--ink);
+  --rtk-line: var(--line);
+  --rtk-foot: var(--brand-soft);
+  --rtk-band: linear-gradient(110deg, var(--brand) 0%, var(--brand-press) 60%, var(--brand-press) 100%);
+  --rtk-shadow: 0 10px 22px -18px rgb(var(--brand-rgb) / .55);
+}
+
+/* ── The booking ticket (also the Booking summary on Review booking, `.cb`) ── */
+html body .cb {
+  --rtk-blue: var(--brand);
+  --rtk-ink: var(--ink);
+  --rtk-line: var(--line);
+  --rtk-foot: var(--brand-soft);
+  --rtk-band: linear-gradient(110deg, var(--brand) 0%, var(--brand-press) 60%, var(--brand-press) 100%);
+  --rtk-shadow: 0 10px 22px -18px rgb(var(--brand-rgb) / .55);
+  --rtk-page: var(--sunken);
+}
+/* Review booking lays its blocks out in a column, then a grid: the ticket keeps its height and spans the full width. */
+html body .cb .cb__wrap > .rtk { flex: none; grid-column: 1 / -1; }
+html body :is(.ride--corp, .cb) .rtk { overflow: hidden; border: 1px solid var(--rtk-line); border-radius: 14px; background: #fff; box-shadow: var(--rtk-shadow); color: var(--rtk-ink); }
+html body :is(.ride--corp, .cb) .rtk p, html body :is(.ride--corp, .cb) .rtk dl, html body :is(.ride--corp, .cb) .rtk dd { margin: 0; }
+html body :is(.ride--corp, .cb) .rtk .icon { flex: none; }
+
+html body :is(.ride--corp, .cb) .rtk .rtk__when { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 6px 5px 12px; background: var(--rtk-band); color: #fff; font-size: .8rem; font-weight: 800; line-height: 1.5; }
+html body :is(.ride--corp, .cb) .rtk__when > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+html body :is(.ride--corp, .cb) .rtk__when > span + span { padding: 2px 10px; border-radius: 999px; background: #fff; color: var(--brand-press); }
+
+html body :is(.ride--corp, .cb) .rtk .rtk__ref { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px 6px; border-bottom: 1px solid var(--brand-soft); }
+html body :is(.ride--corp, .cb) .rtk__ref > span:first-child { display: grid; min-width: 0; }
+html body :is(.ride--corp, .cb) .rtk__ref small { color: var(--muted); font-size: .5rem; font-weight: 900; letter-spacing: .12em; line-height: 1.4; text-transform: uppercase; }
+html body :is(.ride--corp, .cb) .rtk__ref strong { font-size: .88rem; font-weight: 900; letter-spacing: .03em; line-height: 1.3; overflow-wrap: anywhere; }
+/* Status: an outlined pill; the dot shows the colour (green, amber while under review, red once cancelled). */
+html body :is(.ride--corp, .cb) .rtk__status { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 3px 10px; border: 1.5px solid var(--brand-line); border-radius: 999px; color: var(--rtk-blue); font-size: .62rem; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
+html body :is(.ride--corp, .cb) .rtk__status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #16a34a; }
+html body :is(.ride--corp, .cb) .rtk[data-tone='wait'] .rtk__status::before { background: #f59e0b; }
+html body :is(.ride--corp, .cb) .rtk[data-tone='bad'] .rtk__status { border-color: #f6ccd4; color: #a81e35; }
+html body :is(.ride--corp, .cb) .rtk[data-tone='bad'] .rtk__status::before { background: #dc2626; }
+html body :is(.ride--corp, .cb) .rtk[data-tone='bad'] .rtk__when { background: linear-gradient(110deg, #e11d48, #9f1239 60%, #6f0c28); }
+html body :is(.ride--corp, .cb) .rtk[data-tone='bad'] .rtk__when > span + span { color: #9f1239; }
+
+/* Pickup → Drop on the left, the cab on the right. */
+html body :is(.ride--corp, .cb) .rtk__mid { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; }
+html body :is(.ride--corp, .cb) .rtk__route { display: grid; flex: 1 1 auto; gap: 7px; min-width: 0; }
+html body :is(.ride--corp, .cb) .rtk .rtk__stop { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; }
+html body :is(.ride--corp, .cb) .rtk__stop small { grid-column: 2; color: var(--muted); font-size: .5rem; font-weight: 900; letter-spacing: .12em; line-height: 1.3; text-transform: uppercase; }
+html body :is(.ride--corp, .cb) .rtk__stop strong { grid-column: 2; font-size: .88rem; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
+html body :is(.ride--corp, .cb) .rtk__dot, html body :is(.ride--corp, .cb) .rtk__pin { grid-column: 1; grid-row: 1 / span 2; align-self: center; justify-self: center; }
+/* Pickup is a green ring, drop a red pin: the same two colours as on the map. */
+html body :is(.ride--corp, .cb) .rtk__dot { box-sizing: border-box; width: 11px; height: 11px; border: 3px solid #16a34a; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgb(22 163 74 / .15); }
+html body :is(.ride--corp, .cb) .rtk__pin { display: grid; color: #dc2626; }
+html body :is(.ride--corp, .cb) .rtk__stop--from::after { content: ''; position: absolute; top: calc(50% + 10px); left: 7px; height: calc(100% - 13px); border-left: 2px dashed var(--line-strong); }
+html body :is(.ride--corp, .cb) .rtk .rtk__cab { display: grid; flex: 0 1 36%; justify-items: center; gap: 1px; min-width: 0; padding: 6px 6px; border: 1.5px solid var(--brand-line); border-radius: 12px; text-align: center; }
+html body :is(.ride--corp, .cb) .rtk__cab .icon { color: var(--rtk-blue); }
+html body :is(.ride--corp, .cb) .rtk__cab small { color: var(--muted); font-size: .48rem; font-weight: 900; letter-spacing: .12em; line-height: 1.3; text-transform: uppercase; }
+html body :is(.ride--corp, .cb) .rtk__cab strong { font-size: .68rem; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
+
+/* The tear line, with a half-circle notch cut into each side. */
+html body :is(.ride--corp, .cb) .rtk .rtk__strip,
+html body .ride--corp .rd-status__foot { position: relative; border-top: 2px dashed var(--line); background: var(--rtk-foot); }
+html body :is(.ride--corp, .cb) .rtk__strip::before, html body :is(.ride--corp, .cb) .rtk__strip::after,
+html body .ride--corp .rd-status__foot::before, html body .ride--corp .rd-status__foot::after {
+  content: ''; position: absolute; top: -7px; box-sizing: border-box; width: 12px; height: 12px; border: 1px solid var(--rtk-line); border-radius: 50%; background: var(--rtk-page, var(--paper, var(--brand-soft)));
+}
+html body :is(.ride--corp, .cb) .rtk__strip::before, html body .ride--corp .rd-status__foot::before { left: -7px; clip-path: inset(0 0 0 50%); }
+html body :is(.ride--corp, .cb) .rtk__strip::after, html body .ride--corp .rd-status__foot::after { right: -7px; clip-path: inset(0 50% 0 0); }
+
+html body :is(.ride--corp, .cb) .rtk .rtk__strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 6px 12px; font-size: .7rem; font-weight: 700; line-height: 1.3; }
+html body :is(.ride--corp, .cb) .rtk__strip > span { display: inline-flex; align-items: center; gap: 4px; }
+html body :is(.ride--corp, .cb) .rtk__strip .icon { color: var(--rtk-blue); }
+html body :is(.ride--corp, .cb) .rtk__strip b { font-weight: 900; }
+html body :is(.ride--corp, .cb) .rtk__strip > .rtk__type { padding: 3px 8px; border-radius: 6px; background: var(--rtk-blue); color: #fff; font-size: .58rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+
+html body :is(.ride--corp, .cb) .rtk .rtk__fare { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; padding: 7px 12px; border-top: 1px solid var(--brand-soft); }
+html body :is(.ride--corp, .cb) .rtk__fare dt { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-3); font-size: .55rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
+html body :is(.ride--corp, .cb) .rtk__fare dt .icon { color: var(--rtk-blue); }
+html body :is(.ride--corp, .cb) .rtk .rtk__pay { padding: 0 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); font-size: .58rem; font-weight: 800; line-height: 1.8; }
+html body :is(.ride--corp, .cb) .rtk .rtk__amount { margin-left: auto; color: var(--rtk-blue); font-size: 1.05rem; font-weight: 900; white-space: nowrap; }
+html body :is(.ride--corp, .cb) .rtk[data-tone='bad'] .rtk__amount { color: #9f1239; }
+
+/* ── Trip progress: band, steps, tear line, note ── */
+html body .ride.ride--corp:not(.ride--local) .rd-status { overflow: hidden; padding: 0; border-color: var(--rtk-line); box-shadow: var(--rtk-shadow); }
+html body .ride--corp .rd-status__band { margin: 0 0 8px; padding: 6px 12px; background: var(--rtk-band); color: #fff; font-size: .64rem; font-weight: 900; letter-spacing: .12em; line-height: 1.5; text-align: left; text-transform: uppercase; }
+html body .ride--corp .rd-status ol { margin: 0 8px 8px; }
+html body .ride--corp .rd-status__foot { padding: 7px 10px 6px; }
+html body .ride--corp .rd-status__foot p { padding: 0; background: none; }
+
+/* ── Boarding OTP: the band carries the title; under it the hint on the left and the digits on the right ── */
+html body .ride.ride--corp:not(.ride--local) .rd-otp {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0; padding: 0; border: 1px solid var(--rtk-line); border-radius: 14px; background: #fff; box-shadow: var(--rtk-shadow); color: var(--rtk-ink);
+}
+html body .ride.ride--corp:not(.ride--local) .rd-otp::before { content: ''; grid-column: 1 / -1; grid-row: 1; align-self: stretch; background: var(--rtk-band); }
+html body .ride.ride--corp:not(.ride--local) .rd-otp.is-arrived::before { background: linear-gradient(120deg, #05402a, #067647 55%, #16a34a); }
+html body .ride--corp:not(.ride--local) .rd-otp__badge { z-index: 1; grid-column: 1; grid-row: 1; width: auto; height: auto; padding: 6px 0 6px 12px; border: 0; background: none; color: #fff; }
+html body .ride--corp:not(.ride--local) .rd-otp__text { display: contents; }
+html body .ride--corp:not(.ride--local) .rd-otp strong { z-index: 1; grid-column: 2 / -1; grid-row: 1; padding: 6px 12px 6px 7px; }
+html body .ride--corp:not(.ride--local) .rd-otp small { grid-column: 1 / 3; grid-row: 2; padding: 8px 8px 8px 12px; color: var(--ink-3); font-size: .66rem; }
+html body .ride--corp:not(.ride--local) .rd-otp__code { grid-column: 3; grid-row: 2; padding: 7px 10px 7px 0; }
+html body .ride--corp:not(.ride--local) .rd-otp__code b { width: 25px; height: 30px; border: 1.5px solid var(--brand-line); background: var(--rtk-foot); box-shadow: 0 -3px 0 var(--brand-line) inset; }
+
+/* ── Map, fare summary and cancel share the ticket's edge ── */
+html body .ride.ride--corp:not(.ride--local) .rcard:not(.rcard--actions) { border-color: var(--rtk-line); border-radius: 14px; box-shadow: var(--rtk-shadow); }
+html body .ride.ride--corp:not(.ride--local) .rcard > header { border: 0; background: var(--rtk-band); }
+html body .ride.ride--corp:not(.ride--local) .rcard > header::before { background: #fff; }
+html body .ride.ride--corp:not(.ride--local) .rcard > header h2 { color: #fff; }
+html body .ride.ride--corp:not(.ride--local) .rcard--map .rmap { border-radius: 10px; }
+html body .ride.ride--corp:not(.ride--local) .assist__cancel { border-radius: 14px; }
+
+/* Tamil: the tiny spaced labels need a larger size to stay readable. */
+html[lang='ta'] body :is(.ride--corp, .cb) :is(.rtk small, .rtk__fare dt) { font-size: .59rem; letter-spacing: normal; }

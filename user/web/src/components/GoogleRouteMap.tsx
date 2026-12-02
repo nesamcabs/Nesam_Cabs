@@ -56,7 +56,7 @@ export function GoogleRouteMap({ pickup, drop, driver, userLocation, path, baseP
       if (!alive || !host.current) return;
       const opening = pinModeRef.current && startRef.current && isValidLatLng(startRef.current) ? startRef.current : null;
       if (opening) pinSettled.current = true;
-      mapRef.current = new maps.Map(host.current, { center: opening ? { lat: opening.lat, lng: opening.lng } : DEFAULT_CENTER, zoom: opening ? 16 : 12, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false, gestureHandling: 'greedy' });
+      mapRef.current = new maps.Map(host.current, { center: opening ? { lat: opening.lat, lng: opening.lng } : DEFAULT_CENTER, zoom: opening ? 16 : 12, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false, gestureHandling: 'greedy', ...(pinModeRef.current ? { cameraControl: false } : {}) });
       mapRef.current.addListener('dragstart', () => {
         pinSettled.current = true;
       });
