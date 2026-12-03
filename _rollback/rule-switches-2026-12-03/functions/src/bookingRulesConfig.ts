@@ -1,0 +1,136 @@
+// Booking Rules & Penalties: saved here only (Admin → Service & Fare Settings → Booking rules & penalties), with the settings
+// permissions and the audit log every other fare setting uses. The values live in settings/operations: the lifecycle switches and
+// waits under `bookingRules`, the vendor assignment deadline in the existing vendorAssignmentWindowHours /
+// vendorAssignBeforePickupHours, and the cancellation charges in the existing partnerCancellation. A change applies to bookings
+// published and duties accepted after it is saved; cutoffs, deadlines and penalty amounts already given to a partner are kept.
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { DocumentData, FieldValue, Transaction } from 'firebase-admin/firestore';
+import { db } from './admin';
+import { auditInTx } from './audit';
+import { BookingRules, MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, PENALTY_KEYS, bookingRulesOf } from './domain/bookingRules';
+import { cancellationPolicyOf } from './partnerOps';
+import { autoPublishRuleOf, AUTO_PUBLISH_TRIP_TYPES, DRIVER_GROUPS, OFFER_AUDIENCES } from './domain/publishing';
+import { requireAction, requirePermission } from './shared';
+
+export const OPERATIONS_DOC = 'settings/operations';
+
+export async function loadOperations(tx?: Transaction): Promise<DocumentData> {
+  const ref = db.doc(OPERATIONS_DOC);
+  const snap = tx ? await tx.get(ref) : await ref.get();
+  return snap.data() ?? {};
+}
+
+export async function loadBookingRules(tx?: Transaction): Promise<BookingRules> {
+  return bookingRulesOf(await loadOperations(tx));
+}
+
+const isMinutes = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+const isHours = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 72;
+const isRupees = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) <= MAX_RULE_PENALTY;
+
+const PENALTY_LABEL: Record<(typeof PENALTY_KEYS)[number], string> = {
+  vendorAssignmentMissed: 'Vendor Assignment Missed', vendorCancellation: 'Vendor Cancellation', driverCancellation: 'Driver Cancellation', driverNoShow: 'Driver No-Show',
+};
+
+export const saveBookingRules = onCall(async (request) => {
+  const actor = await requirePermission(request.auth, 'pricing');
+  requireAction(actor, 'Settings', 'edit');
+  const input = (request.data ?? {}) as Record<string, any>;
+  const bad = (m: string) => { throw new HttpsError('invalid-argument', m); };
+  for (const k of ['autoApprove', 'autoCancelUnclaimed', 'republishOnFailure']) if (typeof input[k] !== 'boolean') bad(`Choose on or off for ${k}.`);
+  if (!isMinutes(input.graceMinutes, 0, MAX_GRACE_MINUTES)) bad(`Enter the grace period in whole minutes, 0 to ${MAX_GRACE_MINUTES}.`);
+  const wait = (v: unknown, what: string) => (v === null ? null : isMinutes(v, 1, MAX_WAIT_MINUTES) ? (v as number) : bad(`${what}: enter whole minutes from 1 to ${MAX_WAIT_MINUTES}, or leave it not configured.`));
+  const driverWait = wait(input.driverNoShowWaitMinutes ?? null, 'Driver no-show waiting time');
+  const customerWait = wait(input.customerNoShowWaitMinutes ?? null, 'Customer no-show waiting time');
+
+  const va = input.vendorAssignment;
+  if (va !== null && va !== undefined && (typeof va !== 'object' || !isHours(va.windowHours) || !isHours(va.beforePickupHours))) bad('Vendor assignment deadline: enter hours from 0 to 72.');
+  if (va && va.windowHours <= 0) bad('Vendor assignment deadline: the window after accepting must be more than 0 hours.');
+
+  const given = input.penalties && typeof input.penalties === 'object' ? input.penalties : bad('Send the penalty rules.');
+  const penalties: Record<string, { enabled: boolean; amount: number | null }> = {};
+  for (const k of PENALTY_KEYS) {
+    const p = given[k] ?? {};
+    const enabled = p.enabled === true;
+    if (k === 'vendorCancellation' || k === 'driverCancellation') { penalties[k] = { enabled, amount: null }; continue; }
+    const amount = p.amount === null || p.amount === undefined || p.amount === 0 ? null : isRupees(p.amount) ? p.amount : bad(`${PENALTY_LABEL[k]}: enter whole rupees up to ${MAX_RULE_PENALTY.toLocaleString('en-IN')}.`);
+    if (enabled && amount === null) bad(`${PENALTY_LABEL[k]}: save an amount before switching it on.`);
+    penalties[k] = { enabled, amount };
+  }
+  // Reporting time: an older admin page does not send it, so what is saved is kept.
+  const report = input.reportingMinutesBefore;
+  if (report !== undefined && !isMinutes(report, 0, MAX_WAIT_MINUTES)) bad(`Reporting time: enter whole minutes before pickup, 0 to ${MAX_WAIT_MINUTES}.`);
+  // Late Arrival at Pickup: a client that does not send it (an older admin build) keeps what is saved.
+  const la = input.lateArrival;
+  if (la !== undefined) {
+    if (!la || typeof la !== 'object' || typeof la.enabled !== 'boolean') bad('Choose on or off for Late Arrival.');
+    if (la.amount !== null && !isRupees(la.amount)) bad(`Late Arrival: enter whole rupees up to ${MAX_RULE_PENALTY.toLocaleString('en-IN')}.`);
+    const types: unknown[] = Array.isArray(la.tripTypes) ? la.tripTypes : bad('Late Arrival: choose the services.');
+    if (!types.every((t) => t === 'all' || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad('Late Arrival: choose valid services.');
+    if (la.enabled && !la.amount) bad('Late Arrival: save an amount before switching it on.');
+    if (la.enabled && !types.length) bad('Late Arrival: choose at least one service.');
+  }
+  const pc = input.partnerCancellation;
+  if (pc !== null && pc !== undefined) {
+    if (typeof pc !== 'object' || !isHours(pc.lastMinuteHours) || !isHours(pc.graceHours) || !isRupees(pc.lastMinuteCharge) || !isRupees(pc.afterGraceCharge)) {
+      bad('Partner cancellation charges: enter hours from 0 to 72 and whole rupees.');
+    }
+  }
+  // Auto Publish: a client that does not send it (an older admin build) keeps what is saved.
+  const ap = input.autoPublish;
+  if (ap !== undefined) {
+    if (!ap || typeof ap !== 'object' || typeof ap.enabled !== 'boolean') bad('Choose on or off for Auto Publish.');
+    if (ap.services !== undefined) {
+      // Each trip type has its own switch, method and recipients.
+      if (!ap.services || typeof ap.services !== 'object') bad('Auto Publish: send the trip type settings again.');
+      let on = 0;
+      for (const type of AUTO_PUBLISH_TRIP_TYPES) {
+        const s = ap.services[type];
+        if (!s || typeof s !== 'object' || typeof s.enabled !== 'boolean') bad('Auto Publish: choose on or off for every trip type.');
+        if (s.mode !== 'fixed' && s.mode !== 'bid') bad('Auto Publish: choose Fixed payout or Bidding.');
+        if (!OFFER_AUDIENCES.includes(s.audience) || !DRIVER_GROUPS.includes(s.driverGroup ?? '')) bad('Auto Publish: choose who to send to: Vendors, Vendor drivers, Owner drivers.');
+        if (s.enabled) on++;
+      }
+      if (ap.enabled && !on) bad('Auto Publish: choose at least one trip type.');
+    } else {
+      const types: unknown[] = Array.isArray(ap.tripTypes) ? ap.tripTypes : [];
+      if (!types.every((t) => t === 'all' || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad('Auto Publish: choose valid trip types.');
+      if (ap.enabled && !types.length) bad('Auto Publish: choose at least one trip type.');
+      if (ap.mode !== 'fixed' && ap.mode !== 'bid') bad('Auto Publish: choose Fixed payout or Bidding.');
+      if (!OFFER_AUDIENCES.includes(ap.audience) || !DRIVER_GROUPS.includes(ap.driverGroup ?? '')) bad('Auto Publish: choose who to send to: Vendors, Vendor drivers, Owner drivers.');
+    }
+  }
+  const reason = String(input.reason ?? '').trim().slice(0, 300);
+
+  const ref = db.doc(OPERATIONS_DOC);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const ops = snap.data() ?? {};
+    const before = bookingRulesOf(ops);
+    if (typeof input.expectedVersion === 'number' && input.expectedVersion !== before.version) {
+      throw new HttpsError('failed-precondition', 'Booking rules were changed by someone else. Reload and review them before saving.');
+    }
+    const version = before.version + 1;
+    const bookingRules = {
+      autoApprove: input.autoApprove, autoCancelUnclaimed: input.autoCancelUnclaimed, graceMinutes: input.graceMinutes, republishOnFailure: input.republishOnFailure,
+      driverNoShowWaitMinutes: driverWait, customerNoShowWaitMinutes: customerWait, penalties, version,
+      reportingMinutesBefore: report === undefined ? before.reportingMinutesBefore : report,
+      lateArrival: la === undefined ? before.lateArrival
+        : { enabled: la.enabled, amount: la.amount || null, tripTypes: la.tripTypes.includes('all') ? ['all'] : [...new Set(la.tripTypes as string[])] },
+      updatedBy: actor.uid, updatedByName: actor.name, updatedAt: FieldValue.serverTimestamp(),
+      autoPublish: ap === undefined ? before.autoPublish
+        : autoPublishRuleOf(ap.services !== undefined ? ap : { ...ap, tripTypes: ap.tripTypes.length ? ap.tripTypes : ['all'] }),
+    };
+    const write: Record<string, unknown> = { bookingRules, updatedAt: FieldValue.serverTimestamp() };
+    if (va) { write.vendorAssignmentWindowHours = va.windowHours; write.vendorAssignBeforePickupHours = va.beforePickupHours; }
+    if (pc) write.partnerCancellation = { lastMinuteHours: pc.lastMinuteHours, lastMinuteCharge: pc.lastMinuteCharge, graceHours: pc.graceHours, afterGraceCharge: pc.afterGraceCharge };
+    tx.set(ref, write, { merge: true });
+    const next = bookingRulesOf({ ...ops, ...write, bookingRules: { ...bookingRules, updatedAt: null } });
+    auditInTx(tx, {
+      action: 'booking_rules_saved', entity: 'settings', entityId: 'operations.bookingRules', performedBy: actor.uid, performedByName: actor.name, role: 'admin',
+      previous: { ...before, partnerCancellation: cancellationPolicyOf(ops) }, next: { ...next, partnerCancellation: pc ? write.partnerCancellation : cancellationPolicyOf(ops) },
+      reason: reason || 'Booking rules & penalties changed',
+    });
+    return { version };
+  });
+});

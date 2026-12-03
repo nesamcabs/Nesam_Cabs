@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import Icon, { type IconName } from "./Icon";
 
 export interface MenuItem {
@@ -19,8 +20,9 @@ interface MenuButtonProps {
 }
 
 /**
- * Overflow menu for row actions. The panel is positioned with fixed coordinates so it is never
- * clipped by the table's scroll viewport; it closes on outside press, Escape, scroll and resize.
+ * Overflow menu for row actions. The panel is positioned with fixed coordinates and drawn on the page body, so it is never
+ * clipped by the table's scroll viewport nor hidden behind the sticky Actions cells of the rows below (each of those is its own
+ * layer inside the table); it closes on outside press, Escape, scroll and resize.
  */
 export default function MenuButton({ label, items, buttonLabel = "More", iconOnly }: MenuButtonProps) {
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
@@ -76,7 +78,7 @@ export default function MenuButton({ label, items, buttonLabel = "More", iconOnl
       <button ref={trigger} type="button" className={`ds-btn ds-btn-sm ${iconOnly ? "ds-btn-ghost ds-btn-icon" : "ds-btn-secondary"}`} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={iconOnly ? buttonLabel : undefined} onClick={toggle}>
         {iconOnly ? <Icon name="ellipsis-vertical" size={15} /> : <>{buttonLabel}<Icon name="chevron-down" size={13} /></>}
       </button>
-      {open && (
+      {open && createPortal(
         <div ref={panel} role="menu" aria-label={label} className="ds-menu" style={{ top: pos.top, right: pos.right }} onKeyDown={onPanelKey}>
           {items.map((it) => (
             <button
@@ -95,7 +97,8 @@ export default function MenuButton({ label, items, buttonLabel = "More", iconOnl
               {it.label}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

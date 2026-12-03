@@ -36,22 +36,34 @@ interface Props {
 
 export function DriverBadge({ driverId, name, role, status, rating, ratingCount = 0 }: Props) {
   const approved = status === 'Approved';
+  const isFleet = role !== 'DCO';
   const tone = approved ? nx.green : nx.amber;
   const shownId = `NSM-DR-${driverId.slice(0, 6).toUpperCase()}`;
   return (
     <View style={styles.head}>
-      <View style={styles.seal}>
-        <Image source={require('../../../assets/brand/nesam-n-logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="NESAM" accessibilityIgnoresInvertColors />
-        <View style={styles.sealTick}><Ionicons name={approved ? 'checkmark-circle' : 'time'} size={15} color={tone} /></View>
+      <View style={styles.sealOuter}>
+        <View style={styles.seal}>
+          <Image source={require('../../../assets/brand/nesam-n-logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="NESAM" accessibilityIgnoresInvertColors />
+        </View>
+        <View style={[styles.sealTick, !approved && { borderColor: '#F3DFAE' }]}>
+          <Ionicons name={approved ? 'checkmark-circle' : 'time'} size={16} color={tone} />
+        </View>
       </View>
       <View style={styles.details}>
         <Text style={styles.name} numberOfLines={2}>{name}</Text>
-        <Text style={styles.role} numberOfLines={2}>{role}</Text>
+        <View style={[styles.rolePill, isFleet && styles.rolePillFleet]}>
+          <View style={[styles.roleDot, isFleet && styles.roleDotFleet]} />
+          <Text style={[styles.roleText, isFleet && styles.roleTextFleet]} numberOfLines={1}>{role}</Text>
+        </View>
         <StarRating rating={rating} count={ratingCount} />
-        <View style={styles.idPill}>
-          <Text style={styles.idText} maxFontSizeMultiplier={1.15}>{shownId}</Text>
-          <View style={styles.idDot} />
-          <Text style={[styles.statusText, { color: tone }]} maxFontSizeMultiplier={1.15}>{approved ? 'Verified' : status}</Text>
+        <View style={styles.metaRow}>
+          <View style={styles.idPill}>
+            <Text style={styles.idText} maxFontSizeMultiplier={1.15}>{shownId}</Text>
+          </View>
+          <View style={[styles.statusBadge, !approved && styles.statusBadgeWarn]}>
+            <View style={[styles.statusDot, { backgroundColor: tone }]} />
+            <Text style={[styles.statusText, { color: tone }]} maxFontSizeMultiplier={1.15}>{approved ? 'Verified' : status}</Text>
+          </View>
         </View>
       </View>
     </View>
@@ -59,19 +71,67 @@ export function DriverBadge({ driverId, name, role, status, rating, ratingCount 
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 4 },
-  details: { flexShrink: 1, minWidth: 0, alignItems: 'flex-start', gap: 3 },
-  seal: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center' },
-  sealTick: { position: 'absolute', right: -2, bottom: 0, width: 17, height: 17, borderRadius: 9, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center' },
-  logo: { width: 58, height: 58 },
-  name: { textAlign: 'left', fontSize: 15, lineHeight: 19, fontWeight: '700', letterSpacing: -0.2, color: nx.ink, textTransform: 'capitalize' },
-  role: { textAlign: 'left', fontSize: 10.5, lineHeight: 14, color: nx.muted, marginTop: -2 },
-  rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-start', columnGap: 5, maxWidth: '100%' },
-  stars: { flexDirection: 'row', gap: 1.5, marginLeft: -1 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  details: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 4 },
+  sealOuter: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#FFF5F6',
+    borderWidth: 1,
+    borderColor: '#FAD0D7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  seal: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: nx.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sealTick: {
+    position: 'absolute',
+    right: -2,
+    bottom: -1,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: nx.white,
+    borderWidth: 1,
+    borderColor: '#DDEFE4',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logo: { width: 46, height: 46 },
+  name: { textAlign: 'left', fontSize: 16.5, lineHeight: 21, fontWeight: '700', letterSpacing: -0.3, color: nx.ink, textTransform: 'capitalize' },
+  rolePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+    backgroundColor: '#FFF1F3',
+    borderWidth: 1,
+    borderColor: '#FAD0D7',
+    maxWidth: '100%',
+  },
+  rolePillFleet: { backgroundColor: '#EEF3FF', borderColor: '#C9D7FA' },
+  roleDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: nx.red },
+  roleDotFleet: { backgroundColor: '#2F5BD3' },
+  roleText: { flexShrink: 1, fontSize: 10.5, lineHeight: 14, fontWeight: '700', color: nx.redDark },
+  roleTextFleet: { color: '#2F5BD3' },
+  rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-start', columnGap: 5, rowGap: 2, maxWidth: '100%' },
+  stars: { flexDirection: 'row', gap: 2 },
   ratingValue: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: nx.ink },
-  ratingCount: { fontSize: 10.5, lineHeight: 14, fontWeight: '600', color: nx.text },
-  idPill: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-start', alignSelf: 'flex-start', columnGap: 7, rowGap: 2, maxWidth: '100%' },
+  ratingCount: { fontSize: 11, lineHeight: 15, fontWeight: '500', color: nx.muted },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2, maxWidth: '100%' },
+  idPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 7, backgroundColor: '#F6F7F9', borderWidth: 1, borderColor: '#E4E7EC' },
   idText: { fontSize: 10.5, lineHeight: 14, fontWeight: '600', letterSpacing: 0.5, color: nx.text },
-  idDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#E58B97' },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 7, backgroundColor: nx.greenSoft, borderWidth: 1, borderColor: '#BFE9D0' },
+  statusBadgeWarn: { backgroundColor: nx.amberSoft, borderColor: '#F3DFAE' },
+  statusDot: { width: 5, height: 5, borderRadius: 2.5 },
   statusText: { fontSize: 10.5, lineHeight: 14, fontWeight: '700' },
 });

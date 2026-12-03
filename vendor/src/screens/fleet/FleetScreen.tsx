@@ -129,12 +129,14 @@ export function FleetScreen() {
 function FleetPill({ label, lead, tail, filled, open, onPress, role, a11y }: {
   label: string; lead: React.ReactNode; tail?: React.ReactNode; filled?: boolean; open?: boolean; onPress: () => void; role: 'tab' | 'button'; a11y: string;
 }) {
+  // On the narrowest phones an empty right slot gives its room to the name, so "Swap vehicle" stays whole.
+  const tight = useLayout().width < 340 && !tail;
   return (
     <Pressable onPress={onPress} hitSlop={{ top: 4, bottom: 4 }} accessibilityRole={role} accessibilityState={role === 'tab' ? { selected: filled } : { expanded: open }} accessibilityLabel={a11y}
       style={({ pressed }) => [styles.pill, open && styles.pillOpen, filled && styles.pillFilled, pressed && { opacity: 0.8 }]}>
       <View style={[styles.pillLead, filled && { backgroundColor: colors.white }]}>{lead}</View>
       <Text style={[styles.pillText, filled && { color: colors.white }]} numberOfLines={1}>{label}</Text>
-      <View style={styles.pillTail}>{tail}</View>
+      <View style={[styles.pillTail, tight && { width: 2 }]}>{tail}</View>
     </Pressable>
   );
 }
@@ -296,7 +298,7 @@ function DriverShape({ label, onPress, name, lines, chip, id, note, children }: 
       <View style={styles.cardHead}>
         <Avatar name={name} size={40} />
         <View style={styles.cardInfo}>
-          <Text style={styles.driverName} numberOfLines={1}>{name}</Text>
+          <Text style={styles.driverName} numberOfLines={2}>{name}</Text>
           {lines.map((line) => <Text key={line} style={styles.driverSub} numberOfLines={1}>{line}</Text>)}
         </View>
         <View style={styles.cardSide}>

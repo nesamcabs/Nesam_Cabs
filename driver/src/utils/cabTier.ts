@@ -2,9 +2,11 @@
 // helpers it uses from the server): change both together. The server checks the same rule on every accept and bid; here it
 // decides what is listed, what rings and what is view only.
 //
-//   Owner-cum-Driver: their own category and every one below it; an Ertiga, Carens or Innova owner also sees the next one
-//   up, view only. Vendor Driver: only the category of their paired vehicle. Auto and Bike: only their own.
+//   Owner-cum-Driver and Vendor Driver alike: their own category and every one below it, never one above. The office may
+//   switch lower ones off, and may let an Ertiga, Carens or Innova owner look at the next one up (utils/dutyVisibility.ts).
+//   Auto and Bike: only their own.
 import type { DriverRole } from './driverRole';
+import { lowerCabAllowed, viewsAbove } from './dutyVisibility';
 
 const norm = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase() : '');
 
@@ -99,16 +101,16 @@ export function vehicleTierOf(v: VehicleFacts): DutyTier | null {
   return cls === 'sedan' ? 'sedan' : null;
 }
 
-export function dutyAccess(role: DriverRole, vehicle: DutyTier | null, duty: DutyTier | null): DutyAccess {
+export function dutyAccess(role: DriverRole, vehicle: DutyTier | null, duty: DutyTier | null, settings?: unknown): DutyAccess {
   // A duty that names no category is left to the seats and class checks.
   if (duty === null) return 'accept';
   if (vehicle === null) return 'none';
   const mine = (CAB_TIERS as readonly string[]).indexOf(vehicle);
   const wanted = (CAB_TIERS as readonly string[]).indexOf(duty);
   if (mine < 0 || wanted < 0) return vehicle === duty ? 'accept' : 'none';
-  if (role === 'vendor_driver') return mine === wanted ? 'accept' : 'none';
-  if (wanted <= mine) return 'accept';
-  return wanted === mine + 1 && VIEWS_ONE_UP.includes(vehicle as CabTier) ? 'view' : 'none';
+  if (wanted === mine) return 'accept';
+  if (wanted < mine) return lowerCabAllowed(settings, role === 'vendor_driver' ? 'fleet' : 'owner', vehicle, duty) ? 'accept' : 'none';
+  return role === 'owner' && viewsAbove(settings) && wanted === mine + 1 && VIEWS_ONE_UP.includes(vehicle as CabTier) ? 'view' : 'none';
 }
 
 /** The rule for a driver record, their vehicle record and a booking (or published duty). */
@@ -116,9 +118,10 @@ export function driverDutyAccess(
   driver: { vendorId?: unknown },
   vehicle: VehicleFacts | null | undefined,
   duty: { vehicleCategory?: unknown; vehicle?: unknown; dutyClass?: unknown },
+  settings?: unknown,
 ): DutyAccess {
   const role: DriverRole = driver.vendorId ? 'vendor_driver' : 'owner';
-  return dutyAccess(role, vehicle ? vehicleTierOf(vehicle) : null, dutyTierOf({ name: duty.vehicleCategory || duty.vehicle, dutyClass: duty.dutyClass }));
+  return dutyAccess(role, vehicle ? vehicleTierOf(vehicle) : null, dutyTierOf({ name: duty.vehicleCategory || duty.vehicle, dutyClass: duty.dutyClass }), settings);
 }
 
 /** Why a driver may not take a duty, in words for the app ('' when they may). */

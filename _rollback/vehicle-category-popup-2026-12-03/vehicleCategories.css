@@ -1,0 +1,95 @@
+/*
+ * Vehicle categories: one card per category, laid out like a showroom. Every car sits in the same size stage and stands
+ * on the same road line, so pictures, names, figures and buttons stay level across the page. Red + white. Look only.
+ */
+@media screen {
+  html body .vc { --vc-red: var(--th-red, #d6162a); --vc-line: #eadfe0; --vc-ink: #111827; --vc-soft: #fff5f5; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; color: var(--vc-ink); }
+  html body .vc > .hidden { display: none; }
+  html body .vc button { cursor: pointer; }
+  html body .vc button:disabled { cursor: not-allowed; opacity: .45; }
+  html body .vc button:focus-visible { outline: 2px solid var(--vc-red); outline-offset: 2px; }
+
+  /* Brand switch + add buttons */
+  html body .vc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  html body .vc-brands { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--vc-line); border-radius: 22px; background: #fff; }
+  html body .vc-brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 14px; border: 0; border-radius: 999px; background: transparent; font-size: 12.5px; font-weight: 600; color: var(--vc-ink); }
+  html body .vc-brand i { width: 8px; height: 8px; border-radius: 50%; }
+  html body .vc-brand span { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: #f4f4f5; font-size: 11px; text-align: center; }
+  html body .vc-brand:hover { background: var(--vc-soft); }
+  html body .vc-brand[aria-selected="true"] { background: var(--vc-red); color: #fff; }
+  html body .vc-brand[aria-selected="true"] i { box-shadow: 0 0 0 2px #fff; }
+  html body .vc-brand[aria-selected="true"] span { background: #fff; color: var(--vc-red); }
+  html body .vc-bar-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-left: auto; }
+  html body .vc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 16px; border: 1px solid var(--vc-line); border-radius: 12px; background: #fff; font-size: 12.5px; font-weight: 600; color: var(--vc-ink); }
+  html body .vc-btn:hover:not(:disabled) { border-color: var(--vc-red); }
+  html body .vc-btn--primary { border-color: var(--vc-red); background: var(--vc-red); color: #fff; }
+
+  html body .vc-head { text-align: center; }
+  html body .vc-head :is(h1, h2) { margin: 0; font-size: 17px; font-weight: 700; }
+  html body .vc-head p { margin: 4px 0 0; font-size: 12px; color: #5b6270; }
+
+  /* Search, status chips, sort */
+  html body .vc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--vc-line); border-radius: 16px; background: #fff; }
+  html body .vc-search { display: flex; flex: 1 1 220px; max-width: 340px; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border: 1px solid var(--vc-line); border-radius: 12px; color: var(--vc-red); }
+  html body .vc-search:focus-within { border-color: var(--vc-red); }
+  html body .vc .vc-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; box-shadow: none; background: transparent; font-size: 12.5px; text-align: left; color: var(--vc-ink); }
+  html body .vc-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+  html body .vc-filter button { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid var(--vc-line); border-radius: 999px; background: #fff; font-size: 12px; font-weight: 600; color: var(--vc-ink); }
+  html body .vc-filter button span { font-size: 11px; color: var(--vc-red); }
+  html body .vc-filter button[aria-pressed="true"] { border-color: var(--vc-red); background: var(--vc-soft); color: var(--vc-red); }
+  html body .vc-tools-end { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+  html body .vc-fleet { margin: 0; font-size: 12px; color: #5b6270; white-space: nowrap; }
+  html body .vc-fleet b { font-size: 16px; color: var(--vc-red); }
+  html body .vc-tools select { height: 38px; padding: 0 12px; border: 1px solid var(--vc-line); border-radius: 12px; background: #fff; font-size: 12px; color: var(--vc-ink); }
+
+  html body .vc-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 20px; border: 1px dashed var(--vc-line); border-radius: 18px; background: #fff; font-size: 13px; color: #5b6270; }
+  html body .vc-empty > svg { color: var(--vc-red); }
+  html body .vc-empty h3 { margin: 0; font-size: 16px; font-weight: 700; color: var(--vc-ink); }
+  html body .vc-empty .vc-bar-actions { margin-left: 0; }
+
+  /* The showroom */
+  html body .vc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 272px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+  html body .vc-card { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--vc-line); border-radius: 20px; background: #fff; transition: border-color .18s, box-shadow .18s, transform .18s; }
+  html body .vc-card:hover { transform: translateY(-2px); border-color: var(--vc-red); box-shadow: 0 16px 30px -22px rgb(214 22 42 / .55); }
+
+  html body .vc-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 0; }
+  html body .vc-order { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 9px; background: var(--vc-soft); font-size: 12px; font-weight: 700; color: var(--vc-red); }
+  html body .vc-status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid #bfe6cd; border-radius: 999px; background: #f1fbf4; font-size: 11px; font-weight: 600; color: #11733a; }
+  html body .vc-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #16a34a; }
+
+  /* Fixed stage: any picture size is fitted inside it and rests on the bottom edge, just above the road. */
+  html body .vc-stage { display: flex; height: 132px; align-items: flex-end; justify-content: center; padding: 6px 18px 0; }
+  html body .vc-stage img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; transition: transform .22s; }
+  html body .vc-card:hover .vc-stage img { transform: translateX(4px); }
+  html body .vc-nophoto { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-bottom: 14px; font-size: 11px; font-weight: 600; color: #c79aa0; }
+  html body .vc-road { height: 9px; margin: 0 14px; border-top: 2px solid var(--vc-red); background: repeating-linear-gradient(90deg, #e9b6bc 0 14px, transparent 14px 24px) left 5px / 100% 2px no-repeat; }
+
+  html body .vc-name { padding: 8px 14px 12px; text-align: center; }
+  html body .vc-name h3 { margin: 0; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }
+  html body .vc-name p { display: flex; height: 20px; align-items: center; justify-content: center; gap: 6px; margin: 3px 0 0; }
+  html body .vc-name p span { overflow: hidden; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; text-overflow: ellipsis; white-space: nowrap; color: #5b6270; }
+  html body .vc-name p em { padding: 1px 7px; border: 1px solid #bfe6cd; border-radius: 6px; font-size: 10px; font-style: normal; font-weight: 700; color: #11733a; }
+
+  html body .vc-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: auto 14px 0; border-radius: 12px; background: var(--vc-soft); }
+  html body .vc-facts > div { display: flex; min-width: 0; flex-direction: column-reverse; align-items: center; padding: 8px 4px; text-align: center; }
+  html body .vc-facts > div + div { border-left: 1px solid var(--vc-line); }
+  html body .vc-facts dt { font-size: 10px; font-weight: 500; color: #5b6270; }
+  html body .vc-facts dd { max-width: 100%; margin: 0; overflow: hidden; font-size: 13px; font-weight: 700; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+
+  html body .vc-actions { display: grid; grid-template-columns: 1fr 1fr 1.35fr 1fr; gap: 6px; padding: 12px 14px 14px; }
+  html body .vc-actions button { min-width: 0; height: 32px; padding: 0 4px; border: 1px solid var(--vc-line); border-radius: 10px; background: #fff; font-size: 11px; font-weight: 600; color: var(--vc-ink); }
+  html body .vc-actions button:hover:not(:disabled) { border-color: var(--vc-red); color: var(--vc-red); }
+  html body .vc-actions button.vc-pause { color: #92580a; }
+  html body .vc-actions button.vc-resume { border-color: #bfe6cd; color: #11733a; }
+  html body .vc-actions button.vc-drop { border-color: #f6cdd1; background: var(--vc-soft); color: var(--vc-red); }
+
+  /* Hidden from bookings: the car is greyed, the buttons stay bright. */
+  html body .vc-card[data-off] .vc-stage { filter: grayscale(1); opacity: .5; }
+  html body .vc-card[data-off] .vc-status { border-color: #e4e4e7; background: #f4f4f5; color: #52525b; }
+  html body .vc-card[data-off] .vc-status::before { background: #a1a1aa; }
+}
+
+@media screen and (prefers-reduced-motion: reduce) {
+  html body :is(.vc-card, .vc-card .vc-stage img) { transition: none; }
+  html body .vc-card:hover, html body .vc-card:hover .vc-stage img { transform: none; }
+}

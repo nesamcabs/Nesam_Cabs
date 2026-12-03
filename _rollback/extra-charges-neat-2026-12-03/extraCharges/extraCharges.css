@@ -1,0 +1,34 @@
+/* Service & Fare Settings → Extra charges. Red + white, black writing. */
+
+/* The small box beside the Fuel switch that opens the page. */
+.fs-extra { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-left: auto; padding: 0 16px; border: 1.5px solid #f3b4bb; border-radius: 12px; background: #fff; color: #111827; font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.fs-extra svg { color: #d6162a; }
+.fs-extra:hover { background: #fff5f6; }
+.fs-extra.is-on { border-color: #d6162a; background: #d6162a; color: #fff; }
+.fs-extra.is-on svg { color: #fff; }
+.fs-extra:focus-visible, .xc-chip:focus-visible { outline: 2px solid #d6162a; outline-offset: 2px; }
+.fs-extra + .fs-fuel { margin-left: 12px; }
+
+.xc-page { display: grid; gap: 14px; max-width: 1080px; margin: 0 auto; }
+.xc-page__title { margin: 0; color: #111827; font-size: 18px; font-weight: 800; text-align: center; }
+
+.xc-card { border: 1px solid #ececf0; border-radius: 14px; background: #fff; }
+.xc-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 12px 16px; border-bottom: 1px solid #f1f1f4; }
+.xc-card__title { display: flex; align-items: center; gap: 6px; margin: 0; color: #111827; font-size: 15px; font-weight: 800; }
+.xc-card__body { display: grid; gap: 12px; padding: 14px 16px; }
+.xc-card > .fm-scroll { margin: 0; }
+.xc-note { margin: 0; color: #374151; font-size: 12px; }
+
+.xc-scope { display: grid; gap: 8px; padding: 12px 16px; border-top: 1px solid #f1f1f4; }
+.xc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.xc-row__title { width: 68px; color: #111827; font-size: 12px; font-weight: 800; }
+.xc-chips { display: flex; flex: 1 1 260px; flex-wrap: wrap; gap: 6px; }
+.xc-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border: 1px solid #d9dce3; border-radius: 999px; background: #fff; color: #4b5563; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.xc-chip__dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #9ca3af; }
+.xc-chip.is-on { border-color: #d6162a; background: #fff1f2; color: #111827; }
+.xc-chip.is-on .xc-chip__dot { border-color: #d6162a; background: #d6162a; }
+.xc-chip:disabled { cursor: default; opacity: .6; }
+
+.xc-card .fm-input:disabled { background: #f6f7f9; }
+.xc-card .fm-foot { border-radius: 0 0 14px 14px; }
+.xc-card .fm-center-grid > * { min-width: 0; }

@@ -59,7 +59,7 @@ import { AccessProvider } from "./components/AccessContext";
 import { useAutoCancelSweep } from "./hooks/useAutoCancelSweep";
 import { endStaffSession, logActivity, startStaffSession } from "./services/staffSessionService";
 import { NotificationProvider } from "./components/NotificationHost";
-import { Toast, useToast } from "./components/Feedback";
+import { PagePopups, Toast, useToast } from "./components/Feedback";
 import { canAccessPage, canDo, canExportFrom, landingPage, needsRedactedBookings } from "./config/permissions";
 import { setRedactedBookingReads, setRedactedCustomerReads } from "./services/adminFirestoreService";
 import { setExportGuard } from "./utils/exportData";
@@ -423,7 +423,7 @@ function AdminShell({ session }: { session: AdminSession }) {
         />
 
         <main id="main" tabIndex={-1} className="ds-main">
-          <div className="ds-page">{renderPage()}</div>
+          <div className="ds-page"><PagePopups value={currentPage}>{renderPage()}</PagePopups></div>
         </main>
         <footer className="ds-footer">
           <span>NESAM CABS · {session.access.isSuper ? "Master Admin" : session.access.roleName}</span>

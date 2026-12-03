@@ -1,4 +1,5 @@
 // The office's category rule (domain/cabTier.ts): what an Owner-cum-Driver and a Vendor Driver may see and take.
+// Since 3 Dec 2026 both take their own category and every one below; the office may switch lower ones off.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { CAB_TIERS, dutyAccess, dutyTierOf, vehicleTierOf, driverDutyAccess, tierRefusal } = require('../lib/domain/cabTier');
@@ -30,26 +31,32 @@ test('vehicle records are read as the six categories', () => {
   assert.equal(vehicleTierOf(car('Bike', 'Honda', 'Shine', 1)), 'bike');
 });
 
-test('Owner-cum-Driver: own category and below; Ertiga, Carens and Innova see exactly one above', () => {
-  const A = 'accept', V = 'view', N = 'none';
-  const expected = {
-    //          hatch sedan ertiga carens innova crysta
-    hatchback: [A, N, N, N, N, N],
-    sedan: [A, A, N, N, N, N],
-    ertiga: [A, A, A, V, N, N],
-    carens: [A, A, A, A, V, N],
-    innova: [A, A, A, A, A, V],
-    crysta: [A, A, A, A, A, A],
-  };
-  for (const [mine, row] of Object.entries(expected)) {
-    assert.deepEqual(BOOKED.map((vehicleCategory) => driverDutyAccess({}, CARS[mine], { vehicleCategory })), row, mine);
-  }
+const row = (driver, mine, settings) => BOOKED.map((vehicleCategory) => driverDutyAccess(driver, CARS[mine], { vehicleCategory }, settings));
+const downTo = (i) => BOOKED.map((_, j) => (j <= i ? 'accept' : 'none'));
+
+test('Nesam Driver and Fleet Driver: own category and every one below, nothing above, by default', () => {
+  CAB_TIERS.forEach((mine, i) => {
+    assert.deepEqual(row({}, mine), downTo(i), `owner ${mine}`);
+    assert.deepEqual(row({ vendorId: 'v1' }, mine), downTo(i), `fleet ${mine}`);
+  });
 });
 
-test('Vendor Driver: only the category of the paired vehicle, and nothing view only', () => {
-  CAB_TIERS.forEach((mine, i) => {
-    assert.deepEqual(BOOKED.map((vehicleCategory) => driverDutyAccess({ vendorId: 'v1' }, CARS[mine], { vehicleCategory })), BOOKED.map((_, j) => (i === j ? 'accept' : 'none')), mine);
-  });
+test('the office switches a lower category off for one kind of driver only', () => {
+  const settings = { cab: { fleet: { sedan_hatchback: false }, owner: { crysta_sedan: false } } };
+  assert.deepEqual(row({ vendorId: 'v1' }, 'sedan', settings), ['none', 'accept', 'none', 'none', 'none', 'none']);
+  assert.deepEqual(row({}, 'sedan', settings), downTo(1));
+  assert.deepEqual(row({}, 'crysta', settings), ['accept', 'none', 'accept', 'accept', 'accept', 'accept']);
+  assert.deepEqual(row({ vendorId: 'v1' }, 'crysta', settings), downTo(5));
+  // A driver's own category cannot be switched off.
+  assert.equal(driverDutyAccess({}, CARS.sedan, { vehicleCategory: BOOKED[1] }, { cab: { owner: { sedan_sedan: false } } }), 'accept');
+});
+
+test('view only above is the office’s choice, and for Ertiga, Carens and Innova owners alone', () => {
+  const settings = { viewAbove: true };
+  assert.deepEqual(row({}, 'ertiga', settings), ['accept', 'accept', 'accept', 'view', 'none', 'none']);
+  assert.deepEqual(row({}, 'innova', settings), ['accept', 'accept', 'accept', 'accept', 'accept', 'view']);
+  assert.deepEqual(row({}, 'sedan', settings), downTo(1));
+  assert.deepEqual(row({ vendorId: 'v1' }, 'ertiga', settings), downTo(2));
 });
 
 test('Auto, Bike and categories outside the six keep to themselves', () => {

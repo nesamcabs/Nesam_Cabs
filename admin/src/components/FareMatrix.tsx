@@ -31,6 +31,8 @@ type Need = "positive" | "any";
 interface Def { key: NumKey; label: string; unit: string; base: number | undefined; need?: Need }
 type Group = "customer" | "partner" | "extras";
 interface Row { group: Group; label: string; sub?: string; def: Def }
+/** Charges set on the Extra charges page rather than in the fare table. */
+const EXTRA_KEYS: ReadonlySet<NumKey> = new Set(["carrierCharge", "petCharge", "partnerCarrierCharge", "partnerPetCharge", "waitingPerHour", "partnerWaitingPerHour", "hillCharge", "partnerHillCharge"]);
 export interface MatrixCard { cls: TariffClass; name: string; categoryId?: string; cng: boolean }
 
 const GROUP_TITLE: Record<Group, string> = { customer: "Customer pays", partner: "Partner gets", extras: "Extra charges" };
@@ -121,13 +123,15 @@ export function cngColumns(vehicles: VehicleCol[]): VehicleCol[] {
   return on.map((v) => { const o = owners.get(v.cls)!; return { ...v, owner: o.id === v.id, ownerName: o.name }; });
 }
 
-export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", onDirtyChange, onBusyChange }: {
+export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", part, onDirtyChange, onBusyChange }: {
   scope: FareWorkspaceScope;
   /** Every active vehicle category, one column each (categories sharing a rate class mirror the one that edits it). */
   vehicles?: VehicleCol[];
   /** One column per rate class (categories that share a class share a column). */
   cards: MatrixCard[];
   fuel?: "petrol" | "cng";
+  /** "fares" leaves the extra charges out, "extras" shows only them. Absent = everything (the older fares sheet). */
+  part?: "fares" | "extras";
   onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
@@ -240,6 +244,8 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", on
   const noCngVehicle = cngOnly && shownCards.length === 0;
   const rowsByCard = new Map(cards.map((c) => [c.cls, rowsOf(t, scope, c, showCng)]));
   const baseRows = rowsByCard.get(cards[0]?.cls as TariffClass) ?? [];
+  const inPart = (r: Row) => !part || EXTRA_KEYS.has(r.def.key) === (part === "extras");
+  const showPackages = isRental && part !== "extras";
   const resolved = (cls: TariffClass, def: Def) => resolveRate(t, brand, service, cls, def.key, def.base);
   const effective = (cls: TariffClass, def: Def): number | undefined => {
     const own = formFor(cls).v[def.key].trim();
@@ -274,9 +280,9 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", on
   const statuses = new Map(cards.map((c) => [c.cls, statusOf(c)]));
   const problems = shownCards.flatMap((c) => {
     const s = statuses.get(c.cls)!;
-    const out = s.tone === "ok" ? [] : [`${c.name}: ${s.text}`];
+    const out = s.tone === "ok" || part === "extras" ? [] : [`${c.name}: ${s.text}`];
     const rows = rowsByCard.get(c.cls) ?? [];
-    for (let i = 0; i < rows.length - 1; i++) {
+    for (let i = 0; part !== "fares" && i < rows.length - 1; i++) {
       const a = rows[i]!, b = rows[i + 1]!;
       if (a.group === "extras" && a.label.endsWith("customer pays") && effective(c.cls, a.def) !== undefined && effective(c.cls, b.def) === undefined) out.push(`${c.name}: add the partner amount for ${a.label.split(" · ")[0]!.toLowerCase()}. Without it the charge waits for office review.`);
     }
@@ -364,16 +370,20 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", on
     })),
   };
   const builderCard = cards.find((c) => c.cls === builderFor);
+  // On the Fares page the Brand / Service bar above already says what the table is for, so it has no title row of its
+  // own; the "Unsaved" mark sits beside Save changes there instead.
+  const unsaved = isDirty ? <Badge tone="amber">Unsaved: {changed.map((c) => c.name).join(", ")}</Badge> : null;
+  const footNote = part === "fares" ? <span className="flex flex-wrap items-center justify-center gap-3"><SharedLegend />{unsaved}</span> : <SharedLegend />;
   return (
     <div className="ds-fare-workspace space-y-3">
       <Toast toast={toast} />
       {loadError && <div className="ds-error" role="alert"><Icon name="circle-alert" /> Fares could not be loaded: {loadError}</div>}
 
 
-      <SettingCard label={`Fares for ${where}`} className="fm-card--plain"
-        title={<span className="flex flex-wrap items-center gap-2">{where}{isDirty ? <Badge tone="amber">Unsaved: {changed.map((c) => c.name).join(", ")}</Badge> : null}</span>}
-        footer={canEdit ? <SaveBar note={<SharedLegend />} onSave={() => { setSaveError(null); setConfirmOpen(true); }} busy={busy} disabled={!isDirty || busy || !!loadError || invalid} /> : <div className="fm-foot"><SharedLegend /></div>}>
-        {isRental && (
+      <SettingCard label={part === "extras" ? `Extra charges for ${where}` : `Fares for ${where}`} className={`fm-card--plain ${part === "fares" ? "fm-card--nohead" : ""}`}
+        title={<span className="flex flex-wrap items-center gap-2">{where}{unsaved}</span>}
+        footer={canEdit ? <SaveBar note={footNote} onSave={() => { setSaveError(null); setConfirmOpen(true); }} busy={busy} disabled={!isDirty || busy || !!loadError || invalid} /> : <div className="fm-foot">{footNote}</div>}>
+        {showPackages && (
           <CardBody className="fm-body--inline">
             <div className="fm-seg" role="tablist" aria-label="Package value shown in the table">
               {PKG_FIELDS.map((f) => (
@@ -393,15 +403,15 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", on
         )}
         {noCngVehicle ? <p className="fm-note" role="status">No vehicle has CNG turned on, so there are no CNG rates to set. Turn on CNG for a vehicle in Vehicle categories and it appears here.</p> : <RateTable label={`Fares for ${where}`} disabled={!canEdit || busy || !!loadError}
           columns={(() => {
-            const statusOf = (cls: TariffClass) => { const s = statuses.get(cls); return s ? { tone: s.tone, text: s.short, title: s.text } : undefined; };
+            const statusOf = (cls: TariffClass) => { const s = part === "extras" ? undefined : statuses.get(cls); return s ? { tone: s.tone, text: s.short, title: s.text } : undefined; };
             return cngVehicles?.length
               ? vehicleColumns(cngVehicles, (cls) => shownCards.some((c) => c.cls === cls), statusOf)
               : shownCards.map((c) => ({ key: c.cls, name: c.name, status: statusOf(c.cls) }));
           })()}
-          groups={[...(isRental ? [pkgGroup] : []), ...groups.map((g) => ({
+          groups={[...(showPackages ? [pkgGroup] : []), ...groups.map((g) => ({
             tone: g,
-            title: showCng && g !== "extras" ? `CNG · ${GROUP_TITLE[g]}` : GROUP_TITLE[g],
-            rows: baseRows.map((r, i) => ({ r, i })).filter(({ r }) => r.group === g).map(({ r, i }) => ({
+            title: part === "extras" && g === "extras" ? "Waiting & hill station" : showCng && g !== "extras" ? `CNG · ${GROUP_TITLE[g]}` : GROUP_TITLE[g],
+            rows: baseRows.map((r, i) => ({ r, i })).filter(({ r }) => r.group === g && inPart(r)).map(({ r, i }) => ({
               key: r.def.key, label: r.label, unit: r.sub, required: !!r.def.need, info: fareHelp(r.label, scope.service),
               cell: (cls: string) => {
                 const k = cls as TariffClass;
@@ -419,10 +429,10 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", on
                 };
               },
             })),
-          }))]} />}
+          })).filter((g) => g.rows.length)]} />}
         {invalid && <p className="ds-error m-3" role="alert">Enter numbers of 0 or more only.</p>}
         <Problems items={problems} />
-        {showCng && !noCngVehicle && <p className="fm-note">Extra charges are the same for CNG and Diesel / Petrol. Set them with Fuel → Diesel / Petrol.</p>}
+        {showCng && !noCngVehicle && <p className="fm-note">Extra charges are the same for CNG and Diesel / Petrol. Set them in Extra charges.</p>}
       </SettingCard>
 
 

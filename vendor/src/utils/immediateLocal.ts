@@ -30,6 +30,9 @@ function localKind(t: Offer): 'rental' | 'pickup_drop' | null {
   return /pickup\s*(&|and)\s*drop|local/i.test(t.service) && !(t.distanceKm > LOCAL_MAX_KM) ? 'pickup_drop' : null;
 }
 
+/** An Hourly Rental or a city Pickup & Drop, immediate or booked ahead. */
+export const isLocalTrip = (t: Offer): boolean => localKind(t) !== null;
+
 export function isImmediateLocal(t: Offer, now: number): boolean {
   const kind = localKind(t);
   if (!kind) return false;

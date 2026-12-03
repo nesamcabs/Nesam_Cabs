@@ -206,11 +206,11 @@
 .lr-cabdot { position: relative; display: grid; place-items: center; place-content: center; width: 120px; height: 120px; filter: drop-shadow(0 2px 3px rgb(15 23 42 / 0.4)); }
 .lr-cabdot__car { position: relative; z-index: 1; display: grid; place-items: center; }
 /* A cab breathes: a soft red ring spreads out under it (each one a little out of step). */
-.lr-cabdot--cab::before { content: ''; position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgb(200 24 31 / 0.2); border: 1.5px solid rgb(200 24 31 / 0.45); opacity: 0; animation: lr-cab-ping 2.4s ease-out infinite; animation-delay: var(--d, 0s); }
+.lr-cabdot--cab::before { content: ''; position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: rgb(200 24 31 / 0.2); border: 1.5px solid rgb(200 24 31 / 0.45); opacity: 0; animation: lr-cab-ping 2.4s ease-out infinite; animation-delay: var(--d, 0s); }
 @keyframes lr-cab-ping { 0% { opacity: 0.9; transform: scale(0.55); } 100% { opacity: 0; transform: scale(1.7); } }
 @media (prefers-reduced-motion: reduce) { .lr-cabdot--cab::before { animation: none; opacity: 0.35; transform: scale(1.1); } }
 /* The NESAM logo sits on the cab's roof as a round badge and is not turned with the car. */
-.lr-cabdot__logo { position: absolute; z-index: 2; left: 50%; top: 50%; width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; border-radius: 50%; background: #fff; object-fit: cover; box-shadow: 0 0 0 1.5px #fff; }
+.lr-cabdot__logo { position: absolute; z-index: 2; left: 50%; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: #fff; object-fit: cover; box-shadow: 0 0 0 1px #fff; }
 /* The bar: a radar with the same car that is on the map, a LIVE / searching line and the count, then the locate button.
    Live: brand radar with rings going out. None: a pale radar that keeps sweeping, so it reads as "still looking". */
 .lr-mapbar.has-near {
@@ -337,6 +337,10 @@
 .lr-mewrap { background: none; border: 0; }
 .lr-me { display: block; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 3px solid #fff; background: #1a73e8; box-shadow: 0 0 0 0 rgb(26 115 232 / 0.45), 0 1px 4px rgb(0 0 0 / 0.35); animation: lr-me 2s ease-out infinite; }
 @keyframes lr-me { 70% { box-shadow: 0 0 0 14px rgb(26 115 232 / 0), 0 1px 4px rgb(0 0 0 / 0.35); } 100% { box-shadow: 0 0 0 0 rgb(26 115 232 / 0), 0 1px 4px rgb(0 0 0 / 0.35); } }
+/* Google map: a small dot under the cars (they take z-index 1). */
+.lr-megwrap { position: absolute; z-index: 0; width: 0; height: 0; }
+.lr-me--g { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-width: 2px; }
+.lr-cabwrap--g { z-index: 1; }
 
 /* ── The sheet that rises from the bottom ── */
 .lr-dock {

@@ -105,7 +105,7 @@ export function BookingDetailScreen() {
           {deadline ? (
             <View style={styles.deadline} accessibilityRole={late ? 'alert' : undefined}>
               <Text style={[styles.deadlineTitle, late && { color: SHEET_TEXT.red }]}>{late ? 'Assignment deadline missed' : `Assign by ${dayTime(deadline)}`}</Text>
-              <Text style={[styles.deadlineNote, { color: late ? SHEET_TEXT.red : SHEET_TEXT.amber }]}>Missing the deadline: {rupees(d.ops.missedAssignmentPenalty)} after office review.</Text>
+              {d.ops.assignmentDeadlineOn ? <Text style={[styles.deadlineNote, { color: late ? SHEET_TEXT.red : SHEET_TEXT.amber }]}>Missing the deadline: {rupees(d.ops.missedAssignmentPenalty)} after office review.</Text> : null}
             </View>
           ) : null}
           <Small style={{ marginTop: 8 }}>Choose the driver, then the vehicle. The customer sees ‘Driver assigned’ once you confirm both.</Small>

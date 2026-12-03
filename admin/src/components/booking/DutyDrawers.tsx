@@ -15,8 +15,8 @@ import type { OfficeData } from "../../hooks/useOfficeData";
 import { fareOf, refDateTime, routeLabel, rupee, suggestedPayoutOf, tripTypeOf } from "../../domain/officeStage";
 import { requestedFuelOf } from "../../domain/fuel";
 import {
-  BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT, BIDDING_NEEDS_BIDDERS, DEFAULT_DUTY_TERMS, DUTY_TERM_ITEMS, RECIPIENTS,
-  autoPublishNotice, autoPublishOf, driverGroupOf, hasNoBidder, payoutRequestOf, payoutText, recipientsOf, samePayout, sendToHelp, sendToLabel, toggleRecipient,
+  BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT, DEFAULT_DUTY_TERMS, DUTY_TERM_ITEMS, RECIPIENTS,
+  autoPublishNotice, autoPublishOf, driverGroupOf, payoutRequestOf, payoutText, recipientsOf, samePayout, sendToHelp, sendToLabel, toggleRecipient,
   type DutyTermKey, type OfferAudience, type SendTo,
 } from "../../domain/publishing";
 import { bookingPickupDate, isoDateIST, toDate } from "../../utils/time";
@@ -124,7 +124,6 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
       if (publishing > 0 && !(ceiling > publishing)) return setError("Maximum payout must be above the starting payout.");
       if (fare > 0 && ceiling > fare) return setError("Maximum payout cannot exceed the customer fare.");
     }
-    if (!edit && mode === "bid" && hasNoBidder(sendTo)) return setError(BIDDING_NEEDS_BIDDERS);
     if (edit && note.trim().length < 5) return setError("Record the reason for changing a published payout.");
     const closeAt = fromLocalInput(closes);
     const cutoffMinutes = mode === "bid" && closeAt && pickup ? Math.max(0, Math.round((pickup.getTime() - closeAt.getTime()) / 60000)) : undefined;
@@ -240,6 +239,8 @@ interface Bid {
   driverId?: string;
   driverName?: string;
   bidderType?: string;
+  fleetVendorId?: string;
+  fleetVendorName?: string;
   vendorCounterRate?: number | string;
   amount?: number | string;
   biddingNote?: string;
@@ -317,7 +318,7 @@ export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, on
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <strong className="text-[13px] text-ink">{i + 1}. {bid.vendorName || bid.driverName || "Partner"}</strong>
-                  <div className="text-[11px] text-faint">{bid.bidderType === "driver" ? "Driver" : "Nesam Partner"} · {bid.vendorId || bid.driverId}</div>
+                  <div className="text-[11px] text-faint">{bid.fleetVendorId ? `Fleet Driver of ${bid.fleetVendorName || "a Nesam Partner"}` : bid.bidderType === "driver" ? "Driver" : "Nesam Partner"} · {bid.vendorId || bid.driverId}</div>
                 </div>
                 <div className="text-right">
                   <strong className="text-[15px] text-ink">{rupee(Number(bid.vendorCounterRate ?? bid.amount) || 0)}</strong>

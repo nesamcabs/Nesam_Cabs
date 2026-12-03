@@ -28,16 +28,16 @@ export function NumberBox({ value, onChange, label, className = "", integer, dis
 
 export function Accordion({ open, onToggle, icon, title, badge, children }: { open: boolean; onToggle: () => void; icon: ReactNode; title: string; badge?: string; children: ReactNode }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
-      <button type="button" aria-expanded={open} onClick={onToggle} className="w-full px-5 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50/70 transition-colors">
+    <div className={`lfx-acc ${open ? "is-open" : ""}`}>
+      <button type="button" aria-expanded={open} onClick={onToggle} className="lfx-acc__head">
         <span className="flex items-center gap-2.5 flex-wrap">
-          {icon}
+          <span className="lfx-acc__icon" aria-hidden="true">{icon}</span>
           <span className="text-xs font-bold text-slate-900">{title}</span>
           {badge ? <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">{badge}</span> : null}
         </span>
         <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && <div className="border-t border-slate-100">{children}</div>}
+      {open && <div className="lfx-acc__body">{children}</div>}
     </div>
   );
 }

@@ -47,7 +47,20 @@ export interface BookingRules {
   /** Every duty's reporting time is this many minutes before its pickup time. */
   reportingMinutesBefore: number;
   lateArrival: LateArrivalRule;
+  /** The timing rules the office has switched off, with the number each one had so it comes back when switched on. */
+  paused: PausedRules;
   version: number;
+}
+
+/**
+ * Off is also visible in the rule itself (reporting 0 minutes, a no-show wait of null, no assignment deadline), so the
+ * apps and the lifecycle job need nothing extra. `reporting` is the kept minutes while that rule is off, else null.
+ */
+export interface PausedRules {
+  reporting: number | null;
+  assignment: boolean;
+  driverNoShow: number | null;
+  customerNoShow: number | null;
 }
 
 type Doc = Record<string, any>;
@@ -96,14 +109,22 @@ export function bookingRulesOf(ops: Doc | null | undefined): BookingRules {
   };
   // Cancellation charges already exist (partnerCancellation): on unless the office switches them off for that party.
   const charge = (v: Doc | undefined): PenaltyRule => ({ enabled: v?.enabled !== false, amount: null });
+  const off = (r.paused && typeof r.paused === 'object' ? r.paused : {}) as Doc;
+  const paused: PausedRules = {
+    reporting: wholeMinutes(off.reporting, 0, MAX_WAIT_MINUTES),
+    assignment: off.assignment === true,
+    driverNoShow: wholeMinutes(off.driverNoShow, 1, MAX_WAIT_MINUTES),
+    customerNoShow: wholeMinutes(off.customerNoShow, 1, MAX_WAIT_MINUTES),
+  };
   return {
+    paused,
     autoApprove: bool(r.autoApprove, false),
     autoPublish: autoPublishRuleOf(r.autoPublish),
     autoCancelUnclaimed: bool(r.autoCancelUnclaimed, true),
     graceMinutes: wholeMinutes(r.graceMinutes, 0, MAX_GRACE_MINUTES) ?? DEFAULT_GRACE_MINUTES,
     republishOnFailure: bool(r.republishOnFailure, true),
     vendorAssignment: {
-      configured: windowHours !== null || beforeHours !== null,
+      configured: !paused.assignment && (windowHours !== null || beforeHours !== null),
       windowHours: windowHours ?? DEFAULT_ASSIGN_WINDOW_HOURS,
       beforePickupHours: beforeHours ?? DEFAULT_ASSIGN_BEFORE_PICKUP_HOURS,
     },
@@ -368,6 +389,8 @@ export function nextDeadlineMs(b: Doc, rules: BookingRules): number {
 export function assignByMs(acceptedAt: number, pickupAt: number | null, rules: BookingRules): number {
   const byWindow = acceptedAt + rules.vendorAssignment.windowHours * 3600000;
   if (pickupAt === null) return byWindow;
+  // Deadline switched off: only the pickup itself limits it.
+  if (rules.paused.assignment) return pickupAt;
   const preferred = Math.min(byWindow, pickupAt - rules.vendorAssignment.beforePickupHours * 3600000);
   return preferred > acceptedAt ? preferred : Math.min(byWindow, pickupAt);
 }

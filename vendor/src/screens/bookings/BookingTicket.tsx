@@ -52,7 +52,7 @@ export function BookingTicket(p: BookingTicketProps) {
       <View style={s.main}>
         <Text style={s.time} numberOfLines={1}>{p.time}<Text style={s.date}>  {p.date}</Text></Text>
         <View style={s.route}>
-          <Text style={s.place} numberOfLines={1}>{p.from}</Text>
+          <Text style={[s.place, s.placeFrom]} numberOfLines={1}>{p.from}</Text>
           <Ionicons name="arrow-forward" size={13} color={colors.primary} />
           <Text style={s.place} numberOfLines={1}>{p.to}</Text>
         </View>
@@ -110,6 +110,7 @@ const s = StyleSheet.create({
   date: { fontSize: 11, fontWeight: '500', color: colors.muted, lineHeight: 17 },
   route: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
   // Both ends may shorten, so a long pickup never pushes the drop off the card.
+  placeFrom: { flexShrink: 0, maxWidth: '50%' },
   place: { flexShrink: 1, minWidth: 0, fontSize: 14, fontWeight: '700', color: colors.ink, letterSpacing: -0.2, lineHeight: 20 },
   released: { fontSize: 13.5, fontWeight: '700', color: colors.ink, lineHeight: 19 },
   meta: { fontSize: 11, color: colors.muted, lineHeight: 16 },

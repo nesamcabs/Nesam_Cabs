@@ -5,7 +5,7 @@ import type { NearbyDot, NearbyKind } from '@/lib/nearbyDrivers';
 const SVG: Record<NearbyKind, string> = {
   cab:
     // NESAM Cabs: the office's own top-view photo of a white sedan, nose up. The logo badge is laid on its roof by cabDotHtml.
-    '<img src="/nesam/cab-top.png" width="37" height="80" alt="" draggable="false">',
+    '<img src="/nesam/cab-top.png?v=2" width="29" height="60" alt="" draggable="false">',
   auto:
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 32" width="38" height="61" aria-hidden="true">' +
     '<path d="M10 1.5c4 0 7 3 7 7V28a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 3 28V8.5c0-4 3-7 7-7z" fill="#facc15" stroke="#14171c" stroke-width="1.3"/>' +
@@ -38,7 +38,7 @@ export function mostKind(cabs: NearbyDot[]): NearbyKind {
 }
 
 /** The roof is this far behind the middle of the picture (px at the size drawn), so the logo has to follow the car's turn. */
-const ROOF_BACK = 7;
+const ROOF_BACK = 3;
 
 /** Where the roof is once the car is turned: the logo's shift from the marker's centre. */
 const roofShift = (deg: number) => {
@@ -50,8 +50,8 @@ const roofShift = (deg: number) => {
 // exactly on top of each other (two drivers looking like one).
 const TOGETHER = 0.0015; // degrees, about 160 m
 const together = (a: NearbyDot, b: NearbyDot) => Math.abs(a.lat - b.lat) <= TOGETHER && Math.abs(a.lng - b.lng) <= TOGETHER;
-const GAP_X = 42;
-const GAP_Y = 84;
+const GAP_X = 32;
+const GAP_Y = 64;
 const PER_ROW = 4;
 
 /** How far (px) a driver is moved from their spot so that those standing together are side by side; null for one on their own. */
@@ -78,6 +78,6 @@ export const cabDotHtml = (d: NearbyDot, all: NearbyDot[] = []) => {
   const angle = move ? 0 : angleOf(d);
   const place = move ? `;transform:translate(${move.x}px,${move.y}px)` : '';
   return `<span class="lr-cabdot lr-cabdot--${d.kind}" style="--d:-${(angleOf(d) % 24) / 10}s${place}"><span class="lr-cabdot__car" style="transform:rotate(${angle}deg)">${SVG[d.kind]}</span>${
-    d.kind === 'cab' ? `<img class="lr-cabdot__logo" src="/nesam/emblem.webp" alt="" width="19" height="19" draggable="false" style="transform:${roofShift(angle)}">` : ''
+    d.kind === 'cab' ? `<img class="lr-cabdot__logo" src="/nesam/emblem.webp" alt="" width="13" height="13" draggable="false" style="transform:${roofShift(angle)}">` : ''
   }</span>`;
 };

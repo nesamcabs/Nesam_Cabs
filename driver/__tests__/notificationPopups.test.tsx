@@ -39,6 +39,11 @@ describe('popups while a ride request is on', () => {
     expect(mockTone).toHaveBeenCalledTimes(1);
   });
 
+  it('shows a quiet inbox entry too', () => {
+    draw([notice({ popup: false, title: 'Office message' })]);
+    expect(text()).toContain('Office message');
+  });
+
   it('is silent about a duty that rings on the request, also just after it is answered', () => {
     const on: RideRequests = { open: true, duties: ['b1'] };
     draw([], on);

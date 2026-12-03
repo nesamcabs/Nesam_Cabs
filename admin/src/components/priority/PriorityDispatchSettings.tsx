@@ -1,24 +1,27 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { useCan, useCanDo } from "../AccessContext";
 import { Notice, inputCls } from "../FormKit";
 import InfoTip, { type InfoContent } from "../ui/InfoTip";
 import { PRIORITY_HELP } from "../../domain/helpContent";
 import { Badge, Button, DataTable, EmptyState, Icon } from "../ui";
+import type { IconName } from "../ui/Icon";
 import { subscribeToCollection, subscribeToDocument } from "../../services/adminFirestoreService";
 import { ActionError } from "../../services/callables";
 import { refDateTime } from "../../domain/officeStage";
 import {
-  PRIORITY_SERVICES, PRIORITY_SERVICE_LABEL, prioritySettingsOf, previewRanking, reliabilityRateText, savePrioritySettings, type PrioritySettings, type RankingPreview,
+  PRIORITY_SERVICES, PRIORITY_SERVICE_LABEL, prioritySettingsOf, previewRanking, reliabilityRateText, savePrioritySettings, type PriorityService, type PrioritySettings, type RankingPreview,
 } from "../../services/priorityService";
+import "../../styles/driverPriority.css";
 
 /**
  * Service & Fare Settings → Driver priority. Which services use Priority Dispatch (Fixed payout, Drivers only or All eligible partners), the
  * first group and its time, the score weights, look-back periods and targets. Saved with savePriorityDispatchSettings (validated,
  * versioned, the reason kept in the history and the audit log). Preview Ranking shows who would get a booking first; it never
- * publishes anything.
+ * publishes anything. The explanations sit behind the ⓘ icons (domain/helpContent PRIORITY_HELP).
  */
 type Form = Record<string, string> & { reason: string };
 const SERVICE_KEYS = PRIORITY_SERVICES;
+const SERVICE_ICON: Record<PriorityService, IconName> = { local: "map-pin", airport: "plane", outstation: "route" };
 
 function formOf(s: PrioritySettings): Form {
   const f: Form = {
@@ -45,14 +48,32 @@ function settingsOf(f: Form): Omit<PrioritySettings, "version"> {
 const weightTotal = (f: Form) => Math.round((num(f.wTrips) + num(f.wHours) + num(f.wRating)) * 100) / 100;
 const msg = (e: unknown, fallback: string) => (e instanceof ActionError || e instanceof Error ? e.message || fallback : fallback);
 
-function NumberField({ label, value, onChange, unit, info, current, disabled }: { label: string; value: string; onChange: (v: string) => void; unit?: string; info?: InfoContent; current?: string | number; disabled?: boolean }) {
-  const field = (
-    <label className="ds-field">
-      <span>{label}{unit ? ` · ${unit}` : ""}</span>
-      <input className={inputCls} inputMode="decimal" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, "").slice(0, 7))} />
-    </label>
+/** A small number box: name and ⓘ on top, the unit inside the box. */
+function NumberField({ label, name, value, onChange, unit, info, current, disabled }: { label: string; /** Longer name for screen readers. */ name?: string; value: string; onChange: (v: string) => void; unit?: string; info?: InfoContent; current?: string | number; disabled?: boolean }) {
+  const id = useId();
+  return (
+    <div className="dp-field">
+      <div className="dp-field__name">
+        <label htmlFor={id}>{label}</label>
+        {info && <InfoTip {...info} current={current === undefined ? undefined : String(current)} />}
+      </div>
+      <div className="dp-field__box">
+        <input id={id} aria-label={name} inputMode="decimal" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, "").slice(0, 7))} />
+        {unit && <span>{unit}</span>}
+      </div>
+    </div>
   );
-  return info ? <div className="inf-field"><InfoTip {...info} current={current === undefined ? undefined : String(current)} />{field}</div> : field;
+}
+
+function CardHead({ icon, title, info, current, children }: { icon: IconName; title: string; info?: InfoContent; current?: string; children?: React.ReactNode }) {
+  return (
+    <header className="dp-head">
+      <span className="dp-head__icon" aria-hidden="true"><Icon name={icon} size={16} /></span>
+      <h3>{title}</h3>
+      {info && <InfoTip {...info} current={current} />}
+      {children && <div className="dp-head__end">{children}</div>}
+    </header>
+  );
 }
 
 interface HistoryRow { id: string; version: number; reason: string; byName: string; at?: unknown; previous?: Partial<PrioritySettings>; next?: Partial<PrioritySettings> }
@@ -131,90 +152,137 @@ export default function PriorityDispatchSettings() {
     );
   }
   const off = !canEdit || busy;
+  const totalOk = Math.abs(total - 100) <= 1e-6;
+  const groupOff = form.groupSize.trim() !== "" && num(form.groupSize) === 0;
+  const anyOn = SERVICE_KEYS.some((k) => form[`${k}On`] === "on");
+  const share = (v: string) => ({ flexGrow: Math.max(0, num(v) || 0) });
 
   return (
-    <div className="grid gap-5">
-      <section className="ds-panel ds-panel-pad">
-        <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-          <div>
-            <h2 className="text-[17px] font-bold text-ink" style={{ fontFamily: "var(--font-display)" }}>Driver priority</h2>
-            <p className="text-[12px] text-muted mt-1 max-w-[720px]">
-              For a <strong>Drivers only</strong> or <strong>All eligible partners</strong> duty published at a fixed payout: the top {form.groupSize || "N"} eligible partners get it together for {form.firstStageSeconds || "—"} seconds
-              and any of them may accept (first valid accept wins). Drivers are ranked by the priority score below; on an All-partners duty Nesam partners are ranked by Nesam Partner Reliability, and the group takes the best Nesam partner, the best fleet driver and the best Nesam driver first (a place nobody on that side can fill goes to the next best eligible partner). If nobody takes it, or all of them decline, every other eligible partner gets it at the same moment. With a service switched off, the duty opens to everyone eligible at once.
-            </p>
-          </div>
-          <Badge tone={saved.version ? "blue" : "neutral"}>{saved.version ? `Version ${saved.version}${saved.updatedByName ? ` · ${saved.updatedByName}` : ""}` : "Not saved yet"}</Badge>
+    <div className="dp">
+      <section className="dp-card dp-hero">
+        <div className="dp-hero__top">
+          <h2>Driver priority</h2>
+          <InfoTip {...PRIORITY_HELP.page} />
+          <span className="dp-version">{saved.version ? `Version ${saved.version}${saved.updatedByName ? ` · ${saved.updatedByName}` : ""}` : "Not saved yet"}</span>
         </div>
-        <form onSubmit={save} noValidate className="grid gap-5">
-          {error && <Notice tone="error">{error}</Notice>}
-          {ok && <Notice tone="ok">{ok}</Notice>}
-          <div>
-            <h3 className="text-[13px] font-bold text-ink mb-2">Services</h3>
-            <div className="grid gap-3 md:grid-cols-3">
-              {SERVICE_KEYS.map((k) => (
-                <div key={k} className="rounded-xl border border-line p-3 grid gap-2">
-                  <label className="ds-check"><input type="checkbox" disabled={off} checked={form[`${k}On`] === "on"} onChange={(e) => set(`${k}On`)(e.target.checked ? "on" : "off")} /><strong>{PRIORITY_SERVICE_LABEL[k]}</strong></label>
-                  <NumberField label="Service area" unit="km from pickup" info={PRIORITY_HELP.radius} current={saved.services[k].radiusKm} value={form[`${k}Km`]} onChange={set(`${k}Km`)} disabled={off} />
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="ds-form-grid">
-            <NumberField label="First group size" unit="partners" info={PRIORITY_HELP.groupSize} current={saved.groupSize} value={form.groupSize} onChange={set("groupSize")} disabled={off} />
-            <NumberField label="First stage time" unit="seconds" info={PRIORITY_HELP.firstStageSeconds} current={saved.firstStageSeconds} value={form.firstStageSeconds} onChange={set("firstStageSeconds")} disabled={off} />
-            <NumberField label="Online-now window" unit="minutes" info={PRIORITY_HELP.onlineWithinMinutes} current={saved.onlineWithinMinutes} value={form.onlineWithinMinutes} onChange={set("onlineWithinMinutes")} disabled={off} />
-            <NumberField label="Stale session after" unit="seconds" info={PRIORITY_HELP.staleSeconds} current={saved.staleSeconds} value={form.staleSeconds} onChange={set("staleSeconds")} disabled={off} />
-          </div>
-          <div>
-            <h3 className="text-[13px] font-bold text-ink mb-2">Score weights <span className={Math.abs(total - 100) > 1e-6 ? "text-bad" : "text-muted"}>· total {total} / 100</span><InfoTip {...PRIORITY_HELP.weights} current={`${saved.weights.trips} · ${saved.weights.hours} · ${saved.weights.rating}`} /></h3>
-            <div className="ds-form-grid">
-              <NumberField label="Regular trips" unit="points" value={form.wTrips} onChange={set("wTrips")} disabled={off} />
-              <NumberField label="Active Duty Hours" unit="points" value={form.wHours} onChange={set("wHours")} disabled={off} />
-              <NumberField label="Customer star rating" unit="points" value={form.wRating} onChange={set("wRating")} disabled={off} />
-            </div>
-          </div>
-          <div className="ds-form-grid">
-            <NumberField label="Trips lookback" unit="days" info={PRIORITY_HELP.lbTrips} current={saved.lookbackDays.trips} value={form.lbTrips} onChange={set("lbTrips")} disabled={off} />
-            <NumberField label="Trip target" unit="trips" info={PRIORITY_HELP.tripTarget} current={saved.tripTarget} value={form.tripTarget} onChange={set("tripTarget")} disabled={off} />
-            <NumberField label="Duty hours lookback" unit="days" info={PRIORITY_HELP.lbHours} current={saved.lookbackDays.hours} value={form.lbHours} onChange={set("lbHours")} disabled={off} />
-            <NumberField label="Hours target" unit="hours" info={PRIORITY_HELP.hoursTarget} current={saved.hoursTarget} value={form.hoursTarget} onChange={set("hoursTarget")} disabled={off} />
-            <NumberField label="Daily scoring cap" unit="hours" info={PRIORITY_HELP.dailyCapHours} current={saved.dailyCapHours} value={form.dailyCapHours} onChange={set("dailyCapHours")} disabled={off} />
-            <NumberField label="Ratings lookback" unit="days" info={PRIORITY_HELP.lbRating} current={saved.lookbackDays.rating} value={form.lbRating} onChange={set("lbRating")} disabled={off} />
-          </div>
-          <p className="ds-note">
-            Score = trips × min(trips ÷ target, 1) + hours × min(eligible hours ÷ target, 1) + rating × adjusted ÷ 5, with adjusted = (rating sum + 5 × 4.5) ÷ (reviews + 5), so one first review cannot move a driver to the top.
-            Equal scores: the driver whose last priority offer was longest ago goes first, then the driver ID.
-          </p>
-          <p className="text-[12px] text-muted">Nesam Drivers and fleet drivers are ranked together. A fleet driver needs their own Nesam partner's approved vehicle, and an approved Nesam partner with verified documents. A Drivers-only duty is never shown in the Nesam partner panel. For an immediate Local or Rental duty a driver must also be online on a running Local Duty with a suitable vehicle, covering the pickup.</p>
-          <label className="ds-field">
-            <span>Reason for this change</span>
-            <input className={inputCls} maxLength={300} disabled={off} value={form.reason} onChange={(e) => set("reason")(e.target.value)} placeholder="e.g. Start priority for local rides" />
-          </label>
-          {canEdit ? (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="primary" icon="check" type="submit" loading={busy} disabled={!dirty}>Save settings</Button>
-              <Button variant="ghost" icon="rotate-ccw" disabled={busy || !dirty} onClick={() => { setForm(formOf(saved)); setError(null); }}>Discard changes</Button>
-            </div>
-          ) : <p className="text-[12px] text-muted">Changing these needs pricing access with Settings · edit.</p>}
-        </form>
+        {/* How a duty travels, with the values typed below. */}
+        <ol className="dp-flow">
+          <li>
+            <span className="dp-flow__dot"><Icon name="send" size={18} /></span>
+            <b>Duty published</b>
+            <small>Fixed payout</small>
+          </li>
+          {!groupOff && (
+            <li className="is-main">
+              <span className="dp-flow__dot"><strong>{form.groupSize || "—"}</strong></span>
+              <b>First group</b>
+              <small><em>{form.firstStageSeconds || "—"}</em> <span>seconds to accept</span></small>
+            </li>
+          )}
+          <li>
+            <span className="dp-flow__dot"><Icon name="users" size={18} /></span>
+            <b>{groupOff ? "Everyone at once" : "Everyone else"}</b>
+            <small>{groupOff ? "No first group" : "If nobody accepts"}</small>
+          </li>
+        </ol>
+        {!anyOn && <p className="dp-alloff"><Icon name="info" size={14} /> <span>All services are off: duties open to everyone at once</span></p>}
       </section>
 
-      <section className="ds-panel ds-panel-pad">
-        <h3 className="text-[15px] font-bold text-ink mb-1">Preview ranking</h3>
-        <p className="text-[12px] text-muted mb-3">Who would get a booking first, with each partner's score and why others are not eligible. {dirty ? "Uses the unsaved values above." : "Uses the saved settings."} Nothing is published or sent.</p>
-        <div className="flex flex-wrap gap-2 mb-3">
-          <select className="ds-select" style={{ maxWidth: 220 }} aria-label="Publish to" value={previewAudience} onChange={(e) => { setPreviewAudience(e.target.value === "drivers" ? "drivers" : "all"); setPreview(null); }}>
+      <form onSubmit={save} noValidate className="dp-form">
+        <section className="dp-card">
+          <CardHead icon="car" title="Services" info={PRIORITY_HELP.services} />
+          <div className="dp-services">
+            {SERVICE_KEYS.map((k) => {
+              const on = form[`${k}On`] === "on";
+              return (
+                <div key={k} className={`dp-service ${on ? "is-on" : ""}`}>
+                  <label className="dp-switch">
+                    <span className="dp-service__icon" aria-hidden="true"><Icon name={SERVICE_ICON[k]} size={17} /></span>
+                    <strong>{PRIORITY_SERVICE_LABEL[k]}</strong>
+                    <input type="checkbox" role="switch" disabled={off} checked={on} onChange={(e) => set(`${k}On`)(e.target.checked ? "on" : "off")} />
+                    <i aria-hidden="true" />
+                  </label>
+                  <NumberField label="Service area" name={`${PRIORITY_SERVICE_LABEL[k]} service area, km from pickup`} unit="km" info={PRIORITY_HELP.radius} current={saved.services[k].radiusKm} value={form[`${k}Km`]} onChange={set(`${k}Km`)} disabled={off} />
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="dp-card">
+          <CardHead icon="clock" title="Timing" />
+          <div className="dp-row">
+            <NumberField label="First group size" unit="partners" info={PRIORITY_HELP.groupSize} current={saved.groupSize} value={form.groupSize} onChange={set("groupSize")} disabled={off} />
+            <NumberField label="First stage time" unit="sec" info={PRIORITY_HELP.firstStageSeconds} current={saved.firstStageSeconds} value={form.firstStageSeconds} onChange={set("firstStageSeconds")} disabled={off} />
+            <NumberField label="Online-now window" unit="min" info={PRIORITY_HELP.onlineWithinMinutes} current={saved.onlineWithinMinutes} value={form.onlineWithinMinutes} onChange={set("onlineWithinMinutes")} disabled={off} />
+            <NumberField label="Stale session after" unit="sec" info={PRIORITY_HELP.staleSeconds} current={saved.staleSeconds} value={form.staleSeconds} onChange={set("staleSeconds")} disabled={off} />
+          </div>
+        </section>
+
+        <section className="dp-card">
+          <CardHead icon="star" title="Score out of 100" info={PRIORITY_HELP.weights} current={`${saved.weights.trips} · ${saved.weights.hours} · ${saved.weights.rating}`}>
+            <span className={`dp-total ${totalOk ? "" : "is-bad"}`}>{total} / 100</span>
+          </CardHead>
+          <div className={`dp-share ${totalOk ? "" : "is-bad"}`} aria-hidden="true">
+            <span style={share(form.wTrips)} />
+            <span style={share(form.wHours)} />
+            <span style={share(form.wRating)} />
+          </div>
+          <div className="dp-factors">
+            <div className="dp-factor">
+              <h4>Regular trips</h4>
+              <NumberField label="Weight" name="Regular trips weight" unit="points" value={form.wTrips} onChange={set("wTrips")} disabled={off} />
+              <NumberField label="Look back" name="Trips lookback" unit="days" info={PRIORITY_HELP.lbTrips} current={saved.lookbackDays.trips} value={form.lbTrips} onChange={set("lbTrips")} disabled={off} />
+              <NumberField label="Trip target" unit="trips" info={PRIORITY_HELP.tripTarget} current={saved.tripTarget} value={form.tripTarget} onChange={set("tripTarget")} disabled={off} />
+            </div>
+            <div className="dp-factor">
+              <h4>Active Duty Hours</h4>
+              <NumberField label="Weight" name="Active Duty Hours weight" unit="points" value={form.wHours} onChange={set("wHours")} disabled={off} />
+              <NumberField label="Look back" name="Duty hours lookback" unit="days" info={PRIORITY_HELP.lbHours} current={saved.lookbackDays.hours} value={form.lbHours} onChange={set("lbHours")} disabled={off} />
+              <NumberField label="Hours target" unit="hours" info={PRIORITY_HELP.hoursTarget} current={saved.hoursTarget} value={form.hoursTarget} onChange={set("hoursTarget")} disabled={off} />
+              <NumberField label="Daily scoring cap" unit="hours" info={PRIORITY_HELP.dailyCapHours} current={saved.dailyCapHours} value={form.dailyCapHours} onChange={set("dailyCapHours")} disabled={off} />
+            </div>
+            <div className="dp-factor">
+              <h4>Customer star rating</h4>
+              <NumberField label="Weight" name="Customer star rating weight" unit="points" value={form.wRating} onChange={set("wRating")} disabled={off} />
+              <NumberField label="Look back" name="Ratings lookback" unit="days" info={PRIORITY_HELP.lbRating} current={saved.lookbackDays.rating} value={form.lbRating} onChange={set("lbRating")} disabled={off} />
+            </div>
+          </div>
+        </section>
+
+        <section className="dp-card dp-save">
+          {error && <Notice tone="error">{error}</Notice>}
+          {ok && <Notice tone="ok">{ok}</Notice>}
+          <div className="dp-save__row">
+            <input className={inputCls} aria-label="Reason for this change" maxLength={300} disabled={off} value={form.reason} onChange={(e) => set("reason")(e.target.value)} placeholder="Reason for this change" />
+            {canEdit && (
+              <>
+                <Button variant="primary" icon="check" type="submit" loading={busy} disabled={!dirty}>Save settings</Button>
+                <Button variant="ghost" icon="rotate-ccw" disabled={busy || !dirty} onClick={() => { setForm(formOf(saved)); setError(null); }}>Discard changes</Button>
+              </>
+            )}
+          </div>
+          {!canEdit && <p className="dp-quiet">Changing these needs pricing access with Settings · edit.</p>}
+        </section>
+      </form>
+
+      <section className="dp-card">
+        <CardHead icon="search" title="Preview ranking" info={PRIORITY_HELP.preview}>
+          {dirty && <span className="dp-total">Uses unsaved values</span>}
+        </CardHead>
+        <div className="dp-preview">
+          <select className="ds-select" aria-label="Publish to" value={previewAudience} onChange={(e) => { setPreviewAudience(e.target.value === "drivers" ? "drivers" : "all"); setPreview(null); }}>
             <option value="all">All eligible partners</option>
             <option value="drivers">Drivers only</option>
           </select>
-          <input className={inputCls} style={{ maxWidth: 280 }} placeholder="Booking code or ID" value={booking} onChange={(e) => setBooking(e.target.value)} />
+          <input className={inputCls} placeholder="Booking code or ID" value={booking} onChange={(e) => setBooking(e.target.value)} />
           <Button icon="search" loading={previewBusy} disabled={!canPreview || !booking.trim()} onClick={runPreview}>Preview ranking</Button>
         </div>
-        {!canPreview && <p className="text-[12px] text-muted">Preview needs operations access.</p>}
+        {!canPreview && <p className="dp-quiet">Preview needs operations access.</p>}
         {previewError && <Notice tone="error">{previewError}</Notice>}
         {preview && (
           <>
-            <p className="text-[12px] text-body mb-2">
+            <p className="dp-result">
               <strong>{preview.bookingCode}</strong> · {preview.serviceLabel} · priority {preview.enabled ? "on" : "off"} · first group {preview.group.length} of {preview.eligible.length} eligible · {preview.firstStageSeconds} s
               {preview.requireOnline ? " · pickup soon: drivers must be online" : ""}
             </p>
@@ -249,9 +317,9 @@ export default function PriorityDispatchSettings() {
         )}
       </section>
 
-      <section className="ds-panel ds-panel-pad">
-        <h3 className="text-[15px] font-bold text-ink mb-2"><Icon name="history" size={15} /> Change history</h3>
-        {history.length === 0 ? <p className="text-[12px] text-muted">No change saved yet.</p> : (
+      <section className="dp-card">
+        <CardHead icon="history" title="Change history" />
+        {history.length === 0 ? <p className="dp-quiet">No change saved yet.</p> : (
           <DataTable label="Driver priority change history" minWidth={720} hideTools>
             <thead><tr><th>VERSION</th><th>WHEN · IST</th><th>BY</th><th>REASON</th><th>WHAT CHANGED</th></tr></thead>
             <tbody>{history.map((h) => (

@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   takeText: { fontSize: 11, fontWeight: '700', color: nx.tripRed },
   odo: { alignItems: 'stretch', marginTop: 14 },
   odoField: { flex: 1, minWidth: 0, alignItems: 'flex-start', paddingVertical: 4 },
-  odoLabel: { fontSize: 8.5, fontWeight: '700', color: nx.tripMuted, textAlign: 'left', maxWidth: '100%' },
+  odoLabel: { fontSize: 10, fontWeight: '700', color: nx.tripMuted, textAlign: 'left', maxWidth: '100%' },
   odoBox: { flexDirection: 'row', alignItems: 'center', flex: 1, minHeight: 42, paddingLeft: 10, paddingRight: 8, borderWidth: 1, borderColor: nx.fieldLine, borderRadius: 9, backgroundColor: nx.white },
   odoInput: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: '600', color: nx.tripInk, textAlign: 'left', paddingTop: 0, paddingBottom: 0, width: '100%' },
   odoUnitWrap: { alignSelf: 'stretch', justifyContent: 'center', marginLeft: 8, paddingLeft: 8, borderLeftWidth: 1, borderLeftColor: nx.line },

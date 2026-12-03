@@ -7,6 +7,8 @@ import BookingRulesCard from '../components/BookingRulesCard';
 import PriorityDispatchSettings from '../components/priority/PriorityDispatchSettings';
 import DriverSelfieSettings from '../components/DriverSelfieSettings';
 import NightAllowanceCard from '../components/NightAllowanceCard';
+import ExtraChargesPage, { type ExtraKey } from '../components/extraCharges/ExtraChargesPage';
+import { ServicePick } from '../components/extraCharges/ScopeToggles';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MasterLocation, TravelService, VehicleCategory } from "../types";
 import { subscribeLocations, subscribeServices, subscribeVehicleCategories } from "../services/adminFirestoreService";
@@ -33,6 +35,7 @@ import { GST_STATES } from "../domain/gstStates";
 import { directoryCities } from "../domain/placeDirectory";
 import DisplayMarkupCard from "../components/DisplayMarkupCard";
 import ScopeSelect from "../components/ScopeSelect";
+import "../styles/fareScopeBar.css";
 import TimeBasedRoundTripCard from "../components/TimeBasedRoundTripCard";
 import { refDateTime } from "../domain/officeStage";
 
@@ -108,6 +111,10 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   // Which vehicles the base rates are for: Diesel / Petrol (the normal rates) or CNG (its own rate card; every service except Hourly Rental).
   const [fareFuel, setFareFuel] = useState<"petrol" | "cng">("petrol");
   const fuelApplies = fareScope.service !== "Local Rental";
+  // The Extra charges page, opened by its own tile beside Fares in the top menu: night allowance, strike out price, global adjustment, extra charges.
+  const [extrasOpen, setExtrasOpen] = useState(false);
+  const [extraStatus, setExtraStatus] = useState<Partial<Record<ExtraKey, boolean>>>({});
+  const noteExtra = (key: ExtraKey) => (on: boolean | undefined) => setExtraStatus((s) => (s[key] === on ? s : { ...s, [key]: on }));
   const changeFuel = (next: "petrol" | "cng") => {
     // The Diesel / Petrol and CNG boxes share one form, so edits made on one are kept when switching and saved together.
     if (workspaceBusy.current || next === fareFuel) return;
@@ -215,6 +222,30 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   const stateOptions = [...GST_STATES.map(([c, n]) => ({ value: c, label: n })), ...otherStates.map((st) => ({ value: st, label: st }))];
   const citiesOf = (state: string) => locationOptions([...directoryCities(stateKey(state)), ...locationRows.filter((l) => stateKey(l.state) === stateKey(state)).map((l) => l.city)]);
   const savedView = (): PricingView => ({ tab, sel, filter, scrollY: window.scrollY, fareScope, cabSection, pickupDrop });
+  const toggleExtras = (open: boolean) => {
+    if (workspaceBusy.current || gstBusy.current) return;
+    if (workspaceDirty.current && !window.confirm("Discard your unsaved fare changes?")) return;
+    workspaceDirty.current = false;
+    localDirty.current = false;
+    olderDirty.current = false;
+    if (inlineKind) setSheet(null);
+    setExtrasOpen(open);
+  };
+  // The Extra charges tile works from any page of the menu: it goes to the fares page and opens the charges there.
+  const openExtras = () => {
+    if (workspaceBusy.current || gstBusy.current || (extrasOpen && tab === "Brand & service fares" && !inlineKind)) return;
+    if ((workspaceDirty.current || gstDirty.current) && !window.confirm("Discard your unsaved fare changes?")) return;
+    workspaceDirty.current = false;
+    gstDirty.current = false;
+    localDirty.current = false;
+    olderDirty.current = false;
+    setSheet(null);
+    setTab("Brand & service fares");
+    setFilter("All");
+    setExtrasOpen(true);
+  };
+  // On the Extra charges page a service button only changes whose amounts are shown.
+  const extrasService = (service: (typeof availableServices)[number]) => { setPickupDrop(false); changeScope({ ...fareScope, service }); };
   const selectService = (value: string) => {
     if (value === PICKUP_DROP) return selectLocalMode("pickup_drop");
     const s = availableServices.find((x) => x === value);
@@ -230,12 +261,13 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   // ── The page: a side menu of tasks, one compact "where does this apply" bar, then the work itself ──────────────────
   const isRuleTab = tab === "Booking availability" || tab === "Cab types" || tab === "Pricing rules";
   const isRuleSection = isRuleTab && cabSection !== "Vehicle categories";
-  type NavItem = { key: string; label: string; hint: string; icon: IconName; on?: boolean; opens?: boolean; go: () => void; disabledReason?: string };
+  type NavItem = { key: string; label: string; hint: string; icon: IconName; on?: boolean; opens?: boolean; extra?: boolean; go: () => void; disabledReason?: string };
   const fixedOff = fareScope.service !== "One Way" || pickupDrop ? "Fixed route fares are for One Way. Choose Service → One Way." : undefined;
   const navGroups: { title: string; items: NavItem[] }[] = [
     // These four follow the Brand / Service choice above them, so they sit right under it.
     { title: "For this brand & service", items: [
-      { key: "base", label: "Fares", hint: "Customer price, partner pay, CNG and extra charges", icon: "calculator", on: !inlineKind && tab === "Brand & service fares", go: () => changeTab("Brand & service fares") },
+      { key: "base", label: "Fares", hint: "Customer price, partner pay and CNG", icon: "calculator", on: !inlineKind && tab === "Brand & service fares" && !extrasOpen, go: () => { if (extrasOpen) toggleExtras(false); changeTab("Brand & service fares"); } },
+      { key: "extras", label: "Extra charges", hint: "Night allowance, strike out price, fare adjustment and trip add-ons", icon: "indian-rupee", extra: true, on: !inlineKind && tab === "Brand & service fares" && extrasOpen, go: openExtras },
       { key: "tax", label: "GST & tax", hint: "How GST is worked out and shown", icon: "files", on: !inlineKind && tab === "GST calculation", go: () => changeTab("GST calculation") },
       // Hourly Rental and Pickup & Drop: the rate card used before district fares. It still prices what has no district rate.
       ...(onLocalPage ? [{ key: "older", label: "Older fares", hint: "Used only where a district rate is empty; roof carrier and pet charges of rentals", icon: "history" as IconName, on: inlineKind === "older", go: () => {
@@ -311,30 +343,48 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   const orderOf = (id: string) => activeCats.findIndex((c) => c.id === id);
   const localVehicles = [...carVehicles, ...localOnlyVehicles].sort((a, b) => orderOf(a.categoryId) - orderOf(b.categoryId)).map(({ cls, name, subtitle }) => ({ cls, name, subtitle }));
 
+  const shortName = (name: string) => name.split(" · ").pop()!;
+  const classNames = Object.fromEntries([...vehicleCards, ...localOnlyVehicles].map((card) => [card.cls, card.name]));
   const matrixCards = vehicleCards.map((card) => ({ cls: card.cls, name: card.name, categoryId: activeCats.length ? card.categoryId : undefined, cng: card.cng }));
 
   // The platform fee and payment options are not set per brand or service, so the brand / service picker is not shown for them.
-  const showScope = inlineKind !== "history" && !(tab === "Cab types" && cabSection === "Vehicle categories" && !inlineKind) && !((tab === "Platform fee" || tab === "Payment options" || tab === "Rules & penalties" || tab === "Driver priority" || tab === "Driver verification") && !inlineKind);
+  // Extra charges has no Brand / Service bar: the two settings that depend on the brand have their own buttons inside.
+  const showScope = !(extrasOpen && tab === "Brand & service fares" && !inlineKind) && inlineKind !== "history" && !(tab === "Cab types" && cabSection === "Vehicle categories" && !inlineKind) && !((tab === "Platform fee" || tab === "Payment options" || tab === "Rules & penalties" || tab === "Driver priority" || tab === "Driver verification") && !inlineKind);
+  const pickBrand = (value: string) => {
+    const b = BRANDS.find((x) => x.id === value);
+    if (!b) return changeScope({ brand: "common", service: WORKSPACE_SERVICES.includes(fareScope.service) ? fareScope.service : WORKSPACE_SERVICES[0] });
+    const supported = BRAND_SUPPORTED_SERVICES[b.id];
+    changeScope({ brand: b.id, service: supported.includes(fareScope.service) ? fareScope.service : supported[0] });
+  };
+  const brandChips = (
+    <div className="xc-services" role="radiogroup" aria-label="Brand">
+      <span className="xc-label">Brand</span>
+      <div className="xc-chips">
+        {[...BRANDS.map((b) => ({ id: b.id as string, name: b.name as string })), { id: "common", name: "All brands (shared)" }].map((b) => (
+          <button key={b.id} type="button" role="radio" aria-checked={fareScope.brand === b.id} className={`xc-chip ${fareScope.brand === b.id ? "is-on" : ""}`} onClick={() => pickBrand(b.id)}>
+            <span className="xc-chip__dot" aria-hidden="true" />{b.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
   // Where a setting applies (brand, service, fuel, vehicle) is chosen in the side menu; the page itself only repeats the rule in one line.
   const scopeFields = showScope ? (
     <>
+      <div className="fs-path">
       <ScopeSelect label="Brand" icon="building-2" value={fareScope.brand}
         options={[
           ...BRANDS.map((b) => ({ value: b.id as string, label: b.name, hint: "Settings for this brand only", icon: "car" as IconName, brand: b.id as string })),
           { value: "common", label: "All brands (shared)", hint: "Shared by every brand", icon: "globe" },
         ]}
-        onChange={(value) => {
-          const b = BRANDS.find((x) => x.id === value);
-          if (!b) return changeScope({ brand: "common", service: WORKSPACE_SERVICES.includes(fareScope.service) ? fareScope.service : WORKSPACE_SERVICES[0] });
-          const supported = BRAND_SUPPORTED_SERVICES[b.id];
-          changeScope({ brand: b.id, service: supported.includes(fareScope.service) ? fareScope.service : supported[0] });
-        }} />
+        onChange={pickBrand} />
       <span className="fs-scope__arrow" aria-hidden="true"><Icon name="chevron-right" /></span>
       <ScopeSelect label="Service" icon="route" value={pickupDrop ? PICKUP_DROP : fareScope.service}
         options={availableServices.flatMap((service) => (service === "Local Rental" ? [PICKUP_DROP, service] : [service]))
           .map((service) => ({ value: service, label: serviceLabel(service), ...SERVICE_LOOK[service] }))}
         onChange={selectService} />
-      {tab === "Brand & service fares" && !pickupDrop && fuelApplies && (
+      </div>
+      {tab ==="Brand & service fares" && !pickupDrop && fuelApplies && (
         // Only two fuels, so both are shown and one click switches.
         <div className="fs-fuel">
           <span className="fs-fuel__label" aria-hidden="true">Fuel</span>
@@ -352,7 +402,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   const renderNavGroup = (g: { title: string; items: NavItem[] }) => (
     <div className="fs-nav__group" role="group" aria-label={g.title} key={g.title}>
       {g.items.map((it) => (
-        <button key={it.key} type="button" className={`fs-nav__item ${it.on ? "is-on" : ""}`} aria-current={it.on ? "page" : undefined} onClick={it.go} disabled={!!it.disabledReason} title={it.disabledReason ?? it.hint}>
+        <button key={it.key} type="button" className={`fs-nav__item ${it.extra ? "fs-nav__item--extra" : ""} ${it.on ? "is-on" : ""}`} aria-current={it.on ? "page" : undefined} onClick={it.go} disabled={!!it.disabledReason} title={it.disabledReason ?? it.hint}>
           <Icon name={it.icon} />
           <span>{it.label}</span>
           {it.opens ? <Icon name="chevron-right" /> : null}
@@ -384,21 +434,31 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
         </div>
         <div className="fs-main">
       {!inlineKind && <>
-      {tab === "Brand & service fares" && <div className="space-y-4">
+      {tab === "Brand & service fares" && extrasOpen && <ExtraChargesPage status={extraStatus}>{{
+        night: <NightAllowanceCard names={classNames} onStatus={noteExtra("night")} />,
+        strike: <DisplayMarkupCard brandPicker={brandChips} scope={fareScope} names={classNames} onStatus={noteExtra("strike")} />,
+        adjust: <FareAdjustmentCard names={classNames} onStatus={noteExtra("adjust")} />,
+        other: <section className="xc-card" aria-label="Trip add-ons">
+          <div className="xc-card__head"><h3 className="xc-card__title">Roof carrier, pet, waiting & hill station</h3></div>
+          {brandChips}
+          <ServicePick services={availableServices} value={fareScope.service} onPick={extrasService} />
+          {/* Short vehicle names ("Sedan", not "Dzire Or Similar · Sedan") keep the table on one screen. */}
+          <FareMatrix part="extras" scope={fareScope} vehicles={vehicles.map((v) => ({ ...v, name: shortName(v.name), ownerName: shortName(v.ownerName) }))} cards={matrixCards.map((c) => ({ ...c, name: shortName(c.name) }))}
+            onDirtyChange={dirty => { workspaceDirty.current = dirty; }} onBusyChange={busy => { workspaceBusy.current = busy; }} />
+        </section>,
+      }}</ExtraChargesPage>}
+      {tab === "Brand & service fares" && !extrasOpen && <div className="space-y-4">
         {onLocalPage ? (
           // Hourly Rental and Pickup & Drop: district fares with zone and area overrides (components/localFares).
           <LocalPricingManager brand={fareScope.brand} mode={pickupDrop ? "pickup_drop" : "hourly_rental"} vehicles={localVehicles}
             onModeChange={selectLocalMode} onDirtyChange={localHandlers.dirty} onBusyChange={localHandlers.busy} />
         ) : <>
           {/* One table for every service: rates down the side, vehicles across the top. */}
-          <FareMatrix scope={fareScope} fuel={fuelApplies ? fareFuel : "petrol"}
+          <FareMatrix part="fares" scope={fareScope} fuel={fuelApplies ? fareFuel : "petrol"}
             vehicles={vehicles} cards={matrixCards}
             onDirtyChange={dirty => { workspaceDirty.current = dirty; }} onBusyChange={busy => { workspaceBusy.current = busy; }} />
-          {/* Then the settings that sit on top of these rates, in the order a fare is built: packages, how extras are billed, pet charge, display price. */}
+          {/* Charges on top of these rates are on the Extra charges page (the tile beside Fares). */}
           {fareScope.service === "Round Trip" ? <TimeBasedRoundTripCard vehicles={vehicles} fuel={fareFuel} /> : null}
-          <NightAllowanceCard />
-          <DisplayMarkupCard scope={fareScope} />
-          <FareAdjustmentCard />
         </>}
       </div>}
       {tab === "Platform fee" && <PlatformFeeCard />}

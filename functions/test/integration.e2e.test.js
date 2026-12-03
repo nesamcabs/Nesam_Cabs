@@ -170,12 +170,11 @@ test('M1. accept_offer mode: bids refused; eligibility enforced on claim; employ
   // Wrong-class owner-driver, small vehicle: refused.
   const small = await call(U.ownerSmall, 'claimMarketplaceDuty', { bookingId: id });
   assert.equal(small.ok, false);
-  // A vendor employee driver cannot place bids, and cannot claim without a paired eligible vehicle.
+  // A vendor employee driver cannot claim without a paired eligible vehicle, and this accept-offer post takes no bids.
   const emp = await call(U.driverVA, 'claimMarketplaceDuty', { bookingId: id });
   assert.equal(emp.ok, false);
   const empBid = await call(U.driverVA, 'submitMarketplaceBid', { tripId: id, rate: 1000 });
   assert.equal(empBid.ok, false);
-  assert.equal(empBid.details?.code, 'employee-denied');
   // Bidding is not available on an accept-offer post.
   const bid = await call(U.vendorA, 'submitMarketplaceBid', { tripId: id, rate: 1500 });
   assert.equal(bid.ok, false);

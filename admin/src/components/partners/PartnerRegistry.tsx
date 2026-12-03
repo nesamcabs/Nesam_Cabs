@@ -906,7 +906,7 @@ function AddSheet({ kind, onClose, onDone }: { kind: PartnerKind; onClose: () =>
             <>
               <label className="ds-field"><span>Make</span><input className="ds-input" value={f.make} onChange={(e) => set({ make: e.target.value })} /></label>
               <label className="ds-field"><span>Model</span><input className="ds-input" value={f.model} onChange={(e) => set({ model: e.target.value })} /></label>
-              <label className="ds-field"><span>Category</span><select className="ds-select" value={f.category} onChange={(e) => set({ category: e.target.value })}><option value="">Choose category</option>{Array.from(new Set(data.vehicles.map((v) => v.category).filter(Boolean))).concat(["Sedan", "SUV", "Innova", "Innova Crysta"]).filter((v, i, a) => a.indexOf(v) === i).map((c) => <option key={c}>{c}</option>)}</select></label>
+              <label className="ds-field"><span>Category</span><select className="ds-select" value={f.category} onChange={(e) => set({ category: e.target.value })}><option value="">Choose category</option>{Array.from(new Set(data.vehicles.map((v) => v.category).filter(Boolean))).concat(["Sedan", "SUV", "Innova", "Innova Crysta", "Auto", "Bike"]).filter((v, i, a) => a.indexOf(v) === i).map((c) => <option key={c}>{c}</option>)}</select></label>
               <label className="ds-field" data-span="2"><span>Linked partner</span><select className="ds-select" value={f.vendorId} onChange={(e) => set({ vendorId: e.target.value })}><option value="">NESAM fleet / Nesam Driver</option>{data.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}</option>)}</select></label>
             </>
           ) : (

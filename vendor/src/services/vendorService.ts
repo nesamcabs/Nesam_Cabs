@@ -154,6 +154,15 @@ export function subscribeToCategoryNames(cb: (names: { byId: Record<string, stri
   );
 }
 
+/** The office's "who sees which duty" switches (utils/dutyVisibility.ts); null when none are saved or they cannot be read. */
+export function subscribeToDutyVisibility(cb: (settings: unknown) => void): () => void {
+  return onSnapshot(
+    doc(db, 'settings', 'duty_visibility'),
+    (snap) => cb(snap.exists() ? snap.data() : null),
+    () => cb(null),
+  );
+}
+
 export function subscribeToMarketplace(cb: (trips: MarketTrip[]) => void, onError?: (e: unknown) => void): () => void {
   // The newest list wins: an area found for an older one is not published over it.
   let turn = 0;

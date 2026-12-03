@@ -1,5 +1,6 @@
 import { withBookedAddOnFare } from './bookingAddOns';
 import { withNightAllowanceFare, type NightAllowanceCharge } from './nightAllowance';
+import { isSwitchedOff, parseOffScope } from './chargeScope';
 import { withPlatformFeeFare, type PlatformFeeCharge } from './platformFee';
 import { withLocalPassThroughFare, type LocalSnapshot } from './localCharges';
 import { rideFare, rideParts, type LocalRule, type RentalRow, type RideQuote } from './localPricing';
@@ -213,6 +214,8 @@ export interface TariffConfig {
   hillStation?: HillStationConfig;
   /** Display only: % shown as a higher, struck-out price above a fare, by Brand -> Service. It never changes what is charged. */
   displayMarkup?: Record<string, Record<string, number>>;
+  /** Display only: the struck-out price by vehicle, with switched-off services / vehicles, by Brand (or 'common'). */
+  strikeRules?: Record<string, StrikeRule>;
   /** Brand-specific fare overrides organized by Brand -> Service -> Category. */
   brandOverrides?: Partial<Record<string, Partial<Record<string, Partial<Record<TariffClass, BrandFareOverride>>>>>>;
 }
@@ -624,9 +627,40 @@ export function strikeTotalOf(total: number, percent: number): number | null {
   return Math.round(total / (1 - percent / 100));
 }
 
-/** The % shown as a struck-out higher price above a fare: the brand's own setting for the service, else the shared one. 0 = none. */
-export function displayMarkupPercent(cfg: TariffConfig | null, brand: string | undefined, service: string): number {
-  return cfg?.displayMarkup?.[brand ?? '']?.[service] ?? cfg?.displayMarkup?.common?.[service] ?? 0;
+/** One brand's (or the shared) struck-out price setting from Service & Fare Settings → Extra charges. */
+export interface StrikeRule {
+  enabled: boolean;
+  /** % off shown for every vehicle without its own. Absent = the older per-service percentage applies. */
+  percent?: number;
+  /** % off shown for one vehicle class. 0 = none for it. */
+  classes?: Record<string, number>;
+  offServices?: string[];
+  offClasses?: string[];
+  offByClass?: Record<string, string[]>;
+}
+
+function parseStrikeRules(v: unknown): Record<string, StrikeRule> | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const ok = (n: unknown): n is number => isNum(n) && n >= 0 && n <= MAX_STRIKE_PERCENT;
+  const out: Record<string, StrikeRule> = {};
+  for (const [brand, raw] of Object.entries(v as Record<string, unknown>)) {
+    if (!raw || typeof raw !== 'object') continue;
+    const r = raw as Record<string, unknown>;
+    const classes = Object.fromEntries(Object.entries((r.classes ?? {}) as Record<string, unknown>).filter(([, n]) => ok(n))) as Record<string, number>;
+    out[brand] = { enabled: r.enabled === true, ...(ok(r.percent) ? { percent: r.percent } : {}), ...(Object.keys(classes).length ? { classes } : {}), ...parseOffScope(r) };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * The % shown as a struck-out higher price above a fare. 0 = none. The brand's own Extra charges setting (else the shared one)
+ * decides on/off and any vehicle's own %; where it sets no %, the brand's older per-service % applies, else the shared one.
+ */
+export function displayMarkupPercent(cfg: TariffConfig | null, brand: string | undefined, service: string, vehicleClass?: string | null, switchService: string = service): number {
+  const rule = cfg?.strikeRules?.[brand ?? ''] ?? cfg?.strikeRules?.common;
+  if (rule && (!rule.enabled || isSwitchedOff(rule, switchService, vehicleClass))) return 0;
+  const own = (vehicleClass ? rule?.classes?.[vehicleClass] : undefined) ?? rule?.percent;
+  return own ?? cfg?.displayMarkup?.[brand ?? '']?.[service] ?? cfg?.displayMarkup?.common?.[service] ?? 0;
 }
 
 export function parseTariffConfig(d: Record<string, any> | undefined | null): TariffConfig | null {
@@ -669,6 +703,7 @@ export function parseTariffConfig(d: Record<string, any> | undefined | null): Ta
     ...(hillStation ? { hillStation } : {}),
     ...(brandOverrides ? { brandOverrides } : {}),
     ...(parseDisplayMarkup(d.displayMarkup) ? { displayMarkup: parseDisplayMarkup(d.displayMarkup) } : {}),
+    ...(parseStrikeRules(d.strikeRules) ? { strikeRules: parseStrikeRules(d.strikeRules) } : {}),
     ...(parseFareGst(d.fareGst) ? { fareGst: parseFareGst(d.fareGst) } : {}),
   };
 }
@@ -1562,6 +1597,8 @@ export interface FinalInput {
   endMs: number;
   /** Actual trip start instant (time-based round trips measure the hours used from it); absent = the booked pickup. */
   startMs?: number | null;
+  /** Hourly rental only: extra hours billed at the booked extra-hour rate (domain/tripMeter.ts decides how many). */
+  extraHours?: number;
   /** Customer-facing add-ons recorded at actuals (tolls are handled separately by the booking). */
 }
 
@@ -1571,6 +1608,8 @@ export interface FinalResult {
   extraKm: number;
   days: number;
   extraKmPaise: number;
+  /** Rental extra hours billed on this fare, paise (0 when none). */
+  extraTimePaise: number;
   customerPackagePaise: number;
   /** Partner entitlement for a NORMAL_RATE duty, paise; null for marketplace / legacy payouts. */
   partnerPaise: number | null;
@@ -1605,10 +1644,12 @@ function finalizeFareWithoutAddOns(i: FinalInput): FinalResult {
     const rawPricing: PricingSnapshot = { ...p, ...base, gst: undefined, gstInclusiveBase: undefined, gstRate: 0,
       // An office fare override is a net adjustment and must survive the inclusive snapshot.
       adminAdjustment: r2(p.adminAdjustment * (1 + p.gstRate)),
+      // The extra-hour rate was saved net of GST and is not part of the inclusive snapshot: put the GST back on it.
+      ...(typeof p.extraHourRatePaise === 'number' ? { extraHourRatePaise: Math.round(p.extraHourRatePaise * (1 + p.gstRate)) } : {}),
     };
     const result = finalizeFareWithoutAddOns({ ...i, pricing: rawPricing });
     const fare = withFareGst(result.fare, p.gst, true);
-    return { ...result, fare, customerPackagePaise: taxableFromInclusivePaise(result.customerPackagePaise, p.gstRate), extraKmPaise: taxableFromInclusivePaise(result.extraKmPaise, p.gstRate) };
+    return { ...result, fare, customerPackagePaise: taxableFromInclusivePaise(result.customerPackagePaise, p.gstRate), extraKmPaise: taxableFromInclusivePaise(result.extraKmPaise, p.gstRate), extraTimePaise: taxableFromInclusivePaise(result.extraTimePaise, p.gstRate) };
   }
   if (!(i.totalKm > 0) || !Number.isFinite(i.totalKm)) throw new TariffError('km-required', 'Enter the total kilometres driven.');
   const totalKm = Math.round(i.totalKm * 10) / 10;
@@ -1648,7 +1689,8 @@ function finalizeFareWithoutAddOns(i: FinalInput): FinalResult {
     // A district Pickup & Drop ride is "never below the minimum fare": extra distance first uses up what the minimum already covered.
     : localRule ? paise(rideFare(localRule, Math.max(totalKm, p.quotedKm))) - paise(rideFare(localRule, p.quotedKm))
     : kmAmountPaise(extraKm, p.extraKmRatePaise);
-  const total = packagePaise + extraKmPaise;
+  const extraTimePaise = p.model === 'rental_package' && Number.isInteger(i.extraHours) && i.extraHours! > 0 ? i.extraHours! * (p.extraHourRatePaise ?? 0) : 0;
+  const total = packagePaise + extraKmPaise + extraTimePaise;
   const pre = r2(total / 100);
   const adjustmentAmount = p.adjustmentPercent > 0 ? (p.adjustmentDirection === 'decrease' ? -1 : 1) * r2((pre * p.adjustmentPercent) / 100) : 0;
   const subtotal = Math.max(0, r2(pre + adjustmentAmount + p.adminAdjustment));
@@ -1669,8 +1711,14 @@ function finalizeFareWithoutAddOns(i: FinalInput): FinalResult {
     // A partner price change on the booking scaled ratePaise; the extra KM are paid at the same scale.
     const scale = own.extraPerKm > 0 ? p.partner.ratePaise / paise(own.extraPerKm) : 1;
     partnerPaise = p.partner.basePaise + Math.round(extra * scale);
-  } else if (p.partner && (p.model === 'rental_package' || p.model === 'fixed_route')) {
-    // A rental package or fixed route fare pays the partner its agreed payout.
+  } else if (p.partner && p.model === 'rental_package') {
+    // The agreed payout, plus the partner's share of the extra km and extra hours: the same share of them as the partner
+    // has of the package itself (the rental table fixes no separate partner rates for extras).
+    const packageOnly = packagePaise - (local?.peakPaise ?? 0);
+    const share = packageOnly > 0 ? Math.min(1, p.partner.basePaise / packageOnly) : 0;
+    partnerPaise = p.partner.basePaise + Math.round((extraKmPaise + extraTimePaise) * share);
+  } else if (p.partner && p.model === 'fixed_route') {
+    // A fixed route fare pays the partner its agreed payout.
     partnerPaise = p.partner.basePaise;
   } else if (p.partner) {
     const quotedPartnerKm = Math.max(p.quotedKm, p.model === 'round_trip_calendar' ? p.partner.minKm * p.partner.days : p.partner.minKm);
@@ -1685,8 +1733,8 @@ function finalizeFareWithoutAddOns(i: FinalInput): FinalResult {
     globalAdjustment: p.adjustmentPercent > 0 ? { id: 'fare-adjustment', name: 'Fare adjustment', direction: p.adjustmentDirection, percent: p.adjustmentPercent, amount: adjustmentAmount } : null,
     discountDetail: discount > 0 ? { type: 'coupon', value: discount, amount: discount, source: 'coupon', reason: '' } : null,
     baseFare: 0,
-    distanceFare: r2(pre - (p.customerBataPaise * days) / 100 - Math.max(0, kmAmountPaise(Math.max(0, includedKm - totalKm), p.customerRatePaise)) / 100),
-    timeFare: 0,
+    distanceFare: r2(pre - extraTimePaise / 100 - (p.customerBataPaise * days) / 100 - Math.max(0, kmAmountPaise(Math.max(0, includedKm - totalKm), p.customerRatePaise)) / 100),
+    timeFare: r2(extraTimePaise / 100),
     nightCharge: 0,
     driverAllowance: r2((p.customerBataPaise * days) / 100),
     minimumFareAdjustment: Math.max(0, r2(kmAmountPaise(Math.max(0, includedKm - totalKm), p.customerRatePaise) / 100)),
@@ -1718,7 +1766,7 @@ function finalizeFareWithoutAddOns(i: FinalInput): FinalResult {
   }
   if (p.gst) fare.gstDetails = { ...p.gst, ...gstComponents(fare.gst, p.gst.split) };
   return {
-    fare, billableKm, extraKm, days, extraKmPaise, customerPackagePaise: packagePaise, partnerPaise, extraDays,
+    fare, billableKm, extraKm, days, extraKmPaise, extraTimePaise, customerPackagePaise: packagePaise, partnerPaise, extraDays,
     ...(timeFinal ? { timeBased: { packageId: p.timeBased!.packageId, label: timeFinal.label, upgraded: timeFinal.upgraded, coverageExceeded: timeFinal.coverageExceeded, includedKm: timeFinal.includedKm } } : {}),
   };
 }

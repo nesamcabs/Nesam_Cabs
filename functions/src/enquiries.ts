@@ -410,7 +410,7 @@ export const priceMulticityEnquiry = onCall({ timeoutSeconds: 60 }, async (reque
   const q = quoteMulticity({ rates, totalKm, days, gstRate: tax ? tax.rate : tariff.gstRate, gstIncluded: tax?.mode === 'included' });
   const durationMin = legs.reduce((sum, leg) => sum + leg.durationMin, 0);
   const amounts = multicityBookingAmounts(q, { tariffVersion: tariff.version, tariffClass: cls, brand, pickupMs, endMs, durationMin, gst: tax });
-  const adjustment = rules.customer ?? effectiveAdjustment(globalAdjustment, new Date());
+  const adjustment = rules.customer ?? effectiveAdjustment(globalAdjustment, new Date(), 'Multicity', cls);
   if (adjustment) {
     amounts.pricing.adjustmentPercent = adjustment.percent;
     amounts.pricing.adjustmentDirection = adjustment.direction;

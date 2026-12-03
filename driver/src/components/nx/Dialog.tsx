@@ -18,10 +18,12 @@ interface Props {
   hideHeader?: boolean;
   /** A smaller card with tighter spacing, for a short form. */
   compact?: boolean;
+  /** A narrower or wider card than the usual one. */
+  maxWidth?: number;
 }
 
 /** The reference's modal: eyebrow + title + round ✕ over a scrollable body and a footer, on a dimmed backdrop. */
-export function NxDialog({ visible, onClose, eyebrow, title, children, footer, locked = false, hideHeader = false, compact = false }: Props) {
+export function NxDialog({ visible, onClose, eyebrow, title, children, footer, locked = false, hideHeader = false, compact = false, maxWidth }: Props) {
   const close = () => {
     if (!locked) onClose();
   };
@@ -33,7 +35,7 @@ export function NxDialog({ visible, onClose, eyebrow, title, children, footer, l
       <KeyboardAvoid>
         <View style={styles.fill}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close dialog" accessibilityRole="button" />
-        <View style={[styles.card, compact && styles.cardCompact]} accessibilityViewIsModal accessibilityLabel={hideHeader ? title : undefined}>
+        <View style={[styles.card, compact && styles.cardCompact, maxWidth ? { maxWidth } : null]} accessibilityViewIsModal accessibilityLabel={hideHeader ? title : undefined}>
           {hideHeader ? null : (
             <View style={[styles.header, compact && styles.headerCompact]}>
               <View style={{ flex: 1 }}>

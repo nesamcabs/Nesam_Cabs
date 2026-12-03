@@ -9,7 +9,7 @@ import { db } from './admin';
 import { auditInTx } from './audit';
 import { BookingRules, MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, PENALTY_KEYS, bookingRulesOf } from './domain/bookingRules';
 import { cancellationPolicyOf } from './partnerOps';
-import { AUTO_PUBLISH_TRIP_TYPES, BIDDING_NEEDS_BIDDERS, DRIVER_GROUPS, OFFER_AUDIENCES, driverGroupOf, hasNoBidder } from './domain/publishing';
+import { autoPublishRuleOf, AUTO_PUBLISH_TRIP_TYPES, DRIVER_GROUPS, OFFER_AUDIENCES } from './domain/publishing';
 import { requireAction, requirePermission } from './shared';
 
 export const OPERATIONS_DOC = 'settings/operations';
@@ -80,12 +80,33 @@ export const saveBookingRules = onCall(async (request) => {
   const ap = input.autoPublish;
   if (ap !== undefined) {
     if (!ap || typeof ap !== 'object' || typeof ap.enabled !== 'boolean') bad('Choose on or off for Auto Publish.');
-    const types: unknown[] = Array.isArray(ap.tripTypes) ? ap.tripTypes : [];
-    if (!types.every((t) => t === 'all' || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad('Auto Publish: choose valid trip types.');
-    if (ap.enabled && !types.length) bad('Auto Publish: choose at least one trip type.');
-    if (ap.mode !== 'fixed' && ap.mode !== 'bid') bad('Auto Publish: choose Fixed payout or Bidding.');
-    if (!OFFER_AUDIENCES.includes(ap.audience) || !DRIVER_GROUPS.includes(ap.driverGroup ?? '')) bad('Auto Publish: choose who to send to: Vendors, Vendor drivers, Owner drivers.');
-    if (ap.mode === 'bid' && hasNoBidder(ap.audience, ap.driverGroup)) bad(`Auto Publish: ${BIDDING_NEEDS_BIDDERS}`);
+    if (ap.services !== undefined) {
+      // Each trip type has its own switch, method and recipients.
+      if (!ap.services || typeof ap.services !== 'object') bad('Auto Publish: send the trip type settings again.');
+      let on = 0;
+      for (const type of AUTO_PUBLISH_TRIP_TYPES) {
+        const s = ap.services[type];
+        if (!s || typeof s !== 'object' || typeof s.enabled !== 'boolean') bad('Auto Publish: choose on or off for every trip type.');
+        if (s.mode !== 'fixed' && s.mode !== 'bid') bad('Auto Publish: choose Fixed payout or Bidding.');
+        if (!OFFER_AUDIENCES.includes(s.audience) || !DRIVER_GROUPS.includes(s.driverGroup ?? '')) bad('Auto Publish: choose who to send to: Vendors, Vendor drivers, Owner drivers.');
+        if (s.enabled) on++;
+      }
+      if (ap.enabled && !on) bad('Auto Publish: choose at least one trip type.');
+    } else {
+      const types: unknown[] = Array.isArray(ap.tripTypes) ? ap.tripTypes : [];
+      if (!types.every((t) => t === 'all' || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad('Auto Publish: choose valid trip types.');
+      if (ap.enabled && !types.length) bad('Auto Publish: choose at least one trip type.');
+      if (ap.mode !== 'fixed' && ap.mode !== 'bid') bad('Auto Publish: choose Fixed payout or Bidding.');
+      if (!OFFER_AUDIENCES.includes(ap.audience) || !DRIVER_GROUPS.includes(ap.driverGroup ?? '')) bad('Auto Publish: choose who to send to: Vendors, Vendor drivers, Owner drivers.');
+    }
+  }
+  // On/off switches of the timing rules: an older admin build does not send them, so what is saved is kept.
+  const off = input.paused;
+  if (off !== undefined) {
+    const kept = (v: unknown, min: number) => v === null || isMinutes(v, min, MAX_WAIT_MINUTES);
+    if (!off || typeof off !== 'object' || typeof off.assignment !== 'boolean' || !kept(off.reporting, 0) || !kept(off.driverNoShow, 1) || !kept(off.customerNoShow, 1)) {
+      bad('Booking rules: send the on / off settings again.');
+    }
   }
   const reason = String(input.reason ?? '').trim().slice(0, 300);
 
@@ -98,15 +119,22 @@ export const saveBookingRules = onCall(async (request) => {
       throw new HttpsError('failed-precondition', 'Booking rules were changed by someone else. Reload and review them before saving.');
     }
     const version = before.version + 1;
+    const paused = off === undefined ? before.paused
+      : { reporting: off.reporting, assignment: off.assignment, driverNoShow: off.driverNoShow, customerNoShow: off.customerNoShow };
+    // A rule that is off takes its penalty with it: no reporting time = no Late Arrival, no deadline = no Assignment Missed.
+    const reportingOff = paused.reporting !== null;
+    if (paused.assignment) penalties.vendorAssignmentMissed.enabled = false;
+    const late = la === undefined ? before.lateArrival
+      : { enabled: la.enabled, amount: la.amount || null, tripTypes: la.tripTypes.includes('all') ? ['all'] : [...new Set(la.tripTypes as string[])] };
     const bookingRules = {
       autoApprove: input.autoApprove, autoCancelUnclaimed: input.autoCancelUnclaimed, graceMinutes: input.graceMinutes, republishOnFailure: input.republishOnFailure,
       driverNoShowWaitMinutes: driverWait, customerNoShowWaitMinutes: customerWait, penalties, version,
-      reportingMinutesBefore: report === undefined ? before.reportingMinutesBefore : report,
-      lateArrival: la === undefined ? before.lateArrival
-        : { enabled: la.enabled, amount: la.amount || null, tripTypes: la.tripTypes.includes('all') ? ['all'] : [...new Set(la.tripTypes as string[])] },
+      reportingMinutesBefore: reportingOff ? 0 : report === undefined ? before.reportingMinutesBefore : report,
+      lateArrival: reportingOff ? { ...late, enabled: false } : late,
+      paused,
       updatedBy: actor.uid, updatedByName: actor.name, updatedAt: FieldValue.serverTimestamp(),
       autoPublish: ap === undefined ? before.autoPublish
-        : { enabled: ap.enabled, tripTypes: ap.tripTypes.includes('all') || !ap.tripTypes.length ? ['all'] : [...new Set(ap.tripTypes as string[])], mode: ap.mode, audience: ap.audience, driverGroup: driverGroupOf(ap) },
+        : autoPublishRuleOf(ap.services !== undefined ? ap : { ...ap, tripTypes: ap.tripTypes.length ? ap.tripTypes : ['all'] }),
     };
     const write: Record<string, unknown> = { bookingRules, updatedAt: FieldValue.serverTimestamp() };
     if (va) { write.vendorAssignmentWindowHours = va.windowHours; write.vendorAssignBeforePickupHours = va.beforePickupHours; }

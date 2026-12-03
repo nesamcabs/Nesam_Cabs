@@ -20,7 +20,6 @@ import { NxBadge, NxButton, NxEmpty, NxField, NxFormError, NxInfo, NxPanel, NxPi
 import { NxSwipe } from '../components/nx/Swipe';
 import { useLayout } from '../components/nx/layout';
 import { LiveMap, type MapData, type MapLine, type MapMarker } from '../components/nx/LiveMap';
-import { RentalClock } from '../components/nx/RentalClock';
 import { DriveHome } from '../components/nx/DriveHome';
 import { StartLocalDuty } from '../components/nx/StartLocalDuty';
 import { tripStageLabel } from '../components/nx/tripFormat';
@@ -33,7 +32,7 @@ import { endLocalShift, localShiftAction, releaseLocalOrder, takeLocalOrder } fr
 import { getCurrentPosition } from '../services/locationService';
 import type { BoardOrder, LocalMode, LocalShift, TripDetails } from '../types/driver';
 import { formatINR } from '../utils/format';
-import { LOCAL_MODE_LABEL, currentShift, dutyMinutes, liveTotals, pickupWhen, shiftOrders, spanText, takeBlockReason } from '../utils/localDuty';
+import { LOCAL_MODE_LABEL, currentShift, liveTotals, pickupWhen, shiftOrders, spanText, takeBlockReason } from '../utils/localDuty';
 import { describeError } from '../utils/retry';
 import { formatTime12 } from '../utils/time';
 import { DEFAULT_REPORTING_MINUTES, shownAt } from '../utils/reporting';
@@ -432,8 +431,6 @@ function DutyCard({
       : { label: shift.status === 'Ended' ? 'Closed' : shift.status === 'Missed' ? 'Not started' : 'Cancelled', tone: 'neutral' as const, icon: 'check' as NxIconName };
   const opensAt = shift.startsAt ? shift.startsAt.getTime() - EARLY_START_MS : 0;
   const tooEarly = scheduled && now < opensAt;
-  const left = shift.endsAt ? shift.endsAt.getTime() - now : 0;
-  const worked = dutyMinutes(shift, now);
 
   return (
     <NxPanel accent={running && !shift.paused}>
@@ -477,9 +474,7 @@ function DutyCard({
       {running ? (
         <>
           <View style={styles.dutyStats}>
-            <MiniStat label="On duty" value={spanText(worked)} />
             <MiniStat label="Orders done" value={String(totals.done)} />
-            <MiniStat label={left > 0 ? 'Time left' : 'Over by'} value={spanText(Math.abs(left) / 60000)} tone={left > 0 ? undefined : 'red'} />
           </View>
           {shift.endRequested ? (
             <NxInfo tone="amber" icon="clock" style={{ marginTop: 14 }}>
@@ -565,7 +560,6 @@ function OrderInHand({ trip, next, onOpen, onHandBack }: { trip: TripDetails; ne
         <RouteLine dot="from" name={placeName(trip.pickup.address)} detail={trip.subStatus === 'Not Started' && trip.pickupAt ? `Report by ${formatTime12(shownAt(trip))}` : 'Pickup'} />
         {rental ? null : <RouteLine dot="to" name={placeName(trip.drop.address)} detail="Drop" />}
       </View>
-      {rental ? <RentalClock trip={trip} /> : null}
       <View style={styles.orderMeta}>
         <Text style={nxText.small}>{trip.customerName}</Text>
         <Text style={nxText.small}>
@@ -763,7 +757,6 @@ function DutySummary({ shift, totals, done, now, onOpen }: { shift: LocalShift; 
     ['Orders completed', `${totals.done}${totals.inHand ? ` · ${totals.inHand} in hand` : ''}`],
     ['Local · Rental', `${totals.pickupDrop} · ${totals.rental}`],
     ['Kilometres', `${totals.km} km`],
-    ['Time on duty', spanText(dutyMinutes(shift, now))],
     ['Fare billed', formatINR(totals.fare)],
     ['Collected', formatINR(totals.collected)],
     ['Still to collect', formatINR(totals.balanceDue), totals.balanceDue > 0],

@@ -291,6 +291,8 @@ export interface AdminReview {
 /** Normalised view of vendors/{uid} used by the gatekeeper + wizard. */
 export interface VendorRecord {
   uid: string;
+  /** The partner's switch: their drivers may bid (written by the server). */
+  fleetBidding?: boolean;
   phone: string;
   status: VendorStatus;
   onboardingStep: number;

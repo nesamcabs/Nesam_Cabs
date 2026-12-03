@@ -25,7 +25,8 @@ import {
 } from "../services/categoryService";
 import { mapVehicle } from "../services/vehicleService";
 import { ConfirmDialog, ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
-import { Button } from "../components/ui";
+import { Button, Icon } from "../components/ui";
+import InfoTip from "../components/ui/InfoTip";
 
 const BRAND_TAB_KEY = "nesam.admin.vehicleCategories.brand";
 const BRAND_ACCENT: Record<BrandImageKey, string> = { nesam: "#d6162a", onewaycarrentals: "#0d8a45", people_taxi: "#1d4ed8" };
@@ -121,7 +122,6 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
   const imageInput = useRef<HTMLInputElement>(null);
   const imageTarget = useRef<VehicleCategory | null>(null);
   const brandName = brandLabel(brand);
-  const accent = BRAND_ACCENT[brand];
   const changeBrand = (next: BrandImageKey) => {
     setBrandState(next);
     setSearch("");
@@ -391,7 +391,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
   };
 
   return (
-    <div className={embedded ? "space-y-6" : "p-6 space-y-6"}>
+    <div className={embedded ? "vc" : "vc p-6"}>
       <Toast toast={toast} />
       {showBulk ? <BulkCarImages categories={brandCategories} brand={brand} onClose={() => setShowBulk(false)} onDone={(message) => showToast(message)} /> : null}
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
@@ -399,180 +399,71 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
         onChange={(e) => { void handleRowImage(e.target.files?.[0]); e.target.value = ""; }} />
 
       {/* Brand tabs: each brand manages its own categories and car images */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-      <div role="tablist" aria-label="Brand" className="flex flex-wrap gap-2">
-        {BRAND_IMAGE_BRANDS.map((b) => {
-          const on = b.id === brand;
-          const count = categories.filter((c) => categoryOffersBrand(c, b.id)).length;
-          return (
-            <button
-              key={b.id}
-              role="tab"
-              type="button"
-              aria-selected={on}
-              onClick={() => changeBrand(b.id)}
-              className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-[13px] font-bold transition-colors cursor-pointer ${on ? "text-white shadow-sm" : "bg-white text-ink border-line hover:bg-hover"}`}
-              style={on ? { background: BRAND_ACCENT[b.id], borderColor: BRAND_ACCENT[b.id] } : undefined}
-            >
-              {b.name}
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${on ? "bg-white/25" : "bg-gray-100 text-muted"}`}>{count}</span>
-            </button>
-          );
-        })}
-      </div>
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <button
-            type="button"
-            onClick={() => setShowAddExisting(true)}
-            disabled={!notOffered.length}
-            className="flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold text-ink bg-white border border-line rounded-lg shadow-sm hover:bg-hover transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
+      <div className="vc-bar">
+        <div role="tablist" aria-label="Brand" className="vc-brands">
+          {BRAND_IMAGE_BRANDS.map((b) => {
+            const on = b.id === brand;
+            const count = categories.filter((c) => categoryOffersBrand(c, b.id)).length;
+            return (
+              <button key={b.id} role="tab" type="button" aria-selected={on} onClick={() => changeBrand(b.id)} className="vc-brand">
+                <i aria-hidden="true" style={{ background: BRAND_ACCENT[b.id] }} />
+                {b.name}
+                <span>{count}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="vc-bar-actions">
+          <button type="button" className="vc-btn" onClick={() => setShowAddExisting(true)} disabled={!notOffered.length}>
             Add existing category{notOffered.length ? ` (${notOffered.length})` : ""}
           </button>
-          <button
-            onClick={handleOpenAdd}
-            className="flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 transition-all cursor-pointer"
-            style={{ background: accent }}
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
+          <button type="button" className="vc-btn vc-btn--primary" onClick={handleOpenAdd}>
+            <Icon name="plus" size={15} />
             Add Vehicle Category
           </button>
         </div>
       </div>
 
       {/* Heading */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          {embedded ? <h2 className="text-[16px] font-bold text-ink">{brandName} — Vehicle Categories</h2> : <h1 className="text-[20px] font-bold text-ink">{brandName} — Vehicle Categories</h1>}
-          <p className="text-[12px] text-muted mt-0.5">Categories and car images customers see on the {brandName} site. Changes here do not affect the other brands.</p>
-        </div>
-
-      </div>
-
-      {/* Summary Stats Cards */}
-      <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          {
-            label: "Total Categories",
-            value: brandCategories.length.toString(),
-            color: accent,
-          },
-          {
-            label: "Active Categories",
-            value: brandCategories.filter((c) => categoryStatusForBrand(c, brand) === "Active").length.toString(),
-            color: "#10B981",
-          },
-          {
-            label: "Inactive Categories",
-            value: brandCategories.filter((c) => categoryStatusForBrand(c, brand) === "Inactive").length.toString(),
-            color: "#6B7280",
-          },
-          {
-            label: "Total Vehicles",
-            value: vehicles.length.toString(),
-            color: "#3B82F6",
-          },
-        ].map((s) => (
-          <div key={s.label} className="bg-white rounded-xl border border-line shadow-sm p-4">
-            <div className="text-[24px] font-bold" style={{ color: s.color }}>
-              {s.value}
-            </div>
-            <div className="text-[12px] font-semibold text-ink mt-0.5">{s.label}</div>
-          </div>
-        ))}
+      <div className="vc-head">
+        {embedded ? <h2>{brandName} — Vehicle Categories</h2> : <h1>{brandName} — Vehicle Categories</h1>}
+        <p>Categories and car images customers see on the {brandName} site. Changes here do not affect the other brands.</p>
       </div>
 
       {/* Main Content Area */}
       {loading ? (
-        <div className="bg-white rounded-xl border border-line p-12 text-center text-[13px] text-faint">
-          Loading vehicle categories...
-        </div>
+        <div className="vc-empty">Loading vehicle categories...</div>
       ) : brandCategories.length === 0 ? (
-        /* Empty State Placeholder */
-        <div className="bg-white rounded-xl border border-line shadow-sm p-16 flex flex-col items-center text-center">
-          <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4" style={{ background: "#FEF2F2" }}>
-            <svg
-              className="w-8 h-8"
-              style={{ color: "#d6162a" }}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={1.5}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6z"
-              />
-            </svg>
-          </div>
-          <h2 className="text-[18px] font-bold text-ink mb-2">No vehicle categories on {brandName} yet.</h2>
-          <div className="flex items-center gap-3">
-            {notOffered.length ? (
-              <button
-                onClick={() => setShowAddExisting(true)}
-                className="px-6 py-2.5 text-[13px] font-semibold text-ink bg-white border border-line rounded-lg hover:bg-hover transition-colors cursor-pointer shadow-sm"
-              >
-                Add existing category
-              </button>
-            ) : null}
-            <button
-              onClick={handleOpenAdd}
-              className="px-6 py-2.5 text-[13px] font-semibold text-white rounded-lg hover:opacity-90 transition-opacity cursor-pointer shadow-sm"
-              style={{ background: accent }}
-            >
-              + Add Vehicle Category
+        <div className="vc-empty">
+          <Icon name="car" size={34} />
+          <h3>No vehicle categories on {brandName} yet.</h3>
+          <div className="vc-bar-actions">
+            {notOffered.length ? <button type="button" className="vc-btn" onClick={() => setShowAddExisting(true)}>Add existing category</button> : null}
+            <button type="button" className="vc-btn vc-btn--primary" onClick={handleOpenAdd}>
+              <Icon name="plus" size={15} />
+              Add Vehicle Category
             </button>
           </div>
         </div>
       ) : (
-        /* Category Directory Table & Controls */
-        <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
-          {/* Controls Bar */}
-          <div className="p-4 border-b border-line flex flex-wrap items-center justify-between gap-3 bg-surface-2">
-            <div className="vcat-search relative flex-1 min-w-[200px] max-w-md">
-              <svg
-                className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-faint"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search category name, code..."
-                className="w-full pl-9 pr-4 py-2 text-[12px] bg-white border border-line rounded-lg focus:outline-none focus:border-brand placeholder-faint"
-              />
+        <>
+          {/* Controls: search, status (with its counts), sort */}
+          <div className="vc-tools">
+            <label className="vc-search">
+              <Icon name="search" size={15} />
+              <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search category name, code..." aria-label="Search categories" />
+            </label>
+            <div className="vc-filter" role="group" aria-label="Status">
+              {(["All", "Active", "Inactive"] as const).map((value) => (
+                <button key={value} type="button" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>
+                  {value}
+                  <span>{value === "All" ? brandCategories.length : brandCategories.filter((c) => categoryStatusForBrand(c, brand) === value).length}</span>
+                </button>
+              ))}
             </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-muted font-medium">Status:</span>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="px-3 py-1.5 text-[12px] border border-line rounded-lg bg-white focus:outline-none focus:border-brand text-body"
-              >
-                <option value="All">All Statuses</option>
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
-
-              <span className="text-[11px] text-muted font-medium ml-2">Sort:</span>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                className="px-3 py-1.5 text-[12px] border border-line rounded-lg bg-white focus:outline-none focus:border-brand text-body"
-              >
+            <div className="vc-tools-end">
+              <p className="vc-fleet"><b>{vehicles.length}</b> <span>Total Vehicles</span></p>
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} aria-label="Sort">
                 <option value="order">Display Order</option>
                 <option value="name">Category Name</option>
                 <option value="seats">Seating Capacity</option>
@@ -580,433 +471,234 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
             </div>
           </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="vcat-table w-full min-w-[760px]">
-              <thead>
-                <tr className="bg-surface-2 border-b border-line">
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold text-faint uppercase tracking-wide">
-                    Category
-                  </th>
-                  <th className="px-4 py-3 text-center text-[11px] font-semibold text-faint uppercase tracking-wide">
-                    Seating & Luggage
-                  </th>
-                  <th className="px-4 py-3 text-center text-[11px] font-semibold text-faint uppercase tracking-wide">
-                    Vehicles
-                  </th>
-                  <th className="px-4 py-3 text-center text-[11px] font-semibold text-faint uppercase tracking-wide">
-                    Status
-                  </th>
-                  <th className="px-4 py-3 text-right text-[11px] font-semibold text-faint uppercase tracking-wide">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredCategories.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-[12px] text-faint">
-                      No vehicle categories match your search filters.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredCategories.map((cat) => {
-                    const vehicleCount = getVehicleCountForCategory(cat);
-                    const status = categoryStatusForBrand(cat, brand);
-                    const carImage = carImageForBrand(cat, brand);
-                    const otherBrands = brandsOfCategory(cat).filter((b) => b !== brand);
-                    return (
-                      <tr key={cat.id} className="border-b border-hover hover:bg-surface-2 transition-colors">
-                        {/* Category Name & Code */}
-                        <td className="px-4 py-3.5">
-                          <div className="vcat-name flex items-center gap-3">
-                            <div className="flex w-16 shrink-0 flex-col items-center gap-1">
-                              <div className="w-10 h-10 rounded-xl bg-brand-soft flex items-center justify-center text-[20px] shrink-0 border border-[#FEE2E2]">
-                                {carImage || cat.iconUrl ? (
-                                  <img
-                                    src={carImage || cat.iconUrl}
-                                    alt={cat.name}
-                                    className="w-full h-full object-contain p-1 rounded-xl"
-                                    onError={(e) => {
-                                      (e.target as any).style.display = "none";
-                                    }}
-                                  />
-                                ) : (
-                                  cat.icon || "🚘"
-                                )}
-                              </div>
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="text-[13px] font-bold text-ink">{cat.description?.trim() || cat.name}</span>
-                              </div>
-                              {cat.description?.trim() && cat.description.trim() !== cat.name && (
-                                <div className="text-[11px] text-faint line-clamp-1 max-w-xs">
-                                  {cat.name}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Seating */}
-                        <td className="px-4 py-3.5 text-center">
-                          <div className="text-[12px] font-bold text-ink">
-                            {cat.seatingCapacity} {Number(cat.seatingCapacity) === 1 ? "Seat" : "Seats"}
-                          </div>
-                          <div className="text-[10px] text-faint">
-                            {luggageText(cat.luggageCapacity)}
-                          </div>
-                        </td>
-
-                        {/* Vehicle Count */}
-                        <td className="px-4 py-3.5 text-center">
-                          <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                            {vehicleCount} {vehicleCount === 1 ? "Vehicle" : "Vehicles"}
-                          </span>
-                        </td>
-
-                        {/* Status */}
-                        <td className="px-4 py-3.5 text-center">
-                          <span
-                            className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                              status === "Active"
-                                ? "bg-green-50 text-green-700 border-green-200"
-                                : "bg-gray-100 text-gray-600 border-gray-200"
-                            }`}
-                          >
-                            {status}
-                          </span>
-                        </td>
-
-                        {/* Actions */}
-                        <td className="px-4 py-3.5 text-right">
-                          <div className="vcat-actions flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => handleOpenEdit(cat)}
-                              className="px-2.5 py-1 text-[11px] font-medium rounded-lg border border-line text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              onClick={() => pickRowImage(cat)}
-                              disabled={imageBusyId === cat.id}
-                              title={`Upload the car image shown on ${brandName}`}
-                              className="px-2.5 py-1 text-[11px] font-medium rounded-lg border border-line text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-50"
-                            >
-                              {imageBusyId === cat.id ? "Uploading…" : "Image"}
-                            </button>
-                            <button
-                              onClick={() => handleToggleStatus(cat)}
-                              disabled={statusBusyId === cat.id}
-                              className={`vcat-toggle px-2 py-1 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer disabled:opacity-50 ${
-                                status === "Active"
-                                  ? "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
-                                  : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                              }`}
-                            >
-                              {status === "Active" ? "Deactivate" : "Activate"}
-                            </button>
-                            <button
-                              onClick={() => {
-                                setDeleteError(null);
-                                setDeleteTarget(cat);
-                              }}
-                              className="px-2 py-1 text-[11px] font-medium rounded-lg border border-red-200 bg-red-50 text-brand hover:bg-red-100 transition-colors cursor-pointer"
-                            >
-                              {otherBrands.length ? "Remove" : "Delete"}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          {/* One card per category: every car stands on the same road line */}
+          {filteredCategories.length === 0 ? (
+            <div className="vc-empty">No vehicle categories match your search filters.</div>
+          ) : (
+            <ul className="vc-grid">
+              {filteredCategories.map((cat) => {
+                const vehicleCount = getVehicleCountForCategory(cat);
+                const status = categoryStatusForBrand(cat, brand);
+                const picture = carImageForBrand(cat, brand) || cat.iconUrl;
+                const otherBrands = brandsOfCategory(cat).filter((b) => b !== brand);
+                const title = cat.description?.trim() || cat.name;
+                return (
+                  <li key={cat.id} className="vc-card" data-off={status !== "Active" || undefined}>
+                    <div className="vc-top">
+                      <span className="vc-order" title="Display Order">{cat.displayOrder || "—"}</span>
+                      <span className="vc-status">{status}</span>
+                    </div>
+                    <div className="vc-stage">
+                      {picture ? (
+                        <img key={picture} src={picture} alt={cat.name} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
+                      ) : (
+                        <span className="vc-nophoto"><Icon name="car" size={40} />No photo</span>
+                      )}
+                    </div>
+                    <div className="vc-road" aria-hidden="true" />
+                    <div className="vc-name">
+                      <h3 title={title}>{title}</h3>
+                      <p>
+                        {title !== cat.name ? <span>{cat.name}</span> : cat.code ? <span>{cat.code}</span> : null}
+                        {cat.cngEnabled === true ? <em>CNG</em> : null}
+                      </p>
+                    </div>
+                    <dl className="vc-facts">
+                      <div><dt>Seats</dt><dd>{cat.seatingCapacity || "—"}</dd></div>
+                      <div><dt>Luggage</dt><dd title={luggageText(cat.luggageCapacity)}>{luggageText(cat.luggageCapacity)}</dd></div>
+                      <div><dt>Vehicles</dt><dd>{vehicleCount}</dd></div>
+                    </dl>
+                    <div className="vc-actions">
+                      <button type="button" onClick={() => handleOpenEdit(cat)}>Edit</button>
+                      <button type="button" onClick={() => pickRowImage(cat)} disabled={imageBusyId === cat.id} title={`Upload the car image shown on ${brandName}`}>
+                        {imageBusyId === cat.id ? "Uploading…" : "Image"}
+                      </button>
+                      <button type="button" className={status === "Active" ? "vc-pause" : "vc-resume"} onClick={() => handleToggleStatus(cat)} disabled={statusBusyId === cat.id}>
+                        {status === "Active" ? "Deactivate" : "Activate"}
+                      </button>
+                      <button type="button" className="vc-drop" onClick={() => { setDeleteError(null); setDeleteTarget(cat); }}>
+                        {otherBrands.length ? "Remove" : "Delete"}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
 
-      {/* Add / Edit Category Modal */}
+      {/* Add / Edit Category Modal: details on the left, the car picture on the right, other pictures below. */}
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-5xl w-full shadow-2xl overflow-hidden my-8">
-            {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-line flex items-center justify-between bg-surface-2">
-              <div>
-                <h3 className="text-[16px] font-bold text-ink">
-                  {isEditing ? `Edit Vehicle Category — ${brandName}` : `+ Add Vehicle Category — ${brandName}`}
-                </h3>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowModal(false)}
-                disabled={saving}
-                aria-label="Close"
-                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 font-bold text-sm disabled:opacity-40"
-              >
-                ✕
+        <div className="vcm">
+          <div className="vcm-box" role="dialog" aria-modal="true" aria-labelledby="vcm-title">
+            <header className="vcm-head">
+              <h3 id="vcm-title">{isEditing ? "Edit Vehicle Category" : "Add Vehicle Category"}</h3>
+              <p><i aria-hidden="true" style={{ background: BRAND_ACCENT[brand] }} />{brandName}</p>
+              <button type="button" className="vcm-x" onClick={() => setShowModal(false)} disabled={saving} aria-label="Close">
+                <Icon name="x" size={16} />
               </button>
-            </div>
+            </header>
 
-            {/* Form: one screen, grouped into cards — details and specs on the left, the car image on the right, availability below. */}
             <form onSubmit={handleSave} noValidate>
-              <fieldset disabled={saving} className="p-5 max-h-[70vh] overflow-y-auto min-w-0 space-y-4 bg-gray-50">
-                {formError && (
-                  <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold">
-                    ⚠️ {formError}
-                  </div>
-                )}
+              <div className="vcm-body">
+              <fieldset disabled={saving} className="vcm-set">
+                {formError && <div className="vcm-alert" role="alert">⚠️ {formError}</div>}
 
-                <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 items-start">
-                  <div className="lg:col-span-3 space-y-4">
-                    <section className="rounded-xl border border-line bg-white p-4 space-y-3" aria-label="Category details">
-                      <h4 className="text-[11px] font-bold uppercase tracking-wide text-faint">Category details</h4>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-[11px] font-bold text-ink mb-1">
-                          Category Name *
+                <div className="vcm-cols">
+                  <div className="vcm-card">
+                    <section aria-label="Category details">
+                      <h4>Category details</h4>
+                      <div className="vcm-row vcm-row--2">
+                        <label className="vcm-field">
+                          <span>Category Name *</span>
+                          <input type="text" required placeholder="Sedan" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
+                          {errNode("name")}
                         </label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="Sedan"
-                          value={formData.name}
-                          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                          className="w-full p-2.5 border border-line rounded-lg text-[12px] focus:outline-none focus:border-brand"
-                        />
-                        {errNode("name")}
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold text-ink mb-1">
-                          Category Code
+                        <label className="vcm-field">
+                          <span>Category Code</span>
+                          <input type="text" placeholder="SEDAN" value={formData.code} onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })} />
+                          {errNode("code")}
                         </label>
-                        <input
-                          type="text"
-                          placeholder="SEDAN"
-                          value={formData.code}
-                          onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                          className="w-full p-2.5 border border-line rounded-lg text-[12px] font-mono focus:outline-none focus:border-brand"
-                        />
-                        {errNode("code")}
                       </div>
-                      </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-ink mb-1">
-                        Display Text
+                      <label className="vcm-field">
+                        <span>Display Text</span>
+                        <input type="text" maxLength={48} placeholder="Dzire / Etios or similar" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} />
                       </label>
-                      <input
-                        type="text"
-                        maxLength={48}
-                        placeholder="Dzire / Etios or similar"
-                        value={formData.description}
-                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                        className="w-full p-2.5 border border-line rounded-lg text-[12px] focus:outline-none focus:border-brand"
-                      />
-                    </div>
-
                     </section>
 
-                    <section className="rounded-xl border border-line bg-white p-4 space-y-3" aria-label="Vehicle specs">
-                      <h4 className="text-[11px] font-bold uppercase tracking-wide text-faint">Vehicle specs</h4>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div>
-                        <label className="block text-[11px] font-bold text-ink mb-1">
-                          Seats *
+                    <section aria-label="Vehicle specs">
+                      <h4>Vehicle specs</h4>
+                      <div className="vcm-row vcm-row--3">
+                        <label className="vcm-field">
+                          <span>Seats *</span>
+                          <input type="number" min={1} max={50} required value={formData.seatingCapacity} onChange={(e) => setFormData({ ...formData, seatingCapacity: parseInt(e.target.value) || 0 })} />
+                          {errNode("seatingCapacity")}
                         </label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={50}
-                          required
-                          value={formData.seatingCapacity}
-                          onChange={(e) =>
-                            setFormData({ ...formData, seatingCapacity: parseInt(e.target.value) || 0 })
-                          }
-                          className="w-full p-2.5 border border-line rounded-lg text-[12px] focus:outline-none focus:border-brand"
-                        />
-                        {errNode("seatingCapacity")}
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold text-ink mb-1">
-                          Luggage
+                        <label className="vcm-field">
+                          <span>Luggage</span>
+                          <input type="text" placeholder="2 Large Bags" value={formData.luggageCapacity} onChange={(e) => setFormData({ ...formData, luggageCapacity: e.target.value })} />
                         </label>
-                        <input
-                          type="text"
-                          placeholder="2 Large Bags"
-                          value={formData.luggageCapacity}
-                          onChange={(e) => setFormData({ ...formData, luggageCapacity: e.target.value })}
-                          className="w-full p-2.5 border border-line rounded-lg text-[12px] focus:outline-none focus:border-brand"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold text-ink mb-1">
-                          Display Order
+                        <label className="vcm-field">
+                          <span>Display Order</span>
+                          <input type="number" min={1} value={formData.displayOrder} onChange={(e) => setFormData({ ...formData, displayOrder: parseInt(e.target.value) || 1 })} />
+                          {errNode("displayOrder")}
                         </label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={formData.displayOrder}
-                          onChange={(e) =>
-                            setFormData({ ...formData, displayOrder: parseInt(e.target.value) || 1 })
-                          }
-                          className="w-full p-2.5 border border-line rounded-lg text-[12px] focus:outline-none focus:border-brand"
-                        />
-                        {errNode("displayOrder")}
                       </div>
-                    </div>
                     </section>
 
-                    <section className="rounded-xl border border-line bg-white p-4 space-y-3" aria-label="Availability">
-                      <h4 className="text-[11px] font-bold uppercase tracking-wide text-faint">Availability</h4>
-                    <fieldset>
-                      <legend className="mb-1.5 text-[11px] font-bold text-ink">Offered on</legend>
-                      <div className="flex flex-wrap gap-4">
+                    <section aria-label="Availability">
+                      <h4>Offered on</h4>
+                      <div className="vcm-chips">
                         {BRAND_IMAGE_BRANDS.map((b) => {
                           const checked = formData.brands.includes(b.id);
                           const lastOne = checked && formData.brands.length === 1;
                           return (
-                            <label key={b.id} className="flex items-center gap-2 text-[12px] font-semibold text-ink cursor-pointer">
+                            <label key={b.id} className="vcm-chip" title={lastOne ? "A category must be offered on at least one brand." : undefined}>
                               <input
                                 type="checkbox"
                                 checked={checked}
                                 disabled={lastOne}
-                                title={lastOne ? "A category must be offered on at least one brand." : undefined}
                                 onChange={(e) => setFormData(current => ({
                                   ...current,
                                   brands: e.target.checked ? [...new Set([...current.brands, b.id])] : current.brands.filter((x) => x !== b.id),
                                 }))}
-                                className="w-4 h-4 accent-brand"
                               />
                               {b.name}
                             </label>
                           );
                         })}
                       </div>
-                    </fieldset>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-                    <div>
-                      <label className="block text-[11px] font-bold text-ink mb-1">Status on {brandName}</label>
-                      <select
-                        value={formData.status === "Inactive" || formData.brandStatus[brand] === "Inactive" ? "Inactive" : "Active"}
-                        onChange={(e) => setFormData(current => {
-                          const brandStatus = { ...current.brandStatus };
-                          if (e.target.value === "Inactive") brandStatus[brand] = "Inactive"; else delete brandStatus[brand];
-                          // Switching a globally inactive category on from here turns it on for this brand only.
-                          if (e.target.value === "Active" && current.status === "Inactive") {
-                            for (const b of BRAND_IMAGE_BRANDS) if (b.id !== brand) brandStatus[b.id] = "Inactive";
-                            return { ...current, status: "Active", brandStatus };
-                          }
-                          return { ...current, brandStatus };
-                        })}
-                        className="w-full p-2.5 border border-line rounded-lg text-[12px] focus:outline-none focus:border-brand"
-                      >
-                        <option value="Active">Active (Selectable)</option>
-                        <option value="Inactive">Inactive (Hidden)</option>
-                      </select>
-                    </div>
-                    <label className="flex items-center gap-3 p-3 rounded-xl border border-line bg-gray-50 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={formData.cngEnabled === true}
-                        onChange={(e) => setFormData({ ...formData, cngEnabled: e.target.checked })}
-                        className="w-4 h-4 accent-brand"
-                      />
-                      <span className="text-[12px] font-semibold text-ink">CNG available</span>
-                    </label>
-
+                      <div className="vcm-row vcm-row--2 vcm-row--end">
+                        <label className="vcm-field">
+                          <span>Status on {brandName}</span>
+                          <select
+                            value={formData.status === "Inactive" || formData.brandStatus[brand] === "Inactive" ? "Inactive" : "Active"}
+                            onChange={(e) => setFormData(current => {
+                              const brandStatus = { ...current.brandStatus };
+                              if (e.target.value === "Inactive") brandStatus[brand] = "Inactive"; else delete brandStatus[brand];
+                              // Switching a globally inactive category on from here turns it on for this brand only.
+                              if (e.target.value === "Active" && current.status === "Inactive") {
+                                for (const b of BRAND_IMAGE_BRANDS) if (b.id !== brand) brandStatus[b.id] = "Inactive";
+                                return { ...current, status: "Active", brandStatus };
+                              }
+                              return { ...current, brandStatus };
+                            })}
+                          >
+                            <option value="Active">Active (Selectable)</option>
+                            <option value="Inactive">Inactive (Hidden)</option>
+                          </select>
+                        </label>
+                        <label className="vcm-toggle">
+                          <span>CNG available</span>
+                          <input type="checkbox" role="switch" checked={formData.cngEnabled === true} onChange={(e) => setFormData({ ...formData, cngEnabled: e.target.checked })} />
+                        </label>
                       </div>
                     </section>
                   </div>
 
-                  <section className="lg:col-span-2 rounded-xl border border-line bg-white p-4 space-y-3" aria-label="Car images">
-                    <h4 className="text-[11px] font-bold uppercase tracking-wide text-faint">{brandName} car image</h4>
-                    <section aria-label="Category images" className="space-y-2">
-                                            <p className="text-xs text-muted">Shown on the {brandName} site only. Without one, {brandName} uses the shared car image below.</p>
-                      <div className="grid grid-cols-1 gap-3">
-                        <CategoryMediaField
-                          label={`${brandName} car image`}
-                          kind="car"
-                          plateText={formData.name}
-                          value={formData.brandImages[brand] || ''}
-                          file={brandFiles[brand] ?? null}
-                          disabled={saving}
-                          onChange={(file, clear) => {
-                            setBrandFiles(current => ({ ...current, [brand]: file }));
-                            if (clear) setFormData(current => { const next = { ...current.brandImages }; delete next[brand]; return { ...current, brandImages: next }; });
-                          }}
+                  <section className="vcm-card vcm-photo" aria-label="Car images">
+                    <section>
+                      <h4>
+                        {brandName} car image
+                        <InfoTip
+                          title="Car image"
+                          what="Shown on this brand’s site only. Without one, the brand uses the shared car image."
+                          how="PNG, JPG or WebP, up to 25 MB. It is compressed automatically, the category name is written on the yellow number plate, and it is published when you save the category."
                         />
-                      </div>
-                      <details className="pt-2 rounded-lg border border-line p-3">
-                        <summary className="cursor-pointer text-[12px] font-bold text-ink">Shared artwork and other brands' car images</summary>
-                        <p className="text-xs text-muted my-2">The icon and shared car image are used by every brand that has no car image of its own.</p>
-                        <div className="grid grid-cols-1 gap-3">
-                          <CategoryMediaField label="Category icon" kind="icon" value={formData.iconUrl} file={iconFile} disabled={saving} onChange={(file, clear) => { setIconFile(file); if (clear) setFormData(current => ({ ...current, iconUrl: '' })); }} />
-                          <CategoryMediaField label="Shared car image" kind="car" plateText={formData.name} value={formData.imageUrl} file={carFile} disabled={saving} onChange={(file, clear) => { setCarFile(file); if (clear) setFormData(current => ({ ...current, imageUrl: '' })); }} />
-                          {BRAND_IMAGE_BRANDS.filter((b) => b.id !== brand).map((b) => (
-                            <CategoryMediaField
-                              key={b.id}
-                              label={`${b.name} car image`}
-                              kind="car"
-                              plateText={formData.name}
-                              value={formData.brandImages[b.id] || ''}
-                              file={brandFiles[b.id] ?? null}
-                              disabled={saving}
-                              onChange={(file, clear) => {
-                                setBrandFiles(current => ({ ...current, [b.id]: file }));
-                                if (clear) setFormData(current => { const next = { ...current.brandImages }; delete next[b.id]; return { ...current, brandImages: next }; });
-                              }}
-                            />
-                          ))}
-                        </div>
-                      </details>
+                      </h4>
+                      <CategoryMediaField
+                        label={`${brandName} car image`}
+                        hideLabel
+                        kind="car"
+                        plateText={formData.name}
+                        value={formData.brandImages[brand] || ''}
+                        file={brandFiles[brand] ?? null}
+                        disabled={saving}
+                        onChange={(file, clear) => {
+                          setBrandFiles(current => ({ ...current, [brand]: file }));
+                          if (clear) setFormData(current => { const next = { ...current.brandImages }; delete next[brand]; return { ...current, brandImages: next }; });
+                        }}
+                      />
                       {errNode('iconUrl')}{errNode('imageUrl')}
                     </section>
-
                   </section>
                 </div>
-              </fieldset>
 
-              {/* Modal Footer */}
-              <div className="px-6 py-4 border-t border-line flex items-center justify-between bg-surface-2">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  disabled={saving}
-                  className="px-4 py-2 border border-line rounded-lg text-[12px] font-semibold text-gray-700 hover:bg-gray-100 transition-colors disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-6 py-2 text-[13px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                  style={{ background: "#d6162a" }}
-                >
-                  {saving && (
-                    <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+                <details className="vcm-more">
+                  <summary>Shared artwork and other brands' car images</summary>
+                  <p>The icon and shared car image are used by every brand that has no car image of its own.</p>
+                  <div className="vcm-tiles">
+                    <CategoryMediaField label="Category icon" kind="icon" value={formData.iconUrl} file={iconFile} disabled={saving} onChange={(file, clear) => { setIconFile(file); if (clear) setFormData(current => ({ ...current, iconUrl: '' })); }} />
+                    <CategoryMediaField label="Shared car image" kind="car" plateText={formData.name} value={formData.imageUrl} file={carFile} disabled={saving} onChange={(file, clear) => { setCarFile(file); if (clear) setFormData(current => ({ ...current, imageUrl: '' })); }} />
+                    {BRAND_IMAGE_BRANDS.filter((b) => b.id !== brand).map((b) => (
+                      <CategoryMediaField
+                        key={b.id}
+                        label={`${b.name} car image`}
+                        kind="car"
+                        plateText={formData.name}
+                        value={formData.brandImages[b.id] || ''}
+                        file={brandFiles[b.id] ?? null}
+                        disabled={saving}
+                        onChange={(file, clear) => {
+                          setBrandFiles(current => ({ ...current, [b.id]: file }));
+                          if (clear) setFormData(current => { const next = { ...current.brandImages }; delete next[b.id]; return { ...current, brandImages: next }; });
+                        }}
                       />
-                    </svg>
-                  )}
-                  {saving
-                    ? "Saving..."
-                    : isEditing
-                    ? "Update Vehicle Category"
-                    : "Save Vehicle Category"}
-                </button>
+                    ))}
+                  </div>
+                </details>
+              </fieldset>
               </div>
+
+              <footer className="vcm-foot">
+                <button type="button" className="vc-btn" onClick={() => setShowModal(false)} disabled={saving}>Cancel</button>
+                <button type="submit" className="vc-btn vc-btn--primary" disabled={saving}>
+                  {saving && <span className="vcm-spin" aria-hidden="true" />}
+                  {saving ? "Saving..." : isEditing ? "Update Vehicle Category" : "Save Vehicle Category"}
+                </button>
+              </footer>
             </form>
           </div>
         </div>

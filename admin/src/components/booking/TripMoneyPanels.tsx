@@ -65,12 +65,25 @@ export function PricingPanel({ booking }: { booking: Booking }) {
       )}
       {f && (
         <div className="rounded-lg bg-surface-2 border border-line p-3 text-sm space-y-1">
-          <div className="font-semibold text-ink">Final invoice (from the driver’s total kilometres)</div>
+          <div className="font-semibold text-ink">Final invoice (from {booking.tripMeter ? "the trip meter" : "the driver’s total kilometres"})</div>
+          {booking.tripMeter && (
+            <>
+              <div className="flex justify-between"><span>GPS measured</span><strong>{booking.tripMeter.gpsKm} km · {booking.tripMeter.quality === "good" ? "good record" : booking.tripMeter.quality === "partial" ? "incomplete record" : "no record"}</strong></div>
+              <div className="flex justify-between"><span>Billed on</span><strong>{booking.tripMeter.basis === "gps" ? "GPS distance" : booking.tripMeter.basis === "booked" ? "booked distance" : "package included km"}</strong></div>
+              <div className="flex justify-between"><span>Time · extra hours billed</span><strong>{Math.floor(booking.tripMeter.usedMinutes / 60)} h {booking.tripMeter.usedMinutes % 60} m · {booking.tripMeter.extraHours}</strong></div>
+            </>
+          )}
           <div className="flex justify-between"><span>Total km driven</span><strong>{f.totalKm} km</strong></div>
           <div className="flex justify-between"><span>Quoted / included</span><strong>{f.quotedKm} / {f.includedKm} km</strong></div>
           <div className="flex justify-between"><span>Extra km charged</span><strong>{f.extraKm} km</strong></div>
           {f.timeBased && <div className="flex justify-between"><span>Billed package</span><strong>{f.timeBased.label}{f.timeBased.upgraded ? " (upgraded)" : ""} · {f.timeBased.includedKm} km</strong></div>}
-          {booking.fareReview?.required && <Notice tone="warn">This trip ran past the booked package coverage. Review the fare before collecting or releasing payouts; no extra day was added automatically.</Notice>}
+          {booking.fareReview?.required && (
+            <Notice tone="warn">
+              {booking.tripMeter
+                ? `${booking.fareReview.reason}. Check the distance and fare before collecting or releasing payouts.`
+                : "This trip ran past the booked package coverage. Review the fare before collecting or releasing payouts; no extra day was added automatically."}
+            </Notice>
+          )}
           {f.extraDays > 0 && <div className="flex justify-between"><span>Extra calendar days</span><strong>{f.extraDays}</strong></div>}
           <div className="flex justify-between"><span>Quoted fare → final fare</span><strong>{rupees(Number(f.quotedFare))} → {rupees(f.finalFare)}</strong></div>
         </div>

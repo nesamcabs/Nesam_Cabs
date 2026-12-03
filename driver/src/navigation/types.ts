@@ -22,7 +22,7 @@ export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   /** The live photo check of one trip (`bookingId`) or, once for the whole day, of a local duty (`shiftId`). */
   PreTrip: { bookingId?: string; shiftId?: string };
-  TripFlow: { bookingId: string };
+  TripFlow: { bookingId: string; detailsOnly?: boolean };
   Notifications: undefined;
   UpdateDocuments: undefined;
   ProfileSection: { section: ProfileSection };

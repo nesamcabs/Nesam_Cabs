@@ -46,6 +46,7 @@ let mockDispatchOffers: Record<string, unknown>[] = [];
 let mockDispatchError: unknown = null;
 let mockLinkedVehicle: Record<string, unknown> | null = { category: 'Sedan', make: 'Maruti Suzuki', model: 'Dzire', seatingCapacity: 4 };
 let mockShifts: unknown[] = [DUTY_SHIFT];
+let mockVisibility: unknown = null;
 const mockRing = jest.fn(() => () => undefined);
 const mockStamp = (ms: number) => ({ toDate: () => new Date(ms), toMillis: () => ms });
 
@@ -74,6 +75,7 @@ jest.mock('../src/services/driverService', () => {
     subscribeToDriverBookings: (_id: string, cb: (b: unknown[]) => void) => { cb([]); return () => undefined; },
     subscribeToLinkedVehicle: (_id: string, cb: (v: unknown) => void) => { cb(mockLinkedVehicle); return () => undefined; },
     subscribeToOfficeDuties: (cb: (s: unknown) => void) => { cb(null); return () => undefined; },
+    subscribeToDutyVisibility: (cb: (s: unknown) => void) => { cb(mockVisibility); return () => undefined; },
     subscribeToPartnerRules: (cb: (ops: unknown) => void) => { cb(undefined); return () => undefined; },
     subscribeToOpenMarketplace: (cb: (o: unknown[]) => void, onError?: (e: unknown) => void) => {
       if (mockOpenError) {
@@ -181,6 +183,7 @@ describe('vendor driver DriveHome and local booking arrival', () => {
     mockDispatchError = null;
     mockLinkedVehicle = { category: 'Sedan', make: 'Maruti Suzuki', model: 'Dzire', seatingCapacity: 4 };
     mockShifts = [DUTY_SHIFT];
+    mockVisibility = null;
     mockRing.mockClear();
     liveCount = 0;
   });
@@ -244,7 +247,7 @@ describe('vendor driver DriveHome and local booking arrival', () => {
 
   it('continues to filter out mismatched vehicle category, out-of-radius pickup, and bookings past duty end', async () => {
     mockOffers = [
-      { ...SERVER_DUTY, vehicleCategory: 'Hatchback', vehicleCategoryId: 'hatchback', eligibleVehicleClasses: ['sedan'] },
+      { ...SERVER_DUTY, vehicleCategory: 'Innova Crysta', vehicleCategoryId: 'crysta', eligibleVehicleClasses: ['sedan'] },
       { ...SERVER_DUTY, pickup: { address: 'Madurai', city: 'Madurai', time: '08:05 AM', lat: 9.92, lng: 78.12 } },
       { ...SERVER_DUTY, pickupAt: mockStamp(NOW + 10 * 60 * MIN) },
     ];
@@ -252,6 +255,20 @@ describe('vendor driver DriveHome and local booking arrival', () => {
     expect(liveCount).toBe(0);
     expect(mockRing).not.toHaveBeenCalled();
     expect(screenText()).toContain('On duty: Local and Rental requests ring here.');
+  });
+
+  it('rings a lower category for a fleet driver, until the office switches it or the kind of duty off', async () => {
+    mockOffers = [{ ...SERVER_DUTY, vehicleCategory: 'Hatchback', vehicleCategoryId: 'hatchback', eligibleVehicleClasses: ['sedan'] }];
+    await mountVendorDriver();
+    expect(liveCount).toBe(1);
+    act(() => tree!.unmount());
+    mockVisibility = { cab: { fleet: { sedan_hatchback: false } } };
+    await mountVendorDriver();
+    expect(liveCount).toBe(0);
+    act(() => tree!.unmount());
+    mockVisibility = { show: { fleet: { local_now: false } } };
+    await mountVendorDriver();
+    expect(liveCount).toBe(0);
   });
 
   it('displays a clear error message on DriveHome when marketplace_trips subscription fails', async () => {

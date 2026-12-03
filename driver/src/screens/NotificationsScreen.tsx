@@ -1,7 +1,7 @@
 // Notifications inbox: approvals, payments and penalties from NESAM. Booking and trip notices are not listed: they have
-// their own pages (Bookings, My Trips). One white sheet per day; every row is two lines (what happened and when, then the
-// message) and a longer notice opens out with its arrow. Unread rows have a red icon, a bolder title and a red dot.
-// Opening one marks it read and goes to the page it is about.
+// their own pages (Bookings, My Trips). One white sheet per day; every row is two lines: what happened and when, then the
+// key facts with the amount or how urgent it is on the right. A row with more to read opens out with its arrow (or a tap,
+// when it leads to no other page). Unread rows have a red icon, a bolder title and a red dot.
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -15,6 +15,7 @@ import { useNow } from '../hooks/useNow';
 import { markNotificationRead, markNotificationsRead } from '../services/driverService';
 import { goTab } from '../navigation/navItems';
 import { openNotificationTarget } from '../navigation/openNotification';
+import { noticeRow } from '../utils/noticeRow';
 import { CATEGORY_LABEL, INBOX_CATEGORIES, inInbox } from '../utils/notificationModel';
 import { formatDate, formatTime12 } from '../utils/time';
 import type { DriverNotification, NotificationCategory } from '../types/driver';
@@ -135,18 +136,27 @@ export function NotificationsScreen() {
 function Row({ n, first, onPress }: { n: DriverNotification; first: boolean; onPress: () => void }) {
   const { wide } = useLayout();
   const [full, setFull] = useState(false);
+  const row = noticeRow(n);
   const ref = n.bookingCode || n.bookingId;
   const action = n.ctaLabel && n.ctaPage !== 'notifications' ? n.ctaLabel : '';
   const urgency = n.severity === 'critical' ? 'Urgent' : n.severity === 'warning' ? 'Important' : '';
-  // The arrow is there when two lines cannot hold the notice, or it carries a reference.
-  const long = !!ref || n.message.length > (wide ? 110 : 40) || n.title.length > (wide ? 80 : 30);
+  const leads = !!n.ctaPage && n.ctaPage !== 'notifications';
+  // The arrow is there when the row does not already say everything: a shortened notice with no page of its own, or one
+  // sent as it is that two lines cannot hold (or that carries a reference).
+  const long = row.shortened ? !leads : !!ref || n.message.length > (wide ? 100 : 32) || n.title.length > (wide ? 80 : 30);
   const lines = full ? undefined : 1;
   const time = n.createdAtMs ? formatTime12(n.createdAtMs) : '';
+  // An amount says enough by itself; otherwise the urgency stands in its place.
+  const tag = row.amount ? '' : urgency;
+  const press = () => {
+    if (long && !leads) setFull((v) => !v);
+    onPress();
+  };
   return (
     <View>
       {first ? null : <View style={styles.rule} />}
       <Pressable
-        onPress={onPress}
+        onPress={press}
         accessibilityRole="button"
         accessibilityLabel={[n.read ? '' : 'Unread', urgency, n.title, n.message, time, action].filter(Boolean).join(', ')}
         style={(s) => [styles.row, (s.pressed || isHovered(s)) && { backgroundColor: '#FFF7F8' }]}
@@ -156,16 +166,17 @@ function Row({ n, first, onPress }: { n: DriverNotification; first: boolean; onP
         </View>
         <View style={styles.mid}>
           <View style={styles.line}>
-            <Text style={[styles.title, styles.grow, n.read && styles.titleRead]} numberOfLines={lines}>{n.title}</Text>
+            <Text style={[styles.title, styles.grow, n.read && styles.titleRead]} numberOfLines={full ? undefined : 2}>{row.title}</Text>
             <View style={styles.when}>
               {n.read ? null : <View style={styles.dot} />}
               <Text style={styles.time}>{time}</Text>
             </View>
           </View>
-          <Text style={[styles.detail, long && { paddingRight: 28 }]} numberOfLines={lines}>
-            {urgency ? <Text style={styles.urgency}>{urgency} · </Text> : null}
-            {n.message}
-          </Text>
+          <View style={[styles.line, long && { paddingRight: 22 }]}>
+            <Text style={[styles.detail, styles.grow]} numberOfLines={lines}>{full ? n.message : row.detail}</Text>
+            {row.amount ? <Text style={styles.amount}>{row.amount}</Text> : null}
+            {tag ? <Text style={[styles.tag, tag === 'Important' && styles.tagSoft]}>{tag}</Text> : null}
+          </View>
           {full && ref ? <Text style={styles.ref}>Ref. {ref}</Text> : null}
         </View>
       </Pressable>
@@ -214,7 +225,9 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: nx.red },
   time: { fontSize: 10, color: nx.muted },
   detail: { fontSize: 11, color: nx.muted, lineHeight: 18 },
-  urgency: { fontSize: 11, fontWeight: '700', color: nx.red },
+  amount: { fontSize: 12.5, fontWeight: '700', color: nx.ink, lineHeight: 18 },
+  tag: { overflow: 'hidden', paddingHorizontal: 7, borderRadius: 9, fontSize: 9.5, fontWeight: '700', lineHeight: 18, color: nx.red, backgroundColor: nx.redSoft },
+  tagSoft: { color: nx.amber, backgroundColor: nx.amberSoft },
   ref: { fontSize: 10, lineHeight: 16, color: nx.faint },
-  more: { position: 'absolute', right: 10, bottom: 10, width: 22, height: 20, alignItems: 'center', justifyContent: 'center' },
+  more: { position: 'absolute', right: 8, bottom: 10, width: 22, height: 20, alignItems: 'center', justifyContent: 'center' },
 });

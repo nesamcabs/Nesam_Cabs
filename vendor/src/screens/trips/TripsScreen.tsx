@@ -13,7 +13,7 @@ import { goSection } from '../../navigation/navigationRef';
 import { DutyDialogs, DutyRow, OPEN_BID, useNow, type DutyAction } from './parts';
 import { useLayout } from '../../theme/responsive';
 import { colors } from '../../theme';
-import { isImmediateLocal } from '../../utils/immediateLocal';
+import { offerKind, partnerShows } from '../../utils/dutyVisibility';
 
 const TYPES = ['All', 'Local', 'Rental', 'One Way', 'Round Trip', 'Multicity', 'Airport'];
 
@@ -29,14 +29,15 @@ export function TripsScreen() {
   const [action, setAction] = useState<DutyAction | null>(null);
   const now = useNow(60000);
 
-  // Immediate Local and Rental orders go to drivers on duty only: they are not a vendor's duty to take.
-  const open = useMemo(() => d.marketTrips.filter((t) => !isImmediateLocal(t, now)), [d.marketTrips, now]);
+  // Every kind of duty the office shows to partners (Rules & Limits). Unless it switches them on, immediate Local and Rental
+  // orders go to drivers on duty only.
+  const open = useMemo(() => d.marketTrips.filter((t) => partnerShows(d.dutyVisibility, offerKind(t, now))), [d.marketTrips, d.dutyVisibility, now]);
   const dates = useMemo(() => [...new Set(open.map((t) => isoDay(t.pickupMs)).filter(Boolean))].sort().slice(0, 14), [open]);
 
   const groups = useMemo(() => {
     const list = open
       // Pickup passed or the offer closed: the server refuses these as expired.
-      .filter((t) => (!t.pickupMs || t.pickupMs > now) && !(t.cutoffMs && t.cutoffMs < now && t.mode !== 'bid_review'))
+      .filter((t) => (!t.pickupMs || t.pickupMs > now || t.rideNow === true) && !(t.cutoffMs && t.cutoffMs < now && t.mode !== 'bid_review'))
       .filter((t) => type === 'All' || marketType(t) === type)
       .filter((t) => date === 'All' || isoDay(t.pickupMs) === date)
       .sort((a, b) => (a.pickupMs || Infinity) - (b.pickupMs || Infinity) || a.bookingId.localeCompare(b.bookingId));

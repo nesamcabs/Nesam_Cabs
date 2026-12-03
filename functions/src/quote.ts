@@ -10,6 +10,7 @@ import { loadPlatformFee } from './platformFeeConfig';
 import { fareBoardingState, loadSupplierProfile, recipientInput, supplierInput } from './fareGstContext';
 import { applyFareGst, balanceQuote, fareGstFor, fareGstForScope, gstPricingInput, isDefaultFareGst } from './fareGstPricing';
 import { fareServiceKey } from './fareScope';
+import { chargeServiceOf } from './domain/chargeScope';
 // One pricing path for every booking source: customer app/web, Admin manual booking, the
 // quote preview and the final invoice all go through priceBooking(). Every price comes from the
 // admin panel (Service & Fare Settings, saved in business_config/tariff_v2, fixed route fares and
@@ -351,6 +352,9 @@ export function addOnRatesOf(i: Pick<PriceInput, 'tariff' | 'brand' | 'tripType'
   return scopedAddOnRates(i.tariff ?? null, i.brand, i.multicity ? 'Multicity' : i.tripType, tariffClassOf(i.category));
 }
 
+/** The vehicle an Extra charges setting is kept under: Auto / Bike by name, else the car's rate class. */
+export const chargeClassOf = (category: Parameters<typeof tariffClassOf>[0]) => localOnlyClassOf(category.name) ?? tariffClassOf(category);
+
 export function priceBooking(i: PriceInput): PriceResult {
   assertDistrictCoverage(i);
   // Auto and Bike never fall back to the car rate cards: without a district local rate the trip is refused.
@@ -358,7 +362,8 @@ export function priceBooking(i: PriceInput): PriceResult {
     throw new HttpsError('failed-precondition', `${i.category.name} is available only for local rides and hourly rental, where its fare is set.`, { code: 'not-available' });
   }
   const matches = hillStationsOfTrip(i);
-  const night = withNightAllowance(withLocalPassThrough(priceBookingWithoutAddOns(matches.length ? { ...i, hillTrip: true } : i)), i.pickupAt, i.nightAllowance, tariffClassOf(i.category));
+  const night = withNightAllowance(withLocalPassThrough(priceBookingWithoutAddOns(matches.length ? { ...i, hillTrip: true } : i)), i.pickupAt, i.nightAllowance, chargeClassOf(i.category),
+    chargeServiceOf({ tripType: i.tripType, multicity: i.multicity, distanceKm: i.route.distanceKm, sameDistrict: i.localFare?.sameDistrict }));
   // Hill Station Allowance / Charge: its own line, from the "Hill station" rows of the fare table for this brand, service and vehicle
   // (see domain/hillStations.ts).
   const slab = i.multicity ? 'multicity' : i.tripType === 'Round Trip' ? 'roundTrip' : 'oneWay';
@@ -739,6 +744,7 @@ export const saveTariffConfig = onCall(async (request) => {
       // The hill station slabs are edited only by their own section too.
       ...(before?.hillStation ? { hillStation: before.hillStation } : {}),
       ...(before?.displayMarkup ? { displayMarkup: before.displayMarkup } : {}),
+      ...(before?.strikeRules ? { strikeRules: before.strikeRules } : {}),
     };
     const version = (before?.version ?? 0) + 1;
     tx.set(ref, { ...parsed, version, updatedBy: actor.uid, updatedByName: actor.name, updatedAt: FieldValue.serverTimestamp() });
@@ -881,14 +887,12 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
   const boardingState = await fareBoardingState(pickup, input.pickup?.id);
   const recipient = recipientInput(customer?.data());
   // Display only: the % shown as a higher struck-out price above each fare. The fare itself is never changed by it.
-  const strikePercent = displayMarkupPercent(tariff, brand, multicity ? 'Multicity' : fareServiceKey(tripType));
-  // The fare is shown as exactly this % off the struck-out price (the % the office set is the % the customer sees).
-  const struck = (total: number) => { const strikeTotal = strikeTotalOf(total, strikePercent); return strikeTotal ? { strikeTotal } : {}; };
+  const fareService = multicity ? 'Multicity' : fareServiceKey(tripType);
+  // Extra charges switches tell Local (Pickup & Drop) apart from One Way; the saved percentages above do not.
+  const chargeService = chargeServiceOf({ tripType, multicity, distanceKm: pricingRoute.distanceKm, sameDistrict: localFare?.sameDistrict });
   const evalRules = (pkg?: string) => evaluateRules(serviceRules, pickup, drop, when, multicity ? 'Multicity' : ruleServiceText(pickup, drop, route.distanceKm, tripType), brand, multicity ? 'Multicity' : fareServiceKey(tripType), itinerary, pkg);
   const rules = evalRules();
   const packageRules = serviceRules.some((r) => r.packages?.length);
-  const defaultAdjustment = effectiveAdjustment(adjustmentDoc, now);
-  const adjustment = rules.customer ?? defaultAdjustment;
   const code = normalizeCode(text(input.couponCode, 50));
   const prior = history ? history.docs.map((d) => d.data()).filter((b) => b.status !== 'Cancelled' && b.status !== 'Rejected') : [];
   const onlineMasters: ServiceMasterDoc[] = servicesSnap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
@@ -898,6 +902,13 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
     .sort((a, b) => a.c.displayOrder - b.c.displayOrder)
     .map(({ d, c }) => {
       const category = { ...c, tariffClass: d.data().tariffClass, dutyClass: d.data().dutyClass };
+      // Global adjustment and struck-out price can differ by vehicle, so both are worked out per category.
+      const vehicleClass = chargeClassOf(category);
+      const defaultAdjustment = effectiveAdjustment(adjustmentDoc, now, chargeService, vehicleClass);
+      const adjustment = rules.customer ?? defaultAdjustment;
+      const strikePercent = displayMarkupPercent(tariff, brand, fareService, vehicleClass, chargeService);
+      // The fare is shown as exactly this % off the struck-out price (the % the office set is the % the customer sees).
+      const struck = (total: number) => { const strikeTotal = strikeTotalOf(total, strikePercent); return strikeTotal ? { strikeTotal } : {}; };
       const matched = matchAuthoritativeService(onlineMasters, { tripType, categoryId: c.id, distanceKm: route.distanceKm, pickupType: pickup.type, dropType: drop.type, context: 'customer' });
       const base = { addOns: bookingAddOnsOf(input.addOns), boardingState, ...supplier, ...recipient, category, route: pricingRoute, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, rentalHours: tripType === 'Local Rental' ? rentalHoursOf(input.rentalHours) : null, brand, fixedRoutes, localCityId, localZoneId, localFare, serviceId: matched?.id ?? '', multicity, platformFee, nightAllowance, tripDays, customerChannel: true, stops, timePackage: typeof input.timePackage === 'string' ? input.timePackage : undefined };
       try {

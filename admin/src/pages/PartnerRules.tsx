@@ -4,6 +4,7 @@ import { ActionError, callFunction } from "../services/callables";
 import { EDITABLE_RULES, FIXED_RULES, RULE_GROUPS, SET_ELSEWHERE, ruleProblem, rulesInForce, type EditableRule } from "../domain/partnerRules";
 import { useAccess, useCan, useCanDo } from "../components/AccessContext";
 import IdentityRecordsCard from "../components/IdentityRecordsCard";
+import DutyVisibility from "../components/DutyVisibility";
 import { Notice, inputCls, primaryBtn } from "../components/FormKit";
 import { Button, InfoTip, PageHeader } from "../components/ui";
 import { RULE_APP_NOTE, RULE_HELP } from "../domain/helpContent";
@@ -59,6 +60,8 @@ function RuleRow({ rule, value, saved, disabled, onChange, toggle }: { rule: Edi
   );
 }
 
+const TABS = [{ id: "duties", label: "Who sees which duty" }, { id: "limits", label: "Limits & other rules" }] as const;
+
 /** Administration → Rules & Limits: every driver and vendor rule that has no other page, in one place. */
 export default function PartnerRules({ onNavigate }: { onNavigate?: (page: string) => void }) {
   const isMaster = useAccess().isSuper;
@@ -72,6 +75,7 @@ export default function PartnerRules({ onNavigate }: { onNavigate?: (page: strin
   const [form, setForm] = useState<Record<string, string>>(() => asText(rulesInForce(null)));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("duties");
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
   useEffect(
@@ -112,6 +116,15 @@ export default function PartnerRules({ onNavigate }: { onNavigate?: (page: strin
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Rules & Limits" />
+      <div className="inline-flex self-start rounded-full border border-line bg-white p-1" role="tablist" aria-label="Rules">
+        {TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+            className={`rounded-full px-4 py-1.5 text-[12.5px] font-bold ${tab === t.id ? "bg-brand text-white" : "text-muted"}`}>{t.label}</button>
+        ))}
+      </div>
+      {/* Both stay in place while hidden, so a change not yet saved is not lost on the way to the other tab. */}
+      <div className={tab === "duties" ? "" : "hidden"}><DutyVisibility /></div>
+      <div className={tab === "limits" ? "flex flex-col gap-4" : "hidden"}>
       {loadError ? <Notice tone="error">The rules could not be read: {loadError}</Notice> : null}
       {!canEdit ? <Notice tone="info">You can see these rules. Changing them needs the Settings permission.</Notice> : null}
 
@@ -166,6 +179,7 @@ export default function PartnerRules({ onNavigate }: { onNavigate?: (page: strin
           ))}
         </ul>
       </section>
+      </div>
     </div>
   );
 }

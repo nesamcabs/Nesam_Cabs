@@ -13,9 +13,11 @@ import { Text } from './Text';
 import { NxIcon } from './Icon';
 import { NxMapScreen, useShell } from './Shell';
 import { DutySlider, TOP_HEIGHT, TOP_PILL_WIDTH } from './DutySlider';
-import { spanText } from '../../utils/localDuty';
+import { DriveCarIcon } from './DriveCarIcon';
 import { TripTypesDialog } from './TripTypesDialog';
-import { GoToDialog, placeIcon } from './GoToDialog';
+import { GoToDialog } from './GoToDialog';
+import { GoToLapFace } from './GoToLapFace';
+import { GoToHeadingCard } from './GoToHeadingCard';
 import { goToPlace, updateDrivePrefs, useDrivePrefs } from '../../services/drivePrefs';
 import { haversineKm, ROAD_FACTOR } from '../../utils/geo';
 import { TRIP_NAMES } from '../../utils/tripName';
@@ -82,7 +84,7 @@ export function DriveHome() {
   const navigation = useNavigation();
   const focused = useIsFocused();
   const { notify } = useShell();
-  const { account, nextTrip, activeTrip, requestsPaused, unreadCount, dutySince, shifts, shiftsLoaded, refreshShifts, vehicleMissing, dutyTypesOff: typesOff, autoOrBike, offersError } = useDriverData();
+  const { account, nextTrip, activeTrip, requestsPaused, unreadCount, shifts, shiftsLoaded, refreshShifts, vehicleMissing, dutyTypesOff: typesOff, autoOrBike, offersError } = useDriverData();
   // On the narrowest phones Go-To keeps only its icon, so the top line still fits.
   const narrow = useWindowDimensions().width < 360;
   const { driver } = account;
@@ -219,8 +221,8 @@ export function DriveHome() {
     <>
       {/* One size for all: two round buttons (trip types / fleet controls, notifications) and two equal pills (duty switch, Go-To). */}
       <View style={styles.topBar}>
-        <Pressable onPress={() => setPanel('types')} style={({ pressed }) => [styles.card, styles.carButton, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={carButtonLabel}>
-          <NxIcon name={fleet ? 'fleetDrive' : 'tripTypes'} size={22} color={nx.white} strokeWidth={1.9} />
+        <Pressable onPress={() => setPanel('types')} style={({ pressed }) => [styles.card, styles.carButton, !fleet && styles.carButtonLight, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={carButtonLabel}>
+          {fleet ? <NxIcon name="fleetDrive" size={22} color={nx.white} strokeWidth={1.9} /> : <DriveCarIcon moving={focused} localOnly={autoOrBike} />}
           {offCount ? (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{activeTypesCount}</Text>
@@ -231,11 +233,11 @@ export function DriveHome() {
             </View>
           ) : null}
         </Pressable>
-        <DutySlider on={presence.online} onTrip={!!activeTrip} busy={presence.busy || (notReady && readiness.phase === 'starting')} notReady={notReady} onToggle={toggleOnline}time={presence.online && dutySince ? spanText(Math.floor((now - dutySince) / 60000)) : ''} />
+        <DutySlider on={presence.online} onTrip={!!activeTrip} busy={presence.busy || (notReady && readiness.phase === 'starting')} notReady={notReady} onToggle={toggleOnline} />
         <View style={styles.topEnd}>
-          {/* White while off, blue while heading somewhere. */}
-          <Pressable onPress={() => setPanel('goto')} style={({ pressed }) => [styles.card, styles.goTo, narrow && { width: TOP_HEIGHT }, heading && styles.goToOn, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={heading ? `Go-To on, heading to ${heading.name}` : 'Go-To saved locations'}>
-            <NxIcon name={heading ? placeIcon(heading.name) : 'home'} size={18} color={heading ? nx.white : nx.ink} strokeWidth={2.2} />
+          {/* A car laps the button's edge: white while off, red while heading somewhere. */}
+          <Pressable onPress={() => setPanel('goto')} style={({ pressed }) => [styles.card, styles.goTo, narrow && styles.goToNarrow, heading && styles.goToOn, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={heading ? `Go-To on, heading to ${heading.name}` : 'Go-To saved locations'}>
+            <GoToLapFace on={!!heading} width={narrow ? TOP_HEIGHT : TOP_PILL_WIDTH} height={TOP_HEIGHT} moving={focused} />
             {narrow ? null : <Text style={[styles.goToText, heading && { color: nx.white }]} numberOfLines={1}>Go-To</Text>}
           </Pressable>
           <Pressable onPress={() => navigation.navigate('Notifications')} style={({ pressed }) => [styles.card, styles.bell, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
@@ -249,22 +251,12 @@ export function DriveHome() {
         </View>
       </View>
       {heading ? (
-        <View style={[styles.card, styles.route]} accessibilityLiveRegion="polite">
-          <View style={styles.routeRail}>
-            <View style={styles.routeFrom} />
-            <View style={styles.routeDash} />
-            <View style={styles.routeTo} />
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.routeTitle} numberOfLines={1}>Heading to {heading.name}</Text>
-            <Text style={styles.routeText} numberOfLines={2}>
-              Only duties on your way{fix ? ` · about ${Math.max(1, Math.round(haversineKm(fix, heading) * ROAD_FACTOR))} km left` : ''}
-            </Text>
-          </View>
-          <Pressable onPress={() => void updateDrivePrefs(driver.id, (p) => ({ ...p, goTo: '' }))} hitSlop={6} style={({ pressed }) => [styles.routeStop, pressed && { opacity: 0.8 }]} accessibilityRole="button" accessibilityLabel="Stop Go-To">
-            <Text style={styles.routeStopText}>Stop</Text>
-          </Pressable>
-        </View>
+        <GoToHeadingCard
+          name={heading.name}
+          km={fix ? Math.max(1, Math.round(haversineKm(fix, heading) * ROAD_FACTOR)) : undefined}
+          moving={focused}
+          onStop={() => void updateDrivePrefs(driver.id, (p) => ({ ...p, goTo: '' }))}
+        />
       ) : null}
       {status ? (
         <View style={[styles.card, styles.note]} accessibilityLiveRegion="polite">
@@ -453,21 +445,15 @@ const styles = StyleSheet.create({
   bell: { width: TOP_HEIGHT, height: TOP_HEIGHT, borderRadius: TOP_HEIGHT / 2, alignItems: 'center', justifyContent: 'center' },
   // The trip-types button: a round red button with the settings sliders.
   carButton: { width: TOP_HEIGHT, height: TOP_HEIGHT, borderRadius: TOP_HEIGHT / 2, backgroundColor: nx.red, alignItems: 'center', justifyContent: 'center' },
+  // The owner's button is white, so the red cab on it stands out; a fleet driver keeps the red one with its shield.
+  carButtonLight: { backgroundColor: nx.white },
   badge: { position: 'absolute', top: -6, right: -6, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, borderWidth: 1.5, borderColor: nx.white, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.ink },
   badgeText: { fontSize: 10, lineHeight: 14, fontWeight: '800', color: nx.white },
-  goTo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, width: TOP_PILL_WIDTH, height: TOP_HEIGHT, borderRadius: TOP_HEIGHT / 2 },
-  goToOn: { backgroundColor: BLUE },
-  goToText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.3, color: nx.ink },
-  // The card while Go-To is on: a small route from the driver to the place, and the way to stop.
-  route: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 9, paddingLeft: 14, paddingRight: 9, borderRadius: 16, backgroundColor: nx.ink },
-  routeRail: { alignItems: 'center' },
-  routeFrom: { width: 8, height: 8, borderRadius: 4, borderWidth: 2, borderColor: nx.white },
-  routeDash: { height: 14, borderLeftWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)', marginVertical: 2 },
-  routeTo: { width: 8, height: 8, borderRadius: 2, backgroundColor: '#60A5FA' },
-  routeTitle: { fontSize: 13, fontWeight: '700', color: nx.white },
-  routeText: { fontSize: 11, lineHeight: 16, color: 'rgba(255,255,255,0.72)', marginTop: 1 },
-  routeStop: { minWidth: 56, minHeight: 34, paddingHorizontal: 12, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.white },
-  routeStopText: { fontSize: 12, fontWeight: '800', color: nx.ink },
+  // The pin and the car's road are drawn behind; the word starts clear of the pin.
+  goTo: { flexDirection: 'row', alignItems: 'center', paddingLeft: 46, width: TOP_PILL_WIDTH, height: TOP_HEIGHT, borderRadius: TOP_HEIGHT / 2 },
+  goToNarrow: { width: TOP_HEIGHT, paddingLeft: 0 },
+  goToOn: { backgroundColor: nx.red },
+  goToText: { fontSize: 13, fontWeight: '800', color: nx.ink },
   note: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
   noteText: { flexShrink: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' },
   readyRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16 },

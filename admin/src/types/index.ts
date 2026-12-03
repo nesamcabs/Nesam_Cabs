@@ -44,6 +44,8 @@ export interface Booking {
   /** Time-based round trip: the package sold (Customer UX v7) and what happened to it. */
   timePackage?: { id: string; kind: 'same_day' | 'next_day' | 'morning'; label: string; hours: number | null; includedKm: number; autoDays?: boolean; coverageEndAt?: any; morningCutoffAt?: any; upgradeLabel?: string; upgraded?: boolean; finalLabel?: string; revisedFare?: number };
   fareReview?: { required: boolean; reason: string };
+  /** A metered Local ride: what the GPS measured and what was billed (written by the server at Trip End). */
+  tripMeter?: { billedKm: number; basis: 'booked' | 'gps' | 'included'; gpsKm: number; quality: 'good' | 'partial' | 'none'; usedMinutes: number; extraHours: number };
   totalKm?: number;
   distanceDiscrepancy?: { odometerKm: number; enteredKm: number };
   reachedPickupOverride?: { by: string; byName?: string; reason: string };

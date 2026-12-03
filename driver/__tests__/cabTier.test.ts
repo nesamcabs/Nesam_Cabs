@@ -13,22 +13,27 @@ const CARS = [
 ].map(([category, make, model, seatingCapacity]) => ({ category, make, model, seatingCapacity }));
 
 describe('category rule', () => {
-  it('lets an Ertiga owner accept below, look one above and not see further', () => {
-    const access = (vehicleCategory: string) => app.driverDutyAccess({}, CARS[2], { vehicleCategory });
-    expect(['Wagon R or Similar Hatchback', 'Ertiga or Similar SUV', 'Kia Carens or Similar MUV', 'Innova'].map(access)).toEqual(['accept', 'accept', 'view', 'none']);
+  it('gives an Ertiga owner their own and below, and a look one above only when the office allows', () => {
+    const names = ['Wagon R or Similar Hatchback', 'Ertiga or Similar SUV', 'Kia Carens or Similar MUV', 'Innova'];
+    const access = (settings?: unknown) => names.map((vehicleCategory) => app.driverDutyAccess({}, CARS[2], { vehicleCategory }, settings));
+    expect(access()).toEqual(['accept', 'accept', 'none', 'none']);
+    expect(access({ viewAbove: true })).toEqual(['accept', 'accept', 'view', 'none']);
   });
 
-  it('shows a vendor driver only the paired category', () => {
-    const access = (vehicleCategory: string) => app.driverDutyAccess({ vendorId: 'v1' }, CARS[1], { vehicleCategory });
-    expect(['Wagon R or Similar Hatchback', 'Dzire or Similar Sedan', 'Ertiga or Similar SUV'].map(access)).toEqual(['none', 'accept', 'none']);
+  it('gives a fleet driver the paired category and below, less what the office switches off', () => {
+    const names = ['Wagon R or Similar Hatchback', 'Dzire or Similar Sedan', 'Ertiga or Similar SUV'];
+    const access = (settings?: unknown) => names.map((vehicleCategory) => app.driverDutyAccess({ vendorId: 'v1' }, CARS[1], { vehicleCategory }, settings));
+    expect(access()).toEqual(['accept', 'accept', 'none']);
+    expect(access({ cab: { fleet: { sedan_hatchback: false } } })).toEqual(['none', 'accept', 'none']);
   });
 
   it('answers exactly as the server does', () => {
     const cases = CARS.flatMap((vehicle) => ['', 'v1'].flatMap((vendorId) => NAMES.flatMap((vehicleCategory) =>
       ['', 'sedan', 'suv6', 'suv7', 'innova', 'crysta'].map((dutyClass) => ({ vehicle, vendorId, duty: { vehicleCategory, dutyClass } })))));
     // The server's compiled copy, run by plain Node (run `npm run build` in functions first).
-    const script = "const s = require('./lib/domain/cabTier'); const cases = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.log(JSON.stringify(cases.map((c) => s.driverDutyAccess({ vendorId: c.vendorId }, c.vehicle, c.duty))));";
-    const server: string[] = JSON.parse(execFileSync(process.execPath, ['-e', script], { cwd: join(__dirname, '../../functions'), input: JSON.stringify(cases), maxBuffer: 1e7 }).toString());
-    expect(cases.map((c) => app.driverDutyAccess({ vendorId: c.vendorId }, c.vehicle, c.duty))).toEqual(server);
+    const settings = { viewAbove: true, cab: { owner: { ertiga_sedan: false }, fleet: { crysta_hatchback: false } } };
+    const script = "const s = require('./lib/domain/cabTier'); const { cases, settings } = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.log(JSON.stringify([undefined, settings].map((x) => cases.map((c) => s.driverDutyAccess({ vendorId: c.vendorId }, c.vehicle, c.duty, x)))));";
+    const server: string[][] = JSON.parse(execFileSync(process.execPath, ['-e', script], { cwd: join(__dirname, '../../functions'), input: JSON.stringify({ cases, settings }), maxBuffer: 1e7 }).toString());
+    expect([undefined, settings].map((x) => cases.map((c) => app.driverDutyAccess({ vendorId: c.vendorId }, c.vehicle, c.duty, x)))).toEqual(server);
   });
 });

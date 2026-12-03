@@ -49,7 +49,7 @@ export const updateSettlement = (i: { bookingId: string; action: "processing" | 
   callFunction<typeof i, { ok: boolean }>("updateSettlement", i);
 
 /** Saves one section of the tariff (base rates, a city's local fare, a rental minimum or a rental package) against the version the editor loaded. */
-export const saveTariffSection = (i: { section: "petCharge" | "baseRates" | "localPickupDrop" | "rentalMinimum" | "rentalPackage" | "extraCharges" | "brandOverride" | "fareGst" | "displayMarkup" | "roundTripTimeBased" | "hillStation"; expectedVersion: number; reason: string; class?: string; cityId?: string; hours?: number; minHours?: number; brand?: string; service?: string; clearOverride?: boolean; data?: unknown }) =>
+export const saveTariffSection = (i: { section: "petCharge" | "baseRates" | "localPickupDrop" | "rentalMinimum" | "rentalPackage" | "extraCharges" | "brandOverride" | "fareGst" | "displayMarkup" | "strikeRule" | "roundTripTimeBased" | "hillStation"; expectedVersion: number; reason: string; class?: string; cityId?: string; hours?: number; minHours?: number; brand?: string; service?: string; clearOverride?: boolean; data?: unknown }) =>
   callFunction<typeof i & { latest: boolean }, { version: number; extraChargesVersion?: number }>("saveTariffSection", { ...i, latest: true });
 
 export interface ExtraUsageInput {
@@ -147,16 +147,23 @@ export interface FareAdjustmentInput {
   endDate: string;
   reason: string;
   expectedVersion?: number;
+  offServices?: string[];
+  offClasses?: string[];
+  /** Services switched off for one vehicle class only. */
+  offByClass?: Record<string, string[]>;
+  perVehicle?: boolean;
+  rates?: Record<string, Record<string, number>>;
 }
-export const saveFareAdjustment = (i: FareAdjustmentInput) => callFunction<FareAdjustmentInput, { version: number }>("saveFareAdjustment", i);
+/** `scoped` is answered by a server that knows the on / off and per-vehicle choices. */
+export const saveFareAdjustment = (i: FareAdjustmentInput) => callFunction<FareAdjustmentInput, { version: number; scoped?: boolean; byVehicle?: boolean }>("saveFareAdjustment", i);
 
 export interface PlatformFeeInput {
   /** Per service: outstation, local, rental, airport, multicity. */
   services: Record<string, { enabled: boolean; percent: number; min: number; cap: number }>;
   expectedVersion?: number;
 }
-export interface NightAllowanceInput { enabled: boolean; amount: number; /** Rupees per booking for each vehicle class (0 = none for that vehicle). */ classes?: Record<string, number>; /** Rupees per booking the partner gets for each vehicle class. */ partnerClasses?: Record<string, number>; expectedVersion?: number }
-export const saveNightAllowance = (i: NightAllowanceInput) => callFunction<NightAllowanceInput, { version: number }>("saveNightAllowance", i);
+export interface NightAllowanceInput { enabled: boolean; amount: number; /** Rupees per booking for each vehicle class (0 = none for that vehicle). */ classes?: Record<string, number>; /** Rupees per booking the partner gets for each vehicle class. */ partnerClasses?: Record<string, number>; offServices?: string[]; offClasses?: string[]; /** Services switched off for one vehicle class only. */ offByClass?: Record<string, string[]>; expectedVersion?: number }
+export const saveNightAllowance = (i: NightAllowanceInput) => callFunction<NightAllowanceInput, { version: number; scoped?: boolean; perVehicle?: boolean }>("saveNightAllowance", i);
 
 export const savePlatformFee = (i: PlatformFeeInput) => callFunction<PlatformFeeInput, { version: number }>("savePlatformFee", i);
 
@@ -164,7 +171,11 @@ export const savePlatformFee = (i: PlatformFeeInput) => callFunction<PlatformFee
 export interface BookingRulesInput {
   autoApprove: boolean;
   /** Auto Publish after approval (domain/publishing.ts). */
-  autoPublish?: { enabled: boolean; tripTypes: string[]; mode: "fixed" | "bid"; audience: "all" | "drivers" | "vendors"; driverGroup: "" | "owner" | "fleet" };
+  autoPublish?: {
+    enabled: boolean; tripTypes: string[]; mode: "fixed" | "bid"; audience: "all" | "drivers" | "vendors"; driverGroup: "" | "owner" | "fleet";
+    /** Each trip type's own switch, method and recipients. */
+    services?: Record<string, { enabled: boolean; mode: "fixed" | "bid"; audience: "all" | "drivers" | "vendors"; driverGroup: "" | "owner" | "fleet" }>;
+  };
   autoCancelUnclaimed: boolean;
   graceMinutes: number;
   republishOnFailure: boolean;
@@ -177,6 +188,8 @@ export interface BookingRulesInput {
   reportingMinutesBefore?: number;
   /** Late Arrival at Pickup (reached after the reporting time): the amount and the services it applies to. */
   lateArrival?: { enabled: boolean; amount: number | null; tripTypes: string[] };
+  /** Timing rules switched off, with the minutes each had (domain/bookingRules.ts PausedRules). */
+  paused?: { reporting: number | null; assignment: boolean; driverNoShow: number | null; customerNoShow: number | null };
   partnerCancellation?: { lastMinuteHours: number; lastMinuteCharge: number; graceHours: number; afterGraceCharge: number } | null;
   reason?: string;
   expectedVersion?: number;

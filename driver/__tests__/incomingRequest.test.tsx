@@ -152,6 +152,18 @@ describe('the incoming request on screen', () => {
     expect(text()).not.toContain('New local ride');
   });
 
+  it('says the ride’s minutes and km beside the route, estimating from the km when no minutes came', () => {
+    mockOffers = [offer({ durationMin: 14 })];
+    show();
+    expect(text()).toContain('Ride to drop 14 min, 6 km');
+    expect(text()).not.toContain('≈');
+    act(() => tree!.unmount());
+    mockOffers = [offer()];
+    show();
+    expect(text()).toContain('Ride to drop about 15 min, 6 km');
+    expect(text()).toContain('≈15');
+  });
+
   it('says which duties ring, so their notices do not pop up over the request', () => {
     const said = jest.fn();
     // One rings now; one is wanted but still with the nearby drivers; the round trip never rings.

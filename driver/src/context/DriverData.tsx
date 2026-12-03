@@ -23,9 +23,11 @@ import {
   subscribeToDriverNotifications,
   subscribeToDriverPenalties,
   subscribeToDriverWallet,
+  subscribeToDutyVisibility,
   subscribeToOfficeDuties,
   subscribeToPartnerRules,
   subscribeToOpenMarketplace,
+  subscribeToFleetBidding,
   subscribeToCategoryNames,
   subscribeToLinkedVehicle,
   type CategoryNames,
@@ -41,15 +43,16 @@ import {
 } from '../services/driverService';
 import { EMPTY_WALLET, summarizeEarnings } from '../utils/ledger';
 import { driverDutyAccess, type VehicleFacts, vehicleTierOf } from '../utils/cabTier';
+import { offerKind, panelOfDriver, panelShows } from '../utils/dutyVisibility';
 import { describeError } from '../utils/retry';
 import { describeSignals, runDeviceChecks } from '../services/deviceSecurity';
 import { registerForPush } from '../services/notificationService';
 import { DEFAULT_POLICY, subscribeToCancellationPolicy, subscribeToDriverCancellations, type CancellationPolicy, type DriverCancellation } from '../services/partnerRequests';
 import { subscribeToMyShifts } from '../services/localDutyService';
 import { useRiderPings } from '../services/riderVisibility';
-import { goToPlace, useDrivePrefs } from '../services/drivePrefs';
+import { goToPlace, releaseGoTo, updateDrivePrefs, useDrivePrefs } from '../services/drivePrefs';
 import { useOwnPosition } from '../hooks/useOwnPosition';
-import { isOnTheWay } from '../utils/goTo';
+import { isOnTheWay, noticesOnTheWay } from '../utils/goTo';
 import { isTripInHand, onDutyFor } from '../utils/dispatch';
 import { DEFAULT_REPORTING_MINUTES, reportingMs, tripReportAt } from '../utils/reporting';
 import { useDutySince } from '../services/dutyClock';
@@ -110,6 +113,8 @@ interface DriverDataValue {
   autoOrBike: boolean;
   /** Trip types not offered to this driver: the office's switches for a vendor driver, the phone's own for an owner driver. */
   dutyTypesOff: string[];
+  /** A fleet driver may bid only while their partner has driver bidding on; an owner driver always may. */
+  canBid: boolean;
   /** The car a vendor driver's vendor paired, to show on screen; null until there is one. Unused for an owner driver. */
   pairedCar?: PairedCar | null;
   /** This driver's local duties (the On Duty switch starts them), newest first. */
@@ -269,6 +274,16 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
   // Ticks so a booked-ahead local duty moves from Bookings to live when its pickup comes near.
   const clock = useNow(15000);
   const drivePrefs = useDrivePrefs(driverId);
+  // A Go-To duty that is cancelled (by anyone) was not driven: it stops counting against today's two.
+  useEffect(() => {
+    const taken = drivePrefs.goToDay?.trips;
+    if (!taken?.length) return;
+    const cancelled = [
+      ...bookings.filter((b) => b.status === 'Cancelled' || b.status === 'Rejected').map((b) => b.id),
+      ...cancellations.filter((c) => c.status === 'Approved').map((c) => c.bookingId),
+    ].filter((id) => taken.includes(id));
+    if (cancelled.length) void updateDrivePrefs(driverId, (p) => releaseGoTo(p, cancelled)).catch(() => undefined);
+  }, [driverId, drivePrefs.goToDay, bookings, cancellations]);
   // A vendor driver's trip types are the office's to set (the server holds to them too); switches once saved on the phone
   // no longer count for them. An owner driver keeps their own.
   const [rulesVersion, setRulesVersion] = useState(0);
@@ -276,8 +291,14 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     setPartnerRules(ops);
     setRulesVersion((n) => n + 1);
   }), []);
+  const [fleetBidding, setFleetBidding] = useState(false);
+  useEffect(() => (fleetVendor ? subscribeToFleetBidding(fleetVendor, setFleetBidding) : undefined), [fleetVendor]);
+  const canBid = !fleetVendor || fleetBidding;
   const [officeDuties, setOfficeDuties] = useState<unknown>(null);
   useEffect(() => (fleetVendor ? subscribeToOfficeDuties(setOfficeDuties) : undefined), [fleetVendor]);
+  // Rules & Limits → who sees which duty, and which lower cab categories a driver gets (both kinds of driver).
+  const [visibility, setVisibility] = useState<unknown>(null);
+  useEffect(() => subscribeToDutyVisibility(setVisibility), []);
   const typesOff = useMemo(() => (fleetVendor ? officeDutiesOff(officeDuties, driverId) : drivePrefs.off), [fleetVendor, officeDuties, driverId, drivePrefs.off]);
   // Go-To narrows an owner-driver's open duties to the ones on the way; a fleet driver's trips come from the fleet.
   const heading = account.driver.vendorId ? null : goToPlace(drivePrefs);
@@ -332,26 +353,32 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     const nextTrip = upcomingTrips.find((t) => t.subStatus !== 'Not Started' || t.verificationSubmitted) ?? upcomingTrips[0] ?? null;
     const cancelledTrips = bookings.filter((b) => b.status === 'Cancelled' || b.status === 'Rejected').sort(byPickup);
     // Each duty carries the car name the admin gave its category, falling back to the one it was published with.
-    // A live priority offer joins the list (the server already checked this driver for it, so trip-type and Go-To filters do not hide it).
-    const livePriority = priorityOffers.filter((o) => o.priority?.status === 'Offered');
+    // Go-To on: only a duty on the way to the saved place is listed, rings or is announced; a priority offer too.
+    const onWay = (o: MarketplaceOffer) => !heading || isOnTheWay(o, heading, here);
+    // A live priority offer joins the list (the server already checked this driver for it, so the trip-type filter does not hide it).
+    const livePriority = priorityOffers.filter((o) => o.priority?.status === 'Offered' && onWay(o));
     const priorityIds = new Set(livePriority.map((o) => o.id));
     const named = (o: MarketplaceOffer) => ({ ...o, reportMs: o.pickupMs ? reportingMs(o.pickupMs, reportingMinutes, clock) : undefined, carName: categoryNames.byId[o.vehicleCategoryId ?? ''] || categoryNames.byName[o.vehicleCategory.trim().toLowerCase()] || o.carName });
     // A duty the office sent to the other kind of driver only is not listed (the server refuses it too).
     const namedOffers = rawOffers.filter((o) => !priorityIds.has(o.id) && offeredToDriver(account.driver, o)).map(named);
     // A trip type the driver switched off (Drive page → car button) is not offered; a request already sent stays listed.
     const requested = new Set(myTripRequests.map((r) => r.bookingId));
-    // The category rule (utils/cabTier.ts): another category is not listed at all; one step above an Ertiga, Carens or
-    // Innova owner is listed to look at only. A priority offer and a request already sent were checked by the server.
+    // The category rule (utils/cabTier.ts): a higher category is not listed at all (one step above an Ertiga, Carens or
+    // Innova owner is listed to look at only, when the office allows it), and the office may switch whole kinds of duty off.
+    // A priority offer and a request already sent were checked by the server.
+    const shown = (o: MarketplaceOffer) => panelShows(visibility, panelOfDriver(account.driver), offerKind(o, clock));
     const forMyVehicle = namedOffers.flatMap((o) => {
       if (requested.has(o.bookingId)) return [o];
-      const access = driverDutyAccess(account.driver, myVehicle, o);
+      if (!shown(o)) return [];
+      const access = driverDutyAccess(account.driver, myVehicle, o, visibility);
       return access === 'none' ? [] : [access === 'view' ? { ...o, viewOnly: true } : o];
     });
     const wanted: MarketplaceOffer[] = [
-      ...livePriority.map(({ updatedMs: _u, ...o }) => named(o)),
-      ...forMyVehicle.filter((o) => requested.has(o.bookingId) || (!typesOff.includes(fleetVendor ? officeTypeName(o) : tripName(o)) && (!heading || isOnTheWay(o, heading, here)))),
+      ...livePriority.map(({ updatedMs: _u, ...o }) => named(o)).filter(shown),
+      ...forMyVehicle.filter((o) => requested.has(o.bookingId) || (!typesOff.includes(fleetVendor ? officeTypeName(o) : tripName(o)) && onWay(o))),
     ];
-    const takenPriority = priorityOffers.filter((o) => o.priority?.status === 'Taken' && clock - o.updatedMs < 10 * 60_000).map((o) => ({ id: o.id, bookingId: o.bookingId, atMs: o.updatedMs }));
+    const shownNotices = heading ? noticesOnTheWay(notifications, new Set(wanted.flatMap((o) => [o.id, o.bookingId]))) : notifications;
+    const takenPriority = priorityOffers.filter((o) => o.priority?.status === 'Taken' && onWay(o) && clock - o.updatedMs < 10 * 60_000).map((o) => ({ id: o.id, bookingId: o.bookingId, atMs: o.updatedMs }));
     // Immediate Local / Rental duties show and ring only on a running Local Duty that serves them (online: canBrowse below).
     const activeShift = shifts.find((s) => s.status === 'Active');
     // Only a duty that can be accepted is ever live (and rings).
@@ -374,10 +401,10 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       myBookingsOffers,
       pendingTripRequestBookingIds: new Set(myTripRequests.map((r) => r.bookingId)),
       payouts,
-      notifications,
+      notifications: shownNotices,
       penalties,
       deviceWarning,
-      unreadCount: notifications.filter((n) => !n.read && inInbox(n)).length,
+      unreadCount: shownNotices.filter((n) => !n.read && inInbox(n)).length,
       earnings,
       wallet,
       ledger,
@@ -392,10 +419,11 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       vehicleMissing: !!fleetVendor && !myVehicle && (!pairedId || linked.id === pairedId),
       pairedCar: fleetVendor && myVehicle ? pairedCarOf(myVehicle) : null,
       dutyTypesOff: typesOff,
+      canBid,
       rulesVersion,
       autoOrBike: !!myVehicle && ['auto', 'bike'].includes(String(vehicleTierOf(myVehicle))),
     };
-  }, [rulesVersion, account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, heading, here, offersError, dispatchOffersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id, reportingMinutes]);
+  }, [visibility, rulesVersion, account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, heading, here, offersError, dispatchOffersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id, reportingMinutes, canBid]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,5 +1,6 @@
 // Native modules the service layer imports but the pure logic under test
 // never calls.
+jest.mock('expo-task-manager', () => ({ defineTask: jest.fn(), isTaskDefined: () => true }));
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );

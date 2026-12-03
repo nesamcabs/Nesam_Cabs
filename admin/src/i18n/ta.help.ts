@@ -1,6 +1,35 @@
 // Tamil for lines shown inside the ⓘ popovers that come from the screens' own data (rule names and meanings, fare rows,
 // booking rules). The popovers' written text has its Tamil beside it in domain/helpContent.ts.
 export const TA_HELP: Record<string, string> = {
+  // ── Route fares: the ⓘ beside "Add a route fare" (components/FixedRouteFares.tsx) ──
+  "Route fare": "வழித்தடக் கட்டணம்",
+  "An agreed fare for one route. Routes without one keep the normal pricing.": "ஒரு வழித்தடத்துக்கு ஒப்புக்கொண்ட கட்டணம். இது இல்லாத வழித்தடங்களில் வழக்கமான கட்டணமே.",
+  "Used for office bookings whose pickup and drop are chosen from Locations.": "Pickup, drop இரண்டும் Locations-ல் இருந்து தேர்ந்தெடுக்கும் அலுவலகப் பதிவுகளுக்குப் பயன்படும்.",
+
+  // ── Rules & Limits: who sees which duty (components/DutyVisibility.tsx) ──
+  "Who sees which duty": "எந்த டூட்டி யாருக்குத் தெரியும்",
+  "Limits & other rules": "வரம்புகள் & மற்ற விதிகள்",
+  "Duty types": "டூட்டி வகைகள்",
+  "Cab categories": "கார் வகைகள்",
+  "Local · Ride now": "Local · உடனடி",
+  "Local · Scheduled": "Local · முன்பதிவு",
+  "Rental · Ride now": "Rental · உடனடி",
+  "Rental · Scheduled": "Rental · முன்பதிவு",
+  "Wanted at once; it rings": "உடனே வேண்டும்; ஒலிக்கும்",
+  "Booked for later, such as an hour from now": "பிறகு வருவதற்கான பதிவு, உதாரணமாக ஒரு மணி நேரம் கழித்து",
+  "An hourly package booked for later": "பிறகு வருவதற்கான மணிநேர பேக்கேஜ்",
+  "Local and Rental": "Local & Rental",
+  "Own": "சொந்தம்",
+  "Save switches": "ஸ்விட்ச்களைச் சேமி",
+  "Usual settings are in force.": "வழக்கமான அமைப்பு நடைமுறையில் உள்ளது.",
+  "See one category above, view only": "ஒரு படி மேல் வகையைப் பார்க்க மட்டும்",
+  "An Ertiga, Carens or Innova owner may look at the next one up, but not accept it.": "Ertiga, Carens, Innova உரிமையாளர் அடுத்த மேல் வகையைப் பார்க்கலாம்; ஏற்க முடியாது.",
+  "A switch that is off hides that kind of duty from that panel: it is not listed, not announced and cannot be taken.": "ஆஃப் செய்த வகை அந்தப் பேனலில் காட்டாது, அறிவிப்பு வராது, எடுக்கவும் முடியாது.",
+  "A trip the office or a Nesam partner assigns directly still reaches the driver.": "அலுவலகம் அல்லது Nesam partner நேரடியாக ஒதுக்கும் ட்ரிப் டிரைவருக்கு வரும்.",
+  "A driver gets duties of the car they added or were paired with, and of the lower categories switched on here. A higher category is never given.": "டிரைவர் சேர்த்த அல்லது இணைக்கப்பட்ட காரின் டூட்டியும், இங்கே ஆன் செய்த கீழ் வகைகளும் வரும். மேல் வகை ஒருபோதும் வராது.",
+  "A NESAM Partner is shown every category. Auto and Bike take only their own.": "NESAM Partner-க்கு எல்லா வகையும் தெரியும். Auto, Bike தங்கள் வகை மட்டும்.",
+  "The booked seat count still applies: a 6-seat car does not take a 7-seat duty. The office can still give one booking to another car from Assign driver.": "பதிவு செய்த இருக்கை எண்ணிக்கை பொருந்தும்: 6 இருக்கை கார் 7 இருக்கை டூட்டி எடுக்காது. Assign driver-ல் அலுவலகம் ஒரு புக்கிங்கை வேறு காருக்குத் தரலாம்.",
+
   // ── Rules & Limits: names and meanings (domain/partnerRules.ts) ──
   "On Duty area": "On Duty பகுதி",
   "How far around the driver a new On Duty takes Local and Rental orders. A duty already running keeps its area.": "புதிய On Duty-ல் டிரைவரைச் சுற்றி எவ்வளவு தூரத்திலுள்ள Local, Rental ஆர்டர்கள் வரும். ஏற்கனவே ஓடும் டூட்டியின் பகுதி மாறாது.",
@@ -115,4 +144,7 @@ export const TA_HELP: Record<string, string> = {
   "Office approves the Nesam driver’s request to cancel an accepted duty.": "ஏற்ற டூட்டியை ரத்து செய்ய Nesam driver கோரிக்கையை அலுவலகம் அங்கீகரிக்கும்.",
   "Applies when the cancellation is close to pickup time.": "Pickup நேரத்திற்கு அருகில் ரத்து செய்தால் பொருந்தும்.",
   "Applies once the free hours after accepting have passed.": "ஏற்ற பின் இலவச நேரம் கடந்ததும் பொருந்தும்.",
+  "Car image": "கார் படம்",
+  "Shown on this brand’s site only. Without one, the brand uses the shared car image.": "இந்த brand-ன் தளத்தில் மட்டும் காட்டப்படும். இது இல்லையென்றால் பொதுவான கார் படம் பயன்படும்.",
+  "PNG, JPG or WebP, up to 25 MB. It is compressed automatically, the category name is written on the yellow number plate, and it is published when you save the category.": "PNG, JPG அல்லது WebP, 25 MB வரை. படம் தானாகச் சுருக்கப்படும், மஞ்சள் number plate-ல் வகைப் பெயர் எழுதப்படும், வகையைச் சேமிக்கும்போது வெளியிடப்படும்.",
 };

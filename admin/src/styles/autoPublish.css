@@ -1,0 +1,32 @@
+/* Auto Publish: two pages (Fixed payout / Bidding) and one switch card per trip type. Red and white, like the rest. */
+.ap { padding: 14px 20px 16px; border-top: 1px solid var(--color-line); background: var(--brx-soft); }
+.ap-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ap-tabs { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--color-line-strong); border-radius: 999px; background: #fff; }
+.ap-tab { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--color-body); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.ap-tab:hover:not(.is-on) { background: var(--brx-tint); }
+.ap-tab.is-on { background: var(--color-brand); color: #fff; }
+.ap-tab:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.ap-tab__count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--brx-tint); color: var(--color-brand); font-size: 11px; line-height: 20px; text-align: center; }
+.ap-tab.is-on .ap-tab__count { background: #fff; }
+
+.ap-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; align-items: start; }
+.ap-row { padding: 11px 14px; border: 1.5px solid var(--color-line); border-radius: 14px; background: #fff; transition: border-color 120ms ease; }
+.ap-row.is-on { border-color: var(--color-brand); box-shadow: inset 3px 0 0 var(--color-brand); }
+.ap-row__head { display: flex; align-items: center; gap: 9px; min-height: 30px; }
+.ap-row__ico { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: #f1f4f8; color: var(--color-muted); }
+.ap-row.is-on .ap-row__ico { background: var(--brx-tint); color: var(--color-brand); }
+.ap-row__name { color: var(--color-ink); font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+.ap-row__else { padding: 2px 9px; border: 1px solid var(--color-line-strong); border-radius: 999px; background: #fff; color: var(--color-muted); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.ap-row__else:hover { border-color: var(--color-brand); color: var(--color-brand); }
+.ap-row__switch { margin-left: auto; }
+.ap-row__send { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--color-line-strong); }
+.ap-row__label { color: var(--color-muted); font-size: 11.5px; font-weight: 700; }
+.ap-row__send .brx-chips { gap: 6px; }
+.ap-row__send .brx-chip { min-height: 30px; padding: 4px 11px; font-size: 12px; }
+.ap-row__send .brx-chip.is-on { padding-left: 6px; }
+
+@media (max-width: 1100px) { .ap-list { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) {
+  .ap { padding-inline: 12px; }
+  .ap-row__head { flex-wrap: wrap; }
+}

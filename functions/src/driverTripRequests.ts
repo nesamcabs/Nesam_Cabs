@@ -13,6 +13,9 @@ import { DocumentData, FieldValue } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
 import { awaitingFulfilment } from './domain/advanceBooking';
+import { DUTY_VISIBILITY_PATH, dutyKindOf, visibilityBlocker } from './domain/dutyVisibility';
+import { offerDutyFacts } from './domain/localShift';
+import { pickupInstant } from './domain/time';
 import { assertDriverCategory, assertDriverEligible, assertScheduleFree, loadHeldDuties, loadScheduleConfig } from './eligibility';
 import { assertAudience, assignableVehicle, docId, money } from './marketplace';
 import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
@@ -45,8 +48,8 @@ export const requestRoundTripDuty = onCall({ timeoutSeconds: 60 }, async (reques
 
   const out = await db.runTransaction(async (tx) => {
     pushes.length = 0;
-    const [driverSnap, snap, m, scheduleCfg, ops, officeDuties] = await Promise.all([
-      tx.get(db.doc(`drivers/${uid}`)), tx.get(ref), tx.get(market), loadScheduleConfig(tx), tx.get(db.doc('settings/operations')), tx.get(db.doc(VENDOR_DRIVER_DUTIES_PATH)),
+    const [driverSnap, snap, m, scheduleCfg, ops, officeDuties, visibility] = await Promise.all([
+      tx.get(db.doc(`drivers/${uid}`)), tx.get(ref), tx.get(market), loadScheduleConfig(tx), tx.get(db.doc('settings/operations')), tx.get(db.doc(VENDOR_DRIVER_DUTIES_PATH)), tx.get(db.doc(DUTY_VISIBILITY_PATH)),
     ]);
     if (!driverSnap.exists) throw new HttpsError('permission-denied', 'Only an approved driver can request a trip.');
     const driver = driverSnap.data()!;
@@ -62,6 +65,8 @@ export const requestRoundTripDuty = onCall({ timeoutSeconds: 60 }, async (reques
     assertAudience(offer, 'vendor');
     const switchedOff = dutyTypeBlocker(officeDuties.data(), uid, driver, b);
     if (switchedOff) throw new HttpsError('failed-precondition', switchedOff, { code: 'duty-type-off' });
+    const hidden = visibilityBlocker(visibility.data(), 'fleet', dutyKindOf(offerDutyFacts(offer), b, offer.rideNow, offer.publishedAt?.toMillis?.() ?? null, pickupInstant(b)?.getTime() ?? null, Date.now()));
+    if (hidden) throw new HttpsError('failed-precondition', hidden, { code: 'duty-type-off' });
     if (!fleetDriverMayTake(offerAudienceOf(offer))) throw new HttpsError('failed-precondition', VENDORS_ONLY_FOR_FLEET_DRIVER.message, { code: VENDORS_ONLY_FOR_FLEET_DRIVER.code });
     assertAudience(offer, 'driver', true);
     if (b.service !== 'Outstation' || b.tripType !== 'Round Trip') throw new HttpsError('failed-precondition', 'Only an Outstation Round Trip can be requested directly; other trips are assigned by your fleet.');
@@ -77,7 +82,7 @@ export const requestRoundTripDuty = onCall({ timeoutSeconds: 60 }, async (reques
     const [driverHeld, vehicleHeld] = await Promise.all([loadHeldDuties(tx, 'assignedDriverId', uid), loadHeldDuties(tx, 'assignedVehicleId', vehicleId)]);
     assertDriverEligible(driver, b, scheduleCfg);
     const vehicle = await assignableVehicle(tx, vehicleId, vendorId, uid, b);
-    assertDriverCategory(driver, vehicle.data, b);
+    assertDriverCategory(driver, vehicle.data, b, visibility.data());
     assertScheduleFree(driverHeld, 'You', b, bookingId, scheduleCfg);
     assertScheduleFree(vehicleHeld, `Vehicle ${vehicle.number}`, b, bookingId, scheduleCfg);
 
@@ -177,6 +182,10 @@ export const decideDriverTripRequest = onCall({ timeoutSeconds: 60 }, async (req
     const leftOut = driverGroupBlocker(m.data(), true);
     if (leftOut) throw new HttpsError('failed-precondition', leftOut.message, { code: leftOut.code });
     assertStillTakeable(m.data()!, b, ops.data(), [driverId, vendorId]);
+    // Rules & Limits → who sees which duty: approving takes the duty for the partner.
+    const o = m.data()!;
+    const hidden = visibilityBlocker((await tx.get(db.doc(DUTY_VISIBILITY_PATH))).data(), 'partner', dutyKindOf(offerDutyFacts(o), b, o.rideNow, o.publishedAt?.toMillis?.() ?? null, pickupInstant(b)?.getTime() ?? null, Date.now()));
+    if (hidden) throw new HttpsError('failed-precondition', hidden, { code: 'duty-type-off' });
     // Approving is the vendor accepting the duty: the same account rules, and the same payout, as taking it themselves.
     if (!vendorDocsComplete(vendorSnap.data()!)) throw new HttpsError('failed-precondition', 'Upload your identity and vehicle documents in the Partner app. Duties unlock once NESAM verifies them.', { code: 'documents-required' });
     await assertPenaltiesAcknowledged(tx, 'vendor', vendorId);

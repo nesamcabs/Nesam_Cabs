@@ -1,16 +1,16 @@
-// Which duties a driver sees and may take, by vehicle category (the office's rule of 30 Nov 2026).
+// Which duties a driver sees and may take, by vehicle category (the office's rule of 3 Dec 2026).
 //
 // Cab categories in order: Hatchback (Wagon R) < Sedan (Dzire) < Ertiga SUV < Kia Carens MUV < Innova < Innova Crysta.
-//   Owner-cum-Driver: takes their own category and every one below it. An Ertiga, Carens or Innova owner also SEES the next
-//     one above (view only: if the asked car is not available they call the office, which may assign theirs once the
-//     customer agrees).
-//   Vendor Driver: only the category of the vehicle their vendor paired with them.
+//   Owner-cum-Driver and Vendor Driver alike: their own category and every one below it, never one above.
+//   The office may switch any lower category off, for either kind of driver, and may let an Ertiga, Carens or Innova owner
+//   also SEE the next one above (view only): Rules & Limits, settings/duty_visibility (domain/dutyVisibility.ts).
 // Auto and Bike take only their own. Anything else is not shown.
 //
 // This is on top of the seats and class matrix (domain/eligibility.ts), which still applies: it only ever narrows it.
 // The driver app mirrors this file (driver/src/utils/cabTier.ts); change both together.
 import { vehicleClassOf } from './eligibility';
 import { localOnlyClassOf } from './localPricing';
+import { lowerCabAllowed, viewsAbove } from './dutyVisibility';
 import type { DriverRole } from './driverRole';
 
 export const CAB_TIERS = ['hatchback', 'sedan', 'ertiga', 'carens', 'innova', 'crysta'] as const;
@@ -82,16 +82,16 @@ export function vehicleTierOf(v: VehicleFacts): DutyTier | null {
   return cls === 'sedan' ? 'sedan' : null;
 }
 
-export function dutyAccess(role: DriverRole, vehicle: DutyTier | null, duty: DutyTier | null): DutyAccess {
+export function dutyAccess(role: DriverRole, vehicle: DutyTier | null, duty: DutyTier | null, settings?: unknown): DutyAccess {
   // A duty that names no category is left to the seats and class checks.
   if (duty === null) return 'accept';
   if (vehicle === null) return 'none';
   const mine = (CAB_TIERS as readonly string[]).indexOf(vehicle);
   const wanted = (CAB_TIERS as readonly string[]).indexOf(duty);
   if (mine < 0 || wanted < 0) return vehicle === duty ? 'accept' : 'none';
-  if (role === 'vendor_driver') return mine === wanted ? 'accept' : 'none';
-  if (wanted <= mine) return 'accept';
-  return wanted === mine + 1 && VIEWS_ONE_UP.includes(vehicle as CabTier) ? 'view' : 'none';
+  if (wanted === mine) return 'accept';
+  if (wanted < mine) return lowerCabAllowed(settings, role === 'vendor_driver' ? 'fleet' : 'owner', vehicle, duty) ? 'accept' : 'none';
+  return role === 'owner' && viewsAbove(settings) && wanted === mine + 1 && VIEWS_ONE_UP.includes(vehicle as CabTier) ? 'view' : 'none';
 }
 
 /** The rule for a driver record, their vehicle record and a booking (or published duty). */
@@ -99,9 +99,10 @@ export function driverDutyAccess(
   driver: { vendorId?: unknown },
   vehicle: VehicleFacts | null | undefined,
   duty: { vehicleCategory?: unknown; vehicle?: unknown; dutyClass?: unknown },
+  settings?: unknown,
 ): DutyAccess {
   const role: DriverRole = driver.vendorId ? 'vendor_driver' : 'owner';
-  return dutyAccess(role, vehicle ? vehicleTierOf(vehicle) : null, dutyTierOf({ name: duty.vehicleCategory || duty.vehicle, dutyClass: duty.dutyClass }));
+  return dutyAccess(role, vehicle ? vehicleTierOf(vehicle) : null, dutyTierOf({ name: duty.vehicleCategory || duty.vehicle, dutyClass: duty.dutyClass }), settings);
 }
 
 /** Why a driver may not take a duty, in words for the app ('' when they may). */

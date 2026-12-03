@@ -118,12 +118,12 @@ export default function LocationBar({ title, rental, lead, state, district, zone
       <div className="lfx-coverage text-xs">
         <MapPin className="w-3.5 h-3.5 text-slate-400" />
         <span className="font-semibold text-slate-700">Service coverage</span>
-        <span className="px-2 py-0.5 rounded-md bg-[var(--lfx-accent-soft,#fef2f2)] text-[var(--lfx-accent-dark,#d6162a)] font-bold text-[11px] border border-[var(--lfx-accent-line,#fecaca)]">{listed.length} mapped areas</span>
+        <span className="lfx-count">{listed.length} mapped areas</span>
         {(["local", "outstation"] as const).map((key) => (
           <button key={key} type="button" role="switch" aria-checked={coverage[key]} disabled={!canEdit} onClick={() => onCoverage(key, !coverage[key])}
             title={`${coverage[key] ? "Switch off" : "Switch on"} ${key} trips picked up anywhere in ${district} district`}
-            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors ${coverage[key] ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-500 border-slate-200"}`}>
-            {key === "local" ? "Local" : "Outstation"}: {coverage[key] ? "ON" : "OFF"}
+            className="lfx-toggle">
+            <i aria-hidden="true" />{key === "local" ? "Local" : "Outstation"}: {coverage[key] ? "ON" : "OFF"}
           </button>
         ))}
       </div>

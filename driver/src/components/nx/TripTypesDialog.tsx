@@ -117,23 +117,14 @@ export function TripTypesDialog({ driverId, onClose }: Props) {
       footer={<NxButton compact title={changed ? 'Save' : 'Done'} icon={changed ? 'check' : undefined} onPress={done} />}
     >
       <NxPanel style={styles.fleetPanel}>
-        <View style={styles.fleetHead}>
+        {/* Only the car icon and its number, in the middle. */}
+        <View style={[styles.fleetHead, styles.ownerHead]}>
           <View style={styles.fleetCarIcon}>
             <NxIcon name="car" size={16} color={nx.red} />
           </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.fleetPlate} numberOfLines={1}>
-              {vehicle.vehicleNumber || 'Owner vehicle'}
-            </Text>
-            <Text style={styles.note} numberOfLines={1}>
-              {vehicle.vehicleType || 'Choose which duties ring or appear for you'}
-            </Text>
-          </View>
-          {/* How many are on, on the vehicle's own line. */}
-          <NxBadge
-            label={`${activeCount} of ${shownTypes.length} on`}
-            tone={activeCount === 0 ? 'amber' : 'green'}
-          />
+          <Text style={[styles.fleetPlate, styles.ownerPlate]} numberOfLines={1}>
+            {vehicle.vehicleNumber || 'Owner vehicle'}
+          </Text>
         </View>
       </NxPanel>
 
@@ -227,7 +218,7 @@ function FleetDriveControls({ off, autoOrBike, onClose, vendorName, fleetSuspend
         </NxInfo>
       ) : vehicleMissing ? (
         <NxInfo tone="amber" icon="alert" style={styles.notice}>
-          Ask {vendorName} to pair a vehicle with you. Duties match strictly to your paired vehicle category.
+          Ask {vendorName} to pair a vehicle with you. You then get duties for that vehicle’s category and the ones below it.
         </NxInfo>
       ) : null}
 
@@ -261,6 +252,8 @@ const styles = StyleSheet.create({
   fleetCarIcon: { width: 32, height: 32, borderRadius: 9, backgroundColor: nx.redSoft, borderWidth: 1, borderColor: '#FAD0D7', alignItems: 'center', justifyContent: 'center' },
   fleetPlate: { fontSize: 14, fontWeight: '700', color: nx.ink, letterSpacing: -0.2 },
   fleetPlateLine: { flex: 1, minWidth: 0 },
+  ownerHead: { justifyContent: 'center' },
+  ownerPlate: { flexShrink: 1 },
   fleetType: { fontSize: 12.5, fontWeight: '600', color: nx.muted, flexShrink: 0, maxWidth: '45%' },
   notice: { marginTop: 10, marginBottom: 2 },
   sectionBlock: { marginTop: 8 },

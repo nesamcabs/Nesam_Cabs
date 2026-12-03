@@ -110,5 +110,17 @@ html body .ride.ride--corp:not(.ride--local) .rcard > header h2 { color: #fff; }
 html body .ride.ride--corp:not(.ride--local) .rcard--map .rmap { border-radius: 10px; }
 html body .ride.ride--corp:not(.ride--local) .assist__cancel { border-radius: 14px; }
 
+/* ── Cancelled: struck-out fare, one small card for who/why/fee, a slimmer rebook button ── */
+html body .ride.ride--corp .rtk .rtk__amount.is-void { color: var(--muted); font-size: .95rem; }
+html body .ride--corp .rd-off { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; overflow: hidden; border: 1px solid var(--rtk-line, #d3def5); border-radius: 14px; background: #fff; box-shadow: var(--rtk-shadow); }
+html body .ride--corp .rd-off__mark { display: grid; place-items: center; width: 30px; height: 30px; margin: 9px 0 9px 12px; border-radius: 50%; background: #fdecef; color: #be123c; }
+html body .ride--corp .rd-off__text { min-width: 0; padding: 8px 12px 8px 0; }
+html body .ride--corp .rd-off h2 { margin: 0; font-size: .86rem; font-weight: 900; line-height: 1.3; }
+html body .ride--corp .rd-off__text p { margin: 1px 0 0; color: var(--muted); font-size: .72rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+html body .ride--corp .rd-off__fee { display: flex; grid-column: 1 / -1; align-items: flex-start; gap: 6px; margin: 0; padding: 7px 12px; border-top: 1px dashed #cdd9f1; background: #f0faf4; color: #05603a; font-size: .72rem; font-weight: 800; line-height: 1.4; }
+html body .ride--corp .rd-off__fee .icon { flex: none; margin-top: 1px; }
+html body .ride--corp .rd-off.is-fee .rd-off__fee { background: #fff8eb; color: #93370d; }
+html body .ride.ride--corp.ride--closed .rcard--actions > .btn { min-height: 42px; padding-block: 8px; border-radius: 12px; font-size: .84rem; }
+
 /* Tamil: the tiny spaced labels need a larger size to stay readable. */
 html[lang='ta'] body :is(.ride--corp, .cb) :is(.rtk small, .rtk__fare dt) { font-size: .59rem; letter-spacing: normal; }

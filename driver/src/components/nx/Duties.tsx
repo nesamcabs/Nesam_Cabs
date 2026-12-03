@@ -90,7 +90,8 @@ export type DutyIntent = 'accept' | 'bid';
  * the pay on it). The ticket and its buttons open the duty (the accept / bid dialog).
  */
 export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: MarketplaceOffer; onOpen: (intent?: DutyIntent) => void; pending?: boolean; requestOnly?: boolean }) {
-  const { account } = useDriverData();
+  const { account, canBid } = useDriverData();
+  const mayBid = canBid ?? !account.driver.vendorId;
   const { notify } = useShell();
   const vehicleType = account.vehicle.vehicleType;
   const here = useOwnPosition();
@@ -131,7 +132,7 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
     : pending
     ? [{ label: 'View request', icon: 'time-outline', tone: 'quiet', onPress: () => onOpen() }]
     : requestOnly ? [{ label: 'Request trip', icon: 'checkmark-done', tone: 'accept', onPress: () => onOpen('accept') }]
-    : offer.mode === 'bid_review' && !account.driver.vendorId ? [
+    : offer.mode === 'bid_review' && mayBid ? [
       { label: 'Place bid', icon: 'trending-up', tone: 'bid', onPress: () => onOpen('bid') },
       { label: 'Accept', icon: 'checkmark-done', tone: 'accept', amount: pay, onPress: () => onOpen('accept') },
     ]
@@ -309,7 +310,7 @@ export function MyBidsDialog({ visible, onClose, bids, loaded }: { visible: bool
  * `requestOnly` additionally asks a vendor driver's own fleet for the trip instead of claiming it outright.
  */
 export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly, pending, intent }: { offer: MarketplaceOffer | null; onClose: () => void; onAccepted?: (offer: MarketplaceOffer) => void; scheduled?: boolean; requestOnly?: boolean; pending?: boolean; intent?: DutyIntent }) {
-  const { account, activeTrip, cancelPolicy } = useDriverData();
+  const { account, activeTrip, cancelPolicy, canBid } = useDriverData();
   const { notify } = useShell();
   const presence = usePresence(notify);
   const { driver, vehicle } = account;
@@ -328,9 +329,9 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
     setError('');
   }
   // A bidding duty opens its bid form, unless "Accept duty" was chosen: then it is taken at the current offer.
-  // Bidding is for owner-drivers; a vendor driver takes a Drivers-only duty at its offer.
+  // Owner drivers bid; a fleet driver bids while their partner has it switched on, and an accepted bid is paid to the fleet.
   const viewOnly = offer?.viewOnly === true;
-  const bid = !viewOnly && !requestOnly && !driver.vendorId && offer?.mode === 'bid_review' && intent !== 'accept';
+  const bid = !viewOnly && !requestOnly && offer?.mode === 'bid_review' && intent !== 'accept' && (canBid ?? !driver.vendorId);
   const blocked = scheduled ? '' : !presence.online ? (bid ? 'Go online to bid' : 'Go online to accept') : activeTrip ? 'Finish your active trip first' : '';
 
   const accept = async () => {
@@ -421,7 +422,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
             <>
               <NxButton title={busy ? 'Sending…' : blocked || 'Send bid for review'} trailingIcon="check" loading={busy} disabled={!!blocked} onPress={() => void sendBid()} />
               <NxButton title="Withdraw my earlier bid" variant="ghost" compact disabled={busy} onPress={() => void withdraw()} />
-              <Text style={styles.footnote}>NESAM reviews bids. The duty is assigned to you only if your bid is accepted.</Text>
+              <Text style={styles.footnote}>NESAM reviews bids. The duty is assigned to you only if your bid is accepted.{driver.vendorId ? ' The amount is paid to your fleet.' : ''}</Text>
             </>
           ) : requestOnly ? (
             <>

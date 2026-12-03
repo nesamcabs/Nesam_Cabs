@@ -1,5 +1,7 @@
 // Browser-only set-up (dialogs, layout); an empty module on Android / iOS.
 import './src/platform/webSetup';
+// The trip meter's background task must be defined as soon as the app's code loads.
+import './src/services/tripBackground';
 import { registerRootComponent } from 'expo';
 
 import App from './App';

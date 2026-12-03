@@ -10,7 +10,8 @@ import { NxScreen, useShell } from '../components/nx/Shell';
 import { useLayout } from '../components/nx/layout';
 import { NxDialog } from '../components/nx/Dialog';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
-import { NxBadge, NxButton, NxCardHeading, NxEmpty, NxEyebrow, NxField, NxFormError, NxInfo, NxListItem, NxPills, NxRow, NxSheet, placeName } from '../components/nx/primitives';
+import { NxBadge, NxButton, NxCardHeading, NxEmpty, NxField, NxFormError, NxInfo, NxListItem, NxPills, NxRow, NxSheet, isHovered, placeName } from '../components/nx/primitives';
+import { NxStrip } from '../components/nx/NxStrip';
 import { payoutLabel } from '../components/nx/tripFormat';
 import { DuesCard, useSecurityRecharge } from '../components/nx/PartnerPayments';
 import { goTab } from '../navigation/navItems';
@@ -139,7 +140,7 @@ export function WalletSections() {
 
 // ── Balance ─────────────────────────────────────────────────────────────────
 
-/** The vendor app's wallet layout: Withdraw and Recharge on top, then the working wallet and the separate recharge. */
+/** The NESAM Partner wallet layout: Withdraw and Recharge tiles on top, then Working Wallet and Security Recharge. */
 function WalletOverview() {
   const { wallet } = useDriverData();
   const recharge = useSecurityRecharge();
@@ -151,26 +152,49 @@ function WalletOverview() {
   const rechargeFirst = recharge.canRecharge && !negative;
   return (
     <>
+      <View style={styles.walletActions}>
+        <WalletAction icon="arrow" turn label="Withdraw" primary={canWithdraw && !rechargeFirst} disabled={!canWithdraw} onPress={() => setOpen(true)} />
+        <WalletAction icon="plus" label="Recharge" primary={rechargeFirst} disabled={!recharge.canRecharge} onPress={recharge.ask} />
+      </View>
       <View style={styles.balance}>
-        <View style={styles.balanceBody}>
-        <NxEyebrow>WORKING WALLET</NxEyebrow>
+        <View style={styles.balanceStrip} pointerEvents="none"><NxStrip height={3} /></View>
+        <View style={styles.balanceHeader}>
+          <View style={styles.walletTag}>
+            <View style={styles.walletTagDot} />
+            <Text style={styles.walletTagText}>WORKING WALLET</Text>
+          </View>
+          {negative ? (
+            <View style={[styles.statusChip, styles.statusChipRed]}>
+              <Text style={[styles.statusChipText, { color: nx.redDark }]}>Dues pending</Text>
+            </View>
+          ) : wallet.reserved ? (
+            <View style={[styles.statusChip, styles.statusChipAmber]}>
+              <Text style={[styles.statusChipText, { color: nx.amber }]}>Payout held</Text>
+            </View>
+          ) : withdrawOn() ? (
+            <View style={styles.statusChip}>
+              <Text style={styles.statusChipText}>Min {formatINR(minPayout())}</Text>
+            </View>
+          ) : null}
+        </View>
         <Text style={[styles.balanceValue, negative && { color: nx.red }]} numberOfLines={1} adjustsFontSizeToFit>
           {formatINR(wallet.available)}
         </Text>
         <Text style={styles.balanceHint}>
           {negative ? 'Cash fares you collected exceed your earnings. Upcoming earnings settle this first, or you can pay below.' : withdrawOn() ? `Available balance · Minimum withdrawal ${formatINR(minPayout())}` : 'Available balance · Withdrawals are turned off by NESAM right now'}
         </Text>
-        {wallet.reserved ? <Text style={styles.reserved}>{formatINR(wallet.reserved)} on hold for a pending bank payout</Text> : null}
+        {wallet.reserved ? (
+          <View style={styles.heldBanner}>
+            <NxIcon name="clock" size={13} color={nx.amber} />
+            <Text style={styles.reserved}>{formatINR(wallet.reserved)} on hold for a pending bank payout</Text>
+          </View>
+        ) : null}
         <View style={styles.figures}>
-          <Figure label="Pending" value={wallet.pending} />
-          <Figure label="Total paid out" value={wallet.paidOut} />
-          <Figure label="Cash collected" value={wallet.cashCollected} />
-        </View>
-        </View>
-        {/* The two actions are the foot strip of the wallet card. */}
-        <View style={styles.actionStrip}>
-          <WalletAction icon="arrow" turn label="Withdraw" primary={canWithdraw && !rechargeFirst} disabled={!canWithdraw} onPress={() => setOpen(true)} />
-          <WalletAction icon="plus" label="Recharge" divided primary={rechargeFirst} disabled={!recharge.canRecharge} onPress={recharge.ask} />
+          <Figure label="Pending" value={wallet.pending} dotColor={nx.amber} />
+          <View style={styles.figureDivider} />
+          <Figure label="Total paid out" value={wallet.paidOut} dotColor={nx.green} />
+          <View style={styles.figureDivider} />
+          <Figure label="Cash collected" value={wallet.cashCollected} dotColor="#2F5BD3" />
         </View>
       </View>
       {recharge.card}
@@ -181,28 +205,40 @@ function WalletOverview() {
   );
 }
 
-/** One half of the wallet card's foot strip: a small icon and its name; `turn` points the arrow up. */
-function WalletAction({ icon, turn, label, primary, disabled, divided, onPress }: { icon: NxIconName; turn?: boolean; label: string; primary?: boolean; disabled?: boolean; divided?: boolean; onPress: () => void }) {
+/** One wallet action tile on Profile: a tinted icon badge beside the label; `turn` points the arrow up. */
+function WalletAction({ icon, turn, label, primary, disabled, onPress }: { icon: NxIconName; turn?: boolean; label: string; primary?: boolean; disabled?: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
-      style={(s) => [styles.walletAction, divided && styles.walletActionDivided, primary && styles.walletActionPrimary, disabled && styles.walletActionOff, !disabled && s.pressed && { opacity: 0.85 }]}
+      style={(s) => [
+        styles.walletAction,
+        primary && !disabled && styles.walletActionPrimary,
+        disabled && styles.walletActionOff,
+        !disabled && !primary && (s.pressed || isHovered(s)) && styles.walletActionHover,
+        !disabled && primary && (s.pressed || isHovered(s)) && styles.walletActionPrimaryHover,
+        !disabled && s.pressed && { transform: [{ scale: 0.985 }] },
+      ]}
     >
-      <View style={turn ? styles.turnUp : undefined}><NxIcon name={icon} size={13} color={primary ? nx.white : disabled ? nx.muted : nx.red} strokeWidth={2.2} /></View>
-      <Text style={[styles.walletActionText, primary && { color: nx.white }, disabled && { color: nx.muted }]} numberOfLines={1}>{label}</Text>
+      <View style={[styles.walletActionIcon, primary && !disabled && styles.walletActionIconPrimary, disabled && styles.walletActionIconOff]}>
+        <View style={turn ? styles.turnUp : undefined}><NxIcon name={icon} size={13} color={disabled ? nx.faint : primary ? nx.white : '#2F5BD3'} strokeWidth={2.2} /></View>
+      </View>
+      <Text style={[styles.walletActionText, primary && !disabled && { color: nx.white }, disabled && { color: nx.faint }]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
 
-function Figure({ label, value }: { label: string; value: number }) {
+function Figure({ label, value, dotColor }: { label: string; value: number; dotColor?: string }) {
   return (
     <View style={styles.figure}>
-      <Text style={styles.figureLabel} numberOfLines={1}>
-        {label}
-      </Text>
+      <View style={styles.figureHead}>
+        {dotColor ? <View style={[styles.figureDot, { backgroundColor: dotColor }]} /> : null}
+        <Text style={styles.figureLabel} numberOfLines={1}>
+          {label}
+        </Text>
+      </View>
       <Text style={styles.figureValue} numberOfLines={1} adjustsFontSizeToFit>
         {formatINR(value)}
       </Text>
@@ -511,25 +547,91 @@ const styles = StyleSheet.create({
   empty: { fontSize: 12, lineHeight: 19, color: nx.muted, paddingVertical: 18, textAlign: 'center' },
   tabs: { marginTop: 4, marginBottom: 4, maxWidth: '100%' },
 
-  // The Profile page's wallet cards share its card shape: corner 14, side padding 12, 10 below.
-  walletNote: { marginTop: 0, marginBottom: 10 },
-  balance: { backgroundColor: nx.white, borderWidth: 1, borderColor: '#E7EAF0', borderRadius: 14, overflow: 'hidden', marginBottom: 10 },
-  balanceBody: { alignItems: 'center', paddingHorizontal: 12, paddingVertical: 11 },
-  balanceValue: { fontSize: 22, lineHeight: 29, fontWeight: '700', letterSpacing: -0.5, color: nx.ink, marginTop: 5 },
-  balanceHint: { fontSize: 10.5, lineHeight: 15, color: nx.muted, textAlign: 'center' },
-  reserved: { fontSize: 10.5, lineHeight: 15, color: nx.amber, marginTop: 3, textAlign: 'center' },
-  figures: { alignSelf: 'stretch', flexDirection: 'row', gap: 8, marginTop: 8, paddingTop: 7, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
-  figure: { flex: 1, minWidth: 0, alignItems: 'center' },
-  figureLabel: { fontSize: 10, lineHeight: 14, color: nx.faint, textAlign: 'center' },
-  figureValue: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: nx.text, textAlign: 'center' },
-  actionStrip: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#F1F2F5', backgroundColor: '#FFF8F9' },
-  walletAction: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingHorizontal: 10, backgroundColor: 'transparent' },
-  walletActionDivided: { borderLeftWidth: 1, borderLeftColor: '#F7CDD3' },
-  walletActionPrimary: { backgroundColor: nx.red },
-  // A button that cannot be used yet stays readable: grey, not faded.
-  walletActionOff: { backgroundColor: 'transparent' },
-  walletActionText: { flexShrink: 1, fontSize: 12.5, fontWeight: '600', color: nx.red },
+  // The Profile page's wallet cards follow the NESAM Cabs theme: crisp white card, top strip and inset stats tray.
+  walletNote: { marginTop: 0, marginBottom: 12 },
+  walletActions: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+  walletAction: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#DCE2EC',
+    backgroundColor: nx.white,
+    shadowColor: '#162033',
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
+  },
+  walletActionHover: { backgroundColor: '#F8FAFC', borderColor: '#C5D3F6' },
+  walletActionPrimary: {
+    backgroundColor: nx.red,
+    borderColor: nx.red,
+    shadowColor: nx.red,
+    shadowOpacity: 0.24,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 3,
+  },
+  walletActionPrimaryHover: { backgroundColor: nx.redDark, borderColor: nx.redDark },
+  walletActionOff: { backgroundColor: '#F1F4F8', borderColor: '#E2E6EE', shadowOpacity: 0, elevation: 0 },
+  walletActionIcon: { width: 26, height: 26, borderRadius: 8, backgroundColor: '#EEF3FF', alignItems: 'center', justifyContent: 'center' },
+  walletActionIconPrimary: { backgroundColor: 'rgba(255, 255, 255, 0.20)' },
+  walletActionIconOff: { backgroundColor: '#E4E8F0' },
+  walletActionText: { flexShrink: 1, fontSize: 13.5, lineHeight: 18, fontWeight: '700', color: nx.ink },
   turnUp: { transform: [{ rotate: '-90deg' }] },
+  balance: {
+    overflow: 'hidden',
+    backgroundColor: nx.white,
+    borderWidth: 1,
+    borderColor: '#E4E7EC',
+    borderRadius: 16,
+    paddingHorizontal: 15,
+    paddingTop: 15,
+    paddingBottom: 14,
+    marginBottom: 12,
+    shadowColor: '#162033',
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 1,
+  },
+  balanceStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
+  balanceHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  walletTag: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, paddingVertical: 3.5, borderRadius: 999, backgroundColor: '#FFF1F3', borderWidth: 1, borderColor: '#FAD0D7' },
+  walletTagDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: nx.red },
+  walletTagText: { fontSize: 10, lineHeight: 13, fontWeight: '700', letterSpacing: 0.8, color: nx.redDark },
+  statusChip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 7, backgroundColor: nx.page, borderWidth: 1, borderColor: '#E4E7EC' },
+  statusChipRed: { backgroundColor: '#FFF1F3', borderColor: '#FAD0D7' },
+  statusChipAmber: { backgroundColor: nx.amberSoft, borderColor: '#F3DFAE' },
+  statusChipText: { fontSize: 10, lineHeight: 14, fontWeight: '700', color: nx.text },
+  balanceValue: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.9, color: nx.ink, marginTop: 11 },
+  balanceHint: { fontSize: 11.5, lineHeight: 17, color: nx.muted, marginTop: 3 },
+  heldBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: nx.amberSoft, borderWidth: 1, borderColor: '#F3DFAE' },
+  reserved: { flex: 1, fontSize: 11, lineHeight: 15, fontWeight: '600', color: nx.amber },
+  figures: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: nx.page,
+    borderWidth: 1,
+    borderColor: '#E9ECF1',
+    borderRadius: 12,
+    marginTop: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+  },
+  figureDivider: { width: 1, height: 28, backgroundColor: '#E2E6EE', marginHorizontal: 6 },
+  figure: { flex: 1, minWidth: 0, gap: 2 },
+  figureHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  figureDot: { width: 5, height: 5, borderRadius: 2.5 },
+  figureLabel: { flexShrink: 1, fontSize: 10, lineHeight: 14, fontWeight: '500', color: nx.muted },
+  figureValue: { fontSize: 13, lineHeight: 18, fontWeight: '700', color: nx.ink },
 
   // Credited: the week in a red block beside the other totals
   summary: { flexDirection: 'row', overflow: 'hidden', borderWidth: 1, borderColor: '#F7CDD3', borderRadius: 14, marginTop: 2 },

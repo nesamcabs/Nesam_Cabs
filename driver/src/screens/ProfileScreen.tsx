@@ -15,24 +15,55 @@ import { NxTwoPane, useLayout } from '../components/nx/layout';
 import { DriverBadge } from '../components/nx/DriverBadge';
 import { PolicyDialog } from '../components/nx/Cancellation';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
-import { NxEyebrow, NxSheet, isHovered } from '../components/nx/primitives';
+import { NxStrip } from '../components/nx/NxStrip';
+import { isHovered } from '../components/nx/primitives';
 import { requestAccountDeletion } from '../services/partnerRequests';
 import { formatINR } from '../utils/format';
 import { SUPPORT_EMAIL } from '../config/constants';
 import { nx } from '../theme/nx';
 import { goTab } from '../navigation/navItems';
 
-/** One line of a menu: the rows are one list with a thin line between them, not a box each. */
-function ActionRow({ icon, title, sub, onPress, danger, last }: { icon: NxIconName; title: string; sub?: string; onPress: () => void; danger?: boolean; last?: boolean }) {
+/** One line of a grouped menu card: tinted icon tile, title/sub, chevron pill, and indented hairline divider. */
+function ActionRow({
+  icon,
+  title,
+  sub,
+  iconBg = '#FFF1F3',
+  iconColor = nx.red,
+  onPress,
+  danger,
+  last,
+}: {
+  icon: NxIconName;
+  title: string;
+  sub?: string;
+  iconBg?: string;
+  iconColor?: string;
+  onPress: () => void;
+  danger?: boolean;
+  last?: boolean;
+}) {
   return (
-    <Pressable style={(s) => [styles.action, last && { borderBottomWidth: 0 }, (s.pressed || isHovered(s)) && { backgroundColor: nx.redSoft }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>
-      <View style={styles.actionIcon}><NxIcon name={icon} size={15} color={nx.red} /></View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[styles.actionTitle, danger && { color: nx.red }]}>{title}</Text>
-        {sub ? <Text style={styles.actionSub} numberOfLines={2}>{sub}</Text> : null}
-      </View>
-      <NxIcon name="chevron" size={13} color={danger ? nx.red : '#9AA3B2'} />
-    </Pressable>
+    <View>
+      <Pressable
+        style={(s) => [styles.action, (s.pressed || isHovered(s)) && (danger ? styles.actionDangerOn : styles.actionOn)]}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+      >
+        <View style={[styles.actionIcon, { backgroundColor: iconBg }]}>
+          <NxIcon name={icon} size={16} color={iconColor} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.actionTitle, danger && { color: nx.red }]} numberOfLines={1}>{title}</Text>
+          {sub ? <Text style={styles.actionSub} numberOfLines={2}>{sub}</Text> : null}
+        </View>
+        <View style={[styles.actionChevron, danger && styles.actionChevronDanger]}>
+          <NxIcon name="chevron" size={13} color={danger ? nx.red : '#64748B'} />
+        </View>
+      </Pressable>
+      {!last ? <View style={styles.actionDivider} /> : null}
+    </View>
   );
 }
 
@@ -57,35 +88,48 @@ function useRingBeat(on?: boolean) {
   return on && allowed ? beat : null;
 }
 
-/** A soft box under the driver's name with a red medallion sitting on its top edge; `ringing` adds signal arcs round it. */
-function HeaderButton({ icon, label, count, ringing, onPress }: { icon: NxIconName; label: string; count?: number; ringing?: boolean; onPress: () => void }) {
+/** A sleek NESAM-themed action pill inside the identity card; `ringing` adds subtle pulsing rings around the icon badge. */
+function HeaderButton({ icon, label, count, ringing, accent, onPress }: { icon: NxIconName; label: string; count?: number; ringing?: boolean; accent?: boolean; onPress: () => void }) {
   const beat = useRingBeat(ringing);
-  // The icon shakes like a ringing phone and then rests, while a second pair of arcs spreads out and fades.
+  // The icon shakes like a ringing phone and then rests, while a soft ring spreads out and fades.
   const shake = beat && {
     transform: [{ rotate: beat.interpolate({ inputRange: [0, 0.08, 0.16, 0.24, 0.32, 0.4, 0.5, 1], outputRange: ['0deg', '-18deg', '16deg', '-12deg', '9deg', '-4deg', '0deg', '0deg'] }) }],
   };
   const wave = beat && {
-    opacity: beat.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0.9, 0, 0] }),
-    transform: [{ scale: beat.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1.38, 1.38] }) }],
+    opacity: beat.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0.85, 0, 0] }),
+    transform: [{ scale: beat.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1.42, 1.42] }) }],
   };
   return (
-    // The press area includes the medallion: Android ignores touches outside a parent's bounds.
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={count ? `${label}, ${count} unread` : label} style={styles.headerButton}>
-      {(s) => (
-        <>
-          <View style={[styles.headerBox, (s.pressed || isHovered(s)) && styles.headerBoxOn]}>
-            <Text style={styles.headerButtonText} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={count ? `${label}, ${count} unread` : label}
+      style={(s) => [
+        styles.headerButton,
+        accent && styles.headerButtonAccent,
+        (s.pressed || isHovered(s)) && (accent ? styles.headerButtonAccentOn : styles.headerButtonOn),
+        s.pressed && { transform: [{ scale: 0.985 }] },
+      ]}
+    >
+      <View style={[styles.heroIconWrap, count ? styles.heroIconWrapBadged : null]} pointerEvents="none">
+        {ringing ? <View style={styles.heroIconHalo} /> : null}
+        {wave ? <Animated.View style={[styles.heroIconHalo, wave]} /> : null}
+        <View style={[styles.heroIconBadge, accent && styles.heroIconBadgeAccent]}>
+          <Animated.View style={shake}>
+            <NxIcon name={icon} size={13} color={nx.white} strokeWidth={2.2} />
+          </Animated.View>
+        </View>
+        {count ? (
+          <View style={styles.headerCount}>
+            <Text style={styles.headerCountText} maxFontSizeMultiplier={1}>
+              {count > 99 ? '99+' : count}
+            </Text>
           </View>
-          <View style={styles.medalSlot} pointerEvents="none">
-            {ringing ? <View style={styles.medalArcs} /> : null}
-            {wave ? <Animated.View style={[styles.medalArcs, wave]} /> : null}
-            <View style={styles.medalRing}>
-              <View style={styles.medal}><Animated.View style={shake}><NxIcon name={icon} size={13} color={nx.white} strokeWidth={2.2} /></Animated.View></View>
-            </View>
-            {count ? <View style={styles.headerCount}><Text style={styles.headerCountText} maxFontSizeMultiplier={1}>{count > 99 ? '99+' : count}</Text></View> : null}
-          </View>
-        </>
-      )}
+        ) : null}
+      </View>
+      <Text style={[styles.headerButtonText, accent && styles.headerButtonTextAccent]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -132,45 +176,69 @@ export function ProfileScreen() {
   const owed = penalties.filter((p) => p.status === 'Pending' || p.status === 'Acknowledged' || p.status === 'Disputed').reduce((s, p) => s + p.amount, 0);
   const docSub = driver.docStatus === 'Approved' ? 'All documents approved' : driver.docStatus === 'Rejected' ? 'Action needed: upload again' : 'Under review by NESAM';
 
+  const docTone = driver.docStatus === 'Approved' ? { bg: nx.greenSoft, fg: nx.green } : driver.docStatus === 'Rejected' ? { bg: '#FFF1F3', fg: nx.red } : { bg: nx.amberSoft, fg: nx.amber };
+  const penaltyTone = owed > 0 ? { bg: '#FFF1F3', fg: nx.red } : { bg: nx.greenSoft, fg: nx.green };
+
   const left = (
     <>
-      <NxSheet style={styles.overview}>
-        <DriverBadge driverId={driver.id} name={driver.name} status={driver.approvalStatus} rating={driver.rating} ratingCount={driver.ratingCount} role={fleet ? `Fleet Driver · ${driver.vendorName || 'Fleet operator'}` : 'DCO'} />
-        <View style={styles.quick}>
-          <HeaderButton icon="bell" label="Notifications" count={unreadCount || undefined} onPress={() => navigation.navigate('Notifications')} />
-          <HeaderButton icon="phone" label="Help & SOS" ringing onPress={() => openSupport()} />
+      <View style={styles.heroCard}>
+        <NxStrip height={3} />
+        <View style={styles.heroGlowRed} pointerEvents="none" />
+        <View style={styles.heroGlowBlue} pointerEvents="none" />
+        <View style={styles.heroInner}>
+          <DriverBadge driverId={driver.id} name={driver.name} status={driver.approvalStatus} rating={driver.rating} ratingCount={driver.ratingCount} role={fleet ? `Fleet Driver · ${driver.vendorName || 'Fleet operator'}` : 'DCO'} />
+          <View style={styles.quick}>
+            <HeaderButton icon="bell" label="Notifications" count={unreadCount || undefined} onPress={() => navigation.navigate('Notifications')} />
+            <HeaderButton icon="phone" label="Help & SOS" ringing accent onPress={() => openSupport()} />
+          </View>
         </View>
-      </NxSheet>
+      </View>
       <WalletSections />
     </>
   );
 
   const right = (
-    <>
-      <NxSheet style={styles.menu}>
-        <View style={styles.menuHead}><NxEyebrow>MY PROFILE</NxEyebrow></View>
-        {/* An auto or bike has no My Trips button in the bar: the page is opened from here. */}
-        {autoOrBike ? <ActionRow icon="routePins" title="My Trips" sub={upcomingTrips.length ? `${upcomingTrips.length} upcoming · and your completed rides` : 'Your upcoming and completed rides'} onPress={() => goTab('Trip')} /> : null}
-        <ActionRow icon="user" title="Personal & vehicle" sub="Mobile, vehicle, registration, rating" onPress={() => open('details')} />
-        <ActionRow icon="bank" title="Contact & payout account" sub="Email, address, emergency contact, bank, UPI" onPress={() => open('contact')} />
-        <ActionRow icon="document" title="Document verification" sub={docSub} onPress={() => open('documents')} />
-        <ActionRow icon="shield" title="Licence & ID" sub="Licence, Aadhaar and PAN details" onPress={() => open('licence')} />
-        <ActionRow icon="alert" title="Penalties" sub={owed > 0 ? `${formatINR(owed)} open` : 'You have no open penalties'} onPress={() => open('penalties')} last />
-      </NxSheet>
+    <View style={{ gap: 16 }}>
+      <View style={styles.menuGroup}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionMark}>
+            <View style={styles.sectionMarkTop} />
+            <View style={styles.sectionMarkEnd} />
+          </View>
+          <Text style={styles.sectionLabel}>MY PROFILE</Text>
+        </View>
+        <View style={styles.menuCard}>
+          {/* An auto or bike has no My Trips button in the bar: the page is opened from here. */}
+          {autoOrBike ? <ActionRow icon="routePins" title="My Trips" sub={upcomingTrips.length ? `${upcomingTrips.length} upcoming · and your completed rides` : 'Your upcoming and completed rides'} iconBg="#EEF3FF" iconColor="#2F5BD3" onPress={() => goTab('Trip')} /> : null}
+          <ActionRow icon="user" title="Personal & vehicle" sub="Mobile, vehicle, registration, rating" iconBg="#FFF1F3" iconColor={nx.red} onPress={() => open('details')} />
+          <ActionRow icon="bank" title="Contact & payout account" sub="Email, address, emergency contact, bank, UPI" iconBg="#EEF3FF" iconColor="#2F5BD3" onPress={() => open('contact')} />
+          <ActionRow icon="document" title="Document verification" sub={docSub} iconBg={docTone.bg} iconColor={docTone.fg} onPress={() => open('documents')} />
+          <ActionRow icon="shield" title="Licence & ID" sub="Licence, Aadhaar and PAN details" iconBg="#FFF1F3" iconColor={nx.red} onPress={() => open('licence')} />
+          <ActionRow icon="alert" title="Penalties" sub={owed > 0 ? `${formatINR(owed)} open` : 'You have no open penalties'} iconBg={penaltyTone.bg} iconColor={penaltyTone.fg} onPress={() => open('penalties')} last />
+        </View>
+      </View>
 
-      <NxSheet style={styles.menu}>
-        <View style={styles.menuHead}><NxEyebrow>HELP & ACCOUNT</NxEyebrow></View>
-        {fleet ? null : <ActionRow icon="shield" title="Cancellation policy" sub="Charges and waivers for duty cancellations" onPress={() => setPolicyOpen(true)} />}
-        <ActionRow icon="document" title="Email NESAM" sub={SUPPORT_EMAIL} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
-        <ActionRow icon="trash" title={deleting ? 'Sending request…' : 'Delete my account'} sub="NESAM verifies and settles before deleting" onPress={confirmDeletion} />
-        <ActionRow icon="logout" title="Sign out" onPress={confirmSignOut} danger last />
-      </NxSheet>
-    </>
+      <View style={styles.menuGroup}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionMark}>
+            <View style={styles.sectionMarkTop} />
+            <View style={styles.sectionMarkEnd} />
+          </View>
+          <Text style={styles.sectionLabel}>HELP & ACCOUNT</Text>
+        </View>
+        <View style={styles.menuCard}>
+          {fleet ? null : <ActionRow icon="shield" title="Cancellation policy" sub="Charges and waivers for duty cancellations" iconBg="#EEF3FF" iconColor="#2F5BD3" onPress={() => setPolicyOpen(true)} />}
+          <ActionRow icon="document" title="Email NESAM" sub={SUPPORT_EMAIL} iconBg="#EEF3FF" iconColor="#2F5BD3" onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
+          <ActionRow icon="trash" title={deleting ? 'Sending request…' : 'Delete my account'} sub="NESAM verifies and settles before deleting" iconBg="#FFF1F3" iconColor={nx.redDark} onPress={confirmDeletion} />
+          <ActionRow icon="logout" title="Sign out" iconBg={nx.redSoft} iconColor={nx.red} onPress={confirmSignOut} danger last />
+        </View>
+      </View>
+    </View>
   );
 
   return (
     <NxScreen footerNote={`NESAM Driver v${Constants.expoConfig?.version ?? '1.0.0'} · © ${new Date().getFullYear()}`}>
-      {/* Stacked on a phone, the sheets' own margins already space the two halves. */}
+      {/* Stacked on a phone, the cards' own bottom margins already space the two halves. */}
       <NxTwoPane left={left} right={right} leftFlex={0.8} rightFlex={1.2} gap={wide ? 24 : 0} when={wide} />
       <PolicyDialog visible={policyOpen} onClose={() => setPolicyOpen(false)} policy={cancelPolicy} />
     </NxScreen>
@@ -178,24 +246,127 @@ export function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Every card on this page has the same corner, side padding and gap below it.
-  overview: { borderRadius: 14, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 10, marginBottom: 10 },
-  quick: { flexDirection: 'row', gap: 8, marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderColor: nx.lineSoft },
-  headerButton: { flex: 1, minWidth: 0, paddingTop: 14 },
-  headerBox: { height: 42, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 6, paddingBottom: 5, borderRadius: 12, borderWidth: 1, borderColor: '#F7CDD3', backgroundColor: '#FFF8F9' },
-  headerBoxOn: { backgroundColor: nx.redSoft },
-  headerButtonText: { fontSize: 11.5, lineHeight: 15, fontWeight: '700', color: nx.ink },
-  medalSlot: { position: 'absolute', top: 0, alignSelf: 'center', width: 30, height: 30 },
-  medalArcs: { position: 'absolute', top: -5, left: -5, width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderLeftColor: '#EE9AA5', borderRightColor: '#EE9AA5', borderTopColor: 'transparent', borderBottomColor: 'transparent' },
-  medalRing: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: '#F7CDD3', backgroundColor: nx.white, shadowColor: nx.red, shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
-  medal: { flex: 1, margin: 2, borderRadius: 12, backgroundColor: nx.red, alignItems: 'center', justifyContent: 'center' },
-  // The count sits over the medallion's shadow, so it carries a higher elevation to stay on top on Android.
-  headerCount: { position: 'absolute', top: -5, right: -10, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: 8, borderWidth: 1.5, borderColor: nx.red, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center', elevation: 4 },
-  headerCountText: { fontSize: 8.5, lineHeight: 11, fontWeight: '700', color: nx.red },
-  menu: { borderRadius: 14, paddingTop: 11, paddingBottom: 3, paddingHorizontal: 12, marginBottom: 10 },
-  menuHead: { alignItems: 'center', marginBottom: 3 },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: nx.lineSoft },
-  actionIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.redSoft },
-  actionTitle: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: nx.ink },
-  actionSub: { fontSize: 10.5, lineHeight: 15, color: nx.muted },
+  heroCard: {
+    overflow: 'hidden',
+    borderRadius: 18,
+    backgroundColor: nx.white,
+    borderWidth: 1,
+    borderColor: '#E4E7EC',
+    marginBottom: 12,
+    shadowColor: '#162033',
+    shadowOpacity: 0.07,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 2,
+  },
+  heroGlowRed: {
+    position: 'absolute',
+    top: -54,
+    right: -38,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(207, 0, 53, 0.055)',
+  },
+  heroGlowBlue: {
+    position: 'absolute',
+    bottom: -64,
+    left: -34,
+    width: 136,
+    height: 136,
+    borderRadius: 68,
+    backgroundColor: 'rgba(47, 91, 211, 0.045)',
+  },
+  heroInner: { paddingTop: 15, paddingBottom: 13, paddingHorizontal: 14 },
+  quick: { flexDirection: 'row', gap: 9, marginTop: 13, paddingTop: 12, borderTopWidth: 1, borderColor: nx.lineSoft },
+  headerButton: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#F2DCE0',
+    backgroundColor: '#FFF9FA',
+  },
+  headerButtonOn: { backgroundColor: nx.redSoft, borderColor: '#F7CDD3' },
+  headerButtonAccent: { backgroundColor: nx.redSoft, borderColor: '#F7CDD3' },
+  headerButtonAccentOn: { backgroundColor: '#FFE4E8', borderColor: '#F2B8C1' },
+  heroIconWrap: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
+  heroIconWrapBadged: { marginRight: 4 },
+  heroIconHalo: {
+    position: 'absolute',
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1.5,
+    borderColor: '#EE9AA5',
+  },
+  heroIconBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 9,
+    backgroundColor: nx.red,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroIconBadgeAccent: { borderRadius: 13, backgroundColor: nx.red },
+  headerButtonText: { flexShrink: 1, fontSize: 11.5, lineHeight: 15, fontWeight: '700', color: nx.ink },
+  headerButtonTextAccent: { color: nx.redDark },
+  headerCount: {
+    position: 'absolute',
+    top: -5,
+    right: -7,
+    minWidth: 17,
+    height: 16,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: nx.white,
+    backgroundColor: nx.red,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerCountText: { fontSize: 9, lineHeight: 11, fontWeight: '700', color: nx.white },
+  menuGroup: { gap: 8 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  sectionMark: { width: 4, height: 14, borderRadius: 2, overflow: 'hidden' },
+  sectionMarkTop: { flex: 1, backgroundColor: nx.red },
+  sectionMarkEnd: { flex: 1, backgroundColor: '#2F5BD3' },
+  sectionLabel: { fontSize: 11, lineHeight: 15, fontWeight: '700', letterSpacing: 1, color: nx.muted },
+  menuCard: {
+    backgroundColor: nx.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E4E7EC',
+    paddingVertical: 5,
+    paddingHorizontal: 6,
+    shadowColor: '#162033',
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 1,
+  },
+  action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 54,
+    paddingVertical: 9,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+  },
+  actionOn: { backgroundColor: '#FFF9FA' },
+  actionDangerOn: { backgroundColor: nx.redSoft },
+  actionIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  actionTitle: { fontSize: 13.5, lineHeight: 18, fontWeight: '600', color: nx.ink },
+  actionSub: { fontSize: 11.5, lineHeight: 16, color: nx.muted, marginTop: 1 },
+  actionChevron: { width: 26, height: 26, borderRadius: 8, backgroundColor: '#F6F7F9', alignItems: 'center', justifyContent: 'center' },
+  actionChevronDanger: { backgroundColor: nx.redSoft },
+  actionDivider: { height: 1, backgroundColor: nx.lineSoft, marginLeft: 56, marginRight: 8 },
 });

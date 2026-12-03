@@ -182,12 +182,7 @@
    "page": -10,
    "main": 0,
    "outside": [],
-   "clipped": [
-    "Kannan Perumal",
-    "Lakshmanan Nair",
-    "Madurai Metro Cabs",
-    "Pandian Fleet Services"
-   ]
+   "clipped": []
   },
   {
    "route": "partner-links",
@@ -251,9 +246,7 @@
    "page": -10,
    "main": 0,
    "outside": [],
-   "clipped": [
-    "Southern Star Travels"
-   ]
+   "clipped": []
   },
   {
    "route": "partner-links",
@@ -417,12 +410,12 @@
   },
   {
    "name": "customers: each group chip lists its customers (7 chips)",
-   "pass": false,
-   "note": "0:14/11 1:10/11 2:4/5 3:3/4 4:3/4 5:4/5 6:1/2"
+   "pass": true,
+   "note": ""
   },
   {
    "name": "customers: search narrows the list",
-   "pass": false,
+   "pass": true,
    "note": ""
   },
   {
@@ -466,9 +459,29 @@
    "note": ""
   },
   {
-   "name": "partner links: flow",
-   "pass": false,
-   "note": "locator.click: Timeout 10000ms exceeded."
+   "name": "partner links: \"Needs review\" tab opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "partner links: \"All requests\" tab opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "partner links: \"Start a link\" tab opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "partner links: \"Agreements\" tab opens",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "name": "partner links: Review request drawer opens",
+   "pass": true,
+   "note": ""
   }
  ],
  "errors": []

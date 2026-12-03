@@ -1808,6 +1808,9 @@ html { scroll-padding-top: 150px; }
 .fs-main .fm-head .fm-title:has(> span)::after { flex-basis: 100%; }
 /* The fare table's heading stands alone: no accent line under it. */
 .fs-main .fm-card--plain > .fm-head .fm-title::after { content: none; }
+/* The fare table under the Brand / Service bar: no title row. */
+.fs-main .fm-card--nohead > .fm-head { display: none; }
+.fs-main .fm-card--nohead > .fm-head + * .fm-scroll, .fs-main .fm-card--nohead > .fm-head + .fm-scroll, .fs-main .fm-card--nohead > fieldset:first-of-type > .fm-scroll { border-top: 0; }
 .fs-main .fm-head .fm-sub { margin: 6px auto 0; }
 
 /* Cards of single settings (strike out price, night allowance, fare adjustment): everything centred. */

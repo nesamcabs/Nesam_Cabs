@@ -1,5 +1,5 @@
 import { categoryTitle } from "../domain/categoryLabel";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { FareRule, MasterLocation, VehicleCategory } from "../types";
 import { subscribeFareRules, subscribeLocations, subscribeVehicleCategories } from "../services/adminFirestoreService";
 import { saveFixedRouteFare } from "../services/bookingOpsService";
@@ -14,6 +14,8 @@ import { useCan, useCanDo } from "./AccessContext";
 import { Button, Icon } from "./ui";
 import { CardBody, OnSwitch, Problems, RateTable, SaveBar, SettingCard, type RateColumn, type RateGroup } from "./RateTable";
 import { DateField } from "./DateTimePicker";
+import InfoTip from "./ui/InfoTip";
+import "./routeFare.css";
 
 // Fixed route fares, on one page like Booking rules: add a route at the top (pick the two places, type the fare for each cab, Save),
 // and the saved routes in a table underneath: switch a fare on or off, change it in the form, copy it as the start of a new one, or delete it —
@@ -180,6 +182,7 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
   ] }];
 
   // ── Saved route fares ─────────────────────────────────────────────────────────────────────────────────────────
+  const cabOrder = (r: FareRule) => categories.find((c) => c.id === r.vehicleCategoryId)?.displayOrder || 99;
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"All" | "Active" | "Inactive">("All");
   const [cab, setCab] = useState("");
@@ -189,8 +192,17 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
       .filter((r) => status === "All" || r.status === status)
       .filter((r) => !cab || r.vehicleCategoryId === cab)
       .filter((r) => !t || [place(r.originLocationId, r.originLocationName), place(r.destinationLocationId, r.destinationLocationName), categoryName(r), r.name].some((v) => (v || "").toLowerCase().includes(t)))
-      .sort((a, b) => place(a.originLocationId, a.originLocationName).localeCompare(place(b.originLocationId, b.originLocationName)) || place(a.destinationLocationId, a.destinationLocationName).localeCompare(place(b.destinationLocationId, b.destinationLocationName)) || (a.priority ?? 99) - (b.priority ?? 99));
+      .sort((a, b) => place(a.originLocationId, a.originLocationName).localeCompare(place(b.originLocationId, b.originLocationName)) || place(a.destinationLocationId, a.destinationLocationName).localeCompare(place(b.destinationLocationId, b.destinationLocationName)) || (a.priority ?? 99) - (b.priority ?? 99) || cabOrder(a) - cabOrder(b));
   }, [routes, q, status, cab, locations, categories]); // eslint-disable-line react-hooks/exhaustive-deps
+  // One heading per route (and direction), so the route is not repeated on every cab's row.
+  const byRoute = useMemo(() => {
+    const map = new Map<string, FareRule[]>();
+    for (const r of shown) {
+      const key = [r.originLocationId, r.destinationLocationId, String(r.reverseDirection)].join("|");
+      map.set(key, [...(map.get(key) ?? []), r]);
+    }
+    return [...map.entries()];
+  }, [shown]);
 
   const [onOff, setOnOff] = useState<Record<string, boolean>>({});
   const [listReason, setListReason] = useState("");
@@ -262,37 +274,43 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
   return (
     <div className="space-y-4">
       {canEdit && (
-        <SettingCard id="route-add" label="Add a route fare" title={editing ? `Change route fare · ${place(editing.originLocationId, editing.originLocationName)} → ${place(editing.destinationLocationId, editing.destinationLocationName)}` : "Add a route fare"}
-          description={`${scopeLabel} · An agreed fare for one route. Routes without one keep the normal pricing. Used for office bookings whose pickup and drop are chosen from Locations.`}
+        <SettingCard id="route-add" label="Add a route fare" className="rf-add"
+          title={<>
+            <span className="rf-badge" aria-hidden="true"><Icon name="route" size={17} /></span>
+            <span className="rf-name">{editing ? `Change route fare · ${place(editing.originLocationId, editing.originLocationName)} → ${place(editing.destinationLocationId, editing.destinationLocationName)}` : "Add a route fare"}</span>
+            <span className="rf-scope">{scopeLabel}</span>
+            <InfoTip title="Route fare" what="An agreed fare for one route. Routes without one keep the normal pricing." how="Used for office bookings whose pickup and drop are chosen from Locations." />
+          </>}
           aside={<OnSwitch checked={f.enabled} onChange={(on) => set({ enabled: on })} label="On for customers" />}
           footer={<SaveBar reason={reason} onReason={setReason} onSave={save} busy={busy} disabled={!touched || problems.length > 0}
             saveLabel={editing ? "Save changes" : "Save route fare"}
             note={editing ? <>Changing one cab. <button type="button" className="fm-linkbtn" onClick={reset}>Cancel change</button></> : "Type a fare under each cab that should have one. Cabs left empty keep the normal pricing."} message={message} />}>
           <CardBody>
-            <div className="fm-mini-grid">
-              <label className="fm-mini"><span>Pickup place</span>
+            <div className="rf-strip">
+              <label className="rf-cell rf-cell--from"><span>Pickup place</span>
                 <select className="ds-select" value={f.origin} onChange={(e) => void pickPlace("origin", e.target.value)} disabled={busy || adding}>
                   <option value="">{adding ? "Adding city…" : "Choose pickup"}</option>{placeOptions}
                 </select>
               </label>
-              <label className="fm-mini"><span>Drop place</span>
+              <span className={`rf-way ${f.direction === "both" ? "is-both" : ""}`} aria-hidden="true"><i><Icon name={f.direction === "both" ? "arrow-left-right" : "arrow-right"} size={15} /></i></span>
+              <label className="rf-cell rf-cell--to"><span>Drop place</span>
                 <select className="ds-select" value={f.dest} onChange={(e) => void pickPlace("dest", e.target.value)} disabled={busy || adding}>
                   <option value="">{adding ? "Adding city…" : "Choose drop"}</option>{placeOptions}
                 </select>
               </label>
-              <label className="fm-mini"><span>Direction</span>
+              <label className="rf-cell rf-cell--rule"><span>Direction</span>
                 <select className="ds-select" value={f.direction} onChange={(e) => set({ direction: e.target.value })}>
                   <option value="one">This direction only</option>
                   <option value="both">Both directions (same fare back)</option>
                 </select>
               </label>
-              <label className="fm-mini"><span>Tax on the fare</span>
+              <label className="rf-cell"><span>Tax on the fare</span>
                 <select className="ds-select" value={f.gst} onChange={(e) => set({ gst: e.target.value })}>
                   <option value="included">Fare includes GST</option>
                   <option value="excluded">GST added on top</option>
                 </select>
               </label>
-              <label className="fm-mini"><span>Peak adjustments</span>
+              <label className="rf-cell"><span>Peak adjustments</span>
                 <select className="ds-select" value={f.peak} onChange={(e) => set({ peak: e.target.value })}>
                   <option value="exclude">Keep the fare as agreed</option>
                   <option value="apply">Apply the peak adjustment</option>
@@ -318,11 +336,16 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
         </SettingCard>
       )}
 
-      <SettingCard id="route-saved" label="Saved route fares" title="Saved route fares"
-        description={`${scopeLabel} · ${loading ? "Loading…" : `${shown.length} route fare${shown.length === 1 ? "" : "s"}${shown.length !== routes.length ? ` of ${routes.length}` : ""}`}`}
+      <SettingCard id="route-saved" label="Saved route fares" className="rf-saved"
+        title={<>
+          <span className="rf-badge" aria-hidden="true"><Icon name="list-checks" size={17} /></span>
+          <span className="rf-name">Saved route fares</span>
+          <span className="rf-count">{loading ? "Loading…" : `${shown.length}${shown.length !== routes.length ? ` of ${routes.length}` : ""} fare${routes.length === 1 ? "" : "s"}`}</span>
+          <span className="rf-scope">{scopeLabel}</span>
+        </>}
         aside={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="ds-search" style={{ width: 230 }}>
+          <div className="rf-filters">
+            <div className="ds-search">
               <Icon name="search" />
               <input type="search" className="ds-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search route or cab" aria-label="Search route or cab" />
             </div>
@@ -354,49 +377,65 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
         {!error && (
           <CardBody>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[940px] text-[13px]">
+              <table className="rf-table">
                 <thead>
-                  <tr className="text-left text-[11px] font-bold uppercase text-muted">
-                    <th className="py-2 pr-2 w-6">{canEdit && pickable.length > 0 ? <input type="checkbox" checked={allPicked} onChange={(e) => setPicked(e.target.checked ? Object.fromEntries(pickable.map((r) => [r.id, true])) : {})} aria-label="Select all shown route fares" /> : null}</th><th className="py-2 pr-3">Route</th><th className="pr-3">Cab</th><th className="pr-3 text-right">Customer fare</th><th className="pr-3 text-right">Partner payout</th><th className="pr-3">Tax / peak</th><th className="pr-3">On</th><th />
+                  <tr>
+                    <th className="rf-tick">{canEdit && pickable.length > 0 ? <input type="checkbox" checked={allPicked} onChange={(e) => setPicked(e.target.checked ? Object.fromEntries(pickable.map((r) => [r.id, true])) : {})} aria-label="Select all shown route fares" /> : null}</th><th>Cab</th><th className="rf-money">Customer fare</th><th className="rf-money">Partner payout</th><th>Tax / peak</th><th>On</th><th aria-label="Actions" />
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((r) => {
-                    const mine = owns(r);
-                    const on = onOff[r.id] ?? r.status === "Active";
+                  {byRoute.map(([key, list]) => {
+                    const first = list[0];
                     return (
-                      <tr key={r.id} className={`border-t border-line ${picked[r.id] ? "bg-blue-50/50" : ""}`}>
-                        <td className="py-2 pr-2">{mine && canEdit ? <input type="checkbox" checked={!!picked[r.id]} onChange={(e) => { setBulkMessage(null); setPicked((p) => ({ ...p, [r.id]: e.target.checked })); }} aria-label={`Select ${nameOf(r)}`} /> : null}</td>
-                        <td className="py-2 pr-3">
-                          <span className="font-semibold">{place(r.originLocationId, r.originLocationName)} → {place(r.destinationLocationId, r.destinationLocationName)}</span>
-                          {!mine && <span className="ml-2 rounded-full border border-line px-1.5 text-[10px] font-bold text-muted">shared</span>}
-                          <small className="block text-muted">{r.reverseDirection ? "Both directions" : typeof r.reverseDirection === "boolean" ? "This direction only" : "Direction not set"}{r.effectiveFrom || r.effectiveUntil ? ` · ${r.effectiveFrom || "any time"} to ${r.effectiveUntil || "no end"}` : ""}{(r.priority ?? 1) !== 1 ? ` · Priority ${r.priority}` : ""}</small>
-                        </td>
-                        <td className="pr-3">{categoryName(r)}</td>
-                        <td className="pr-3 text-right font-semibold">{inr(r.baseFare)}</td>
-                        <td className="pr-3 text-right">{r.partnerPayout ? inr(r.partnerPayout) : <span className="text-muted">Not set</span>}</td>
-                        <td className="pr-3 text-[12px]">
-                          {r.gstMode ? (r.gstMode === "included" ? "GST included" : "GST added") : <span className="text-muted">GST not set</span>}
-                          <small className="block text-muted">{r.peakAdjustment ? (r.peakAdjustment === "apply" ? "Peak applies" : "No peak change") : "Peak not set"}</small>
-                        </td>
-                        <td className="pr-3">
-                          {mine && canEdit
-                            ? <label className="fm-switch" title={on ? "On for customers" : "Off"}><input type="checkbox" checked={on} onChange={(e) => { setListMessage(null); setOnOff((s) => ({ ...s, [r.id]: e.target.checked })); }} aria-label={`${place(r.originLocationId, r.originLocationName)} to ${place(r.destinationLocationId, r.destinationLocationName)} ${categoryName(r)} on or off`} /><span aria-hidden="true" /></label>
-                            : <span>{on ? "On" : "Off"}</span>}
-                          {r.status === "Active" && !complete(r) && <small className="block text-muted">Not used until completed in Change</small>}
-                        </td>
-                        <td className="text-right whitespace-nowrap">{mine && canEdit ? (
-                          <span className="inline-flex gap-3">
-                            <button type="button" className="fm-linkbtn" onClick={() => startEdit(r)}>Change</button>
-                            <button type="button" className="fm-linkbtn" onClick={() => startCopy(r)} title="Use this fare as the start of a new one">Copy</button>
-                            <button type="button" className="fm-linkbtn text-bad" onClick={() => { setBulkMessage(null); setPicked({ [r.id]: true }); window.setTimeout(() => document.querySelector<HTMLInputElement>("[aria-label='Reason for the change']")?.focus(), 0); }} title="Select this fare to delete it">Delete</button>
-                          </span>
-                        ) : null}</td>
-                      </tr>
+                      <Fragment key={key}>
+                        <tr className="rf-route">
+                          <th colSpan={7} scope="rowgroup">
+                            <span className="rf-route__line">
+                              <b>{place(first.originLocationId, first.originLocationName)}</b>
+                              <i aria-hidden="true"><Icon name={first.reverseDirection ? "arrow-left-right" : "arrow-right"} size={13} /></i>
+                              <b>{place(first.destinationLocationId, first.destinationLocationName)}</b>
+                              <small>{first.reverseDirection ? "Both directions" : typeof first.reverseDirection === "boolean" ? "This direction only" : "Direction not set"} · {list.length} cab fare{list.length === 1 ? "" : "s"}</small>
+                            </span>
+                          </th>
+                        </tr>
+                        {list.map((r) => {
+                          const mine = owns(r);
+                          const on = onOff[r.id] ?? r.status === "Active";
+                          return (
+                            <tr key={r.id} className={`rf-row ${picked[r.id] ? "is-picked" : ""} ${on ? "" : "is-off"}`}>
+                              <td className="rf-tick">{mine && canEdit ? <input type="checkbox" checked={!!picked[r.id]} onChange={(e) => { setBulkMessage(null); setPicked((p) => ({ ...p, [r.id]: e.target.checked })); }} aria-label={`Select ${nameOf(r)}`} /> : null}</td>
+                              <td className="rf-cab">
+                                <strong>{categoryName(r)}</strong>
+                                {!mine && <span className="rf-tag">shared</span>}
+                                {(r.effectiveFrom || r.effectiveUntil || (r.priority ?? 1) !== 1) && <small>{[r.effectiveFrom || r.effectiveUntil ? `${r.effectiveFrom || "any time"} to ${r.effectiveUntil || "no end"}` : "", (r.priority ?? 1) !== 1 ? `Priority ${r.priority}` : ""].filter(Boolean).join(" · ")}</small>}
+                              </td>
+                              <td className="rf-money"><strong>{inr(r.baseFare)}</strong></td>
+                              <td className="rf-money">{r.partnerPayout ? inr(r.partnerPayout) : <span className="text-muted">Not set</span>}</td>
+                              <td className="rf-tax">
+                                {r.gstMode ? (r.gstMode === "included" ? "GST included" : "GST added") : <span className="text-muted">GST not set</span>}
+                                <small>{r.peakAdjustment ? (r.peakAdjustment === "apply" ? "Peak applies" : "No peak change") : "Peak not set"}</small>
+                              </td>
+                              <td>
+                                {mine && canEdit
+                                  ? <label className="fm-switch" title={on ? "On for customers" : "Off"}><input type="checkbox" checked={on} onChange={(e) => { setListMessage(null); setOnOff((s) => ({ ...s, [r.id]: e.target.checked })); }} aria-label={`${place(r.originLocationId, r.originLocationName)} to ${place(r.destinationLocationId, r.destinationLocationName)} ${categoryName(r)} on or off`} /><span aria-hidden="true" /></label>
+                                  : <span>{on ? "On" : "Off"}</span>}
+                                {r.status === "Active" && !complete(r) && <small>Not used until completed in Change</small>}
+                              </td>
+                              <td className="rf-actions">{mine && canEdit ? (
+                                <span>
+                                  <button type="button" onClick={() => startEdit(r)}><Icon name="pencil" size={13} />Change</button>
+                                  <button type="button" onClick={() => startCopy(r)} title="Use this fare as the start of a new one"><Icon name="copy" size={13} />Copy</button>
+                                  <button type="button" className="is-danger" onClick={() => { setBulkMessage(null); setPicked({ [r.id]: true }); window.setTimeout(() => document.querySelector<HTMLInputElement>("[aria-label='Reason for the change']")?.focus(), 0); }} title="Select this fare to delete it"><Icon name="trash-2" size={13} />Delete</button>
+                                </span>
+                              ) : null}</td>
+                            </tr>
+                          );
+                        })}
+                      </Fragment>
                     );
                   })}
-                  {loading ? <tr><td colSpan={8} className="py-4 text-center text-muted">Loading saved route fares…</td></tr>
-                    : !shown.length ? <tr><td colSpan={8} className="py-4 text-center text-muted">{routes.length ? "No route fares match. Change the search or the filter." : "No route fares yet. Add one above."}</td></tr> : null}
+                  {loading ? <tr><td colSpan={7} className="rf-empty">Loading saved route fares…</td></tr>
+                    : !shown.length ? <tr><td colSpan={7} className="rf-empty">{routes.length ? "No route fares match. Change the search or the filter." : "No route fares yet. Add one above."}</td></tr> : null}
                 </tbody>
               </table>
             </div>

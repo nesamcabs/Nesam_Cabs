@@ -19,6 +19,8 @@ interface BidRecord {
   vendorId?: string;
   vendorName?: string;
   vendorCounterRate?: number;
+  fleetVendorId?: string;
+  fleetVendorName?: string;
   biddingNote?: string;
   status: string;
   submittedAt?: any;
@@ -480,7 +482,7 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
                               >
                                 <div className="flex items-start justify-between gap-2">
                                   <div>
-                                    <div className="text-sm font-bold text-ink">{b.vendorName || (b.bidderType === "driver" ? "Nesam Driver" : "Nesam Partner")}{b.bidderType === "driver" ? " · Nesam driver" : ""}</div>
+                                    <div className="text-sm font-bold text-ink">{b.vendorName || (b.bidderType === "driver" ? "Nesam Driver" : "Nesam Partner")}{b.fleetVendorId ? ` · Fleet driver of ${b.fleetVendorName || "a Nesam partner"}` : b.bidderType === "driver" ? " · Nesam driver" : ""}</div>
                                     <div className="text-xs text-muted font-mono mt-0.5">ID: {b.vendorId || b.id}</div>
                                   </div>
                                   <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${statusCls}`}>

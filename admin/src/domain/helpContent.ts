@@ -231,13 +231,42 @@ export const OPS_HELP = {
 
 /** Service & Fare Settings → Driver priority (defaults and limits: functions/src/domain/priorityScore.ts). */
 const priority = (en: string, ta: string, what: string, usual: string, allowed: string, extra: Partial<HelpText> = {}): HelpText => ({ title: t(en, ta), what, usual, allowed, ...extra });
+// Short words of the page itself, so the Tamil switch covers them.
+t("Duty published", "டூட்டி வெளியிடப்பட்டது");
+t("First group", "முதல் குழு");
+t("seconds to accept", "வினாடிகள் ஏற்க");
+t("Everyone else", "மற்ற அனைவரும்");
+t("If nobody accepts", "யாரும் ஏற்காவிட்டால்");
+t("Everyone at once", "அனைவருக்கும் ஒரே நேரத்தில்");
+t("No first group", "முதல் குழு இல்லை");
+t("All services are off: duties open to everyone at once", "அனைத்துச் சேவையும் ஆஃப்: டூட்டி அனைவருக்கும் ஒரே நேரத்தில் செல்லும்");
+t("Score out of 100", "100-க்கு மதிப்பெண்");
+t("Uses unsaved values", "சேமிக்காத மதிப்புகள் பயன்படுகின்றன");
+
 export const PRIORITY_HELP = {
-  radius: priority("Service area", "சேவைப் பகுதி", t("Only partners within this distance of the pickup take part for this service. 0 means no area limit.", "Pickup-லிருந்து இந்தத் தூரத்திற்குள் உள்ளவர்கள் மட்டுமே. 0 என்றால் வரம்பு இல்லை."), t("Local 25, Airport 40, Outstation 0 (km)", "Local 25, Airport 40, Outstation 0 (கி.மீ)"), "0 – 300 km"),
+  page: {
+    title: t("Driver priority", "டிரைவர் முன்னுரிமை"),
+    what: t("For a Drivers only or All eligible partners duty published at a fixed payout, the top-ranked first group gets it together and any of them may accept (the first valid accept wins).", "Fixed payout-ல் Drivers only அல்லது All eligible partners ஆக வெளியிடும் டூட்டி, முதலில் உயர் தரவரிசைக் குழுவுக்கு ஒன்றாகச் செல்லும்; அவர்களில் யாரும் ஏற்கலாம் (முதலில் செல்லுபடியாக ஏற்பவருக்கே)."),
+    how: t("Drivers are ranked by the priority score. On an All-partners duty Nesam partners are ranked by Nesam Partner Reliability, and the group takes the best Nesam partner, the best fleet driver and the best Nesam driver first (a place nobody on that side can fill goes to the next best eligible partner). If nobody takes it, or all of them decline, every other eligible partner gets it at the same moment.", "டிரைவர்கள் முன்னுரிமை மதிப்பெண்ணால் வரிசைப்படுத்தப்படுவர். All-partners டூட்டியில் Nesam partners, Partner Reliability படி; குழுவில் முதலில் சிறந்த Nesam partner, சிறந்த fleet driver, சிறந்த Nesam driver (அந்தப் பக்கத்தில் யாரும் இல்லாவிட்டால் அடுத்த சிறந்தவர்). யாரும் ஏற்காவிட்டால் அல்லது அனைவரும் மறுத்தால், மற்ற தகுதியான அனைவருக்கும் ஒரே நேரத்தில் செல்லும்."),
+    affects: t("Nesam Drivers and fleet drivers are ranked together. A fleet driver needs their own Nesam partner's approved vehicle, and an approved Nesam partner with verified documents. A Drivers-only duty is never shown in the Nesam partner panel. For an immediate Local or Rental duty a driver must also be online on a running Local Duty with a suitable vehicle, covering the pickup.", "Nesam Drivers, fleet drivers ஒன்றாக வரிசைப்படுத்தப்படுவர். Fleet driver-க்கு அவரது Nesam partner-இன் அங்கீகரித்த வாகனமும், ஆவணம் சரிபார்த்த அங்கீகரித்த partner-உம் தேவை. Drivers-only டூட்டி partner பேனலில் காட்டப்படாது. உடனடி Local / Rental டூட்டிக்கு டிரைவர் இயங்கும் Local Duty-ல், பொருத்தமான வாகனத்துடன், pickup-ஐ உள்ளடக்கி ஆன்லைனில் இருக்க வேண்டும்."),
+  },
+  services: {
+    title: t("Services", "சேவைகள்"),
+    what: t("Which services use driver priority.", "எந்தச் சேவைகளில் டிரைவர் முன்னுரிமை இயங்கும்."),
+    caution: t("With a service switched off, the duty opens to everyone eligible at once.", "சேவை ஆஃப் எனில் டூட்டி தகுதியான அனைவருக்கும் ஒரே நேரத்தில் செல்லும்."),
+  },
+  preview: {
+    title: t("Preview ranking", "தரவரிசை முன்னோட்டம்"),
+    what: t("Who would get a booking first, with each partner's score and why others are not eligible.", "ஒரு புக்கிங் முதலில் யாருக்குச் செல்லும், ஒவ்வொருவரின் மதிப்பெண், மற்றவர்கள் ஏன் தகுதியற்றவர்."),
+    how: t("It uses the values typed on this page when they are not saved yet and the weights add up to 100; otherwise the saved settings.", "சேமிக்காத மதிப்புகள் இருந்து எடைகள் 100 ஆனால் அவை பயன்படும்; இல்லையெனில் சேமித்த அமைப்புகள்."),
+    caution: t("Nothing is published or sent.", "எதுவும் வெளியிடப்படாது, அனுப்பப்படாது."),
+  },
+  radius:priority("Service area", "சேவைப் பகுதி", t("Only partners within this distance of the pickup take part for this service. 0 means no area limit.", "Pickup-லிருந்து இந்தத் தூரத்திற்குள் உள்ளவர்கள் மட்டுமே. 0 என்றால் வரம்பு இல்லை."), t("Local 25, Airport 40, Outstation 0 (km)", "Local 25, Airport 40, Outstation 0 (கி.மீ)"), "0 – 300 km"),
   groupSize: priority("First group size", "முதல் குழு அளவு", t("How many top-ranked partners get the duty first. 0 opens it to every eligible partner at once.", "முதலில் எத்தனை உயர் தரவரிசைப் பார்ட்னர்களுக்குச் செல்லும். 0 என்றால் அனைவருக்கும் ஒரே நேரத்தில்."), "3", "0 – 20"),
   firstStageSeconds: priority("First stage time", "முதல் கட்ட நேரம்", t("How long only the first group may accept.", "முதல் குழு மட்டும் ஏற்கக்கூடிய நேரம்."), "30", "10 – 600"),
   onlineWithinMinutes: priority("Online-now window", "இப்போது ஆன்லைன் வரம்பு", t("For pickups this soon, drivers must be online now.", "இவ்வளவு விரைவான pickup-க்கு டிரைவர் இப்போது ஆன்லைனில் இருக்க வேண்டும்."), "120", "0 – 1440"),
   staleSeconds: priority("Stale session after", "பழைய அமர்வு வரம்பு", t("A gap between two app heartbeats longer than this is not counted as active time.", "செயலியின் இரு சிக்னல்களுக்கு இடையே இதை விட நீண்ட இடைவெளி பணி நேரமாக எண்ணப்படாது."), "180", "60 – 900"),
-  weights: priority("Score weights", "மதிப்பெண் எடைகள்", t("How much trips, active duty hours and star rating count in the score out of 100.", "100-க்கான மதிப்பெண்ணில் பயணங்கள், பணி நேரம், நட்சத்திர மதிப்பீடு எவ்வளவு."), "", t("The three must add up to 100", "மூன்றும் சேர்ந்து 100 ஆக வேண்டும்"), { how: t("Trips and hours count up to their targets; the rating is steadied so one first review cannot move a driver to the top. On equal scores, the driver whose last priority offer was longest ago goes first.", "பயணமும் நேரமும் இலக்கு வரை எண்ணப்படும்; ஒரே ஒரு முதல் விமர்சனத்தால் டிரைவர் முதலிடம் செல்லாதபடி மதிப்பீடு சமப்படுத்தப்படும். சம மதிப்பெண் எனில் நீண்ட நாள் முன் வாய்ப்பு பெற்றவர் முதலில்.") }),
+  weights: priority("Score weights", "மதிப்பெண் எடைகள்", t("How much trips, active duty hours and star rating count in the score out of 100.", "100-க்கான மதிப்பெண்ணில் பயணங்கள், பணி நேரம், நட்சத்திர மதிப்பீடு எவ்வளவு."), "", t("The three must add up to 100", "மூன்றும் சேர்ந்து 100 ஆக வேண்டும்"), { how: t("Trips and hours count up to their targets; the rating is steadied so one first review cannot move a driver to the top. On equal scores, the driver whose last priority offer was longest ago goes first.", "பயணமும் நேரமும் இலக்கு வரை எண்ணப்படும்; ஒரே ஒரு முதல் விமர்சனத்தால் டிரைவர் முதலிடம் செல்லாதபடி மதிப்பீடு சமப்படுத்தப்படும். சம மதிப்பெண் எனில் நீண்ட நாள் முன் வாய்ப்பு பெற்றவர் முதலில்."), example: t("Score = trips × min(trips ÷ target, 1) + hours × min(eligible hours ÷ target, 1) + rating × adjusted ÷ 5, with adjusted = (rating sum + 5 × 4.5) ÷ (reviews + 5). Equal scores: longest since the last priority offer first, then the driver ID.", "மதிப்பெண் = trips × min(பயணங்கள் ÷ இலக்கு, 1) + hours × min(தகுதி மணி ÷ இலக்கு, 1) + rating × adjusted ÷ 5; adjusted = (rating கூட்டு + 5 × 4.5) ÷ (விமர்சனங்கள் + 5). சம மதிப்பெண்: கடைசி வாய்ப்பு பெற்று அதிக நாள் ஆனவர் முதலில், பிறகு driver ID.") }),
   lbTrips: priority("Trips lookback", "பயணக் கணக்குக் காலம்", t("Completed trips in these many days are counted.", "இத்தனை நாட்களில் முடித்த பயணங்கள் எண்ணப்படும்."), "30", "1 – 90"),
   tripTarget: priority("Trip target", "பயண இலக்கு", t("Full trip points are given at this many trips.", "இத்தனை பயணங்களில் முழுப் பயண மதிப்பெண்."), "20", "1 – 500"),
   lbHours: priority("Duty hours lookback", "பணி நேரக் கணக்குக் காலம்", t("Active duty hours in these many days are counted.", "இத்தனை நாட்களின் பணி நேரம் எண்ணப்படும்."), "7", "1 – 30"),
@@ -259,7 +288,7 @@ export const MORE_HELP = {
   },
   nightAllowance: {
     title: t("Night allowance", "இரவு அலவன்ஸ்"),
-    what: t("A fixed amount for each vehicle, added automatically when the pickup is between 11:00 PM and 6:00 AM (India time), on every service and brand.", "Pickup இரவு 11:00 முதல் காலை 6:00 வரை (இந்திய நேரம்) இருந்தால், ஒவ்வொரு வாகனத்திற்கும் நிலையான தொகை தானாகச் சேரும் — அனைத்துச் சேவை, பிராண்டுகளிலும்."),
+    what: t("A fixed amount for each vehicle, added automatically when the pickup is between 11:00 PM and 6:00 AM (India time), on every brand. Set in Fares → Extra charges, where each vehicle, and each service of a vehicle, can be switched off.", "Pickup இரவு 11:00 முதல் காலை 6:00 வரை (இந்திய நேரம்) இருந்தால், ஒவ்வொரு வாகனத்திற்கும் நிலையான தொகை தானாகச் சேரும் — அனைத்துச் சேவை, பிராண்டுகளிலும்."),
     how: t("One amount is what the customer pays, the other what the partner gets. 0 means none.", "ஒன்று வாடிக்கையாளர் செலுத்துவது, மற்றொன்று பார்ட்னர் பெறுவது. 0 என்றால் இல்லை."),
     allowed: "₹0 – ₹1,00,000",
     affects: t("New quotes and bookings.", "புதிய கட்டண மதிப்பீடுகள், புக்கிங்குகள்."),

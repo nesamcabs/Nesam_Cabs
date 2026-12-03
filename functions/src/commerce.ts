@@ -3,6 +3,7 @@ import { bookingAddOnsOf } from './domain/bookingAddOns';
 import { fareBoardingState, loadSupplierProfile, recipientInput, supplierInput } from './fareGstContext';
 import { gstSignature } from './domain/gst';
 import { fareServiceKey } from './fareScope';
+import { chargeServiceOf } from './domain/chargeScope';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { assertCatalogAvailable, matchAuthoritativeService, ServiceMasterDoc } from './onlineCatalog';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -24,7 +25,7 @@ import { adjustPartner, assertBookable, assertWithinLimits, availabilityFields, 
 import { createContactInTx, maskPhone } from './contacts';
 import { withTripPincodes } from './placePincode';
 import { validPincode } from './domain/hillStations';
-import { customerFareContext, loadTariffConfig, priceBooking, rentalHoursOf, tariffClassOf, timePackageFields, trustedCustomerPlace, tripDaysOf } from './quote';
+import { customerFareContext, loadTariffConfig, priceBooking, rentalHoursOf, tariffClassOf, timePackageFields, trustedCustomerPlace, tripDaysOf, chargeClassOf } from './quote';
 import { assertLegalAccepted } from './legal';
 import { nextBookingCode } from './bookingSequence';
 import { splitPricing } from './domain/pricingPrivacy';
@@ -187,7 +188,7 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
     const evalRules = (pkg?: string) => evaluateRules(serviceRules, pickup, drop, when, multicity ? 'Multicity' : ruleServiceText(pickup, drop, route.distanceKm, tripType), bookingBrand, multicity ? 'Multicity' : fareServiceKey(tripType), itinerary, pkg);
     let rules = evalRules();
     assertBookable(rules, category.name);
-    let adjustment = rules.customer ?? effectiveAdjustment(adjustmentDoc, now);
+    let adjustment = rules.customer ?? effectiveAdjustment(adjustmentDoc, now, chargeServiceOf({ tripType, multicity, distanceKm: pricingRoute.distanceKm, sameDistrict: localFare?.sameDistrict }), chargeClassOf(category));
     const recipient = recipientInput(customer.data());
     const fuel = input.fuelType === 'cng' ? ('cng' as const) : undefined;
     // `fuel` picks the rate card (only CNG has its own); what is saved is the choice the request states, if it states one.
@@ -199,7 +200,7 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
     if (serviceRules.some((r) => r.packages?.length) && beforeDiscount.pricing.timeBased) {
       rules = evalRules(beforeDiscount.pricing.timeBased.packageId);
       assertBookable(rules, category.name);
-      adjustment = rules.customer ?? effectiveAdjustment(adjustmentDoc, now);
+      adjustment = rules.customer ?? effectiveAdjustment(adjustmentDoc, now, chargeServiceOf({ tripType, multicity, distanceKm: pricingRoute.distanceKm, sameDistrict: localFare?.sameDistrict }), chargeClassOf(category));
       priceInput.adjustment = adjustment;
       beforeDiscount = priceBooking(priceInput);
     }

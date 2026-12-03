@@ -608,6 +608,7 @@ export const TA_BOOKING: Record<string, string> = {
   'Service advisory': 'சேவை அறிவிப்பு',
   'Outstation service required': 'வெளியூர் சேவை தேவை',
   'Remain on Local': 'உள்ளூரிலேயே தொடர்',
+  'Within one city': 'ஒரே நகரத்துக்குள்',
   'Continue with Outstation': 'வெளியூர் சேவையுடன் தொடர்',
   '{local} covers travel within one city. We recommend booking this journey as an {outstation} trip.': '{local} ஒரே நகரத்துக்குள் பயணத்துக்கு மட்டும். இந்தப் பயணத்தை {outstation} பயணமாக முன்பதிவு செய்ய பரிந்துரைக்கிறோம்.',
 };

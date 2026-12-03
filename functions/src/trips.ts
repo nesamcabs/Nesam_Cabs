@@ -20,12 +20,13 @@ import { finalizeFare, finalizeLegacyFare, PricingSnapshot } from './domain/tari
 import { assertDriverEligible, assertVehicleEligible, loadScheduleConfig } from './eligibility';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
-import { recordTripEndCash, txnsRef } from './bookingPayments';
+import { derivedPaymentFields, recordTripEndCash, txnsRef } from './bookingPayments';
 import { assertDeviceTrusted, logSecurityEvent, requestIp } from './security';
 import { loadPrivatePricing, withPrivatePricing } from './pricingPrivate';
 import { sendCustomerMessage } from './customerComms';
 import { approved, inIndia, requirePermission, text, requireAction } from './shared';
-import { rentalUsageOf } from './domain/localShift';
+import { localModeOf, rentalUsageOf } from './domain/localShift';
+import { PICKUP_DROP_TOLERANCE_KM, RENTAL_GRACE_MINUTES, TrackPoint, billedKm, cleanPoints, measureTrack, meterReviewReason, rentalExtraHours } from './domain/tripMeter';
 import { pickupWaitFields } from './domain/pickupWaiting';
 import { billableReceipts } from './domain/localPricing';
 import { refreshShiftSummary } from './localShifts';
@@ -90,10 +91,29 @@ function tollsOf(v: unknown): TollIn[] {
 }
 
 /**
+ * The partner's pay when the trip ends. A tariff payout is worked out afresh from the trip. On a Local ride any other
+ * agreed payout (taken from the board, a bid, set by the office) stays, and the partner's share of the extra km and hours
+ * is added to it. The wallet then settles as for every trip: the partner keeps this out of the cash and owes the rest, or
+ * is paid it when NESAM holds the money.
+ */
+function partnerPayoutAtEnd(b: DocumentData, pricing: PricingSnapshot, partnerPaise: number | null): Record<string, number> {
+  if (partnerPaise === null) return {};
+  const field = b.assignedVendorId ? 'vendorPayout' : 'driverPayout';
+  if (b.payoutSource === 'tariff') return { [field]: Math.round(partnerPaise) / 100 };
+  const quoted = pricing.partner?.basePaise;
+  const agreed = b[field];
+  if (!localModeOf(b) || typeof quoted !== 'number' || typeof agreed !== 'number') return {};
+  const extra = Math.round(partnerPaise - quoted);
+  return extra > 0 ? { [field]: Math.round(agreed * 100 + extra) / 100 } : {};
+}
+
+/**
  * The fields written when a trip ends: total kilometres, the server-derived final fare, tolls and the Completed status.
  * Shared by the driver's Trip End (advanceTrip) and the office's audited close (officeCloseTrip), so both bill identically.
  */
-export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | null | undefined, input: Record<string, any>, stamp: unknown, geo: unknown): Record<string, unknown> {
+export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | null | undefined, input: Record<string, any>, stamp: unknown, geo: unknown,
+  // A metered Local ride (domain/tripMeter.ts): the instant it ended and the rental extra hours to bill.
+  auto?: { endMs: number; extraHours: number }): Record<string, unknown> {
   // The driver's input at Trip End is the total trip kilometres. A closing odometer reading is
   // optional and is used only to flag an unusual entry for review.
   const end = input.endOdometer;
@@ -114,19 +134,19 @@ export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | nul
   const driven = start > 0 && hasEnd ? end - start : null;
   const discrepancy = typeof totalKm === 'number' && driven !== null && Math.abs(driven - totalKm) > Math.max(5, totalKm * 0.1);
   let money: Record<string, unknown> = {};
+  const endMs = auto?.endMs ?? Date.now();
+  let extraTimePaise = 0;
   if (pricing && typeof totalKm === 'number') {
-    const endMs = Date.now();
     if (pricing.source === 'tariff_v2' || pricing.gstInclusiveBase) {
-      const f = finalizeFare({ pricing, totalKm, endMs, startMs: (b.tripStartedAt as Timestamp | undefined)?.toMillis?.() ?? null });
+      const f = finalizeFare({ pricing, totalKm, endMs, startMs: (b.tripStartedAt as Timestamp | undefined)?.toMillis?.() ?? null, extraHours: auto?.extraHours });
+      extraTimePaise = f.extraTimePaise;
       money = {
         fare: f.fare.total, fareBreakdown: f.fare,
         finalFare: { schema: 1, totalKm, quotedKm: pricing.quotedKm, includedKm: pricing.includedKm, extraKm: f.extraKm, days: f.days, extraDays: f.extraDays, quotedFare: b.fare, finalFare: f.fare.total, at: Timestamp.now(), ...(f.timeBased ? { timeBased: f.timeBased } : {}) },
         // A time-based package that ran past its coverage is never charged silently: the office reviews the fare.
         ...(f.timeBased?.coverageExceeded ? { fareReview: { required: true, reason: 'Trip ran past the booked package coverage', at: Timestamp.now() } } : {}),
         ...(f.timeBased?.upgraded ? { 'timePackage.upgraded': true, 'timePackage.finalLabel': f.timeBased.label } : {}),
-        ...(b.payoutSource === 'tariff' && f.partnerPaise !== null
-          ? { [b.assignedVendorId ? 'vendorPayout' : 'driverPayout']: Math.round(f.partnerPaise) / 100 }
-          : {}),
+        ...partnerPayoutAtEnd(b, pricing, f.partnerPaise),
       };
     } else {
       const fb = b.fareBreakdown ?? {};
@@ -149,8 +169,11 @@ export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | nul
     ? billableReceipts(tolls, { tollsAtActuals: local.tollsAtActuals, parkingAtActuals: local.parkingAtActuals, prepaidToll: local.tollPaise / 100, prepaidEntry: local.airportPaise / 100 })
     : tolls.reduce((s, t) => s + t.amount, 0);
   // An Hourly Rental keeps a record of the time it used against the package, measured from the server's own start stamp.
-  // Extra hours are billed by the office at actuals (the tariff never adds them automatically), so nothing is charged here.
-  const rentalUsage = rentalUsageOf(b, (b.tripStartedAt as Timestamp | undefined)?.toMillis?.() ?? null, Date.now());
+  // On a metered ride the extra hours are already inside the fare; otherwise the office bills them at actuals.
+  let rentalUsage = rentalUsageOf(b, (b.tripStartedAt as Timestamp | undefined)?.toMillis?.() ?? null, endMs) as unknown as Record<string, unknown> | null;
+  if (rentalUsage && auto && (auto.extraHours === 0 || extraTimePaise > 0)) {
+    rentalUsage = { ...rentalUsage, extraHours: auto.extraHours, indicativeExtra: Math.round(auto.extraHours * Number(rentalUsage.extraHourRate) * 100) / 100, billed: true };
+  }
   return {
     status: 'Completed', tripEndedAt: stamp, completedAt: stamp, tripEndedLocation: geo, ...(hasEnd ? { endOdometer: end } : {}),
     ...(rentalUsage ? { rentalUsage } : {}),
@@ -159,6 +182,82 @@ export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | nul
   };
 }
 
+
+// ── The Local ride meter ────────────────────────────────────────────────────
+
+const MAX_POINTS_PER_CALL = 600;
+/** The end time of a previewed bill is honoured for this long, so the driver is charged what was shown. */
+const PREVIEW_VALID_MS = 10 * 60000;
+const trackRef = (bookingId: string) => db.collection(`bookings/${bookingId}/track`);
+const batchOf = (raw: unknown): TrackPoint[] => cleanPoints(Array.isArray(raw) ? raw.slice(-MAX_POINTS_PER_CALL) : []);
+const trackPointsOf = (docs: { data(): DocumentData }[]): TrackPoint[] => docs.flatMap((d) => (Array.isArray(d.data().points) ? (d.data().points as TrackPoint[]) : []));
+const millisOf = (v: unknown): number => (v as Timestamp | undefined)?.toMillis?.() ?? 0;
+
+/** What the meter says about a Local ride ending at `endMs`: the distance to bill, the time used and the extra hours. */
+function meterOf(b: DocumentData, privatePricing: DocumentData | null | undefined, points: TrackPoint[], endMs: number, fix: Fix | null) {
+  const mode = localModeOf(b);
+  const startMs = millisOf(b.tripStartedAt);
+  if (!mode || !startMs) return null;
+  const pricing = (withPrivatePricing(b, privatePricing ?? null).pricing ?? {}) as Partial<PricingSnapshot>;
+  const at = b.tripStartedLocation as { lat?: number; lng?: number; accuracy?: number } | null | undefined;
+  // Where the trip was started and ended, as the phone reported them with those two steps, close the ends of the track.
+  const anchors = [
+    ...(at && typeof at.lat === 'number' && typeof at.lng === 'number' ? [{ t: startMs, lat: at.lat, lng: at.lng, ...(typeof at.accuracy === 'number' ? { acc: at.accuracy } : {}) }] : []),
+    ...(fix ? [{ t: endMs, lat: fix.lat, lng: fix.lng, ...(typeof fix.accuracy === 'number' ? { acc: fix.accuracy } : {}) }] : []),
+  ];
+  const measure = measureTrack(cleanPoints([...points, ...anchors], startMs, endMs), startMs, endMs);
+  const billed = billedKm(mode, Number(pricing.quotedKm ?? b.distanceKm) || 0, Number(pricing.includedKm) || 0, measure);
+  const usedMinutes = Math.max(0, Math.round((endMs - startMs) / 60000));
+  const packageHours = mode === 'rental' ? Number(pricing.rentalHours) || 0 : 0;
+  return { measure, km: billed.km, basis: billed.basis, usedMinutes, packageHours, extraHours: rentalExtraHours(usedMinutes, packageHours), review: meterReviewReason(measure) };
+}
+
+/** The driver of a running Local trip, for the two meter calls. */
+async function meteredTrip(auth: { uid: string } | undefined, input: Record<string, any>) {
+  const driver = await activeDriver(auth?.uid);
+  const bookingId = docId(input.bookingId, 'booking');
+  await assertDeviceTrusted(driver.uid, text(input.platform, 12) || 'android');
+  const snap = await db.doc(`bookings/${bookingId}`).get();
+  if (!snap.exists) throw new HttpsError('not-found', 'This trip no longer exists.');
+  const b = snap.data()!;
+  if (b.assignedDriverId !== driver.uid) throw new HttpsError('permission-denied', 'This trip is not assigned to you.');
+  if (b.status !== 'Ongoing' || tripSubStatusOf(b) !== 'Trip Started') throw new HttpsError('failed-precondition', 'This trip is not in progress.');
+  if (!localModeOf(b)) throw new HttpsError('failed-precondition', 'The trip meter is for Local and Rental trips.');
+  return { bookingId, b };
+}
+
+/** GPS readings of a running Local trip, sent by the Driver app about once a minute. */
+export const recordTripTrack = onCall(async (request) => {
+  const input = request.data ?? {};
+  const { bookingId, b } = await meteredTrip(request.auth, input);
+  const points = cleanPoints(Array.isArray(input.points) ? input.points.slice(-MAX_POINTS_PER_CALL) : [], millisOf(b.tripStartedAt), Date.now());
+  // Keyed by the first reading's time: the same batch sent again replaces itself.
+  if (points.length) await trackRef(bookingId).doc(String(points[0]!.t)).set({ points, at: Timestamp.now() });
+  return { ok: true, saved: points.length };
+});
+
+/** The bill of a Local trip as it would be if it ended now. Nothing is changed except saving the readings sent with it. */
+export const previewTripEnd = onCall({ timeoutSeconds: 60 }, async (request) => {
+  const input = request.data ?? {};
+  const { bookingId, b } = await meteredTrip(request.auth, input);
+  const tail = batchOf(input.points);
+  if (tail.length) await trackRef(bookingId).doc(String(tail[0]!.t)).set({ points: tail, at: Timestamp.now() });
+  const endMs = Date.now();
+  const [track, privatePricing, payments] = await Promise.all([
+    trackRef(bookingId).get(),
+    db.runTransaction((tx) => loadPrivatePricing(tx, bookingId)),
+    txnsRef(bookingId).get(),
+  ]);
+  const meter = meterOf(b, privatePricing, trackPointsOf(track.docs), endMs, fixOf(input.location))!;
+  const update = buildTripEnd(b, privatePricing, { totalKm: meter.km, ...(input.tolls != null ? { tolls: input.tolls } : {}) }, Timestamp.now(), null, { endMs, extraHours: meter.extraHours });
+  const after: DocumentData = { ...b, ...update };
+  const { summary } = derivedPaymentFields(after, payments.docs.map((d) => ({ ...d.data(), id: d.id })));
+  // The driver is told the totals only: how the fare is built up is for the customer.
+  return {
+    ok: true, endAtMs: endMs, km: meter.km, usedMinutes: meter.usedMinutes, packageHours: meter.packageHours, extraHours: meter.extraHours,
+    fare: Number(after.fare) || 0, toCollect: summary.balanceDue, review: !!meter.review,
+  };
+});
 
 export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
   const input = request.data ?? {};
@@ -177,7 +276,8 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
   const result = await db.runTransaction(async (tx) => {
     pushes.length = 0;
     violation = '';
-    const [snap, verification, settingsSnap, myOngoing, driverDoc, privatePricing, payments] = await Promise.all([
+    const metered = to === 'Trip Ended' && !!input.meter && typeof input.meter === 'object';
+    const [snap, verification, settingsSnap, myOngoing, driverDoc, privatePricing, payments, track] = await Promise.all([
       tx.get(ref), to === 'Reached Pickup' || to === 'Trip Started' ? tx.get(db.doc(`vehicle_verifications/${bookingId}`)) : Promise.resolve(null),
       tx.get(db.doc('settings/operations')),
       to === 'Reached Pickup' || to === 'Trip Started' ? tx.get(db.collection('bookings').where('assignedDriverId', '==', driver.uid).where('status', '==', 'Ongoing')) : Promise.resolve(null),
@@ -185,6 +285,7 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
       // The partner side of the pricing snapshot is private: it is read here only to work out the partner's final payout.
       to === 'Trip Ended' ? loadPrivatePricing(tx, bookingId) : Promise.resolve(null),
       to === 'Trip Ended' ? tx.get(txnsRef(bookingId)) : Promise.resolve(null),
+      metered ? tx.get(trackRef(bookingId)) : Promise.resolve(null),
     ]);
     const limits = limitsOf(settingsSnap.data());
     if (!snap.exists) throw new HttpsError('not-found', 'This trip no longer exists.');
@@ -268,8 +369,26 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
       adminMsg = `Trip ${label} started by ${driver.name}.`;
     } else {
       if (b.status !== 'Ongoing') throw new HttpsError('failed-precondition', 'This trip is not in progress.');
-      update = { ...base, ...buildTripEnd(b, privatePricing, input, stamp, geo) };
+      // A Local or Rental ride sent by the metered app: the kilometres and hours are worked out here, nothing is typed.
+      const asked = Number((input.meter as { endAtMs?: unknown } | undefined)?.endAtMs);
+      const nowMs = Date.now();
+      const endMs = Number.isFinite(asked) && asked <= nowMs && asked >= nowMs - PREVIEW_VALID_MS && asked > millisOf(b.tripStartedAt) ? asked : nowMs;
+      const tail = metered ? batchOf(input.points) : [];
+      const meter = metered ? meterOf(b, privatePricing, [...trackPointsOf(track?.docs ?? []), ...tail], endMs, fix) : null;
+      update = meter
+        ? {
+          ...base, ...buildTripEnd(b, privatePricing, { ...input, endOdometer: undefined, totalKm: meter.km }, stamp, geo, { endMs, extraHours: meter.extraHours }),
+          tripMeter: {
+            schema: 1, billedKm: meter.km, basis: meter.basis, gpsKm: meter.measure.km, gapKm: meter.measure.gapKm, quality: meter.measure.quality,
+            coverage: meter.measure.coverage, points: meter.measure.points, mocked: meter.measure.mocked, usedMinutes: meter.usedMinutes,
+            extraHours: meter.extraHours, graceMinutes: RENTAL_GRACE_MINUTES, toleranceKm: PICKUP_DROP_TOLERANCE_KM, at: Timestamp.now(),
+          },
+          ...(meter.review && !b.fareReview ? { fareReview: { required: true, reason: meter.review, at: Timestamp.now() } } : {}),
+        }
+        : { ...base, ...buildTripEnd(b, privatePricing, input, stamp, geo) };
+      if (meter && tail.length) tx.set(trackRef(bookingId).doc(String(tail[0]!.t)), { points: tail, at: Timestamp.now() });
       adminMsg = `Trip ${label} completed by ${driver.name}.`;
+      if (meter?.review) adminMsg += ` Check the meter: ${meter.review}.`;
       // A cash trip is paid to the driver at the drop: that cash is recorded now, so every app shows the trip as Paid.
       const cash = recordTripEndCash(tx, bookingId, { ...b, ...update }, payments!.docs.map((d) => ({ ...d.data(), id: d.id })), driver);
       if (cash) {

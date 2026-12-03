@@ -46,7 +46,7 @@ export function TripTicket(p: {
       </View>
       {p.pickup ? <Text style={styles.pickup} numberOfLines={1}>{p.pickup}</Text> : null}
       <View style={styles.route}>
-        <Text style={styles.place} numberOfLines={1}>{p.from}</Text>
+        <Text style={[styles.place, styles.placeFrom]} numberOfLines={1}>{p.from}</Text>
         <NxIcon name="arrow" size={13} color={nx.red} strokeWidth={2.2} />
         <Text style={styles.place} numberOfLines={1}>{p.to}</Text>
       </View>
@@ -79,6 +79,7 @@ const styles = StyleSheet.create({
   pickup: { fontSize: 11, fontWeight: '600', color: nx.muted, lineHeight: 15, paddingHorizontal: 11 },
   route: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 5, paddingHorizontal: 11 },
   // Both ends may shorten, so a long pickup never pushes the drop off the card.
+  placeFrom: { flexShrink: 0, maxWidth: '50%' },
   place: { flexShrink: 1, minWidth: 0, fontSize: 14, fontWeight: '700', color: nx.ink, letterSpacing: -0.2, lineHeight: 20 },
   meta: { fontSize: 11, color: nx.muted, lineHeight: 16, paddingHorizontal: 11 },
   facts: { flexDirection: 'row', alignItems: 'center', marginTop: 1 },

@@ -119,7 +119,7 @@ export function Button({
       ]}
     >
       {loading ? <ActivityIndicator color={v.fg} style={{ marginRight: 8 }} /> : null}
-      <Text style={[styles.btnText, small && styles.btnTextSmall, { color: v.fg }]} numberOfLines={1}>
+      <Text style={[styles.btnText, small && styles.btnTextSmall, { color: v.fg }]} numberOfLines={2}>
         {title}
       </Text>
     </Pressable>
@@ -507,6 +507,7 @@ const styles = StyleSheet.create({
   btn: {
     minHeight: 48,
     paddingHorizontal: space.lg,
+    paddingVertical: 6,
     borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
@@ -516,7 +517,7 @@ const styles = StyleSheet.create({
   btnSmall: { minHeight: 36, paddingHorizontal: space.md, borderRadius: radius.sm },
   btnDisabled: { opacity: 0.5 },
   btnPressed: { opacity: 0.85 },
-  btnText: { fontSize: 14, fontWeight: '600', fontFamily },
+  btnText: { flexShrink: 1, textAlign: 'center', fontSize: 14, fontWeight: '600', fontFamily },
   btnTextSmall: { fontSize: 13 },
   link: { color: colors.primary, fontWeight: '700', fontSize: 13 },
   fieldLabel: { fontSize: 12, fontWeight: '500', color: '#6F7785', marginBottom: 7, fontFamily },

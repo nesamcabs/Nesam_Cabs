@@ -68,8 +68,13 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([typ
 const InlineModalContext = createContext(false);
 export const InlineModals = InlineModalContext.Provider;
 
+/** Look only: popups opened from a page carry the page's name, so a page style sheet can leave the header's popups alone. */
+const PagePopupContext = createContext<string | undefined>(undefined);
+export const PagePopups = PagePopupContext.Provider;
+
 export function Modal({ title, subtitle, eyebrow, onClose, busy, size = "md", centered, wide, children, footer, footNote }: ModalProps) {
   const inline = useContext(InlineModalContext) && !!wide;
+  const pagePopup = useContext(PagePopupContext);
   const drawer = !centered;
   const dialog = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -140,6 +145,7 @@ export function Modal({ title, subtitle, eyebrow, onClose, busy, size = "md", ce
   return createPortal(
     <div
       className={`ds-overlay ${drawer ? "ds-drawer-overlay" : ""}`}
+      data-page-popup={pagePopup}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}

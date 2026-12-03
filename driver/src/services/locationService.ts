@@ -27,6 +27,8 @@ export interface DevicePosition extends LatLng {
   accuracy: number;
   heading: number | null;
   speed: number | null;
+  /** Android: the reading came from a mock-location app. */
+  mocked?: boolean;
 }
 
 export type PermissionStateLite = 'granted' | 'denied' | 'blocked' | 'prompt';
@@ -59,6 +61,7 @@ function toPosition(pos: Location.LocationObject): DevicePosition {
     accuracy: pos.coords.accuracy ?? 0,
     heading: pos.coords.heading != null && pos.coords.heading >= 0 ? pos.coords.heading : null,
     speed: pos.coords.speed ?? null,
+    ...(pos.mocked ? { mocked: true } : {}),
   };
 }
 

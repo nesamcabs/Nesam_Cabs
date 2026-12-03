@@ -348,7 +348,7 @@ export function BidDialog({ trip, onClose, onDone }: { trip: MarketTrip; onClose
         <View style={bd.tile}>
           <View style={bd.tileIcon}><Ionicons name="alarm-outline" size={15} color={colors.primary} /></View>
           <Text style={bd.tileLabel}>Assignment window</Text>
-          <Text style={bd.tileValue}>{d.ops.assignmentWindowHours} hours after NESAM allocates it</Text>
+          <Text style={bd.tileValue}>{d.ops.assignmentDeadlineOn ? `${d.ops.assignmentWindowHours} hours after NESAM allocates it` : 'Before the pickup time'}</Text>
         </View>
         <View style={bd.tile}>
           <View style={bd.tileIcon}><Ionicons name={penalty.amount > 0 ? 'warning-outline' : 'information-circle-outline'} size={15} color={colors.primary} /></View>
@@ -365,7 +365,7 @@ export function BidDialog({ trip, onClose, onDone }: { trip: MarketTrip; onClose
           </View>
         </View>
       ) : null}
-      <Text style={bd.help}>Confirm at least {d.ops.assignBeforePickupHours} hour before pickup where possible.</Text>
+      {d.ops.assignmentDeadlineOn ? <Text style={bd.help}>Confirm at least {d.ops.assignBeforePickupHours} hour before pickup where possible.</Text> : null}
 
       {warning ? <Notice tone="red" icon="car-outline" title="Check your fleet first" text={warning} style={{ marginBottom: 8 }} /> : null}
       <Pressable onPress={() => setConsent(!consent)} accessibilityRole="checkbox" accessibilityState={{ checked: consent }} aria-checked={consent}
@@ -431,7 +431,7 @@ const ad = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 11, paddingTop: 6 },
   code: { fontFamily, flexShrink: 1, fontSize: 10, fontWeight: '600', color: '#7A8494', letterSpacing: 0.6 },
   type: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 6, borderWidth: 1, borderColor: '#BFE9D0', backgroundColor: '#ECFBF2', flexShrink: 0 },
-  typeText: { fontFamily, fontSize: 8.5, fontWeight: '700', letterSpacing: 0.6, color: '#15803D' },
+  typeText: { fontFamily, fontSize: 9.5, fontWeight: '700', letterSpacing: 0.6, color: '#15803D' },
   main: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingVertical: 5 },
   route: { flex: 1, minWidth: 0, gap: 1 },
   routeLine: { position: 'absolute', left: 3, top: 11, bottom: 11, width: 2, borderRadius: 1, backgroundColor: '#F2B8C1' },
@@ -441,7 +441,7 @@ const ad = StyleSheet.create({
   dotTo: { backgroundColor: colors.primary, borderColor: '#FDDDE2' },
   place: { fontFamily, flex: 1, minWidth: 0, fontSize: 13, fontWeight: '700', color: '#0F172A', letterSpacing: -0.2, lineHeight: 18 },
   pay: { alignItems: 'flex-end', flexShrink: 0, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 9, backgroundColor: '#F3FCF6' },
-  payLabel: { fontFamily, fontSize: 8, fontWeight: '700', letterSpacing: 0.8, color: '#15803D' },
+  payLabel: { fontFamily, fontSize: 9.5, fontWeight: '700', letterSpacing: 0.8, color: '#15803D' },
   payValue: { fontFamily, fontSize: 18, fontWeight: '700', color: '#0F172A', letterSpacing: -0.5, lineHeight: 23 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8, rowGap: 2, paddingHorizontal: 11, paddingVertical: 5, borderTopWidth: 1, borderTopColor: '#EEF1F5', backgroundColor: '#FBFCFD' },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
@@ -467,11 +467,11 @@ const bd = StyleSheet.create({
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   code: { fontFamily, flexShrink: 1, fontSize: 9.5, fontWeight: '600', letterSpacing: 0.8, color: 'rgba(255,255,255,0.88)' },
   type: { paddingHorizontal: 10, paddingVertical: 1, borderRadius: 999, backgroundColor: colors.white, flexShrink: 0 },
-  typeText: { fontFamily, fontSize: 8.5, fontWeight: '700', letterSpacing: 0.7, color: colors.primary },
+  typeText: { fontFamily, fontSize: 9.5, fontWeight: '700', letterSpacing: 0.7, color: colors.primary },
   route: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 5 },
   end: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, alignItems: 'flex-start' },
   endRight: { alignItems: 'flex-end' },
-  endLabel: { fontFamily, fontSize: 8.5, fontWeight: '700', letterSpacing: 1.4, color: 'rgba(255,255,255,0.75)' },
+  endLabel: { fontFamily, fontSize: 9.5, fontWeight: '700', letterSpacing: 1.4, color: 'rgba(255,255,255,0.75)' },
   place: { fontFamily, fontSize: 12, fontWeight: '700', letterSpacing: -0.3, lineHeight: 16, color: colors.white },
   right: { textAlign: 'right' },
   go: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, flexShrink: 0 },
@@ -489,7 +489,7 @@ const bd = StyleSheet.create({
   tiles: { flexDirection: 'row', alignItems: 'stretch', gap: 6, marginTop: 7 },
   tile: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 5, paddingHorizontal: 6, borderRadius: 12, borderWidth: 1, borderColor: '#F6D5DA', backgroundColor: colors.white },
   tileIcon: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFEDEF' },
-  tileLabel: { fontFamily, marginTop: 2, textAlign: 'center', fontSize: 9, fontWeight: '600', color: '#5B6472' },
+  tileLabel: { fontFamily, marginTop: 2, textAlign: 'center', fontSize: 10, fontWeight: '600', color: '#5B6472' },
   tileValue: { fontFamily, marginTop: 1, textAlign: 'center', fontSize: 10.5, fontWeight: '700', lineHeight: 14, color: '#14171C' },
   tileRed: { color: colors.primary },
   help: { fontFamily, marginTop: 4, marginBottom: 6, textAlign: 'center', fontSize: 9.5, lineHeight: 13, color: '#5B6472' },
@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
   km: { fontWeight: '600', color: '#475569', fontSize: 15 },
   // Compact red amount tag: a micro label over the figure, sized to its content so the route keeps the width.
   amount: { alignItems: 'flex-start', backgroundColor: colors.primary, borderRadius: 8, paddingVertical: 5, paddingHorizontal: 10 },
-  amountLabel: { fontFamily, fontSize: 8, fontWeight: '600', color: 'rgba(255,255,255,0.82)', letterSpacing: 0.8 },
+  amountLabel: { fontFamily, fontSize: 9.5, fontWeight: '600', color: 'rgba(255,255,255,0.82)', letterSpacing: 0.8 },
   amountValue: { fontFamily, fontSize: 15, fontWeight: '700', color: colors.white, letterSpacing: -0.2, marginTop: 1 },
   status: { fontFamily, fontSize: 11.5, fontWeight: '600', color: '#5B6472', flexShrink: 1 },
   lines: { gap: 3, paddingHorizontal: 4 },

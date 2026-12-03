@@ -98,6 +98,7 @@ export function mapVendorRecord(uid: string, data: DocumentData): VendorRecord {
     documents: data.documents ?? null,
     fleet: data.fleet ?? null,
     payoutSummary: data.payoutSummary ?? null,
+    fleetBidding: data.fleetBidding === true,
     review: mapReview(data.review),
     submittedAt: toMillis(data.submittedAt),
   };

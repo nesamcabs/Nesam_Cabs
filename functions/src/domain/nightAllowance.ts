@@ -1,10 +1,11 @@
 import type { PriceResult } from '../quote';
+import { isSwitchedOff, parseOffScope } from './chargeScope';
 import { gstComponents } from './gst';
 import type { FareBreakdown } from './types';
 
 // Night allowance: a fixed amount added automatically to a booking whose pickup falls between 11:00 PM and 6:00 AM (India time).
-// One common setting for every vehicle, brand and service (Pricing → Night allowance); when it is off, or has no amount, nothing
-// is charged. Like the roof-carrier and pet add-ons it is added after the trip is priced, follows the booking's GST setting, is
+// One common setting for every brand (Service & Fare Settings → Extra charges), with an amount per vehicle and services / vehicles
+// that can be switched off; when it is off, or has no amount, nothing is charged. Like the roof-carrier and pet add-ons it is added after the trip is priced, follows the booking's GST setting, is
 // stored in the booking's price snapshot and is kept when the final fare is worked out.
 
 export const NIGHT_ALLOWANCE_START_HOUR = 23;
@@ -19,6 +20,10 @@ export interface NightAllowanceConfig {
   classes?: Record<string, number>;
   /** Rupees the partner gets for one vehicle class when a night allowance applies. Absent or 0 = the partner gets nothing extra. */
   partnerClasses?: Record<string, number>;
+  /** Services and vehicle classes the office switched off (see chargeScope.ts). */
+  offServices?: string[];
+  offClasses?: string[];
+  offByClass?: Record<string, string[]>;
   version: number;
 }
 
@@ -54,20 +59,20 @@ export function parseNightAllowance(d: Record<string, unknown> | undefined | nul
   const partnerClasses = classRates(d?.partnerClasses);
   return {
     enabled: d?.enabled === true, amount: rate(d?.amount), ...(Object.keys(classes).length ? { classes } : {}),
-    ...(Object.keys(partnerClasses).length ? { partnerClasses } : {}), version: typeof d?.version === 'number' ? d.version : 0,
+    ...(Object.keys(partnerClasses).length ? { partnerClasses } : {}), ...parseOffScope(d), version: typeof d?.version === 'number' ? d.version : 0,
   };
 }
 
 /** The amount to charge a vehicle class: 0 when the setting is off or empty; the class's own amount when it has one, else the common amount. */
-export function nightAllowanceFor(config: NightAllowanceConfig | null | undefined, vehicleClass?: string | null): number {
-  if (!config || !config.enabled) return 0;
+export function nightAllowanceFor(config: NightAllowanceConfig | null | undefined, vehicleClass?: string | null, service?: string | null): number {
+  if (!config || !config.enabled || isSwitchedOff(config, service, vehicleClass)) return 0;
   const own = vehicleClass ? config.classes?.[vehicleClass] : undefined;
   return own !== undefined ? rate(own) : rate(config.amount);
 }
 
 /** What the partner gets for a night pickup in one vehicle class: 0 when the setting is off or none is set for that class. */
-export function nightAllowancePartnerFor(config: NightAllowanceConfig | null | undefined, vehicleClass?: string | null): number {
-  if (!config || !config.enabled || !vehicleClass) return 0;
+export function nightAllowancePartnerFor(config: NightAllowanceConfig | null | undefined, vehicleClass?: string | null, service?: string | null): number {
+  if (!config || !config.enabled || !vehicleClass || isSwitchedOff(config, service, vehicleClass)) return 0;
   return rate(config.partnerClasses?.[vehicleClass]);
 }
 
@@ -109,14 +114,14 @@ const GST_KEYS = ['gst', 'cgst', 'sgst', 'utgst', 'igst'];
  * Applies the night allowance to a priced booking when the pickup is between 11 PM and 6 AM and the common setting is on.
  * Adds a "Night allowance" line to the breakup (above GST) and records the charge in the price snapshot.
  */
-export function withNightAllowance(result: PriceResult, pickupAt: Date, config: NightAllowanceConfig | null | undefined, vehicleClass?: string | null): PriceResult {
+export function withNightAllowance(result: PriceResult, pickupAt: Date, config: NightAllowanceConfig | null | undefined, vehicleClass?: string | null, service?: string | null): PriceResult {
   if (!isNightAllowanceTime(pickupAt)) return result;
   // A district Pickup & Drop fare with its own night percentage (10 PM - 5 AM) decides the night charge by itself.
   if (result.pricing.localFare?.ownNight) return result;
   // The older category engine may already charge its own night charge: never charge twice.
   if ((result.fare.nightCharge ?? 0) > 0) return result;
-  const configured = nightAllowanceFor(config, vehicleClass);
-  const partnerPaise = Math.round(nightAllowancePartnerFor(config, vehicleClass) * 100);
+  const configured = nightAllowanceFor(config, vehicleClass, service);
+  const partnerPaise = Math.round(nightAllowancePartnerFor(config, vehicleClass, service) * 100);
   if (!configured && !partnerPaise) return result;
   // The partner's night payout goes into the (private) partner block, like the hill payout, whatever the customer is charged.
   const partner = result.pricing.partner && partnerPaise > 0

@@ -262,12 +262,16 @@ test('trip end keeps peak, night, toll and airport entry, in both GST modes', ()
   }
 });
 
-test('trip end of a rental adds only the extra km; the partner keeps the package payout', () => {
+test('trip end of a rental adds only the extra km; the partner gets the package’s share of them', () => {
   const r = priceBooking(rental());
   const f = T.finalizeFare({ pricing: r.pricing, totalKm: 50, endMs: Date.now() });
   assert.equal(f.fare.subtotal, 1040);
   assert.equal(f.fare.total, 1092);
-  assert.equal(f.partnerPaise, 70000);
+  // The package pays the partner ₹700; the same share of the extra km comes on top of it.
+  const share = 70000 / r.pricing.packagePaise;
+  assert.equal(f.partnerPaise, 70000 + Math.round(f.extraKmPaise * share));
+  assert.ok(f.partnerPaise > 70000 && f.partnerPaise < 70000 + f.extraKmPaise, 'NESAM keeps its share too');
+  assert.equal(T.finalizeFare({ pricing: r.pricing, totalKm: 30, endMs: Date.now() }).partnerPaise, 70000);
 });
 
 test('waiting is billed per minute after each side\'s free minutes, less what the minimum fare covers', () => {

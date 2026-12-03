@@ -9,6 +9,8 @@ import { callFunction } from './callables';
 export interface OperationsConfig {
   assignmentWindowHours: number;
   assignBeforePickupHours: number;
+  /** False when the office has switched the assignment deadline off: only the pickup time limits it. */
+  assignmentDeadlineOn: boolean;
   /** What missing the assignment deadline costs, in rupees; 0 = no penalty. */
   missedAssignmentPenalty: number;
   /** True when that penalty is applied by the server itself (Booking Rules & Penalties); otherwise the office reviews it. */
@@ -119,9 +121,12 @@ export function mapOperations(d: DocumentData | undefined): OperationsConfig {
   const noShowAmount = noShowRule?.enabled === true && noShowWait > 0 ? rupees(noShowRule.amount, 0) : 0;
   const deadlineSaved = typeof d?.vendorAssignmentWindowHours === 'number' || typeof d?.vendorAssignBeforePickupHours === 'number';
   const automatic = rule?.enabled === true && rupees(rule.amount, 0) > 0 && deadlineSaved;
+  const deadlineOn = (d?.bookingRules as { paused?: { assignment?: unknown } } | undefined)?.paused?.assignment !== true;
   return {
-    assignmentWindowHours: hours(d?.vendorAssignmentWindowHours, 2),
-    assignBeforePickupHours: hours(d?.vendorAssignBeforePickupHours, 1),
+    // With the deadline off the window is as long as the longest allowed, so every assign-by works out to the pickup time.
+    assignmentWindowHours: deadlineOn ? hours(d?.vendorAssignmentWindowHours, 2) : 72,
+    assignBeforePickupHours: deadlineOn ? hours(d?.vendorAssignBeforePickupHours, 1) : 0,
+    assignmentDeadlineOn: deadlineOn,
     missedAssignmentPenalty: saved ? (automatic ? rupees(rule?.amount, 0) : 0) : rupees(d?.missedAssignmentPenalty, 500),
     missedPenaltyAutomatic: automatic,
     noShowPenalty: noShowAmount,

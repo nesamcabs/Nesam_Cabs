@@ -9,7 +9,8 @@ import { WebView } from 'react-native-webview';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { NxIcon } from './Icon';
-import { NxBadge, NxButton, NxCardHeading, NxEyebrow, NxFormError, NxInfo, NxRow, NxSheet, NxTextButton } from './primitives';
+import { NxBadge, NxButton, NxCardHeading, NxFormError, NxInfo, NxRow, NxSheet, NxTextButton } from './primitives';
+import { NxStrip } from './NxStrip';
 import { NxDialog } from './Dialog';
 import { nx } from '../../theme/nx';
 import { formatDateTime, formatINR } from '../../utils/format';
@@ -243,20 +244,36 @@ export function useSecurityRecharge() {
       ? remaining > 0 ? { label: `${formatINR(remaining)} due`, tone: 'red' as const } : { label: 'Paid', tone: 'green' as const }
       : { label: deposit?.status ?? 'Not recorded', tone: deposit?.status === 'Active' ? ('green' as const) : ('neutral' as const) };
 
+  const pct = required > 0 ? Math.min(100, Math.max(0, Math.round((held / required) * 100))) : 0;
+
   const card = (
     <View style={styles.recharge}>
+      <View style={styles.rechargeStrip} pointerEvents="none"><NxStrip height={3} /></View>
       <View style={styles.rechargeHead}>
-        <NxEyebrow>SECURITY RECHARGE</NxEyebrow>
+        <View style={styles.rechargeTag}>
+          <View style={styles.rechargeTagDot} />
+          <Text style={styles.rechargeTagText}>SECURITY RECHARGE</Text>
+        </View>
         <NxBadge label={badge.label} tone={badge.tone} />
       </View>
-      <Text style={styles.rechargeValue} numberOfLines={1}>
-        {formatINR(held)}
-        {required ? <Text style={styles.rechargeOf}> of {formatINR(required)}</Text> : null}
-      </Text>
+      <View style={styles.rechargeTop}>
+        <Text style={styles.rechargeValue} numberOfLines={1}>
+          {formatINR(held)}
+          {required ? <Text style={styles.rechargeOf}> of {formatINR(required)}</Text> : null}
+        </Text>
+        {required ? <Text style={[styles.rechargePct, remaining === 0 && { color: nx.green }]}>{pct}%</Text> : null}
+      </View>
+      {required ? (
+        <View style={styles.progressTrack} accessibilityLabel={`Security recharge ${pct}% funded`}>
+          <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: remaining > 0 ? nx.red : nx.green }]} />
+        </View>
+      ) : null}
       {!required && !closed && !held ? <Text style={styles.rechargeNote}>NESAM has not set the recharge amount yet.</Text> : null}
-      <View style={styles.refund}><NxTextButton title="Recharge history" onPress={() => setHistory(true)} /></View>
-      {deposit?.status === 'Active' && deposit.amount > 0 ? <View style={styles.refund}><NxTextButton title="Request recharge refund" onPress={askRefund} /></View> : null}
       {deposit?.status === 'Refund requested' ? <Text style={styles.rechargeNote}>The refund is processed after open duties and outstanding accounts are cleared.</Text> : null}
+      <View style={styles.rechargeFooter}>
+        <NxTextButton title="Recharge history" onPress={() => setHistory(true)} />
+        {deposit?.status === 'Active' && deposit.amount > 0 ? <NxTextButton title="Request recharge refund" onPress={askRefund} /> : null}
+      </View>
     </View>
   );
 
@@ -299,13 +316,36 @@ export function useSecurityRecharge() {
 }
 
 const styles = StyleSheet.create({
-  dues: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 11, marginBottom: 10 },
-  recharge: { backgroundColor: nx.white, borderWidth: 1, borderColor: '#E7EAF0', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 11, marginBottom: 10 },
-  rechargeHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  rechargeValue: { fontSize: 17, lineHeight: 23, fontWeight: '700', letterSpacing: -0.4, color: nx.text, marginTop: 5 },
-  rechargeOf: { fontSize: 11, fontWeight: '600', color: nx.faint },
-  rechargeNote: { fontSize: 10.5, lineHeight: 15, color: nx.muted, marginTop: 3 },
-  refund: { alignSelf: 'flex-start', marginTop: 6 },
+  dues: { borderRadius: 16, borderColor: '#E4E7EC', paddingHorizontal: 15, paddingVertical: 14, marginBottom: 12 },
+  recharge: {
+    overflow: 'hidden',
+    backgroundColor: nx.white,
+    borderWidth: 1,
+    borderColor: '#E4E7EC',
+    borderRadius: 16,
+    paddingHorizontal: 15,
+    paddingTop: 15,
+    paddingBottom: 14,
+    marginBottom: 12,
+    shadowColor: '#162033',
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 1,
+  },
+  rechargeStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
+  rechargeHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
+  rechargeTag: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, paddingVertical: 3.5, borderRadius: 999, backgroundColor: '#EEF3FF', borderWidth: 1, borderColor: '#C9D7FA' },
+  rechargeTagDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#2F5BD3' },
+  rechargeTagText: { fontSize: 10, lineHeight: 13, fontWeight: '700', letterSpacing: 0.8, color: '#2F5BD3' },
+  rechargeTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginTop: 12 },
+  rechargeValue: { fontSize: 22, lineHeight: 27, fontWeight: '700', letterSpacing: -0.5, color: nx.ink },
+  rechargeOf: { fontSize: 12.5, fontWeight: '500', color: nx.muted },
+  rechargePct: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: nx.redDark },
+  progressTrack: { height: 8, borderRadius: 999, backgroundColor: '#EEF1F6', overflow: 'hidden', marginTop: 10 },
+  progressFill: { height: '100%', borderRadius: 999 },
+  rechargeNote: { fontSize: 11, lineHeight: 16, color: nx.muted, marginTop: 10 },
+  rechargeFooter: { marginTop: 14, paddingTop: 10, borderTopWidth: 1, borderTopColor: nx.lineSoft, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   payRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E7EAF0' },
   payTitle: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: nx.ink },
   payAmount: { fontSize: 14, fontWeight: '700', color: nx.text },

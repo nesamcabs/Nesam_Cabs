@@ -323,7 +323,7 @@ function ReviewApplication({ it, onClose, onDone, onEdited }: { it: Item; onClos
       <div className="ds-profile-head vrf-head">
         <span className="ds-initials">{it.name.slice(0, 2).toUpperCase()}</span>
         <div><strong>{it.name}</strong><small>{KIND_LABEL[it.kind]} · {it.code}</small></div>
-        <Badge tone={approved ? "green" : "amber"}>{approval}</Badge>
+        <Badge tone={approved ? "green" : approval === "Rejected" ? "red" : "amber"}>{approval}</Badge>
       </div>
       {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
       <dl className="ds-facts vrf-facts">

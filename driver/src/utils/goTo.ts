@@ -16,6 +16,14 @@ const DETOUR_SLACK_KM = 10;
 type GoToOffer = Pick<MarketplaceOffer, 'pickup' | 'drop' | 'tripType'>;
 
 /**
+ * While Go-To is on, a notice about an open duty is kept only when that duty is listed (`listed`: offer and booking ids),
+ * so the popup, the notifications page and the unread count name no other duty. Every other notice is kept.
+ */
+export function noticesOnTheWay<T extends { category: string; ctaPage?: string; bookingId?: string }>(notices: T[], listed: ReadonlySet<string>): T[] {
+  return notices.filter((n) => !(n.category === 'bookings' && n.ctaPage === 'marketplace' && n.bookingId) || listed.has(n.bookingId));
+}
+
+/**
  * `here` is the driver's position; without it the duty is judged from its pickup.
  * A Round Trip comes back to where it began and an Hourly Rental has no destination, so neither takes the driver anywhere.
  */

@@ -35,6 +35,7 @@ import { vendorAssignmentMet } from './vendorReliability';
 import { commitmentFields } from './bookingLifecycle';
 import { formatDateTime12, formatTime12, isoDateIST, pickupInstant } from './domain/time';
 import { selfieDueAt, selfieFresh, selfieNeededText, selfieRulesOf, selfieTakenMs } from './domain/selfieRules';
+import { DUTY_VISIBILITY_PATH, bookingKindOf, dutyKindOf, panelOfDriver, panelShows, visibilityBlocker } from './domain/dutyVisibility';
 import { sendCustomerMessage } from './customerComms';
 import { assertDriverCategory, assertDriverEligible, assertScheduleFree, bookingDutyClass, driverAccessTo, loadHeldDuties, loadScheduleConfig } from './eligibility';
 import { assertAudience, assignableVehicle, docId, eligibleClassesFor, money, prioritiseRepublished } from './marketplace';
@@ -384,19 +385,22 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
   const services = servicesOf(s.services);
   const vClass = text(s.vehicleClass);
 
-  const [fleet, market, settings, vendorSnap, officeDuties] = await Promise.all([
+  const [fleet, market, settings, vendorSnap, officeDuties, visibility] = await Promise.all([
     s.vendorId ? db.collection('bookings').where('assignedVendorId', '==', s.vendorId).where('status', '==', 'Confirmed').limit(200).get() : Promise.resolve(null),
     db.collection('marketplace_trips').where('status', 'in', ['Open', 'Bidding']).limit(300).get(),
     db.doc('settings/operations').get(),
     s.vendorId ? db.doc(`vendors/${s.vendorId}`).get() : Promise.resolve(null),
     db.doc(VENDOR_DRIVER_DUTIES_PATH).get(),
+    db.doc(DUTY_VISIBILITY_PATH).get(),
   ]);
+  const panel = panelOfDriver(driver.data);
+  const chosen = (b: DocumentData) => (b.pickupChoice === 'now' ? true : b.pickupChoice === 'scheduled' ? false : undefined);
   const orders: BoardOrder[] = [];
   const seen = new Set<string>();
   const dutyCar = (await db.doc(`vehicles/${text(s.vehicleId, 128) || '-'}`).get()).data();
   const classOk = (b: DocumentData) => {
     const classes = eligibleClassesFor(bookingDutyClass(b));
-    return (!classes.length || !vClass || classes.includes(vClass)) && !!dutyCar && driverAccessTo(driver.data, dutyCar, b) === 'accept';
+    return (!classes.length || !vClass || classes.includes(vClass)) && !!dutyCar && driverAccessTo(driver.data, dutyCar, b, visibility.data()) === 'accept';
   };
 
   for (const d of fleet?.docs ?? []) {
@@ -410,6 +414,7 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
     const pick = { lat: Number(b.pickupLat), lng: Number(b.pickupLng) };
     if (!isPoint(pick) || kmBetween(pick, centre) > radiusKm) continue;
     const at = pickupInstant(b)?.getTime() ?? null;
+    if (!panelShows(visibility.data(), panel, bookingKindOf(b, chosen(b), null, at, now))) continue;
     if (at !== null && (at < now - OVERDUE_GRACE_MS || at > endMs)) continue;
     seen.add(d.id);
     orders.push(orderOf(d.id, b, 'fleet', mode, { ...pick, approx: false }, here, at, now));
@@ -449,11 +454,12 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
       if (!at || at > endMs || pickupGone(o.rideNow, at, tsMs(o.claimCutoffAt), now)) continue;
       // A scheduled duty waits on Bookings, not here.
       if (!immediateDuty(mode, o.rideNow, tsMs(o.publishedAt), at, now)) continue;
+      if (!panelShows(visibility.data(), panel, dutyKindOf(offerDutyFacts(o), o, o.rideNow, tsMs(o.publishedAt), at, now))) continue;
       const cutoff = tsMs(o.cutoffAt);
       if (cutoff && now > cutoff) continue;
       const classes: string[] = Array.isArray(o.eligibleVehicleClasses) ? o.eligibleVehicleClasses : [];
       if (classes.length && vClass && !classes.includes(vClass)) continue;
-      if (!dutyCar || driverAccessTo(driver.data, dutyCar, o) !== 'accept') continue;
+      if (!dutyCar || driverAccessTo(driver.data, dutyCar, o, visibility.data()) !== 'accept') continue;
       if (!(money(o.offeredPayout) > 0)) continue;
       if (!priority && releaseBlocker(release, 'driver', rating, tsMs(o.publishedAt) ?? 0, now)) continue;
       candidates.push({ id: d.id, o, mode, pick, at });
@@ -564,10 +570,10 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
 
   const out = await db.runTransaction(async (tx) => {
     pushes.length = 0;
-    const [shiftSnap, snap, m, inShift, bids, cfg, opsSnap, officeDuties] = await Promise.all([
+    const [shiftSnap, snap, m, inShift, bids, cfg, opsSnap, officeDuties, visibility] = await Promise.all([
       tx.get(shiftRef), tx.get(ref), tx.get(market),
       tx.get(db.collection('bookings').where('localShiftId', '==', shiftId).where('status', 'in', ['Assigned', 'Ongoing'])),
-      tx.get(market.collection('bids')), loadScheduleConfig(tx), tx.get(db.doc('settings/operations')), tx.get(db.doc(VENDOR_DRIVER_DUTIES_PATH)),
+      tx.get(market.collection('bids')), loadScheduleConfig(tx), tx.get(db.doc('settings/operations')), tx.get(db.doc(VENDOR_DRIVER_DUTIES_PATH)), tx.get(db.doc(DUTY_VISIBILITY_PATH)),
     ]);
     const s = shiftSnap.data();
     if (!shiftSnap.exists || !s || s.driverId !== driver.uid) throw new HttpsError('not-found', 'This local duty is not assigned to you.');
@@ -583,6 +589,12 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
     if (!mode || !services.includes(mode)) throw refused(`This order is not part of today’s duty (${servicesText(services)}).`);
     const switchedOff = dutyTypeBlocker(officeDuties.data(), driver.uid, driver.data, b, mode);
     if (switchedOff) throw refused(switchedOff, { code: 'duty-type-off' });
+    const published = m.data();
+    const dueMs = pickupInstant(b)?.getTime() ?? null;
+    const hidden = visibilityBlocker(visibility.data(), panelOfDriver(driver.data), published
+      ? dutyKindOf(offerDutyFacts(published), b, published.rideNow, tsMs(published.publishedAt), dueMs, now)
+      : bookingKindOf(b, b.pickupChoice === 'now' ? true : b.pickupChoice === 'scheduled' ? false : undefined, null, dueMs, now));
+    if (hidden) throw refused(hidden, { code: 'duty-type-off' });
     const taken = selfieTakenMs(s.verification);
     if (!selfieFresh(taken, [mode], selfieRulesOf(opsSnap.data()), now)) throw refused(selfieNeededText(taken), { code: 'verification-required', shiftId });
     const centre = isPoint(s.centre) ? s.centre : null;
@@ -648,7 +660,7 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
     const outside = (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => docs.filter((d) => d.data().localShiftId !== shiftId);
     assertDriverEligible(driver.data, b, cfg);
     const vehicle = await assignableVehicle(tx, String(s.vehicleId), vendorId, driver.uid, b);
-    assertDriverCategory(driver.data, vehicle.data, b);
+    assertDriverCategory(driver.data, vehicle.data, b, visibility.data());
     assertScheduleFree(outside(driverHeld), 'You', b, bookingId, cfg);
     assertScheduleFree(outside(vehicleHeld), `Vehicle ${vehicle.number}`, b, bookingId, cfg);
 

@@ -380,6 +380,8 @@ export interface MarketplaceOffer {
   reportMs?: number;
   vehicleCategory: string;
   distanceKm: number;
+  /** Road minutes from pickup to drop; unset on offers published without it. */
+  durationMin?: number;
   offeredPayout: number;
   /** 'accept_offer' = take the current offer; 'bid_review' = send a counter amount NESAM reviews. */
   mode: 'accept_offer' | 'bid_review' | '';
@@ -457,7 +459,7 @@ export interface DriverNotification {
   bookingCode: string;
   ctaLabel: string;
   ctaPage: string;
-  /** false = quiet inbox entry (no popup or tone). */
+  /** false = quiet inbox entry (sent without a phone push); it still pops up inside the app. */
   popup: boolean;
 }
 

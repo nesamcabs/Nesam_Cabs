@@ -81,7 +81,7 @@ export function Btn({
       ) : icon ? (
         <Ionicons name={icon} size={text ? 15 : 17} color={v.fg} />
       ) : null}
-      <Text style={[s.btnLabel, small && { fontSize: 12 }, text && { fontSize: 12.5 }, { color: v.fg }]} numberOfLines={1}>
+      <Text style={[s.btnLabel, small && { fontSize: 12 }, text && { fontSize: 12.5 }, { color: v.fg }]} numberOfLines={2}>
         {title}
       </Text>
       {iconRight ? <Ionicons name={iconRight} size={14} color={v.fg} /> : null}
@@ -271,7 +271,7 @@ export function ActionButton({ icon, label, onPress, primary, disabled, count, a
         <Ionicons name={icon} size={17} color={primary ? colors.white : '#2F5BD3'} />
         {count ? <View style={s.actionDot}><Text style={s.actionDotText}>{count > 9 ? '9+' : count}</Text></View> : null}
       </View>
-      <Text style={[s.actionBtnText, { color: fg }]} numberOfLines={1}>{label}</Text>
+      <Text style={[s.actionBtnText, { color: fg }]} numberOfLines={2}>{label}</Text>
     </Pressable>
   );
 }
@@ -502,7 +502,7 @@ export function Choice({ title, sub, selected, disabled, reason, onPress, left }
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.choice, selected && s.choiceOn, hovered && !disabled && !selected && { borderColor: '#D8DFE9' }, disabled && { opacity: 0.55 }, pressed && { opacity: 0.85 }]}>
       {left}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={s.choiceTitle} numberOfLines={1}>{title}</Text>
+        <Text style={s.choiceTitle} numberOfLines={2}>{title}</Text>
         {sub ? <Text style={s.small} numberOfLines={2}>{sub}</Text> : null}
         {reason ? <Text style={[s.small, { color: colors.warning }]} numberOfLines={2}>{reason}</Text> : null}
       </View>
@@ -599,7 +599,7 @@ export const s = StyleSheet.create({
   btnSmall: { minHeight: 38, paddingHorizontal: 12, paddingVertical: 7, gap: 7 },
   btnText: { minHeight: 32, paddingHorizontal: 0, paddingVertical: 4, gap: 5 },
   btnIcon: { width: 24, height: 24, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  btnLabel: { fontSize: 12.5, fontWeight: '700', fontFamily, flexShrink: 1 },
+  btnLabel: { fontSize: 12.5, fontWeight: '700', fontFamily, flexShrink: 1, textAlign: 'center' },
   textLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, alignSelf: 'flex-start' },
   textLinkLabel: { fontSize: 12.5, fontWeight: '700', color: colors.primary, fontFamily },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 7, borderWidth: 1, alignSelf: 'flex-start' },
@@ -610,7 +610,7 @@ export const s = StyleSheet.create({
   eyebrowDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.primary },
   eyebrow: { flexShrink: 1, fontSize: 10, fontWeight: '700', letterSpacing: 0.9, color: '#C81E33', fontFamily },
   eyebrowTagSmall: { gap: 5, paddingHorizontal: 8, paddingVertical: 2 },
-  eyebrowSmall: { fontSize: 9, lineHeight: 13, letterSpacing: 0.7 },
+  eyebrowSmall: { fontSize: 9.5, lineHeight: 13, letterSpacing: 0.7 },
   bigRow: { flexDirection: 'row', marginTop: 10, marginBottom: 6 },
   bigBox: { flexShrink: 1, paddingHorizontal: 14, paddingVertical: 3, borderRadius: 12, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.white },
   bigBoxOwed: { backgroundColor: colors.primary },

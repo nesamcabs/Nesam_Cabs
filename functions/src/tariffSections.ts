@@ -21,6 +21,7 @@ import { gstState, type FareGstRule } from './domain/gst';
 import { changeGstPolicy, gstRuleFromInput } from './domain/gstPolicyEdit';
 import { supplierFor } from './domain/gstSupplier';
 import { istDate } from './domain/tariff';
+import { parseOffScope, CHARGE_CLASSES } from './domain/chargeScope';
 import { loadSupplierProfile } from './fareGstContext';
 
 const MAX_AMOUNT = 1_000_000;
@@ -766,6 +767,25 @@ export const saveTariffSection = onCall(async (request) => {
       next = { ...base };
       if (Object.keys(all).length) next.displayMarkup = all; else delete next.displayMarkup;
       meta = { section, brand, service, percent: pct };
+    } else if (section === 'strikeRule') {
+      // Display only, like displayMarkup: the struck-out price by vehicle, with services / vehicles switched off.
+      const brand = text(input.brand, 50);
+      if (!['common', ...SUPPORTED_BRANDS].includes(brand)) throw bad('Choose a brand.');
+      const d = obj(input.data, 'The setting');
+      const pctOf = (v: unknown) => {
+        if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 90) throw bad('Each percentage must be from 0 to 90.');
+        return Math.round(v * 100) / 100;
+      };
+      const classes: Record<string, number> = {};
+      for (const [k, v] of Object.entries(obj(d.classes ?? {}, 'The vehicle percentages'))) if (v !== null) classes[(CHARGE_CLASSES as readonly string[]).includes(k) ? k : classOf(k)] = pctOf(v);
+      const rule = {
+        enabled: d.enabled === true,
+        ...(d.percent === null || d.percent === undefined ? {} : { percent: pctOf(d.percent) }),
+        ...(Object.keys(classes).length ? { classes } : {}),
+        ...parseOffScope(d),
+      };
+      next = { ...base, strikeRules: { ...(base.strikeRules ?? {}), [brand]: rule } };
+      meta = { section, brand, rule };
     } else if (section === 'roundTripMini') {
       const d = obj(input.data, 'The mini round-trip fares');
       next = applyRoundTripMini(base, d);

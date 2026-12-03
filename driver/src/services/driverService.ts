@@ -3,6 +3,7 @@ import { tripName } from '../utils/tripName';
 import { takesDirectly } from '../utils/driverRole';
 import { isWantedNow } from '../utils/dispatch';
 import { callBackend, settleBooking, settlePayout } from './backend';
+import { takeOnGoTo, updateDrivePrefs } from './drivePrefs';
 import { ActionError, callFunction } from './callables';
 // Driver data layer. Copied from driver/web/src/services/driverFirestoreService.ts
 // and adapted for the mobile app:
@@ -518,6 +519,7 @@ export function mapOffer(id: string, data: DocumentData): MarketplaceOffer & { c
     carName: str(data.categoryName),
     addOns: { roofCarrier: data.addOns?.roofCarrier === true, pets: data.addOns?.pets === true },
     distanceKm: parseAmount(data.distanceKm),
+    ...(parseAmount(data.durationMin) > 0 ? { durationMin: parseAmount(data.durationMin) } : {}),
     offeredPayout: parseAmount(data.offeredPayout),
     mode: data.mode === 'bid_review' ? 'bid_review' : data.mode === 'accept_offer' ? 'accept_offer' : '',
     audience: data.audience === 'drivers' ? 'drivers' : '',
@@ -600,6 +602,24 @@ export function subscribeToPartnerRules(callback: (ops: unknown) => void): () =>
 export function subscribeToOfficeDuties(callback: (settings: unknown) => void): () => void {
   return onSnapshot(
     doc(db, 'settings', 'vendor_driver_duties'),
+    (snap) => callback(snap.exists() ? snap.data() : null),
+    () => callback(null),
+  );
+}
+
+/** Whether a fleet driver's own partner has switched driver bidding on (vendors/{id}.fleetBidding); false when it cannot be read. */
+export function subscribeToFleetBidding(vendorId: string, callback: (on: boolean) => void): () => void {
+  return onSnapshot(
+    doc(db, 'vendors', vendorId),
+    (snap) => callback(snap.exists() && snap.data()?.fleetBidding === true),
+    () => callback(false),
+  );
+}
+
+/** The office's "who sees which duty" switches (utils/dutyVisibility.ts); null when none are saved or they cannot be read. */
+export function subscribeToDutyVisibility(callback: (settings: unknown) => void): () => void {
+  return onSnapshot(
+    doc(db, 'settings', 'duty_visibility'),
     (snap) => callback(snap.exists() ? snap.data() : null),
     () => callback(null),
   );
@@ -706,6 +726,8 @@ export async function acceptMarketplaceTrip(driver: DriverProfile, _registeredVe
     if (err instanceof ActionError) throw scheduleConflictError(err) ?? new DriverActionError('taken', err.message);
     throw err;
   }
+  // Taken while Go-To is on: it counts as one of today's. The duty is the driver's whether or not this phone can note it.
+  await updateDrivePrefs(driver.id, (p) => takeOnGoTo(p, offer.bookingId)).catch(() => undefined);
 }
 
 /**
@@ -744,7 +766,7 @@ function scheduleConflictError(err: ActionError): DriverActionError | null {
   return new DriverActionError('conflict', 'Booking overlap: You have an upcoming assigned trip and cannot complete this ride in time.');
 }
 
-/** Sends an owner-driver's counter amount for a duty NESAM reviews bids on. */
+/** Sends a driver's counter amount for a duty NESAM reviews bids on (owner or fleet driver). */
 export async function submitDutyBid(offer: MarketplaceOffer, rate: number, note: string): Promise<void> {
   try {
     await callFunction('submitMarketplaceBid', { tripId: offer.id, rate, note: note.trim().slice(0, 300) }, 30000);

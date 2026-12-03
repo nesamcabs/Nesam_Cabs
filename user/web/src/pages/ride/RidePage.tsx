@@ -311,6 +311,8 @@ export function RidePage() {
   const arranging = phase === 'awaiting_review' || phase === 'arranging' || phase === 'partner_confirmed';
   const showDriver = !!trip.driver && (tracking || phase === 'driver_assigned');
   const closed = phase === 'cancelled' || trip.status === 'Rejected';
+  // Cancelled with nothing paid and no fee: the fare on the ticket is struck out.
+  const voidFare = closed && !(trip.cancellationFee > 0) && !(trip.paid && trip.paid.totalPaid > 0);
   const paymentState = closed ? paymentLabel(trip).text : isPaid(trip) ? 'Paid' : trip.paymentStatus;
   const hasMap = phase !== 'cancelled' && isValidLatLng(trip.pickup) && isValidLatLng(trip.drop);
   const localTrip = isLocalTrip(trip);
@@ -621,7 +623,7 @@ export function RidePage() {
   }
 
   return (
-    <div className="page ride ride--corp">
+    <div className={`page ride ride--corp${closed ? ' ride--closed' : ''}`}>
       <header className={`ride-head${headStuck ? ' is-stuck' : ''}`} ref={headRef}>
         <div className="ride-head__bar">
           <IconButton icon="arrow-left" label={t('Back')} outline onClick={() => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate('/trips'))} />
@@ -676,8 +678,8 @@ export function RidePage() {
                   <Icon name="wallet" size={15} />
                   {t(closed ? 'Booking fare' : 'Total payable')}
                 </dt>
-                <dd className="rtk__pay">{closed || isPaid(trip) ? t(paymentState) : trip.paid && trip.paid.totalPaid > 0 ? t('Balance {amount}', { amount: formatINR(due) }) : t(trip.paymentMethod === 'UPI' ? 'UPI to driver' : 'Cash to driver')}</dd>
-                <dd className="rtk__amount num">{formatINR(total)}</dd>
+                {voidFare ? null : <dd className="rtk__pay">{closed || isPaid(trip) ? t(paymentState) : trip.paid && trip.paid.totalPaid > 0 ? t('Balance {amount}', { amount: formatINR(due) }) : t(trip.paymentMethod === 'UPI' ? 'UPI to driver' : 'Cash to driver')}</dd>}
+                <dd className={`rtk__amount num${voidFare ? ' is-void' : ''}`}>{voidFare ? <s>{formatINR(total)}</s> : formatINR(total)}</dd>
               </dl>
             </section>
 
@@ -727,22 +729,28 @@ export function RidePage() {
 
           {showDriver && trip.driver ? <DriverCard trip={trip} categories={categories} /> : null}
 
-          {/* Cancelled */}
+          {/* Cancelled: who and why on top, the money in one line under it */}
           {phase === 'cancelled' ? (
-            <Notice tone={trip.cancellationFee > 0 ? 'warning' : 'info'}>
-              <strong>
-                {t(trip.status === 'Rejected' ? 'This booking was not accepted' : trip.cancelledBy === 'customer' ? 'You cancelled this ride' : 'This ride was cancelled')}
-                {trip.cancelReason ? ` — “${trip.cancelReason}”` : ''}.
-              </strong>{' '}
-              {trip.cancellationFee > 0 ? t('A cancellation fee of {amount} applies per our policy.', { amount: formatINR(trip.cancellationFee) }) : t('No cancellation fee was charged.')}
-              {trip.refund && trip.refund.amount > 0 ? ` ${t('Refund {status}: {amount}', { status: t(trip.refund.status.toLowerCase()), amount: formatINR(trip.refund.amount) })}.` : ''}
-              {trip.cancellationFee > 0 || (trip.refund && trip.refund.amount > 0) ? (
-                <>
-                  {' '}
-                  <Link to="/legal#refund">{t('Refund Policy')}</Link>
-                </>
-              ) : null}
-            </Notice>
+            <section className={`rd-off${trip.cancellationFee > 0 ? ' is-fee' : ''}`} role="status">
+              <span className="rd-off__mark" aria-hidden="true"><Icon name="close" size={16} /></span>
+              <div className="rd-off__text">
+                <h2>{t(trip.status === 'Rejected' ? 'This booking was not accepted' : trip.cancelledBy === 'customer' ? 'You cancelled this ride' : 'This ride was cancelled')}</h2>
+                {trip.cancelReason ? <p>{t(trip.cancelReason)}</p> : null}
+              </div>
+              <p className="rd-off__fee">
+                <Icon name={trip.cancellationFee > 0 ? 'info' : 'check-circle'} size={15} />
+                <span>
+                  {trip.cancellationFee > 0 ? t('A cancellation fee of {amount} applies per our policy.', { amount: formatINR(trip.cancellationFee) }) : t('No cancellation fee was charged.')}
+                  {trip.refund && trip.refund.amount > 0 ? ` ${t('Refund {status}: {amount}', { status: t(trip.refund.status.toLowerCase()), amount: formatINR(trip.refund.amount) })}.` : ''}
+                  {trip.cancellationFee > 0 || (trip.refund && trip.refund.amount > 0) ? (
+                    <>
+                      {' '}
+                      <Link to="/legal#refund">{t('Refund Policy')}</Link>
+                    </>
+                  ) : null}
+                </span>
+              </p>
+            </section>
           ) : null}
 
           {phase === 'completed' ? (

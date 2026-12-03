@@ -2,6 +2,7 @@ import { DEFAULT_GST_RATE } from './domain/gst';
 import { bookingAddOnsOf } from './domain/bookingAddOns';
 import { fareBoardingState, loadSupplierProfile, recipientInput, supplierInput } from './fareGstContext';
 import { fareServiceKey } from './fareScope';
+import { chargeServiceOf } from './domain/chargeScope';
 // Admin (phone / walk-in) bookings. Priced by the same server fare engine as
 // customer bookings. The admin never types the base fare: it is calculated from
 // the vehicle category, route, global adjustment and an optional discount. The
@@ -29,7 +30,7 @@ import { adjustPartner, assertBookable, assertWithinLimits, availabilityFields, 
 import { loadCommissionPolicy } from './commission';
 import { createContactInTx, maskPhone } from './contacts';
 import { withTripPincodes } from './placePincode';
-import { addOnRatesOf, loadFixedRoutes, loadTariffConfig, priceBooking, rentalHoursOf, sharedCityId, tariffClassOf, timePackageFields, tripDaysOf, zoneIdOf } from './quote';
+import { addOnRatesOf, loadFixedRoutes, loadTariffConfig, priceBooking, rentalHoursOf, sharedCityId, tariffClassOf, timePackageFields, tripDaysOf, zoneIdOf, chargeClassOf } from './quote';
 import { loadLocalContext } from './localFares';
 import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { nextBookingCode } from './bookingSequence';
@@ -275,9 +276,11 @@ export const createAdminBooking = onCall({ timeoutSeconds: 60 }, async (request)
 
     const evalRules = (pkg?: string) => evaluateRules(serviceRules, pickup, drop, when, ruleServiceText(pickup, drop, route.distanceKm, tripType, service), bookingChannel, fareServiceKey(tripType), undefined, pkg);
 
+    // District local fares of the pickup, exactly as a customer booking reads them.
+    const localFare = tripType === 'Airport Taxi' ? null : await loadLocalContext({ brand: bookingChannel, tripType, pickup, drop, distanceKm: route.distanceKm });
     let rules = evalRules();
     assertBookable(rules, category.name);
-    let adjustment = rules.customer ?? effectiveAdjustment(adjustmentDoc, now);
+    let adjustment = rules.customer ?? effectiveAdjustment(adjustmentDoc, now, chargeServiceOf({ tripType, multicity, distanceKm: route.distanceKm, sameDistrict: localFare?.sameDistrict }), chargeClassOf(category));
     let contract: ReturnType<typeof businessContract> = null;
     try { contract=business?businessContract(business.data()!,{pickup,drop,service,tripType,category:category.name,km:route.distanceKm*(tripType==='Round Trip'?2:1)}):null; }
     catch(e){throw new HttpsError('failed-precondition',(e as Error).message);}
@@ -286,8 +289,6 @@ export const createAdminBooking = onCall({ timeoutSeconds: 60 }, async (request)
     const supplierProfile = await loadSupplierProfile(tx);
     // Who receives the service: the company when it pays, otherwise the passenger.
     const billedTo = (input.businessBilledTo !== 'Passenger pays' ? business?.data() : undefined) ?? customer?.data();
-    // District local fares of the pickup, exactly as a customer booking reads them.
-    const localFare = tripType === 'Airport Taxi' ? null : await loadLocalContext({ brand: bookingChannel, tripType, pickup, drop, distanceKm: route.distanceKm });
     const priceInput = { addOns: bookingAddOnsOf(input.addOns ?? input.tripExtras), fuel, boardingState, ...supplierInput(supplierProfile, bookingChannel, multicity ? 'Multicity' : fareServiceKey(tripType)), ...recipientInput(billedTo), category, route, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, adminDiscount: discountIn, localCityId, localZoneId, localFare, rentalHours, fixedRoutes, serviceId, businessContract:contract, brand: bookingChannel, platformFee, nightAllowance, tripDays, timePackage, stops, multicity };
     // Coupon: the same server checks as customer checkout (validity, usage limits, minimum fare,
     // category / service, audience) against the fare before discount; then the booking is priced with it.
@@ -319,7 +320,7 @@ export const createAdminBooking = onCall({ timeoutSeconds: 60 }, async (request)
       if (chosen) {
         rules = evalRules(chosen);
         assertBookable(rules, category.name);
-        adjustment = rules.customer ?? effectiveAdjustment(adjustmentDoc, now);
+        adjustment = rules.customer ?? effectiveAdjustment(adjustmentDoc, now, chargeServiceOf({ tripType, multicity, distanceKm: route.distanceKm, sameDistrict: localFare?.sameDistrict }), chargeClassOf(category));
         priceInput.adjustment = adjustment;
       }
     }

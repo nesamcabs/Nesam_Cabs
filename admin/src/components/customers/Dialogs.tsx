@@ -88,7 +88,7 @@ const CATEGORY_ICON: Record<(typeof REVEAL_CATEGORIES)[number], "phone" | "map-p
 
 export const LEAD_SOURCES = ["Google Search", "WhatsApp Direct", "Repeat / Referral", "Justdial", "Airport Walk-in"] as const;
 /** Reference cab choices, then the vehicle categories the office has set up. */
-export const REFERENCE_CABS = ["Any Cab", "Hatchback", "Sedan", "SUV (Ertiga)", "Innova", "Innova Crysta"] as const;
+export const REFERENCE_CABS = ["Any Cab", "Hatchback", "Sedan", "SUV (Ertiga)", "Innova", "Innova Crysta", "Auto", "Bike"] as const;
 export const cabChoices = (categories: string[], current?: string) =>
   [...new Set([...REFERENCE_CABS, ...categories.filter(Boolean), ...(current ? [current] : [])])];
 

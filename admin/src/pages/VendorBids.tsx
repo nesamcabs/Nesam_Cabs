@@ -22,6 +22,8 @@ interface Bid {
   vendorId: string;
   vendorName: string;
   ownerDriver: boolean;
+  /** A fleet driver's bid: the Nesam partner who is paid if it is accepted. */
+  fleetOf: string;
   offered: number;
   counter: number;
   note: string;
@@ -80,7 +82,7 @@ export default function VendorBids({ onOpenBooking }: { onOpenBooking?: (id: str
         const tripId = d.ref.parent.parent?.id || s(x.tripId);
         return {
           key: `${tripId}/${d.id}`, id: d.id, tripId, vendorId: s(x.vendorId) || s(x.driverId), vendorName: s(x.vendorName),
-          ownerDriver: x.bidderType === "driver", offered: n(x.offeredPayout), counter: n(x.vendorCounterRate), note: s(x.biddingNote),
+          ownerDriver: x.bidderType === "driver", fleetOf: s(x.fleetVendorId) ? s(x.fleetVendorName) || "a Nesam Partner" : "", offered: n(x.offeredPayout), counter: n(x.vendorCounterRate), note: s(x.biddingNote),
           consent: x.autoAcceptConsent === true, status: s(x.status) || PENDING, submittedAt: dateOf(x.submittedAt),
         };
       }));
@@ -178,7 +180,7 @@ export default function VendorBids({ onOpenBooking }: { onOpenBooking?: (id: str
                 </div>
                 <div className="min-w-0">
                   <div className="text-[13px] font-semibold text-ink truncate">{b.vendorName || (b.ownerDriver ? "Nesam Driver" : "Nesam Partner")}</div>
-                  <div className="text-[11px] text-muted truncate">{b.ownerDriver ? "Nesam Driver · " : ""}{b.vendorId}</div>
+                  <div className="text-[11px] text-muted truncate">{b.fleetOf ? `Fleet Driver of ${b.fleetOf} · ` : b.ownerDriver ? "Nesam Driver · " : ""}{b.vendorId}</div>
                 </div>
                 <div>
                   <div className="text-[13px] text-muted">{offered ? rupee(offered) : "—"} <span className="text-faint">→</span> <strong className="text-brand text-sm">{rupee(b.counter)}</strong></div>

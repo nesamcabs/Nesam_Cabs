@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, CircleAlert, Save } from "lucide-react";
+import { CheckCircle2, CircleAlert, Route, Save, Timer } from "lucide-react";
 import { DISTRICTS_BY_STATE } from "../../domain/pincodeDistricts";
 import { areasOf, pincodesOf, type AreaEntry, type PincodeList, type StateAreas } from "../../domain/pincodes";
 import {
@@ -284,8 +284,8 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
         rental={!ride} title={{ name: ride ? "Local" : "Rental", sub: `${BRAND_NAME[brand]} · ${district} district` }}
         lead={(
           <div className="lfx-switch self-start" role="group" aria-label="Local service">
-            {([["pickup_drop", "Local"], ["hourly_rental", "Rental (1–15h)"]] as const).map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={mode === id} disabled={busy} onClick={() => onModeChange(id)}>{label}</button>
+            {([["pickup_drop", "Local", Route], ["hourly_rental", "Rental (1–15h)", Timer]] as const).map(([id, label, Mark]) => (
+              <button key={id} type="button" aria-pressed={mode === id} disabled={busy} onClick={() => onModeChange(id)}><Mark className="w-3.5 h-3.5" />{label}</button>
             ))}
           </div>
         )}
@@ -315,7 +315,7 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
             </div>
 
             <div className="p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="lfx-bar flex gap-3">
                 <h3 className="text-sm font-bold text-slate-900" aria-live="polite">{!loaded && !loadError && !placesError ? <span className="text-slate-400 font-semibold">Loading saved fares…</span> : editing}</h3>
                 {ride ? (
                   <div className="lfx-party" role="group" aria-label="Fare side">
@@ -337,8 +337,7 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
               {tab === "area" && savedAreas.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Areas with their own rates">
                   {savedAreas.map((id) => (
-                    <button key={id} type="button" aria-pressed={areaLevel === id} onClick={() => openArea(id)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${areaLevel === id ? "bg-purple-600 text-white border-purple-600" : "bg-purple-50 text-purple-800 border-purple-200"}`}>{areaTitle(id)}</button>
+                    <button key={id} type="button" aria-pressed={areaLevel === id} onClick={() => openArea(id)} className="lfx-areachip">{areaTitle(id)}</button>
                   ))}
                 </div>
               )}
@@ -372,11 +371,11 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
         <div className="lf-between gap-3">
           <div className="text-xs">
             <p className="lfx-savebar__title">{BRAND_NAME[brand]} · {ride ? "Local" : "Rental"} · {district}</p>
-            {dirty && <p className="text-[11px] font-semibold text-amber-300">Unsaved changes</p>}
+            {dirty && <p className="lfx-savebar__note">Unsaved changes</p>}
           </div>
           <div className="flex items-center gap-2.5 flex-1 justify-end flex-wrap lf-save">
             <input type="text" maxLength={300} aria-label="Reason for change" value={reason} disabled={!canEdit} onChange={(e) => setReason(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void save(); }} placeholder="Reason for change" className="lf-text flex-1 min-w-44 h-9" />
-            {dirty && <button type="button" onClick={() => { if (window.confirm("Discard all unsaved changes?")) discard(); }} disabled={busy} className="h-9 px-3 rounded-xl border border-[var(--lfx-ink-line)] text-xs font-bold text-white shrink-0">Discard</button>}
+            {dirty && <button type="button" onClick={() => { if (window.confirm("Discard all unsaved changes?")) discard(); }} disabled={busy} className="lfx-discard">Discard</button>}
             <button type="button" onClick={() => void save()} disabled={!allowed || busy} className="h-9 px-5 rounded-xl bg-[var(--lfx-accent)] hover:bg-[var(--lfx-accent-dark)] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors">
               <Save className="w-3.5 h-3.5" /><span>{busy ? "Saving…" : "Save fare rules"}</span>
             </button>

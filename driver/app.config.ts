@@ -72,7 +72,10 @@ const config: ExpoConfig = {
       'expo-location',
       {
         locationWhenInUsePermission: 'NESAM Driver shares your location with the customer during a trip and checks you are at the pickup point.',
+        // No "allow all the time" permission: a running Local trip keeps its GPS with a foreground service (a visible
+        // notification), which Android allows with the "while using the app" permission.
         isAndroidBackgroundLocationEnabled: false,
+        isAndroidForegroundServiceEnabled: true,
       },
     ],
     [
@@ -99,7 +102,9 @@ const config: ExpoConfig = {
         sounds: ['./assets/sounds/new_booking.wav', './assets/sounds/approval.wav', './assets/sounds/general.wav'],
       },
     ],
-    ['expo-audio', { microphonePermission: false }],
+    // Ringing only sounds while the app is open (push notifications ring otherwise), so no background audio service:
+    // Google Play would ask for a declaration for it.
+    ['expo-audio', { microphonePermission: false, enableBackgroundPlayback: false }],
     '@react-native-community/datetimepicker',
     './plugins/withReleaseSigning',
     './plugins/withSystemBars',

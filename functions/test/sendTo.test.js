@@ -35,12 +35,27 @@ test('an offer published earlier has no group, and a vendors-only one never keep
   assert.equal(P.driverGroupOf({ audience: 'drivers', driverGroup: 'nonsense' }), '');
 });
 
-test('Auto Publish keeps the choice, all three included; bidding needs someone who can bid', () => {
+test('Auto Publish keeps the choice, all three included', () => {
   const rule = (r) => { const out = P.autoPublishRuleOf(r); return [out.audience, out.driverGroup]; };
   assert.deepEqual(rule({ audience: 'all' }), ['all', '']);
   assert.deepEqual(rule({ audience: 'all', driverGroup: 'fleet' }), ['all', 'fleet']);
   assert.deepEqual(rule({ audience: 'drivers', driverGroup: 'owner' }), ['drivers', 'owner']);
   assert.deepEqual(rule({}), ['drivers', '']);
-  assert.equal(P.hasNoBidder('drivers', 'fleet'), true);
-  for (const [audience, driverGroup] of CHOICES.filter(([a, g]) => !(a === 'drivers' && g === 'fleet'))) assert.equal(P.hasNoBidder(audience, driverGroup), false);
+});
+
+test('each trip type has its own switch, method and recipients; an older single setting is read as before', () => {
+  const old = P.autoPublishRuleOf({ enabled: true, tripTypes: ['rental', 'airport'], mode: 'bid', audience: 'vendors' });
+  assert.deepEqual(Object.entries(old.services).filter(([, s]) => s.enabled).map(([t]) => t), ['rental', 'airport']);
+  assert.equal(old.services.rental.mode, 'bid');
+  const mixed = P.autoPublishRuleOf({ enabled: true, services: {
+    local: { enabled: true, mode: 'fixed', audience: 'drivers', driverGroup: '' },
+    one_way: { enabled: true, mode: 'bid', audience: 'all', driverGroup: '' },
+    airport: { enabled: false, mode: 'fixed', audience: 'vendors' },
+  } });
+  assert.deepEqual(mixed.tripTypes, ['local', 'one_way']);
+  assert.equal(P.autoPublishApplies(mixed, { tripType: 'One Way', service: 'One Way' }), true);
+  assert.equal(P.autoPublishApplies(mixed, { tripType: 'Airport Taxi' }), false);
+  assert.equal(P.autoPublishApplies(mixed, { tripType: 'Round Trip' }), false, 'a type not saved stays off');
+  assert.deepEqual([mixed.services.one_way.mode, mixed.services.one_way.audience, mixed.services.local.mode], ['bid', 'all', 'fixed']);
+  assert.equal(P.autoPublishApplies({ ...mixed, enabled: false }, { tripType: 'One Way' }), false);
 });

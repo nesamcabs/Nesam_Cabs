@@ -1,12 +1,12 @@
-// Night allowance settings: one common record for every vehicle, brand and service (see domain/nightAllowance.ts).
+// Night allowance settings: one common record for every brand, with per-vehicle amounts and switched-off services / vehicles (see domain/nightAllowance.ts).
 // business_config/night_allowance is the only record; saved here only, audited and versioned.
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, Transaction } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
 import { parseNightAllowance, type NightAllowanceConfig } from './domain/nightAllowance';
+import { parseOffScope, CHARGE_CLASSES } from './domain/chargeScope';
 import { requirePermission, requireAction } from './shared';
-import { TARIFF_CLASSES } from './domain/tariff';
 
 export const NIGHT_ALLOWANCE_DOC = 'business_config/night_allowance';
 
@@ -33,7 +33,7 @@ export const saveNightAllowance = onCall(async (request) => {
     if (typeof input.classes !== 'object' || Array.isArray(input.classes)) throw new HttpsError('invalid-argument', 'Send the night allowance for each vehicle.');
     sentClasses = {};
     for (const [k, v] of Object.entries(input.classes as Record<string, unknown>)) {
-      if (!(TARIFF_CLASSES as readonly string[]).includes(k)) throw new HttpsError('invalid-argument', 'Choose a supported vehicle category.');
+      if (!(CHARGE_CLASSES as readonly string[]).includes(k)) throw new HttpsError('invalid-argument', 'Choose a supported vehicle category.');
       if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MAX_RUPEES) throw new HttpsError('invalid-argument', `Enter the night allowance for each vehicle from 0 to ${MAX_RUPEES.toLocaleString('en-IN')} rupees.`);
       sentClasses[k] = Math.round(v * 100) / 100;
     }
@@ -44,7 +44,7 @@ export const saveNightAllowance = onCall(async (request) => {
     if (typeof input.partnerClasses !== 'object' || Array.isArray(input.partnerClasses)) throw new HttpsError('invalid-argument', 'Send what the partner gets for each vehicle.');
     sentPartner = {};
     for (const [k, v] of Object.entries(input.partnerClasses as Record<string, unknown>)) {
-      if (!(TARIFF_CLASSES as readonly string[]).includes(k)) throw new HttpsError('invalid-argument', 'Choose a supported vehicle category.');
+      if (!(CHARGE_CLASSES as readonly string[]).includes(k)) throw new HttpsError('invalid-argument', 'Choose a supported vehicle category.');
       if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MAX_RUPEES) throw new HttpsError('invalid-argument', `Enter what the partner gets for each vehicle from 0 to ${MAX_RUPEES.toLocaleString('en-IN')} rupees.`);
       sentPartner[k] = Math.round(v * 100) / 100;
     }
@@ -61,12 +61,14 @@ export const saveNightAllowance = onCall(async (request) => {
     const version = before.version + 1;
     const classes = { ...(before.classes ?? {}), ...(sentClasses ?? {}) };
     const partnerClasses = { ...(before.partnerClasses ?? {}), ...(sentPartner ?? {}) };
-    const next = { enabled, amount: Math.round(amount * 100) / 100, ...(Object.keys(classes).length ? { classes } : {}), ...(Object.keys(partnerClasses).length ? { partnerClasses } : {}), version };
+    // Switched-off services / vehicles: a list that is sent replaces the saved one, a list left out is kept.
+    const off = parseOffScope({ offServices: input.offServices ?? before.offServices, offClasses: input.offClasses ?? before.offClasses, offByClass: input.offByClass ?? before.offByClass });
+    const next = { ...off, enabled, amount: Math.round(amount * 100) / 100, ...(Object.keys(classes).length ? { classes } : {}), ...(Object.keys(partnerClasses).length ? { partnerClasses } : {}), version };
     tx.set(ref, { ...next, updatedBy: actor.uid, updatedByName: actor.name, updatedAt: FieldValue.serverTimestamp() });
     auditInTx(tx, {
       action: 'night_allowance_saved', entity: 'night_allowance', entityId: 'global', performedBy: actor.uid, performedByName: actor.name,
       role: 'admin', previous: before, next, reason: 'Night allowance changed',
     });
-    return { version };
+    return { version, scoped: true, perVehicle: true };
   });
 });

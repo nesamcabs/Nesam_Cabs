@@ -58,28 +58,54 @@ export function sendToHelp(to: SendTo): string {
   return [drivers, vendors].filter(Boolean).join(" ");
 }
 
-/** Only owner drivers and vendors place bids (the server refuses Bidding for vendor drivers alone). */
-export const BIDDING_NEEDS_BIDDERS = "Fleet Drivers cannot bid. For Bidding, also choose Nesam Drivers or Nesam Partners, or use Fixed payout.";
-export const hasNoBidder = (to: SendTo): boolean => to.audience === "drivers" && to.driverGroup === "fleet";
-
-export interface AutoPublishRule {
+/** One trip type's own switch: whether it is published automatically, how, and to whom. */
+export interface AutoServiceRule {
   enabled: boolean;
-  /** ["all"], or the trip types it applies to. */
-  tripTypes: ("all" | AutoPublishTripType)[];
   mode: PostingModeKey;
   audience: OfferAudience;
   driverGroup: DriverGroup;
 }
 
+export interface AutoPublishRule {
+  /** The main switch. */
+  enabled: boolean;
+  /** Every trip type's own rule: what is actually published. */
+  services: Record<AutoPublishTripType, AutoServiceRule>;
+  /** "all", or the trip types switched on (derived from services). */
+  tripTypes: ("all" | AutoPublishTripType)[];
+  /** The method and recipients of the first type switched on (older screens read these). */
+  mode: PostingModeKey;
+  audience: OfferAudience;
+  driverGroup: DriverGroup;
+}
+
+const sendRuleOf = (r: Record<string, unknown>): Omit<AutoServiceRule, "enabled"> => ({
+  mode: r.mode === "bid" ? "bid" : "fixed",
+  audience: r.audience === "vendors" || r.audience === "all" ? r.audience : "drivers",
+  driverGroup: driverGroupOf(r),
+});
+
+/** Reads a saved rule. One saved before each type had its own switch applies its single choice to the types it named. */
 export function autoPublishRuleOf(raw: unknown): AutoPublishRule {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const picked = Array.isArray(r.tripTypes) ? r.tripTypes.filter((t) => t === "all" || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t)) : null;
+  const picked = Array.isArray(r.tripTypes) ? r.tripTypes.filter((t: unknown) => t === "all" || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t)) : null;
+  const common = sendRuleOf(r);
+  const saved = r.services && typeof r.services === "object" ? (r.services as Record<string, unknown>) : null;
+  const named = (t: AutoPublishTripType) => picked === null || picked.includes("all") || picked.includes(t);
+  const services = Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => {
+    const own = saved?.[t];
+    if (own && typeof own === "object") return [t, { enabled: (own as { enabled?: unknown }).enabled === true, ...sendRuleOf(own as Record<string, unknown>) }];
+    return [t, { enabled: saved ? false : named(t), ...common }];
+  })) as Record<AutoPublishTripType, AutoServiceRule>;
+  const on = AUTO_PUBLISH_TRIP_TYPES.filter((t) => services[t].enabled);
+  const first = on.length ? services[on[0]!] : common;
   return {
     enabled: r.enabled === true,
-    tripTypes: picked === null || picked.includes("all") ? ["all"] : (picked as AutoPublishTripType[]),
-    mode: r.mode === "bid" ? "bid" : "fixed",
-    audience: r.audience === "vendors" || r.audience === "all" ? r.audience : "drivers",
-    driverGroup: driverGroupOf(r),
+    services,
+    tripTypes: on.length === AUTO_PUBLISH_TRIP_TYPES.length ? ["all"] : [...on],
+    mode: first.mode,
+    audience: first.audience,
+    driverGroup: first.driverGroup,
   };
 }
 
@@ -110,14 +136,31 @@ export const tripTypesText = (types: AutoPublishRule["tripTypes"]): string =>
 
 /** One line shown before the booking rules are saved: what the two switches will do, for which trips, how and to whom. */
 export function automationSummary(autoApprove: boolean, rule: AutoPublishRule): string {
+  const on = AUTO_PUBLISH_TRIP_TYPES.filter((t) => rule.services[t].enabled);
   if (!rule.enabled) {
     return autoApprove
       ? "System approves eligible new bookings; they wait in To publish for the office to publish."
       : "No automation: the office approves each booking and publishes it from To publish.";
   }
-  if (!rule.tripTypes.length) return "Auto Publish: choose at least one trip type.";
+  if (!on.length) return "Auto Publish: choose at least one trip type.";
   const who = autoApprove ? "System approves eligible new bookings and publishes" : "After the office approves, the system publishes";
-  return `${who} ${tripTypesText(rule.tripTypes)} as ${MODE_LABEL[rule.mode]} to ${sendToLabel(rule.audience, rule.driverGroup)}. Bookings already in To publish are not touched.`;
+  // Types published the same way, to the same people, are said together.
+  const groups = new Map<string, AutoPublishTripType[]>();
+  for (const t of on) {
+    const s = rule.services[t];
+    const key = [s.mode, s.audience, s.driverGroup].join("|");
+    groups.set(key, [...(groups.get(key) ?? []), t]);
+  }
+  // Several different choices: said by method only, so the line stays short (the switches show who gets what).
+  if (groups.size > 1) {
+    const byMode = (["fixed", "bid"] as const).map((mode) => [mode, on.filter((t) => rule.services[t].mode === mode)] as const).filter(([, types]) => types.length);
+    return `${who} ${byMode.map(([mode, types]) => `${tripTypesText(types)} as ${MODE_LABEL[mode]}`).join("; ")}. Bookings already in To publish are not touched.`;
+  }
+  const parts = [...groups.values()].map((types) => {
+    const s = rule.services[types[0]!];
+    return `${tripTypesText(types.length === AUTO_PUBLISH_TRIP_TYPES.length ? ["all"] : types)} as ${MODE_LABEL[s.mode]} to ${sendToLabel(s.audience, s.driverGroup)}`;
+  });
+  return `${who} ${parts.join("; ")}. Bookings already in To publish are not touched.`;
 }
 
 /** How an automatically published bidding duty behaves, with the terms in force (Rules & Limits: bid…). */

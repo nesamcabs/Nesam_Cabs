@@ -227,7 +227,6 @@ function GooglePinMap({ picking, target, pins, sheetH, onPick, onFail, me, road,
   const map = useRef<any>(null);
   const overlays = useRef<any[]>([]);
   const cabMarks = useRef<any[]>([]);
-  const meMarker = useRef<any>(null);
   const last = useRef<LatLng | null>(null);
   const placed = useRef(false); // set once the first position has been applied: Google's first idle event is not the rider moving the pin
   const gesture = useRef(false); // true only after the rider dragged or pinched: Google's own resizes and recentring must never count as moving the pin
@@ -267,8 +266,6 @@ function GooglePinMap({ picking, target, pins, sheetH, onPick, onFail, me, road,
       overlays.current = [];
       cabMarks.current.forEach((o) => o.setMap?.(null));
       cabMarks.current = [];
-      meMarker.current?.setMap(null);
-      meMarker.current = null;
       if (map.current) window.google?.maps?.event?.clearInstanceListeners(map.current);
       map.current = null;
     };
@@ -286,15 +283,24 @@ function GooglePinMap({ picking, target, pins, sheetH, onPick, onFail, me, road,
     m.setZoom(target.zoom ?? 16);
   }, [target?.n, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The rider's own position: a blue dot that stays on the map whatever the pin does.
+  // The rider's own position: a small blue dot that stays on the map whatever the pin does. It is an overlay, not a marker,
+  // so that a car standing at the same spot is drawn over it.
   useEffect(() => {
     const m = map.current;
     const maps = window.google?.maps;
-    if (!m || !maps || !ready) return;
-    if (!me) { meMarker.current?.setMap(null); meMarker.current = null; return; }
-    const pos = { lat: me.lat, lng: me.lng };
-    if (meMarker.current) meMarker.current.setPosition(pos);
-    else meMarker.current = new maps.Marker({ map: m, position: pos, clickable: false, zIndex: 4, title: 'Your location', icon: { path: maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#c8181f', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } });
+    if (!m || !maps || !ready || !me) return undefined;
+    const holder = document.createElement('div');
+    holder.className = 'lr-megwrap';
+    holder.innerHTML = '<span class="lr-me lr-me--g" title="Your location"></span>';
+    const ov = new maps.OverlayView();
+    ov.onAdd = () => ov.getPanes().overlayLayer.appendChild(holder);
+    ov.draw = () => {
+      const pt = ov.getProjection()?.fromLatLngToDivPixel(new maps.LatLng(me.lat, me.lng));
+      if (pt) { holder.style.left = `${pt.x}px`; holder.style.top = `${pt.y}px`; }
+    };
+    ov.onRemove = () => holder.remove();
+    ov.setMap(m);
+    return () => { ov.setMap(null); };
   }, [me?.lat, me?.lng, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Drivers on duty nearby: small cars (HTML overlays under the pins), redrawn when the list changes.

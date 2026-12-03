@@ -450,7 +450,7 @@ export function NxMetric({ label, value, foot, icon, onPress, accent, small }: {
     >
       <View style={styles.metricStrip} pointerEvents="none"><NxStrip /></View>
       <View style={styles.metricTop}>
-        <Text style={styles.metricLabel} numberOfLines={1}>
+        <Text style={styles.metricLabel} numberOfLines={2}>
           {label}
         </Text>
         <View style={styles.metricTile}><NxIcon name={icon} size={14} color="#2F5BD3" /></View>

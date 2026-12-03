@@ -202,7 +202,7 @@ describe('Local Taxi page', () => {
     for (const fleet of [true, false]) {
       mockAccountFleet = fleet;
       const text = textOfScreen();
-      expect(text).toContain('OFF DUTY');
+      expect(text).toContain('Offline');
       expect(text).toContain('Go-To');
       expect(text).toContain('Go on duty to get Local and Rental requests.');
       expect(text).not.toContain('Start Local Duty');
@@ -231,7 +231,6 @@ describe('Local Taxi page', () => {
     mockOnline = true;
     mockAccountFleet = false;
     const text = textOfScreen();
-    expect(text).toContain('ON DUTY');
     expect(text).toContain('Sharing your location with riders');
     // No second switch: the app gets the duty ready by itself, and the slider says it is not ready yet.
     expect(text).toContain('Getting you ready for orders');
@@ -327,13 +326,13 @@ describe('Local Taxi page', () => {
     expect(text).toContain('₹300');
   });
 
-  it('an hourly rental in progress shows its clock and blocks other orders', () => {
+  it('an hourly rental in progress shows no running clock and blocks other orders', () => {
     mockShifts = [shift({})];
     mockBookings = [trip({ id: 'r', localMode: 'rental', tripType: 'Local Rental', status: 'Ongoing', subStatus: 'Trip Started', rentalHours: 4, includedKm: 40, tripStartedAt: new Date(NOW - HOUR) })];
     mockBoard = { open: true, reason: '', serverTime: NOW, radiusKm: 15, centre: null, orders: [order({ mode: 'rental', id: 'r2', rentalHours: 3, drop: null })] };
     const text = textOfScreen();
     expect(text).toContain('Current rental');
-    expect(text).toContain('Time left');
+    expect(text).not.toContain('Time left');
     expect(text).toContain('Finish your Rental NT-2001 first.');
   });
 

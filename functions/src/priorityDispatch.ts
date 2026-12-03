@@ -40,6 +40,7 @@ import { bookingRulesOf, claimCutoffMs, millisOf } from './domain/bookingRules';
 import { CLASS_MATRIX, VEHICLE_CLASSES, scheduleConfigOf, vehicleClassOf, type DutyClass } from './domain/eligibility';
 import { bookingDutyFacts, dutyLocalMode, immediateLocalModeOf, isPoint, kmBetween, localDutyProblem, queueProblem, rideNowOf } from './domain/localShift';
 import { selfieRulesOf } from './domain/selfieRules';
+import { DUTY_VISIBILITY_PATH, dutyKindOf, panelOfDriver, panelShows } from './domain/dutyVisibility';
 import { bookingWindowFrom } from './domain/advanceBooking';
 import type { VendorReliability } from './domain/vendorReliability';
 import { loadVendorReliability } from './vendorReliability';
@@ -156,7 +157,7 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
   const classes: string[] = Array.isArray(offer?.eligibleVehicleClasses) && offer!.eligibleVehicleClasses.length ? (offer!.eligibleVehicleClasses as string[]) : classesFor(bookingDutyClass(b));
   const excludedPartners = new Set(Array.isArray(offer?.excludedPartners) ? (offer!.excludedPartners as string[]) : []);
   const since = (days: number) => Timestamp.fromMillis(nowMs - days * P.DAY_MS);
-  const [driversSnap, heldSnap, opsSnap, penaltySnap, tripsSnap, ratingsSnap, officeDuties] = await Promise.all([
+  const [driversSnap, heldSnap, opsSnap, penaltySnap, tripsSnap, ratingsSnap, officeDuties, visibility] = await Promise.all([
     db.collection('drivers').where('status', '==', 'Approved').limit(500).get(),
     db.collection('bookings').where('status', 'in', ['Assigned', 'Ongoing']).limit(3000).get(),
     db.doc('settings/operations').get(),
@@ -164,11 +165,14 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
     db.collection('bookings').where('status', '==', 'Completed').where('completedAt', '>=', since(s.lookbackDays.trips)).limit(10000).get(),
     db.collection('driverRatings').where('createdAt', '>=', since(s.lookbackDays.rating)).limit(10000).get(),
     db.doc(VENDOR_DRIVER_DUTIES_PATH).get(),
+    db.doc(DUTY_VISIBILITY_PATH).get(),
   ]);
   const cfg = scheduleConfigOf(opsSnap.data());
   // An immediate Local / Rental duty: a driver must also be online on a running Local Duty that serves it.
   const rideNow = typeof offer?.rideNow === 'boolean' ? offer.rideNow : rideNowOf(b, pickupMs, bookingWindowFrom(opsSnap.data()).minLeadMinutes);
   const localNow = immediateLocalModeOf(bookingDutyFacts(b), rideNow, millisOf(offer?.publishedAt) ?? nowMs, pickupMs, nowMs);
+  // Rules & Limits → who sees which duty: a panel switched off for this kind is not ranked.
+  const kind = dutyKindOf(bookingDutyFacts(b), b, rideNow, millisOf(offer?.publishedAt) ?? nowMs, pickupMs, nowMs);
   const requireOnline = localNow !== null || pickupMs === null || pickupMs - nowMs <= s.onlineWithinMinutes * 60000;
   const shiftSnap = localNow ? await db.collection('local_shifts').where('status', '==', 'Active').limit(500).get() : null;
   const shiftByDriver = new Map((shiftSnap?.docs ?? []).map((x) => [text(x.data().driverId), { id: x.id, data: x.data() }]));
@@ -226,7 +230,7 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
     const vendorId = text(d.vendorId);
     if (!accountActive(d)) { out('Account not active'); continue; }
     if (driverGroupBlocker({ audience, driverGroup }, !!vendorId)) { out(vendorId ? 'This duty is not sent to vendor drivers' : 'This duty is not sent to owner drivers'); continue; }
-    if (dutyTypeBlocker(officeDuties.data(), snap.id, d, b)) { out('The office has switched this duty type off for this driver'); continue; }
+    if (dutyTypeBlocker(officeDuties.data(), snap.id, d, b) || !panelShows(visibility.data(), panelOfDriver(d), kind)) { out('The office has switched this duty type off for this driver'); continue; }
     if (vendorId && !approved(vendorById.get(vendorId)?.status)) { out('Their vendor is not approved'); continue; }
     if (vendorId && !vendorDocsComplete(vendorById.get(vendorId)!)) { out('Their vendor’s documents are not verified'); continue; }
     if (d.docStatus === 'Rejected') { out('Driver documents rejected'); continue; }
@@ -258,7 +262,7 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
     try { assertVehicleEligible(v, vehicleId, b, cfg); } catch (e) { out(errText(e)); continue; }
     const vClass = vehicleClassOf({ vehicleClass: v.vehicleClass, category: v.category, make: v.make, model: v.model, name: v.name, seatingCapacity: v.seatingCapacity });
     if (classes.length && vClass && !classes.includes(vClass)) { out('Vehicle category cannot serve this duty'); continue; }
-    if (driverAccessTo(d, v, b) !== 'accept') { out('Vehicle category cannot take this duty'); continue; }
+    if (driverAccessTo(d, v, b, visibility.data()) !== 'accept') { out('Vehicle category cannot take this duty'); continue; }
     try {
       assertScheduleFree(outsideDuty(heldByDriver.get(snap.id) ?? []), name, b, bookingId, cfg);
       assertScheduleFree(outsideDuty(heldByVehicle.get(vehicleId) ?? []), `Vehicle ${text(v.vehicleNumber)}`, b, bookingId, cfg);
@@ -274,8 +278,8 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
       lastOfferedAtMs: typeof act?.lastOfferedAtMs === 'number' ? act.lastOfferedAtMs : null, online: live.online, awayKm: live.awayKm,
     });
   }
-  // Immediate Local / Rental work is for drivers on duty only: no vendor is ranked for it.
-  if (audience === 'all' && !localNow) {
+  // Vendors are ranked only for a kind they are shown (immediate Local / Rental is for drivers unless the office switches it on).
+  if (audience === 'all' && panelShows(visibility.data(), 'partner', kind)) {
     // Vendors claim for their fleet, so the same account rules as their claim apply; online and area rules are a driver's.
     const vendorSnap = await db.collection('vendors').where('status', 'in', ['APPROVED', 'Approved', 'Active']).limit(300).get();
     const ids = vendorSnap.docs.map((x) => x.id);

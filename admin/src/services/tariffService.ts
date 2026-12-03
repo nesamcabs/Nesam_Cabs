@@ -7,6 +7,9 @@ import { subscribeToDocument } from "./adminFirestoreService";
 // "suv" is SUV 6+1 and "suv7" is SUV 7+1; a class with no rates of its own (Innova, SUV 7+1) uses the SUV rates.
 export type TariffClass = "hatchback" | "sedan" | "suv" | "suv7" | "innova" | "crysta";
 export const TARIFF_CLASSES: readonly TariffClass[] = ["hatchback", "sedan", "suv", "suv7", "innova", "crysta"];
+/** Vehicles of the Extra charges settings: the car classes, then Auto and Bike (local vehicles, no outstation rates). */
+export type ChargeClass = TariffClass | "auto" | "bike";
+export const CHARGE_CLASSES: readonly ChargeClass[] = [...TARIFF_CLASSES, "auto", "bike"];
 export const FALLS_BACK_TO_SUV = (c: TariffClass): boolean => c === "innova" || c === "suv7";
 /** Every vehicle is priced from its own rates; until they are entered it uses a sibling's (Hatchback → Sedan, Innova and SUV 7+1 → SUV 6+1). */
 export const FALLBACK_CLASS = (c: TariffClass): TariffClass | undefined => (c === "innova" || c === "suv7" ? "suv" : c === "hatchback" ? "sedan" : undefined);
@@ -155,6 +158,8 @@ export interface Tariff {
   brandOverrides?: Partial<Record<string, Partial<Record<string, Partial<Record<TariffClass, BrandFareOverride>>>>>>;
   /** Display only: the % shown as a higher struck-out price, by brand then service. */
   displayMarkup?: Record<string, Record<string, number>>;
+  /** Struck-out price by vehicle with switched-off services / vehicles, by brand or "common". */
+  strikeRules?: Record<string, { enabled: boolean; percent?: number; classes?: Partial<Record<ChargeClass, number>>; offServices?: string[]; offClasses?: string[]; offByClass?: Partial<Record<ChargeClass, string[]>> }>;
 }
 
 /** Journey-specific rates take precedence; old shared rates remain a backwards-compatible fallback. */

@@ -176,22 +176,28 @@ const ertiga = (id) => drives(id, 'SUV', 'Maruti', 'Ertiga', 6, 'suv6');
 const carens = (id) => drives(id, 'SUV', 'Kia', 'Carens', 6, 'suv6');
 const { assignDriver } = require('../lib/bookingOps');
 
-test('CATEGORY an Ertiga owner only views a Kia Carens duty; a Carens owner takes it', async (t) => {
+const shown = (settings) => fs.doc('settings/duty_visibility').set(settings);
+
+test('CATEGORY an Ertiga owner does not take a Kia Carens duty, may view it when the office allows, and a Carens owner takes it', async (t) => {
   const db = world(t, { booking: booked('Kia Carens or Similar MUV', 'suv6', 6) });
   await ertiga('dA'); await carens('dB'); await publish({ audience: 'drivers' });
+  await assert.rejects(claim('dA'), (e) => { assert.match(e.message, /cannot take this duty/); return fails('vehicle-not-eligible')(e); });
+  await shown({ viewAbove: true });
   await assert.rejects(claim('dA'), (e) => { assert.match(e.message, /only view this duty/); return fails('vehicle-not-eligible')(e); });
   nothingAssigned(db);
   await claim('dB');
   assert.equal(db.get('bookings/bk1').assignedDriverId, 'dB');
 });
 
-test('CATEGORY an owner takes a category below their own; a vendor driver does not', async (t) => {
+test('CATEGORY a fleet driver takes a category below the paired vehicle, unless the office switches it off', async (t) => {
   const db = world(t, { booking: booked('Dzire or Similar Sedan', 'sedan') });
   await ertiga('dA'); await ertiga('dF'); await publish({ audience: 'drivers' });
+  await shown({ cab: { fleet: { ertiga_sedan: false } } });
   await assert.rejects(claim('dF'), (e) => { assert.match(e.message, /paired vehicle/); return fails('vehicle-not-eligible')(e); });
   nothingAssigned(db);
-  await claim('dA');
-  assert.equal(db.get('bookings/bk1').assignedDriverId, 'dA');
+  await shown({});
+  await claim('dF');
+  assert.equal(db.get('bookings/bk1').assignedDriverId, 'dF');
 });
 
 test('CATEGORY only drivers who may take a duty are told about it', async (t) => {
@@ -199,15 +205,49 @@ test('CATEGORY only drivers who may take a duty are told about it', async (t) =>
   await ertiga('dF'); await ertiga('dA');
   await drives('dB', 'Hatchback', 'Maruti', 'Wagon R', 4, 'sedan');
   await publish({ audience: 'drivers' });
-  assert.deepEqual(told(db, 'driver_notifications'), ['dA', 'dC', 'dD']);
+  assert.deepEqual(told(db, 'driver_notifications'), ['dA', 'dC', 'dD', 'dF']);
 });
 
 test('CATEGORY the Local Duty board and taking from it follow the same rule', async (t) => {
   world(t, { ...NOW_RENTAL, booking: booked('Dzire or Similar Sedan', 'sedan') });
   await ertiga('dF'); await publish({ audience: 'drivers' });
+  await shown({ cab: { fleet: { ertiga_sedan: false } } });
   assert.deepEqual(await ids('dF'), []);
   await assert.rejects(take('dF'), fails('vehicle-not-eligible'));
   assert.deepEqual(await ids('dA'), ['bk1']);
+  await shown({});
+  assert.deepEqual(await ids('dF'), ['bk1']);
+});
+
+test('VISIBILITY a kind switched off for fleet drivers is not listed or taken by them; a Nesam Driver still takes it', async (t) => {
+  const db = world(t, NOW_RENTAL); await publish({ audience: 'drivers' });
+  await shown({ show: { fleet: { rental_now: false } } });
+  assert.deepEqual(await ids('dF'), []);
+  await assert.rejects(take('dF'), fails('duty-type-off'));
+  await assert.rejects(claim('dF'), fails('duty-type-off'));
+  nothingAssigned(db);
+  await claim('dA');
+  assert.equal(db.get('bookings/bk1').assignedDriverId, 'dA');
+});
+
+test('VISIBILITY immediate work reaches Nesam Partners once the office switches it on', async (t) => {
+  const db = world(t, NOW_RENTAL);
+  await shown({ show: { partner: { rental_now: true } } });
+  await publish({ audience: 'all' });
+  assert.deepEqual(told(db, 'vendor_notifications'), ['v1']);
+  await claim('v1');
+  assert.equal(db.get('bookings/bk1').assignedVendorId, 'v1');
+});
+
+test('VISIBILITY a kind switched off for Nesam Partners cannot be published to them only or taken by them', async (t) => {
+  const db = world(t, NOW_RENTAL);
+  await fs.doc('bookings/bk1').update({ pickupAt: Timestamp.fromMillis(Date.now() + 5 * HOUR) });
+  await shown({ show: { partner: { rental_later: false } } });
+  await assert.rejects(publish({ audience: 'vendors' }), fails('duty-type-off'));
+  await publish({ audience: 'all' });
+  await assert.rejects(claim('v1'), fails('duty-type-off'));
+  assert.deepEqual(told(db, 'vendor_notifications'), []);
+  nothingAssigned(db);
 });
 
 test('IMMEDIATE a vendor cannot take immediate work, and is not told about it', async (t) => {
@@ -397,7 +437,36 @@ test('SEND TO Auto Publish sends the saved choice, all three included', async (t
   }
 });
 
-test('SEND TO bidding for vendor drivers alone is refused, as nobody could bid', async (t) => {
-  const db = world(t); await assert.rejects(bidding(FLEET_ONLY), fails('no-bidder'));
-  assert.equal(db.get('marketplace_trips/bk1'), undefined);
+test('SEND TO bidding for vendor drivers alone: the fleet driver bids, and the vendor is paid and answers for it', async (t) => {
+  const db = world(t);
+  await bidding(FLEET_ONLY);
+  assert.deepEqual(told(db, 'driver_notifications'), ['dF']);
+  // The vendor's switch is off until the vendor turns it on.
+  await assert.rejects(bid('dF', 2300), fails('fleet-bidding-off'));
+  db.store.set('vendors/v1', { ...db.get('vendors/v1'), fleetBidding: true });
+  await assert.rejects(bid('dA'), fails('vendor-drivers-only'));
+  await assert.rejects(bid('v1'), fails('drivers-only'));
+  assert.equal((await bid('dF', 2300)).ok, true);
+  const placed = db.get('marketplace_trips/bk1/bids/driver_dF');
+  assert.deepEqual([placed.bidderType, placed.driverId, placed.vendorId, placed.fleetVendorId, placed.fleetVendorName], ['driver', 'dF', '', 'v1', 'Fleet One']);
+  nothingAssigned(db);
+  await award('driver_dF');
+  assert.deepEqual(payee(db), ['dF', 'v1', 2300, undefined]);
+  const b = db.get('bookings/bk1');
+  assert.deepEqual([b.status, b.payoutSource, b.assignedVehicleId], ['Assigned', 'bid', 'v_dF']);
+  assert.equal(db.list('vendor_notifications').some((n) => n.recipientId === 'v1' && n.title === 'Your driver’s bid was accepted'), true);
+});
+
+test('SEND TO a fleet driver’s bid is not awarded after they leave that vendor', async (t) => {
+  const db = world(t);
+  await bidding(FLEET_ONLY);
+  db.store.set('vendors/v1', { ...db.get('vendors/v1'), fleetBidding: true });
+  await bid('dF');
+  db.store.set('vendors/v1', { ...db.get('vendors/v1'), fleetBidding: false });
+  await assert.rejects(award('driver_dF'), fails('fleet-bidding-off'));
+  nothingAssigned(db);
+  db.store.set('vendors/v1', { ...db.get('vendors/v1'), fleetBidding: true });
+  db.store.set('drivers/dF', { ...db.get('drivers/dF'), vendorId: '' });
+  await assert.rejects(award('driver_dF'), /no longer an approved/);
+  nothingAssigned(db);
 });

@@ -3,11 +3,10 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './nx/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DriverNotification } from '../types/driver';
-import { CATEGORY_LABEL, TONE_COLORS, toneOf } from '../utils/notificationModel';
+import { TONE_COLORS, toneOf } from '../utils/notificationModel';
 import { playTone } from '../services/notificationService';
-import { formatDateTime12 } from '../utils/time';
+import { noticeRow } from '../utils/noticeRow';
 import { NxIcon, type NxIconName } from './nx/Icon';
-import { NxStrip } from './nx/NxStrip';
 import { nx } from '../theme/nx';
 
 /** A notification older than this is history, not news — it never pops up. */
@@ -28,9 +27,9 @@ export const NO_REQUESTS: RideRequests = { open: false, duties: [] };
 const isNewDuty = (n: DriverNotification) => n.category === 'bookings' && n.ctaPage === 'marketplace' && !!n.bookingId;
 
 /**
- * Colour-coded popups for important new events, with a tone per type: new trip,
- * approval/confirmation, general. Quiet inbox entries and everything that was
- * already there when the app opened never pop up. Critical alerts stay until dismissed.
+ * A small colour-coded popup for every new notification, with a tone per type: new trip,
+ * approval/confirmation, general. Quiet inbox entries pop up too; what was
+ * already there when the app opened does not. Critical alerts stay until dismissed.
  * A duty that rings on the ride request has no popup or tone of its own, and the other popups wait until the request closes.
  */
 export function NotificationPopups({ notifications, requests = NO_REQUESTS, onOpen, onRead }: { notifications: DriverNotification[]; requests?: RideRequests; onOpen: (n: DriverNotification) => void; onRead: (n: DriverNotification) => void }) {
@@ -55,7 +54,7 @@ export function NotificationPopups({ notifications, requests = NO_REQUESTS, onOp
     fresh.forEach((n) => seen.current!.add(n.id));
     const now = Date.now();
     const asked = (n: DriverNotification) => isNewDuty(n) && (requests.duties.includes(n.bookingId) || now - (askedAt.current.get(n.bookingId) ?? 0) < ASKED_MS);
-    const show = fresh.filter((n) => !n.read && n.popup && now - (n.createdAtMs || now) < FRESH_MS && !asked(n));
+    const show = fresh.filter((n) => !n.read && now - (n.createdAtMs || now) < FRESH_MS && !asked(n));
     if (!show.length) return;
     setPopups((cur) => [...cur, ...show.map((n) => ({ key: `${n.id}-${now}`, n }))].slice(-8));
     const lead = show.find((n) => n.severity === 'critical') ?? show[0]!;
@@ -95,36 +94,23 @@ function PopupCard({ n, onClose, onAct }: { n: DriverNotification; onClose: () =
     const t = setTimeout(onClose, n.severity === 'warning' ? 12000 : 8000);
     return () => clearTimeout(t);
   }, [n.severity, onClose]);
+  // The same short facts as the Notifications page (utils/noticeRow). One small row: tap it or Open to go there.
+  const row = noticeRow(n);
   return (
-    <View style={[styles.card, critical && { borderColor: tone.border, borderWidth: 1.5 }]} accessibilityRole={critical ? 'alert' : undefined}>
-      <NxStrip />
-      <View style={styles.content}>
-        <View style={styles.top}>
-          <View style={[styles.icon, { backgroundColor: tone.bg, borderColor: tone.border }]}>
-            <NxIcon name={critical ? 'alert' : ICONS[n.category]} size={15} color={tone.bar} />
-          </View>
-          <View style={styles.heading}>
-            <Text style={styles.title} numberOfLines={1}>{n.title}</Text>
-            <Text style={styles.meta} numberOfLines={1}>
-              <Text style={[styles.kind, { color: tone.bar }]}>{critical ? 'CRITICAL' : CATEGORY_LABEL[n.category].toUpperCase()}</Text>
-              {`  •  ${n.createdAtMs ? formatDateTime12(new Date(n.createdAtMs)) : 'Just now'}`}
-            </Text>
-          </View>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Dismiss notification" hitSlop={10} style={styles.close}>
-            <NxIcon name="close" size={12} color="#6F7785" strokeWidth={2.2} />
-          </Pressable>
-        </View>
-        <Text style={styles.message}>{n.message}</Text>
-        <View style={styles.foot}>
-          <View style={styles.refBox}>
-            {n.bookingCode || n.bookingId ? <Text style={styles.ref} numberOfLines={1}>Ref {n.bookingCode || n.bookingId}</Text> : null}
-          </View>
-          <Pressable onPress={onAct} hitSlop={5} style={({ pressed }) => [styles.cta, { backgroundColor: tone.bar }, pressed && styles.pressed]} accessibilityRole="button">
-            <Text style={styles.ctaText} numberOfLines={1}>{n.ctaLabel}</Text>
-            <NxIcon name="arrow" size={12} color={nx.white} strokeWidth={2.2} />
-          </Pressable>
-        </View>
+    <View style={[styles.card, critical && { borderColor: tone.border }]} accessibilityRole={critical ? 'alert' : undefined}>
+      <View style={[styles.icon, { backgroundColor: tone.bg }]}>
+        <NxIcon name={critical ? 'alert' : ICONS[n.category]} size={15} color={tone.bar} />
       </View>
+      <Pressable onPress={onAct} style={styles.words} accessible={false}>
+        <Text style={styles.title} numberOfLines={1}>{row.amount ? `${row.title} · ${row.amount}` : row.title}</Text>
+        <Text style={styles.message} numberOfLines={1}>{row.detail}</Text>
+      </Pressable>
+      <Pressable onPress={onAct} hitSlop={5} style={({ pressed }) => [styles.cta, { backgroundColor: tone.bar }, pressed && styles.pressed]} accessibilityRole="button">
+        <Text style={styles.ctaText} numberOfLines={1}>{n.ctaLabel}</Text>
+      </Pressable>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Dismiss notification" hitSlop={8} style={styles.close}>
+        <NxIcon name="close" size={11} color="#6F7785" strokeWidth={2.2} />
+      </Pressable>
     </View>
   );
 }
@@ -134,20 +120,13 @@ const shadow = Platform.select({ web: { boxShadow: '0 14px 34px rgba(15,23,42,0.
 const styles = StyleSheet.create({
   // Centred and no wider than a phone, so on a desktop it stays a popup instead of a band across the page.
   wrap: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 12, paddingTop: 6, gap: 6, alignItems: 'center', zIndex: 50 },
-  card: { width: '100%', maxWidth: 340, borderRadius: 13, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: nx.white, overflow: 'hidden', ...shadow },
-  content: { paddingHorizontal: 9, paddingTop: 7, paddingBottom: 7, gap: 6 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  icon: { width: 27, height: 27, borderRadius: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  heading: { flex: 1, minWidth: 0 },
-  title: { fontSize: 12.5, fontWeight: '700', color: '#0F172A', letterSpacing: -0.2, lineHeight: 16 },
-  meta: { fontSize: 9.5, lineHeight: 13, color: '#7A8494' },
-  kind: { fontSize: 8.5, fontWeight: '700', letterSpacing: 0.7 },
-  close: { width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F4F5F7', alignSelf: 'flex-start' },
-  message: { fontSize: 11.5, lineHeight: 16, color: '#334155' },
-  foot: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  refBox: { flex: 1, minWidth: 0 },
-  ref: { fontSize: 9.5, lineHeight: 13, fontWeight: '600', color: '#7A8494' },
-  cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 27, paddingHorizontal: 11, borderRadius: 8 },
-  ctaText: { color: nx.white, fontWeight: '700', fontSize: 11 },
+  card: { width: '100%', maxWidth: 330, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 14, borderWidth: 1, borderColor: nx.line, backgroundColor: nx.white, ...shadow },
+  icon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  words: { flex: 1, minWidth: 0 },
+  title: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: -0.2, color: nx.ink },
+  message: { fontSize: 10.5, lineHeight: 14, color: nx.muted },
+  close: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F4F5F7' },
+  cta: { alignItems: 'center', justifyContent: 'center', minHeight: 26, paddingHorizontal: 10, borderRadius: 13 },
+  ctaText: { color: nx.white, fontWeight: '700', fontSize: 10.5 },
   pressed: { opacity: 0.88, transform: [{ scale: 0.98 }] },
 });

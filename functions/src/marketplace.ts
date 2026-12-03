@@ -1,4 +1,5 @@
 import { DEFAULT_GST_RATE } from './domain/gst';
+import { fleetBiddingOn } from './fleetBidding';
 import { partnerRulesOf } from './domain/partnerRules';
 import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
 import { bookingAddOnsOf } from './domain/bookingAddOns';
@@ -35,13 +36,14 @@ import { bookingRulesOf, cutoffBlocker, millisOf } from './domain/bookingRules';
 import { isPinOnly, partnerPlace } from './domain/placeLabel';
 import { IMMEDIATE_IS_FOR_DRIVERS, bookingDutyFacts, immediateLocalModeOf, localDutyProblem, offerDutyFacts, rideNowOf } from './domain/localShift';
 import { selfieRulesOf } from './domain/selfieRules';
+import { DUTY_KIND_LABEL, DUTY_VISIBILITY_PATH, dutyKindOf, panelOfDriver, panelShows } from './domain/dutyVisibility';
 import { openVendorAssignment } from './vendorReliability';
 import { bookingWindowFrom } from './domain/advanceBooking';
 import { commitmentFields, cutoffFields } from './bookingLifecycle';
 import {
   DEFAULT_DUTY_TERMS, OFFER_AUDIENCES, OfferAudience,
   audienceAllows, audienceBlocker, offerAudienceOf,
-  BIDDING_NEEDS_BIDDERS, DRIVER_GROUPS, DriverGroup, driverGroupBlocker, driverGroupOf, hasNoBidder,
+  DRIVER_GROUPS, DriverGroup, driverGroupBlocker, driverGroupOf,
 } from './domain/publishing';
 import { DISPATCHING, afterPriorityPublish, bookingPriorityOf, endPriorityDispatch, marketPriorityOf, planPriorityDispatch, priorityStartOf, writePriorityPublish, type PriorityPlan, type PriorityStart } from './priorityDispatch';
 import { asOffered, driverReportText } from './domain/driverReporting';
@@ -260,6 +262,8 @@ function marketOfferBase(bookingId: string, b: DocumentData, category: ReturnTyp
     eligibleVehicleTypes: category?.matchVehicleTypes ?? [],
     dutyClass: bookingDutyClass(b) ?? '', eligibleVehicleClasses: eligibleClassesFor(bookingDutyClass(b)),
     distanceKm: money(b.distanceKm), offeredPayout: payout, ...(pickupAt ? { pickupAt: Timestamp.fromDate(pickupAt) } : {}),
+    // The road time from pickup to drop, in minutes, as the route gave it at booking (the driver's request screen shows it).
+    ...(money(b.durationMin) > 0 ? { durationMin: Math.round(money(b.durationMin)) } : {}),
   };
 }
 
@@ -442,10 +446,11 @@ export async function announceToPartners(bookingId: string, b: DocumentData, off
 
 /** announceToPartners with the number of partners whose notice could not be stored, so Auto Publish can try those again. */
 async function announce(bookingId: string, b: DocumentData, offer: DocumentData, audience: Audience, topRatedMin: number, tag: string): Promise<{ sent: number; failed: number }> {
-  const [drivers, vendors, officeDuties] = await Promise.all([
+  const [drivers, vendors, officeDuties, visibility] = await Promise.all([
     db.collection('drivers').where('status', '==', 'Approved').where('presenceStatus', '==', 'Online').limit(300).get(),
     db.collection('vendors').where('status', 'in', ['APPROVED', 'Approved', 'Active']).limit(200).get(),
     db.doc(VENDOR_DRIVER_DUTIES_PATH).get(),
+    db.doc(DUTY_VISIBILITY_PATH).get(),
   ]);
   const when = pickupInstant(b);
   const messageFor = (time: string) => `${partnerPickup(b)} → ${text(b.drop)}${time} · ${text(b.vehicleCategory)}${b.fuelType === 'cng' ? ' (CNG)' : ''} · payout ${inr(money(offer.offeredPayout))}`;
@@ -482,8 +487,10 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
     // An owner driver whose vehicle is not linked yet is judged by the one on their profile; a vendor driver needs a paired one.
     const own = d.vehicleInfo ? { category: d.vehicleInfo.vehicleType, make: d.vehicleInfo.make, model: d.vehicleInfo.model } : d.vehicleType ? { category: d.vehicleType } : null;
     const vehicle = linked ?? (d.vendorId ? null : own);
-    return !!vehicle && driverAccessTo(d, vehicle, { vehicleCategory: offer.vehicleCategory, dutyClass: offer.dutyClass }) === 'accept';
+    return !!vehicle && driverAccessTo(d, vehicle, { vehicleCategory: offer.vehicleCategory, dutyClass: offer.dutyClass }, visibility.data()) === 'accept';
   };
+  // Rules & Limits → who sees which duty: a panel switched off for this kind is not told.
+  const kind = dutyKindOf(offerDutyFacts(offer), b, offer.rideNow, millisOf(offer.publishedAt) ?? nowMs, pickupMs, nowMs);
   // A partner released from this duty after a failed commitment cannot take it, so is not told about it either.
   const excluded = new Set<string>(Array.isArray(offer.excludedPartners) ? offer.excludedPartners : []);
   const targets: { id: string; type: 'driver' | 'vendor' }[] = [
@@ -492,12 +499,13 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
       .filter((d) => (!onDuty || onDuty.has(d.id)) && mayTake(d.id, d.data()) && !driverGroupBlocker(offer, !!d.data().vendorId))
       // A vendor driver is not told about a duty type the office has switched off for them.
       .filter((d) => !dutyTypeBlocker(officeDuties.data(), d.id, d.data(), b))
+      .filter((d) => panelShows(visibility.data(), panelOfDriver(d.data()), kind))
       .filter((d) => {
         const top = typeof d.data().rating === 'number' && d.data().rating >= topRatedMin;
         return audience === 'all' || audience === 'drivers' || (audience === 'topOwners' ? top : !top);
       })
       .map((d) => ({ id: d.id, type: 'driver' as const }))),
-    ...(!localNow && (audience === 'all' || audience === 'vendors') && audienceAllows(offer, 'vendor') ? vendors.docs.filter((v) => !excluded.has(v.id)).map((v) => ({ id: v.id, type: 'vendor' as const })) : []),
+    ...(panelShows(visibility.data(), 'partner', kind) && (audience === 'all' || audience === 'vendors') && audienceAllows(offer, 'vendor') ? vendors.docs.filter((v) => !excluded.has(v.id)).map((v) => ({ id: v.id, type: 'vendor' as const })) : []),
   ];
   let sent = 0, failed = 0;
   for (let i = 0; i < targets.length; i += 25) {
@@ -645,15 +653,15 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
     const priced = withPrivatePricing(b, privatePricing);
     const audience: OfferAudience = req.audience ?? (open ? offerAudienceOf(prior.data()) : 'all');
     const driverGroup: DriverGroup = req.audience ? driverGroupOf(req) : open ? driverGroupOf(prior.data()) : '';
-    if (mode === 'bid_review' && hasNoBidder(audience, driverGroup)) {
-      if (auto) throw held('Audience review required', BIDDING_NEEDS_BIDDERS);
-      throw new HttpsError('failed-precondition', BIDDING_NEEDS_BIDDERS, { code: 'no-bidder' });
-    }
-    // Vendors never see immediate Local / Rental work, so a Vendors-only publish of it would reach nobody.
+    // A Vendors-only publish of a kind the Nesam Partners are not shown (immediate Local / Rental, unless the office switched
+    // it on) would reach nobody.
     const dueAt = pickupInstant(b)?.getTime() ?? null;
-    if (audience === 'vendors' && immediateLocalModeOf(bookingDutyFacts(b), rideNowOf(b, dueAt, bookingWindowFrom(ops.data()).minLeadMinutes), Date.now(), dueAt, Date.now())) {
-      if (auto) throw held('Audience review required', IMMEDIATE_IS_FOR_DRIVERS);
-      throw new HttpsError('failed-precondition', `${IMMEDIATE_IS_FOR_DRIVERS} Publish it to Drivers or to All eligible partners.`, { code: 'drivers-only-now' });
+    const kind = dutyKindOf(bookingDutyFacts(b), b, rideNowOf(b, dueAt, bookingWindowFrom(ops.data()).minLeadMinutes), Date.now(), dueAt, Date.now());
+    if (audience === 'vendors' && !panelShows((await tx.get(db.doc(DUTY_VISIBILITY_PATH))).data(), 'partner', kind)) {
+      const immediate = kind === 'local_now' || kind === 'rental_now';
+      const why = immediate ? IMMEDIATE_IS_FOR_DRIVERS : `Nesam Partners are switched off for ${DUTY_KIND_LABEL[kind!]} duties (Rules & Limits).`;
+      if (auto) throw held('Audience review required', why);
+      throw new HttpsError('failed-precondition', `${why} Publish it to Drivers or to All eligible partners.`, { code: immediate ? 'drivers-only-now' : 'duty-type-off' });
     }
 
     const current = open ? money(prior.data()!.offeredPayout) : 0;
@@ -896,30 +904,43 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
       if (!ranked.length || ranked[0].id !== bidId) throw new HttpsError('failed-precondition', 'A lower bid is now available. Review the list again before assigning.', { code: 'not-lowest' });
     }
     const bid = winner.data()!;
-    assertAudience(m.data(), bid.bidderType === 'driver' ? 'driver' : 'vendor', false);
+    const fleetVendorId = bid.bidderType === 'driver' ? text(bid.fleetVendorId) : '';
+    assertAudience(m.data(), bid.bidderType === 'driver' ? 'driver' : 'vendor', !!fleetVendorId);
     const bk = b.data()!;
     const payout = Number(bid.vendorCounterRate);
     if (!Number.isFinite(payout) || payout <= 0 || payout > money(bk.fare)) throw new HttpsError('failed-precondition', 'The counter payout must be positive and within the customer fare. Reprice the booking first if needed.');
     const stamp = FieldValue.serverTimestamp();
     const label2 = code(bk, tripId);
     if (bid.bidderType === 'driver') {
-      // An owner-driver bid is awarded with the same eligibility as a direct claim.
+      // A driver's bid is awarded with the same eligibility as a direct claim.
       const d = await tx.get(db.doc(`drivers/${bid.driverId}`));
       const driver = d.data();
-      if (!d.exists || !driver || !approved(driver.status) || driver.vendorId) throw new HttpsError('failed-precondition', 'The bidding driver is no longer an approved owner-driver.');
+      if (!d.exists || !driver || !approved(driver.status) || text(driver.vendorId) !== fleetVendorId) throw new HttpsError('failed-precondition', fleetVendorId ? 'The bidding driver is no longer an approved driver of that Nesam partner.' : 'The bidding driver is no longer an approved owner-driver.');
+      // A fleet driver's trip is the vendor's revenue and responsibility, as when they accept a duty themselves.
+      let vendorName = '';
+      if (fleetVendorId) {
+        const fleet = (await tx.get(db.doc(`vendors/${fleetVendorId}`))).data();
+        if (!fleet || !approved(fleet.status)) throw new HttpsError('failed-precondition', 'The driver’s Nesam partner is not active.');
+        // Switched off since the bid was placed: the partner no longer takes it on.
+        if (!fleetBiddingOn(fleet)) throw new HttpsError('failed-precondition', 'The driver’s Nesam partner has switched off driver bidding, so this bid cannot be accepted.', { code: 'fleet-bidding-off' });
+        vendorName = text(fleet.companyName || fleet.name);
+      }
       const cfg = await loadScheduleConfig(tx);
       assertDriverEligible(driver, bk, cfg);
       if (!driver.assignedVehicleId) throw new HttpsError('failed-precondition', 'The driver has no approved vehicle attached.');
-      const vehicle = await assignableVehicle(tx, driver.assignedVehicleId, '', bid.driverId, bk);
+      const vehicle = await assignableVehicle(tx, driver.assignedVehicleId, fleetVendorId, bid.driverId, bk);
       const [driverHeld, vehicleHeld] = await Promise.all([loadHeldDuties(tx, 'assignedDriverId', bid.driverId), loadHeldDuties(tx, 'assignedVehicleId', vehicle.id)]);
       assertScheduleFree(driverHeld, text(driver.name) || 'The driver', bk, tripId, cfg);
       assertScheduleFree(vehicleHeld, `Vehicle ${vehicle.number}`, bk, tripId, cfg);
       tx.update(booking, {
         status: 'Assigned', tripStage: 'Assigned', tripSubStatus: 'Not Started', assignedDriverId: bid.driverId, assignedDriverName: text(driver.name), driver: text(driver.name), driverPhone: text(driver.phone),
-        assignedVehicleId: vehicle.id, assignedVehicleNumber: vehicle.number, driverPayout: payout, payoutSource: 'bid', fulfilmentRoute: 'marketplace', assignedAt: stamp, updatedAt: stamp,
-        ...commitmentFields(ops.data(), 'driver', bid.driverId, text(driver.name), 'bid'),
+        assignedVehicleId: vehicle.id, assignedVehicleNumber: vehicle.number, payoutSource: 'bid', fulfilmentRoute: 'marketplace', assignedAt: stamp, updatedAt: stamp,
+        ...(fleetVendorId
+          ? { assignedVendorId: fleetVendorId, assignedVendorName: vendorName, vendorPayout: payout, confirmedAt: stamp, acceptedAt: stamp, assignedVendorAt: stamp }
+          : { driverPayout: payout }),
+        ...commitmentFields(ops.data(), fleetVendorId ? 'vendor' : 'driver', fleetVendorId || bid.driverId, fleetVendorId ? vendorName : text(driver.name), 'bid'),
       });
-      tx.update(market, { status: 'Assigned', assignedDriverId: bid.driverId, assignedDriverName: text(driver.name), acceptedBidId: bidId, updatedAt: stamp });
+      tx.update(market, { status: 'Assigned', assignedDriverId: bid.driverId, assignedDriverName: text(driver.name), ...(fleetVendorId ? { assignedVendorId: fleetVendorId, assignedVendorName: vendorName } : {}), acceptedBidId: bidId, updatedAt: stamp });
     } else {
       const vendor = await tx.get(db.doc(`vendors/${bid.vendorId}`));
       if (!vendor.exists || !approved(vendor.data()!.status)) throw new HttpsError('failed-precondition', 'Vendor is not approved.');
@@ -941,6 +962,14 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
       title: 'Your bid was accepted', message: `${label2} · ${inr(payout)}`, bookingId: tripId, bookingCode: label2, cta: { label: 'Open trip', page: 'trip', bookingId: tripId }, sentBy: admin.uid,
     };
     pushes.push({ id: notifyInTx(tx, to), input: to });
+    // The vendor is told: the trip, its amount and its responsibility are theirs.
+    if (fleetVendorId) {
+      const v: NotifyInput = {
+        recipientType: 'vendor', recipientId: fleetVendorId, category: 'bookings', severity: 'info', sound: 'general', push: true, sentBy: admin.uid,
+        title: 'Your driver’s bid was accepted', message: `${text(bid.vendorName) || 'Your driver'} · ${label2} · ${inr(payout)}`, bookingId: tripId, bookingCode: label2, cta: { label: 'Open booking', page: 'trips', bookingId: tripId },
+      };
+      pushes.push({ id: notifyInTx(tx, v), input: v });
+    }
     return { booking: { ...bk }, kind: bid.bidderType === 'driver' ? 'driver_assigned' : 'vendor_assigned' };
   });
   await pushAfterCommit(pushes);

@@ -60,8 +60,8 @@ test('the four switch combinations each have their own one-line summary naming t
   assert.match(P.automationSummary(false, off), /office approves each booking and publishes/);
   assert.match(P.automationSummary(true, off), /wait in To publish/);
   assert.equal(P.automationSummary(false, on), 'After the office approves, the system publishes Rental, Airport as Bidding to Nesam Partners. Bookings already in To publish are not touched.');
-  assert.equal(P.automationSummary(true, { ...on, tripTypes: ['all'], mode: 'fixed', audience: 'drivers' }), 'System approves eligible new bookings and publishes all trips as Fixed payout to Fleet Drivers and Nesam Drivers. Bookings already in To publish are not touched.');
-  assert.match(P.automationSummary(true, { ...on, tripTypes: [] }), /choose at least one trip type/);
+  assert.equal(P.automationSummary(true, P.autoPublishRuleOf({ enabled: true, tripTypes: ['all'], mode: 'fixed', audience: 'drivers' })), 'System approves eligible new bookings and publishes all trips as Fixed payout to Fleet Drivers and Nesam Drivers. Bookings already in To publish are not touched.');
+  assert.match(P.automationSummary(true, P.autoPublishRuleOf({ enabled: true, tripTypes: [] })), /choose at least one trip type/);
 });
 
 test('Send to: any one, two or all three of Nesam Partners, Fleet Drivers and Nesam Drivers, and the server keeps the choice', () => {
@@ -78,7 +78,6 @@ test('Send to: any one, two or all three of Nesam Partners, Fleet Drivers and Ne
     for (const [kind, fleet] of [['fleet', true], ['owner', false]]) {
       assert.equal(!server.audienceBlocker(to, 'driver') && !server.driverGroupBlocker(to, fleet), picked.includes(kind), `${picked.join('+')} ${kind}`);
     }
-    assert.equal(P.hasNoBidder(to), server.hasNoBidder(to.audience, to.driverGroup));
   }
   assert.equal(P.sendToOf([]), null);
   // The chips: added one by one up to all three; the last one chosen stays.

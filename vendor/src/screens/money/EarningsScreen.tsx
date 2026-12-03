@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingLeft: 9, paddingRight: 8, borderBottomWidth: 1, borderStyle: 'dashed', borderBottomColor: '#E1E5EC' },
   stub: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: colors.primarySoft },
   stubDay: { fontFamily, fontSize: 15, fontWeight: '700', color: colors.primary, lineHeight: 18 },
-  stubMonth: { fontFamily, fontSize: 9, fontWeight: '700', color: colors.primary, textTransform: 'uppercase', lineHeight: 12 },
+  stubMonth: { fontFamily, fontSize: 9.5, fontWeight: '700', color: colors.primary, textTransform: 'uppercase', lineHeight: 12 },
   rowRoute: { fontFamily, fontSize: 12.5, fontWeight: '700', color: colors.ink },
   code: { fontFamily, fontSize: 10.5, color: colors.muted, marginTop: 2 },
   amount: { fontFamily, fontSize: 14, fontWeight: '700', color: colors.ink },

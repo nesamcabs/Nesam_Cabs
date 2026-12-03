@@ -432,7 +432,7 @@ const k = StyleSheet.create({
   laneEndTo: { borderColor: colors.primaryBorder, backgroundColor: colors.primarySoft },
   // The arrow has its own space between the two ends, so it covers neither.
   laneArrow: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginHorizontal: 6 },
-  laneLabel: { fontSize: 9, fontWeight: '700', letterSpacing: 0.9, color: colors.faint, textAlign: 'center' },
+  laneLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.9, color: colors.faint, textAlign: 'center' },
   laneValue: { fontSize: 12, fontWeight: '700', lineHeight: 16, color: colors.ink, marginTop: 2, textAlign: 'center' },
   // documents
   doc: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.white, paddingVertical: 10, paddingHorizontal: 11, marginBottom: 9 },

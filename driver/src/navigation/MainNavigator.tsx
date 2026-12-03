@@ -19,6 +19,7 @@ import { PreTripScreen } from '../screens/PreTripScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { UpdateDocumentsScreen } from '../screens/UpdateDocumentsScreen';
 import { useTripLocationSharing } from '../hooks/useTripLocationSharing';
+import { useTripMeter } from '../hooks/useTripMeter';
 import { NO_REQUESTS, NotificationPopups, type RideRequests } from '../components/NotificationPopups';
 import { PenaltyAckModal } from '../components/PenaltyAckModal';
 import { IncomingRequest } from '../components/IncomingRequest';
@@ -129,8 +130,10 @@ function Alerts() {
 
 /** Shares the driver's live position with the customer during a trip. */
 function LocationSharing() {
-  const { activeTrip } = useDriverData();
+  const { activeTrip, bookingsLoaded } = useDriverData();
   useTripLocationSharing(activeTrip);
+  // A Local or Rental trip records its own distance.
+  useTripMeter(activeTrip, bookingsLoaded);
   return null;
 }
 

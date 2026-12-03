@@ -1,8 +1,11 @@
 import { useEffect, useId, useState } from 'react';
 import { categoryMediaProblem, compressCategoryImage, formatBytes } from '../services/categoryMedia';
+import Icon from './ui/Icon';
 
-export default function CategoryMediaField({ label, kind, plateText, value, file, disabled, onChange }: {
+export default function CategoryMediaField({ label, kind, plateText, value, file, disabled, onChange, hideLabel }: {
   label: string;
+  /** The heading above already names it. */
+  hideLabel?: boolean;
   /** Decides how small the image is made: icons are tiny, car images a little larger. */
   kind: 'icon' | 'car';
   /** Car images: the category name that is written on the yellow number plate. */
@@ -74,33 +77,35 @@ export default function CategoryMediaField({ label, kind, plateText, value, file
   };
 
   const src = preview || value;
-  return <div className="rounded-xl border border-line p-3 space-y-2">
-    <label htmlFor={id} className="block text-xs font-bold text-ink">{label}</label>
-    <div className="flex h-24 items-center justify-center rounded-lg bg-gray-50 border border-line">
-      {compressing ? <span className="text-xs text-muted" role="status">Preparing image…</span>
-        : src ? <img src={src} alt={`${label} preview`} className="max-w-full max-h-full object-contain p-2" /> : <span className="text-xs text-muted">No image selected</span>}
+  return <div className="vcm-media">
+    {hideLabel ? null : <p className="vcm-media-name">{label}</p>}
+    <div className="vcm-stage">
+      {compressing ? <span role="status">Preparing image…</span>
+        : src ? <img src={src} alt={`${label} preview`} /> : <span>No image selected</span>}
     </div>
-    <input id={id} type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled || compressing}
-      className="block w-full min-w-0 text-xs file:mr-2 file:rounded-lg file:border file:border-line file:bg-white file:px-2 file:py-1.5 file:font-semibold"
-      onChange={e => {
-        const chosen = e.target.files?.[0];
-        e.target.value = '';
-        if (!chosen) return;
-        setNote('');
-        const problem = categoryMediaProblem(chosen);
-        setError(problem);
-        if (!problem) setOriginal(chosen);
-      }} />
-    {kind === 'car' && plate && !file && value && !compressing ? (
-      <button type="button" disabled={disabled} onClick={() => void stampSaved()} className="text-xs font-semibold text-blue-700 disabled:opacity-40">
-        Write “{plate.toUpperCase()}” on the number plate of this image
-      </button>
-    ) : null}
-    {src && !compressing ? <button type="button" disabled={disabled} onClick={() => { setError(''); setNote(''); setOriginal(null); onChange(null, true); }} className="block text-xs font-semibold text-red-600 disabled:opacity-40">Remove image</button> : null}
-    <p className="text-[11px] text-muted">
-      PNG, JPG or WebP · up to 25 MB. Compressed automatically{kind === 'car' ? ', and the category name is written on the yellow number plate' : ''}, then published when you save the category.
-    </p>
-    {note ? <p role="status" className="text-xs text-green-700">{note}</p> : null}
-    {error ? <p role="alert" className="text-xs text-red-600">{error}</p> : null}
+    <div className="vcm-media-actions">
+      <label className="vcm-pick">
+        <Icon name="upload" size={14} />
+        <span>{src ? 'Change image' : 'Upload image'}</span>
+        <input id={id} type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled || compressing} aria-label={label}
+          onChange={e => {
+            const chosen = e.target.files?.[0];
+            e.target.value = '';
+            if (!chosen) return;
+            setNote('');
+            const problem = categoryMediaProblem(chosen);
+            setError(problem);
+            if (!problem) setOriginal(chosen);
+          }} />
+      </label>
+      {src && !compressing ? <button type="button" className="vcm-remove" disabled={disabled} onClick={() => { setError(''); setNote(''); setOriginal(null); onChange(null, true); }}>Remove image</button> : null}
+      {kind === 'car' && plate && !file && value && !compressing ? (
+        <button type="button" className="vcm-plate" disabled={disabled} onClick={() => void stampSaved()}>
+          Write “{plate.toUpperCase()}” on the number plate
+        </button>
+      ) : null}
+    </div>
+    {note ? <p role="status" className="vcm-note">{note}</p> : null}
+    {error ? <p role="alert" className="vcm-error">{error}</p> : null}
   </div>;
 }

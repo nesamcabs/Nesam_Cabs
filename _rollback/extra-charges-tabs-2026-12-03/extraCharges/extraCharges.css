@@ -1,0 +1,118 @@
+/* Service & Fare Settings → Extra charges. Red + white, black writing. */
+
+/* The small box beside the Fuel switch that opens the page. */
+.fs-extra { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-left: auto; padding: 0 16px; border: 1.5px solid #f3b4bb; border-radius: 12px; background: #fff; color: #111827; font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.fs-extra svg { color: #d6162a; }
+.fs-extra:hover { background: #fff5f6; }
+.fs-extra.is-on { border-color: #d6162a; background: #d6162a; color: #fff; }
+.fs-extra.is-on svg { color: #fff; }
+.fs-extra + .fs-fuel { margin-left: 12px; }
+.fs-extra:focus-visible, .xc-chip:focus-visible, .xc-car__head:focus-visible, .xc-rail__item:focus-visible { outline: 2px solid #d6162a; outline-offset: 2px; }
+
+/* The page: settings listed on the left, the chosen one on the right. */
+.xc-page { display: grid; grid-template-columns: 252px minmax(0, 1fr); align-items: start; gap: 14px; width: 100%; max-width: 1360px; margin: 0 auto; }
+.xc-rail { position: sticky; top: 12px; display: grid; gap: 6px; padding: 10px; border: 1px solid #ececf0; border-radius: 16px; background: #fff; }
+.xc-rail__title { margin: 2px 6px 6px; color: #111827; font-size: 16px; font-weight: 800; }
+.xc-rail__item { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; border: 1px solid transparent; border-radius: 12px; background: transparent; text-align: left; cursor: pointer; }
+.xc-rail__item:hover { background: #fff7f8; }
+.xc-rail__item.is-open { border-color: #f3b4bb; background: #fff1f2; }
+.xc-rail__item.is-open::before { content: ""; position: absolute; top: 12px; bottom: 12px; left: -1px; width: 3px; border-radius: 3px; background: #d6162a; }
+.xc-rail__icon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border: 1px solid #f3d3d7; border-radius: 10px; background: #fff; color: #d6162a; }
+.xc-rail__item.is-open .xc-rail__icon { border-color: #d6162a; background: #d6162a; color: #fff; }
+.xc-rail__text { display: grid; flex: 1; min-width: 0; }
+.xc-rail__text strong { color: #111827; font-size: 13px; font-weight: 800; }
+.xc-rail__text small { color: #4b5563; font-size: 11px; }
+.xc-state { flex: none; min-width: 34px; padding: 2px 7px; border: 1px solid #d9dce3; border-radius: 999px; color: #4b5563; font-size: 10.5px; font-style: normal; font-weight: 800; text-align: center; }
+.xc-state.is-on { border-color: #a7e0bd; background: #ecfdf3; color: #067647; }
+
+.xc-panel { min-width: 0; }
+.xc-card { border: 1px solid #ececf0; border-radius: 16px; background: #fff; }
+.xc-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 12px 16px; border-bottom: 1px solid #f1f1f4; }
+.xc-card__title { display: flex; align-items: center; gap: 6px; margin: 0; color: #111827; font-size: 15px; font-weight: 800; }
+.xc-card__aside { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.xc-card__body { display: grid; gap: 12px; padding: 14px 16px; }
+.xc-card > .fm-scroll { margin: 0; }
+.xc-card .fm-foot { border-radius: 0 0 16px 16px; }
+.xc-note { margin: 0; color: #374151; font-size: 12px; }
+
+/* Service buttons: one line above the vehicles. */
+.xc-services { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px; border-bottom: 1px solid #f1f1f4; }
+.xc-label { color: #111827; font-size: 12px; font-weight: 800; }
+.xc-chips { display: flex; flex: 1 1 320px; flex-wrap: wrap; gap: 6px; }
+.xc-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid #d9dce3; border-radius: 999px; background: #fff; color: #4b5563; font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.xc-chip svg { color: #d6162a; }
+.xc-chip__dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #9ca3af; }
+.xc-chip.is-on { border-color: #d6162a; background: #fff1f2; color: #111827; }
+.xc-chip.is-on .xc-chip__dot { border-color: #d6162a; background: #d6162a; }
+.xc-chip:disabled, .xc-car__head:disabled { cursor: default; opacity: .6; }
+
+/* Vehicle cards: all six in one line. */
+.xc-cars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding: 14px 16px; }
+.xc-car { min-width: 0; overflow: hidden; border: 1px solid #e3e5ea; border-radius: 14px; background: #f8f9fb; }
+.xc-car.is-on { border-color: #f0bcc2; background: #fff; box-shadow: 0 6px 14px -12px rgb(214 22 42 / .55); }
+.xc-car__head { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; padding: 9px 10px; border: 0; border-top: 3px solid #cfd3da; background: transparent; text-align: left; cursor: pointer; }
+.xc-car.is-on .xc-car__head { border-top-color: #d6162a; background: #fff5f6; }
+.xc-car__name { display: grid; min-width: 0; }
+.xc-car__name strong, .xc-car__name small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.xc-car__name strong { color: #111827; font-size: 13px; font-weight: 800; }
+.xc-car__name small { color: #4b5563; font-size: 10.5px; }
+.xc-car__switch { position: relative; flex: none; width: 28px; height: 16px; border-radius: 999px; background: #c6cad2; transition: background-color .2s ease; }
+.xc-car__switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: left .2s ease; }
+.xc-car.is-on .xc-car__switch { background: #d6162a; }
+.xc-car.is-on .xc-car__switch::after { left: 14px; }
+.xc-car__body { display: grid; gap: 8px; padding: 10px; border-top: 1px solid #f1f1f4; }
+
+.xc-amount { display: grid; gap: 3px; }
+.xc-amount > span:first-child { color: #4b5563; font-size: 11px; font-weight: 700; }
+.xc-amount__box { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 9px; border: 1px dashed #d9dce3; border-radius: 10px; background: #fff; }
+.xc-amount__box.is-own { border-style: solid; border-color: #c7ccd6; }
+.xc-amount__box.is-bad { border-color: #d6162a; background: #fff1f2; }
+.xc-amount__box:focus-within { border-style: solid; border-color: #d6162a; box-shadow: 0 0 0 3px rgb(214 22 42 / .12); }
+.xc-amount__box::before { content: attr(data-sign); flex: none; color: #6b7280; font-size: 12px; font-weight: 700; }
+.xc-amount__box input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #111827; font-size: 14px; font-weight: 800; text-align: right; appearance: textfield; }
+.xc-amount__box input::-webkit-outer-spin-button, .xc-amount__box input::-webkit-inner-spin-button { margin: 0; appearance: none; }
+.xc-amount__box input::placeholder { color: #9ca3af; }
+.xc-car:not(.is-on) .xc-amount { opacity: .55; }
+
+/* Strike out price: the one common % and what the customer then sees. */
+.xc-same { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px 0; }
+.xc-same .xc-amount { grid-template-columns: auto 120px; align-items: center; gap: 10px; }
+.xc-same .xc-amount > span:first-child { color: #111827; font-size: 12.5px; font-weight: 800; }
+.xc-same .fm-preview { margin: 0; }
+.xc-notes { display: grid; gap: 4px; padding: 0 16px 12px; }
+
+/* Global adjustment: its fields in two lines of four. */
+.fs-main .xc-card .fm-adjust { padding: 14px 16px; border-top: 0; }
+.fs-main .xc-card .fm-center-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; max-width: none; text-align: left; }
+.fs-main .xc-card .fm-center-grid > * { min-width: 0; }
+.fs-main .xc-card .fm-center-grid > .xc-wide { grid-column: span 2; }
+.fs-main .xc-card .fm-preview { justify-self: start; margin: 0; }
+
+/* Trip add-ons: the fare table inside the card, without a second frame. */
+.xc-card .ds-fare-workspace .fm-card { border: 0; border-radius: 0 0 16px 16px; box-shadow: none; }
+.xc-card .ds-fare-workspace .fm-head { display: none; }
+
+@media (max-width: 1180px) {
+  .xc-page { grid-template-columns: minmax(0, 1fr); }
+  .xc-rail { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .xc-rail__title { grid-column: 1 / -1; }
+}
+@media (max-width: 960px) {
+  .xc-cars { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fs-main .xc-card .fm-center-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .xc-rail, .fs-main .xc-card .fm-center-grid { grid-template-columns: minmax(0, 1fr); }
+  .fs-main .xc-card .fm-center-grid > .xc-wide { grid-column: auto; }
+  .xc-cars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xc-car__switch, .xc-car__switch::after { transition: none; }
+}
+
+/* Compact tables, so a whole setting is seen without scrolling; the labels are never cut off. */
+.fs-main .xc-card .fm-table tbody th, .fs-main .xc-card .fm-table tbody td { height: 38px; }
+.fs-main .xc-card .fm-table thead th { padding-block: 9px; }
+.fs-main .xc-card .fm-table .fm-input { height: 30px; }
+.fs-main .xc-card .fm-field { width: 230px; }
+.fs-main .xc-card .fm-field__label { white-space: normal; }

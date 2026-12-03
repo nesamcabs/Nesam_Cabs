@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   moveTo: { flexShrink: 1, fontFamily, fontSize: 12, lineHeight: 17, fontWeight: '700', color: colors.primary },
   foundHint: { fontFamily, fontSize: 11, lineHeight: 16, color: colors.muted, textAlign: 'center' },
   driver: { alignItems: 'center', paddingBottom: 4 },
-  driverLabel: { fontFamily, fontSize: 9, fontWeight: '700', letterSpacing: 1.2, color: colors.faint },
+  driverLabel: { fontFamily, fontSize: 10, fontWeight: '700', letterSpacing: 1.2, color: colors.faint },
   driverName: { fontFamily, fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.ink, textAlign: 'center', marginTop: 2 },
   driverPhone: { fontFamily, fontSize: 11.5, lineHeight: 16, color: colors.muted, letterSpacing: 0.6 },
 });

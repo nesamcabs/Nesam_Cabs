@@ -25,7 +25,7 @@ import { CANCEL_FAULTS, CancelFault } from './domain/autoCancel';
 import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
 import { commitmentFields } from './bookingLifecycle';
 import { closeVendorAssignment } from './vendorReliability';
-import { autoPublishApplies } from './domain/publishing';
+import { autoPublishApplies, autoTripTypeOf } from './domain/publishing';
 import { runAutoPublish } from './autoPublish';
 import { endPriorityDispatch } from './priorityDispatch';
 import { approved, requireAdmin, requirePermission, requireSuperAdmin, text, requireDuty, requireAction, requireStaffFlag } from './shared';
@@ -71,7 +71,8 @@ async function approveCore(bookingId: string, actor: Approver, note: string, aut
     const byName = actor.role === 'system' ? 'Auto approval' : actor.name;
     // Auto Publish applies only to a booking approved while it is on: this stamp is what queues it (autoPublish.ts).
     const autoPublish = autoPublishApplies(rules.autoPublish, b) && !b.assignedVendorId && !b.assignedDriverId
-      ? { state: 'queued', mode: rules.autoPublish.mode, audience: rules.autoPublish.audience, driverGroup: rules.autoPublish.driverGroup, attempts: 0, queuedAt: stamp }
+      // The method and recipients are those of this booking's own trip type.
+      ? (({ mode, audience, driverGroup }) => ({ state: 'queued', mode, audience, driverGroup, attempts: 0, queuedAt: stamp }))(rules.autoPublish.services[autoTripTypeOf(b)])
       : null;
     tx.update(ref, { status: 'Approved', approvedAt: stamp, approvedBy: actor.uid, approvedByName: byName, approvalNote: note, ...(auto ? { autoApproved: true } : {}), ...(autoPublish ? { autoPublish } : {}), updatedAt: stamp });
     // A draft record left by the older flow stays hidden; an admin publishes explicitly.

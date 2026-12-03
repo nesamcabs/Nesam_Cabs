@@ -49,13 +49,13 @@ export function assertVehicleEligible(v: DocumentData, vehicleId: string, b: Doc
   return verdict;
 }
 
-/** What a driver in this vehicle may do with a booking or published duty (domain/cabTier.ts). */
-export const driverAccessTo = (driver: DocumentData, vehicle: DocumentData | null | undefined, b: DocumentData) =>
-  driverDutyAccess(driver, vehicle, { vehicleCategory: b.vehicleCategory, vehicle: b.vehicle, dutyClass: bookingDutyClass(b) });
+/** What a driver in this vehicle may do with a booking or published duty (domain/cabTier.ts); `visibility` is settings/duty_visibility. */
+export const driverAccessTo = (driver: DocumentData, vehicle: DocumentData | null | undefined, b: DocumentData, visibility: unknown) =>
+  driverDutyAccess(driver, vehicle, { vehicleCategory: b.vehicleCategory, vehicle: b.vehicle, dutyClass: bookingDutyClass(b) }, visibility);
 
 /** A driver takes (or bids on) a duty themselves only within the category rule. The office's own assignment is not held to it. */
-export function assertDriverCategory(driver: DocumentData, vehicle: DocumentData, b: DocumentData) {
-  const access = driverAccessTo(driver, vehicle, b);
+export function assertDriverCategory(driver: DocumentData, vehicle: DocumentData, b: DocumentData, visibility: unknown) {
+  const access = driverAccessTo(driver, vehicle, b, visibility);
   if (access !== 'accept') throw new HttpsError('failed-precondition', tierRefusal(access, driverRoleOf(driver)), { code: 'vehicle-not-eligible' });
 }
 

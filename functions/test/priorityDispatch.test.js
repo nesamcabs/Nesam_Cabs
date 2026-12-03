@@ -306,7 +306,7 @@ test('4e. a vendor driver in the first group accepts a priority Drivers-only dut
   await assert.rejects(claimMarketplaceDuty.run(request('v1', { bookingId: 'bk1' })), fails('taken'));
 });
 
-test('4f. with priority off a vendor driver accepts a Drivers-only or All-partners duty directly, never a Vendors-only one, and cannot bid', async (t) => {
+test('4f. with priority off a vendor driver accepts a Drivers-only or All-partners duty directly, never a Vendors-only one', async (t) => {
   const off = { local: { enabled: false, radiusKm: 25 }, airport: { enabled: false, radiusKm: 40 }, outstation: { enabled: false, radiusKm: 0 } };
   await t.test('vendors', async (tt) => {
     const { db, now } = world(tt, { settings: { services: off } });

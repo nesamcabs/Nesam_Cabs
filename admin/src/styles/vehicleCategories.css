@@ -1,15 +1,179 @@
 /*
- * Vehicle Categories table. The panel is centred (centerText.css); here the name column and the search box read from
- * the left, so the car pictures and names line up in one straight line. Look only.
+ * Vehicle categories: one card per category, laid out like a showroom. Every car sits in the same size stage and stands
+ * on the same road line, so pictures, names, figures and buttons stay level across the page. Red + white. Look only.
  */
 @media screen {
-  /* One fixed-width block in the middle of the column: pictures and names start at the same place on every row. */
-  html body .vcat-table .vcat-name { width: 260px; max-width: 100%; margin-inline: auto; justify-content: flex-start; text-align: left; }
+  html body .vc { --vc-red: var(--th-red, #d6162a); --vc-line: #eadfe0; --vc-ink: #111827; --vc-soft: #fff5f5; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; color: var(--vc-ink); }
+  html body .vc > .hidden { display: none; }
+  html body .vc button { cursor: pointer; }
+  html body .vc button:disabled { cursor: not-allowed; opacity: .45; }
+  html body .vc button:focus-visible { outline: 2px solid var(--vc-red); outline-offset: 2px; }
 
-  html body .vcat-search > input { height: 38px; padding-left: 36px; padding-right: 12px; text-align: left; border: 1px solid #E5E7EB; }
-  html body .vcat-search > input:focus { border-color: var(--th-red, #D71920); }
+  /* Brand switch + add buttons */
+  html body .vc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  html body .vc-brands { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--vc-line); border-radius: 22px; background: #fff; }
+  html body .vc-brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 14px; border: 0; border-radius: 999px; background: transparent; font-size: 12.5px; font-weight: 600; color: var(--vc-ink); }
+  html body .vc-brand i { width: 8px; height: 8px; border-radius: 50%; }
+  html body .vc-brand span { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: #f4f4f5; font-size: 11px; text-align: center; }
+  html body .vc-brand:hover { background: var(--vc-soft); }
+  html body .vc-brand[aria-selected="true"] { background: var(--vc-red); color: #fff; }
+  html body .vc-brand[aria-selected="true"] i { box-shadow: 0 0 0 2px #fff; }
+  html body .vc-brand[aria-selected="true"] span { background: #fff; color: var(--vc-red); }
+  html body .vc-bar-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-left: auto; }
+  html body .vc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 16px; border: 1px solid var(--vc-line); border-radius: 12px; background: #fff; font-size: 12.5px; font-weight: 600; color: var(--vc-ink); }
+  html body .vc-btn:hover:not(:disabled) { border-color: var(--vc-red); }
+  html body .vc-btn--primary { border-color: var(--vc-red); background: var(--vc-red); color: #fff; }
 
-  /* The same width for each button on every row, whatever its word. */
-  html body .vcat-table .vcat-actions > button { min-width: 64px; }
-  html body .vcat-table .vcat-actions > button.vcat-toggle { min-width: 84px; }
+  html body .vc-head { text-align: center; }
+  html body .vc-head :is(h1, h2) { margin: 0; font-size: 17px; font-weight: 700; }
+  html body .vc-head p { margin: 4px 0 0; font-size: 12px; color: #5b6270; }
+
+  /* Search, status chips, sort */
+  html body .vc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--vc-line); border-radius: 16px; background: #fff; }
+  html body .vc-search { display: flex; flex: 1 1 220px; max-width: 340px; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border: 1px solid var(--vc-line); border-radius: 12px; color: var(--vc-red); }
+  html body .vc-search:focus-within { border-color: var(--vc-red); }
+  html body .vc .vc-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; box-shadow: none; background: transparent; font-size: 12.5px; text-align: left; color: var(--vc-ink); }
+  html body .vc-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+  html body .vc-filter button { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid var(--vc-line); border-radius: 999px; background: #fff; font-size: 12px; font-weight: 600; color: var(--vc-ink); }
+  html body .vc-filter button span { font-size: 11px; color: var(--vc-red); }
+  html body .vc-filter button[aria-pressed="true"] { border-color: var(--vc-red); background: var(--vc-soft); color: var(--vc-red); }
+  html body .vc-tools-end { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+  html body .vc-fleet { margin: 0; font-size: 12px; color: #5b6270; white-space: nowrap; }
+  html body .vc-fleet b { font-size: 16px; color: var(--vc-red); }
+  html body .vc-tools select { height: 38px; padding: 0 12px; border: 1px solid var(--vc-line); border-radius: 12px; background: #fff; font-size: 12px; color: var(--vc-ink); }
+
+  html body .vc-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 20px; border: 1px dashed var(--vc-line); border-radius: 18px; background: #fff; font-size: 13px; color: #5b6270; }
+  html body .vc-empty > svg { color: var(--vc-red); }
+  html body .vc-empty h3 { margin: 0; font-size: 16px; font-weight: 700; color: var(--vc-ink); }
+  html body .vc-empty .vc-bar-actions { margin-left: 0; }
+
+  /* The showroom */
+  html body .vc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 272px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+  html body .vc-card { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--vc-line); border-radius: 20px; background: #fff; transition: border-color .18s, box-shadow .18s, transform .18s; }
+  html body .vc-card:hover { transform: translateY(-2px); border-color: var(--vc-red); box-shadow: 0 16px 30px -22px rgb(214 22 42 / .55); }
+
+  html body .vc-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 0; }
+  html body .vc-order { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 9px; background: var(--vc-soft); font-size: 12px; font-weight: 700; color: var(--vc-red); }
+  html body .vc-status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid #bfe6cd; border-radius: 999px; background: #f1fbf4; font-size: 11px; font-weight: 600; color: #11733a; }
+  html body .vc-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #16a34a; }
+
+  /* Fixed stage: any picture size is fitted inside it and rests on the bottom edge, just above the road. */
+  html body .vc-stage { display: flex; height: 132px; align-items: flex-end; justify-content: center; padding: 6px 18px 0; }
+  html body .vc-stage img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; transition: transform .22s; }
+  html body .vc-card:hover .vc-stage img { transform: translateX(4px); }
+  html body .vc-nophoto { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-bottom: 14px; font-size: 11px; font-weight: 600; color: #c79aa0; }
+  html body .vc-road { height: 9px; margin: 0 14px; border-top: 2px solid var(--vc-red); background: repeating-linear-gradient(90deg, #e9b6bc 0 14px, transparent 14px 24px) left 5px / 100% 2px no-repeat; }
+
+  html body .vc-name { padding: 8px 14px 12px; text-align: center; }
+  html body .vc-name h3 { margin: 0; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }
+  html body .vc-name p { display: flex; height: 20px; align-items: center; justify-content: center; gap: 6px; margin: 3px 0 0; }
+  html body .vc-name p span { overflow: hidden; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; text-overflow: ellipsis; white-space: nowrap; color: #5b6270; }
+  html body .vc-name p em { padding: 1px 7px; border: 1px solid #bfe6cd; border-radius: 6px; font-size: 10px; font-style: normal; font-weight: 700; color: #11733a; }
+
+  html body .vc-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: auto 14px 0; border-radius: 12px; background: var(--vc-soft); }
+  html body .vc-facts > div { display: flex; min-width: 0; flex-direction: column-reverse; align-items: center; padding: 8px 4px; text-align: center; }
+  html body .vc-facts > div + div { border-left: 1px solid var(--vc-line); }
+  html body .vc-facts dt { font-size: 10px; font-weight: 500; color: #5b6270; }
+  html body .vc-facts dd { max-width: 100%; margin: 0; overflow: hidden; font-size: 13px; font-weight: 700; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+
+  html body .vc-actions { display: grid; grid-template-columns: 1fr 1fr 1.35fr 1fr; gap: 6px; padding: 12px 14px 14px; }
+  html body .vc-actions button { min-width: 0; height: 32px; padding: 0 4px; border: 1px solid var(--vc-line); border-radius: 10px; background: #fff; font-size: 11px; font-weight: 600; color: var(--vc-ink); }
+  html body .vc-actions button:hover:not(:disabled) { border-color: var(--vc-red); color: var(--vc-red); }
+  html body .vc-actions button.vc-pause { color: #92580a; }
+  html body .vc-actions button.vc-resume { border-color: #bfe6cd; color: #11733a; }
+  html body .vc-actions button.vc-drop { border-color: #f6cdd1; background: var(--vc-soft); color: var(--vc-red); }
+
+  /* Hidden from bookings: the car is greyed, the buttons stay bright. */
+  html body .vc-card[data-off] .vc-stage { filter: grayscale(1); opacity: .5; }
+  html body .vc-card[data-off] .vc-status { border-color: #e4e4e7; background: #f4f4f5; color: #52525b; }
+  html body .vc-card[data-off] .vc-status::before { background: #a1a1aa; }
+}
+
+@media screen and (prefers-reduced-motion: reduce) {
+  html body :is(.vc-card, .vc-card .vc-stage img) { transition: none; }
+  html body .vc-card:hover, html body .vc-card:hover .vc-stage img { transform: none; }
+}
+
+/* Add / edit popup: one-line header, the form beside the car picture, buttons always in view. */
+@media screen {
+  html body .vc .vcm { position: fixed; z-index: 50; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(17 24 39 / .55); }
+  html body .vc .vcm-box { display: flex; width: 100%; max-width: 940px; max-height: calc(100dvh - 32px); flex-direction: column; overflow: hidden; border-radius: 20px; background: #fff; box-shadow: 0 30px 60px -30px rgb(15 23 42 / .6); }
+  html body .vc .vcm-box form { display: flex; min-height: 0; flex-direction: column; }
+
+  html body .vc .vcm-head { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 14px 56px; border-bottom: 2px solid var(--vc-red); }
+  html body .vc .vcm-head h3 { margin: 0; font-size: 16px; font-weight: 700; }
+  html body .vc .vcm-head p { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 3px 10px; border: 1px solid var(--vc-line); border-radius: 999px; font-size: 11px; font-weight: 600; }
+  html body .vc .vcm-head i { width: 7px; height: 7px; border-radius: 50%; }
+  html body .vc .vcm-x { position: absolute; top: 50%; right: 14px; display: grid; width: 32px; height: 32px; place-items: center; transform: translateY(-50%); border: 1px solid var(--vc-line); border-radius: 50%; background: #fff; color: var(--vc-ink); }
+  html body .vc .vcm-x:hover:not(:disabled) { border-color: var(--vc-red); color: var(--vc-red); }
+
+  html body .vc .vcm-body { min-height: 0; padding: 16px; overflow-y: auto; background: #fbf8f8; }
+  html body .vc .vcm-set { min-width: 0; margin: 0; padding: 0; border: 0; }
+  html body .vc .vcm-alert { margin-bottom: 12px; padding: 10px 12px; border: 1px solid #f6cdd1; border-radius: 12px; background: var(--vc-soft); font-size: 12px; font-weight: 600; color: #a30f1f; }
+  html body .vc .vcm-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
+  html body .vc .vcm-card { min-width: 0; border: 1px solid var(--vc-line); border-radius: 16px; background: #fff; }
+  html body .vc .vcm-card section { display: grid; gap: 10px; padding: 14px 16px; }
+  html body .vc .vcm-card > section + section { border-top: 1px solid var(--vc-line); }
+  html body .vc .vcm-box h4 { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--vc-red); }
+
+  html body .vc .vcm-row { display: grid; gap: 10px; }
+  html body .vc .vcm-row--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html body .vc .vcm-row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html body .vc .vcm-row--end { align-items: end; }
+  html body .vc .vcm-field { display: grid; align-content: start; gap: 4px; min-width: 0; margin: 0; }
+  html body .vc .vcm-field > span { font-size: 11px; font-weight: 600; color: #5b6270; }
+  html body .vc .vcm-field :is(input, select) { box-sizing: border-box; width: 100%; height: 40px; margin: 0; padding: 0 10px; border: 1px solid var(--vc-line); border-radius: 10px; outline: 0; background: #fff; font-size: 13px; font-weight: 600; text-align: center; color: var(--vc-ink); }
+  html body .vc .vcm-field :is(input, select):focus { border-color: var(--vc-red); }
+
+  html body .vc .vcm-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  html body .vc .vcm-chip { display: inline-flex; align-items: center; gap: 7px; height: 36px; margin: 0; padding: 0 14px; border: 1px solid var(--vc-line); border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  html body .vc .vcm-chip:has(input:checked) { border-color: var(--vc-red); background: var(--vc-soft); color: var(--vc-red); }
+  html body .vc .vcm-chip input { width: 14px; height: 14px; margin: 0; accent-color: var(--vc-red); }
+  html body .vc .vcm-toggle { display: flex; height: 40px; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 0 12px; border: 1px solid var(--vc-line); border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  html body .vc .vcm-toggle input { position: relative; flex: none; width: 36px; height: 20px; margin: 0; appearance: none; border: 0; border-radius: 999px; background: #d4d4d8; cursor: pointer; transition: background .18s; }
+  html body .vc .vcm-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .18s; }
+  html body .vc .vcm-toggle input:checked { background: var(--vc-red); }
+  html body .vc .vcm-toggle input:checked::after { transform: translateX(16px); }
+
+  /* The car picture: same stage and road line as the cards on the page. */
+  html body .vc .vcm-photo { display: flex; flex-direction: column; }
+  html body .vc .vcm-photo > section { display: flex; flex: 1; flex-direction: column; }
+  html body .vc .vcm-photo .vcm-media { display: flex; flex: 1; flex-direction: column; }
+  html body .vc .vcm-photo .vcm-stage { flex: 1; min-height: 170px; }
+  html body .vc .vcm-media { display: grid; align-content: start; gap: 8px; min-width: 0; }
+  html body .vc .vcm-media-name { margin: 0; font-size: 12px; font-weight: 600; }
+  html body .vc .vcm-stage { position: relative; display: flex; height: 112px; align-items: center; justify-content: center; border-radius: 12px; background: var(--vc-soft); font-size: 11px; font-weight: 600; color: #5b6270; }
+  html body .vc .vcm-stage::after { content: ""; position: absolute; right: 14px; bottom: 12px; left: 14px; border-top: 2px solid var(--vc-red); }
+  html body .vc .vcm-stage img { position: absolute; inset: 10px 14px 14px; width: calc(100% - 28px); height: calc(100% - 24px); object-fit: contain; object-position: center bottom; }
+  html body .vc .vcm-media-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; }
+  html body .vc .vcm-media-actions :is(.vcm-pick, button) { position: relative; display: inline-flex; min-width: 0; min-height: 34px; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 4px 8px; border: 1px solid var(--vc-line); border-radius: 10px; background: #fff; font-size: 11.5px; font-weight: 600; text-align: center; color: var(--vc-ink); }
+  html body .vc .vcm-media-actions :is(.vcm-pick, button):hover:not(:disabled) { border-color: var(--vc-red); color: var(--vc-red); }
+  html body .vc .vcm-pick { cursor: pointer; }
+  html body .vc .vcm-pick:has(input:disabled) { cursor: not-allowed; opacity: .45; }
+  html body .vc .vcm-pick:focus-within { outline: 2px solid var(--vc-red); outline-offset: 2px; }
+  html body .vc .vcm-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
+  html body .vc .vcm-media-actions button.vcm-remove { border-color: #f6cdd1; background: var(--vc-soft); color: var(--vc-red); }
+  html body .vc .vcm-media-actions button.vcm-plate { grid-column: 1 / -1; border-style: dashed; }
+  html body .vc :is(.vcm-note, .vcm-error) { margin: 0; font-size: 11px; color: #11733a; }
+  html body .vc .vcm-error { color: #a30f1f; }
+
+  html body .vc .vcm-more { margin-top: 12px; padding: 12px 16px; border: 1px solid var(--vc-line); border-radius: 16px; background: #fff; }
+  html body .vc .vcm-more summary { font-size: 12px; font-weight: 700; text-align: center; cursor: pointer; }
+  html body .vc .vcm-more > p { margin: 8px 0 12px; font-size: 11.5px; text-align: center; color: #5b6270; }
+  html body .vc .vcm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+
+  html body .vc .vcm-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--vc-line); }
+  html body .vc .vcm-spin { width: 14px; height: 14px; border: 2px solid rgb(255 255 255 / .4); border-top-color: #fff; border-radius: 50%; animation: vcm-spin .7s linear infinite; }
+}
+
+@keyframes vcm-spin { to { transform: rotate(360deg); } }
+
+@media screen and (max-width: 760px) {
+  html body .vc .vcm { padding: 8px; }
+  html body .vc .vcm-box { max-height: calc(100dvh - 16px); }
+  html body .vc .vcm-cols { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media screen and (max-width: 420px) {
+  html body .vc .vcm-row { grid-template-columns: minmax(0, 1fr); }
 }

@@ -146,7 +146,7 @@ function fitDateRow(cardWidth: number, p: DutyTicketProps) {
 
 /** Whether a stop's tags fit beside its place name; when they do not, they go on their own line under it. */
 function tagsFit(cardWidth: number, name: string, tags: { text?: string; extra: number }[]) {
-  const width = tags.reduce((sum, t) => (t.text ? sum + t.text.length * 5.8 + t.extra + 4 : sum), 0);
+  const width = tags.reduce((sum, t) => (t.text ? sum + t.text.length * 6.5 + t.extra + 4 : sum), 0);
   // The card less its borders, padding, the route dot and the gap before the tags.
   return name.length * (name.length >= 15 ? 6.4 : 7.2) <= cardWidth - 56 - width;
 }
@@ -329,25 +329,25 @@ const k = StyleSheet.create({
   pillsCompact: { gap: 4, flexWrap: 'nowrap', flexShrink: 0 },
   whenCompact: { fontSize: 10 },
   strong: { fontSize: 10, fontWeight: '700', color: colors.ink },
-  muted: { fontSize: 9, fontWeight: '500', color: colors.muted },
+  muted: { fontSize: 10, fontWeight: '500', color: colors.muted },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 15, paddingHorizontal: 4, borderRadius: 5, borderWidth: 1, flexShrink: 0 },
   pillDot: { width: 5, height: 5, borderRadius: 3 },
-  pillText: { fontSize: 8.5, fontWeight: '600' },
-  pillCaps: { fontSize: 8, fontWeight: '700', letterSpacing: 0.5 },
+  pillText: { fontSize: 9.5, fontWeight: '600' },
+  pillCaps: { fontSize: 9.5, fontWeight: '700', letterSpacing: 0.3 },
   pillTag: { flexGrow: 1, justifyContent: 'center', gap: 4, paddingHorizontal: 3, minHeight: 15, borderRadius: 5 },
-  pillTagText: { fontSize: 8, flexShrink: 1, textAlign: 'center' },
+  pillTagText: { fontSize: 9.5, flexShrink: 1, textAlign: 'center' },
   fuel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minWidth: 72, minHeight: 18, paddingHorizontal: 6, borderRadius: 6, borderWidth: 1.5, flexShrink: 0 },
-  fuelText: { fontSize: 9, fontWeight: '700' },
+  fuelText: { fontSize: 10, fontWeight: '700' },
   // The pickup chip and the Map button share one height and one text size.
   pickBox: { gap: 5 },
   pick: { flex: 1, minWidth: 0, flexDirection: 'row', height: PICK_HEIGHT, borderRadius: 7, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.white, overflow: 'hidden' },
   pickHalf: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 6 },
   pickName: { flexShrink: 0 },
-  pickLabel: { flexShrink: 1, fontSize: 9.5, fontWeight: '700', color: colors.ink },
+  pickLabel: { flexShrink: 1, fontSize: 10, fontWeight: '700', color: colors.ink },
   pickKm: { backgroundColor: colors.primary },
-  pickKmText: { flexShrink: 1, fontSize: 9.5, fontWeight: '700', color: colors.white },
+  pickKmText: { flexShrink: 1, fontSize: 10, fontWeight: '700', color: colors.white },
   mapBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: PICK_HEIGHT, paddingHorizontal: 8, borderRadius: 7, borderWidth: 1.5, borderColor: '#BFD1F8', backgroundColor: colors.white, flexShrink: 0 },
-  mapText: { fontSize: 9.5, fontWeight: '700', color: colors.info },
+  mapText: { fontSize: 10, fontWeight: '700', color: colors.info },
   tags: { flexDirection: 'row', alignItems: 'stretch', gap: 4 },
   tag: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
   // tear
@@ -361,8 +361,8 @@ const k = StyleSheet.create({
   pay: { flexDirection: 'row', height: FOOT_HEIGHT, borderRadius: 7, borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.white, overflow: 'hidden' },
   payStacked: { flexDirection: 'column' },
   payHead: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5, flexShrink: 0 },
-  payHeadStacked: { height: 9 },
-  payLabel: { fontSize: 8, fontWeight: '700', letterSpacing: 0.4, color: colors.ink },
+  payHeadStacked: { height: 11 },
+  payLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 0.2, color: colors.ink },
   payAmount: { flex: 1, alignSelf: 'stretch', minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: colors.primary },
   payText: { fontSize: 10.5, fontWeight: '700', color: colors.white, letterSpacing: -0.3 },
   btn: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 134, height: FOOT_HEIGHT, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 5, borderRadius: 7, borderWidth: 1.5 },

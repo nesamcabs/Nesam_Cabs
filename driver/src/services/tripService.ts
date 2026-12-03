@@ -21,7 +21,9 @@ export const newRequestId = () => newId('trip');
 
 const fixOf = (f?: Fix | null) => (f ? { lat: f.lat, lng: f.lng, accuracy: f.accuracy ?? undefined, capturedAt: f.capturedAt ?? undefined } : undefined);
 
-export function advanceTrip(args: { bookingId: string; to: TripStep; location?: Fix | null; endOdometer?: number; totalKm?: number; tolls?: TollReceipt[]; requestId: string }) {
+export function advanceTrip(args: { bookingId: string; to: TripStep; location?: Fix | null; endOdometer?: number; totalKm?: number; tolls?: TollReceipt[]; requestId: string;
+  /** A metered Local ride: the server works out the kilometres and hours itself. */
+  meter?: { endAtMs: number }; points?: object[] }) {
   return callFunction<unknown, { ok: boolean; duplicate: boolean; stage: TripStep }>('advanceTrip', {
     bookingId: args.bookingId,
     to: args.to,
@@ -31,6 +33,7 @@ export function advanceTrip(args: { bookingId: string; to: TripStep; location?: 
     ...(args.endOdometer !== undefined ? { endOdometer: args.endOdometer } : {}),
     ...(args.totalKm !== undefined ? { totalKm: args.totalKm } : {}),
     ...(args.tolls ? { tolls: args.tolls } : {}),
+    ...(args.meter ? { meter: args.meter, points: args.points ?? [] } : {}),
   });
 }
 

@@ -61,30 +61,56 @@ export function audienceBlocker(offer: Doc | null | undefined, kind: 'driver' | 
 export const AUTO_PUBLISH_TRIP_TYPES = ['local', 'rental', 'one_way', 'round_trip', 'multicity', 'airport'] as const;
 export type AutoPublishTripType = (typeof AUTO_PUBLISH_TRIP_TYPES)[number];
 
-export interface AutoPublishRule {
+/** One trip type's own switch: whether it is published automatically, how, and to whom. */
+export interface AutoServiceRule {
   enabled: boolean;
-  /** ['all'], or the trip types it applies to. */
-  tripTypes: ('all' | AutoPublishTripType)[];
   mode: PostingModeKey;
   audience: OfferAudience;
   driverGroup: DriverGroup;
 }
 
-export function autoPublishRuleOf(raw: unknown): AutoPublishRule {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as Doc;
-  const picked = Array.isArray(r.tripTypes) ? r.tripTypes.filter((t: unknown) => t === 'all' || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t)) : null;
-  return {
-    enabled: r.enabled === true,
-    tripTypes: picked === null || picked.includes('all') ? ['all'] : (picked as AutoPublishTripType[]),
-    mode: r.mode === 'bid' ? 'bid' : 'fixed',
-    audience: r.audience === 'vendors' || r.audience === 'all' ? r.audience : 'drivers',
-    driverGroup: driverGroupOf(r),
-  };
+export interface AutoPublishRule {
+  /** The main switch. */
+  enabled: boolean;
+  /** Every trip type's own rule: what is actually published. */
+  services: Record<AutoPublishTripType, AutoServiceRule>;
+  /** 'all', or the trip types switched on (derived from services). */
+  tripTypes: ('all' | AutoPublishTripType)[];
+  /** The method and recipients of the first type switched on (older screens read these). */
+  mode: PostingModeKey;
+  audience: OfferAudience;
+  driverGroup: DriverGroup;
 }
 
-/** Only owner drivers and vendors place bids, so bidding sent to vendor drivers alone could get none. */
-export const BIDDING_NEEDS_BIDDERS = 'Vendor drivers cannot bid. For Bidding, also choose Owner drivers or Vendors, or use Fixed payout.';
-export const hasNoBidder = (audience: unknown, group: unknown): boolean => audience === 'drivers' && group === 'fleet';
+const sendRuleOf = (r: Record<string, unknown>): Omit<AutoServiceRule, 'enabled'> => ({
+  mode: r.mode === 'bid' ? 'bid' : 'fixed',
+  audience: r.audience === 'vendors' || r.audience === 'all' ? r.audience : 'drivers',
+  driverGroup: driverGroupOf(r),
+});
+
+/** Reads a saved rule. One saved before each type had its own switch applies its single choice to the types it named. */
+export function autoPublishRuleOf(raw: unknown): AutoPublishRule {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const picked = Array.isArray(r.tripTypes) ? r.tripTypes.filter((t: unknown) => t === 'all' || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t)) : null;
+  const common = sendRuleOf(r);
+  const saved = r.services && typeof r.services === 'object' ? (r.services as Record<string, unknown>) : null;
+  const named = (t: AutoPublishTripType) => picked === null || picked.includes('all') || picked.includes(t);
+  const services = Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => {
+    const own = saved?.[t];
+    if (own && typeof own === 'object') return [t, { enabled: (own as { enabled?: unknown }).enabled === true, ...sendRuleOf(own as Record<string, unknown>) }];
+    return [t, { enabled: saved ? false : named(t), ...common }];
+  })) as Record<AutoPublishTripType, AutoServiceRule>;
+  const on = AUTO_PUBLISH_TRIP_TYPES.filter((t) => services[t].enabled);
+  const first = on.length ? services[on[0]!] : common;
+  return {
+    enabled: r.enabled === true,
+    services,
+    tripTypes: on.length === AUTO_PUBLISH_TRIP_TYPES.length ? ['all'] : [...on],
+    mode: first.mode,
+    audience: first.audience,
+    driverGroup: first.driverGroup,
+  };
+}
 
 const has = (re: RegExp, v: unknown[]) => v.some((x) => typeof x === 'string' && re.test(x));
 
@@ -99,8 +125,7 @@ export function autoTripTypeOf(b: Doc): AutoPublishTripType {
   return 'one_way';
 }
 
-export const autoPublishApplies = (rule: AutoPublishRule, b: Doc): boolean =>
-  rule.enabled && (rule.tripTypes.includes('all') || rule.tripTypes.includes(autoTripTypeOf(b)));
+export const autoPublishApplies = (rule: AutoPublishRule, b: Doc): boolean => rule.enabled && rule.services[autoTripTypeOf(b)].enabled;
 
 // ── Standard bidding and duty terms (the Publish duty drawer starts from the same values) ───────
 

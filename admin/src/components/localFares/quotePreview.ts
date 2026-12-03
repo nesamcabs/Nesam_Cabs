@@ -9,7 +9,7 @@ import {
 
 export interface FeeRule { enabled: boolean; percent: number; min: number; cap: number }
 export interface PlatformRules { local: FeeRule; rental: FeeRule }
-export interface CommonNight { enabled: boolean; amount: number; classes: Record<string, number> }
+export interface CommonNight { enabled: boolean; amount: number; classes: Record<string, number>; offServices?: string[]; offClasses?: string[]; offByClass?: Record<string, string[]> }
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const num = (v: unknown, fallback: number): number => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100000 ? v : fallback);
@@ -27,7 +27,8 @@ export function parsePlatformRules(raw: unknown): PlatformRules {
 export function parseCommonNight(raw: unknown): CommonNight {
   const d = obj(raw);
   const classes = Object.fromEntries(Object.entries(obj(d.classes)).filter(([, v]) => typeof v === "number" && v >= 0)) as Record<string, number>;
-  return { enabled: d.enabled === true, amount: num(d.amount, 0), classes };
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  return { enabled: d.enabled === true, amount: num(d.amount, 0), classes, offServices: list(d.offServices), offClasses: list(d.offClasses), offByClass: Object.fromEntries(Object.entries(obj(d.offByClass)).map(([k, v]) => [k, list(v)])) };
 }
 
 /** Longer one-way trips are Outstation, whatever district they end in (the server's own limit). */
@@ -93,7 +94,9 @@ export function testQuote(i: TestInput): TestResult {
 
   // The common ₹ night allowance (11 PM – 6 AM) applies unless this page's own percentage decides the night charge.
   const { hour } = istParts(i.pickupMs);
-  if (!ownNight && i.night.enabled && (hour >= 23 || hour < 6)) {
+  const nightService = i.service === "rental" ? "Local Rental" : "Local";
+  const nightOff = i.night.offClasses?.includes(i.cls) || i.night.offServices?.includes(nightService) || i.night.offByClass?.[i.cls]?.includes(nightService);
+  if (!ownNight && i.night.enabled && !nightOff && (hour >= 23 || hour < 6)) {
     const amount = i.night.classes[i.cls] ?? i.night.amount;
     if (amount > 0) add("commonNight", "Night allowance (common setting)", amount);
   }

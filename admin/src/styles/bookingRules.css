@@ -48,6 +48,21 @@
 .brx-note.is-on { border-color: #cfe9d8; background: #f3fbf5; }
 .brx-note.is-on .brx-note__dot { background: #15803d; }
 
+/* ── Time rules: one plain sentence, then the same thing as clock times ── */
+.brx-row__plain { display: grid; justify-items: start; gap: 6px; margin-top: 3px; }
+.ds-main .brx p.brx-rule { margin: 0; color: var(--color-body); font-size: 12.5px; line-height: 1.55; }
+.brx-eg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.brx-eg__point { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--brx-soft); color: var(--color-muted); font-size: 11.5px; font-weight: 600; }
+.brx-eg__point b { color: var(--color-ink); font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.brx-eg__point.is-limit { border-color: var(--brx-line); background: var(--brx-tint); color: var(--color-brand); }
+.brx-eg__point.is-limit b { color: var(--color-brand); }
+.brx-eg__arrow { color: var(--color-muted); font-size: 13px; font-weight: 700; }
+.brx-eg__head { color: var(--color-muted); font-size: 11px; font-weight: 700; }
+.brx-eg__also { color: var(--color-muted); font-size: 11.5px; line-height: 1.5; }
+/* The number boxes of these rows sit in one column (two limits stack), each row with its own switch at the end. */
+.brx-timing { display: flex; align-items: center; gap: 18px; }
+.brx-timing__boxes { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+
 /* ── Settings that open under a switch ─────────────────────────────── */
 .brx-panel { padding: 6px 20px 6px 70px; background: var(--brx-soft); }
 .brx-panel__step { position: relative; display: grid; grid-template-columns: 24px 132px minmax(0, 1fr); gap: 4px 12px; padding: 11px 0; }

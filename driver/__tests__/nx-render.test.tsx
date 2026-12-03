@@ -171,12 +171,20 @@ describe('tab screens render', () => {
     expect(text).not.toContain('Available duties');
   });
 
-  it('My Trips shows the tabs with counts, started trips under Active', () => {
+  it('My Trips shows the tabs with counts, customer details and View Details without trip-start buttons', () => {
+    mockBookings = [trip({}), trip({ id: 't2', bookingId: 'NT-1002', fleetTrip: true, pickupAt: at(1.5) }), trip({ id: 't3', bookingId: 'NT-0990', status: 'Completed', subStatus: 'Trip Ended', completedAt: at(-30) }), trip({ id: 't4', bookingId: 'NT-0975', status: 'Cancelled' })];
     const tree = mount(<TripsScreen />);
     // Each stop of the road is named with its list and count.
     for (const label of ['Upcoming, 2', 'Active, 0', 'Completed, 1', 'Cancelled, 1']) {
       expect(tree.root.findAll((n) => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === label).length).toBeGreaterThan(0);
     }
+    const text = textOf(tree);
+    expect(text).toContain('Sample Customer');
+    expect(text).toContain('View Details');
+    expect(text).toContain('Paid by your fleet');
+    expect(text).toContain('Settled by your fleet operator');
+    expect(text).not.toContain('Start trip');
+    expect(text).not.toContain('Continue trip');
   });
 
   it('Earnings, Profile (with the wallet) and Notifications render their sections', () => {
@@ -295,9 +303,9 @@ describe('trip flow stages', () => {
 
   it('photos done: offers the mark-reached slider and navigation', () => {
     const text = flow(trip({ verificationSubmitted: true }));
-    expect(text).toContain('Reached the location?');
+    expect(text).not.toContain('Reached the location?');
     expect(text).toContain('Slide to Mark Reached');
-    expect(text).toContain('Navigate to Pickup');
+    expect(text).toContain('Navigate');
   });
 
   it('at pickup without the OTP: asks for the boarding OTP and keeps Start locked', () => {
@@ -311,7 +319,7 @@ describe('trip flow stages', () => {
     const text = flow(trip({ verificationSubmitted: true, boardingVerified: true, subStatus: 'Trip Started', status: 'Ongoing' }));
     expect(text).toContain('Trip in progress');
     expect(text).toContain('Slide to End Trip');
-    expect(text).toContain('Navigate to Drop');
+    expect(text).toContain('Navigate');
   });
 
   it('a completed trip shows the receipt, a cancelled one the cancellation notice', () => {
@@ -348,6 +356,18 @@ describe('trip flow stages', () => {
     mockActiveTrip = null;
     const text = textOf(mount(<TripFlowScreen {...({ route: { params: { bookingId: 'gone' } }, navigation: {} } as never)} />));
     expect(text).toContain('no longer available');
+  });
+
+  it('detailsOnly shows customer & route details without trip-start controls', () => {
+    const t = trip({ verificationSubmitted: true, subStatus: 'Reached Pickup', status: 'Ongoing' });
+    mockBookings = [t];
+    mockActiveTrip = t;
+    const text = textOf(mount(<TripFlowScreen {...({ route: { params: { bookingId: t.id, detailsOnly: true } }, navigation: {} } as never)} />));
+    expect(text).toContain('Customer details');
+    expect(text).toContain('Route & schedule');
+    expect(text).toContain('Go to Drive');
+    expect(text).not.toContain('Slide to Mark Reached');
+    expect(text).not.toContain('Slide to Start Trip');
   });
 });
 
