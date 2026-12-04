@@ -1,9 +1,12 @@
+import { BookingLink, DriverLink, VehicleLink } from "../components/peek/BookingLink";
 import { serviceLabel } from "../domain/serviceNames";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useDrivers } from "../hooks/useOfficeData";
 import { useCanDo } from "../components/AccessContext";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import RatingPopupSettings from "../components/RatingPopupSettings";
+import { ExtraMoneyComplaints } from "../components/priority/ExtraMoneyComplaints";
+import { NesamStarBoard } from "../components/priority/NesamStarBoard";
 import { Badge, Button, DataTable, EmptyState, Icon, KpiCard, KpiGrid, PageHeader, Tabs } from "../components/ui";
 import type { BadgeTone } from "../components/ui/Badge";
 import { DriverRatingActionError, setRatingFollowUp, subscribeDriverRatings } from "../services/driverRatingService";
@@ -12,8 +15,10 @@ import {
   type DriverRating, type DriverSummary, type FollowUp, type Standing,
 } from "../domain/driverRatings";
 import { formatDateTime12 } from "../utils/time";
+import { displayName } from "../utils/displayFormat";
+import InfoTip from "../components/ui/InfoTip";
 
-type Tab = "drivers" | "followup" | "all" | "popup";
+type Tab = "drivers" | "followup" | "all" | "star" | "money" | "popup";
 type Sort = "lowest" | "highest" | "most" | "low" | "recent";
 
 const STANDING_TONE: Record<Standing, BadgeTone> = { Excellent: "green", Good: "blue", Watch: "amber", "At risk": "red", "Not rated": "neutral" };
@@ -113,7 +118,7 @@ export default function DriverRatings({ onOpenBooking }: { onOpenBooking?: (id: 
     <div className="ds-page-body">
       <Toast toast={toast} />
       {error && <ErrorBanner message={error} />}
-      <PageHeader title="Driver ratings" actions={tab !== "drivers" && tab !== "popup" ? <Button icon="download" onClick={exportCsv} disabled={ratingRows.length === 0}>Export CSV</Button> : undefined} />
+      <PageHeader title="Driver ratings" actions={tab !== "drivers" && tab !== "popup" && tab !== "money" && tab !== "star" ? <Button icon="download" onClick={exportCsv} disabled={ratingRows.length === 0}>Export CSV</Button> : undefined} />
 
       <KpiGrid>
         <KpiCard icon="star" label="Fleet average" value={avg(fleet.average)} note={`${fleet.ratings.toLocaleString("en-IN")} ratings · ${fleet.ratedDrivers} of ${fleet.drivers} drivers rated`} />
@@ -130,11 +135,13 @@ export default function DriverRatings({ onOpenBooking }: { onOpenBooking?: (id: 
           { id: "drivers", label: "By driver", count: rows.length, icon: "user-round-check" },
           { id: "followup", label: "Needs follow-up", count: open.length, tone: open.length ? "red" : undefined, icon: "triangle-alert" },
           { id: "all", label: "All ratings", count: list.length, icon: "star" },
+          { id: "star", label: "NESAM Star", icon: "star" },
+          { id: "money", label: "Extra money", icon: "triangle-alert" },
           { id: "popup", label: "Rating popup", icon: "message-square" },
         ]}
       />
 
-      {tab === "popup" ? <RatingPopupSettings /> : (<>
+      {tab === "star" ? <NesamStarBoard /> : tab === "money" ? <ExtraMoneyComplaints onOpenBooking={onOpenBooking} /> : tab === "popup" ? <RatingPopupSettings /> : (<>
       <div className="ds-filterbar">
         <label className="ds-field" style={{ minWidth: 260 }}><span>Search</span><input className="ds-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "drivers" ? "Driver, phone or vehicle" : "Driver, customer, trip or feedback"} /></label>
         {tab === "drivers" ? (
@@ -162,7 +169,7 @@ export default function DriverRatings({ onOpenBooking }: { onOpenBooking?: (id: 
               <thead><tr><th>DRIVER</th><th>RATING</th><th>SPREAD</th><th className="ds-num">LOW (≤{LOW_RATING_MAX}★)</th><th className="ds-num">LAST 30 DAYS</th><th>STANDING</th><th>LAST RATED</th><th className="ds-actions">ACTION</th></tr></thead>
               <tbody>{driverRows.map((r) => (
                 <tr key={r.driverId} className="ds-row-stripe" data-tone={r.standing === "At risk" ? "red" : r.standing === "Watch" ? "amber" : undefined}>
-                  <td><strong>{r.name}</strong><small>{r.vehicleNumber || "No vehicle"}{r.isVendorDriver ? " · Fleet Driver" : ""}</small>{r.phone && <small>{r.phone}</small>}</td>
+                  <td><strong><DriverLink id={r.driverId}>{displayName(r.name)}</DriverLink></strong><small>{r.vehicleNumber ? <VehicleLink id={r.vehicleNumber}>{r.vehicleNumber}</VehicleLink> : "No vehicle"}{r.isVendorDriver ? " · Fleet Driver" : ""}</small>{r.phone && <small>{r.phone}</small>}</td>
                   <td>{r.count ? <><strong className="ds-rating-num">{avg(r.average)}</strong> <Stars value={r.average} /><small>{r.count} rating{r.count === 1 ? "" : "s"}</small></> : <small>No ratings yet</small>}</td>
                   <td>{r.count ? <Spread row={r} /> : <small>—</small>}</td>
                   <td className="ds-num">{r.low ? <><strong>{r.low}</strong><small>{Math.round(r.lowShare * 100)}%{r.open ? ` · ${r.open} open` : ""}</small></> : "0"}</td>
@@ -186,7 +193,7 @@ export default function DriverRatings({ onOpenBooking }: { onOpenBooking?: (id: 
           )}
         </>
       )}
-      <p className="ds-note mt-4">Customers are asked to rate their driver when a trip ends. A rating of {LOW_RATING_MAX} stars or fewer must include a reason and what went wrong, and is listed under Needs follow-up. The newest {list.length >= 2000 ? "2,000" : "ratings"} are listed here; every driver&apos;s average still counts all of their ratings.</p>
+      <div className="inf-line inf-line--note mt-4"><span>How this works</span><InfoTip title="How ratings work" how={<>Customers are asked to rate their driver when a trip ends. A rating of {LOW_RATING_MAX} stars or fewer must include a reason and what went wrong, and is listed under Needs follow-up. The newest {list.length >= 2000 ? "2,000" : "ratings"} are listed here; every driver&apos;s average still counts all of their ratings.</>} /></div>
       </>)}
 
       {selected && <DriverSheet row={selected} ratings={list.filter((r) => r.driverId === selected.driverId)} onOpen={setOpenRating} onClose={() => setDriverId(null)} />}
@@ -202,9 +209,9 @@ function RatingsTable({ rows, onOpen, onDriver }: { rows: DriverRating[]; onOpen
       <thead><tr><th>DATE</th><th>DRIVER</th><th>CUSTOMER</th><th>RATING</th><th>REASON / FEEDBACK</th><th>FOLLOW-UP</th><th className="ds-actions">ACTION</th></tr></thead>
       <tbody>{rows.map((r) => (
         <tr key={r.id} className="ds-row-stripe" data-tone={r.low && (r.followUp === "New" || r.followUp === "In review") ? "red" : undefined}>
-          <td><strong>{when(r.createdAt)}</strong><small>{r.tripCode}{r.source === "local_taxi" ? " · Local Taxi" : ""}</small></td>
-          <td><button type="button" className="ds-link" onClick={() => r.driverId && onDriver(r.driverId)}><strong>{r.driverName || "Unassigned"}</strong></button><small>{r.vehicleNumber}</small></td>
-          <td><strong>{r.customerName || "Customer"}</strong><small>{serviceLabel(r.serviceName)}</small></td>
+          <td><strong>{when(r.createdAt)}</strong><small><BookingLink id={r.bookingId}>{r.tripCode}</BookingLink>{r.source === "local_taxi" ? " · Local Taxi" : ""}</small></td>
+          <td><button type="button" className="ds-link" onClick={() => r.driverId && onDriver(r.driverId)}><strong>{displayName(r.driverName) || "Unassigned"}</strong></button><small><VehicleLink id={r.vehicleNumber} /></small></td>
+          <td><strong>{displayName(r.customerName) || "Customer"}</strong><small>{serviceLabel(r.serviceName)}</small></td>
           <td><Stars value={r.stars} label={`${r.stars} out of 5 stars`} /></td>
           <td>{r.low ? <><span className="ds-cell-clip"><strong>{r.reason || "No reason given"}</strong></span><span className="ds-cell-clip">{r.feedback}</span></> : <span className="ds-cell-clip">{[r.tags.join(", "), r.comment].filter(Boolean).join(" — ") || <small>No comment</small>}</span>}</td>
           <td>{r.low ? <Badge tone={FOLLOW_TONE[r.followUp]}>{r.followUp === "None" ? "New" : r.followUp}</Badge> : <small>Not needed</small>}</td>
@@ -276,8 +283,8 @@ function RatingSheet({ rating: r, canAct, onOpenBooking, onClose, onDone }: { ra
       <dl className="ds-facts" data-cols={2}>
         <div><dt>Rating</dt><dd><Stars value={r.stars} label={`${r.stars} out of 5 stars`} /></dd></div>
         <div><dt>Service</dt><dd>{serviceLabel(r.serviceName || "—")}</dd></div>
-        <div><dt>Driver</dt><dd>{r.driverName || "—"}{r.vehicleNumber ? ` · ${r.vehicleNumber}` : ""}</dd></div>
-        <div><dt>Customer</dt><dd>{r.customerName || "—"}{r.customerPhone ? ` · ${r.customerPhone}` : ""}</dd></div>
+        <div><dt>Driver</dt><dd>{r.driverName ? <DriverLink id={r.driverId}>{displayName(r.driverName)}</DriverLink> : "—"}{r.vehicleNumber ? <> · <VehicleLink id={r.vehicleNumber} /></> : ""}</dd></div>
+        <div><dt>Customer</dt><dd>{displayName(r.customerName) || "—"}{r.customerPhone ? ` · ${r.customerPhone}` : ""}</dd></div>
         {r.low ? (
           <>
             <div style={{ gridColumn: "1 / -1" }}><dt>Reason given</dt><dd>{r.reason || "—"}</dd></div>

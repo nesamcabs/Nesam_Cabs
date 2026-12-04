@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { Booking, Driver, Vehicle, Vendor } from "../../types";
 import { ConfirmDialog, Modal } from "../Feedback";
 import PostingOptions, { postingPayload, usePostingOptions } from "./PostingOptions";
+import UnallocationFields, { NO_CHOICE, choicePayload, choiceProblem, type UnallocationChoice } from "./UnallocationFields";
 import { Field, Notice, inputCls, inputErrCls, primaryBtn, secondaryBtn } from "../FormKit";
 import {
   assignDriver, assignVendor, approveBooking, cancelBooking, publishToMarketplace, recordPayment, rejectBooking, updateRefund, refundGatewayPayment, voidPayment,
@@ -10,11 +11,14 @@ import {
 import { ActionError } from "../../services/callables";
 import { paymentOf, refundNext } from "../../domain/bookingFlow";
 import { routeLabel } from "../../domain/officeStage";
-import { FAULT_LABEL, FAULT_REASON, needsFault, reachedPickup, type CancelFault } from "../../domain/cancellation";
+import { FAULT_LABEL, FAULT_REASON, OTHER_CANCEL_REASON, REJECT_REASONS, cancelReasons,needsFault, reachedPickup, type CancelFault } from "../../domain/cancellation";
 import { formatDateTime12 } from "../../utils/time";
+import { money } from "../../utils/displayFormat";
+import { displayName } from "../../utils/displayFormat";
+import { bookingRef } from "../../utils/recordCode";
 
-const rupees = (n: number) => `₹${Math.round(n * 100) / 100 === Math.round(n) ? Math.round(n).toLocaleString("en-IN") : (Math.round(n * 100) / 100).toLocaleString("en-IN")}`;
-const code = (b: Booking) => b.bookingId || b.id;
+const rupees = (n: number) => money(n);
+const code = (b: Booking) => bookingRef(b);
 const msg = (e: unknown, fallback: string) => (e instanceof ActionError ? e.message : fallback);
 
 // ── Approve ───────────────────────────────────────────────────────────────
@@ -52,10 +56,11 @@ export function ApproveDialog({ booking, onClose, onDone }: { booking: Booking; 
 
 export function RejectDialog({ booking, onClose, onDone }: { booking: Booking; onClose: () => void; onDone: (text: string) => void }) {
   const [reason, setReason] = useState("");
+  const [typing, setTyping] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const go = async () => {
-    if (reason.trim().length < 5) return setError("Give the reason for rejecting this booking (at least 5 characters).");
+    if (reason.trim().length < 5) return setError(typing ? "Type the reason for rejecting this booking (at least 5 characters)." : "Select the reason for rejecting this booking.");
     setBusy(true);
     setError(null);
     try {
@@ -72,7 +77,17 @@ export function RejectDialog({ booking, onClose, onDone }: { booking: Booking; o
       message={
         <div className="space-y-3">
           <p>The customer is told the booking could not be accepted. Any amount already paid becomes a pending refund.</p>
-          <Field label="Reason" required><input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} className={inputCls} /></Field>
+          <Field label="Reason" required>
+            <select
+              value={typing ? OTHER_CANCEL_REASON : reason} className={inputCls}
+              onChange={(e) => { const other = e.target.value === OTHER_CANCEL_REASON; setTyping(other); setReason(other ? "" : e.target.value); setError(null); }}
+            >
+              <option value="">Select reason</option>
+              {REJECT_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+              <option value={OTHER_CANCEL_REASON}>{OTHER_CANCEL_REASON}</option>
+            </select>
+          </Field>
+          {typing && <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} autoFocus aria-label="Type the rejection reason" placeholder="Type the reason" className={inputCls} />}
         </div>
       }
     />
@@ -102,6 +117,8 @@ export function AssignDriverModal({ booking, drivers, vehicles, vendors, onClose
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [search, setSearch] = useState("");
+  const [choice, setChoice] = useState<UnallocationChoice>(NO_CHOICE);
+  const [refresh, setRefresh] = useState(0);
 
   const vendorName = (id?: string) => vendors.find((v) => v.id === id)?.companyName || vendors.find((v) => v.id === id)?.name || "";
   const eligible = useMemo(
@@ -122,20 +139,33 @@ export function AssignDriverModal({ booking, drivers, vehicles, vendors, onClose
   const effectiveVehicle = vehicles.find((v) => v.id === (vehicleId || chosen?.assignedVehicleId));
   const oldVehicle = booking.assignedVehicleNumber || "—";
   const action = removing ? "remove" : hasDriver ? "reassign" : "assign";
+  // Who answers for the duty now: the Nesam partner when there is one, else the driver. Moving it away from them asks the
+  // office's reason and may be charged; another driver of the same partner does not.
+  const holder = booking.assignedVendorId || drivers.find((d) => d.id === booking.assignedDriverId)?.vendorId || booking.assignedDriverId || "";
+  const unallocating = !!holder && (removing || (!!chosen && (chosen.vendorId || chosen.id) !== holder));
+  const note = reason.trim();
+  const noteNeeded = unallocating ? choice.reason?.id === "other" || (!removing && substitute) : action !== "assign";
+  const sent = unallocating ? [choice.reason?.label, note].filter(Boolean).join(". ").slice(0, 300) : note;
 
   const submit = async (force = false) => {
     if (!removing && !driverId) return setError("Choose a driver.");
-    if (action !== "assign" && reason.trim().length < 5) return setError("Give the reason for changing the assignment (at least 5 characters).");
+    if (unallocating) {
+      const problem = choiceProblem(choice);
+      if (problem) return setError(problem);
+    }
+    if (noteNeeded && note.length < 5) return setError(unallocating ? "Write what happened (at least 5 characters)." : "Give the reason for changing the assignment (at least 5 characters).");
     if (!removing && substitute && reason.trim().length < 10) return setError("Record who agreed to the different vehicle, and when (at least 10 characters).");
     setBusy(true);
     setError(null);
     try {
       // A customer-approved change names the exact vehicle, the paired one included.
       const agreed = !removing && substitute;
-      await assignDriver({ bookingId: booking.id, driverId: removing ? "" : driverId, vehicleId: vehicleId || (agreed ? chosen?.assignedVehicleId : undefined) || undefined, reason: reason.trim(), force, ...(agreed ? { customerApprovedVehicle: true } : {}) });
-      onDone(removing ? `Assignment removed from ${code(booking)}. It is approved and awaiting fulfilment again — choose a new route.` : `${chosen?.name || "Driver"} ${hasDriver ? "now assigned to" : "assigned to"} ${code(booking)}.`);
+      await assignDriver({ bookingId: booking.id, driverId: removing ? "" : driverId, vehicleId: vehicleId || (agreed ? chosen?.assignedVehicleId : undefined) || undefined, reason: sent, force, ...(agreed ? { customerApprovedVehicle: true } : {}), ...(unallocating ? choicePayload(choice) : {}) });
+      const charged = unallocating && choice.apply && choice.quote?.amount ? ` ${rupees(choice.quote.amount)} penalty deducted from ${displayName(choice.quote.partyName) || "the partner"}.` : "";
+      onDone((removing ? `Assignment removed from ${code(booking)}. It is approved and awaiting fulfilment again — choose a new route.` : `${chosen?.name || "Driver"} ${hasDriver ? "now assigned to" : "assigned to"} ${code(booking)}.`) + charged);
     } catch (e) {
       setConflict(e instanceof ActionError && (e.details as { conflict?: boolean } | undefined)?.conflict === true);
+      if (e instanceof ActionError && (e.details as { code?: string } | undefined)?.code === "quote-changed") setRefresh((n) => n + 1);
       setError(msg(e, "The assignment was not changed."));
       setBusy(false);
     }
@@ -160,12 +190,12 @@ export function AssignDriverModal({ booking, drivers, vehicles, vendors, onClose
         {error && <Notice tone="error">{error}</Notice>}
         {(hasDriver || hasVendorOnly) && (
           <div className="rounded-lg border border-line bg-gray-50 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div><div className="text-xs font-semibold text-muted uppercase">Current driver</div><div className="font-semibold text-ink">{booking.assignedDriverName || booking.driver || (hasVendorOnly ? `Held by ${booking.assignedVendorName || "a Nesam partner"} (no driver yet)` : "—")}</div></div>
+            <div><div className="text-xs font-semibold text-muted uppercase">Current driver</div><div className="font-semibold text-ink">{displayName(booking.assignedDriverName) || displayName(booking.driver) || (hasVendorOnly ? `Held by ${displayName(booking.assignedVendorName) || "a Nesam partner"} (no driver yet)` : "—")}</div></div>
             <div><div className="text-xs font-semibold text-muted uppercase">Current vehicle</div><div className="font-semibold text-ink">{oldVehicle}</div></div>
           </div>
         )}
         {booking.status === "Pending" && <Notice tone="warn">Approve this booking before assigning a driver.</Notice>}
-        {hasDriver && (
+        {(hasDriver || hasVendorOnly) && (
           <label className="flex items-center gap-2 font-semibold text-body">
             <input type="checkbox" checked={removing} onChange={(e) => { setRemoving(e.target.checked); setError(null); }} className="w-4 h-4 accent-brand" />
             Remove the assignment only (the booking returns to approved, awaiting fulfilment)
@@ -179,7 +209,7 @@ export function AssignDriverModal({ booking, drivers, vehicles, vendors, onClose
                 {eligible.length === 0 && <option value="" disabled>No approved drivers match.</option>}
                 {eligible.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.presenceStatus === "Online" ? "● " : "○ "}{d.name} · {d.phone} · {d.assignedVehicleNumber || d.vehicleNumber || "no vehicle"}{d.vendorId ? ` · fleet: ${vendorName(d.vendorId) || "vendor"}` : " · independent"}
+                    {d.presenceStatus === "Online" ? "● " : "○ "}{displayName(d.name)} · {d.phone} · {d.assignedVehicleNumber || d.vehicleNumber || "no vehicle"}{d.vendorId ? ` · fleet: ${vendorName(d.vendorId) || "vendor"}` : " · independent"}
                   </option>
                 ))}
               </select>
@@ -201,24 +231,25 @@ export function AssignDriverModal({ booking, drivers, vehicles, vendors, onClose
             <span><span className="font-semibold">Customer agreed to a different vehicle</span><span className="block text-xs text-muted">Booked: {booking.vehicleCategory || booking.vehicle || "—"}. Tick only after the customer has said yes. The booked category and seats are then not enforced for this vehicle; its documents still are.</span></span>
           </label>
         )}
-        {(action !== "assign" || reason || (substitute && !removing)) && (
-          <Field label={substitute && !removing ? "Customer approval note" : `Reason for ${removing ? "removal" : hasDriver ? "reassignment" : "assignment"}`} required={action !== "assign" || (substitute && !removing)}>
-            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder={substitute && !removing ? "e.g. Customer agreed on a 4:10 PM call to an Innova" : "e.g. Driver unavailable, customer request"} className={`${inputCls} ${error && action !== "assign" && reason.trim().length < 5 ? inputErrCls : ""}`} />
+        {unallocating && <UnallocationFields bookingId={booking.id} value={choice} onChange={setChoice} refresh={refresh} />}
+        {(unallocating || action !== "assign" || reason || (substitute && !removing)) && (
+          <Field label={substitute && !removing ? "Customer approval note" : unallocating ? "Note" : `Reason for ${removing ? "removal" : hasDriver ? "reassignment" : "assignment"}`} required={noteNeeded || (substitute && !removing)}>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={unallocating ? 230 : 300} placeholder={substitute && !removing ? "e.g. Customer agreed on a 4:10 PM call to an Innova" : unallocating ? "What happened (the partner sees this)" : "e.g. Driver unavailable, customer request"} className={`${inputCls} ${error && noteNeeded && note.length < 5 ? inputErrCls : ""}`} />
           </Field>
         )}
-        {action === "assign" && !reason && !(substitute && !removing) && <button type="button" onClick={() => setReason(" ")} className="text-xs text-brand font-semibold hover:underline">+ Add a reason (optional)</button>}
+        {!unallocating && action === "assign" && !reason && !(substitute && !removing) && <button type="button" onClick={() => setReason(" ")} className="text-xs text-brand font-semibold hover:underline">+ Add a reason (optional)</button>}
 
         {(chosen || removing) && (
           <div className="rounded-lg border-2 border-[#F5D0D0] bg-brand-soft p-3 space-y-1" aria-label="Summary of the change">
             <div className="text-xs font-bold uppercase text-brand">Review the change</div>
             {removing ? (
-              <div>{booking.assignedDriverName || booking.driver || "The current driver"} ({oldVehicle}) will be removed and the booking returns to <strong>Approved</strong>.</div>
+              <div>{displayName(booking.assignedDriverName) || displayName(booking.driver) || (hasVendorOnly ? displayName(booking.assignedVendorName) : "") || "The current driver"} ({oldVehicle}) will be removed and the booking returns to <strong>Approved</strong>.</div>
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
-                  <div><span className="text-muted">Current driver:</span> <strong>{booking.assignedDriverName || booking.driver || "none"}</strong></div>
+                  <div><span className="text-muted">Current driver:</span> <strong>{displayName(booking.assignedDriverName) || displayName(booking.driver) || "none"}</strong></div>
                   <div><span className="text-muted">Current vehicle:</span> <strong>{oldVehicle}</strong></div>
-                  <div><span className="text-muted">New driver:</span> <strong>{chosen?.name}</strong></div>
+                  <div><span className="text-muted">New driver:</span> <strong>{displayName(chosen?.name)}</strong></div>
                   <div><span className="text-muted">New vehicle:</span> <strong>{effectiveVehicle?.vehicleNumber || chosen?.assignedVehicleNumber || chosen?.vehicleNumber || "—"}</strong></div>
                 </div>
                 {chosen?.presenceStatus !== "Online" && <div className="text-amber-800">This driver is currently offline.</div>}
@@ -308,7 +339,7 @@ export function AssignVendorModal({ booking, vendors, canSetPayout, onClose, onD
         <Field label="Approved Nesam partner" required>
           <select value={vendorId} onChange={(e) => setVendorId(e.target.value)} className={inputCls}>
             <option value="">Choose a Nesam partner…</option>
-            {eligible.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}{v.phone ? ` · ${v.phone}` : ""}</option>)}
+            {eligible.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || displayName(v.name)}{v.phone ? ` · ${v.phone}` : ""}</option>)}
           </select>
         </Field>
         {canSetPayout ? (
@@ -317,7 +348,7 @@ export function AssignVendorModal({ booking, vendors, canSetPayout, onClose, onD
           <p className="text-xs text-muted">The payout comes from the tariff's partner rate. Setting it by hand needs finance access.</p>
         )}
         <Field label="Note (optional)"><input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="e.g. Regular partner for this route" className={inputCls} /></Field>
-        {chosen && <p className="text-xs text-muted">After assigning, only {chosen.companyName || chosen.name}’s own drivers can be given this booking.</p>}
+        {chosen && <p className="text-xs text-muted">After assigning, only {displayName(chosen.companyName) || displayName(chosen.name)}’s own drivers can be given this booking.</p>}
       </div>
     </Modal>
   );
@@ -332,10 +363,16 @@ export function CancelBookingModal({ booking, canCharge, onClose, onDone }: { bo
   const [askFault] = useState(() => needsFault(booking));
   const [fault, setFault] = useState<CancelFault | "">("");
   const [charge, setCharge] = useState("0");
+  const [typing, setTyping] = useState(false);
   const chooseFault = (next: CancelFault) => {
-    // Keep what the office typed; replace only an empty or untouched suggestion.
-    if (!reason.trim() || (fault && reason === FAULT_REASON[fault])) setReason(FAULT_REASON[next]);
+    // Typed text stays; a picked line belongs to the old finding, so the new one's usual line replaces it.
+    if (!typing) setReason(FAULT_REASON[next]);
     setFault(next);
+  };
+  const pickReason = (value: string) => {
+    setTyping(value === OTHER_CANCEL_REASON);
+    setReason(value === OTHER_CANCEL_REASON ? "" : value);
+    setError(null);
   };
   const [refundEligible, setRefundEligible] = useState(true);
   const [refundAmount, setRefundAmount] = useState("");
@@ -348,7 +385,7 @@ export function CancelBookingModal({ booking, canCharge, onClose, onDone }: { bo
 
   const go = async () => {
     if (askFault && !fault) return setError("Check with the customer and the driver, then choose what happened.");
-    if (reason.trim().length < 5) return setError("Give the cancellation reason (at least 5 characters).");
+    if (reason.trim().length < 5) return setError(typing ? "Type the cancellation reason (at least 5 characters)." : "Select the cancellation reason.");
     if (!Number.isFinite(chargeN) || chargeN < 0) return setError("Enter the cancellation charge (0 or more).");
     if (refundEligible && refundable > 0 && !(amountN > 0 && amountN <= refundable + 0.005)) return setError(`The refund must be between ₹1 and ${rupees(refundable)}.`);
     setBusy(true);
@@ -389,7 +426,14 @@ export function CancelBookingModal({ booking, canCharge, onClose, onDone }: { bo
             ))}
           </fieldset>
         )}
-        <Field label="Cancellation reason" required hint="The customer and the driver / partner see this text."><input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} className={inputCls} /></Field>
+        <Field label="Cancellation reason" required hint="The customer and the driver / partner see this text.">
+          <select value={typing ? OTHER_CANCEL_REASON : reason} onChange={(e) => pickReason(e.target.value)} className={inputCls}>
+            <option value="">Select reason</option>
+            {cancelReasons(fault).map((r) => <option key={r} value={r}>{r}</option>)}
+            <option value={OTHER_CANCEL_REASON}>{OTHER_CANCEL_REASON}</option>
+          </select>
+        </Field>
+        {typing && <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} autoFocus aria-label="Type the cancellation reason" placeholder="Type the reason" className={inputCls} />}
         <div className="rounded-lg border border-line bg-gray-50 p-3 flex justify-between"><span>Customer has paid</span><strong>{rupees(pay.totalPaid)}</strong></div>
         {canCharge ? (
           <Field label="Cancellation charge (₹)" hint="Deducted from what the customer paid."><input value={charge} onChange={(e) => setCharge(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className={inputCls} /></Field>
@@ -456,8 +500,8 @@ export function RecordPaymentModal({ booking, onClose, onDone }: { booking: Book
           <Field label="Collected by" required>
             <select value={collector} onChange={(e) => setCollector(e.target.value as CollectorType)} className={inputCls}>
               <option value="admin">Admin / office</option>
-              {booking.assignedDriverId && <option value="driver">Driver — {booking.assignedDriverName || booking.driver}</option>}
-              {booking.assignedVendorId && <option value="vendor">Nesam Partner — {booking.assignedVendorName}</option>}
+              {booking.assignedDriverId && <option value="driver">Driver — {displayName(booking.assignedDriverName) || displayName(booking.driver)}</option>}
+              {booking.assignedVendorId && <option value="vendor">Nesam Partner — {displayName(booking.assignedVendorName)}</option>}
               <option value="staff">Other staff</option>
             </select>
           </Field>
@@ -566,7 +610,7 @@ export function RefundModal({ booking, onClose, onDone }: { booking: Booking; on
         )}
         {(r?.history?.length ?? 0) > 0 && (
           <div><div className="text-xs font-bold uppercase text-muted mb-1">History</div>
-            <ul className="text-xs text-body space-y-1">{r!.history!.map((h, i) => <li key={i}>{h.status} · {rupees(h.amount)}{h.reference ? ` · ${h.reference}` : ""} · {h.byName} · {formatDateTime12(h.at)}</li>)}</ul></div>
+            <ul className="text-xs text-body space-y-1">{r!.history!.map((h, i) => <li key={i}>{h.status} · {rupees(h.amount)}{h.reference ? ` · ${h.reference}` : ""} · {displayName(h.byName)} · {formatDateTime12(h.at)}</li>)}</ul></div>
         )}
       </div>
     </Modal>

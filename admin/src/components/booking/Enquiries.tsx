@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Modal, Toast, useToast } from "../Feedback";
 import { Badge, Button, EmptyState, Icon, PageHeader, toneForStatus } from "../ui";
 import { StageBar } from "../ui/ListKit";
-import { OFFICE_STAGES, refDateTime, rupee, type OfficeStage } from "../../domain/officeStage";
+import { OFFICE_STAGES, refDateTime, type OfficeStage } from "../../domain/officeStage";
 import {
   ENQUIRY_STATUSES, assignEnquiryHandler, currentStaff, effectiveStatus, markEnquirySent, subscribeEnquiries, updateEnquiryStatus,
   type Enquiry, type EnquiryStatus,
@@ -19,6 +19,9 @@ import { ActionError } from "../../services/callables";
 import type { MasterLocation, VehicleCategory } from "../../types";
 import { useCanDo } from "../AccessContext";
 import { subscribeStaffAccounts } from "../../services/staffService";
+import { money as rupee } from "../../utils/displayFormat";
+import { displayName } from "../../utils/displayFormat";
+import InfoTip from "../ui/InfoTip";
 
 const SUPPORT_LINE = "+91 9025099990";
 
@@ -135,12 +138,12 @@ export default function Enquiries({ stageCounts, onStage, onBack, onQuickFare }:
                     </span>
                   )}
                 </div>
-                <strong className="block text-[15px] text-ink mt-1">{e.pickup} → {e.drop}</strong>
+                <strong className="block text-[15px] text-ink mt-1">{displayName(e.pickup)} → {displayName(e.drop)}</strong>
                 {e.stops && e.stops.length > 0 ? (
                   <p className="text-[11px] text-brand font-medium mt-0.5">Via: {e.stops.map((st) => st.name).join(" → ")}</p>
                 ) : null}
                 <p className="text-[12px] text-muted mt-1">{e.pickupAt ? refDateTime(e.pickupAt) : "Pickup not set"} · {e.vehicle || "Vehicle not chosen"}</p>
-                <p className="text-[12px] text-body mt-1">{e.customerName || "Enquiry customer"} {e.phone ? `+91 ${e.phone.replace(/^\+91/, "")}` : ""}</p>
+                <p className="text-[12px] text-body mt-1">{displayName(e.customerName) || "Enquiry customer"} {e.phone ? `+91 ${e.phone.replace(/^\+91/, "")}` : ""}</p>
               </div>
               <div className="text-right">
                 <Badge tone={toneForStatus(s)}>{s}</Badge>
@@ -183,17 +186,17 @@ function QuoteDetails({ e, onBack, onConvert, onCopy, onSent, onHandler }: { e: 
               <Badge tone={status === "Converted" ? "green" : status === "Expired" || status === "Closed" ? "red" : "blue"}>{status === "New" || status === "Draft" ? "Saved" : status}</Badge>
               <span className="text-[11px] text-faint">Created {e.createdAt ? refDateTime(e.createdAt) : "just now"}</span>
             </div>
-            <h2 className="text-[18px] font-bold text-ink">{e.pickup} → {e.drop}</h2>
+            <h2 className="text-[18px] font-bold text-ink">{displayName(e.pickup)} → {displayName(e.drop)}</h2>
             <p className="text-[12px] text-muted mt-1">{e.pickupAt ? refDateTime(e.pickupAt) : "Pickup not set"} · {serviceLabel(e.tripType || "One Way")} · {e.vehicle || "—"}</p>
             {e.stops && e.stops.length > 0 && (
               <div className="mt-3 p-3 bg-sunken rounded border border-line">
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-muted mb-2">Multicity Itinerary ({e.stops.length} intermediate stops)</span>
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-muted mb-2">Multicity itinerary ({e.stops.length} intermediate stops)</span>
                 <ol className="list-decimal list-inside text-[13px] text-ink grid gap-1">
-                  <li><strong>Start:</strong> {e.pickup}</li>
+                  <li><strong>Start:</strong> {displayName(e.pickup)}</li>
                   {e.stops.map((s, idx) => (
-                    <li key={s.id || idx}><strong>Stop {idx + 1}:</strong> {s.name} {s.address && s.address !== s.name ? <span className="text-[11px] text-muted">({s.address})</span> : null}</li>
+                    <li key={s.id || idx}><strong>Stop {idx + 1}:</strong> {displayName(s.name)} {s.address && s.address !== s.name ? <span className="text-[11px] text-muted">({s.address})</span> : null}</li>
                   ))}
-                  <li><strong>Destination:</strong> {e.drop}</li>
+                  <li><strong>Destination:</strong> {displayName(e.drop)}</li>
                 </ol>
                 {e.tripEndAt && <p className="text-[11px] text-muted mt-2">Expected tour end: {refDateTime(e.tripEndAt)}</p>}
               </div>
@@ -215,8 +218,7 @@ function QuoteDetails({ e, onBack, onConvert, onCopy, onSent, onHandler }: { e: 
           </section>
           {isMulticityEnquiry(e) && status !== "Converted" && status !== "Closed" ? <MulticityPricer e={e} /> : null}
           <section className="ds-panel ds-panel-pad">
-            <h3 className="text-[15px] font-bold text-ink">Customer quote</h3>
-            <p className="text-[12px] text-muted mb-3">Copy this after confirming the details. No message is sent automatically.</p>
+            <h3 className="text-[15px] font-bold text-ink">Customer quote<InfoTip title="Customer quote" how={<>Copy this after confirming the details. No message is sent automatically.</>} /></h3>
             <pre className="ds-note whitespace-pre-wrap" style={{ fontFamily: "inherit" }}>{quoteText(e)}</pre>
           </section>
         </div>
@@ -272,7 +274,7 @@ function MulticityConversionDialog({ e, onClose }: { e: Enquiry; onClose: () => 
     {created ? <p role="status">Booking {created} created for review. Approval and publication remain separate.</p> : <form id="multicity-convert" onSubmit={submit} className="grid gap-4">
       {error && <p className="ds-error" role="alert">{error}</p>}
       {changed && <p className="ds-error" role="alert">This quote changed. Close this window and review the new quote.</p>}
-      <p className="ds-note">{e.pickup} → {(e.stops || []).map(stop => stop.name).join(' → ')} → {e.drop}<br />{e.vehicle} · {rupee(e.estimate || 0)} · {e.pickupAt ? refDateTime(e.pickupAt) : ''}</p>
+      <p className="ds-note">{displayName(e.pickup)} → {(e.stops || []).map(stop => stop.name).join(' → ')} → {displayName(e.drop)}<br />{e.vehicle} · {rupee(e.estimate || 0)} · {e.pickupAt ? refDateTime(e.pickupAt) : ''}</p>
       <fieldset disabled={busy || changed} className="ds-form-grid">
         <label className="ds-field"><span>Customer name</span><input className="ds-input" value={name} onChange={event => setName(event.target.value)} maxLength={80} /></label>
         <label className="ds-field"><span>Customer mobile</span><input className="ds-input" type="tel" value={phone} onChange={event => setPhone(event.target.value)} /></label>
@@ -312,11 +314,10 @@ function MulticityPricer({ e }: { e: Enquiry }) {
   };
   return (
     <section className="ds-panel ds-panel-pad">
-      <h3 className="text-[15px] font-bold text-ink">Price Multicity quote</h3>
-      <p className="text-[12px] text-muted mb-3">Uses the {brandLookOf(e.brand)?.name ?? "Nesam Cabs"} Multicity rates in Service &amp; Fare Settings: road distance of every leg, daily minimum KM, daily driver bata and the brand GST setting.</p>
+      <h3 className="text-[15px] font-bold text-ink">Price Multicity quote<InfoTip title="Price Multicity quote" how={<>Uses the {brandLookOf(e.brand)?.name ?? "Nesam Cabs"} Multicity rates in Service &amp; Fare Settings: road distance of every leg, daily minimum KM, daily driver bata and the brand GST setting.</>} /></h3>
       {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
       <div className="flex flex-wrap items-end gap-3">
-        <label className="ds-field"><span>Verified pickup master · GST state</span><select className="ds-select" value={matchingPickups.some(l => l.id === pickupLocationId) ? pickupLocationId : ''} onChange={event => { setPickupLocationId(event.target.value); setPreview(null); setSaved(false); }}><option value="">Use pickup's saved master reference</option>{matchingPickups.map(location => <option key={location.id} value={location.id}>{location.name} · {location.state}</option>)}</select><small className="text-muted">Only master locations matching the pickup coordinates can verify its state. State-specific GST requires a verified pickup.</small></label>
+        <label className="ds-field"><span>Verified pickup master · GST state</span><select className="ds-select" value={matchingPickups.some(l => l.id === pickupLocationId) ? pickupLocationId : ''} onChange={event => { setPickupLocationId(event.target.value); setPreview(null); setSaved(false); }}><option value="">Use pickup's saved master reference</option>{matchingPickups.map(location => <option key={location.id} value={location.id}>{displayName(location.name)} · {location.state}</option>)}</select><small className="text-muted">Only master locations matching the pickup coordinates can verify its state. State-specific GST requires a verified pickup.</small></label>
         <label className="ds-field"><span>Vehicle category</span>
           <select className="ds-select" value={categoryId} onChange={(ev) => { setCategoryId(ev.target.value); setPreview(null); }}>
             <option value="">Choose…</option>
@@ -443,7 +444,7 @@ function HandlerDialog({ e, onClose, onSaved }: { e: Enquiry; onClose: () => voi
       <form id="enq-handler" onSubmit={save} className="grid gap-4">
         {error && <div className="ds-error" role="alert">{error}</div>}
         <label className="ds-field"><span>Responsible staff</span>
-          <select className="ds-select" value={uid} onChange={(x) => setUid(x.target.value)}>{staff.map((s) => <option key={s.uid} value={s.uid}>{s.name}</option>)}</select>
+          <select className="ds-select" value={uid} onChange={(x) => setUid(x.target.value)}>{staff.map((s) => <option key={s.uid} value={s.uid}>{displayName(s.name)}</option>)}</select>
         </label>
         <label className="ds-field"><span>Next action</span><input className="ds-input" maxLength={160} value={nextAction} onChange={(x) => setNextAction(x.target.value)} /></label>
         <label className="ds-field"><span>Due</span><DateTime12Input value={due} onChange={setDue} /></label>

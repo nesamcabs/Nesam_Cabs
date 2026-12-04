@@ -247,3 +247,19 @@ test('the lite directory (used by other screens) serves Staff the same masked ro
   assert.ok(r.data.customers.length >= 3);
   assert.ok(r.data.customers.every((c) => c.phone === '' && Array.isArray(c.linkedBookingIds) && c.linkedBookingIds.length === 0));
 });
+
+test('email: masked in the list, kept on a blank edit, given back only by a logged reveal or a reasoned export, searchable when complete', async () => {
+  const mail = 'ramesh.k@example.com';
+  await H.db.doc('customers/mail1').set({ name: 'Mail Rider', phone: '+91 91234 56789', email: mail, status: 'Active' });
+  const listed = (await H.call(MASTER, 'getCustomerDirectory', { directory: true })).data;
+  assert.equal(JSON.stringify(listed).includes('ramesh.k'), false);
+  assert.equal(listed.customers.find((c) => c.id === 'mail1').emailMasked, 'ra•••••@example.com');
+  for (const data of [{ customerId: 'mail1', city: 'Salem' }, { customerId: 'mail1', email: '' }]) assert.ok((await H.call(STAFF, 'saveCustomerProfile', data)).ok);
+  assert.equal((await H.db.doc('customers/mail1').get()).data().email, mail, 'a blank edit keeps the address');
+  assert.deepEqual((await H.call(STAFF, 'findCustomerByMobile', { email: mail })).data.ids, ['mail1']);
+  assert.equal((await H.call(STAFF, 'revealCustomerNumber', { customerId: 'mail1', category: 'Customer support / lost item check', note: 'sending the receipt' })).data.email, mail);
+  const out = (await H.call(MASTER, 'exportCustomerNumbers', { customerIds: ['mail1'], includeNumbers: true, reason: 'year-end customer reconciliation' })).data;
+  assert.equal(out.emails.mail1, mail);
+  assert.ok((await H.call(STAFF, 'saveCustomerProfile', { customerId: 'mail1', removeEmail: true })).ok);
+  assert.equal((await H.db.doc('customers/mail1').get()).data().email, '');
+});

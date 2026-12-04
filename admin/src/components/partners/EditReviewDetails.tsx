@@ -10,6 +10,7 @@ import { DateField } from "../DateTimePicker";
 import { Modal } from "../Feedback";
 import { Button, Icon } from "../ui";
 import { DetailsSheet } from "./PartnerOfficeControls";
+import { displayName } from "../../utils/displayFormat";
 
 const MODULE = { driver: "Driver Partners", "vendor-driver": "Vendor Drivers", vendor: "Vendors", vehicle: "Vehicles" } as const;
 
@@ -43,7 +44,7 @@ export default function EditReviewDetails({ kind, raw, name, onSaved }: { kind: 
   );
 }
 
-function VehicleSheet({ raw, name, onClose, onDone }: { raw: Raw; name: string; onClose: () => void; onDone: (t: string) => void }) {
+export function VehicleSheet({ raw, name, onClose, onDone }: { raw: Raw; name: string; onClose: () => void; onDone: (t: string) => void }) {
   const data = useOfficeData();
   const [categories, setCategories] = useState<VehicleCategory[] | null>(null);
   const [form, setForm] = useState<VehicleForm>(() => vehicleFormOf(raw));
@@ -86,7 +87,7 @@ function VehicleSheet({ raw, name, onClose, onDone }: { raw: Raw; name: string; 
         <label className="ds-field"><span>Category</span>
           <select className="ds-select" value={categoryId} onChange={(e) => set({ categoryId: e.target.value, category: categories?.find((c) => c.id === e.target.value)?.name ?? form.category })}>
             <option value="">{form.category ? `Now: ${form.category}` : "Choose"}</option>
-            {(categories ?? []).map((c) => <option key={c.id} value={c.id}>{c.description?.trim() && c.description.trim() !== c.name ? `${c.name} · ${c.description.trim()}` : c.name}</option>)}
+            {(categories ?? []).map((c) => <option key={c.id} value={c.id}>{c.description?.trim() && c.description.trim() !== c.name ? `${displayName(c.name)} · ${c.description.trim()}` : displayName(c.name)}</option>)}
           </select>
         </label>
         <label className="ds-field"><span>Fuel type</span>

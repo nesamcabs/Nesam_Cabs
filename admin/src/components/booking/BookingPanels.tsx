@@ -10,8 +10,10 @@ import { formatDateTime12, toDate } from "../../utils/time";
 import { PaymentBadge } from "./BookingBadges";
 import { paymentOf } from "../../domain/bookingFlow";
 import { cancelTag } from "../../domain/cancellation";
+import { money } from "../../utils/displayFormat";
+import { displayName } from "../../utils/displayFormat";
 
-const rupees = (n: number) => `₹${(Math.round(n * 100) / 100).toLocaleString("en-IN")}`;
+const rupees = (n: number) => money(n);
 const when = (v: unknown) => formatDateTime12(toDate(v as never)) || "—";
 
 // ── Payments ──────────────────────────────────────────────────────────────
@@ -87,7 +89,7 @@ export function PaymentsPanel({
       )}
       {booking.cancellation && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900 space-y-0.5">
-          <div className="font-semibold">{booking.cancellation.rejected ? "Rejected" : "Cancelled"} by {booking.cancellation.cancelledBy?.name || booking.cancellation.cancelledBy?.type || "—"} · {when(booking.cancellation.at)}</div>
+          <div className="font-semibold">{booking.cancellation.rejected ? "Rejected" : "Cancelled"} by {displayName(booking.cancellation.cancelledBy?.name) || booking.cancellation.cancelledBy?.type || "—"} · {when(booking.cancellation.at)}</div>
           <div className="text-xs font-semibold">{cancelTag(booking)}</div>
           {booking.cancellation.reason && <div className="text-xs">Reason: {booking.cancellation.reason}</div>}
           {(booking.cancellation.charge ?? 0) > 0 && <div className="text-xs">Cancellation charge: {rupees(booking.cancellation.charge ?? 0)}</div>}
@@ -119,7 +121,7 @@ export function AssignmentHistory({ rows }: { rows: AssignmentRow[] | null }) {
         <li key={r.id} className="text-sm border-l-2 border-brand pl-3">
           <div className="font-semibold text-ink">{label(r.action)} · {when(r.at)}</div>
           <div className="text-body">
-            {r.oldDriver ? `${r.oldDriver.name || "—"}${r.oldDriver.vehicleNumber ? ` (${r.oldDriver.vehicleNumber})` : ""}` : "—"} → {r.newDriver ? `${r.newDriver.name || "—"}${r.newDriver.vehicleNumber ? ` (${r.newDriver.vehicleNumber})` : ""}` : "no driver"}
+            {r.oldDriver ? `${displayName(r.oldDriver.name) || "—"}${r.oldDriver.vehicleNumber ? ` (${r.oldDriver.vehicleNumber})` : ""}` : "—"} → {r.newDriver ? `${displayName(r.newDriver.name) || "—"}${r.newDriver.vehicleNumber ? ` (${r.newDriver.vehicleNumber})` : ""}` : "no driver"}
           </div>
           <div className="text-xs text-muted">By {r.changedByName || "—"}{r.reason?.trim() ? ` — ${r.reason}` : ""}</div>
         </li>
@@ -145,7 +147,7 @@ export interface VerificationDoc {
 
 const RISK_CLS: Record<string, string> = { low: "bg-green-50 text-green-800 border-green-300", medium: "bg-amber-50 text-amber-900 border-amber-300", high: "bg-red-50 text-red-800 border-red-300" };
 
-function StoragePhoto({ path, label }: { path: string; label: string }) {
+export function StoragePhoto({ path, label }: { path: string; label: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -163,7 +165,7 @@ function StoragePhoto({ path, label }: { path: string; label: string }) {
 export function VehicleVerificationPanel({ doc, error }: { doc: VerificationDoc | null | undefined; error: string | null }) {
   if (error) return <Notice tone="error">{error}</Notice>;
   if (doc === undefined) return <p className="text-sm text-muted" role="status">Loading verification…</p>;
-  if (!doc || (doc.status !== "Submitted" && doc.status !== "InProgress" && doc.status !== "Superseded")) return <p className="text-sm text-muted">No vehicle photos have been submitted for this trip yet.</p>;
+  if (!doc || (doc.status !== "Submitted" && doc.status !== "InProgress" && doc.status !== "Superseded" && doc.status !== "Rejected")) return <p className="text-sm text-muted">No vehicle photos have been submitted for this trip yet.</p>;
   // Rear and dashboard are no longer asked for; they show only on trips that have them.
   const all: ["front" | "rear" | "interior", string][] = [["front", "Vehicle front"], ["rear", "Vehicle rear"], ["interior", "Dashboard / interior"]];
   const slots = all.filter(([slot]) => slot === "front" || doc.photos?.[slot]);
@@ -171,7 +173,7 @@ export function VehicleVerificationPanel({ doc, error }: { doc: VerificationDoc 
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className={`px-2 py-0.5 rounded border text-xs font-bold ${RISK_CLS[doc.riskLevel ?? "low"]}`}>{(doc.riskLevel ?? "low").toUpperCase()} fraud risk{doc.riskScore !== undefined ? ` (${doc.riskScore})` : ""}</span>
-        <span className="text-muted">{doc.status === "Submitted" ? `Submitted ${when(doc.submittedAt)}` : doc.status === "Superseded" ? "Superseded — driver or trip changed" : "In progress"}{doc.odometerReading ? ` · odometer ${doc.odometerReading.toLocaleString("en-IN")} km` : ""}</span>
+        <span className="text-muted">{doc.status === "Submitted" ? `Submitted ${when(doc.submittedAt)}` : doc.status === "Superseded" ? "Superseded — driver or trip changed" : doc.status === "Rejected" ? "Marked wrong by the office — waiting for new photos" : "In progress"}{doc.odometerReading ? ` · odometer ${doc.odometerReading.toLocaleString("en-IN")} km` : ""}</span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {slots.map(([slot, label]) => {

@@ -5,7 +5,9 @@ import { db } from '../config/firebase';
 import { callFunction } from './callables';
 import { settleBooking } from './backend';
 
-export interface CancellationPolicy { lastMinuteHours: number; lastMinuteCharge: number; graceHours: number; afterGraceCharge: number }
+/** A reason the office offers partners; `penalty` off means that reason is never charged, `amount` is its own fixed charge. */
+export interface CancelReason { id: string; label: string; penalty: boolean; amount?: number }
+export interface CancellationPolicy { lastMinuteHours: number; lastMinuteCharge: number; graceHours: number; afterGraceCharge: number; reasons?: CancelReason[] }
 export const DEFAULT_POLICY: CancellationPolicy = { lastMinuteHours: 4, lastMinuteCharge: 1000, graceHours: 4, afterGraceCharge: 500 };
 
 export interface DriverCancellation {
@@ -26,7 +28,26 @@ export interface DriverCancellation {
   pickupAt: Date | null;
 }
 
-export const REASONS: [string, string][] = [['vehicle', 'Vehicle breakdown'], ['health', 'Health issue'], ['emergency', 'Personal emergency'], ['other', 'Other reason']];
+export const DEFAULT_CANCEL_REASONS: CancelReason[] = [
+  { id: 'vehicle', label: 'Vehicle breakdown', penalty: true }, { id: 'health', label: 'Health issue', penalty: true },
+  { id: 'emergency', label: 'Personal emergency', penalty: true }, { id: 'other', label: 'Other reason', penalty: true },
+];
+
+/**
+ * settings/operations.unallocationReasons, the entries open to partners. The four built-in ones are always offered.
+ * Same reading as functions/src/domain/unallocationReasons.ts.
+ */
+export function partnerReasonsOf(saved: unknown): CancelReason[] {
+  if (!Array.isArray(saved)) return DEFAULT_CANCEL_REASONS;
+  const out: CancelReason[] = [];
+  for (const v of saved as Record<string, unknown>[]) {
+    const id = typeof v?.id === 'string' ? v.id : '';
+    const label = typeof v?.label === 'string' ? v.label.trim() : '';
+    const builtIn = DEFAULT_CANCEL_REASONS.some((r) => r.id === id);
+    if (id && label && (v.partner === true || builtIn) && !out.some((r) => r.id === id)) out.push({ id, label, penalty: v.penalty === true, ...(typeof v.amount === 'number' && v.amount > 0 ? { amount: v.amount } : {}) });
+  }
+  return [...out, ...DEFAULT_CANCEL_REASONS.filter((d) => !out.some((r) => r.id === d.id))];
+}
 
 const date = (v: unknown): Date | null => (v && typeof (v as Timestamp).toDate === 'function' ? (v as Timestamp).toDate() : null);
 const s = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -36,7 +57,7 @@ const rupees = (v: unknown, d: number) => (typeof v === 'number' && Number.isSaf
 export function subscribeToCancellationPolicy(cb: (p: CancellationPolicy) => void) {
   return onSnapshot(doc(db, 'settings', 'operations'), (snap) => {
     const c = (snap.data()?.partnerCancellation ?? {}) as Record<string, unknown>;
-    cb({ lastMinuteHours: hours(c.lastMinuteHours, 4), lastMinuteCharge: rupees(c.lastMinuteCharge, 1000), graceHours: hours(c.graceHours, 4), afterGraceCharge: rupees(c.afterGraceCharge, 500) });
+    cb({ lastMinuteHours: hours(c.lastMinuteHours, 4), lastMinuteCharge: rupees(c.lastMinuteCharge, 1000), graceHours: hours(c.graceHours, 4), afterGraceCharge: rupees(c.afterGraceCharge, 500), reasons: partnerReasonsOf(snap.data()?.unallocationReasons) });
   }, () => cb(DEFAULT_POLICY));
 }
 

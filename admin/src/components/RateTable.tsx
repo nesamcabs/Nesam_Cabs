@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { Button, Icon } from "./ui";
 import InfoTip, { type InfoContent } from "./ui/InfoTip";
 import type { TariffClass } from "../services/tariffService";
+import { displayName } from "../utils/displayFormat";
 
 // One look for every fare setting on Service & Fare Settings: a card with a title, a table with the rates down the side and the
 // vehicles across the top, and a footer with the reason and Save. Styles: the "fm-" rules in index.css.
@@ -64,8 +65,10 @@ export interface RateRow {
 }
 export interface RateGroup { title: string; rows: RateRow[]; /** Stable key when titles can repeat or change while typing. */ id?: string; /** Colour of the section heading. */ tone?: "customer" | "partner" | "extras" }
 
-export function RateTable({ label, columns, groups, disabled, corner = "", cornerWidth, minWidth }: {
+export function RateTable({ label, columns, groups, disabled, corner = "", cornerGroup, cornerWidth, minWidth }: {
   label: string; columns: RateColumn[]; groups: RateGroup[]; disabled?: boolean; corner?: string;
+  /** A heading above the first column, level with the column group headings. */
+  cornerGroup?: string;
   /** Width of the first (row name) column in pixels, and the table's minimum width before it scrolls sideways. */
   cornerWidth?: number; minWidth?: number;
 }) {
@@ -83,20 +86,20 @@ export function RateTable({ label, columns, groups, disabled, corner = "", corne
           <thead>
             {columns.some((c) => c.group) ? (
               <tr className="fm-colgroups">
-                <th aria-hidden="true" />
+                {cornerGroup ? <th scope="col"><span>{cornerGroup}</span></th> : <th aria-hidden="true" />}
                 {columns.reduce<{ name: string; span: number }[]>((out, c) => {
                   const last = out[out.length - 1];
                   if (last && last.name === (c.group ?? "")) last.span++;
                   else out.push({ name: c.group ?? "", span: 1 });
                   return out;
-                }, []).map((g, i) => <th key={i} colSpan={g.span} scope="colgroup">{g.name ? <span>{g.name}</span> : null}</th>)}
+                }, []).map((g, i) => <th key={i} colSpan={g.span} scope="colgroup">{g.name ? <span>{displayName(g.name)}</span> : null}</th>)}
               </tr>
             ) : null}
             <tr>
               <th className="fm-corner" scope="col">{corner}</th>
               {columns.map((c) => (
                 <th key={c.key} scope="col" className={`fm-vehicle ${c.linkedTo ? "fm-linked" : ""}`}>
-                  <span className="fm-vehicle__name" title={c.linkedTo ? c.status?.title : undefined}>{c.name}</span>
+                  <span className="fm-vehicle__name" title={c.linkedTo ? c.status?.title : undefined}>{displayName(c.name)}</span>
                   {/* Only a problem is flagged here; a vehicle that is fine shows just its name. */}
                   {c.status && c.status.tone !== "ok" && !c.linkedTo ? <span className={`fm-chip fm-chip--${c.status.tone}`} title={c.status.title}>{c.status.text}</span> : null}
                 </th>

@@ -8,6 +8,7 @@ import { subscribeVehicleCategories, subscribeVehicles } from "../services/admin
 import {
   CategoryActionError,
   deleteCategory,
+  moveCategory,
   saveCategory,
   BRAND_IMAGE_BRANDS,
   brandsOfCategory,
@@ -27,6 +28,8 @@ import { mapVehicle } from "../services/vehicleService";
 import { ConfirmDialog, ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { Button, Icon } from "../components/ui";
 import InfoTip from "../components/ui/InfoTip";
+import PowerSwitch from "../components/PowerSwitch";
+import { displayName } from "../utils/displayFormat";
 
 const BRAND_TAB_KEY = "nesam.admin.vehicleCategories.brand";
 const BRAND_ACCENT: Record<BrandImageKey, string> = { nesam: "#d6162a", onewaycarrentals: "#0d8a45", people_taxi: "#1d4ed8" };
@@ -104,7 +107,7 @@ const luggageText = (v: unknown): string => {
   const text = String(v ?? "").trim();
   if (!text) return "Standard luggage";
   if (!/^\d+$/.test(text)) return text;
-  return Number(text) === 0 ? "No luggage" : `${Number(text)} ${Number(text) === 1 ? "bag" : "bags"}`;
+  return Number(text) === 0 ? "None" : `${Number(text)} ${Number(text) === 1 ? "bag" : "bags"}`;
 };
 
 export default function VehicleCategories({ embedded = false }: { embedded?: boolean } = {}) {
@@ -153,6 +156,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
+  const [movingId, setMovingId] = useState<string | null>(null);
 
   const { toast, show: showToast } = useToast();
 
@@ -201,7 +205,24 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
       return (a.displayOrder || 99) - (b.displayOrder || 99);
     });
 
-  const tabHasError = (tab: FormTab) => TAB_FIELDS[tab].some((f) => fieldErrors[f]);
+  // The arrows work on the full list in display order: with a search or filter on, "next card" would skip hidden ones.
+  const canMove = sortBy === "order" && statusFilter === "All" && !search.trim();
+  const handleMove = async (index: number, step: -1 | 1) => {
+    const cat = filteredCategories[index];
+    const neighbour = filteredCategories[index + step];
+    if (!cat || !neighbour || movingId) return;
+    setMovingId(cat.id);
+    try {
+      await moveCategory(categories, cat.id, neighbour.id, step < 0 ? "before" : "after");
+      showToast(`"${cat.name}" moved. The order is the same on every brand.`);
+    } catch (err) {
+      showToast(actionError(err), "error");
+    } finally {
+      setMovingId(null);
+    }
+  };
+
+  const tabHasError =(tab: FormTab) => TAB_FIELDS[tab].some((f) => fieldErrors[f]);
   const errNode = (f: CategoryField) =>
     fieldErrors[f] ? <p className="text-[10px] text-red-600 mt-1">{fieldErrors[f]}</p> : null;
 
@@ -407,27 +428,36 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
             return (
               <button key={b.id} role="tab" type="button" aria-selected={on} onClick={() => changeBrand(b.id)} className="vc-brand">
                 <i aria-hidden="true" style={{ background: BRAND_ACCENT[b.id] }} />
-                {b.name}
+                {displayName(b.name)}
                 <span>{count}</span>
               </button>
             );
           })}
         </div>
         <div className="vc-bar-actions">
+          <button type="button" className="vc-btn" onClick={() => setShowBulk(true)} disabled={!brandCategories.length} title={`Upload many ${brandName} car pictures at once`}>
+            <Icon name="upload" size={15} />
+            Upload car images
+          </button>
           <button type="button" className="vc-btn" onClick={() => setShowAddExisting(true)} disabled={!notOffered.length}>
             Add existing category{notOffered.length ? ` (${notOffered.length})` : ""}
           </button>
           <button type="button" className="vc-btn vc-btn--primary" onClick={handleOpenAdd}>
             <Icon name="plus" size={15} />
-            Add Vehicle Category
+            Add vehicle category
           </button>
         </div>
       </div>
 
       {/* Heading */}
       <div className="vc-head">
-        {embedded ? <h2>{brandName} — Vehicle Categories</h2> : <h1>{brandName} — Vehicle Categories</h1>}
-        <p>Categories and car images customers see on the {brandName} site. Changes here do not affect the other brands.</p>
+        {embedded ? <h2>{brandName} — Vehicle categories</h2> : <h1>{brandName} — Vehicle categories</h1>}
+        <InfoTip
+          title="Vehicle categories"
+          what={`Categories and car images customers see on the ${brandName} site.`}
+          how="The ON / OFF switch shows or hides a category on this brand only. The arrows move a card earlier or later."
+          caution="Name, seats, luggage and card order are shared: changing them changes every brand."
+        />
       </div>
 
       {/* Main Content Area */}
@@ -441,7 +471,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
             {notOffered.length ? <button type="button" className="vc-btn" onClick={() => setShowAddExisting(true)}>Add existing category</button> : null}
             <button type="button" className="vc-btn vc-btn--primary" onClick={handleOpenAdd}>
               <Icon name="plus" size={15} />
-              Add Vehicle Category
+              Add vehicle category
             </button>
           </div>
         </div>
@@ -462,11 +492,11 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
               ))}
             </div>
             <div className="vc-tools-end">
-              <p className="vc-fleet"><b>{vehicles.length}</b> <span>Total Vehicles</span></p>
+              <p className="vc-fleet"><b>{vehicles.length}</b> <span>Total vehicles</span></p>
               <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} aria-label="Sort">
-                <option value="order">Display Order</option>
-                <option value="name">Category Name</option>
-                <option value="seats">Seating Capacity</option>
+                <option value="order">Display order</option>
+                <option value="name">Category name</option>
+                <option value="seats">Seating capacity</option>
               </select>
             </div>
           </div>
@@ -476,7 +506,8 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
             <div className="vc-empty">No vehicle categories match your search filters.</div>
           ) : (
             <ul className="vc-grid">
-              {filteredCategories.map((cat) => {
+              {filteredCategories.map((cat, index) => {
+                const photoNote = cat.brandImages?.[brand] ? null : cat.imageUrl ? "Shared photo" : cat.iconUrl ? "Icon only" : null;
                 const vehicleCount = getVehicleCountForCategory(cat);
                 const status = categoryStatusForBrand(cat, brand);
                 const picture = carImageForBrand(cat, brand) || cat.iconUrl;
@@ -485,8 +516,16 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
                 return (
                   <li key={cat.id} className="vc-card" data-off={status !== "Active" || undefined}>
                     <div className="vc-top">
-                      <span className="vc-order" title="Display Order">{cat.displayOrder || "—"}</span>
-                      <span className="vc-status">{status}</span>
+                      <span className="vc-move">
+                        <button type="button" onClick={() => handleMove(index, -1)} disabled={!canMove || !!movingId || index === 0} aria-label={`Move ${cat.name} earlier`} title={canMove ? "Move earlier" : "Show all in Display Order to move"}>
+                          <Icon name="chevron-left" size={13} />
+                        </button>
+                        <b title="Display order">{cat.displayOrder || "—"}</b>
+                        <button type="button" onClick={() => handleMove(index, 1)} disabled={!canMove || !!movingId || index === filteredCategories.length - 1} aria-label={`Move ${cat.name} later`} title={canMove ? "Move later" : "Show all in Display Order to move"}>
+                          <Icon name="chevron-right" size={13} />
+                        </button>
+                      </span>
+                      <PowerSwitch checked={status === "Active"} disabled={statusBusyId === cat.id} onChange={() => handleToggleStatus(cat)} label={`${cat.name} on ${brandName} on or off`} />
                     </div>
                     <div className="vc-stage">
                       {picture ? (
@@ -494,12 +533,13 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
                       ) : (
                         <span className="vc-nophoto"><Icon name="car" size={40} />No photo</span>
                       )}
+                      {photoNote ? <small className="vc-photonote" title={`${brandName} has no car image of its own`}>{photoNote}</small> : null}
                     </div>
                     <div className="vc-road" aria-hidden="true" />
                     <div className="vc-name">
                       <h3 title={title}>{title}</h3>
                       <p>
-                        {title !== cat.name ? <span>{cat.name}</span> : cat.code ? <span>{cat.code}</span> : null}
+                        {title !== cat.name ? <span>{displayName(cat.name)}</span> : cat.code ? <span>{cat.code}</span> : null}
                         {cat.cngEnabled === true ? <em>CNG</em> : null}
                       </p>
                     </div>
@@ -511,10 +551,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
                     <div className="vc-actions">
                       <button type="button" onClick={() => handleOpenEdit(cat)}>Edit</button>
                       <button type="button" onClick={() => pickRowImage(cat)} disabled={imageBusyId === cat.id} title={`Upload the car image shown on ${brandName}`}>
-                        {imageBusyId === cat.id ? "Uploading…" : "Image"}
-                      </button>
-                      <button type="button" className={status === "Active" ? "vc-pause" : "vc-resume"} onClick={() => handleToggleStatus(cat)} disabled={statusBusyId === cat.id}>
-                        {status === "Active" ? "Deactivate" : "Activate"}
+                        {imageBusyId === cat.id ? "Uploading…" : "Photo"}
                       </button>
                       <button type="button" className="vc-drop" onClick={() => { setDeleteError(null); setDeleteTarget(cat); }}>
                         {otherBrands.length ? "Remove" : "Delete"}
@@ -533,7 +570,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
         <div className="vcm">
           <div className="vcm-box" role="dialog" aria-modal="true" aria-labelledby="vcm-title">
             <header className="vcm-head">
-              <h3 id="vcm-title">{isEditing ? "Edit Vehicle Category" : "Add Vehicle Category"}</h3>
+              <h3 id="vcm-title">{isEditing ? "Edit vehicle category" : "Add vehicle category"}</h3>
               <p><i aria-hidden="true" style={{ background: BRAND_ACCENT[brand] }} />{brandName}</p>
               <button type="button" className="vcm-x" onClick={() => setShowModal(false)} disabled={saving} aria-label="Close">
                 <Icon name="x" size={16} />
@@ -551,18 +588,18 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
                       <h4>Category details</h4>
                       <div className="vcm-row vcm-row--2">
                         <label className="vcm-field">
-                          <span>Category Name *</span>
+                          <span>Category name *</span>
                           <input type="text" required placeholder="Sedan" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
                           {errNode("name")}
                         </label>
                         <label className="vcm-field">
-                          <span>Category Code</span>
+                          <span>Category code</span>
                           <input type="text" placeholder="SEDAN" value={formData.code} onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })} />
                           {errNode("code")}
                         </label>
                       </div>
                       <label className="vcm-field">
-                        <span>Display Text</span>
+                        <span>Display text</span>
                         <input type="text" maxLength={48} placeholder="Dzire / Etios or similar" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} />
                       </label>
                     </section>
@@ -577,10 +614,10 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
                         </label>
                         <label className="vcm-field">
                           <span>Luggage</span>
-                          <input type="text" placeholder="2 Large Bags" value={formData.luggageCapacity} onChange={(e) => setFormData({ ...formData, luggageCapacity: e.target.value })} />
+                          <input type="text" placeholder="2 Large bags" value={formData.luggageCapacity} onChange={(e) => setFormData({ ...formData, luggageCapacity: e.target.value })} />
                         </label>
                         <label className="vcm-field">
-                          <span>Display Order</span>
+                          <span>Display order</span>
                           <input type="number" min={1} value={formData.displayOrder} onChange={(e) => setFormData({ ...formData, displayOrder: parseInt(e.target.value) || 1 })} />
                           {errNode("displayOrder")}
                         </label>
@@ -604,7 +641,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
                                   brands: e.target.checked ? [...new Set([...current.brands, b.id])] : current.brands.filter((x) => x !== b.id),
                                 }))}
                               />
-                              {b.name}
+                              {displayName(b.name)}
                             </label>
                           );
                         })}
@@ -626,8 +663,8 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
                               return { ...current, brandStatus };
                             })}
                           >
-                            <option value="Active">Active (Selectable)</option>
-                            <option value="Inactive">Inactive (Hidden)</option>
+                            <option value="Active">Active (selectable)</option>
+                            <option value="Inactive">Inactive (hidden)</option>
                           </select>
                         </label>
                         <label className="vcm-toggle">
@@ -696,7 +733,7 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
                 <button type="button" className="vc-btn" onClick={() => setShowModal(false)} disabled={saving}>Cancel</button>
                 <button type="submit" className="vc-btn vc-btn--primary" disabled={saving}>
                   {saving && <span className="vcm-spin" aria-hidden="true" />}
-                  {saving ? "Saving..." : isEditing ? "Update Vehicle Category" : "Save Vehicle Category"}
+                  {saving ? "Saving..." : isEditing ? "Update vehicle category" : "Save vehicle category"}
                 </button>
               </footer>
             </form>
@@ -719,8 +756,8 @@ export default function VehicleCategories({ embedded = false }: { embedded?: boo
               {notOffered.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-3 p-3">
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-bold text-ink">{c.description?.trim() || c.name}</p>
-                    <p className="text-[11px] text-muted">{c.name} · {c.seatingCapacity} seats · on {brandsOfCategory(c).map(brandLabel).join(", ") || "no brand"}</p>
+                    <p className="truncate text-[13px] font-bold text-ink">{c.description?.trim() || displayName(c.name)}</p>
+                    <p className="text-[11px] text-muted">{displayName(c.name)} · {c.seatingCapacity} seats · on {brandsOfCategory(c).map(brandLabel).join(", ") || "no brand"}</p>
                   </div>
                   <Button onClick={() => handleAddExisting(c)} disabled={brandBusyId === c.id}>{brandBusyId === c.id ? "Adding…" : `Add to ${brandName}`}</Button>
                 </li>

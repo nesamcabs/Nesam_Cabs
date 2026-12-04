@@ -397,13 +397,16 @@ const POLICIES: Policy[] = [
       },
 
       { h: 'Local Taxi rides' },
-      { p: 'Free before a driver is assigned and for a short time after. After that, the cancellation fee shown in the app applies. The app shows the amount before you confirm.' },
+      { p: 'Free while no driver is assigned. After that, a cancellation fee may apply. It can differ before and after the driver reaches your pickup, and by vehicle. The app shows the amount before you confirm.' },
 
       { h: 'Trips that have started' },
       { p: 'Once a trip has started (Ongoing), it cannot be cancelled in the app. If you need to end the trip early, tell the driver and call support. You pay for the distance and time used, under the Trip Rules for your service.' },
 
       { h: 'If you do not turn up' },
-      { p: 'If you are not at the pickup point and cannot be reached by phone, the driver will wait and try to contact you. If you still cannot be reached, the booking may be cancelled as a no-show and the cancellation fee that applied at that time is charged.' },
+      { p: 'If you are not at the pickup point, the driver will wait for the waiting time and try to call you. If you still cannot be reached, the booking may be closed as a no-show. The no-show charge for your vehicle, if any, is taken from what you paid, and the rest is reviewed for refund.' },
+
+      { h: 'If your driver is not there' },
+      { p: 'For rides other than Local Taxi and Hourly Rental: from your pickup time, tap “Driver is not here” in your booking. We will alert the driver and call you, and your booking is not closed as a no-show until we have checked.' },
 
       { h: 'If we cancel' },
       {

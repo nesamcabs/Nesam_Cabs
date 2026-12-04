@@ -31,6 +31,7 @@ export const TA_SHELL: Record<string, string> = {
   Vendors: "விற்பனையாளர்கள்",
   "Nesam Partner Management": "விற்பனையாளர் நிர்வாகம்",
   "Fleet Drivers": "விற்பனையாளர் ஓட்டுநர்கள்",
+  Fleet: "வாகனப் பிரிவு",
   Vehicles: "வாகனங்கள்",
   Verification: "சரிபார்ப்பு",
   "Partner Links": "கூட்டாளர் இணைப்புகள்",

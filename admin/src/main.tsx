@@ -29,6 +29,10 @@ import './styles/calmLook.css'
 import './styles/operationsLook.css'
 // One look for the eight People & Fleet pages and their popups, tied to them by [data-route].
 import './styles/peopleFleetLook.css'
+// Fares → Booking rules page: reads from the left, services as small tiles.
+import './styles/bookingRulesPage.css'
+// One type scale for every page and popup (sizes, weights, the one font). Keep after all page styles.
+import './styles/typography.css'
 // Tamil typography & language switcher styling (html[lang="ta"]).
 import './styles/adminTamil.css'
 

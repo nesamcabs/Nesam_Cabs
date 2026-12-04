@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { subscribeToCollection } from "../services/adminFirestoreService";
+import { displayName } from "../utils/displayFormat";
 
 interface B2BPartner {
   id: string;
@@ -33,7 +34,7 @@ export default function B2BIntegrations() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-ink">Corporate & B2B Partners</h1>
+        <h1 className="text-xl font-bold text-ink">Corporate & B2B partners</h1>
         <p className="text-xs text-muted">Corporate clients and travel partners that book through NESAM.</p>
       </div>
 
@@ -56,7 +57,7 @@ export default function B2BIntegrations() {
           {partners.map((p) => (
             <div key={p.id} className="p-4 flex items-center justify-between text-[13px]">
               <div>
-                <div className="font-semibold text-ink">{p.name || p.id}</div>
+                <div className="font-semibold text-ink">{displayName(p.name) || p.id}</div>
                 <div className="text-[11px] text-faint">{p.category || "—"}</div>
               </div>
               <span className="text-[11px] font-semibold text-body">{p.status || "—"}</span>

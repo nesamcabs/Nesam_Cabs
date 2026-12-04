@@ -1,0 +1,80 @@
+/* ── Notification centre ──
+   A plain heading, a segmented filter bar, then each update as a message bubble with its icon standing outside, under
+   its day. Theme colours only: blue and taxi yellow (red is kept for problem notices). An unread bubble has a blue
+   outline and a yellow ring round its icon. */
+html body .nc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; width: 100%; max-width: 720px; margin-inline: auto; }
+html body .nc ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin: 0; padding: 0 0 0 40px; list-style: none; }
+
+/* One compact row: title with the unread count under it, the button level with the pair on the right. */
+html body .nc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 2px; color: var(--ink); }
+html body .nc-head > div { display: grid; flex: 1 1 140px; gap: 1px; min-width: 0; }
+html body .nc-head h2 { margin: 0; color: var(--ink); font-size: .94rem; font-weight: 900; letter-spacing: -0.01em; line-height: 1.25; }
+html body .nc-head h2::after { content: none; }
+html body .nc-head p { margin: 0; color: #5d6980; font-size: .66rem; font-weight: 800; line-height: 1.35; }
+html body .nc-head__btn {
+  display: inline-flex; flex: none; align-items: center; gap: 4px; min-height: 28px; margin: 0 0 0 auto; padding: 0 11px 0 9px; border: 1px solid var(--brand-line);
+  border-radius: 999px; background: #fff; color: var(--brand); font: inherit; font-size: .65rem; font-weight: 800; line-height: 1; white-space: nowrap; cursor: pointer;
+}
+html body .nc-head__btn:disabled { opacity: .6; cursor: default; }
+html body .nc-head__btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+html body .nc-filters { display: flex; gap: 4px; min-width: 0; padding: 4px; overflow-x: auto; border-radius: 14px; background: #e6eefc; scrollbar-width: none; }
+html body .nc-filters::-webkit-scrollbar { display: none; }
+html body .nc-filter {
+  display: inline-flex; flex: 1 0 auto; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 0;
+  border-radius: 10px; background: none; color: #43506b; font: inherit; font-size: .76rem; font-weight: 800; cursor: pointer;
+}
+html body .nc-filter b { color: #5d6980; font-size: .7rem; font-weight: 900; }
+html body .nc-filter[aria-pressed='true'] { background: #fff; color: var(--brand); box-shadow: 0 3px 8px -4px rgb(15 23 19 / .4); }
+html body .nc-filter[aria-pressed='true'] b { color: var(--brand); }
+html body .nc-filter:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+
+html body .nc-day { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+html body .nc-day h3 { margin: 2px 2px 0; color: #5d6980; font-size: .6rem; font-weight: 900; letter-spacing: .14em; text-align: center; text-transform: uppercase; }
+
+html body .nc-card {
+  --tone: var(--brand);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; width: 100%; min-width: 0; padding: 7px 10px;
+  border: 0; border-radius: 4px 14px 14px 14px; background: #fff; box-shadow: 0 8px 18px -18px rgb(15 23 19 / .7);
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+html body .nc-card.tone-red { --tone: var(--danger-ink); }
+html body .nc-card:hover { box-shadow: 0 12px 22px -16px rgb(15 23 19 / .6); }
+html body .nc-card.is-unread { outline: 1.5px solid var(--brand-line); }
+html body .nc-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+html body .nc-card__top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+html body .nc-card__icon {
+  position: absolute; top: 0; left: -40px; display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px;
+  border: 1.5px solid var(--brand-tint); border-radius: 11px; background: #fff; color: var(--tone);
+}
+html body .nc-card.is-unread .nc-card__icon { border: 2px solid var(--sun); }
+html body .nc-art { display: block; }
+html body .nc-art .y { fill: var(--sun); stroke: none; }
+html body .nc-card__title { display: grid; flex: 1; min-width: 0; }
+html body .nc-card__title strong { font-size: .76rem; font-weight: 900; line-height: 1.25; }
+html body .nc-card__title small { color: #66728a; font-size: .58rem; line-height: 1.35; font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
+html body .nc-card__top time { flex: none; align-self: flex-start; color: #66728a; font-size: .6rem; font-weight: 700; }
+
+/* A booking update: from → to on one line, wrapping when the names are long. */
+html body .nc-route { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; font-size: .7rem; font-weight: 800; line-height: 1.3; }
+html body .nc-route > span:not(.sr-only) { min-width: 0; overflow-wrap: break-word; }
+html body .nc-route i { position: relative; flex: none; width: 15px; height: 2px; background: var(--brand); }
+html body .nc-route i::after { content: ''; position: absolute; top: -3px; right: -1px; box-sizing: border-box; width: 6px; height: 6px; border: solid var(--brand); border-width: 2px 2px 0 0; rotate: 45deg; }
+
+html body .nc-card__msg {
+  display: -webkit-box; overflow: hidden; color: #4b5872; font-size: .68rem; font-weight: 600; line-height: 1.4;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+/* Pickup time and fare; their names are read out by screen readers only. */
+html body .nc-card__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; line-height: 1.3; }
+html body .nc-fact { display: grid; }
+html body .nc-fact b { font-size: .65rem; font-weight: 800; }
+html body .nc-fact--fare b { color: var(--brand); }
+html body .nc-card__cta { margin-left: auto; color: var(--brand); font-size: .65rem; font-weight: 900; }
+
+/* Wide screens already show the "Notifications" page title above, so the heading keeps only the unread line. */
+@media (min-width: 1000px) {
+  html body .nc-head h2 { display: none; }
+  html body .nc-head p { font-size: .86rem; }
+}

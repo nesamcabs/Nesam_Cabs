@@ -18,6 +18,7 @@ import { InboxProvider } from './src/context/Inbox';
 import { LegalGate } from './src/components/LegalGate';
 import { signOutUser, subscribeToAuthUser } from './src/services/authService';
 import { subscribeToCustomerProfile } from './src/services/userService';
+import { enableLocalCancellationRule } from './src/services/rideService';
 import type { UserProfile } from './src/types';
 import { describeError } from './src/utils/retry';
 import { Text, TextInput } from 'react-native';
@@ -26,6 +27,8 @@ import { useFonts } from 'expo-font';
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold } from '@expo-google-fonts/poppins';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+// Local / Rental cancellation shows the office's saved charges, as the websites and the server do.
+enableLocalCancellationRule();
 
 // Poppins is the website's text face. Tamil text has no Poppins glyphs, so the
 // platform falls back to its Tamil font (Noto Sans Tamil on Android) per glyph.

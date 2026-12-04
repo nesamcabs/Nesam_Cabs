@@ -1,0 +1,39 @@
+/* Security & Audit → Audit log: one white sheet, a heading per day, each action on one line in straight columns. */
+.ds-main .adl { max-width: 1240px; margin-inline: auto; }
+.ds-main .adl-sheet { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
+.ds-main .adl-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 12px; }
+.ds-main .adl-bar .adl-search { width: auto; flex: 1 1 280px; max-width: 460px; }
+.ds-main .adl-bar .adl-select { width: 200px; }
+.ds-main .adl-day { margin: 0; padding: 6px 16px; border-block: 1px solid #eaecf0; background: #f9fafb; color: #667085; font-size: 12px; font-weight: 700; text-align: center; }
+.ds-main .adl-item + .adl-item { border-top: 1px solid #f0f1f4; }
+.ds-main .adl-row { display: grid; grid-template-columns: 76px minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, 2.2fr) 150px; align-items: center; gap: 14px; padding: 10px 16px; text-align: left; }
+.ds-main .adl-row p { margin: 0; }
+.ds-main .adl-time { color: #667085; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ds-main :is(.adl-what, .adl-who, .adl-detail) { min-width: 0; overflow-wrap: anywhere; }
+.ds-main :is(.adl-what, .adl-who) :is(b, span, small) { display: block; }
+.ds-main .adl-what b { color: #101828; font-size: 13px; font-weight: 700; }
+.ds-main .adl-who span { color: #344054; font-size: 13px; }
+.ds-main :is(.adl-what, .adl-who) small { color: #98a2b3; font-size: 11.5px; }
+.ds-main .adl-changes { display: flex; flex-wrap: wrap; gap: 2px 16px; color: #101828; font-size: 12.5px; }
+.ds-main .adl-changes i { color: #98a2b3; font-style: normal; }
+.ds-main .adl-changes em { font-style: normal; font-weight: 600; }
+.ds-main .adl-reason { display: -webkit-box; overflow: hidden; color: #667085; font-size: 12px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ds-main .adl-item:has(.adl-full) .adl-reason { display: block; }
+.ds-main .adl-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.ds-main .adl-actions button { padding: 4px 10px; border: 1px solid #e4e7ec; border-radius: 999px; background: #fff; color: #344054; font-size: 12px; font-weight: 600; cursor: pointer; }
+.ds-main .adl-actions button.adl-link { border-color: #f3c2c7; color: #b30f20; }
+.ds-main .adl-actions button:hover { background: #fff7f8; }
+.ds-main .adl-full { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 16px; margin: 0 16px 12px; padding: 10px 14px; border-radius: 10px; background: #f9fafb; text-align: left; }
+.ds-main .adl-full div { min-width: 0; }
+.ds-main .adl-full dt { color: #98a2b3; font-size: 11.5px; }
+.ds-main .adl-full dd { margin: 0; color: #101828; font-size: 12.5px; overflow-wrap: anywhere; }
+
+@media (max-width: 860px) {
+  .ds-main .adl-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+  .ds-main .adl-what { grid-area: 1 / 1; }
+  .ds-main .adl-time { grid-area: 1 / 2; }
+  .ds-main .adl-who, .ds-main .adl-detail, .ds-main .adl-actions { grid-column: 1 / -1; }
+  .ds-main .adl-who :is(span, small) { display: inline; margin-right: 6px; }
+  .ds-main .adl-actions { justify-content: flex-start; }
+  .ds-main .adl-bar .adl-search, .ds-main .adl-bar .adl-select { flex: 1 1 100%; width: 100%; max-width: none; }
+}

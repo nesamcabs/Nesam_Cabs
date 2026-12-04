@@ -3,18 +3,17 @@ import { Icon } from "../ui";
 import type { IconName } from "../ui/Icon";
 import "./extraCharges.css";
 
-export type ExtraKey = "night" | "strike" | "adjust" | "other";
+export type ExtraKey = "night" | "strike" | "other";
 
 const SECTIONS: { key: ExtraKey; title: string; line: string; icon: IconName }[] = [
   { key: "night", title: "Night allowance", line: "11 PM to 6 AM pickups", icon: "alarm-clock" },
   { key: "strike", title: "Strike out price", line: "Crossed-out price shown", icon: "indian-rupee" },
-  { key: "adjust", title: "Global adjustment", line: "Raise or lower by %", icon: "arrow-left-right" },
   { key: "other", title: "Trip add-ons", line: "Carrier, pet, waiting, hill", icon: "car" },
 ];
 
 /**
- * The Extra charges page: the four settings as equal tiles in one row, the chosen one full width underneath, so each fits the screen.
- * All four stay mounted, so what is typed in one is still there after looking at another.
+ * The Extra charges page: the three settings as equal tiles in one row, the chosen one full width underneath, so each fits the screen.
+ * All three stay mounted, so what is typed in one is still there after looking at another.
  */
 export default function ExtraChargesPage({ status, children }: {
   /** Saved on / off state shown beside a setting; absent = no state to show. */

@@ -8,6 +8,7 @@ import { playTone } from '../services/notificationService';
 import { noticeRow } from '../utils/noticeRow';
 import { NxIcon, type NxIconName } from './nx/Icon';
 import { nx } from '../theme/nx';
+import { StyledNoticePopup } from './StyledNoticePopup';
 
 /** A notification older than this is history, not news — it never pops up. */
 const FRESH_MS = 5 * 60 * 1000;
@@ -54,7 +55,7 @@ export function NotificationPopups({ notifications, requests = NO_REQUESTS, onOp
     fresh.forEach((n) => seen.current!.add(n.id));
     const now = Date.now();
     const asked = (n: DriverNotification) => isNewDuty(n) && (requests.duties.includes(n.bookingId) || now - (askedAt.current.get(n.bookingId) ?? 0) < ASKED_MS);
-    const show = fresh.filter((n) => !n.read && now - (n.createdAtMs || now) < FRESH_MS && !asked(n));
+    const show = fresh.filter((n) => !n.read && !n.popupStyle && !n.popupOff && now - (n.createdAtMs || now) < FRESH_MS && !asked(n));
     if (!show.length) return;
     setPopups((cur) => [...cur, ...show.map((n) => ({ key: `${n.id}-${now}`, n }))].slice(-8));
     const lead = show.find((n) => n.severity === 'critical') ?? show[0]!;
@@ -66,9 +67,12 @@ export function NotificationPopups({ notifications, requests = NO_REQUESTS, onOp
   if (popups.some(repeats)) setPopups(popups.filter((p) => !repeats(p)));
   const visible = requests.open ? [] : popups.filter((p) => !repeats(p)).slice(-MAX_VISIBLE);
   const close = (key: string) => setPopups((cur) => cur.filter((p) => p.key !== key));
-  if (!visible.length) return null;
+  const styled = <StyledNoticePopup notifications={notifications} brand="NESAM DRIVER" hold={requests.open} onRead={onRead} />;
+  if (!visible.length) return styled;
 
   return (
+    <>
+    {styled}
     <SafeAreaView style={styles.wrap} pointerEvents="box-none" edges={['top']}>
       {visible.map((p) => (
         <PopupCard
@@ -83,6 +87,7 @@ export function NotificationPopups({ notifications, requests = NO_REQUESTS, onOp
         />
       ))}
     </SafeAreaView>
+    </>
   );
 }
 

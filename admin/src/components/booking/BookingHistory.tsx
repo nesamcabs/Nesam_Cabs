@@ -1,4 +1,4 @@
-import { rupee } from "../../domain/officeStage";
+import { money as rupee } from "../../utils/displayFormat";
 import { describeEvent, type BookingEvent } from "../../domain/publishing";
 import { formatDateTime12, toDate } from "../../utils/time";
 

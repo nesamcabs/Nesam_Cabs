@@ -1,3 +1,4 @@
+import { BookingLink, DriverLink, VehicleLink } from "../components/peek/BookingLink";
 import { serviceLabel } from "../domain/serviceNames";
 import React, { useState, useEffect, useMemo } from "react";
 import {
@@ -16,6 +17,16 @@ import {
   updateFirestoreDocument,
 } from "../services/adminFirestoreService";
 import { EmptyState } from "../components/ui/States";
+import { displayName } from "../utils/displayFormat";
+import { formatName } from "../domain/names";
+import "../styles/reviews.css";
+import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { auth, db } from "../services/firebase";
+import { subscribeToDocument } from "../services/adminFirestoreService";
+import { useCanDo } from "../components/AccessContext";
+import PowerSwitch from "../components/PowerSwitch";
+import InfoTip from "../components/ui/InfoTip";
+import { customerRef } from "../utils/recordCode";
 
 export default function Reviews() {
   const [reviews, setReviews] = useState<CustomerReview[]>([]);
@@ -39,6 +50,21 @@ export default function Reviews() {
   const [showDetailDrawer, setShowDetailDrawer] = useState(false);
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [showAddPresetModal, setShowAddPresetModal] = useState(false);
+
+  // settings/review_policy; the server reads the same two switches (functions/src/ratings.ts).
+  const [policy, setPolicy] = useState<{ autoPublish?: boolean; lowRatingAlert?: boolean } | null>(null);
+  const [policyError, setPolicyError] = useState("");
+  const canEditPolicy = useCanDo("Settings", "edit");
+  useEffect(() => subscribeToDocument<{ autoPublish?: boolean; lowRatingAlert?: boolean }>("settings/review_policy", setPolicy, setPolicyError), []);
+
+  const savePolicy = async (patch: { autoPublish?: boolean; lowRatingAlert?: boolean }) => {
+    setPolicyError("");
+    try {
+      await setDoc(doc(db, "settings", "review_policy"), { ...patch, updatedAt: serverTimestamp(), updatedBy: auth.currentUser?.uid ?? "" }, { merge: true });
+    } catch {
+      setPolicyError("Not saved. Check your access and connection, then try again.");
+    }
+  };
 
   // Admin Response State inside Drawer
   const [responseText, setResponseText] = useState("");
@@ -231,37 +257,37 @@ export default function Reviews() {
     switch (status) {
       case "Published":
         return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800 border border-green-200">
+          <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800 border border-green-200">
             Published
           </span>
         );
       case "Pending":
         return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800 border border-yellow-200">
-            Pending Review
+          <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800 border border-yellow-200">
+            Pending review
           </span>
         );
       case "Flagged":
         return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800 border border-red-200">
+          <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800 border border-red-200">
             Flagged
           </span>
         );
       case "Hidden":
         return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-700 border border-gray-300">
+          <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-700 border border-gray-300">
             Hidden
           </span>
         );
       case "Archived":
         return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-purple-100 text-purple-800 border border-purple-200">
+          <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-purple-100 text-purple-800 border border-purple-200">
             Archived
           </span>
         );
       default:
         return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
+          <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
             {status}
           </span>
         );
@@ -299,7 +325,7 @@ export default function Reviews() {
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
+    <div className="rvw p-6 max-w-7xl mx-auto">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-5 right-5 z-50 bg-gray-900 text-white px-4 py-3 rounded-lg shadow-xl text-sm flex items-center gap-2 border border-gray-700 animate-fade-in">
@@ -308,23 +334,67 @@ export default function Reviews() {
         </div>
       )}
 
-      {/* Header & Breadcrumb */}
-      <div className="tidy-head flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            Reviews & Ratings
-          </h1>
-          <p className="text-sm text-gray-500 mt-0.5">
-            Moderate verified customer reviews, monitor driver ratings, flag
-            abuse, and publish official responses.
-          </p>
+      <h1 className="rvw-title text-xl font-bold text-ink">
+        Reviews & ratings<InfoTip title="Reviews & ratings" how={<>Moderate verified customer reviews, monitor driver ratings, flag abuse, and publish official responses.</>} />
+      </h1>
+
+      <div className="rvw-sheet">
+        {/* Figures */}
+        <div className="rvw-figures">
+          <div>
+            <span>Total reviews</span>
+            <b>{metrics.total}</b>
+            <small>{metrics.publishedCount} Published on site</small>
+          </div>
+          <div>
+            <span>Average rating</span>
+            <b>{metrics.avgRating} <em>/ 5.0</em></b>
+            {renderStars(Math.round(parseFloat(metrics.avgRating)))}
+          </div>
+          <div>
+            <span>Pending moderation</span>
+            <b className={metrics.pending ? "rvw-warn" : ""}>{metrics.pending}</b>
+            <small>Requires admin action</small>
+          </div>
+          <div>
+            <span>Flagged reviews</span>
+            <b className={metrics.flagged ? "rvw-bad" : ""}>{metrics.flagged}</b>
+            <small>Abuse & policy warnings</small>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setShowConfigModal(true)}
-            className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 shadow-sm flex items-center gap-2"
-          >
+        {/* Search, filters and settings in one line */}
+        <div className="rvw-bar">
+          <input
+            type="text"
+            placeholder="Search by customer, booking ID, driver or review..."
+            aria-label="Search reviews"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="rvw-search"
+          />
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Status">
+            <option value="All">All statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="Published">Published</option>
+            <option value="Flagged">Flagged</option>
+            <option value="Hidden">Hidden</option>
+          </select>
+          <select value={ratingFilter} onChange={(e) => setRatingFilter(e.target.value)} aria-label="Rating">
+            <option value="All">All ratings</option>
+            <option value="5">5 Stars</option>
+            <option value="4">4 Stars</option>
+            <option value="3">3 Stars</option>
+            <option value="2">2 Stars</option>
+            <option value="1">1 Star</option>
+          </select>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as any)} aria-label="Sort">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="highest">Highest rating</option>
+            <option value="lowest">Lowest rating</option>
+          </select>
+          <button type="button" onClick={() => setShowConfigModal(true)} className="rvw-settings">
             <svg
               className="w-4 h-4 text-gray-500"
               fill="none"
@@ -344,338 +414,67 @@ export default function Reviews() {
                 d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
               />
             </svg>
-            Review Settings
+            Review settings
           </button>
         </div>
-      </div>
 
-      {/* Summary Dashboard Cards */}
-      <div className="tidy-kpis grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Total Reviews */}
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-              Total Reviews
-            </p>
-            <h3 className="text-2xl font-bold text-gray-900 mt-1">
-              {metrics.total}
-            </h3>
-            <p className="text-xs text-gray-500 mt-1">
-              {metrics.publishedCount} Published on Site
-            </p>
-          </div>
-          <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
-            <svg
-              className="w-6 h-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
-              />
-            </svg>
-          </div>
-        </div>
-
-        {/* Card 2: Average Published Rating */}
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-              Average Rating
-            </p>
-            <div className="flex items-center gap-2 mt-1">
-              <h3 className="text-2xl font-bold text-gray-900">
-                {metrics.avgRating}
-              </h3>
-              <span className="text-sm font-semibold text-gray-500">/ 5.0</span>
-            </div>
-            <div className="mt-1">
-              {renderStars(Math.round(parseFloat(metrics.avgRating)))}
-            </div>
-          </div>
-          <div className="w-12 h-12 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center">
-            <svg className="w-6 h-6 fill-current" viewBox="0 0 20 20">
-              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-            </svg>
-          </div>
-        </div>
-
-        {/* Card 3: Pending Moderation */}
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-              Pending Moderation
-            </p>
-            <h3 className="text-2xl font-bold text-yellow-700 mt-1">
-              {metrics.pending}
-            </h3>
-            <p className="text-xs text-gray-500 mt-1">Requires Admin Action</p>
-          </div>
-          <div className="w-12 h-12 rounded-full bg-yellow-50 text-yellow-600 flex items-center justify-center">
-            <svg
-              className="w-6 h-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-          </div>
-        </div>
-
-        {/* Card 4: Flagged Abuse */}
-        <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-              Flagged Reviews
-            </p>
-            <h3 className="text-2xl font-bold text-red-700 mt-1">
-              {metrics.flagged}
-            </h3>
-            <p className="text-xs text-gray-500 mt-1">
-              Abuse & Policy Warnings
-            </p>
-          </div>
-          <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center">
-            <svg
-              className="w-6 h-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"
-              />
-            </svg>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Reviews Management View */}
-      {reviews.length === 0 ? (
-        <div className="ds-panel">
+        {reviews.length === 0 ? (
           <EmptyState icon="star" title="No customer reviews yet" hint="Reviews appear here when customers rate completed trips." />
-        </div>
-      ) : (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          {/* Controls Bar: Search & Filters */}
-          <div className="p-4 border-b border-gray-200 bg-gray-50 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            {/* Search Input */}
-            <div className="relative flex-1 max-w-md">
-              <input
-                type="text"
-                placeholder="Search by customer, booking ID, driver or review..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
-              />
-              <svg
-                className="w-4 h-4 text-gray-400 absolute left-3 top-3"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
-            </div>
-
-            {/* Filters & Sorting */}
-            <div className="flex flex-wrap items-center gap-3">
-              {/* Status Filter */}
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm text-gray-700 font-medium focus:outline-none focus:ring-2 focus:ring-red-500"
-              >
-                <option value="All">All Statuses</option>
-                <option value="Pending">Pending</option>
-                <option value="Published">Published</option>
-                <option value="Flagged">Flagged</option>
-                <option value="Hidden">Hidden</option>
-              </select>
-
-              {/* Star Rating Filter */}
-              <select
-                value={ratingFilter}
-                onChange={(e) => setRatingFilter(e.target.value)}
-                className="px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm text-gray-700 font-medium focus:outline-none focus:ring-2 focus:ring-red-500"
-              >
-                <option value="All">All Ratings</option>
-                <option value="5">5 Stars</option>
-                <option value="4">4 Stars</option>
-                <option value="3">3 Stars</option>
-                <option value="2">2 Stars</option>
-                <option value="1">1 Star</option>
-              </select>
-
-              {/* Sort By */}
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                className="px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm text-gray-700 font-medium focus:outline-none focus:ring-2 focus:ring-red-500"
-              >
-                <option value="newest">Newest First</option>
-                <option value="oldest">Oldest First</option>
-                <option value="highest">Highest Rating</option>
-                <option value="lowest">Lowest Rating</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Table */}
+        ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="rvw-table">
               <thead>
-                <tr className="bg-gray-100/70 border-b border-gray-200 text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                  <th className="py-3 px-4">Customer</th>
-                  <th className="py-3 px-4">Booking & Service</th>
-                  <th className="py-3 px-4">Driver</th>
-                  <th className="py-3 px-4">Rating</th>
-                  <th className="py-3 px-4">Review Content</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                <tr>
+                  <th>Customer</th>
+                  <th>Booking & service</th>
+                  <th>Driver</th>
+                  <th>Rating</th>
+                  <th>Review content</th>
+                  <th>Status</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 text-sm text-gray-800">
+              <tbody>
                 {filteredReviews.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="text-center py-12 text-gray-500">
-                      <div className="text-sm font-medium mb-2">
-                        {reviews.length === 0
-                          ? "No customer reviews yet. Reviews appear here when customers rate completed trips."
-                          : "No customer reviews match your search and filter criteria."}
-                      </div>
-                    </td>
+                    <td colSpan={7} className="rvw-none">No customer reviews match your search and filter criteria.</td>
                   </tr>
                 ) : (
                   filteredReviews.map((rev) => (
-                    <tr
-                      key={rev.id}
-                      className="hover:bg-gray-50 transition-colors"
-                    >
-                      {/* Customer */}
-                      <td className="py-3.5 px-4 font-medium">
-                        <div className="font-semibold text-gray-900">
-                          {rev.customerName || "Anonymous Customer"}
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          {rev.customerPhone || rev.customerId}
-                        </div>
+                    <tr key={rev.id}>
+                      <td>
+                        <strong>{displayName(rev.customerName) || "Anonymous Customer"}</strong>
+                        <small>{rev.customerPhone || customerRef(rev.customerId)}</small>
                       </td>
-
-                      {/* Booking & Service */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-mono text-xs text-blue-600 font-semibold">
-                          {rev.bookingId}
-                        </div>
-                        <div className="text-xs text-gray-600">
-                          {serviceLabel(rev.serviceName || "Taxi Ride")}
-                        </div>
+                      <td>
+                        <strong>{serviceLabel(rev.serviceName || "Taxi Ride")}</strong>
+                        <small className="rvw-id"><BookingLink id={rev.bookingId} /></small>
                       </td>
-
-                      {/* Driver */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-medium text-gray-900">
-                          {rev.driverName || "Unassigned"}
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          {rev.vehicleNumber || "Cab N/A"}
-                        </div>
+                      <td>
+                        <strong>{rev.driverName ? <DriverLink id={rev.driverId}>{formatName(rev.driverName || "")}</DriverLink> : "Unassigned"}</strong>
+                        <small>{rev.vehicleNumber ? <VehicleLink id={rev.vehicleNumber} /> : "Cab N/A"}</small>
                       </td>
-
-                      {/* Rating */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-gray-900">
-                            {rev.overallRating}.0
-                          </span>
+                      <td>
+                        <div className="rvw-rating">
+                          <strong>{rev.overallRating}.0</strong>
                           {renderStars(rev.overallRating)}
                         </div>
                       </td>
-
-                      {/* Review Content */}
-                      <td className="py-3.5 px-4 max-w-xs">
-                        <p className="text-xs text-gray-700 line-clamp-2">
-                          {rev.reviewText ? (
-                            `"${rev.reviewText}"`
-                          ) : (
-                            <span className="italic text-gray-400">
-                              No written text provided
-                            </span>
-                          )}
+                      <td className="rvw-text">
+                        <p title={rev.reviewText || undefined}>
+                          {rev.reviewText || <span className="rvw-muted">No written text provided</span>}
                         </p>
-                        {rev.adminResponse && (
-                          <div className="mt-1 text-[11px] text-green-700 font-medium flex items-center gap-1">
-                            <svg
-                              className="w-3 h-3"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth="2"
-                                d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"
-                              />
-                            </svg>
-                            Responded
-                          </div>
-                        )}
+                        {rev.adminResponse && <small className="rvw-replied">Responded</small>}
                       </td>
-
-                      {/* Status */}
-                      <td className="py-3.5 px-4">
-                        {getStatusBadge(rev.status)}
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => handleOpenDetail(rev)}
-                            className="px-3 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors"
-                          >
-                            Manage
-                          </button>
+                      <td>{getStatusBadge(rev.status)}</td>
+                      <td>
+                        <div className="rvw-actions">
+                          <button onClick={() => handleOpenDetail(rev)}>Manage</button>
                           {rev.status !== "Published" && (
-                            <button
-                              onClick={() =>
-                                handleUpdateStatus(rev.id, "Published")
-                              }
-                              className="px-2.5 py-1.5 text-xs font-semibold text-green-700 bg-green-50 hover:bg-green-100 rounded-md transition-colors"
-                              title="Publish Review"
-                            >
-                              Publish
-                            </button>
+                            <button className="rvw-publish" onClick={() => handleUpdateStatus(rev.id, "Published")} title="Publish review">Publish</button>
                           )}
                           {rev.status !== "Hidden" && (
-                            <button
-                              onClick={() =>
-                                handleUpdateStatus(rev.id, "Hidden")
-                              }
-                              className="px-2.5 py-1.5 text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors"
-                              title="Hide from public display"
-                            >
-                              Hide
-                            </button>
+                            <button onClick={() => handleUpdateStatus(rev.id, "Hidden")} title="Hide from public display">Hide</button>
                           )}
                         </div>
                       </td>
@@ -685,8 +484,8 @@ export default function Reviews() {
               </tbody>
             </table>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* MODAL / DRAWER: Review Detail & Moderation Composer */}
       {showDetailDrawer && selectedReview && (
@@ -698,14 +497,14 @@ export default function Reviews() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-lg font-bold text-gray-900">
-                      Review Moderation
+                      Review moderation
                     </h2>
                     {getStatusBadge(selectedReview.status)}
                   </div>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Booking Ref:{" "}
+                    Booking ref:{" "}
                     <span className="font-mono font-semibold">
-                      {selectedReview.bookingId}
+                      <BookingLink id={selectedReview.bookingId} />
                     </span>
                   </p>
                 </div>
@@ -736,7 +535,7 @@ export default function Reviews() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="font-bold text-gray-900 text-sm">
-                        {selectedReview.customerName}
+                        {displayName(selectedReview.customerName)}
                       </h4>
                       <p className="text-xs text-gray-500">
                         {selectedReview.customerPhone ||
@@ -755,7 +554,7 @@ export default function Reviews() {
 
                   <div className="pt-2 border-t border-gray-200">
                     <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                      Customer Voice (Authentic & Immutable)
+                      Customer voice (authentic & immutable)
                     </p>
                     <p className="text-sm text-gray-800 italic mt-1 bg-white p-3 rounded-lg border border-gray-200">
                       {selectedReview.reviewText
@@ -767,11 +566,11 @@ export default function Reviews() {
                   <div className="grid grid-cols-2 gap-2 text-xs text-gray-600 pt-2 border-t border-gray-200">
                     <div>
                       <span className="font-semibold">Driver:</span>{" "}
-                      {selectedReview.driverName || "N/A"}
+                      {selectedReview.driverName ? <DriverLink id={selectedReview.driverId}>{displayName(selectedReview.driverName)}</DriverLink> : "N/A"}
                     </div>
                     <div>
                       <span className="font-semibold">Vehicle:</span>{" "}
-                      {selectedReview.vehicleNumber || "N/A"}
+                      {selectedReview.vehicleNumber ? <VehicleLink id={selectedReview.vehicleNumber} /> : "N/A"}
                     </div>
                     <div>
                       <span className="font-semibold">Service:</span>{" "}
@@ -789,7 +588,7 @@ export default function Reviews() {
                 {/* Section 2: Quick Moderation Actions */}
                 <div className="space-y-3">
                   <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">
-                    Moderation Status Actions
+                    Moderation status actions
                   </h4>
                   <div className="grid grid-cols-4 gap-2">
                     <button
@@ -830,7 +629,7 @@ export default function Reviews() {
                           : "bg-white text-red-700 border-red-300 hover:bg-red-50"
                       }`}
                     >
-                      Flag Abuse
+                      Flag abuse
                     </button>
                     <button
                       onClick={() =>
@@ -850,12 +649,12 @@ export default function Reviews() {
                 {/* Section 3: Flag Reason & Internal Notes */}
                 <div className="space-y-3 bg-red-50/50 p-4 rounded-xl border border-red-100">
                   <h4 className="text-xs font-bold text-red-900 uppercase tracking-wider">
-                    Abuse & Moderation Context
+                    Abuse & moderation context
                   </h4>
                   <div className="grid grid-cols-1 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-gray-700 mb-1">
-                        Flag Reason (Internal Only)
+                        Flag reason (internal only)
                       </label>
                       <select
                         value={flagReason}
@@ -864,21 +663,21 @@ export default function Reviews() {
                         }
                         className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-red-500"
                       >
-                        <option value="Spam">Spam / Promotion</option>
+                        <option value="Spam">Spam / promotion</option>
                         <option value="Abusive Content">
-                          Abusive / Profane Content
+                          Abusive / profane content
                         </option>
-                        <option value="Irrelevant">Irrelevant to Trip</option>
-                        <option value="Duplicate">Duplicate Review</option>
+                        <option value="Irrelevant">Irrelevant to trip</option>
+                        <option value="Duplicate">Duplicate review</option>
                         <option value="Privacy Concern">
-                          Privacy Violation
+                          Privacy violation
                         </option>
-                        <option value="Other">Other Operational Concern</option>
+                        <option value="Other">Other operational concern</option>
                       </select>
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-gray-700 mb-1">
-                        Internal Admin Notes
+                        Internal admin notes
                       </label>
                       <textarea
                         rows={2}
@@ -894,10 +693,10 @@ export default function Reviews() {
                 {/* Section 4: Official Nesam Response Composer */}
                 <form onSubmit={handleSaveResponse} className="space-y-3">
                   <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center justify-between">
-                    <span>Official Nesam Response</span>
+                    <span>Official Nesam response</span>
                     {selectedReview.adminResponse && (
                       <span className="text-green-600 font-normal">
-                        Active Response On Record
+                        Active response on record
                       </span>
                     )}
                   </h4>
@@ -914,7 +713,7 @@ export default function Reviews() {
                       className="px-4 py-2 text-xs font-semibold text-white rounded-lg shadow-sm transition-all hover:opacity-95"
                       style={{ backgroundColor: "#d6162a" }}
                     >
-                      Post Official Response
+                      Post official response
                     </button>
                   </div>
                 </form>
@@ -927,7 +726,7 @@ export default function Reviews() {
                 onClick={() => setShowDetailDrawer(false)}
                 className="px-5 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100"
               >
-                Close Drawer
+                Close drawer
               </button>
             </div>
           </div>
@@ -936,91 +735,30 @@ export default function Reviews() {
 
       {/* MODAL: Review Settings */}
       {showConfigModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between border-b border-gray-200 pb-3">
-              <h3 className="text-lg font-bold text-gray-900">
-                Current Review Policy
-              </h3>
-              <button
-                onClick={() => setShowConfigModal(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setShowConfigModal(false)}>
+          <div className="rvw-pop" role="dialog" aria-modal="true" aria-label="Current review policy" onClick={(e) => e.stopPropagation()}>
+            <div className="rvw-pop-head">
+              <h3>Current review policy</h3>
+              <button type="button" onClick={() => setShowConfigModal(false)} aria-label="Close">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
 
-            <div className="space-y-4 text-xs text-gray-700">
-              <label className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  defaultChecked
-                  disabled
-                  className="w-4 h-4 text-red-600 rounded border-gray-300 focus:ring-red-500"
-                />
-                <span className="font-medium">
-                  Require Completed Booking status for reviews
-                </span>
-              </label>
-
-              <label className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  disabled
-                  className="w-4 h-4 text-red-600 rounded border-gray-300 focus:ring-red-500"
-                />
-                <span className="font-medium">
-                  Automatic publication (not connected)
-                </span>
-              </label>
-
-              <label className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  disabled
-                  className="w-4 h-4 text-red-600 rounded border-gray-300 focus:ring-red-500"
-                />
-                <span className="font-medium">
-                  Automatic low-rating alerts (not connected)
-                </span>
-              </label>
-
-              <label className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  defaultChecked
-                  disabled
-                  className="w-4 h-4 text-red-600 rounded border-gray-300 focus:ring-red-500"
-                />
-                <span className="font-medium">
-                  Store an official response with the review
-                </span>
-              </label>
-            </div>
-
-            <div className="flex justify-end pt-3 border-t border-gray-200">
-              <button
-                onClick={() => {
-                  setShowConfigModal(false);
-                }}
-                className="px-4 py-2 text-xs font-semibold text-white rounded-lg shadow-sm"
-                style={{ backgroundColor: "#d6162a" }}
-              >
-                Close
-              </button>
-            </div>
+            <ul>
+              <li><span>Require completed booking status for reviews</span><b className="rvw-on">On</b></li>
+              <li><span>Store an official response with the review</span><b className="rvw-on">On</b></li>
+              <li>
+                <span>Publish 4 and 5 star reviews automatically</span>
+                <PowerSwitch label="Publish 4 and 5 star reviews automatically" checked={policy?.autoPublish === true} disabled={!canEditPolicy} onChange={(on) => savePolicy({ autoPublish: on })} />
+              </li>
+              <li>
+                <span>Alert the office on 1 and 2 star ratings</span>
+                <PowerSwitch label="Alert the office on 1 and 2 star ratings" checked={policy?.lowRatingAlert !== false} disabled={!canEditPolicy} onChange={(on) => savePolicy({ lowRatingAlert: on })} />
+              </li>
+            </ul>
+            {policyError && <p className="rvw-pop-error" role="alert">{policyError}</p>}
           </div>
         </div>
       )}

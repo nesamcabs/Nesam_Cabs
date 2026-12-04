@@ -1,3 +1,4 @@
+import { RecordPeekProvider } from "./components/peek/RecordPeek";
 import { useState, useEffect, useRef } from "react";
 import { mountDomTranslator } from "./i18n/domTranslator";
 import Sidebar from "./components/Sidebar";
@@ -46,6 +47,8 @@ import ReportsGst from "./pages/ReportsGst";
 import Communication from "./pages/Communication";
 import StaffRoles from "./pages/StaffRoles";
 import SecurityEvents from "./pages/SecurityEvents";
+import TripPhotoReview from "./pages/TripPhotoReview";
+import TripTracking from "./pages/TripTracking";
 import LegalDocuments from "./pages/LegalDocuments";
 import LegalGate from "./components/LegalGate";
 import B2BIntegrations from "./pages/B2BIntegrations";
@@ -75,7 +78,7 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   dashboard: { title: "Dashboard", breadcrumb: ["Operations"] },
   bookings: { title: "All Bookings", breadcrumb: ["Operations", "Bookings"] },
   "quick-fare": { title: "Quick fare", breadcrumb: ["Operations", "Quick fare"] },
-  business: { title: "Business accounts", breadcrumb: ["People & Fleet", ""] },
+  business: { title: "Business Accounts", breadcrumb: ["People & Fleet", ""] },
   "vendor-drivers": { title: "Fleet Drivers", breadcrumb: ["People & Fleet", ""] },
   verification: { title: "Verification", breadcrumb: ["People & Fleet", ""] },
   accounts: { title: "Accounts", breadcrumb: ["Finance", ""] },
@@ -89,7 +92,7 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   drivers: { title: "Drivers", breadcrumb: ["People & Fleet", "Nesam Drivers"] },
   "partner-links": { title: "Partner Links", breadcrumb: ["People & Fleet", ""] },
   "partner-requests": { title: "Partner Requests", breadcrumb: ["Operations", ""] },
-  vehicles: { title: "Vehicles", breadcrumb: ["People & Fleet", ""] },
+  vehicles: { title: "Fleet", breadcrumb: ["People & Fleet", ""] },
   // Older entry point: opens Service & Fare Settings → Cab types → Vehicle categories.
   categories: { title: "Vehicle Categories", breadcrumb: ["Office", "Service & Fare Settings", "Cab types"] },
   services: { title: "Services", breadcrumb: ["Office", ""] },
@@ -97,6 +100,8 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   locations: { title: "Locations", breadcrumb: ["Office", ""] },
   pricing: { title: "Pricing & Fare Management", breadcrumb: ["Office", "Pricing & Fare"] },
   "local-duties": { title: "Local Duties", breadcrumb: ["Operations", "Local Duties"] },
+  "trip-photos": { title: "Snap Check", breadcrumb: ["Operations", "Snap Check"] },
+  "trip-tracking": { title: "Live Tracking", breadcrumb: ["Operations", "Live Tracking"] },
   "fare-rules": { title: "Service & Fare Settings", breadcrumb: ["Office", "Service & Fare Settings"] },
   "extra-charges": { title: "Service & Fare Settings", breadcrumb: ["Office", "Service & Fare Settings", "Extra charges"] },
   offers: { title: "Offers & Coupons", breadcrumb: ["Office", ""] },
@@ -133,6 +138,7 @@ function AdminShell({ session }: { session: AdminSession }) {
     null,
   );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [profileVisit, setProfileVisit] = useState(0);
   const badges = useNavBadges(session.access);
   useAutoCancelSweep(session.access.permissions.includes("operations"));
   const [bookingsTab, setBookingsTab] = useState<string | undefined>(undefined);
@@ -213,6 +219,23 @@ function AdminShell({ session }: { session: AdminSession }) {
     navigate(pageMeta[dest.page] ? dest.page : home, dest.tab);
   };
 
+  /**
+   * "Full details" / "Full profile" on the side panel. A booking opens its page, with Back returning to the page the
+   * admin was on; a driver or car opens its profile on its own register.
+   */
+  const openFull = (page: string, id: string): boolean => {
+    if (page !== "booking-detail") {
+      if (!navigate(page, `profile:${id}`)) return false;
+      // The same profile asked for again has to open again.
+      setProfileVisit((n) => n + 1);
+      return true;
+    }
+    if (!canLeaveFareWorkspace()) return false;
+    setSelectedBookingId(id);
+    setMobileNavOpen(false);
+    return true;
+  };
+
   const dashboard = (
     <Dashboard
       onNavigate={navigate}
@@ -281,7 +304,7 @@ function AdminShell({ session }: { session: AdminSession }) {
       case "business":
         return <BusinessAccounts onQuote={() => navigate("quick-fare")} />;
       case "vendor-drivers":
-        return <VendorDrivers onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
+        return <VendorDrivers key={bookingsTab ?? "vendor-drivers"} initialProfile={profileOf(bookingsTab)} onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
       case "verification":
         return <Verification onBack={() => navigate("dashboard")} />;
       case "accounts":
@@ -355,6 +378,13 @@ function AdminShell({ session }: { session: AdminSession }) {
         );
       case "local-duties":
         return <LocalDuties />;
+      case "trip-tracking":
+        return <TripTracking onOpenBooking={(id) => openTarget("booking-detail", id)} />;
+      case "trip-photos":
+        return <TripPhotoReview onOpenBooking={(id) => openTarget("booking-detail", id)} onOpenRules={() => {
+          pricingView.current = { tab: "Rules & penalties", sel: { state: "", city: "", area: "" }, filter: "All", scrollY: 0 };
+          navigate("pricing");
+        }} />;
       case "offers":
         return <Offers />;
       case "reviews":
@@ -389,6 +419,7 @@ function AdminShell({ session }: { session: AdminSession }) {
     <AccessProvider value={session.access}>
     <NotificationProvider onOpen={openTarget}>
     <DeskProvider value={deskState}>
+    <RecordPeekProvider can={(page) => canAccessPage(session.access, page)} onFull={openFull}>
     <div className="ds-workspace" data-collapsed={collapsed} data-route={currentPage}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:bg-white focus:px-3 focus:py-2 focus:rounded-md focus:shadow-md">
         Skip to content
@@ -423,7 +454,7 @@ function AdminShell({ session }: { session: AdminSession }) {
         />
 
         <main id="main" tabIndex={-1} className="ds-main">
-          <div className="ds-page"><PagePopups value={currentPage}>{renderPage()}</PagePopups></div>
+          <div className="ds-page" key={profileVisit}><PagePopups value={currentPage}>{renderPage()}</PagePopups></div>
         </main>
         <footer className="ds-footer">
           <span>NESAM CABS · {session.access.isSuper ? "Master Admin" : session.access.roleName}</span>
@@ -432,6 +463,7 @@ function AdminShell({ session }: { session: AdminSession }) {
       </div>
       <Toast toast={toast} />
     </div>
+    </RecordPeekProvider>
     </DeskProvider>
     </NotificationProvider>
     </AccessProvider>
@@ -499,7 +531,7 @@ export default function App() {
             className="px-4 py-2 text-[13px] font-semibold text-white rounded-lg hover:opacity-90 transition-all"
             style={{ background: "#d6162a" }}
           >
-            Sign Out
+            Sign out
           </button>
         </div>
       </div>
@@ -544,7 +576,7 @@ function StatusScreen({ title, message, email }: { title: string; message: strin
           className="px-4 py-2 text-[13px] font-semibold text-white rounded-lg hover:opacity-90 transition-all"
           style={{ background: "#d6162a" }}
         >
-          Sign Out
+          Sign out
         </button>
       </div>
     </div>

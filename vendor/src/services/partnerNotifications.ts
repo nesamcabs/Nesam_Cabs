@@ -63,6 +63,9 @@ export function subscribeToNotifications(recipientId: string, callback: (n: Part
           sound: soundOf(base),
           bookingId: str(data.bookingId),
           bookingCode: str(data.bookingCode),
+          imageUrl: str(data.imageUrl),
+          popupStyle: str(data.popupStyle),
+          popupOff: data.screenPopup === false,
           ...ctaOf(base),
           popup: data.push !== false,
         };

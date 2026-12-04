@@ -7,6 +7,7 @@ import { subscribeNotificationSounds } from "../services/notificationSoundSettin
 import { formatDateTime12 } from "../utils/time";
 import Button from "./ui/Button";
 import Icon from "./ui/Icon";
+import { shortCode } from "../utils/recordCode";
 
 interface Ctx {
   notifications: NotificationRecord[];
@@ -85,7 +86,7 @@ export function NotificationProvider({ onOpen, children }: { onOpen: (page: stri
       // One tone per batch: the most important one.
       const lead = [...show].sort((a, b) => Number(severityOf(b) === "critical") - Number(severityOf(a) === "critical"))[0];
       // Office alert sounds: urgent first, then unassigned reminders, then new bookings / the rest.
-      const kind = severityOf(lead) === "critical" ? "Urgent booking" : /unassigned|assignment/i.test(`${lead.title} ${lead.type ?? ""}`) ? "Unassigned booking" : "New booking";
+      const kind = /trip not started/i.test(lead.title ?? "") ? "Trip not started" : severityOf(lead) === "critical" ? "Urgent booking" : /unassigned|assignment/i.test(`${lead.title} ${lead.type ?? ""}`) ? "Unassigned booking" : "New booking";
       if (soundOf(lead) === "new_booking" || kind !== "New booking") playAlert(kind);
       else playTone(soundOf(lead), 1);
     });
@@ -144,7 +145,7 @@ function PopupCard({ n, onClose, onAct }: { n: NotificationRecord; onClose: () =
     const t = setTimeout(onClose, sev === "warning" ? 12000 : 8000);
     return () => clearTimeout(t);
   }, [sev, onClose]);
-  const ref = n.bookingCode || n.bookingId;
+  const ref = shortCode(n.bookingCode || n.bookingId);
   return (
     <div role={sev === "critical" ? "alert" : "status"} className="pointer-events-auto relative overflow-hidden rounded-xl border border-line bg-white shadow-xl" style={{ borderTop: `3px solid ${sev === "critical" ? "#d6162a" : tone.dot}` }}>
       <div className="px-4 py-3 text-center">

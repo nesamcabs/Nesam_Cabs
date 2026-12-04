@@ -36,6 +36,11 @@ export function isAiLeadTicket(raw: Record<string, unknown>): boolean {
   return Boolean(raw.aiLead && typeof raw.aiLead === "object");
 }
 
+/** The ticket number the office reads, in place of the database id. */
+export function ticketRef(raw: Record<string, unknown>): string {
+  return `${isAiLeadTicket(raw) ? "AI" : "NSM-ST"}-${str(raw.id).slice(0, 6).toUpperCase()}`;
+}
+
 /** Extract optional AI conversation context and route details attached to an AI chat lead. */
 export function parseTicketAiLead(raw: Record<string, unknown>): ParsedAiLead | null {
   const ai = raw.aiLead && typeof raw.aiLead === "object" ? (raw.aiLead as Record<string, unknown>) : {};

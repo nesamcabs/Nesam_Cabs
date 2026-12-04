@@ -10,18 +10,18 @@ import type { Invoice } from "../types";
 export interface Signature { name: string; image: string }
 
 const W = 210, H = 297, M = 14, RIGHT = W - M;
-const money = (n: number | undefined) => "Rs. " + (Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const money = (n: number | undefined) => "Rs. " + (Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** The built-in PDF fonts cover Latin-1 only; these common characters have a plain equivalent. */
 const plain = (s: string) => s.replace(/₹\s?/g, "Rs. ").replace(/→/g, "->").replace(/[—–]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/…/g, "...").replace(/[•·]/g, "-");
 const needsCanvas = (s: string) => /[^\x00-\xFF]/.test(s) && typeof document !== "undefined";
-const stateCodeOf = (name: string) => GST_STATES.find(([, n]) => n.toLowerCase() === name.trim().toLowerCase())?.[0] ?? "";
-const stateLabel = (code: string) => { const n = GST_STATES.find(([c]) => c === code)?.[1]; return n ? `${n} (${code})` : ""; };
+export const stateCodeOf = (name: string) => GST_STATES.find(([, n]) => n.toLowerCase() === name.trim().toLowerCase())?.[0] ?? "";
+export const stateLabel = (code: string) => { const n = GST_STATES.find(([c]) => c === code)?.[1]; return n ? `${n} (${code})` : ""; };
 
 export const documentTitle = (inv: Invoice) => (inv.documentType || "Tax invoice").toUpperCase();
 export const pdfName = (inv: Invoice) => `${(inv.invoiceNumber || inv.id).replace(/[\\/:*?"<>|]+/g, "-")}.pdf`;
 
 /** A small writer over jsPDF. Text in other scripts (for example Tamil names) is drawn by the browser as an image. */
-function writer(doc: jsPDF) {
+export function writer(doc: jsPDF) {
   const canvasFont = (size: number, bold: boolean) => `${bold ? "bold " : ""}${size * 4}px sans-serif`;
   const set = (size: number, bold: boolean) => { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size); };
   /** Points × 4 canvas pixels → millimetres. */
@@ -67,6 +67,33 @@ function writer(doc: jsPDF) {
   }
   return { wrap, put, block };
 }
+
+/** Subtotal, tax split and non-taxable rows. Every invoice design prints exactly these. */
+export function totalRows(inv: Invoice): [string, string][] {
+  const isPaymentReceipt = inv.documentType === "Payment receipt";
+  const rate = inv.gstRate > 1 ? inv.gstRate : (Number(inv.gstRate) || 0) * 100;
+  const pct = (n: number) => `${Math.round(n * 100) / 100}%`;
+  const other = Math.round((inv.grandTotal - inv.taxableAmount - inv.totalTax) * 100) / 100;
+  const rows: [string, string][] = [];
+  if (!isPaymentReceipt) {
+    if (inv.discount > 0) rows.push(["Subtotal", money(inv.subtotal)], ["Discount", "- " + money(inv.discount)]);
+    const exempt = inv.documentType === "Bill of supply";
+    rows.push([exempt ? "Value of supply" : "Taxable value", money(inv.taxableAmount)]);
+    if (exempt) { /* a bill of supply carries no tax rows */ }
+    else if (inv.taxSplit === "IGST" || (inv.igst ?? 0) > 0) rows.push([`IGST @ ${pct(rate)}`, money(inv.igst)]);
+    else if (inv.totalTax > 0 && !(inv.cgst || inv.sgst || inv.utgst)) rows.push([`GST @ ${pct(rate)}`, money(inv.totalTax)]);
+    else {
+      const ut = inv.taxSplit === "CGST + UTGST" || (inv.utgst ?? 0) > 0;
+      rows.push([`CGST @ ${pct(rate / 2)}`, money(inv.cgst)], [`${ut ? "UTGST" : "SGST"} @ ${pct(rate / 2)}`, money(ut ? inv.utgst : inv.sgst)]);
+    }
+    if (!exempt) rows.push(["Total tax", money(inv.totalTax)]);
+    if (Math.abs(other) >= 0.01) rows.push(["Non-taxable charges", money(other)]);
+  }
+  return rows;
+}
+
+/** Draws one document. The old layout by default; the chosen invoice design passes its own. */
+export type PdfBuilder = (inv: Invoice, signature?: Signature | null) => jsPDF;
 
 export function buildGstPdf(inv: Invoice, signature?: Signature | null): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
@@ -149,24 +176,7 @@ export function buildGstPdf(inv: Invoice, signature?: Signature | null): jsPDF {
   });
 
   // ── Totals ──
-  const rate = inv.gstRate > 1 ? inv.gstRate : (Number(inv.gstRate) || 0) * 100;
-  const pct = (n: number) => `${Math.round(n * 100) / 100}%`;
-  const other = Math.round((inv.grandTotal - inv.taxableAmount - inv.totalTax) * 100) / 100;
-  const rows: [string, string][] = [];
-  if (!isPaymentReceipt) {
-    if (inv.discount > 0) rows.push(["Subtotal", money(inv.subtotal)], ["Discount", "- " + money(inv.discount)]);
-    const exempt = inv.documentType === "Bill of supply";
-    rows.push([exempt ? "Value of supply" : "Taxable value", money(inv.taxableAmount)]);
-    if (exempt) { /* a bill of supply carries no tax rows */ }
-    else if (inv.taxSplit === "IGST" || (inv.igst ?? 0) > 0) rows.push([`IGST @ ${pct(rate)}`, money(inv.igst)]);
-    else if (inv.totalTax > 0 && !(inv.cgst || inv.sgst || inv.utgst)) rows.push([`GST @ ${pct(rate)}`, money(inv.totalTax)]);
-    else {
-      const ut = inv.taxSplit === "CGST + UTGST" || (inv.utgst ?? 0) > 0;
-      rows.push([`CGST @ ${pct(rate / 2)}`, money(inv.cgst)], [`${ut ? "UTGST" : "SGST"} @ ${pct(rate / 2)}`, money(ut ? inv.utgst : inv.sgst)]);
-    }
-    if (!exempt) rows.push(["Total tax", money(inv.totalTax)]);
-    if (Math.abs(other) >= 0.01) rows.push(["Non-taxable charges", money(other)]);
-  }
+  const rows = totalRows(inv);
   room(rows.length * 5 + 30);
   y += 2;
   let right = y;
@@ -217,8 +227,8 @@ function saveBlob(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function downloadGstPdf(inv: Invoice, signature?: Signature | null) {
-  saveBlob(pdfName(inv), buildGstPdf(inv, signature).output("blob"));
+export function downloadGstPdf(inv: Invoice, signature?: Signature | null, build: PdfBuilder = buildGstPdf) {
+  saveBlob(pdfName(inv), build(inv, signature).output("blob"));
 }
 
 const REGISTER = ["Document type", "Number", "Date", "Status", "Booking", "Customer", "Customer GSTIN", "Place of supply", "Taxable", "CGST", "SGST", "UTGST", "IGST", "Total tax", "Total", "Against"];
@@ -228,21 +238,21 @@ export const registerRows = (docs: Invoice[]): Cell[][] => docs.map((i) => [
 ]);
 
 /** The files of a bulk download: every document as a PDF plus register.csv. */
-export async function gstZipFiles(docs: Invoice[], signature?: Signature | null, onProgress?: (done: number) => void): Promise<Record<string, Uint8Array>> {
+export async function gstZipFiles(docs: Invoice[], signature?: Signature | null, onProgress?: (done: number) => void, build: PdfBuilder = buildGstPdf): Promise<Record<string, Uint8Array>> {
   const files: Record<string, Uint8Array> = {};
   for (let i = 0; i < docs.length; i++) {
     const inv = docs[i];
     const folder = (inv.documentType || "Tax invoice").replace(/\s+/g, "-");
     let name = `${folder}/${pdfName(inv)}`;
     if (files[name]) name = name.replace(/\.pdf$/, `-${inv.id}.pdf`);
-    files[name] = new Uint8Array(buildGstPdf(inv, signature).output("arraybuffer"));
+    files[name] = new Uint8Array(build(inv, signature).output("arraybuffer"));
     if (i % 10 === 9) { onProgress?.(i + 1); await new Promise((done) => setTimeout(done)); } // keep the page responsive
   }
   files["register.csv"] = strToU8("﻿" + csv(REGISTER, registerRows(docs)));
   return files;
 }
 
-export async function downloadGstZip(name: string, docs: Invoice[], signature?: Signature | null, onProgress?: (done: number) => void) {
-  const files = await gstZipFiles(docs, signature, onProgress);
+export async function downloadGstZip(name: string, docs: Invoice[], signature?: Signature | null, onProgress?: (done: number) => void, build: PdfBuilder = buildGstPdf) {
+  const files = await gstZipFiles(docs, signature, onProgress, build);
   saveBlob(`${name}.zip`, new Blob([zipSync(files, { level: 0 }) as Uint8Array<ArrayBuffer>], { type: "application/zip" }));
 }

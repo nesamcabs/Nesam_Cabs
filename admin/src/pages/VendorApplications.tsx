@@ -13,6 +13,7 @@ import {
   type VendorKycView,
 } from "../services/vendorReviewService";
 import { VehicleRegisterCheck } from "../components/VehicleRegisterCheck";
+import { OTHER_REASON, accountReasons } from "../domain/accountReasons";
 import {
   normalizeVendorStatus,
   SECTION_LABELS,
@@ -20,6 +21,9 @@ import {
   type OnboardingSection,
   type VendorStatus,
 } from "../utils/vendorStatus";
+import { displayName as shownName } from "../utils/displayFormat";
+import InfoTip from "../components/ui/InfoTip";
+import { vendorRef } from "../utils/recordCode";
 
 // ─── Types (vendors/{uid} as written by vendor/web onboarding) ──────────────
 
@@ -129,7 +133,7 @@ const toDate = (ts: any): Date | null => {
 const fmtDate = (ts: any) =>
   formatDateTime12(toDate(ts)) || "—";
 
-const displayName = (v: VendorDoc) => v.business?.businessName || v.companyName || v.name || "Unnamed Nesam partner";
+const displayName = (v: VendorDoc) => shownName(v.business?.businessName || v.companyName || v.name) || "Unnamed Nesam partner";
 const ownerName = (v: VendorDoc) => v.business?.vendorName || v.contactPerson || v.owner || "—";
 
 // ─── Page ───────────────────────────────────────────────────────────────────
@@ -261,13 +265,13 @@ export default function VendorApplications() {
                   <tr key={v.id} className="border-b border-hover last:border-0 hover:bg-surface-2">
                     <td className="px-4 py-3">
                       <div className="text-[12px] font-semibold text-ink">{displayName(v)}</div>
-                      <div className="text-[10px] text-faint font-mono">{v.id}</div>
+                      <div className="text-[10px] text-faint font-mono">{vendorRef(v.id)}</div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="text-[12px] text-ink">{ownerName(v)}</div>
                       <div className="text-[10px] text-faint">{v.phone || "—"}</div>
                     </td>
-                    <td className="px-4 py-3 text-[12px] text-muted">{v.business?.address.city || v.city || "—"}</td>
+                    <td className="px-4 py-3 text-[12px] text-muted">{shownName(v.business?.address.city) || shownName(v.city) || "—"}</td>
                     <td className="px-4 py-3">
                       <div className="text-[12px] font-semibold text-ink">{v.fleet ? `${v.fleet.fleetSize} vehicles` : "—"}</div>
                       <div className="text-[10px] text-faint truncate max-w-[180px]">{v.fleet?.vehicleTypes.join(", ")}</div>
@@ -533,13 +537,13 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
             <Row label="Login phone" value={vendor.phone} />
             {(b?.email || vendor.email) && <Row label="Email" value={b?.email ?? vendor.email} />}
             {b?.altPhone && <Row label="Alternate phone" value={`+91 ${b.altPhone}`} />}
-            {(b as any)?.operatingCity && <Row label="Operating City / Base" value={(b as any).operatingCity} />}
-            {(b as any)?.estimatedFleetSize && <Row label="Est. Fleet Size" value={`${(b as any).estimatedFleetSize} vehicle(s)`} />}
+            {(b as any)?.operatingCity && <Row label="Operating city / base" value={(b as any).operatingCity} />}
+            {(b as any)?.estimatedFleetSize && <Row label="Est. fleet size" value={`${(b as any).estimatedFleetSize} vehicle(s)`} />}
             {b?.address?.line1 && <Row label="Address" value={[b.address.line1, b.address.line2, b.address.city, b.address.state, b.address.pincode].filter(Boolean).join(", ")} />}
           </Card>
 
           {d && (
-            <Card title="Identity & Business Documents" section="documents" flagged={vendor.review?.flaggedSections}>
+            <Card title="Identity & business documents" section="documents" flagged={vendor.review?.flaggedSections}>
               {d.businessRegistration?.files?.length
                 ? <Row label={DOC_TYPE_LABEL[d.businessRegistration.type] ?? "Business Registration"} value={d.businessRegistration.number} />
                 : <Row label="Business proof" value="Not provided (optional)" />}
@@ -644,6 +648,12 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
                     );
                   })}
                 </div>
+              )}
+              {mode === "suspend" && (
+                <select className="ds-select mb-2" aria-label="Suspension reason" value="" onChange={(e) => setNote(e.target.value)}>
+                  <option value="">Pick a suspension reason</option>
+                  {accountReasons("vendor", "Suspend ID").filter((r) => r !== OTHER_REASON).map((r) => <option key={r}>{r}</option>)}
+                </select>
               )}
               <textarea
                 value={note}
@@ -804,10 +814,8 @@ function InviteVendorModal({ initial, onClose }: { initial: { phone10?: string; 
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="text-[12px] text-muted">
-              The Nesam partner signs in to the Nesam Partner app or portal with this number and opens the link. They then enter business and account details and
-              document each vehicle; you review the application before approval.
-            </p>
+            <div className="inf-line inf-line--note"><span>How this works</span><InfoTip title="What the partner does next" how={<>The Nesam partner signs in to the Nesam Partner app or portal with this number and opens the link. They then enter business and account details and
+              document each vehicle; you review the application before approval.</>} /></div>
             <div className="flex items-center border border-line rounded-lg px-3 focus-within:border-brand">
               <span className="text-[12px] font-bold text-brand mr-2">+91</span>
               <input

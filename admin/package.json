@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test:workspaces": "node --test ../scripts/admin-workspaces.test.cjs",
+    "test:display": "node --test ../scripts/admin-display-format.test.cjs",
     "test:sounds": "node --test ../scripts/admin-notification-sound.test.cjs",
     "test:customers": "node --test ../scripts/customer-directory.test.cjs",
     "test:staff": "node --test ../scripts/staff-access.test.cjs",

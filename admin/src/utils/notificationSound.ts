@@ -94,9 +94,9 @@ export function playTone(tone: Tone, times = 1): void {
 
 export const PRESET_TONES = ["Clean Bell", "Double Bell", "Classic Ring", "Quick Ring", "Soft Chime"] as const;
 export type PresetTone = (typeof PRESET_TONES)[number];
-export const ALERT_KINDS = ["New booking", "Urgent booking", "Unassigned booking", "Follow-up reminder"] as const;
+export const ALERT_KINDS = ["New booking", "Urgent booking", "Unassigned booking", "Follow-up reminder", "Trip not started"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
-export const ALERT_SECONDS: Record<AlertKind, number> = { "New booking": 5, "Urgent booking": 10, "Unassigned booking": 5, "Follow-up reminder": 2 };
+export const ALERT_SECONDS: Record<AlertKind, number> = { "New booking": 5, "Urgent booking": 10, "Unassigned booking": 5, "Follow-up reminder": 2, "Trip not started": 5 };
 export const REPEATS = ["Once only", "Every 30 sec", "Every 1 min", "Every 2 min", "Every 5 min", "Every 10 min"] as const;
 
 export interface AlertSound {
@@ -113,6 +113,7 @@ export const DEFAULT_SOUNDS: SoundConfig = {
   "Urgent booking": { tone: "Classic Ring", volume: 80, on: true, repeat: "Every 1 min" },
   "Unassigned booking": { tone: "Double Bell", volume: 80, on: true, repeat: "Every 5 min" },
   "Follow-up reminder": { tone: "Soft Chime", volume: 80, on: true, repeat: "Once only" },
+  "Trip not started": { tone: "Quick Ring", volume: 80, on: true, repeat: "Once only" },
 };
 
 const REPEAT_MS: Record<(typeof REPEATS)[number], number | null> = {

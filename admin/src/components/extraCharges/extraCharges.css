@@ -9,11 +9,11 @@
 .fs-nav__item--extra:hover::before { transform: rotate(90deg); }
 .fs-nav__item--extra.is-on::before { background: #fff; color: #d6162a; box-shadow: 0 0 0 1px #d6162a; }
 @media (prefers-reduced-motion: reduce) { .fs-nav__item--extra::before { transition: none; } }
-.xc-chip:focus-visible, .xc-drop__btn:focus-visible, .xc-drop__row:focus-visible, .xc-car__head:focus-visible, .xc-tab:focus-visible { outline: 2px solid #d6162a; outline-offset: 2px; }
+.xc-drop__btn:focus-visible, .xc-drop__row:focus-visible, .xc-car__head:focus-visible, .xc-tab:focus-visible { outline: 2px solid #d6162a; outline-offset: 2px; }
 
 /* The page: four equal tiles in one row, the chosen setting full width underneath (same width as the bar above). */
 .xc-page { display: grid; gap: 12px; width: 100%; }
-.xc-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.xc-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .xc-tab { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; overflow: hidden; border: 1px solid #e7e8ee; border-radius: 14px; background: #fff; text-align: left; cursor: pointer; }
 .xc-tab:hover { border-color: #f3b4bb; }
 .xc-tab.is-open { border-color: #d6162a; background: #fff5f6; box-shadow: 0 8px 18px -14px rgb(214 22 42 / .7); }
@@ -22,9 +22,9 @@
 .xc-tab.is-open .xc-tab__icon { border-color: #d6162a; background: #d6162a; color: #fff; }
 .xc-tab__text { display: grid; flex: 1; min-width: 0; }
 .xc-tab__text strong, .xc-tab__text small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.xc-tab__text strong { color: #111827; font-size: 13.5px; font-weight: 800; }
+.xc-tab__text strong { color: #111827; font-size: 13px; font-weight: 800; }
 .xc-tab__text small { color: #4b5563; font-size: 11.5px; }
-.xc-state { flex: none; min-width: 34px; padding: 2px 7px; border: 1px solid #d9dce3; border-radius: 999px; color: #4b5563; font-size: 10.5px; font-style: normal; font-weight: 800; text-align: center; }
+.xc-state { flex: none; min-width: 34px; padding: 2px 7px; border: 1px solid #d9dce3; border-radius: 999px; color: #4b5563; font-size: 11px; font-style: normal; font-weight: 800; text-align: center; }
 .xc-state.is-on { border-color: #a7e0bd; background: #ecfdf3; color: #067647; }
 
 .xc-panel { min-width: 0; }
@@ -40,13 +40,27 @@
 /* Service buttons: one line above the vehicles. */
 .xc-services { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 12px 16px; border-bottom: 1px solid #f1f1f4; }
 .xc-label { color: #111827; font-size: 12px; font-weight: 800; }
-.xc-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.xc-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid #d9dce3; border-radius: 999px; background: #fff; color: #4b5563; font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
-.xc-chip svg { color: #d6162a; }
-.xc-chip__dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #9ca3af; }
-.xc-chip.is-on { border-color: #d6162a; background: #fff1f2; color: #111827; }
-.xc-chip.is-on .xc-chip__dot { border-color: #d6162a; background: #d6162a; }
-.xc-chip:disabled, .xc-car__head:disabled { cursor: default; opacity: .6; }
+/* Brand switch: one white card per brand; the chosen one has a red border and a red tick on its corner. */
+.xc-brands { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.xc-brand { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 180px; min-height: 50px; padding: 0 18px; border: 1.5px solid #e2e5ea; border-radius: 10px; background: #fff; box-shadow: 0 1px 2px rgb(16 24 40 / .05); color: #111827; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
+.xc-brand:hover:not(.is-on) { border-color: #c3c8d1; }
+.xc-brand.is-on { border-color: #d6162a; box-shadow: 0 6px 16px -10px rgb(214 22 42 / .55); font-weight: 700; }
+.xc-brand.is-on::after { content: "✓"; position: absolute; top: -8px; right: -8px; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid #fff; border-radius: 50%; background: #d6162a; color: #fff; font-size: 11px; font-weight: 800; line-height: 16px; text-align: center; }
+.xc-brand__marks { display: inline-flex; flex: none; }
+.xc-brand__mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; }
+.xc-brand__marks.is-all .xc-brand__mark + .xc-brand__mark { margin-left: -7px; }
+.xc-brand:focus-visible { outline: 2px solid #d6162a; outline-offset: -2px; }
+/* Narrower screens: cards only as wide as their name, so the title beside them stays on one line. */
+@media (max-width: 1280px) {
+  .xc-brands { gap: 10px; }
+  .xc-brand { min-width: 0; padding: 0 14px; }
+}
+@media (max-width: 900px) {
+  .xc-brands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .xc-brand { min-width: 0; padding: 0 10px; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) { .xc-brand { transition: none; } }
+.xc-car__head:disabled { cursor: default; opacity: .6; }
 
 /* Vehicle cards: all six in one line. */
 .xc-cars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 10px; padding: 14px 16px; }
@@ -57,7 +71,7 @@
 .xc-car__name { display: grid; width: 100%; min-width: 0; }
 .xc-car__name strong, .xc-car__name small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .xc-car__name strong { color: #111827; font-size: 13px; font-weight: 800; }
-.xc-car__name small { color: #4b5563; font-size: 10.5px; }
+.xc-car__name small { color: #4b5563; font-size: 11px; }
 .xc-car__switch { position: relative; flex: none; width: 28px; height: 16px; border-radius: 999px; background: #c6cad2; transition: background-color .2s ease; }
 .xc-car__switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: left .2s ease; }
 .xc-car.is-on .xc-car__head .xc-car__switch, .xc-drop__row.is-on .xc-car__switch { background: #d6162a; }
@@ -68,7 +82,7 @@
 .xc-drop { min-width: 0; overflow: hidden; border: 1px solid #d9dce3; border-radius: 10px; background: #fff; }
 .xc-drop.is-open { border-color: #d6162a; }
 .xc-drop__btn { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 36px; padding: 0 10px; border: 0; background: transparent; color: #111827; font-size: 12px; font-weight: 800; cursor: pointer; }
-.xc-drop__btn em { margin-left: auto; color: #067647; font-size: 10.5px; font-style: normal; font-weight: 800; white-space: nowrap; }
+.xc-drop__btn em { margin-left: auto; color: #067647; font-size: 11px; font-style: normal; font-weight: 800; white-space: nowrap; }
 .xc-drop__btn em.is-part { color: #b4232c; }
 .xc-drop__btn svg { flex: none; color: #6b7280; transition: transform .16s ease; }
 .xc-drop.is-open .xc-drop__btn svg { transform: rotate(180deg); }
@@ -84,6 +98,11 @@
 /* Trip add-ons: one drop-down in the middle that picks the service. */
 .xc-pick { display: flex; justify-content: center; padding: 12px 16px; }
 .xc-pick .xc-drop { width: 240px; }
+/* Trip add-ons: Brand and Service on one line. Tops are lined up so the brand cards stay put when the list opens. */
+.xc-scoperow { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 10px 20px; padding: 12px 16px; border-bottom: 1px solid #f1f1f4; }
+.xc-scoperow > .xc-services, .xc-scoperow > .xc-pick { padding: 0; border: 0; }
+.xc-scoperow .xc-drop { width: 220px; }
+.xc-scoperow .xc-drop__btn { min-height: 48px; padding: 0 14px; }
 
 .xc-amount { display: grid; gap: 3px; }
 .xc-amount > span:first-child { color: #4b5563; font-size: 11px; font-weight: 700; text-align: center; }
@@ -100,15 +119,38 @@
 /* Strike out price: the one common % and what the customer then sees. */
 .xc-same { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; padding: 12px 16px 0; }
 .xc-same .xc-amount { grid-template-columns: auto 120px; align-items: center; gap: 10px; }
-.xc-same .xc-amount > span:first-child { color: #111827; font-size: 12.5px; font-weight: 800; }
+.xc-same .xc-amount > span:first-child { color: #111827; font-size: 12px; font-weight: 800; }
 .xc-same .fm-preview { margin: 0; }
 .xc-notes { display: grid; gap: 4px; padding: 0 16px 12px; text-align: center; }
 
-/* Global adjustment: its fields in two lines of four. */
-.fs-main .xc-card .fm-adjust { padding: 14px 16px; border-top: 0; }
-.fs-main .xc-card .fm-center-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; max-width: none; text-align: center; }
+/* Strike out price, kept short: title, brand and switch on one line; slim vehicle cards with one row per setting. */
+.xc-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px 14px; padding: 10px 16px; border-bottom: 1px solid #f1f1f4; }
+.xc-bar > .xc-card__title { justify-self: start; }
+.xc-bar > .fm-onswitch { justify-self: end; }
+.xc-bar > .xc-services { padding: 0; border: 0; }
+.xc-bar .xc-label { display: none; }
+.xc-card--strike .xc-same { gap: 8px 18px; }
+.xc-same__older { margin: 0; padding: 5px 12px; border-radius: 999px; background: #f4f5f7; color: #374151; font-size: 11.5px; font-weight: 600; }
+.xc-card--strike .xc-cars { gap: 12px; padding: 12px 16px 14px; }
+.xc-card--strike .xc-car__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; padding: 7px 14px 7px 12px; border-top: 0; }
+.xc-card--strike .xc-car__name { text-align: left; }
+.xc-card--strike .xc-car__name small.is-blank { display: none; }
+.xc-card--strike .xc-car__body { gap: 6px; padding: 8px; }
+.xc-card--strike .xc-amount { grid-template-columns: minmax(0, 1fr) 104px; align-items: center; gap: 8px; padding-left: 11px; }
+.xc-card--strike .xc-car .xc-amount > span:first-child { color: #111827; font-size: 12px; font-weight: 800; text-align: left; }
+.xc-card--strike .xc-car .xc-amount__box { height: 36px; }
+.xc-card--strike .xc-notes:empty { display: none; }
+@media (max-width: 960px) {
+  .xc-bar { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .xc-bar > .xc-card__title, .xc-bar > .fm-onswitch { justify-self: center; }
+}
+
+/* Global adjustment: one centred block, three equal columns (the change, then name and dates, then the reason). */
+.fs-main .xc-card .fm-adjust { padding: 14px 16px 16px; border-top: 0; }
+.fs-main .xc-card .fm-center-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; max-width: 920px; padding: 16px 18px 18px; border: 1px solid #ececf0; border-radius: 14px; background: #fafafb; text-align: center; }
 .fs-main .xc-card .fm-center-grid > * { min-width: 0; }
-.fs-main .xc-card .fm-center-grid > .xc-wide { grid-column: span 2; }
+.fs-main .xc-card .fm-center-grid > .xc-wide { grid-column: 1 / -1; }
+.fs-main .xc-card .fm-center-grid :is(input, .fm-two) { height: 40px; background-color: #fff; }
 .fs-main .xc-card .fm-preview { justify-self: center; margin: 0; }
 
 /* Trip add-ons: the fare table inside the card, without a second frame. */
@@ -144,3 +186,6 @@
 .fs-main .xc-card .fm-foot__note { order: 2; flex: none; text-align: center; }
 .fs-main .xc-card .fm-foot__note:empty { display: none; }
 .fs-main .xc-card .fm-reason { width: 320px; text-align: center; }
+
+/* The page-wide card style was making the slim strike-out cab headers tall again. */
+html body .ds-page-body.fare-reference .xc-card--strike .xc-car.xc-car .xc-car__head { min-height: 50px; align-items: center; }

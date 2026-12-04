@@ -124,3 +124,8 @@ html body .ride.ride--corp.ride--closed .rcard--actions > .btn { min-height: 42p
 
 /* Tamil: the tiny spaced labels need a larger size to stay readable. */
 html[lang='ta'] body :is(.ride--corp, .cb) :is(.rtk small, .rtk__fare dt) { font-size: .59rem; letter-spacing: normal; }
+
+/* "Driver is not here": one quiet outlined button under the driver, centred. */
+.rd-missing { display: flex; justify-content: center; text-align: center; }
+.rd-missing__btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 1px solid #e3b4bd; border-radius: 10px; background: #fff; color: #b0002c; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.rd-missing__done { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 600; }

@@ -5,6 +5,7 @@ import { GST_STATES } from "../domain/gstStates";
 import { usePincodeScope } from "../hooks/usePincodeScope";
 import PincodePicker from "./PincodePicker";
 import { Button } from "./ui";
+import { displayName } from "../utils/displayFormat";
 
 /**
  * Pickup & Drop zones by pincode. A pickup whose pincode is listed in a zone is priced with that zone's rates (the booking server
@@ -85,7 +86,7 @@ export default function ZonePincodes({ city, zone, zones, busy, canEdit, onCreat
             <input className="ds-input" value={name} maxLength={80} placeholder="e.g. Periyakulam side" disabled={!canEdit || busy || saving} onChange={(e) => setName(e.target.value)} />
           </label>
         )}
-        <div className="fm-mini"><span>{zone ? `Pincodes in ${zone.name || zone.area}` : "Zone pincodes"}</span>
+        <div className="fm-mini"><span>{zone ? `Pincodes in ${displayName(zone.name) || displayName(zone.area)}` : "Zone pincodes"}</span>
           <div className="relative"><PincodePicker list={scope.list} selected={selected} onChange={setSelected} cityChosen disabled={!canEdit || busy || saving} label="Zone pincodes" /></div>
         </div>
         {canEdit && <Button icon={zone ? "check" : "plus"} onClick={() => void submit()} loading={saving} disabled={busy || saving || !selected.length || !changed}>{zone ? "Save pincodes" : "Add zone"}</Button>}

@@ -1,3 +1,4 @@
+import "../styles/fareGst.css";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { gstSplit, gstStateLabel, PRIORITY_GST_STATES, stateOfGstin } from '../domain/gstStates';
@@ -7,7 +8,6 @@ import { saveTariffSection } from '../services/bookingOpsService';
 import { subscribeSettings } from '../services/adminFirestoreService';
 import { callFunction } from '../services/callables';
 import { db } from '../services/firebase';
-import { phaseOf, type ServiceRule } from '../services/serviceRulesService';
 import { companyFromSettings } from '../services/invoiceService';
 import GstStateOptions from './GstStateOptions';
 import GstRegistrations, { type GstRegistrationRow } from './GstRegistrations';
@@ -15,6 +15,7 @@ import { Badge, Button } from './ui';
 import { useCan, useCanDo } from './AccessContext';
 import { DateField } from "./DateTimePicker";
 import InfoTip from "./ui/InfoTip";
+import { displayName } from "../utils/displayFormat";
 
 interface GstStatus {
   mapsKeyConfigured: boolean; companyProblems: string[]; registrations: (GstRegistrationRow & { problem: string; state: string })[];
@@ -38,11 +39,10 @@ function inForce(policy: FareGstPolicy | undefined, state: string, asOf: string)
   return rule;
 }
 
-/** GST rules: who bills (supplier registrations), where the service runs (coverage) and what is charged. */
-export default function FareGstSettings({ scope, onDirtyChange, onBusyChange, rules, onCompanySettings, onCoverage }: {
+/** GST rules: who bills (supplier registrations), what is charged. */
+export default function FareGstSettings({ scope, onDirtyChange, onBusyChange, onCompanySettings }: {
   scope: FareWorkspaceScope; onDirtyChange: (value: boolean) => void; onBusyChange: (value: boolean) => void;
-  /** The booking rules that apply to this brand and service. */
-  rules: ServiceRule[]; onCompanySettings: () => void; onCoverage: () => void;
+  onCompanySettings: () => void;
 }) {
   const { tariff, error: loadError } = useTariff();
   const [state, setState] = useState('');
@@ -124,11 +124,6 @@ export default function FareGstSettings({ scope, onDirtyChange, onBusyChange, ru
     finally { setBusy(false); }
   };
 
-  // Coverage is decided by the Booking availability rules; this is a read-only summary of the standing ones that restrict it.
-  const limits = rules.filter(r => r.kind === 'availability' && r.availability && r.availability !== 'Available' && phaseOf(r) === 'Active');
-  const wholeStates = limits.filter(r => r.scope.state && !r.scope.city && !r.scope.area);
-  const everywhere = limits.filter(r => !r.scope.state && !r.scope.city && !r.scope.area);
-  const smaller = limits.length - wholeStates.length - everywhere.length;
 
   const pct = Math.round(rule.rate * 10000) / 100;
   const scopeName = scope.brand === 'common' ? 'All brands (shared)' : BRAND_LABELS[scope.brand];
@@ -142,93 +137,104 @@ export default function FareGstSettings({ scope, onDirtyChange, onBusyChange, ru
   ] : [];
   const rows = history.filter((h) => h.kind === 'registrations' || (h.brand === scope.brand && h.service === scope.service)).slice(0, 10);
   const selectClass = 'ds-select';
+  const splitRule = (active ?? rule).classification;
 
-  return <div id="fare-gst-settings" className="space-y-4">
-    <section className="ds-panel ds-panel-pad" aria-label="GST setup check">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-        <h2 className="text-[17px] font-bold">Setup check</h2>
+  return <div id="fare-gst-settings" className="gst-sheet">
+    <section className="gst-sec" aria-label="GST setup check">
+      <header className="gst-head">
+        <h2>Setup check</h2>
         {status && <Badge tone={problems.length ? 'amber' : 'green'}>{problems.length ? `${problems.length} to review` : 'Complete'}</Badge>}
-      </div>
-      {statusError ? <p className="text-[12px] text-warn">{statusError}</p> : !status ? <p className="text-[12px] text-muted">Checking…</p>
-        : problems.length ? <ul className="text-[12px] list-disc ml-4">{problems.map((p) => <li key={p}>{p}</li>)}</ul> : <p className="text-[12px] text-muted">Registrations, rules, tax automation and the map key are in place.</p>}
-      <p className="text-[11px] text-faint mt-2">Needs accountant (CA) approval, not decided by this system: the rate and its input tax credit option, rental or passenger classification, toll and parking tax, reverse charge, whether the platform is an e-commerce operator (CGST s.9(5)), return-journey place of supply and rounding.</p>
+      </header>
+      {statusError ? <p className="gst-line text-warn">{statusError}</p> : !status ? <p className="gst-line">Checking…</p>
+        : problems.length ? <ol className="gst-todo">{problems.map((p) => <li key={p}>{p}</li>)}</ol> : <p className="gst-line">Registrations, rules, tax automation and the map key are in place.</p>}
+      <p className="gst-ca">Needs accountant (CA) approval<InfoTip title="Needs accountant (CA) approval" caution="Not decided by this system: the rate and its input tax credit option, rental or passenger classification, toll and parking tax, reverse charge, whether the platform is an e-commerce operator (CGST s.9(5)), return-journey place of supply and rounding." /></p>
     </section>
 
-    <section className="ds-panel ds-panel-pad" aria-label="Supplier billing profile">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-        <h2 className="text-[17px] font-bold">1. Supplier GST registrations</h2>
+    <section className="gst-sec" aria-label="Supplier billing profile">
+      <header className="gst-head">
+        <b className="gst-num" aria-hidden="true">1</b>
+        <h2>Supplier GST registrations</h2>
         {company && <Badge tone={supplierState ? 'green' : 'amber'}>{supplierState ? 'Configured' : 'GSTIN needed'}</Badge>}
-      </div>
-      <p className="text-[12px] text-muted mb-2">The company GSTIN bills every fare unless another registration is assigned below. A pickup state never changes it.</p>
-      <dl className="ds-facts" data-cols={3}>
-        <div><dt>Legal name</dt><dd>{company ? company.name || 'Not saved' : 'Loading…'}</dd></div>
+        <InfoTip title="Supplier GST registrations" how="The company GSTIN bills every fare unless another registration is assigned below. A pickup state never changes it." />
+      </header>
+      <dl className="gst-band">
+        <div><dt>Legal name</dt><dd>{company ? displayName(company.name) || 'Not saved' : 'Loading…'}</dd></div>
         <div><dt>Company GSTIN</dt><dd>{company ? company.gstin ? `${company.gstin}${gstin ? '' : ' · check the number'}` : 'Not saved' : 'Loading…'}</dd></div>
         <div><dt>Supplier state</dt><dd>{company ? gstStateLabel(supplierState) : 'Loading…'}</dd></div>
       </dl>
-      <div className="mt-3"><Button onClick={onCompanySettings}>Edit in Settings → Company</Button></div>
+      <div className="gst-actions"><Button onClick={onCompanySettings}>Edit in Settings → Company</Button></div>
       {status && <GstRegistrations key={statusRound} registrations={status.registrations.filter((r) => r.id !== 'primary')} assignments={status.assignments} onSaved={reloadStatus} />}
     </section>
 
-    <section className="ds-panel ds-panel-pad" aria-label="Service coverage">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-        <h2 className="text-[17px] font-bold">2. Service coverage</h2>
-        <Badge tone={limits.length ? 'amber' : 'green'}>{limits.length ? 'Some places restricted' : 'All India'}</Badge>
-      </div>
-      <p className="text-[12px] text-muted mb-2">Where {scope.brand === 'common' ? 'the shared rules let' : `${BRAND_LABELS[scope.brand]} lets`} customers book {serviceLabel(scope.service)}. Separate from billing: pausing or opening a state changes no GSTIN.</p>
-      <ul className="text-[12px] list-disc ml-4">
-        {!limits.length && <li>Every state and union territory is open for booking.</li>}
-        {everywhere.map(r => <li key={r.id}>Everywhere: {r.availability}</li>)}
-        {wholeStates.map(r => <li key={r.id}>{r.scope.state}: {r.availability}{r.scope.side !== 'Pickup or drop' ? ` (${r.scope.side.toLowerCase()})` : ''}</li>)}
-        {smaller > 0 && <li>{smaller} city or area rule{smaller === 1 ? '' : 's'} also restrict bookings.</li>}
-      </ul>
-      <div className="mt-3"><Button onClick={onCoverage}>Manage in Booking availability</Button></div>
-    </section>
-
-    <section className="ds-panel ds-panel-pad" aria-label="GST rate rules">
-      <h2 className="text-[17px] font-bold">3. GST rate and treatment</h2>
-      <p className="text-[12px] text-muted mb-2">{scopeName} → {serviceLabel(scope.service)} · every vehicle<InfoTip title="GST rate and treatment" how="Order used: this brand's pickup-state rate, then this brand's default, then the shared pickup-state rate, then the shared default." /></p>
-      <p className="ds-note mb-3"><strong>Active now:</strong> {active ? `${describe(active)} (from ${activeFrom}${active.effectiveFrom ? `, effective ${active.effectiveFrom}` : ''})` : `No saved rule: ${defaultRate} GST included in the fare (district fares keep their own setting).`}
-        {scheduled.map((s) => <span key={s.rule.effectiveFrom} className="block">Scheduled from {s.rule.effectiveFrom}: {describe(s.rule)}</span>)}</p>
+    <section className="gst-sec" aria-label="GST rate rules">
+      <header className="gst-head">
+        <b className="gst-num" aria-hidden="true">2</b>
+        <h2>GST rate and treatment</h2>
+        <InfoTip title="GST rate and treatment" how="Order used: this brand's pickup-state rate, then this brand's default, then the shared pickup-state rate, then the shared default." />
+      </header>
+      <p className="gst-line">{scopeName} → {serviceLabel(scope.service)} · every vehicle</p>
+      <p className="gst-active"><strong>Active now</strong><span>{active ? `${describe(active)} (from ${activeFrom}${active.effectiveFrom ? `, effective ${active.effectiveFrom}` : ''})` : `No saved rule: ${defaultRate} GST included in the fare (district fares keep their own setting).`}
+        {scheduled.map((s) => <span key={s.rule.effectiveFrom} className="block">Scheduled from {s.rule.effectiveFrom}: {describe(s.rule)}</span>)}</span></p>
       <fieldset disabled={busy || !canEdit || tariff === undefined || !!loadError}>
-        <label className="ds-field"><span>Rate applies to pickup state / union territory</span>
+        <label className="ds-field gst-state"><span>Rate applies to pickup state / union territory</span>
           <select className={selectClass} value={state} onChange={event => changeState(event.target.value)}><option value="">All pickup states — default</option><GstStateOptions suffix={code => (policy?.states?.[code] ? ' · Own rate' : '')} /></select>
         </label>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+        <h3 className="gst-group">Rate</h3>
+        <div className="gst-grid" data-cols="4">
           <label className="ds-field"><span>Type of supply *</span><select className={selectClass} value={rule.supplyType ?? 'taxable'} onChange={e => edit({ supplyType: e.target.value === 'taxable' ? undefined : e.target.value as 'exempt' | 'non_gst' })}><option value="taxable">Taxable (0% is "zero rate")</option><option value="exempt">Exempt — bill of supply</option><option value="non_gst">Not a GST supply — bill of supply</option></select></label>
           <label className="ds-field"><span>Fare amounts *</span><select className={selectClass} value={rule.mode} onChange={e => edit({ mode: e.target.value as FareGstRule['mode'] })}><option value="excluded">GST excluded — add GST to fare</option><option value="included">GST included — extract GST from fare</option></select></label>
           <label className="ds-field"><span>Total GST rate (%) *</span><input className="ds-input" type="number" min="0" max="40" step="0.01" disabled={exempt} value={exempt ? 0 : Number.isFinite(pct) ? pct : ''} onChange={e => edit({ rate: e.target.value === '' ? NaN : Number(e.target.value) / 100 })} /><small>The approved total rate, not each component.</small></label>
           <label className="ds-field"><span>Service classification * (CA)</span><select className={selectClass} value={rule.classification} onChange={e => edit({ classification: e.target.value as FareGstRule['classification'] })}><option value="passenger">Passenger transportation</option><option value="rental">Vehicle rental</option></select></label>
+        </div>
+        <h3 className="gst-group">Credit, discounts and receipts</h3>
+        <div className="gst-grid" data-cols="2">
           <label className="ds-field"><span>Input tax credit option of this rate (CA)</span><select className={selectClass} value={rule.itcOption ?? 'not_set'} onChange={e => edit({ itcOption: e.target.value as FareGstRule['itcOption'] })}><option value="not_set">Not recorded</option><option value="restricted">Restricted ITC option</option><option value="full">Full ITC option</option></select><small>Recorded only: changes no amount.</small></label>
           <label className="ds-field"><span>Discounts come off</span><select className={selectClass} value={rule.discountBasis ?? 'before_gst'} onChange={e => edit({ discountBasis: e.target.value as FareGstRule['discountBasis'] })}><option value="before_gst">The value before GST (₹100 off saves ₹105 at 5%)</option><option value="final_price">The price the customer pays (₹100 off saves ₹100)</option></select></label>
           <label className="ds-field"><span>Toll receipts (CA)</span><select className={selectClass} value={rule.tollTax ?? 'not_taxable'} onChange={e => edit({ tollTax: e.target.value as FareGstRule['tollTax'] })}><option value="not_taxable">No GST — reimbursement</option><option value="taxable_included">Taxable — GST inside the receipt</option><option value="taxable_added">Taxable — add GST</option></select></label>
           <label className="ds-field"><span>Parking and entry receipts (CA)</span><select className={selectClass} value={rule.parkingTax ?? 'not_taxable'} onChange={e => edit({ parkingTax: e.target.value as FareGstRule['parkingTax'] })}><option value="not_taxable">No GST — reimbursement</option><option value="taxable_included">Taxable — GST inside the receipt</option><option value="taxable_added">Taxable — add GST</option></select></label>
+        </div>
+        <h3 className="gst-group">Approval</h3>
+        <div className="gst-grid" data-cols="3">
           <label className="ds-field"><span>Effective from</span><DateField label="Effective from" min={today} value={rule.effectiveFrom ?? ''} onChange={v => edit({ effectiveFrom: v || undefined })} /><small>Empty = new quotes use it now.</small></label>
           <label className="ds-field"><span>Approved tax reference *</span><input className="ds-input" value={rule.reference} maxLength={300} onChange={e => edit({ reference: e.target.value })} /><small>Your accountant's letter / note and its date.</small></label>
-          {state && <label className="ds-field"><span>Why this state has its own rate (tax-policy basis) *</span><input className="ds-input" value={rule.policyBasis ?? ''} maxLength={300} onChange={e => edit({ policyBasis: e.target.value })} /></label>}
           <label className="ds-field"><span>Reason for change *</span><input className="ds-input" value={reason} maxLength={300} onChange={e => { setReason(e.target.value); setDirty(true); }} /></label>
+          {state && <label className="ds-field gst-wide"><span>Why this state has its own rate (tax-policy basis) *</span><input className="ds-input" value={rule.policyBasis ?? ''} maxLength={300} onChange={e => edit({ policyBasis: e.target.value })} /></label>}
         </div>
-        {billingState && own && own.supplierState !== billingState && <p className="text-[12px] text-warn mt-3">This setting was saved with {gstStateLabel(own.supplierState)}. The registration billing this service ({gstStateLabel(billingState)}) is what is used; saving updates it.</p>}
-        <div className="flex gap-2 mt-3"><Button onClick={() => save()} disabled={!dirty || !billingState}>{busy ? 'Saving…' : 'Save GST settings'}</Button>{(state ? policy?.states?.[state] : policy?.default) && <Button variant="ghost" onClick={() => save(true)}>Remove this GST override</Button>}</div>
-        {!dirty && <p className="text-[11px] text-faint mt-1">Change a field to enable Save.</p>}
+        {billingState && own && own.supplierState !== billingState && <p className="gst-line text-warn">This setting was saved with {gstStateLabel(own.supplierState)}. The registration billing this service ({gstStateLabel(billingState)}) is what is used; saving updates it.</p>}
+        <div className="gst-actions"><Button variant="primary" onClick={() => save()} disabled={!dirty || !billingState}>{busy ? 'Saving…' : 'Save GST settings'}</Button>{(state ? policy?.states?.[state] : policy?.default) && <Button variant="ghost" onClick={() => save(true)}>Remove this GST override</Button>}</div>
+        {!dirty && <p className="gst-hint">Change a field to enable Save.</p>}
       </fieldset>
-      {(loadError || message) && <p className="text-[12px] mt-3" role="status">{loadError || message}</p>}
+      {(loadError || message) && <p className="gst-line" role="status">{loadError || message}</p>}
     </section>
 
-    <section className="ds-panel ds-panel-pad" aria-label="How the GST is split">
-      <h2 className="text-[17px] font-bold">How the GST is split</h2>
-      <p className="text-[12px] text-muted mb-2">The server compares the place of supply with the supplier state. A customer with a verified GSTIN → the state of that GSTIN. Otherwise {(active ?? rule).classification === 'rental' ? "(vehicle rental) → the customer's address state on record, else the supplier's state." : 'passenger transport → the pickup state. The destination never decides it.'}</p>
-      {!billingState ? <p className="text-[12px] text-warn">Add the supplier GSTIN to see the split.</p> : (active ?? rule).classification === 'rental'
-        ? <p className="text-[12px]">Unregistered customer with no address state: {gstSplit(billingState, billingState)}.</p>
-        : <dl className="ds-facts" data-cols={3}>
+    <section className="gst-sec" aria-label="How the GST is split">
+      <header className="gst-head">
+        <b className="gst-num" aria-hidden="true">3</b>
+        <h2>How the GST is split</h2>
+        <InfoTip title="How the GST is split" how={<>
+          <p>The server compares the place of supply with the supplier state. A customer with a verified GSTIN → the state of that GSTIN. Otherwise {splitRule === 'rental' ? "(vehicle rental) → the customer's address state on record, else the supplier's state." : 'passenger transport → the pickup state. The destination never decides it.'}</p>
+          <p>Fixed route fares and business contracts keep their own included / excluded choice. Extra charges follow <strong>Rules for extra charges</strong> on the Fares page. A pickup state is taken from a master location or the server's Google check, never from typed address text.</p>
+        </>} />
+      </header>
+      {!billingState ? <p className="gst-line text-warn">Add the supplier GSTIN to see the split.</p> : splitRule === 'rental'
+        ? <p className="gst-line">Unregistered customer with no address state: {gstSplit(billingState, billingState)}.</p>
+        : <dl className="gst-band">
           {PRIORITY_GST_STATES.map(code => <div key={code}><dt>Pickup {gstStateLabel(code)} · no GSTIN</dt><dd>{gstSplit(billingState, code)} · {active ? describe(active).split(' · ')[0] : defaultRate}</dd></div>)}
         </dl>}
-      <p className="text-[12px] text-muted mt-3">Fixed route fares and business contracts keep their own included / excluded choice. Extra charges follow <strong>Rules for extra charges</strong> on the Fares page. A pickup state is taken from a master location or the server's Google check, never from typed address text.</p>
     </section>
 
-    <section className="ds-panel ds-panel-pad" aria-label="GST configuration history">
-      <h2 className="text-[17px] font-bold">Configuration history</h2>
-      {!rows.length ? <p className="text-[12px] text-muted">No changes recorded for this brand and service yet.</p> : <ul className="text-[12px] list-disc ml-4">
-        {rows.map((h) => <li key={h.id}>{h.at?.toDate?.().toLocaleString('en-IN') ?? ''} · {h.byName || 'Staff'} · {h.kind === 'registrations' ? 'Registrations changed' : `${h.state && h.state !== 'all' ? gstStateLabel(h.state) : 'All states'}: ${h.clear || !h.next ? 'removed' : describe(h.next as FareGstRule)}${h.next?.effectiveFrom ? ` from ${h.next.effectiveFrom}` : ''}`} — {h.reason}</li>)}
+    <section className="gst-sec" aria-label="GST configuration history">
+      <header className="gst-head">
+        <b className="gst-num" aria-hidden="true">4</b>
+        <h2>Configuration history</h2>
+      </header>
+      {!rows.length ? <p className="gst-line">No changes recorded for this brand and service yet.</p> : <ul className="gst-log">
+        {rows.map((h) => <li key={h.id}>
+          <span>{h.at?.toDate?.().toLocaleString('en-IN') ?? ''}</span>
+          <span>{displayName(h.byName) || 'Staff'}</span>
+          <strong>{h.kind === 'registrations' ? 'Registrations changed' : `${h.state && h.state !== 'all' ? gstStateLabel(h.state) : 'All states'}: ${h.clear || !h.next ? 'removed' : describe(h.next as FareGstRule)}${h.next?.effectiveFrom ? ` from ${h.next.effectiveFrom}` : ''}`}</strong>
+          <span>{h.reason}</span>
+        </li>)}
       </ul>}
     </section>
   </div>;

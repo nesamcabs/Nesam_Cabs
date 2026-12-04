@@ -156,27 +156,30 @@
 .ps-route__label { flex: none; width: 30px; color: var(--muted); font-size: 0.68rem; font-weight: 700; }
 /* The typed text stays 16px (phones zoom into smaller fields); only the hint is smaller. */
 .ps-page .ps-route input.ps-search__input::placeholder { font-size: 14px; }
-.ps-page .ps-route .ps-search__clear { width: 30px; height: 30px; }
 .ps-page.is-compact .ps-route__row { min-height: 33px; }
 .ps-page .ps-search__clear {
   display: grid;
   flex: none;
   place-items: center;
   position: relative;
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
+  min-width: 0;
+  min-height: 0;
+  margin-right: 4px;
   padding: 0;
-  border: 0;
+  border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--surface, #fff));
   border-radius: 50%;
-  background: color-mix(in srgb, var(--muted) 18%, transparent);
-  color: var(--ink);
+  background: var(--surface, #fff);
+  color: var(--brand);
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-/* Wider invisible tap area so a thumb never misses it. */
-.ps-page .ps-search__clear::after { content: ''; position: absolute; inset: -6px -8px; }
-.ps-page .ps-search__clear:active { background: color-mix(in srgb, var(--muted) 30%, transparent); }
+.ps-page .ps-search__clear svg { width: 13px; height: 13px; }
+/* Small to look at, wide to tap: the invisible area keeps it easy for a thumb. */
+.ps-page .ps-search__clear::after { content: ''; position: absolute; inset: -10px; }
+.ps-page .ps-search__clear:active { background: var(--brand-soft); }
 .ps-body {
   flex: 1;
   min-height: 0;
@@ -370,31 +373,15 @@
 /* A tag on every district row is noise: the tree already says what they are. */
 .ps-page .ps-row[data-kind='district'] .ps-tag { display: none; }
 @media (max-width: 379.98px) { .ps-row--child .ps-tag { display: none; } }
-.ps-chev { display: grid; flex: none; place-items: center; width: 24px; color: var(--muted); transition: transform 160ms ease; transform: rotate(-90deg); }
-.ps-chev.is-open { transform: none; }
-.ps-list .ps-more {
-  display: inline-flex;
-  flex: none;
-  align-self: center;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-width: 38px;
-  min-height: 26px;
-  margin-left: 6px;
-  padding: 0 6px 0 9px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill, 999px);
-  background: var(--surface, #fff);
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.7rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.ps-more svg { transition: transform 160ms ease; }
-.ps-more.is-open { border-color: var(--brand); color: var(--brand); }
-.ps-more.is-open svg { transform: rotate(180deg); }
+/* A branch opens and closes with a + / − box. */
+.ps-plus { position: relative; display: block; flex: none; align-self: center; width: 22px; height: 22px; border: 1.5px solid color-mix(in srgb, var(--brand) 38%, var(--surface, #fff)); border-radius: 7px; background: var(--surface, #fff); color: var(--brand); }
+.ps-plus::before, .ps-plus::after { position: absolute; top: 50%; left: 50%; width: 10px; height: 1.8px; border-radius: 2px; background: currentColor; content: ''; transform: translate(-50%, -50%); }
+.ps-plus::after { transform: translate(-50%, -50%) rotate(90deg); }
+.ps-plus.is-open { border-color: var(--brand); background: var(--brand); color: #fff; }
+.ps-plus.is-open::after { display: none; }
+/* A city can be chosen and opened: its box is a button of its own, in line with the others, with a thumb-sized tap area. */
+.ps-list .ps-more { position: relative; display: block; flex: none; align-self: center; min-width: 0; min-height: 0; margin: 0 6px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ps-list .ps-more::after { position: absolute; inset: -11px -6px; content: ''; }
 
 /* Tree lines: one column per level, a full line while a level continues and an elbow into the row itself. */
 .ps-guides { display: flex; flex: none; }
@@ -470,5 +457,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ps-page, .ps-loading i { animation: none; }
-  .ps-chev, .ps-more svg { transition: none; }
 }

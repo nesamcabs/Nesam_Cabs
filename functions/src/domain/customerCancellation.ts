@@ -2,12 +2,13 @@
 // amount an app writes is ignored. The amounts and timings are the published policy the customer apps show before they
 // confirm (user/app config/constants.ts, mirrored by the other customer sites): keep them the same.
 //
-//   Local Pickup & Drop / Hourly Rental: free until the driver reaches the pickup; ₹50 once there.
+//   Local Pickup & Drop / Hourly Rental: set by the office per vehicle (Admin → Rules & penalties). Free while no driver is
+//   assigned. Until the office saves it: free until the driver reaches the pickup, ₹50 once there.
 //   Scheduled booking:                   free while Pending or more than 1 hour before pickup; after that ₹100.
 //   Instant booking:                     free before a driver is assigned and for 3 minutes after; after that ₹50.
 //
 // The Nesam websites, People Taxi and One Way all use the Local rule. (The Nesam mobile app still shows the Scheduled rule
-// for local rides, so for those it can show more than the server charges; never less.) Pure.
+// for local rides, so what it shows there can differ from the office's charge until the app is switched to this rule.) Pure.
 
 export const SCHEDULED_FREE_CANCEL_BEFORE_MS = 60 * 60 * 1000;
 export const SCHEDULED_CANCELLATION_FEE = 100;
@@ -17,9 +18,11 @@ export const LOCAL_ARRIVED_CANCELLATION_FEE = 50;
 const LOCAL_MAX_KM = 40;
 
 export type CancellationFeeRule =
-  | 'local_before_arrival' | 'local_driver_arrived'
+  | 'local_before_arrival' | 'local_before_charged' | 'local_driver_arrived'
   | 'scheduled_free' | 'scheduled_late'
   | 'instant_free' | 'instant_late';
+
+import { LocalCancellationRules, localChargeOf } from './bookingRules';
 
 type Doc = Record<string, unknown>;
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -51,13 +54,14 @@ function wasPending(b: Doc, previousStatus: string): boolean {
 }
 
 /** The fee for a customer cancellation made at `atMs`, from the booking as it stood then. */
-export function customerCancellationFee(b: Doc, atMs: number, previousStatus = ''): { fee: number; rule: CancellationFeeRule } {
+export function customerCancellationFee(b: Doc, atMs: number, previousStatus = '', local?: LocalCancellationRules): { fee: number; rule: CancellationFeeRule } {
   // A driver is on the duty and has not been marked as boarded: the stage says where they are.
   const hasDriver = !!text(b.assignedDriverId);
   if (localRide(b)) {
-    return hasDriver && text(b.tripStage) === 'Reached Pickup'
-      ? { fee: LOCAL_ARRIVED_CANCELLATION_FEE, rule: 'local_driver_arrived' }
-      : { fee: 0, rule: 'local_before_arrival' };
+    if (!hasDriver) return { fee: 0, rule: 'local_before_arrival' };
+    if (text(b.tripStage) === 'Reached Pickup') return { fee: localChargeOf(local, 'after', b.vehicleCategoryId), rule: 'local_driver_arrived' };
+    const early = localChargeOf(local, 'before', b.vehicleCategoryId);
+    return { fee: early, rule: early > 0 ? 'local_before_charged' : 'local_before_arrival' };
   }
   const pickup = millis(b.scheduledAt);
   if (b.rideTiming === 'scheduled' && pickup !== null) {

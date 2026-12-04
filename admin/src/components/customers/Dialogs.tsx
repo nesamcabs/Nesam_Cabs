@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Booking, Customer } from "../../types";
 import Icon from "../ui/Icon";
+import InfoTip from "../ui/InfoTip";
 import { ActionError } from "../../services/callables";
 import { recordPayment, type PaymentMethodName } from "../../services/bookingOpsService";
 import { findCustomersByMobile, NOTE_MIN, REVEAL_CATEGORIES, saveCustomerProfile, type CustomerInput } from "../../services/customerDirectoryService";
-import { inr, isActiveStatus, isBlockedStatus, joinCompanyGstin, parseIndianMobile, splitCompanyGstin } from "../../domain/customerDirectory";
+import { isActiveStatus, isBlockedStatus, joinCompanyGstin, parseIndianMobile, splitCompanyGstin } from "../../domain/customerDirectory";
 import { paymentOf } from "../../domain/bookingFlow";
 import { CloseButton, Layer, useTitleId } from "./Layer";
 import { BTN_ACTION, BTN_PRIMARY, BTN_SECONDARY, FIELD, FIELD_LABEL } from "./Parts";
-import { customerCodeOf } from "./CustomerTable";
+import { customerCodeOf, emailOf, maskedEmailOf } from "./CustomerTable";
+import { money as inr } from "../../utils/displayFormat";
+import { displayName } from "../../utils/displayFormat";
+import { bookingRef } from "../../utils/recordCode";
 
 const msg = (e: unknown, fallback: string) => (e instanceof ActionError || e instanceof Error ? e.message : fallback);
 
@@ -45,14 +49,14 @@ export function RevealDialog({ customer, actor, onClose, onReveal }: {
       <div className="cd-reveal__head">
         <span className="cd-reveal__close"><CloseButton onClick={onClose} disabled={busy} /></span>
         <span className="cd-reveal__eye" aria-hidden="true"><Icon name="eye" size={24} /></span>
-        <h3 id={titleId} className="cd-reveal__title">Mandatory Reason Required</h3>
+        <h3 id={titleId} className="cd-reveal__title">Mandatory reason required</h3>
         <p className="cd-reveal__who"><strong>{name}</strong><span>{customerCodeOf(customer)}</span></p>
         <p className="cd-reveal__by"><Icon name="shield-check" size={12} />Logging under {actor}</p>
       </div>
       <form onSubmit={submit} className="p-5 space-y-4 text-xs text-center" noValidate>
         {error && <div role="alert" className="px-3 py-2 rounded-[12px] bg-red-50 border border-red-200 text-red-700 font-medium">{error}</div>}
         <fieldset>
-          <legend className="cd-reveal__label">Reason Category *</legend>
+          <legend className="cd-reveal__label">Reason category *</legend>
           {/* Radio buttons, so the arrow keys move between the choices as they did in the list. */}
           <div className="cd-reveal__cats">
             {REVEAL_CATEGORIES.map((r, i) => (
@@ -65,12 +69,12 @@ export function RevealDialog({ customer, actor, onClose, onReveal }: {
           </div>
         </fieldset>
         <div>
-          <label htmlFor="cd-rr-note" className="cd-reveal__label">Detailed Note (Min {NOTE_MIN} characters) *</label>
+          <label htmlFor="cd-rr-note" className="cd-reveal__label">Detailed note (min {NOTE_MIN} characters) *</label>
           <input id="cd-rr-note" required maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g., Caller asked to confirm a round-trip quote" className="cd-reveal__note" aria-describedby="cd-rr-count" />
           <div className="cd-reveal__meter" aria-hidden="true"><span className={noteReady ? "is-ready" : ""} style={{ width: `${Math.min(100, (trimmed.length / NOTE_MIN) * 100)}%` }} /></div>
           <p id="cd-rr-count" className={`cd-reveal__count ${noteReady ? "is-ready" : ""}`}>{trimmed.length}/{NOTE_MIN} characters minimum</p>
         </div>
-        <button type="submit" disabled={busy} className={`cd-reveal__submit ${BTN_PRIMARY}`}><Icon name="eye" size={16} />{busy ? "Logging…" : "Log Reason & Reveal Number"}</button>
+        <button type="submit" disabled={busy} className={`cd-reveal__submit ${BTN_PRIMARY}`}><Icon name="eye" size={16} />{busy ? "Logging…" : "Log reason & reveal number"}</button>
       </form>
     </Layer>
   );
@@ -104,7 +108,8 @@ export function CustomerFormDialog({ customer, all, cabs, onClose, onSaved, onSh
   const [f, setF] = useState(() => ({
     name: customer?.name ?? "",
     phone: "",
-    email: customer?.email && customer.email !== "N/A" ? customer.email : "",
+    email: customer ? emailOf(customer) : "",
+    removeEmail: false,
     city: customer?.city ?? "",
     gender: customer?.gender ?? "",
     notes: customer?.notes ?? "",
@@ -149,7 +154,9 @@ export function CustomerFormDialog({ customer, all, cabs, onClose, onSaved, onSh
     const cgChanged = showGst && f.companyGstin.trim() !== joinCompanyGstin(customer?.company, customer?.gstin);
     const input: CustomerInput = editing
       ? {
-        ...common, customerId: customer!.id, email: f.email.trim(), gender: f.gender, notes: f.notes.trim(), preferredDriver: f.driver.trim(),
+        ...common, customerId: customer!.id, gender: f.gender,
+        // The saved address is not sent to this form: only a newly typed one, or an explicit removal, changes it.
+        ...(f.removeEmail ? { removeEmail: true } : f.email.trim() && f.email.trim() !== emailOf(customer!) ? { email: f.email.trim() } : {}), notes: f.notes.trim(), preferredDriver: f.driver.trim(),
         isVip: f.vip, isCorporate: f.corporate,
         ...(cgChanged ? { company: parsed.company, gstin: parsed.gstin } : {}),
         ...(f.lead !== (customer!.leadSource ?? "") ? { leadSource: f.lead } : {}),
@@ -173,42 +180,41 @@ export function CustomerFormDialog({ customer, all, cabs, onClose, onSaved, onSh
   const req = <span className="text-crimson-800" aria-hidden="true"> *</span>;
   return (
     <Layer kind="dialog" size="form" title={editing ? "Edit customer" : "Add customer"} labelledBy={titleId} onClose={onClose} busy={busy}>
-      <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-3 shrink-0">
+      <div className="cde cde-head">
         <div className="min-w-0">
-          <h3 id={titleId} className="text-base leading-6 font-bold text-slate-900">{editing ? "Edit Customer" : "Add Customer"}</h3>
-          <p className="text-xs leading-4 text-slate-500 mt-0.5">{editing ? `${customerCodeOf(customer!)} · the mobile number cannot be changed here` : "Fields marked * are required."}</p>
+          <h3 id={titleId}>{editing ? "Edit customer" : "Add customer"}</h3>
+          {/* An edit shows the mobile here rather than as a box that cannot be typed in. */}
+          {editing && <p className="cde-who"><span>{customerCodeOf(customer!)}</span><span>{customer!.phoneMasked || "No number on file"}</span><InfoTip title="Mobile number" what="The mobile number cannot be changed here." /></p>}
         </div>
         <CloseButton onClick={onClose} disabled={busy} />
       </div>
-      <form id="cd-customer-form" onSubmit={save} className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-5 space-y-5 text-xs" noValidate aria-busy={busy}>
+      <form id="cd-customer-form" onSubmit={save} className="cde cde-form" noValidate aria-busy={busy}>
         {error && <div role="alert" className="px-3 py-2 rounded-[12px] bg-red-50 border border-red-200 text-red-700 font-medium">{error}</div>}
 
-        <fieldset className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        <fieldset className="cde-grid">
           <legend className="sr-only">Customer details</legend>
           <div className={half}>
             <label htmlFor="cd-f-name" className={FIELD_LABEL}>Full name{req}</label>
             <input id="cd-f-name" data-autofocus required aria-required="true" maxLength={80} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g., Ramesh Kumar" className={FIELD} />
           </div>
-          <div className={half}>
-            <label htmlFor="cd-f-phone" className={FIELD_LABEL}>Mobile number{editing ? "" : req}</label>
-            {editing
-              ? <input id="cd-f-phone" disabled value={customer!.phoneMasked || "No number on file"} className={FIELD} />
-              : <input id="cd-f-phone" type="tel" inputMode="tel" autoComplete="off" required aria-required="true" maxLength={20} value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder="10-digit mobile (+91 optional)" className={FIELD} aria-describedby="cd-f-dup" />}
+          {!editing && <div className={half}>
+            <label htmlFor="cd-f-phone" className={FIELD_LABEL}>Mobile number{req}</label>
+            <input id="cd-f-phone" type="tel" inputMode="tel" autoComplete="off" required aria-required="true" maxLength={20} value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder="10-digit mobile (+91 optional)" className={FIELD} aria-describedby="cd-f-dup" />
             <p id="cd-f-dup" role="status" className="text-[11px] mt-1 text-red-700 empty:hidden">
-              {dup ? `Already registered · ${dup.name} (${customerCodeOf(dup)})` : dupIds.length ? "Already registered to another customer" : ""}
+              {dup ? `Already registered · ${displayName(dup.name)} (${customerCodeOf(dup)})` : dupIds.length ? "Already registered to another customer" : ""}
               {dupIds.length > 1 && ` · ${dupIds.length} records share this number — review them; nothing is merged automatically.`}
             </p>
             {dup && onShowExisting && <button type="button" onClick={() => onShowExisting(dup.id)} className="mt-1 text-[11px] font-semibold text-crimson-800 hover:underline">Open existing customer</button>}
-          </div>
+          </div>}
           {editing ? (
             <>
               <div className={half}><label htmlFor="cd-f-status" className={FIELD_LABEL}>Status</label>
                 <select id="cd-f-status" value={f.status} onChange={(e) => set("status", e.target.value)} className={`${FIELD} px-2.5`}><option>Active</option><option>Blocked</option></select>
                 {customer && !isActiveStatus(customer.status) && !isBlockedStatus(customer.status) && <p className="text-[11px] text-slate-500 mt-1">Current status “{customer.status}” is kept unless you change it.</p>}</div>
-              <fieldset className={half}><legend className={FIELD_LABEL}>Customer type</legend>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-h-10">
-                  <label className="flex items-center gap-2"><input type="checkbox" checked={f.vip} onChange={(e) => set("vip", e.target.checked)} />VIP</label>
-                  <label className="flex items-center gap-2"><input type="checkbox" checked={f.corporate} onChange={(e) => set("corporate", e.target.checked)} />Corporate (GST)</label>
+              <fieldset className="col-span-2"><legend className={FIELD_LABEL}>Customer type</legend>
+                <div className="cde-checks">
+                  <label className="cde-check"><input type="checkbox" checked={f.vip} onChange={(e) => set("vip", e.target.checked)} />VIP</label>
+                  <label className="cde-check"><input type="checkbox" checked={f.corporate} onChange={(e) => set("corporate", e.target.checked)} />Corporate (GST)</label>
                 </div>
               </fieldset>
             </>
@@ -222,22 +228,22 @@ export function CustomerFormDialog({ customer, all, cabs, onClose, onSaved, onSh
           )}
           {showGst && (
             <div className="col-span-2">
-              <label htmlFor="cd-f-gst" className={FIELD_LABEL}>Company / GSTIN · optional</label>
-              <input id="cd-f-gst" maxLength={140} value={f.companyGstin} onChange={(e) => set("companyGstin", e.target.value)} placeholder="e.g., 33AABCN1234F1Z5 • Company name" className={FIELD} aria-describedby="cd-f-gst-hint" />
-              <p id="cd-f-gst-hint" className="text-[11px] text-slate-500 mt-1">Enter the company name, the 15-character GSTIN, or both.</p>
+              <div className="cde-labelline"><label htmlFor="cd-f-gst" className={FIELD_LABEL}>Company / GSTIN · optional</label><InfoTip title="Company / GSTIN" what="Enter the company name, the 15-character GSTIN, or both." /></div>
+              <input id="cd-f-gst" maxLength={140} value={f.companyGstin} onChange={(e) => set("companyGstin", e.target.value)} placeholder="e.g., 33AABCN1234F1Z5 • Company name" className={FIELD} />
             </div>
           )}
         </fieldset>
 
-        <div role="group" aria-labelledby="cd-f-optional" className="pt-4 border-t border-slate-100">
-          <h4 id="cd-f-optional" className="text-[11px] leading-4 font-bold text-slate-700 mb-3">Optional details</h4>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+        <div role="group" aria-labelledby="cd-f-optional" className="cde-more">
+          <h4 id="cd-f-optional">Optional details</h4>
+          <div className="cde-grid">
           <div className={half}><label htmlFor="cd-f-city" className={FIELD_LABEL}>Primary city</label><input id="cd-f-city" maxLength={60} value={f.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g., Madurai" className={FIELD} /></div>
           <div className={half}><label htmlFor="cd-f-cab" className={FIELD_LABEL}>Preferred cab</label>
             <select id="cd-f-cab" value={f.cab} onChange={(e) => set("cab", e.target.value)} className={`${FIELD} px-2.5`}>{editing && <option value="">Not set</option>}{cabList.map((c) => <option key={c}>{c}</option>)}</select></div>
           {editing && (
             <>
-              <div className={half}><label htmlFor="cd-f-email" className={FIELD_LABEL}>Email</label><input id="cd-f-email" type="email" value={f.email} onChange={(e) => set("email", e.target.value)} className={FIELD} /></div>
+              <div className={half}><label htmlFor="cd-f-email" className={FIELD_LABEL}>Email</label><input id="cd-f-email" type="email" value={f.email} disabled={f.removeEmail} onChange={(e) => set("email", e.target.value)} placeholder={maskedEmailOf(customer!) || "Not supplied"} className={FIELD} />
+                {maskedEmailOf(customer!) && <label className="cde-remove"><input type="checkbox" checked={f.removeEmail} onChange={(e) => set("removeEmail", e.target.checked)} />Remove the saved email</label>}</div>
               <div className={half}><label htmlFor="cd-f-gender" className={FIELD_LABEL}>Gender</label>
                 <select id="cd-f-gender" value={f.gender} onChange={(e) => set("gender", e.target.value)} className={`${FIELD} px-2.5`}><option value="">Not specified</option><option>Male</option><option>Female</option><option>Other</option></select></div>
               <div className={half}><label htmlFor="cd-f-lead2" className={FIELD_LABEL}>Lead source</label>
@@ -249,11 +255,11 @@ export function CustomerFormDialog({ customer, all, cabs, onClose, onSaved, onSh
           </div>
         </div>
       </form>
-      <div className="px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/60 rounded-b-[16px] flex items-center justify-end gap-2.5 shrink-0">
+      <div className="cde cde-foot">
         <button type="button" onClick={onClose} disabled={busy} className={BTN_SECONDARY}>Cancel</button>
         <button type="submit" form="cd-customer-form" disabled={busy} className={`${BTN_ACTION} ${BTN_PRIMARY}`}>
           {busy && <span className="w-3.5 h-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin" aria-hidden="true" />}
-          {busy ? "Saving…" : editing ? "Save changes" : "Save Customer"}
+          {busy ? "Saving…" : editing ? "Save changes" : "Save customer"}
         </button>
       </div>
     </Layer>
@@ -313,7 +319,7 @@ export function MarkPaidDialog({ customer, items, onClose, onChanged }: {
       <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 id={titleId} className="text-sm leading-5 font-bold text-slate-900">Record settlement</h3>
-          <p className="text-[11px] leading-4 text-slate-500 break-words">{customer.name} ({customerCodeOf(customer)}) · recorded through Accounts, one receipt per booking</p>
+          <p className="text-[11px] leading-4 text-slate-500 break-words">{displayName(customer.name)} ({customerCodeOf(customer)}) · recorded through Accounts, one receipt per booking</p>
         </div>
         <CloseButton onClick={onClose} disabled={busy} />
       </div>
@@ -325,10 +331,10 @@ export function MarkPaidDialog({ customer, items, onClose, onChanged }: {
               const st = state[b.id];
               return (
                 <li key={b.id} className="p-3 flex items-start gap-2.5">
-                  <input type="checkbox" aria-label={`Include ${b.bookingId || b.id}`} className="mt-0.5" checked={picked.has(b.id) || st?.state === "done"} disabled={busy || st?.state === "done"}
+                  <input type="checkbox" aria-label={`Include ${bookingRef(b)}`} className="mt-0.5" checked={picked.has(b.id) || st?.state === "done"} disabled={busy || st?.state === "done"}
                     onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(b.id); else n.delete(b.id); return n; })} />
                   <div className="min-w-0 flex-1">
-                    <p className="font-bold text-slate-900 break-words">{b.bookingId || b.id} · {b.pickup} → {b.drop}</p>
+                    <p className="font-bold text-slate-900 break-words">{bookingRef(b)} · {displayName(b.pickup)} → {displayName(b.drop)}</p>
                     <p className="text-[11px] text-slate-500">Balance due {inr(due)}</p>
                     {st?.state === "failed" && <p className="text-[11px] text-red-700 mt-0.5">{st.error}</p>}
                   </div>

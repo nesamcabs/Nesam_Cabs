@@ -107,11 +107,11 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
 
   const badge = callerBadgeText(lookup);
   return (
-    <DeskDialog title="Save Follow-Up & Set Alert" subtitle={summary} icon={<BellPlus className="w-4 h-4" />} tone="amber" size="md" busy={busy} onClose={onClose}>
+    <DeskDialog title="Save follow-up & set alert" subtitle={summary} icon={<BellPlus className="w-4 h-4" />} tone="amber" size="md" busy={busy} onClose={onClose}>
       <form onSubmit={submit} className="p-5 space-y-4" noValidate>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="fuMobileInput" className={LABEL}>Caller Mobile *</label>
+            <label htmlFor="fuMobileInput" className={LABEL}>Caller mobile *</label>
             <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#d6162a]">
               <span className="px-2.5 text-xs font-semibold text-slate-500 bg-slate-50 h-full flex items-center border-r border-slate-200" aria-hidden="true">+91</span>
               <input id="fuMobileInput" data-autofocus type="tel" inputMode="tel" autoComplete="off" placeholder="10-digit mobile" value={mobile}
@@ -122,7 +122,7 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
             </div>
           </div>
           <div>
-            <label htmlFor="fuNameInput" className={LABEL}>Caller Name</label>
+            <label htmlFor="fuNameInput" className={LABEL}>Caller name</label>
             <input id="fuNameInput" placeholder="e.g., Ramesh" maxLength={80} autoComplete="off" value={name} onChange={(e) => { setName(e.target.value); nameAuto.current = false; setSuggest(foundId ? "" : "name"); }} onBlur={() => setSuggest("")}
               className="w-full h-10 px-3 text-sm font-medium text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]" />
           </div>
@@ -135,7 +135,7 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
               <CalendarClock className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
-              <span>Follow-Up Date &amp; Time (12 Hrs)</span>
+              <span>Follow-up date &amp; time (12 hrs)</span>
             </span>
             <div className="flex items-center gap-1.5">
               {TOMORROW_PRESETS.map((t) => (
@@ -148,12 +148,12 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             <div className="sm:col-span-5">
-              <label htmlFor="fuScheduleDateInput" className="block text-[10px] font-medium text-slate-500 mb-1">Follow-Up Date</label>
+              <label htmlFor="fuScheduleDateInput" className="block text-[10px] font-medium text-slate-500 mb-1">Follow-up date</label>
               <DateField id="fuScheduleDateInput" label="Follow-up date" clearable={false} min={istDateOf(Date.now())} value={date} onChange={(v) => edit({ date: v })}
                 className="w-full h-9 px-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#d6162a]" />
             </div>
             <div className="sm:col-span-7">
-              <span className="block text-[10px] font-medium text-slate-500 mb-1">Follow-Up Time (12-Hr AM/PM)</span>
+              <span className="block text-[10px] font-medium text-slate-500 mb-1">Follow-up time (12-hr AM/PM)</span>
               <TimeField label="Follow-up time" value={joinClock12(clock.hour, clock.minute, clock.mer)} onChange={(time) => edit({ time })}
                 className="w-full h-9 px-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#d6162a]" />
             </div>
@@ -161,7 +161,7 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
         </div>
 
         <div>
-          <span className={`${LABEL} mb-1.5`} id="fuChipsLabel">Follow-Up Alert Time</span>
+          <span className={`${LABEL} mb-1.5`} id="fuChipsLabel">Follow-up alert time</span>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-labelledby="fuChipsLabel">
             {REMINDER_CHIPS.map((c) => {
               const on = preset?.id === c.id;
@@ -176,7 +176,7 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
         </div>
 
         <div>
-          <label htmlFor="fuNoteInput" className={LABEL}>Call Note</label>
+          <label htmlFor="fuNoteInput" className={LABEL}>Call note</label>
           <input id="fuNoteInput" maxLength={300} placeholder="e.g., Asking family, will confirm by evening" value={note} onChange={(e) => setNote(e.target.value)}
             className="w-full h-10 px-3 text-xs sm:text-sm text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]" />
         </div>
@@ -186,7 +186,7 @@ export default function FollowUpDialog({ summary, customers, onSave, onClose }: 
         <button type="submit" disabled={busy} aria-busy={busy || undefined}
           className="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm py-3 rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-progress">
           {busy ? <LoaderCircle className="w-4 h-4 animate-spin" aria-hidden="true" /> : <BellRing className="w-4 h-4" aria-hidden="true" />}
-          <span>{busy ? "Saving Follow-Up…" : "Save Follow-Up & Activate Alert"}</span>
+          <span>{busy ? "Saving follow-up…" : "Save follow-up & activate alert"}</span>
         </button>
       </form>
     </DeskDialog>

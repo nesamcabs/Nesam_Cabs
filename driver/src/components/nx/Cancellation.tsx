@@ -10,7 +10,7 @@ import { NxBadge, NxButton, NxCardHeading, NxField, NxFormError, NxRow, NxSheet,
 import { nx, nxRadius } from '../../theme/nx';
 import { EMERGENCY_NUMBER, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
 import type { TripDetails } from '../../types/driver';
-import { REASONS, quote, requestDutyCancellation, type CancellationPolicy, type DriverCancellation } from '../../services/partnerRequests';
+import { DEFAULT_CANCEL_REASONS, quote, requestDutyCancellation,type CancellationPolicy, type DriverCancellation } from '../../services/partnerRequests';
 import { useDriverData } from '../../context/DriverData';
 import { DEFAULT_REPORTING_MINUTES, reportingMs } from '../../utils/reporting';
 
@@ -107,23 +107,32 @@ export function HelpCancellationDialog({ visible, onClose, trip, request, policy
 }
 
 function RequestDialog({ visible, onClose, trip, policy, onDone }: { visible: boolean; onClose: () => void; trip: TripDetails; policy: CancellationPolicy; onDone: (m: string) => void }) {
-  const [q, setQ] = useState(() => quote(trip.pickupAt, trip.acceptedAt ?? null, policy));
+  const [q] = useState(() => quote(trip.pickupAt, trip.acceptedAt ?? null, policy));
+  // The server's answer when it differs from what was shown; it holds for the reason it was asked about.
+  const [served, setServed] = useState<{ reason: string; amount: number; rule: string } | null>(null);
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showPolicy, setShowPolicy] = useState(false);
+  const reasons = policy.reasons ?? DEFAULT_CANCEL_REASONS;
+  // A reason the office does not charge shows no penalty, and one with its own amount shows that, whatever the time window says.
+  const picked = reasons.find((r) => r.id === reason);
+  const free = picked?.penalty === false;
+  const shown = served?.reason === reason && reason ? served
+    : free && q ? { amount: 0, rule: 'No charge for this reason' }
+      : picked?.amount && q ? { amount: picked.amount, rule: 'Set for this reason' } : q;
   const submit = async () => {
     setError('');
     if (!reason || details.trim().length < 10) { setError('Select a reason and describe the issue in at least 10 characters.'); return; }
-    if (!q) { setError('Unable to quote this request. Contact NESAM support.'); return; }
+    if (!shown) { setError('Unable to quote this request. Contact NESAM support.'); return; }
     setBusy(true);
     try {
-      await requestDutyCancellation(trip.id, reason, details, q.amount);
+      await requestDutyCancellation(trip.id, reason, details, shown.amount);
       onDone('Request sent. Await office review; the duty remains assigned.');
     } catch (err) {
       const d = (err as { details?: { code?: string; amount?: number; ruleLabel?: string } }).details;
-      if (d?.code === 'quote-changed' && typeof d.amount === 'number') setQ({ amount: d.amount, rule: d.ruleLabel ?? '' });
+      if (d?.code === 'quote-changed' && typeof d.amount === 'number') setServed({ reason, amount: d.amount, rule: d.ruleLabel ?? '' });
       setError((err as Error).message || 'The request was not sent. Please retry.');
     } finally {
       setBusy(false);
@@ -146,10 +155,10 @@ function RequestDialog({ visible, onClose, trip, policy, onDone }: { visible: bo
         <View style={styles.charge}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.chargeLabel}>Potential penalty</Text>
-            {q?.rule ? <Text style={styles.cardSub}>{q.rule}</Text> : null}
-            <Text style={styles.cardSub}>{q?.amount ? 'Valid reasons can be waived after admin review.' : 'No penalty in this window. Admin approval is still required.'}</Text>
+            {shown?.rule ? <Text style={styles.cardSub}>{shown.rule}</Text> : null}
+            <Text style={styles.cardSub}>{shown?.amount ? 'Valid reasons can be waived after admin review.' : `${free ? 'No penalty.' : 'No penalty in this window.'} Admin approval is still required.`}</Text>
           </View>
-          <Text style={styles.chargeAmount} maxFontSizeMultiplier={1.2}>{inr(q?.amount ?? 0)}</Text>
+          <Text style={styles.chargeAmount} maxFontSizeMultiplier={1.2}>{inr(shown?.amount ?? 0)}</Text>
         </View>
         <View style={styles.approval}>
           <NxIcon name="clock" size={14} color={nx.amber} />
@@ -158,14 +167,14 @@ function RequestDialog({ visible, onClose, trip, policy, onDone }: { visible: bo
       </View>
       <Text style={styles.fieldLabel}>Reason</Text>
       <View style={styles.reasons} accessibilityRole="radiogroup">
-        {REASONS.map(([k, v]) => (
+        {reasons.map(({ id: k, label: v }) => (
           <Pressable key={k} onPress={() => setReason(k)} style={[styles.reason, reason === k && styles.reasonOn]} accessibilityRole="radio" accessibilityState={{ checked: reason === k }}>
             <Text style={[styles.reasonText, reason === k && { color: nx.tripRed }]}>{v}</Text>
           </Pressable>
         ))}
       </View>
       <NxField label="What happened?" value={details} onChangeText={setDetails} multiline maxLength={500} placeholder="Explain the issue so NESAM can review your request." />
-      <Text style={[nxText.small, { marginTop: 12 }]}><Text style={{ fontWeight: '700', color: nx.ink }}>Admin approval is required to cancel this duty. </Text>Your duty stays assigned until approval. Selecting a reason does not automatically waive a charge; admin may waive it after review.</Text>
+      <Text style={[nxText.small, { marginTop: 12 }]}><Text style={{ fontWeight: '700', color: nx.ink }}>Admin approval is required to cancel this duty. </Text>Your duty stays assigned until approval. The penalty shown above is for the reason you select; admin may waive it after review.</Text>
       <NxFormError message={error} />
       <Pressable onPress={() => setShowPolicy((v) => !v)} accessibilityRole="button" style={{ marginTop: 12 }}><Text style={styles.link}>{showPolicy ? 'Hide' : 'View'} cancellation policy</Text></Pressable>
       {showPolicy ? <PolicyTable policy={policy} /> : null}

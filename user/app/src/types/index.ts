@@ -240,6 +240,8 @@ export interface TripRecord {
   cancelReason: string;
   cancelledBy: string;
   cancellationFee: number;
+  /** This rider said the assigned driver is not at the pickup; the office is checking. */
+  driverMissingReported?: boolean;
   driver: DriverCard | null;
   /** Live position the assigned driver's app writes to the booking (rules: driverProgressOk). */
   driverLocation: DriverLocation | null;

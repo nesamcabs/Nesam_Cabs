@@ -39,11 +39,20 @@ export interface Campaign {
   target: Target;
   groups: Group[];
   onlyActive: boolean;
+  /** Customers of one brand only (a customer login works on all three sites); "all" or missing = every site. Partners have no brand. */
+  brand?: string;
   title: string;
   body: string;
   trip: string;
   requiresAck: boolean;
   image: { name: string; url: string; path: string } | null;
+  /** The ready design the picture was made from (domain/noticeDesigns); empty for an uploaded image or none. */
+  design?: string;
+  /** Animation over that design (domain/noticeAnimations), 0 = none. Shown in the console only: apps send the still picture. */
+  animation?: number;
+  /** Screen popup: on = the recipient's app shows it on screen in popupStyle; off = notification only. */
+  screenPopup?: boolean;
+  popupStyle?: string;
   channels: string[];
   push: boolean;
   recipients: Recipient[];

@@ -2,7 +2,7 @@
 // list stays even; a longer notice opens out with its arrow. Unread rows have a red icon, a bolder title and a red dot.
 // Tapping a row marks it read and opens the page it is about.
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/kit/Text';
 import { Page } from '../../components/shell/Page';
@@ -95,6 +95,7 @@ function Row({ n, first }: { n: PartnerNotification; first: boolean }) {
   return (
     <View>
       {first ? null : <View style={styles.rule} />}
+      {n.imageUrl ? <Pressable onPress={open} accessible={false}><Image source={{ uri: n.imageUrl }} style={styles.picture} resizeMode="contain" /></Pressable> : null}
       <Pressable onPress={open} accessibilityRole="button"
         accessibilityLabel={[n.read ? '' : 'Unread', row.route ? `${n.title}, ${row.route.from} to ${row.route.to}` : row.title, row.detail, row.amount, time, n.ctaLabel].filter(Boolean).join(', ')}
         style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.row, (pressed || hovered) && { backgroundColor: '#FFF7F8' }]}>
@@ -147,6 +148,7 @@ const styles = StyleSheet.create({
   day: { fontFamily, fontSize: 11.5, fontWeight: '600', color: colors.muted, marginTop: 14, marginBottom: 7, marginHorizontal: 2 },
   sheet: { overflow: 'hidden', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16 },
   rule: { height: 1, marginLeft: 59, backgroundColor: '#EEF0F4' },
+  picture: { alignSelf: 'stretch', aspectRatio: 2, marginHorizontal: 12, marginTop: 12, borderRadius: 12 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, paddingVertical: 11, paddingHorizontal: 12 },
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
   iconRead: { backgroundColor: '#F3F4F6' },

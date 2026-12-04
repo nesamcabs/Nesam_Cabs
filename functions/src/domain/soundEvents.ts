@@ -19,7 +19,7 @@ export const SOUND_AUDIENCES: readonly SoundAudience[] = ['customer', 'driver', 
 /** The event a notification is, set on the call site (NotifyInput.event). The same key can be listed for several audiences. */
 export type SoundEvent =
   | 'booking_received' | 'booking_approved' | 'driver_assigned' | 'trip_started' | 'trip_completed' | 'cancelled' | 'payment' | 'offers'
-  | 'new_duty' | 'bid_selected' | 'reassigned' | 'penalty' | 'documents_approved' | 'driver_request';
+  | 'new_duty' | 'bid_selected' | 'reassigned' | 'penalty' | 'documents_approved' | 'driver_request' | 'not_started';
 
 export interface SoundEventInfo {
   key: SoundEvent;
@@ -46,6 +46,7 @@ export const SOUND_EVENTS: Readonly<Record<SoundAudience, readonly SoundEventInf
   driver: [
     { key: 'new_duty', label: 'New duty', defaultSound: 'new_booking', sent: true, covers: '"Trip assigned to you", "New trip available" and "Round trip request approved"' },
     { key: 'bid_selected', label: 'Bid selected', defaultSound: 'approval', sent: true, covers: '"Your bid was accepted"' },
+    { key: 'not_started', label: 'Trip not started', defaultSound: 'general', sent: true, covers: '"Start your trip now"' },
     { key: 'cancelled', label: 'Trip cancelled', defaultSound: 'general', sent: true, covers: '"Trip cancelled" by NESAM' },
     { key: 'reassigned', label: 'Trip reassigned', defaultSound: 'general', sent: true, covers: '"Trip reassigned" and "Trip removed from you"' },
     { key: 'penalty', label: 'Penalty', defaultSound: 'general', sent: true, covers: '"Penalty issued" and later penalty decisions' },
@@ -55,6 +56,7 @@ export const SOUND_EVENTS: Readonly<Record<SoundAudience, readonly SoundEventInf
   vendor: [
     { key: 'new_duty', label: 'New duty', defaultSound: 'new_booking', sent: true, covers: '"Trip assigned to your fleet", "Trip assigned to <driver>" and "New trip available"' },
     { key: 'bid_selected', label: 'Bid selected', defaultSound: 'approval', sent: true, covers: '"Your bid was accepted"' },
+    { key: 'not_started', label: 'Trip not started', defaultSound: 'general', sent: true, covers: '"Your driver has not started a trip"' },
     { key: 'driver_request', label: 'Driver request', defaultSound: 'general', sent: true, covers: '"Driver requests a round trip"' },
     { key: 'cancelled', label: 'Cancelled', defaultSound: 'general', sent: true, covers: '"Trip cancelled" by NESAM' },
     { key: 'penalty', label: 'Penalty', defaultSound: 'general', sent: true, covers: '"Penalty issued" and later penalty decisions' },
@@ -101,7 +103,7 @@ export function resolveSound(n: { recipientType: string; event?: string; sound?:
 
 // ── Office alert sounds (the admin panel's own alerts; same values as admin/src/utils/notificationSound.ts) ──
 
-export const OFFICE_ALERTS = ['New booking', 'Urgent booking', 'Unassigned booking', 'Follow-up reminder'] as const;
+export const OFFICE_ALERTS = ['New booking', 'Urgent booking', 'Unassigned booking', 'Follow-up reminder', 'Trip not started'] as const;
 export type OfficeAlertKind = (typeof OFFICE_ALERTS)[number];
 export const OFFICE_TONES = ['Clean Bell', 'Double Bell', 'Classic Ring', 'Quick Ring', 'Soft Chime'] as const;
 export const OFFICE_REPEATS = ['Once only', 'Every 30 sec', 'Every 1 min', 'Every 2 min', 'Every 5 min', 'Every 10 min'] as const;
@@ -112,6 +114,7 @@ export const OFFICE_DEFAULTS: Readonly<OfficeSounds> = {
   'Urgent booking': { tone: 'Classic Ring', volume: 80, on: true, repeat: 'Every 1 min' },
   'Unassigned booking': { tone: 'Double Bell', volume: 80, on: true, repeat: 'Every 5 min' },
   'Follow-up reminder': { tone: 'Soft Chime', volume: 80, on: true, repeat: 'Once only' },
+  'Trip not started': { tone: 'Quick Ring', volume: 80, on: true, repeat: 'Once only' },
 };
 /** An uploaded sound lives in one browser only ("custom:<id>"); other computers play the alert's default tone. */
 const CUSTOM_TONE = /^custom:[A-Za-z0-9_-]{1,40}$/;
@@ -194,8 +197,11 @@ export function planSoundSave(before: { apps: SoundOverrides; office: OfficeSoun
   if (input.office !== undefined && input.office !== null) {
     if (typeof input.office !== 'object' || Array.isArray(input.office)) throw new SoundSettingsError('The office alert sounds are not valid.');
     const next = {} as OfficeSounds;
-    for (const kind of OFFICE_ALERTS) next[kind] = officeAlert(kind, (input.office as Record<string, unknown>)[kind]);
-    const was = before.office ?? OFFICE_DEFAULTS;
+    const was = { ...OFFICE_DEFAULTS, ...(before.office ?? {}) };
+    for (const kind of OFFICE_ALERTS) {
+      const sent = (input.office as Record<string, unknown>)[kind];
+      next[kind] = sent === undefined && kind === 'Trip not started' ? was[kind] : officeAlert(kind, sent);
+    }
     for (const kind of OFFICE_ALERTS) {
       for (const field of ['tone', 'volume', 'on', 'repeat'] as const) {
         if (was[kind][field] !== next[kind][field]) changes.push({ audience: 'office', event: kind, label: kind, field, from: officeText(field, was[kind][field]), to: officeText(field, next[kind][field]) });

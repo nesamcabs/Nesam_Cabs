@@ -1,41 +1,88 @@
-/* Help & support: one card holding the office helpdesk, the status filter and the channel filter, all in the centre. */
+/* Help & support and its Ticket desk: one white sheet — head line, status tabs, filter line, then one row per request. */
+.ds-main .sup-sheet { --sp-line: #e4e7ec; --sp-soft: #f9fafb; --sp-ink: #101828; --sp-muted: #667085; --sp-red: #d6162a; overflow: hidden; border: 1px solid var(--sp-line); border-radius: 14px; background: #fff; }
 
-.sup-desk { --sp-red: #d6162a; --sp-deep: #b30f20; --sp-tint: #fff1f2; --sp-line: #e3e7ee; --sp-ink: #111827; --sp-muted: #5b6675; display: grid; justify-items: center; margin-bottom: 18px; overflow: hidden; border: 1px solid var(--sp-line); border-radius: 18px; background: #fff; box-shadow: 0 12px 28px -24px rgb(15 23 42 / .5); text-align: center; }
+/* 1 · Head: who, number and the two buttons on one line. */
+.ds-main .sup-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 22px; padding: 12px 16px; border-bottom: 1px solid var(--sp-line); }
+.ds-main .sup-head__who { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; }
+.ds-main .sup-head__badge { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #fdf2f3; color: var(--sp-red); }
+.ds-main .sup-head__who strong { color: var(--sp-ink); font-size: 14px; font-weight: 700; }
+.ds-main .sup-head__phone { color: var(--sp-muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ds-main .sup-head__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ds-main .sup-head--desk { display: grid; grid-template-columns: 1fr auto 1fr; }
+.ds-main .sup-head--desk > .ds-btn { justify-self: start; }
+.ds-main .sup-head--desk h2 { margin: 0; color: var(--sp-ink); font-size: 15px; font-weight: 700; }
+.ds-main .sup-head--desk .sup-search { justify-self: end; width: min(260px, 100%); height: 34px; padding: 0 12px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; color: var(--sp-ink); font-size: 13px; }
+.ds-main .sup-head--desk .sup-search:focus-visible { border-color: var(--sp-red); outline: 0; }
 
-/* 1 · Helpdesk and its two buttons, on a soft red band. */
-.sup-desk__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 26px; width: 100%; padding: 14px 18px; border-bottom: 1px solid var(--sp-line); background: linear-gradient(180deg, var(--sp-tint), #fff); }
-.sup-desk__who { display: flex; align-items: center; gap: 11px; }
-.sup-desk__badge { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--sp-red); color: #fff; box-shadow: 0 0 0 5px rgb(214 22 42 / .12); }
-.sup-desk__name { display: grid; gap: 1px; text-align: left; }
-.sup-desk__name strong { color: var(--sp-ink); font-size: 14px; font-weight: 700; line-height: 1.3; }
-.sup-desk__name small { color: var(--sp-muted); font-size: 12.5px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; }
-.sup-desk__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+/* 2 · Status: underline tabs, name and number on one line. */
+.ds-main .sup-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--sp-line); }
+.ds-main .sup-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 11px 16px 9px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--sp-muted); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ds-main .sup-tabs button b { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #f2f4f7; color: var(--sp-muted); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ds-main .sup-tabs button:hover { color: var(--sp-ink); }
+.ds-main .sup-tabs button[aria-pressed='true'] { border-bottom-color: var(--sp-red); color: var(--sp-ink); }
+.ds-main .sup-tabs button[aria-pressed='true'] b { background: #fdf2f3; color: var(--sp-red); }
 
-/* 2 · Status: three equal tabs, the number over its name. */
-.sup-status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(520px, 100%); padding: 6px 12px 0; }
-.sup-status__tab { position: relative; display: grid; justify-items: center; gap: 1px; padding: 9px 8px 12px; border: 0; background: transparent; cursor: pointer; }
-.sup-status__tab b { color: #9aa5b5; font-size: 22px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.sup-status__tab span { color: var(--sp-muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.sup-status__tab::after { content: ""; position: absolute; bottom: 0; left: 50%; width: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--sp-red); transform: translateX(-50%); transition: width .18s; }
-.sup-status__tab:hover span { color: var(--sp-ink); }
-.sup-status__tab[aria-pressed='true'] b { color: var(--sp-red); }
-.sup-status__tab[aria-pressed='true'] span { color: var(--sp-ink); }
-.sup-status__tab[aria-pressed='true']::after { width: 70%; }
+/* 3 · Channels: small pills, each with its brand's colour. */
+.ds-main .sup-channels { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--sp-line); background: var(--sp-soft); }
+.ds-main .sup-channel { --ch: var(--sp-red); display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 12px; border: 1px solid var(--sp-line); border-radius: 999px; background: #fff; color: #344054; font-size: 12px; font-weight: 600; cursor: pointer; }
+.ds-main .sup-channel--ai_lead { --ch: #6d28d9; }
+.ds-main .sup-channel--people_taxi { --ch: #1665e8; }
+.ds-main .sup-channel--onewaycarrentals { --ch: #047857; }
+.ds-main .sup-channel--nesam { --ch: #be1e2d; }
+.ds-main .sup-channel__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ch); }
+.ds-main .sup-channel > svg { color: var(--ch); }
+.ds-main .sup-channel em { color: var(--ch); font-size: 11px; font-style: normal; font-weight: 700; }
+.ds-main .sup-channel:hover { border-color: var(--ch); }
+.ds-main .sup-channel[aria-pressed='true'] { border-color: var(--ch); background: color-mix(in srgb, var(--ch) 8%, #fff); color: var(--sp-ink); }
+.ds-main :is(.sup-tabs button, .sup-channel, .sup-ref):focus-visible { outline: 2px solid var(--sp-red); outline-offset: -2px; }
 
-/* 3 · Channels: one row of pills, each with its brand's colour. */
-.sup-channels { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; padding: 12px 14px 14px; border-top: 1px solid var(--sp-line); }
-.sup-channel { --ch: var(--sp-red); display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 5px 14px; border: 1px solid var(--sp-line); border-radius: 999px; background: #fff; color: var(--sp-ink); font-size: 12px; font-weight: 600; cursor: pointer; transition: border-color .15s, background-color .15s; }
-.sup-channel--ai_lead { --ch: #6d28d9; }
-.sup-channel--people_taxi { --ch: #1665e8; }
-.sup-channel--onewaycarrentals { --ch: #047857; }
-.sup-channel--nesam { --ch: #be1e2d; }
-.sup-channel__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ch); }
-.sup-channel > svg { color: var(--ch); }
-.sup-channel em { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--ch) 12%, #fff); color: color-mix(in srgb, var(--ch) 85%, #000); font-size: 11px; font-style: normal; font-weight: 800; }
-.sup-channel:hover { border-color: var(--ch); }
-.sup-channel[aria-pressed='true'] { border-color: var(--ch); background: var(--ch); color: #fff; box-shadow: 0 8px 16px -10px var(--ch); }
-.sup-channel[aria-pressed='true'] > svg { color: #fff; }
-.sup-channel[aria-pressed='true'] .sup-channel__dot { background: #fff; }
-.sup-channel[aria-pressed='true'] em { background: #fff; }
-.sup-status__tab:focus-visible, .sup-channel:focus-visible { outline: 2px solid var(--sp-red); outline-offset: -2px; }
-@media (prefers-reduced-motion: reduce) { .sup-status__tab::after, .sup-channel { transition: none; } }
+/* 4 · The list. */
+.ds-main .sup-scroll { overflow-x: auto; }
+.ds-main .sup-sheet table.sup-table { width: 100%; border-collapse: collapse; }
+.ds-main .sup-sheet table.sup-table tbody td :is(strong, small) { display: block; }
+.ds-main .sup-sheet table.sup-table tbody td small { margin-top: 2px; color: var(--sp-muted); }
+.ds-main .sup-sheet table.sup-table tbody td :is(strong, small).sup-one { white-space: nowrap; }
+.ds-main .sup-sheet table.sup-table td.sup-request { min-width: 220px; max-width: 360px; }
+.ds-main .sup-request p { display: -webkit-box; margin: 2px 0 0; overflow: hidden; color: #344054; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ds-main .sup-request small span { font-weight: 700; }
+.ds-main .sup-table .sup-tags { margin-top: 5px; }
+.ds-main .sup-sheet table.sup-table tbody tr.sup-row--sos > td { background: #fff5f6; }
+.ds-main .sup-row--click { cursor: pointer; }
+.ds-main .sup-ref { padding: 0; border: 0; background: transparent; color: var(--sp-ink); font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.ds-main .sup-ref:hover { color: var(--sp-red); }
+.ds-main .sup-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ds-main .sup-actions .ds-btn { white-space: nowrap; }
+.ds-main .sup-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 38px 16px; color: #98a2b3; }
+.ds-main .sup-empty strong { color: var(--sp-muted); font-size: 13px; font-weight: 600; }
+
+/* Brand tags and the quiet grey text, used on the page and in both popups. */
+.sup-tags { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.sup-muted { color: #98a2b3; font-size: 12px; }
+
+/* Popups: Open request and a ticket. */
+.ds-overlay .sup-pop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ds-overlay .sup-pop__who { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 18px; padding: 10px 12px; border: 1px solid #e4e7ec; border-radius: 10px; background: #f9fafb; }
+.ds-overlay .sup-pop__who > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 10px; }
+.ds-overlay .sup-pop__who strong { color: #101828; font-size: 13px; }
+.ds-overlay .sup-pop__who span { color: #344054; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ds-overlay .sup-pop__who small { color: #667085; font-size: 11.5px; overflow-wrap: anywhere; }
+.ds-overlay .sup-pop__note > span { display: block; margin-bottom: 4px; color: #667085; font-size: 12px; font-weight: 600; }
+.ds-overlay .sup-pop__note p { margin: 0; color: #101828; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.ds-overlay .sup-pop__ai { padding: 10px 12px; border: 1px solid #e4e7ec; border-radius: 10px; color: #344054; font-size: 12px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
+.ds-overlay .sup-pop__ai p { margin: 0; }
+.ds-overlay .sup-pop__ai > p + p { margin-top: 5px; }
+.ds-overlay .sup-pop__ai strong { color: #101828; }
+.ds-overlay .sup-pop__chat { max-height: 140px; margin-top: 4px; padding-top: 4px; overflow-y: auto; border-top: 1px solid #f0f1f4; }
+.ds-overlay .sup-pop__facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 28px; margin: 0; }
+.ds-overlay .sup-pop__facts dt { color: #667085; font-size: 12px; font-weight: 600; }
+.ds-overlay .sup-pop__facts dd { margin: 2px 0 0; color: #101828; font-size: 13px; font-weight: 600; }
+.ds-overlay .sup-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 3px; border: 1px solid #e4e7ec; border-radius: 10px; background: #f9fafb; }
+.ds-overlay .sup-seg button { min-height: 32px; padding: 4px 6px; border: 0; border-radius: 7px; background: transparent; color: #475467; font-size: 12px; font-weight: 600; cursor: pointer; }
+.ds-overlay .sup-seg button:hover { background: #fff; }
+.ds-overlay .sup-seg button[aria-pressed='true'] { background: #fff; color: #d6162a; box-shadow: 0 1px 3px rgb(15 23 42 / .16); }
+
+@media (max-width: 720px) {
+  .ds-main .sup-head--desk { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .ds-main .sup-head--desk > .ds-btn, .ds-main .sup-head--desk .sup-search { justify-self: center; }
+  .ds-main .sup-tabs button { padding-inline: 9px; }
+}

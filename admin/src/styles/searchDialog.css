@@ -19,7 +19,7 @@ body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-dialog-body { padding: 18p
 body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form { align-items: center; gap: 8px; padding: 5px; border: 1.5px solid #dde2ea; border-radius: 999px; background: #fff; box-shadow: 0 10px 22px -18px rgb(15 23 42 / .5); transition: border-color .15s, box-shadow .15s; }
 body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form:focus-within { border-color: #e11d2e; box-shadow: 0 0 0 4px rgb(225 29 46 / .12); }
 body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form .ds-search svg { box-sizing: border-box; left: 2px; width: 34px; height: 34px; padding: 9px; border-radius: 50%; background: #ffeef0; color: #d6162a; }
-body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-dialog-body .ds-gsearch-form .ds-input { height: 40px; min-height: 40px; padding-left: 46px; border: 0; border-radius: 999px; background: transparent; color: #111827; font-size: 13.5px; font-weight: 500; text-align: left; box-shadow: none; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-dialog-body .ds-gsearch-form .ds-input { height: 40px; min-height: 40px; padding-left: 46px; border: 0; border-radius: 999px; background: transparent; color: #111827; font-size: 13px; font-weight: 500; text-align: left; box-shadow: none; }
 body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form .ds-input::placeholder { color: #6b7686; font-weight: 400; }
 body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form .ds-btn { flex: none; height: 40px; min-height: 40px; padding: 0 22px; border-radius: 999px; font-size: 13px; font-weight: 700; }
 body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form .ds-btn:disabled { border-color: #ffd9dd; background: #ffeef0; color: #c4606a; opacity: 1; box-shadow: none; }
@@ -42,7 +42,7 @@ body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-scope[aria-checked
 /* ── Empty, loading and no-match messages ─────────────────────────────── */
 body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-results .ds-empty { gap: 8px; padding: 26px 12px 18px; }
 body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-results .ds-empty > svg { box-sizing: border-box; width: 56px; height: 56px; padding: 16px; border-radius: 18px; background: #ffeef0; color: #d6162a; }
-body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-results .ds-empty > strong { color: #111827; font-size: 14.5px; font-weight: 700; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-results .ds-empty > strong { color: #111827; font-size: 14px; font-weight: 700; }
 body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-results .ds-empty > span:not(.ds-spinner) { max-width: 420px; color: #5f6b7a; font-size: 12px; line-height: 1.6; }
 
 /* ── Results ──────────────────────────────────────────────────────────── */

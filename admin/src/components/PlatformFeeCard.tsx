@@ -6,6 +6,7 @@ import { useCan, useCanDo } from "./AccessContext";
 import { Notice, inputCls, primaryBtn } from "./FormKit";
 import InfoTip from "./ui/InfoTip";
 import { MORE_HELP } from "../domain/helpContent";
+import "../styles/platformFee.css";
 
 /** The services a platform fee can be set for. Keep in step with functions/src/domain/platformFee.ts. */
 const SERVICES = [
@@ -124,8 +125,8 @@ export default function PlatformFeeCard() {
   const activeCount = SERVICES.filter((s) => on(form[s.id])).length;
 
   return (
-    <section className="bg-white rounded-2xl border border-line shadow-sm p-5 space-y-4" aria-label="Platform fee">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="pf-card bg-white rounded-2xl border border-line shadow-sm" aria-label="Platform fee">
+      <div className="pf-head">
         <div>
           <h2 className="text-base font-bold text-ink">Platform fee<InfoTip {...MORE_HELP.platformFee} current={stored === undefined ? undefined : activeCount ? `On for ${activeCount} of ${SERVICES.length} services` : "Off for all services"} /></h2>
         </div>
@@ -135,13 +136,13 @@ export default function PlatformFeeCard() {
       </div>
       {error && <Notice tone="error">{error}</Notice>}
 
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className="pf-sample text-sm">
         <label htmlFor="pf-sample" className="font-semibold text-body">Preview with a fare of ₹</label>
         <input id="pf-sample" value={sample} onChange={(e) => setSample(number(e.target.value))} inputMode="decimal" className={`${inputCls} w-28`} />
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="pf-table">
+        <table className="text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-muted">
               <th className="py-2 pr-3 font-bold">Service</th>
@@ -179,11 +180,11 @@ export default function PlatformFeeCard() {
 
       {problem && dirty && <p className="text-sm font-semibold text-red-700" role="alert">{problem}</p>}
       {msg && <Notice tone={msg.tone === "ok" ? "ok" : "error"}>{msg.text}</Notice>}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="pf-foot">
         {canEdit ? <button onClick={save} disabled={!dirty || !!problem || busy} className={primaryBtn}>{busy ? "Saving…" : "Save platform fee"}</button> : <span className="text-sm text-muted">Changing this needs pricing access.</span>}
         {stored?.updatedByName && <span className="text-xs text-muted">Last changed by {stored.updatedByName} (version {stored.version}).</span>}
       </div>
-      <p className="text-xs text-muted">Enter 0 as the maximum for no cap. The customer sees the fee as its own “Platform fee” line in the fare breakup, and it is part of the amount they pay. GST is worked out on the whole fare, fee included. Confirm with your accountant how a platform fee should be taxed and invoiced.</p>
+      <p className="pf-note text-xs text-muted">Maximum 0 means no limit. GST is worked out on the whole fare, fee included; confirm the tax treatment with your accountant.</p>
     </section>
   );
 }

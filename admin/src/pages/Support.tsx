@@ -1,3 +1,4 @@
+import { BookingLink } from "../components/peek/BookingLink";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { collection, doc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
 import { auth, db } from "../services/firebase";
@@ -6,7 +7,7 @@ import { callFunction, ActionError } from "../services/callables";
 import { useBookings } from "../hooks/useOfficeData";
 import { useCan } from "../components/AccessContext";
 import { Modal, Toast, useToast } from "../components/Feedback";
-import { Badge, Button, EmptyState, Icon, PageHeader } from "../components/ui";
+import { Badge, Button, Icon, InfoTip, PageHeader } from "../components/ui";
 import { refDateTime } from "../domain/officeStage";
 import {
   AI_REASON_LABELS,
@@ -14,12 +15,15 @@ import {
   isAiLeadTicket,
   parseTicketAiLead,
   telHref,
+  ticketRef,
   type CustomerBrandId,
   type ParsedAiLead,
   type SupportBrandMeta,
 } from "../domain/supportLeads";
 import SupportTickets from "./SupportTickets";
 import "../styles/supportDesk.css";
+import { displayName } from "../utils/displayFormat";
+import { shortCode } from "../utils/recordCode";
 
 type Kind = "customer" | "ai_lead" | "sos" | "partner";
 type StatusFilter = "Open" | "Resolved" | "All";
@@ -48,7 +52,7 @@ const ms = (v: unknown) => (v && typeof v === "object" && "seconds" in (v as obj
 const FILTERS: readonly StatusFilter[] = ["Open", "Resolved", "All"];
 const SOURCE_FILTERS: ReadonlyArray<{ id: SourceFilter; label: string }> = [
   { id: "all", label: "All channels" },
-  { id: "ai_lead", label: "AI Leads" },
+  { id: "ai_lead", label: "AI leads" },
   { id: "people_taxi", label: "People Taxi" },
   { id: "onewaycarrentals", label: "One Way Car Rentals" },
   { id: "nesam", label: "NESAM Cabs" },
@@ -96,9 +100,9 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
       out.push({
         id: s(t.id),
         kind: aiLead ? "ai_lead" : "customer",
-        ref: `${aiLead ? "AI" : "NSM-ST"}-${s(t.id).slice(0, 6).toUpperCase()}`,
+        ref: ticketRef(t),
         trip: s(t.bookingId),
-        type: aiLead ? (customerName ? `${customerName} · AI Chat Lead` : "AI Chat Lead") : (s(t.category) || "Customer assistance"),
+        type: aiLead ? (customerName ? `${displayName(customerName)} · AI Chat Lead` : "AI Chat Lead") : (s(t.category) || "Customer assistance"),
         reason: s(t.description) || s(t.message) || parsedAi?.question || s(t.resolution) || "Office assistance requested.",
         status: st,
         open: st === "Open" || st === "In Progress",
@@ -155,40 +159,32 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
   const shown = bySource.filter((r) => filter === "All" || (filter === "Open" ? r.open : !r.open));
   const bookingIdOf = (code: string) => (bookings.rows ?? []).find((b) => b.id === code || (b.bookingId ?? "").toUpperCase() === code.toUpperCase())?.id;
 
-  if (desk) {
-    return (
-      <div>
-        <div className="ds-page-body" style={{ paddingBottom: 0 }}><Button icon="arrow-left" onClick={() => setDesk(false)}>Back to Help &amp; support</Button></div>
-        <SupportTickets />
-      </div>
-    );
-  }
+  if (desk) return <SupportTickets onBack={() => setDesk(false)} />;
 
   return (
     <div className="ds-page-body">
       <Toast toast={toast} />
       <PageHeader title="Help & support" />
-      {/* One card, top to bottom: the office helpdesk, then request status, then the channel. */}
-      <section className="sup-desk" aria-label="Help desk and filters">
-        <div className="sup-desk__top">
-          <div className="sup-desk__who">
-            <span className="sup-desk__badge" aria-hidden="true"><Icon name="headset" size={20} /></span>
-            <span className="sup-desk__name">
-              <strong>24/7 office helpdesk</strong>
-              <small>{phone ? (phone.startsWith("+") ? phone : `+91 ${phone}`) : "Add the office phone in Settings › Company"}</small>
-            </span>
+      {/* One white sheet: the office helpdesk, the status tabs, the channels, then the requests. */}
+      <section className="sup-sheet" aria-label="Help desk and requests">
+        <div className="sup-head">
+          <div className="sup-head__who">
+            <span className="sup-head__badge" aria-hidden="true"><Icon name="headset" size={17} /></span>
+            <strong>24/7 office helpdesk</strong>
+            <span className="sup-head__phone">{phone ? (phone.startsWith("+") ? phone : `+91 ${phone}`) : "Add the office phone in Settings › Company"}</span>
+            <InfoTip title="Help & support" what="AI chat leads from People Taxi, One Way Car Rentals and NESAM Cabs, plus customer and partner help requests, will appear here." />
           </div>
-          <div className="sup-desk__actions">
-            {phone ? <a className="ds-btn ds-btn-primary" href={`tel:${phone.startsWith("+") ? phone : `+91${phone}`}`}><Icon name="phone" />Call office</a> : <Button icon="phone" disabled disabledReason="Add the office phone in Settings">Call office</Button>}
-            <Button icon="list-checks" onClick={() => setDesk(true)}>Ticket desk</Button>
+          <div className="sup-head__actions">
+            {phone ? <a className="ds-btn ds-btn-primary ds-btn-sm" href={`tel:${phone.startsWith("+") ? phone : `+91${phone}`}`}><Icon name="phone" size={14} />Call office</a> : <Button size="sm" icon="phone" disabled disabledReason="Add the office phone in Settings">Call office</Button>}
+            <Button size="sm" icon="list-checks" onClick={() => setDesk(true)}>Ticket desk</Button>
           </div>
         </div>
 
-        <div className="sup-status" role="group" aria-label="Request status">
+        <div className="sup-tabs" role="group" aria-label="Request status">
           {FILTERS.map((f) => (
-            <button key={f} type="button" className={`sup-status__tab sup-status__tab--${f.toLowerCase()}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              <b>{bySource.filter((r) => f === "All" || (f === "Open" ? r.open : !r.open)).length}</b>
+            <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
               <span>{f}</span>
+              <b>{bySource.filter((r) => f === "All" || (f === "Open" ? r.open : !r.open)).length}</b>
             </button>
           ))}
         </div>
@@ -205,70 +201,70 @@ export default function Support({ onOpenBooking, onNavigate }: { onOpenBooking: 
             );
           })}
         </div>
+
+        {shown.length ? (
+          <div className="sup-scroll">
+            <table className="sup-table">
+              <thead>
+                <tr><th>Request</th><th>Customer</th><th>Reference</th><th>Status</th><th>Actions</th></tr>
+              </thead>
+              <tbody>
+                {shown.map((q) => {
+                  const bid = q.kind !== "partner" && q.trip ? (s(q.raw.bookingId) && bookingIdOf(s(q.raw.bookingId))) || bookingIdOf(q.trip) : undefined;
+                  const callHref = q.customerPhone ? telHref(q.customerPhone) : "";
+                  return (
+                    <tr key={`${q.kind}-${q.id}`} className={q.kind === "sos" && q.open ? "sup-row--sos" : undefined}>
+                      <td className="sup-request">
+                        <strong>{q.type}</strong>
+                        <p>{q.reason}</p>
+                        {q.kind === "ai_lead" && q.ai && (
+                          <>
+                            {q.ai.question && q.ai.question !== q.reason && <small><span>Asked AI:</span> “{q.ai.question}”</small>}
+                            {q.ai.tripLabel && <small><span>Trip context:</span> {q.ai.tripLabel}</small>}
+                            {q.ai.reason && <small>{AI_REASON_LABELS[q.ai.reason] || q.ai.reason}</small>}
+                          </>
+                        )}
+                        {(q.brand || q.kind === "ai_lead") && (
+                          <div className="sup-tags">
+                            {q.brand && <Badge tone={q.brand.tone}>{q.brand.label}</Badge>}
+                            {q.kind === "ai_lead" && <Badge tone="blue"><Icon name="sparkles" size={11} />AI lead</Badge>}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        {q.customerName && <strong className="sup-one">{displayName(q.customerName)}</strong>}
+                        {q.customerPhone && <small className="sup-one">{q.customerPhone}</small>}
+                        {q.customerEmail && <small>{q.customerEmail}</small>}
+                        {!q.customerName && !q.customerPhone && !q.customerEmail && <span className="sup-muted">—</span>}
+                      </td>
+                      <td>
+                        <strong className="sup-one">{q.ref}</strong>
+                        {q.trip && <small className="sup-one"><BookingLink id={bid}>{shortCode(q.trip)}</BookingLink></small>}
+                        {q.at ? <small className="sup-one">{refDateTime(new Date(q.at))}</small> : null}
+                      </td>
+                      <td><Badge tone={q.kind === "sos" && q.open ? "red" : q.status === "In Progress" ? "blue" : q.open ? "amber" : "green"}>{q.status}</Badge></td>
+                      <td>
+                        <div className="sup-actions">
+                          {q.open && <Button size="sm" variant="primary" onClick={() => setOpen(q)}>Open request</Button>}
+                          {callHref && <a className="ds-btn ds-btn-secondary ds-btn-sm" href={callHref} title={q.customerPhone}><Icon name="phone" size={13} />Call</a>}
+                          {q.kind === "partner"
+                            ? <Button size="sm" onClick={() => onNavigate("partner-links")}>View partner link</Button>
+                            : bid && <Button size="sm" onClick={() => onOpenBooking(bid)}>View booking</Button>}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="sup-empty" role="status">
+            <Icon name="inbox" size={22} />
+            <strong>{filter === "Open" || !rows.length ? "No open requests" : "No matching records"}</strong>
+          </div>
+        )}
       </section>
-
-      {shown.length ? (
-        <div className="grid gap-3">
-          {shown.map((q) => {
-            const bid = q.kind !== "partner" && q.trip ? (s(q.raw.bookingId) && bookingIdOf(s(q.raw.bookingId))) || bookingIdOf(q.trip) : undefined;
-            const callHref = q.customerPhone ? telHref(q.customerPhone) : "";
-            return (
-              <section key={`${q.kind}-${q.id}`} className="ds-panel ds-panel-pad">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {q.brand && <Badge tone={q.brand.tone}>{q.brand.label}</Badge>}
-                    {q.kind === "ai_lead" && <Badge tone="blue"><Icon name="sparkles" size={11} />AI Lead</Badge>}
-                    <span className="text-[11px] font-semibold tracking-wide text-muted">{q.ref}{q.trip ? ` · ${q.trip}` : ""}{q.at ? ` · ${refDateTime(new Date(q.at))}` : ""}</span>
-                  </div>
-                  <Badge tone={q.kind === "sos" && q.open ? "red" : q.status === "In Progress" ? "blue" : q.open ? "amber" : "green"}>{q.status}</Badge>
-                </div>
-
-                <h3 className="text-[15px] font-bold text-ink mt-2">{q.type}</h3>
-                <p className="text-[13px] text-body mt-1">{q.reason}</p>
-
-                {q.kind === "ai_lead" && q.ai && (
-                  <div className="mt-2.5 rounded-lg border border-line bg-surface-2 px-3 py-2 text-[12px] space-y-1">
-                    {q.ai.question && q.ai.question !== q.reason && (
-                      <div><strong className="text-ink">Asked AI:</strong> <span className="text-body">“{q.ai.question}”</span></div>
-                    )}
-                    {q.ai.tripLabel && (
-                      <div><strong className="text-ink">Trip context:</strong> <span className="text-body">{q.ai.tripLabel}</span></div>
-                    )}
-                    {q.ai.reason && (
-                      <div className="text-muted">{AI_REASON_LABELS[q.ai.reason] || q.ai.reason}</div>
-                    )}
-                  </div>
-                )}
-
-                {(q.customerName || q.customerPhone || q.customerEmail) && (
-                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
-                    {q.customerName && <span className="font-semibold text-ink">{q.customerName}</span>}
-                    {q.customerPhone && <span>{q.customerPhone}</span>}
-                    {q.customerEmail && <span>{q.customerEmail}</span>}
-                  </div>
-                )}
-
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {callHref && (
-                    <a className="ds-btn ds-btn-secondary ds-btn-sm" href={callHref}>
-                      <Icon name="phone" size={14} />Call {q.customerPhone}
-                    </a>
-                  )}
-                  {q.kind === "partner"
-                    ? <Button size="sm" variant="ghost" icon="arrow-up-right" onClick={() => onNavigate("partner-links")}>View partner link</Button>
-                    : <Button size="sm" variant="ghost" icon="arrow-up-right" disabled={!bid} disabledReason={canOps ? "No booking linked" : "Needs Operations access"} onClick={() => bid && onOpenBooking(bid)}>View booking</Button>}
-                  {q.open && <Button size="sm" icon="message-square-text" onClick={() => setOpen(q)}>Open request</Button>}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      ) : (
-        <EmptyState
-          title={filter === "Open" || !rows.length ? "No open requests" : "No matching records"}
-          hint={filter === "Open" || !rows.length ? "AI chat leads from People Taxi, One Way Car Rentals and NESAM Cabs, plus customer and partner help requests, will appear here." : undefined}
-        />
-      )}
       {open && <AssistanceSheet q={open} onClose={() => setOpen(null)} onDone={(t) => { setOpen(null); show(t); }} />}
     </div>
   );
@@ -313,57 +309,55 @@ function AssistanceSheet({ q, onClose, onDone }: { q: Request; onClose: () => vo
     }
   };
   return (
-    <Modal title={q.kind === "ai_lead" ? "AI Lead & Callback" : "Office assistance"} onClose={onClose} busy={busy} footer={<Button variant="primary" type="submit" form="support-form" loading={busy}>Save resolution</Button>}>
-      <form id="support-form" onSubmit={save} className="grid gap-4" noValidate>
-        <div className="flex flex-wrap items-center gap-2">
+    <Modal
+      title={q.kind === "ai_lead" ? "AI Lead & Callback" : "Office assistance"}
+      onClose={onClose}
+      busy={busy}
+      centered
+      footer={
+        <>
+          {isTicket && q.status === "Open" && <Button onClick={progress} disabled={busy}>Mark in progress</Button>}
+          <Button variant="primary" type="submit" form="support-form" loading={busy}>Save resolution</Button>
+        </>
+      }
+    >
+      <form id="support-form" onSubmit={save} className="sup-pop" noValidate>
+        <div className="sup-tags">
           {q.brand && <Badge tone={q.brand.tone}>{q.brand.label}</Badge>}
-          {q.kind === "ai_lead" && <Badge tone="blue"><Icon name="sparkles" size={11} />AI Lead</Badge>}
-          <p className="text-[12px] text-muted">{q.ref}{q.trip ? ` · ${q.trip}` : ""}</p>
+          {q.kind === "ai_lead" && <Badge tone="blue"><Icon name="sparkles" size={11} />AI lead</Badge>}
+          <span className="sup-muted">{q.ref}{q.trip ? ` · ${shortCode(q.trip)}` : ""}</span>
         </div>
 
         {(q.customerName || q.customerPhone || q.customerEmail) && (
-          <div className="rounded-lg border border-line bg-surface-2 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[12px] space-y-0.5">
-              {q.customerName && <div className="font-semibold text-ink">{q.customerName}</div>}
-              {q.customerPhone && <div className="text-body">{q.customerPhone}</div>}
-              {q.customerEmail && <div className="text-muted">{q.customerEmail}</div>}
+          <div className="sup-pop__who">
+            <div>
+              {q.customerName && <strong>{displayName(q.customerName)}</strong>}
+              {q.customerPhone && <span>{q.customerPhone}</span>}
+              {q.customerEmail && <small>{q.customerEmail}</small>}
             </div>
-            {callHref && (
-              <a className="ds-btn ds-btn-secondary ds-btn-sm" href={callHref}>
-                <Icon name="phone" size={14} />Call now
-              </a>
-            )}
+            {callHref && <a className="ds-btn ds-btn-secondary ds-btn-sm" href={callHref}><Icon name="phone" size={14} />Call now</a>}
           </div>
         )}
 
-        <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted block mb-1">Customer note</span>
-          <p className="text-[13px] text-body">{q.reason}</p>
+        <div className="sup-pop__note">
+          <span>Customer note</span>
+          <p>{q.reason}</p>
         </div>
 
         {q.ai && (
-          <div className="rounded-lg border border-line bg-surface-2 p-3 text-[12px] space-y-2">
-            {q.ai.question && (
-              <div><strong className="text-ink block">Asked AI:</strong><span className="text-body">{q.ai.question}</span></div>
-            )}
-            {q.ai.reply && (
-              <div><strong className="text-ink block">AI Reply:</strong><span className="text-muted">{q.ai.reply}</span></div>
-            )}
-            {q.ai.tripLabel && (
-              <div><strong className="text-ink">Trip context:</strong> <span className="text-body">{q.ai.tripLabel}</span></div>
-            )}
+          <div className="sup-pop__ai">
+            {q.ai.question && <p><strong>Asked AI:</strong> {q.ai.question}</p>}
+            {q.ai.reply && <p><strong>AI reply:</strong> {q.ai.reply}</p>}
+            {q.ai.tripLabel && <p><strong>Trip context:</strong> {q.ai.tripLabel}</p>}
             {q.ai.messages.length > 0 && (
-              <div>
-                <strong className="text-ink block mb-1">Recent conversation</strong>
-                <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
+              <>
+                <p><strong>Recent conversation</strong></p>
+                <div className="sup-pop__chat">
                   {q.ai.messages.map((m, idx) => (
-                    <div key={idx} className="text-[11.5px] leading-snug">
-                      <span className="font-semibold text-ink">{m.role === "user" ? "Customer:" : "AI:"}</span>{" "}
-                      <span className="text-muted">{m.content}</span>
-                    </div>
+                    <p key={idx}><strong>{m.role === "user" ? "Customer:" : "AI:"}</strong> {m.content}</p>
                   ))}
                 </div>
-              </div>
+              </>
             )}
           </div>
         )}
@@ -371,7 +365,6 @@ function AssistanceSheet({ q, onClose, onDone }: { q: Request; onClose: () => vo
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
         {q.kind === "partner" && <label className="ds-field"><span>Decision</span><select className="ds-select" value={decision} onChange={(e) => setDecision(e.target.value as typeof decision)}><option value="Approved">Approve request</option><option value="Rejected">Reject request</option></select></label>}
         <label className="ds-field"><span>Office resolution</span><input className="ds-input" maxLength={400} placeholder="Notes after calling the customer…" value={note} onChange={(e) => setNote(e.target.value)} /></label>
-        {isTicket && q.status === "Open" && <div><Button size="sm" variant="ghost" onClick={progress} disabled={busy}>Mark in progress</Button></div>}
       </form>
     </Modal>
   );

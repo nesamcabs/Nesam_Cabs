@@ -1,3 +1,4 @@
+import { BookingLink } from "../components/peek/BookingLink";
 import { useEffect, useMemo, useState } from "react";
 import type { Booking, Driver, Vendor } from "../types";
 import { subscribeBookings, subscribeDrivers, subscribePayoutRequests, subscribeVendors } from "../services/adminFirestoreService";
@@ -23,10 +24,12 @@ import InfoTip from "../components/ui/InfoTip";
 import { MORE_HELP } from "../domain/helpContent";
 import PayoutActionModal from "../components/PayoutActionModal";
 import { DateField } from "../components/DateTimePicker";
+import { money } from "../utils/displayFormat";
+import { displayName } from "../utils/displayFormat";
 
 type Preset = "this-month" | "last-month" | "last-30" | "all" | "custom";
 
-const rupees = (n: number) => { const v = Math.round(n * 100) / 100; return `₹${v.toLocaleString("en-IN", Number.isInteger(v) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
+const rupees = (n: number) => money(n);
 const dateLabel = (d: Date | null) =>
   d ? d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 
@@ -190,14 +193,14 @@ export default function DriverEarnings() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
       {/* The menu already names this page: the heading stays for screen readers. */}
-      <h1 className="sr-only">Driver Earnings &amp; Payouts</h1>
+      <h1 className="sr-only">Driver earnings &amp; payouts</h1>
 
       <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Drivers with Earnings (period)", value: String(kpis.earningDrivers), color: "#d6162a" },
-          { label: "Driver Earnings incl. Tolls (period)", value: formatINR(kpis.earnings), color: "#111" },
+          { label: "Drivers with earnings (period)", value: String(kpis.earningDrivers), color: "#d6162a" },
+          { label: "Driver earnings incl. tolls (period)", value: formatINR(kpis.earnings), color: "#111" },
           { label: `Open Payout Requests (${kpis.openCount})`, value: formatINR(kpis.openAmount), color: "#F59E0B" },
-          { label: "Paid Out to Drivers (all time)", value: formatINR(kpis.paidOut), color: "#10B981" },
+          { label: "Paid out to drivers (all time)", value: formatINR(kpis.paidOut), color: "#10B981" },
         ].map((s) => (
           <div key={s.label} className="bg-white rounded-xl border border-line shadow-sm p-4">
             <div className="text-[22px] font-bold" style={{ color: s.color }}>{loading ? "—" : s.value}</div>
@@ -209,9 +212,9 @@ export default function DriverEarnings() {
       <div className="tidy-tabrow flex flex-wrap items-center gap-3">
         <div className="tidy-seg flex gap-1 bg-white rounded-xl border border-line p-1 w-fit shadow-sm">
           {[
-            { key: "earnings" as const, label: "Driver Earnings Ledger" },
+            { key: "earnings" as const, label: "Driver earnings ledger" },
             { key: "payouts" as const, label: `Payout Requests (${kpis.openCount})` },
-            { key: "monthly" as const, label: "Monthly Summary" },
+            { key: "monthly" as const, label: "Monthly summary" },
           ].map((t) => (
             <button
               key={t.key}
@@ -271,10 +274,10 @@ export default function DriverEarnings() {
                 {filteredRows.map(({ driver: d, fleet, s }) => (
                   <tr key={d.id} className="border-b border-hover hover:bg-gray-50/60 last:border-0">
                     <td className="px-4 py-3">
-                      <div className="text-[12px] font-bold text-ink">{d.name || "Driver"}</div>
+                      <div className="text-[12px] font-bold text-ink">{displayName(d.name) || "Driver"}</div>
                       <div className="text-[10px] text-faint">{d.phone || d.id}</div>
                     </td>
-                    <td className="px-4 py-3 text-[12px] text-muted">{fleet ? `Fleet — ${vendorName(d.vendorId)}` : "Independent"}</td>
+                    <td className="px-4 py-3 text-[12px] text-muted">{fleet ? `Fleet — ${displayName(vendorName(d.vendorId))}` : "Independent"}</td>
                     <td className="px-4 py-3 text-[12px] font-bold text-ink">{s.completedTrips}</td>
                     <td className="px-4 py-3 text-[12px] text-ink">{fleet ? "—" : rupees(s.grossFares)}</td>
                     <td className="px-4 py-3 text-[12px] font-bold text-green-700">
@@ -329,7 +332,7 @@ export default function DriverEarnings() {
             return (
               <div key={p.id} className="bg-white rounded-xl border border-line shadow-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
-                  <div className="text-[13px] font-bold text-ink">{p.driverName || d?.name || p.driverId}</div>
+                  <div className="text-[13px] font-bold text-ink">{displayName(p.driverName) || displayName(d?.name) || p.driverId}</div>
                   <div className="text-[11px] text-faint">
                     Requested {dateLabel(payoutRequestedAt(p))} • {p.method || "—"}: <span className="font-mono">{p.details || "—"}</span>
                   </div>
@@ -348,7 +351,7 @@ export default function DriverEarnings() {
                   </div>
                   {open && (
                     <div className="flex gap-2">
-                      <button onClick={() => setAction({ kind: "pay", payout: p })} className="text-[12px] font-semibold px-3 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700">Mark Paid</button>
+                      <button onClick={() => setAction({ kind: "pay", payout: p })} className="text-[12px] font-semibold px-3 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700">Mark paid</button>
                       {status === "Pending" && (
                         <button onClick={() => setAction({ kind: "defer", payout: p })} className="text-[12px] font-semibold px-3 py-2 rounded-lg border border-line text-muted hover:bg-hover">Defer</button>
                       )}
@@ -368,10 +371,7 @@ export default function DriverEarnings() {
       {activeTab === "monthly" && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-line bg-surface-2">
-            <div className="text-[13px] font-bold text-ink">Independent Driver Earnings by Month</div>
-            <p className="text-[11px] text-faint">
-              TDS is not deducted by the platform. The 1% column is a reference for Section 194C compliance on amounts actually paid out.
-            </p>
+            <div className="text-[13px] font-bold text-ink">Independent driver earnings by month<InfoTip title="Independent driver earnings by month" how={<>TDS is not deducted by the platform. The 1% column is a reference for Section 194C compliance on amounts actually paid out.</>} /></div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[650px]">
@@ -400,7 +400,7 @@ export default function DriverEarnings() {
       )}
 
       {detail && (
-        <Modal title={`${detail.driver.name || "Driver"} — Trips`} subtitle={detail.fleet ? `Fleet Driver of ${vendorName(detail.driver.vendorId)}` : "Independent driver"} onClose={() => setDetailId(null)} size="xl">
+        <Modal title={`${displayName(detail.driver.name) || "Driver"} — Trips`} subtitle={detail.fleet ? `Fleet Driver of ${displayName(vendorName(detail.driver.vendorId))}` : "Independent driver"} onClose={() => setDetailId(null)} size="xl">
           <div className="overflow-x-auto">
             <table className="w-full text-[12px] min-w-[700px]">
               <thead>
@@ -419,8 +419,8 @@ export default function DriverEarnings() {
                     return (
                       <tr key={b.id} className="border-b border-hover">
                         <td className="px-3 py-2">{dateLabel(tripDate(b))}</td>
-                        <td className="px-3 py-2 font-mono text-brand">{b.bookingId || b.id}</td>
-                        <td className="px-3 py-2 max-w-[200px] truncate">{b.pickup} → {b.drop}</td>
+                        <td className="px-3 py-2 font-mono text-brand"><BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink></td>
+                        <td className="px-3 py-2 max-w-[200px] truncate">{displayName(b.pickup)} → {displayName(b.drop)}</td>
                         <td className="px-3 py-2">{rupees(parseAmount(b.fare))}</td>
                         <td className="px-3 py-2">{fleetTrip ? "Nesam Partner trip" : tripPayout(b) !== null ? rupees(tripPayout(b)!) : "Not finalized"}</td>
                         <td className="px-3 py-2">{b.tollCharges ? `${rupees(Number(b.tollCharges))}${b.tollsApproved ? "" : " (not approved)"}` : "—"}</td>

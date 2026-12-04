@@ -1,3 +1,4 @@
+import { DriverLink, VehicleLink } from "../peek/BookingLink";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { useCan, useCanDo } from "../AccessContext";
 import { Notice, inputCls } from "../FormKit";
@@ -12,6 +13,8 @@ import {
   PRIORITY_SERVICES, PRIORITY_SERVICE_LABEL, prioritySettingsOf, previewRanking, reliabilityRateText, savePrioritySettings, type PriorityService, type PrioritySettings, type RankingPreview,
 } from "../../services/priorityService";
 import "../../styles/driverPriority.css";
+import { displayName } from "../../utils/displayFormat";
+import { BookingCode } from "../peek/BookingCode";
 
 /**
  * Service & Fare Settings → Driver priority. Which services use Priority Dispatch (Fixed payout, Drivers only or All eligible partners), the
@@ -236,7 +239,7 @@ export default function PriorityDispatchSettings() {
               <NumberField label="Trip target" unit="trips" info={PRIORITY_HELP.tripTarget} current={saved.tripTarget} value={form.tripTarget} onChange={set("tripTarget")} disabled={off} />
             </div>
             <div className="dp-factor">
-              <h4>Active Duty Hours</h4>
+              <h4>Active duty hours</h4>
               <NumberField label="Weight" name="Active Duty Hours weight" unit="points" value={form.wHours} onChange={set("wHours")} disabled={off} />
               <NumberField label="Look back" name="Duty hours lookback" unit="days" info={PRIORITY_HELP.lbHours} current={saved.lookbackDays.hours} value={form.lbHours} onChange={set("lbHours")} disabled={off} />
               <NumberField label="Hours target" unit="hours" info={PRIORITY_HELP.hoursTarget} current={saved.hoursTarget} value={form.hoursTarget} onChange={set("hoursTarget")} disabled={off} />
@@ -283,7 +286,7 @@ export default function PriorityDispatchSettings() {
         {preview && (
           <>
             <p className="dp-result">
-              <strong>{preview.bookingCode}</strong> · {preview.serviceLabel} · priority {preview.enabled ? "on" : "off"} · first group {preview.group.length} of {preview.eligible.length} eligible · {preview.firstStageSeconds} s
+              <strong><BookingCode id={preview.bookingCode} /></strong> · {preview.serviceLabel} · priority {preview.enabled ? "on" : "off"} · first group {preview.group.length} of {preview.eligible.length} eligible · {preview.firstStageSeconds} s
               {preview.requireOnline ? " · pickup soon: drivers must be online" : ""}
             </p>
             {preview.eligible.length === 0 ? <EmptyState title="No eligible partner" hint="See the reasons below." /> : (
@@ -292,14 +295,14 @@ export default function PriorityDispatchSettings() {
                 <tbody>{preview.eligible.map((r) => (r.kind === "vendor" ? (
                   <tr key={r.driverId} data-tone={preview.group.includes(r.driverId) ? "green" : undefined} className="ds-row-stripe">
                     <td>{r.rank}{preview.group.includes(r.driverId) && <Badge tone="green">First group</Badge>}</td>
-                    <td><strong>{r.name}</strong><small>Nesam Partner</small></td>
-                    <td colSpan={3}>Duty Completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)<small>A rate without enough records ranks at the starting score (Rules &amp; Limits)</small></td>
+                    <td><strong>{displayName(r.name)}</strong><small>Nesam Partner</small></td>
+                    <td colSpan={3}>Duty completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)<small>A rate without enough records ranks at the starting score (Rules &amp; Limits)</small></td>
                     <td className="ds-num"><strong>{r.display}</strong></td>
                   </tr>
                 ) : (
                   <tr key={r.driverId} data-tone={preview.group.includes(r.driverId) ? "green" : undefined} className="ds-row-stripe">
                     <td>{r.rank}{preview.group.includes(r.driverId) && <Badge tone="green">First group</Badge>}</td>
-                    <td><strong>{r.name}</strong><small>{r.vehicleNumber}{r.vendorId ? " · fleet driver" : ""}{r.online ? " · online" : ""}{r.awayKm !== null ? ` · ${r.awayKm} km away` : ""}</small></td>
+                    <td><strong><DriverLink id={r.driverId}>{displayName(r.name)}</DriverLink></strong><small><VehicleLink id={r.vehicleNumber} />{r.vendorId ? " · fleet driver" : ""}{r.online ? " · online" : ""}{r.awayKm !== null ? ` · ${r.awayKm} km away` : ""}</small></td>
                     <td>{r.trips}<small>{r.tripPoints.toFixed(2)} pts</small></td>
                     <td>{r.hours.toFixed(1)} h<small>{r.hourPoints.toFixed(2)} pts</small></td>
                     <td>{r.ratingAverage === null ? "No ratings yet" : `${r.ratingAverage.toFixed(2)}★ × ${r.ratingCount}`}<small>{r.ratingPoints.toFixed(3)} pts (score uses {r.ratingAdjusted.toFixed(3)})</small></td>
@@ -310,7 +313,7 @@ export default function PriorityDispatchSettings() {
             )}
             {preview.excluded.length > 0 && (
               <details className="ds-disclosure mt-3"><summary>Not eligible · {preview.excluded.length}</summary>
-                <ul className="ds-activity">{preview.excluded.map((x) => <li key={x.driverId}><strong>{x.name}</strong><span>{x.reason}</span></li>)}</ul>
+                <ul className="ds-activity">{preview.excluded.map((x) => <li key={x.driverId}><strong>{displayName(x.name)}</strong><span>{x.reason}</span></li>)}</ul>
               </details>
             )}
           </>
@@ -323,7 +326,7 @@ export default function PriorityDispatchSettings() {
           <DataTable label="Driver priority change history" minWidth={720} hideTools>
             <thead><tr><th>VERSION</th><th>WHEN · IST</th><th>BY</th><th>REASON</th><th>WHAT CHANGED</th></tr></thead>
             <tbody>{history.map((h) => (
-              <tr key={h.id}><td>{h.version}</td><td>{refDateTime(h.at as never) || "—"}</td><td>{h.byName}</td><td>{h.reason}</td><td><small>{changeText(h.previous, h.next)}</small></td></tr>
+              <tr key={h.id}><td>{h.version}</td><td>{refDateTime(h.at as never) || "—"}</td><td>{displayName(h.byName)}</td><td>{h.reason}</td><td><small>{changeText(h.previous, h.next)}</small></td></tr>
             ))}</tbody>
           </DataTable>
         )}

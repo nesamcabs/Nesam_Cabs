@@ -107,7 +107,7 @@ export function VehicleCards({ names, off, onChange, disabled, children }: {
         return (
           <div key={c} className={`xc-car ${on ? "is-on" : ""}`}>
             <button type="button" className="xc-car__head" aria-pressed={on} aria-label={`${vehicleName(names, c)}: ${on ? "on" : "off"}`} title={vehicleName(names, c)} disabled={disabled} onClick={() => onChange(toggled(off, c))}>
-              <span className="xc-car__name"><strong>{title}</strong><small>{car || String.fromCharCode(160)}</small></span>
+              <span className="xc-car__name"><strong>{title}</strong><small className={car ? undefined : "is-blank"}>{car || String.fromCharCode(160)}</small></span>
               <span className="xc-car__switch" aria-hidden="true" />
             </button>
             {children ? <div className="xc-car__body">{children(c, on)}</div> : null}

@@ -5,6 +5,8 @@ import { gstStateLabel, stateOfGstin } from "../domain/gstStates";
 import { gstinProblem, normalizeGstin } from "../domain/gstin";
 import { Badge, Button } from "./ui";
 import { useAccess } from "./AccessContext";
+import InfoTip from "./ui/InfoTip";
+import { displayName } from "../utils/displayFormat";
 
 export interface GstRegistrationRow { id: string; code: string; gstin: string; legalName: string; address: string; active: boolean }
 const SERVICES = ["One Way", "Round Trip", "Airport Taxi", "Local Rental", "Multicity"];
@@ -48,9 +50,8 @@ export default function GstRegistrations({ registrations, assignments, onSaved }
   };
 
   return (
-    <div className="mt-4 border-t border-line pt-3">
-      <h3 className="text-[13px] font-bold">Further GST registrations</h3>
-      <p className="text-[12px] text-muted mb-2">Only if the business bills from another registration. Without an assignment, everything is billed by the company GSTIN above. Each registration numbers its own invoices with its two letters.</p>
+    <div className="gst-more">
+      <h3>Further GST registrations<InfoTip title="Further GST registrations" how="Only if the business bills from another registration. Without an assignment, everything is billed by the company GSTIN above. Each registration numbers its own invoices with its two letters." /></h3>
       <fieldset disabled={!canEdit || busy}>
         {rows.map((r) => (
           <div key={r.id} className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-3">
@@ -74,7 +75,7 @@ export default function GstRegistrations({ registrations, assignments, onSaved }
             {!Object.keys(map).length && <li className="text-muted">Nothing assigned: the company GSTIN supplies every booking.</li>}
           </ul>
           <div className="flex flex-wrap items-end gap-2">
-            <label className="ds-field"><span>Brand</span><select className="ds-select" value={add.brand} onChange={(e) => setAdd({ ...add, brand: e.target.value })}><option value="*">All brands</option>{BRANDS.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+            <label className="ds-field"><span>Brand</span><select className="ds-select" value={add.brand} onChange={(e) => setAdd({ ...add, brand: e.target.value })}><option value="*">All brands</option>{BRANDS.map((b) => <option key={b.id} value={b.id}>{displayName(b.name)}</option>)}</select></label>
             <label className="ds-field"><span>Service</span><select className="ds-select" value={add.service} onChange={(e) => setAdd({ ...add, service: e.target.value })}><option value="*">All services</option>{SERVICES.map((s) => <option key={s} value={s}>{serviceLabel(s as never)}</option>)}</select></label>
             <label className="ds-field"><span>Registration</span><select className="ds-select" value={add.id} onChange={(e) => setAdd({ ...add, id: e.target.value })}><option value="">Choose</option><option value="primary">Company GSTIN</option>{rows.map((r) => <option key={r.id} value={r.id}>{r.gstin || "new"}</option>)}</select></label>
             <Button onClick={() => add.id && !(add.brand === "*" && add.service === "*") && setMap((m) => ({ ...m, [`${add.brand}|${add.service}`]: add.id }))} disabled={!add.id || (add.brand === "*" && add.service === "*")}>Assign</Button>

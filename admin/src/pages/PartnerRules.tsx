@@ -5,9 +5,13 @@ import { EDITABLE_RULES, FIXED_RULES, RULE_GROUPS, SET_ELSEWHERE, ruleProblem, r
 import { useAccess, useCan, useCanDo } from "../components/AccessContext";
 import IdentityRecordsCard from "../components/IdentityRecordsCard";
 import DutyVisibility from "../components/DutyVisibility";
+import DispatchRulesCard from "../components/DispatchRulesCard";
+import OperationsSettingsCard from "../components/OperationsSettingsCard";
 import { Notice, inputCls, primaryBtn } from "../components/FormKit";
 import { Button, InfoTip, PageHeader } from "../components/ui";
-import { RULE_APP_NOTE, RULE_HELP } from "../domain/helpContent";
+import { PAGE_HELP, RULE_APP_NOTE, RULE_HELP } from "../domain/helpContent";
+import "../styles/rulesInFares.css";
+import Icon, { type IconName } from "../components/ui/Icon";
 
 interface Stored { partnerRules?: Record<string, unknown>; partnerRulesVersion?: number; partnerRulesUpdatedByName?: string }
 
@@ -60,10 +64,11 @@ function RuleRow({ rule, value, saved, disabled, onChange, toggle }: { rule: Edi
   );
 }
 
-const TABS = [{ id: "duties", label: "Who sees which duty" }, { id: "limits", label: "Limits & other rules" }] as const;
+const TABS = [{ id: "duties", label: "Who sees which duty", icon: "eye" }, { id: "limits", label: "Limits & other rules", icon: "sliders-horizontal" }, { id: "dispatch", label: "Dispatch & security", icon: "route" }] as const satisfies readonly { id: string; label: string; icon: IconName }[];
 
-/** Administration → Rules & Limits: every driver and vendor rule that has no other page, in one place. */
-export default function PartnerRules({ onNavigate }: { onNavigate?: (page: string) => void }) {
+/** Service & Fare Settings → Rules & Limits: every driver and vendor rule that has no other page, in one place.
+ *  `embedded` inside that page: centred, with the page's help beside the two views. */
+export default function PartnerRules({ onNavigate, embedded, onDirtyChange }: { onNavigate?: (page: string, tab?: string) => void; embedded?: boolean; onDirtyChange?: (dirty: boolean) => void }) {
   const isMaster = useAccess().isSuper;
   // The same two rights the server asks for (savePartnerRules).
   const hasSystem = useCan("system");
@@ -77,6 +82,12 @@ export default function PartnerRules({ onNavigate }: { onNavigate?: (page: strin
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("duties");
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  // Switches not saved yet, on the "Who sees which duty" view.
+  const [dutyDirty, setDutyDirty] = useState(false);
+  // The same for the two sheets on the "Dispatch & security" view.
+  const [dispatchDirty, setDispatchDirty] = useState(false);
+  const [opsDirty, setOpsDirty] = useState(false);
+  useEffect(() => { onDirtyChange?.(dirty || dutyDirty || dispatchDirty || opsDirty); }, [dirty, dutyDirty, dispatchDirty, opsDirty, onDirtyChange]);
 
   useEffect(
     () => subscribeToDocument<Stored>("settings/operations", (d) => { setStored(d); setLoadError(null); }, setLoadError),
@@ -114,16 +125,23 @@ export default function PartnerRules({ onNavigate }: { onNavigate?: (page: strin
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader title="Rules & Limits" />
-      <div className="inline-flex self-start rounded-full border border-line bg-white p-1" role="tablist" aria-label="Rules">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-            className={`rounded-full px-4 py-1.5 text-[12.5px] font-bold ${tab === t.id ? "bg-brand text-white" : "text-muted"}`}>{t.label}</button>
-        ))}
+    <div className={`flex flex-col gap-4 ${embedded ? `rl-embed mx-auto w-full ${tab === "dispatch" ? "rl-wide" : ""}` : ""}`}>
+      {embedded ? null : <PageHeader title="Rules & Limits" />}
+      <div className={`flex items-center gap-2 ${embedded ? "justify-center" : ""}`}>
+        <div className="inline-flex flex-wrap justify-center rounded-full border border-line bg-white p-1" role="tablist" aria-label="Rules">
+          {TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-bold ${tab === t.id ? "bg-brand text-white" : "text-muted"}`}><Icon name={t.icon} size={14} />{t.label}</button>
+          ))}
+        </div>
+        {embedded && PAGE_HELP["partner-rules"] ? <InfoTip {...PAGE_HELP["partner-rules"]} /> : null}
       </div>
       {/* Both stay in place while hidden, so a change not yet saved is not lost on the way to the other tab. */}
-      <div className={tab === "duties" ? "" : "hidden"}><DutyVisibility /></div>
+      <div className={tab === "duties" ? "" : "hidden"}><DutyVisibility onDirtyChange={setDutyDirty} /></div>
+      <div className={tab === "dispatch" ? "flex flex-col gap-4" : "hidden"}>
+        <DispatchRulesCard onDirtyChange={setDispatchDirty} />
+        <OperationsSettingsCard onDirtyChange={setOpsDirty} />
+      </div>
       <div className={tab === "limits" ? "flex flex-col gap-4" : "hidden"}>
       {loadError ? <Notice tone="error">The rules could not be read: {loadError}</Notice> : null}
       {!canEdit ? <Notice tone="info">You can see these rules. Changing them needs the Settings permission.</Notice> : null}
@@ -174,7 +192,7 @@ export default function PartnerRules({ onNavigate }: { onNavigate?: (page: strin
           {SET_ELSEWHERE.map((r) => (
             <li key={r.what} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
               <span className="flex-1 min-w-[200px] text-[12.5px]">{r.what}</span>
-              <Button variant="ghost" icon="arrow-right" onClick={() => onNavigate?.(r.page)}>{r.where}</Button>
+              <Button variant="ghost" icon="arrow-right" onClick={() => onNavigate?.(r.page, r.tab)}>{r.where}</Button>
             </li>
           ))}
         </ul>

@@ -29,7 +29,7 @@ export default function DutyTerms({ items, onItems, receiptRequired, onReceiptRe
       <summary>
         <span className="dtx-head">
           <span className="dtx-badge"><Icon name="receipt-indian-rupee" size={17} /></span>
-          <span className="dtx-title">Included / Extra terms</span>
+          <span className="dtx-title">Included / extra terms</span>
           <Icon name="chevron-down" size={17} className="dtx-chevron" />
         </span>
         <span className="dtx-tally">

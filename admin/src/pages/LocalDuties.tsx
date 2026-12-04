@@ -1,3 +1,4 @@
+import { DriverLink, VehicleLink } from "../components/peek/BookingLink";
 import { byServiceOrder } from "../domain/serviceNames";
 import { useEffect, useMemo, useState } from "react";
 import { collection, limit, onSnapshot, orderBy, query, type Timestamp } from "firebase/firestore";
@@ -8,8 +9,9 @@ import { Badge, Button, DataTable, EmptyState, KpiCard, KpiGrid, PageHeader, ton
 import { StageBar } from "../components/ui/ListKit";
 import InfoTip from "../components/ui/InfoTip";
 import { LOCAL_DUTY_HELP } from "../domain/helpContent";
-import { rupee } from "../domain/officeStage";
+import { money as rupee } from "../utils/displayFormat";
 import { formatDateTime12 } from "../utils/time";
+import { displayName } from "../utils/displayFormat";
 
 // Local duties (local_shifts): the continuous Hourly Rental / Pickup & Drop duties fleet partners plan and drivers run from the
 // Drive page. The driver runs the duty; staff see what is on the road, what was done and the cash in hand, and the office can
@@ -18,6 +20,7 @@ import { formatDateTime12 } from "../utils/time";
 interface Duty {
   id: string;
   cityName: string;
+  driverId: string;
   driverName: string;
   driverPhone: string;
   vendorName: string;
@@ -52,6 +55,7 @@ function mapDuty(id: string, d: Record<string, unknown>): Duty {
   return {
     id,
     cityName: s(d.cityName) || "—",
+    driverId: s(d.driverId),
     driverName: s(d.driverName) || "Driver",
     driverPhone: s(d.driverPhone),
     vendorName: s(d.vendorName) || "—",
@@ -147,11 +151,11 @@ export default function LocalDuties() {
               <tr key={d.id} className="ds-row-stripe" data-tone={d.status === "Active" ? "green" : d.status === "Scheduled" ? "amber" : undefined}>
                 <td><strong>{d.cityName}</strong><small>{stamp(d.startsAt)}</small><small>to {stamp(d.endsAt)}</small></td>
                 <td>
-                  <strong>{d.driverName}</strong>
-                  <small>{d.vendorName}</small>
+                  <strong><DriverLink id={d.driverId}>{displayName(d.driverName)}</DriverLink></strong>
+                  <small>{displayName(d.vendorName)}</small>
                   {d.driverPhone && <small>{d.driverPhone}</small>}
                 </td>
-                <td><strong>{d.vehicleNumber}</strong><small>{d.vehicleCategory}</small><small>{d.services.map((x) => SERVICE_LABEL[x] ?? x).sort(byServiceOrder).join(" + ")} · {d.radiusKm} km</small></td>
+                <td><strong>{d.vehicleNumber === "—" ? "—" : <VehicleLink id={d.vehicleNumber} />}</strong><small>{d.vehicleCategory}</small><small>{d.services.map((x) => SERVICE_LABEL[x] ?? x).sort(byServiceOrder).join(" + ")} · {d.radiusKm} km</small></td>
                 <td>
                   <strong>{d.stats.completed} done{d.stats.active ? ` · ${d.stats.active} in hand` : ""}</strong>
                   <small>{Math.round(d.stats.km * 10) / 10} km{d.releases ? ` · ${d.releases} handed back` : ""}</small>

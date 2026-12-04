@@ -14,6 +14,7 @@ export const PENALTY_CATEGORIES = [
   "Trip Cancellation",
   "No Show at Pickup",
   "Late Arrival",
+  "Driver / Vehicle Mismatch",
   "Misconduct / Complaint",
   "Document / Insurance Lapse",
   "Vehicle Condition",

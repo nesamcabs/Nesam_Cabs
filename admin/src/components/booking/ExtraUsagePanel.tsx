@@ -4,6 +4,8 @@ import { recordExtraUsage, reviewExtraUsage } from "../../services/bookingOpsSer
 import { ActionError } from "../../services/callables";
 import { useCan, useCanDo } from "../AccessContext";
 import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../FormKit";
+import { money } from "../../utils/displayFormat";
+import { displayName } from "../../utils/displayFormat";
 
 /**
  * Extra usage on a trip: waiting at each stop, hill travel and roof carrier.
@@ -15,7 +17,7 @@ type Tri = "" | "yes" | "no";
 type WaitMode = "" | "none" | "stops";
 interface StopRow { stopId: string; minutes: string }
 
-const inr = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+const inr = (paise: number) => money(paise / 100);
 const triOf = (v: boolean | null | undefined): Tri => (v === true ? "yes" : v === false ? "no" : "");
 
 export default function ExtraUsagePanel({ booking }: { booking: Booking }) {
@@ -113,7 +115,7 @@ export default function ExtraUsagePanel({ booking }: { booking: Booking }) {
           <div><dt className="text-xs font-semibold text-muted uppercase">Roof carrier</dt><dd className="font-semibold text-ink">{inr(approved.customer.carrierPaise)}</dd></div>
           <div><dt className="text-xs font-semibold text-muted uppercase">GST on extras</dt><dd className="font-semibold text-ink">{inr(approved.customer.gstPaise)}</dd></div>
           <div><dt className="text-xs font-semibold text-muted uppercase">Billed to customer</dt><dd className="font-semibold text-ink">{inr(approved.customer.totalPaise)}</dd></div>
-          <div><dt className="text-xs font-semibold text-muted uppercase">Approved by</dt><dd className="font-semibold text-ink">{approved.approvedByName ?? "—"}</dd></div>
+          <div><dt className="text-xs font-semibold text-muted uppercase">Approved by</dt><dd className="font-semibold text-ink">{displayName(approved.approvedByName) ?? "—"}</dd></div>
         </dl>
       )}
       {booking.pickupWait && (
@@ -122,7 +124,7 @@ export default function ExtraUsagePanel({ booking }: { booking: Booking }) {
         </p>
       )}
       {u?.status === "rejected" && u.reviewNote && <Notice tone="warn">Rejected: {u.reviewNote}</Notice>}
-      {u?.status === "submitted" && u.submittedByName && <p className="text-xs text-muted">Recorded by {u.submittedByName}{u.submittedRole ? ` (${u.submittedRole})` : ""}.</p>}
+      {u?.status === "submitted" && u.submittedByName && <p className="text-xs text-muted">Recorded by {displayName(u.submittedByName)}{u.submittedRole ? ` (${u.submittedRole})` : ""}.</p>}
 
       {!live && <p className="text-[12px] text-muted">Extra usage can be recorded once the trip has started.</p>}
       {locked && <p className="text-[12px] text-muted">Approved extra charges are final. They have been posted to the customer&rsquo;s amount due and the partner&rsquo;s settlement.</p>}

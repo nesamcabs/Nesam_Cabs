@@ -4,10 +4,12 @@ import FareAdjustmentCard from '../components/FareAdjustmentCard';
 import PlatformFeeCard from '../components/PlatformFeeCard';
 import PaymentOptionsCard from '../components/PaymentOptionsCard';
 import BookingRulesCard from '../components/BookingRulesCard';
+import UnallocationReasonsCard from '../components/UnallocationReasonsCard';
 import PriorityDispatchSettings from '../components/priority/PriorityDispatchSettings';
 import DriverSelfieSettings from '../components/DriverSelfieSettings';
 import NightAllowanceCard from '../components/NightAllowanceCard';
 import ExtraChargesPage, { type ExtraKey } from '../components/extraCharges/ExtraChargesPage';
+import { BrandLogo } from '../components/booking/BrandLogo';
 import { ServicePick } from '../components/extraCharges/ScopeToggles';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MasterLocation, TravelService, VehicleCategory } from "../types";
@@ -21,7 +23,10 @@ import FixedRouteFares from "../components/FixedRouteFares";
 import LocalFares from "../components/LocalFares";
 import LocalPricingManager, { type LocalMode } from "../components/localFares/LocalPricingManager";
 import "./pricingReference.css";
+import Services from "./Services";
+import DispatchRulesCard from "../components/DispatchRulesCard";
 import VehicleCategoriesPage from "./VehicleCategories";
+import PartnerRules from "./PartnerRules";
 import { localOnlyClassOf } from "../domain/localPricing";
 import FareMatrix from "../components/FareMatrix";
 import BookingRulesGrid, { specialRules } from "../components/BookingRulesGrid";
@@ -35,11 +40,15 @@ import { GST_STATES } from "../domain/gstStates";
 import { directoryCities } from "../domain/placeDirectory";
 import DisplayMarkupCard from "../components/DisplayMarkupCard";
 import ScopeSelect from "../components/ScopeSelect";
+import InfoTip from "../components/ui/InfoTip";
 import "../styles/fareScopeBar.css";
+import "../styles/fareSettingsRefine.css";
+import { useStickyFareMenu } from "../components/useStickyFareMenu";
 import TimeBasedRoundTripCard from "../components/TimeBasedRoundTripCard";
 import { refDateTime } from "../domain/officeStage";
+import { displayName } from "../utils/displayFormat";
 
-type Tab = "Brand & service fares" | "Booking availability" | "Cab types" | "Pricing rules" | "GST calculation" | "Platform fee" | "Payment options" | "Rules & penalties" | "Driver priority" | "Driver verification";
+type Tab = "Brand & service fares" | "Booking availability" | "Cab types" | "Pricing rules" | "GST calculation" | "Platform fee" | "Payment options" | "Rules & penalties" | "Driver priority" | "Driver verification" | "Rules & Limits";
 type Sel = { state: string; city: string; area: string };
 const locationKey = (value: string) => value.trim().toLocaleLowerCase();
 const stateKey = (value: string) => {
@@ -111,7 +120,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   // Which vehicles the base rates are for: Diesel / Petrol (the normal rates) or CNG (its own rate card; every service except Hourly Rental).
   const [fareFuel, setFareFuel] = useState<"petrol" | "cng">("petrol");
   const fuelApplies = fareScope.service !== "Local Rental";
-  // The Extra charges page, opened by its own tile beside Fares in the top menu: night allowance, strike out price, global adjustment, extra charges.
+  // The Extra charges page, opened by its own tile beside Fares in the top menu: night allowance, strike out price, trip add-ons.
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [extraStatus, setExtraStatus] = useState<Partial<Record<ExtraKey, boolean>>>({});
   const noteExtra = (key: ExtraKey) => (on: boolean | undefined) => setExtraStatus((s) => (s[key] === on ? s : { ...s, [key]: on }));
@@ -149,12 +158,16 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   // Change history and Fixed route fares open in the page itself. Nothing on this screen opens a side drawer.
   const [sheet, setSheet] = useState<{ kind: "history" | "fixed" | "older" } | null>(null);
   const inlineKind = sheet ? sheet.kind : null;
+  useStickyFareMenu(`${inlineKind ?? tab}|${extrasOpen}|${cabSection}`);
   const pricingAccess = useCan("pricing");
   const settingsEdit = useCanDo("Settings", "edit");
   const canEdit = pricingAccess && settingsEdit;
   const contentAccess = useCan("content");
   const settingsView = useCanDo("Settings", "view");
   const canViewLocations = contentAccess && settingsView;
+  // Rules & Limits keeps its own right: the System permission, as when it was an Administration page.
+  const systemAccess = useCan("system");
+  const canSeeRules = systemAccess && settingsView;
   const { toast, show } = useToast(6000);
   const scopeLabel = (fareScope.brand === "common" ? "Common — all brands" : BRAND_LABELS[fareScope.brand]) + " → " + serviceLabel(fareScope.service);
   const scopeBrand = fareScope.brand === "common" ? "" : fareScope.brand;
@@ -173,7 +186,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
     const drop = mode === "pickup_drop";
     if (onLocalPage && !inlineKind) {
       if (drop === pickupDrop) return;
-      if (olderDirty.current && !window.confirm("Discard the unsaved changes in the older rate card?")) return;
+      if (olderDirty.current && !window.confirm("Discard the unsaved changes in the city / default fares?")) return;
     } else if ((workspaceDirty.current || gstDirty.current) && !window.confirm("Discard the unsaved rates in " + scopeLabel + "?")) return;
     if (inlineKind) setSheet(null);
     olderDirty.current = false;
@@ -261,22 +274,29 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   // ── The page: a side menu of tasks, one compact "where does this apply" bar, then the work itself ──────────────────
   const isRuleTab = tab === "Booking availability" || tab === "Cab types" || tab === "Pricing rules";
   const isRuleSection = isRuleTab && cabSection !== "Vehicle categories";
+  // A tool view takes the place of the page, so unsaved Rules & Limits are asked about before one opens.
+  const leaveRules = () => {
+    if (tab !== "Rules & Limits" || inlineKind || !workspaceDirty.current) return true;
+    if (!window.confirm("Discard your unsaved rule changes?")) return false;
+    workspaceDirty.current = false;
+    return true;
+  };
   type NavItem = { key: string; label: string; hint: string; icon: IconName; on?: boolean; opens?: boolean; extra?: boolean; go: () => void; disabledReason?: string };
   const fixedOff = fareScope.service !== "One Way" || pickupDrop ? "Fixed route fares are for One Way. Choose Service → One Way." : undefined;
   const navGroups: { title: string; items: NavItem[] }[] = [
     // These four follow the Brand / Service choice above them, so they sit right under it.
     { title: "For this brand & service", items: [
       { key: "base", label: "Fares", hint: "Customer price, partner pay and CNG", icon: "calculator", on: !inlineKind && tab === "Brand & service fares" && !extrasOpen, go: () => { if (extrasOpen) toggleExtras(false); changeTab("Brand & service fares"); } },
-      { key: "extras", label: "Extra charges", hint: "Night allowance, strike out price, fare adjustment and trip add-ons", icon: "indian-rupee", extra: true, on: !inlineKind && tab === "Brand & service fares" && extrasOpen, go: openExtras },
+      { key: "extras", label: "Extra charges", hint: "Night allowance, strike out price and trip add-ons", icon: "indian-rupee", extra: true, on: !inlineKind && tab === "Brand & service fares" && extrasOpen, go: openExtras },
       { key: "tax", label: "GST & tax", hint: "How GST is worked out and shown", icon: "files", on: !inlineKind && tab === "GST calculation", go: () => changeTab("GST calculation") },
-      // Hourly Rental and Pickup & Drop: the rate card used before district fares. It still prices what has no district rate.
-      ...(onLocalPage ? [{ key: "older", label: "Older fares", hint: "Used only where a district rate is empty; roof carrier and pet charges of rentals", icon: "history" as IconName, on: inlineKind === "older", go: () => {
+      // The fares behind the district rates: city-wise for Pickup & Drop, one default card for rentals. A district rate wins; these price the rest.
+      ...(onLocalPage ? [{ key: "older", label: pickupDrop ? "City fares" : "Default fares", hint: pickupDrop ? "City-wise fares, used where there is no district rate" : "Rental fares for every place without a district rate", icon: "history" as IconName, on: inlineKind === "older", go: () => {
         if (inlineKind === "older" || workspaceBusy.current) return;
-        if (workspaceDirty.current && !window.confirm("Discard your unsaved fare changes before opening the older fares?")) return;
+        if (workspaceDirty.current && !window.confirm("Discard your unsaved fare changes before opening these fares?")) return;
         setSheet({ kind: "older" });
       } }] : []),
-      { key: "fixed", label: "Fixed route fares", hint: "An agreed fare for one route", icon: "route", on: inlineKind === "fixed", go: () => setSheet({ kind: "fixed" }), disabledReason: fixedOff },
-      { key: "rules", label: "Booking rules", hint: "Availability, cabs and pricing rules", icon: "toggle-right", on: !inlineKind && isRuleSection, go: () => {
+      { key: "fixed", label: "Fixed route fares", hint: "An agreed fare for one route", icon: "route", on: inlineKind === "fixed", go: () => { if (leaveRules()) setSheet({ kind: "fixed" }); }, disabledReason: fixedOff },
+      { key: "rules", label: "Booking rules", hint: "Services on or off, places, cabs, price changes and the global adjustment", icon: "toggle-right", on: !inlineKind && isRuleSection, go: () => {
         setCabSection("Customer cab rules");
         changeTab(tab === "Cab types" || tab === "Pricing rules" ? tab : "Booking availability");
       } },
@@ -286,15 +306,16 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       { key: "platformFee", label: "Platform fee", hint: "A common fee on bookings, by service", icon: "wallet", on: !inlineKind && tab === "Platform fee", go: () => changeTab("Platform fee") },
       { key: "paymentOptions", label: "Payment options", hint: "Pay later, pay part now, pay in full: show, hide, dates and districts", icon: "indian-rupee", on: !inlineKind && tab === "Payment options", go: () => changeTab("Payment options") },
       { key: "bookingLifecycle", label: "Rules & penalties", hint: "Auto approve, 30-minute auto-cancel, republish, deadlines, no-show waits and partner penalties", icon: "alarm-clock", on: !inlineKind && tab === "Rules & penalties", go: () => changeTab("Rules & penalties") },
-      { key: "driverPriority", label: "Driver priority", hint: "Who gets a drivers-only duty first: first group, seconds, score weights, preview ranking", icon: "user-round-check", on: !inlineKind && tab === "Driver priority", go: () => changeTab("Driver priority") },
+      { key: "driverPriority", label: "Driver priority", hint: "Who gets a duty first: first group, seconds, score weights, preview ranking and release waves", icon: "user-round-check", on: !inlineKind && tab === "Driver priority", go: () => changeTab("Driver priority") },
       { key: "driverVerification", label: "Driver verification", hint: "Live selfie to go On Duty: on or off, and how many times a day for Local and Rental", icon: "shield-check", on: !inlineKind && tab === "Driver verification", go: () => changeTab("Driver verification") },
+      ...(canSeeRules ? [{ key: "limits", label: "Rules & Limits", hint: "Who sees which duty, and the driver and Nesam partner limits", icon: "list-checks" as IconName, on: !inlineKind && tab === "Rules & Limits", go: () => changeTab("Rules & Limits") }] : []),
     ] },
     { title: "Vehicles", items: [
       { key: "categories", label: "Vehicle categories", hint: "Names, seats, photos and CNG", icon: "car", on: !inlineKind && tab === "Cab types" && cabSection === "Vehicle categories", go: () => { setCabSection("Vehicle categories"); changeTab("Cab types"); } },
     ] },
     { title: "History", items: [
       { key: "history", label: "Change history", hint: "Who changed which rule, and when", icon: "history", on: inlineKind === "history", go: () => {
-        if (workspaceBusy.current || (onLocalPage && workspaceDirty.current && !window.confirm("Discard your unsaved fare changes before opening the history?"))) return;
+        if (workspaceBusy.current || (onLocalPage && workspaceDirty.current && !window.confirm("Discard your unsaved fare changes before opening the history?")) || !leaveRules()) return;
         setSheet({ kind: "history" });
       } },
     ] },
@@ -349,7 +370,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
 
   // The platform fee and payment options are not set per brand or service, so the brand / service picker is not shown for them.
   // Extra charges has no Brand / Service bar: the two settings that depend on the brand have their own buttons inside.
-  const showScope = !(extrasOpen && tab === "Brand & service fares" && !inlineKind) && inlineKind !== "history" && !(tab === "Cab types" && cabSection === "Vehicle categories" && !inlineKind) && !((tab === "Platform fee" || tab === "Payment options" || tab === "Rules & penalties" || tab === "Driver priority" || tab === "Driver verification") && !inlineKind);
+  const showScope = !(extrasOpen && tab === "Brand & service fares" && !inlineKind) && inlineKind !== "history" && !(tab === "Cab types" && cabSection === "Vehicle categories" && !inlineKind) && !((tab === "Platform fee" || tab === "Payment options" || tab === "Rules & penalties" || tab === "Driver priority" || tab === "Driver verification" || tab === "Rules & Limits") && !inlineKind);
   const pickBrand = (value: string) => {
     const b = BRANDS.find((x) => x.id === value);
     if (!b) return changeScope({ brand: "common", service: WORKSPACE_SERVICES.includes(fareScope.service) ? fareScope.service : WORKSPACE_SERVICES[0] });
@@ -359,10 +380,14 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
   const brandChips = (
     <div className="xc-services" role="radiogroup" aria-label="Brand">
       <span className="xc-label">Brand</span>
-      <div className="xc-chips">
+      <div className="xc-brands">
         {[...BRANDS.map((b) => ({ id: b.id as string, name: b.name as string })), { id: "common", name: "All brands (shared)" }].map((b) => (
-          <button key={b.id} type="button" role="radio" aria-checked={fareScope.brand === b.id} className={`xc-chip ${fareScope.brand === b.id ? "is-on" : ""}`} onClick={() => pickBrand(b.id)}>
-            <span className="xc-chip__dot" aria-hidden="true" />{b.name}
+          <button key={b.id} type="button" role="radio" aria-checked={fareScope.brand === b.id} className={`xc-brand ${fareScope.brand === b.id ? "is-on" : ""}`} onClick={() => pickBrand(b.id)}>
+            {/* Each brand carries its own logo; "All brands" carries all of them, overlapped. */}
+            <span className={`xc-brand__marks ${b.id === "common" ? "is-all" : ""}`} aria-hidden="true">
+              {(b.id === "common" ? BRANDS.map((x) => x.id as string) : [b.id]).map((id) => <span key={id} className="xc-brand__mark"><BrandLogo brand={id} size={19} /></span>)}
+            </span>
+            {displayName(b.name)}
           </button>
         ))}
       </div>
@@ -399,6 +424,25 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       )}
     </>
   ) : null;
+  // Booking rules: the section links share the Brand / Service box.
+  const rulesJump = !inlineKind && isRuleTab && !(tab === "Cab types" && cabSection === "Vehicle categories") ? (
+    <nav className="fm-jump" aria-label="Sections on this page">
+      <div className="fm-seg" role="group" aria-label="Jump to">
+        <button type="button" onClick={() => jump("rules-services")}><Icon name="briefcase" size={13} /> Services on / off</button>
+        <button type="button" onClick={() => jump("rules-places")}><Icon name="map-pin" size={13} /> Places &amp; cabs</button>
+        <button type="button" onClick={() => jump("rules-prices")}><Icon name="indian-rupee" size={13} /> Price changes</button>
+        <button type="button" onClick={() => jump("rules-dates")}><Icon name="calendar-clock" size={13} /> Date-based rules <span className="fm-count">{special.length}</span></button>
+      </div>
+      <InfoTip title="How these rules combine" how={
+        <ol className="fm-how-list">
+          <li><b>A rule saved for this brand and service</b> beats one shared by all brands.</li>
+          <li><b>The most specific place wins:</b> an area beats its city, a city beats its state, a state beats everywhere.</li>
+          <li>Then a rule for this <b>service</b> beats an all-services rule, a rule naming <b>packages</b> beats an all-packages rule, and the <b>higher priority</b> wins.</li>
+          <li>A rule with <b>dates</b> only runs while its dates are on. Afterwards the places table applies again.</li>
+        </ol>
+      } />
+    </nav>
+  ) : null;
   const renderNavGroup = (g: { title: string; items: NavItem[] }) => (
     <div className="fs-nav__group" role="group" aria-label={g.title} key={g.title}>
       {g.items.map((it) => (
@@ -430,18 +474,19 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
             {renderNavGroup(vehicleGroup)}
             {renderNavGroup(historyGroup)}
           </nav>
-          {scopeFields && <div className="fs-scopebar fs-nav__scope" role="group" aria-label="Applies to">{scopeFields}</div>}
+          {scopeFields && <div className="fs-scopebar fs-nav__scope" role="group" aria-label="Applies to">{scopeFields}{rulesJump}</div>}
         </div>
         <div className="fs-main">
       {!inlineKind && <>
       {tab === "Brand & service fares" && extrasOpen && <ExtraChargesPage status={extraStatus}>{{
         night: <NightAllowanceCard names={classNames} onStatus={noteExtra("night")} />,
         strike: <DisplayMarkupCard brandPicker={brandChips} scope={fareScope} names={classNames} onStatus={noteExtra("strike")} />,
-        adjust: <FareAdjustmentCard names={classNames} onStatus={noteExtra("adjust")} />,
         other: <section className="xc-card" aria-label="Trip add-ons">
-          <div className="xc-card__head"><h3 className="xc-card__title">Roof carrier, pet, waiting & hill station</h3></div>
-          {brandChips}
-          <ServicePick services={availableServices} value={fareScope.service} onPick={extrasService} />
+          {/* Brand and Service share one line at the top of the card. */}
+          <div className="xc-scoperow">
+            {brandChips}
+            <ServicePick services={availableServices} value={fareScope.service} onPick={extrasService} />
+          </div>
           {/* Short vehicle names ("Sedan", not "Dzire Or Similar · Sedan") keep the table on one screen. */}
           <FareMatrix part="extras" scope={fareScope} vehicles={vehicles.map((v) => ({ ...v, name: shortName(v.name), ownerName: shortName(v.ownerName) }))} cards={matrixCards.map((c) => ({ ...c, name: shortName(c.name) }))}
             onDirtyChange={dirty => { workspaceDirty.current = dirty; }} onBusyChange={busy => { workspaceBusy.current = busy; }} />
@@ -451,7 +496,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
         {onLocalPage ? (
           // Hourly Rental and Pickup & Drop: district fares with zone and area overrides (components/localFares).
           <LocalPricingManager brand={fareScope.brand} mode={pickupDrop ? "pickup_drop" : "hourly_rental"} vehicles={localVehicles}
-            onModeChange={selectLocalMode} onDirtyChange={localHandlers.dirty} onBusyChange={localHandlers.busy} />
+            onDirtyChange={localHandlers.dirty} onBusyChange={localHandlers.busy} />
         ) : <>
           {/* One table for every service: rates down the side, vehicles across the top. */}
           <FareMatrix part="fares" scope={fareScope} fuel={fuelApplies ? fareFuel : "petrol"}
@@ -463,12 +508,14 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       </div>}
       {tab === "Platform fee" && <PlatformFeeCard />}
       {tab === "Payment options" && <PaymentOptionsCard />}
-      {tab === "Rules & penalties" && <BookingRulesCard />}
-      {tab === "Driver priority" && <PriorityDispatchSettings />}
+      {tab === "Rules & penalties" && <><BookingRulesCard /><UnallocationReasonsCard /></>}
+      {tab === "Driver priority" && <><PriorityDispatchSettings /><DispatchRulesCard part="release" /></>}
       {tab === "Driver verification" && <DriverSelfieSettings />}
+      {tab === "Rules & Limits" && canSeeRules && <PartnerRules embedded onDirtyChange={dirty => { workspaceDirty.current = dirty; }}
+        onNavigate={(page, next) => { if (page === "pricing" && next) changeTab(next as Tab); else onNavigate(page); }} />}
       {tab === "GST calculation" && <div>
         <FareGstSettings key={fareScope.brand + ":" + fareScope.service} scope={fareScope} onDirtyChange={value => { gstDirty.current = value; }} onBusyChange={value => { gstBusy.current = value; }}
-          rules={rules.filter(inFareScope)} onCompanySettings={() => onNavigate("settings")} onCoverage={() => changeTab("Booking availability")} />
+          onCompanySettings={() => onNavigate("settings")} />
       </div>}
       {isRuleTab && (
         tab === "Cab types" && cabSection === "Vehicle categories" ? (
@@ -478,26 +525,13 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
         ) : (
           // Booking rules on one page, no side drawer: places and cabs, price changes, then date-based rules. Everything is edited in place.
           <div id="fare-settings-panel" className="fm-rules-page">
-            <nav className="fm-jump" aria-label="Sections on this page">
-              <div className="fm-seg" role="group" aria-label="Jump to">
-                <button type="button" onClick={() => jump("rules-places")}><Icon name="map-pin" size={13} /> Places &amp; cabs</button>
-                <button type="button" onClick={() => jump("rules-prices")}><Icon name="indian-rupee" size={13} /> Price changes</button>
-                <button type="button" onClick={() => jump("rules-dates")}><Icon name="calendar-clock" size={13} /> Date-based rules <span className="fm-count">{special.length}</span></button>
-              </div>
-            </nav>
-            <details className="fm-how fm-details">
-              <summary>How these rules combine</summary>
-              <ol>
-                <li><b>A rule saved for this brand and service</b> beats one shared by all brands.</li>
-                <li><b>The most specific place wins:</b> an area beats its city, a city beats its state, a state beats everywhere.</li>
-                <li>Then a rule for this <b>service</b> beats an all-services rule, a rule naming <b>packages</b> beats an all-packages rule, and the <b>higher priority</b> wins.</li>
-                <li>A rule with <b>dates</b> only runs while its dates are on. Afterwards the places table applies again.</li>
-              </ol>
-            </details>
             <div className="space-y-4">
+              <Services embedded />
               <BookingRulesGrid rules={scopedRules} isOwn={ownsRule} fareScope={fareScope} vehicles={vehicles}
                 canEdit={canEdit} loaded={loaded} loadError={loadError} stateName={stateName}
                 stateOptions={stateOptions} citiesOf={citiesOf} onToast={show} />
+              {/* The all-brands percentage sits right above the place-by-place price changes. */}
+              <FareAdjustmentCard names={classNames} />
               <PriceChangeRules rules={rules.filter((r) => r.kind === "pricing" && (!r.brand || r.brand === scopeBrand))} fareScope={fareScope}
                 canEdit={canEdit} loaded={loaded} loadError={loadError} stateName={stateName}
                 stateOptions={stateOptions} citiesOf={citiesOf} onToast={show} />
@@ -511,7 +545,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       </>}
       {sheet?.kind === "older" && (pickupDrop
         ? <LocalFares only="Pickup & Drop" initialTab="Pickup & Drop" initialCity={sel.city} onToast={show} vehicles={vehicles} />
-        : <FareMatrix scope={fareScope} fuel="petrol" vehicles={vehicles} cards={matrixCards} onDirtyChange={localHandlers.olderDirty} onBusyChange={localHandlers.olderBusy} />)}
+        : <FareMatrix part="fares" scope={fareScope} fuel="petrol" vehicles={vehicles} cards={matrixCards} onDirtyChange={localHandlers.olderDirty} onBusyChange={localHandlers.olderBusy} />)}
       {sheet?.kind === "fixed" && <FixedRouteFares key={fareScope.brand + ":" + fareScope.service} scope={fareScope} onToast={show} />}
       {sheet?.kind === "history" && (
         <InlineModals value={true}>
@@ -534,7 +568,7 @@ function HistorySheet({ rules, onClose }: { rules: ServiceRule[]; onClose: () =>
       {rows.length === 0 ? <EmptyState /> : (
         <DataTable label="Change history" minWidth={820} hideTools hasActions>
           <thead><tr><th>DATE / TIME · IST</th><th>CHANGE / RECORD</th><th>REASON</th><th>STAFF / ID</th><th className="ds-actions">DETAILS</th></tr></thead>
-          <tbody>{rows.map((r, i) => <tr key={i}><td>{refDateTime(r.at?.toDate?.() ?? null)}</td><td><strong>{r.action}</strong><small>{r.rule.name} · {r.location || [r.rule.scope.area, r.rule.scope.city].filter(Boolean).join(", ") || "All locations"}</small></td><td>{r.reason}</td><td>{r.byName}{r.byUid && <small>{r.byUid.slice(0, 8)}</small>}</td><td className="ds-actions"><div><Button size="sm" onClick={() => setOpen(r)}>View change</Button></div></td></tr>)}</tbody>
+          <tbody>{rows.map((r, i) => <tr key={i}><td>{refDateTime(r.at?.toDate?.() ?? null)}</td><td><strong>{r.action}</strong><small>{displayName(r.rule.name)} · {r.location || [r.rule.scope.area, r.rule.scope.city].filter(Boolean).join(", ") || "All locations"}</small></td><td>{r.reason}</td><td>{displayName(r.byName)}{r.byUid && <small>{r.byUid.slice(0, 8)}</small>}</td><td className="ds-actions"><div><Button size="sm" onClick={() => setOpen(r)}>View change</Button></div></td></tr>)}</tbody>
         </DataTable>
       )}
       {open && <Modal title="View change" onClose={() => setOpen(null)}><dl className="ds-facts" data-cols={1}><div><dt>Before</dt><dd>{open.before || "—"}</dd></div><div><dt>After</dt><dd>{open.after || "—"}</dd></div><div><dt>Reason</dt><dd>{open.reason}</dd></div></dl></Modal>}

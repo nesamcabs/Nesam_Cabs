@@ -1,6 +1,8 @@
+import { BookingLink } from "./peek/BookingLink";
 import { useEffect, useMemo, useState } from "react";
 import { subscribeToCollection } from "../services/adminFirestoreService";
 import { Notice } from "./FormKit";
+import { displayName } from "../utils/displayFormat";
 
 interface Due {
   id: string;
@@ -43,17 +45,17 @@ export default function SettlementQueue({ onOpenBooking }: { onOpenBooking?: (id
 
   const total = shown.filter((r) => r.status !== "Paid").reduce((s, r) => s + r.amount, 0);
   return (
-    <div className="space-y-3">
+    <div>
       {error && <Notice tone="error">{error}</Notice>}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2 p-3 border-b border-line">
         {FILTERS.map((f) => (
           <button key={f} onClick={() => setFilter(f)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${filter === f ? "bg-brand text-white border-brand" : "bg-white text-body border-line-strong"}`}>{f}</button>
         ))}
-        <span className="ml-auto text-sm font-semibold text-ink">Outstanding in view: ₹{total.toLocaleString("en-IN")}</span>
+        <span className="ml-2 text-sm font-semibold text-ink">Outstanding in view: ₹{total.toLocaleString("en-IN")}</span>
       </div>
-      <div className="bg-white rounded-xl border border-line overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead><tr className="text-left text-xs text-muted uppercase"><th className="p-3">Booking</th><th>Partner</th><th>Amount</th><th>Due</th><th>Status</th><th /></tr></thead>
+      <div className="overflow-x-auto">
+        <table className="pay-table min-w-[760px] text-sm">
+          <thead><tr><th>Booking</th><th>Partner</th><th>Amount</th><th>Due</th><th>Status</th><th /></tr></thead>
           <tbody>
             {rows === null && <tr><td colSpan={6} className="p-6 text-center text-muted">Loading…</td></tr>}
             {rows !== null && shown.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted">No settlements in this view.</td></tr>}
@@ -61,8 +63,8 @@ export default function SettlementQueue({ onOpenBooking }: { onOpenBooking?: (id
               const overdue = (r.dueAt?.toMillis?.() ?? Infinity) < now && !["Paid", "Wallet"].includes(r.status);
               return (
                 <tr key={r.id} className="border-t border-line-soft">
-                  <td className="p-3 font-semibold">{r.bookingCode || r.id}</td>
-                  <td>{r.partnerName || r.partnerType}<div className="text-xs text-muted capitalize">{r.partnerType}</div></td>
+                  <td className="p-3 font-semibold"><BookingLink id={r.id}>{r.bookingCode || r.id}</BookingLink></td>
+                  <td>{displayName(r.partnerName) || r.partnerType}<div className="text-xs text-muted capitalize">{r.partnerType}</div></td>
                   <td className="font-bold">₹{r.amount.toLocaleString("en-IN")}</td>
                   <td className={overdue ? "text-red-700 font-semibold" : ""}>{when(r.dueAt)}{overdue ? " · overdue" : ""}</td>
                   <td>{r.status}{r.channel === "wallet" ? " (wallet)" : ""}{r.reference ? <div className="text-xs text-muted">{r.reference}</div> : null}</td>

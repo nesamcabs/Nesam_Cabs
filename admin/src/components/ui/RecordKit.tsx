@@ -96,7 +96,7 @@ export function ExportDialog<T>({ spec, all, filtered, selected, filters, onClos
           <select className="ds-select" value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)}>
             <option value="xlsx">Excel workbook (.xlsx)</option>
             <option value="csv">CSV (.csv)</option>
-            <option value="print">Print / Save PDF</option>
+            <option value="print">Print / save PDF</option>
           </select>
         </label>
         {options}

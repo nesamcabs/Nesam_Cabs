@@ -386,7 +386,11 @@ export interface Customer {
   phoneMasked?: string;
   /** False when the customer record has no usable mobile number (projection only). */
   hasPhone?: boolean;
+  /** Empty in the directory projection (see emailMasked). */
   email: string;
+  /** "ne•••••@gmail.com" — present on rows from getCustomerDirectory. */
+  emailMasked?: string;
+  hasEmail?: boolean;
   status: string;
   city?: string;
   gender?: string;

@@ -1,0 +1,22 @@
+/* Time-based Round Trip, top of the card: centred heading, then the two times, Add and "How packages are offered" on one line. */
+html body .fs-main .fm-card.tb-card > .fm-head { gap: 0; padding: 14px 18px 10px; }
+html body .fs-main .fm-card.tb-card > .fm-head :is(div:first-child, .fm-title, .fm-sub) { text-align: center; }
+html body .fs-main .fm-card.tb-card .tb-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 22px; padding-bottom: 14px; }
+html body .fs-main .fm-card.tb-card .tb-bar .fm-mini { display: flex; align-items: center; gap: 8px; }
+html body .fs-main .fm-card.tb-card .tb-bar .fm-mini > span { margin: 0; white-space: nowrap; }
+html body .fs-main .fm-card.tb-card .tb-bar .fm-mini > :last-child { width: 140px; }
+html body .fs-main .fm-card.tb-card .tb-bar > .fm-details { margin: 0; text-align: center; }
+html body .fs-main .fm-card.tb-card .tb-bar > .fm-details[open] { flex-basis: 100%; }
+html body .fs-main .fm-card.tb-card .tb-bar > .fm-details > ul { text-align: left; }
+
+/* The table: shorter rows, and each package's name and limits on one centred line. */
+html body .fs-main .fm-card.tb-card .fm-table tbody :is(th, td) { height: 36px; }
+html body .fs-main .fm-card.tb-card .fm-table tbody tr:not(.fm-group) > :is(th, td) { padding-top: 3px; padding-bottom: 3px; }
+html body .fs-main .fm-card.tb-card .fm-table tbody tr.fm-group th { padding-top: 7px; padding-bottom: 7px; }
+html body .fs-main .fm-card.tb-card .fm-table .fm-input { height: 30px; }
+html body .fs-main .fm-card.tb-card .tb-set { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 22px; }
+html body .fs-main .fm-card.tb-card .tb-set__f { display: inline-flex; align-items: center; gap: 8px; color: var(--color-muted); font-size: 11px; font-weight: 650; white-space: nowrap; }
+html body .fs-main .fm-card.tb-card .tb-set .tb-set__name { width: 200px; max-width: 200px; }
+html body .fs-main .fm-card.tb-card .tb-set .tb-set__num { width: 72px; max-width: 72px; }
+html body .fs-main .fm-card.tb-card .tb-set .tb-set__time { width: 130px; max-width: 130px; }
+html body .fs-main .fm-card.tb-card .fm-table .tb-set .tb-set__time { height: 30px; min-height: 30px; }

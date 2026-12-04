@@ -14,6 +14,7 @@ import { announceToPartners, backfillOfferAudience, backfillOfferPlaces, backfil
 import { notify } from './notify';
 import { reconcileBooking, reconcilePayout } from './reconcile';
 import { clearResolvedFlags, runUnassignedAlerts } from './scheduler';
+import { runStartAlerts } from './startAlerts';
 import { runOfferEscalation } from './claims';
 import { runSettlementOverdue } from './settlement';
 import { formatDate, pickupInstant } from './domain/time';
@@ -219,6 +220,7 @@ export async function runPeriodicJobs(): Promise<Record<string, unknown>> {
   await step('autoApprove', () => runAutoApprovals());
   await step('autoPublish', () => runQueuedAutoPublishes());
   await step('autoCancel', () => runAutoCancel());
+  await step('startAlerts', () => runStartAlerts());
   await step('unassigned', async () => { const r = await runUnassignedAlerts(); await clearResolvedFlags(); return r; });
   await step('escalation', () => runOfferEscalation());
   await step('cutoff', () => expireMarketplaceOffers());

@@ -36,7 +36,7 @@
   html body .ds-workspace:is([data-route='customers'], [data-route='business'], [data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles'], [data-route='verification'], [data-route='partner-links']) {
 
     /* ── Cards ── */
-    & .ds-main :is(.ds-panel, .ds-table-host, .ds-card-row, .vq-sheet, .bg-white.border.rounded-xl, .bg-white.border.rounded-2xl, .cd-root section[aria-label='Customers']) { border: 1px solid var(--pf-line); border-radius: var(--pf-r); background: #fff; box-shadow: none; }
+    & .ds-main :is(.ds-panel, .ds-table-host, .ds-card-row, .bg-white.border.rounded-xl, .bg-white.border.rounded-2xl, .cd-root section[aria-label='Customers']) { border: 1px solid var(--pf-line); border-radius: var(--pf-r); background: #fff; box-shadow: none; }
     & .ds-main .ds-card-row { border-top-width: 1px; }
 
     /* ── Status chips: small, calm, one meaning each ── */
@@ -150,34 +150,6 @@
     & .ds-main :is(.ds-kpi, .tidy-kpis > *)::before { content: none; }
     & .ds-main .tidy-kpis > * > div:first-child { font-size: 24px; }
 
-    /* ── Verification: Account approvals ── */
-    & .ds-main .vq { max-width: none; }
-    & .ds-main .vq-top { justify-items: start; margin-bottom: 12px; text-align: left; }
-    & .ds-main .vq-top .vq-back { position: static; margin-bottom: 6px; border: 1px solid var(--pf-line-strong); border-radius: var(--pf-r-ctl); color: var(--pf-ink); }
-    & .ds-main .vq-cols > span { text-align: center; }
-    & .ds-main .vq-top h2 { color: var(--pf-ink); font-size: 17px; font-weight: 700; }
-    & .ds-main .vq-top p { color: var(--pf-muted); }
-    & .ds-main .vq-filters { justify-content: flex-start; gap: 2px; padding: 3px; border: 1px solid var(--pf-line); border-radius: var(--pf-r); background: var(--pf-track); }
-    & .ds-main .vq-filters > button { min-height: 32px; border-radius: 7px; color: var(--pf-text); font-weight: 600; }
-    & .ds-main .vq-filters > button:hover { background: #fff; color: var(--pf-ink); }
-    & .ds-main .vq-filters b { background: #fff; color: var(--pf-text); border: 1px solid var(--pf-line); }
-    & .ds-main .vq-filters > button[aria-pressed='true'] { background: #fff; color: var(--pf-red); box-shadow: 0 1px 3px rgb(15 23 42 / .14); }
-    & .ds-main .vq-filters > button[aria-pressed='true'] b { border-color: var(--pf-red); background: var(--pf-red); color: #fff; }
-    & .ds-main .vq-sheet { border-top-width: 1px; border-radius: var(--pf-r); }
-    & .ds-main .vq-cols { border-bottom: 1px solid var(--pf-line-strong); background: var(--pf-soft); color: var(--pf-text); font-size: 11px; font-weight: 700; letter-spacing: .05em; }
-    & .ds-main .vq-row + .vq-row { border-top: 1px solid var(--pf-line); }
-    & .ds-main .vq-row:hover { background: var(--pf-soft); }
-    & .ds-main .vq-icon { border: 1px solid var(--pf-line); border-radius: 50%; background: var(--pf-track); box-shadow: none; color: var(--pf-text); }
-    & .ds-main .vq-who strong { font-size: 13px; font-weight: 600; letter-spacing: 0; }
-    & .ds-main .vq-who small { color: var(--pf-muted); font-size: 11.5px; }
-    & .ds-main .vq-who strong { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
-    & .ds-main .vq-paper { border: 1px solid var(--pf-warn-line); border-radius: 6px; background: var(--pf-warn-bg); }
-    & .ds-main .vq-paper span { color: var(--pf-warn); }
-    & .ds-main .vq-paper[data-level='urgent'] { border-color: var(--pf-bad-line); background: var(--pf-bad-bg); }
-    & .ds-main .vq-paper[data-level='urgent'] span { color: var(--pf-bad); }
-    & .ds-main .vq-count--none { color: var(--pf-bad); }
-    & .ds-main .vq-row .vq-open { border-radius: var(--pf-r-ctl); }
-
     /* ── Desks written with utility classes (KYC review desk, Applications & invites, Fleet desk, Activity & Ratings, Partner Links) ── */
     & .ds-main :is(button, a).bg-red-50 { border: 1px solid var(--pf-line-strong); background: #fff; color: var(--pf-ink); }
     & .ds-main :is(button, a).bg-red-50:hover:not(:disabled) { border-color: var(--pf-red); background: #fff; color: var(--pf-red-deep); }
@@ -197,21 +169,21 @@
     & .ds-main .cd-kpi__value { color: var(--pf-ink); font-size: 26px; font-weight: 700; }
     & .ds-main .cd-kpi__icon { border: 1px solid var(--pf-line); border-radius: 50%; background: var(--pf-track); color: var(--pf-text); }
     & .ds-main .cd-seg { min-height: 32px; padding: 4px 6px 4px 11px; border: 1px solid var(--pf-line); border-radius: var(--pf-r-ctl); background: #fff; color: var(--pf-text); font-weight: 600; }
-    & .ds-main .cd-seg::before { width: 7px; height: 7px; background: var(--seg); }
+    & .ds-main .cd-seg::before { content: none; }
     & .ds-main .cd-seg:hover { border-color: var(--pf-line-strong); background: var(--pf-soft); }
     & .ds-main .cd-seg__count { border-radius: 6px; background: var(--pf-track); color: var(--pf-text); }
     & .ds-main .cd-seg[aria-pressed='true'] { border-color: var(--pf-red); background: #fff; color: var(--pf-ink); box-shadow: inset 0 -3px 0 var(--pf-red); }
-    & .ds-main .cd-seg[aria-pressed='true']::before { background: var(--seg); }
     & .ds-main .cd-seg[aria-pressed='true'] .cd-seg__count { background: var(--pf-red); color: #fff; }
     & .ds-main .cd-thead { background: var(--pf-soft); color: var(--pf-text); box-shadow: inset 0 -1px 0 var(--pf-line-strong); }
     & .ds-main .cd-thead :is(th, button, span) { color: var(--pf-text); font-size: 11px; letter-spacing: .05em; }
     & .ds-main .cd-row > td:first-child { box-shadow: inset 3px 0 0 var(--edge); }
     & .ds-main .cd-row:hover { background: var(--pf-soft); }
     & .ds-main .cd-avatar { border: 1px solid var(--pf-line); border-radius: 50%; background: var(--pf-track); color: var(--pf-text); font-weight: 700; }
-    & .ds-main .cd-trips { border-radius: 6px; }
     & .ds-main .cd-act { border-radius: var(--pf-r-ctl); font-weight: 600; }
-    & .ds-main .cd-act--book { border-color: var(--pf-red); background: var(--pf-red); color: #fff; }
-    & .ds-main .cd-act--book:hover { background: var(--pf-red-deep); }
+    & .ds-main .cd-act--book { border-color: var(--pf-bad-line); background: #fff; color: var(--pf-red-deep); }
+    & .ds-main .cd-act--book:hover { border-color: var(--pf-red); background: var(--pf-red); color: #fff; }
+    & .ds-main .cd-eye { border-color: transparent; background: transparent; }
+    & .ds-main .cd-eye:hover:not(:disabled) { border-color: var(--pf-red); background: var(--pf-red); }
     & .ds-main .cd-act--view { border-color: var(--pf-line-strong); background: #fff; color: var(--pf-ink); }
     & .ds-main .cd-act--view:hover { border-color: var(--pf-red); background: #fff; color: var(--pf-red-deep); }
     & .ds-main .cd-eye { border-radius: var(--pf-r-ctl); }
@@ -259,7 +231,7 @@
     & .ds-overlay[data-page-popup] .ds-facts { gap: 8px; margin-bottom: 12px; }
     & .ds-overlay[data-page-popup] .ds-facts > div { padding: 10px 12px; border: 1px solid var(--pf-line); border-radius: var(--pf-r-ctl); background: #fff; text-align: left; }
     & .ds-overlay[data-page-popup] .ds-facts dt { color: var(--pf-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
-    & .ds-overlay[data-page-popup] .ds-facts dd { margin-top: 2px; color: var(--pf-ink); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+    & .ds-overlay[data-page-popup] .ds-facts dd { margin-top: 2px; color: var(--pf-ink); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
     & .ds-overlay[data-page-popup] :is(.ds-sheet-card, .ds-note) { border: 1px solid var(--pf-line); border-radius: var(--pf-r-ctl); background: var(--pf-soft); box-shadow: none; }
     & .ds-overlay[data-page-popup] .ds-panel { border: 1px solid var(--pf-line); border-radius: var(--pf-r); background: #fff; box-shadow: none; }
     & .ds-overlay[data-page-popup] .ds-panel .ds-facts > div { background: transparent; border-color: transparent; padding-inline: 4px; }
@@ -284,7 +256,7 @@
     & .ds-overlay[data-page-popup] .ds-step-num { border: 1px solid var(--pf-line-strong); border-radius: 50%; background: #fff; color: var(--pf-text); }
     & .ds-overlay[data-page-popup] .ds-steps > span[data-on='true'] > b { background: var(--pf-red); color: #fff; }
     & .ds-overlay[data-page-popup] .ds-dialog-body :is(h3, h4):not(.vrf-group > h4) { color: var(--pf-ink); font-weight: 700; }
-    & .ds-overlay[data-page-popup] .ds-dialog-body input[type='file'] { padding: 8px; border: 1px dashed var(--pf-line-strong); border-radius: var(--pf-r-ctl); background: var(--pf-soft); font-size: 12.5px; }
+    & .ds-overlay[data-page-popup] .ds-dialog-body input[type='file'] { padding: 8px; border: 1px dashed var(--pf-line-strong); border-radius: var(--pf-r-ctl); background: var(--pf-soft); font-size: 12px; }
 
     /* Verification: review popup — documents as even tiles. */
     & .ds-overlay[data-page-popup] dl.vrf-facts > div { border: 1px solid var(--pf-line); border-radius: var(--pf-r-ctl); background: #fff; text-align: left; }
@@ -348,38 +320,43 @@
   html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg thead th { font-size: 10px; letter-spacing: .02em; }
   html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg table:not(#printable-invoice table) { table-layout: fixed; width: 100%; }
   html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg table col:first-child { width: 36px !important; }
-  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers']) .ds-main .prg table col:nth-child(2) { width: 17% !important; }
-  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers']) .ds-main .prg table col:nth-child(3) { width: 21% !important; }
-  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers']) .ds-main .prg table col:nth-child(4) { width: 20% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg table col:nth-child(2) { width: 17% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg table col:nth-child(3) { width: 21% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg table col:nth-child(4) { width: 20% !important; }
   html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg :is(.ds-person strong, .ds-person small, thead th) { overflow: visible; text-overflow: clip; white-space: normal; }
   html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg .prg-phone { white-space: nowrap; font-size: 11.5px; }
   html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg tbody .ds-badge { padding-inline: 6px; font-size: 11px; white-space: normal; text-align: center; }
   html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg :is(.prg-linked, td small, td strong) { overflow-wrap: anywhere; word-break: normal; }
   html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg .prg-linked { padding: 4px 8px; overflow-wrap: normal; }
   html body .ds-workspace[data-route='customers'] .ds-main .cd-root table { min-width: 0; }
-  html body .ds-workspace[data-route='customers'] .ds-main .cd-root tbody td:nth-child(2) { min-width: 165px; }
+  html body .ds-workspace[data-route='customers'] .ds-main .cd-root tbody td.cd-namecell { min-width: 165px; }
   html body .ds-workspace[data-route='customers'] .ds-main .cd-root :is(thead th, tbody td) { padding-inline: 6px; }
-  html body .ds-workspace[data-route='customers'] .ds-main .cd-root .cd-actions { display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 104px; margin-inline: auto; }
+  html body .ds-workspace[data-route='customers'] .ds-main .cd-root .cd-actions { display: flex; flex-direction: column; align-items: stretch; gap: 5px; width: 76px; margin-inline: auto; }
   html body .ds-workspace[data-route='customers'] .ds-main .cd-root .cd-actions > :empty { display: none; }
   html body .ds-workspace[data-route='customers'] .ds-main .cd-root .cd-actions > :last-child { align-self: center; }
   html body .ds-workspace[data-route='customers'] .ds-main .cd-root .cd-who { grid-template-columns: 34px minmax(0, 1fr); gap: 8px; }
   /* A registration number never breaks; long email addresses get a smaller size. */
-  html body .ds-workspace[data-route='vehicles'] .ds-main .prg table col:nth-child(2) { width: 15% !important; }
-  html body .ds-workspace[data-route='vehicles'] .ds-main .prg tbody td:nth-child(2) strong { white-space: nowrap; overflow-wrap: normal; font-size: 11.5px; }
-  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers']) .ds-main .prg tbody td:nth-child(3) small { font-size: 10.5px; }
+  html body .ds-workspace[data-route='vehicles'] .ds-main :where([data-register='vehicle']).prg table col:nth-child(2) { width: 15% !important; }
+  html body .ds-workspace[data-route='vehicles'] .ds-main :where([data-register='vehicle']).prg tbody td:nth-child(2) strong { white-space: nowrap; overflow-wrap: normal; font-size: 11.5px; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg tbody td:nth-child(3) small { font-size: 11px; }
   /* Registers: room for the two status chips, and four board tiles in a row so no word is broken. */
-  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers']) .ds-main .prg table col:nth-child(2) { width: 16% !important; }
-  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers']) .ds-main .prg table col:nth-child(3) { width: 20% !important; }
-  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers']) .ds-main .prg table col:nth-child(4) { width: 17% !important; }
-  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers']) .ds-main .prg table col:nth-child(5) { width: 15% !important; }
-  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers']) .ds-main .prg table col:nth-child(6) { width: 14% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg table col:nth-child(2) { width: 16% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg table col:nth-child(3) { width: 20% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg table col:nth-child(4) { width: 17% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg table col:nth-child(5) { width: 15% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg table col:nth-child(6) { width: 14% !important; }
   html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg tbody .ds-badge::before { content: none; }
   html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg .prg-board .ds-stage-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg .prg-board .ds-tab .ds-tab-label { overflow-wrap: normal; }
   html body .ds-workspace[data-route='customers'] .ds-main .cd-root :is(thead th, tbody td) { padding-inline: 8px; }
   html body .ds-workspace[data-route='customers'] .ds-main .cd-who { grid-template-columns: 34px minmax(0, 1fr); width: 100%; margin: 0; }
-  html body .ds-workspace[data-route='customers'] .ds-main .cd-who > :last-child { grid-column: 2; justify-self: start; }
   html body .ds-workspace[data-route='customers'] .ds-main .cd-actions { grid-template-columns: repeat(2, auto); width: auto; }
+}
+
+/* Laptops: the Customers list gets tighter so every column, with the tick boxes open, stays on screen. */
+@media screen and (min-width: 1101px) and (max-width: 1500px) {
+  html body .ds-workspace[data-route='customers'] .ds-main .cd-root :is(thead th, tbody td) { padding-inline: 7px; }
+  html body .ds-workspace[data-route='customers'] .ds-main .cd-root .cd-who { grid-template-columns: 34px 170px; gap: 8px; }
 }
 
 /* ═══ Smaller screens ══════════════════════════════════════════════════════════════════════════════════════════ */

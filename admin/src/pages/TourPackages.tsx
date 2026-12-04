@@ -20,6 +20,8 @@ import { normalizeVendorStatus } from "../utils/vendorStatus";
 import { auth } from "../services/firebase";
 import { DateField, TimeField } from "../components/DateTimePicker";
 import { ConfirmDialog, ErrorBanner, Toast, useToast } from "../components/Feedback";
+import { displayName } from "../utils/displayFormat";
+import InfoTip from "../components/ui/InfoTip";
 
 type FormTab = "basic" | "itinerary" | "pricing" | "availability" | "inclusions";
 
@@ -309,20 +311,19 @@ export default function TourPackages() {
 
       <div className="tidy-head flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-[20px] font-bold text-ink">Tour Packages</h1>
-          <p className="text-[13px] text-muted">Create and manage tour packages with itineraries, pricing, departures and vehicle options.</p>
+          <h1 className="text-[20px] font-bold text-ink">Tour Packages<InfoTip title="Tour Packages" how={<>Create and manage tour packages with itineraries, pricing, departures and vehicle options.</>} /></h1>
         </div>
         <button onClick={() => openForm(null)} className="flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 transition-all" style={{ background: "#d6162a" }}>
-          + Add Tour Package
+          + Add tour package
         </button>
       </div>
 
       <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Total Packages", value: stats.totalCount, color: "#d6162a", sub: "Excluding archived" },
-          { label: "Active Packages", value: stats.activeCount, color: "#10B981", sub: "Visible to customers" },
-          { label: "Draft Packages", value: stats.draftCount, color: "#F59E0B", sub: "In preparation" },
-          { label: "Upcoming Departures", value: stats.departuresCount, color: "#3B82F6", sub: "On active packages" },
+          { label: "Total packages", value: stats.totalCount, color: "#d6162a", sub: "Excluding archived" },
+          { label: "Active packages", value: stats.activeCount, color: "#10B981", sub: "Visible to customers" },
+          { label: "Draft packages", value: stats.draftCount, color: "#F59E0B", sub: "In preparation" },
+          { label: "Upcoming departures", value: stats.departuresCount, color: "#3B82F6", sub: "On active packages" },
         ].map((s) => (
           <div key={s.label} className="bg-white rounded-xl border border-line shadow-sm p-4">
             <div className="text-[24px] font-bold" style={{ color: s.color }}>{loading ? "—" : s.value}</div>
@@ -408,7 +409,7 @@ export default function TourPackages() {
                               </span>
                             </span>
                           </div>
-                          <h3 className="text-[14px] font-bold text-ink line-clamp-1 mt-0.5">{pkg.name}</h3>
+                          <h3 className="text-[14px] font-bold text-ink line-clamp-1 mt-0.5">{displayName(pkg.name)}</h3>
                         </div>
                         <div className="text-[11px] text-muted line-clamp-1">📍 {(pkg.destinations || []).join(" → ") || "Route not set"}</div>
                         <p className="text-[11px] text-faint line-clamp-2">{pkg.shortDescription || "No short description provided."}</p>
@@ -465,7 +466,7 @@ export default function TourPackages() {
           <div className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden my-6" role="dialog" aria-modal="true" aria-label="Tour package editor">
             <div className="px-6 py-4 border-b border-line flex items-center justify-between bg-surface-2">
               <div>
-                <h3 className="text-[16px] font-bold text-ink">{editing ? "Edit Tour Package" : "+ Add Tour Package"}</h3>
+                <h3 className="text-[16px] font-bold text-ink">{editing ? "Edit tour package" : "+ Add tour package"}</h3>
                 <p className="text-[11px] text-muted">Route, itinerary, pricing, departures and inclusions.</p>
               </div>
               <button type="button" onClick={() => setShowModal(false)} disabled={saving} aria-label="Close" className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 font-bold text-sm disabled:opacity-40">✕</button>
@@ -473,9 +474,9 @@ export default function TourPackages() {
 
             <div className="flex border-b border-line bg-hover px-6 pt-2 overflow-x-auto">
               {([
-                { id: "basic", label: "Basic Info & Route" },
+                { id: "basic", label: "Basic info & route" },
                 { id: "itinerary", label: "Itinerary" },
-                { id: "pricing", label: "Pricing & Vehicles" },
+                { id: "pricing", label: "Pricing & vehicles" },
                 { id: "availability", label: "Departures" },
                 { id: "inclusions", label: "Inclusions & SEO" },
               ] as { id: FormTab; label: string }[]).map((tab) => (
@@ -499,7 +500,7 @@ export default function TourPackages() {
                   <div className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-[11px] font-bold text-ink mb-1">Package Name *</label>
+                        <label className="block text-[11px] font-bold text-ink mb-1">Package name *</label>
                         <input type="text" value={formData.name} onChange={(e) => set("name", e.target.value)} className={inputCls} />
                         {errNode("name")}
                       </div>
@@ -510,7 +511,7 @@ export default function TourPackages() {
                           {errNode("code")}
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-ink mb-1">URL Slug</label>
+                          <label className="block text-[11px] font-bold text-ink mb-1">URL slug</label>
                           <input type="text" value={formData.slug} placeholder="From name" onChange={(e) => set("slug", e.target.value.toLowerCase())} className={`${inputCls} font-mono`} />
                           {errNode("slug")}
                         </div>
@@ -549,7 +550,7 @@ export default function TourPackages() {
                             <option key={n} value={n} />
                           ))}
                         </datalist>
-                        <button type="button" onClick={addDestination} className="px-3 py-2 bg-brand text-white rounded-lg text-xs font-semibold hover:bg-brand-dark">+ Add Stop</button>
+                        <button type="button" onClick={addDestination} className="px-3 py-2 bg-brand text-white rounded-lg text-xs font-semibold hover:bg-brand-dark">+ Add stop</button>
                       </div>
                       {errNode("destinations")}
                     </div>
@@ -575,23 +576,23 @@ export default function TourPackages() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-ink mb-1">Display Order</label>
+                        <label className="block text-[11px] font-bold text-ink mb-1">Display order</label>
                         <input inputMode="numeric" value={numberValue(formData.displayOrder)} onChange={(e) => set("displayOrder", toWhole(e.target.value))} className={inputCls} />
                         {errNode("displayOrder")}
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-ink mb-1">Short Description</label>
+                      <label className="block text-[11px] font-bold text-ink mb-1">Short description</label>
                       <input type="text" maxLength={160} value={formData.shortDescription} onChange={(e) => set("shortDescription", e.target.value)} className={inputCls} />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-ink mb-1">Full Description</label>
+                      <label className="block text-[11px] font-bold text-ink mb-1">Full description</label>
                       <textarea rows={3} value={formData.fullDescription} onChange={(e) => set("fullDescription", e.target.value)} className={inputCls} />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                       <div className="md:col-span-2">
-                        <label className="block text-[11px] font-bold text-ink mb-1">Cover Image URL</label>
+                        <label className="block text-[11px] font-bold text-ink mb-1">Cover image URL</label>
                         <input type="url" value={formData.coverImageUrl} onChange={(e) => set("coverImageUrl", e.target.value)} placeholder="https://…" className={inputCls} />
                         {errNode("coverImageUrl")}
                       </div>
@@ -607,7 +608,7 @@ export default function TourPackages() {
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <span className="text-[12px] font-bold text-ink">
-                        Day-by-Day Itinerary ({formData.itinerary.length} of {formData.durationDays} days)
+                        Day-by-day itinerary ({formData.itinerary.length} of {formData.durationDays} days)
                       </span>
                       <button
                         type="button"
@@ -615,7 +616,7 @@ export default function TourPackages() {
                         disabled={formData.itinerary.length >= formData.durationDays}
                         className="px-3 py-1.5 bg-brand text-white rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-40"
                       >
-                        + Add Day
+                        + Add day
                       </button>
                     </div>
                     {errNode("itinerary")}
@@ -624,7 +625,7 @@ export default function TourPackages() {
                       <div key={idx} className="p-4 bg-gray-50 rounded-xl border border-line space-y-3">
                         <div className="flex items-center justify-between border-b pb-2">
                           <span className="font-bold text-xs text-brand uppercase">Day {idx + 1}</span>
-                          <button type="button" onClick={() => set("itinerary", formData.itinerary.filter((_, i) => i !== idx))} className="text-xs font-semibold text-red-600 hover:text-red-800">Remove Day</button>
+                          <button type="button" onClick={() => set("itinerary", formData.itinerary.filter((_, i) => i !== idx))} className="text-xs font-semibold text-red-600 hover:text-red-800">Remove day</button>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           <input type="text" aria-label="Day title" value={day.title} onChange={(e) => updateDay(idx, { title: e.target.value })} placeholder="Day title *" className={`${inputCls} bg-white`} />
@@ -643,11 +644,11 @@ export default function TourPackages() {
                 {activeTab === "pricing" && (
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-[11px] font-bold text-ink mb-1">Pricing Model *</label>
+                      <label className="block text-[11px] font-bold text-ink mb-1">Pricing model *</label>
                       <select value={formData.pricingModel} onChange={(e) => set("pricingModel", e.target.value as PackageForm["pricingModel"])} className={`${inputCls} bg-white`}>
                         <option value="">Choose pricing model</option>
                         {PRICING_MODELS.map((m) => (
-                          <option key={m} value={m}>{m === "Per Package" ? "Per Package (flat price for the group)" : m === "Per Person" ? "Per Person (adult / child)" : "Vehicle Based (depends on vehicle chosen)"}</option>
+                          <option key={m} value={m}>{m === "Per Package" ? "Per package (flat price for the group)" : m === "Per Person" ? "Per person (adult / child)" : "Vehicle based (depends on vehicle chosen)"}</option>
                         ))}
                       </select>
                       {errNode("pricingModel")}
@@ -655,12 +656,12 @@ export default function TourPackages() {
                     {formData.pricingModel === "Per Person" ? (
                       <div className="grid grid-cols-2 gap-4">
                         <div>
-                          <label className="block text-[11px] font-bold text-ink mb-1">Adult Price (₹) *</label>
+                          <label className="block text-[11px] font-bold text-ink mb-1">Adult price (₹) *</label>
                           <input inputMode="numeric" value={numberValue(formData.adultPrice)} onChange={(e) => set("adultPrice", toWhole(e.target.value))} className={inputCls} />
                           {errNode("adultPrice")}
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-ink mb-1">Child Price (₹)</label>
+                          <label className="block text-[11px] font-bold text-ink mb-1">Child price (₹)</label>
                           <input inputMode="numeric" value={String(formData.childPrice)} onChange={(e) => set("childPrice", toWhole(e.target.value))} className={inputCls} />
                           {errNode("childPrice")}
                         </div>
@@ -668,12 +669,12 @@ export default function TourPackages() {
                     ) : formData.pricingModel ? (
                       <div className="grid grid-cols-2 gap-4">
                         <div>
-                          <label className="block text-[11px] font-bold text-ink mb-1">{formData.pricingModel === "Vehicle Based" ? "Starting Price (₹) *" : "Package Price (₹) *"}</label>
+                          <label className="block text-[11px] font-bold text-ink mb-1">{formData.pricingModel === "Vehicle Based" ? "Starting price (₹) *" : "Package price (₹) *"}</label>
                           <input inputMode="numeric" value={numberValue(formData.basePrice)} onChange={(e) => set("basePrice", toWhole(e.target.value))} className={inputCls} />
                           {errNode("basePrice")}
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-ink mb-1">Offer Price (₹)</label>
+                          <label className="block text-[11px] font-bold text-ink mb-1">Offer price (₹)</label>
                           <input inputMode="numeric" value={numberValue(formData.offerPrice)} placeholder="No offer" onChange={(e) => set("offerPrice", toWhole(e.target.value))} className={inputCls} />
                           {errNode("offerPrice")}
                         </div>
@@ -681,17 +682,17 @@ export default function TourPackages() {
                     ) : null}
 
                     <div>
-                      <label className="block text-[11px] font-bold text-ink mb-1">Preferred Fleet Partner</label>
+                      <label className="block text-[11px] font-bold text-ink mb-1">Preferred fleet partner</label>
                       <select value={formData.preferredVendorId} onChange={(e) => set("preferredVendorId", e.target.value)} className={`${inputCls} bg-white`}>
                         <option value="">No preferred partner (open assignment)</option>
                         {approvedVendors.map((v) => (
-                          <option key={v.id} value={v.id}>{vendorLabel(v)}{v.city ? ` (${v.city})` : ""}</option>
+                          <option key={v.id} value={v.id}>{vendorLabel(v)}{v.city ? ` (${displayName(v.city)})` : ""}</option>
                         ))}
                       </select>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-ink mb-2">Eligible Vehicle Categories{formData.pricingModel === "Vehicle Based" ? " *" : ""}</label>
+                      <label className="block text-[11px] font-bold text-ink mb-2">Eligible vehicle categories{formData.pricingModel === "Vehicle Based" ? " *" : ""}</label>
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-2 p-3 bg-gray-50 rounded-xl border border-line">
                         {vehicleCategories
                           .filter((c) => c.status === "Active" || formData.allowedVehicleCategoryIds.includes(c.id))
@@ -721,13 +722,13 @@ export default function TourPackages() {
                 {activeTab === "availability" && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[12px] font-bold text-ink">Scheduled Departures ({formData.departures.length})</span>
+                      <span className="text-[12px] font-bold text-ink">Scheduled departures ({formData.departures.length})</span>
                       <button
                         type="button"
                         onClick={() => set("departures", [...formData.departures, { id: `dep-${Date.now()}`, date: "", time: "", availableSeats: undefined, status: "Available" }])}
                         className="px-3 py-1.5 bg-brand text-white rounded-lg text-xs font-semibold hover:opacity-90"
                       >
-                        + Add Departure
+                        + Add departure
                       </button>
                     </div>
                     <p className="text-[11px] text-faint">Leave empty for packages booked on any date.</p>
@@ -759,12 +760,12 @@ export default function TourPackages() {
                       <textarea rows={4} value={formData.exclusionsText} onChange={(e) => set("exclusionsText", e.target.value)} className={inputCls} />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-ink mb-1">SEO Title</label>
+                      <label className="block text-[11px] font-bold text-ink mb-1">SEO title</label>
                       <input type="text" value={formData.seoTitle} onChange={(e) => set("seoTitle", e.target.value)} className={inputCls} />
                       {errNode("seoTitle")}
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-ink mb-1">SEO Description</label>
+                      <label className="block text-[11px] font-bold text-ink mb-1">SEO description</label>
                       <textarea rows={2} value={formData.seoDescription} onChange={(e) => set("seoDescription", e.target.value)} className={inputCls} />
                       {errNode("seoDescription")}
                     </div>
@@ -775,7 +776,7 @@ export default function TourPackages() {
               <div className="px-6 py-4 border-t border-line flex items-center justify-between bg-surface-2">
                 <button type="button" onClick={() => setShowModal(false)} disabled={saving} className="px-4 py-2 border border-line rounded-lg text-[12px] font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50">Cancel</button>
                 <button type="submit" disabled={saving} className="px-6 py-2 text-[13px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 disabled:opacity-50" style={{ background: "#d6162a" }}>
-                  {saving ? "Saving…" : editing ? "Update Tour Package" : "Save Tour Package"}
+                  {saving ? "Saving…" : editing ? "Update tour package" : "Save tour package"}
                 </button>
               </div>
             </form>

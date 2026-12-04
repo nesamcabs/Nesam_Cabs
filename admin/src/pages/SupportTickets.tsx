@@ -1,33 +1,42 @@
+import { BookingLink } from "../components/peek/BookingLink";
 import { useState, useEffect } from "react";
 import { callFunction } from "../services/callables";
 import {
   subscribeToCollection,
   updateFirestoreDocument,
 } from "../services/adminFirestoreService";
-import { brandMetaOfTicket, isAiLeadTicket, parseTicketAiLead, telHref } from "../domain/supportLeads";
+import { brandMetaOfTicket, isAiLeadTicket, parseTicketAiLead, telHref, ticketRef } from "../domain/supportLeads";
+import { displayName } from "../utils/displayFormat";
+import { shortCode } from "../utils/recordCode";
+import { refDateTime } from "../domain/officeStage";
+import { Modal } from "../components/Feedback";
+import { Badge, Button, Icon } from "../components/ui";
+import "../styles/supportDesk.css";
 
 const SUPPORT_COLLECTION = "support_tickets";
 
-const statusColor: Record<string, string> = {
-  Open: "bg-yellow-50 text-yellow-700 border-yellow-200",
-  "In Progress": "bg-blue-50 text-blue-700 border-blue-200",
-  Resolved: "bg-green-50 text-green-700 border-green-200",
-  Closed: "bg-gray-50 text-gray-600 border-gray-200",
+const STATUSES = ["Open", "In Progress", "Resolved", "Closed"] as const;
+const FILTERS = ["All", ...STATUSES] as const;
+
+const statusOf = (t: any): string => t.status || "Open";
+const toneOf = (status: string) => (status === "In Progress" ? "blue" : status === "Resolved" ? "green" : status === "Closed" ? "neutral" : "amber");
+const createdLabel = (v: any) => {
+  if (!v) return "—";
+  const d = typeof v === "string" ? new Date(v) : v.seconds ? new Date(v.seconds * 1000) : null;
+  return d && !Number.isNaN(d.getTime()) ? refDateTime(d) : "—";
 };
 
-export default function SupportTickets() {
+export default function SupportTickets({ onBack }: { onBack: () => void }) {
   const [tickets, setTickets] = useState<any[]>([]);
   const [selected, setSelected] = useState<any>(null);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState<(typeof FILTERS)[number]>("All");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const unsub = subscribeToCollection<any>(SUPPORT_COLLECTION, setTickets, setError);
     return () => unsub();
   }, []);
-
-  const displayTickets = tickets;
 
   const updateStatus = async (id: string, status: string) => {
     setError(null);
@@ -44,326 +53,148 @@ export default function SupportTickets() {
         item.id === id ? { ...item, status, updatedAt: new Date().toISOString() } : item,
       ),
     );
-    if (selected?.id === id) {
-      setSelected((prev: any) => (prev ? { ...prev, status } : null));
-    }
+    setSelected((prev: any) => (prev?.id === id ? { ...prev, status } : prev));
   };
 
-  const filtered = displayTickets.filter((t) => {
+  const filtered = tickets.filter((t) => {
     const ai = isAiLeadTicket(t) ? parseTicketAiLead(t) : null;
     const brand = brandMetaOfTicket(t);
     const q = search.toLowerCase();
     const matchSearch =
       search === "" ||
       (t.id && t.id.toLowerCase().includes(q)) ||
+      ticketRef(t).toLowerCase().includes(q) ||
       (t.customerName && t.customerName.toLowerCase().includes(q)) ||
       (t.customerPhone && t.customerPhone.toLowerCase().includes(q)) ||
       brand.label.toLowerCase().includes(q) ||
       (ai?.question && ai.question.toLowerCase().includes(q)) ||
       (t.description && t.description.toLowerCase().includes(q)) ||
       (t.message && t.message.toLowerCase().includes(q));
-    const matchStatus = statusFilter === "All" || t.status === statusFilter;
+    const matchStatus = statusFilter === "All" || statusOf(t) === statusFilter;
     return matchSearch && matchStatus;
   });
 
-  const openCount = displayTickets.filter(
-    (t) => t.status === "Open" || !t.status,
-  ).length;
+  const ai = selected ? parseTicketAiLead(selected) : null;
 
   return (
-    <div className="p-6 space-y-5">
-      {error && <div role="alert" className="ds-error">{error}</div>}
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[20px] font-bold text-ink">Support Tickets</h1>
-          <p className="text-[13px] text-faint mt-0.5">
-            {openCount} open ticket{openCount !== 1 ? "s" : ""}
-          </p>
+    <div className="ds-page-body">
+      {error && !selected && <div role="alert" className="ds-error">{error}</div>}
+      <section className="sup-sheet" aria-label="Support tickets">
+        <div className="sup-head sup-head--desk">
+          <Button size="sm" icon="arrow-left" onClick={onBack}>Back to Help &amp; support</Button>
+          <h2>Support tickets</h2>
+          <input className="sup-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tickets…" aria-label="Search tickets…" />
         </div>
-      </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: "Total", value: displayTickets.length, color: "#d6162a" },
-          {
-            label: "Open",
-            value: displayTickets.filter((t) => t.status === "Open" || !t.status)
-              .length,
-            color: "#F59E0B",
-          },
-          {
-            label: "In Progress",
-            value: displayTickets.filter((t) => t.status === "In Progress").length,
-            color: "#3B82F6",
-          },
-          {
-            label: "Resolved",
-            value: displayTickets.filter((t) => t.status === "Resolved").length,
-            color: "#10B981",
-          },
-        ].map((s) => (
-          <div
-            key={s.label}
-            className="bg-white rounded-xl border border-line p-4 shadow-sm"
-          >
-            <div className="text-[11px] font-semibold text-faint uppercase tracking-wide mb-1">
-              {s.label}
-            </div>
-            <div className="text-[22px] font-bold" style={{ color: s.color }}>
-              {s.value}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Filters */}
-      <div className="flex gap-3 flex-wrap">
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search tickets…"
-          className="px-3 py-2 text-[13px] border border-line rounded-lg focus:outline-none focus:border-brand w-60"
-        />
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 text-[13px] border border-line rounded-lg focus:outline-none focus:border-brand"
-        >
-          {["All", "Open", "In Progress", "Resolved", "Closed"].map((s) => (
-            <option key={s}>{s}</option>
+        <div className="sup-tabs" role="group" aria-label="Request status">
+          {FILTERS.map((f) => (
+            <button key={f} type="button" aria-pressed={statusFilter === f} onClick={() => setStatusFilter(f)}>
+              <span>{f}</span>
+              <b>{f === "All" ? tickets.length : tickets.filter((t) => statusOf(t) === f).length}</b>
+            </button>
           ))}
-        </select>
-      </div>
-
-      {/* Table */}
-      <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
-        <table className="w-full text-[13px]">
-          <thead className="bg-surface-2 border-b border-line">
-            <tr>
-              {[
-                "Ticket ID",
-                "Customer",
-                "Category",
-                "Description",
-                "Status",
-                "Created",
-                "Actions",
-              ].map((h) => (
-                <th
-                  key={h}
-                  className="text-left px-4 py-3 font-semibold text-muted text-[11px] uppercase tracking-wide"
-                >
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-hover">
-            {filtered.length === 0 && (
-              <tr>
-                <td
-                  colSpan={7}
-                  className="px-4 py-12 text-center text-faint text-[13px]"
-                >
-                  <div className="font-medium text-gray-700 mb-2">
-                    {search || statusFilter !== "All"
-                      ? "No tickets match your filters."
-                      : "No support tickets on record."}
-                  </div>
-                </td>
-              </tr>
-            )}
-            {filtered.map((t) => (
-              <tr
-                key={t.id}
-                className="hover:bg-surface-2 cursor-pointer transition-colors"
-                onClick={() => setSelected(t)}
-              >
-                <td className="px-4 py-3 font-mono text-[11px] text-muted">
-                  {t.id}
-                </td>
-                <td className="px-4 py-3 font-semibold text-ink">
-                  <div>{t.customerName || "Customer"}</div>
-                  {t.customerPhone && <div className="text-[11px] font-normal text-muted">{t.customerPhone}</div>}
-                </td>
-                <td className="px-4 py-3 text-muted">
-                  <div>{t.category || "General"}</div>
-                  <div className="flex flex-wrap gap-1 mt-1">
-                    <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold bg-surface-2 text-ink border border-line">
-                      {brandMetaOfTicket(t).label}
-                    </span>
-                    {isAiLeadTicket(t) && (
-                      <span className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                        AI Lead
-                      </span>
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-3 text-muted max-w-[220px] truncate">
-                  {t.description || t.message || "—"}
-                </td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusColor[t.status] || statusColor["Open"]}`}
-                  >
-                    {t.status || "Open"}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-faint text-[11px]">
-                  {t.createdAt
-                    ? typeof t.createdAt === "string"
-                      ? t.createdAt.split("T")[0]
-                      : new Date(
-                          t.createdAt?.seconds * 1000,
-                        ).toLocaleDateString("en-IN")
-                    : "—"}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex gap-2">
-                    {t.status !== "Resolved" && t.status !== "Closed" && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const next =
-                            t.status === "Open" || !t.status
-                              ? "In Progress"
-                              : "Resolved";
-                          updateStatus(t.id, next);
-                        }}
-                        className="px-2 py-1 text-[11px] font-semibold text-brand border border-brand rounded hover:bg-brand hover:text-white transition-colors"
-                      >
-                        {t.status === "Open" || !t.status ? "Start" : "Resolve"}
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Detail Modal */}
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-xl max-h-[80vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h2 className="text-[16px] font-bold text-ink">
-                  Ticket: {selected.id}
-                </h2>
-                <p className="text-[12px] text-faint mt-0.5">
-                  {selected.customerName || "Customer"}
-                </p>
-              </div>
-              <button
-                onClick={() => setSelected(null)}
-                className="text-faint text-xl leading-none hover:text-ink"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="space-y-3 text-[13px]">
-              <div className="flex flex-wrap gap-2 items-center">
-                <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-surface-2 text-ink border border-line">
-                  {brandMetaOfTicket(selected).label}
-                </span>
-                {isAiLeadTicket(selected) && (
-                  <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                    AI Lead
-                  </span>
-                )}
-              </div>
-              {selected.customerPhone && (
-                <div>
-                  <span className="font-semibold text-muted text-[11px] uppercase tracking-wide">
-                    Phone
-                  </span>
-                  <div className="mt-0.5">
-                    <a className="text-brand font-semibold hover:underline" href={telHref(selected.customerPhone)}>
-                      {selected.customerPhone}
-                    </a>
-                  </div>
-                </div>
-              )}
-              {selected.category && (
-                <div>
-                  <span className="font-semibold text-muted text-[11px] uppercase tracking-wide">
-                    Category
-                  </span>
-                  <div className="mt-0.5">{selected.category}</div>
-                </div>
-              )}
-              <div>
-                <span className="font-semibold text-muted text-[11px] uppercase tracking-wide">
-                  Issue
-                </span>
-                <div className="mt-0.5 text-body">
-                  {selected.description || selected.message || "—"}
-                </div>
-              </div>
-              {(() => {
-                const ai = parseTicketAiLead(selected);
-                if (!ai) return null;
-                return (
-                  <div className="rounded-lg border border-line bg-surface-2 p-3 space-y-1.5 text-[12px]">
-                    {ai.question && (
-                      <div><strong className="text-ink">Asked AI:</strong> <span className="text-body">{ai.question}</span></div>
-                    )}
-                    {ai.reply && (
-                      <div><strong className="text-ink">AI Reply:</strong> <span className="text-muted">{ai.reply}</span></div>
-                    )}
-                    {ai.tripLabel && (
-                      <div><strong className="text-ink">Trip context:</strong> <span className="text-body">{ai.tripLabel}</span></div>
-                    )}
-                  </div>
-                );
-              })()}
-              {selected.bookingId && (
-                <div>
-                  <span className="font-semibold text-muted text-[11px] uppercase tracking-wide">
-                    Booking ID
-                  </span>
-                  <div className="mt-0.5 font-mono text-[12px]">
-                    {selected.bookingId}
-                  </div>
-                </div>
-              )}
-              <div>
-                <span className="font-semibold text-muted text-[11px] uppercase tracking-wide mb-2 block">
-                  Update Status
-                </span>
-                <div className="flex gap-2 flex-wrap">
-                  {["Open", "In Progress", "Resolved", "Closed"].map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => {
-                        updateStatus(selected.id, s);
-                        setSelected({ ...selected, status: s });
-                      }}
-                      className={`px-3 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${
-                        selected.status === s
-                          ? "bg-brand text-white border-brand"
-                          : "text-muted border-line hover:bg-hover"
-                      }`}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
+
+        {filtered.length === 0 ? (
+          <div className="sup-empty" role="status">
+            <Icon name="inbox" size={22} />
+            <strong>{search || statusFilter !== "All" ? "No tickets match your filters." : "No support tickets on record."}</strong>
+          </div>
+        ) : (
+          <div className="sup-scroll">
+            <table className="sup-table">
+              <thead>
+                <tr><th>Ticket</th><th>Customer</th><th>Category</th><th>Description</th><th>Status</th><th>Actions</th></tr>
+              </thead>
+              <tbody>
+                {filtered.map((t) => {
+                  const status = statusOf(t);
+                  const brand = brandMetaOfTicket(t);
+                  return (
+                    <tr key={t.id} className="sup-row--click" onClick={() => setSelected(t)}>
+                      <td>
+                        <button type="button" className="sup-ref" onClick={(e) => { e.stopPropagation(); setSelected(t); }}>{ticketRef(t)}</button>
+                        <small className="sup-one">{createdLabel(t.createdAt)}</small>
+                      </td>
+                      <td>
+                        <strong className="sup-one">{displayName(t.customerName) || "Customer"}</strong>
+                        {t.customerPhone && <small className="sup-one">{t.customerPhone}</small>}
+                      </td>
+                      <td>
+                        <strong>{t.category || "General"}</strong>
+                        <div className="sup-tags">
+                          <Badge tone={brand.tone}>{brand.label}</Badge>
+                          {isAiLeadTicket(t) && <Badge tone="blue"><Icon name="sparkles" size={11} />AI lead</Badge>}
+                        </div>
+                      </td>
+                      <td className="sup-request"><p>{t.description || t.message || "—"}</p></td>
+                      <td><Badge tone={toneOf(status)}>{status}</Badge></td>
+                      <td>
+                        {status !== "Resolved" && status !== "Closed" ? (
+                          <div className="sup-actions">
+                            <Button size="sm" onClick={(e) => { e.stopPropagation(); updateStatus(t.id, status === "Open" ? "In Progress" : "Resolved"); }}>
+                              {status === "Open" ? "Start" : "Resolve"}
+                            </Button>
+                          </div>
+                        ) : <span className="sup-muted">—</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {selected && (
+        <Modal title={ticketRef(selected)} onClose={() => setSelected(null)} centered>
+          <div className="sup-pop">
+            <div className="sup-tags">
+              <Badge tone={brandMetaOfTicket(selected).tone}>{brandMetaOfTicket(selected).label}</Badge>
+              {isAiLeadTicket(selected) && <Badge tone="blue"><Icon name="sparkles" size={11} />AI lead</Badge>}
+              <span className="sup-muted">{createdLabel(selected.createdAt)}</span>
+            </div>
+
+            <div className="sup-pop__who">
+              <div>
+                <strong>{displayName(selected.customerName) || "Customer"}</strong>
+                {selected.customerPhone && <span>{selected.customerPhone}</span>}
+              </div>
+              {selected.customerPhone && <a className="ds-btn ds-btn-secondary ds-btn-sm" href={telHref(selected.customerPhone)}><Icon name="phone" size={14} />Call now</a>}
+            </div>
+
+            {(selected.category || selected.bookingId) && (
+              <dl className="sup-pop__facts">
+                {selected.category && <div><dt>Category</dt><dd>{selected.category}</dd></div>}
+                {selected.bookingId && <div><dt>Booking ID</dt><dd><BookingLink id={selected.bookingId}>{shortCode(selected.bookingId)}</BookingLink></dd></div>}
+              </dl>
+            )}
+
+            <div className="sup-pop__note">
+              <span>Issue</span>
+              <p>{selected.description || selected.message || "—"}</p>
+            </div>
+
+            {ai && (ai.question || ai.reply || ai.tripLabel) && (
+              <div className="sup-pop__ai">
+                {ai.question && <p><strong>Asked AI:</strong> {ai.question}</p>}
+                {ai.reply && <p><strong>AI reply:</strong> {ai.reply}</p>}
+                {ai.tripLabel && <p><strong>Trip context:</strong> {ai.tripLabel}</p>}
+              </div>
+            )}
+
+            <div className="sup-pop__note">
+              <span>Update status</span>
+              <div className="sup-seg" role="group" aria-label="Update status">
+                {STATUSES.map((s) => (
+                  <button key={s} type="button" aria-pressed={statusOf(selected) === s} onClick={() => updateStatus(selected.id, s)}>{s}</button>
+                ))}
+              </div>
+            </div>
+            {error && <div role="alert" className="ds-error">{error}</div>}
+          </div>
+        </Modal>
       )}
     </div>
   );

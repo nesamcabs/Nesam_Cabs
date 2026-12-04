@@ -105,11 +105,11 @@ function readCell<T extends object>(c: EditContext, kind: Kind<T>, levels: Level
 }
 
 /** Types one field: each selected place keeps its other values (its own, else the inherited ones). */
-function editCell<T extends object>(c: EditContext, kind: Kind<T>, levels: Level[], field: keyof T, value: number): BrandFares {
+function editCell<T extends object>(c: EditContext, kind: Kind<T>, levels: Level[], patch: Partial<T>): BrandFares {
   let next = c.mine;
   for (const level of levels) {
     const current = kind.own(levelOf(next, level)) ?? kind.resolve(targetOf(c.geo, level))?.value ?? kind.empty();
-    const updated = { ...current, [field]: value };
+    const updated = { ...current, ...patch };
     next = writeLevel(next, level, kind.write(levelOf(next, level) ?? {}, kind.isEmpty(updated) ? undefined : updated));
   }
   return next;
@@ -124,14 +124,14 @@ function clearCell<T extends object>(c: EditContext, kind: Kind<T>, levels: Leve
 }
 
 export const readRule = (c: EditContext, party: Party, cls: LocalClass, levels: Level[]) => readCell(c, ruleKind(c, party, cls), levels);
-export const editRule = (c: EditContext, party: Party, cls: LocalClass, levels: Level[], field: keyof LocalRule, value: number) => editCell(c, ruleKind(c, party, cls), levels, field, value);
+export const editRule = (c: EditContext, party: Party, cls: LocalClass, levels: Level[], field: keyof LocalRule, value: number) => editCell(c, ruleKind(c, party, cls), levels, field === "minimumFare" ? { minimumFare: value, baseFare: value } : { [field]: value });
 /** Removes what was typed at these levels for the vehicle (customer and partner), so the inherited rate applies again. */
 export function clearRules(c: EditContext, cls: LocalClass, levels: Level[]): BrandFares {
   const customer = clearCell(c, ruleKind(c, "customer", cls), levels);
   return clearCell({ ...c, mine: customer }, ruleKind(c, "partner", cls), levels);
 }
 export const readRow = (c: EditContext, cls: LocalClass, hours: number, levels: Level[]) => readCell(c, rowKind(c, cls, hours), levels);
-export const editRow = (c: EditContext, cls: LocalClass, hours: number, levels: Level[], field: keyof RentalRow, value: number) => editCell(c, rowKind(c, cls, hours), levels, field, value);
+export const editRow = (c: EditContext, cls: LocalClass, hours: number, levels: Level[], field: keyof RentalRow, value: number) => editCell(c, rowKind(c, cls, hours), levels, { [field]: value });
 export const clearRow = (c: EditContext, cls: LocalClass, hours: number, levels: Level[]) => clearCell(c, rowKind(c, cls, hours), levels);
 
 const SCOPE_LABEL: Record<Scope, string> = { district: "District default", zone: "Zone override", area: "Area override" };

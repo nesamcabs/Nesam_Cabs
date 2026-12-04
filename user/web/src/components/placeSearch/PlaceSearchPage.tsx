@@ -1,7 +1,7 @@
 // Choosing a pickup or drop on its own page: the search box stays at the top, the suggestions scroll in
 // the space left above the on-screen keyboard, and Back returns to the booking form.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { createPortal } from 'react-dom';
 import type { GeoPlace, LatLng, LocationItem } from '@core/types';
 import { reverseGeocode } from '@core/services/geoService';
 import { isValidLatLng } from '@core/utils/geo';
@@ -53,12 +53,7 @@ function useVisibleArea() {
 }
 
 export function PlaceSearchPage(props: PlaceSearchPageProps) {
-  const { saved, recent, notice, onClose } = props;
-  // The booking form hands over both ends of the trip: this one page can be switched between them.
-  const [swapped, setSwapped] = useState(false);
-  const pair = props.config.pair;
-  const { config, value, onSelect } = swapped && pair ? pair : props;
-  const rest = !pair ? null : swapped ? { end: props.config.end, place: props.value } : { end: pair.config.end, place: pair.value };
+  const { config, saved, recent, value, notice, onSelect, onClose } = props;
   const uid = useId();
   const titleId = `${uid}-title`;
   const listId = `${uid}-list`;
@@ -178,21 +173,6 @@ export function PlaceSearchPage(props: PlaceSearchPageProps) {
   const locNote = locTried && !finding ? (locError ? LOCATION_HELP[locError.kind] : permission === 'denied' || permission === 'blocked' ? LOCATION_HELP.blocked : '') : '';
   const compact = area.height < 520;
 
-  const switchEnd = () => {
-    intent.current += 1;
-    // Rendered during the tap, so the search box is in its new row while the phone still allows the keyboard.
-    flushSync(() => {
-      setSwapped((s) => !s);
-      setQuery('');
-      setActive(-1);
-      setReject('');
-      setMessage('');
-      setLocTried(false);
-    });
-    if (bodyRef.current) bodyRef.current.scrollTop = 0;
-    inputRef.current?.focus({ preventScroll: true });
-  };
-
   const onKeyDown = (e: React.KeyboardEvent) => {
     // The page may sit above a dialog; its own keys must not reach that dialog.
     if (e.key === 'Escape') {
@@ -222,7 +202,7 @@ export function PlaceSearchPage(props: PlaceSearchPageProps) {
     }
   };
 
-  // The search box (and its clear button) is the same in the single field and in the route card.
+  // The search box and its clear button.
   const typing = (
     <>
       <input
@@ -267,31 +247,6 @@ export function PlaceSearchPage(props: PlaceSearchPageProps) {
     </>
   );
 
-  // From is always the top row and To the bottom one; the end being chosen holds the search box.
-  const routeRow = (end: 'pickup' | 'drop') => {
-    const label = (
-      <>
-        <span className="ps-route__mark" aria-hidden="true" />
-        <span className="ps-route__label">{t(end === 'pickup' ? 'From' : 'To')}</span>
-      </>
-    );
-    if (end === config.end)
-      return (
-        <div className="ps-route__row is-on" data-end={end}>
-          {label}
-          {typing}
-        </div>
-      );
-    if (rest?.end !== end) return null;
-    const name = rest.place?.name || rest.place?.address;
-    return (
-      <button type="button" className="ps-route__row ps-route__other" data-end={end} onMouseDown={(e) => e.preventDefault()} onClick={switchEnd}>
-        {label}
-        <span className={`ps-route__value ${name ? '' : 'is-empty'}`}>{name || t(end === 'pickup' ? 'Pickup location' : 'Drop location')}</span>
-      </button>
-    );
-  };
-
   return createPortal(
     <div className="ps-overlay" onKeyDown={onKeyDown} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
@@ -308,22 +263,15 @@ export function PlaceSearchPage(props: PlaceSearchPageProps) {
           <button type="button" className="ps-back" aria-label={t('Back to booking')} onClick={onClose}>
             <PlaceIcon kind="back" size={20} />
           </button>
-          {config.end ? (
-            <div className="ps-route" data-no-reveal>
-              {routeRow('pickup')}
-              {routeRow('drop')}
-            </div>
-          ) : (
-            <div className="ps-search" data-no-reveal>
-              <span className="ps-search__mark" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z" />
-                  <circle cx="12" cy="10" r="2.5" />
-                </svg>
-              </span>
-              {typing}
-            </div>
-          )}
+          <div className="ps-search" data-no-reveal>
+            <span className="ps-search__mark" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z" />
+                <circle cx="12" cy="10" r="2.5" />
+              </svg>
+            </span>
+            {typing}
+          </div>
         </header>
         <div
           ref={bodyRef}

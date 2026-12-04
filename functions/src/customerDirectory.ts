@@ -1,6 +1,6 @@
 // Customers Directory: the trusted side of the admin Customers screen.
 //
-//   • getCustomerDirectory  – the customer list WITHOUT raw mobile numbers (masked "+91 98765 •••••"). Firestore rules refuse
+//   • getCustomerDirectory  – the customer list WITHOUT raw mobile numbers or email addresses (both masked). Firestore rules refuse
 //     Staff IDs a direct read of customers/{id}, because a readable document carries its phone and rules cannot hide one field;
 //     the admin reads this projection instead (the same pattern as getStaffBookings).
 //   • revealCustomerNumber  – the only way a full number leaves the server: authorised, reason validated, audit event written
@@ -57,6 +57,14 @@ export const formatCustomerPhone = (v: unknown): string => {
   const k = phoneKey(v);
   return k ? `+91 ${k.slice(0, 5)} ${k.slice(5)}` : '';
 };
+/** "ne•••••@gmail.com" — the only form of an email address the list carries. */
+export function maskCustomerEmail(v: unknown): string {
+  const email = text(v, 120);
+  if (!email || email === 'N/A') return '';
+  const at = email.lastIndexOf('@');
+  return at < 1 ? '•••••' : `${email.slice(0, at > 2 ? 2 : 1)}•••••${email.slice(at)}`;
+}
+const emailValue = (v: unknown): string => { const e = text(v, 120); return e === 'N/A' ? '' : e; };
 /** Every spelling an older record may carry for one mobile number. */
 export function phoneVariants(key: string): string[] {
   return [`+91 ${key.slice(0, 5)} ${key.slice(5)}`, `+91${key}`, `+91 ${key}`, `91${key}`, key, `0${key}`];
@@ -89,9 +97,8 @@ export function viewerOf(a: AdminAccess): Viewer {
 const ms = (v: unknown): number => (v instanceof Timestamp ? v.toMillis() : typeof v === 'number' ? v : 0);
 const roleLabel = (a: AdminAccess) => (a.isSuper ? 'Master Admin' : a.kind === 'staff' ? 'Staff' : 'Staff (role)');
 
-/** The projection row: never carries a raw phone number. */
+/** The projection row: never carries a raw phone number or email address. */
 export function projectCustomer(id: string, d: DocumentData) {
-  const email = text(d.email, 120);
   const explicitBrand = brandOf(d.brand);
   return {
     id,
@@ -100,7 +107,9 @@ export function projectCustomer(id: string, d: DocumentData) {
     phone: '',
     phoneMasked: maskCustomerPhone(d.phone),
     hasPhone: !!phoneKey(d.phone),
-    email: email === 'N/A' ? '' : email,
+    email: '',
+    emailMasked: maskCustomerEmail(d.email),
+    hasEmail: !!emailValue(d.email),
     status: text(d.status, 30),
     city: text(d.city, 80),
     gender: text(d.gender, 20),
@@ -181,6 +190,12 @@ export const getCustomerSavedPlaces = onCall({ timeoutSeconds: 30 }, async (requ
  */
 export const findCustomerByMobile = onCall({ timeoutSeconds: 30 }, async (request) => {
   await requireAdmin(request.auth);
+  const email = text(request.data?.email, 120);
+  if (email) {
+    if (!EMAIL.test(email)) throw new HttpsError('invalid-argument', 'Enter the full email address.');
+    const found = await db.collection('customers').where('email', 'in', [...new Set([email, email.toLowerCase()])]).limit(5).get();
+    return { ids: found.docs.map((d) => d.id) };
+  }
   const key = parseIndianMobile(request.data?.phone);
   if (!key) throw new HttpsError('invalid-argument', 'Enter the full 10-digit mobile number.');
   const [idx, legacy] = await Promise.all([db.doc(`customer_phone_index/${key}`).get(), db.collection('customers').where('phone', 'in', phoneVariants(key)).limit(5).get()]);
@@ -228,7 +243,8 @@ export const revealCustomerNumber = onCall({ timeoutSeconds: 30 }, async (reques
   if (!snap.exists) throw new HttpsError('not-found', 'Customer not found.');
   const c = snap.data()!;
   const phone = formatCustomerPhone(c.phone);
-  if (!phone) throw new HttpsError('failed-precondition', 'No mobile number is on file for this customer.');
+  const email = emailValue(c.email);
+  if (!phone && !email) throw new HttpsError('failed-precondition', 'No mobile number or email is on file for this customer.');
 
   // The audit event is written first and awaited: if it cannot be saved, the number is never returned.
   const entry = db.collection(LOG).doc();
@@ -239,7 +255,7 @@ export const revealCustomerNumber = onCall({ timeoutSeconds: 30 }, async (reques
   }), phone);
   const policy = (await db.doc('settings/privacy').get().catch(() => null))?.data();
   const secs = Number(policy?.revealSeconds);
-  return { phone: phoneOut, logId: entry.id, revealSeconds: Number.isFinite(secs) && secs >= 10 && secs <= 600 ? secs : DEFAULT_REVEAL_SECONDS };
+  return { phone: phoneOut, email, logId: entry.id, revealSeconds: Number.isFinite(secs) && secs >= 10 && secs <= 600 ? secs : DEFAULT_REVEAL_SECONDS };
 });
 
 export const revealEnquiryNumber = onCall({ timeoutSeconds: 30 }, async (request) => {
@@ -316,9 +332,10 @@ export const exportCustomerNumbers = onCall({ timeoutSeconds: 120, memory: '512M
   const note = text(request.data?.reason, NOTE_MAX);
   if (includeNumbers && note.length < NOTE_MIN) throw new HttpsError('invalid-argument', `Enter a reason of at least ${NOTE_MIN} characters to export full numbers.`);
   const numbers: Record<string, string> = {};
+  const emails: Record<string, string> = {};
   if (includeNumbers) {
     for (let i = 0; i < ids.length; i += 250) {
-      for (const s of await db.getAll(...ids.slice(i, i + 250).map((id) => db.doc(`customers/${id}`)))) if (s.exists) numbers[s.id] = formatCustomerPhone(s.data()!.phone);
+      for (const s of await db.getAll(...ids.slice(i, i + 250).map((id) => db.doc(`customers/${id}`)))) if (s.exists) { numbers[s.id] = formatCustomerPhone(s.data()!.phone); emails[s.id] = emailValue(s.data()!.email); }
     }
     // Logged before the numbers are returned, like a single reveal.
     await db.collection(LOG).add({
@@ -332,7 +349,7 @@ export const exportCustomerNumbers = onCall({ timeoutSeconds: 120, memory: '512M
       reason: '', bookingId: '', meta: { count: ids.length, numbers: false }, at: FieldValue.serverTimestamp(),
     });
   }
-  return { numbers, authorized: true };
+  return { numbers, emails, authorized: true };
 });
 
 // ── Create / edit ────────────────────────────────────────────────────────────
@@ -358,7 +375,8 @@ export const saveCustomerProfile = onCall({ timeoutSeconds: 30 }, async (request
     if (name.length < 2) throw new HttpsError('invalid-argument', 'Enter the customer name.');
     patch.name = name;
   }
-  if (has('email')) {
+  if (!creating && input.removeEmail === true) patch.email = '';
+  else if (has('email') && (creating || clean(input.email, 120))) {
     const email = clean(input.email, 120);
     if (email && !EMAIL.test(email)) throw new HttpsError('invalid-argument', 'Enter a valid email address.');
     patch.email = email;

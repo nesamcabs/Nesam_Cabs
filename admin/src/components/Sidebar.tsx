@@ -1,5 +1,7 @@
+import { useRef } from "react";
 import { canAccessPage, type AdminAccess } from "../config/permissions";
 import type { NavBadges } from "../hooks/useNavBadges";
+import BrandBanner, { type BrandBannerHandle } from "./shell/BrandBanner";
 import { NAV_GROUPS } from "./shell/navConfig";
 import Icon from "./ui/Icon";
 
@@ -36,9 +38,10 @@ function badgeFor(id: string, b: NavBadges): number {
 
 export default function Sidebar({ activePage, onNavigate, collapsed, onToggleCollapse, mobileOpen, onCloseMobile, userName, userEmail, access, badges, homePage = "dashboard" }: SidebarProps) {
   const groups = NAV_GROUPS
-    .map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden && canAccessPage(access, i.id)) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden && canAccessPage(access, i.id) && !(i.unlessAccess && canAccessPage(access, i.unlessAccess))) }))
     .filter((g) => g.items.length > 0);
   const displayName = userName || userEmail?.split("@")[0] || "Admin";
+  const brand = useRef<BrandBannerHandle>(null);
 
   return (
     <>
@@ -53,8 +56,9 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggleCol
               onNavigate(homePage);
             }}
             aria-label={access.isSuper ? "NESAM Super Admin — dashboard" : "NESAM office workspace — home"}
+            onMouseEnter={() => brand.current?.play()}
           >
-            <img className="ds-brand__banner" src="/brand/admin.png" alt="" />
+            <BrandBanner ref={brand} />
             <img className="ds-brand__icon" src="/brand/nesam-cabs-emblem.webp" alt="" />
           </a>
         </div>

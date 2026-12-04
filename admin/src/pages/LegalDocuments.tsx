@@ -7,6 +7,8 @@ import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../components
 import { useAccess, useCan, useCanDo } from "../components/AccessContext";
 import { formatDateTime12, toDate } from "../utils/time";
 import { LEGAL_DEFAULTS } from "../../../functions/src/domain/legalDefaults";
+import InfoTip from "../components/ui/InfoTip";
+import "../styles/legalDocuments.css";
 
 interface LegalDoc {
   id: string; key: string; type: string; role: string; title: string; body: string; checkboxText: string; requiresAcceptance: boolean;
@@ -14,10 +16,8 @@ interface LegalDoc {
 }
 
 const ROLE_LABEL: Record<string, string> = { customer: "Customers", driver: "Drivers", vendor: "Nesam Partners", admin: "Staff" };
-const TYPE_LABEL: Record<string, string> = {
-  terms: "Terms & Conditions", privacy: "Privacy Policy", driver_terms: "Driver Terms", vendor_terms: "Nesam Partner Terms", cancellation: "Cancellation Policy",
-  refund: "Refund Policy", payment: "Payment Terms", vehicle_verification_consent: "Vehicle photo consent", location_consent: "Location permission",
-};
+/** The group heading already names the role, so "— Customers" is not repeated on every line. */
+const shortTitle = (title: string) => title.replace(/ — (Customers|Driver Partners|Drivers|Vendors|Nesam Partners|Staff)$/, "");
 
 /** Terms, privacy and consent documents per role. Publishing a new version asks everyone to accept again. */
 export default function LegalDocuments() {
@@ -62,44 +62,52 @@ export default function LegalDocuments() {
   const roles = Array.from(new Set(['customer', 'driver', 'vendor', 'admin', ...displayed.map(document => document.role)]));
   const grouped = roles.map(role => ({ role, items: displayed.filter(document => document.role === role).sort((a, b) => a.title.localeCompare(b.title)) }));
   const publishedCount = (docs ?? []).filter(document => document.status === 'Published').length;
+  const draftCount = (docs ?? []).filter(document => document.status === 'Draft').length;
 
   return (
-    <div className="p-4 md:p-6 space-y-5">
+    <div className="lgd p-4 md:p-6 space-y-4">
       <Toast toast={toast} />
       {error && <ErrorBanner message={error} onRetry={() => setRetry((n) => n + 1)} />}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-3">
         <div>
-          <h1 className="text-xl font-bold text-ink">Terms, Privacy & Consent</h1>
-          <p className="text-sm text-muted">Role-specific documents. Users must accept the published version before they continue; a new version asks them again. Each acceptance records the user, version, time and device.</p>
+          <h1 className="text-xl font-bold text-ink">Terms, privacy & consent<InfoTip title="Terms, privacy & consent"
+            how={<>Role-specific documents. Users must accept the published version before they continue; a new version asks them again. Each acceptance records the user, version, time and device.</>}
+            affects="Only published documents are available to users. Drafts are not shown to users or enforced."
+            caution="Starter text must be reviewed and edited for how NESAM operates before publishing. Templates are previews, not saved policies." /></h1>
         </div>
         {access.isSuper && missingTemplates.length > 0 && <button onClick={seed} disabled={seeding || docs === null || !!error} className={secondaryBtn}>{seeding ? "Creating drafts…" : `Create ${missingTemplates.length} missing drafts`}</button>}
       </div>
-      {!error && docs !== null && <Notice tone="info">{publishedCount} published · {(docs ?? []).filter(document => document.status === 'Draft').length} saved drafts · {missingTemplates.length} unsaved starter templates. Review a document below to save a draft or publish an approved version. Only published documents are available to users.</Notice>}
-      {displayed.some(document => document.status !== 'Published') && <Notice tone="warn">Starter text must be reviewed and edited for how NESAM operates before publishing. Templates are previews, not saved policies; drafts are not shown to users or enforced.</Notice>}
 
       {docs === null && !error && <p className="text-sm text-muted" role="status">Loading documents…</p>}
-      {docs !== null && docs.length === 0 && !error && <p className="text-sm text-muted">No policies have been saved yet. The role-specific templates below are ready to review.{!canEdit && ' A staff member with system and Settings edit access must save or publish them.'}</p>}
+      {!canEdit && docs !== null && !error && <p className="text-sm text-muted">A staff member with system and Settings edit access must save or publish them.</p>}
 
-      {grouped.filter((g) => g.items.length).map((g) => (
-        <section key={g.role} className="bg-white rounded-xl border border-line overflow-hidden">
-          <h2 className="px-4 py-3 text-sm font-bold text-ink bg-surface-2 border-b border-line">{ROLE_LABEL[g.role] ?? g.role}</h2>
-          <ul className="divide-y divide-line-soft">
-            {g.items.map((d) => (
-              <li key={d.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-ink">{d.title}</div>
-                  <div className="text-xs text-muted">{TYPE_LABEL[d.type] ?? d.type}{d.requiresAcceptance ? " · acceptance required" : " · information only"}</div>
-                  <div className="text-xs text-muted">{d.status === "Published" ? `Published v${d.version} · ${formatDateTime12(toDate(d.publishedAt as never))}${d.publishedByName ? ` · ${d.publishedByName}` : ""}` : d.status === 'Template' ? 'Starter preview — not saved or published' : "Saved draft — not yet published"}</div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${d.status === "Published" ? "bg-green-50 text-green-800 border-green-300" : "bg-amber-50 text-amber-900 border-amber-300"}`}>{d.status === 'Template' ? 'Not saved' : d.status}</span>
-                  <button onClick={() => setEditing(d)} disabled={seeding} className={secondaryBtn}>{canEdit ? d.status === 'Template' ? 'Review template' : "Edit / publish" : "View"}</button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {docs !== null && !error && (
+        <div className="lgd-sheet">
+          <dl className="lgd-figures">
+            <div><dt>Published</dt><dd>{publishedCount}</dd></div>
+            <div><dt>Drafts</dt><dd>{draftCount}</dd></div>
+            <div><dt>Not saved</dt><dd>{missingTemplates.length}</dd></div>
+          </dl>
+          {grouped.filter((g) => g.items.length).map((g) => (
+            <section key={g.role}>
+              <h2 className="lgd-role">{ROLE_LABEL[g.role] ?? g.role}</h2>
+              <ul>
+                {g.items.map((d) => (
+                  <li key={d.id} className="lgd-row">
+                    <div className="lgd-name">
+                      <b>{shortTitle(d.title)}</b>
+                      {d.status === "Published" && <small>{`v${d.version} · ${formatDateTime12(toDate(d.publishedAt as never))}${d.publishedByName ? ` · ${d.publishedByName}` : ""}`}</small>}
+                    </div>
+                    <span className="lgd-need">{d.requiresAcceptance ? "Must accept" : "Information only"}</span>
+                    <span className={`lgd-state lgd-state--${d.status.toLowerCase()}`}>{d.status === 'Template' ? 'Not saved' : d.status}</span>
+                    <button onClick={() => setEditing(d)} disabled={seeding} className="lgd-open">{canEdit ? d.status === 'Template' ? 'Review' : "Edit / publish" : "View"}</button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
       {editing && <Editor key={editing.id} doc={editing} canEdit={canEdit} onClose={() => setEditing(null)} onDone={(t) => { setEditing(null); setRetry(current => current + 1); show(t); }} />}
     </div>
   );

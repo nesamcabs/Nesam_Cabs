@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { AlarmClock, Bell, Calculator,CalendarPlus, ClipboardClock, Lock, LogOut, Menu, Search, Settings2, ShieldCheck, UserRound, Volume2, VolumeX } from "lucide-react";
+import { AlarmClock, Bell, Calculator,CalendarPlus, ClipboardClock, Lock, LogOut, Menu, ScanFace, Search, Settings2, ShieldCheck, UserRound, Volume2, VolumeX } from "lucide-react";
 import { countAwaitingAssignment, countNewBookings } from "../hooks/useNavBadges";
 import { CATEGORY_LABEL, TONE_CLASSES, categoryOf, ctaLabelOf, toneOf } from "../services/notificationModel";
 import { useNotifications } from "./NotificationHost";
@@ -8,6 +8,7 @@ import { useAccess } from "./AccessContext";
 import { canAccessPage } from "../config/permissions";
 import Button from "./ui/Button";
 import { AlertsDialog, useBookingAlerts } from "./shell/AlertDialogs";
+import { useStartAlertCheck } from "../hooks/useStartAlertCheck";
 import { LockScreen, PrivacyDialog, ProfileDialog, SearchDialog, SoundSettingsDialog } from "./shell/HeaderDialogs";
 import { SOURCE_CHOICES, useDesk, type DeskId } from "./shell/DeskContext";
 import SourcePicker from "./shell/SourcePicker";
@@ -114,6 +115,7 @@ export default function Header({ pageId, title, onNavigate, onOpen, onQuickFare,
   const canOps = canAccessPage(access, "bookings");
   // The same shared store the Bookings screens read (one listener for every consumer).
   const { rows: reminderRows, data } = useBookingAlerts(canOps);
+  useStartAlertCheck(canOps ? data.bookings : null);
   const { unread, loading: notificationsLoading, soundOn } = useNotifications();
   const desk = useDesk();
   const lang = useLanguage();
@@ -205,9 +207,9 @@ export default function Header({ pageId, title, onNavigate, onOpen, onQuickFare,
                   const on = desk.desk === d.id;
                   return (
                     <button key={d.id} type="button" aria-pressed={on} onClick={() => desk.selectDesk(d.id)} title={`Open the Dashboard on the ${d.label}`}
-                      className={`h-full px-2 @min-[740px]:px-2.5 @min-[1340px]:px-2 @min-[1540px]:px-3 rounded-lg text-[13px] whitespace-nowrap ${FOCUS} transition-colors ${on ? "bg-white text-[var(--color-brand)] font-bold shadow-xs" : "text-slate-500 font-semibold hover:text-slate-800"}`}>
+                      className={`h-full px-2 @min-[740px]:px-2.5 @min-[1340px]:px-2 @min-[1680px]:px-3 rounded-lg text-[13px] whitespace-nowrap ${FOCUS} transition-colors ${on ? "bg-white text-[var(--color-brand)] font-bold shadow-xs" : "text-slate-500 font-semibold hover:text-slate-800"}`}>
                       {/* Phones and the compact one-row tier show "Command" / "Dispatch"; the full name stays in the accessible name. */}
-                      {d.label.replace(" Desk", "")}<span className="@max-[880px]:sr-only @min-[1340px]:@max-[1539px]:sr-only"> Desk</span>
+                      {d.label.replace(" Desk", "")}<span className="@max-[880px]:sr-only @min-[1340px]:@max-[1679px]:sr-only"> Desk</span>
                     </button>
                   );
                 })}
@@ -216,7 +218,7 @@ export default function Header({ pageId, title, onNavigate, onOpen, onQuickFare,
               {/* 4 · Booking source for the Dashboard: kept while navigating */}
               <SourcePicker value={desk.source} onChange={(v) => desk.setSource(v as SourceScope)}
                 options={SOURCE_CHOICES.map((c) => ({ value: c.value, name: c.name, count: sourceCount(c.value) }))}
-                className={`hdr-source relative inline-flex items-center flex-1 min-w-[112px] max-w-[320px] @min-[1340px]:flex-auto @min-[1340px]:min-w-[176px] @min-[1340px]:max-w-[214px] @min-[1540px]:min-w-[224px] @min-[1540px]:max-w-[240px] ${SIZE} rounded-xl border bg-white transition-colors ${desk.source !== "ALL" ? "border-[var(--color-brand)]/45" : "border-slate-200/90"}`}
+                className={`hdr-source relative inline-flex items-center flex-1 min-w-[112px] max-w-[200px] @min-[1340px]:flex-auto @min-[1340px]:min-w-[128px] @min-[1340px]:max-w-[158px] @min-[1540px]:min-w-[164px] @min-[1540px]:max-w-[174px] ${SIZE} rounded-xl border bg-white transition-colors ${desk.source !== "ALL" ? "border-[var(--color-brand)]/45" : "border-slate-200/90"}`}
                 title={bookingsError ? `Dashboard booking source (counts unavailable: ${bookingsError})` : `Dashboard booking source: ${sourceLabel(desk.source, SOURCE_CHOICES.find((c) => c.value === desk.source)?.name ?? "All Sources")}`} />
             </>
           )}
@@ -230,17 +232,34 @@ export default function Header({ pageId, title, onNavigate, onOpen, onQuickFare,
             title={`Search bookings, drivers, Nesam partners and customers (${isMac ? "⌘K" : "Ctrl+K"})`}
             className={`hdr-search group inline-flex items-center gap-2 ${SIZE} pl-3 pr-2.5 rounded-xl border border-slate-200/90 bg-slate-50 text-left cursor-text
               hover:bg-white hover:border-slate-300 ${FOCUS} focus-visible:bg-white focus-visible:border-[var(--color-brand)] transition-colors
-              flex-1 min-w-0 @min-[740px]:min-w-[200px] @min-[1340px]:flex-none @min-[1340px]:min-w-0 @min-[1340px]:w-[176px] @min-[1540px]:w-[220px]`}>
+              flex-1 min-w-0 @min-[740px]:min-w-[200px] @min-[1340px]:flex-none @min-[1340px]:min-w-0 @min-[1340px]:w-[160px] @min-[1340px]:@max-[1439px]:w-10 @min-[1340px]:@max-[1439px]:px-0 @min-[1340px]:@max-[1439px]:justify-center @min-[1540px]:w-[184px] @min-[1680px]:w-[220px]`}>
             <Search className="w-[18px] h-[18px] shrink-0 text-slate-400 group-hover:text-slate-500" strokeWidth={STROKE} aria-hidden="true" />
-            <span className="flex-1 min-w-0 text-[13px] font-medium text-slate-500 truncate">Search records…</span>
-            <kbd className="hidden @min-[740px]:inline @min-[1340px]:@max-[1539px]:hidden shrink-0 px-1.5 py-0.5 rounded-md border border-slate-200 bg-white text-[10.5px] font-semibold text-slate-400">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+            <span className="flex-1 min-w-0 text-[13px] font-medium text-slate-500 truncate @min-[1340px]:@max-[1439px]:sr-only">Search records…</span>
+            <kbd className="hidden @min-[740px]:inline @min-[1340px]:@max-[1679px]:hidden shrink-0 px-1.5 py-0.5 rounded-md border border-slate-200 bg-white text-[10.5px] font-semibold text-slate-400">{isMac ? "⌘K" : "Ctrl K"}</kbd>
           </button>
+
+          {/* Snap Check: trip selfie and vehicle photo check (moved here from the sidebar) */}
+          {canAccessPage(access, "trip-photos") && (
+            <button type="button" onClick={() => onNavigate("trip-photos")} aria-label="Snap Check" title="Snap Check · trip selfie and vehicle photo"
+              aria-current={pageId === "trip-photos" ? "page" : undefined}
+              className={`hdr-snap inline-flex items-center justify-center gap-2 shrink-0 ${SIZE} ${SQUARE} @min-[740px]:w-auto @min-[740px]:px-4 @min-[1340px]:@max-[1539px]:px-3 rounded-xl ${PALE} ${FOCUS} transition-colors`}>
+              <span className="hdr-snap__icon" aria-hidden="true">
+                <ScanFace className="w-[22px] h-[22px]" strokeWidth={2} />
+                <i />
+              </span>
+              <span className="hdr-snap__name whitespace-nowrap hidden @min-[740px]:inline">Snap Check</span>
+            </button>
+          )}
 
           {/* 6 · Quick Fare */}
           {onQuickFare && (
             <button type="button" onClick={onQuickFare} aria-label="Quick Fare" title="Quick Fare · check a fare"
               className={`${CRIMSON} ${SQUARE} @min-[740px]:w-auto @min-[740px]:px-4 @min-[1340px]:px-3.5 @min-[1540px]:px-4`}>
-              <Calculator className={ICON} strokeWidth={STROKE} aria-hidden="true" />
+              {/* A two-faced coin: the calculator works out the fare, then flips over to ₹ (styles/shellHeader.css). */}
+              <span className="hdr-quick__coin" aria-hidden="true">
+                <span><Calculator className={ICON} strokeWidth={STROKE} /></span>
+                <span>₹</span>
+              </span>
               <span className="whitespace-nowrap hidden @min-[740px]:inline">Quick Fare</span>
             </button>
           )}
@@ -313,7 +332,7 @@ function RecentNotifications({ notifications, unread, markAllRead, open, onNavig
         <strong className="text-[12px] text-ink">Notifications{unread ? ` · ${unread} unread` : ""}</strong>
         <div className="flex gap-3">
           {unread > 0 && <button type="button" className="ds-link" onClick={() => markAllRead()}>Mark all read</button>}
-          <button type="button" className="ds-link" onClick={() => onNavigate("notifications")}>Open Communication →</button>
+          <button type="button" className="ds-link" onClick={() => onNavigate("notifications")}>Open communication →</button>
         </div>
       </div>
       <ul className="grid gap-1.5">

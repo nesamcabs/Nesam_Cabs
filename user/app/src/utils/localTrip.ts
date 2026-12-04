@@ -22,14 +22,31 @@ export interface LocalCancellation {
  * Cancelling a Local / Rental ride that can still be cancelled (not started): free while a cab is found and while the driver
  * is on the way; once the driver has reached the pickup (booking still Assigned, the rider not yet on board) a ₹50 fee applies.
  */
-export function localCancellation(t: Pick<TripRecord, 'status' | 'phase'>, fee = LOCAL_ARRIVED_CANCELLATION_FEE): LocalCancellation {
+export interface LocalCharges {
+  before: number;
+  after: number;
+}
+
+/** The office's charges for a vehicle (settings/operations.bookingRules.localCancellation), read as the server reads them. */
+export function localChargesFor(saved: unknown, categoryId: string): LocalCharges {
+  if (!saved || typeof saved !== 'object') return { before: 0, after: LOCAL_ARRIVED_CANCELLATION_FEE };
+  const of = (key: 'before' | 'after') => {
+    const row = (saved as Record<string, { enabled?: unknown; amounts?: Record<string, unknown> } | undefined>)[key];
+    const amount = row?.enabled === true ? row.amounts?.[categoryId] : 0;
+    return typeof amount === 'number' && Number.isInteger(amount) && amount > 0 ? amount : 0;
+  };
+  return { before: of('before'), after: of('after') };
+}
+
+export function localCancellation(t: Pick<TripRecord, 'status' | 'phase'>, charges: LocalCharges = { before: 0, after: LOCAL_ARRIVED_CANCELLATION_FEE }): LocalCancellation {
+  const { before, after } = charges;
+  const free = 'Free cancellation — no charge applies.';
   if (t.status === 'Assigned' && t.phase === 'driver_arrived') {
-    return { allowed: true, fee, explanation: `Your driver has reached the pickup, so a ₹${fee} cancellation fee applies.` };
+    return { allowed: true, fee: after, explanation: after ? `Your driver has reached the pickup, so a ₹${after} cancellation fee applies.` : free };
   }
   const onTheWay = t.phase === 'driver_assigned' || t.phase === 'driver_en_route';
-  return {
-    allowed: true,
-    fee: 0,
-    explanation: onTheWay ? `Free until your driver reaches the pickup (₹${fee} after that).` : 'Free until your driver reaches the pickup.',
-  };
+  if (onTheWay && before) return { allowed: true, fee: before, explanation: `Your driver is on the way, so a ₹${before} cancellation fee applies.` };
+  if (before) return { allowed: true, fee: 0, explanation: 'Free until a driver is assigned.' };
+  if (!after) return { allowed: true, fee: 0, explanation: free };
+  return { allowed: true, fee: 0, explanation: onTheWay ? `Free until your driver reaches the pickup (₹${after} after that).` : 'Free until your driver reaches the pickup.' };
 }

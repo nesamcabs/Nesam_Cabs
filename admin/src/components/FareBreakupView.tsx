@@ -1,9 +1,10 @@
 import type { Booking } from "../types";
+import { money } from "../utils/displayFormat";
 
 type Breakup = NonNullable<Booking["fareBreakup"]>;
 type Line = Breakup["lines"][number];
 
-const rupees = (n: number) => { const v = Math.round(n * 100) / 100; return `₹${v.toLocaleString("en-IN", Number.isInteger(v) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
+const rupees = (n: number) => money(n);
 
 const TREATMENT: Record<Line["treatment"], { label: string; cls: string }> = {
   included: { label: "Included", cls: "bg-green-50 text-green-800 border-green-200" },

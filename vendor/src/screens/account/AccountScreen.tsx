@@ -14,6 +14,7 @@ import { Btn, Feedback, Small } from '../../components/kit/core';
 import { NesamStrip } from '../../components/kit/NesamStrip';
 import { ApprovalNote, CurrentAccount, LiveCheque } from './BankCheque';
 import { DriverBiddingCard } from './DriverBiddingCard';
+import { NesamStarCard } from './NesamStarCard';
 import { WalletActivity, WalletOverview } from '../money/WalletScreen';
 import type { RootStackParamList } from '../../navigation/types';
 import { flash } from '../../components/kit/flash';
@@ -247,6 +248,7 @@ export function AccountScreen() {
     <View style={{ gap: 16 }}>
       {/* Right under the Profile card: whether this partner's drivers may bid. */}
       <DriverBiddingCard enabled={record.fleetBidding === true} />
+      <NesamStarCard />
       <View style={styles.menuGroup}>
         <View style={styles.sectionHeader}>
           <View style={styles.sectionMark}>

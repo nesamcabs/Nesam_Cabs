@@ -1,9 +1,13 @@
+import { BookingLink, DriverLink, VehicleLink } from "../peek/BookingLink";
 import { CalendarClock, CalendarDays, CarFront, CircleAlert, RotateCw, UserRound } from "lucide-react";
 import { assigneeOf, type TripRow } from "../../domain/commandDesk";
-import { fareOf, rupee } from "../../domain/officeStage";
+import { fareOf } from "../../domain/officeStage";
 import { addDaysISO, bookingPickupDate, formatTime12, isoDateIST } from "../../utils/time";
 import { BookingSourceBadge, StatusBadge } from "../booking/BookingBadges";
 import ReportingTime from "../booking/ReportingTime";
+import { money as rupee } from "../../utils/displayFormat";
+import { displayName } from "../../utils/displayFormat";
+import { namesShown } from "../../utils/displayFormat";
 
 interface ScheduleCardsProps {
   /** Open trips picking up today / tomorrow on the India calendar, soonest first (commandDesk.scheduleSplit). */
@@ -34,9 +38,9 @@ export default function ScheduleCards({ today, tomorrow, now, loading, error, on
   const tomorrowIso = addDaysISO(todayIso, 1);
   return (
     <section aria-label="Today's and tomorrow's schedule" className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <ScheduleCard id="schedule-today" title="Today's Schedule" icon="today" date={dayLabel(todayIso)} rows={today} loading={loading} error={error} onRetry={onRetry} onManage={onManage}
+      <ScheduleCard id="schedule-today" title="Today's schedule" icon="today" date={dayLabel(todayIso)} rows={today} loading={loading} error={error} onRetry={onRetry} onManage={onManage}
         empty="No pickups scheduled for today." />
-      <ScheduleCard id="schedule-tomorrow" title="Tomorrow's Schedule" icon="tomorrow" date={dayLabel(tomorrowIso)} rows={tomorrow} loading={loading} error={error} onRetry={onRetry} onManage={onManage}
+      <ScheduleCard id="schedule-tomorrow" title="Tomorrow's schedule" icon="tomorrow" date={dayLabel(tomorrowIso)} rows={tomorrow} loading={loading} error={error} onRetry={onRetry} onManage={onManage}
         empty="No pickups scheduled for tomorrow." />
     </section>
   );
@@ -72,7 +76,7 @@ function ScheduleCard({ id, title, icon, date, rows, loading, error, onRetry, on
         <span className="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold tabular-nums" aria-label={countText} title={countText}>{count}</span>
       </header>
 
-      <div className="flex-1 min-h-[148px] max-h-[360px] overflow-y-auto">
+      <div className="flex-1 min-h-[148px]">
         {error ? (
           <div role="alert" className="h-full min-h-[148px] flex flex-col items-center justify-center gap-2 p-5 text-center">
             <CircleAlert className="w-5 h-5 text-amber-600" strokeWidth={1.85} aria-hidden="true" />
@@ -113,9 +117,9 @@ function ScheduleRow({ row, onManage }: { row: TripRow; onManage: (bookingId: st
   const fare = fareOf(b);
   const driver = b.assignedDriverName || b.driver || "";
   const assigned = Boolean(b.assignedDriverId || driver);
-  const who = assigneeOf(row);
+  const who = assigneeOf(namesShown(row));
   const car = b.vehicleCategory || b.vehicle || "";
-  const route = `${b.pickup || "Pickup not set"} → ${b.drop || "Drop not set"}`;
+  const route = `${displayName(b.pickup) || "Pickup not set"} → ${displayName(b.drop) || "Drop not set"}`;
   return (
     <li className="px-4 sm:px-5 py-3 flex items-start gap-3 hover:bg-slate-50/80 transition-colors">
       <div className="w-[52px] shrink-0 pt-0.5 text-center" title="Pickup time (IST)">
@@ -125,7 +129,7 @@ function ScheduleRow({ row, onManage }: { row: TripRow; onManage: (bookingId: st
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="font-mono text-[11px] font-bold text-[#D6162A]">{ref}</span>
+          <span className="font-mono text-[11px] font-bold text-[#D6162A]"><BookingLink id={b.id}>{ref}</BookingLink></span>
           <BookingSourceBadge booking={b} size="sm" />
           <StatusBadge status={b.status} />
         </div>
@@ -135,12 +139,12 @@ function ScheduleRow({ row, onManage }: { row: TripRow; onManage: (bookingId: st
           <p className="mt-1 flex items-center gap-x-3 gap-y-0.5 flex-wrap text-[11px] text-slate-600">
             <span className="inline-flex items-center gap-1 min-w-0">
               <UserRound className="w-3.5 h-3.5 shrink-0 text-slate-400" strokeWidth={1.85} aria-hidden="true" />
-              <span className="truncate"><span className="sr-only">Driver: </span>{driver || "Driver assigned"}</span>
+              <span className="truncate"><span className="sr-only">Driver: </span><DriverLink id={b.assignedDriverId}>{displayName(driver) || "Driver assigned"}</DriverLink></span>
             </span>
             {(b.assignedVehicleNumber || car) && (
               <span className="inline-flex items-center gap-1 min-w-0">
                 <CarFront className="w-3.5 h-3.5 shrink-0 text-slate-400" strokeWidth={1.85} aria-hidden="true" />
-                <span className="truncate"><span className="sr-only">Vehicle: </span>{[b.assignedVehicleNumber, car].filter(Boolean).join(" · ")}</span>
+                <span className="truncate"><span className="sr-only">Vehicle: </span>{b.assignedVehicleNumber ? <><VehicleLink id={b.assignedVehicleId || b.assignedVehicleNumber}>{b.assignedVehicleNumber}</VehicleLink>{car ? ` · ${car}` : ""}</> : car}</span>
               </span>
             )}
           </p>

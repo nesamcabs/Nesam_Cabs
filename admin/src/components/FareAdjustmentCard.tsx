@@ -146,7 +146,6 @@ export default function FareAdjustmentCard({ names = {}, onStatus }: { names?: V
       <div className="xc-card__body fm-adjust">
       {error && <Notice tone="error">{error}</Notice>}
       <div className="fm-center-grid">
-        <Field label="Name"><input value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={80} disabled={!canEdit} className={inputCls} /></Field>
         {/* Not a <label>: it holds two buttons. */}
         <div>
           <span className="block text-[12px] font-medium text-muted mb-1.5">Direction</span>
@@ -167,6 +166,7 @@ export default function FareAdjustmentCard({ names = {}, onStatus }: { names?: V
         <Field label={perVehicle ? "Percentage for empty boxes" : "Percentage"}>
           <input value={form.percent} onChange={(e) => set("percent", e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" disabled={!canEdit} className={inputCls} />
         </Field>
+        <Field label="Name"><input value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={80} disabled={!canEdit} className={inputCls} /></Field>
         <Field label="Start date (optional)"><DateField label="Start date" value={form.startDate} onChange={(v) => set("startDate", v)} disabled={!canEdit} className={inputCls} /></Field>
         <Field label="End date (optional)"><DateField label="End date" value={form.endDate} onChange={(v) => set("endDate", v)} disabled={!canEdit} className={inputCls} /></Field>
         <div className="xc-wide"><Field label="Reason"><input value={form.reason} onChange={(e) => set("reason", e.target.value)} maxLength={300} disabled={!canEdit} className={inputCls} /></Field></div>

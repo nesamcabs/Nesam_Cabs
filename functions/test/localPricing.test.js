@@ -97,10 +97,17 @@ test('a village rate wins over its pincode, and is found from the address', () =
   assert.equal(village.pricing.localFare.source, 'area');
 });
 
+test('a saved rate starts at its minimum fare; one with only the old base fare keeps that amount', () => {
+  const saved = L.parseRule(rule());
+  assert.deepEqual([saved.minimumFare, saved.baseFare, L.rideFare(saved, 10), L.rideFare(saved, 2)], [150, 150, 290, 150]);
+  const old = L.parseRule(rule({ minimumFare: 0 }));
+  assert.deepEqual([old.minimumFare, old.baseFare, L.rideFare(old, 10)], [100, 100, 240]);
+});
+
 test('half-filled rates are refused and empty ones inherit', () => {
   assert.equal(L.ruleProblem(L.emptyRule()), '');
   assert.match(L.ruleProblem({ ...L.emptyRule(), baseFare: 100 }), /beyond the included km/);
-  assert.match(L.ruleProblem({ ...L.emptyRule(), extraPerKm: 10 }), /minimum fare or a base fare/);
+  assert.match(L.ruleProblem({ ...L.emptyRule(), extraPerKm: 10 }), /enter the minimum fare/);
   assert.match(L.rowProblem({ ...L.emptyRow(), customerFare: 900 }), /partner payout/);
   assert.deepEqual(L.parseLevel({ customer: { sedan: L.emptyRule() }, rental: { sedan: { 4: L.emptyRow() } } }), {});
 });

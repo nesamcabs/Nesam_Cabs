@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { saveRule, setRuleStatus, type Adjustment, type ServiceRule } from "../services/serviceRulesService";
 import { BRAND_LABELS, serviceLabel, useTariff, type FareWorkspaceScope } from "../services/tariffService";
 import { Button } from "./ui";
 import PlacePicker, { emptyChoice, useAreaNames, usePlaceScope } from "./PlacePicker";
 import { CardBody, Problems, SaveBar, SettingCard } from "./RateTable";
 import InfoTip from "./ui/InfoTip";
+import PowerSwitch from "./PowerSwitch";
+import Icon from "./ui/Icon";
+import "../styles/priceChanges.css";
 
 // Price changes: one row per rule. Every row names the place, the SERVICE the change is for (One Way, Round Trip, Airport, Hourly
 // Rental, Multicity) and, for a Round Trip, which time-based PACKAGES it covers (all, or e.g. only the 5-hour and 3-hour slabs).
@@ -13,7 +16,7 @@ import InfoTip from "./ui/InfoTip";
 // all-packages one. Rules with dates or pickup-only / drop-only stay in the special-rules list.
 
 type Place = { state: string; city: string; area: string };
-type Edit = { cust?: string; part?: string; packages?: string[] };
+type Edit = { cust?: string; part?: string; packages?: string[]; on?: boolean };
 type NewRow = { key: string; place: Place; service: string; packages: string[]; cust: string; part: string };
 
 const SERVICES = ["Local Rental", "One Way", "Round Trip", "Multicity", "Airport Taxi"] as const;
@@ -28,8 +31,8 @@ const adjOf = (v: string): Adjustment => {
 const badPct = (v: string) => v.trim() !== "" && !(Number.isFinite(Number(v)) && Math.abs(Number(v)) < 100);
 const keyOf = (p: Place) => `${p.state}|${p.city}|${p.area}`;
 const pkgKey = (p?: string[]) => (p?.length ? [...p].sort().join(",") : "");
-/** A standing price change this table can show and edit: on, no dates, for pickup or drop. */
-const standing = (r: ServiceRule) => r.kind === "pricing" && r.status === "Enabled" && r.schedule.mode === "Always" && (r.scope.side ?? "Pickup or drop") === "Pickup or drop";
+/** A standing price change this table can show and edit: on or switched off, no dates, for pickup or drop. */
+const standing = (r: ServiceRule) => r.kind === "pricing" && r.status !== "Removed" && r.schedule.mode === "Always" && (r.scope.side ?? "Pickup or drop") === "Pickup or drop";
 let seq = 0;
 
 export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, loadError, stateName, stateOptions, citiesOf, onToast }: {
@@ -60,7 +63,9 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => { setEdits({}); setRemoved(new Set()); setAdded([]); setMessage(null); setServices([fareScope.service]); }, [fareScope.brand]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Places with more than one change are folded into one line; these are the ones opened.
+  const [openPlaces, setOpenPlaces] = useState<Set<string>>(new Set());
+  useEffect(() => { setOpenPlaces(new Set()); setEdits({}); setRemoved(new Set()); setAdded([]); setMessage(null); setServices([fareScope.service]); }, [fareScope.brand]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The time-based packages a Round Trip price change can name: the 5-hour, the 8-hour, any extra hour slabs, Full Day, Morning, Next-Day.
   const packageChoices = useMemo(() => {
@@ -87,7 +92,10 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
   const togglePkg = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
   // ── What will be saved ──
-  type Op = { kind: "create"; row: NewRow; service: string } | { kind: "update"; rule: ServiceRule; patch: Partial<ServiceRule> } | { kind: "remove"; rule: ServiceRule };
+  type Op = { kind: "create"; row: NewRow; service: string } | { kind: "update"; rule: ServiceRule; patch?: Partial<ServiceRule>; status?: "Enabled" | "Disabled" } | { kind: "remove"; rule: ServiceRule };
+  const isOn = (r: ServiceRule) => edits[r.id]?.on ?? r.status === "Enabled";
+  // Switched-off changes of this brand: a new one for the same place, service and packages would only duplicate them.
+  const offKeys = new Set<string>();
   const ops: Op[] = [];
   const problems: string[] = [];
   const seen = new Map<string, string>();
@@ -98,16 +106,21 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
     const e = edits[r.id] ?? {};
     const c = e.cust ?? signed(r.customer), p = e.part ?? signed(r.partner);
     const pk = e.packages ?? r.packages ?? [];
-    note(`${keyOf(place(r))}|${r.fareService ?? ""}|${pkgKey(pk)}`, name);
-    if (e.cust === undefined && e.part === undefined && e.packages === undefined) continue;
+    const key = `${keyOf(place(r))}|${r.fareService ?? ""}|${pkgKey(pk)}`;
+    const on = isOn(r);
+    if (on) note(key, name); else offKeys.add(key);
+    const status = on === (r.status === "Enabled") ? undefined : on ? "Enabled" as const : "Disabled" as const;
+    if (e.cust === undefined && e.part === undefined && e.packages === undefined) { if (status) ops.push({ kind: "update", rule: r, status }); continue; }
     if (badPct(c) || badPct(p)) { problems.push(`${name}: a price change must be between −99% and +99%.`); continue; }
     const customer = adjOf(c), partner = adjOf(p);
     if (customer.mode === "Normal" && partner.mode === "Normal") { problems.push(`${name}: enter a change for the customer fare or the partner pay, or remove the row.`); continue; }
-    ops.push({ kind: "update", rule: r, patch: { customer, partner, packages: pk.length ? pk : undefined } });
+    ops.push({ kind: "update", rule: r, patch: { customer, partner, packages: pk.length ? pk : undefined }, status });
   }
   for (const n of added) {
     const name = `${where(n.place)} · ${serviceText(n.service)}`;
-    note(`${keyOf(n.place)}|${n.service}|${pkgKey(n.service === "Round Trip" ? n.packages : [])}`, name);
+    const key = `${keyOf(n.place)}|${n.service}|${pkgKey(n.service === "Round Trip" ? n.packages : [])}`;
+    note(key, name);
+    if (offKeys.has(key)) problems.push(`${name}: this price change is already saved but switched off. Switch it on instead.`);
     ops.push({ kind: "create", row: n, service: n.service });
   }
   const pending = ops.length > 0;
@@ -133,10 +146,18 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
     let done = 0;
     const why = reason.trim();
     try {
-      for (const op of ops) {
+      // Switching on goes last, so a change being switched off in the same save no longer clashes with it.
+      const turnsOn = (op: Op) => Number(op.kind === "create" || (op.kind === "update" && op.status === "Enabled"));
+      for (const op of [...ops].sort((a, b) => turnsOn(a) - turnsOn(b))) {
         if (op.kind === "remove") await setRuleStatus(op.rule, "Removed", why);
-        else if (op.kind === "update") await saveRule({ ...op.rule, ...op.patch, packages: op.patch.packages, reason: why }, op.rule.id, op.rule);
-        else {
+        else if (op.kind === "update") {
+          let rule = op.rule;
+          if (op.patch) {
+            const saved = await saveRule({ ...op.rule, ...op.patch, packages: op.patch.packages, reason: why }, op.rule.id, op.rule);
+            rule = { ...op.rule, ...op.patch, version: saved.version };
+          }
+          if (op.status) await setRuleStatus(rule, op.status, why);
+        } else {
           const n = op.row;
           await saveRule({
             brand: brandId, fareService: op.service, kind: "pricing", name: `${where(n.place)} · ${serviceText(op.service)} price change`, status: "Enabled", priority: 1,
@@ -171,6 +192,50 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
     </details>
   );
 
+  const places = [...rows.reduce((map, r) => map.set(keyOf(place(r)), [...(map.get(keyOf(place(r))) ?? []), r]), new Map<string, ServiceRule[]>())];
+  const ruleRow = (r: ServiceRule, child = false) => {
+    const mine = own(r), gone = removed.has(r.id), e = edits[r.id] ?? {};
+    const service = r.fareService ?? ALL;
+    const pk = e.packages ?? r.packages ?? [];
+    return (
+      <tr key={r.id} className={`border-t border-line ${child ? "pc-child" : ""} ${isOn(r) ? "" : "pc-off"} ${gone ? "opacity-40 line-through" : ""}`}>
+        <td className="py-2 pr-3 font-semibold">{child ? null : where(place(r))}{!mine && <span className="ml-2 rounded-full border border-line px-1.5 text-[10px] font-bold text-muted">shared</span>}</td>
+        <td className="pr-3">{serviceText(service)}</td>
+        <td className="pr-3">
+          {service === "Round Trip" ? (mine && canEdit ? <PackagePicker value={pk} onChange={(v) => setEdit(r.id, { packages: v })} disabled={gone} /> : <span className="text-[12px]">{pk.length ? pk.map(pkgName).join(", ") : "All packages"}</span>) : <span className="text-muted">—</span>}
+        </td>
+        {(["cust", "part"] as const).map((f) => {
+          const v = e[f] ?? signed(f === "cust" ? r.customer : r.partner);
+          return (
+            <td key={f} className="pr-3 text-right">
+              {mine && canEdit
+                ? <input className={`ds-input w-20 text-right ${badPct(v) ? "ds-input--bad" : ""}`} inputMode="decimal" value={v} disabled={gone} onChange={(ev) => setEdit(r.id, { [f]: ev.target.value })} aria-label={f === "cust" ? "Customer fare change" : "Partner pay change"} />
+                : <span>{shown(f === "cust" ? r.customer : r.partner)}</span>}
+            </td>
+          );
+        })}
+        <td className="pr-3">
+          {mine && canEdit
+            ? <PowerSwitch checked={isOn(r)} disabled={gone} onChange={(on) => setEdit(r.id, { on })} label={`${where(place(r))} ${serviceText(service)} price change on or off`} />
+            : <span>{isOn(r) ? "On" : "Off"}</span>}
+        </td>
+        <td className="text-right">
+          {mine && canEdit ? <button type="button" className="fm-linkbtn" onClick={() => setRemoved((s) => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })}>{gone ? "Undo" : "Remove"}</button> : null}
+        </td>
+      </tr>
+    );
+  };
+
+  /** One switch for every change of a place: all on → off, otherwise → on. */
+  const placeSwitch = (list: ServiceRule[], name: string) => {
+    const mine = canEdit ? list.filter((r) => own(r) && !removed.has(r.id)) : [];
+    const seenList = mine.length ? mine : list;
+    const all = seenList.every(isOn), some = seenList.some(isOn);
+    if (!mine.length) return <span>{all ? "On" : some ? "Some" : "Off"}</span>;
+    return <PowerSwitch checked={all} mixed={some && !all} label={`All price changes of ${name} on or off`}
+      onChange={() => { setMessage(null); setEdits((e) => ({ ...e, ...Object.fromEntries(mine.map((r) => [r.id, { ...e[r.id], on: !all }])) })); }} />;
+  };
+
   const total = rows.length;
   return (
     <SettingCard id="rules-prices" label="Price changes" title={<>Price changes by service<InfoTip title="Price changes by service" what="Raise or lower the customer fare or the partner pay for a place, for the services you choose." how="A Round Trip change can cover all packages or only some (for example just the short hour slabs). A rule for one service beats an all-services rule; a rule for named packages beats an all-packages rule." /></>}
@@ -179,7 +244,7 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
             note={pending ? `${ops.length} change${ops.length === 1 ? "" : "s"} not saved yet.` : "Type 10 for +10%, -5 for −5%. Shared rows come from All brands and are changed there."} />
         : null}>
       {canEdit && (
-        <CardBody>
+        <CardBody className="pc-add">
           <PlacePicker value={pick} onChange={setPick} scope={pins} stateOptions={stateOptions} citiesOf={citiesOf} />
           <div className="fm-place-picker mt-3">
             <label className="fm-mini"><span>Customer fare %</span><input className="ds-input text-right" inputMode="decimal" value={cust} placeholder="0" onChange={(e) => setCust(e.target.value)} aria-label="Customer fare change" /></label>
@@ -187,7 +252,7 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
           </div>
           <fieldset className="mt-3">
             <legend className="text-[11px] font-bold uppercase text-muted">Applies to which service</legend>
-            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            <div className="pc-services mt-1 flex flex-wrap gap-x-4 gap-y-1">
               {serviceChoices.map((s) => (
                 <label key={s || "all"} className="flex cursor-pointer items-center gap-1.5 text-[13px]">
                   <input type="checkbox" checked={services.includes(s)} onChange={() => setServices((list) => (s === ALL ? (list.includes(ALL) ? [] : [ALL]) : togglePkg(list.filter((x) => x !== ALL), s)))} />
@@ -200,7 +265,7 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-bold uppercase text-muted">Round Trip packages</span>
               <PackagePicker value={pickPkgs} onChange={setPickPkgs} />
-              <span className="text-[12px] text-muted">{pickPkgs.length ? pickPkgs.map(pkgName).join(", ") : "Every package of the Round Trip."}</span>
+              {pickPkgs.length ? <span className="text-[12px] text-muted">{pickPkgs.map(pkgName).join(", ")}</span> : null}
             </div>
           )}
           <div className="mt-3"><Button icon="plus" onClick={addRow}>{pins.targets.length > 1 ? `Add ${pins.targets.length} price changes per service` : "Add price change"}</Button></div>
@@ -211,40 +276,40 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
         : !loaded ? <CardBody><p className="fm-sub" role="status">Loading saved rules…</p></CardBody>
         : (
           <CardBody>
+            {/* No column headings over an empty list. */}
+            {!total && !added.length ? <p className="pc-empty">No price changes yet. Add one above.</p> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-[13px]">
                 <thead>
                   <tr className="text-left text-[11px] font-bold uppercase text-muted">
                     <th className="py-2 pr-3">Place</th><th className="pr-3">Service</th><th className="pr-3">Packages</th>
-                    <th className="pr-3 text-right">Customer fare %</th><th className="pr-3 text-right">Partner pay %</th><th />
+                    <th className="pr-3 text-right">Customer fare %</th><th className="pr-3 text-right">Partner pay %</th><th className="pr-3">On / off</th><th />
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => {
-                    const mine = own(r), gone = removed.has(r.id), e = edits[r.id] ?? {};
-                    const service = r.fareService ?? ALL;
-                    const pk = e.packages ?? r.packages ?? [];
+                  {places.map(([key, list]) => {
+                    if (list.length === 1) return ruleRow(list[0]);
+                    const open = openPlaces.has(key);
+                    const unsaved = list.some((r) => own(r) && (removed.has(r.id) || edits[r.id]));
+                    // One figure when every service of the place has the same one.
+                    const summary = (f: "cust" | "part") => {
+                      const values = new Set(list.map((r) => edits[r.id]?.[f] ?? signed(f === "cust" ? r.customer : r.partner)));
+                      const [only] = values;
+                      return values.size === 1 && !badPct(only) ? shown(adjOf(only)) : "Different";
+                    };
                     return (
-                      <tr key={r.id} className={`border-t border-line ${gone ? "opacity-40 line-through" : ""}`}>
-                        <td className="py-2 pr-3 font-semibold">{where(place(r))}{!mine && <span className="ml-2 rounded-full border border-line px-1.5 text-[10px] font-bold text-muted">shared</span>}</td>
-                        <td className="pr-3">{serviceText(service)}</td>
-                        <td className="pr-3">
-                          {service === "Round Trip" ? (mine && canEdit ? <PackagePicker value={pk} onChange={(v) => setEdit(r.id, { packages: v })} disabled={gone} /> : <span className="text-[12px]">{pk.length ? pk.map(pkgName).join(", ") : "All packages"}</span>) : <span className="text-muted">—</span>}
-                        </td>
-                        {(["cust", "part"] as const).map((f) => {
-                          const v = e[f] ?? signed(f === "cust" ? r.customer : r.partner);
-                          return (
-                            <td key={f} className="pr-3 text-right">
-                              {mine && canEdit
-                                ? <input className={`ds-input w-20 text-right ${badPct(v) ? "ds-input--bad" : ""}`} inputMode="decimal" value={v} disabled={gone} onChange={(ev) => setEdit(r.id, { [f]: ev.target.value })} aria-label={f === "cust" ? "Customer fare change" : "Partner pay change"} />
-                                : <span>{shown(f === "cust" ? r.customer : r.partner)}</span>}
-                            </td>
-                          );
-                        })}
-                        <td className="text-right">
-                          {mine && canEdit ? <button type="button" className="fm-linkbtn" onClick={() => setRemoved((s) => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })}>{gone ? "Undo" : "Remove"}</button> : null}
-                        </td>
-                      </tr>
+                      <Fragment key={key}>
+                        <tr className={`pc-group border-t border-line ${open ? "is-open" : ""}`} onClick={() => setOpenPlaces((all) => { const n = new Set(all); if (n.has(key)) n.delete(key); else n.add(key); return n; })}>
+                          <td className="py-2 pr-3 font-semibold"><button type="button" className="pc-toggle" aria-expanded={open}><Icon name={open ? "chevron-down" : "chevron-right"} size={14} />{where(place(list[0]))}</button></td>
+                          <td className="pr-3"><span className="pc-count">{list.length} price changes</span>{unsaved && <span className="pc-unsaved">not saved</span>}</td>
+                          <td className="pr-3" />
+                          <td className="pr-3 text-right">{summary("cust")}</td>
+                          <td className="pr-3 text-right">{summary("part")}</td>
+                          <td className="pr-3" onClick={(e) => e.stopPropagation()}>{placeSwitch(list, where(place(list[0])))}</td>
+                          <td className="text-right"><span className="fm-linkbtn">{open ? "Close" : "Open"}</span></td>
+                        </tr>
+                        {open && list.map((r) => ruleRow(r, true))}
+                      </Fragment>
                     );
                   })}
                   {added.map((n) => (
@@ -254,13 +319,14 @@ export default function PriceChangeRules({ rules, fareScope, canEdit, loaded, lo
                       <td className="pr-3 text-[12px]">{n.service === "Round Trip" ? (n.packages.length ? n.packages.map(pkgName).join(", ") : "All packages") : <span className="text-muted">—</span>}</td>
                       <td className="pr-3 text-right">{shown(adjOf(n.cust))}</td>
                       <td className="pr-3 text-right">{shown(adjOf(n.part))}</td>
+                      <td className="pr-3"><PowerSwitch checked disabled onChange={() => {}} label="New price changes start switched on" /></td>
                       <td className="text-right"><button type="button" className="fm-linkbtn" onClick={() => setAdded((l) => l.filter((x) => x.key !== n.key))}>Remove</button></td>
                     </tr>
                   ))}
-                  {!total && !added.length ? <tr><td colSpan={6} className="py-4 text-center text-muted">No price changes yet. Add one above.</td></tr> : null}
                 </tbody>
               </table>
             </div>
+            )}
           </CardBody>
         )}
       <Problems items={problems} />

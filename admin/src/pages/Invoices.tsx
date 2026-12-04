@@ -1,3 +1,4 @@
+import { BookingLink } from "../components/peek/BookingLink";
 import { useEffect, useMemo, useState } from "react";
 import { serviceLabel } from "../services/tariffService";
 import { collection, deleteDoc, doc, onSnapshot, runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
@@ -28,6 +29,12 @@ import { GST_STATES, stateOfGstin, gstStateLabel } from "../domain/gstStates";
 import { isValidGstin } from "../domain/gstin";
 import GstStateOptions from "../components/GstStateOptions";
 import { MonthField } from "../components/DateTimePicker";
+import { displayName } from "../utils/displayFormat";
+import InfoTip from "../components/ui/InfoTip";
+import InvoiceDesignDialog, { PdfPages } from "../components/InvoiceDesignDialog";
+import "../styles/invoices.css";
+import { DEFAULT_DESIGN, designedBuilder, loadArt, readDesign, TEMPLATE_NAMES, type InvoiceDesign } from "../services/invoiceDesign";
+import { bookingRef } from "../utils/recordCode";
 
 function formatCurrency(n: number): string {
   return "₹" + (n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -100,6 +107,8 @@ export default function Invoices() {
   const [held, setHeld] = useState<Held[]>([]);
   const [signature, setSignature] = useState<Signature | null>(null);
   const [showSignature, setShowSignature] = useState(false);
+  const [design, setDesign] = useState<InvoiceDesign>(DEFAULT_DESIGN);
+  const [showDesign, setShowDesign] = useState(false);
   const [serverError, setServerError] = useState(false);
   const [working, setWorking] = useState<{ job: "zip" | "generate"; note: string } | null>(null);
   const canFinance = useCan("finance");
@@ -111,6 +120,7 @@ export default function Invoices() {
     const unsubs = [
       onSnapshot(collection(db, "gst_receipts"), (s) => setReceipts(s.docs.map((d) => ({ ...(d.data() as Invoice), id: d.id }))), denied),
       onSnapshot(collection(db, "gst_review"), (s) => setHeld(s.docs.map((d) => ({ ...(d.data() as Held), id: d.id }))), denied),
+      onSnapshot(doc(db, "settings", "invoice_design"), (s) => setDesign(readDesign(s.data())), () => setDesign(DEFAULT_DESIGN)),
       onSnapshot(doc(db, "gst_private", "signature"), (s) => setSignature(s.exists() ? (s.data() as Signature) : null), () => setSignature(null)),
     ];
     return () => unsubs.forEach((u) => u());
@@ -170,14 +180,20 @@ export default function Invoices() {
   const asOfNow = (inv: Invoice): Invoice => (paymentOf(inv) === "Paid" ? { ...inv, paidAmount: inv.grandTotal, balanceAmount: 0 } : inv);
   // "Download all" takes exactly what the list shows (month, search and status filters), issued documents only.
   const downloadable = view === "receipts" ? receiptRows.filter((r) => r.invoiceStatus === "Issued") : rows.filter((r) => r.document === "Issued").map((r) => asOfNow(r.inv!));
-  const pdf = (inv: Invoice) => {
-    try { downloadGstPdf(inv, signature); } catch { show("The PDF could not be created.", "error"); }
+  // The NESAM CABS logos go only on Nesam bookings; People Taxi and One Way bills carry the company name alone.
+  const nesamBooking = (inv: Invoice) => {
+    const b = bookings.find((x) => x.id === (inv.bookingDocumentId || inv.bookingId) || x.bookingId === inv.bookingId) as { brand?: string } | undefined;
+    return !b?.brand || b.brand === "nesam";
+  };
+  const builder = async () => designedBuilder(design, await loadArt(), nesamBooking);
+  const pdf = async (inv: Invoice) => {
+    try { downloadGstPdf(inv, signature, await builder()); } catch { show("The PDF could not be created.", "error"); }
   };
   const downloadAll = async () => {
     if (working || !downloadable.length) return;
     setWorking({ job: "zip", note: `Preparing 0 of ${downloadable.length}…` });
     try {
-      await downloadGstZip(`GST-${view === "receipts" ? "receipts" : "invoices"}-${month || "all"}`, downloadable, signature, (n) => setWorking({ job: "zip", note: `Preparing ${n} of ${downloadable.length}…` }));
+      await downloadGstZip(`GST-${view === "receipts" ? "receipts" : "invoices"}-${month || "all"}`, downloadable, signature, (n) => setWorking({ job: "zip", note: `Preparing ${n} of ${downloadable.length}…` }), await builder());
       show(`${downloadable.length} PDF${downloadable.length === 1 ? "" : "s"} and a register (CSV) downloaded.`);
     } catch {
       show("The download could not be prepared. Try one month at a time.", "error");
@@ -235,42 +251,55 @@ export default function Invoices() {
       `}</style>
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
-      {missingCompany.length > 0 && <p className="ds-note mb-3">Invoices cannot be issued until Settings → Company has {missingCompany.join(", ")}.</p>}
-      {serverError && <p className="ds-note mb-3">Receipts and the attention list could not be read. Deploy the latest Firestore rules, then reload.</p>}
-      <PageHeader title="Invoices" actions={<>
-        {view !== "held" && <Button icon="download" onClick={() => void downloadAll()} loading={working?.job === "zip"} disabled={!!working || !downloadable.length}>Download all ({downloadable.length})</Button>}
-        {canFinance && <><Button icon="rotate-ccw" onClick={() => void generate()} loading={working?.job === "generate"} disabled={!!working}>Generate pending bills</Button><Button variant="primary" icon="plus" onClick={() => setCreate("new")}>Create invoice</Button><Button icon="settings-2" onClick={() => setShowPolicy(true)}>Tax automation</Button><Button icon="file-check-2" onClick={() => setShowSignature(true)}>Signature</Button></>}
-      </>} />
-      {working && <p className="ds-note mb-3" role="status">{working.note} Keep this page open.</p>}
-      <StageBar label="GST documents" tabs={[{ id: "invoices" as View, label: `Invoices (${invoices.length})` }, { id: "receipts" as View, label: `Receipts & vouchers (${receipts.length})` }, { id: "held" as View, label: `Needs attention (${held.length})` }]} value={view} onChange={setView} />
-      {view !== "held" && <div className="ds-filterbar">
-        <div className="ds-search" style={{ flex: "1 1 280px" }}><Icon name="search" /><input className="ds-input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Invoice, booking or customer" aria-label="Search invoices" /></div>
-        <label className="ds-field"><span>Month</span><MonthField label="Month" value={month} onChange={setMonth} /></label>
-        {view === "invoices" && <><label className="ds-field"><span>Document status</span><select className="ds-select" value={docStatus} onChange={(e) => setDocStatus(e.target.value)}>{["All", "Draft", "Issued", "Voided"].map((x) => <option key={x}>{x}</option>)}</select></label>
-        <label className="ds-field"><span>Payment status</span><select className="ds-select" value={payStatus} onChange={(e) => setPayStatus(e.target.value)}>{["All", "Paid", "Part paid", "Due"].map((x) => <option key={x}>{x}</option>)}</select></label></>}
+      <PageHeader title="Invoices" />
+      <div className="ivc-sheet">
+      {missingCompany.length > 0 && <p className="ivc-line"><Icon name="circle-alert" />Invoices cannot be issued until Settings → Company has {missingCompany.join(", ")}.</p>}
+      {serverError && <p className="ivc-line"><Icon name="circle-alert" />Receipts and the attention list could not be read. Deploy the latest Firestore rules, then reload.</p>}
+      {working && <p className="ivc-line" role="status">{working.note} Keep this page open.</p>}
+      <div className="ivc-head">
+        <StageBar label="GST documents" tabs={[{ id: "invoices" as View, label: `Invoices (${invoices.length})` }, { id: "receipts" as View, label: `Receipts & vouchers (${receipts.length})` }, { id: "held" as View, label: `Needs attention (${held.length})` }]} value={view} onChange={setView} />
+        <div className="ivc-actions">
+          {canFinance && <><Button size="sm" variant="primary" icon="plus" onClick={() => setCreate("new")}>Create invoice</Button><Button size="sm" icon="file-check-2" onClick={() => setShowDesign(true)}>Invoice design</Button></>}
+          <MenuButton label="More invoice actions" items={[
+            ...(view !== "held" ? [{ label: `Download all (${downloadable.length})`, icon: "download" as const, disabled: !!working || !downloadable.length, onSelect: () => void downloadAll() }] : []),
+            ...(canFinance ? [
+              { label: "Generate pending bills", icon: "rotate-ccw" as const, disabled: !!working, onSelect: () => void generate() },
+              { label: "Tax automation", icon: "settings-2" as const, onSelect: () => setShowPolicy(true) },
+              { label: "Signature", icon: "file-check-2" as const, onSelect: () => setShowSignature(true) },
+            ] : []),
+          ]} />
+        </div>
+      </div>
+      {view !== "held" && <div className="ivc-filters">
+        <div className="ds-search"><Icon name="search" /><input className="ds-input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Invoice, booking or customer" aria-label="Search invoices" /></div>
+        <div className="ivc-pick"><MonthField label="Month" value={month} onChange={setMonth} /></div>
+        {view === "invoices" && <>
+          <div className="ivc-pick"><select className="ds-select" aria-label="Document status" value={docStatus} onChange={(e) => setDocStatus(e.target.value)}>{["All", "Draft", "Issued", "Voided"].map((x) => <option key={x} value={x}>{x === "All" ? "All documents" : x}</option>)}</select></div>
+          <div className="ivc-pick"><select className="ds-select" aria-label="Payment status" value={payStatus} onChange={(e) => setPayStatus(e.target.value)}>{["All", "Paid", "Part paid", "Due"].map((x) => <option key={x} value={x}>{x === "All" ? "All payments" : x}</option>)}</select></div>
+        </>}
       </div>}
-      {view === "receipts" && (receiptRows.length === 0 ? <div className="ds-panel"><EmptyState title="No receipts in this view" hint="A receipt is issued for each recorded payment and completed refund." /></div> : (
+      {view === "receipts" && (receiptRows.length === 0 ? <div><EmptyState title="No receipts in this view" hint="A receipt is issued for each recorded payment and completed refund." /></div> : (
         <DataTable label="Receipts and vouchers" minWidth={900} hasActions>
           <thead><tr><th>NUMBER / DATE</th><th>RECEIVED FROM / BOOKING</th><th>TYPE</th><th className="ds-num">AMOUNT / GST</th><th className="ds-actions">ACTION</th></tr></thead>
           <tbody>{receiptRows.map((r) => (
             <tr key={r.id} className={r.invoiceStatus === "Cancelled" ? "opacity-60" : undefined}>
               <td><strong>{r.invoiceNumber}</strong><small>{r.invoiceDate}</small></td>
-              <td><strong>{r.customerSnapshot?.name}</strong><small>{r.bookingId}</small></td>
+              <td><strong>{displayName(r.customerSnapshot?.name)}</strong><small><BookingLink id={r.bookingId} /></small></td>
               <td><Badge tone={r.invoiceStatus === "Cancelled" ? "neutral" : r.documentType === "Refund voucher" ? "amber" : "blue"}>{r.invoiceStatus === "Cancelled" ? "Voided" : r.documentType}</Badge></td>
               <td className="ds-num"><strong>{formatCurrency(r.grandTotal)}</strong><small>GST {formatCurrency(r.totalTax)}</small></td>
-              <td className="ds-actions"><div><Button size="sm" icon="download" onClick={() => pdf(r)}>Download PDF</Button></div></td>
+              <td className="ds-actions"><div><Button size="sm" icon="download" onClick={() => void pdf(r)}>Download PDF</Button></div></td>
             </tr>
           ))}</tbody>
         </DataTable>
       ))}
-      {view === "held" && (held.length === 0 ? <div className="ds-panel"><EmptyState title="Nothing needs attention" hint="Every trip and payment that could be billed has its document." /></div> : (
+      {view === "held" && (held.length === 0 ? <div><EmptyState title="Nothing needs attention" hint="Every trip and payment that could be billed has its document." /></div> : (
         <DataTable label="Bills needing attention" minWidth={900}>
           <thead><tr><th>BOOKING</th><th>CUSTOMER</th><th className="ds-num">AMOUNT</th><th>WHY NO DOCUMENT YET</th></tr></thead>
-          <tbody>{held.map((h) => <tr key={h.id}><td><strong>{h.bookingId}</strong><small>{h.status}</small></td><td>{h.customer || "—"}</td><td className="ds-num">{formatCurrency(h.amount)}</td><td>{h.reason}</td></tr>)}</tbody>
+          <tbody>{held.map((h) => <tr key={h.id}><td><strong><BookingLink id={h.bookingId} /></strong><small>{h.status}</small></td><td>{displayName(h.customer) || "—"}</td><td className="ds-num">{formatCurrency(h.amount)}</td><td>{h.reason}</td></tr>)}</tbody>
         </DataTable>
       ))}
-      {view === "invoices" && (loading ? <p className="text-[12px] text-muted">Loading invoices…</p> : rows.length === 0 ? (
-        <div className="ds-panel"><EmptyState title="No invoices in this view" hint="Create an invoice from a completed trip or change the filters." /></div>
+      {view === "invoices" && (loading ? <p className="ivc-loading">Loading invoices…</p> : rows.length === 0 ? (
+        <div><EmptyState title="No invoices in this view" hint="Create an invoice from a completed trip or change the filters." /></div>
       ) : (
         <DataTable label="Invoices" minWidth={1030} fixed hasActions>
           <colgroup><col style={{ width: 180 }} /><col style={{ width: 200 }} /><col style={{ width: 110 }} /><col style={{ width: 110 }} /><col style={{ width: 150 }} /><col style={{ width: 280 }} /></colgroup>
@@ -278,12 +307,12 @@ export default function Invoices() {
           <tbody>{rows.map((r) => (
             <tr key={r.key} className={r.document === "Voided" ? "opacity-60" : undefined}>
               <td><strong>{r.number}</strong><small>{r.date || "Not issued"}</small></td>
-              <td><strong>{r.billTo}</strong><small>{r.booking}</small></td>
+              <td><strong>{displayName(r.billTo)}</strong><small>{r.booking}</small></td>
               <td><Badge tone={r.document === "Issued" ? "blue" : r.document === "Draft" ? "amber" : "neutral"}>{r.document}</Badge>{r.inv?.documentType && r.inv.documentType !== "Tax invoice" && <small>{r.inv.documentType}</small>}</td>
               <td><Badge tone={r.payment === "Paid" ? "green" : r.payment === "Part paid" ? "amber" : "red"}>{r.payment}</Badge></td>
               <td className="ds-num"><strong>{formatCurrency(r.total)}</strong><small>Balance {formatCurrency(r.balance)}</small></td>
               <td className="ds-actions"><div>
-                {r.inv && <><Button size="sm" icon="download" onClick={() => pdf(asOfNow(r.inv!))}>Download PDF</Button><Button size="sm" onClick={() => setSelectedInvoice(r.inv!)}>View</Button></>}
+                {r.inv && <><Button size="sm" icon="download" onClick={() => void pdf(asOfNow(r.inv!))}>Download PDF</Button><Button size="sm" onClick={() => setSelectedInvoice(r.inv!)}>View</Button></>}
                 {r.draft && canFinance && <Button size="sm" variant="primary" onClick={() => setCreate(r.draft!)}>Continue draft</Button>}
                 {r.inv && r.document === "Issued" && canFinance && <MenuButton iconOnly label={`More for ${r.number}`} items={[
                   ...(["Tax invoice", "Debit note"].includes(r.inv.documentType || "Tax invoice") ? [{ label: "Issue credit note", icon: "files" as const, onSelect: () => setCreditTarget(r.inv!) }] : []),
@@ -296,7 +325,10 @@ export default function Invoices() {
         </DataTable>
       ))}
 
+      </div>
+
       {showSignature && <SignatureDialog saved={signature} onClose={() => setShowSignature(false)} onSaved={() => { setShowSignature(false); show("Signature saved. It prints on every PDF downloaded from now on."); }} />}
+      {showDesign && <InvoiceDesignDialog saved={design} company={company} signature={signature} onClose={() => setShowDesign(false)} onSaved={() => { setShowDesign(false); show("Invoice design saved. Downloaded bills use it from now on."); }} />}
       {create && (
         <CreateInvoiceModal
           bookings={bookings}
@@ -328,7 +360,12 @@ export default function Invoices() {
           onCancel={() => setVoidTarget(null)}
         />
       )}
-      {selectedInvoice && <InvoicePreview invoice={selectedInvoice} payment={paymentOf(selectedInvoice)} onDownload={() => pdf(asOfNow(selectedInvoice))} onClose={() => setSelectedInvoice(null)} />}
+      {selectedInvoice && design.template === "standard" && <InvoicePreview invoice={selectedInvoice} payment={paymentOf(selectedInvoice)} onDownload={() => void pdf(asOfNow(selectedInvoice))} onClose={() => setSelectedInvoice(null)} />}
+      {selectedInvoice && design.template !== "standard" && (
+        <Modal title={`${selectedInvoice.documentType || "Tax invoice"} ${selectedInvoice.invoiceNumber}`} subtitle={TEMPLATE_NAMES[design.template]} size="xl" onClose={() => setSelectedInvoice(null)} footer={<Button variant="primary" icon="download" onClick={() => void pdf(asOfNow(selectedInvoice))}>Download PDF</Button>}>
+          <PdfPages stamp={JSON.stringify([selectedInvoice.id, paymentOf(selectedInvoice), design, signature?.name])} make={async () => (await builder())(asOfNow(selectedInvoice), signature).output("arraybuffer")} />
+        </Modal>
+      )}
     </div>
   );
 }
@@ -414,11 +451,11 @@ function CreateInvoiceModal({ bookings, invoices, draft, companyReady, company, 
         <label className="ds-field" data-span="2"><span>Completed booking</span>
           <select className="ds-select" value={bookingId} onChange={(e) => { setBookingId(e.target.value); setPlace(""); }}>
             <option value="">{eligible.length ? "Choose a completed trip without an invoice" : "No completed trips are waiting for an invoice"}</option>
-            {eligible.map((b) => <option key={b.id} value={b.id}>{b.bookingId || b.id} · {b.pickup} → {b.drop}</option>)}
+            {eligible.map((b) => <option key={b.id} value={b.id}>{bookingRef(b)} · {displayName(b.pickup)} → {displayName(b.drop)}</option>)}
           </select>
         </label>
         <label className="ds-field"><span>Document type</span><select className="ds-select" value={docType} onChange={(e) => setDocType(e.target.value as "Tax invoice" | "Pro forma")}><option value="Tax invoice">Tax invoice (bill of supply if exempt)</option><option value="Pro forma">Pro forma (not a tax document)</option></select></label>
-        <label className="ds-field"><span>Bill to · Customer / Company</span><input className="ds-input" value={billing.name} placeholder={booking?.customer} onChange={(e) => setBilling({ ...billing, name: e.target.value })} /></label>
+        <label className="ds-field"><span>Bill to · Customer / company</span><input className="ds-input" value={billing.name} placeholder={booking?.customer} onChange={(e) => setBilling({ ...billing, name: e.target.value })} /></label>
         <label className="ds-field"><span>Customer GSTIN · only to change the saved one</span><input className="ds-input" maxLength={15} value={billing.gstin} onChange={(e) => { setBilling({ ...billing, gstin: e.target.value.toUpperCase() }); setGstinConfirmed(false); }} /></label>
         <label className="ds-field"><span>Billing email</span><input className="ds-input" value={billing.email} onChange={(e) => setBilling({ ...billing, email: e.target.value })} /></label>
         <label className="ds-field" data-span="2"><span>Billing address</span><input className="ds-input" value={billing.address} onChange={(e) => setBilling({ ...billing, address: e.target.value })} /></label>
@@ -524,7 +561,7 @@ export function TaxPolicyDialog({ policy, onClose, onSaved }: { policy: TaxPolic
   };
   return (
       <Modal title="Tax automation · Approved policy" onClose={onClose} busy={busy} size="lg" footer={<Button variant="primary" loading={busy} disabledReason={canFinance || canSystem ? undefined : "Saving tax policy needs finance or system access."} onClick={save}>Save approved policy</Button>}>
-      <p className="text-[12px] text-muted mb-3">Classify passenger transportation and vehicle rental separately. The engine uses the approved classification, supplier location, recipient GST status and boarding / return locations.</p>
+      <div className="inf-line inf-line--note mb-3"><span>How this works</span><InfoTip title="Tax automation" how={<>Classify passenger transportation and vehicle rental separately. The engine uses the approved classification, supplier location, recipient GST status and boarding / return locations.</>} /></div>
       <label className="ds-field mb-3"><span>Policy scope · Supplier registration state</span><select className="ds-select" value={scope} disabled={busy} onChange={e => changeScope(e.target.value)}><option value="">Common default · All states without an override</option><GstStateOptions suffix={(code) => (policy.stateOverrides?.[code] ? " · Configured" : "")} /></select></label>
       <p className="text-[12px] text-muted mb-3">{scope ? `Editing ${GST_STATES.find(([code]) => code === scope)?.[1]}. ${savedEntry ? "This state's saved policy is loaded." : "Common classifications are copied as a starting point; this state needs its own approval before saving."}` : "Editing the shared fallback. Existing state overrides remain unchanged."} New invoices select this policy using the supplier GSTIN state. Issued invoices keep their saved details.</p>
       {error && <div className="ds-error" role="alert">{error}</div>}
@@ -544,7 +581,7 @@ export function TaxPolicyDialog({ policy, onClose, onSaved }: { policy: TaxPolic
       </DataTable>
       <label className="ds-field mt-4"><span>Accountant / tax-policy review reference</span><input className="ds-input" disabled={busy} value={p.reference} onChange={(e) => edit({ ...p, reference: e.target.value })} /></label>
       <label className="ds-check mt-3"><input type="checkbox" disabled={busy} checked={ok} onChange={(e) => setOk(e.target.checked)} />Accountant approved the selected scope's service classifications and SAC codes</label>
-      <p className="text-[11px] text-faint mt-3">Passenger transport: IGST Act 12(9). Rental: approved classification and applicable general place-of-supply rule. Return transportation is evaluated as a separate journey. GST rates continue to come from the saved trip tax configuration.</p>
+      <div className="inf-line inf-line--note mt-3"><span>How this works</span><InfoTip title="Tax automation" how={<>Passenger transport: IGST Act 12(9). Rental: approved classification and applicable general place-of-supply rule. Return transportation is evaluated as a separate journey. GST rates continue to come from the saved trip tax configuration.</>} /></div>
     </Modal>
   );
 }

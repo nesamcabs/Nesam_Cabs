@@ -1,0 +1,30 @@
+/* Fare settings "Applies to" strip: Brand and Service joined in one box, Fuel on the right, all the same height.
+   Scoped to .fs-scopebar, so the same pickers elsewhere (Customers) are untouched. */
+.fs-scopebar { justify-content: center; gap: 8px 16px; padding: 10px 12px; background: #fff; }
+.fs-path { display: flex; flex-wrap: wrap; align-items: stretch; max-width: 100%; border: 1px solid var(--color-line); border-radius: 12px; background: #fff; }
+.fs-path .fs-pick__card { height: 44px; min-width: 200px; padding: 0 12px 0 7px; border: 0; border-radius: 11px; box-shadow: none; }
+.fs-path .fs-pick__card:hover { background: var(--color-brand-soft); box-shadow: none; }
+.fs-path .fs-pick__card:focus-visible, .fs-path .fs-pick__card[aria-expanded='true'] { background: var(--color-brand-soft); box-shadow: 0 0 0 1.5px var(--color-brand) inset; }
+.fs-path .fs-pick__badge { width: 30px; height: 30px; border-radius: 9px; box-shadow: none; }
+.fs-path .fs-pick__text { gap: 0; }
+.fs-path .fs-scope__arrow { align-items: center; padding: 0 3px; color: #a9b2c0; }
+.fs-path .fs-scope__arrow svg { width: 16px; height: 16px; }
+
+.fs-scopebar .fs-fuel { gap: 9px; }
+.fs-scopebar .fs-fuel__label { color: var(--color-muted); font-size: 9.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
+.fs-scopebar .fs-fuel__seg { width: 272px; border-color: var(--color-line); border-radius: 12px; box-shadow: none; }
+.fs-scopebar .fs-fuel__seg::before { border-radius: 9px; }
+.fs-scopebar .fs-fuel__opt { min-height: 36px; border-radius: 9px; font-size: 12.5px; font-weight: 700; }
+
+@media (max-width: 560px) {
+  .fs-path { width: 100%; flex-direction: column; }
+  .fs-path .fs-scope__arrow { display: none; }
+  .fs-path .fs-pick + .fs-scope__arrow + .fs-pick { border-top: 1px solid var(--color-line); }
+  .fs-path .fs-pick__card { width: 100%; }
+}
+
+/* Fuel is one box, like Brand + Service: the word, a thin divider, the two choices. Same height, no second outline inside. */
+.ds-page-body.fare-reference .fs-scopebar .fs-fuel { gap: 0; padding-left: 14px; border-radius: 12px; }
+.ds-page-body.fare-reference .fs-scopebar .fs-fuel__label { padding-right: 12px; }
+.ds-page-body.fare-reference .fs-scopebar .fs-fuel__seg { border: 0; border-left: 1px solid var(--color-line); border-radius: 0 11px 11px 0; background: transparent; }
+.ds-page-body.fare-reference .fs-scopebar .fs-fuel__opt { min-height: 38px; }

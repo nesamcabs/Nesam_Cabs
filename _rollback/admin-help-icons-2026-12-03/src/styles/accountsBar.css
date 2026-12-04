@@ -1,0 +1,12 @@
+/* Accounts: the eleven sections and "Export register" share one line, so the sections sit closer together. */
+.ds-main .acc-bar { gap: 8px; }
+.ds-main .acc-bar .ds-stage-tabs { gap: 2px; }
+.ds-main .acc-bar .ds-tab { padding-inline: 9px; font-size: 13.5px; }
+.ds-main .acc-bar .ds-stage-aside { padding-bottom: 6px; }
+.ds-main .acc-bar .ds-stage-aside .ds-btn { white-space: nowrap; }
+/* On a narrower screen the sections wrap onto a second line instead of hiding off the edge; Export stays at the right. */
+.ds-main .acc-bar .ds-stage-tabs { flex-wrap: wrap; overflow: visible; }
+@media (max-width: 640px) {
+  .ds-main .acc-bar { flex-wrap: wrap; }
+  .ds-main .acc-bar .ds-stage-aside { width: 100%; justify-content: center; }
+}

@@ -1018,7 +1018,7 @@ function LocalRentalsSheet() {
   const addrLine = place && place.address && place.address !== place.name ? place.address : '';
   const pickerFor = picker ? (
     <LocationPicker
-      config={{ title: t(picker === 'pickup' ? 'Pickup location' : 'Drop location'), allowCurrent: true, popular: QUICK_CITIES, popularLabel: t('Popular locations'), near: picker === 'drop' ? pickup : position ? { lat: position.lat, lng: position.lng } : null, pinMode: picker, end: picker }}
+      config={{ title: t(picker === 'pickup' ? 'Pickup location' : 'Drop location'), allowCurrent: true, popular: QUICK_CITIES, popularLabel: t('Popular locations'), near: picker === 'drop' ? pickup : position ? { lat: position.lat, lng: position.lng } : null, pinMode: picker }}
       saved={[]}
       recent={[]}
       onClose={() => setPicker(null)}

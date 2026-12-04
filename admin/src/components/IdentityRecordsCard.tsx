@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ActionError, callFunction } from "../services/callables";
 import { Modal } from "./Feedback";
 import { Button } from "./ui";
+import InfoTip from "./ui/InfoTip";
 
 interface RecordRef { collection: "drivers" | "vehicles" | "driver_invites"; id: string; label: string }
 interface Problem { type: string; kind: "licence" | "plate"; ending: string; records: RecordRef[] }
@@ -49,12 +50,9 @@ export default function IdentityRecordsCard() {
 
   return (
     <section className={card} aria-label="Existing driver and vehicle numbers">
-      <h2 className={heading}>Existing driver and vehicle numbers <span className="font-medium text-muted text-[12px]">· Master only</span></h2>
+      <h2 className={heading}>Existing driver and vehicle numbers <span className="font-medium text-muted text-[12px]">· Master only</span><InfoTip title="Existing driver and vehicle numbers" how={<>Records made before one-number-one-ID was enforced have to be protected once. <b>Check</b> only reads and lists problems.
+          <b> Protect</b> saves protection entries; it changes no driver, vehicle or invitation.</>} /></h2>
       <div className="grid gap-3 px-4 py-3">
-        <p className="text-[12.5px]">
-          Records made before one-number-one-ID was enforced have to be protected once. <b>Check</b> only reads and lists problems.
-          <b> Protect</b> saves protection entries; it changes no driver, vehicle or invitation.
-        </p>
         {error ? <p className="text-[12px] font-semibold text-brand" role="alert">{error}</p> : null}
         {report ? (
           <div className="grid gap-2" role="status">

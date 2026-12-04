@@ -16,6 +16,7 @@ import { DriverBadge } from '../components/nx/DriverBadge';
 import { PolicyDialog } from '../components/nx/Cancellation';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
 import { NxStrip } from '../components/nx/NxStrip';
+import { NesamStarCard } from '../components/nx/NesamStarCard';
 import { isHovered } from '../components/nx/primitives';
 import { requestAccountDeletion } from '../services/partnerRequests';
 import { formatINR } from '../utils/format';
@@ -193,6 +194,7 @@ export function ProfileScreen() {
           </View>
         </View>
       </View>
+      <NesamStarCard />
       <WalletSections />
     </>
   );

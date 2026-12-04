@@ -9,8 +9,8 @@ import { ExportDialog, type ExportSpec } from "../components/ui/RecordKit";
 import { csv, type ExportFormat } from "../utils/exportData";
 import { useAccess, useCan, useCanDo } from "../components/AccessContext";
 import { CdToast } from "../components/customers/Layer";
-import { AuditLedger, BTN_ACTION, BTN_PRIMARY, BTN_SECONDARY, CARD, KpiCards } from "../components/customers/Parts";
-import { CustomerTable, customerCodeOf, emailOf } from "../components/customers/CustomerTable";
+import { AuditLedger, BTN_ACTION, BTN_PRIMARY, BTN_SECONDARY, CARD, SummaryStrip } from "../components/customers/Parts";
+import { CustomerTable, customerCodeOf, emailOf, extraColumnsOf, maskedEmailOf } from "../components/customers/CustomerTable";
 import { CustomerDrawer } from "../components/customers/Drawer";
 import { CustomerFormDialog, MarkPaidDialog, RevealDialog } from "../components/customers/Dialogs";
 import { useBookingsWithoutContacts } from "../hooks/useOfficeData";
@@ -19,14 +19,16 @@ import { subscribeCoupons, subscribeVehicleCategories } from "../services/adminF
 import { auth } from "../services/firebase";
 import { buildCustomerLedger, EMPTY_STATS } from "../services/customerStats";
 import {
-  copyText, exportCustomerNumbers, findCustomersByMobile, revealCustomerNumber, saveCustomerProfile,
+  copyText, exportCustomerNumbers, findCustomersByEmail, findCustomersByMobile, revealCustomerNumber, saveCustomerProfile,
 } from "../services/customerDirectoryService";
 import {
-  BRANDS, brandLabel, checkOfferCoupon, computeKpis, countSegments, filterRows, groupOf, inr, isBlockedStatus,
+  BRANDS, brandLabel, checkOfferCoupon, computeKpis, countSegments, filterRows, groupOf, isBlockedStatus, isFullEmail,
   loyaltyMessage, offerFor, parseIndianMobile, reminderMessage, SEGMENTS, statementText, statusLabel, STATUS_ACTIVE, STATUS_BLOCKED, type Row, type Segment,
 } from "../domain/customerDirectory";
 import { paymentOf } from "../domain/bookingFlow";
 import { refDateTime } from "../domain/officeStage";
+import { money as inr } from "../utils/displayFormat";
+import { displayName } from "../utils/displayFormat";
 
 export { customerCodeOf, emailOf };
 /** Earlier name of customerCodeOf, still imported by Communication › Messages. */
@@ -77,20 +79,23 @@ export default function Customers({ onNavigate, onBookCustomer }: {
   const [brand, setBrand] = useState("all");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selecting, setSelecting] = useState(false);
   const [lookedUp, setLookedUp] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<{ id: string; name: string; reason: string }[]>([]);
   const [busyBulk, setBusyBulk] = useState(false);
 
   useEffect(() => {
-    // Only a complete number in a supported spelling (+91, 0, spaces, dashes…) is looked up; extra digits never match.
+    // Only a complete number in a supported spelling (+91, 0, spaces, dashes…) or a complete email is looked up.
     const d = parseIndianMobile(q);
-    if (!d) { setLookedUp(new Set()); return; }
+    const mail = isFullEmail(q) ? q.trim() : "";
+    if (!d && !mail) { setLookedUp(new Set()); return; }
     let live = true;
-    const t = window.setTimeout(() => { findCustomersByMobile(d).then((r) => live && setLookedUp(new Set(r.ids))).catch(() => live && setLookedUp(new Set())); }, 250);
+    const t = window.setTimeout(() => { (d ? findCustomersByMobile(d) : findCustomersByEmail(mail)).then((r) => live && setLookedUp(new Set(r.ids))).catch(() => live && setLookedUp(new Set())); }, 250);
     return () => { live = false; window.clearTimeout(t); };
   }, [q]);
 
   const counts = useMemo(() => countSegments(rows), [rows]);
+  const extraColumns = useMemo(() => extraColumnsOf(rows), [rows]);
   const kpis = useMemo(() => computeKpis(rows), [rows]);
   const extraBrands = useMemo(() => [...new Set(rows.flatMap((r) => r.c.brands ?? []))].filter((b) => !BRANDS.some((x) => x.id === b)), [rows]);
   const filtered = useMemo(() => filterRows(rows, { q, segment, brand, lookedUp }), [rows, q, segment, brand, lookedUp]);
@@ -112,13 +117,15 @@ export default function Customers({ onNavigate, onBookCustomer }: {
 
   // ── number reveal (one state for the row and the drawer) ──
   const [revealed, setRevealed] = useState<Record<string, string>>({});
+  const [revealedEmails, setRevealedEmails] = useState<Record<string, string>>({});
   const timers = useRef(new Map<string, number>());
   const clearReveals = useCallback(() => {
     timers.current.forEach((t) => window.clearTimeout(t));
     timers.current.clear();
     setRevealed({});
+    setRevealedEmails({});
   }, []);
-  useEffect(() => { clearReveals(); setSelected(new Set()); setFailed([]); setRevealFor(null); setEditing(null); setViewingId(null); setPaying(null); setExporting(null); }, [scope, clearReveals]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { clearReveals(); setSelecting(false); setSelected(new Set()); setFailed([]); setRevealFor(null); setEditing(null); setViewingId(null); setPaying(null); setExporting(null); }, [scope, clearReveals]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
   const [revealFor, setRevealFor] = useState<Customer | null>(null);
@@ -133,8 +140,10 @@ export default function Customers({ onNavigate, onBookCustomer }: {
     const target = revealFor!;
     const r = await revealCustomerNumber(target.id, category, note);
     setRevealed((m) => ({ ...m, [target.id]: r.phone }));
+    const mail = r.email ?? emailOf(target);
+    setRevealedEmails((m) => ({ ...m, [target.id]: mail }));
     window.clearTimeout(timers.current.get(target.id));
-    timers.current.set(target.id, window.setTimeout(() => { setRevealed((m) => { const n = { ...m }; delete n[target.id]; return n; }); timers.current.delete(target.id); }, r.revealSeconds * 1000));
+    timers.current.set(target.id, window.setTimeout(() => { setRevealed((m) => { const n = { ...m }; delete n[target.id]; return n; }); setRevealedEmails((m) => { const n = { ...m }; delete n[target.id]; return n; }); timers.current.delete(target.id); }, r.revealSeconds * 1000));
     setRevealFor(null);
     say(`Number revealed & logged under ${actor}. It is hidden again after ${r.revealSeconds} seconds.`);
     void dir.refresh("views");
@@ -171,6 +180,7 @@ export default function Customers({ onNavigate, onBookCustomer }: {
 
   const toggleOne = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const togglePage = (on: boolean) => setSelected((s) => { const n = new Set(s); shown.forEach((r) => (on ? n.add(r.c.id) : n.delete(r.c.id))); return n; });
+  const stopSelecting = () => { setSelecting(false); setSelected(new Set()); setFailed([]); };
   const clearFilters = () => { setQ(""); setSegment("All"); setBrand("all"); setPage(1); setSelected(new Set()); setFailed([]); };
 
   // Mark as VIP: only the designation changes, so GST details and corporate membership are untouched. Failures stay selected for a retry.
@@ -196,20 +206,24 @@ export default function Customers({ onNavigate, onBookCustomer }: {
 
   // ── Export Data (the existing dialog: all / filtered / selected, Excel / CSV / print) ──
   const numbers = useRef<Record<string, string>>({});
+  const emails = useRef<Record<string, string>>({});
   const [withNumbers, setWithNumbers] = useState(false);
   const [exportReason, setExportReason] = useState("");
   const mobileOf = (c: Customer) => numbers.current[c.id] ?? c.phoneMasked ?? "";
+  const emailCell = (c: Customer) => (c.id in numbers.current ? emails.current[c.id] ?? emailOf(c) : maskedEmailOf(c));
   const spec: ExportSpec<Row> = {
     scope: "Customers",
     headers: ["Customer ID", "Name", "Mobile", "Email", "City", "Customer group", "Completed trips", "Last trip", "Status"],
-    row: ({ c, s }) => [customerCodeOf(c), c.name, mobileOf(c), emailOf(c), c.city ?? "", groupOf(s.completed), s.completed, refDateTime(s.lastCompletedAt), statusLabel(c.status)],
+    row: ({ c, s }) => [customerCodeOf(c), c.name, mobileOf(c), emailCell(c), c.city ?? "", groupOf(s.completed), s.completed, refDateTime(s.lastCompletedAt), statusLabel(c.status)],
   };
   const authorizeExport = async (list: Row[]): Promise<string | null> => {
     numbers.current = {};
+    emails.current = {};
     if (withNumbers && exportReason.trim().length < 10) return "Enter a reason of at least 10 characters to export full numbers.";
     try {
       const r = await exportCustomerNumbers(list.map((x) => x.c.id), withNumbers, exportReason.trim());
       numbers.current = r.numbers;
+      emails.current = r.emails ?? {};
       return null;
     } catch (e) { return (e as Error).message || "The export was not authorised."; }
   };
@@ -222,33 +236,33 @@ export default function Customers({ onNavigate, onBookCustomer }: {
   const bigError = dir.error && customers === null;
 
   return (
-    <div className="cd-root @container space-y-6">
+    <div className="cd-root cdx @container space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="cd-title text-xl leading-8 font-bold text-slate-900">Customers</h1>
         {(canExport || canCreate) && (
           <div className="flex items-center gap-2.5">
             {canExport && <button type="button" onClick={() => openExport("xlsx")} className={BTN_SECONDARY}><Icon name="download" size={16} className="text-slate-500" /><span>Export</span></button>}
-            {canCreate && <button type="button" onClick={() => setEditing("new")} className={`${BTN_ACTION} ${BTN_PRIMARY}`}><Icon name="user-plus" size={16} /><span>Add Customer</span></button>}
+            {canCreate && <button type="button" onClick={() => setEditing("new")} className={`${BTN_ACTION} ${BTN_PRIMARY}`}><Icon name="user-plus" size={16} /><span>Add customer</span></button>}
           </div>
         )}
       </header>
       {dir.error && customers !== null && <p role="alert" className="text-xs px-3 py-2 rounded-[12px] bg-red-50 border border-red-200 text-red-700">The list could not be refreshed ({dir.error}). Showing the last loaded data. <button type="button" className="font-semibold underline" onClick={() => void dir.refresh()}>Retry</button></p>}
       {dir.truncated && <p role="status" className="text-[11px] px-3 py-2 rounded-[12px] bg-slate-100 text-slate-600">Booking history covers the most recent 1,000 bookings for customers matched by mobile number.</p>}
 
-      <KpiCards k={kpis} views={dir.views} viewsError={dir.viewsError} loading={customers === null} />
-
       {/* Not clipped: the Brand list opens over the card. */}
       <section className={CARD} aria-label="Customers">
-        <div className="p-4 border-b border-slate-100 flex flex-col @min-[1100px]:flex-row @min-[1100px]:items-center justify-between gap-3">
-          <div role="group" aria-label="Segment" className="flex items-center gap-1.5 flex-wrap">
+        <SummaryStrip k={kpis} loading={customers === null} />
+        <div className="cdx-tabs">
+          <div role="group" aria-label="Segment" className="cdx-tabs__list">
             {SEGMENTS.map((t) => (
               <button key={t.id} type="button" aria-pressed={segment === t.id} onClick={() => { setSegment(t.id); setPage(1); }}
-                className={`cd-seg cd-seg--${t.id.toLowerCase()}`}>{t.label} <span className="cd-seg__count">{counts[t.id]}</span></button>
+                className="cdx-tab">{t.label} <span className="cdx-tab__count">{counts[t.id]}</span></button>
             ))}
-            <InfoTip {...PEOPLE_FLEET_HELP.groups} />
           </div>
-          <div className="flex items-center gap-2 flex-wrap @min-[640px]:flex-nowrap">
-            <div className="relative w-full @min-[640px]:w-72">
+          <InfoTip {...PEOPLE_FLEET_HELP.groups} />
+        </div>
+        <div className="cdx-tools">
+            <div className="cdx-search relative">
               <Icon name="search" size={14} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input type="search" aria-label="Search customers" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search name, ID (NSM-CU), mobile or city..."
                 className="w-full h-9 pl-8 pr-3 text-xs font-medium bg-slate-50 border border-slate-200 rounded-[12px] focus:bg-white focus:border-crimson-800 focus:outline-none" />
@@ -261,24 +275,28 @@ export default function Customers({ onNavigate, onBookCustomer }: {
                   ...extraBrands.map((b) => ({ value: b, label: brandLabel(b), hint: "Only this brand's customers", icon: "car" as const })),
                 ]} />
             </div>
+            {(canEdit || canExport) && (
+              <button type="button" aria-pressed={selecting} disabled={busyBulk} onClick={() => (selecting ? stopSelecting() : setSelecting(true))} className={`${BTN_SECONDARY} whitespace-nowrap`}>
+                <Icon name={selecting ? "x" : "list-checks"} size={16} className="text-slate-500" /><span>{selecting ? "Cancel" : "Select"}</span>
+              </button>
+            )}
             {filtersOn && <button type="button" onClick={clearFilters} className="h-9 px-3 rounded-[12px] text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200/80">Clear</button>}
-          </div>
         </div>
 
-        {selected.size > 0 && (
+        {selecting && (
           <div className="px-5 py-2.5 bg-crimson-50/70 border-b border-crimson-100 flex flex-wrap items-center justify-between gap-2 text-xs" role="region" aria-label="Bulk actions">
-            <span className="font-bold text-crimson-800" aria-live="polite">{selected.size} customer{selected.size > 1 ? "s" : ""} selected</span>
-            <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-bold text-crimson-800" aria-live="polite">{selected.size ? `${selected.size} customer${selected.size > 1 ? "s" : ""} selected` : "Tick the customers you need"}</span>
+            {selected.size > 0 && <div className="flex items-center gap-2 flex-wrap">
               {pageAllSelected && filtered.length > shown.length && filtered.some((r) => !selected.has(r.c.id)) && (
                 <button type="button" onClick={() => setSelected(new Set(filtered.map((r) => r.c.id)))} className="px-2.5 py-1 rounded-lg font-semibold text-crimson-800 hover:underline">Select all {filtered.length} filtered customers</button>
               )}
               <button type="button" onClick={() => { setSelected(new Set()); setFailed([]); }} className="px-2.5 py-1 rounded-lg font-semibold text-slate-600 hover:bg-white">Clear selection</button>
               {canEdit && <button type="button" onClick={() => void markVip()} disabled={busyBulk} className="px-2.5 py-1 rounded-lg font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-60">{busyBulk ? "Working…" : "Mark as VIP"}</button>}
-              {canExport && <button type="button" onClick={() => openExport("csv")} disabled={busyBulk} className="px-2.5 py-1 rounded-lg font-semibold bg-crimson-800 text-white hover:bg-crimson-900 disabled:opacity-60">Export Selected CSV</button>}
-            </div>
+              {canExport && <button type="button" onClick={() => openExport("csv")} disabled={busyBulk} className="px-2.5 py-1 rounded-lg font-semibold bg-crimson-800 text-white hover:bg-crimson-900 disabled:opacity-60">Export selected CSV</button>}
+            </div>}
             {failed.length > 0 && (
               <ul className="basis-full text-[11px] text-red-700 list-disc pl-4" role="alert">
-                {failed.map((f) => <li key={f.id}>{f.name}: {f.reason}</li>)}
+                {failed.map((f) => <li key={f.id}>{displayName(f.name)}: {f.reason}</li>)}
               </ul>
             )}
           </div>
@@ -295,9 +313,10 @@ export default function Customers({ onNavigate, onBookCustomer }: {
         ) : filtered.length === 0 ? (
           <p className="py-10 text-center text-xs text-slate-400" role="status">{rows.length === 0 ? "No customers yet." : "No customers match the current filter."}</p>
         ) : (
-          <CustomerTable rows={shown} selected={selected} onToggle={toggleOne} onTogglePage={togglePage} a={{
+          <CustomerTable rows={shown} extra={extraColumns} selecting={selecting} selected={selected} onToggle={toggleOne} onTogglePage={togglePage} a={{
             canReveal, canBook: !!onBookCustomer, canEdit,
             revealed: (id) => revealed[id],
+            revealedEmail: (id) => revealedEmails[id],
             onReveal: (r) => setRevealFor(r.c), onView: (r) => setViewingId(r.c.id), onBook: book, onRemind: remind, onStatement: statement, onEdit: (r) => setEditing(r.c), onToggleBlock: toggleBlock,
           }} />
         )}
@@ -320,6 +339,7 @@ export default function Customers({ onNavigate, onBookCustomer }: {
           row={viewing}
           owned={ledger.owned.get(viewing.c.id) ?? []}
           phone={revealed[viewing.c.id]}
+          email={revealedEmails[viewing.c.id]}
           cabs={categories}
           offer={checkOfferCoupon(coupons, offerFor(viewing))}
           canReveal={canReveal} canBook={!!onBookCustomer} canEdit={canEdit} canSettle={canSettle}
@@ -347,13 +367,13 @@ export default function Customers({ onNavigate, onBookCustomer }: {
       {exporting && (
         <ExportDialog
           spec={spec} all={rows} filtered={filtered} selected={rows.filter((r) => selected.has(r.c.id))}
-          filters={{ q, segment, brand }} initialFormat={exporting} onClose={() => { numbers.current = {}; setExporting(null); }}
+          filters={{ q, segment, brand }} initialFormat={exporting} onClose={() => { numbers.current = {}; emails.current = {}; setExporting(null); }}
           prepare={authorizeExport}
           copy={async (list) => ({ text: csv(spec.headers, list.map(spec.row)) })}
           options={
             <fieldset className="grid gap-2 border border-slate-200 rounded-[12px] p-3">
-              <legend className="px-1 text-[11px] font-semibold text-slate-600">Mobile numbers</legend>
-              <label className="flex items-start gap-2 text-[12px]"><input type="checkbox" className="mt-0.5" checked={withNumbers} onChange={(e) => setWithNumbers(e.target.checked)} /><span>Include full mobile numbers — a separate privileged export, logged with your reason. Off: numbers stay masked.</span></label>
+              <legend className="px-1 text-[11px] font-semibold text-slate-600">Mobile and email</legend>
+              <label className="flex items-start gap-2 text-[12px]"><input type="checkbox" className="mt-0.5" checked={withNumbers} onChange={(e) => setWithNumbers(e.target.checked)} /><span>Include full mobile numbers and emails — a separate privileged export, logged with your reason. Off: both stay masked.</span></label>
               {withNumbers && <input aria-label="Reason for exporting full numbers" maxLength={200} value={exportReason} onChange={(e) => setExportReason(e.target.value)} placeholder="Reason (min 10 characters)" className="ds-input" />}
             </fieldset>
           }

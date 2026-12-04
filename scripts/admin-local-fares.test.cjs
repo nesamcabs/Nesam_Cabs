@@ -92,7 +92,7 @@ test('the Test quote explains why a trip is not priced here', () => {
   const base = { service: 'ride', fares, brand: 'nesam', geo, settings: L.defaultSettings(), district: 'Theni', cls: 'sedan', vehicle: 'Sedan', pin: '625531', km: 8, hours: 4, waitMins: 0, pickupMs: Date.now(), routeHasToll: false, airport: false, platform: Q.parsePlatformRules(null), night: Q.parseCommonNight(null) };
   assert.match(Q.testQuote({ ...base, km: 0 }).message, /distance/);
   assert.match(Q.testQuote({ ...base, km: 41 }).message, /Outstation/);
-  assert.match(Q.testQuote({ ...base, cls: 'suv' }).message, /older fares/);
+  assert.match(Q.testQuote({ ...base, cls: 'suv' }).message, /city fares/);
   assert.match(Q.testQuote({ ...base, service: 'rental', hours: 7 }).message, /7-hour/);
   assert.match(Q.testQuote({ ...base, fares: { common: { ...fares.common, coverage: { local: false } } } }).message, /switched OFF/);
 });
@@ -115,6 +115,13 @@ test('typing in the district tab writes the district; clearing it all removes it
   mine = M.editRule(ctx(mine), 'customer', 'sedan', at, 'extraPerKm', 0);
   assert.deepEqual(mine.district, {});
   assert.ok(M.sameData(mine, L.emptyFares()));
+});
+
+test('typing the minimum fare moves the starting fare with it, and clearing the row leaves nothing behind', () => {
+  const typed = M.editRule(ctx(L.emptyFares()), 'customer', 'sedan', [{ scope: 'district' }], 'minimumFare', 90);
+  assert.deepEqual([typed.district.customer.sedan.minimumFare, typed.district.customer.sedan.baseFare], [90, 90]);
+  const cleared = M.editRule(ctx(typed), 'customer', 'sedan', [{ scope: 'district' }], 'minimumFare', 0);
+  assert.equal(cleared.district.customer, undefined);
 });
 
 test('an override starts from the inherited rate and can be handed back', () => {

@@ -2,6 +2,7 @@ import type { LocalClass, LocalRuleField, Party, RentalRowField, Scope } from ".
 import { LOCAL_HOURS } from "../../domain/localPricing";
 import { clearRow, clearRules, editRow, editRule, readRow, readRule, sourceLabel, unpairedRules, type Cell, type EditContext, type Level } from "./model";
 import { NumberBox, VehicleGlyph } from "./parts";
+import "./rideTable.css";
 
 export interface LocalVehicle { cls: LocalClass; name: string; subtitle: string }
 
@@ -21,6 +22,9 @@ function SourceBadge({ cell, brand, canEdit, onClear, clearText }: { cell: Pick<
   );
 }
 
+/** "Suv" reads as SUV and "Wagon R Or Similar" as "Wagon R or similar". Display only. */
+export const tidyName = (s: string) => s.replace(/\b(suv|muv)\b/gi, (w) => w.toUpperCase()).replace(/\bOr Similar\b/i, "or similar");
+
 /** Local Pickup & Drop: one row per vehicle. */
 export function RideTable({ context, vehicles, levels, party, tab, canEdit, selected, onSelect, onChange }: {
   context: EditContext; vehicles: LocalVehicle[]; levels: Level[]; party: Party; tab: Scope; canEdit: boolean;
@@ -30,10 +34,10 @@ export function RideTable({ context, vehicles, levels, party, tab, canEdit, sele
   return (
     <>
       <div className="overflow-x-auto lfx-tablewrap">
-        <table className="w-full text-left border-collapse lf-table">
+        <table className="w-full border-collapse lf-table lf-ride">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/90 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              <th>Vehicle</th><th>Min fare ₹</th><th>Base fare ₹</th><th>Included km</th><th>Rate beyond min km</th><th>Free wait / ₹/min</th><th className="text-right">Rate source</th>
+              <th>Vehicle</th><th>Min fare ₹</th><th>Included km</th><th>Extra km</th><th>Free wait / ₹/min</th><th>Rate source</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-xs">
@@ -52,14 +56,14 @@ export function RideTable({ context, vehicles, levels, party, tab, canEdit, sele
                     <div className="lfx-vehicle">
                       <VehicleGlyph cls={v.cls} />
                       <div className="min-w-0">
-                        <p className="font-bold text-slate-900">{v.name}</p>
-                        <p className="text-[10px] text-slate-400">{v.subtitle}</p>
+                        {/* "Dzire Or Similar · Sedan" reads as the type with the model under it. */}
+                        <p className="font-bold text-slate-900">{tidyName(v.name.split(" · ").pop() ?? v.name)}</p>
+                        {(() => { const sub = v.name.includes(" · ") ? v.name.split(" · ")[0] : v.subtitle; return sub && sub !== v.name ? <p className="lf-ride-sub">{tidyName(sub)}</p> : null; })()}
                         {unpaired.includes(v.cls) ? <p className="text-[10px] font-semibold text-amber-700">Needs customer fare and payout</p> : null}
                       </div>
                     </div>
                   </td>
                   <td>{box("minimumFare", "minimum fare", "w-16")}</td>
-                  <td>{box("baseFare", "base fare", "w-16")}</td>
                   <td>{box("includedKm", "included km", "w-14")}</td>
                   <td>{box("extraPerKm", "rate beyond included km", "w-16 lf-red")}</td>
                   <td>
@@ -69,7 +73,7 @@ export function RideTable({ context, vehicles, levels, party, tab, canEdit, sele
                       {box("waitPerMin", "charge per minute after free wait", "w-12 text-center")}
                     </div>
                   </td>
-                  <td className="text-right">
+                  <td>
                     <SourceBadge cell={shown} brand={context.brand} canEdit={canEdit} clearText={tab === "district" ? "Clear" : "Use inherited"} onClear={() => onChange(clearRules(context, v.cls, levels))} />
                   </td>
                 </tr>
@@ -88,11 +92,11 @@ export function RentalTable({ context, levels, vehicle, tab, canEdit, selectedHo
   selectedHours: number; onSelectHours: (h: number) => void; onChange: (next: EditContext["mine"]) => void;
 }) {
   return (
-    <div className="overflow-auto lfx-tablewrap max-h-[430px]">
-      <table className="w-full text-left border-collapse lf-table lf-rental">
+    <div className="overflow-x-auto lfx-tablewrap">
+      <table className="w-full border-collapse lf-table lf-rental lf-rent">
         <thead>
           <tr className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            <th>Package</th><th>Customer fare ₹</th><th>Partner payout ₹</th><th>Included km</th><th>Extra km ₹</th><th>Extra hour ₹</th><th className="text-right">Rate source</th>
+            <th>Package</th><th>Customer fare ₹</th><th>Partner payout ₹</th><th>Included km</th><th>Extra km ₹</th><th>Extra hour ₹</th><th>Rate source</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 text-xs">
@@ -110,7 +114,7 @@ export function RentalTable({ context, levels, vehicle, tab, canEdit, selectedHo
                 <td>{box("includedKm", "included km", "w-16")}</td>
                 <td>{box("extraKmRate", "extra km rate", "w-16")}</td>
                 <td>{box("extraHourRate", "extra hour rate", "w-16")}</td>
-                <td className="text-right"><SourceBadge cell={cell} brand={context.brand} canEdit={canEdit} clearText={tab === "district" ? "Clear" : "Use inherited"} onClear={() => onChange(clearRow(context, vehicle.cls, h, levels))} /></td>
+                <td><SourceBadge cell={cell} brand={context.brand} canEdit={canEdit} clearText={tab === "district" ? "Clear" : "Use inherited"} onClear={() => onChange(clearRow(context, vehicle.cls, h, levels))} /></td>
               </tr>
             );
           })}

@@ -112,6 +112,11 @@ export interface AssignInput {
   force?: boolean;
   /** The customer agreed to a vehicle outside the booked category; `reason` records it. */
   customerApprovedVehicle?: boolean;
+  /** Taking the duty from whoever holds it: the office's reason, and apply / waive for its charge (unallocationService). */
+  reasonId?: string;
+  quotedPenalty?: number;
+  penalty?: "apply" | "waive";
+  waiverNote?: string;
 }
 export const assignDriver = (i: AssignInput) => callFunction<AssignInput, { ok: boolean; action: "assign" | "reassign" | "remove" }>("assignDriver", i);
 
@@ -170,6 +175,8 @@ export const savePlatformFee = (i: PlatformFeeInput) => callFunction<PlatformFee
 /** Booking Rules & Penalties (Service & Fare Settings). The server validates, audits and versions it (functions/src/bookingRulesConfig.ts). */
 export interface BookingRulesInput {
   autoApprove: boolean;
+  /** Services Auto Approve leaves to the office. */
+  autoApproveOff?: string[];
   /** Auto Publish after approval (domain/publishing.ts). */
   autoPublish?: {
     enabled: boolean; tripTypes: string[]; mode: "fixed" | "bid"; audience: "all" | "drivers" | "vendors"; driverGroup: "" | "owner" | "fleet";
@@ -188,8 +195,20 @@ export interface BookingRulesInput {
   reportingMinutesBefore?: number;
   /** Late Arrival at Pickup (reached after the reporting time): the amount and the services it applies to. */
   lateArrival?: { enabled: boolean; amount: number | null; tripTypes: string[] };
+  /** Wrong driver / vehicle on the trip photos: charged only after the office's phone confirmation. */
+  photoMismatch?: { enabled: boolean; amount: number | null; mode: "automatic" | "manual"; reason: string; tripTypes: string[] };
   /** Timing rules switched off, with the minutes each had (domain/bookingRules.ts PausedRules). */
   paused?: { reporting: number | null; assignment: boolean; driverNoShow: number | null; customerNoShow: number | null };
+  /** "Reached pickup" only within this many km of the pickup, for each service switched on. */
+  reachedDistance?: Record<string, { enabled: boolean; km: number | null }>;
+  /** "Trip not started" alert: minutes after the reporting time. */
+  startAlert?: { enabled: boolean; afterMinutes: number };
+  /** The same for closing the trip: within this many km of where it ends. */
+  tripEndDistance?: Record<string, { enabled: boolean; km: number | null }>;
+  /** Customer No-Show charge by vehicle category id (every service except Local and Rental). */
+  customerNoShowCharge?: { enabled: boolean; amounts: Record<string, number> };
+  /** Local / Rental cancellation by vehicle category id; omit to leave it as saved. */
+  localCancellation?: Record<"before" | "after" | "noShow", { enabled: boolean; amounts: Record<string, number> }>;
   partnerCancellation?: { lastMinuteHours: number; lastMinuteCharge: number; graceHours: number; afterGraceCharge: number } | null;
   reason?: string;
   expectedVersion?: number;

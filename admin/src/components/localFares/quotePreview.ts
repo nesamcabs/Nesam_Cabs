@@ -64,7 +64,7 @@ export function testQuote(i: TestInput): TestResult {
     if (i.km > LOCAL_LIMIT_KM) return { ok: false, message: `Over ${LOCAL_LIMIT_KM} km is priced as Outstation, not from this page.` };
     const customer = resolveRule(i.fares, i.brand, "customer", i.cls, target);
     const partner = resolveRule(i.fares, i.brand, "partner", i.cls, target);
-    const noRate = i.cls === "auto" || i.cls === "bike" ? "it is not offered to customers here" : "bookings use the older fares";
+    const noRate = i.cls === "auto" || i.cls === "bike" ? "it is not offered to customers here" : "bookings use the city fares";
     if (!customer) return { ok: false, message: `No ${i.vehicle} customer fare is set for this area, so ${noRate}.` };
     if (!partner) return { ok: false, message: `Set the ${i.vehicle} partner payout too. Until then ${noRate}.` };
     const a = s.additional;
@@ -75,7 +75,7 @@ export function testQuote(i: TestInput): TestResult {
     const wait = waitingCharge(customer.value, i.km, i.waitMins);
     rateLabel = `${from(customer)} (${i.district})`;
     ownNight = s.night.percent > 0;
-    add("base", `Base fare (incl. ${q.includedKm} km)`, q.baseFare);
+    add("base", `Min fare (incl. ${q.includedKm} km)`, q.baseFare);
     if (q.extraKm > 0) add("extra", `Extra distance (${q.extraKm} km)`, q.extraKmCharge);
     if (q.minimumTopUp > 0) add("minimum", `Minimum fare floor ₹${customer.value.minimumFare} applied`, q.minimumTopUp, "minimum");
     if (q.toll > 0) add("toll", "Route toll (auto-added)", q.toll);

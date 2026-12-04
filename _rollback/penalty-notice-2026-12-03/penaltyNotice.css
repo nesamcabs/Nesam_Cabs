@@ -1,0 +1,32 @@
+/* Penalties → "Penalty notice & history" popup. Look only. */
+.pvx { display: grid; gap: 14px; text-align: center; }
+.pvx h3, .pvx dl, .pvx dd { margin: 0; }
+
+.pvx-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid #f1d5d8; border-radius: 10px; background: #fff7f7; }
+.pvx-top > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 12px 10px; min-width: 0; }
+.pvx-top > div + div { border-left: 1px solid #f1d5d8; }
+.pvx-top > div > span:not(.ds-badge), .pvx dt { font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #718096; }
+.pvx-top strong { font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--color-ink); overflow-wrap: anywhere; }
+.pvx-top strong.pvx-amount { font-size: 22px; color: #b4232c; font-variant-numeric: tabular-nums; }
+
+.pvx-card { border: 1px solid #e6e9ef; border-radius: 10px; overflow: hidden; background: #fff; min-width: 0; }
+.pvx-card > h3 { padding: 9px 14px; border-bottom: 1px solid #e6e9ef; background: #fafbfc; font-size: 12px; font-weight: 700; color: var(--color-ink); }
+
+/* 1px gaps over a line-coloured ground draw the cell rules. */
+.pvx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: #edf0f4; }
+.pvx-grid > div, .pvx-notes > div { padding: 9px 14px; background: #fff; min-width: 0; }
+.pvx dd { margin-top: 3px; font-size: 13px; font-weight: 600; line-height: 1.55; color: var(--color-ink); overflow-wrap: anywhere; }
+.pvx-notes > div { border-top: 1px solid #edf0f4; }
+.pvx-notes dd { max-width: 62ch; margin-inline: auto; font-weight: 500; }
+
+/* The history table sits flush inside its card. */
+.ds-overlay .pvx .ds-table-host { border: 0; border-radius: 0; }
+/* The popup lands focus here on open; a short history needs no ring. */
+.ds-overlay .pvx .ds-table-host:focus-visible { outline: 0; }
+.ds-overlay .pvx .ds-table th { height: auto; padding: 8px 12px; font-size: 10px; }
+.ds-overlay .pvx .ds-table td { padding: 8px 12px; font-size: 12px; }
+
+@media (max-width: 600px) {
+  .pvx-top, .pvx-grid { grid-template-columns: 1fr; }
+  .pvx-top > div + div { border-left: 0; border-top: 1px solid #f1d5d8; }
+}

@@ -3,6 +3,7 @@ import { Check, ChevronDown, Layers } from "lucide-react";
 import { BrandLogo } from "../booking/BrandLogo";
 import { brandLookOf } from "../../domain/brandLook";
 import "../../styles/sourcePicker.css";
+import { displayName } from "../../utils/displayFormat";
 
 export interface SourceOption {
   value: string;
@@ -76,7 +77,7 @@ export default function SourcePicker({ value, options, onChange, className, titl
           }
         }}>
         <span className={`src-card__icon ${brandLookOf(value) ? "src-card__icon--logo" : "src-card__icon--all"}`} aria-hidden="true">{brandLookOf(value) ? <BrandLogo brand={brandLookOf(value)} size={24} /> : <span className="src-card__all">{Object.keys(LOOK).map((brand) => <BrandLogo key={brand} brand={brandLookOf(brand)} size={18} />)}</span>}</span>
-        <span className="src-card__text">{current?.name ?? ""}</span>
+        <span className="src-card__text">{displayName(current?.name) ?? ""}</span>
         {current && current.count !== null && <span className="src-card__count" aria-hidden="true">{current.count}</span>}
         <ChevronDown className="src-card__chevron" size={16} strokeWidth={2} aria-hidden="true" />
       </button>
@@ -92,7 +93,7 @@ export default function SourcePicker({ value, options, onChange, className, titl
                   className={`src-opt src-opt--${look?.tone ?? "all"} ${i === active ? "is-active" : ""}`} onMouseEnter={() => setActive(i)} onClick={() => pick(o)}>
                   <span className="src-opt__mark" aria-hidden="true">{look ? <BrandLogo brand={brandLookOf(o.value)} size={26} /> : <Layers size={16} strokeWidth={2} />}</span>
                   <span className="src-opt__body" aria-hidden="true">
-                    <span className="src-opt__name">{o.name}{o.value === value && <Check className="src-opt__tick" size={14} strokeWidth={3} />}</span>
+                    <span className="src-opt__name">{displayName(o.name)}{o.value === value && <Check className="src-opt__tick" size={14} strokeWidth={3} />}</span>
                     <span className="src-opt__bar"><i style={{ width: `${share ?? 0}%` }} /></span>
                   </span>
                   <span className="src-opt__count" aria-hidden="true"><b>{o.count ?? "—"}</b><small>{share === null ? "" : `${share}%`}</small></span>

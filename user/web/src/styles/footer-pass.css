@@ -1,0 +1,170 @@
+/* Footer "Boarding Pass" (4 Dec): a white sheet under a red rule, with the booking call-out drawn as a ticket whose red
+   stub holds the two actions. Loaded last; the `html body .shell` prefix settles the older footer rules. */
+
+html body .shell .footer {
+  padding-top: 0;
+  border-top: 5px solid var(--brand);
+  background: #fff;
+  color: var(--ink);
+}
+html body .shell .footer .footer__inner {
+  max-width: none;
+  padding-top: 48px;
+  padding-bottom: 20px;
+  border-radius: 0;
+  background: #fff;
+  color: var(--ink);
+}
+html body .shell .footer .footer__inner::before {
+  display: none;
+}
+
+/* ── The ticket ─────────────────────────────────────────────────────────── */
+html body .shell .footer .footer__cta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 0;
+  margin-bottom: 48px;
+  padding: 0;
+  border: 1.5px solid #f0c4c6;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+html body .shell .footer .footer__cta-copy {
+  align-content: center;
+  padding: 30px 38px;
+}
+html body .shell .footer .footer__cta h3 {
+  color: var(--ink);
+  font-size: clamp(1.35rem, 1.1rem + 0.8vw, 1.7rem);
+  font-weight: 700;
+}
+html body .shell .footer .footer__cta .footer__cta-sub {
+  color: #5b616c;
+  font-size: var(--fs-body);
+  max-width: 70ch;
+}
+html body .shell .footer .footer__cta-actions {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  width: auto;
+  padding: 24px 30px;
+  border-left: 3px dashed #fff;
+  border-radius: 0 12px 12px 0;
+  background: var(--brand);
+}
+/* The two punch holes on the tear line. */
+html body .shell .footer .footer__cta-actions::before,
+html body .shell .footer .footer__cta-actions::after {
+  content: '';
+  position: absolute;
+  left: -14px;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid #f0c4c6;
+  border-radius: 50%;
+  background: #fff;
+}
+html body .shell .footer .footer__cta-actions::before {
+  top: -14px;
+}
+html body .shell .footer .footer__cta-actions::after {
+  bottom: -14px;
+}
+html body .shell .footer .footer__cta-actions .btn {
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 20px;
+  border: 1.5px solid #fff;
+  border-radius: 6px;
+  box-shadow: none;
+  backdrop-filter: none;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  white-space: nowrap;
+}
+html body .shell .footer .footer__cta-actions .btn--sun {
+  background: #fff;
+  color: var(--brand);
+}
+html body .shell .footer .footer__cta-actions .btn--sun:hover {
+  background: #fff1f1;
+  color: var(--brand);
+}
+html body .shell .footer .footer__cta-actions .btn--ghost-light {
+  border-color: rgb(255 255 255 / 0.7);
+  background: transparent;
+  color: #fff;
+}
+html body .shell .footer .footer__cta-actions .btn--ghost-light:hover {
+  border-color: #fff;
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+html body .shell .footer .footer__cta-actions .btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ── Brand and link columns ─────────────────────────────────────────────── */
+html body .shell .footer .brand--light img {
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html body .shell .footer .footer__brand p {
+  color: #5b616c;
+  font-size: var(--fs-body);
+  line-height: 1.65;
+  max-width: 34ch;
+}
+html body .shell .footer .footer__col h2 {
+  color: var(--brand);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+html body .shell .footer .footer__col a {
+  color: #3b4048;
+  font-weight: 400;
+}
+html body .shell .footer .footer__col a:hover {
+  color: var(--brand);
+  transform: none;
+}
+html body .shell .footer .footer__legal {
+  margin-top: 34px;
+  padding-top: 20px;
+  border-top: 1px solid #e6e7ea;
+  color: #6a707a;
+}
+
+/* Narrower screens: the stub tears off below the message instead of beside it. */
+@media (max-width: 999.98px) {
+  html body .shell .footer .footer__cta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html body .shell .footer .footer__cta-actions {
+    border-left: 0;
+    border-top: 3px dashed #fff;
+    border-radius: 0 0 12px 12px;
+  }
+  html body .shell .footer .footer__cta-actions::before,
+  html body .shell .footer .footer__cta-actions::after {
+    top: -14px;
+    bottom: auto;
+  }
+  html body .shell .footer .footer__cta-actions::after {
+    left: auto;
+    right: -14px;
+  }
+}

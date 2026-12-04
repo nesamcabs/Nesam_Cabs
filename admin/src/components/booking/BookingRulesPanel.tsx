@@ -4,6 +4,7 @@ import { ATTENTION_LABEL, FAILURE_LABEL, LATE_ARRIVAL_LABEL, attentionOf, claimC
 import { refDateTime, rupee } from "../../domain/officeStage";
 import { tripTypesText } from "../../domain/publishing";
 import { reportingText } from "./ReportingTime";
+import InfoTip from "../ui/InfoTip";
 
 type Doc = Record<string, any>;
 const at = (v: unknown) => { const ms = millisOf(v); return ms === null ? "" : refDateTime(new Date(ms)); };
@@ -46,6 +47,12 @@ export default function BookingRulesPanel({ booking, rules, nowMs }: { booking: 
     rows.push(["Failure detail", `${String(failure.detail || "")}${failure.outcome ? ` → ${failure.outcome === "republished" ? "republished" : failure.outcome === "cancelled" ? "closed after the cutoff" : "sent for reassignment"}` : ""}${failure.byName ? ` · by ${failure.byName}` : ""}`]);
   }
   if (penalty) rows.push(["Penalty applied", `${rupee(Number(penalty.amount))} · liable: ${penalty.partyName || penalty.partyId} (${penalty.party}) · ${penalty.failure === "late_arrival" ? LATE_ARRIVAL_LABEL : FAILURE_LABEL[penalty.failure as FailureKind] ?? penalty.failure} · ${at(penalty.at)}`]);
+  const from = (km: unknown) => (typeof km === "number" ? `${km} km from the pickup` : "location not received");
+  if (b.reachedPickupAt && !b.reachedPickupOverride) rows.push(["Reached pickup", `${at(b.reachedPickupAt)} · ${from(b.reachedPickupDistanceKm)}`]);
+  const missing = b.driverMissingReport as Doc | undefined;
+  if (missing) rows.push(["Customer's report", `Driver is not here · ${at(missing.at)}${missing.stage === "Reached Pickup" ? " · driver had marked Reached pickup" : ""}`]);
+  const noShow = b.customerNoShow as Doc | undefined;
+  if (noShow) rows.push(["Customer not here", `Closed by the driver · ${at(noShow.at)} · ${from(noShow.location?.distanceKm)} · ${noShow.calledCustomer ? "called the customer" : "no call recorded"} · ${Number(noShow.charge) > 0 ? `charge ${rupee(Number(noShow.charge))}` : "no charge"}`]);
   if (cancel && (b.status === "Cancelled" || b.status === "Rejected")) {
     rows.push(["Outcome", `${String(cancel.outcome || (b.status === "Rejected" ? "Rejected" : "Cancelled"))} · by ${cancel.cancelledBy?.name || cancel.cancelledBy?.type || "—"} · ${at(cancel.at || b.cancelledAt)}`]);
     if (cancel.reason) rows.push(["Outcome reason", String(cancel.reason)]);
@@ -53,8 +60,7 @@ export default function BookingRulesPanel({ booking, rules, nowMs }: { booking: 
   return (
     <section className="ds-panel ds-panel-pad">
       <div className="bkx-head flex mb-3">
-        <h2 className="text-[17px] font-bold text-ink" style={{ fontFamily: "var(--font-display)" }}>Booking rules &amp; outcome</h2>
-        <p className="text-[12px] text-muted mt-1">From Service &amp; Fare Settings → Rules &amp; penalties · times in IST</p>
+        <h2 className="text-[17px] font-bold text-ink" style={{ fontFamily: "var(--font-display)" }}>Booking rules &amp; outcome<InfoTip title="Booking rules & outcome" how={<>From Service &amp; Fare Settings → Rules &amp; penalties · times in IST</>} /></h2>
       </div>
       <dl className="ds-facts" data-cols={2}>
         {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v === "" || v === null || v === undefined ? "—" : v}</dd></div>)}

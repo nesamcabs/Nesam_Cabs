@@ -7,6 +7,8 @@ import { Button } from "./ui";
 import { CardBody, Problems, RateTable, SaveBar, SettingCard, vehicleColumns, type RateGroup, type RateRow, type VehicleCol } from "./RateTable";
 import { cngColumns } from "./FareMatrix";
 import { TimeField } from "./DateTimePicker";
+import InfoTip from "./ui/InfoTip";
+import "./timeBasedCard.css";
 
 /**
  * Time-based Round Trip (Customer UX v8, 16 Nov 2026). Customers choose trip DAYS, never a return time:
@@ -313,79 +315,75 @@ export default function TimeBasedRoundTripCard({ vehicles, fuel = "petrol" }: { 
 
   // Settings that are the same for every vehicle sit in the package's own table, as one box across the vehicle columns.
   const sharedRow = (key: string, label: string, node: ReactNode, unit?: string): RateRow => ({ key, label, unit, cell: () => ({}), shared: node });
-  const nameRow = (key: string, value: string, standard: string, onChange: (v: string) => void) => sharedRow(`name-${key}`, "Name shown to customers",
-    <div className="fm-shared">
-      <input type="text" className="fm-input fm-input--text" maxLength={MAX_NAME} value={value} placeholder={standard} aria-label={`Name of ${standard}`} onChange={(e) => onChange(e.target.value)} />
-      <span className="fm-shared__hint">{!value.trim() || value.trim() === standard ? "Standard name. Type to rename it." : "Customers see this name"}</span>
-    </div>);
-  const numRow = (key: string, label: string, unit: string, value: string, onChange: (v: string) => void, o: { min?: number; max?: number; step?: string; hours?: boolean } = {}) => sharedRow(key, label,
-    <div className="fm-shared">
-      <input type="number" className="fm-input" min={o.min ?? 1} max={o.max} step={o.step ?? "1"} inputMode="decimal" value={value} aria-label={label} onChange={(e) => onChange(e.target.value)}
+  // One line per package: its name and its limits side by side.
+  const setRow = (key: string, node: ReactNode) => sharedRow(`${key}-set`, "Package settings", <div className="tb-set">{node}</div>);
+  const nameBox = (value: string, standard: string, onChange: (v: string) => void) => (
+    <label className="tb-set__f"><span>Name shown to customers</span>
+      <input type="text" className="fm-input fm-input--text tb-set__name" maxLength={MAX_NAME} value={value} placeholder={standard} aria-label={`Name of ${standard}`} onChange={(e) => onChange(e.target.value)} />
+    </label>);
+  const numBox = (label: string, text: string, value: string, onChange: (v: string) => void, o: { min?: number; max?: number; step?: string; hours?: boolean } = {}) => (
+    <label className="tb-set__f"><span>{text}</span>
+      <input type="number" className="fm-input tb-set__num" min={o.min ?? 1} max={o.max} step={o.step ?? "1"} inputMode="decimal" value={value} aria-label={label} onChange={(e) => onChange(e.target.value)}
         onFocus={o.hours ? () => setTypingHours(true) : undefined} onBlur={o.hours ? () => setTypingHours(false) : undefined} />
-    </div>, unit);
-  const timeRow = (key: string, label: string, k: keyof typeof times) => sharedRow(key, label,
-    <div className="fm-shared"><TimeField className="fm-input fm-input--text" style={{ width: 140 }} step={1} value={times[k]} label={label} onChange={(v) => setTimes({ ...times, [k]: v })} /></div>);
+    </label>);
+  const timeBox = (label: string, k: keyof typeof times) => (
+    <label className="tb-set__f"><span>{label}</span><TimeField className="fm-input fm-input--text tb-set__time" step={1} value={times[k]} label={label} onChange={(v) => setTimes({ ...times, [k]: v })} /></label>);
   const titled = (name: string, std: string, label: string) => (name.trim() && name.trim() !== std ? `${name.trim()} (${label})` : label);
-  const hoursKm = (key: string, hours: string, onHours: (v: string) => void, km: string, onKm: (v: string) => void, opts: { hoursStep?: string } = {}) => [
-    numRow(`${key}-hours`, "Hours allowed", "hours", hours, onHours, { min: opts.hoursStep ? 0.5 : 1, max: opts.hoursStep ? undefined : 23, step: opts.hoursStep ?? "1", hours: true }),
-    numRow(`${key}-km`, "Round Trip km limit", "km", km, onKm),
-  ];
+  const hoursKm = (hours: string, onHours: (v: string) => void, km: string, onKm: (v: string) => void, opts: { hoursStep?: string } = {}) => (
+    <>
+      {numBox("Hours allowed", "Hours", hours, onHours, { min: opts.hoursStep ? 0.5 : 1, max: opts.hoursStep ? undefined : 23, step: opts.hoursStep ?? "1", hours: true })}
+      {numBox("Round Trip km limit", "Km limit", km, onKm)}
+    </>
+  );
 
   // The hour packages (5-hour, 8-hour and the added slabs) are listed together, shortest first.
   const hourGroups: { id: string; hours: number; group: RateGroup }[] = [
     { id: "five", hours: five, group: { id: "five", title: titled(names.five, STD.five, `${limits.five || 5}-hour package`), rows: [
-      nameRow("five", names.five, STD.five, (v) => setName("five", v)),
-      ...hoursKm("five", limits.five, (v) => setLimits({ ...limits, five: v }), limits.fiveKm, (v) => setLimits({ ...limits, fiveKm: v }), { hoursStep: "0.5" }),
+      setRow("five", <>{nameBox(names.five, STD.five, (v) => setName("five", v))}{hoursKm(limits.five, (v) => setLimits({ ...limits, five: v }), limits.fiveKm, (v) => setLimits({ ...limits, fiveKm: v }), { hoursStep: "0.5" })}</>),
       ...pkgRows("five"),
     ] } },
     { id: "eight", hours: eight, group: { id: "eight", title: titled(names.eight, STD.eight, `${limits.eight || 8}-hour package`), rows: [
-      nameRow("eight", names.eight, STD.eight, (v) => setName("eight", v)),
-      ...hoursKm("eight", limits.eight, (v) => setLimits({ ...limits, eight: v }), limits.km, (v) => setLimits({ ...limits, km: v }), { hoursStep: "0.5" }),
+      setRow("eight", <>{nameBox(names.eight, STD.eight, (v) => setName("eight", v))}{hoursKm(limits.eight, (v) => setLimits({ ...limits, eight: v }), limits.km, (v) => setLimits({ ...limits, km: v }), { hoursStep: "0.5" })}</>),
       ...pkgRows("eight"),
     ] } },
     ...slabs.map((sl) => ({ id: `slab-${sl.key}`, hours: Number(sl.hours), group: {
       id: `slab-${sl.key}`,
       title: titled(sl.name, slabStd(sl.hours), `${sl.hours || "?"}-hour slab (extra)`),
       rows: [
-        nameRow(sl.key, sl.name, Number(sl.hours) > 0 ? slabStd(sl.hours) : "Name", (v) => setSlab(sl.key, { name: v })),
-        ...hoursKm(sl.key, sl.hours, (v) => setSlab(sl.key, { hours: v }), sl.km, (v) => setSlab(sl.key, { km: v })),
+        setRow(sl.key, <>
+          {nameBox(sl.name, Number(sl.hours) > 0 ? slabStd(sl.hours) : "Name", (v) => setSlab(sl.key, { name: v }))}
+          {hoursKm(sl.hours, (v) => setSlab(sl.key, { hours: v }), sl.km, (v) => setSlab(sl.key, { km: v }))}
+          <button type="button" className="fm-shared__remove" title="Its amounts for every vehicle and both fuels are removed too" onClick={() => removeSlab(sl.key)}>Remove {sl.hours || "?"}-hour slab</button>
+        </>),
         ...extraRowsOf(sl),
-        sharedRow(`${sl.key}-remove`, "Remove this slab", <div className="fm-shared"><button type="button" className="fm-shared__remove" onClick={() => removeSlab(sl.key)}>Remove {sl.hours || "?"}-hour slab</button><span className="fm-shared__hint">Its amounts for every vehicle and both fuels are removed too</span></div>),
       ],
     } })),
   ];
   const byHours = [...hourGroups].sort((a, b) => (a.hours || 99) - (b.hours || 99)).map((x) => x.id);
   if (!typingHours || order.current.length !== byHours.length) order.current = byHours;
   const groups: RateGroup[] = [
-    { id: "full", title: titled(names.full, STD.full, "Full-day package"), rows: [nameRow("full", names.full, STD.full, (v) => setName("full", v)), ...fullRows] },
+    { id: "full", title: titled(names.full, STD.full, "Full-day package"), rows: [setRow("full", nameBox(names.full, STD.full, (v) => setName("full", v))), ...fullRows] },
     ...order.current.flatMap((id) => hourGroups.filter((x) => x.id === id).map((x) => x.group)),
     { id: "morning", title: `${titled(names.morning, STD.morning, "Morning return")} (optional)`, rows: [
-      nameRow("morning", names.morning, STD.morning, (v) => setName("morning", v)),
-      timeRow("morning-by", "Must be back by", "morning"),
+      setRow("morning", <>{nameBox(names.morning, STD.morning, (v) => setName("morning", v))}{timeBox("Must be back by", "morning")}</>),
       ...pkgRows("morning"),
     ] },
     { id: "next", title: titled(names.next, STD.next, "Overnight (2-day) package"), rows: [
-      nameRow("next", names.next, STD.next, (v) => setName("next", v)),
-      timeRow("next-eight", `${limits.eight || 8}-hour first day from`, "eight"),
-      timeRow("next-five", `${limits.five || 5}-hour first day from`, "five"),
+      setRow("next", <>{nameBox(names.next, STD.next, (v) => setName("next", v))}{timeBox(`${limits.eight || 8}-hour first day from`, "eight")}{timeBox(`${limits.five || 5}-hour first day from`, "five")}</>),
     ] },
   ];
 
   const fuelName = fuel === "cng" ? "CNG" : "Diesel / Petrol";
   return (
-    <SettingCard title={`Time-based Round Trip · ${fuelName}`}
-      description={`Customers choose days, not a return time. Package fares include driver allowance. These amounts are for ${fuelName}; change Fuel to set the other. Hours, km limits and names are the same for both.${fuel === "cng" ? " CNG is offered on a package only when its CNG amounts are filled." : ""}`}
+    <SettingCard className="tb-card" label={`Time-based Round Trip · ${fuelName}`}
+      title={<>{`Time-based Round Trip · ${fuelName}`}<InfoTip title="Time-based Round Trip" what="Customers choose days, not a return time. Package fares include driver allowance." how="Diesel / Petrol and CNG have their own amounts; change Fuel to set the other. Hours, km limits and names are the same for both. Add packages like 1, 3 or 6 hours with Add hour slab; they are listed by hours." caution="A vehicle left empty is not offered that slab." /></>}
+      description={`Amounts for ${fuelName}. Driver allowance is included.${fuel === "cng" ? " CNG is offered on a package only when its CNG amounts are filled." : ""}`}
       footer={<SaveBar reason={reason} onReason={setReason} onSave={save} busy={busy} disabled={!changed || !!settingsError || !!anyClassError || !canEdit} message={message} note="Save keeps both fuels. Morning Return is optional: fill all three boxes or none." />}>
       <fieldset disabled={!canEdit || busy} className="min-w-0">
-        <CardBody>
-          <div className="fm-mini-grid">
-            {timeField("Booked cutoff", "cutoff")}
-            {timeField("Late-night group ends", "late")}
-          </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <p className="fm-sub">Each package below has its own name, hours, km limit and amounts. Add packages like 1, 3 or 6 hours with the button; they are listed by hours. A vehicle left empty is not offered that slab.</p>
-            <Button size="sm" variant="secondary" onClick={addSlab} disabled={slabs.length >= MAX_EXTRA_SLABS}>+ Add hour slab</Button>
-          </div>
+        <CardBody className="tb-bar">
+          {timeField("Booked cutoff", "cutoff")}
+          {timeField("Late-night group ends", "late")}
+          <Button size="sm" variant="secondary" onClick={addSlab} disabled={slabs.length >= MAX_EXTRA_SLABS}>+ Add hour slab</Button>
           {rule ? (
             <details className="fm-details">
               <summary>How packages are offered</summary>

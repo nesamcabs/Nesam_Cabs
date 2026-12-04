@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local rate page - 5 designs</title>
+<style>
+  :root { --red:#d6162a; --deep:#a50f1f; --soft:#fff5f6; --line:#e7e9ee; --pink:#f3d3d7; --ink:#111827; --muted:#667085; --green:#067647; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#f6f7f9; color:var(--ink); font:13px/1.45 Poppins,"Segoe UI",sans-serif; }
+  header { position:sticky; top:0; z-index:9; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:10px 24px; background:#fff; border-bottom:2px solid var(--red); }
+  header h1 { margin:0; font-size:15px; }
+  nav a { display:inline-block; margin-right:6px; padding:5px 13px; border:1px solid var(--pink); border-radius:99px; color:var(--ink); text-decoration:none; font-weight:700; }
+  nav a:hover { background:var(--soft); }
+  .seg { display:inline-flex; border:1px solid var(--pink); border-radius:99px; padding:3px; background:#fff; }
+  .seg button { border:0; background:none; padding:5px 14px; border-radius:99px; font:inherit; font-weight:700; cursor:pointer; color:var(--ink); }
+  .seg button.on { background:var(--red); color:#fff; }
+  main { max-width:1500px; margin:0 auto; padding:18px 24px 80px; }
+  section { scroll-margin-top:70px; margin-bottom:46px; }
+  .title { display:flex; align-items:center; gap:12px; margin:0 0 10px; }
+  .no { display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:var(--red); color:#fff; font-weight:800; font-size:15px; }
+  .title h2 { margin:0; font-size:17px; }
+  .title p { margin:0; color:var(--muted); font-size:12px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:0 8px 22px -18px rgba(165,15,31,.35); }
+  input.n { width:58px; height:32px; border:1px solid #dde1e8; border-radius:8px; text-align:center; font:inherit; font-weight:800; color:var(--ink); background:#fff; }
+  input.n:focus { outline:0; border-color:var(--red); box-shadow:0 0 0 3px rgba(214,22,42,.14); }
+  small, .muted { color:var(--muted); }
+  .src { display:inline-block; padding:1px 8px; border-radius:99px; font-size:10px; font-weight:700; border:1px solid #b4e3c9; background:#f1fbf5; color:var(--green); }
+  .src.none { border-color:var(--line); background:#f4f5f7; color:var(--muted); }
+  .warn { color:var(--deep); font-size:11.5px; font-weight:700; }
+  .ok { color:var(--green); font-size:11.5px; font-weight:700; }
+  .chip { display:inline-block; min-width:78px; text-align:center; padding:4px 9px; border-radius:8px; background:var(--soft); border:1px solid var(--pink); }
+  .chip b { display:block; font-size:14px; }
+  .chip small { font-size:10px; }
+  /* 1 */
+  .s-row { display:grid; grid-template-columns:150px minmax(0,1fr) auto; gap:8px 18px; align-items:center; padding:12px 18px; border-bottom:1px solid #f0f1f4; }
+  .s-row:last-child { border:0; }
+  .s-say { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-weight:600; }
+  .s-say i { width:1px; height:22px; background:var(--pink); margin:0 8px; }
+  .s-row .warn, .s-row .ok { grid-column:2 / -1; }
+  .name b { display:block; font-size:14px; }
+  /* 2 */
+  .grid2 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+  .v { padding:14px; border-top:4px solid var(--red); }
+  .v-head { display:flex; justify-content:space-between; align-items:start; gap:8px; }
+  .big { display:flex; align-items:baseline; gap:6px; margin:10px 0 2px; font-size:22px; font-weight:800; }
+  .big input.n { width:92px; height:42px; font-size:20px; }
+  .big small { font-size:12px; font-weight:600; }
+  .line { display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px dashed var(--line); }
+  .bars { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; height:96px; margin-top:12px; align-items:end; text-align:center; font-size:10px; }
+  .bars span { display:block; border-radius:6px 6px 0 0; background:linear-gradient(var(--red),#f08a95); }
+  .bars b { display:block; font-size:11.5px; }
+  .v .warn, .v .ok { display:block; min-height:34px; margin-top:8px; }
+  /* 3 */
+  table { width:100%; border-collapse:collapse; table-layout:fixed; }
+  th,td { padding:8px 6px; text-align:center; border-bottom:1px solid #f0f1f4; }
+  th:first-child, td:first-child { text-align:left; padding-left:18px; width:210px; }
+  thead th { background:var(--soft); border-bottom:2px solid var(--red); font-size:12.5px; }
+  tr.band td { background:#fafbfc; color:var(--deep); font-weight:800; font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; text-align:left; }
+  td.fare { font-weight:800; font-size:14px; }
+  td.fare.low { background:#ecfdf3; } td.fare.high { background:#ffeef0; }
+  /* 4 */
+  .master { display:flex; flex-wrap:wrap; gap:14px 26px; align-items:center; padding:16px 20px; border:2px solid var(--red); border-radius:16px; background:var(--soft); }
+  .master label { display:grid; gap:3px; font-weight:700; font-size:11px; }
+  .master input.n { width:90px; height:40px; font-size:17px; }
+  .tree { margin:0 0 0 30px; padding-top:12px; border-left:2px solid var(--pink); }
+  .leaf { position:relative; display:grid; grid-template-columns:150px 150px repeat(2,110px) minmax(0,1fr); gap:12px; align-items:center; margin:0 0 8px 22px; padding:9px 16px; }
+  .leaf::before { content:""; position:absolute; left:-22px; top:50%; width:22px; height:2px; background:var(--pink); }
+  .leaf .chips { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+  /* 5 */
+  .studio { display:grid; grid-template-columns:210px minmax(0,1fr) 340px; overflow:hidden; }
+  .list { border-right:1px solid var(--line); }
+  .list button { display:block; width:100%; padding:10px 16px; border:0; border-left:4px solid transparent; border-bottom:1px solid #f0f1f4; background:#fff; text-align:left; font:inherit; cursor:pointer; color:var(--ink); }
+  .list button.on { border-left-color:var(--red); background:var(--soft); font-weight:800; }
+  .edit { padding:18px 22px; }
+  .fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  .fields label { display:grid; gap:4px; padding:10px; border:1px solid var(--line); border-radius:12px; font-weight:700; font-size:11px; }
+  .fields input.n { width:100%; height:38px; font-size:18px; }
+  svg text { font:11px "Segoe UI",sans-serif; fill:var(--muted); }
+  .bill { padding:18px; border-left:2px dashed var(--pink); background:var(--soft); }
+  .bill div.l { display:flex; justify-content:space-between; padding:5px 0; }
+  .total { display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding:12px 14px; background:#fff; border:1px solid var(--pink); border-radius:12px; font-weight:800; }
+  .total b { font-size:28px; color:var(--red); }
+  input[type=range] { width:100%; accent-color:var(--red); }
+  @media (max-width:1100px) { .grid2 { grid-template-columns:repeat(2,minmax(0,1fr)); } .studio { grid-template-columns:1fr; } .leaf { grid-template-columns:1fr 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Local rate page · 5 designs <small>(sample only, nothing is saved)</small></h1>
+  <nav><a href="#d1">1 Sentence</a><a href="#d2">2 Cards</a><a href="#d3">3 Compare</a><a href="#d4">4 One base</a><a href="#d5">5 Studio</a></nav>
+  <div class="seg" id="set"><button data-set="new" class="on">Suggested rates</button><button data-set="now">Rates on your screen</button></div>
+</header>
+<main>
+  <section id="d1"><div class="title"><span class="no">1</span><div><h2>Sentence Builder</h2><p>Each vehicle reads like one sentence; the fare for 3, 5, 10 and 15 km shows beside it.</p></div></div><div class="card" id="o1"></div></section>
+  <section id="d2"><div class="title"><span class="no">2</span><div><h2>Vehicle Cards</h2><p>One card per vehicle: big starting fare, small rows, and fare bars that grow as you type.</p></div></div><div class="grid2" id="o2"></div></section>
+  <section id="d3"><div class="title"><span class="no">3</span><div><h2>Compare Board</h2><p>Vehicles across, rates down, fares below: see at once whether Sedan is above Hatchback.</p></div></div><div class="card" id="o3" style="overflow:auto"></div></section>
+  <section id="d4"><div class="title"><span class="no">4</span><div><h2>One Base, All Cabs</h2><p>Fix Hatchback once, give each cab a percentage, and the rest fill in. Fastest to maintain.</p></div></div><div id="o4"></div></section>
+  <section id="d5"><div class="title"><span class="no">5</span><div><h2>Fare Studio</h2><p>One vehicle at a time with a distance slider, a live bill and a fare line against the Tamil Nadu auto meter.</p></div></div><div class="card studio" id="o5"></div></section>
+</main>
+<script>
+const CARS = [
+  ["bike","Bike",""],["auto","Auto",""],["hatch","Hatchback","Wagon R or similar"],["sedan","Sedan","Dzire or similar"],
+  ["suv","SUV","Ertiga or similar"],["muv","MUV","Ertiga or similar"],["innova","Innova",""],["crysta","Innova Crysta",""]];
+const R = (min,base,km,rate,free,wait) => ({min,base,km,rate,free,wait});
+const SETS = {
+  new: { bike:R(30,30,2,7,3,1), auto:R(50,50,1.8,25,3,1), hatch:R(100,100,3,18,5,2), sedan:R(120,120,3,20,5,2), suv:R(170,170,3,25,5,2), muv:R(170,170,3,25,5,2), innova:R(200,200,3,28,5,2), crysta:R(220,220,3,30,5,2) },
+  now: { bike:R(70,20,10,5,5,2), auto:R(100,150,5,5,5,2), hatch:R(100,200,10,15,5,2), sedan:R(0,0,0,0,0,0), suv:R(0,0,0,0,0,0), muv:R(0,0,0,0,0,0), innova:R(0,0,0,0,0,0), crysta:R(0,0,0,0,0,0) }
+};
+const KMS = [3,5,10,15];
+let data, picked = "sedan", trip = 8;
+const pct = { sedan:15, suv:55, muv:55, innova:85, crysta:100 };
+const isSet = r => (r.base > 0 || r.min > 0) && r.rate > 0;
+const fare = (r,k) => Math.max(r.min, r.base + Math.max(0, k - r.km) * r.rate);
+const money = n => "₹" + Math.round(n);
+const show = (r,k) => isSet(r) ? money(fare(r,k)) : "—";
+const src = r => isSet(r) ? '<span class="src">District default</span>' : '<span class="src none">Not set</span>';
+function note(r) {
+  if (!isSet(r)) return '<span class="warn">Not set: city fares are used</span>';
+  if (r.min > r.base) return `<span class="warn">⚠ Same ${money(r.min)} for any ride up to ${Math.floor(r.km + (r.min - r.base) / r.rate)} km</span>`;
+  if (r.min > 0 && r.min < r.base) return `<span class="warn">⚠ Minimum fare ${money(r.min)} is never used (base is higher)</span>`;
+  return '<span class="ok">✓ Rate reads correctly</span>';
+}
+const box = (id,f,w) => `<input class="n" type="number" min="0" step="any" data-id="${id}" data-f="${f}" value="${data[id][f]}"${w?` style="width:${w}px"`:""}>`;
+const nm = (n,s) => `<div class="name"><b>${n}</b>${s?`<small>${s}</small>`:""}</div>`;
+const chips = r => KMS.map(k => `<span class="chip"><small>${k} km</small><b>${show(r,k)}</b></span>`).join(" ");
+
+function d1() {
+  return CARS.map(([id,n,s]) => `<div class="s-row">${nm(n,s)}
+    <div class="s-say">₹${box(id,"base",68)} for the first ${box(id,"km",54)} km<i></i>then ₹${box(id,"rate",54)} / km<i></i>wait ${box(id,"free",46)} min free, then ₹${box(id,"wait",46)}<i></i><small>never below ₹</small>${box(id,"min",58)}</div>
+    <div data-out="chips" data-id="${id}">${chips(data[id])}</div><div data-out="note" data-id="${id}">${note(data[id])}</div></div>`).join("");
+}
+function bars(r) {
+  const top = Math.max(1, ...KMS.map(k => isSet(r) ? fare(r,k) : 0));
+  return KMS.map(k => `<div><b>${show(r,k)}</b><span style="height:${isSet(r) ? Math.max(6, fare(r,k) / top * 62) : 3}px"></span>${k} km</div>`).join("");
+}
+function d2() {
+  return CARS.map(([id,n,s]) => `<div class="card v"><div class="v-head">${nm(n,s)}${src(data[id])}</div>
+    <div class="big">₹${box(id,"base")}<small>first ${box(id,"km",50)} km</small></div>
+    <div class="line"><span>Then per km</span><span>₹ ${box(id,"rate")}</span></div>
+    <div class="line"><span>Free waiting (min)</span>${box(id,"free")}</div>
+    <div class="line"><span>Waiting per min</span><span>₹ ${box(id,"wait")}</span></div>
+    <div class="line"><span>Minimum fare</span><span>₹ ${box(id,"min")}</span></div>
+    <div class="bars" data-out="bars" data-id="${id}">${bars(data[id])}</div><div data-out="note" data-id="${id}">${note(data[id])}</div></div>`).join("");
+}
+function fareRows() {
+  return KMS.map(k => {
+    const all = CARS.map(([id]) => isSet(data[id]) ? fare(data[id],k) : null).filter(v => v !== null);
+    const lo = Math.min(...all), hi = Math.max(...all);
+    return `<tr><td><b>${k} km ride</b></td>${CARS.map(([id]) => { const r = data[id], v = isSet(r) ? fare(r,k) : null; return `<td class="fare ${v===lo?"low":v===hi?"high":""}">${show(r,k)}</td>`; }).join("")}</tr>`;
+  }).join("");
+}
+function d3() {
+  const rows = [["Starting fare ₹","base"],["Km included","km"],["Per km after ₹","rate"],["Free waiting (min)","free"],["Waiting ₹ / min","wait"],["Minimum fare ₹","min"]];
+  return `<table style="min-width:1000px"><thead><tr><th>Rate</th>${CARS.map(([,n]) => `<th>${n}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(([l,f]) => `<tr><td><b>${l}</b></td>${CARS.map(([id]) => `<td>${box(id,f)}</td>`).join("")}</tr>`).join("")}</tbody>
+    <tbody><tr class="band"><td colspan="9">What the customer pays (green = lowest, red = highest)</td></tr></tbody><tbody id="fr">${fareRows()}</tbody></table>`;
+}
+const derived = id => { const h = data.hatch, k = 1 + pct[id] / 100; return R(Math.round(h.min*k/5)*5, Math.round(h.base*k/5)*5, h.km, Math.round(h.rate*k), h.free, h.wait); };
+const leafOut = id => { const r = derived(id); return `<span>Start <b>${isSet(r)?money(r.base):"—"}</b></span><span>Per km <b>${isSet(r)?money(r.rate):"—"}</b></span><div class="chips">${chips(r)}</div>`; };
+function d4() {
+  const own = (id,n,s) => `<div class="card leaf">${nm(n,s)}<span class="muted">own rate</span><span>Start ₹${box(id,"base")}</span><span>Per km ₹${box(id,"rate")}</span><div class="chips" style="display:flex;gap:8px;justify-content:flex-end" data-out="chips" data-id="${id}">${chips(data[id])}</div></div>`;
+  return `<div class="master">${nm("Hatchback is the base","Wagon R or similar")}
+    <label>Starting fare ₹${box("hatch","base")}</label><label>Km included${box("hatch","km")}</label><label>Per km ₹${box("hatch","rate")}</label><label>Free wait (min)${box("hatch","free")}</label><label>Wait ₹ / min${box("hatch","wait")}</label><label>Minimum ₹${box("hatch","min")}</label>
+    <div style="margin-left:auto" data-out="chips" data-id="hatch">${chips(data.hatch)}</div></div>
+    <div class="tree">${CARS.filter(([id]) => id in pct).map(([id,n,s]) => `<div class="card leaf">${nm(n,s)}<span>Hatchback + <input class="n" type="number" data-pct="${id}" value="${pct[id]}"> %</span><div data-leaf="${id}" style="display:contents">${leafOut(id)}</div></div>`).join("")}
+    ${own("auto","Auto","")}${own("bike","Bike","")}</div>`;
+}
+function graph(r) {
+  const W = 520, H = 190, max = 20, meter = k => 50 + Math.max(0, k - 1.8) * 25;
+  const top = Math.max(meter(max), isSet(r) ? fare(r,max) : 0) * 1.08;
+  const x = k => 40 + k / max * (W - 52), y = v => H - 22 - v / top * (H - 34);
+  const path = f => Array.from({length:41}, (_,i) => { const k = i / 2 || 0.5; return `${i?"L":"M"}${x(k).toFixed(1)} ${y(f(k)).toFixed(1)}`; }).join(" ");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${[0,5,10,15,20].map(k => `<text x="${x(k)-6}" y="${H-6}">${k}km</text>`).join("")}${[.25,.5,.75,1].map(t => `<line x1="40" x2="${W-12}" y1="${y(top*t)}" y2="${y(top*t)}" stroke="#eef0f3"/><text x="2" y="${y(top*t)+4}">${Math.round(top*t)}</text>`).join("")}
+    <path d="${path(meter)}" fill="none" stroke="#98a2b3" stroke-width="2" stroke-dasharray="5 5"/>
+    ${isSet(r) ? `<path d="${path(k => fare(r,k))}" fill="none" stroke="#d6162a" stroke-width="3"/><circle cx="${x(trip)}" cy="${y(fare(r,trip))}" r="6" fill="#fff" stroke="#d6162a" stroke-width="3"/>` : ""}</svg>
+    <small><b style="color:#d6162a">━</b> this vehicle &nbsp; <b>┅</b> TN auto meter (₹50 for 1.8 km, then ₹25/km)</small>`;
+}
+function bill(r) {
+  if (!isSet(r)) return '<div class="total">No rate set</div>';
+  const extra = Math.max(0, trip - r.km) * r.rate, top = Math.max(0, r.min - r.base - extra);
+  return `<div class="l"><span>First ${r.km} km</span><b>${money(r.base)}</b></div><div class="l"><span>${Math.max(0,trip-r.km).toFixed(1)} km × ₹${r.rate}</span><b>${money(extra)}</b></div>${top?`<div class="l"><span>Added to reach minimum</span><b>${money(top)}</b></div>`:""}<div class="total"><span>Customer pays</span><b>${money(fare(r,trip))}</b></div><small>Before GST, night charge and platform fee.</small>`;
+}
+function d5() {
+  const r = data[picked], labels = [["base","Starting fare ₹"],["km","Km included"],["rate","Per km ₹"],["free","Free wait (min)"],["wait","Wait ₹ / min"],["min","Minimum fare ₹"]];
+  return `<div class="list">${CARS.map(([id,n]) => `<button data-pick="${id}" class="${id===picked?"on":""}">${n}</button>`).join("")}</div>
+    <div class="edit"><div class="fields">${labels.map(([f,l]) => `<label>${l}${box(picked,f)}</label>`).join("")}</div>
+      <div data-out="note" data-id="${picked}" style="margin:10px 0">${note(r)}</div><div id="graph">${graph(r)}</div></div>
+    <div class="bill"><b>Try a ride: <span id="tk">${trip}</span> km</b><input type="range" id="trip" min="1" max="20" value="${trip}"><div id="bill">${bill(r)}</div></div>`;
+}
+const VIEWS = { o1:d1, o2:d2, o3:d3, o4:d4, o5:d5 };
+const draw = () => Object.entries(VIEWS).forEach(([k,f]) => document.getElementById(k).innerHTML = f());
+// While typing, only the outputs change, so the box keeps the cursor.
+function refresh(from) {
+  document.querySelectorAll("input[data-f]").forEach(el => { if (el !== from) el.value = data[el.dataset.id][el.dataset.f]; });
+  document.querySelectorAll("[data-out]").forEach(el => { const r = data[el.dataset.id]; el.innerHTML = { chips, note, bars }[el.dataset.out](r); });
+  document.getElementById("fr").innerHTML = fareRows();
+  document.querySelectorAll("[data-leaf]").forEach(el => el.innerHTML = leafOut(el.dataset.leaf));
+  document.getElementById("graph").innerHTML = graph(data[picked]);
+  document.getElementById("bill").innerHTML = bill(data[picked]);
+  document.getElementById("tk").textContent = trip;
+}
+function load(name) { data = JSON.parse(JSON.stringify(SETS[name])); draw(); document.querySelectorAll("#set button").forEach(b => b.classList.toggle("on", b.dataset.set === name)); }
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.f) data[t.dataset.id][t.dataset.f] = Number(t.value) || 0;
+  else if (t.dataset.pct) pct[t.dataset.pct] = Number(t.value) || 0;
+  else if (t.id === "trip") trip = Number(t.value);
+  else return;
+  refresh(t);
+});
+document.addEventListener("click", e => {
+  const set = e.target.closest("[data-set]"), pick = e.target.closest("[data-pick]");
+  if (set) load(set.dataset.set);
+  if (pick) { picked = pick.dataset.pick; document.getElementById("o5").innerHTML = d5(); }
+});
+load("new");
+</script>
+</body>
+</html>

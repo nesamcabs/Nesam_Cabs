@@ -283,6 +283,28 @@ export async function setCategoryImage(cat: VehicleCategory, imageUrl: string, b
   }
 }
 
+/**
+ * Moves a category just before or after another one and renumbers 1, 2, 3… The display order is one list shared by
+ * every brand. Only the records whose number changes are written.
+ */
+export async function moveCategory(categories: VehicleCategory[], id: string, targetId: string, place: "before" | "after"): Promise<void> {
+  const sorted = [...categories].sort((a, b) => (a.displayOrder || 99) - (b.displayOrder || 99));
+  const moved = sorted.find((c) => c.id === id);
+  const rest = sorted.filter((c) => c.id !== id);
+  const target = rest.findIndex((c) => c.id === targetId);
+  if (!moved || target < 0) return;
+  rest.splice(place === "after" ? target + 1 : target, 0, moved);
+  const batch = writeBatch(db);
+  rest.forEach((c, i) => {
+    if (c.displayOrder !== i + 1) batch.update(doc(db, COLLECTIONS.VEHICLE_CATEGORIES, c.id), { displayOrder: i + 1, updatedAt: serverTimestamp() });
+  });
+  try {
+    await batch.commit();
+  } catch (err) {
+    throw new CategoryActionError(describeDataError(err));
+  }
+}
+
 /** Offers a category on a brand's site, or stops offering it there. Other brands are untouched. */
 export async function setCategoryBrand(cat: VehicleCategory, brand: BrandImageKey, offered: boolean): Promise<void> {
   const current = brandsOfCategory(cat);

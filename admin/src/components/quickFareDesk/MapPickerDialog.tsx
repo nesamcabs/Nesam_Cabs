@@ -5,6 +5,7 @@ import MapLocationPicker, { type PickedPoint } from "../MapLocationPicker";
 import { pointFromLocation } from "../../services/adminBookingService";
 import type { LatLng } from "../../services/geoService";
 import type { MasterLocation } from "../../types";
+import { displayName } from "../../utils/displayFormat";
 
 /** Saved airports first, then the other saved hubs: real Master Locations only (none are invented). */
 function hubsOf(saved: MasterLocation[]): MasterLocation[] {
@@ -34,12 +35,12 @@ export default function MapPickerDialog({ side, value, startNear, saved, onChang
         <MapLocationPicker label={`${label} location`} tone={side} value={value} startNear={startNear} onChange={onChange} />
         {hubs.length > 0 && (
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Popular Hubs &amp; Airports</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Popular hubs &amp; airports</p>
             <div className="flex flex-wrap gap-1.5">
               {hubs.map((l) => (
                 <button key={l.id} type="button" onClick={() => { onChange(pointFromLocation(l)); onClose(); }}
                   className="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-crimson-50 hover:text-[#d6162a] text-slate-700 transition-colors inline-flex items-center gap-1">
-                  {l.type === "Airport" && <Plane className="w-3 h-3" aria-hidden="true" />}{l.name}
+                  {l.type === "Airport" && <Plane className="w-3 h-3" aria-hidden="true" />}{displayName(l.name)}
                 </button>
               ))}
             </div>

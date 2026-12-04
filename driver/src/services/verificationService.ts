@@ -22,6 +22,8 @@ export interface CaptureSession {
   sessionId: string;
   expiresAtMs: number;
   vehicleNumber: string;
+  /** The photos this check needs, by the office's setting. */
+  slots?: { slot: Slot }[];
 }
 
 export interface Challenge {
@@ -36,7 +38,11 @@ export interface Challenge {
 export const createCaptureSession = (target: string | { shiftId: string }) =>
   callFunction<unknown, CaptureSession>('createCaptureSession', typeof target === 'string' ? { bookingId: target, platform: CLIENT_PLATFORM } : { shiftId: target.shiftId, platform: CLIENT_PLATFORM });
 
-export const getSlotChallenge = (sessionId: string, slot: Slot) => callFunction<unknown, Challenge>('getSlotChallenge', { sessionId, slot });
+/** What a trip's check needs (a selfie or not), asked before the steps are shown. Starts nothing. */
+export const getTripCheckPlan = (bookingId: string) =>
+  callFunction<unknown, CaptureSession>('createCaptureSession', { bookingId, platform: CLIENT_PLATFORM, planOnly: true });
+
+export const getSlotChallenge =(sessionId: string, slot: Slot) => callFunction<unknown, Challenge>('getSlotChallenge', { sessionId, slot });
 
 /** Uploads the camera photo to the server-issued path, tagged as a camera capture for this session and slot. */
 export async function uploadCapture(challenge: Challenge, sessionId: string, fileUri: string): Promise<void> {

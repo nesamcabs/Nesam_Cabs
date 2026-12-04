@@ -135,7 +135,13 @@ export const tripTypesText = (types: AutoPublishRule["tripTypes"]): string =>
   types.includes("all") ? "all trips" : types.map((t) => AUTO_PUBLISH_TRIP_LABEL[t]).join(", ");
 
 /** One line shown before the booking rules are saved: what the two switches will do, for which trips, how and to whom. */
-export function automationSummary(autoApprove: boolean, rule: AutoPublishRule): string {
+export function automationSummary(autoApprove: boolean, rule: AutoPublishRule, approveOff: readonly AutoPublishTripType[] = []): string {
+  const approved = AUTO_PUBLISH_TRIP_TYPES.filter((t) => !approveOff.includes(t));
+  const line = summaryLine(autoApprove && approved.length > 0, rule);
+  return autoApprove && approved.length && approveOff.length ? `${line} Auto Approve covers ${tripTypesText(approved)} only; the office approves the rest.` : line;
+}
+
+function summaryLine(autoApprove: boolean, rule: AutoPublishRule): string {
   const on = AUTO_PUBLISH_TRIP_TYPES.filter((t) => rule.services[t].enabled);
   if (!rule.enabled) {
     return autoApprove

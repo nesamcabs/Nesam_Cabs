@@ -4,7 +4,8 @@ import { db } from "../services/firebase";
 import { describeDataError, subscribeToDocument } from "../services/adminFirestoreService";
 import { DEFAULT_UNASSIGNED_THRESHOLDS } from "../domain/bookingFlow";
 import { useCan, useCanDo } from "./AccessContext";
-import { Field, Notice, inputCls, primaryBtn } from "./FormKit";
+import { Notice } from "./FormKit";
+import { Lane, Tile } from "./RuleBoard";
 import InfoTip from "./ui/InfoTip";
 import { OPS_HELP } from "../domain/helpContent";
 
@@ -15,7 +16,7 @@ interface Sec { enforceIntegrity?: boolean; allowWebDriverTrips?: boolean; integ
  * Operations & security settings (settings/operations, settings/security).
  * Both are read by the server functions, not just by this screen.
  */
-export default function OperationsSettingsCard() {
+export default function OperationsSettingsCard({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
   const holdsSystem = useCan("system");
   const editsSettings = useCanDo("Settings", "edit");
   const canEdit = holdsSystem && editsSettings;
@@ -26,6 +27,7 @@ export default function OperationsSettingsCard() {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
 
   useEffect(() => {
     const a = subscribeToDocument<Ops>("settings/operations", setOps, setLoadError);
@@ -74,28 +76,35 @@ export default function OperationsSettingsCard() {
     }
   };
 
+  const toggle = (k: "enforce" | "allowWeb", label: string) => (
+    <div className="rb-switch">
+      <label htmlFor={`ops-${k}`}>{label}</label>
+      {info(k)}
+      <input id={`ops-${k}`} type="checkbox" role="switch" checked={form[k]} onChange={(e) => set(k, e.target.checked)} disabled={!canEdit} />
+    </div>
+  );
+
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
-      {loadError && <Notice tone="error">{loadError}</Notice>}
-      <section className="space-y-3">
-        <h3 className="text-[15px] font-bold text-ink flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-brand" />Unassigned booking alerts</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Warning before pickup (hours)" info={info("warn")}><input value={form.warn} onChange={(e) => set("warn", e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" disabled={!canEdit} className={inputCls} /></Field>
-          <Field label="Urgent before pickup (hours)" info={info("crit")}><input value={form.crit} onChange={(e) => set("crit", e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" disabled={!canEdit} className={inputCls} /></Field>
+    <div className="rb-sheet">
+      <div className="rb-head"><h3>Operations & Security</h3></div>
+      {loadError && <div className="rb-note"><Notice tone="error">{loadError}</Notice></div>}
+      <Lane icon="bell-ring" title="Unassigned booking alerts">
+        <Tile label="Warning before pickup" unit="hours" info={info("warn")} value={form.warn} disabled={!canEdit} onChange={(v) => set("warn", v.replace(/[^\d.]/g, ""))} />
+        <Tile label="Urgent before pickup" unit="hours" info={info("crit")} value={form.crit} disabled={!canEdit} onChange={(v) => set("crit", v.replace(/[^\d.]/g, ""))} />
+      </Lane>
+      <Lane icon="smartphone" title="Driver device security" fieldsClass="rb-security">
+        <div className="rb-switches">
+          {toggle("enforce", "Require a verified device for trip actions")}
+          {toggle("allowWeb", "Allow drivers to run trips from the web portal (a browser cannot be verified)")}
         </div>
-      </section>
+        <Tile label="Re-check device every" unit="hours" info={info("ttl")} value={form.ttl} disabled={!canEdit} inputMode="numeric" onChange={(v) => set("ttl", v.replace(/\D/g, ""))} />
+      </Lane>
 
-      <section className="space-y-3">
-        <h3 className="text-[15px] font-bold text-ink flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-brand" />Driver device security</h3>
-        <Notice tone="warn">Turn this on only after Play Integrity is configured on the server (PLAY_INTEGRITY_PACKAGE_NAME and a service account) — otherwise Android drivers will be refused.</Notice>
-        <div className="inf-line"><label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.enforce} onChange={(e) => set("enforce", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Require a verified device for trip actions</label>{info("enforce")}</div>
-        <div className="inf-line"><label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.allowWeb} onChange={(e) => set("allowWeb", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Allow drivers to run trips from the web portal (a browser cannot be verified)</label>{info("allowWeb")}</div>
-        <Field label="Re-check device every (hours)" info={info("ttl")}><input value={form.ttl} onChange={(e) => set("ttl", e.target.value.replace(/\D/g, ""))} inputMode="numeric" disabled={!canEdit} className={`${inputCls} max-w-[10rem]`} /></Field>
-      </section>
-
-      {problem && dirty && <p className="text-sm font-semibold text-red-700" role="alert">{problem}</p>}
-      {msg && <Notice tone={msg.tone === "ok" ? "ok" : "error"}>{msg.text}</Notice>}
-      {canEdit ? <button onClick={save} disabled={!dirty || !!problem || busy} className={primaryBtn}>{busy ? "Saving…" : "Save"}</button> : <p className="text-sm text-muted">Changing these needs system access.</p>}
+      {problem && dirty && <p className="rb-error" role="alert">{problem}</p>}
+      {msg && <div className="rb-note"><Notice tone={msg.tone === "ok" ? "ok" : "error"}>{msg.text}</Notice></div>}
+      <div className="rb-foot">
+        {canEdit ? <button type="button" onClick={save} disabled={!dirty || !!problem || busy}>{busy ? "Saving…" : "Save"}</button> : <p>Changing these needs system access.</p>}
+      </div>
     </div>
   );
 }

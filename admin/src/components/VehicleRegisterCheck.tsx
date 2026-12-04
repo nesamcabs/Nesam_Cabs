@@ -1,3 +1,4 @@
+import FuelText, { joinParts } from "./FuelText";
 import { useEffect, useState } from "react";
 import { getVehicleLookup, type VehicleLookupView } from "../services/vendorReviewService";
 
@@ -72,7 +73,7 @@ export function VehicleRegisterCheck({ declared }: { declared: DeclaredVehicle }
         Vehicle register{when ? ` · ${when}` : ""}
       </div>
       <div className="text-[12px] text-ink font-semibold">
-        {[r.make, r.model, r.variant].filter(Boolean).join(" ")} · {[r.fuelType, r.seatClass ? `${r.seatClass} seats` : "", r.manufactureYear].filter(Boolean).join(" · ")}
+        {[r.make, r.model, r.variant].filter(Boolean).join(" ")} · {joinParts([r.fuelType && <FuelText value={r.fuelType} />, r.seatClass ? `${r.seatClass} seats` : "", r.manufactureYear])}
       </div>
       <div className="text-[11px] text-muted">
         Class {r.vehicleClass || "—"} · suggested {label(r.category)}{r.specClass ? ` (${r.specClass})` : ""} · owner {r.ownerNameMasked || "—"}

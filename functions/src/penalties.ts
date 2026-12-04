@@ -17,6 +17,7 @@ export const PENALTY_CATEGORIES = [
   'Trip Cancellation', 'No Show at Pickup', 'Late Arrival', 'Misconduct / Complaint',
   'Document / Insurance Lapse', 'Vehicle Condition', 'Other',
   // Master Admin penalty reasons.
+  'Driver / Vehicle Mismatch',
   'Assignment deadline missed', 'Accepted duty not fulfilled', 'Cancellation after driver arrival', 'Service / conduct issue',
 ];
 

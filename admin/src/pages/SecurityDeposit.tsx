@@ -1,3 +1,4 @@
+import "../styles/securityDeposit.css";
 import { useEffect, useMemo, useState } from "react";
 import { collection, doc, onSnapshot, serverTimestamp, setDoc, type Timestamp } from "firebase/firestore";
 import { db, auth } from "../services/firebase";
@@ -7,9 +8,12 @@ import { useCan, useCanDo } from "../components/AccessContext";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../components/FormKit";
 import InfoTip from "../components/ui/InfoTip";
+import PowerSwitch from "../components/PowerSwitch";
 import { MORE_HELP } from "../domain/helpContent";
 import { formatDateTime12 } from "../utils/time";
 import type { Vendor } from "../types";
+import { money } from "../utils/displayFormat";
+import { displayName } from "../utils/displayFormat";
 
 // Security deposit desk. Two things live here:
 //   1. The policy: whether a refundable security deposit is mandatory and how much, for vendors and for owner drivers
@@ -28,7 +32,7 @@ interface Policy { vendorRequired: boolean; vendorAmount: number; driverRequired
 const dateOf = (v: unknown): Date | null => (v && typeof (v as Timestamp).toDate === "function" ? (v as Timestamp).toDate() : null);
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-const rupee = (v: number) => `₹${v.toLocaleString("en-IN")}`;
+const rupee = (v: number) => money(v);
 const APPROVED = ["Approved", "APPROVED", "Active"];
 
 const PILL = {
@@ -157,94 +161,83 @@ export default function SecurityDeposit() {
     <div className="p-4 md:p-6 space-y-5">
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
-      <div>
-        <h1 className="text-xl font-bold text-ink">Security deposit</h1>
-        <p className="text-sm text-muted">
-          Set the refundable deposit every Nesam partner and Nesam driver must hold with NESAM. It is kept apart from the working wallet and refunded at full &amp; final settlement.
-          The Nesam Partner and Nesam Driver apps show it with the amount still to pay.
-        </p>
-      </div>
+      <h1 className="text-xl font-bold text-ink">Security deposit</h1>
 
-      <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          { label: "Required per Nesam partner", value: policy === undefined ? "—" : policy?.vendorRequired ? rupee(policy.vendorAmount) : "Not set", tone: policy?.vendorRequired ? "text-ink" : "text-muted" },
-          { label: "Nesam Partners complete", value: `${completeCount} / ${vendorRows.length}`, tone: "text-ok" },
-          { label: "Nesam Partners with deposit due", value: dueCount, tone: dueCount ? "text-amber-700" : "" },
-          { label: "Deposits held", value: rupee(held), tone: "" },
-        ].map((c) => (
-          <div key={c.label} className="bg-white rounded-xl border border-line shadow-sm p-4">
-            <div className={`text-2xl font-bold ${c.tone || "text-ink"}`}>{c.value}</div>
-            <div className="text-sm text-muted mt-0.5">{c.label}</div>
-          </div>
-        ))}
-      </div>
-
-      <section className="bg-white rounded-xl border border-line shadow-sm">
-        <div className="px-5 py-4 border-b border-line flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-[15px] font-bold text-ink flex items-center gap-2"><span className="w-1 h-4 rounded-full bg-brand" />Deposit policy<InfoTip {...MORE_HELP.deposit} /></h2>
-          </div>
-          <span className={`inline-block px-2.5 py-1 rounded-md border text-xs font-semibold whitespace-nowrap ${policy?.vendorRequired ? PILL.ok : PILL.neutral}`}>
-            {policy === undefined ? "Loading…" : policy?.vendorRequired ? "Mandatory for Nesam partners" : "Not mandatory for Nesam partners"}
-          </span>
-        </div>
-
-        <div className="p-5 space-y-4">
-          {!canFinance && <Notice tone="info">You can view the policy. Changing it needs finance permission.</Notice>}
-          <fieldset disabled={!canFinance || busy || policy === undefined} className="border-0 p-0 m-0 grid grid-cols-1 lg:grid-cols-[minmax(280px,360px)_1fr] gap-x-8 gap-y-5">
-            <div className="space-y-4">
-              <label className={`flex items-start gap-3 rounded-lg border p-3.5 cursor-pointer ${required ? "border-brand bg-brand-soft/40" : "border-line bg-surface-2"}`}>
-                <input type="checkbox" className="w-4 h-4 mt-0.5 accent-brand" checked={required} onChange={(e) => { setRequired(e.target.checked); setDirty(true); setFormError(""); }} />
-                <span>
-                  <span className="block text-sm font-semibold text-ink">Security deposit is mandatory</span>
-                  <span className="block text-xs text-muted mt-0.5">Nesam Partners see it as required on their Wallet until it is fully paid.</span>
-                </span>
-              </label>
-              <Field label="Required deposit (₹)" required={required} hint={required ? "Whole rupees. Nesam Partners pay this in full or in parts." : "Turn the option on to set an amount."}>
-                <input className={inputCls} inputMode="numeric" value={amount} disabled={!required} placeholder="e.g. 25000"
-                  onChange={(e) => { setAmount(e.target.value.replace(/\D/g, "").slice(0, 7)); setDirty(true); setFormError(""); }} />
-              </Field>
-              <label className={`flex items-start gap-3 rounded-lg border p-3.5 cursor-pointer ${driverRequired ? "border-brand bg-brand-soft/40" : "border-line bg-surface-2"}`}>
-                <input type="checkbox" className="w-4 h-4 mt-0.5 accent-brand" checked={driverRequired} onChange={(e) => { setDriverRequired(e.target.checked); setDirty(true); setFormError(""); }} />
-                <span>
-                  <span className="block text-sm font-semibold text-ink">Nesam Driver recharge</span>
-                  <span className="block text-xs text-muted mt-0.5">Nesam Drivers pay this fixed amount once. While it is off, they cannot recharge.</span>
-                </span>
-              </label>
-              <Field label="Nesam Driver amount (₹)" required={driverRequired} hint={driverRequired ? "Whole rupees. Paid in one payment." : "Turn the option on to set an amount."}>
-                <input className={inputCls} inputMode="numeric" value={driverAmount} disabled={!driverRequired} placeholder="e.g. 2000"
-                  onChange={(e) => { setDriverAmount(e.target.value.replace(/\D/g, "").slice(0, 7)); setDirty(true); setFormError(""); }} />
-              </Field>
+      <section id="secdep">
+        <dl className="sd-band">
+          {[
+            { label: "Required per Nesam partner", value: policy === undefined ? "—" : policy?.vendorRequired ? rupee(policy.vendorAmount) : "Not set", tone: policy?.vendorRequired ? "" : "!text-muted" },
+            { label: "Nesam Partners complete", value: `${completeCount} / ${vendorRows.length}`, tone: "!text-ok" },
+            { label: "Nesam Partners with deposit due", value: dueCount, tone: dueCount ? "!text-amber-700" : "" },
+            { label: "Deposits held", value: rupee(held), tone: "" },
+          ].map((c) => (
+            <div key={c.label}>
+              <dt>{c.label}</dt>
+              <dd className={c.tone}>{c.value}</dd>
             </div>
-            <Field label="Note shown to Nesam partners (optional)" hint="One or two lines on the Wallet, for example why it is needed or how to pay." className="flex flex-col">
-              <textarea className={`${inputCls} min-h-[150px] flex-1 resize-y`} maxLength={240} value={message} onChange={(e) => { setMessage(e.target.value); setDirty(true); }} />
-              <span className="block text-right text-xs text-muted mt-1">{message.length} / 240</span>
-            </Field>
-          </fieldset>
-          {((problem || driverProblem) && dirty) && <Notice tone="error">{problem || driverProblem}</Notice>}
-          {formError && <Notice tone="error">{formError}</Notice>}
-        </div>
+          ))}
+        </dl>
 
-        <div className="px-5 py-3 border-t border-line bg-surface-2 rounded-b-xl flex items-center justify-between gap-3 flex-wrap">
-          <span className="text-xs text-muted">{policy?.updatedAt ? `Last saved ${formatDateTime12(policy.updatedAt)}` : policy === null ? "No policy saved yet." : ""}</span>
-          <div className="flex gap-2">
-            {dirty && <button className={secondaryBtn} disabled={busy} onClick={() => { setDirty(false); setFormError(""); }}>Reset</button>}
-            <button className={primaryBtn} disabled={!canFinance || !changed || !!problem || !!driverProblem || busy} onClick={savePolicy}>{busy ? "Saving…" : "Save policy"}</button>
+        <div className="sd-head">
+          <h2>Deposit policy</h2>
+          <InfoTip {...MORE_HELP.deposit} />
+        </div>
+        {!canFinance && <div className="sd-notice"><Notice tone="info">You can view the policy. Changing it needs finance permission.</Notice></div>}
+
+        <fieldset disabled={!canFinance || busy || policy === undefined}>
+          <div className="sd-parties">
+            <div className="sd-party">
+              <div className="sd-party__top">
+                <h3>Nesam Partner</h3>
+                <PowerSwitch checked={required} label="Security deposit is mandatory" onChange={(on) => { setRequired(on); setDirty(true); setFormError(""); }} />
+              </div>
+              <div className="sd-amount">
+                <span aria-hidden="true">₹</span>
+                <input inputMode="numeric" aria-label="Required deposit (₹)" value={amount} disabled={!required} placeholder="e.g. 25000"
+                  onChange={(e) => { setAmount(e.target.value.replace(/\D/g, "").slice(0, 7)); setDirty(true); setFormError(""); }} />
+              </div>
+              <p>{required ? "Mandatory deposit. Paid in full or in parts." : "Off. No deposit is asked."}</p>
+            </div>
+            <div className="sd-party">
+              <div className="sd-party__top">
+                <h3>Nesam Driver</h3>
+                <PowerSwitch checked={driverRequired} label="Nesam Driver recharge" onChange={(on) => { setDriverRequired(on); setDirty(true); setFormError(""); }} />
+              </div>
+              <div className="sd-amount">
+                <span aria-hidden="true">₹</span>
+                <input inputMode="numeric" aria-label="Nesam Driver amount (₹)" value={driverAmount} disabled={!driverRequired} placeholder="e.g. 2000"
+                  onChange={(e) => { setDriverAmount(e.target.value.replace(/\D/g, "").slice(0, 7)); setDirty(true); setFormError(""); }} />
+              </div>
+              <p>{driverRequired ? "Fixed recharge. Paid once, in one payment." : "Off. Drivers cannot recharge."}</p>
+            </div>
           </div>
+
+          <label className="sd-note">
+            <span>Note shown to Nesam partners (optional)</span>
+            <textarea className={inputCls} rows={2} maxLength={240} value={message} placeholder="Why it is needed or how to pay" onChange={(e) => { setMessage(e.target.value); setDirty(true); }} />
+            <small>{message.length} / 240</small>
+          </label>
+        </fieldset>
+        {((problem || driverProblem) && dirty) && <div className="sd-notice !mb-3"><Notice tone="error">{problem || driverProblem}</Notice></div>}
+        {formError && <div className="sd-notice !mb-3"><Notice tone="error">{formError}</Notice></div>}
+
+        <div className="sd-foot">
+          <span>{policy?.updatedAt ? `Last saved ${formatDateTime12(policy.updatedAt)}` : policy === null ? "No policy saved yet." : ""}</span>
+          {dirty && <button className={secondaryBtn} disabled={busy} onClick={() => { setDirty(false); setFormError(""); }}>Reset</button>}
+          <button className={primaryBtn} disabled={!canFinance || !changed || !!problem || !!driverProblem || busy} onClick={savePolicy}>{busy ? "Saving…" : "Save policy"}</button>
         </div>
       </section>
 
-      <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
-        <div className="px-4 py-3 border-b border-line bg-surface-2 flex flex-wrap items-center gap-2 justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <input className={`${inputCls} !w-56`} placeholder="Search Nesam partner or ID" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search deposits" />
-            <select className={`${inputCls} !w-44`} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter deposits">
-              <option value="all">All partners</option>
-              <option value="due">Deposit due</option>
-              <option value="complete">Complete</option>
-              <option value="refund">Refund requested</option>
-            </select>
-          </div>
+      <div id="secdep-list">
+        <div className="sd-bar">
+          <h2>Partner deposits</h2>
+          <input className={`${inputCls} !w-56`} placeholder="Search Nesam partner or ID" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search deposits" />
+          <select className={`${inputCls} !w-44`} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filter deposits">
+            <option value="all">All partners</option>
+            <option value="due">Deposit due</option>
+            <option value="complete">Complete</option>
+            <option value="refund">Refund requested</option>
+          </select>
           {canFinance && <button className={primaryBtn} onClick={() => setDepositFor({ partyType: "vendor", partyId: "", amount: 0, status: "Active", reference: "" })}>Record a deposit</button>}
         </div>
         {shown.length === 0 ? <div className="py-12 text-center text-sm text-muted">No partners match.</div> : (
@@ -256,7 +249,7 @@ export default function SecurityDeposit() {
               <tbody className="divide-y divide-line">
                 {shown.map((r) => (
                   <tr key={r.key} className="hover:bg-surface-2">
-                    <td className="px-4 py-3"><div className="font-semibold text-ink">{r.name}</div><div className="text-xs text-muted">{r.partyType === "vendor" ? "Nesam Partner" : "Nesam Driver"}</div></td>
+                    <td className="px-4 py-3"><div className="font-semibold text-ink">{displayName(r.name)}</div><div className="text-xs text-muted">{r.partyType === "vendor" ? "Nesam Partner" : "Nesam Driver"}</div></td>
                     <td className="px-4 py-3 text-body">{r.required ? rupee(r.required) : "—"}</td>
                     <td className="px-4 py-3 font-semibold">{rupee(r.paid)}</td>
                     <td className={`px-4 py-3 ${r.due > 0 ? "font-semibold text-amber-700" : "text-muted"}`}>{r.due > 0 ? rupee(r.due) : "—"}</td>
@@ -339,7 +332,7 @@ function DepositSheet({ initial, vendors, onClose, onDone }: { initial: Partial<
           <Field label="Nesam Partner" required>
             <select className={inputCls} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
               <option value="">Select a Nesam partner</option>
-              {vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name || v.id}</option>)}
+              {vendors.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || displayName(v.name) || v.id}</option>)}
             </select>
           </Field>
         ) : !editing ? (

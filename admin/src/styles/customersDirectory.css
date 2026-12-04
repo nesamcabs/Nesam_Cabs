@@ -64,22 +64,19 @@
 .cd-seg--due { --seg: #be1e2d; }
 .cd-seg--blocked { --seg: #64748b; }
 
-/* The list: dark header; a coloured edge tells each customer's state at a glance. */
+/* The list: dark header; a coloured edge marks only the customers who owe money or are blocked. */
 .cd-thead { background: var(--color-ink); color: #cbd5e1; box-shadow: inset 0 -3px 0 var(--color-brand); }
-.cd-row { --edge: #0284c7; transition: background-color .12s; }
+.cd-row { --edge: transparent; transition: background-color .12s; }
 .cd-row > td:first-child { box-shadow: inset 4px 0 0 var(--edge); }
 .cd-row:hover { background: color-mix(in srgb, var(--edge) 5%, #fff); }
-.cd-row--returning { --edge: #7c3aed; }
-.cd-row--regular { --edge: #d97706; }
 .cd-row--due { --edge: #be1e2d; }
 .cd-row--blocked { --edge: #94a3b8; }
 
 .cd-avatar { --av: #be1e2d; display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 13px; background: linear-gradient(135deg, var(--av), color-mix(in srgb, var(--av) 68%, #fff)); color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .02em; text-shadow: 0 1px 2px rgb(0 0 0 / .3); }
 /* Lining up only: every row uses the same widths. (Grids, not .flex boxes: the admin-wide centring would move each
    row's contents by its own amount.) */
-.cd-who { display: grid; grid-template-columns: 38px 150px 78px; align-items: center; gap: 10px; width: max-content; margin-inline: auto; text-align: left; }
-.cd-who > :last-child { justify-self: center; }
-.cd-actions { display: grid; grid-template-columns: 104px 66px 56px 32px; align-items: center; justify-items: center; gap: 6px; width: max-content; margin-inline: auto; }
+.cd-who { display: grid; grid-template-columns: 38px 200px; align-items: center; gap: 10px; width: max-content; margin-inline: auto; text-align: left; }
+.cd-actions { display: grid; grid-template-columns: 66px 56px 32px; align-items: center; justify-items: center; gap: 6px; width: max-content; margin-inline: auto; }
 .cd-actions .cd-act { width: 100%; text-align: center; }
 
 .cd-avatar--1 { --av: #1d4ed8; }
@@ -96,8 +93,7 @@
 .cd-brand--people { --bc: #1665e8; }
 .cd-brand--oneway { --bc: #047857; }
 
-.cd-trips { padding: 2px 9px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 12px; font-weight: 800; }
-.cd-trips--some { background: #ecfdf5; color: #047857; }
+.cd-brandmark { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid #e5e7eb; border-radius: 50%; background: #fff; }
 
 .cd-act { padding: 6px 12px; border: 1px solid transparent; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 16px; white-space: nowrap; transition: background-color .15s, color .15s; }
 .cd-act--book { background: var(--color-brand); color: #fff; }
@@ -105,8 +101,9 @@
 .cd-act--view { border-color: var(--color-ink); background: #fff; color: var(--color-ink); }
 .cd-act--view:hover { background: var(--color-ink); color: #fff; }
 
-.cd-ledger-head { background: linear-gradient(90deg, #fef3c7, #fffbeb); }
-.cd-ledger-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: #b45309; color: #fff; }
+/* One line, centred: title and its Show button. */
+.cd-root .cd-ledger-bar { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 14px; }
+.cd-ledger-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: #f3f4f6; color: #374151; }
 
 /* ── Brand filter: the dark-and-red dropdown card (components/ScopeSelect), sized for the filter row. ── */
 .cd-brandpick .fs-pick__card { height: 44px; min-width: 210px; }
@@ -146,3 +143,234 @@
 .cd-reveal__count.is-ready { color: #15803d; font-weight: 700; }
 .cd-reveal__submit { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border-radius: 999px; font-size: 13px; }
 @media (max-width: 420px) { .cd-reveal__cats { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Corporate list (4 Dec): one white sheet — figures, group tabs, search row, table. The .cdx class keeps these rules
+   ahead of the section-wide look files. ── */
+@media screen {
+  html body .ds-main .cdx .cdx-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid #e5e7eb; }
+  html body .ds-main .cdx .cdx-fig { display: flex; align-items: center; gap: 12px; padding: 16px 20px; text-align: left; }
+  html body .ds-main .cdx .cdx-fig + .cdx-fig { border-left: 1px solid #e5e7eb; }
+  html body .ds-main .cdx .cdx-fig__icon { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 8px; background: #f3f4f6; color: #4b5563; }
+  html body .ds-main .cdx .cdx-fig--alert .cdx-fig__icon { background: #fdf2f3; color: #d6162a; }
+  html body .ds-main .cdx .cdx-fig__label { color: #6b7280; font-size: 12px; font-weight: 600; line-height: 16px; }
+  html body .ds-main .cdx .cdx-fig__value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; color: #111827; font-size: 22px; font-weight: 700; line-height: 30px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  html body .ds-main .cdx .cdx-fig__note { color: #6b7280; font-size: 11.5px; font-weight: 400; }
+
+  html body .ds-main .cdx .cdx-tabs { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px; border-bottom: 1px solid #e5e7eb; }
+  html body .ds-main .cdx .cdx-tabs__list { display: flex; gap: 22px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  html body .ds-main .cdx .cdx-tab { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; color: #4b5563; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  html body .ds-main .cdx .cdx-tab:hover { color: #111827; }
+  html body .ds-main .cdx .cdx-tab[aria-pressed='true'] { border-bottom-color: #d6162a; color: #111827; }
+  html body .ds-main .cdx .cdx-tab__count { min-width: 20px; padding: 1px 6px; border-radius: 6px; background: #f3f4f6; color: #4b5563; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; }
+  html body .ds-main .cdx .cdx-tab[aria-pressed='true'] .cdx-tab__count { background: #d6162a; color: #fff; }
+
+  html body .ds-main .cdx .cdx-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; }
+  html body .ds-main .cdx .cdx-search { flex: 1 1 240px; max-width: 420px; margin-right: auto; }
+  html body .ds-main .cdx .cdx-search input { padding-right: 12px; border-radius: 8px; text-align: left; }
+  html body .ds-main .cdx .cdx-tools .cd-brandpick .fs-pick__card { height: 40px; min-width: 190px; border-radius: 8px; }
+  html body .ds-main .cdx .cdx-tools > button { height: 40px; border-radius: 8px; }
+
+  html body .ds-main .cdx .cdx-email { color: #374151; overflow-wrap: anywhere; }
+}
+
+@media screen and (max-width: 900px) {
+  html body .ds-main .cdx .cdx-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html body .ds-main .cdx .cdx-fig:nth-child(3) { border-left: 0; }
+  html body .ds-main .cdx .cdx-fig:nth-child(n + 3) { border-top: 1px solid #e5e7eb; }
+}
+
+@media screen and (max-width: 520px) {
+  html body .ds-main .cdx .cdx-fig { gap: 8px; padding: 12px; }
+  html body .ds-main .cdx .cdx-fig__icon { display: none; }
+  html body .ds-main .cdx .cdx-search { flex-basis: 100%; max-width: none; }
+}
+
+/* ── Column register (4 Dec): every detail in its own column under a group heading, with lines between rows only (no boxes). The name
+   and the buttons stay in place when a narrow screen slides the table sideways. Doubled .cdr keeps these ahead of the
+   section-wide look files. ── */
+@media screen {
+  html body .ds-main .cdx .cdr-scroll { overflow-x: auto; }
+  html body .ds-main .cdx table.cdr.cdr { width: 100%; min-width: 0; border-collapse: separate; border-spacing: 0; color: #1f2937; font-size: 11.5px; line-height: 15px; font-variant-numeric: tabular-nums; }
+  html body .ds-main .cdx table.cdr.cdr :is(th, td) { padding: 0 6px; border: 0; border-bottom: 1px solid #eceef1; background: #fff; text-align: left; vertical-align: middle; white-space: nowrap; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-first, html body .ds-main .cdx table.cdr.cdr .cdr-name { padding-left: 12px; }
+  html body .ds-main .cdx table.cdr.cdr td { height: 40px; }
+
+  html body .ds-main .cdx table.cdr.cdr thead th { background: #f9fafb; color: #4b5563; font-size: 10.5px; font-weight: 600; line-height: 15px; letter-spacing: 0; text-transform: none; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-cols th { height: 30px; border-bottom: 1px solid #dfe2e7; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-groups th { height: 28px; padding-block: 2px; border-top: 1px solid #e5e7eb; background: #fff; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-groups .cdr-group { color: #111827; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-align: center; text-transform: uppercase; }
+  /* A short red rule under each group heading. */
+  html body .ds-main .cdx table.cdr.cdr .cdr-group span { display: inline-block; padding: 2px 2px 3px; border-bottom: 2px solid #d6162a; color: #111827; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-groups :is(.cdr-acts, .cdr-pick) { border-bottom: 1px solid #dfe2e7; background: #f9fafb; }
+
+  html body .ds-main .cdx table.cdr.cdr .cdr-num { text-align: right; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-acts { padding-right: 8px; text-align: center; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-pick { width: 44px; min-width: 44px; padding: 0 0 0 16px; }
+  html body .ds-main .cdx table.cdr.cdr tbody tr:hover td { background: #fdf8f8; }
+
+  html body .ds-main .cdx table.cdr.cdr :is(td.cdr-name, th.cdr-name, th.cdr-first.cdr-group, .cdr-pick) { position: sticky; left: 0; z-index: 2; }
+  html body .ds-main .cdx table.cdr.cdr.cdr--selecting :is(td.cdr-name, th.cdr-name, th.cdr-first.cdr-group) { left: 44px; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-acts { position: sticky; right: 0; z-index: 2; }
+  html body .ds-main .cdx table.cdr.cdr--log :is(th, td).cdr-first { position: static; }
+  /* The group heading over the names is as wide as several columns, so it scrolls with them. */
+  html body .ds-main .cdx table.cdr.cdr th.cdr-first.cdr-group { position: static; }
+
+  /* The name column is centred: heading and name. */
+  html body .ds-main .cdx table.cdr.cdr :is(th.cdr-name, td.cdr-name) { padding-inline: 10px; text-align: center; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-who { display: flex; flex-direction: row; align-items: center; justify-content: center; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-title { max-width: 130px; color: #111827; font-weight: 700; line-height: 14px; white-space: normal; overflow-wrap: break-word; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-code { color: #4b5563; font-size: 10.5px; font-weight: 500; letter-spacing: 0; }
+  html body .ds-main .cdx table.cdr.cdr td > .flex { flex-wrap: nowrap; justify-content: flex-start; gap: 4px; }
+  html body .ds-main .cdx table.cdr.cdr td > .flex > span { white-space: nowrap; font-size: 11.5px; }
+  html body .ds-main .cdx table.cdr.cdr .cdx-email { overflow-wrap: normal; white-space: nowrap; }
+  html body .ds-main .cdx table.cdr.cdr strong { color: #111827; font-weight: 600; }
+  html body .ds-main .cdx table.cdr.cdr strong.cdr-due { color: #b45309; font-weight: 700; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-none { color: #c3c8d0; }
+
+  html body .ds-main .cdx table.cdr.cdr .cdr-type { font-weight: 600; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-type--green { color: #047857; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-type--blue { color: #1d4ed8; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-type--amber { color: #b45309; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #9ca3af; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-state--active::before { background: #059669; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-state--blocked { color: #b91c1c; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-state--blocked::before { background: #d6162a; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-brands { display: flex; flex-direction: row; justify-content: flex-start; gap: 2px; }
+  html body .ds-main .cdx table.cdr.cdr .cd-brandmark { width: 22px; height: 22px; }
+  html body .ds-main .cdx table.cdr.cdr .cd-brandmark img, html body .ds-main .cdx table.cdr.cdr .cd-brandmark svg { max-width: 16px; max-height: 16px; }
+  html body .ds-main .cdx table.cdr.cdr .cd-eye { width: 22px; min-width: 22px; height: 22px; min-height: 22px; padding: 0; }
+  html body .ds-main .cdx table.cdr.cdr .cd-eye svg { width: 12px; height: 12px; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-actions { display: flex; flex-direction: row; align-items: center; justify-content: flex-end; gap: 4px; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-actions > span:empty { display: inline-block; width: 48px; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-actions .cd-act { min-width: 44px; min-height: 26px; padding: 3px 7px; font-size: 10.5px; line-height: 14px; text-align: center; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-actions > :last-child :is(button, summary) { width: 24px; min-width: 24px; height: 26px; min-height: 26px; padding: 0; }
+
+  /* One size smaller than the admin text standard, so every column fits: only the standard's own sizes are lowered here. */
+  html body .ds-main .cdx table.cdr.cdr { --type-body: 11px; --type-secondary: 10.5px; --type-th: 10px; --type-th-spacing: .02em; --type-btn: 11px; --type-btn-sm: 11px; --type-leading: 1.35; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-title { font-size: 11.5px; }
+
+  html body .ds-main .cdx table.cdr.cdr--log td { height: 42px; }
+  html body .ds-main .cdx table.cdr.cdr--log .cdr-wrap { width: 40%; min-width: 220px; white-space: normal; overflow-wrap: anywhere; }
+  html body .ds-main .cdx table.cdr.cdr--log .cdr-empty { height: 64px; color: #6b7280; text-align: center; }
+}
+
+@media screen and (max-width: 1400px) {
+  html body .ds-main .cdx table.cdr.cdr :is(th, td) { padding-inline: 4px; }
+  html body .ds-main .cdx table.cdr.cdr :is(th.cdr-name, td.cdr-name, .cdr-first) { padding-left: 8px; }
+  html body .ds-main .cdx table.cdr.cdr .cdr-title { max-width: 104px; }
+}
+
+@media screen and (max-width: 1320px) {
+  html body .ds-main .cdx table.cdr.cdr :is(th, td) { padding-inline: 3px; }
+  html body .ds-main .cdx table.cdr.cdr :is(th.cdr-name, td.cdr-name, .cdr-first) { padding-left: 6px; }
+}
+
+/* ── Customer side panel (4 Dec): one white sheet, parted by grey lines. Doubled .cdp keeps these ahead of the
+   section-wide look files. ── */
+@media screen {
+  html body .cd-layer .cdp.cdp { color: #111827; font-size: 12.5px; line-height: 18px; }
+  html body .cd-layer .cdp.cdp h3 { color: #111827; font-size: 13px; font-weight: 700; line-height: 18px; text-transform: none; letter-spacing: 0; }
+  html body .cd-layer .cdp.cdp .cdp-sec { padding: 14px 20px; border-top: 1px solid #e5e7eb; }
+  html body .cd-layer .cdp.cdp .cdp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+  html body .cd-layer .cdp.cdp .cdp-muted { color: #6b7280; }
+
+  html body .cd-layer .cdp.cdp .cdp-actions { display: flex; gap: 10px; padding: 14px 20px; }
+  html body .cd-layer .cdp.cdp .cdp-actions > .cdp-btn { flex: 1 1 0; }
+  html body .cd-layer .cdp.cdp .cdp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 12px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #111827; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  html body .cd-layer .cdp.cdp .cdp-btn:hover:not(:disabled) { border-color: #d6162a; }
+  html body .cd-layer .cdp.cdp .cdp-btn--sm { min-height: 32px; font-size: 12px; }
+  html body .cd-layer .cdp.cdp .cdp-btn--main { border-color: #d6162a; background: #d6162a; color: #fff; }
+  html body .cd-layer .cdp.cdp .cdp-btn--main:hover:not(:disabled) { background: #b30f20; }
+  html body .cd-layer .cdp.cdp .cdp-btn--danger { color: #b91c1c; }
+  html body .cd-layer .cdp.cdp .cdp-btn:disabled { opacity: .5; cursor: not-allowed; }
+  html body .cd-layer .cdp.cdp .cdp-link { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 2px 0; color: #b30f20; font-size: 12px; font-weight: 600; }
+  html body .cd-layer .cdp.cdp .cdp-link:hover:not(:disabled) { text-decoration: underline; }
+  html body .cd-layer .cdp.cdp .cdp-link:disabled { opacity: .5; }
+
+  html body .cd-layer .cdp.cdp .cdp-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #e5e7eb; }
+  html body .cd-layer .cdp.cdp .cdp-figs > div { padding: 10px 8px; text-align: center; }
+  html body .cd-layer .cdp.cdp .cdp-figs > div + div { border-left: 1px solid #e5e7eb; }
+  html body .cd-layer .cdp.cdp .cdp-figs :is(p, strong) { display: block; text-align: center; overflow-wrap: anywhere; }
+  html body .cd-layer .cdp.cdp .cdp-figs p { color: #6b7280; font-size: 11px; font-weight: 600; line-height: 15px; }
+  html body .cd-layer .cdp.cdp .cdp-figs strong { margin-top: 2px; font-size: 16px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
+  html body .cd-layer .cdp.cdp .cdp-figs__due strong { color: #b45309; }
+  html body .cd-layer .cdp.cdp .cdp-due { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 10px 20px; border-top: 1px solid #e5e7eb; }
+
+  html body .cd-layer .cdp.cdp .cdp-facts { margin: 0; }
+  html body .cd-layer .cdp.cdp .cdp-facts > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 5px 0; }
+  html body .cd-layer .cdp.cdp .cdp-facts dt { color: #6b7280; }
+  html body .cd-layer .cdp.cdp .cdp-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  html body .cd-layer .cdp.cdp .cdp-facts dd :is(span, p) { font-size: 12.5px; }
+
+  html body .cd-layer .cdp.cdp .cdp-offer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  html body .cd-layer .cdp.cdp .cdp-offer__icon { flex: none; color: #d6162a; }
+  html body .cd-layer .cdp.cdp .cdp-offer > :last-child { margin-left: auto; }
+
+  html body .cd-layer .cdp.cdp .cdp-places { margin: 0; padding: 0; list-style: none; }
+  html body .cd-layer .cdp.cdp .cdp-places li { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
+  html body .cd-layer .cdp.cdp .cdp-places li svg { flex: none; margin-top: 2px; color: #d6162a; }
+
+  html body .cd-layer .cdp.cdp .cdp-form { display: grid; gap: 10px; }
+  html body .cd-layer .cdp.cdp .cdp-form__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  html body .cd-layer .cdp.cdp .cdp-form :is(input, select) { text-align: left; text-align-last: left; }
+  html body .cd-layer .cdp.cdp .cdp-form__save { display: flex; justify-content: flex-end; }
+  html body .cd-layer .cdp.cdp .cdp-form__save .cdp-btn { min-width: 96px; }
+
+  html body .cd-layer .cdp.cdp [role='tablist'].cdp-tabs { display: flex; gap: 22px; width: auto; max-width: none; padding: 0; border: 0; border-bottom: 1px solid #e5e7eb; border-radius: 0; background: none; }
+  html body .cd-layer .cdp.cdp [role='tab'].cdp-tab { padding: 6px 0 8px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; color: #4b5563; font-size: 12.5px; font-weight: 600; }
+  html body .cd-layer .cdp.cdp [role='tab'].cdp-tab[aria-selected='true'] { border-bottom-color: #d6162a; color: #111827; }
+  html body .cd-layer .cdp.cdp .cdp-list > .cdp-muted { padding: 14px 0; text-align: center; }
+  html body .cd-layer .cdp.cdp .cdp-trip { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f3f4f6; }
+  html body .cd-layer .cdp.cdp .cdp-statements { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; padding-top: 10px; border-top: 1px solid #e5e7eb; }
+}
+
+@media screen and (max-width: 480px) {
+  html body .cd-layer .cdp.cdp .cdp-actions { flex-wrap: wrap; }
+  html body .cd-layer .cdp.cdp .cdp-actions > .cdp-btn { flex-basis: 40%; }
+  html body .cd-layer .cdp.cdp .cdp-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html body .cd-layer .cdp.cdp .cdp-figs > div:nth-child(3) { border-left: 0; }
+  html body .cd-layer .cdp.cdp .cdp-figs > div:nth-child(n + 3) { border-top: 1px solid #e5e7eb; }
+  html body .cd-layer .cdp.cdp .cdp-facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  html body .cd-layer .cdp.cdp .cdp-form__pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Customer side panel: field names read like the detail names above; an empty address list is one line. */
+@media screen {
+  html body .cd-layer .cdp.cdp .cdp-form .cdp-label { display: block; margin-bottom: 4px; color: #6b7280; font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0; text-transform: none; }
+  html body .cd-layer .cdp.cdp .cdp-form :is(input, select) { font-size: 12.5px; }
+  html body .cd-layer .cdp.cdp .cdp-inline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  html body .cd-layer .cdp.cdp .cdp-inline .cdp-head { margin: 0; }
+}
+
+/* ── Add / edit customer popup (4 Dec): one white sheet that reads from the left (unlike styles/centerText.css).
+   Doubled .cde keeps these ahead of the section-wide look files. ── */
+@media screen {
+  .cd-dialog--form:has(.cde) { max-width: 33rem; }
+  html body .cd-layer .cde.cde { color: #111827; font-size: 12.5px; line-height: 18px; text-align: left; }
+  html body .cd-layer .cde.cde-head { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #e5e7eb; }
+  html body .cd-layer .cde.cde-head h3 { margin: 0; color: #111827; font-size: 15px; font-weight: 700; line-height: 20px; text-transform: none; letter-spacing: 0; text-align: left; }
+  html body .cd-layer .cde.cde-head .cde-who { display: flex; flex-wrap: wrap; align-items: center; margin: 2px 0 0; color: #6b7280; font-size: 12px; font-variant-numeric: tabular-nums; }
+  html body .cd-layer .cde.cde-head .cde-who > span + span::before { content: "·"; margin: 0 6px; }
+  html body .cd-layer .cde.cde-form { display: grid; align-content: start; gap: 14px; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 20px; }
+  html body .cd-layer .cde.cde-form .cde-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+  html body .cd-layer .cde.cde-form .cde-grid > * { min-width: 0; margin: 0; padding: 0; border: 0; }
+  html body .cd-layer .cde.cde-form .cde-grid :is(label, legend):not(.cde-check, .cde-remove) { display: block; margin: 0 0 4px; padding: 0; color: #4b5563; font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0; text-transform: none; text-align: left; }
+  html body .cd-layer .cde.cde-form :is(input:not([type='checkbox']), select, textarea) { width: 100%; height: 36px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: none; font-size: 12.5px; text-align: left; text-align-last: left; }
+  html body .cd-layer .cde.cde-form textarea { height: auto; min-height: 52px; padding-block: 8px; resize: vertical; }
+  html body .cd-layer .cde.cde-form input:disabled { background: #f9fafb; color: #6b7280; }
+  html body .cd-layer .cde.cde-form :is(input:not([type='checkbox']), select, textarea):focus { border-color: #d6162a; outline: 0; box-shadow: 0 0 0 3px rgb(214 22 42 / .1); }
+  html body .cd-layer .cde.cde-form .cde-checks { display: flex; flex-wrap: wrap; gap: 8px; }
+  html body .cd-layer .cde.cde-form .cde-check { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; margin: 0; padding: 0 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  html body .cd-layer .cde.cde-form .cde-check:has(input:checked) { border-color: #d6162a; background: #fff5f5; }
+  html body .cd-layer .cde.cde-form .cde-remove { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; color: #6b7280; font-size: 11.5px; font-weight: 500; }
+  html body .cd-layer .cde.cde-form .cde-labelline { display: flex; align-items: center; margin-bottom: 4px; }
+  html body .cd-layer .cde.cde-form .cde-grid .cde-labelline label { margin: 0; }
+  html body .cd-layer .cde.cde-form .cde-more { padding-top: 12px; border-top: 1px solid #e5e7eb; }
+  html body .cd-layer .cde.cde-form .cde-more h4 { margin: 0 0 10px; color: #111827; font-size: 13px; font-weight: 700; line-height: 18px; text-transform: none; letter-spacing: 0; text-align: left; }
+  html body .cd-layer .cde.cde-foot { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid #e5e7eb; }
+}
+
+@media screen and (max-width: 480px) {
+  html body .cd-layer .cde.cde-form .cde-grid > * { grid-column: 1 / -1; }
+}

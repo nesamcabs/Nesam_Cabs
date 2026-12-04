@@ -15,6 +15,7 @@ import { AppHeader } from '../components/brand';
 import { Icon, type IconName } from '../components/Icon';
 import { ConfirmationArt } from '../components/ConfirmationArt';
 import { CancelRideSheet } from '../components/CancelRideSheet';
+import { DriverMissing } from '../components/DriverMissing';
 import { RatingCard } from '../components/RatingCard';
 import { TripReceipt } from '../components/TripReceipt';
 import { PayOnline } from '../components/PayOnline';
@@ -240,6 +241,8 @@ export function ActiveRideScreen({ route, navigation }: Props) {
           )}
           {hasDriver ? null : <Button title="Call NESAM" icon="phone" variant="secondary" onPress={callOffice} style={{ marginTop: 14 }} />}
         </View>
+
+        <DriverMissing key={trip.id} trip={trip} />
 
         {/* Fare details */}
         <View style={styles.card}>

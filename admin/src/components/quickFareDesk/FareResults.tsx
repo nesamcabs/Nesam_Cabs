@@ -3,6 +3,7 @@ import { BellPlus, Calculator, Check, CircleAlert, Copy, Info, LoaderCircle, Lug
 import { DESK_ADDON_LABELS, formatINR, type DeskQuoteLine } from "../../domain/quickFareDesk";
 import { bagsOf, seatsOf, vehicleLabelsOf } from "./deskTrip";
 import type { VehicleCategory } from "../../types";
+import InfoTip from "../ui/InfoTip";
 
 export interface FareView {
   busy: boolean;
@@ -49,7 +50,7 @@ const ADDONS = [
 /** The People Taxi fuel choices, Diesel first: each has its own glyph and, when chosen, its own tint and outline. */
 const FUELS = [
   {
-    id: "diesel", label: "Diesel", on: "bg-[#fff7ed] text-[#b45309] shadow-[inset_0_0_0_1.5px_#fdba74]",
+    id: "diesel", label: "Diesel", on: "bg-[#fff7ed] text-[#ea580c] shadow-[inset_0_0_0_1.5px_#fdba74]",
     glyph: <path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 8h4M14 10h2a2 2 0 0 1 2 2v4.5a1.5 1.5 0 0 0 3 0V8.5L18 5.5" />,
   },
   {
@@ -134,8 +135,7 @@ function ManualQuote({ categories, onUse }: { categories: VehicleCategory[]; onU
   };
   return (
     <form onSubmit={submit} noValidate aria-label="Draft quote" className="p-3.5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 space-y-2.5">
-      <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5"><Pencil className="w-3.5 h-3.5" aria-hidden="true" />Enter a draft quote</p>
-      <p className="text-[11px] text-slate-500">Typed by you and saved as a draft quote. It is not a price from the fare settings, so it cannot be booked from here.</p>
+      <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5"><Pencil className="w-3.5 h-3.5" aria-hidden="true" />Enter a draft quote<InfoTip title="Draft quote" how={<>Typed by you and saved as a draft quote. It is not a price from the fare settings, so it cannot be booked from here.</>} /></p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div>
           <label htmlFor="mqVehicle" className="block text-[10px] font-medium text-slate-500 mb-1">Vehicle</label>
@@ -219,7 +219,7 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
             </button>
             <button type="button" onClick={() => onFollowUp(lines[0])} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors flex items-center gap-1.5">
               <BellPlus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Save Follow-up</span>
+              <span>Save follow-up</span>
             </button>
           </div>
         )}
@@ -240,7 +240,7 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
         <div className="flex-1 p-8 sm:p-12 flex flex-col items-center justify-center text-center">
           <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3" aria-hidden="true"><Calculator className="w-6 h-6" /></div>
           <p className="text-sm font-bold text-slate-800">No fare calculated yet</p>
-          <p className="text-xs text-slate-500 mt-1 max-w-xs">Enter pickup, drop, and date on the left, then click <strong>Get Fare</strong> to view the vehicle prices.</p>
+          <p className="text-xs text-slate-500 mt-1 max-w-xs">Enter pickup, drop, and date on the left, then click <strong>Get fare</strong> to view the vehicle prices.</p>
         </div>
       )}
 
@@ -269,7 +269,7 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
                     <span className="text-sm font-bold text-slate-900">{l.vehicle}</span>
                     {l.classBadge && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{l.classBadge}</span>}
                     {!l.manual && config && (
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${config.fuel === "Diesel" ? "bg-amber-50 text-amber-800 border border-amber-200/70" : "bg-emerald-50 text-emerald-700 border border-emerald-200/70"}`}>{config.fuel}</span>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${config.fuel === "Diesel" ? "bg-orange-50 text-orange-600 border border-orange-200/70" : "bg-emerald-50 text-emerald-700 border border-emerald-200/70"}`}>{config.fuel}</span>
                     )}
                     {l.manual && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-white">Draft quote</span>}
                   </div>

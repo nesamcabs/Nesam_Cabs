@@ -1,3 +1,5 @@
+import { BookingLink, DriverLink, VehicleLink } from "../peek/BookingLink";
+import FuelText from "../FuelText";
 import type { ReactNode } from "react";
 import type { Booking, MarketplaceTrip } from "../../types";
 import type { OfficeData } from "../../hooks/useOfficeData";
@@ -11,6 +13,9 @@ import { autoPublishNotice, samePayout } from "../../domain/publishing";
 import { Badge, Button, Icon } from "../ui";
 import { BookingSourceBadge } from "./BookingBadges";
 import ReportingTime from "./ReportingTime";
+import { displayName } from "../../utils/displayFormat";
+import { bookingRef } from "../../utils/recordCode";
+import { bookingPartnerCode } from "../../utils/partnerCode";
 
 /** Reference booking table cells. Each returns the inner content of one <td>. */
 
@@ -33,13 +38,13 @@ export function RouteCell({ b }: { b: Booking }) {
   return (
     <div className="ds-route-cell">
       <strong title={routeLabel(b)}>
-        {tour ? routeLabel(b) : `${from.city || b.pickup} → ${to.city || b.drop}`}
+        {tour ? routeLabel(b) : `${displayName(from.city) || displayName(b.pickup)} → ${displayName(to.city) || displayName(b.drop)}`}
       </strong>
       {tour && <small>{(b.itinerary?.length ?? 0) - 2} stop{(b.itinerary?.length ?? 0) - 2 === 1 ? "" : "s"} between pickup and drop</small>}
       {/* Secondary facts on one compact line; the rest is in Details and in search. */}
       <div className="ds-route-meta">
-        <small title={b.bookingId || b.id} style={{ marginTop: 0 }}>
-          {b.bookingId || b.id} <i>{bookingSourceLabel(b)}</i>{areas ? ` · ${areas}` : ""}
+        <small title={bookingRef(b)} style={{ marginTop: 0 }}>
+          <BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink> <i>{bookingSourceLabel(b)}</i>{areas ? ` · ${areas}` : ""}
         </small>
         {/* Which customer website the booking came from (One Way Car Rentals / People Taxi). */}
         <BookingSourceBadge booking={b} size="sm" />
@@ -177,7 +182,7 @@ export function AcceptedByCell({ b, data }: { b: Booking; data: OfficeData }) {
   const at = toDate((b as { acceptedAt?: never }).acceptedAt) ?? toDate((b as { assignedVendorAt?: never }).assignedVendorAt);
   return (
     <>
-      <strong>{p.name}</strong>
+      <strong>{p.role === "Nesam Driver" ? <DriverLink id={p.id}>{displayName(p.name)}</DriverLink> : displayName(p.name)}</strong>
       <div className="my-1"><Badge tone="blue">{p.role}</Badge></div>
       <small>{p.phone || "Not provided"}</small>
       <small>{at ? refDateTime(at) : "Acceptance time not recorded"}</small>
@@ -191,8 +196,8 @@ export function AssignmentCell({ b, data, deadlineHours, now }: { b: Booking; da
     return (
       <>
         <Badge tone="green">Assigned</Badge>
-        <small>{b.assignedDriverName || b.driver}</small>
-        <small>{b.assignedVehicleNumber || v?.vehicleNumber || ""}</small>
+        <small><DriverLink id={b.assignedDriverId}>{displayName(b.assignedDriverName) || displayName(b.driver)}</DriverLink></small>
+        <small><VehicleLink id={b.assignedVehicleId || b.assignedVehicleNumber}>{b.assignedVehicleNumber || v?.vehicleNumber || ""}</VehicleLink></small>
       </>
     );
   }
@@ -234,7 +239,7 @@ export function BookingExpand({ b, data, onOpen }: { b: Booking; data: OfficeDat
           <h3>Partner &amp; acceptance</h3>
           <dl>
             {row("Partner", p?.name ?? "Not accepted")}
-            {row("Role / ID", p ? `${p.role} · ${p.id.slice(0, 10)}` : "Not allocated")}
+            {row("Role / ID", p ? `${p.role} · ${bookingPartnerCode(b, data.vendorById, data.driverById)}` : "Not allocated")}
             {row("Mobile", p?.phone || "Contact not available")}
             {row("Accepted", p ? (at ? refDateTime(at) : "Acceptance time not recorded") : "Not accepted")}
           </dl>
@@ -245,19 +250,19 @@ export function BookingExpand({ b, data, onOpen }: { b: Booking; data: OfficeDat
           )}
         </section>
         <section>
-          <h3>Driver / Cab</h3>
+          <h3>Driver / cab</h3>
           <dl>
-            {row("Driver", b.assignedDriverName || b.driver || "Not assigned")}
+            {row("Driver", b.assignedDriverName || b.driver ? <DriverLink id={b.assignedDriverId}>{b.assignedDriverName || b.driver}</DriverLink> : "Not assigned")}
             {row("Driving licence", d?.licenseNumber || d?.license || "Not assigned")}
             {row("Mobile", b.driverPhone || d?.phone || "Contact not available")}
-            {row("Car", b.assignedVehicleNumber ? `${b.assignedVehicleNumber}${v?.model ? ` · ${v.model}` : ""}` : "Not assigned")}
-            {row("Requested fuel", requestedFuelOf(b))}
-            {otherFuel ? row("Assigned vehicle fuel", <strong>{otherFuel}</strong>) : null}
+            {row("Car", b.assignedVehicleNumber ? <><VehicleLink id={b.assignedVehicleId || b.assignedVehicleNumber}>{b.assignedVehicleNumber}</VehicleLink>{v?.model ? ` · ${v.model}` : ""}</> : "Not assigned")}
+            {row("Requested fuel", <FuelText value={requestedFuelOf(b)} />)}
+            {otherFuel ? row("Assigned vehicle fuel", <FuelText value={otherFuel} />) : null}
             {row("Assignment", <Badge tone={b.assignedDriverId ? "green" : "amber"}>{b.assignedDriverId ? "Assigned" : "Assignment pending"}</Badge>)}
           </dl>
         </section>
         <section>
-          <h3>Customer / Passenger</h3>
+          <h3>Customer / passenger</h3>
           <dl>
             {row("Customer", b.customer || b.customerName || "Not supplied")}
             {row("Mobile", phone || "Not supplied")}
@@ -271,7 +276,7 @@ export function BookingExpand({ b, data, onOpen }: { b: Booking; data: OfficeDat
         </section>
       </div>
       <div className="ds-expand-foot">
-        <span>Pickup {pickup ? refDateTime(pickup) : `${b.date} · ${b.time}`} · {b.bookingId || b.id} · Source: {bookingSourceLabel(b)}<ReportingTime b={b} /></span>
+        <span>Pickup {pickup ? refDateTime(pickup) : `${b.date} · ${b.time}`} · <BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink> · Source: {bookingSourceLabel(b)}<ReportingTime b={b} /></span>
         <Button size="sm" variant="ghost" onClick={onOpen}>Open booking ↗</Button>
       </div>
     </>

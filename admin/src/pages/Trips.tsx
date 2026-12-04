@@ -17,6 +17,7 @@ import LiveTrips from "./LiveTrips";
 import { DateField } from "../components/DateTimePicker";
 import type { IconName } from "../components/ui/Icon";
 import "../styles/tripsLook.css";
+import { bookingRef } from "../utils/recordCode";
 
 const TRIP_TABS = ["Unassigned", "Assigned", "On trip", "Completed", "Cancelled", "Deadline missed"] as const;
 type TripTab = (typeof TRIP_TABS)[number];
@@ -86,7 +87,7 @@ export default function Trips({ onOpenBooking, initialTab }: { onOpenBooking: (i
       <Button size="sm" onClick={() => onOpenBooking(b.id)} title="Open full booking">Open ↗</Button>
       {(tab === "Unassigned" || tab === "Deadline missed") && <Button size="sm" variant="primary" onClick={() => setSheet({ kind: "assign", b })}>Assign</Button>}
       {tab === "Assigned" && b.assignedVendorId && <Button size="sm" onClick={() => setSheet({ kind: "assign", b })}>Manage</Button>}
-      {tab === "Assigned" && <MenuButton iconOnly label={`More actions for ${b.bookingId || b.id}`} items={[{ label: "Change / remove driver", icon: "user-round-cog", onSelect: () => setSheet({ kind: "driver", b }) }]} />}
+      {tab === "Assigned" && <MenuButton iconOnly label={`More actions for ${bookingRef(b)}`} items={[{ label: "Change / remove driver", icon: "user-round-cog", onSelect: () => setSheet({ kind: "driver", b }) }]} />}
     </div>
   );
 

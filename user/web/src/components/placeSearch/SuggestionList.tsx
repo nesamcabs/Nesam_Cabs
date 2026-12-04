@@ -113,9 +113,7 @@ export function SuggestionList({
           </span>
           {node.kind === 'state' || node.kind === 'district' || node.kind === 'main' ? <span className="ps-tag">{t(KIND_LABEL[node.kind] ?? '')}</span> : null}
           {branch && row.expandable ? (
-            <span className={`ps-chev ${row.open ? 'is-open' : ''}`}>
-              <PlaceIcon kind="chevron" size={16} />
-            </span>
+            <span className={`ps-plus ${row.open ? 'is-open' : ''}`} aria-hidden="true" />
           ) : null}
         </div>
         {!branch && row.expandable ? (
@@ -128,8 +126,7 @@ export function SuggestionList({
             title={t(row.open ? 'Hide places in {name}' : 'Show places in {name}', { name: node.title })}
             onClick={() => model.toggle(row)}
           >
-            <span>{node.children!.length}</span>
-            <PlaceIcon kind="chevron" size={14} />
+            <span className={`ps-plus ${row.open ? 'is-open' : ''}`} aria-hidden="true" />
           </button>
         ) : null}
       </div>

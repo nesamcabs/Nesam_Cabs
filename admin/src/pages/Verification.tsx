@@ -1,3 +1,4 @@
+import FuelText from "../components/FuelText";
 import { useEffect, useMemo, useState } from "react";
 import { doc, updateDoc } from "firebase/firestore";
 import type { Driver, Vehicle, Vendor } from "../types";
@@ -16,6 +17,7 @@ import { PEOPLE_FLEET_HELP } from "../domain/helpContent";
 import { formatDate } from "../utils/time";
 import { daysUntil } from "../services/vehicleService";
 import "../styles/verificationReview.css";
+import { displayLabel, displayName } from "../utils/displayFormat";
 
 /** "2026-12-24" inside a line reads as "24 Dec 2026". */
 const niceDates = (text: string) => text.replace(/\d{4}-\d{2}-\d{2}/g, (d) => formatDate(d) || d);
@@ -83,26 +85,27 @@ export default function Verification({ onBack }: { onBack?: () => void }) {
       <Toast toast={toast} />
       <PageHeader title="Verification" />
       <section className="vq">
-        <header className="vq-top">
-          {onBack && <Button size="sm" icon="arrow-left" className="vq-back" onClick={onBack}>Back</Button>}
-          <h2>Account approvals<InfoTip {...PEOPLE_FLEET_HELP.approvals} /></h2>
-          <p>Check the uploaded documents, then approve or reject.</p>
-          <div className="vq-filters" role="group" aria-label="Filter by type">
-            {FILTERS.map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
-                {label}<b>{items.filter((it) => matches(id, it.kind)).length}</b>
-              </button>
-            ))}
-          </div>
-        </header>
-        {rows.length === 0 ? <div className="ds-panel ds-panel-pad"><EmptyState title="Nothing waiting for verification" hint="New applications and document renewals appear here." /></div> : (
-          <div className="vq-sheet">
-            <div className="vq-cols" aria-hidden="true"><span>Applicant</span><span>Papers running out</span><span>Documents</span><span>Status</span><span>Action</span></div>
-            <ul className="vq-list">
-              {rows.map((it) => <QueueRow key={`${it.kind}-${it.id}`} it={it} onReview={() => setOpenKey(`${it.kind}-${it.id}`)} />)}
-            </ul>
-          </div>
-        )}
+        {onBack && <Button size="sm" icon="arrow-left" className="vq-back" onClick={onBack}>Back</Button>}
+        <div className="vq-sheet">
+          <header className="vq-top">
+            <h2>Account approvals<InfoTip {...PEOPLE_FLEET_HELP.approvals} /></h2>
+            <div className="vq-filters" role="group" aria-label="Filter by type">
+              {FILTERS.map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+                  {label}<b>{items.filter((it) => matches(id, it.kind)).length}</b>
+                </button>
+              ))}
+            </div>
+          </header>
+          {rows.length === 0 ? <div className="vq-none"><EmptyState title="Nothing waiting for verification" hint="New applications and document renewals appear here." /></div> : (
+            <>
+              <div className="vq-cols" aria-hidden="true"><span>Applicant</span><span>Papers running out</span><span>Documents</span><span>Status</span><span>Action</span></div>
+              <ul className="vq-list">
+                {rows.map((it) => <QueueRow key={`${it.kind}-${it.id}`} it={it} onReview={() => setOpenKey(`${it.kind}-${it.id}`)} />)}
+              </ul>
+            </>
+          )}
+        </div>
       </section>
       {open && <ReviewApplication key={`${open.kind}-${open.id}`} it={open} onEdited={(t) => show(t)} onClose={() => setOpenKey(null)} onDone={(t) => { setOpenKey(null); show(t); }} />}
     </div>
@@ -118,7 +121,7 @@ function ExpiryTag({ text }: { text: string }) {
   if (!found || days === null) return <li className="vq-paper" data-level="soon"><strong>{niceDates(text)}</strong></li>;
   const level = days <= 7 ? "urgent" : "soon";
   return (
-    <li className="vq-paper" data-level={level}>
+    <li className="vq-paper" data-level={level} data-slot={found[1] === "Fitness" ? 2 : found[1] === "Permit" ? 3 : 1}>
       <strong>{found[1]}</strong>
       <span>{days < 0 ? "Expired" : days === 0 ? "Ends today" : days === 1 ? "1 day left" : `${days} days left`}</span>
       <small>{formatDate(found[2])}</small>
@@ -136,8 +139,8 @@ function QueueRow({ it, onReview }: { it: Item; onReview: () => void }) {
       <div className="vq-id">
         <span className="vq-icon" aria-hidden="true"><Icon name={KIND_ICON[it.kind]} size={18} /></span>
         <div className="vq-who">
-          <strong>{it.name}</strong>
-          <small>{[KIND_LABEL[it.kind], it.code].filter(Boolean).join(" · ")}</small>
+          <strong>{displayName(it.name)}</strong>
+          <small>{[KIND_LABEL[it.kind], it.kind === "vehicle" ? it.code.split(" · ").map(displayLabel).join(" · ") : it.code].filter(Boolean).join(" · ")}</small>
           {again > 0 && <p className="vq-again"><Icon name="refresh-cw" size={12} />{again} re-uploaded · check only {again === 1 ? "this" : "these"}</p>}
         </div>
       </div>
@@ -146,7 +149,7 @@ function QueueRow({ it, onReview }: { it: Item; onReview: () => void }) {
         : <p className="vq-clear"><Icon name="shield-check" size={15} />No paper expiring in 30 days</p>}
       <span className={count ? "vq-count" : "vq-count vq-count--none"}><Icon name="file-text" size={14} />{count ? `${count} document${count === 1 ? "" : "s"}` : "No documents"}</span>
       <span className="vq-status"><Badge tone={toneForStatus(it.status === "Renewal" ? "expiring" : it.status === "Documents updated" || it.status === "Unapproved" || it.status === "Changes requested" ? "pending" : it.status)}>{it.status}</Badge></span>
-      <Button size="sm" variant="primary" icon="eye" className="vq-open" onClick={onReview}>Review</Button>
+      <Button size="sm" icon="eye" className="vq-open" onClick={onReview}>Review</Button>
     </li>
   );
 }
@@ -322,12 +325,12 @@ function ReviewApplication({ it, onClose, onDone, onEdited }: { it: Item; onClos
     >
       <div className="ds-profile-head vrf-head">
         <span className="ds-initials">{it.name.slice(0, 2).toUpperCase()}</span>
-        <div><strong>{it.name}</strong><small>{KIND_LABEL[it.kind]} · {it.code}</small></div>
+        <div><strong>{displayName(it.name)}</strong><small>{KIND_LABEL[it.kind]} · {it.code}</small></div>
         <Badge tone={approved ? "green" : approval === "Rejected" ? "red" : "amber"}>{approval}</Badge>
       </div>
       {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
       <dl className="ds-facts vrf-facts">
-        {shown.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{niceDates(v) || "Not recorded"}</dd></div>)}
+        {shown.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{k === "Fuel type" ? <FuelText value={v} empty="Not recorded" /> : niceDates(v) || "Not recorded"}</dd></div>)}
       </dl>
       <EditReviewDetails kind={it.kind} raw={raw} name={it.name} onSaved={onEdited} />
       {needsName && (

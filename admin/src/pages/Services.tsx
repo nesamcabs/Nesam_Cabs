@@ -6,6 +6,7 @@ import { DEFAULT_SERVICES, ServiceActionError, seedDefaultServices } from "../se
 import { auth, db } from "../services/firebase";
 import { ErrorBanner, Toast, useToast } from "../components/Feedback";
 import InfoTip from "../components/ui/InfoTip";
+import { Icon, type IconName } from "../components/ui";
 import { MORE_HELP } from "../domain/helpContent";
 import { useCan, useCanDo } from "../components/AccessContext";
 
@@ -15,14 +16,14 @@ import { useCan, useCanDo } from "../components/AccessContext";
  * Which vehicles a service offers, and per-brand or per-place limits, are set in Service & Fare Settings → Booking rules.
  */
 type Channel = "online" | "admin";
-interface Row { key: string; label: string; hint: string; type: string }
+interface Row { key: string; label: string; hint: string; type: string; icon: IconName }
 const ROWS: Row[] = [
-  { key: "pickupDrop", label: "Local", hint: "A trip from one place to another inside one city", type: "Local Pickup & Drop" },
-  { key: "rental", label: "Rental", hint: "A cab and driver by the hour inside a city", type: "Local Rental" },
-  { key: "oneWay", label: "One Way", hint: "A cab from the pickup to the drop; pay only for the way", type: "One Way Taxi" },
-  { key: "roundTrip", label: "Round Trip", hint: "Out and back: 5-hour, 8-hour, full-day, next-day and multi-day packages", type: "Outstation Cab" },
-  { key: "multicity", label: "Multicity", hint: "One cab through several cities", type: "Multicity" },
-  { key: "airport", label: "Airport", hint: "Airport pickups and drops", type: "Airport Taxi" },
+  { key: "pickupDrop", icon: "map-pin", label: "Local", hint: "A trip from one place to another inside one city", type: "Local Pickup & Drop" },
+  { key: "rental", icon: "clock", label: "Rental", hint: "A cab and driver by the hour inside a city", type: "Local Rental" },
+  { key: "oneWay", icon: "arrow-right", label: "One Way", hint: "A cab from the pickup to the drop; pay only for the way", type: "One Way Taxi" },
+  { key: "roundTrip", icon: "arrow-left-right", label: "Round Trip", hint: "Out and back: 5-hour, 8-hour, full-day, next-day and multi-day packages", type: "Outstation Cab" },
+  { key: "multicity", icon: "route", label: "Multicity", hint: "One cab through several cities", type: "Multicity" },
+  { key: "airport", icon: "plane", label: "Airport", hint: "Airport pickups and drops", type: "Airport Taxi" },
 ];
 const FIELD: Record<Channel, "onlineBookingEnabled" | "adminBookingEnabled"> = { online: "onlineBookingEnabled", admin: "adminBookingEnabled" };
 
@@ -40,7 +41,8 @@ function Switch({ on, disabled, label, onChange }: { on: boolean; disabled?: boo
   );
 }
 
-export default function Services() {
+/** `embedded`: shown at the top of Service & Fare Settings → Booking rules, which is the one place these switches are listed. */
+export default function Services({ embedded = false }: { embedded?: boolean }) {
   const [services, setServices] = useState<TravelService[]>([]);
   const [categories, setCategories] = useState<VehicleCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -89,51 +91,37 @@ export default function Services() {
   const notSetUp = ROWS.filter((r) => !recordOf(services, r.type)).length;
 
   return (
-    <div className="p-4 md:p-6 space-y-4">
+    <div id={embedded ? "rules-services" : undefined} className={embedded ? "space-y-3" : "p-4 md:p-6 space-y-4"}>
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetry((n) => n + 1)} />}
-      <div>
-        <h1 className="text-xl font-bold text-ink">Services</h1>
-        <p className="text-sm text-muted">One switch per service, for customers on all three sites and for the office. When a service is off it shows as “Currently unavailable” in every app and cannot be booked; bookings already made are not affected.</p>
+      <div className="svc-head">
+        {embedded ? <h2>Services on / off · all brands</h2> : <h1>Services</h1>}
+        <InfoTip {...MORE_HELP.services} />
       </div>
       {notSetUp > 0 && !loading ? (
         <p className="text-[12px] text-muted">{notSetUp} service{notSetUp === 1 ? "" : "s"} below {notSetUp === 1 ? "has" : "have"} not been set up yet and {notSetUp === 1 ? "is" : "are"} open to customers. Use any switch to set {notSetUp === 1 ? "it" : "them"} up.</p>
       ) : null}
 
-      <div className="ds-panel" style={{ overflowX: "auto" }}>
-        <table className="w-full text-[13px]" style={{ borderCollapse: "collapse", minWidth: 640 }}>
-          <thead>
-            <tr className="text-left text-[11px] uppercase tracking-wide text-faint" style={{ borderBottom: "1px solid var(--color-line)" }}>
-              <th className="px-4 py-3 font-semibold">Service</th>
-              <th className="px-4 py-3 font-semibold" style={{ width: 230 }}>Status<InfoTip {...MORE_HELP.services} /></th>
-              <th className="px-4 py-3 font-semibold">Vehicles</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={3} className="px-4 py-6 text-muted" role="status">Loading services…</td></tr>
-            ) : ROWS.map((row) => {
-              const rec = recordOf(services, row.type);
-              const on = isOn(rec, "online") && isOn(rec, "admin");
-              return (
-                <tr key={row.key} style={{ borderBottom: "1px solid var(--color-line)" }}>
-                  <td className="px-4 py-3">
-                    <div className="font-semibold text-ink">{row.label}</div>
-                    <div className="text-[12px] text-muted">{row.hint}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <Switch on={on} disabled={!canEdit || busy !== null} label={`${row.label} on or off`} onChange={(v) => void toggle(row, v)} />
-                      <span className={`text-[12px] font-semibold ${on ? "text-ok" : "text-bad"}`}>{on ? "On" : "Currently unavailable"}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-[12px] text-muted">{rec ? vehiclesOf(rec) : "All vehicles"}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      {loading ? (
+        <p className="text-[12px] text-muted" role="status">Loading services…</p>
+      ) : (
+        <ul className="svc-grid">
+          {ROWS.map((row) => {
+            const rec = recordOf(services, row.type);
+            const on = isOn(rec, "online") && isOn(rec, "admin");
+            return (
+              <li key={row.key} className={`svc-tile ${on ? "" : "is-off"}`} title={row.hint}>
+                <span className="svc-tile__ico" aria-hidden="true"><Icon name={row.icon} size={17} /></span>
+                <span className="svc-tile__words">
+                  <span className="svc-tile__name">{row.label}</span>
+                  <span className="svc-tile__sub">{on ? (rec ? vehiclesOf(rec) : "All vehicles") : "Currently unavailable"}</span>
+                </span>
+                <Switch on={on} disabled={!canEdit || busy !== null} label={`${row.label} on or off`} onChange={(v) => void toggle(row, v)} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {!canEdit ? <p className="text-[12px] text-muted">Changing these switches needs Settings edit access.</p> : null}
     </div>
   );

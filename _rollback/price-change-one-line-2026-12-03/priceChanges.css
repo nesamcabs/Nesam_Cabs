@@ -1,0 +1,22 @@
+/*
+ * Booking rules → Price changes by service: the add form is one soft box with everything in the middle,
+ * read from top to bottom (place, percentages, services, Add). Look only.
+ */
+html body .ds-main #rules-prices .pc-add { margin: 14px 16px 0; padding: 16px 18px 18px; border: 1px solid #ececf0; border-radius: 14px; background: #fafafb; text-align: center; }
+
+html body .ds-main #rules-prices .pc-add .lf-search { max-width: 340px; margin-inline: auto; }
+html body .ds-main #rules-prices .pc-add .lf-search input { text-align: center; }
+html body .ds-main #rules-prices .pc-add select:not(:disabled) { background-color: #fff; }
+
+html body .ds-main #rules-prices .pc-add .fm-place-picker { justify-content: center; }
+html body .ds-main #rules-prices .pc-add .fm-mini { width: 190px; text-align: center; }
+html body .ds-main #rules-prices .pc-add .fm-mini > input { background-color: #fff; text-align: center; }
+
+/* Services as chips; the ticked ones turn light red. */
+html body .ds-main #rules-prices .pc-add fieldset { margin-top: 16px; }
+html body .ds-main #rules-prices .pc-add legend { width: 100%; margin-bottom: 4px; text-align: center; }
+html body .ds-main #rules-prices .pc-services { justify-content: center; gap: 8px; }
+html body .ds-main #rules-prices .pc-services > label { min-height: 34px; padding: 0 14px; border: 1px solid #dfe3ea; border-radius: 999px; background: #fff; font-weight: 600; }
+html body .ds-main #rules-prices .pc-services > label:has(input:checked) { border-color: var(--color-brand); background: #fdf1f2; color: var(--color-brand); }
+
+html body .ds-main #rules-prices .pc-empty { margin: 0; padding: 14px; border: 1px dashed #d9dee6; border-radius: 12px; color: var(--color-muted); font-size: 13px; text-align: center; }

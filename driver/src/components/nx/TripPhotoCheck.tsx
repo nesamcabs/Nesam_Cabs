@@ -1,6 +1,6 @@
 // The trip's photo check, done right on the trip page: take each photo from its row, type the odometer, submit.
 // The server's capture session starts with the first "Take photo", and a new one replaces it once it has expired.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,7 +12,7 @@ import { CaptureModal } from '../../screens/PreTripScreen';
 import { ActionError } from '../../services/callables';
 import { canReadOdometer, scanOdometer } from '../../services/odometerScan';
 import { acknowledgeAssignment } from '../../services/partnerRequests';
-import { SLOTS, createCaptureSession, finalizeVehicleVerification, finalizeVehicleVerificationTest, type CaptureSession, type Slot } from '../../services/verificationService';
+import { SLOTS, createCaptureSession, finalizeVehicleVerification, finalizeVehicleVerificationTest, getTripCheckPlan, type CaptureSession, type Slot } from '../../services/verificationService';
 import { useDriverData } from '../../context/DriverData';
 import { describeError } from '../../utils/retry';
 import { nx } from '../../theme/nx';
@@ -39,8 +39,28 @@ export function TripPhotoCheck({ tripId }: { tripId: string }) {
   // The ⓘ beside a photo's name shows what the photo must look like.
   const [tip, setTip] = useState<Slot | null>(null);
 
+  // The office decides whether this duty asks for a selfie (Admin → Driver verification); until told, it does.
+  const [needed, setNeeded] = useState<Slot[] | null>(null);
+  const applySlots = (list?: { slot: Slot }[]) => {
+    if (list?.length) setNeeded(list.map((x) => x.slot));
+  };
+  useEffect(() => {
+    let alive = true;
+    // A server without the setting answers with both photos; a failure keeps both.
+    Promise.resolve()
+      .then(() => getTripCheckPlan(tripId))
+      .then((plan) => alive && applySlots(plan?.slots))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [tripId]);
+
+  const steps = needed ? SLOTS.filter((s) => needed.includes(s.slot)) : SLOTS;
   const readingNum = Number(reading);
-  const allTaken = SLOTS.every((s) => photos[s.slot]);
+  const allTaken = steps.every((s) => photos[s.slot]);
+  // In order: the selfie, then the vehicle front, then the odometer. A test account may type it without photos.
+  const odometerOpen = allTaken || testAccount;
 
   const take = async (slot: Slot) => {
     if (opening || busy) return;
@@ -53,7 +73,9 @@ export function TripPhotoCheck({ tripId }: { tripId: string }) {
       // Photos of an earlier session no longer count.
       setPhotos({});
       setSession(next);
-      setCapturing(slot);
+      applySlots(next.slots);
+      // The setting may have changed since the steps were shown: open only a photo this check asks for.
+      if (!next.slots || next.slots.some((x) => x.slot === slot)) setCapturing(slot);
     } catch (e) {
       setError(message(e, 'Could not start the photo check.'));
     } finally {
@@ -101,10 +123,10 @@ export function TripPhotoCheck({ tripId }: { tripId: string }) {
 
   return (
     <>
-      {SLOTS.map((s, i) => {
+      {steps.map((s, i) => {
         const taken = photos[s.slot];
         // The selfie comes first: the vehicle photo opens once it is taken.
-        const waiting = i > 0 && !photos[SLOTS[0]!.slot];
+        const waiting = i > 0 && !photos[steps[0]!.slot];
         return (
           <View key={s.slot} style={styles.row}>
             <View style={styles.mark}>
@@ -152,7 +174,8 @@ export function TripPhotoCheck({ tripId }: { tripId: string }) {
               setScanNote('');
             }}
             keyboardType="number-pad"
-            placeholder="e.g. 48210"
+            placeholder={odometerOpen ? 'e.g. 48210' : 'Take the photos first'}
+            editable={odometerOpen}
             placeholderTextColor="#8A909B"
             accessibilityLabel="Starting odometer reading"
             style={styles.odoInput}

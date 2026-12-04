@@ -68,3 +68,27 @@
 
 .dk-stop .dk-place__spin { right: 10px; }
 .dk-stop .dk-place__list, .dk-stop .dk-place__problem { left: 0; right: 0; }
+
+/* ── Follow-up queue rows: four straight columns, one tag, details in grey. ── */
+.qfd-root .dk-fu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 8px 20px; padding: 12px 20px; text-align: left; }
+.qfd-root .dk-fu p { margin: 0; }
+.qfd-root .dk-fu__line { display: flex; align-items: center; justify-content: flex-start; gap: 7px; min-width: 0; }
+.qfd-root .dk-fu__main { font-size: 13px; line-height: 19px; font-weight: 700; color: #0f172a; overflow-wrap: anywhere; }
+.qfd-root .dk-fu__sub { margin-top: 2px; font-size: 12px; line-height: 17px; color: #64748b; }
+.qfd-root .dk-fu__eye { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: #d6162a; }
+.qfd-root .dk-fu__eye:hover:not(:disabled) { background: #d6162a; color: #fff; }
+.qfd-root .dk-fu__eye:disabled { opacity: .45; cursor: not-allowed; }
+.qfd-root .dk-fu__end { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 0; text-align: right; }
+.qfd-root .dk-fu__end .dk-fu__sub { margin-top: 0; }
+.qfd-root .dk-fu__tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-width: 1px; border-style: solid; border-radius: 6px; font-size: 11px; line-height: 17px; font-weight: 700; white-space: nowrap; }
+.qfd-root .dk-fu__buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.qfd-root .dk-fu__btn { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #334155; font-size: 11px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.qfd-root .dk-fu__btn:hover:not(:disabled) { border-color: #d6162a; color: #b30f20; }
+.qfd-root .dk-fu__btn--book { border-color: #d6162a; background: #d6162a; color: #fff; }
+.qfd-root .dk-fu__btn--book:hover:not(:disabled) { background: #b30f20; color: #fff; }
+.qfd-root .dk-fu__btn:disabled { opacity: .5; }
+@media (max-width: 900px) {
+  .qfd-root .dk-fu { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+/* One line: title on the left, filters on the right. */
+.qfd-root .dk-fu-head { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 20px; border-bottom: 1px solid #f1f5f9; }

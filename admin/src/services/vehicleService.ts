@@ -572,7 +572,7 @@ export type VehicleDocKind = "rc" | "insurance" | "permit" | "fitness";
 export async function uploadVehicleDocument(
   vehicleId: string,
   vendorId: string,
-  kind: VehicleDocKind,
+  kind: VehicleDocKind | "rc-back" | "photo" | "back-photo" | "roof-carrier",
   file: File,
 ): Promise<string> {
   const okType = file.type.startsWith("image/") || file.type === "application/pdf";

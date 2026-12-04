@@ -9,7 +9,7 @@
   /* ── Details: even boxes; a last row with fewer boxes stretches, so none is left alone at one side ── */
   html body .ds-overlay dl.vrf-facts { display: flex; flex-wrap: wrap; gap: 6px; }
   html body .ds-overlay dl.vrf-facts > div { flex: 1 1 118px; min-width: 0; padding: 5px 8px; border: 1px solid #E9ECF1; border-radius: 9px; background: #FAFBFC; text-align: center; }
-  html body .ds-overlay dl.vrf-facts dt { margin-bottom: 1px; font-size: 9.5px; letter-spacing: .04em; text-transform: uppercase; }
+  html body .ds-overlay dl.vrf-facts dt { margin-bottom: 1px; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
   html body .ds-overlay dl.vrf-facts dd { font-size: 12px; }
 
   /* ── A paper that is running out ────────────────────────────────────── */
@@ -33,13 +33,13 @@
   /* A narrower, tighter popup: smaller pictures, name and buttons. */
   html body .ds-overlay .ds-dialog:has(.vrf-head) { max-width: 600px !important; }
   html body .ds-overlay .ds-dialog:has(.vrf-head) .ds-dialog-head { padding-block: 11px 12px; }
-  html body .ds-overlay .ds-dialog:has(.vrf-head) .ds-dialog-head h2 { font-size: 15.5px; }
+  html body .ds-overlay .ds-dialog:has(.vrf-head) .ds-dialog-head h2 { font-size: 15px; }
   html body .ds-overlay .ds-dialog:has(.vrf-head) .ds-dialog-head > .ds-btn { top: 7px; }
   html body .ds-overlay .ds-dialog:has(.vrf-head) .ds-dialog-body { padding: 12px 14px; }
   html body .ds-overlay .ds-dialog:has(.vrf-head) .ds-dialog-foot { gap: 7px; padding: 8px 14px; }
   html body .ds-overlay .ds-dialog:has(.vrf-head) .ds-dialog-foot .ds-btn { min-height: 31px; font-size: 12px; }
   html body .ds-overlay .vrf-head .ds-initials { width: 34px; height: 34px; font-size: 12px; }
-  html body .ds-overlay .vrf-head strong { font-size: 14.5px; }
+  html body .ds-overlay .vrf-head strong { font-size: 14px; }
   html body .ds-overlay .vrf-tiles > button > span:first-child { height: 66px; }
   html body .ds-overlay .vrf-tiles > button > span:last-child { padding: 4px 6px 5px; }
   html body .ds-overlay .ds-dialog-body:has(> .vrf-head) .mt-5 { margin-top: 12px; }
@@ -51,54 +51,58 @@
   html body .ds-overlay .ds-dialog-body:has(> .vrf-head) :is(.ds-field > span, .ds-input) { color: #334155; }
 }
 
-/* ── The waiting list: a register, one row for each application or renewal. Red and white; no black fills. ── */
+/* ── The waiting list: one white sheet. Title and filters on top, then one row for each application or renewal. ── */
 @media screen {
-  html body .ds-main .vq { container-type: inline-size; width: 100%; max-width: 1120px; margin-inline: auto; }
-  html body .ds-main .vq-top { position: relative; display: grid; justify-items: center; gap: 3px; margin-bottom: 14px; text-align: center; }
-  html body .ds-main .vq-top .vq-back { position: absolute; top: 0; left: 0; border: 1px solid #F3C3C8; border-radius: 999px; background: #fff; color: #B30F27; font-weight: 700; }
-  html body .ds-main .vq-top h2 { margin: 0; font: 800 17px/1.3 var(--font-display); color: #C8102E; }
-  html body .ds-main .vq-top p { margin: 0; font-size: 11.5px; color: #5B6675; }
-  html body .ds-main .vq-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 8px; padding: 4px; border: 1px solid #F6D3D8; border-radius: 999px; background: #fff; }
-  html body .ds-main .vq-filters > button { display: inline-flex; align-items: center; gap: 7px; min-height: 29px; padding: 0 7px 0 14px; border: 0; border-radius: 999px; background: transparent; color: #374151; font-size: 11.5px; font-weight: 700; cursor: pointer; }
-  html body .ds-main .vq-filters > button:hover { background: #FFF1F2; color: #C8102E; }
-  html body .ds-main .vq-filters b { display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: #FFF1F2; color: #C8102E; font-size: 10px; }
-  html body .ds-main .vq-filters > button[aria-pressed='true'] { background: #D6162A; color: #fff; box-shadow: 0 8px 16px -10px #D6162A; }
-  html body .ds-main .vq-filters > button[aria-pressed='true'] b { background: #fff; }
+  html body .ds-main .vq { container-type: inline-size; width: 100%; max-width: 1180px; margin-inline: auto; }
+  html body .ds-main .vq .vq-back { display: flex; width: fit-content; margin: 0 0 8px; }
 
-  /* One sheet: a red line on top, the column names, then the rows. */
-  html body .ds-main .vq-sheet { overflow: hidden; border: 1px solid #EEDDE0; border-top: 3px solid #D6162A; border-radius: 16px; background: #fff; box-shadow: 0 16px 34px -28px rgba(200, 16, 46, .55); }
-  html body .ds-main :is(.vq-cols, .vq-row) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.5fr) 112px 138px 96px; align-items: center; column-gap: 12px; padding-inline: 16px; }
-  html body .ds-main .vq-cols { padding-block: 8px; border-bottom: 1px solid #F6D3D8; background: #FFF1F2; color: #B30F27; font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; text-align: center; }
-  html body .ds-main .vq-cols > span:first-child { padding-left: 46px; text-align: left; }
+  html body .ds-main .vq-sheet { overflow: hidden; border: 1px solid #E5E7EB; border-radius: 10px; background: #fff; }
+  html body .ds-main .vq-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 16px; }
+  html body .ds-main .vq-top h2 { display: flex; align-items: center; gap: 4px; margin: 0; color: #111827; font: 700 17px/1.3 var(--font-display); }
+  html body .ds-main .vq-filters { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 9px; background: #F3F4F6; }
+  html body .ds-main .vq-filters > button { display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 6px 0 11px; border: 0; border-radius: 7px; background: transparent; color: #374151; font-size: 12px; font-weight: 600; cursor: pointer; }
+  html body .ds-main .vq-filters > button:hover { background: #fff; color: #111827; }
+  html body .ds-main .vq-filters b { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #fff; color: #374151; font-size: 10px; }
+  html body .ds-main .vq-filters > button[aria-pressed='true'] { background: #fff; color: #B30F20; box-shadow: 0 1px 3px rgb(15 23 42 / .14); }
+  html body .ds-main .vq-filters > button[aria-pressed='true'] b { background: #D6162A; color: #fff; }
+  html body .ds-main .vq-none { border-top: 1px solid #E5E7EB; padding: 16px; }
+
+  html body .ds-main :is(.vq-cols, .vq-row) { display: grid; grid-template-columns: minmax(0, 1fr) 396px 108px 140px 90px; align-items: center; column-gap: 14px; padding-inline: 16px; }
+  html body .ds-main .vq-cols { padding-block: 7px; border-block: 1px solid #E5E7EB; background: #F9FAFB; color: #4B5563; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; text-align: center; }
+  html body .ds-main .vq-cols > span:first-child { padding-left: 42px; text-align: left; }
   html body .ds-main .vq-list { margin: 0; padding: 0; list-style: none; }
-  html body .ds-main .vq-row { min-height: 68px; padding-block: 9px; transition: background 140ms ease; }
-  html body .ds-main .vq-row + .vq-row { border-top: 1px solid #F3E4E6; }
-  html body .ds-main .vq-row:hover { background: #FFF9FA; }
+  html body .ds-main .vq-row { min-height: 54px; padding-block: 7px; }
+  html body .ds-main .vq-row + .vq-row { border-top: 1px solid #EEF0F3; }
+  html body .ds-main .vq-row:hover { background: #F9FAFB; }
 
-  html body .ds-main .vq-id { display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left; }
-  html body .ds-main .vq-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 11px; background: linear-gradient(135deg, #E8243A, #C8102E); color: #fff; box-shadow: 0 8px 14px -9px rgba(200, 16, 46, .8); }
+  html body .ds-main .vq-id { display: flex; align-items: center; gap: 10px; min-width: 0; text-align: left; }
+  html body .ds-main .vq-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: #FDF2F3; color: #B30F20; }
   html body .ds-main .vq-who { min-width: 0; }
-  html body .ds-main .vq-who strong { display: block; overflow: hidden; color: #111827; font-size: 13px; font-weight: 800; letter-spacing: .3px; text-overflow: ellipsis; white-space: nowrap; }
-  html body .ds-main .vq-who small { display: block; color: #5B6675; font-size: 10.5px; line-height: 1.45; overflow-wrap: anywhere; }
+  html body .ds-main .vq-who strong { display: block; color: #111827; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+  html body .ds-main .vq-who small { display: block; color: #6B7280; font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere; }
 
-  html body .ds-main .vq-papers { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
-  html body .ds-main .vq-paper { display: grid; justify-items: center; min-width: 104px; padding: 4px 9px; border: 1px solid #F4DB9B; border-radius: 10px; background: #FFFBEF; line-height: 1.35; text-align: center; }
-  html body .ds-main .vq-paper strong { color: #111827; font-size: 10.5px; font-weight: 800; }
-  html body .ds-main .vq-paper span { color: #A15C07; font-size: 11px; font-weight: 800; }
-  html body .ds-main .vq-paper small { color: #5B6675; font-size: 9.5px; }
-  html body .ds-main .vq-paper[data-level='urgent'] { border-color: #F3B8C0; background: #FFF1F2; }
-  html body .ds-main .vq-paper[data-level='urgent'] span { color: #C8102E; }
-  html body .ds-main .vq-clear { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0; color: #5B6675; font-size: 11px; font-weight: 600; text-align: center; }
+  /* Three fixed places: Insurance (a driver's licence), Fitness, Permit. */
+  html body .ds-main .vq-papers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  html body .ds-main .vq-paper { display: grid; align-content: center; justify-items: center; min-width: 0; padding: 3px 4px; border: 1px solid #FDE68A; border-radius: 6px; background: #FFFBEB; line-height: 1.35; text-align: center; }
+  html body .ds-main .vq-paper[data-slot='1'] { grid-column: 1; }
+  html body .ds-main .vq-paper[data-slot='2'] { grid-column: 2; }
+  html body .ds-main .vq-paper[data-slot='3'] { grid-column: 3; }
+  html body .ds-main .vq-paper strong { color: #374151; font-size: 10.5px; font-weight: 600; }
+  html body .ds-main .vq-paper span { color: #92400E; font-size: 11.5px; font-weight: 700; }
+  html body .ds-main .vq-paper small { color: #6B7280; font-size: 10px; }
+  html body .ds-main .vq-paper[data-level='urgent'] { border-color: #FECACA; background: #FEF2F2; }
+  html body .ds-main .vq-paper[data-level='urgent'] span { color: #B91C1C; }
+  html body .ds-main .vq-clear { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; color: #9CA3AF; font-size: 11.5px; text-align: center; }
 
-  html body .ds-main .vq-count { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: #374151; font-size: 11px; font-weight: 700; white-space: nowrap; }
-  html body .ds-main .vq-count--none { color: #C8102E; }
+  html body .ds-main .vq-count { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: #374151; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  html body .ds-main .vq-count--none { color: #B91C1C; }
   html body .ds-main .vq-status { display: flex; justify-content: center; text-align: center; }
-  html body .ds-main .vq-row .vq-open { justify-self: center; justify-content: center; min-width: 92px; min-height: 30px; border-radius: 999px; }
+  html body .ds-main .vq-row .vq-open { justify-self: center; justify-content: center; min-width: 88px; min-height: 30px; }
 
   /* Narrow screens: no column names; name and status on top, papers in the middle, count and button below. */
-  @container (max-width: 760px) {
-    html body .ds-main .vq-top .vq-back { position: static; margin-bottom: 4px; }
+  @container (max-width: 940px) {
     html body .ds-main .vq-cols { display: none; }
+    html body .ds-main .vq-top { border-bottom: 1px solid #E5E7EB; }
     html body .ds-main .vq-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id status" "papers papers" "count open"; row-gap: 8px; padding-inline: 12px; }
     html body .ds-main .vq-id { grid-area: id; }
     html body .ds-main .vq-status { grid-area: status; }
@@ -132,8 +136,8 @@
   html body .vrf-viewer .vrf-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; max-height: 45vh; overflow-y: auto; padding: 8px 14px; border-top: 1px solid #E4E7EC; background: #fff; }
   html body .vrf-viewer .vrf-info > dl { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; }
   html body .vrf-viewer .vrf-info > dl > div { min-width: 104px; padding: 4px 12px; border: 1px solid #E9ECF1; border-radius: 9px; background: #FAFBFC; }
-  html body .vrf-viewer .vrf-info dt { color: #B30F27; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
-  html body .vrf-viewer .vrf-info dd { margin: 0; color: #334155; font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
+  html body .vrf-viewer .vrf-info dt { color: #B30F27; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+  html body .vrf-viewer .vrf-info dd { margin: 0; color: #334155; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
   html body .vrf-viewer .vrf-info > .ds-btn { border-color: #F1C9CF; border-radius: 999px; color: #C8102E; font-weight: 700; }
   html body .vrf-viewer .vrf-info-saved { display: inline-flex; align-items: center; gap: 5px; color: #147A45; font-size: 12px; font-weight: 700; }
   html body .vrf-viewer .vrf-info--edit { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
@@ -147,7 +151,7 @@
   @media (max-width: 360px) { html body .vrf-viewer .vrf-info-reason { grid-column: 1 / -1; } }
   /* Ready reasons for rejecting the document on screen. */
   html body .vrf-viewer .vrf-why { display: grid; justify-items: center; gap: 7px; max-height: 40vh; overflow-y: auto; padding: 9px 14px; border-top: 1px solid #F6D3D8; background: #FFF6F7; }
-  html body .vrf-viewer .vrf-why > strong { color: #B30F27; font-size: 12.5px; font-weight: 800; }
+  html body .vrf-viewer .vrf-why > strong { color: #B30F27; font-size: 12px; font-weight: 800; }
   html body .vrf-viewer .vrf-why > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 940px; }
   html body .vrf-viewer .vrf-why > div > button { min-height: 32px; padding: 4px 13px; border: 1.5px solid #E4A5AE; border-radius: 999px; background: #fff; color: #C8102E; font-size: 12px; font-weight: 700; cursor: pointer; }
   html body .vrf-viewer .vrf-why > div > button:is(:hover, [aria-pressed='true']) { border-color: #C8102E; background: #D6162A; color: #fff; }
@@ -157,7 +161,7 @@
   html body .vrf-viewer .vrf-why > form > .ds-input { flex: 1; min-width: 0; color: #334155; }
   html body .vrf-viewer .vrf-why-picked { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 6px 14px; background: #FFF1F3; color: #C8102E; font-size: 12px; font-weight: 700; }
   html body .ds-overlay .vrf-sent { padding: 8px 12px; border: 1px solid #F6D3D8; border-radius: 12px; background: #FFF6F7; text-align: center; }
-  html body .ds-overlay .vrf-sent h4 { margin: 0 0 3px; color: #B30F27; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+  html body .ds-overlay .vrf-sent h4 { margin: 0 0 3px; color: #B30F27; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
   html body .ds-overlay .vrf-sent ul { margin: 0; padding: 0; list-style: none; color: #334155; font-size: 12px; line-height: 1.6; }
 
   /* The date sheet opens above the full-screen document. */
@@ -179,7 +183,7 @@
   html body .ds-overlay .vrf-new { display: inline-block; margin: 2px 0; padding: 1px 8px; border-radius: 999px; background: #2F6FDB; color: #fff; font-size: 10px; font-weight: 800; }
   html body .ds-overlay .vrf-again { display: grid; justify-items: center; gap: 2px; width: 100%; padding: 8px 12px; border: 1.5px solid #B9D0F5; border-radius: 12px; background: #EFF5FF; text-align: center; cursor: pointer; }
   html body .ds-overlay .vrf-again:hover { border-color: #2F6FDB; }
-  html body .ds-overlay .vrf-again strong { color: #1D4FA8; font-size: 12.5px; font-weight: 800; }
+  html body .ds-overlay .vrf-again strong { color: #1D4FA8; font-size: 12px; font-weight: 800; }
   html body .ds-overlay .vrf-again span { color: #475569; font-size: 11px; font-weight: 600; }
   html body .vrf-viewer .vrf-again-note { margin: 0; padding: 6px 14px; background: #EFF5FF; color: #1D4FA8; font-size: 12px; font-weight: 700; }
   html body .ds-main .vq-again { display: inline-flex; align-items: center; gap: 5px; margin: 3px 0 0; padding: 2px 8px; border-radius: 999px; background: #EFF5FF; color: #1D4FA8; font-size: 10px; font-weight: 800; }

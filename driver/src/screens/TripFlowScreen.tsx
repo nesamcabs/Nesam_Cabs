@@ -27,9 +27,11 @@ import { DEFAULT_PAYMENT_METHODS, DriverActionError, saveTripTolls, subscribeToP
 import { ActionError } from '../services/callables';
 import { refreshDeviceIntegrity } from '../services/deviceSecurity';
 import { getCurrentPosition, LocationError } from '../services/locationService';
-import { advanceTrip, newRequestId, recordCollection, revealCustomerContact, verifyBoarding, type Fix, type TripStep } from '../services/tripService';
+import { advanceTrip, driverCustomerNoShow, newRequestId, recordCollection, revealCustomerContact, verifyBoarding, type Fix, type TripStep } from '../services/tripService';
 import { TripPhotoCheck } from '../components/nx/TripPhotoCheck';
 import { LocalRideView } from '../components/nx/LocalRideView';
+import { CustomerNotHere } from '../components/nx/CustomerNotHere';
+import { noShowWaitMinutes } from '../utils/noShow';
 import { clearTripMeter, fetchTripBill, meterUnavailable, pendingTripPoints, type TripBill } from '../services/tripMeter';
 import type { TollReceipt, TripDetails } from '../types/driver';
 import { formatINR, formatPhone, localMobile } from '../utils/format';
@@ -97,6 +99,7 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
   const [payRef, setPayRef] = useState('');
   const [revealedPhone, setRevealedPhone] = useState('');
   const [calling, setCalling] = useState(false);
+  const [calledCustomer, setCalledCustomer] = useState(false);
   const now = useNow();
   // One request id per action attempt, kept until it succeeds, so a retry is recognised by the server.
   const ids = useRef<Record<string, string>>({});
@@ -152,10 +155,17 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
 
   const reachedPickup = () =>
     act(async () => {
-      await step('Reached Pickup');
+      // Recorded for the office only: arriving never depends on it.
+      await step('Reached Pickup', { location: await hereOrNull() });
     }, 'Could not update the trip.');
 
   const startTrip = () => act(async () => step('Trip Started', { location: await hereOrNull() }), 'Could not start the trip.');
+
+  const closeNoShow = () =>
+    act(async () => {
+      await driverCustomerNoShow(trip.id, await hereOrNull(), calledCustomer);
+      notify('ok', 'Trip closed: the customer did not come.');
+    }, 'Could not close the trip.');
 
   const checkOtp = () =>
     act(async () => {
@@ -242,7 +252,10 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
       const known = revealedPhone || (await revealCustomerContact(trip.id)).phone;
       setRevealedPhone(known);
       const digits = localMobile(known);
-      if (digits) await Linking.openURL(`tel:+91${digits}`);
+      if (digits) {
+        await Linking.openURL(`tel:+91${digits}`);
+        setCalledCustomer(true);
+      }
     } catch (err) {
       setError(reason(err, 'The customer’s number is not available yet.'));
     } finally {
@@ -348,9 +361,9 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
   if (cancelled) {
     content = (
       <NxSheet>
-        <NxBadge label="Cancelled by NESAM" tone="neutral" />
-        <Text style={[nxText.heading, { marginTop: 16 }]}>Duty cancelled</Text>
-        <Text style={[nxText.copy, { marginTop: 7 }]}>This duty is no longer assigned to you. Call the NESAM office if you have a question about it.</Text>
+        <NxBadge label={trip.closedAsNoShow ? 'Customer no-show' : 'Cancelled by NESAM'} tone="neutral" />
+        <Text style={[nxText.heading, { marginTop: 16 }]}>{trip.closedAsNoShow ? 'Customer did not come' : 'Duty cancelled'}</Text>
+        <Text style={[nxText.copy, { marginTop: 7 }]}>{trip.closedAsNoShow ? 'This trip is closed. No penalty applies to you.' : 'This duty is no longer assigned to you. Call the NESAM office if you have a question about it.'}</Text>
         <NxButton title="Browse available duties" trailingIcon="arrow" onPress={() => goTab('Home')} style={{ marginTop: 20 }} />
       </NxSheet>
     );
@@ -616,6 +629,19 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
           {trip.boardingVerified ? <NxFormError message={error} /> : null}
           <NxSwipe key="start-trip" label="Slide to Start Trip" disabled={!ready} busy={busy} onCommit={startTrip} />
         </NxSheet>
+        {trip.pickupButtons && !trip.boardingVerified && !trip.customerCannotFindMe ? (
+          <CustomerNotHere
+            reachedAt={trip.reachedPickupAt}
+            pickupAt={trip.pickupAt}
+            waitMinutes={noShowWaitMinutes(trip.noShowTerms, rules?.noShowWaitMinutes ?? null)}
+            called={calledCustomer}
+            canCall={contactOpen}
+            calling={calling}
+            onCall={() => void callCustomer()}
+            busy={busy}
+            onConfirm={closeNoShow}
+          />
+        ) : null}
       </>
     );
   } else if (!trip.verificationSubmitted) {
@@ -784,6 +810,7 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
       </NxSheet>
 
       {pendingCancel ? statusCard : null}
+      {trip.customerCannotFindMe && !finished && !cancelled && sub !== 'Trip Started' ? <NxInfo tone="red" style={{ marginTop: 0, marginBottom: 12 }}>The customer says you are not at the pickup. Go there and call them now.</NxInfo> : null}
       {customerCard}
       {pendingCancel ? null : content}
       {!pendingCancel ? statusCard : null}

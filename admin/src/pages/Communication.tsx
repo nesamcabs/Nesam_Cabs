@@ -7,8 +7,8 @@ import "../styles/communicationLook.css";
 
 type Tab = "Messages" | "Inbox";
 const SECTIONS = [
-  { id: "Messages", icon: "messages-square", title: "Messages & notices", hint: "Send to customers and partners" },
-  { id: "Inbox", icon: "inbox", title: "Staff inbox & outbox", hint: "Office alerts and sent notices" },
+  { id: "Messages", icon: "messages-square", title: "Messages & notices" },
+  { id: "Inbox", icon: "inbox", title: "Staff inbox & outbox" },
 ] as const;
 
 /** Communication owns messages, notices and the staff inbox; coupons have their own workspace. */
@@ -17,12 +17,12 @@ export default function Communication({ onNavigate, initialTab }: { onNavigate: 
   const canSend = useCan("engagement");
   return (
     <div className="ds-page-body com">
-      {/* The two halves of Communication as two cards: send to people, or read what reached the office. */}
+      {/* The two halves of Communication: send to people, or read what reached the office. */}
       <div className="com-switch" role="tablist" aria-label="Communication">
         {SECTIONS.map((section) => (
           <button key={section.id} type="button" role="tab" aria-selected={tab === section.id} className="com-switch__card" onClick={() => setTab(section.id)}>
-            <span className="com-switch__icon" aria-hidden="true"><Icon name={section.icon} size={20} /></span>
-            <span className="com-switch__text"><strong>{section.title}</strong><small>{section.hint}</small></span>
+            <Icon name={section.icon} size={15} />
+            <span>{section.title}</span>
           </button>
         ))}
       </div>

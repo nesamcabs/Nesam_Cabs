@@ -107,7 +107,7 @@ function DocumentSheet({ kind, raw, name, onClose, onDone }: SheetProps & { kind
   return (
     <Frame title="Upload a document" name={name} busy={busy} error={error} action="Upload" onSave={save} onClose={onClose}>
       <label className="ds-field"><span>Document</span><select className="ds-select" value={id} onChange={(e) => setId(e.target.value)}>{slots.map((s) => <option key={s.id} value={s.id}>{s.label}{s.has ? " · on file" : " · missing"}</option>)}</select></label>
-      <label className="ds-field"><span>Photo or PDF · under 10 MB</span><input className="ds-input" type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+      <label className="ds-field"><span>{id === "selfie" ? "Photo" : "Photo or PDF"} · under 10 MB</span><input className="ds-input" type="file" accept={id === "selfie" ? "image/*" : "image/*,application/pdf"}onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
       <label className="ds-field"><span>How you got it</span><input className="ds-input" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></label>
       <div className="ds-note">Check the document first. Uploading does not change the approval: use Verification to approve or reject.{kind !== "vendor" ? " Papers of a vehicle that already has its own record are updated under Vehicles." : " Vehicle papers are updated under Vehicles."}</div>
     </Frame>

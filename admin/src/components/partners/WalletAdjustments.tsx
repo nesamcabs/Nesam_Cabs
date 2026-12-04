@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { collection, onSnapshot, query, where, type Timestamp } from "firebase/firestore";
 import { db } from "../../services/firebase";
 import { ActionError, callFunction, newId } from "../../services/callables";
-import { rupee } from "../../domain/officeStage";
+import { money as rupee } from "../../utils/displayFormat";
 import { formatDateTime12 } from "../../utils/time";
 import { useAccess, useCan } from "../AccessContext";
 import { Modal, Toast, useToast } from "../Feedback";

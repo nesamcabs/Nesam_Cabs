@@ -8,8 +8,10 @@ import { transferAttachment } from "../../domain/partners";
 import { Modal } from "../Feedback";
 import Button from "../ui/Button";
 import Badge from "../ui/Badge";
+import { displayName } from "../../utils/displayFormat";
 
 const ACTIVE = ["Approved", "Confirmed", "Assigned", "Ongoing"];
+const OWN = "__own";
 const digits = (v: string) => v.replace(/\D/g, "");
 const plateKey = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -39,16 +41,19 @@ export default function QuickSwap({ kind, onClose, onDone }: { kind: "vendor-dri
   const vendors = data.vendors.filter((v) => /approved|active/i.test(String(v.status)) && v.id !== currentVendorId);
   const label = found ? (isVehicle ? str((found as { vehicleNumber?: string }).vehicleNumber) || str((found as { number?: string }).number) : str((found as { name?: string }).name) || "Driver") : "";
 
+  const ownLabel = isVehicle ? "NESAM fleet / Nesam Driver" : "Nesam Driver (own vehicle)";
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!found) { setError(isVehicle ? "Enter a registration number that is on NESAM." : "Enter a mobile number that is on NESAM."); return; }
     if (duties.length) { setError(`${duties.length} booked or running ${duties.length === 1 ? "duty blocks" : "duties block"} this swap. Finish or reassign ${duties.length === 1 ? "it" : "them"} first.`); return; }
     const vendor = vendors.find((v) => v.id === to);
-    if (!vendor) { setError("Choose the Nesam partner to move it to."); return; }
+    if (!vendor && !(to === OWN && currentVendorId)) { setError("Choose where to move it."); return; }
     setBusy(true); setError("");
     try {
-      await transferAttachment(isVehicle ? "vehicle" : "vendor-driver", found.id, { id: vendor.id, name: vendor.companyName || vendor.name }, "Direct swap by admin (no OTP)", note.trim());
-      onDone(`${label} moved to ${vendor.companyName || vendor.name}.`);
+      const target = vendor ? { id: vendor.id, name: vendor.companyName || vendor.name } : null;
+      await transferAttachment(isVehicle ? "vehicle" : "vendor-driver", found.id, target, "Direct swap by admin (no OTP)", note.trim());
+      onDone(`${label} moved to ${target?.name ?? ownLabel}.`);
     } catch {
       setError("The swap was not saved. Try again.");
       setBusy(false);
@@ -56,7 +61,7 @@ export default function QuickSwap({ kind, onClose, onDone }: { kind: "vendor-dri
   };
 
   return (
-    <Modal title={isVehicle ? "Swap vehicle" : "Swap driver"} subtitle="Move it to another fleet directly. No OTP is sent." onClose={onClose} busy={busy} centered
+    <Modal title={isVehicle ? "Swap vehicle" : "Swap driver"} subtitle="Move it directly. No OTP is sent." onClose={onClose} busy={busy} centered
       footer={<Button variant="primary" type="submit" form="quick-swap" loading={busy} disabled={!found || !to}>Swap now</Button>}>
       <form id="quick-swap" onSubmit={save} className="grid gap-4" noValidate>
         <label className="ds-field">
@@ -79,12 +84,13 @@ export default function QuickSwap({ kind, onClose, onDone }: { kind: "vendor-dri
         ) : null}
 
         <label className="ds-field">
-          <span>Move to Nesam partner</span>
+          <span>Move to</span>
           <select className="ds-select" value={to} onChange={(e) => { setTo(e.target.value); setError(""); }} disabled={!found}>
-            <option value="">Choose Nesam partner</option>
-            {vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}</option>)}
+            <option value="">Choose where to move</option>
+            {currentVendorId ? <option value={OWN}>{ownLabel}</option> : null}
+            {vendors.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || displayName(v.name)}</option>)}
           </select>
-          <span className="text-[11px] text-faint">Approved, active Nesam partners only.</span>
+          <span className="text-[11px] text-faint">Approved, active Nesam partners only. Any vehicle–driver pairing is released.</span>
         </label>
         <label className="ds-field"><span>Note · optional</span><input className="ds-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Owner asked on call" /></label>
         {error ? <div className="ds-error" role="alert">{error}</div> : null}

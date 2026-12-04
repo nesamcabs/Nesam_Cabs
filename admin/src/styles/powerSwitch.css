@@ -1,0 +1,15 @@
+/* ON / OFF pill: the word on one side, a round power knob that slides across. */
+.pw { position: relative; display: inline-block; flex: none; width: 66px; height: 28px; border: 1.5px solid #d5dae3; border-radius: 999px; background: #fff; vertical-align: middle; transition: border-color .18s, background .18s; }
+.pw > input { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pw > input:disabled { cursor: not-allowed; }
+.pw__text { position: absolute; top: 0; bottom: 0; left: 24px; right: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; letter-spacing: .08em; color: #8a94a6; }
+.pw__knob { position: absolute; top: 2.5px; left: 3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #aab3c2; color: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / .25); transition: transform .2s ease, background .18s; }
+.pw.is-on { border-color: #1e9e57; background: #effaf3; }
+.pw.is-on .pw__text { left: 4px; right: 24px; color: #157a42; }
+.pw.is-on .pw__knob { transform: translateX(38px); background: #1e9e57; }
+.pw.is-mixed { border-color: #e3b35c; background: #fffaf0; }
+.pw.is-mixed .pw__text { color: #92600a; font-size: 10px; }
+.pw.is-mixed .pw__knob { background: #d99a2b; }
+.pw:has(input:disabled) { opacity: .5; }
+.pw:has(input:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .pw, .pw__knob { transition: none; } }

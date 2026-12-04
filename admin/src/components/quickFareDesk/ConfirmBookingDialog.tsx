@@ -1,3 +1,4 @@
+import FuelText from "../FuelText";
 import { useEffect, useRef, useState } from "react";
 import { CircleCheck, Copy, ExternalLink, LoaderCircle } from "lucide-react";
 import DeskDialog from "./DeskDialog";
@@ -183,7 +184,7 @@ export default function ConfirmBookingDialog({ target, customers, onBooked, onCl
   if (done) {
     const payText = done.link ? `Payment link created (${formatINR(done.link.amount)})` : plan === "later" ? "Pay Later to Driver" : "Payment link not created yet";
     return (
-      <DeskDialog title="Confirm Booking (Fare Approved)" subtitle={subtitle} icon={<CircleCheck className="w-4 h-4" />} tone="emerald" size="lg" onClose={onClose}>
+      <DeskDialog title="Confirm booking (fare approved)" subtitle={subtitle} icon={<CircleCheck className="w-4 h-4" />} tone="emerald" size="lg" onClose={onClose}>
         <div className="p-6 text-center space-y-4" role="status">
           <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto" aria-hidden="true"><CircleCheck className="w-7 h-7" /></div>
           <div>
@@ -222,14 +223,14 @@ export default function ConfirmBookingDialog({ target, customers, onBooked, onCl
   };
 
   return (
-    <DeskDialog title="Confirm Booking (Fare Approved)" subtitle={subtitle} icon={<CircleCheck className="w-4 h-4" />} tone="emerald" size="lg" busy={busy} onClose={onClose}>
+    <DeskDialog title="Confirm booking (fare approved)" subtitle={subtitle} icon={<CircleCheck className="w-4 h-4" />} tone="emerald" size="lg" busy={busy} onClose={onClose}>
       <div className="p-5 space-y-4">
         <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs sm:text-sm font-bold text-slate-900 truncate" title={s.route}>{s.route}</p>
             <p className="text-[11px] text-slate-500 mt-0.5">{line.vehicle}{line.classBadge ? ` (${line.classBadge})` : ""}</p>
             <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">Fuel: {deskRequestedFuelLabel(s.fuel)}</span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">Fuel: <FuelText value={deskRequestedFuelLabel(s.fuel)} /></span>
               {deskAddOnLabels(s.addOns).map((a) => <span key={a} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-crimson-50 border border-crimson-200 text-[#d6162a]">{a}</span>)}
             </div>
           </div>
@@ -241,7 +242,7 @@ export default function ConfirmBookingDialog({ target, customers, onBooked, onCl
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="cbMobileInput" className={LABEL}>Customer Mobile *</label>
+            <label htmlFor="cbMobileInput" className={LABEL}>Customer mobile *</label>
             <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#d6162a]">
               <span className="px-2.5 text-xs font-semibold text-slate-500 bg-slate-50 h-full flex items-center border-r border-slate-200" aria-hidden="true">+91</span>
               {useSaved ? (
@@ -264,7 +265,7 @@ export default function ConfirmBookingDialog({ target, customers, onBooked, onCl
             </div>
           </div>
           <div>
-            <label htmlFor="cbNameInput" className={LABEL}>Customer Name *</label>
+            <label htmlFor="cbNameInput" className={LABEL}>Customer name *</label>
             <input id="cbNameInput" data-autofocus={useSaved || undefined} placeholder="Enter customer name" maxLength={80} autoComplete="off" value={name} disabled={busy}
               onChange={(e) => { setName(e.target.value); nameAuto.current = false; setSuggest(foundId || onFile ? "" : "name"); setError(null); }}
               onBlur={() => setSuggest("")}
@@ -276,7 +277,7 @@ export default function ConfirmBookingDialog({ target, customers, onBooked, onCl
 
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500" id="cbPayLabel">Payment Mode</span>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500" id="cbPayLabel">Payment mode</span>
             {options.data?.online ? <span className="text-[11px] font-semibold text-[#2563EB]">Powered by Razorpay</span> : !options.loading && <span className="text-[11px] font-medium text-slate-400">{options.error ? "Payment options unavailable" : "Online payment is not available"}</span>}
           </div>
           <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="cbPayLabel">
@@ -291,7 +292,7 @@ export default function ConfirmBookingDialog({ target, customers, onBooked, onCl
         <button type="button" onClick={confirm} disabled={busy} aria-busy={busy || undefined}
           className={`w-full text-white font-semibold text-sm py-3.5 rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-progress ${plan === "later" ? "bg-emerald-600 hover:bg-emerald-700" : "bg-[#2563EB] hover:bg-blue-700"}`}>
           {busy ? <LoaderCircle className="w-4 h-4 animate-spin" aria-hidden="true" /> : <CircleCheck className="w-4 h-4" aria-hidden="true" />}
-          <span>{busy ? "Creating Booking…" : plan === "later" ? "Confirm Booking (Pay Later)" : `Confirm & Create Razorpay Link (${formatINR(payNow)})`}</span>
+          <span>{busy ? "Creating booking…" : plan === "later" ? "Confirm booking (pay later)" : `Confirm & Create Razorpay Link (${formatINR(payNow)})`}</span>
         </button>
       </div>
     </DeskDialog>

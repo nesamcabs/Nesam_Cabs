@@ -77,15 +77,16 @@ export default function DisplayMarkupCard({ scope, names = {}, onStatus, brandPi
   };
 
   return (
-    <section className="xc-card" aria-label="Strike out price">
-      <div className="xc-card__head">
-        <h3 className="xc-card__title">Strike out price · {where}<InfoTip title="Strike out price" what="Shown crossed out above the real fare in the customer apps." caution="Display only: the fare, GST and partner pay do not change. Choose the brand with the buttons below." /></h3>
+    <section className="xc-card xc-card--strike" aria-label="Strike out price">
+      <div className="xc-bar">
+        <h3 className="xc-card__title">Strike out price<InfoTip title="Strike out price" what="Shown crossed out above the real fare in the customer apps." caution="Display only: the fare, GST and partner pay do not change. Choose the brand with the buttons beside the title." /></h3>
+        {brandPicker}
         <OnSwitch label={on ? "On" : "Off"} checked={on} onChange={(v) => { setOn(v); touch(); }} disabled={!canEdit || busy} />
       </div>
-      {brandPicker}
       <div className="xc-same">
         <Amount label="Same % off for all vehicles" sign="%" placeholder="None" value={all} bad={bad(all)} disabled={!canEdit || busy || !on} aria="Percent off for all vehicles" onChange={(v) => { setAll(v); touch(); }} />
         {example ? <div className="fm-preview" aria-live="polite"><span>Customer sees</span><s>₹{example.toLocaleString("en-IN")}</s><strong>₹1,000</strong><em>{shown}% OFF</em></div> : null}
+        {older.length && !all.trim() ? <p className="xc-same__older">Empty boxes use: {older.map(([s, p]) => `${serviceLabel(s)} ${p}%`).join(", ")}</p> : null}
       </div>
       <VehicleCards names={names} off={offClasses} disabled={!canEdit || busy || !on} onChange={(v) => { setOffClasses(v); touch(); }}>
         {(c, carOn) => <>
@@ -94,9 +95,8 @@ export default function DisplayMarkupCard({ scope, names = {}, onStatus, brandPi
             aria={`Percent off: ${vehicleName(names, c)}`} onChange={(v) => { setEach((a) => ({ ...a, [c]: v })); touch(); }} />
         </>}
       </VehicleCards>
-      {older.length || others.length || (!own && rule) || invalid ? (
+      {others.length || (!own && rule) || invalid ? (
         <div className="xc-notes">
-          {older.length && !all.trim() ? <p className="xc-note">Empty boxes use the earlier percentages: {older.map(([s, p]) => `${serviceLabel(s)} ${p}%`).join(", ")}.</p> : null}
           {!own && rule ? <p className="xc-note">This brand uses the All brands setting. Saving gives it its own.</p> : null}
           {others.length ? <p className="xc-note">{others.map((b) => b.name).join(", ")} keep their own setting.</p> : null}
           {invalid ? <p className="ds-error" role="alert">Each percentage must be from 0 to 90, or empty.</p> : null}

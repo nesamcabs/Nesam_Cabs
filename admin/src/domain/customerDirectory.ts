@@ -95,15 +95,16 @@ export { parseIndianMobile };
 
 /**
  * Name, customer code, document id, email, city and lead source match by text. The mobile number matches on the digits the
- * masked list shows (the first five) when 4–5 digits are typed; a full 10-digit number is looked up on the server (`lookedUp`).
+ * masked list shows (the first five) when 4–5 digits are typed; a full 10-digit number or full email is looked up on the server (`lookedUp`).
  */
+export const isFullEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 export function matchesSearch(c: Customer, term: string, lookedUp: ReadonlySet<string>): boolean {
   const t = term.trim().toLowerCase();
   if (!t) return true;
   if ([c.name, c.email === "N/A" ? "" : c.email, c.id, c.customerCode ?? "", c.city ?? "", c.leadSource ?? ""].some((v) => (v || "").toLowerCase().includes(t))) return true;
   const d = digitsOf(t);
   if (d.length >= 4 && d.length <= 5 && (c.phoneMasked ?? "").replace(/\D/g, "").slice(2).startsWith(d)) return true;
-  return parseIndianMobile(t) !== null && lookedUp.has(c.id);
+  return (parseIndianMobile(t) !== null || isFullEmail(t)) && lookedUp.has(c.id);
 }
 
 export function filterRows(rows: Row[], f: { q: string; segment: Segment; brand: string; lookedUp: ReadonlySet<string> }): Row[] {

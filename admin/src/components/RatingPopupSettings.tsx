@@ -110,8 +110,7 @@ export default function RatingPopupSettings() {
 
       <div className="flex items-center justify-between gap-4 rounded-xl border border-line px-4 py-3">
         <div>
-          <p className="text-sm font-bold text-ink">Show the rating popup</p>
-          <p className="text-xs text-muted">Off: no popup. The customer can still rate from the trip page.</p>
+          <p className="text-sm font-bold text-ink">Show the rating popup<InfoTip title="Show the rating popup" how={<>Off: no popup. The customer can still rate from the trip page.</>} /></p>
         </div>
         <Switch on={form.enabled} onChange={(v) => change({ enabled: v })} disabled={!canEdit || busy} label="Show the rating popup" />
       </div>

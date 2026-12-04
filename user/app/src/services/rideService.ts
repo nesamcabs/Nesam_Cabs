@@ -35,7 +35,7 @@ import type {
 import { formatDate, formatTime, num, str, toDate } from '../utils/format';
 import { gstSignature, gstViewOfInvoice, mapGstDetails, tollGstAdded, type GstView } from '../utils/gst';
 import { isValidLatLng } from '../utils/geo';
-import { isLocalBooking, localCancellation } from '../utils/localTrip';
+import { isLocalBooking, localCancellation, localChargesFor } from '../utils/localTrip';
 import { withTimeout, errorCode } from '../utils/retry';
 import { storedTripLabel } from '../utils/tripLabel';
 
@@ -234,6 +234,7 @@ export function mapBooking(id: string, d: Record<string, unknown>): TripRecord {
     cancelReason: str(d.cancelReason),
     cancelledBy: str(d.cancelledBy),
     cancellationFee: num(d.cancellationFee),
+    driverMissingReported: !!driverId && (d.driverMissingReport as { status?: string } | undefined)?.status === 'Open' && (d.driverMissingReport as { driverId?: string }).driverId === driverId,
     driver,
     driverLocation: mapDriverLocation(d.driverLocation),
     assignedVendorName: str(d.assignedVendorName),
@@ -265,11 +266,26 @@ export function isLiveRide(t: TripRecord, now = Date.now()): boolean {
 
 // ── Subscriptions ───────────────────────────────────────────────────────────
 
+// The office's Local / Rental cancellation charges, kept up to date while bookings are on screen so the quote is ready when
+// the rider asks to cancel. The server works the charge out again either way.
+let savedLocalCharges: unknown;
+let watchingLocalCharges = false;
+function watchLocalCharges(): void {
+  if (watchingLocalCharges) return;
+  watchingLocalCharges = true;
+  onSnapshot(
+    doc(db, 'settings', 'operations'),
+    (snap) => { savedLocalCharges = (snap.data()?.bookingRules as { localCancellation?: unknown } | undefined)?.localCancellation; },
+    () => { watchingLocalCharges = false; },
+  );
+}
+
 export function subscribeToUserBookings(
   customerId: string,
   cb: (trips: TripRecord[]) => void,
   onError?: (e: unknown) => void,
 ): () => void {
+  watchLocalCharges();
   return onSnapshot(
     query(collection(db, BOOKINGS), where('customerId', '==', customerId)),
     (snap) => {
@@ -290,6 +306,7 @@ export interface BookingSnapshot {
 }
 
 export function subscribeToBooking(id: string, cb: (s: BookingSnapshot) => void, onError?: (e: unknown) => void): () => void {
+  watchLocalCharges();
   return onSnapshot(
     doc(db, BOOKINGS, id),
     { includeMetadataChanges: true },
@@ -406,7 +423,7 @@ export interface CancellationQuote {
   explanation: string;
 }
 
-/** The local-ride cancellation rule is switched on by the website; the mobile app keeps its existing rule. */
+/** The local-ride cancellation rule, switched on at start by the website and the mobile app. */
 let localCancelRule = false;
 export const enableLocalCancellationRule = () => {
   localCancelRule = true;
@@ -420,7 +437,7 @@ export function cancellationQuote(t: TripRecord, now = Date.now()): Cancellation
     return { allowed: false, fee: 0, explanation: 'This ride can no longer be cancelled.' };
   }
   // Local Pickup & Drop / Hourly Rental (Ride now or scheduled): free until the driver reaches the pickup, ₹50 once there.
-  if (localCancelRule && isLocalBooking(t)) return localCancellation(t);
+  if (localCancelRule && isLocalBooking(t)) return localCancellation(t, localChargesFor(savedLocalCharges, t.categoryId));
   if (t.isScheduled && t.scheduledAt) {
     const until = t.scheduledAt.getTime() - now;
     if (until > SCHEDULED_FREE_CANCEL_BEFORE_MS || t.status === 'Pending') {
@@ -452,7 +469,8 @@ export function buildCancelUpdate(reason: string, cancellationFee = 0) {
   return {
     status: 'Cancelled',
     cancelReason: reason.slice(0, 200),
-    cancellationFee,
+    // The security rules take at most ₹500 from an app; the server records the real charge.
+    cancellationFee: Math.min(cancellationFee, 500),
     cancelledBy: 'customer',
     cancelledAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -487,6 +505,20 @@ export async function cancelRide(trip: TripRecord, reason: string): Promise<void
     }
     throw err;
   }
+}
+
+// ── Driver not at the pickup ────────────────────────────────────────────────
+
+/** "Driver is not here": every service except Local and Rental, from the pickup time until the trip starts. */
+export function canReportDriverMissing(t: TripRecord, now = Date.now()): boolean {
+  return (t.status === 'Assigned' || t.status === 'Confirmed') && !!t.driver
+    && (t.phase === 'driver_assigned' || t.phase === 'driver_en_route' || t.phase === 'driver_arrived')
+    && t.tripType !== 'Local Rental' && !isLocalBooking(t)
+    && !!t.scheduledAt && now >= t.scheduledAt.getTime();
+}
+
+export async function reportDriverMissing(bookingId: string): Promise<void> {
+  await callBackend('reportDriverMissing', { bookingId }, 30000);
 }
 
 // ── Rate ────────────────────────────────────────────────────────────────────

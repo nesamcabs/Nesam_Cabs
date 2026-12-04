@@ -76,7 +76,7 @@
 .fare-reference .u28-overview-values small { font-size:10px;color:#8590a2;line-height:1.5 }
 .fare-reference .u28-overview-values>.ds-btn { min-height:32px;font-size:11px }
 .fare-reference .u28-overview>p { margin:0;padding:0 17px 12px;font-size:10px;color:#8190a4;line-height:1.6 }
-.fare-reference .u28-origin { display:inline-flex;max-width:100%;font-size:9px!important;font-weight:500;line-height:1.5;padding:3px 7px;background:#f2f5f9;color:#6f7e94;border-radius:4px;margin-top:7px;white-space:normal }
+.fare-reference .u28-origin { display:inline-flex;max-width:100%;font-size:10px!important;font-weight:500;line-height:1.5;padding:3px 7px;background:#f2f5f9;color:#6f7e94;border-radius:4px;margin-top:7px;white-space:normal }
 .fare-reference .u28-origin.inherited { background:#fff6e8;color:#9d6825 }
 .fare-reference .u27-main-tabs { grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:0 12px;top:0;z-index:12;border-radius:10px 10px 0 0 }
 .fare-reference .u27-main-tabs>button { height:52px;min-width:0;font:600 14px/1.3 var(--font-sans);border-bottom-width:3px;gap:9px;padding:0 12px;white-space:nowrap }

@@ -1,0 +1,44 @@
+/*
+ * Booking rules → Price changes by service: the add form is one soft box with everything in the middle,
+ * read from top to bottom (place, percentages, services, Add). Look only.
+ */
+html body .ds-main #rules-prices .pc-add { margin: 14px 16px 0; padding: 16px 18px 18px; border: 1px solid #ececf0; border-radius: 14px; background: #fafafb; text-align: center; }
+
+html body .ds-main #rules-prices .pc-add .lf-search { max-width: 340px; margin-inline: auto; }
+html body .ds-main #rules-prices .pc-add .lf-search input { text-align: center; }
+html body .ds-main #rules-prices .pc-add select:not(:disabled) { background-color: #fff; }
+
+html body .ds-main #rules-prices .pc-add .fm-place-picker { justify-content: center; }
+html body .ds-main #rules-prices .pc-add .fm-mini { width: 190px; text-align: center; }
+html body .ds-main #rules-prices .pc-add .fm-mini > input { background-color: #fff; text-align: center; }
+
+/* Services as chips; the ticked ones turn light red. */
+html body .ds-main #rules-prices .pc-add fieldset { margin-top: 16px; }
+html body .ds-main #rules-prices .pc-add legend { width: 100%; margin-bottom: 4px; text-align: center; }
+html body .ds-main #rules-prices .pc-services { justify-content: center; gap: 8px; }
+html body .ds-main #rules-prices .pc-services > label { min-height: 34px; padding: 0 14px; border: 1px solid #dfe3ea; border-radius: 999px; background: #fff; font-weight: 600; }
+html body .ds-main #rules-prices .pc-services > label:has(input:checked) { border-color: var(--color-brand); background: #fdf1f2; color: var(--color-brand); }
+
+html body .ds-main #rules-prices .pc-empty { margin: 0; padding: 14px; border: 1px dashed #d9dee6; border-radius: 12px; color: var(--color-muted); font-size: 13px; text-align: center; }
+
+/* The two percentages, the services and Add on one line; the place picker stays above. Narrow screens wrap. */
+html body .ds-main #rules-prices .pc-add { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 12px 14px; }
+html body .ds-main #rules-prices .pc-add > * { margin: 0; }
+html body .ds-main #rules-prices .pc-add > .lf-root { flex: 1 0 100%; }
+html body .ds-main #rules-prices .pc-add .fm-place-picker { flex-wrap: nowrap; gap: 8px; }
+html body .ds-main #rules-prices .pc-add .fm-mini { width: 104px; }
+html body .ds-main #rules-prices .pc-add .fm-mini > input { box-sizing: border-box; height: 30px; min-height: 30px; border-radius: 8px; font-size: 12px; }
+html body .ds-main #rules-prices .pc-add fieldset { min-width: 0; padding: 0; border: 0; }
+html body .ds-main #rules-prices .pc-add legend { padding: 0; }
+html body .ds-main #rules-prices .pc-services { margin: 0; gap: 6px; }
+html body .ds-main #rules-prices .pc-services > label { position: relative; box-sizing: border-box; gap: 0; height: 30px; min-height: 30px; padding: 0 11px; border-radius: 8px; font-size: 12px; font-weight: 650; white-space: nowrap; }
+html body .ds-main #rules-prices .pc-add > div:last-child > button { height: 30px; min-height: 30px; padding: 0 12px; border-radius: 8px; font-size: 12px; white-space: nowrap; }
+/* Services read as small buttons: the tick box is hidden (still there for the keyboard), chosen ones fill red with a tick. */
+html body .ds-main #rules-prices .pc-services > label > input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+html body .ds-main #rules-prices .pc-services > label:hover { border-color: color-mix(in srgb, var(--color-brand) 45%, #fff); }
+html body .ds-main #rules-prices .pc-services > label:has(input:checked) { border-color: var(--color-brand); background: var(--color-brand); color: #fff; }
+html body .ds-main #rules-prices .pc-services > label:has(input:checked)::before { content: "\2713"; margin-right: 5px; font-weight: 800; }
+html body .ds-main #rules-prices .pc-services > label:has(input:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+/* Round Trip packages, shown only for a Round Trip, take their own line underneath. */
+html body .ds-main #rules-prices .pc-add > fieldset ~ div:not(:last-child) { order: 1; flex: 1 0 100%; justify-content: center; }
+@media (max-width: 640px) { html body .ds-main #rules-prices .pc-add .fm-mini { width: 40vw; } }

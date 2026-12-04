@@ -1,0 +1,69 @@
+/*
+ * Service & Fare Settings → Booking rules, tidied: the page reads from the left (unlike styles/centerText.css),
+ * the six service switches are small tiles, and each card has a one-line heading. Look only.
+ */
+.ds-main .fm-rules-page { text-align: left; }
+
+/* The jump bar's section names sit in the middle of the bar. */
+.ds-main .fm-rules-page > .fm-jump { justify-content: center; }
+.ds-main .fm-rules-page > .fm-jump > .fm-seg { justify-content: center; }
+
+/* "How these rules combine" opens from the ⓘ at the end of the jump bar. */
+.fm-how-list { display: grid; gap: 6px; margin: 0; padding-left: 18px; list-style: decimal; }
+
+/* ── Service switches ─────────────────────────────────────────────── */
+/* The services sit in a white card of their own, like the other sections. */
+.ds-main .fm-rules-page #rules-services { padding: 0 16px 16px; border: 1px solid #dfe4ec; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / .05); }
+.ds-main .fm-rules-page #rules-services > .svc-head { justify-content: center; margin: 0 -16px 14px;padding: 12px 16px; border-bottom: 1px solid #eef0f4; }
+.svc-head { display: flex; align-items: center; gap: 2px; }
+.svc-head :is(h1, h2) { margin: 0; color: var(--color-ink); font-size: 15px; font-weight: 750; }
+.ds-main .svc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.svc-tile { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 10px 14px 10px 12px; border: 1px solid var(--color-line); border-radius: 12px; background: #fff; }
+.svc-tile__ico { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #fdf3f4; color: var(--color-brand); }
+.svc-tile__words { display: grid; flex: 1; min-width: 0; }
+.svc-tile__name { color: var(--color-ink); font-size: 13.5px; font-weight: 700; line-height: 1.35; }
+.svc-tile__sub { overflow: hidden; color: var(--color-muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.svc-tile.is-off { border-color: #f0d5d8; background: #fffafa; }
+.svc-tile.is-off .svc-tile__ico { background: #f1f3f6; color: #7b8698; }
+.svc-tile.is-off .svc-tile__sub { color: var(--color-brand); font-weight: 650; }
+
+/* ── Card headings: name on the left, its buttons on the right ────── */
+html body .fs-main .fm-rules-page .fm-card > .fm-head { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 18px; text-align: left; }
+html body .fs-main .fm-rules-page .fm-card > .fm-head .fm-title { justify-content: flex-start; font-size: 14px; }
+html body .fs-main .fm-rules-page .fm-card > .fm-head .fm-title::after { content: none; }
+html body .fs-main .fm-rules-page .fm-card > .fm-head .fm-title > span { justify-content: center; }
+
+/* Fields and place names line up with the heading above them. */
+html body .ds-main .fm-rules-page .fm-card :is(.fm-form, .fm-body) { text-align: left; }
+html body .ds-main .fm-rules-page .fm-body--inline { justify-content: flex-start; }
+html body .ds-main .fm-rules-page .fm-table :is(.fm-corner, .fm-field) { text-align: left; }
+html body .ds-main .fm-rules-page .fm-table .fm-field__row { justify-content: flex-start; }
+
+@media (max-width: 1000px) { .ds-main .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .ds-main .svc-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Places and cabs: Booking and Cabs shown are two separate white boxes, each closed at the top and the bottom ──
+   Columns: place · status · gap · one per cab · reset. */
+html body .ds-main #rules-places .fm-scroll { padding: 14px 0; }
+html body .ds-main #rules-places .fm-table { border-collapse: separate; border-spacing: 0; }
+html body .ds-main #rules-places .fm-table thead th, html body .ds-main #rules-places .fm-table thead tr.fm-colgroups th { background: #fff; box-shadow: none; }
+html body .ds-main #rules-places .fm-table .fm-field { padding-left: 18px; }
+
+/* Box titles. */
+html body .ds-main #rules-places .fm-table thead tr.fm-colgroups th:is(:nth-child(2), :nth-child(4)) { padding: 0; border-top: 1px solid #e7c3c7; border-radius: 12px 12px 0 0; }
+html body .ds-main #rules-places .fm-table .fm-colgroups th > span { margin: 0; padding: 10px 8px 9px; border-bottom: 1px solid #f3dcde; color: #b4131f; }
+html body .ds-main #rules-places .fm-table thead tr:last-child th { padding-block: 10px; border-bottom: 1px solid #e7c3c7; }
+html body .ds-main #rules-places .fm-table thead tr:last-child th:is(:first-child, :nth-child(3), :last-child) { border-bottom-color: transparent; }
+html body .ds-main #rules-places .fm-table .fm-vehicle__name { color: #111827; }
+
+/* Side walls of the two boxes. */
+html body .ds-main #rules-places .fm-table thead tr.fm-colgroups th:is(:nth-child(2), :nth-child(4)),
+html body .ds-main #rules-places .fm-table :is(thead tr:last-child, tbody tr) > :is(:nth-child(2), :nth-child(4)) { border-left: 1px solid #e7c3c7; }
+html body .ds-main #rules-places .fm-table thead tr.fm-colgroups th:is(:nth-child(2), :nth-child(4)),
+html body .ds-main #rules-places .fm-table :is(thead tr:last-child, tbody tr) > :is(:nth-child(2), :nth-last-child(2)) { border-right: 1px solid #e7c3c7; }
+
+/* The gap between them stays plain, and the last row closes each box. */
+html body .ds-main #rules-places .fm-table tbody tr > :nth-child(3) { padding: 0; border-bottom-color: transparent; background: #fff; }
+html body .ds-main #rules-places .fm-table tbody tr:last-child > :not(:first-child, :nth-child(3), :last-child) { border-bottom: 1px solid #e7c3c7; }
+html body .ds-main #rules-places .fm-table tbody tr:last-child > :is(:nth-child(2), :nth-child(4)) { border-bottom-left-radius: 12px; }
+html body .ds-main #rules-places .fm-table tbody tr:last-child > :is(:nth-child(2), :nth-last-child(2)) { border-bottom-right-radius: 12px; }

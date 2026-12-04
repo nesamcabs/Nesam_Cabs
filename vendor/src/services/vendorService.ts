@@ -755,7 +755,8 @@ export function mapFleetDriver(id: string, d: DocumentData): FleetDriver {
     ownVehicleNumber: str(vi.vehicleNumber || d.vehicleNumber),
     assignedVehicleId: str(d.assignedVehicleId),
     assignedVehicleNumber: str(d.assignedVehicleNumber),
-    rating: num(d.rating, 5),
+    // Only a rating backed by customer reviews is shown; 0 hides it.
+    rating: num(d.ratingCount, 0) > 0 ? num(d.rating, 0) : 0,
     docStatus: str(d.docStatus) || 'Pending',
   };
 }

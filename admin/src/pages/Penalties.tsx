@@ -1,3 +1,4 @@
+import { BookingLink, DriverLink } from "../components/peek/BookingLink";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { PenaltyRecord } from "../types";
 import { subscribePenalties } from "../services/adminFirestoreService";
@@ -7,16 +8,24 @@ import {
 import { useOfficeData } from "../hooks/useOfficeData";
 import { useAccess, useCan } from "../components/AccessContext";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
-import { Badge, Button, DataTable, EmptyState, Icon, PageHeader, toneForStatus } from "../components/ui";
+import { Badge, Button, DataTable, EmptyState, Icon, InfoTip, PageHeader, toneForStatus } from "../components/ui";
+import "../styles/penalties.css";
 import { StageBar } from "../components/ui/ListKit";
 import MenuButton from "../components/ui/MenuButton";
-import { rupee } from "../domain/officeStage";
+import { money as rupee } from "../utils/displayFormat";
 import { formatDateTime12 } from "../utils/time";
+import "../styles/penaltyNotice.css";
+import { displayName } from "../utils/displayFormat";
+import { displayLabel } from "../utils/displayFormat";
+import { bookingRef } from "../utils/recordCode";
+import { BookingCode } from "../components/peek/BookingCode";
 
 type Tab = "Pending" | "Applied" | "Reversed" | "All";
 const WINDOW_MS = 24 * 3600000;
 const tabOf = (p: Penalty): Exclude<Tab, "All"> => (p.status === "Waived" ? "Reversed" : p.status === "Disputed" ? "Pending" : "Applied");
 const stamp = (d: Date | null) => (d ? formatDateTime12(d).replace(/(\d{1,2}:\d{2})/, "$1:00") : "Not recorded");
+/** Automatic notices carry the same long ending; the table shows only what happened. The full text stays in View. */
+const AUTO = /\s*[—-]\s*automatic\b.*$/i;
 const left = (ms: number) => { const m = Math.max(0, Math.round(ms / 60000)); return `${Math.floor(m / 60)}h ${m % 60}m remaining`; };
 
 /** Penalty notices, partner acknowledgement and time-limited reversals. */
@@ -25,6 +34,7 @@ export default function Penalties({ onOpenBooking, onNavigate }: { onOpenBooking
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("Applied");
   const [partner, setPartner] = useState("All");
+  const [search, setSearch] = useState("");
   const [sheet, setSheet] = useState<{ kind: "new" } | { kind: "view" | "reverse"; p: Penalty } | { kind: "action"; p: Penalty; action: PenaltyAction } | null>(null);
   const data = useOfficeData();
   const access = useAccess();
@@ -33,23 +43,32 @@ export default function Penalties({ onOpenBooking, onNavigate }: { onOpenBooking
   useEffect(() => subscribePenalties(setRaw, setError), []);
   const all = useMemo(() => (raw ?? []).map((r) => mapPenalty(r as PenaltyRecord & Record<string, unknown>)).sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0)), [raw]);
   const partners = Array.from(new Map(all.map((p) => [p.partyId, p.partyName])).entries());
-  const counts = { Pending: 0, Applied: 0, Reversed: 0, All: all.length } as Record<Tab, number>;
-  all.forEach((p) => counts[tabOf(p)]++);
-  const rows = all.filter((p) => (tab === "All" || tabOf(p) === tab) && (partner === "All" || p.partyId === partner));
+  const q = search.trim().toLowerCase();
+  const found = all.filter((p) => {
+    if (partner !== "All" && p.partyId !== partner) return false;
+    if (!q) return true;
+    const b = data.bookings?.find((x) => x.id === p.bookingId);
+    return [p.bookingCode, p.partyName, p.reason, p.category, p.id, b?.pickup, b?.drop, p.amount].join(" ").toLowerCase().includes(q);
+  });
+  // Tab counts follow the search, so a match sitting under another tab is still visible.
+  const counts = { Pending: 0, Applied: 0, Reversed: 0, All: found.length } as Record<Tab, number>;
+  found.forEach((p) => counts[tabOf(p)]++);
+  const rows = found.filter((p) => tab === "All" || tabOf(p) === tab);
   const canReverse = (p: Penalty) => canAct && p.status !== "Waived" && availableActions(p).includes("Waived") && (access.isSuper || Date.now() - (p.createdAt?.getTime() ?? 0) <= WINDOW_MS);
   const done = (t: string) => { setSheet(null); show(t); };
 
   return (
-    <div className="ds-page-body">
+    <div className="ds-page-body pnx">
       <Toast toast={toast} />
       {error && <ErrorBanner message={error} />}
-      <PageHeader title="Penalties" actions={canAct ? <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "new" })}>Apply penalty</Button> : undefined} />
+      <PageHeader title="Penalties" />
       <StageBar label="Penalty status" tabs={(["Pending", "Applied", "Reversed", "All"] as const).map((t) => ({ id: t, label: t, count: counts[t] }))} value={tab} onChange={setTab} />
-      <div className="ds-filterbar">
-        <label className="ds-field" style={{ minWidth: 280 }}><span>Partner</span><select className="ds-select" value={partner} onChange={(e) => setPartner(e.target.value)}><option value="All">All</option>{partners.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
+      <div className="ds-filterbar pnx-bar">
+        <div className="ds-search"><Icon name="search" /><input className="ds-input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search duty ID, partner, reason or place" aria-label="Search penalties" /></div>
+        <select className="ds-select" aria-label="Partner" value={partner} onChange={(e) => setPartner(e.target.value)}><option value="All">All partners</option>{partners.map(([id, n]) => <option key={id} value={id}>{displayName(n)}</option>)}</select>
+        {canAct && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "new" })}>Apply penalty</Button>}
       </div>
-      <div className="ds-toolbar-count"><strong>{rows.length} notices</strong></div>
-      <p className="ds-note mb-3">24-hour reversal window starts from the applied debit. Original penalty and wallet entries stay in history. Partner action remains Acknowledge only.</p>
+      <div className="ds-toolbar-count pnx-count"><strong>{rows.length} notices</strong><InfoTip title="Reversal window" what="24-hour reversal window starts from the applied debit." how="Original penalty and wallet entries stay in history." caution="Partner action remains Acknowledge only." /></div>
       {raw === null ? <p className="text-[12px] text-muted">Loading penalties…</p> : rows.length === 0 ? <div className="ds-panel"><EmptyState /></div> : (
         <DataTable label="Penalties" minWidth={1120} fixed hasActions>
           <colgroup><col style={{ width: 170 }} /><col style={{ width: 190 }} /><col style={{ width: 230 }} /><col style={{ width: 100 }} /><col style={{ width: 140 }} /><col style={{ width: 160 }} /><col style={{ width: 180 }} /></colgroup>
@@ -60,12 +79,12 @@ export default function Penalties({ onOpenBooking, onNavigate }: { onOpenBooking
             const extra = availableActions(p).filter((a) => a !== "Waived");
             return (
               <tr key={p.id} className="ds-row-stripe" data-tone={p.status === "Waived" ? "green" : p.status === "Disputed" ? "amber" : "red"}>
-                <td><strong>{stamp(p.createdAt)}</strong><small>{p.id.slice(0, 12).toUpperCase()}</small></td>
-                <td><strong>{p.bookingCode || "No duty"}</strong><small>{p.partyName}</small><small>{p.party === "Vendor" ? "Nesam Partner" : "Nesam Driver"}</small></td>
-                <td><span className="ds-cell-clip">{p.reason}</span><small>{b ? `${b.pickup} → ${b.drop}` : p.category}</small></td>
+                <td><strong>{stamp(p.createdAt)}</strong><small>{AUTO.test(p.reason) ? "Automatic" : p.id.slice(0, 12).toUpperCase()}</small></td>
+                <td><strong>{p.bookingId ? <BookingLink id={p.bookingId}>{p.bookingCode || p.bookingId}</BookingLink> : p.bookingCode || "No duty"}</strong><small>{p.party === "Driver" ? <DriverLink id={p.partyId}>{displayName(p.partyName)}</DriverLink> : displayName(p.partyName)}</small><small>{p.party === "Vendor" ? "Nesam Partner" : "Nesam Driver"}</small></td>
+                <td><span className="ds-cell-clip" title={p.reason}>{displayLabel(p.reason.replace(AUTO, ""))}</span><small>{b ? `${displayName(b.pickup)} → ${displayName(b.drop)}` : p.category}</small></td>
                 <td className="ds-num"><strong>{rupee(p.amount)}</strong></td>
                 <td>{p.acknowledged ? <><Badge tone="green">Acknowledged</Badge><small>{stamp(p.acknowledgedAt)}</small></> : <Badge tone="amber">Not acknowledged</Badge>}</td>
-                <td><Badge tone={toneForStatus(p.status === "Waived" ? "Reversed" : p.status === "Disputed" ? "Pending" : "Applied")}>{p.status === "Waived" ? "Reversed" : p.status === "Disputed" ? "Disputed" : "Applied"}</Badge>{tabOf(p) === "Applied" && <small>{deadline > Date.now() ? left(deadline - Date.now()) : `Window closed · ${p.status}`}</small>}</td>
+                <td><Badge tone={toneForStatus(p.status === "Waived" ? "Reversed" : p.status === "Disputed" ? "Pending" : "Applied")}>{p.status === "Waived" ? "Reversed" : p.status === "Disputed" ? "Disputed" : "Applied"}</Badge>{tabOf(p) === "Applied" && <small>{deadline > Date.now() ? left(deadline - Date.now()) : p.status === "Paid" || p.status === "Deducted" ? `Window closed · ${p.status}` : "Window closed"}</small>}</td>
                 <td className="ds-actions"><div>
                   <Button size="sm" onClick={() => setSheet({ kind: "view", p })}>View</Button>
                   {canReverse(p) && <Button size="sm" variant="ghost" onClick={() => setSheet({ kind: "reverse", p })}>Reverse</Button>}
@@ -87,8 +106,8 @@ export default function Penalties({ onOpenBooking, onNavigate }: { onOpenBooking
 function ApplySheet({ onClose, onDone }: { onClose: () => void; onDone: (t: string) => void }) {
   const data = useOfficeData();
   const partners = [
-    ...data.vendors.map((v) => ({ key: `Nesam Partner:${v.id}`, label: `${v.companyName || v.name} · NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, name: v.companyName || v.name })),
-    ...data.drivers.filter((d) => !d.vendorId).map((d) => ({ key: `Driver:${d.id}`, label: `${d.name} · ${d.licenseNumber || d.id.slice(0, 10)}`, name: d.name })),
+    ...data.vendors.map((v) => ({ key: `Nesam Partner:${v.id}`, label: `${displayName(v.companyName || v.name)} · NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, name: v.companyName || v.name })),
+    ...data.drivers.filter((d) => !d.vendorId).map((d) => ({ key: `Driver:${d.id}`, label: `${displayName(d.name)} · ${d.licenseNumber || d.id.slice(0, 10)}`, name: d.name })),
   ];
   const [key, setKey] = useState("");
   const [bookingId, setBookingId] = useState("");
@@ -120,7 +139,7 @@ function ApplySheet({ onClose, onDone }: { onClose: () => void; onDone: (t: stri
       <form id="apply-penalty" onSubmit={save} className="grid gap-4" noValidate>
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
         <label className="ds-field"><span>Financial partner</span><select className="ds-select" value={key} onChange={(e) => { setKey(e.target.value); setBookingId(""); }}><option value="">Select Nesam Partner / Nesam Driver</option>{partners.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
-        <label className="ds-field"><span>Related duty</span><select className="ds-select" value={bookingId} onChange={(e) => setBookingId(e.target.value)}><option value="">Select related duty</option>{duties.map((b) => <option key={b.id} value={b.id}>{b.bookingId || b.id} · {b.pickup} → {b.drop}</option>)}</select></label>
+        <label className="ds-field"><span>Related duty</span><select className="ds-select" value={bookingId} onChange={(e) => setBookingId(e.target.value)}><option value="">Select related duty</option>{duties.map((b) => <option key={b.id} value={b.id}>{bookingRef(b)} · {displayName(b.pickup)} → {displayName(b.drop)}</option>)}</select></label>
         <label className="ds-field"><span>Penalty amount · ₹</span><input className="ds-input" type="number" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label className="ds-field"><span>Reason</span><select className="ds-select" value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Select reason</option>{REFERENCE_REASONS.map((r) => <option key={r}>{r}</option>)}</select></label>
         <label className="ds-field"><span>Explanation / policy calculation</span><textarea className="ds-input" rows={3} value={explanation} onChange={(e) => setExplanation(e.target.value)} /></label>
@@ -133,28 +152,48 @@ function ApplySheet({ onClose, onDone }: { onClose: () => void; onDone: (t: stri
 
 function ViewSheet({ p, canReverse, onReverse, onOpenDuty, onStatement, onClose }: { p: Penalty; canReverse: boolean; onReverse: () => void; onOpenDuty: () => void; onStatement: () => void; onClose: () => void }) {
   const deadline = p.createdAt ? new Date(p.createdAt.getTime() + WINDOW_MS) : null;
+  const when = (d: Date | null) => (d ? formatDateTime12(d) : "Not recorded");
+  const status = p.status === "Waived" ? "Reversed" : p.status;
+  const tone = p.status === "Waived" ? "green" : p.status === "Disputed" || p.status === "Pending" ? "amber" : "red";
+  const entries = p.history.filter((h) => h.status !== "Pending");
+  // The partner's words are already in the history line; they get their own box only while the dispute is open.
+  const dispute = p.disputeNote && (p.status === "Disputed" || !entries.some((h) => h.note === p.disputeNote)) ? p.disputeNote : "";
   return (
-    <Modal title="Penalty notice & history" onClose={onClose} size="lg">
-      <dl className="ds-facts" data-cols={2}>
-        {([
-          ["Penalty reference", p.id.slice(0, 12).toUpperCase()], ["Duty ID", p.bookingCode || "—"], ["Original reason", p.category], ["Office explanation", p.reason],
-          ["Amount", rupee(p.amount)], ["Applied time", stamp(p.createdAt)], ["Applied by", p.issuedByName || "Earlier office record"], ["Acknowledgement", p.acknowledged ? `Acknowledged · ${stamp(p.acknowledgedAt)}` : "Not acknowledged"],
-          ["Reversal deadline", stamp(deadline)], ["Status", p.status === "Waived" ? "Reversed" : p.status], ...(p.disputeNote ? [["Partner dispute", p.disputeNote] as const] : []),
-        ] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-      </dl>
-      <div className="flex flex-wrap gap-2 mt-4">
-        {canReverse && <Button variant="danger" onClick={onReverse}>Reverse penalty</Button>}
-        {p.bookingId && <Button icon="external-link" onClick={onOpenDuty}>Open duty</Button>}
-        <Button variant="ghost" icon="file-text" onClick={onStatement}>Monthly statement</Button>
+    <Modal title="Penalty notice & history" onClose={onClose} size="lg" centered footer={<>
+      <Button variant="ghost" icon="file-text" onClick={onStatement}>Monthly statement</Button>
+      {p.bookingId && <Button icon="external-link" onClick={onOpenDuty}>Open duty</Button>}
+      {canReverse && <Button variant="danger" onClick={onReverse}>Reverse penalty</Button>}
+    </>}>
+      <div className="pvx">
+        <section className="pvx-top">
+          <div><span>Penalty amount</span><strong className="pvx-amount">{rupee(p.amount)}</strong></div>
+          <div><span>Duty ID</span><strong>{p.bookingId ? <BookingLink id={p.bookingId}>{p.bookingCode || p.bookingId}</BookingLink> : p.bookingCode || "—"}</strong></div>
+          <div><span>Status</span><Badge tone={tone}>{status}</Badge></div>
+        </section>
+
+        <section className="pvx-why">
+          <h3>{displayLabel(p.category)}</h3>
+          {p.reason && p.reason !== p.category && <p>{displayLabel(p.reason)}</p>}
+          {dispute && <p className="pvx-dispute"><b>Partner dispute</b> {dispute}</p>}
+        </section>
+
+        <dl className="pvx-facts">
+          <div><dt>Applied time</dt><dd>{when(p.createdAt)}</dd></div>
+          <div><dt>Reversal deadline</dt><dd>{when(deadline)}</dd></div>
+          <div><dt>Acknowledgement</dt><dd>{p.acknowledged ? `Acknowledged · ${when(p.acknowledgedAt)}` : "Not acknowledged"}</dd></div>
+        </dl>
+
+        <section className="pvx-card">
+          <h3>Original debit and reversal history</h3>
+          <DataTable label="Penalty history" minWidth={520} hideTools>
+            <thead><tr><th>DATE / TIME · IST</th><th>ENTRY</th><th className="ds-num">DEBIT / CREDIT</th><th>BY</th></tr></thead>
+            <tbody>
+              <tr><td>{when(p.createdAt)}</td><td>Confirmed penalty</td><td className="ds-num" style={{ color: "var(--color-bad)" }}>−{rupee(p.amount)}</td><td>{displayName(p.issuedByName) || "Earlier office record"}{!AUTO.test(p.reason) && <small>{p.id.slice(0, 12).toUpperCase()}</small>}</td></tr>
+              {entries.map((h, i) => <tr key={i}><td>{formatDateTime12(h.at as never)}</td><td>{h.status === "Waived" ? "Reversal credit" : h.status}{h.note && <small>{h.note}</small>}</td><td className="ds-num" style={{ color: h.status === "Waived" ? "var(--color-ok)" : undefined }}>{h.status === "Waived" ? `+${rupee(p.amount)}` : "—"}</td><td>{displayName(h.byName) || h.reference || ""}{h.byName && h.reference && <small>{h.reference}</small>}</td></tr>)}
+            </tbody>
+          </DataTable>
+        </section>
       </div>
-      <h3 className="text-[13px] font-bold text-ink mt-5 mb-2">Original debit and reversal history</h3>
-      <DataTable label="Penalty history" minWidth={560} hideTools>
-        <thead><tr><th>DATE / TIME · IST</th><th>ENTRY</th><th className="ds-num">DEBIT / CREDIT</th><th>REFERENCE</th></tr></thead>
-        <tbody>
-          <tr><td>{stamp(p.createdAt)}</td><td>Confirmed penalty</td><td className="ds-num" style={{ color: "var(--color-bad)" }}>−{rupee(p.amount)}</td><td>{p.id.slice(0, 10)}</td></tr>
-          {p.history.filter((h) => h.status !== "Pending").map((h, i) => <tr key={i}><td>{formatDateTime12(h.at as never)}</td><td>{h.status === "Waived" ? "Reversal credit" : h.status}{h.note ? ` · ${h.note}` : ""}</td><td className="ds-num" style={{ color: h.status === "Waived" ? "var(--color-ok)" : undefined }}>{h.status === "Waived" ? `+${rupee(p.amount)}` : "—"}</td><td>{h.reference || h.byName || ""}</td></tr>)}
-        </tbody>
-      </DataTable>
     </Modal>
   );
 }
@@ -178,7 +217,7 @@ function ReverseSheet({ p, onClose, onDone }: { p: Penalty; onClose: () => void;
   return (
     <Modal title={`${rupee(p.amount)} reversal credit`} onClose={onClose} busy={busy} footNote="The original debit remains; a linked credit is recorded once." footer={<Button variant="primary" type="submit" form="reverse-form" loading={busy}>Confirm reversal credit</Button>}>
       <form id="reverse-form" onSubmit={save} className="grid gap-4" noValidate>
-        <div className="ds-sheet-card" style={{ marginBottom: 0 }}><strong style={{ marginTop: 0 }}>{p.bookingCode || "No duty"} · {p.reason}</strong><small>Applied {stamp(p.createdAt)} · Deadline {stamp(p.createdAt ? new Date(p.createdAt.getTime() + WINDOW_MS) : null)}</small></div>
+        <div className="ds-sheet-card" style={{ marginBottom: 0 }}><strong style={{ marginTop: 0 }}>{p.bookingCode ? <BookingCode id={p.bookingCode} /> : "No duty"} · {p.reason}</strong><small>Applied {stamp(p.createdAt)} · Deadline {stamp(p.createdAt ? new Date(p.createdAt.getTime() + WINDOW_MS) : null)}</small></div>
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
         <label className="ds-field"><span>Reversal reason</span><select className="ds-select" value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Select proper reason</option>{["Wrong charge", "Duplicate penalty", "Office error", "Verified exception"].map((r) => <option key={r}>{r}</option>)}</select></label>
         <label className="ds-field"><span>Explanation of the correction</span><textarea className="ds-input" rows={3} value={explain} onChange={(e) => setExplain(e.target.value)} /></label>

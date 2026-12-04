@@ -44,6 +44,10 @@ export function advanceTrip(args: { bookingId: string; to: TripStep; location?: 
 export const revealCustomerContact = (bookingId: string) =>
   callFunction<unknown, { phone: string; name: string }>('getCustomerContact', { bookingId, platform: CLIENT_PLATFORM });
 
+/** Closes a trip whose customer did not come. The server checks the wait and records where the driver is. */
+export const driverCustomerNoShow = (bookingId: string, location: Fix | null, calledCustomer: boolean) =>
+  callFunction<unknown, { ok: boolean; duplicate: boolean; charge: number }>('driverCustomerNoShow', { bookingId, location: fixOf(location), calledCustomer, platform: CLIENT_PLATFORM });
+
 export const verifyBoarding = (bookingId: string, otp: string) => callFunction<unknown, { ok: boolean }>('verifyBoarding', { bookingId, otp });
 
 export interface CollectionInput {

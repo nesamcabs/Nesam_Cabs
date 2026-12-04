@@ -38,16 +38,10 @@
   html body .ds-workspace:is([data-route='local-duties'], [data-route='penalties']) .ds-main .ds-filterbar > .ds-field { flex-direction: row; align-items: center; gap: 10px; }
 
   /* ── Underline tabs become the same red pills as every other page ───── */
-  html body .ds-workspace:is([data-route='security'], [data-route='staff']) .ds-main [role='tablist'] { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: fit-content; min-width: 0; max-width: 100%; margin-inline: auto; padding: 5px; border: 1px solid var(--th-line); border-radius: 22px; background: #fff; }
-  html body .ds-workspace:is([data-route='security'], [data-route='staff']) .ds-main [role='tablist'] > [role='tab'] { height: auto; margin: 0; padding: 8px 15px; border: 0; border-radius: 999px; color: var(--th-text); font-weight: 600; }
-  html body .ds-workspace:is([data-route='security'], [data-route='staff']) .ds-main [role='tablist'] > [role='tab']:hover { background: var(--th-tint); color: var(--th-red-deep); }
-  html body .ds-workspace:is([data-route='security'], [data-route='staff']) .ds-main [role='tablist'] > [role='tab'][aria-selected='true'] { background: var(--th-red); color: #fff; }
-  html body .ds-workspace[data-route='staff'] .ds-main div:has(> [role='tablist']) { padding-block: 10px; background: #fff; }
-
-  /* ── Staff & Access: every role chip visible, and the extra button in theme ── */
-  html body .ds-workspace[data-route='staff'] .ds-main [role='group'].w-max { flex-wrap: wrap; justify-content: center; width: auto; }
-  html body .ds-workspace[data-route='staff'] .ds-main header button.bg-amber-50 { border-color: var(--th-red); background: #fff; color: var(--th-red-deep); }
-  html body .ds-workspace[data-route='staff'] .ds-main header button.bg-amber-50 svg { color: var(--th-red); }
+  html body .ds-workspace[data-route='security'] .ds-main [role='tablist'] { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: fit-content; min-width: 0; max-width: 100%; margin-inline: auto; padding: 5px; border: 1px solid var(--th-line); border-radius: 22px; background: #fff; }
+  html body .ds-workspace[data-route='security'] .ds-main [role='tablist'] > [role='tab'] { height: auto; margin: 0; padding: 8px 15px; border: 0; border-radius: 999px; color: var(--th-text); font-weight: 600; }
+  html body .ds-workspace[data-route='security'] .ds-main [role='tablist'] > [role='tab']:hover { background: var(--th-tint); color: var(--th-red-deep); }
+  html body .ds-workspace[data-route='security'] .ds-main [role='tablist'] > [role='tab'][aria-selected='true'] { background: var(--th-red); color: #fff; }
 
   /* ── Terms & Privacy: each document reads from the left; the blue note goes to theme ── */
   html body .ds-workspace[data-route='legal'] .ds-main li > div:first-child { text-align: left; }

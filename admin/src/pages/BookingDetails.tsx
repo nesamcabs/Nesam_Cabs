@@ -1,4 +1,7 @@
+import { DriverLink, VehicleLink } from "../components/peek/BookingLink";
+import FuelText from "../components/FuelText";
 import "../styles/bookingsLook.css";
+import "../styles/bookingDetailLook.css";
 import { serviceLabel } from "../domain/serviceNames";
 import DateTime12Input from "../components/DateTime12Input";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
@@ -11,7 +14,7 @@ import FareOverrideModal from "../components/FareOverrideModal";
 import FareBreakupView from "../components/FareBreakupView";
 import DeliveryLog from "../components/DeliveryLog";
 import { Modal, Toast, useToast } from "../components/Feedback";
-import { BookingSourceBanner } from "../components/booking/BookingBadges";
+import { BookingSourceBadge } from "../components/booking/BookingBadges";
 import { cancelTag, officeCancelReason } from "../domain/cancellation";
 import { AssignDriverModal, AssignVendorModal, CancelBookingModal, RecordPaymentModal, RefundModal, RejectDialog, VoidPaymentDialog } from "../components/booking/BookingActions";
 import { AssignmentHistory, PaymentsPanel, VehicleVerificationPanel, VerifyCustomerModal, type AssignmentRow, type PaymentRow, type VerificationDoc } from "../components/booking/BookingPanels";
@@ -28,7 +31,8 @@ import { approvalOutcome, autoPublishNotice, samePayout, type BookingEvent } fro
 import { useAccess, useCan, useCanDo } from "../components/AccessContext";
 import OfficeCloseTripDialog from "../components/booking/OfficeCloseTripDialog";
 import ContactReveal from "../components/booking/ContactReveal";
-import { Badge, Button, DataTable, EmptyState, Icon, PageHeader, Tabs } from "../components/ui";
+import CustomerOtp from "../components/booking/CustomerOtp";
+import { Badge, Button, DataTable, Icon, PageHeader, Tabs } from "../components/ui";
 import { subscribeToCollection, subscribeToDocument } from "../services/adminFirestoreService";
 import { acknowledgeUnassignedAlert, approveBooking } from "../services/bookingOpsService";
 import { ActionError } from "../services/callables";
@@ -46,6 +50,9 @@ import { useNow } from "../hooks/useNow";
 import { useOperationsSettings } from "../hooks/useOperationsSettings";
 import { bookingPickupDate, formatDateTime12, toDate } from "../utils/time";
 import { subscribeBookingById } from "../services/bookingSubscription";
+import { displayName } from "../utils/displayFormat";
+import InfoTip from "../components/ui/InfoTip";
+import { bookingRef } from "../utils/recordCode";
 
 const stamp = (v: unknown) => {
   const d = toDate(v as never);
@@ -161,7 +168,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
   }
 
   const b = booking as Booking & Record<string, unknown>;
-  const code = booking.bookingId || booking.id;
+  const code = bookingRef(booking);
   const fare = fareOf(booking);
   const pay = paymentOf(booking);
   const agreed = agreedPayoutOf(booking);
@@ -220,7 +227,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
   );
 
   const timelineCard = (
-    <Card title="Trip timeline" sub={<><span className="ds-eyebrow" style={{ display: "block" }}>BOOKING PROGRESS</span>{progress}</>} right={<Button size="sm" variant="ghost" icon="refresh-cw" onClick={() => { setRetry((n) => n + 1); setOpenedAt(Date.now()); }}>Refresh status</Button>}>
+    <Card title="Trip timeline" className="bkd-timeline" sub={progress} right={<Button size="sm" variant="ghost" icon="refresh-cw" onClick={() => { setRetry((n) => n + 1); setOpenedAt(Date.now()); }}>Refresh status</Button>}>
       <ol className="ds-timeline">
         {steps.map((s) => (
           <li key={s.label} data-done={s.done ? "true" : undefined}>
@@ -240,24 +247,38 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
   );
 
   return (
-    <div className="ds-page-body bkx">
+    <div className="ds-page-body bkx bkd">
       <Toast toast={toast} />
-      <PageHeader
-        title={code}
-        actions={<><Badge tone={headerBadge === "Booking confirmed" ? "green" : headerBadge === "Awaiting confirmation" ? "amber" : "red"}>{headerBadge}</Badge><Button icon="arrow-left" onClick={onBack}>Back to bookings</Button></>}
-      />
-
-      <div className="ds-panel ds-handled">
-        <Icon name="user-round" />
-        <span>Handled by <strong>{owner?.handlerName ?? "Unassigned"}</strong></span>
-        <span className="text-muted">{changed ? "Changed since you opened it" : "Current record"} · revision {revision}</span>
+      <div className="ds-panel bkd-head">
+        <Button icon="arrow-left" onClick={onBack}>Back to bookings</Button>
+        <div className="bkd-head__id">
+          <h1>{code}</h1>
+          <Badge tone={headerBadge === "Booking confirmed" ? "green" : headerBadge === "Awaiting confirmation" ? "amber" : "red"}>{headerBadge}</Badge>
+          <BookingSourceBadge booking={booking} size="md" />
+        </div>
         <Button size="sm" variant="ghost" icon="refresh-cw" onClick={() => { setRetry((n) => n + 1); setOpenedAt(Date.now()); }}>Refresh &amp; review changes</Button>
+        <p>
+          <span>Handled by <strong>{owner?.handlerName ?? "Unassigned"}</strong></span>
+          {" · "}
+          <span>{changed ? "Changed since you opened it" : "Current record"} · revision {revision}</span>
+        </p>
+        {/* The three things the office does for a driver on the road, as the foot of the head sheet. */}
+        {canOps && !["Completed", "Cancelled", "Rejected"].includes(booking.status) && (
+          <div className="bkd-controls" role="group" aria-label="Trip controls">
+            <Button icon="map-pin" disabled={!(booking.status === "Assigned" && booking.assignedDriverId && sub === "Not Started")} onClick={() => setSheet("reached")}>
+              {sub === "Not Started" ? "Mark pickup reached" : "Pickup reached ✓"}
+            </Button>
+            <CustomerOtp key={booking.id} booking={booking} />
+            <Button icon="circle-check" disabled={!(booking.status === "Ongoing" && canFinance && mayEditBookings)} onClick={() => setSheet("close-trip")}>Close trip &amp; bill</Button>
+            <InfoTip title="Trip controls" what="Mark pickup reached: works once a driver is assigned and has not reached yet. Show OTP: the customer’s boarding OTP; confirm with the customer before telling the driver. Close trip & bill: works only while the trip is running, and needs Finance access." />
+          </div>
+        )}
       </div>
 
       {(severity === "critical" || severity === "warning") && (
         <div className="ds-alert" data-tone={severity === "critical" ? "bad" : "warn"} role="alert">
           <Icon name="triangle-alert" />
-          <span><strong>{severity === "critical" ? "Urgent: " : ""}No driver is assigned</strong> · pickup {pickup ? refDateTime(pickup) : "soon"}.{booking.unassignedAlert?.acknowledgedByName ? ` Acknowledged by ${booking.unassignedAlert.acknowledgedByName}.` : ""}</span>
+          <span><strong>{severity === "critical" ? "Urgent: " : ""}No driver is assigned</strong> · pickup {pickup ? refDateTime(pickup) : "soon"}.{booking.unassignedAlert?.acknowledgedByName ? ` Acknowledged by ${displayName(booking.unassignedAlert.acknowledgedByName)}.` : ""}</span>
           {canOps && !booking.unassignedAlert?.acknowledgedBy && <button type="button" className="ds-link ml-auto" onClick={() => run("ack", () => acknowledgeUnassignedAlert(booking.id), "Alert acknowledged.")}>Acknowledge</button>}
         </div>
       )}
@@ -268,13 +289,12 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
           {canOps && stage === "To publish" && <button type="button" className="ds-link ml-auto" onClick={() => setSheet("publish")}>Publish duty</button>}
         </div>
       )}
-      <BookingSourceBanner booking={booking} />
 
       <Tabs<Tab> label="Booking sections" tabs={TABS.map((t) => ({ id: t, label: t }))} value={tab} onChange={setTab} />
 
       {tab === "Overview" && (
         <div className="grid gap-5">
-          <section className="ds-panel ds-panel-pad">
+          <section className="ds-panel bkd-glance">
             <Facts cols={4} items={[
               ["Pickup", <span key="pk">{pickup ? refDateTime(pickup) : `${booking.date} · ${booking.time}`}<ReportingTime b={booking} /></span>],
               ["Service / trip type", `${serviceFamilyOf(booking)} · ${serviceLabel(tripTypeOf(booking))}`],
@@ -283,7 +303,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
             ]} />
           </section>
           <div className="grid gap-5 lg:grid-cols-2">
-            {booking.itinerary && booking.itinerary.length > 2 && <Card title={booking.service === "Multicity" ? "Multicity itinerary" : "Round Trip itinerary"}><ol className="list-decimal list-inside grid gap-2">{booking.itinerary.map((point, index) => <li key={index}><strong>{index === 0 ? "Pickup: " : index === booking.itinerary!.length - 1 ? "Destination: " : `Stop ${index}: `}{point.name}</strong><small className="block text-muted">{point.address}</small></li>)}</ol></Card>}
+            {booking.itinerary && booking.itinerary.length > 2 && <Card title={booking.service === "Multicity" ? "Multicity itinerary" : "Round Trip itinerary"}><ol className="list-decimal list-inside grid gap-2">{booking.itinerary.map((point, index) => <li key={index}><strong>{index === 0 ? "Pickup: " : index === booking.itinerary!.length - 1 ? "Destination: " : `Stop ${index}: `}{displayName(point.name)}</strong><small className="block text-muted">{point.address}</small></li>)}</ol></Card>}
             <Card title="Customer & passenger" sub={`${booking.customerId ? `NSM-CU-${booking.customerId.slice(0, 6).toUpperCase()}` : "Office booking"} · ${canFinance || canOps ? "Master access" : "Limited access"} · Views logged`} right={<Button size="sm" variant="ghost" icon="shield-check" onClick={() => setSheet("access")}>Access history</Button>}>
               <Facts items={[
                 ["Full name", booking.customer || booking.customerName || "Not supplied"],
@@ -337,27 +357,42 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
       )}
 
       {tab === "Route & schedule" && (
-        <Card title="Route & schedule">
-          <Facts items={[
-            ["Service", serviceFamilyOf(booking)],
-            ["Trip type", serviceLabel(tripTypeOf(booking))],
-            ["Pickup date", pickup ? refDate(pickup) : booking.date],
-            ["Pickup time · IST", pickup ? refTime(pickup) : booking.time],
-            ["Reporting time · IST", reportingText(booking, ops.rules) || "—"],
-            ["Pickup address", <span key="p">{booking.pickupAddress || booking.pickup}{mapLink(booking.pickupLat, booking.pickupLng) && <> · <a className="ds-link" style={{ fontSize: 11 }} href={mapLink(booking.pickupLat, booking.pickupLng)!} target="_blank" rel="noreferrer">open map</a></>}</span>],
-            ["Drop address", <span key="d">{booking.dropAddress || booking.drop}{mapLink(booking.dropLat, booking.dropLng) && <> · <a className="ds-link" style={{ fontSize: 11 }} href={mapLink(booking.dropLat, booking.dropLng)!} target="_blank" rel="noreferrer">open map</a></>}</span>],
-            ["Included distance", included ? `${Math.round(Number(included))} km` : "Not recorded"],
-            ["Vehicle category", booking.vehicleCategory || booking.vehicle],
-            ["Requested fuel", requestedFuelOf(booking)],
-            ["Required passengers", (b.passengerSeatsRequired as number) ? String(b.passengerSeatsRequired) : "Not recorded"],
-            ["Roof carrier", extras.roofCarrier ? "Requested" : "Not requested"],
-            ["Hill travel", extras.hillTravel ? "Requested" : "Not requested"],
-            ["Expected waiting", extras.waitingMinutes ? `${extras.waitingMinutes} min` : "Not recorded"],
-            ["Estimated duration", booking.fareBreakdown?.durationMin ? `${Math.round(booking.fareBreakdown.durationMin)} min` : "Not recorded"],
-            ["Trip progress", sub],
-          ]} />
-          {booking.notes && <p className="ds-note mt-4"><strong>Office notes:</strong> {booking.notes}</p>}
-        </Card>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card title="Route" className="lg:col-span-2">
+            <ol className="bkd-route">
+              {([["Pickup", booking.pickupAddress || displayName(booking.pickup), mapLink(booking.pickupLat, booking.pickupLng)], ["Drop", booking.dropAddress || displayName(booking.drop), mapLink(booking.dropLat, booking.dropLng)]] as const).map(([label, address, map]) => (
+                <li key={label}>
+                  <small>{label} address</small>
+                  <strong>{address || "—"}</strong>
+                  {map && <a className="ds-link" href={map} target="_blank" rel="noreferrer">Open map</a>}
+                </li>
+              ))}
+            </ol>
+            {booking.notes && <p className="ds-note mt-3"><strong>Office notes:</strong> {booking.notes}</p>}
+          </Card>
+          <Card title="Schedule">
+            <Facts cols={1} items={[
+              ["Service", serviceFamilyOf(booking)],
+              ["Trip type", serviceLabel(tripTypeOf(booking))],
+              ["Pickup date", pickup ? refDate(pickup) : booking.date],
+              ["Pickup time · IST", pickup ? refTime(pickup) : booking.time],
+              ["Reporting time · IST", reportingText(booking, ops.rules) || "—"],
+              ["Included distance", included ? `${Math.round(Number(included))} km` : "Not recorded"],
+              ["Estimated duration", booking.fareBreakdown?.durationMin ? `${Math.round(booking.fareBreakdown.durationMin)} min` : "Not recorded"],
+              ["Trip progress", sub],
+            ]} />
+          </Card>
+          <Card title="Vehicle & requirements">
+            <Facts cols={1} items={[
+              ["Vehicle category", booking.vehicleCategory || booking.vehicle],
+              ["Requested fuel", <FuelText key="f" value={requestedFuelOf(booking)} />],
+              ["Required passengers", (b.passengerSeatsRequired as number) ? String(b.passengerSeatsRequired) : "Not recorded"],
+              ["Roof carrier", extras.roofCarrier ? "Requested" : "Not requested"],
+              ["Hill travel", extras.hillTravel ? "Requested" : "Not requested"],
+              ["Expected waiting", extras.waitingMinutes ? `${extras.waitingMinutes} min` : "Not recorded"],
+            ]} />
+          </Card>
+        </div>
       )}
 
       {tab === "Partner & assignment" && (
@@ -383,12 +418,12 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
           <Card title="Driver & vehicle">
             <Facts items={[
               ["Assignment", completed ? "Completed" : booking.assignedDriverId ? "Assigned" : stage === "Accepted" ? "Assignment pending" : "Not assigned"],
-              ["Driver", booking.assignedDriverName || booking.driver || "Not assigned"],
+              ["Driver", booking.assignedDriverName || booking.driver ? <DriverLink key="dl" id={booking.assignedDriverId}>{booking.assignedDriverName || booking.driver}</DriverLink> : "Not assigned"],
               ["Driver ID / mobile", booking.assignedDriverId ? `${driver?.licenseNumber || booking.assignedDriverId.slice(0, 10)} · ${booking.driverPhone || driver?.phone || ""}` : "—"],
-              ["Vehicle", booking.assignedVehicleNumber ? `${booking.assignedVehicleNumber}${vehicle?.model ? ` · ${vehicle.model}` : ""}` : "Not assigned"],
-              ["Car ID", booking.assignedVehicleNumber || "—"],
-              ["Requested fuel", requestedFuelOf(booking)],
-              ...(otherFuel ? [["Assigned vehicle fuel", otherFuel] as const] : []),
+              ["Vehicle", booking.assignedVehicleNumber ? <span key="vl"><VehicleLink id={booking.assignedVehicleId || booking.assignedVehicleNumber}>{booking.assignedVehicleNumber}</VehicleLink>{vehicle?.model ? ` · ${vehicle.model}` : ""}</span> : "Not assigned"],
+              ["Car ID", booking.assignedVehicleNumber ? <VehicleLink key="cid" id={booking.assignedVehicleId || booking.assignedVehicleNumber}>{booking.assignedVehicleNumber}</VehicleLink> : "—"],
+              ["Requested fuel", <FuelText key="f" value={requestedFuelOf(booking)} />],
+              ...(otherFuel ? [["Assigned vehicle fuel", <FuelText key="o" value={otherFuel} />] as const] : []),
               ["Final confirmation", refDateTime(b.assignedAt as never) || "—"],
               ["Driver acknowledgement", b.driverAcknowledgedAt ? "Acknowledged" : lastAck ? lastAck.outcome : booking.assignedDriverId ? (sub !== "Not Started" ? "Acknowledged" : "Awaiting acknowledgement") : "—"],
               ["Assignment deadline", booking.assignedDriverId || !deadline ? "—" : `${refDateTime(deadline)}`],
@@ -408,7 +443,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
       )}
 
       {tab === "Fare & payments" && (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2 bkd-money">
           <Card title="Customer fare & payments">
             <Facts items={[
               ["Customer total", rupee(fare)],
@@ -438,15 +473,17 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
               ...(booking.tollCharges ? [["Tolls", `${rupee(booking.tollCharges)} ${booking.tollsApproved ? "(approved)" : "(awaiting approval)"}`] as const] : []),
             ]} />
             {canFinance && booking.tollCharges && !booking.tollsApproved ? <Button className="mt-3" loading={busy === "tolls"} onClick={approveTolls}>Approve toll receipts</Button> : null}
-            <p className="text-[11px] text-faint mt-4">Customer fare and Nesam partner payout remain separate. Collections and settlement entries use verified records.</p>
+            <div className="inf-line inf-line--note mt-4"><span>How this works</span><InfoTip title="About these amounts" how={<>Customer fare and Nesam partner payout remain separate. Collections and settlement entries use verified records.</>} /></div>
           </Card>
-          <Card title="Fare breakup"><FareBreakupView breakup={booking.fareBreakup} total={fare} /></Card>
-          <div className="grid gap-5 content-start">
+          <Card title="Fare breakup" className="bkd-breakup"><FareBreakupView breakup={booking.fareBreakup} total={fare} /></Card>
+          <div className="bkd-side">
             <PricingPanel booking={booking} />
-            <ExtraUsagePanel booking={booking} />
             <SettlementPanel booking={booking} canFinance={canFinance} />
           </div>
-          <div className="lg:col-span-2">
+          <div className="bkd-extra lg:col-span-2">
+            <ExtraUsagePanel booking={booking} />
+          </div>
+          <div className="bkd-payments lg:col-span-2">
             <PaymentsPanel booking={booking} rows={payments} error={paymentsError} canRecord={canFinance} canVoid={canFinance} onRecord={() => setSheet("pay")} onVoid={setVoiding} onRefund={() => setSheet("refund")} />
           </div>
         </div>
@@ -498,7 +535,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
           <Card title="Change history">
             {(assignments?.length ?? 0) === 0 && !booking.fareOverride ? <p className="text-[13px] text-muted">No booking amendments.</p> : (
               <ul className="ds-activity">
-                {booking.fareOverride && <li><strong>Fare changed</strong><span>{rupee(booking.fareOverride.previousFare ?? booking.fareOverride.calculatedFare ?? null)} → {rupee(booking.fareOverride.overriddenFare)} · {booking.fareOverride.reason}</span><small>{booking.fareOverride.byName} · {stamp(booking.fareOverride.at)}</small></li>}
+                {booking.fareOverride && <li><strong>Fare changed</strong><span>{rupee(booking.fareOverride.previousFare ?? booking.fareOverride.calculatedFare ?? null)} → {rupee(booking.fareOverride.overriddenFare)} · {booking.fareOverride.reason}</span><small>{displayName(booking.fareOverride.byName)} · {stamp(booking.fareOverride.at)}</small></li>}
                 {(assignments ?? []).map((a) => {
                   const row = a as unknown as { id: string; action?: string; reason?: string; changedByName?: string; at?: unknown };
                   return <li key={row.id}><strong>Assignment {row.action}</strong><span>{row.reason}</span><small>{row.changedByName} · {stamp(row.at)}</small></li>;
@@ -507,11 +544,11 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
             )}
           </Card>
           <Card title="Office call history" className="lg:col-span-2">
-            {calls.length === 0 ? <EmptyState /> : (
+            {calls.length === 0 ? <p className="text-[13px] text-muted">No office call recorded.</p> : (
               <DataTable label="Office call history" minWidth={720} hideTools>
                 <thead><tr><th>DATE · IST</th><th>CONTACT TYPE</th><th>OUTCOME</th><th>STAFF / NOTE</th></tr></thead>
                 <tbody>{calls.map((c) => (
-                  <tr key={c.id}><td>{refDateTime(c.createdAt) || "Just now"}</td><td>{c.kind === "partner_call" ? `Partner · ${c.partnerName ?? ""}` : c.kind === "driver_ack" ? "Driver acknowledgement" : "Customer"}</td><td><Badge tone="blue">{c.outcome}</Badge></td><td><strong>{c.createdByName}</strong><small>{c.note}</small></td></tr>
+                  <tr key={c.id}><td>{refDateTime(c.createdAt) || "Just now"}</td><td>{c.kind === "partner_call" ? `Partner · ${displayName(c.partnerName) ?? ""}` : c.kind === "driver_ack" ? "Driver acknowledgement" : "Customer"}</td><td><Badge tone="blue">{c.outcome}</Badge></td><td><strong>{c.createdByName}</strong><small>{c.note}</small></td></tr>
                 ))}</tbody>
               </DataTable>
             )}
@@ -614,7 +651,7 @@ function HandlerSheet({ bookingId, current, onClose, onDone }: { bookingId: stri
     <Modal title="Assign handling staff" onClose={onClose} busy={busy} footer={<Button variant="primary" type="submit" form="handler-form" loading={busy}>Save handover</Button>}>
       <form id="handler-form" onSubmit={save} className="grid gap-4" noValidate>
         {error && <div className="ds-error" role="alert">{error}</div>}
-        <label className="ds-field"><span>Responsible staff</span><select className="ds-select" value={uid} onChange={(e) => setUid(e.target.value)}>{staff.map((s) => <option key={s.uid} value={s.uid}>{s.name}</option>)}</select></label>
+        <label className="ds-field"><span>Responsible staff</span><select className="ds-select" value={uid} onChange={(e) => setUid(e.target.value)}>{staff.map((s) => <option key={s.uid} value={s.uid}>{displayName(s.name)}</option>)}</select></label>
         <label className="ds-field"><span>Next action</span><input className="ds-input" maxLength={160} value={next} onChange={(e) => setNext(e.target.value)} /></label>
         <label className="ds-field"><span>Due</span><DateTime12Input value={due} onChange={setDue} /></label>
         <label className="ds-field"><span>Handover note</span><textarea className="ds-input" rows={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></label>

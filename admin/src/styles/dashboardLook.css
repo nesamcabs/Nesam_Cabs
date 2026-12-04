@@ -74,7 +74,7 @@
 .dsh .dsh-stage > div { display: contents; }
 .dsh .dsh-stage__icon { grid-area: icon; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--s) 12%, #fff); color: var(--s); transition: background-color .16s, color .16s; }
 .dsh .dsh-stage:hover .dsh-stage__icon { background: var(--s); color: #fff; }
-.dsh .dsh-stage > div > span:first-child { grid-area: name; align-self: center;overflow: hidden; color: color-mix(in srgb, var(--s) 82%, #000); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.dsh .dsh-stage > div > span:first-child { grid-area: name; align-self: center;overflow: hidden; color: color-mix(in srgb, var(--s) 82%, #000); font-size: 11px; font-weight: 700; letter-spacing: .04em; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .dsh .dsh-stage > p:nth-of-type(1) { grid-area: count; margin: 0; color: var(--d-ink); font-size: 22px; font-weight: 800; line-height: 1; }
 /* The strip shows only each stage's name and count: the short description line is left out. */
 .dsh .dsh-stage > p:nth-of-type(2) { display: none; }
@@ -124,7 +124,7 @@
 /* ── Tables: red-lined heading, everything centred ────────────────────── */
 .dsh .dsh-tablecard > div:first-child:not(:only-child) { flex-direction: column; justify-content: center; gap: 8px; text-align: center; }
 .dsh .dsh-tablecard h3::after { content: ""; display: block; width: 34px; height: 3px; margin: 6px auto 0; border-radius: 3px; background: var(--d-red); }
-.dsh .dsh-table th, .dsh .ds-table th { background: var(--d-red-tint); color: var(--d-red-deep); font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-align: center; box-shadow: inset 0 -2px 0 var(--d-red); }
+.dsh .dsh-table th, .dsh .ds-table th { background: var(--d-red-tint); color: var(--d-red-deep); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-align: center; box-shadow: inset 0 -2px 0 var(--d-red); }
 .dsh .dsh-table td, .dsh .ds-table td { text-align: center; }
 .dsh .dsh-table td > div, .dsh .ds-table td .flex, .dsh .ds-table td.ds-actions > div { justify-content: center; }
 .dsh .ds-table th.ds-num, .dsh .ds-table td.ds-num, .dsh .ds-table .ds-money-cell { text-align: center; }
@@ -157,7 +157,7 @@
 .dsh .ds-queue:nth-child(3) { --q: #5b4bd1; }
 .dsh .ds-queue:nth-child(5) { --q: #a16207; }
 .dsh .ds-queue:nth-child(6) { --q: #0f8a5f; }
-.dsh .ds-queue > span { gap: 9px; min-width: 0; color: color-mix(in srgb, var(--q) 82%, #000); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; line-height: 1.35; text-align: left; text-transform: uppercase; }
+.dsh .ds-queue > span { gap: 9px; min-width: 0; color: color-mix(in srgb, var(--q) 82%, #000); font-size: 11px; font-weight: 700; letter-spacing: .04em; line-height: 1.35; text-align: left; text-transform: uppercase; }
 .dsh .ds-queue > span svg { box-sizing: border-box; flex: none; width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--q) 12%, #fff); color: var(--q); }
 .dsh .ds-queue > strong { color: var(--d-ink); font-size: 22px; }
 .dsh .ds-queue > svg:last-child { top: 6px; right: 8px; bottom: auto; width: 11px; height: 11px; color: color-mix(in srgb, var(--q) 60%, #fff); }

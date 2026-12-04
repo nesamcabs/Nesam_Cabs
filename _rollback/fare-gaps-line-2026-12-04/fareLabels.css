@@ -1,0 +1,15 @@
+/*
+ * Fare tables (Diesel / Petrol and CNG alike): the row names form one straight list, all starting at the same
+ * left edge, with the ⓘ and the unit lined up in their own places at the right of the first column.
+ * Names stay on one line; phones keep the wrapping layout. Look only.
+ */
+html body .ds-page-body.fare-reference .fs-main .fm-card--plain .fm-table tbody th.fm-field { padding-left: 22px; padding-right: 16px; text-align: left; }
+html body .ds-page-body.fare-reference .fs-main .fm-card--plain .fm-table tbody .fm-field__row { justify-content: flex-start; }
+
+@media (min-width: 768px) {
+  /* The table has a fixed layout: the corner heading sets the first column's width, so it gets the room the longest name needs. */
+  html body .ds-page-body.fare-reference .fs-main .fm-card--plain .fm-table thead .fm-corner { width: 340px; }
+  html body .ds-page-body.fare-reference .fs-main .fm-card--plain .fm-table tbody .fm-field__row { flex-wrap: nowrap; align-items: center; gap: 8px; }
+  html body .ds-page-body.fare-reference .fs-main .fm-card--plain .fm-table tbody .fm-field__label { flex: 1 0 auto; overflow: visible; text-align: left; white-space: nowrap; }
+  html body .ds-page-body.fare-reference .fs-main .fm-card--plain .fm-table tbody .fm-field__unit { min-width: 46px; text-align: left; }
+}

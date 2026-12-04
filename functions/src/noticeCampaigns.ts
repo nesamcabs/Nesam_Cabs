@@ -8,7 +8,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { audit } from './audit';
-import { deliveryRow, notify, RecipientType } from './notify';
+import { brandKey, deliveryRow, notify, RecipientType } from './notify';
 import { SendResult, sendEmail, sendSms, sendWhatsApp, toDigits } from './providers';
 import { approved, requirePermission, text, requireAction } from './shared';
 
@@ -51,8 +51,15 @@ async function deliverCampaign(id: string, sentBy: string, sentByName: string): 
     campaignId: id, noticeKind: text(c.kind, 40), language: text(c.language, 20), requiresAck: c.requiresAck === true,
     imageUrl: text(c.image?.url, 1000), tripReference: text(c.trip, 60),
   };
+  // Screen popup: on = pops up in the chosen style, off = notification only. Older drafts have neither and behave as before.
+  if (typeof c.screenPopup === 'boolean') meta.screenPopup = c.screenPopup;
+  if (c.screenPopup === true) meta.popupStyle = text(c.popupStyle, 20) || 'centre';
   const template = (process.env.WHATSAPP_TEMPLATE_BROADCAST ?? process.env.WHATSAPP_TEMPLATE_BOOKING_UPDATE ?? '').trim();
   const people = recipientsOf(c.recipients);
+  // A notice for one brand's customers shows on that site only. Partners have no brand. The rider phone app is the
+  // NESAM one, so a People Taxi / One Way notice is not pushed to it (it would not be listed there).
+  const riderBrand = brandKey(c.brand) || 'all';
+  const riderDevicePush = riderBrand === 'all' || riderBrand === 'nesam';
   let sent = 0, failed = 0, skipped = 0;
 
   for (let i = 0; i < people.length; i += 10) {
@@ -66,7 +73,8 @@ async function deliverCampaign(id: string, sentBy: string, sentByName: string): 
       if (!live.length) { skipped++; return; }
       let firstId = '';
       for (const a of live) {
-        const nid = await notify({ recipientType: a.type, recipientId: a.id, brand: 'all', category: 'general', severity, sound: 'general', title, message, sentBy, push, meta });
+        const rider = a.type === 'customer';
+        const nid = await notify({ recipientType: a.type, recipientId: a.id, brand: rider ? riderBrand : 'all', category: 'general', severity, sound: 'general', title, message, sentBy, push, devicePush: !rider || riderDevicePush, meta });
         firstId ||= nid ?? '';
       }
       sent++;

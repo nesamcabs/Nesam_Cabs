@@ -261,6 +261,14 @@ export interface TripDetails {
   /** The customer fare as the booking stored it: what is included and what is payable separately. */
   fareLines?: { key: string; label: string; detail?: string; amount: number | null; treatment: 'included' | 'extra' | 'not_applicable' }[];
   reachedPickupAt?: Date | null;
+  /** "Customer not here" is on this trip (every service except Local and Rental). */
+  pickupButtons?: boolean;
+  /** The duty's saved commitment, read for the customer no-show wait. */
+  noShowTerms?: unknown;
+  /** The customer said this driver is not at the pickup, and the office has not settled it. */
+  customerCannotFindMe?: boolean;
+  /** Closed because the customer did not come. */
+  closedAsNoShow?: boolean;
   /** When this driver accepted / was given the duty (cancellation grace period starts here). */
   acceptedAt?: Date | null;
   /** Owner-driver cancellation request on this duty (server-written; the duty stays assigned until approved). */
@@ -449,6 +457,11 @@ export interface DriverNotification {
   id: string;
   title: string;
   message: string;
+  /** Picture sent with an office notice (a ready design or an uploaded image); empty for none. */
+  imageUrl?: string;
+  /** Screen popup the office chose for this notice (one of 10 styles); popupOff = notification only, never pop up. */
+  popupStyle?: string;
+  popupOff?: boolean;
   time: string;
   read: boolean;
   createdAtMs: number;

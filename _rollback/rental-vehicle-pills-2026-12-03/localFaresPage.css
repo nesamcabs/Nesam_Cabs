@@ -1,0 +1,178 @@
+/* The look of Service & Fare Settings → Local / Rental. Everything is scoped to .lfx so the shared localFares.css (also used by
+   the Booking rules place picker) is left as it is. Layout and behaviour live there. */
+/* Nesam theme: brand red and white, near-black writing, no navy or black fills. The chosen levels are read as stops on a red
+   route line, and the Test quote is a fare ticket. Every theme colour of these two screens is set here. */
+.lfx {
+  --lfx-accent: var(--color-brand, #d6162a); --lfx-accent-dark: var(--color-brand-ink, #a50f1f);
+  --lfx-accent-soft: #fff4f5; --lfx-accent-tint: #ffe9eb; --lfx-accent-line: #f6ccd0;
+  --lfx-ink: #111827; --lfx-text: #374151; --lfx-muted: #667085; --lfx-line: #eceef2; --lfx-field: #e1e4ea;
+  --lfx-green: #067647; --lfx-page: var(--color-canvas, #f7f8fa);
+  --lfx-shadow: 0 14px 34px -28px rgba(165, 15, 31, .35), 0 1px 2px rgba(16, 24, 40, .04);
+}
+/* The page reads from the left like a form; only the number columns are centred. */
+.lfx.lf-root { text-align: left; }
+.lfx.lf-root :is(select, input.lf-text) { text-align: left; text-align-last: left; }
+.lfx.lf-root input.lf-num { text-align: center; }
+/* The time boxes carry a clock on the right: their text starts at the left so the two never meet. */
+.lfx.lf-root input.lf-select { text-align: left; }
+
+/* ── Header: title, service switch, PIN search, route line, coverage ── */
+.lfx .lfx-hero { border: 1px solid var(--lfx-line); border-radius: 18px; background: #fff; box-shadow: var(--lfx-shadow); }
+.lfx .lfx-hero__top { padding: 16px 20px; border-radius: 17px 17px 0 0; border-bottom: 1px solid var(--lfx-accent-line);
+  background: linear-gradient(100deg, var(--lfx-accent-tint), var(--lfx-accent-soft) 38%, #fff 72%); }
+.lfx .lfx-title { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.lfx .lfx-title__icon { width: 46px; height: 46px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--lfx-accent); color: #fff; box-shadow: 0 0 0 4px #fff, 0 0 0 5px var(--lfx-accent-line); }
+.lfx .lfx-title__text { font-size: 19px; font-weight: 800; letter-spacing: -.3px; color: var(--lfx-ink); line-height: 1.2; }
+.lfx .lfx-title__sub { font-size: 11.5px; font-weight: 600; color: var(--lfx-muted); line-height: 1.5; }
+.lfx .lfx-hero__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lfx .lfx-search { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--lfx-accent-line); background: #fff; color: var(--lfx-accent); }
+.lfx .lfx-search:focus-within { border-color: var(--lfx-accent); box-shadow: 0 0 0 3px rgba(214, 22, 42, .12); }
+
+/* The five choices, state to PIN code: each name sits in the middle above its box. */
+.lfx .lfx-path { padding: 18px 20px 4px; }
+.lfx .lfx-step { min-width: 0; }
+.lfx .lfx-step .lf-label { display: block; text-align: center; margin-bottom: 9px; text-transform: uppercase; font-size: 10px; font-weight: 800; letter-spacing: .6px; white-space: nowrap; color: var(--lfx-text); }
+@container (min-width: 760px) and (max-width: 900px) {
+  .lfx .lf-five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.lfx .lfx-step select { text-align: center; text-align-last: center; height: 40px; border-color: var(--lfx-field); border-radius: 11px; }
+.lfx .lfx-step select:hover:not(:disabled) { border-color: var(--lfx-accent-line); }
+/* A middle width: five boxes would cut their words, so they go three to a row. */
+.lfx .lfx-coverage { margin: 14px 20px 16px; padding-top: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--lfx-line); }
+.lfx .lfx-coverage > svg { color: var(--lfx-accent); }
+.lfx .lfx-count { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--lfx-accent-line); background: var(--lfx-accent-soft); color: var(--lfx-accent-dark); font-size: 11px; font-weight: 700; }
+.lfx .lfx-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 6px; border-radius: 999px; border: 1px solid var(--lfx-field); background: #fff; font-size: 11px; font-weight: 700; color: var(--lfx-muted); }
+.lfx .lfx-toggle i { position: relative; width: 24px; height: 14px; flex: none; border-radius: 999px; background: #cfd4dd; transition: background-color .15s; }
+.lfx .lfx-toggle i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.lfx .lfx-toggle[aria-checked="true"] { color: var(--lfx-green); border-color: #b4e3c9; background: #f1fbf5; }
+.lfx .lfx-toggle[aria-checked="true"] i { background: var(--lfx-green); }
+.lfx .lfx-toggle[aria-checked="true"] i::after { transform: translateX(10px); }
+
+/* ── Rate card ── */
+.lfx .lfx-card { background: #fff; border: 1px solid var(--lfx-line); border-radius: 18px; overflow: hidden; box-shadow: var(--lfx-shadow); }
+.lfx .lfx-tabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; border-bottom: 1px solid var(--lfx-line); }
+.lfx .lfx-tabs__list { display: flex; flex-wrap: wrap; gap: 6px; }
+.lfx .lfx-tabs button { padding: 8px 15px; border-radius: 999px; border: 1px solid transparent; font-size: 12.5px; font-weight: 700; color: var(--lfx-muted); }
+.lfx .lfx-tabs button:hover { color: var(--lfx-ink); background: var(--lfx-accent-soft); }
+.lfx .lfx-tabs button[aria-selected="true"] { color: var(--lfx-accent-dark); border-color: var(--lfx-accent); background: var(--lfx-accent-soft); }
+
+/* What is being typed on the left, the fare side on the right. */
+.lfx.lf-root .lfx-bar { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.lfx.lf-root .lfx-bar h3 { text-align: left; }
+.lfx.lf-root .lfx-bar h3:empty { display: none; }
+.lfx .lfx-party { display: inline-flex; margin-left: auto; padding: 4px; gap: 4px; border-radius: 999px; background: #fff; border: 1px solid var(--lfx-field); }
+.lfx .lfx-party button { padding: 7px 17px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--lfx-text); }
+.lfx .lfx-party button[aria-pressed="true"] { background: var(--lfx-accent); color: #fff; }
+.lfx .lfx-party button[data-party="partner"][aria-pressed="true"] { background: var(--lfx-green); }
+
+.lfx .lfx-areachip { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--lfx-accent-line); background: #fff; font-size: 11px; font-weight: 700; color: var(--lfx-accent-dark); }
+.lfx .lfx-areachip[aria-pressed="true"] { border-color: var(--lfx-accent); background: var(--lfx-accent); color: #fff; }
+
+.lfx .lfx-fleet { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.lfx .lfx-fleet button { display: inline-flex; align-items: center; gap: 8px; padding: 5px 15px 5px 5px; border-radius: 999px; border: 1px solid var(--lfx-field); background: #fff; font-size: 11.5px; font-weight: 700; color: var(--lfx-text); transition: border-color .15s, background-color .15s; }
+.lfx .lfx-fleet button:hover { border-color: var(--lfx-accent-line); background: var(--lfx-accent-soft); }
+.lfx .lfx-fleet button[aria-pressed="true"] { border-color: var(--lfx-accent); background: var(--lfx-accent-soft); color: var(--lfx-ink); box-shadow: inset 0 0 0 1px var(--lfx-accent); }
+
+.lfx .lfx-glyph { width: 34px; height: 34px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--lfx-accent-line); background: #fff; color: var(--lfx-accent); }
+.lfx .lfx-fleet .lfx-glyph { width: 28px; height: 28px; }
+.lfx .lfx-fleet button[aria-pressed="true"] .lfx-glyph { border-color: var(--lfx-accent); background: var(--lfx-accent); color: #fff; }
+
+.lfx .lfx-tablewrap { border: 1px solid var(--lfx-line); border-radius: 14px; }
+.lfx table.lf-table thead tr { background: var(--lfx-accent-soft); }
+.lfx table.lf-table th { padding-top: 11px; padding-bottom: 11px; font-size: 9.5px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--lfx-text); box-shadow: inset 0 -2px 0 var(--lfx-accent); }
+.lfx .lf-rental thead th { background: var(--lfx-accent-soft); box-shadow: inset 0 -2px 0 var(--lfx-accent); }
+.lfx table.lf-table th:first-child, .lfx table.lf-table td:first-child { text-align: left; }
+.lfx table.lf-table tbody tr { transition: background-color .12s; }
+.lfx table.lf-table tbody tr:hover { background: #fffafa; }
+.lfx table.lf-table tbody tr.is-selected { background: var(--lfx-accent-soft); }
+.lfx table.lf-table tbody tr.is-selected td:first-child { box-shadow: inset 4px 0 0 var(--lfx-accent); }
+.lfx table.lf-table tbody tr.is-selected .lfx-glyph { border-color: var(--lfx-accent); background: var(--lfx-accent); color: #fff; }
+.lfx .lfx-vehicle { display: flex; align-items: center; gap: 10px; }
+.lfx table.lf-table input.lf-num { height: 35px; border-radius: 10px; background-color: #fff; border-color: var(--lfx-field); color: var(--lfx-ink); font-variant-numeric: tabular-nums; }
+.lfx table.lf-table input.lf-num::placeholder { color: #a8b0bd; font-weight: 600; }
+.lfx table.lf-table input.lf-num.lf-red:not(:disabled) { color: var(--lfx-accent); }
+.lfx table.lf-table input.lf-num.lf-green:not(:disabled) { color: var(--lfx-green); }
+.lfx table.lf-table input.lf-num:disabled { background-color: #f4f5f7; }
+.lfx table.lf-table input.lf-num:hover:not(:disabled) { border-color: var(--lfx-accent-line); }
+.lfx table.lf-table input.lf-num:focus { border-color: var(--lfx-accent); box-shadow: 0 0 0 3px rgba(214, 22, 42, .14); }
+.lfx .lfx-hours { display: inline-flex; align-items: center; justify-content: center; min-width: 64px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--lfx-accent-line); background: #fff; font-weight: 800; color: var(--lfx-ink); white-space: nowrap; }
+.lfx table.lf-table tbody tr.is-selected .lfx-hours { border-color: var(--lfx-accent); background: var(--lfx-accent); color: #fff; }
+
+/* ── Settings under the rate card ── */
+.lfx .lfx-acc { background: #fff; border: 1px solid var(--lfx-line); border-radius: 14px; overflow: hidden; }
+.lfx .lfx-acc.is-open { border-color: var(--lfx-accent-line); box-shadow: var(--lfx-shadow); }
+.lfx .lfx-acc__head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 16px 11px 12px; text-align: left; }
+.lfx .lfx-acc__head:hover { background: var(--lfx-accent-soft); }
+.lfx .lfx-acc__icon { width: 30px; height: 30px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--lfx-accent-tint); }
+.lfx .lfx-acc__icon svg { color: var(--lfx-accent); }
+.lfx .lfx-acc.is-open .lfx-acc__icon { background: var(--lfx-accent); }
+.lfx .lfx-acc.is-open .lfx-acc__icon svg { color: #fff; }
+.lfx .lfx-acc__body { border-top: 1px solid var(--lfx-line); }
+
+/* ── Test quote: a drop-down bar above the rates ── */
+.lfx .lf-main { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.lfx .lfx-quote { overflow: hidden; background: #fff; border: 1px solid var(--lfx-line); border-radius: 14px; box-shadow: var(--lfx-shadow); }
+.lfx .lfx-quote__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: 100%; padding: 10px 16px 10px 12px; text-align: left; }
+.lfx .lfx-quote__head:hover { background: var(--lfx-accent-soft); }
+.lfx .lfx-quote__head:focus-visible { outline: 2px solid var(--lfx-accent); outline-offset: -2px; }
+.lfx .lfx-quote__icon { display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; background: var(--lfx-accent-tint); color: var(--lfx-accent); }
+.lfx .lfx-quote__title { color: var(--lfx-ink); font-size: 13.5px; font-weight: 800; }
+.lfx .lfx-quote__what { flex: 1 1 200px; min-width: 0; overflow: hidden; color: var(--lfx-muted); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.lfx .lfx-quote__unsaved { padding: 2px 9px; border: 1px solid #fcd34d; border-radius: 999px; background: #fffbeb; color: #92400e; font-size: 10.5px; font-weight: 700; }
+.lfx .lfx-quote__sum { color: var(--lfx-accent); font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lfx .lfx-quote__sum.is-none { color: #92400e; font-size: 12px; }
+.lfx .lfx-quote__chev { flex: none; color: var(--lfx-muted); transition: transform .16s ease; }
+.lfx .lfx-quote__head[aria-expanded="true"] { border-bottom: 1px solid var(--lfx-line); }
+.lfx .lfx-quote__head[aria-expanded="true"] .lfx-quote__chev { transform: rotate(180deg); }
+/* Opened: what you choose, what matched, and the bill, side by side. */
+.lfx .lfx-quote__body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr) minmax(0, 1.1fr); gap: 18px; align-items: start; padding: 16px 18px; }
+.lfx .lfx-quote__body select, .lfx .lfx-quote__body input.lf-num { border-color: var(--lfx-field); }
+.lfx .lfx-quote__facts { padding: 12px 14px; border: 1px solid var(--lfx-line); border-radius: 12px; }
+.lfx .lfx-receipt { padding: 12px 14px; border: 1px solid var(--lfx-accent-line); border-radius: 12px; background: var(--lfx-accent-soft); }
+.lfx .lfx-total { margin-top: 12px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--lfx-accent-line); background: #fff; display: flex; justify-content: space-between; align-items: center; }
+.lfx .lfx-total__amount { font-size: 25px; font-weight: 800; letter-spacing: -.5px; color: var(--lfx-accent); font-variant-numeric: tabular-nums; }
+@container (max-width: 820px) { .lfx .lfx-quote__body { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Save bar ── */
+.lfx .lfx-savebar { background: #fff; border: 1px solid var(--lfx-accent-line); border-left: 5px solid var(--lfx-accent); border-radius: 16px; padding: 11px 14px 11px 16px; box-shadow: 0 18px 40px -20px rgba(165, 15, 31, .42); }
+.lfx .lfx-savebar__title { color: var(--lfx-ink); font-weight: 800; }
+.lfx.lf-root .lfx-savebar__note { font-size: 11px; font-weight: 700; color: #b45309; }
+.lfx .lfx-savebar input.lf-text { border-color: var(--lfx-field); border-radius: 11px; }
+.lfx .lfx-savebar input.lf-text:focus { border-color: var(--lfx-accent); box-shadow: 0 0 0 3px rgba(214, 22, 42, .12); }
+.lfx .lfx-discard { height: 36px; flex: none; padding: 0 14px; border-radius: 11px; border: 1px solid var(--lfx-accent); background: #fff; font-size: 12px; font-weight: 700; color: var(--lfx-accent-dark); }
+.lfx .lfx-discard:hover:not(:disabled) { background: var(--lfx-accent-soft); }
+
+/* No page title in the location box: the PIN search sits in the middle. */
+.lfx .lfx-hero__top { justify-content: center; }
+.lfx .lfx-hero__tools { justify-content: center; width: min(420px, 100%); }
+
+/* Wide screens: the PIN search and the five steps share one line in one box. */
+@media (min-width: 1200px) {
+  html body .ds-page-body.fare-reference .lfx .lfx-hero { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 14px; padding: 14px 16px 16px; }
+  html body .ds-page-body.fare-reference .lfx .lfx-hero__top { flex: 0 0 200px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+  html body .ds-page-body.fare-reference .lfx .lfx-hero__tools, html body .ds-page-body.fare-reference .lfx .lfx-hero__tools .lf-search { width: 100%; }
+  /* The matched areas list stays readable under the narrow search box. */
+  html body .ds-page-body.fare-reference .lfx .lfx-hero__tools .lf-search > .absolute { right: auto; width: 300px; }
+  html body .ds-page-body.fare-reference .lfx .lfx-path { flex: 1 1 0; min-width: 0; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 0; }
+  html body .ds-page-body.fare-reference .lfx .lfx-step .lf-label { margin-bottom: 8px; }
+  html body .ds-page-body.fare-reference .lfx .lfx-coverage { flex: 1 0 100%; margin: 0; }
+}
+
+/* Test quote: a small pill in the middle of the rate tabs; its details open on the line below. */
+.lfx .lfx-tabs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.lfx .lfx-tabs > .lfx-tabs__list { grid-column: 1; grid-row: 1; justify-self: start; }
+.lfx .lfx-tabs > .lfx-party { grid-column: 3; grid-row: 1; justify-self: end; }
+.lfx .lfx-tabs > .lfx-quote { display: contents; }
+.lfx .lfx-tabs .lfx-quote__head { grid-column: 2; grid-row: 1; justify-self: center; flex-wrap: nowrap; gap: 7px; width: auto; padding: 4px 12px 4px 5px; border: 1px solid var(--lfx-line); border-radius: 999px; background: #fff; }
+.lfx .lfx-tabs .lfx-quote__head:hover, .lfx .lfx-tabs .lfx-quote__head[aria-expanded="true"] { border-color: var(--lfx-accent); background: var(--lfx-accent-soft); }
+.lfx .lfx-tabs .lfx-quote__icon { width: 24px; height: 24px; border-radius: 50%; }
+.lfx .lfx-tabs .lfx-quote__title { font-size: 12px; white-space: nowrap; }
+.lfx .lfx-tabs .lfx-quote__what { display: none; }
+.lfx .lfx-tabs .lfx-quote__sum { font-size: 12.5px; white-space: nowrap; }
+.lfx .lfx-tabs .lfx-quote__body { grid-column: 1 / -1; grid-row: 2; margin: 2px -14px -10px; border-top: 1px solid var(--lfx-line); text-align: left; }
+/* Buttons inside the opened details are not tabs. */
+.lfx .lfx-tabs .lfx-quote__body button { padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 10px; }
+@media (max-width: 760px) {
+  .lfx .lfx-tabs { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .lfx .lfx-tabs > .lfx-tabs__list, .lfx .lfx-tabs > .lfx-party, .lfx .lfx-tabs .lfx-quote__head, .lfx .lfx-tabs .lfx-quote__body { grid-column: 1; grid-row: auto; justify-self: center; }
+}

@@ -24,6 +24,11 @@ import { useCan, useCanDo } from "../AccessContext";
 import { useNotifications } from "../NotificationHost";
 import { formatDateTime12 } from "../../utils/time";
 import { revokeStaffSessions } from "../../services/staffSessionService";
+import { displayName } from "../../utils/displayFormat";
+import InfoTip from "../ui/InfoTip";
+import "../../styles/soundSettings.css";
+import { customerRef, shortCode, vendorRef } from "../../utils/recordCode";
+import { BookingCode } from "../peek/BookingCode";
 
 /** Partner status in the reference words (Active · Pending · Suspended …). */
 const statusWord = (v: string) => (/^(approved|active)$/i.test(v) ? "Active" : /pending/i.test(v) ? "Pending" : v ? v.charAt(0).toUpperCase() + v.slice(1).toLowerCase().replace(/_/g, " ") : "—");
@@ -86,7 +91,7 @@ export function SearchDialog({ onClose, onOpen }: { onClose: () => void; onOpen:
             className="ds-input"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Name, mobile, permanent ID or Booking ID"
+            placeholder="Name, mobile, permanent ID or booking ID"
             aria-label="Search records"
             aria-describedby="gsearch-hint"
             enterKeyHint="search"
@@ -133,9 +138,9 @@ export function SearchDialog({ onClose, onOpen }: { onClose: () => void; onOpen:
                 <li key={`${h.role}-${h.id}`} className="ds-gsearch-row">
                   <span className="ds-gsearch-row__icon" aria-hidden="true"><Icon name={ROLE_ICON[h.role] ?? "search"} size={16} /></span>
                   <div className="ds-gsearch-row__main">
-                    <strong className="ds-cell-clip" title={h.name}>{h.name}</strong>
+                    <strong className="ds-cell-clip" title={h.name}>{displayName(h.name)}</strong>
                     <span className="ds-gsearch-row__sub">
-                      {h.role} · <span title={h.id}>{h.id.length > 16 ? `${h.id.slice(0, 14)}…` : h.id}</span>{h.contact && ` · ${h.contact}`}{h.assignment !== "—" && ` · ${h.assignment}`}
+                      {h.role} · <span>{h.role === "Bookings" ? shortCode(h.id) : h.role === "Customers" ? customerRef(h.id) : h.role === "Nesam Partners" ? vendorRef(h.id) : data.drivers.find((d) => d.id === h.id)?.licenseNumber || shortCode(h.id)}</span>{h.contact && ` · ${h.contact}`}{h.assignment !== "—" && ` · ${h.assignment}`}
                     </span>
                   </div>
                   <div className="ds-gsearch-row__badges">
@@ -179,7 +184,7 @@ export function PrivacyDialog({ onClose, isSuper }: { onClose: () => void; isSup
     return () => u.forEach((x) => x());
   }, []);
   const nameOf = (uid: string) => staff.find((s) => s.uid === uid)?.name || (uid === auth.currentUser?.uid ? auth.currentUser?.displayName || "You" : uid.slice(0, 8));
-  const codeOf = (id: string) => data.bookings?.find((b) => b.id === id)?.bookingId || id;
+  const codeOf = (id: string) => data.bookings?.find((b) => b.id === id)?.bookingId || shortCode(id);
   const pending = reqs.filter((r) => r.status === "Pending").length;
   const shownReqs = reqs.filter((r) => status === "All" || r.status === status);
   const shownLog = log.filter((l) => (staffFilter === "All" || l.actorId === staffFilter) && (!bookingFilter || codeOf(l.bookingId).toLowerCase().includes(bookingFilter.toLowerCase())));
@@ -207,8 +212,8 @@ export function PrivacyDialog({ onClose, isSuper }: { onClose: () => void; isSup
               <thead><tr><th>STAFF / TIME</th><th>BOOKING / CUSTOMER</th><th>DETAIL / PURPOSE</th><th>STATUS</th><th className="ds-actions">ACTION</th></tr></thead>
               <tbody>{shownReqs.map((r) => (
                 <tr key={r.id}>
-                  <td><strong>{r.staffName}</strong><small>{formatDateTime12(r.createdAt as never)}</small></td>
-                  <td><strong>{r.bookingCode}</strong><small>{r.customerId || "—"}</small></td>
+                  <td><strong>{displayName(r.staffName)}</strong><small>{formatDateTime12(r.createdAt as never)}</small></td>
+                  <td><strong><BookingCode id={r.bookingCode} /></strong><small>{customerRef(r.customerId) || "—"}</small></td>
                   <td><strong>{r.field}</strong><small>{r.purpose}</small></td>
                   <td><Badge tone={toneForStatus(r.status)}>{r.status}</Badge>{r.expiresAt && <small>Until {formatDateTime12(r.expiresAt as never)}</small>}</td>
                   <td className="ds-actions"><div>
@@ -225,7 +230,7 @@ export function PrivacyDialog({ onClose, isSuper }: { onClose: () => void; isSup
         <>
           <div className="ds-filterbar">
             <label className="ds-field"><span>Staff</span><select className="ds-select" value={staffFilter} onChange={(e) => setStaffFilter(e.target.value)}><option>All</option>{Array.from(new Set(log.map((l) => l.actorId))).map((u) => <option key={u} value={u}>{nameOf(u)}</option>)}</select></label>
-            <label className="ds-field"><span>Booking / Customer ID</span><input className="ds-input" value={bookingFilter} onChange={(e) => setBookingFilter(e.target.value)} /></label>
+            <label className="ds-field"><span>Booking / customer ID</span><input className="ds-input" value={bookingFilter} onChange={(e) => setBookingFilter(e.target.value)} /></label>
             <Button icon="download" onClick={exportLog} disabled={!shownLog.length}>Export audit CSV</Button>
           </div>
           {shownLog.length === 0 ? <EmptyState /> : (
@@ -253,7 +258,7 @@ export function PrivacyDialog({ onClose, isSuper }: { onClose: () => void; isSup
               const c = staffCtl.get(s.uid) ?? { ...DEFAULT_STAFF, uid: s.uid };
               return (
                 <tr key={s.uid}>
-                  <td><strong>{s.name || s.email}</strong><small>{s.roleName} · {s.status === "active" ? "Active" : "Inactive"}</small></td>
+                  <td><strong>{displayName(s.name) || s.email}</strong><small>{s.roleName} · {s.status === "active" ? "Active" : "Inactive"}</small></td>
                   <td>{s.isSuper ? "Master access" : c.handledReveal}</td>
                   <td>{c.requestAccess}</td>
                   <td>{c.copyControl}</td>
@@ -279,13 +284,13 @@ export function PrivacyDialog({ onClose, isSuper }: { onClose: () => void; isSup
       )}
       {tab === "recovery" && (
         <>
-          <p className="ds-note mb-4">Recovery requests never disable MFA automatically. A staff member who loses access is re-verified by a super admin and their sign-in is reset from Staff &amp; Access.</p>
+          <div className="inf-line inf-line--note mb-4"><span>How this works</span><InfoTip title="Account recovery" how={<>Recovery requests never disable MFA automatically. A staff member who loses access is re-verified by a super admin and their sign-in is reset from Staff &amp; Access.</>} /></div>
           <EmptyState />
         </>
       )}
       {tab === "policy" && policy && (
         <>
-          <p className="ds-note mb-4">These controls are enforced by authenticated server endpoints; this sheet records the office policy.</p>
+          <div className="inf-line inf-line--note mb-4"><span>How this works</span><InfoTip title="Security policy" how={<>These controls are enforced by authenticated server endpoints; this sheet records the office policy.</>} /></div>
           <dl className="ds-facts" data-cols={2}>
             <div><dt>Reveal duration</dt><dd>{policy.revealSeconds} seconds</dd></div>
             <div><dt>Approval activation window</dt><dd>{policy.activationMinutes} minutes · one record and field</dd></div>
@@ -594,7 +599,7 @@ export function SoundSettingsDialog({ onClose }: { onClose: () => void }) {
         </>
       ) : <Button onClick={close}>Close</Button>}>
       <div className="flex items-center justify-between gap-3 mb-3">
-        <div><strong className="text-[15px] text-ink">Notification sounds</strong><p className="text-[12px] text-muted">Office alerts on every computer, and the tone each notification plays on the customer, driver and Nesam partner apps.</p></div>
+        <div><strong className="text-[15px] text-ink">Notification sounds</strong><InfoTip title="Notification sounds" how={<>Office alerts on every computer, and the tone each notification plays on the customer, driver and Nesam partner apps.</>} /></div>
         <div className="flex items-center gap-3">
           <span className="text-[12px] font-semibold text-ink" title="Only on this computer">{soundOn ? "Sound on" : "Sound off"}</span>
           <button type="button" role="switch" aria-checked={soundOn} aria-label={soundOn ? "Turn sound off on this computer" : "Turn sound on on this computer"} onClick={() => { stopPreview(); setSoundOn(!soundOn); }}
@@ -634,14 +639,14 @@ export function SoundSettingsDialog({ onClose }: { onClose: () => void }) {
                 return (
                   <tr key={k}>
                     <td><strong>{k}</strong><small>{ALERT_SECONDS[k]} seconds</small></td>
-                    <td><select className="ds-select" value={cfg[k].tone} disabled={!canEdit} onChange={(e) => set(k, { tone: e.target.value })}>{PRESET_TONES.map((t) => <option key={t}>{t}</option>)}{custom.map((c) => <option key={c.id} value={`custom:${c.id}`}>{c.name}</option>)}{cfg[k].tone.startsWith("custom:") && !custom.some((c) => `custom:${c.id}` === cfg[k].tone) ? <option value={cfg[k].tone}>Uploaded sound (not on this computer)</option> : null}</select></td>
+                    <td><select className="ds-select" value={cfg[k].tone} disabled={!canEdit} onChange={(e) => set(k, { tone: e.target.value })}>{PRESET_TONES.map((t) => <option key={t}>{t}</option>)}{custom.map((c) => <option key={c.id} value={`custom:${c.id}`}>{displayName(c.name)}</option>)}{cfg[k].tone.startsWith("custom:") && !custom.some((c) => `custom:${c.id}` === cfg[k].tone) ? <option value={cfg[k].tone}>Uploaded sound (not on this computer)</option> : null}</select></td>
                     <td><input type="range" min={0} max={100} value={cfg[k].volume} disabled={!canEdit} aria-label={`${k} volume`} onChange={(e) => set(k, { volume: Number(e.target.value) })} /> <small>{cfg[k].volume}%</small></td>
                     <td><label className="ds-check"><input type="checkbox" checked={cfg[k].on} disabled={!canEdit} onChange={(e) => set(k, { on: e.target.checked })} />{cfg[k].on ? "On" : "Off"}</label></td>
                     <td><select className="ds-select" value={cfg[k].repeat} disabled={!canEdit} onChange={(e) => set(k, { repeat: e.target.value as SoundConfig[typeof k]["repeat"] })}>{REPEATS.map((r) => <option key={r}>{r}</option>)}</select></td>
                     <td>
                       <div className="flex flex-wrap items-center gap-2">
                         {/* Previews work without edit access too. */}
-                        <Button type="button" size="sm" icon="play" disabled={!soundOn || !cfg[k].on || cfg[k].volume <= 0 || testing === k} title={hint} aria-label={`Live Test: ${k}`} onClick={() => test(k)}>Live Test</Button>
+                        <Button type="button" size="sm" icon="play" disabled={!soundOn || !cfg[k].on || cfg[k].volume <= 0 || testing === k} title={hint} aria-label={`Live Test: ${k}`} onClick={() => test(k)}>Live test</Button>
                         {testing === k && <Button type="button" size="sm" aria-label={`Stop preview: ${k}`} onClick={stopPreview}>Stop</Button>}
                       </div>
                       <small role="status">{testing === k ? "Testing current tone and volume…" : (!soundOn || !cfg[k].on || cfg[k].volume <= 0) ? hint : ""}</small>
@@ -661,31 +666,28 @@ export function SoundSettingsDialog({ onClose }: { onClose: () => void }) {
               }} /></label>
             </div>
           )}
-          <p className="text-[11px] text-faint mt-3">Alert duration stays fixed: New 5s · Urgent 10s · Unassigned 5s · Follow-up 2s. Live Test plays one bounded preview; repeat choices are saved for real alerts. Urgent plays first; sounds do not overlap. Ownership ends urgent attention; pending assignment reminders continue until driver + cab are confirmed. Sound on / off above is only for this computer.</p>
+          <div className="inf-line inf-line--note mt-3"><span>How this works</span><InfoTip title="How alert sounds play" how={<>Alert duration stays fixed: New 5s · Urgent 10s · Unassigned 5s · Follow-up 2s. Live Test plays one bounded preview; repeat choices are saved for real alerts. Urgent plays first; sounds do not overlap. Ownership ends urgent attention; pending assignment reminders continue until driver + cab are confirmed. Sound on / off above is only for this computer.</>} /></div>
         </>
       ) : audience ? (
         <>
-          <DataTable label={`${AUDIENCE_NAME[audience]} app notification sounds`} minWidth={680} fixed hideTools>
-            <thead><tr><th>EVENT</th><th>SOUND ON THE PHONE</th><th>TEST</th></tr></thead>
-            <tbody>{SOUND_EVENTS[audience].map((e) => {
+          <div className="snd-list" role="list" aria-label={`${AUDIENCE_NAME[audience]} app notification sounds`}>
+            {SOUND_EVENTS[audience].map((e) => {
               const value = apps[audience][e.key] ?? e.defaultSound;
+              const changed = e.sent && value !== e.defaultSound;
               return (
-                <tr key={e.key}>
-                  <td><strong>{e.label}</strong><small>{e.covers}</small></td>
-                  <td>{e.sent ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <select className="ds-select" value={value} disabled={!canEdit} aria-label={`${AUDIENCE_NAME[audience]} · ${e.label} sound`} onChange={(ev) => setApp(audience, e.key, ev.target.value as AppSound)}>
-                        {APP_SOUNDS.map((s) => <option key={s} value={s}>{APP_SOUND_LABEL[s]}{s === e.defaultSound ? " (default)" : ""}</option>)}
-                      </select>
-                      {value !== e.defaultSound ? <Badge tone="amber">Changed</Badge> : null}
-                    </div>
-                  ) : <Badge tone="neutral">Not sent yet</Badge>}</td>
-                  <td><Button type="button" size="sm" icon="play" disabled={!e.sent} aria-label={`Test ${AUDIENCE_NAME[audience]} · ${e.label}`} onClick={() => testApp(value)}>Test</Button></td>
-                </tr>
+                <div key={e.key} className="snd-row" role="listitem">
+                  <span className="snd-row__name">{e.label}<InfoTip title={e.label} what={e.covers} /></span>
+                  <span className="snd-row__tone">{e.sent ? (
+                    <select className={`ds-select${changed ? " is-changed" : ""}`} value={value} disabled={!canEdit} title={changed ? "Changed from the default" : undefined} aria-label={`${AUDIENCE_NAME[audience]} · ${e.label} sound`} onChange={(ev) => setApp(audience, e.key, ev.target.value as AppSound)}>
+                      {APP_SOUNDS.map((x) => <option key={x} value={x}>{APP_SOUND_LABEL[x]}{x === e.defaultSound ? " (default)" : ""}</option>)}
+                    </select>
+                  ) : <Badge tone="neutral">Not sent yet</Badge>}</span>
+                  <span className="snd-row__test">{e.sent && <Button type="button" size="sm" icon="play" aria-label={`Test ${AUDIENCE_NAME[audience]} · ${e.label}`} onClick={() => testApp(value)}>Test</Button>}</span>
+                </div>
               );
-            })}</tbody>
-          </DataTable>
-          <p className="text-[11px] text-faint mt-3">Test plays the tone here in this browser only; nothing is sent to anyone. The {AUDIENCE_NAME[audience].toLowerCase()} app has these three tones built in, so a change reaches phones within about a minute, also when the app is closed. Someone who changed a tone in their phone's notification settings hears their own choice. Notifications not listed here keep their sound.</p>
+            })}
+          </div>
+          <div className="inf-line inf-line--note mt-3"><span>How this works</span><InfoTip title="About app tones" how={<>Test plays the tone here in this browser only; nothing is sent to anyone. The {AUDIENCE_NAME[audience].toLowerCase()} app has these three tones built in, so a change reaches phones within about a minute, also when the app is closed. Someone who changed a tone in their phone's notification settings hears their own choice. Notifications not listed here keep their sound.</>} /></div>
         </>
       ) : null}
 
@@ -695,7 +697,7 @@ export function SoundSettingsDialog({ onClose }: { onClose: () => void }) {
           <ul className="mt-2 space-y-2 text-[12px]">
             {history.map((h, i) => (
               <li key={i} className="ds-panel ds-panel-pad">
-                <strong>{h.at?.toDate ? formatDateTime12(h.at.toDate()) : "—"}</strong> · {h.byName || "Staff"} · <span className="text-muted">{h.reason}</span>
+                <strong>{h.at?.toDate ? formatDateTime12(h.at.toDate()) : "—"}</strong> · {displayName(h.byName) || "Staff"} · <span className="text-muted">{h.reason}</span>
                 <ul className="mt-1 text-muted">{(h.changes ?? []).map((c, j) => <li key={j}>{changeText(c)}</li>)}</ul>
               </li>
             ))}

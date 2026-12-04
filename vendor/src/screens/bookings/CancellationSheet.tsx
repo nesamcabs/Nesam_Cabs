@@ -9,7 +9,7 @@ import { Text } from '../../components/kit/Text';
 import { Btn, Choice, Empty, Feedback, RouteTitle, Small } from '../../components/kit/core';
 import { placeTitle, rupees } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
-import { CANCEL_REASONS, quoteCancellation, requestCancellation } from '../../services/partnerOps';
+import { DEFAULT_CANCEL_REASONS, quoteCancellation, requestCancellation } from '../../services/partnerOps';
 import type { VendorBooking } from '../../types/operations';
 import { colors, fontFamily } from '../../theme';
 import { canChange } from './logic';
@@ -27,25 +27,35 @@ export function CancellationSheet({ booking, onClose }: { booking: VendorBooking
   const [id, setId] = useState(booking?.id ?? '');
   const b = d.bookings.find((x) => x.id === id) ?? null;
   const [quote, setQuote] = useState(() => (b ? quoteCancellation(b.pickupAt, b.acceptedAt, d.ops.cancellation) : null));
+  // The server's answer when it differs from what was shown; it holds for the duty and reason it was asked about.
+  const [served, setServed] = useState<{ id: string; reason: string; amount: number; rule: string } | null>(null);
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const reasons = d.ops.cancelReasons ?? DEFAULT_CANCEL_REASONS;
+  // A reason the office does not charge shows no charge, and one with its own amount shows that, whatever the time window says.
+  const picked = reasons.find((r) => r.id === reason);
+  const free = picked?.penalty === false;
+  const shown = served && served.id === id && served.reason === reason ? served
+    : free && quote ? { amount: 0, rule: 'No charge for this reason' }
+      : picked?.amount && quote ? { amount: picked.amount, rule: 'Set for this reason' } : quote;
 
   const choose = (x: VendorBooking) => { setId(x.id); setQuote(quoteCancellation(x.pickupAt, x.acceptedAt, d.ops.cancellation)); };
   const submit = async () => {
     if (!b) return;
     if (!reason) { setError('Select a reason.'); return; }
     if (details.trim().length < 10) { setError('Describe the issue in at least 10 characters.'); return; }
-    if (!quote) { setError('This duty has no pickup time. Call the NESAM office.'); return; }
+    if (!shown) { setError('This duty has no pickup time. Call the NESAM office.'); return; }
     setBusy(true); setError('');
     try {
-      await requestCancellation(b.id, reason, details, quote.amount);
+      await requestCancellation(b.id, reason, details, shown.amount);
       flash('Cancellation request sent. The duty remains assigned until the office decides.');
       onClose();
     } catch (e) {
       const x = (e as { details?: { code?: string; amount?: number; ruleLabel?: string } }).details;
-      if (x?.code === 'quote-changed' && typeof x.amount === 'number') setQuote({ amount: x.amount, rule: x.ruleLabel ?? '' });
+      if (x?.code === 'quote-changed' && typeof x.amount === 'number') setServed({ id: b.id, reason, amount: x.amount, rule: x.ruleLabel ?? '' });
       setError((e as Error).message);
     } finally { setBusy(false); }
   };
@@ -72,9 +82,9 @@ export function CancellationSheet({ booking, onClose }: { booking: VendorBooking
             <View style={styles.charge}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.chargeLabel}>Cancellation charge</Text>
-                {quote?.rule ? <Text style={styles.sub}>{quote.rule}</Text> : null}
+                {shown?.rule ? <Text style={styles.sub}>{shown.rule}</Text> : null}
               </View>
-              <Text style={styles.amount} maxFontSizeMultiplier={1.2}>{rupees(quote?.amount ?? 0)}</Text>
+              <Text style={styles.amount} maxFontSizeMultiplier={1.2}>{rupees(shown?.amount ?? 0)}</Text>
             </View>
             <View style={styles.approval}>
               <Ionicons name="time-outline" size={15} color="#946000" />
@@ -84,7 +94,7 @@ export function CancellationSheet({ booking, onClose }: { booking: VendorBooking
 
           <Text style={styles.heading}>Reason</Text>
           <View style={styles.reasons} accessibilityRole="radiogroup">
-            {CANCEL_REASONS.map(([k, v]) => {
+            {reasons.map(({ id: k, label: v }) => {
               const on = reason === k;
               return (
                 <Pressable key={k} onPress={() => setReason(k)} accessibilityRole="radio" accessibilityState={{ selected: on }}

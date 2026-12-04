@@ -1,3 +1,4 @@
+import { BookingLink } from "../peek/BookingLink";
 import { useCallback, useEffect, useState } from "react";
 import { useCan, useCanDo } from "../AccessContext";
 import { Modal } from "../Feedback";
@@ -6,6 +7,9 @@ import { Badge, Button, DataTable, EmptyState } from "../ui";
 import { ActionError } from "../../services/callables";
 import { getDriverActivity, hoursText, setReviewExclusion, type DriverActivityResult, type DriverActivityRow, type DriverReview } from "../../services/priorityService";
 import { refDateTime } from "../../domain/officeStage";
+import { displayName } from "../../utils/displayFormat";
+import InfoTip from "../ui/InfoTip";
+import { BookingCode } from "../peek/BookingCode";
 
 const msg = (e: unknown, f: string) => (e instanceof ActionError || e instanceof Error ? e.message || f : f);
 const rating = (r: DriverActivityRow) => (r.actualRating === null ? "No ratings yet" : `${r.actualRating.toFixed(2)}★`);
@@ -32,7 +36,7 @@ export function DriverActivityBoard({ onOpen }: { onOpen?: (driverId: string) =>
           <thead><tr><th>DRIVER</th><th>LOGIN</th><th>ONLINE</th><th>ACTIVE DUTY</th><th>TRIP</th><th>COMPLETED TRIPS</th><th>ACTUAL RATING</th><th>REVIEWS</th><th className="ds-num">PRIORITY SCORE</th><th className="ds-actions">ACTION</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.driverId}>
-              <td><strong>{r.name}</strong><small>{r.phone}{r.vendorId ? ` · ${r.vendorName || "Fleet Driver"}` : " · Nesam driver"}</small></td>
+              <td><strong>{displayName(r.name)}</strong><small>{r.phone}{r.vendorId ? ` · ${displayName(r.vendorName) || "Fleet Driver"}` : " · Nesam driver"}</small></td>
               <td>{hoursText(r.hours.week.login)}</td>
               <td>{hoursText(r.hours.week.online)}</td>
               <td>{hoursText(r.hours.week.active)}<small>{hoursText(r.hours.week.eligible)} counted</small></td>
@@ -46,7 +50,7 @@ export function DriverActivityBoard({ onOpen }: { onOpen?: (driverId: string) =>
           ))}</tbody>
         </DataTable>
       )}
-      <p className="text-[11px] text-faint">Active Duty Hours count only verified heartbeat time while online, not on a trip and (on local duty) not on a break. Offline, trip and stale-session time is never counted; two phones signed in at once count once.</p>
+      <div className="inf-line inf-line--note"><span>How this works</span><InfoTip title="How duty hours are counted" how={<>Active Duty Hours count only verified heartbeat time while online, not on a trip and (on local duty) not on a break. Offline, trip and stale-session time is never counted; two phones signed in at once count once.</>} /></div>
     </div>
   );
 }
@@ -81,11 +85,11 @@ export function DriverActivityProfile({ driverId }: { driverId: string }) {
           <thead><tr><th>TRIP ID</th><th>RATING</th><th>DATE · IST</th><th>FEEDBACK</th><th>SCORE</th><th className="ds-actions">ACTION</th></tr></thead>
           <tbody>{data.ratings.map((x) => (
             <tr key={x.id}>
-              <td><strong>{x.tripCode || x.bookingId || x.id}</strong><small>{x.customerName}</small></td>
+              <td><strong><BookingLink id={x.bookingId}>{x.tripCode || x.bookingId || x.id}</BookingLink></strong><small>{displayName(x.customerName)}</small></td>
               <td>{"★".repeat(x.stars)}<small>{x.stars} / 5</small></td>
               <td>{x.createdAtMs ? refDateTime(new Date(x.createdAtMs)) : "—"}</td>
               <td>{[x.reason, x.feedback, x.tags.join(", ")].filter(Boolean).join(" — ") || "—"}</td>
-              <td>{x.excludedFromScore ? <><Badge tone="amber">Left out</Badge><small>{x.exclusion?.reason} · {x.exclusion?.byName}</small></> : <Badge tone="green">Counted</Badge>}</td>
+              <td>{x.excludedFromScore ? <><Badge tone="amber">Left out</Badge><small>{x.exclusion?.reason} · {displayName(x.exclusion?.byName)}</small></> : <Badge tone="green">Counted</Badge>}</td>
               <td className="ds-actions"><div>{canExclude && <Button size="sm" variant="ghost" onClick={() => setExclude(x)}>{x.excludedFromScore ? "Count again" : "Leave out of score"}</Button>}</div></td>
             </tr>
           ))}</tbody>
@@ -111,7 +115,7 @@ function ExclusionDialog({ review, onClose, onDone }: { review: DriverReview; on
       footer={<Button variant="primary" loading={busy} onClick={go}>{excluding ? "Leave out" : "Count again"}</Button>}>
       <div className="grid gap-3">
         {error && <Notice tone="error">{error}</Notice>}
-        <p className="text-[13px]">{review.tripCode || review.bookingId} · {review.stars}★. The driver's actual rating shown to the office does not change; only the priority score does.</p>
+        <p className="text-[13px]"><BookingCode id={review.tripCode || review.bookingId} /> · {review.stars}★. The driver's actual rating shown to the office does not change; only the priority score does.</p>
         <label className="ds-field"><span>Reason</span><input className={inputCls} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       </div>
     </Modal>

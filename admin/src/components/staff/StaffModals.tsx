@@ -5,6 +5,7 @@ import { copyText } from "../../utils/clipboard";
 import { ROLE_PRESETS_META, presetPolicy, type RolePresetMeta } from "./rolePresets";
 import { validateRole, type StaffRole } from "../../services/staffService";
 import { permissionsOf, presetAccess } from "../../config/permissions";
+import { displayName } from "../../utils/displayFormat";
 
 const POLICY_TEXT = { none: "Numbers masked", temporary: "Temporary reveal", "on approval": "Reveal on approval" } as const;
 const btn = "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d6162a] disabled:opacity-50 disabled:cursor-not-allowed";
@@ -100,7 +101,7 @@ export function ManageRolesModal({ customRoles, assignedTo, onClose, onOpenAddRo
   };
   return (
     <Modal title="Roles" subtitle={`${ROLE_PRESETS_META.length} built-in presets · ${customRoles.length} custom`} onClose={onClose} size="xl" busy={!!deleting}
-      footer={<><button type="button" onClick={() => { onClose(); onOpenAddRole(); }} className={BTN_SECONDARY}><Icon name="plus" size={14} />Add Extra Role</button><button type="button" onClick={onClose} className={BTN_PRIMARY}>Done</button></>}>
+      footer={<><button type="button" onClick={() => { onClose(); onOpenAddRole(); }} className={BTN_SECONDARY}><Icon name="plus" size={14} />Add extra role</button><button type="button" onClick={onClose} className={BTN_PRIMARY}>Done</button></>}>
       <div className="space-y-5 text-xs">
         {error && <div role="alert" className="ds-error">{error}</div>}
         <section aria-labelledby="roles-builtin" className="space-y-2.5">
@@ -114,7 +115,7 @@ export function ManageRolesModal({ customRoles, assignedTo, onClose, onOpenAddRo
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border truncate ${meta.badgeClass}`}>{meta.shortName}</span>
                     <span className="text-[10px] font-semibold text-slate-500 shrink-0">{assignedTo(`preset:${meta.preset}`)} assigned</span>
                   </div>
-                  <h4 className="font-bold text-slate-900 break-words">{meta.name}</h4>
+                  <h4 className="font-bold text-slate-900 break-words">{displayName(meta.name)}</h4>
                   <p className="text-[11px] text-slate-500">{meta.desc}</p>
                   <p className="text-[10px] text-slate-500 pt-1 border-t border-slate-200/60">Login prefix <code>{meta.prefix}.</code> · {POLICY_TEXT[pol.reveal]} · {pol.exports ? "Some exports" : "No exports"}</p>
                 </div>
@@ -134,7 +135,7 @@ export function ManageRolesModal({ customRoles, assignedTo, onClose, onOpenAddRo
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">Custom</span>
                       <span className="text-[10px] font-semibold text-slate-500">{n} assigned</span>
                     </div>
-                    <h4 className="font-bold text-slate-900 break-words">{role.name}</h4>
+                    <h4 className="font-bold text-slate-900 break-words">{displayName(role.name)}</h4>
                     <p className="text-[11px] text-slate-500">{role.basePreset ? `Starts from ${role.basePreset}` : "Older role: permission areas only"} · {role.permissions.length} area{role.permissions.length === 1 ? "" : "s"}</p>
                     <div className="pt-1 border-t border-amber-200/60 flex items-center justify-between gap-2">
                       <span className="text-[10px] text-slate-500">{n ? "Move its staff to another role before deleting." : ""}</span>
@@ -184,7 +185,7 @@ export function CustomRoleModal({ roles, onClose, onSave }: {
           <input autoFocus required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Airport VIP Desk Controller" className="ds-input" /></label>
         <label className="ds-field"><span>Starts from</span>
           <select value={presetId} onChange={(e) => setPresetId(e.target.value)} className="ds-select">
-            {ROLE_PRESETS_META.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            {ROLE_PRESETS_META.map((m) => <option key={m.id} value={m.id}>{displayName(m.name)}</option>)}
           </select>
         </label>
       </form>

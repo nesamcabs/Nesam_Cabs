@@ -20,6 +20,7 @@ export interface OperationsConfig {
   /** Minutes after pickup before a driver who has not marked "Reached pickup" counts as a no-show. */
   noShowWaitMinutes: number;
   cancellation: { lastMinuteHours: number; lastMinuteCharge: number; graceHours: number; afterGraceCharge: number };
+  cancelReasons?: CancelReason[];
   /** False when the office has switched the vendor cancellation charges off. */
   cancellationCharges: boolean;
   /** Every duty's reporting time is this many minutes before its pickup time. */
@@ -132,6 +133,7 @@ export function mapOperations(d: DocumentData | undefined): OperationsConfig {
     noShowPenalty: noShowAmount,
     noShowWaitMinutes: noShowAmount > 0 ? noShowWait : 0,
     cancellation: { lastMinuteHours: hours(c.lastMinuteHours, 4), lastMinuteCharge: rupees(c.lastMinuteCharge, 1000), graceHours: hours(c.graceHours, 4), afterGraceCharge: rupees(c.afterGraceCharge, 500) },
+    cancelReasons: partnerReasonsOf(d?.unallocationReasons),
     ...dutyRulesOf(d?.bookingRules),
     supportPhone: s(d?.supportPhone) || '+919025033330',
     // Same reading as functions/src/release.ts releaseConfigOf: waves are off unless enabled.
@@ -212,7 +214,28 @@ export const subscribeToSettlementDues = (vendorId: string, cb: (d: SettlementDu
     return { id: x.id, bookingCode: s(d.bookingCode) || x.id, amount: n(d.amount), entitlement: n(d.entitlement), collectedByPartner: n(d.collectedByPartner), status: s(d.status) || 'Due', completedAt: date(d.completedAt) };
   })), () => cb([]));
 
-export const CANCEL_REASONS: [string, string][] = [['vehicle', 'Vehicle breakdown'], ['health', 'Health issue'], ['emergency', 'Personal emergency'], ['other', 'Other reason']];
+/** A reason the office offers partners; `penalty` off means that reason is never charged, `amount` is its own fixed charge. */
+export interface CancelReason { id: string; label: string; penalty: boolean; amount?: number }
+export const DEFAULT_CANCEL_REASONS: CancelReason[] = [
+  { id: 'vehicle', label: 'Vehicle breakdown', penalty: true }, { id: 'health', label: 'Health issue', penalty: true },
+  { id: 'emergency', label: 'Personal emergency', penalty: true }, { id: 'other', label: 'Other reason', penalty: true },
+];
+
+/**
+ * settings/operations.unallocationReasons, the entries open to partners. The four built-in ones are always offered.
+ * Same reading as functions/src/domain/unallocationReasons.ts.
+ */
+export function partnerReasonsOf(saved: unknown): CancelReason[] {
+  if (!Array.isArray(saved)) return DEFAULT_CANCEL_REASONS;
+  const out: CancelReason[] = [];
+  for (const v of saved as Record<string, unknown>[]) {
+    const id = typeof v?.id === 'string' ? v.id : '';
+    const label = typeof v?.label === 'string' ? v.label.trim() : '';
+    const builtIn = DEFAULT_CANCEL_REASONS.some((r) => r.id === id);
+    if (id && label && (v.partner === true || builtIn) && !out.some((r) => r.id === id)) out.push({ id, label, penalty: v.penalty === true, ...(typeof v.amount === 'number' && v.amount > 0 ? { amount: v.amount } : {}) });
+  }
+  return [...out, ...DEFAULT_CANCEL_REASONS.filter((d) => !out.some((r) => r.id === d.id))];
+}
 
 /** Same rule as the server: the last-minute charge takes priority over the acceptance grace period. */
 export function quoteCancellation(pickupAt: Date | null, acceptedAt: Date | null, c: OperationsConfig['cancellation'], now = Date.now()): { amount: number; rule: string } | null {

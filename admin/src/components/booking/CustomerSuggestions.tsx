@@ -1,4 +1,5 @@
 import { searchCustomers, type CustomerSuggestion } from "../../domain/customerSuggestions";
+import { displayName } from "../../utils/displayFormat";
 
 /**
  * Existing customers under a mobile or name box. `floating` hangs over the page; otherwise it sits in the flow (inside
@@ -30,7 +31,7 @@ export default function CustomerSuggestions({ ranked, query, onPick, floating = 
                     {(s.customer.name || "CU").split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-slate-800">{s.customer.name || "Customer"}</span>
+                    <span className="block truncate text-xs font-semibold text-slate-800">{displayName(s.customer.name) || "Customer"}</span>
                     <span className="block text-[11px] text-slate-500">{s.phoneLabel || "No mobile saved"}</span>
                   </span>
                 </span>

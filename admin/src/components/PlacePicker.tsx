@@ -6,6 +6,7 @@ import { useSavedDoc } from "../services/localFareService";
 import { suggestedZones, tamilNameOf } from "./localFares/model";
 import { selectClass } from "./localFares/parts";
 import "./localFares/localFares.css";
+import { displayName } from "../utils/displayFormat";
 
 // The "where does this apply" choice of Booking rules, the same five boxes as the district fares page:
 // State → District → Service zone → Area / Village → PIN code, with a PIN search.
@@ -132,7 +133,7 @@ export default function PlacePicker({ value, onChange, scope, stateOptions, citi
               {shown.map((m) => (
                 <button key={`${m.district}:${m.area.key}`} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(m)} className="w-full px-3 py-2 text-left hover:bg-red-50/40 flex items-center justify-between gap-2 text-xs">
                   <span>
-                    <span className="block font-bold text-slate-900">{m.area.name}</span>
+                    <span className="block font-bold text-slate-900">{displayName(m.area.name)}</span>
                     <span className="block text-[10px] text-slate-500">{m.district}</span>
                   </span>
                   <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">{m.area.pin}</span>
@@ -153,17 +154,17 @@ export default function PlacePicker({ value, onChange, scope, stateOptions, citi
         <label className="block"><span className="lf-label">District</span>
           <select className={selectClass} value={city} disabled={disabled || !state} onChange={(e) => onChange({ ...emptyChoice, state, city: e.target.value })}>
             <option value="">Whole state</option>
-            {city && !districts.includes(city) ? <option value={city}>{city}</option> : null}
+            {city && !districts.includes(city) ? <option value={city}>{displayName(city)}</option> : null}
             {districts.map((d) => <option key={d} value={d}>{d}</option>)}
           </select>
         </label>
         <label className="block"><span className="lf-label">Service zone</span>
           <select className={selectClass} value={zone} disabled={disabled || !city} onChange={(e) => onChange({ ...value, zone: e.target.value, areaKey: "", pin: "" })}>
             <option value="">All zones ({zones.length})</option>
-            {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+            {zones.map((z) => <option key={z.id} value={z.id}>{displayName(z.name)}</option>)}
           </select>
         </label>
-        <label className="block"><span className="lf-label">Area / Village</span>
+        <label className="block"><span className="lf-label">Area / village</span>
           <select className={selectClass} value={areaKey} disabled={disabled || !city || loading} onChange={(e) => onChange({ ...value, areaKey: e.target.value, pin: "" })}>
             <option value="">{loading ? "Loading areas…" : `All mapped areas (${listed.length})`}</option>
             {areaKey && !listed.some((a) => a.key === areaKey) ? <option value={areaKey}>{chosenArea ? areaLabel(chosenArea) : areaKey}</option> : null}

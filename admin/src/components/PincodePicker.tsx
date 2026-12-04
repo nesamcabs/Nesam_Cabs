@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import Icon from "./ui/Icon";
 import { kmText, pincodeGroups, type PincodeEntry, type PincodeList } from "../domain/pincodes";
+import { displayName } from "../utils/displayFormat";
 
 /**
  * Pick which pincodes of a city / district a setting covers. Every pincode starts ticked: all of them means the whole city
@@ -82,7 +83,7 @@ export default function PincodePicker({ list, selected, onChange, disabled, city
       <label className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-[13px] hover:bg-slate-50">
         <input type="checkbox" checked={chosen.has(p.pin)} onChange={() => toggle(p.pin)} />
         <span className="font-semibold tabular-nums text-slate-800">{p.pin}</span>
-        <span className="min-w-0 flex-1 truncate text-slate-500">{p.name}</span>
+        <span className="min-w-0 flex-1 truncate text-slate-500">{displayName(p.name)}</span>
         {p.tier === 0 && grouped && <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-emerald-800">City</span>}
         {kmText(p.km) && <span className="shrink-0 text-[11px] tabular-nums text-slate-400">{p.tier === 0 && p.km === 0 ? "centre" : kmText(p.km)}</span>}
       </label>
@@ -111,7 +112,7 @@ export default function PincodePicker({ list, selected, onChange, disabled, city
             <div className="mt-2 flex items-center justify-between gap-2 text-[12px]">
               <span className="text-slate-600" aria-live="polite">{selected.length} of {pins.length} selected</span>
               <span className="flex gap-3">
-                {grouped && nearbyOnly && <button type="button" className="fm-linkbtn" onClick={() => onChange(all.top.map((p) => p.pin))}>{city} &amp; nearby only</button>}
+                {grouped && nearbyOnly && <button type="button" className="fm-linkbtn" onClick={() => onChange(all.top.map((p) => p.pin))}>{displayName(city)} &amp; nearby only</button>}
                 <button type="button" className="fm-linkbtn" onClick={() => toggleMany(shown)}>{text ? (allOn(shown) ? "Clear shown" : "Select shown") : allOn(pins) ? "Clear all" : "Select all"}</button>
               </span>
             </div>

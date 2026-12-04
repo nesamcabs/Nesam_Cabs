@@ -1,39 +1,38 @@
-/* "Add a route fare": the name on one line, and the five choices as one route strip (pickup → drop, then the rules). Look only. */
-.fs-main .fm-card.rf-add > .fm-head { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; text-align: left; }
-.fs-main .fm-card.rf-add > .fm-head > div:first-child { flex: 1 1 320px !important; }
-.fs-main .fm-card.rf-add > .fm-head .fm-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px 10px; }
+/* "Add a route fare": the name centred on one line, and the five choices as one route strip (pickup → drop, then the rules). Look only. */
+.fs-main .fm-card.rf-add > .fm-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px 16px; padding: 12px 16px; text-align: center; }
+.fs-main .fm-card.rf-add > .fm-head > div:first-child { grid-column: 2; grid-row: 1; }
+.fs-main .fm-card.rf-add > .fm-head > .fm-onswitch { grid-column: 3; grid-row: 1; justify-self: end; }
+.fs-main .fm-card.rf-add > .fm-head .fm-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; }
 .fs-main .fm-card.rf-add > .fm-head .fm-title::after { content: none; }
 .fs-main .fm-card.rf-add > .fm-head .fm-title > span { justify-content: center; }
 .rf-badge { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 11px; background: var(--color-brand); color: #fff; }
 .rf-name { font-weight: 800; }
 .rf-scope { display: inline-flex; padding: 3px 11px; border: 1px solid color-mix(in srgb, var(--color-brand) 26%, #fff); border-radius: 999px; background: color-mix(in srgb, var(--color-brand) 5%, #fff); color: var(--color-brand); font-size: 11.5px; font-weight: 700; }
 
-.rf-strip { display: grid; grid-template-columns: minmax(0, 1.2fr) 64px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); align-items: stretch; border: 1px solid #e3e7ee; border-radius: 16px; background: #fff; box-shadow: 0 2px 8px rgb(15 23 42 / .05); }
+.rf-strip { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); align-items: stretch; border: 1px solid #e3e7ee; border-radius: 16px; background: #fff; box-shadow: 0 2px 8px rgb(15 23 42 / .05); }
 .rf-cell { display: grid; align-content: center; gap: 1px; min-width: 0; padding: 9px 10px 7px; text-align: left; }
-.rf-cell > span { padding-left: 8px; color: #637087; font-size: 10.5px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
+.rf-cell > span { padding-left: 8px; color: #637087; font-size: 11px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
 .rf-cell + .rf-cell { border-left: 1px solid #e9ecf2; }
 .rf-cell--rule { border-left: 2px dashed #e3e7ee; }
-.rf-strip .rf-cell > .ds-select { box-sizing: border-box; width: 100%; height: 30px; min-height: 30px; padding: 0 26px 0 8px; border: 0; border-radius: 9px; background-color: transparent; color: var(--color-ink); font-size: 13.5px; font-weight: 750; text-align: left; text-align-last: left; text-overflow: ellipsis; box-shadow: none; cursor: pointer; }
+.rf-strip .rf-cell > .ds-select { box-sizing: border-box; width: 100%; height: 30px; min-height: 30px; padding: 0 26px 0 8px; border: 0; border-radius: 9px; background-color: transparent; color: var(--color-ink); font-size: 13px; font-weight: 750; text-align: left; text-align-last: left; text-overflow: ellipsis; box-shadow: none; cursor: pointer; }
 .rf-strip .rf-cell > .ds-select:hover:not(:disabled) { background-color: #f6f7fa; }
 .rf-strip .rf-cell > .ds-select:focus { background-color: #fff5f5; box-shadow: 0 0 0 2px rgb(214 22 42 / .28); outline: none; }
 .rf-cell--from, .rf-cell--to { position: relative; padding-left: 28px; }
 .rf-cell--from::before, .rf-cell--to::before { content: ""; position: absolute; top: 50%; left: 12px; width: 11px; height: 11px; margin-top: -5.5px; box-sizing: border-box; border: 3px solid var(--color-brand); border-radius: 50%; }
 .rf-cell--to::before { border-radius: 3px; background: var(--color-brand); }
-/* The road between the two places; the arrow shows one way or both ways. */
-.rf-way { position: relative; display: flex; align-items: center; justify-content: center; }
-.rf-way::before { content: ""; position: absolute; right: 0; left: 0; top: 50%; border-top: 2px dashed color-mix(in srgb, var(--color-brand) 45%, #fff); }
-.rf-way i { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid color-mix(in srgb, var(--color-brand) 35%, #fff); border-radius: 50%; background: #fff; color: var(--color-brand); }
-.rf-way.is-both i { background: var(--color-brand); color: #fff; }
-
 @media (max-width: 1100px) {
-  .rf-strip { grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr); }
+  .rf-strip { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .rf-cell--from, .rf-cell--to { grid-column: span 6; }
+  .rf-strip > .rf-cell:not(.rf-cell--from, .rf-cell--to) { grid-column: span 4; }
   .rf-cell--rule, .rf-cell--rule ~ .rf-cell { border-top: 1px solid #e9ecf2; }
   .rf-cell--rule { border-left: 0; }
 }
 @media (max-width: 640px) {
   .rf-strip { grid-template-columns: minmax(0, 1fr); }
-  .rf-way { display: none; }
-  .rf-cell + .rf-cell, .rf-way + .rf-cell { border-top: 1px solid #e9ecf2; border-left: 0; }
+  .rf-strip > .rf-cell:is(.rf-cell) { grid-column: 1; }
+  .rf-cell + .rf-cell { border-top: 1px solid #e9ecf2; border-left: 0; }
+  .fs-main .fm-card.rf-add > .fm-head { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .fs-main .fm-card.rf-add > .fm-head > :is(div:first-child, .fm-onswitch) { grid-column: 1; grid-row: auto; justify-self: center; }
 }
 /* "Saved route fares": name and filters on one line, then the fares grouped under their route. Look only. */
 .fs-main .fm-card.rf-saved > .fm-head { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; text-align: left; }
@@ -48,13 +47,13 @@ html body .ds-main .rf-filters > .ds-select { width: auto; min-width: 112px; tex
 html body .ds-main .fm-card.rf-saved > .fm-body { padding: 0; border-top: 1px solid #e9ecf2; }
 
 html body .ds-main table.rf-table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 13px; }
-html body .ds-main table.rf-table thead th { padding: 8px 12px; border-bottom: 1px solid #e3e7ee; background: #fff; color: #637087; font-size: 10.5px; font-weight: 750; letter-spacing: .07em; text-align: left; text-transform: uppercase; box-shadow: none; }
+html body .ds-main table.rf-table thead th { padding: 8px 12px; border-bottom: 1px solid #e3e7ee; background: #fff; color: #637087; font-size: 11px; font-weight: 750; letter-spacing: .07em; text-align: left; text-transform: uppercase; box-shadow: none; }
 html body .ds-main table.rf-table tbody td { padding: 8px 12px; border-top: 1px solid #eef0f5; color: var(--color-ink); text-align: left; vertical-align: middle; }
 html body .ds-main table.rf-table :is(th, td).rf-money { text-align: right; font-variant-numeric: tabular-nums; }
 html body .ds-main table.rf-table :is(th, td).rf-tick { width: 34px; padding-right: 0; padding-left: 16px; }
 html body .ds-main table.rf-table small { display: block; margin-top: 1px; color: #637087; font-size: 11.5px; font-weight: 500; }
 html body .ds-main table.rf-table .rf-route > th { padding: 8px 16px; border-top: 1px solid color-mix(in srgb, var(--color-brand) 16%, #fff); background: color-mix(in srgb, var(--color-brand) 5%, #fff); text-align: left; }
-.rf-route__line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; color: var(--color-ink); font-size: 13.5px; }
+.rf-route__line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; color: var(--color-ink); font-size: 13px; }
 .rf-route__line b { font-weight: 800; }
 .rf-route__line i { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-brand); color: #fff; }
 html body .ds-main table.rf-table .rf-route__line small { margin: 0 0 0 4px; }
@@ -71,3 +70,33 @@ html body .ds-main table.rf-table tbody td.rf-actions { padding-right: 16px; tex
 .rf-actions button.is-danger { color: var(--color-brand); }
 html body .ds-main table.rf-table tbody td.rf-empty { padding: 20px 12px; color: #637087; text-align: center; }
 @media (max-width: 640px) { .rf-filters, .rf-filters .ds-search { width: 100%; } }
+
+/* "Add a route fare", below the strip: the cab fares in a box that lines up with it, then "More options" and Save on the same left edge. Look only. */
+html body .fs-main .fm-card.rf-add > .rf-top { padding: 0 16px; border: 0; }
+html body .fs-main .fm-card.rf-add > fieldset { margin: 12px 16px 0; }
+html body .fs-main .fm-card.rf-add > fieldset > .fm-scroll { border: 1px solid #e3e7ee; border-radius: 16px; box-shadow: 0 2px 8px rgb(15 23 42 / .05); }
+html body .fs-main .fm-card.rf-add .fm-table :is(.fm-corner, .fm-field) { width: 180px; padding-left: 16px; text-align: left; }
+html body .fs-main .fm-card.rf-add .fm-table .fm-field__row { flex-wrap: nowrap; justify-content: flex-start; gap: 7px; }
+html body .fs-main .fm-card.rf-add .fm-table thead th { padding-block: 9px; box-shadow: inset 0 -1px 0 #f3c9ce; }
+html body .fs-main .fm-card.rf-add .fm-table tbody :is(th, td) { height: 46px; padding-inline: 8px; }
+html body .fs-main .fm-card.rf-add .fm-table tbody .fm-field { padding-left: 16px; }
+html body .fs-main .fm-card.rf-add .fm-table .fm-input { max-width: 150px; }
+html body .fs-main .fm-card.rf-add > .rf-more { padding: 10px 16px 12px; border: 0; text-align: left; }
+.fs-main .fm-card.rf-add > .rf-more > .fm-details { margin: 0; }
+.fs-main .fm-card.rf-add > .rf-more > .fm-details > summary { padding: 5px 13px; border: 1px solid #e3e7ee; border-radius: 999px; background: #fff; font-size: 11.5px; }
+.fs-main .fm-card.rf-add > .rf-more > .fm-details > summary:hover { border-color: color-mix(in srgb, var(--color-brand) 40%, #fff); background: #fff5f5; }
+.fs-main .fm-card.rf-add > .rf-more .fm-mini-grid { justify-content: start; }
+html body .fs-main .fm-card.rf-add > .rf-more :is(.fm-mini, .fm-mini > span, .fm-sub) { text-align: left; }
+html body .fs-main .fm-card.rf-add > .fm-problems { justify-items: start; padding: 10px 16px; text-align: left; }
+html body .fs-main .fm-card.rf-add > .fm-foot { padding: 10px 16px; }
+html body .fs-main .fm-card.rf-add > .fm-foot :is(.fm-foot__note, .fm-msg) { justify-content: flex-start; text-align: left; }
+@media (max-width: 640px) { html body .fs-main .fm-card.rf-add .fm-table :is(.fm-corner, .fm-field) { width: 130px; } }
+
+/* Each route is one line that opens to its cab fares. */
+html body .ds-main table.rf-table .rf-route { cursor: pointer; }
+html body .ds-main table.rf-table .rf-route > th { background: #fff; border-top: 1px solid #e9ecf2; }
+html body .ds-main table.rf-table .rf-route:hover > th, html body .ds-main table.rf-table .rf-route.is-open > th { background: color-mix(in srgb, var(--color-brand) 5%, #fff); }
+.rf-route__toggle { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--color-brand); cursor: pointer; }
+.rf-route__line em { padding: 1px 8px; border: 1px solid #f3d9a4; border-radius: 999px; background: #fff7e6; color: #92600a; font-size: 11px; font-style: normal; font-weight: 700; }
+html body .ds-main table.rf-table .rf-route > th.rf-route__on { padding-inline: 12px; font-size: 12px; font-weight: 600; text-align: left; }
+html body .ds-main table.rf-table .rf-route > th.rf-route__open { color: #4a5a78; font-size: 11.5px; font-weight: 700; text-align: right; }

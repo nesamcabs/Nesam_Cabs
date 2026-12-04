@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Icon } from "../ui";
 import type { IconName } from "../ui/Icon";
 import InfoTip from "../ui/InfoTip";
-import { Chips, Switch } from "./ruleControls";
+import { Switch } from "./ruleControls";
 import {
   AUTO_PUBLISH_TRIP_LABEL, AUTO_PUBLISH_TRIP_TYPES, MODE_LABEL, RECIPIENTS,
   autoPublishRuleOf, biddingTermsText, recipientsOf, sendToHelp, toggleRecipient,
@@ -11,8 +11,9 @@ import {
 import "../../styles/autoPublish.css";
 
 /**
- * Auto Publish, one switch per trip type, on two pages: Fixed payout and Bidding. A trip type is on in only one of them
- * (a booking is published one way), so switching it on in one page switches it off in the other.
+ * Auto Publish: one line with the main switch and the two pages (Fixed payout and Bidding), then one table with a row per
+ * trip type and a column per recipient. A trip type is on in only one page (a booking is published one way), so switching
+ * it on in one page switches it off in the other.
  */
 const PAGES: { mode: PostingModeKey; icon: IconName }[] = [{ mode: "fixed", icon: "indian-rupee" }, { mode: "bid", icon: "badge-indian-rupee" }];
 
@@ -43,45 +44,67 @@ export default function AutoPublishPanel({ rule, onChange, disabled, terms }: {
 
   return (
     <div className="ap" aria-label="Auto Publish settings">
-      <div className="ap-top">
-        <div className="ap-tabs" role="tablist" aria-label="Publishing method">
-          {PAGES.map(({ mode, icon }) => (
-            <button key={mode} type="button" role="tab" aria-selected={page === mode} className={`ap-tab ${page === mode ? "is-on" : ""}`} onClick={() => setPage(mode)}>
-              <Icon name={icon} size={15} />
-              <span>{MODE_LABEL[mode]}</span>
-              <span className="ap-tab__count">{count(mode)}</span>
-            </button>
-          ))}
-        </div>
-        <InfoTip title={MODE_LABEL[page]} what={page === "fixed" ? FIXED_TERMS : biddingTermsText(terms)} how="Switch on the trip types that publish this way. Each type is on in one page only." caution={SAVED_NOTE} />
+      <div className="ap-bar">
+        <span className="ap-bar__ico" aria-hidden="true"><Icon name="send" size={17} /></span>
+        <span className="ap-bar__title">Auto Publish</span>
+        <InfoTip title="Auto Publish" what="Send approved bookings to partners without manual publishing."
+          how={rule.enabled ? "Switch on the trip types that publish this way. Each type is on in one page only." : undefined}
+          affects={rule.enabled ? (page === "fixed" ? FIXED_TERMS : biddingTermsText(terms)) : undefined} caution={rule.enabled ? SAVED_NOTE : undefined} />
+        {rule.enabled ? (
+          <div className="ap-tabs" role="tablist" aria-label="Publishing method">
+            {PAGES.map(({ mode, icon }) => (
+              <button key={mode} type="button" role="tab" aria-selected={page === mode} className={`ap-tab ${page === mode ? "is-on" : ""}`} onClick={() => setPage(mode)}>
+                <Icon name={icon} size={15} />
+                <span>{MODE_LABEL[mode]}</span>
+                <span className="ap-tab__count">{count(mode)}</span>
+              </button>
+            ))}
+          </div>
+        ) : <span className="ap-bar__off">The office team publishes bookings from To Publish.</span>}
+        <span className="ap-bar__switch"><Switch label="Auto Publish" checked={rule.enabled} disabled={disabled} onChange={(enabled) => onChange({ ...rule, enabled })} /></span>
       </div>
 
-      <ul className="ap-list">
-        {AUTO_PUBLISH_TRIP_TYPES.map((type) => {
-          const own = rule.services[type];
-          const here = own.enabled && own.mode === page;
-          const elsewhere = own.enabled && own.mode !== page;
-          const name = AUTO_PUBLISH_TRIP_LABEL[type];
-          return (
-            <li key={type} className={`ap-row ${here ? "is-on" : ""}`}>
-              <div className="ap-row__head">
-                <span className="ap-row__ico" aria-hidden="true"><Icon name={TYPE_INFO[type].icon} size={16} /></span>
-                <span className="ap-row__name">{name}</span>
-                <InfoTip title={name} what={TYPE_INFO[type].what} how={here ? sendToHelp(own) : elsewhere ? `Now published as ${MODE_LABEL[own.mode]}. Switching it on here moves it.` : "Off: the office publishes these from To Publish."}
-                  affects={here && page === "fixed" && own.audience !== "vendors" ? "Fixed payout bookings follow Driver priority when it is enabled for the service." : undefined} />
-                {elsewhere && <button type="button" className="ap-row__else" onClick={() => setPage(own.mode)}>On in {MODE_LABEL[own.mode]}</button>}
-                <span className="ap-row__switch"><Switch label={`${name} · ${MODE_LABEL[page]}`} checked={here} disabled={disabled} onChange={(v) => flip(type, v)} /></span>
-              </div>
-              {here && (
-                <div className="ap-row__send">
-                  <span className="ap-row__label">Send to</span>
-                  <Chips label={`${name}: publish to`} disabled={disabled} selected={recipientsOf(own)} options={RECIPIENTS} onPick={(r) => change(type, toggleRecipient(own, r))} />
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {rule.enabled && (
+        <div className="ap-table">
+          <div className="ap-cols ap-head" aria-hidden="true">
+            <span className="ap-head__type">Trip type</span>
+            <span className="ap-head__group">Send to</span>
+            {RECIPIENTS.map(([key, text]) => <span key={key} className="ap-head__to">{text}</span>)}
+            <span className="ap-head__status">Status</span>
+          </div>
+          <ul className="ap-list">
+            {AUTO_PUBLISH_TRIP_TYPES.map((type) => {
+              const own = rule.services[type];
+              const here = own.enabled && own.mode === page;
+              const elsewhere = own.enabled && own.mode !== page;
+              const name = AUTO_PUBLISH_TRIP_LABEL[type];
+              const picked: readonly string[] = here ? recipientsOf(own) : [];
+              return (
+                <li key={type} className={`ap-cols ap-row ${here ? "is-on" : ""}`}>
+                  <div className="ap-row__type">
+                    <span className="ap-row__ico" aria-hidden="true"><Icon name={TYPE_INFO[type].icon} size={16} /></span>
+                    <span className="ap-row__name">{name}</span>
+                    <InfoTip title={name} what={TYPE_INFO[type].what} how={here ? sendToHelp(own) : elsewhere ? `Now published as ${MODE_LABEL[own.mode]}. Switching it on here moves it.` : "Off: the office publishes these from To Publish."}
+                      affects={here && page === "fixed" && own.audience !== "vendors" ? "Fixed payout bookings follow Driver priority when it is enabled for the service." : undefined} />
+                    {elsewhere && <button type="button" className="ap-row__else" onClick={() => setPage(own.mode)}>On in {MODE_LABEL[own.mode]}</button>}
+                  </div>
+                  {RECIPIENTS.map(([key, text]) => (
+                    <div key={key} className="ap-row__to">
+                      {here ? (
+                        <button type="button" className="ap-pick" aria-pressed={picked.includes(key)} aria-label={`${name}: ${text}`} disabled={disabled} onClick={() => change(type, toggleRecipient(own, key))}>
+                          <span className="ap-pick__box" aria-hidden="true">{picked.includes(key) && <Icon name="check" size={13} strokeWidth={3.5} />}</span>
+                          <span className="ap-pick__text">{text}</span>
+                        </button>
+                      ) : <span className="ap-row__none" aria-hidden="true">—</span>}
+                    </div>
+                  ))}
+                  <div className="ap-row__switch"><Switch label={`${name} · ${MODE_LABEL[page]}`} checked={here} disabled={disabled} onChange={(v) => flip(type, v)} /></div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

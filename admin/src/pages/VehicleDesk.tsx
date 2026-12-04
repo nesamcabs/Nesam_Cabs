@@ -1,5 +1,7 @@
+import { BookingLink } from "../components/peek/BookingLink";
+import FuelText, { joinParts } from "../components/FuelText";
 import { categoryTitle } from "../domain/categoryLabel";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Booking, Driver, Vehicle, VehicleCategory, Vendor } from "../types";
 import {
   subscribeBookings,
@@ -36,6 +38,12 @@ import { isBikeCategory } from "../domain/verificationDocs";
 import { normalizeVendorStatus } from "../utils/vendorStatus";
 import { ConfirmDialog, ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { DateField } from "../components/DateTimePicker";
+import { Button, Icon } from "../components/ui";
+import InfoTip from "../components/ui/InfoTip";
+import { formatName } from "../domain/names";
+import "../styles/vehicleDesk.css";
+import { displayName } from "../utils/displayFormat";
+import { bookingRef } from "../utils/recordCode";
 
 const availabilityStyle: Record<Availability, string> = {
   Available: "bg-green-50 text-green-700 border-green-200",
@@ -125,7 +133,9 @@ const inputFrom = (v: FleetVehicle, categories: VehicleCategory[]): VehicleInput
   };
 };
 
-export default function VehicleDesk() {
+const DOC_PROBLEMS: ComplianceState[] = ["Expired", "Expiring", "Missing"];
+
+export default function VehicleDesk({ onBack }: { onBack: () => void }) {
   const [rawVehicles, setRawVehicles] = useState<Vehicle[]>([]);
   const [categories, setCategories] = useState<VehicleCategory[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -247,234 +257,152 @@ export default function VehicleDesk() {
 
   const hasFilters = search.trim() !== "" || availabilityFilter !== "All" || ownerFilter !== "All" || categoryFilter !== "All";
 
+  const clearFilters = () => {
+    setSearch("");
+    setAvailabilityFilter("All");
+    setOwnerFilter("All");
+    setCategoryFilter("All");
+  };
+  const register = () => setForm({ id: newVehicleId(), existing: null });
+  // Older vehicles store only the category name; show the master record's spelling.
+  const categoryName = (v: FleetVehicle) =>
+    categories.find((c) => c.id === v.categoryId)?.name ||
+    categories.find((c) => c.name.trim().toLowerCase() === v.category.toLowerCase())?.name ||
+    v.category;
+
   return (
-    <div className="p-6 space-y-5">
+    <div className="vdk">
       <Toast toast={toast} />
 
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: "Total Registered Vehicles", value: vehicles.length, color: "#d6162a" },
-          { label: "Available for Trips", value: counts["Available"] || 0, color: "#10B981" },
-          { label: "Active On Trip", value: counts["On Trip"] || 0, color: "#F59E0B" },
-          { label: "Awaiting Document Review", value: counts["Awaiting Approval"] || 0, color: "#3B82F6" },
-        ].map((s) => (
-          <div key={s.label} className="bg-white rounded-xl border border-line shadow-sm p-4">
-            <div className="text-[22px] font-bold" style={{ color: s.color }}>
-              {loading ? "—" : s.value}
-            </div>
-            <div className="text-[11px] text-faint mt-0.5">{s.label}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Main Table Card */}
-      <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-line flex flex-col md:flex-row md:items-center justify-between gap-3 bg-surface-2">
+      <section className="vdk-sheet">
+        <header className="vdk-head">
           <div>
-            <h2 className="text-[14px] font-bold text-ink">Fleet Vehicle Directory & Compliance Verification</h2>
-            <p className="text-[11px] text-faint">
-              Nesam Partner and NESAM-owned vehicles, driver pairing, and RC / insurance / permit review.
-            </p>
+            <Button size="sm" icon="arrow-left" onClick={onBack}>Back to fleet</Button>
           </div>
-          <button
-            onClick={() => setForm({ id: newVehicleId(), existing: null })}
-            className="flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold text-white rounded-lg shadow-sm hover:opacity-90 cursor-pointer transition-all self-start md:self-auto"
-            style={{ background: "#d6162a" }}
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            Register Vehicle
-          </button>
+          <div className="vdk-title">
+            <h2>Fleet desk</h2>
+            <InfoTip title="Fleet desk" what="Nesam Partner and NESAM-owned vehicles, driver pairing, and RC / insurance / permit review." />
+          </div>
+          <div>
+            <Button size="sm" variant="primary" icon="plus" onClick={register}>Register vehicle</Button>
+          </div>
+        </header>
+
+        <div className="vdk-tabs">
+          {AVAILABILITY_FILTERS.map((st) => {
+            const n = st === "All" ? vehicles.length : counts[st] || 0;
+            return (
+              <button key={st} type="button" aria-pressed={availabilityFilter === st} data-zero={!n || undefined} onClick={() => setAvailabilityFilter(st)}>
+                <span>{st}</span>
+                <b>{loading ? "—" : n}</b>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Search & Filters */}
-        <div className="px-4 py-3 border-b border-line space-y-3 bg-white">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 min-w-[220px] max-w-sm">
-              <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-faint" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <input
-                type="search"
-                placeholder="Search number, model, driver, owner, RC…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-1.5 text-[12px] border border-line rounded-lg focus:outline-none focus:border-brand"
-              />
-            </div>
-            <select
-              aria-label="Owner"
-              value={ownerFilter}
-              onChange={(e) => setOwnerFilter(e.target.value)}
-              className="px-3 py-1.5 text-[12px] border border-line rounded-lg bg-white"
-            >
-              <option value="All">All owners</option>
-              <option value="NESAM">NESAM-owned</option>
-              {ownersInUse.map((o) => (
-                <option key={o.id} value={o.id}>{o.name}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Category"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="px-3 py-1.5 text-[12px] border border-line rounded-lg bg-white"
-            >
-              <option value="All">All categories</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>{categoryTitle(c)}</option>
-              ))}
-            </select>
-            {hasFilters && (
-              <button
-                onClick={() => {
-                  setSearch("");
-                  setAvailabilityFilter("All");
-                  setOwnerFilter("All");
-                  setCategoryFilter("All");
-                }}
-                className="text-[11px] font-semibold text-brand hover:underline"
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
-          <div className="flex items-center gap-1 overflow-x-auto">
-            {AVAILABILITY_FILTERS.map((st) => (
-              <button
-                key={st}
-                onClick={() => setAvailabilityFilter(st)}
-                className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  availabilityFilter === st ? "bg-ink text-white" : "bg-hover text-muted hover:bg-line"
-                }`}
-              >
-                {st}
-                {st !== "All" && counts[st] ? ` (${counts[st]})` : ""}
-              </button>
+        <div className="vdk-filters">
+          <label className="vdk-search">
+            <Icon name="search" size={15} />
+            <input type="search" aria-label="Search vehicles" placeholder="Search number, model, driver, owner, RC…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </label>
+          <select aria-label="Owner" value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value)}>
+            <option value="All">All owners</option>
+            <option value="NESAM">NESAM-owned</option>
+            {ownersInUse.map((o) => (
+              <option key={o.id} value={o.id}>{formatName(o.name)}</option>
             ))}
-          </div>
+          </select>
+          <select aria-label="Category" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+            <option value="All">All categories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>{categoryTitle(c)}</option>
+            ))}
+          </select>
+          {hasFilters && (
+            <button type="button" className="vdk-clear" onClick={clearFilters}>Clear filters</button>
+          )}
         </div>
 
-        {/* Table */}
-        <div className="overflow-x-auto">
-          {loading ? (
-            <div className="py-14 text-center text-[13px] text-faint">Loading vehicles…</div>
-          ) : (
-            <>
-              <table className="w-full min-w-[1050px]">
-                <thead>
-                  <tr className="bg-surface-2 border-b border-line">
-                    {["Vehicle", "Number", "Category", "Seats", "Owner", "Compliance Documents", "Assigned Driver", "Status", "Actions"].map((h) => (
-                      <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold text-faint uppercase tracking-wide whitespace-nowrap">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map(({ vehicle: v, availability, docs }) => (
-                    <tr key={v.id} className="table-row border-b border-hover hover:bg-gray-50/60 last:border-0 transition-colors">
-                      <td className="px-4 py-3">
-                        <div className="text-[12px] font-bold text-ink">
-                          {`${v.make} ${v.model}`.trim() || "—"}
-                        </div>
-                        <div className="text-[10px] text-faint">
-                          {[v.fuelType, v.year].filter(Boolean).join(" • ") || "—"}
-                        </div>
+        {loading ? (
+          <div className="vdk-empty">Loading vehicles…</div>
+        ) : filtered.length === 0 ? (
+          <div className="vdk-empty">
+            <strong>No vehicles found.</strong>
+            <span>{hasFilters ? "Try adjusting your search or filters." : "Register the first vehicle to get started."}</span>
+            {!hasFilters && <Button size="sm" variant="primary" icon="plus" onClick={register}>Register vehicle</Button>}
+          </div>
+        ) : (
+          <div className="vdk-scroll">
+            <table>
+              <thead>
+                <tr>
+                  {["Vehicle", "Category", "Owner", "Documents", "Driver", "Status", "Actions"].map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map(({ vehicle: v, availability, docs }) => {
+                  const model = displayName(`${v.make} ${v.model}`.trim());
+                  const problems = DOC_PROBLEMS.map((state) => ({ state, list: docs.filter((d) => d.state === state) })).filter((p) => p.list.length);
+                  return (
+                    <tr key={v.id}>
+                      <td>
+                        <strong className="vdk-number">{v.vehicleNumber || "—"}</strong>
+                        <small>{model || v.fuelType || v.year ? joinParts([model, v.fuelType && <FuelText value={v.fuelType} />, v.year]) : "Details not added"}</small>
                       </td>
-                      <td className="px-4 py-3 text-[12px] font-mono font-bold text-ink whitespace-nowrap">
-                        {v.vehicleNumber || "—"}
+                      <td>
+                        <span>{categoryName(v) || "—"}</span>
+                        {v.seatingCapacity ? <small>{v.seatingCapacity} seats</small> : null}
                       </td>
-                      <td className="px-4 py-3 text-[12px] text-body font-medium">{v.category || "—"}</td>
-                      <td className="px-4 py-3 text-[12px] font-semibold text-ink text-center">
-                        {v.seatingCapacity || "—"}
-                      </td>
-                      <td className="px-4 py-3 text-[12px] text-body">
-                        {v.vendorId ? vendorName(v.vendorId, v.vendorName) : <span className="font-semibold">NESAM</span>}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          {docs.map((d) => (
-                            <span
-                              key={d.key}
-                              title={`${d.label}: ${d.state}${d.expiry ? ` (till ${d.expiry})` : ""}`}
-                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${complianceStyle[d.state]}`}
-                            >
-                              {d.short}: {d.state}
-                            </span>
+                      <td>{v.vendorId ? formatName(vendorName(v.vendorId, v.vendorName)) : "NESAM"}</td>
+                      <td>
+                        <div className="vdk-docs" title={docs.map((d) => `${d.label}: ${d.state}${d.expiry ? ` (till ${d.expiry})` : ""}`).join("\n")}>
+                          {problems.length === 0 && <p data-state="Valid"><b>All documents valid</b></p>}
+                          {problems.map((p) => (
+                            <p key={p.state} data-state={p.state}>
+                              <b>{p.state}</b>
+                              <span>{p.list.length === docs.length ? "All documents" : p.list.map((d) => d.short).join(", ")}</span>
+                            </p>
                           ))}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-[12px]">
-                        {driverName(v) ? (
-                          <span className="font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded text-[11px] border border-emerald-200">
-                            {driverName(v)}
-                          </span>
-                        ) : (
-                          <span className="text-faint italic">Unassigned</span>
-                        )}
+                      <td>
+                        {driverName(v) ? <strong>{formatName(driverName(v))}</strong> : <span className="vdk-none">Unassigned</span>}
                       </td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${availabilityStyle[availability]}`}>
-                          {availability}
-                        </span>
+                      <td>
+                        <span className={`vdk-status ${availabilityStyle[availability]}`}>{availability}</span>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            onClick={() => setViewingId(v.id)}
-                            className="text-[11px] px-2.5 py-1 rounded-md border border-line hover:bg-brand-soft text-brand font-semibold transition-colors cursor-pointer"
-                          >
+                      <td>
+                        <div className="vdk-actions">
+                          <button type="button" data-main={v.docStatus === "Pending" || undefined} onClick={() => setViewingId(v.id)}>
                             {v.docStatus === "Pending" ? "Review" : "View"}
                           </button>
+                          <button type="button" onClick={() => setForm({ id: v.id, existing: v })}>Edit</button>
                           <button
-                            onClick={() => setForm({ id: v.id, existing: v })}
-                            className="text-[11px] px-2 py-1 rounded-md border border-line hover:bg-gray-100 text-body font-medium transition-colors cursor-pointer"
-                          >
-                            Edit
-                          </button>
-                          <button
+                            type="button"
+                            className="vdk-remove"
+                            aria-label={`Remove ${v.vehicleNumber}`}
+                            title="Remove"
                             onClick={() => {
                               setDeleteError(null);
                               setDeleteTarget(v);
                             }}
-                            aria-label={`Remove ${v.vehicleNumber}`}
-                            className="text-[11px] px-1.5 py-1 rounded-md text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                           >
-                            ✕
+                            <Icon name="trash-2" size={14} />
                           </button>
                         </div>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              {filtered.length === 0 && (
-                <div className="py-14 text-center">
-                  <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2 text-gray-400">🚗</div>
-                  <p className="text-[13px] font-semibold text-gray-800">No vehicles found.</p>
-                  <p className="text-[11px] text-gray-500 mb-4">
-                    {hasFilters ? "Try adjusting your search or filters." : "Register the first vehicle to get started."}
-                  </p>
-                  {!hasFilters && (
-                    <button
-                      onClick={() => setForm({ id: newVehicleId(), existing: null })}
-                      className="px-4 py-2 bg-brand text-white text-xs font-semibold rounded-lg hover:opacity-90 transition-opacity cursor-pointer shadow-sm"
-                    >
-                      Register Vehicle
-                    </button>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </div>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       {viewing && (
         <VehicleDetailModal
@@ -568,7 +496,7 @@ function VehicleDetailModal({
     }
   };
 
-  const Info = ({ label, value }: { label: string; value: string }) => (
+  const Info = ({ label, value }: { label: string; value: ReactNode }) => (
     <div className="p-2.5 bg-gray-50 rounded-lg border border-gray-100">
       <div className="text-[10px] text-gray-500">{label}</div>
       <div className="text-[12px] font-semibold text-gray-900 break-words">{value || "—"}</div>
@@ -585,7 +513,7 @@ function VehicleDetailModal({
       footer={
         <>
           <button onClick={onEdit} disabled={busy} className="px-4 py-2 border border-line rounded-lg text-[12px] font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50 mr-auto">
-            Edit Vehicle
+            Edit vehicle
           </button>
           {rejecting ? (
             <>
@@ -593,14 +521,14 @@ function VehicleDetailModal({
                 Back
               </button>
               <button onClick={() => decide("Rejected")} disabled={busy} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-[12px] font-bold rounded-lg disabled:opacity-50">
-                {busy ? "Saving…" : "Send Back to Owner"}
+                {busy ? "Saving…" : "Send back to owner"}
               </button>
             </>
           ) : (
             <>
               {v.docStatus !== "Rejected" && (
                 <button onClick={() => setRejecting(true)} disabled={busy} className="px-4 py-2 border border-red-200 text-red-700 rounded-lg text-[12px] font-semibold hover:bg-red-50 disabled:opacity-50">
-                  Reject Documents
+                  Reject documents
                 </button>
               )}
               {v.docStatus !== "Approved" && (
@@ -610,7 +538,7 @@ function VehicleDetailModal({
                   title={blockers.length ? blockers.join("\n") : undefined}
                   className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-bold rounded-lg disabled:opacity-50"
                 >
-                  {busy ? "Saving…" : "Approve for Trips"}
+                  {busy ? "Saving…" : "Approve for trips"}
                 </button>
               )}
             </>
@@ -630,7 +558,7 @@ function VehicleDetailModal({
           </span>
           {activeTrip && (
             <span className="text-[11px] text-orange-700">
-              On trip {activeTrip.bookingId || activeTrip.id} ({activeTrip.pickup} → {activeTrip.drop})
+              On trip {bookingRef(activeTrip)} ({displayName(activeTrip.pickup)} → {displayName(activeTrip.drop)})
             </span>
           )}
         </div>
@@ -643,7 +571,7 @@ function VehicleDetailModal({
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
           <Info label="Category" value={v.category} />
           <Info label="Seats" value={v.seatingCapacity ? String(v.seatingCapacity) : ""} />
-          <Info label="Fuel / Year" value={[v.fuelType, v.year].filter(Boolean).join(" • ")} />
+          <Info label="Fuel / year" value={v.fuelType || v.year ? joinParts([v.fuelType && <FuelText value={v.fuelType} />, v.year], " • ") : ""} />
           <Info label="Owner" value={ownerName} />
           <Info label="Assigned driver" value={driverName || "Unassigned"} />
           <Info label="Operational status" value={v.status} />
@@ -858,7 +786,7 @@ function VehicleFormModal({
             className="px-6 py-2 text-[12px] font-bold text-white rounded-lg shadow-sm hover:opacity-90 disabled:opacity-50"
             style={{ background: "#d6162a" }}
           >
-            {saving ? "Saving…" : existing ? "Save Changes" : "Register Vehicle"}
+            {saving ? "Saving…" : existing ? "Save changes" : "Register vehicle"}
           </button>
         </>
       }
@@ -869,13 +797,13 @@ function VehicleFormModal({
         )}
         {trip && (
           <div className="p-3 bg-orange-50 border border-orange-200 text-orange-800 rounded-xl">
-            On trip {trip.bookingId || trip.id}: the number, driver and status are locked until the trip ends.
+            On trip <BookingLink id={trip.id}>{trip.bookingId || trip.id}</BookingLink>: the number, driver and status are locked until the trip ends.
           </div>
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] font-bold text-ink mb-1" htmlFor="v-number">Registration Number *</label>
+            <label className="block text-[11px] font-bold text-ink mb-1" htmlFor="v-number">Registration number *</label>
             <input
               id="v-number"
               value={input.vehicleNumber}
@@ -909,7 +837,7 @@ function VehicleFormModal({
             <FieldError k="categoryId" />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-ink mb-1" htmlFor="v-status">Operational Status</label>
+            <label className="block text-[11px] font-bold text-ink mb-1" htmlFor="v-status">Operational status</label>
             <select id="v-status" value={input.status} onChange={(e) => set("status", e.target.value as VehicleInput["status"])} disabled={!!trip} className={`${cls("status")} bg-white disabled:bg-gray-50`}>
               {VEHICLE_STATUSES.map((s) => (
                 <option key={s} value={s}>{s}</option>
@@ -955,17 +883,17 @@ function VehicleFormModal({
             </div>
           </div>
           <div className="md:col-span-2">
-            <label className="block text-[11px] font-bold text-ink mb-1" htmlFor="v-driver">Assigned Driver</label>
+            <label className="block text-[11px] font-bold text-ink mb-1" htmlFor="v-driver">Assigned driver</label>
             <select id="v-driver" value={input.assignedDriverId} onChange={(e) => set("assignedDriverId", e.target.value)} disabled={!!trip} className={`${cls("assignedDriverId")} bg-white disabled:bg-gray-50`}>
               <option value="">Unassigned</option>
               {currentDriver && !driverOptions.some((d) => d.id === currentDriver.id) && (
-                <option value={currentDriver.id}>{currentDriver.name} (current)</option>
+                <option value={currentDriver.id}>{displayName(currentDriver.name)} (current)</option>
               )}
               {driverOptions.map((d) => {
                 const other = vehicles.find((x) => x.assignedDriverId === d.id && x.id !== vehicleId);
                 return (
                   <option key={d.id} value={d.id}>
-                    {d.name} ({d.phone}){other ? ` — moves from ${other.vehicleNumber}` : ""}
+                    {displayName(d.name)} ({d.phone}){other ? ` — moves from ${other.vehicleNumber}` : ""}
                   </option>
                 );
               })}
@@ -980,7 +908,7 @@ function VehicleFormModal({
           <h4 className="text-[12px] font-bold text-gray-900 mb-2">Documents</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-ink mb-1" htmlFor="v-rc">RC Number</label>
+              <label className="block text-[11px] font-bold text-ink mb-1" htmlFor="v-rc">RC number</label>
               <input id="v-rc" value={input.rcNumber} onChange={(e) => set("rcNumber", e.target.value.toUpperCase())} className={`${cls("rcNumber")} font-mono uppercase`} />
             </div>
             <DocumentUpload label="Registration certificate (RC)" kind="rc" vehicleId={vehicleId} vendorId={input.vendorId} url={input.rcDocUrl} onUrl={(u) => set("rcDocUrl", u)} onBusy={(b) => setUploads((n) => Math.max(0, n + (b ? 1 : -1)))} />

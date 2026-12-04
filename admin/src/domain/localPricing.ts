@@ -140,7 +140,7 @@ export const ruleIsSet = (r: LocalRule | undefined | null): r is LocalRule => !!
 /** Why a half-filled rate cannot be saved ('' = fine: either complete or entirely empty). */
 export function ruleProblem(r: LocalRule): string {
   if (ruleIsEmpty(r)) return '';
-  if (!(r.baseFare > 0 || r.minimumFare > 0)) return 'enter a minimum fare or a base fare';
+  if (!(r.baseFare > 0 || r.minimumFare > 0)) return 'enter the minimum fare';
   if (!(r.extraPerKm > 0)) return 'enter the rate beyond the included km';
   if (!Number.isInteger(r.freeWaitMins) || r.freeWaitMins > MAX_FREE_WAIT_MINUTES) return `free waiting must be whole minutes up to ${MAX_FREE_WAIT_MINUTES}`;
   return '';
@@ -182,7 +182,10 @@ export function areaNamesOf(texts: readonly (string | undefined)[], district: st
 
 export function parseRule(v: unknown): LocalRule {
   const o = obj(v);
-  return { minimumFare: money(o.minimumFare), baseFare: money(o.baseFare), includedKm: money(o.includedKm), extraPerKm: money(o.extraPerKm), freeWaitMins: Math.round(money(o.freeWaitMins)), waitPerMin: money(o.waitPerMin) };
+  // The minimum fare is the starting fare: it covers the included km, and extra km are billed on top of it. A rate saved
+  // with only the older base fare keeps that amount as its minimum fare. Trips already booked keep their own snapshot.
+  const minimumFare = money(o.minimumFare) || money(o.baseFare);
+  return { minimumFare, baseFare: minimumFare, includedKm: money(o.includedKm), extraPerKm: money(o.extraPerKm), freeWaitMins: Math.round(money(o.freeWaitMins)), waitPerMin: money(o.waitPerMin) };
 }
 export function parseRow(v: unknown): RentalRow {
   const o = obj(v);

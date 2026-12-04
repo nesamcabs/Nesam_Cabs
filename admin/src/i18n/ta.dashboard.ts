@@ -1,12 +1,8 @@
 // Dashboard (Command Desk, All Trips, Revenue & GST, Dispatch Desk, Staff Dashboard) in Tamil
 export const TA_DASHBOARD: Record<string, string> = {
   // ── 5-Stage Pipeline & Queues ────────────────────────────────────────────
-  "1. New Bookings": "1. புதிய முன்பதிவுகள்",
-  "2. To Publish": "2. வெளியிட வேண்டியவை",
-  "3. Published": "3. வெளியிடப்பட்டவை",
-  "4. Assign Pending": "4. நியமனம் நிலுவை",
+  "New Bookings": "புதிய முன்பதிவுகள்",
   "Needs Attention": "கவனம் தேவை",
-  "5. On Trip": "5. பயணத்தில்",
   "Awaiting office review": "அலுவலக ஆய்வுக்குக் காத்திருக்கிறது",
   "Ready for partner pool": "கூட்டாளர் குழுவுக்குத் தயார்",
   "Open Nesam partner bidding": "விற்பனையாளர் ஏலம் திறந்துள்ளது",

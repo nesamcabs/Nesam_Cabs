@@ -16,6 +16,8 @@ import {
 import { AssignOnBehalfDrawer } from "../booking/DutyDrawers";
 import { agreedPayoutOf } from "../../domain/officeStage";
 import ReportingTime from "../booking/ReportingTime";
+import { displayName } from "../../utils/displayFormat";
+import { bookingRef } from "../../utils/recordCode";
 
 /** Live ownership + follow-up logs shared by the alert sheets. */
 export function useOfficeFollowups() {
@@ -58,9 +60,9 @@ export function AlertsTable({ rows, onOpenBooking, own, empty }: { rows: AlertRo
             return (
               <tr key={r.b.id} className="ds-row-stripe" data-tone={r.urgent ? "red" : "amber"}>
                 <td><strong>{refDate(r.pickup)}</strong><small>{refTime(r.pickup).toLowerCase()}</small><ReportingTime b={r.b} /></td>
-                <td><button type="button" className="text-left" onClick={() => onOpenBooking(r.b.id)}><strong className="ds-cell-clip">{r.b.pickup} → {r.b.drop}</strong></button><small>{r.b.bookingId || r.b.id}</small></td>
+                <td><button type="button" className="text-left" onClick={() => onOpenBooking(r.b.id)}><strong className="ds-cell-clip">{displayName(r.b.pickup)} → {displayName(r.b.drop)}</strong></button><small>{bookingRef(r.b)}</small></td>
                 <td><strong>{serviceLabel(tripTypeOf(r.b))}</strong><small>{r.b.vehicleCategory || r.b.vehicle}</small></td>
-                <td>{r.accepted ? <><strong>{r.b.assignedVendorName || vendor?.companyName || vendor?.name}</strong><small>Nesam Partner</small></> : <><strong>Not accepted</strong><small>Partner allocation pending</small></>}</td>
+                <td>{r.accepted ? <><strong>{displayName(r.b.assignedVendorName) || displayName(vendor?.companyName) || displayName(vendor?.name)}</strong><small>Nesam Partner</small></> : <><strong>Not accepted</strong><small>Partner allocation pending</small></>}</td>
                 <td>
                   <Badge tone={r.missed ? "red" : r.status === "New booking" ? "blue" : "amber"}>{r.missed ? "Deadline missed" : r.status}</Badge>
                   <small>{r.accepted && r.deadline ? remainingLabel(r.deadline, now) : `Pickup ${remainingLabel(r.pickup, now)}`}</small>
@@ -135,8 +137,8 @@ export function PartnerCallDialog({ booking, onClose }: { booking: Booking; onCl
         <div className="ds-sheet-card" style={{ marginBottom: 0 }}>
           <span>{refDateTime(bookingPickup(booking))}</span>
           <ReportingTime b={booking} />
-          <strong>{booking.pickup} → {booking.drop}</strong>
-          <small>{booking.bookingId || booking.id} · Partner · {p ? p.name : "Not selected"}</small>
+          <strong>{displayName(booking.pickup)} → {displayName(booking.drop)}</strong>
+          <small>{bookingRef(booking)} · Partner · {p ? displayName(p.name) : "Not selected"}</small>
         </div>
         <label className="ds-field"><span>Partner to contact</span>
           <select className="ds-select" value={key} onChange={(e) => setKey(e.target.value)}>
@@ -181,8 +183,8 @@ export function OwnershipDialog({ booking, onClose }: { booking: Booking; onClos
       <form id="take-own" onSubmit={save} className="grid gap-4" noValidate>
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
         <div className="ds-sheet-card" style={{ marginBottom: 0 }}>
-          <strong style={{ marginTop: 0 }}>{booking.pickup} → {booking.drop}</strong>
-          <small>{booking.bookingId || booking.id}</small>
+          <strong style={{ marginTop: 0 }}>{displayName(booking.pickup)} → {displayName(booking.drop)}</strong>
+          <small>{bookingRef(booking)}</small>
         </div>
         <p className="text-[12px] text-muted">Ownership ends urgent attention; pending assignment reminders continue until driver + cab are confirmed.</p>
         <label className="ds-field"><span>Handover reason</span><input className="ds-input" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
@@ -206,8 +208,8 @@ export function AckRemindersDialog({ onClose, onOpenBooking }: { onClose: () => 
           <tbody>
             {rows.map((r) => (
               <tr key={r.b.id}>
-                <td><strong>{refDateTime(r.pickup)}</strong><ReportingTime b={r.b} /><small>{r.b.bookingId || r.b.id} · {r.b.pickup} → {r.b.drop}</small></td>
-                <td><strong>{r.b.assignedDriverName || r.b.driver}</strong><small>{refDateTime((r.b as { assignedAt?: never }).assignedAt) || "Assignment time not recorded"}</small></td>
+                <td><strong>{refDateTime(r.pickup)}</strong><ReportingTime b={r.b} /><small>{bookingRef(r.b)} · {displayName(r.b.pickup)} → {displayName(r.b.drop)}</small></td>
+                <td><strong>{displayName(r.b.assignedDriverName) || displayName(r.b.driver)}</strong><small>{refDateTime((r.b as { assignedAt?: never }).assignedAt) || "Assignment time not recorded"}</small></td>
                 <td><Badge tone={r.last ? "blue" : "amber"}>{r.last ? r.last.outcome : "Awaiting acknowledgement"}</Badge>{r.last && <small>{r.last.note}</small>}</td>
                 <td className="ds-actions"><div><Button size="sm" onClick={() => setFollow(r.b)}>Follow up</Button><Button size="sm" variant="ghost" onClick={() => { onClose(); onOpenBooking(r.b.id); }}>View</Button></div></td>
               </tr>
@@ -242,8 +244,8 @@ function AckFollowupDialog({ booking, onClose }: { booking: Booking; onClose: ()
       <form id="ack-follow" onSubmit={save} className="grid gap-4" noValidate>
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
         <div className="ds-sheet-card" style={{ marginBottom: 0 }}>
-          <strong style={{ marginTop: 0 }}>{booking.assignedDriverName || booking.driver}</strong>
-          <small>{booking.bookingId || booking.id} · {booking.pickup} → {booking.drop}</small>
+          <strong style={{ marginTop: 0 }}>{displayName(booking.assignedDriverName) || displayName(booking.driver)}</strong>
+          <small>{bookingRef(booking)} · {displayName(booking.pickup)} → {displayName(booking.drop)}</small>
           {booking.driverPhone && <a className="ds-link mt-2 inline-block" href={tel(booking.driverPhone)}>Call driver · {booking.driverPhone}</a>}
         </div>
         <label className="ds-field"><span>Response</span><select className="ds-select" value={outcome} onChange={(e) => setOutcome(e.target.value)}>{ACK_OUTCOMES.map((o) => <option key={o}>{o}</option>)}</select></label>

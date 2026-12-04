@@ -6,8 +6,11 @@ import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../FormKit";
 import { subscribeToDocument } from "../../services/adminFirestoreService";
 import { overrideReachedPickup, updateSettlement } from "../../services/bookingOpsService";
 import { ActionError } from "../../services/callables";
+import { money } from "../../utils/displayFormat";
+import { displayName } from "../../utils/displayFormat";
+import { bookingRef } from "../../utils/recordCode";
 
-const rupees = (n: number) => `₹${(Math.round(n * 100) / 100).toLocaleString("en-IN")}`;
+const rupees = (n: number) => money(n);
 const when = (v: any): string => {
   const d: Date | null = v?.toDate?.() ?? (v ? new Date(v) : null);
   return d && Number.isFinite(d.getTime()) ? d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "—";
@@ -116,7 +119,7 @@ export function ReachedOverrideDialog({ booking, onClose, onDone }: { booking: B
   };
   return (
     <Modal
-      title="Mark pickup reached (staff exception)" subtitle={booking.bookingId || booking.id} onClose={onClose} busy={busy}
+      title="Mark pickup reached (staff exception)" subtitle={bookingRef(booking)} onClose={onClose} busy={busy}
       footer={<><button onClick={onClose} disabled={busy} className={secondaryBtn}>Cancel</button><button onClick={go} disabled={busy} className={primaryBtn}>{busy ? "Saving…" : "Mark reached"}</button></>}
     >
       <div className="space-y-3 text-sm">
@@ -197,7 +200,7 @@ export function SettlementPanel({ booking, canFinance }: { booking: Booking; can
         <div><dt className="text-xs font-semibold text-muted uppercase">Collected by partner</dt><dd>− {rupees(s.collectedByPartner)}</dd></div>
         {s.reference && <div className="col-span-2"><dt className="text-xs font-semibold text-muted uppercase">Transfer reference</dt><dd className="font-semibold">{s.reference}</dd></div>}
       </dl>
-      {s.hold && <Notice tone="warn"><div className="text-xs"><strong>On hold:</strong> {s.hold.reason} · owner {s.hold.owner} · resolve by {when(s.hold.deadline)}. The original due time is kept.</div></Notice>}
+      {s.hold && <Notice tone="warn"><div className="text-xs"><strong>On hold:</strong> {s.hold.reason} · owner {displayName(s.hold.owner)} · resolve by {when(s.hold.deadline)}. The original due time is kept.</div></Notice>}
       {s.failure && <Notice tone="error"><div className="text-xs"><strong>Failed:</strong> {s.failure.reason}</div></Notice>}
       {error && <Notice tone="error">{error}</Notice>}
       {canFinance && s.status !== "Paid" && (

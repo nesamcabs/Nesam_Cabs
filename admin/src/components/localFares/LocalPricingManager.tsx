@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, CircleAlert, Route, Save, Timer } from "lucide-react";
+import { CheckCircle2, CircleAlert, Save } from "lucide-react";
 import { DISTRICTS_BY_STATE } from "../../domain/pincodeDistricts";
 import { areasOf, pincodesOf, type AreaEntry, type PincodeList, type StateAreas } from "../../domain/pincodes";
 import {
@@ -10,7 +10,7 @@ import { saveLocalFares, useSavedDoc } from "../../services/localFareService";
 import { ActionError } from "../../services/callables";
 import { useCan, useCanDo } from "../AccessContext";
 import { editedLevels, faresProblem, sameData, suggestedZones, tamilNameOf, type EditContext } from "./model";
-import { RentalTable, RideTable, type LocalVehicle } from "./RateTables";
+import { RentalTable, RideTable, tidyName, type LocalVehicle } from "./RateTables";
 import "./localFaresPage.css";
 import LocationBar, { type PinOption } from "./LocationBar";
 import { VehicleGlyph } from "./parts";
@@ -41,9 +41,8 @@ interface Draft<T> { key: string; value: T; base: number }
  * Local fares of one district: Pickup & Drop rates and 1–15 hour rental packages with district → zone → area inheritance, the
  * brand's peak / toll / night / GST settings, a live test quote and one save with a reason.
  */
-export default function LocalPricingManager({ brand, mode, vehicles, onModeChange, onDirtyChange, onBusyChange }: {
+export default function LocalPricingManager({ brand, mode, vehicles, onDirtyChange, onBusyChange }: {
   brand: LocalBrand; mode: LocalMode; vehicles: LocalVehicle[];
-  onModeChange: (mode: LocalMode) => void;
   onDirtyChange: (dirty: boolean) => void; onBusyChange: (busy: boolean) => void;
 }) {
   const pricingAccess = useCan("pricing");
@@ -281,14 +280,7 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
 
       <LocationBar state={state} district={district} zoneId={shownZone} areaKey={area?.key ?? ""} pin={area?.pin ?? filter} geo={geo} byDistrict={stateData?.areas ?? {}} listed={listed} pins={pinOptions}
         areaLabel={areaLabel} loading={!stateData && !placesError} coverage={resolveCoverage(all, brand)} canEdit={canEdit}
-        rental={!ride} title={{ name: ride ? "Local" : "Rental", sub: `${BRAND_NAME[brand]} · ${district} district` }}
-        lead={(
-          <div className="lfx-switch self-start" role="group" aria-label="Local service">
-            {([["pickup_drop", "Local", Route], ["hourly_rental", "Rental (1–15h)", Timer]] as const).map(([id, label, Mark]) => (
-              <button key={id} type="button" aria-pressed={mode === id} disabled={busy} onClick={() => onModeChange(id)}><Mark className="w-3.5 h-3.5" />{label}</button>
-            ))}
-          </div>
-        )}
+        showCoverage={[resolveCoverage(all, brand), resolveCoverage({ common: sharedSaved.value, [brand]: brandSaved.value }, brand)].some((c) => !c.local || !c.outstation)}
         onState={(code) => goTo({ state: code, district: code === "33" ? "Theni" : DISTRICTS_BY_STATE[code]![0]! })}
         onDistrict={(name) => goTo({ state, district: name })}
         onZone={(id) => { setZoneId(id); setAreaKey(""); setPinFilter(""); }}
@@ -308,29 +300,37 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
       <div className="lf-main">
         <div className="space-y-4 min-w-0">
           <section className="lfx-card" aria-label={ride ? "Local rates" : "Rental packages"}>
-            <div className="lfx-tabs" role="tablist" aria-label="Rate level">
-              {tabs.map((t) => (
-                <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
-              ))}
+            <div className="lfx-tabs">
+              <div className="lfx-tabs__list" role="tablist" aria-label="Rate level">
+                {tabs.map((t) => (
+                  <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
+                ))}
+              </div>
+              {ride && (
+                <div className="lfx-party" role="group" aria-label="Fare side">
+                  {([["customer", "Customer fare"], ["partner", "Partner payout"]] as const).map(([id, label]) => (
+                    <button key={id} type="button" data-party={id} aria-pressed={party === id} onClick={() => setParty(id)}>{label}</button>
+                  ))}
+                </div>
+              )}
+              {/* Test quote: a small button in the middle of this bar; it opens underneath. */}
+              <TestQuote service={ride ? "ride" : "rental"} district={district} fares={all} brand={brand} geo={geo} settings={settings} areas={areas} areaLabel={areaLabel} vehicles={vehicles}
+                cls={cls} areaKey={testArea} hours={hours} platform={platform.value} night={night.value} unsaved={dirty} onCls={setPicked} onArea={setTestArea} onHours={setHours} />
             </div>
 
             <div className="p-5 space-y-4">
-              <div className="lfx-bar flex gap-3">
-                <h3 className="text-sm font-bold text-slate-900" aria-live="polite">{!loaded && !loadError && !placesError ? <span className="text-slate-400 font-semibold">Loading saved fares…</span> : editing}</h3>
-                {ride ? (
-                  <div className="lfx-party" role="group" aria-label="Fare side">
-                    {([["customer", "Customer fare"], ["partner", "Partner payout"]] as const).map(([id, label]) => (
-                      <button key={id} type="button" data-party={id} aria-pressed={party === id} onClick={() => setParty(id)}>{label}</button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="lfx-fleet" role="group" aria-label="Vehicle">
-                    {vehicles.map((v) => (
-                      <button key={v.cls} type="button" aria-pressed={cls === v.cls} onClick={() => setPicked(v.cls)}><VehicleGlyph cls={v.cls} />{v.name}</button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {(!ride || editing || (!loaded && !loadError && !placesError)) && (
+                <div className="lfx-bar flex gap-3">
+                  <h3 className="text-sm font-bold text-slate-900" aria-live="polite">{!loaded && !loadError && !placesError ? <span className="text-slate-400 font-semibold">Loading saved fares…</span> : editing}</h3>
+                  {!ride && (
+                    <div className="lfx-fleet" role="group" aria-label="Vehicle">
+                      {vehicles.map((v) => (
+                        <button key={v.cls} type="button" aria-pressed={cls === v.cls} onClick={() => setPicked(v.cls)}><VehicleGlyph cls={v.cls} />{tidyName(v.name)}</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {tab === "zone" && <ZoneManager list={pincodes} geo={geo} zoneId={shownZone} canEdit={canEdit} suggested={usingSuggested && !geoDirty && geo.zones.length > 0}
                 onChange={setZones} onSelect={(id) => { setZoneId(id); setAreaKey(""); setPinFilter(""); }} />}
@@ -357,8 +357,6 @@ export default function LocalPricingManager({ brand, mode, vehicles, onModeChang
             strike={ride ? undefined : { value: strikeValue, inherited: brand === "common" ? undefined : tariff?.displayMarkup?.common?.["Local Rental"], onChange: (value) => { setBanner(null); setStrikeDraft({ key: brand, value }); } }} />
         </div>
 
-        <TestQuote service={ride ? "ride" : "rental"} district={district} fares={all} brand={brand} geo={geo} settings={settings} areas={areas} areaLabel={areaLabel} vehicles={vehicles}
-          cls={cls} areaKey={testArea} hours={hours} platform={platform.value} night={night.value} unsaved={dirty} onCls={setPicked} onArea={setTestArea} onHours={setHours} />
       </div>
 
       <footer className="lf-footer lfx-savebar">

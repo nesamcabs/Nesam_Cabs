@@ -15,7 +15,9 @@ import { Button, Icon } from "./ui";
 import { CardBody, OnSwitch, Problems, RateTable, SaveBar, SettingCard, type RateColumn, type RateGroup } from "./RateTable";
 import { DateField } from "./DateTimePicker";
 import InfoTip from "./ui/InfoTip";
+import PowerSwitch from "./PowerSwitch";
 import "./routeFare.css";
+import { displayName } from "../utils/displayFormat";
 
 // Fixed route fares, on one page like Booking rules: add a route at the top (pick the two places, type the fare for each cab, Save),
 // and the saved routes in a table underneath: switch a fare on or off, change it in the form, copy it as the start of a new one, or delete it —
@@ -106,8 +108,8 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
   const pickLocations = locations.filter((l) => l.status === "Active" || l.id === f.origin || l.id === f.dest);
   const placeOptions = (
     <>
-      {pickLocations.length > 0 && <optgroup label="In Locations">{pickLocations.map((l) => <option key={l.id} value={l.id}>{l.name}{l.city && l.city !== l.name ? ` (${l.city})` : ""}</option>)}</optgroup>}
-      {canEdit && builtIn.length > 0 && <optgroup label="Add city from the built-in list">{builtIn.map((b) => <option key={b.key} value={b.key}>{b.name} · {b.state}</option>)}</optgroup>}
+      {pickLocations.length > 0 && <optgroup label="In locations">{pickLocations.map((l) => <option key={l.id} value={l.id}>{displayName(l.name)}{l.city && l.city !== l.name ? ` (${displayName(l.city)})` : ""}</option>)}</optgroup>}
+      {canEdit && builtIn.length > 0 && <optgroup label="Add city from the built-in list">{builtIn.map((b) => <option key={b.key} value={b.key}>{displayName(b.name)} · {b.state}</option>)}</optgroup>}
     </>
   );
 
@@ -204,6 +206,9 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
     return [...map.entries()];
   }, [shown]);
 
+  // Each route is one line; these are the ones opened. A search or filter shows every match.
+  const [openRoutes, setOpenRoutes] = useState<Record<string, boolean>>({});
+  const filtering = !!q.trim() || !!cab || status !== "All";
   const [onOff, setOnOff] = useState<Record<string, boolean>>({});
   const [listReason, setListReason] = useState("");
   const [listBusy, setListBusy] = useState(false);
@@ -284,15 +289,14 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
           aside={<OnSwitch checked={f.enabled} onChange={(on) => set({ enabled: on })} label="On for customers" />}
           footer={<SaveBar reason={reason} onReason={setReason} onSave={save} busy={busy} disabled={!touched || problems.length > 0}
             saveLabel={editing ? "Save changes" : "Save route fare"}
-            note={editing ? <>Changing one cab. <button type="button" className="fm-linkbtn" onClick={reset}>Cancel change</button></> : "Type a fare under each cab that should have one. Cabs left empty keep the normal pricing."} message={message} />}>
-          <CardBody>
+            note={editing ? <>Changing one cab. <button type="button" className="fm-linkbtn" onClick={reset}>Cancel change</button></> : undefined} message={message} />}>
+          <CardBody className="rf-top">
             <div className="rf-strip">
               <label className="rf-cell rf-cell--from"><span>Pickup place</span>
                 <select className="ds-select" value={f.origin} onChange={(e) => void pickPlace("origin", e.target.value)} disabled={busy || adding}>
                   <option value="">{adding ? "Adding city…" : "Choose pickup"}</option>{placeOptions}
                 </select>
               </label>
-              <span className={`rf-way ${f.direction === "both" ? "is-both" : ""}`} aria-hidden="true"><i><Icon name={f.direction === "both" ? "arrow-left-right" : "arrow-right"} size={15} /></i></span>
               <label className="rf-cell rf-cell--to"><span>Drop place</span>
                 <select className="ds-select" value={f.dest} onChange={(e) => void pickPlace("dest", e.target.value)} disabled={busy || adding}>
                   <option value="">{adding ? "Adding city…" : "Choose drop"}</option>{placeOptions}
@@ -321,7 +325,7 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
           {columns.length === 0
             ? <CardBody><p className="fm-sub" role="status">{loading ? "Loading cabs…" : "No active vehicle categories yet. Add one under Vehicle categories."}</p></CardBody>
             : <RateTable label="Fare for each cab on this route" columns={columns} groups={groups} disabled={busy} />}
-          <CardBody>
+          <CardBody className="rf-more">
             <details className="fm-details">
               <summary>More options (priority and dates)</summary>
               <div className="fm-mini-grid mt-3">
@@ -329,7 +333,7 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
                 <label className="fm-mini"><span>Valid from</span><DateField label="Valid from" value={f.from} onChange={(from) => set({ from })} /></label>
                 <label className="fm-mini"><span>Valid until</span><DateField label="Valid until" value={f.until} onChange={(until) => set({ until })} /></label>
               </div>
-              <p className="fm-sub mt-2">Leave the dates empty for a fare that is always on. When two fares cover the same route and cab, the one with the lower priority number is used.</p>
+              <div className="inf-line inf-line--note mt-2"><span>How this works</span><InfoTip title="Dates and priority" how={<>Leave the dates empty for a fare that is always on. When two fares cover the same route and cab, the one with the lower priority number is used.</>} /></div>
             </details>
           </CardBody>
           <Problems items={problems} />
@@ -386,19 +390,39 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
                 <tbody>
                   {byRoute.map(([key, list]) => {
                     const first = list[0];
+                    const open = filtering || !!openRoutes[key];
+                    const toggle = () => { if (!filtering) setOpenRoutes((o) => ({ ...o, [key]: !o[key] })); };
+                    const isOn = (r: FareRule) => onOff[r.id] ?? r.status === "Active";
+                    const mineList = list.filter(owns);
+                    const onCount = list.filter(isOn).length;
+                    const fares = list.map((r) => r.baseFare ?? 0);
+                    const low = Math.min(...fares), high = Math.max(...fares);
+                    const selected = list.filter((r) => picked[r.id]).length;
+                    const unsaved = mineList.some((r) => onOff[r.id] !== undefined && onOff[r.id] !== (r.status === "Active"));
+                    const routeName = `${place(first.originLocationId, first.originLocationName)} to ${place(first.destinationLocationId, first.destinationLocationName)}`;
                     return (
                       <Fragment key={key}>
-                        <tr className="rf-route">
-                          <th colSpan={7} scope="rowgroup">
+                        <tr className={`rf-route ${open ? "is-open" : ""}`} onClick={toggle}>
+                          <th colSpan={5} scope="rowgroup">
                             <span className="rf-route__line">
+                              <button type="button" className="rf-route__toggle" aria-expanded={open} aria-label={`${open ? "Close" : "Open"} ${routeName}`}><Icon name={open ? "chevron-down" : "chevron-right"} size={15} /></button>
                               <b>{place(first.originLocationId, first.originLocationName)}</b>
                               <i aria-hidden="true"><Icon name={first.reverseDirection ? "arrow-left-right" : "arrow-right"} size={13} /></i>
                               <b>{place(first.destinationLocationId, first.destinationLocationName)}</b>
-                              <small>{first.reverseDirection ? "Both directions" : typeof first.reverseDirection === "boolean" ? "This direction only" : "Direction not set"} · {list.length} cab fare{list.length === 1 ? "" : "s"}</small>
+                              <small>{first.reverseDirection ? "Both directions" : typeof first.reverseDirection === "boolean" ? "This direction only" : "Direction not set"} · {list.length} cab fare{list.length === 1 ? "" : "s"} · {low === high ? inr(low) : `${inr(low)} – ${inr(high)}`}</small>
+                              {selected > 0 && <em>{selected} selected</em>}
+                              {unsaved && <em>not saved</em>}
                             </span>
                           </th>
+                          <th className="rf-route__on" onClick={(e) => e.stopPropagation()}>
+                            {canEdit && mineList.length > 0
+                              ? <PowerSwitch checked={mineList.every(isOn)} mixed={mineList.some(isOn) && !mineList.every(isOn)} label={`All cab fares of ${routeName} on or off`}
+                                  onChange={() => { const next = !mineList.every(isOn); setListMessage(null); setOnOff((s) => ({ ...s, ...Object.fromEntries(mineList.map((r) => [r.id, next])) })); }} />
+                              : <span>{onCount === list.length ? "On" : onCount ? "Some" : "Off"}</span>}
+                          </th>
+                          <th className="rf-route__open">{filtering ? null : <span>{open ? "Close" : "Open"}</span>}</th>
                         </tr>
-                        {list.map((r) => {
+                        {open && list.map((r) => {
                           const mine = owns(r);
                           const on = onOff[r.id] ?? r.status === "Active";
                           return (
@@ -417,9 +441,9 @@ export default function FixedRouteFares({ onToast, scope = { brand: "common", se
                               </td>
                               <td>
                                 {mine && canEdit
-                                  ? <label className="fm-switch" title={on ? "On for customers" : "Off"}><input type="checkbox" checked={on} onChange={(e) => { setListMessage(null); setOnOff((s) => ({ ...s, [r.id]: e.target.checked })); }} aria-label={`${place(r.originLocationId, r.originLocationName)} to ${place(r.destinationLocationId, r.destinationLocationName)} ${categoryName(r)} on or off`} /><span aria-hidden="true" /></label>
+                                  ? <PowerSwitch checked={on} onChange={(next) => { setListMessage(null); setOnOff((s) => ({ ...s, [r.id]: next })); }} label={`${place(r.originLocationId, r.originLocationName)} to ${place(r.destinationLocationId, r.destinationLocationName)} ${categoryName(r)} on or off`} />
                                   : <span>{on ? "On" : "Off"}</span>}
-                                {r.status === "Active" && !complete(r) && <small>Not used until completed in Change</small>}
+                                {r.status === "Active" && !complete(r) && <small>Not used until completed in change</small>}
                               </td>
                               <td className="rf-actions">{mine && canEdit ? (
                                 <span>

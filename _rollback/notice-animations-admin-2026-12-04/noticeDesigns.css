@@ -1,0 +1,25 @@
+/* Communication › Create notification: the design chooser. */
+.nd { display: grid; gap: 14px; }
+.nd-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+html body .nd-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border: 1px solid #e3e7ee; border-radius: 999px; background: #fff; color: #374151; font-size: 12px; font-weight: 700; cursor: pointer; }
+html body .nd-tabs button em { font-style: normal; font-size: 11px; color: #8b97a8; }
+html body .nd-tabs button[aria-pressed="true"] { border-color: #d6162a; background: #d6162a; color: #fff; }
+html body .nd-tabs button[aria-pressed="true"] em { color: #ffd9de; }
+.nd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+html body .nd-card { display: grid; gap: 7px; padding: 6px 6px 8px; border: 2px solid #eceef3; border-radius: 14px; background: #fff; cursor: pointer; text-align: left; }
+html body .nd-card:hover { border-color: #f0a8b0; }
+html body .nd-card[aria-pressed="true"] { border-color: #d6162a; background: #fff5f6; }
+.nd-card img, .nd-card__wait { display: block; width: 100%; aspect-ratio: 2 / 1; border-radius: 9px; background: #f3f4f7; }
+.nd-card > span:last-child { display: flex; align-items: center; gap: 7px; padding: 0 3px; color: #111827; font-size: 12px; font-weight: 600; }
+.nd-card b { color: #d6162a; font-size: 11px; }
+
+/* The chosen design, inside the Create notification form. */
+.nd-chosen { display: grid; justify-items: center; gap: 8px; }
+.nd-chosen img { display: block; width: min(340px, 100%); border: 1px solid #e3e7ee; border-radius: 12px; }
+.nd-chosen > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* 500 designs: search above, pages below. */
+html body .nd .nd-search { width: min(380px, 100%); margin-inline: auto; text-align: center; }
+.nd-none { margin: 24px 0; color: #5b6675; font-size: 13px; text-align: center; }
+.nd-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+html body .nd-pages .ds-select { width: auto; min-height: 32px; }

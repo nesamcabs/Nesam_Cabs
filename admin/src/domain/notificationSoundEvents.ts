@@ -13,7 +13,7 @@ export const SOUND_AUDIENCES: readonly SoundAudience[] = ['customer', 'driver', 
 /** The event a notification is, set on the call site (NotifyInput.event). The same key can be listed for several audiences. */
 export type SoundEvent =
   | 'booking_received' | 'booking_approved' | 'driver_assigned' | 'trip_started' | 'trip_completed' | 'cancelled' | 'payment' | 'offers'
-  | 'new_duty' | 'bid_selected' | 'reassigned' | 'penalty' | 'documents_approved' | 'driver_request';
+  | 'new_duty' | 'bid_selected' | 'reassigned' | 'penalty' | 'documents_approved' | 'driver_request' | 'not_started';
 
 export interface SoundEventInfo {
   key: SoundEvent;
@@ -40,6 +40,7 @@ export const SOUND_EVENTS: Readonly<Record<SoundAudience, readonly SoundEventInf
   driver: [
     { key: 'new_duty', label: 'New duty', defaultSound: 'new_booking', sent: true, covers: '"Trip assigned to you", "New trip available" and "Round trip request approved"' },
     { key: 'bid_selected', label: 'Bid selected', defaultSound: 'approval', sent: true, covers: '"Your bid was accepted"' },
+    { key: 'not_started', label: 'Trip not started', defaultSound: 'general', sent: true, covers: '"Start your trip now"' },
     { key: 'cancelled', label: 'Trip cancelled', defaultSound: 'general', sent: true, covers: '"Trip cancelled" by NESAM' },
     { key: 'reassigned', label: 'Trip reassigned', defaultSound: 'general', sent: true, covers: '"Trip reassigned" and "Trip removed from you"' },
     { key: 'penalty', label: 'Penalty', defaultSound: 'general', sent: true, covers: '"Penalty issued" and later penalty decisions' },
@@ -49,6 +50,7 @@ export const SOUND_EVENTS: Readonly<Record<SoundAudience, readonly SoundEventInf
   vendor: [
     { key: 'new_duty', label: 'New duty', defaultSound: 'new_booking', sent: true, covers: '"Trip assigned to your fleet", "Trip assigned to <driver>" and "New trip available"' },
     { key: 'bid_selected', label: 'Bid selected', defaultSound: 'approval', sent: true, covers: '"Your bid was accepted"' },
+    { key: 'not_started', label: 'Trip not started', defaultSound: 'general', sent: true, covers: '"Your driver has not started a trip"' },
     { key: 'driver_request', label: 'Driver request', defaultSound: 'general', sent: true, covers: '"Driver requests a round trip"' },
     { key: 'cancelled', label: 'Cancelled', defaultSound: 'general', sent: true, covers: '"Trip cancelled" by NESAM' },
     { key: 'penalty', label: 'Penalty', defaultSound: 'general', sent: true, covers: '"Penalty issued" and later penalty decisions' },

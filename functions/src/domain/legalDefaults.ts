@@ -215,13 +215,14 @@ Open My trips, choose the booking and tap Cancel. The app shows whether a fee ap
 • ₹50 after that, because the driver is on the way.
 
 4. LOCAL TAXI RIDES
-Free before a driver is assigned and for a short time after. After that, the fee shown in the app applies.
+Free while no driver is assigned. After that, a cancellation fee may apply. It can differ before and after the driver reaches your pickup, and by vehicle. The app shows the amount before you confirm.
 
 5. TRIPS THAT HAVE STARTED
 A trip that has started cannot be cancelled in the app. To end it early, tell the driver and call support. You pay for the distance and time used.
 
 6. NO-SHOW
-If you are not at the pickup point and cannot be reached, the driver waits and tries to contact you. If you still cannot be reached, the booking may be cancelled as a no-show and the cancellation fee that applied at that time is charged.
+If you are not at the pickup point, the driver waits for the waiting time and tries to call you. If you still cannot be reached, the booking may be closed as a no-show. The no-show charge for your vehicle, if any, is taken from what you paid, and the rest is reviewed for refund.
+For rides other than Local Taxi and Hourly Rental: if your driver is not there, tap "Driver is not here" in your booking from the pickup time. We call you, and your booking is not closed as a no-show until we have checked.
 
 7. IF WE CANCEL
 If we, the driver or the fleet operator cancel, or we cannot provide your vehicle, you pay no fee and anything you paid is refunded in full. If a driver asks you to cancel the booking yourself, please call support instead so no fee is charged to you by mistake.

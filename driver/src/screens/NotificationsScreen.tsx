@@ -3,7 +3,7 @@
 // key facts with the amount or how urgent it is on the right. A row with more to read opens out with its arrow (or a tap,
 // when it leads to no other page). Unread rows have a red icon, a bolder title and a red dot.
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Text } from '../components/nx/Text';
 import { useDriverData } from '../context/DriverData';
@@ -155,6 +155,7 @@ function Row({ n, first, onPress }: { n: DriverNotification; first: boolean; onP
   return (
     <View>
       {first ? null : <View style={styles.rule} />}
+      {n.imageUrl ? <Pressable onPress={press} accessible={false}><Image source={{ uri: n.imageUrl }} style={styles.picture} resizeMode="contain" /></Pressable> : null}
       <Pressable
         onPress={press}
         accessibilityRole="button"
@@ -229,5 +230,6 @@ const styles = StyleSheet.create({
   tag: { overflow: 'hidden', paddingHorizontal: 7, borderRadius: 9, fontSize: 9.5, fontWeight: '700', lineHeight: 18, color: nx.red, backgroundColor: nx.redSoft },
   tagSoft: { color: nx.amber, backgroundColor: nx.amberSoft },
   ref: { fontSize: 10, lineHeight: 16, color: nx.faint },
+  picture: { alignSelf: 'stretch', aspectRatio: 2, marginHorizontal: 12, marginTop: 12, borderRadius: 12 },
   more: { position: 'absolute', right: 8, bottom: 10, width: 22, height: 20, alignItems: 'center', justifyContent: 'center' },
 });

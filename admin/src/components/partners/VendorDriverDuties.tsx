@@ -6,6 +6,7 @@ import { DUTY_TYPES, generalOff, offSummary, ownOff, type DutyTypeId, type Vendo
 import { useCan, useCanDo } from "../AccessContext";
 import { Modal } from "../Feedback";
 import { Button } from "../ui";
+import InfoTip from "../ui/InfoTip";
 
 const PATH = "settings/vendor_driver_duties";
 const stamp = () => ({ updatedAt: serverTimestamp(), updatedByName: auth.currentUser?.displayName || auth.currentUser?.email?.split("@")[0] || "Staff" });
@@ -76,9 +77,7 @@ function DutySheet({ driver, settings, onClose, onDone }: { driver?: { id: strin
   return (
     <Modal title={driver ? "Duty types for this driver" : "Duty types for all fleet drivers"} subtitle={driver?.name} onClose={onClose} busy={busy}
       footer={<Button variant="primary" loading={busy} onClick={() => void save()}>Save</Button>}>
-      <p className="text-[12px] text-muted mb-3">
-        A type that is off is not rung, listed or accepted for {driver ? "this driver" : "fleet drivers"}. Trips the office or the Nesam partner assigns directly still reach them.
-      </p>
+      <div className="inf-line inf-line--note mb-3"><span>How this works</span><InfoTip title="When a type is off" how={<>A type that is off is not rung, listed or accepted for {driver ? "this driver" : "fleet drivers"}. Trips the office or the Nesam partner assigns directly still reach them.</>} /></div>
       {driver ? (
         <div className="flex flex-col gap-2 mb-3" role="radiogroup" aria-label="Which setting this driver follows">
           {[false, true].map((value) => (

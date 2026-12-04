@@ -7,7 +7,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { DocumentData, FieldValue, Transaction } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
-import { BookingRules, MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, PENALTY_KEYS, bookingRulesOf } from './domain/bookingRules';
+import { BookingRules, MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, PENALTY_KEYS, autoApproveOffOf, bookingRulesOf, customerNoShowChargeRuleOf, photoMismatchRuleOf, reachedDistanceRulesOf, startAlertRuleOf, MIN_REACHED_KM, MAX_REACHED_KM, LOCAL_CHARGE_KEYS } from './domain/bookingRules';
 import { cancellationPolicyOf } from './partnerOps';
 import { autoPublishRuleOf, AUTO_PUBLISH_TRIP_TYPES, DRIVER_GROUPS, OFFER_AUDIENCES } from './domain/publishing';
 import { requireAction, requirePermission } from './shared';
@@ -38,6 +38,12 @@ export const saveBookingRules = onCall(async (request) => {
   const input = (request.data ?? {}) as Record<string, any>;
   const bad = (m: string) => { throw new HttpsError('invalid-argument', m); };
   for (const k of ['autoApprove', 'autoCancelUnclaimed', 'republishOnFailure']) if (typeof input[k] !== 'boolean') bad(`Choose on or off for ${k}.`);
+  // Auto Approve per service: a client that does not send it (an older admin build) keeps what is saved.
+  const skip = input.autoApproveOff;
+  if (skip !== undefined) {
+    if (!Array.isArray(skip) || !skip.every((t) => (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad('Auto Approve: choose valid services.');
+    if (input.autoApprove && autoApproveOffOf(skip).length === AUTO_PUBLISH_TRIP_TYPES.length) bad('Auto Approve: choose at least one service.');
+  }
   if (!isMinutes(input.graceMinutes, 0, MAX_GRACE_MINUTES)) bad(`Enter the grace period in whole minutes, 0 to ${MAX_GRACE_MINUTES}.`);
   const wait = (v: unknown, what: string) => (v === null ? null : isMinutes(v, 1, MAX_WAIT_MINUTES) ? (v as number) : bad(`${what}: enter whole minutes from 1 to ${MAX_WAIT_MINUTES}, or leave it not configured.`));
   const driverWait = wait(input.driverNoShowWaitMinutes ?? null, 'Driver no-show waiting time');
@@ -69,6 +75,57 @@ export const saveBookingRules = onCall(async (request) => {
     if (!types.every((t) => t === 'all' || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad('Late Arrival: choose valid services.');
     if (la.enabled && !la.amount) bad('Late Arrival: save an amount before switching it on.');
     if (la.enabled && !types.length) bad('Late Arrival: choose at least one service.');
+  }
+  // Wrong driver / vehicle: a client that does not send it (an older admin build) keeps what is saved.
+  const pm = input.photoMismatch;
+  if (pm !== undefined) {
+    const what = 'Wrong driver / vehicle';
+    if (!pm || typeof pm !== 'object' || typeof pm.enabled !== 'boolean') bad(`Choose on or off for ${what}.`);
+    if (pm.amount !== null && !isRupees(pm.amount)) bad(`${what}: enter whole rupees up to ${MAX_RULE_PENALTY.toLocaleString('en-IN')}.`);
+    if (pm.mode !== 'automatic' && pm.mode !== 'manual') bad(`${what}: choose Automatic or Manual.`);
+    const types: unknown[] = Array.isArray(pm.tripTypes) ? pm.tripTypes : bad(`${what}: choose the services.`);
+    if (!types.every((t) => t === 'all' || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad(`${what}: choose valid services.`);
+    if (pm.enabled && !pm.amount) bad(`${what}: save an amount before switching it on.`);
+    if (pm.enabled && !types.length) bad(`${what}: choose at least one service.`);
+    if (pm.enabled && String(pm.reason ?? '').trim().length < 10) bad(`${what}: write the reason (at least 10 characters).`);
+  }
+  // "Reached pickup" distance by service: a client that does not send it (an older admin build) keeps what is saved.
+  const sa = input.startAlert;
+  if (sa !== undefined && (!sa || typeof sa !== 'object' || typeof sa.enabled !== 'boolean' || !isMinutes(sa.afterMinutes, 0, MAX_WAIT_MINUTES))) {
+    bad(`Trip not started alert: choose on or off and whole minutes from 0 to ${MAX_WAIT_MINUTES}.`);
+  }
+  const rd = input.reachedDistance;
+  const ed = input.tripEndDistance;
+  for (const [given_, what] of [[rd, 'Reached pickup distance'], [ed, 'Trip end distance']] as const) {
+    if (given_ === undefined) continue;
+    if (!given_ || typeof given_ !== 'object') bad(`${what}: send the settings again.`);
+    for (const type of AUTO_PUBLISH_TRIP_TYPES) {
+      const row = given_[type];
+      if (!row || typeof row !== 'object' || typeof row.enabled !== 'boolean') bad(`${what}: choose on or off for every service.`);
+      const ok = typeof row.km === 'number' && row.km >= MIN_REACHED_KM && row.km <= MAX_REACHED_KM;
+      if (row.km !== null && !ok) bad(`${what}: enter ${MIN_REACHED_KM} to ${MAX_REACHED_KM} km.`);
+      if (row.enabled && !ok) bad(`${what}: enter the km before switching a service on.`);
+    }
+  }
+  // Customer No-Show charge by vehicle category: a client that does not send it (an older admin build) keeps what is saved.
+  const ns = input.customerNoShowCharge;
+  if (ns !== undefined) {
+    if (!ns || typeof ns !== 'object' || typeof ns.enabled !== 'boolean' || !ns.amounts || typeof ns.amounts !== 'object') bad('Choose on or off for the Customer No-Show charge.');
+    const rows = Object.entries(ns.amounts as Record<string, unknown>);
+    if (rows.length > 60 || !rows.every(([id, a]) => /^[A-Za-z0-9_-]{1,128}$/.test(id) && isRupees(a))) bad(`Customer No-Show charge: enter whole rupees up to ${MAX_RULE_PENALTY.toLocaleString('en-IN')} for each vehicle.`);
+    if (ns.enabled && !rows.some(([, a]) => (a as number) > 0)) bad('Customer No-Show charge: enter an amount for a vehicle before switching it on.');
+  }
+  // Local / Rental cancellation by vehicle category: not sent (an older admin build, or never touched) keeps what is saved.
+  const lc = input.localCancellation;
+  if (lc !== undefined) {
+    if (!lc || typeof lc !== 'object') bad('Local & Rental cancellation: send the charges again.');
+    for (const key of LOCAL_CHARGE_KEYS) {
+      const row = lc[key];
+      if (!row || typeof row !== 'object' || typeof row.enabled !== 'boolean' || !row.amounts || typeof row.amounts !== 'object') bad('Local & Rental cancellation: choose on or off for every charge.');
+      const rows = Object.entries(row.amounts as Record<string, unknown>);
+      if (rows.length > 60 || !rows.every(([id, a]) => /^[A-Za-z0-9_-]{1,128}$/.test(id) && isRupees(a))) bad(`Local & Rental cancellation: enter whole rupees up to ${MAX_RULE_PENALTY.toLocaleString('en-IN')} for each vehicle.`);
+      if (row.enabled && !rows.some(([, a]) => (a as number) > 0)) bad('Local & Rental cancellation: enter an amount for a vehicle before switching it on.');
+    }
   }
   const pc = input.partnerCancellation;
   if (pc !== null && pc !== undefined) {
@@ -127,11 +184,20 @@ export const saveBookingRules = onCall(async (request) => {
     const late = la === undefined ? before.lateArrival
       : { enabled: la.enabled, amount: la.amount || null, tripTypes: la.tripTypes.includes('all') ? ['all'] : [...new Set(la.tripTypes as string[])] };
     const bookingRules = {
+      autoApproveOff: skip === undefined ? before.autoApproveOff : autoApproveOffOf(skip),
       autoApprove: input.autoApprove, autoCancelUnclaimed: input.autoCancelUnclaimed, graceMinutes: input.graceMinutes, republishOnFailure: input.republishOnFailure,
       driverNoShowWaitMinutes: driverWait, customerNoShowWaitMinutes: customerWait, penalties, version,
       reportingMinutesBefore: reportingOff ? 0 : report === undefined ? before.reportingMinutesBefore : report,
       lateArrival: reportingOff ? { ...late, enabled: false } : late,
+      photoMismatch: pm === undefined ? before.photoMismatch
+        : photoMismatchRuleOf({ ...pm, tripTypes: pm.tripTypes.includes('all') ? ['all'] : [...new Set(pm.tripTypes as string[])] }),
+      startAlert: sa === undefined ? before.startAlert : startAlertRuleOf(sa),
+      reachedDistance: rd === undefined ? before.reachedDistance : reachedDistanceRulesOf(rd),
+      tripEndDistance: ed === undefined ? before.tripEndDistance : reachedDistanceRulesOf(ed),
+      customerNoShowCharge: ns === undefined ? before.customerNoShowCharge : customerNoShowChargeRuleOf(ns),
       paused,
+      ...(lc !== undefined ? { localCancellation: { before: customerNoShowChargeRuleOf(lc.before), after: customerNoShowChargeRuleOf(lc.after), noShow: customerNoShowChargeRuleOf(lc.noShow) } }
+        : before.localCancellation.saved ? { localCancellation: { before: before.localCancellation.before, after: before.localCancellation.after, noShow: before.localCancellation.noShow } } : {}),
       updatedBy: actor.uid, updatedByName: actor.name, updatedAt: FieldValue.serverTimestamp(),
       autoPublish: ap === undefined ? before.autoPublish
         : autoPublishRuleOf(ap.services !== undefined ? ap : { ...ap, tripTypes: ap.tripTypes.length ? ap.tripTypes : ['all'] }),

@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<title>NESAM லோகோ animation — 6 மாதிரிகள்</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #f6f7f9; color: #111827; font-family: "Segoe UI", "Nirmala UI", sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  header p { margin: 0 0 18px; color: #5b6472; font-size: 13px; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(640px, 1fr)); gap: 16px; max-width: 1500px; }
+  section { background: #fff; border: 1px solid #e3e7ee; border-radius: 12px; padding: 14px 16px; cursor: pointer; }
+  h2 { margin: 0 0 2px; font-size: 15px; }
+  h2 b { color: #d6162a; margin-right: 6px; }
+  section p { margin: 0 0 10px; color: #5b6472; font-size: 12.5px; }
+  .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .big svg { display: block; width: 400px; border-radius: 10px; border: 1px solid #e6e9ef; }
+  .side { width: 196px; border: 1px solid #e3e7ee; border-radius: 8px; }
+  .side .head { height: 71px; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #e3e7ee; }
+  .side svg { display: block; height: 56px; width: 168px; border-radius: 9px; border: 1px solid #e6e9ef; }
+  .side small { display: block; text-align: center; padding: 5px; color: #8a93a3; font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Admin menu லோகோ — 6 animation மாதிரிகள்</h1>
+  <p>இடதுபுறம் பெரிதாக, வலதுபுறம் admin-ல் தெரியும் உண்மையான அளவு. ஒரு அட்டையைக் கிளிக் செய்தால் அது முதலிலிருந்து ஓடும். பிடித்த எண்ணைச் சொல்லுங்கள்.</p>
+</header>
+<main id="list"></main>
+
+<script>
+const IMG = "../../admin/public/brand/admin.png";
+const BG = "#eeeeee";
+const ROAD = "M175 497 C195 520 230 522 262 517 C330 508 400 485 460 450 C515 418 555 375 578 335 C600 295 610 260 609 225 C608 200 603 185 598 170";
+const ROAD_MID = "M190 512 C215 521 240 520 262 517 C330 508 400 485 460 450 C515 418 555 375 578 335 C598 300 607 275 608 250";
+const PIN = "M596 170 C586 150 560 134 560 111 C560 91 576 76 596 76 C617 76 633 91 633 111 C633 134 606 150 596 170 Z";
+const LETTERS = [
+  "690,195 975,195 975,574 690,574",
+  "985,195 1222,195 1222,574 985,574",
+  "1222,195 1465,195 1460,420 1424,574 1222,574",
+  "1465,195 1733,195 1733,574 1424,574 1460,420",
+  "1733,195 2068,195 2068,574 1733,574"
+];
+
+const clamp = v => Math.max(0, Math.min(1, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = p => p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+const hop = p => Math.sin(Math.PI * p);
+
+let uid = 0;
+function svgFor(parts) {
+  const u = "s" + (uid++);
+  const img = `<image href="${IMG}" width="2172" height="724"/>`;
+  let s = `<svg viewBox="0 0 2172 724" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <clipPath id="${u}pin"><path d="${PIN}" transform="translate(596 123) scale(1.06) translate(-596 -123)"/></clipPath>
+    ${LETTERS.map((p, i) => `<clipPath id="${u}l${i}"><polygon points="${p}"/></clipPath>`).join("")}
+    <filter id="${u}red" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  3 -3 0 0 -0.7"/></filter>
+    <mask id="${u}m" maskUnits="userSpaceOnUse" x="0" y="0" width="2172" height="724"><image href="${IMG}" width="2172" height="724" filter="url(#${u}red)"/></mask>
+    <filter id="${u}key" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  8 -8 0 0 -0.5"/></filter>
+    <mask id="${u}solid" maskUnits="userSpaceOnUse" x="0" y="0" width="2172" height="724"><image href="${IMG}" width="2172" height="724" filter="url(#${u}key)"/></mask>
+    <filter id="${u}sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="12" stdDeviation="9" flood-opacity=".28"/></filter>
+    <filter id="${u}soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="20"/></filter>
+    <filter id="${u}feather" x="-5%" y="-10%" width="110%" height="120%"><feGaussianBlur stdDeviation="7"/></filter>
+    <linearGradient id="${u}g"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs>${img}`;
+  if (parts.includes("letters")) {
+    s += `<rect x="676" y="188" width="1406" height="394" fill="${BG}" filter="url(#${u}feather)"/>`;
+    s += LETTERS.map((p, i) => `<g class="letter"><g filter="url(#${u}sh)"><g clip-path="url(#${u}l${i})"><g mask="url(#${u}solid)">${img}</g></g></g></g>`).join("");
+  }
+  if (parts.includes("dashes")) {
+    s += `<path d="${ROAD_MID}" fill="none" stroke="#050505" stroke-width="22"/>
+          <path class="dash" d="${ROAD_MID}" fill="none" stroke="#f0101c" stroke-width="13" stroke-dasharray="56 42"/>`;
+  }
+  if (parts.includes("trail")) {
+    s += `<path class="trailglow" d="${ROAD}" fill="none" stroke="#ff2a36" stroke-width="30" stroke-linecap="round" opacity=".45"/>
+          <path class="trail" d="${ROAD}" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/>`;
+  }
+  if (parts.includes("ripple")) {
+    s += `<ellipse class="rip" cx="596" cy="170" fill="none" stroke="#e30613" stroke-width="9" opacity="0"/>
+          <ellipse class="rip" cx="596" cy="170" fill="none" stroke="#e30613" stroke-width="7" opacity="0"/>`;
+  }
+  if (parts.includes("pin")) {
+    s += `<path d="${PIN}" fill="${BG}" stroke="${BG}" stroke-width="9"/>
+          <g class="pin"><g clip-path="url(#${u}pin)">${img}</g></g>`;
+  }
+  if (parts.includes("ring")) {
+    s += `<g mask="url(#${u}m)"><circle class="ring" cx="397" cy="376" r="232" fill="none" stroke="#fff" stroke-width="64" stroke-linecap="round" opacity="0" filter="url(#${u}soft)"/></g>`;
+  }
+  if (parts.includes("shine")) {
+    s += `<g mask="url(#${u}m)"><rect class="shine" x="-300" y="-60" width="230" height="860" fill="url(#${u}g)" transform="skewX(-18)"/></g>`;
+  }
+  if (parts.includes("cab")) {
+    s += `<g class="cab" opacity="0">
+      <ellipse cx="0" cy="8" rx="74" ry="36" fill="#000" opacity=".28"/>
+      <path class="beam" d="M62 -22 L150 -46 L150 46 L62 22 Z" fill="#ffd84d" opacity=".5"/>
+      <rect x="-66" y="-34" width="132" height="68" rx="24" fill="#fff" stroke="#e30613" stroke-width="8"/>
+      <rect x="14" y="-25" width="24" height="50" rx="9" fill="#1f2937"/>
+      <rect x="-44" y="-25" width="16" height="50" rx="7" fill="#1f2937"/>
+      <rect x="-18" y="-13" width="22" height="26" rx="5" fill="#ffc20e"/>
+    </g>`;
+  }
+  return s + "</svg>";
+}
+
+function pinAt(svg, dy, sx = 1, sy = 1, o = 1) {
+  const p = svg.querySelector(".pin");
+  p.setAttribute("transform", `translate(596 ${170 + dy}) scale(${sx} ${sy}) translate(-596 -170)`);
+  p.setAttribute("opacity", o);
+}
+function ripples(svg, t, start) {
+  svg.querySelectorAll(".rip").forEach((r, i) => {
+    const p = seg(t, start + i * .35, start + i * .35 + 1);
+    r.setAttribute("rx", 15 + p * 105);
+    r.setAttribute("ry", 6 + p * 40);
+    r.setAttribute("opacity", p > 0 && p < 1 ? 1 - p : 0);
+  });
+}
+function shine(svg, p) {
+  svg.querySelector(".shine").setAttribute("x", -300 + p * 2750);
+}
+function letters(svg, fn) {
+  svg.querySelectorAll(".letter").forEach((l, i) => l.setAttribute("transform", `translate(0 ${fn(i)})`));
+}
+
+const DESIGNS = [
+  {
+    name: "Cab pin-ஐ அடையும் (பரிந்துரை)",
+    note: "சின்ன cab road-ல் ஏறி pin-ஐ அடையும் → pin குதிக்கும் → NESAM மீது ஒளி ஓடும்.",
+    parts: ["ripple", "pin", "shine", "cab"], loop: 6,
+    draw(svg, t) {
+      const path = svg._road, len = path.getTotalLength();
+      const p = ease(seg(t, .2, 2.4)), d = p * len;
+      const a = path.getPointAtLength(d), b = path.getPointAtLength(Math.min(len, d + 8)), c = path.getPointAtLength(Math.max(0, d - 8));
+      const deg = Math.atan2(b.y - c.y, b.x - c.x) * 180 / Math.PI;
+      const cab = svg.querySelector(".cab");
+      cab.setAttribute("transform", `translate(${a.x} ${a.y}) rotate(${deg}) scale(${1.45 - .8 * p})`);
+      cab.setAttribute("opacity", t > .1 ? seg(t, .1, .4) * (1 - seg(t, 2.25, 2.5)) : 0);
+      const j = seg(t, 2.35, 3.05);
+      pinAt(svg, -62 * hop(j), 1, 1);
+      ripples(svg, t, 2.4);
+      shine(svg, seg(t, 2.8, 4.1));
+    }
+  },
+  {
+    name: "Pin விழுதல்",
+    note: "Pin மேலிருந்து விழுந்து துள்ளும், இடத்தைக் குறிக்கும் அலை பரவும்.",
+    parts: ["ripple", "pin"], loop: 5,
+    draw(svg, t) {
+      const fall = seg(t, .3, .85);
+      let dy = -190 * (1 - fall * fall), sx = 1, sy = 1;
+      const b1 = seg(t, .85, 1.25), b2 = seg(t, 1.25, 1.5);
+      if (b1 > 0) { dy = -46 * hop(b1) - 14 * hop(b2); }
+      const sq = hop(seg(t, .8, 1.02));
+      sx = 1 + .22 * sq; sy = 1 - .2 * sq;
+      pinAt(svg, dy, sx, sy, t < .3 ? 0 : 1);
+      ripples(svg, t, .85);
+    }
+  },
+  {
+    name: "Road ஓடுகிறது",
+    note: "Road கோடுகள் pin நோக்கி நகர்ந்துகொண்டே இருக்கும்; pin மெதுவாக மிதக்கும்.",
+    parts: ["dashes", "pin"], loop: 600,
+    draw(svg, t) {
+      svg.querySelector(".dash").setAttribute("stroke-dashoffset", -t * 120);
+      pinAt(svg, -14 - 14 * Math.sin(t * 2.6));
+    }
+  },
+  {
+    name: "Speed breaker",
+    note: "N-E-S-A-M எழுத்துகள் ஒன்றன்பின் ஒன்றாக வண்டி குலுங்குவது போல் துள்ளும்.",
+    parts: ["letters"], loop: 4,
+    draw(svg, t) {
+      letters(svg, i => {
+        const s = .4 + i * .13;
+        return -70 * hop(seg(t, s, s + .42)) - 18 * hop(seg(t, s + .42, s + .66));
+      });
+    }
+  },
+  {
+    name: "வட்ட ஒளி",
+    note: "சிவப்பு வட்டத்தைச் சுற்றி ஒளி ஓடி, தொடர்ந்து NESAM மீது பாயும். மிக அமைதியானது.",
+    parts: ["ring", "shine"], loop: 5,
+    draw(svg, t) {
+      const r = svg.querySelector(".ring"), c = 2 * Math.PI * 232, p = ease(seg(t, .3, 1.8));
+      r.setAttribute("stroke-dasharray", `${c * .08} ${c}`);
+      r.setAttribute("stroke-dashoffset", -(c * .25 + p * c));
+      r.setAttribute("opacity", .75 * hop(seg(t, .3, 1.8)));
+      shine(svg, seg(t, 1.6, 2.9));
+    }
+  },
+  {
+    name: "Route வரைதல்",
+    note: "Live map போல் வழிக்கோடு road மேல் வரைந்து pin-ஐத் தொடும்; pin ஒளிரும்.",
+    parts: ["trail", "ripple", "pin"], loop: 5,
+    draw(svg, t) {
+      const len = svg._road.getTotalLength(), p = ease(seg(t, .3, 2)), fade = 1 - seg(t, 3.2, 3.8);
+      for (const [cls, o] of [[".trail", 1], [".trailglow", .45]]) {
+        const e = svg.querySelector(cls);
+        e.setAttribute("stroke-dasharray", `${len} ${len}`);
+        e.setAttribute("stroke-dashoffset", len * (1 - p));
+        e.setAttribute("opacity", p > 0 ? o * fade : 0);
+      }
+      const j = seg(t, 1.95, 2.5);
+      pinAt(svg, -30 * hop(j), 1 + .18 * hop(j), 1 + .18 * hop(j));
+      ripples(svg, t, 2);
+    }
+  }
+];
+
+const list = document.getElementById("list");
+const cards = DESIGNS.map((d, n) => {
+  const el = document.createElement("section");
+  el.innerHTML = `<h2><b>${n + 1}</b>${d.name}</h2><p>${d.note}</p><div class="row">
+    <div class="big">${svgFor(d.parts)}</div>
+    <div class="side"><div class="head">${svgFor(d.parts)}</div><small>உண்மையான அளவு</small></div></div>`;
+  list.appendChild(el);
+  const svgs = [...el.querySelectorAll("svg")];
+  svgs.forEach(svg => {
+    svg._road = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    svg._road.setAttribute("d", ROAD);
+  });
+  const card = { d, svgs, start: performance.now() };
+  el.onclick = () => card.start = performance.now();
+  return card;
+});
+
+const query = new URLSearchParams(location.search);
+const fixed = query.get("t");
+if (query.has("only")) {
+  [...list.children].forEach((el, i) => el.hidden = i !== query.get("only") - 1);
+  document.querySelectorAll(".big svg").forEach(s => s.style.width = "1100px");
+}
+function frame(now) {
+  for (const c of cards) {
+    const t = fixed !== null ? +fixed : (Math.max(0, now - c.start) / 1000) % c.d.loop;
+    c.svgs.forEach(s => c.d.draw(s, t));
+  }
+  requestAnimationFrame(frame);
+}
+
+// ?pdf=N : one landscape page for design N, showing six still moments of it (a PDF cannot move).
+const SHEETS = [
+  [[0, "லோகோ அமைதியாக"], [.9, "Cab road-ல் ஏறுகிறது"], [1.6, "Pin-ஐ நெருங்குகிறது"], [2.65, "Pin குதிக்கிறது"], [3.15, "அலை பரவுகிறது"], [3.5, "NESAM மீது ஒளி"]],
+  [[.66, "Pin மேலிருந்து வருகிறது"], [.76, "கீழே விழுகிறது"], [.9, "தரையைத் தொடுகிறது"], [1.05, "மீண்டும் துள்ளுகிறது"], [1.35, "அலை பரவுகிறது"], [3, "அதன் இடத்தில் நிற்கிறது"]],
+  [[0, "கோடுகள் தொடக்கம்"], [.15, "Pin நோக்கி நகர்கிறது"], [.3, "கோடுகள் மேலே செல்கின்றன"], [.6, "Pin மிதக்கிறது"], [1.2, "Pin கீழே இறங்குகிறது"], [1.8, "தொடர்ந்து ஓடுகிறது"]],
+  [[.2, "லோகோ அமைதியாக"], [.6, "N துள்ளுகிறது"], [.74, "E துள்ளுகிறது"], [.87, "S துள்ளுகிறது"], [1.13, "M துள்ளுகிறது"], [2.5, "மீண்டும் அமைதி"]],
+  [[.2, "லோகோ அமைதியாக"], [.75, "வட்டத்தில் ஒளி தொடக்கம்"], [1.1, "ஒளி சுற்றுகிறது"], [2, "N குறி மீது ஒளி பாய்கிறது"], [2.25, "E மீது ஒளி"], [2.5, "A, M நோக்கிச் செல்கிறது"]],
+  [[.2, "லோகோ அமைதியாக"], [.9, "வழிக்கோடு தொடங்குகிறது"], [1.35, "பாதி வழி"], [1.95, "Pin-ஐத் தொடுகிறது"], [2.25, "Pin ஒளிர்ந்து பெரிதாகிறது"], [4.2, "கோடு மறைகிறது"]]
+];
+if (query.has("pdf")) {
+  const n = query.get("pdf") - 1, d = DESIGNS[n];
+  const style = document.createElement("style");
+  style.textContent = `@page { size: A4 landscape; margin: 0; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { padding: 0; background: #fff; width: 297mm; height: 209mm; overflow: hidden; }
+    .sheet { padding: 11mm 13mm; }
+    .sheet h1 { font-size: 21px; } .sheet h1 b { color: #d6162a; margin-right: 8px; }
+    .sheet > p { margin: 3px 0 5mm; color: #5b6472; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm 7mm; }
+    figure { margin: 0; } figure svg { display: block; width: 100%; height: 41mm; }
+    figure .box { border: 1px solid #e3e7ee; border-radius: 8px; overflow: hidden; background: #eee; }
+    figcaption { font-size: 12.5px; padding-top: 1.5mm; } figcaption b { color: #d6162a; margin-right: 5px; }
+    .foot { margin-top: 4mm; color: #8a93a3; font-size: 11px; }`;
+  document.head.appendChild(style);
+  document.body.innerHTML = `<div class="sheet"><h1><b>${n + 1}</b>${d.name.replace(" (பரிந்துரை)", "")}</h1><p>${d.note}</p>
+    <div class="grid">${SHEETS[n].map(([, label], i) => `<figure><div class="box">${svgFor(d.parts)}</div><figcaption><b>${i + 1}.</b>${label}</figcaption></figure>`).join("")}</div>
+    <div class="foot">PDF-ல் அசைவு ஓடாது; இவை அந்த animation-ன் ஆறு கட்டங்கள்.</div></div>`;
+  [...document.querySelectorAll("figure svg")].forEach((svg, i) => {
+    svg._road = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    svg._road.setAttribute("d", ROAD);
+    d.draw(svg, SHEETS[n][i][0]);
+  });
+} else {
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

@@ -32,6 +32,46 @@ export const FAULT_REASON: Record<CancelFault, string> = {
   other: "",
 };
 
+/** "Other" is never sent as it is: the office types the reason. */
+export const OTHER_CANCEL_REASON = "Other";
+
+/** Ready reasons in the cancel popup. The customer and the driver see the chosen line, so each one reads on its own. */
+const BEFORE_PICKUP = [
+  "Customer asked to cancel",
+  "Customer's travel plan changed",
+  "Customer could not be reached to confirm",
+  "Payment not received",
+  "Duplicate booking",
+  "Wrong pickup, drop, date or time booked",
+  "No vehicle available for this booking",
+  "No driver available for this booking",
+  "Vehicle breakdown or accident",
+  "Weather, road closure or strike",
+  "Service not available for this route",
+];
+
+/** After the pickup time the list follows the office's finding; the first line is the usual one. */
+const BY_FAULT: Record<CancelFault, string[]> = {
+  customer: [FAULT_REASON.customer, "Customer could not be reached at pickup time", "Customer cancelled at the pickup", "Customer refused to board"],
+  driver: [FAULT_REASON.driver, "Driver / cab did not reach the pickup", "Driver reached too late", "Different vehicle sent than booked", "Driver's vehicle broke down"],
+  other: ["Both sides agreed to cancel", "Vehicle breakdown or accident", "Weather, road closure or strike", "Wrong pickup, drop, date or time booked", "Duplicate booking"],
+};
+
+export const cancelReasons = (fault: CancelFault | ""): readonly string[] => (fault ? BY_FAULT[fault] : BEFORE_PICKUP);
+
+/** Ready reasons in the reject popup: a request the office cannot accept. */
+export const REJECT_REASONS: readonly string[] = [
+  "No vehicle available for this date and time",
+  "No driver available for this date and time",
+  "Service not available for this route",
+  "Customer could not be reached to confirm",
+  "Booking details are incomplete or wrong",
+  "Pickup time is too close to arrange a cab",
+  "Duplicate booking",
+  "Payment not received",
+  "Customer asked not to proceed",
+];
+
 /** Short tag for a cancelled or rejected booking. */
 export function cancelTag(b: Booking): string {
   const c = b.cancellation;

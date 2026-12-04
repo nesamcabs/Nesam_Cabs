@@ -1,0 +1,739 @@
+import { BookingLink, DriverLink, VehicleLink } from "../components/peek/BookingLink";
+import { serviceLabel } from "../domain/serviceNames";
+import React, { useState, useEffect, useMemo } from "react";
+import {
+  CustomerReview,
+  ModerationStatus,
+  FlagReason,
+  Booking,
+  Driver,
+  Customer,
+} from "../types";
+import {
+  subscribeReviews,
+  subscribeBookings,
+  subscribeDrivers,
+  subscribeCustomers,
+  updateFirestoreDocument,
+} from "../services/adminFirestoreService";
+import { EmptyState } from "../components/ui/States";
+import { displayName } from "../utils/displayFormat";
+import { formatName } from "../domain/names";
+import "../styles/reviews.css";
+import InfoTip from "../components/ui/InfoTip";
+
+export default function Reviews() {
+  const [reviews, setReviews] = useState<CustomerReview[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Filters & Search
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("All");
+  const [ratingFilter, setRatingFilter] = useState<string>("All");
+  const [sortBy, setSortBy] = useState<
+    "newest" | "oldest" | "highest" | "lowest"
+  >("newest");
+
+  // Selection & Modal States
+  const [selectedReview, setSelectedReview] = useState<CustomerReview | null>(
+    null,
+  );
+  const [showDetailDrawer, setShowDetailDrawer] = useState(false);
+  const [showConfigModal, setShowConfigModal] = useState(false);
+  const [showAddPresetModal, setShowAddPresetModal] = useState(false);
+
+  // Admin Response State inside Drawer
+  const [responseText, setResponseText] = useState("");
+  const [flagReason, setFlagReason] = useState<FlagReason>("Spam");
+  const [internalNotes, setInternalNotes] = useState("");
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Load real-time Firestore subscriptions
+  useEffect(() => {
+    setLoading(true);
+    const unsubReviews = subscribeReviews((data) => {
+      setReviews(data || []);
+      setLoading(false);
+    });
+    const unsubBookings = subscribeBookings((data) => setBookings(data || []));
+    const unsubDrivers = subscribeDrivers((data) => setDrivers(data || []));
+    const unsubCustomers = subscribeCustomers((data) =>
+      setCustomers(data || []),
+    );
+
+    return () => {
+      unsubReviews();
+      unsubBookings();
+      unsubDrivers();
+      unsubCustomers();
+    };
+  }, []);
+
+  // Show auto-dissolving toast
+  const triggerToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const displayReviews = reviews;
+
+  // Metrics derived from stored reviews
+  const metrics = useMemo(() => {
+    const total = displayReviews.length;
+    const published = displayReviews.filter((r) => r.status === "Published");
+    const pending = displayReviews.filter((r) => r.status === "Pending").length;
+    const flagged = displayReviews.filter((r) => r.status === "Flagged").length;
+
+    const sumRating = published.reduce(
+      (sum, r) => sum + (r.overallRating || 0),
+      0,
+    );
+    const avgRating =
+      published.length > 0 ? (sumRating / published.length).toFixed(1) : "0.0";
+
+    return {
+      total,
+      publishedCount: published.length,
+      pending,
+      flagged,
+      avgRating,
+    };
+  }, [displayReviews]);
+
+  // Filtered & Sorted Reviews
+  const filteredReviews = useMemo(() => {
+    return displayReviews
+      .filter((rev) => {
+        // Status filter
+        if (statusFilter !== "All" && rev.status !== statusFilter) return false;
+
+        // Rating filter
+        if (ratingFilter !== "All") {
+          const stars = parseInt(ratingFilter, 10);
+          if (rev.overallRating !== stars) return false;
+        }
+
+        // Search query
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          const matchCustomer = rev.customerName?.toLowerCase().includes(q);
+          const matchBooking = rev.bookingId?.toLowerCase().includes(q);
+          const matchDriver = rev.driverName?.toLowerCase().includes(q);
+          const matchText = rev.reviewText?.toLowerCase().includes(q);
+          const matchService = rev.serviceName?.toLowerCase().includes(q);
+
+          if (
+            !matchCustomer &&
+            !matchBooking &&
+            !matchDriver &&
+            !matchText &&
+            !matchService
+          ) {
+            return false;
+          }
+        }
+
+        return true;
+      })
+      .sort((a, b) => {
+        const dateA = a.createdAt?.toDate
+          ? a.createdAt.toDate().getTime()
+          : new Date(a.createdAt || 0).getTime();
+        const dateB = b.createdAt?.toDate
+          ? b.createdAt.toDate().getTime()
+          : new Date(b.createdAt || 0).getTime();
+
+        if (sortBy === "newest") return dateB - dateA;
+        if (sortBy === "oldest") return dateA - dateB;
+        if (sortBy === "highest") return b.overallRating - a.overallRating;
+        if (sortBy === "lowest") return a.overallRating - b.overallRating;
+        return 0;
+      });
+  }, [reviews, statusFilter, ratingFilter, searchQuery, sortBy]);
+
+  // Open moderation drawer
+  const handleOpenDetail = (rev: CustomerReview) => {
+    setSelectedReview(rev);
+    setResponseText(rev.adminResponse?.text || "");
+    setFlagReason((rev.moderation?.reason as FlagReason) || "Spam");
+    setInternalNotes(rev.moderation?.internalNotes || "");
+    setShowDetailDrawer(true);
+  };
+
+  // Perform status change moderation action
+  const handleUpdateStatus = async (
+    reviewId: string,
+    newStatus: ModerationStatus,
+    reason?: string,
+  ) => {
+    const patchData: any = {
+      status: newStatus,
+      "moderation.moderatedAt": new Date().toISOString(),
+      "moderation.moderatedBy": "Admin",
+    };
+
+    if (reason) {
+      patchData["moderation.reason"] = reason;
+      patchData["moderation.flagged"] = newStatus === "Flagged";
+    }
+
+    if (internalNotes) {
+      patchData["moderation.internalNotes"] = internalNotes;
+    }
+
+    const ok = await updateFirestoreDocument("reviews", reviewId, patchData);
+    if (!ok) { triggerToast("Review was not saved. Check your access and connection, then try again."); return; }
+    setReviews((prev) =>
+      prev.map((r) => (r.id === reviewId ? { ...r, ...patchData } : r)),
+    );
+    triggerToast(`Review status updated to ${newStatus}`);
+    if (selectedReview?.id === reviewId) {
+      setSelectedReview((prev) =>
+        prev ? { ...prev, status: newStatus } : null,
+      );
+    }
+  };
+
+  // Save official Admin Response
+  const handleSaveResponse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedReview) return;
+    if (!responseText.trim()) {
+      triggerToast("Please enter response text before posting");
+      return;
+    }
+
+    const adminResponseData = {
+      text: responseText.trim(),
+      respondedBy: "Nesam Support Admin",
+      respondedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const ok = await updateFirestoreDocument("reviews", selectedReview.id, {
+      adminResponse: adminResponseData,
+    });
+    if (!ok) { triggerToast("Response was not saved. Check your access and connection, then try again."); return; }
+
+    setReviews((prev) =>
+      prev.map((r) =>
+        r.id === selectedReview.id
+          ? { ...r, adminResponse: adminResponseData }
+          : r,
+      ),
+    );
+    triggerToast("Official Admin Response published successfully!");
+    setSelectedReview((prev) =>
+      prev ? { ...prev, adminResponse: adminResponseData } : null,
+    );
+  };
+
+  // Helper for status badge styling
+  const getStatusBadge = (status: ModerationStatus) => {
+    switch (status) {
+      case "Published":
+        return (
+          <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800 border border-green-200">
+            Published
+          </span>
+        );
+      case "Pending":
+        return (
+          <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800 border border-yellow-200">
+            Pending review
+          </span>
+        );
+      case "Flagged":
+        return (
+          <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800 border border-red-200">
+            Flagged
+          </span>
+        );
+      case "Hidden":
+        return (
+          <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-700 border border-gray-300">
+            Hidden
+          </span>
+        );
+      case "Archived":
+        return (
+          <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-purple-100 text-purple-800 border border-purple-200">
+            Archived
+          </span>
+        );
+      default:
+        return (
+          <span className="whitespace-nowrap px-2.5 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
+            {status}
+          </span>
+        );
+    }
+  };
+
+  // Helper for star rating UI
+  const renderStars = (rating: number) => {
+    return (
+      <div className="flex items-center gap-0.5 text-amber-400">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <svg
+            key={star}
+            className={`w-4 h-4 ${star <= rating ? "fill-current" : "text-gray-300 fill-current"}`}
+            viewBox="0 0 20 20"
+          >
+            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+          </svg>
+        ))}
+      </div>
+    );
+  };
+
+  if (loading) {
+    return (
+      <div className="p-8 flex items-center justify-center min-h-[400px]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-4 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-gray-500 font-medium text-sm">
+            Loading Reviews & Ratings Data...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rvw p-6 max-w-7xl mx-auto">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed top-5 right-5 z-50 bg-gray-900 text-white px-4 py-3 rounded-lg shadow-xl text-sm flex items-center gap-2 border border-gray-700 animate-fade-in">
+          <span className="w-2 h-2 rounded-full bg-green-400"></span>
+          {toastMessage}
+        </div>
+      )}
+
+      <h1 className="rvw-title text-xl font-bold text-ink">
+        Reviews & ratings<InfoTip title="Reviews & ratings" how={<>Moderate verified customer reviews, monitor driver ratings, flag abuse, and publish official responses.</>} />
+      </h1>
+
+      <div className="rvw-sheet">
+        {/* Figures */}
+        <div className="rvw-figures">
+          <div>
+            <span>Total reviews</span>
+            <b>{metrics.total}</b>
+            <small>{metrics.publishedCount} Published on site</small>
+          </div>
+          <div>
+            <span>Average rating</span>
+            <b>{metrics.avgRating} <em>/ 5.0</em></b>
+            {renderStars(Math.round(parseFloat(metrics.avgRating)))}
+          </div>
+          <div>
+            <span>Pending moderation</span>
+            <b className={metrics.pending ? "rvw-warn" : ""}>{metrics.pending}</b>
+            <small>Requires admin action</small>
+          </div>
+          <div>
+            <span>Flagged reviews</span>
+            <b className={metrics.flagged ? "rvw-bad" : ""}>{metrics.flagged}</b>
+            <small>Abuse & policy warnings</small>
+          </div>
+        </div>
+
+        {/* Search, filters and settings in one line */}
+        <div className="rvw-bar">
+          <input
+            type="text"
+            placeholder="Search by customer, booking ID, driver or review..."
+            aria-label="Search reviews"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="rvw-search"
+          />
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Status">
+            <option value="All">All statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="Published">Published</option>
+            <option value="Flagged">Flagged</option>
+            <option value="Hidden">Hidden</option>
+          </select>
+          <select value={ratingFilter} onChange={(e) => setRatingFilter(e.target.value)} aria-label="Rating">
+            <option value="All">All ratings</option>
+            <option value="5">5 Stars</option>
+            <option value="4">4 Stars</option>
+            <option value="3">3 Stars</option>
+            <option value="2">2 Stars</option>
+            <option value="1">1 Star</option>
+          </select>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as any)} aria-label="Sort">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="highest">Highest rating</option>
+            <option value="lowest">Lowest rating</option>
+          </select>
+          <button type="button" onClick={() => setShowConfigModal(true)} className="rvw-settings">
+            <svg
+              className="w-4 h-4 text-gray-500"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+              />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+              />
+            </svg>
+            Review settings
+          </button>
+        </div>
+
+        {reviews.length === 0 ? (
+          <EmptyState icon="star" title="No customer reviews yet" hint="Reviews appear here when customers rate completed trips." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="rvw-table">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Booking & service</th>
+                  <th>Driver</th>
+                  <th>Rating</th>
+                  <th>Review content</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredReviews.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="rvw-none">No customer reviews match your search and filter criteria.</td>
+                  </tr>
+                ) : (
+                  filteredReviews.map((rev) => (
+                    <tr key={rev.id}>
+                      <td>
+                        <strong>{displayName(rev.customerName) || "Anonymous Customer"}</strong>
+                        <small>{rev.customerPhone || rev.customerId}</small>
+                      </td>
+                      <td>
+                        <strong>{serviceLabel(rev.serviceName || "Taxi Ride")}</strong>
+                        <small className="rvw-id" title={rev.bookingId}><BookingLink id={rev.bookingId} /></small>
+                      </td>
+                      <td>
+                        <strong>{rev.driverName ? <DriverLink id={rev.driverId}>{formatName(rev.driverName || "")}</DriverLink> : "Unassigned"}</strong>
+                        <small>{rev.vehicleNumber ? <VehicleLink id={rev.vehicleNumber} /> : "Cab N/A"}</small>
+                      </td>
+                      <td>
+                        <div className="rvw-rating">
+                          <strong>{rev.overallRating}.0</strong>
+                          {renderStars(rev.overallRating)}
+                        </div>
+                      </td>
+                      <td className="rvw-text">
+                        <p title={rev.reviewText || undefined}>
+                          {rev.reviewText || <span className="rvw-muted">No written text provided</span>}
+                        </p>
+                        {rev.adminResponse && <small className="rvw-replied">Responded</small>}
+                      </td>
+                      <td>{getStatusBadge(rev.status)}</td>
+                      <td>
+                        <div className="rvw-actions">
+                          <button onClick={() => handleOpenDetail(rev)}>Manage</button>
+                          {rev.status !== "Published" && (
+                            <button className="rvw-publish" onClick={() => handleUpdateStatus(rev.id, "Published")} title="Publish review">Publish</button>
+                          )}
+                          {rev.status !== "Hidden" && (
+                            <button onClick={() => handleUpdateStatus(rev.id, "Hidden")} title="Hide from public display">Hide</button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* MODAL / DRAWER: Review Detail & Moderation Composer */}
+      {showDetailDrawer && selectedReview && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex justify-end">
+          <div className="w-full max-w-xl bg-white min-h-screen shadow-2xl flex flex-col justify-between animate-slide-left">
+            {/* Drawer Header */}
+            <div>
+              <div className="p-6 border-b border-gray-200 flex items-center justify-between bg-gray-50">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-lg font-bold text-gray-900">
+                      Review moderation
+                    </h2>
+                    {getStatusBadge(selectedReview.status)}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Booking ref:{" "}
+                    <span className="font-mono font-semibold">
+                      <BookingLink id={selectedReview.bookingId} />
+                    </span>
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowDetailDrawer(false)}
+                  className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-200 transition-colors"
+                >
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                      d="M6 18L18 6M6 6l12 12"
+                    />
+                  </svg>
+                </button>
+              </div>
+
+              {/* Drawer Content */}
+              <div className="p-6 space-y-6">
+                {/* Section 1: Customer Review Voice (READ ONLY) */}
+                <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-bold text-gray-900 text-sm">
+                        {displayName(selectedReview.customerName)}
+                      </h4>
+                      <p className="text-xs text-gray-500">
+                        {selectedReview.customerPhone ||
+                          selectedReview.customerId}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <div className="flex items-center gap-1 justify-end">
+                        {renderStars(selectedReview.overallRating)}
+                      </div>
+                      <span className="text-xs font-bold text-gray-800">
+                        {selectedReview.overallRating}.0 / 5.0 Rating
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-gray-200">
+                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                      Customer voice (authentic & immutable)
+                    </p>
+                    <p className="text-sm text-gray-800 italic mt-1 bg-white p-3 rounded-lg border border-gray-200">
+                      {selectedReview.reviewText
+                        ? `"${selectedReview.reviewText}"`
+                        : "No review message entered."}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs text-gray-600 pt-2 border-t border-gray-200">
+                    <div>
+                      <span className="font-semibold">Driver:</span>{" "}
+                      {selectedReview.driverName ? <DriverLink id={selectedReview.driverId}>{displayName(selectedReview.driverName)}</DriverLink> : "N/A"}
+                    </div>
+                    <div>
+                      <span className="font-semibold">Vehicle:</span>{" "}
+                      {selectedReview.vehicleNumber ? <VehicleLink id={selectedReview.vehicleNumber} /> : "N/A"}
+                    </div>
+                    <div>
+                      <span className="font-semibold">Service:</span>{" "}
+                      {serviceLabel(selectedReview.serviceName || "N/A")}
+                    </div>
+                    <div>
+                      <span className="font-semibold">Date:</span>{" "}
+                      {new Date(
+                        selectedReview.createdAt || Date.now(),
+                      ).toLocaleDateString()}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 2: Quick Moderation Actions */}
+                <div className="space-y-3">
+                  <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                    Moderation status actions
+                  </h4>
+                  <div className="grid grid-cols-4 gap-2">
+                    <button
+                      onClick={() =>
+                        handleUpdateStatus(selectedReview.id, "Published")
+                      }
+                      className={`py-2 px-3 text-xs font-semibold rounded-lg border transition-all ${
+                        selectedReview.status === "Published"
+                          ? "bg-green-600 text-white border-green-600 shadow-xs"
+                          : "bg-white text-green-700 border-green-300 hover:bg-green-50"
+                      }`}
+                    >
+                      Publish
+                    </button>
+                    <button
+                      onClick={() =>
+                        handleUpdateStatus(selectedReview.id, "Hidden")
+                      }
+                      className={`py-2 px-3 text-xs font-semibold rounded-lg border transition-all ${
+                        selectedReview.status === "Hidden"
+                          ? "bg-gray-800 text-white border-gray-800 shadow-xs"
+                          : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+                      }`}
+                    >
+                      Hide
+                    </button>
+                    <button
+                      onClick={() =>
+                        handleUpdateStatus(
+                          selectedReview.id,
+                          "Flagged",
+                          flagReason,
+                        )
+                      }
+                      className={`py-2 px-3 text-xs font-semibold rounded-lg border transition-all ${
+                        selectedReview.status === "Flagged"
+                          ? "bg-red-600 text-white border-red-600 shadow-xs"
+                          : "bg-white text-red-700 border-red-300 hover:bg-red-50"
+                      }`}
+                    >
+                      Flag abuse
+                    </button>
+                    <button
+                      onClick={() =>
+                        handleUpdateStatus(selectedReview.id, "Pending")
+                      }
+                      className={`py-2 px-3 text-xs font-semibold rounded-lg border transition-all ${
+                        selectedReview.status === "Pending"
+                          ? "bg-yellow-600 text-white border-yellow-600 shadow-xs"
+                          : "bg-white text-yellow-700 border-yellow-300 hover:bg-yellow-50"
+                      }`}
+                    >
+                      Pending
+                    </button>
+                  </div>
+                </div>
+
+                {/* Section 3: Flag Reason & Internal Notes */}
+                <div className="space-y-3 bg-red-50/50 p-4 rounded-xl border border-red-100">
+                  <h4 className="text-xs font-bold text-red-900 uppercase tracking-wider">
+                    Abuse & moderation context
+                  </h4>
+                  <div className="grid grid-cols-1 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        Flag reason (internal only)
+                      </label>
+                      <select
+                        value={flagReason}
+                        onChange={(e) =>
+                          setFlagReason(e.target.value as FlagReason)
+                        }
+                        className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-medium focus:ring-2 focus:ring-red-500"
+                      >
+                        <option value="Spam">Spam / promotion</option>
+                        <option value="Abusive Content">
+                          Abusive / profane content
+                        </option>
+                        <option value="Irrelevant">Irrelevant to trip</option>
+                        <option value="Duplicate">Duplicate review</option>
+                        <option value="Privacy Concern">
+                          Privacy violation
+                        </option>
+                        <option value="Other">Other operational concern</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        Internal admin notes
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={internalNotes}
+                        onChange={(e) => setInternalNotes(e.target.value)}
+                        placeholder="Internal audit notes for customer support team..."
+                        className="w-full p-2.5 bg-white border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-red-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 4: Official Nesam Response Composer */}
+                <form onSubmit={handleSaveResponse} className="space-y-3">
+                  <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center justify-between">
+                    <span>Official Nesam response</span>
+                    {selectedReview.adminResponse && (
+                      <span className="text-green-600 font-normal">
+                        Active response on record
+                      </span>
+                    )}
+                  </h4>
+                  <textarea
+                    rows={3}
+                    value={responseText}
+                    onChange={(e) => setResponseText(e.target.value)}
+                    placeholder="Type official response to customer (e.g. Thank you for your feedback! We appreciate your travel with Nesam Tours...)"
+                    className="w-full p-3 bg-white border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-red-500"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      className="px-4 py-2 text-xs font-semibold text-white rounded-lg shadow-sm transition-all hover:opacity-95"
+                      style={{ backgroundColor: "#d6162a" }}
+                    >
+                      Post official response
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            {/* Drawer Footer */}
+            <div className="p-4 border-t border-gray-200 bg-gray-50 flex justify-end">
+              <button
+                onClick={() => setShowDetailDrawer(false)}
+                className="px-5 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100"
+              >
+                Close drawer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Review Settings */}
+      {showConfigModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setShowConfigModal(false)}>
+          <div className="rvw-pop" role="dialog" aria-modal="true" aria-label="Current review policy" onClick={(e) => e.stopPropagation()}>
+            <div className="rvw-pop-head">
+              <h3>Current review policy</h3>
+              <button type="button" onClick={() => setShowConfigModal(false)} aria-label="Close">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <ul>
+              <li><span>Require completed booking status for reviews</span><b className="rvw-on">On</b></li>
+              <li><span>Store an official response with the review</span><b className="rvw-on">On</b></li>
+              <li><span>Automatic publication</span><b>Not connected</b></li>
+              <li><span>Automatic low-rating alerts</span><b>Not connected</b></li>
+            </ul>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

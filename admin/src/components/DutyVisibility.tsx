@@ -21,7 +21,7 @@ function Switch({ on, onChange, disabled, label, small }: { on: boolean; onChang
 }
 
 /** Who sees which duty: one grid by kind of duty for the three panels, and one by cab category for the two kinds of driver. */
-export default function DutyVisibility() {
+export default function DutyVisibility({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
   const hasSystem = useCan("system");
   const editsSettings = useCanDo("Settings", "edit");
   const canEdit = hasSystem && editsSettings;
@@ -41,6 +41,7 @@ export default function DutyVisibility() {
   const saved = formOf(stored);
   const form = draft ?? saved;
   const changes = draft ? changeCount(saved, draft) : 0;
+  useEffect(() => { onDirtyChange?.(changes > 0); }, [changes, onDirtyChange]);
   const locked = !canEdit || stored === undefined || busy;
   const offOnFleetPage: readonly string[] = generalOff(fleetTypes);
 

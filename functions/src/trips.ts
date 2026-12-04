@@ -28,10 +28,12 @@ import { approved, inIndia, requirePermission, text, requireAction } from './sha
 import { localModeOf, rentalUsageOf } from './domain/localShift';
 import { PICKUP_DROP_TOLERANCE_KM, RENTAL_GRACE_MINUTES, TrackPoint, billedKm, cleanPoints, measureTrack, meterReviewReason, rentalExtraHours } from './domain/tripMeter';
 import { pickupWaitFields } from './domain/pickupWaiting';
+import { pickupFix } from './noShow';
 import { billableReceipts } from './domain/localPricing';
 import { refreshShiftSummary } from './localShifts';
 import { autoPenaltyInTx } from './bookingLifecycle';
-import { lateArrivalChargeOf } from './domain/bookingRules';
+import { bookingRulesOf, endPointOf, lateArrivalChargeOf, reachedBlocker, tripEndBlocker } from './domain/bookingRules';
+import { distanceKm } from './domain/verification';
 
 // Operational limits. All are staff-configurable in settings/operations; these defaults are the
 // working values in the Tariff & Operations spec (pickup radius 3 km, subject to confirmation).
@@ -332,6 +334,15 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
         }
         assertVehicleEligible(v, vs.id, b, scheduleCfg);
       }
+      // Reached pickup distance (Booking Rules): for a service switched on, the driver has to be near the pickup.
+      const rules = bookingRulesOf(settingsSnap.data());
+      const near = pickupFix(b, input.location);
+      const tooFar = reachedBlocker(b, near, rules, limits.maxAccuracyM);
+      if (tooFar) throw new HttpsError('failed-precondition', tooFar, { code: near ? 'too-far' : 'location-required' });
+      // An old position proves nothing about where the driver is now.
+      if (reachedBlocker(b, null, rules, limits.maxAccuracyM) && fix?.capturedAt && Date.now() - fix.capturedAt > limits.maxAgeMs) {
+        throw new HttpsError('failed-precondition', 'Your location is old. Wait for a fresh GPS signal and try again.', { code: 'location-stale' });
+      }
       // Late Arrival (Booking Rules & Penalties): counted from this first, server-stamped arrival, once for each commitment. An
       // office override of "Reached pickup" is not the driver's real arrival time, so it never charges.
       const arrivedMs = Date.now();
@@ -343,8 +354,8 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
         bookingId, bookingCode: label, failure: 'late_arrival', commitment: late.commitment, amount: late.amount, nowMs: arrivedMs,
         detail: `Reporting time was ${formatDateTime12(new Date(late.reportingMs))}. The driver marked Reached pickup ${late.lateMinutes} min after it.`,
       }, pushes) : null;
-      // Pickup is driver-confirmed; GPS verification is disabled.
-      update = { ...base, reachedPickupAt: stamp, reachedPickupLocation: null, reachedPickupDistanceKm: FieldValue.delete(), reachedPickupVerification: 'driver-confirmed', ...(charged ?? {}) };
+      // The position and its distance are recorded for the office to read.
+      update = { ...base, reachedPickupAt: stamp, reachedPickupLocation: near, reachedPickupDistanceKm: near?.distanceKm ?? FieldValue.delete(), reachedPickupVerification: 'driver-confirmed', ...(charged ?? {}) };
       adminMsg = `${driver.name} reached the pickup for ${label}.`;
       if (late && charged) adminMsg += ` ${late.lateMinutes} min after the reporting time: ${inr(late.amount)} penalty applied.`;
     } else if (to === 'Trip Started') {
@@ -369,6 +380,16 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
       adminMsg = `Trip ${label} started by ${driver.name}.`;
     } else {
       if (b.status !== 'Ongoing') throw new HttpsError('failed-precondition', 'This trip is not in progress.');
+      // Trip end distance (Booking Rules): for a service switched on, the bill is closed only near where the trip ends.
+      const end = endPointOf(b);
+      const where = pickupFix(b, input.location);
+      const atEnd = where && end ? { ...where, distanceKm: Math.round(distanceKm(where, end) * 100) / 100 } : null;
+      const endRules = bookingRulesOf(settingsSnap.data());
+      const notThere = tripEndBlocker(b, atEnd, endRules, limits.maxAccuracyM);
+      if (notThere) throw new HttpsError('failed-precondition', notThere, { code: where ? 'too-far' : 'location-required' });
+      if (tripEndBlocker(b, null, endRules, limits.maxAccuracyM) && fix?.capturedAt && Date.now() - fix.capturedAt > limits.maxAgeMs) {
+        throw new HttpsError('failed-precondition', 'Your location is old. Wait for a fresh GPS signal and try again.', { code: 'location-stale' });
+      }
       // A Local or Rental ride sent by the metered app: the kilometres and hours are worked out here, nothing is typed.
       const asked = Number((input.meter as { endAtMs?: unknown } | undefined)?.endAtMs);
       const nowMs = Date.now();

@@ -7,7 +7,7 @@
  * status fields when the new ones are absent. Writes keep the existing fields in step because the
  * server's eligibility checks (approved status, fleetStatus) read those.
  */
-import { arrayUnion, doc, serverTimestamp, Timestamp, updateDoc, addDoc, collection, getDocs, writeBatch } from "firebase/firestore";
+import { arrayUnion, doc, serverTimestamp, Timestamp, updateDoc, addDoc, collection, getDoc, getDocs, writeBatch } from "firebase/firestore";
 import { auth, db } from "../services/firebase";
 import { normalizeVendorStatus } from "../utils/vendorStatus";
 import { notifyPartner as sendPartnerNotice } from "../services/partnerNotices";
@@ -21,7 +21,6 @@ export const APPROVALS = ["Unapproved", "Changes requested", "Approved", "Reject
 export type Approval = (typeof APPROVALS)[number];
 export const ACCOUNTS = ["Active", "Suspended", "Reactivation pending", "Inactive", "Dispute hold", "Permanent block", "Closed"] as const;
 export type Account = (typeof ACCOUNTS)[number];
-export const HOLD_REASONS = ["Driver / cab not assigned", "Duty not fulfilled", "Service / conduct", "Document / verification", "Serious incident", "Other"] as const;
 export const DURATIONS = [["1 day", 1], ["1 week", 7], ["1 month", 30], ["Custom", 0]] as const;
 export type AccountAction = "Suspend ID" | "Mark inactive" | "Permanent block" | "Open dispute" | "Reactivate ID" | "Resolve dispute";
 
@@ -281,7 +280,7 @@ async function queueAccountNotice(kind: PartnerKind, r: Raw, to: Account, reason
   const reactivated = to === "Active";
   const subject = reactivated ? "Your NESAM account is active again" : `Your NESAM account is ${to.toLowerCase()}`;
   const body = reactivated
-    ? `Hello ${name}, your NESAM account has been reactivated. You can take new duties again.`
+    ? `Hello ${name}, your NESAM account has been reactivated. You can take new duties again. Reason: ${reason}.`
     : `Hello ${name}, your NESAM account status is now ${to}${until ? ` until ${until.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}` : ""}. Reason: ${reason}. Please contact the NESAM office for help.`;
   await addDoc(collection(db, "account_notices"), {
     entity: r.id, entityKind: kind, name, to: email, subject, body, accountStatus: to,
@@ -343,11 +342,32 @@ export async function removeVehicleRecord(r: Raw, drivers: readonly { id: string
 /** Moves a driver or vehicle to another vendor (or out of one). Earlier trips stay with the old partner. */
 export async function transferAttachment(kind: "driver" | "vendor-driver" | "vehicle", id: string, toVendor: { id: string; name: string } | null, reason: string, reference: string) {
   const entry = { action: `Transferred to ${toVendor?.name ?? "Nesam Driver (own vehicle)"}`, reason, remarks: reference, byName: who(), at: Timestamp.now() };
-  await updateDoc(doc(db, colOf(kind), id), {
+  const subject = doc(db, colOf(kind), id);
+  const current = (await getDoc(subject)).data() ?? {};
+  const isVehicle = kind === "vehicle";
+  // As with the partner's OTP move on the server: a move releases the vehicle ↔ driver pairing on both records.
+  const pairedId = str(current.vendorId) !== (toVendor?.id ?? "") ? str(isVehicle ? current.assignedDriverId : current.assignedVehicleId) : "";
+  const paired = pairedId ? doc(db, isVehicle ? "drivers" : "vehicles", pairedId) : null;
+  const other = paired ? (await getDoc(paired)).data() : undefined;
+  const batch = writeBatch(db);
+  if (paired && str(other?.[isVehicle ? "assignedVehicleId" : "assignedDriverId"]) === id) {
+    batch.update(paired, { ...(isVehicle ? { assignedVehicleId: "", assignedVehicleNumber: "" } : { assignedDriverId: "", assignedDriverName: "" }), updatedAt: serverTimestamp() });
+  }
+  batch.update(subject, {
+    ...(pairedId ? (isVehicle ? { assignedDriverId: "", assignedDriverName: "" } : { assignedVehicleId: "", assignedVehicleNumber: "" }) : {}),
     vendorId: toVendor?.id ?? "", ...(kind === "vehicle" ? { vendorName: toVendor?.name ?? "" } : { vendor: toVendor?.name ?? null }),
     statusHistory: arrayUnion(entry), transfers: arrayUnion({ to: toVendor?.name ?? "Nesam Driver", toId: toVendor?.id ?? "", reason, reference, byName: who(), at: Timestamp.now() }),
     updatedAt: serverTimestamp(),
   });
+  await batch.commit();
+}
+
+/** Pairs a vehicle just added by the office with its driver, on both records. */
+export async function pairNewVehicle(vehicleId: string, number: string, driver: { id: string; name: string }) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, "vehicles", vehicleId), { assignedDriverId: driver.id, assignedDriverName: driver.name, updatedAt: serverTimestamp() });
+  batch.update(doc(db, "drivers", driver.id), { assignedVehicleId: vehicleId, assignedVehicleNumber: formatRegNumber(number), updatedAt: serverTimestamp() });
+  await batch.commit();
 }
 
 /** Full & Final: closes the ID with the reconciled settlement recorded. History is kept. */

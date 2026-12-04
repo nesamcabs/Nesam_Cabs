@@ -1,3 +1,4 @@
+import { BookingLink } from "../components/peek/BookingLink";
 import { categoryTitle } from "../domain/categoryLabel";
 import GstinVerify from "../components/GstinVerify";
 import { isGstinVerified } from "../domain/gstin";
@@ -19,9 +20,11 @@ import { StageBar } from "../components/ui/ListKit";
 import { Initials } from "../components/ui/RecordKit";
 import { exportRows } from "../utils/exportData";
 import { localOnlyClassOf } from "../domain/localPricing";
-import { fareOf, refDateTime, rupee } from "../domain/officeStage";
+import { fareOf, refDateTime } from "../domain/officeStage";
 import { bookingPickupDate, isoDateIST } from "../utils/time";
 import { DateField, MonthField } from "../components/DateTimePicker";
+import { money as rupee } from "../utils/displayFormat";
+import { displayName } from "../utils/displayFormat";
 
 const TABS = ["Active", "On hold", "Inactive", "All"] as const;
 type Tab = (typeof TABS)[number];
@@ -66,7 +69,7 @@ export default function BusinessAccounts({ onQuote }: { onQuote: (businessId: st
     <div className="ds-page-body">
       <Toast toast={toast} />
       {error && <ErrorBanner message={error} />}
-      <PageHeader title="Business accounts" actions={<Button variant="primary" icon="plus" onClick={() => setEditing("new")}>Add business</Button>} />
+      <PageHeader title="Business Accounts" actions={<Button variant="primary" icon="plus" onClick={() => setEditing("new")}>Add business</Button>} />
       <StageBar label="Account status" tabs={TABS.map((t) => ({ id: t, label: t, count: counts[t] }))} value={tab} onChange={setTab} />
       <div className="ds-toolbar-count"><strong>{shown.length} accounts · B2B stays separate from passenger contact</strong></div>
       {rows === null ? <div className="ds-panel"><TableSkeleton rows={3} cols={5} /></div> : shown.length === 0 ? <div className="ds-panel"><EmptyState /></div> : (
@@ -79,8 +82,8 @@ export default function BusinessAccounts({ onQuote }: { onQuote: (businessId: st
             const available = a.paymentTerms === "Credit" ? Math.max(0, a.creditLimit - Math.max(0, due) - reserved) : Math.max(0, -due - reserved);
             return (
               <tr key={a.id}>
-                <td><div className="ds-person"><Initials name={a.name} /><div><strong>{a.name}</strong><small>{a.code}</small></div></div></td>
-                <td><strong>{a.type}</strong><small>{a.contactName} · {a.phone}</small></td>
+                <td><div className="ds-person"><Initials name={a.name} /><div><strong>{displayName(a.name)}</strong><small>{a.code}</small></div></div></td>
+                <td><strong>{a.type}</strong><small>{displayName(a.contactName)} · {a.phone}</small></td>
                 <td><strong>{a.paymentTerms}</strong><small>{a.paymentTerms === "Credit" ? `Limit ${rupee(a.creditLimit)}` : "Verified funds before company-paid booking"}</small></td>
                 <td><strong>{rupee(Math.max(0, due))} due</strong><small>{rupee(reserved)} booking reserve · {rupee(available)} available</small></td>
                 <td><Badge tone={toneForStatus(a.status === "On hold" ? "hold" : a.status)}>{a.status}</Badge></td>
@@ -145,7 +148,7 @@ function BusinessProfile({ a, bookings, onClose, onEdit, onQuote, onToast }: { a
       {actionError && <div className="ds-error" role="alert">{actionError}</div>}
       <div className="ds-profile-head">
         <Initials name={a.name} />
-        <div><strong>{a.name}</strong><small>{a.code} · {a.type}</small></div>
+        <div><strong>{displayName(a.name)}</strong><small>{a.code} · {a.type}</small></div>
         <Badge tone={toneForStatus(a.status === "On hold" ? "hold" : a.status)}>{a.status}</Badge>
       </div>
       <Tabs<PTab> label="Business account" value={tab} onChange={setTab} tabs={(["Overview", "Contract rates", "Bookings", "Accounts", "API access"] as const).map((t) => ({ id: t, label: t }))} />
@@ -166,13 +169,13 @@ function BusinessProfile({ a, bookings, onClose, onEdit, onQuote, onToast }: { a
             <Button icon="plus" onClick={onQuote} disabled={a.status !== "Active"}>New booking</Button>
             <Button icon="receipt-indian-rupee" onClick={() => setSheet("pay")}>Record payment</Button>
           </div>
-          <p className="text-[11px] text-faint mt-4">Matching active contracts apply before standard fares. Company-paid bookings reserve available credit on the server; inactive or on-hold accounts cannot create bookings.</p>
+          <div className="inf-line inf-line--note mt-4"><span>How this works</span><InfoTip title="How business bookings work" how={<>Matching active contracts apply before standard fares. Company-paid bookings reserve available credit on the server; inactive or on-hold accounts cannot create bookings.</>} /></div>
         </>
       )}
       {tab === "Contract rates" && (
         <>
           <div className="flex items-start justify-between gap-3 mb-3">
-            <div><strong className="text-[15px] text-ink">Business contract rates</strong><p className="text-[12px] text-muted">Active contract → Public fixed route → Standard fare. Zones match place or city names exactly; duplicate matching contracts are refused.</p></div>
+            <div><strong className="text-[15px] text-ink">Business contract rates<InfoTip title="Business contract rates" how={<><p>Active contract → Public fixed route → Standard fare. Zones match place or city names exactly; duplicate matching contracts are refused.</p><p>Extra stops use the normal applicable route / service fare. Peak adjustment is off unless enabled on this contract.</p></>} /></strong></div>
             <Button icon="plus" onClick={() => setSheet("rate")}>Add contract rate</Button>
           </div>
           {(a.contractRates ?? []).length === 0 ? <EmptyState /> : (
@@ -190,14 +193,13 @@ function BusinessProfile({ a, bookings, onClose, onEdit, onQuote, onToast }: { a
               ))}</tbody>
             </DataTable>
           )}
-          <p className="text-[11px] text-faint mt-3">Extra stops use the normal applicable route / service fare. Peak adjustment is off unless enabled on this contract.</p>
         </>
       )}
       {tab === "Bookings" && <BusinessBookings rows={linked} onNew={onQuote} />}
       {tab === "Accounts" && (
         <>
           <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-            <div><strong className="text-[15px] text-ink">Monthly business statement</strong><p className="text-[12px] text-muted">Company charges, verified receipts and account balance.</p></div>
+            <div><strong className="text-[15px] text-ink">Monthly business statement<InfoTip title="Monthly business statement" how={<><p>Company charges, verified receipts and account balance.</p><p>Positive balance: company owes NESAM. Negative balance: prepaid / credit balance. Active booking estimates are reserved separately; charges post after verified final bill or confirmed cancellation. Passenger-paid trips are excluded from company debt.</p></>} /></strong></div>
             <div className="flex gap-2"><Button icon="printer" onClick={() => exportStatement("print")}>Save as PDF</Button><Button icon="sheet" onClick={() => exportStatement("xlsx")}>Export Excel</Button><Button variant="primary" icon="receipt-indian-rupee" onClick={() => setSheet("pay")}>Record payment</Button></div>
           </div>
           <div className="flex flex-wrap items-end gap-4 mb-3">
@@ -212,7 +214,6 @@ function BusinessProfile({ a, bookings, onClose, onEdit, onQuote, onToast }: { a
               <tr><td>{month}-{String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate())}</td><td><strong>Closing balance</strong></td><td>—</td><td className="ds-num">{rupee(statement.debits)}</td><td className="ds-num">{rupee(statement.credits)}</td><td className="ds-num">{rupee(statement.closing)}</td></tr>
             </tbody>
           </DataTable>
-          <p className="text-[11px] text-faint mt-3">Positive balance: company owes NESAM. Negative balance: prepaid / credit balance. Active booking estimates are reserved separately; charges post after verified final bill or confirmed cancellation. Passenger-paid trips are excluded from company debt.</p>
         </>
       )}
       {tab === "API access" && (
@@ -269,7 +270,7 @@ function BusinessBookings({ rows, onNew }: { rows: Booking[]; onNew?: () => void
           <tbody>{rows.map((b) => (
             <tr key={b.id}>
               <td>{refDateTime(bookingPickupDate(b))}</td>
-              <td><strong>{b.bookingId || b.id}</strong><small>{b.pickup} → {b.drop}</small></td>
+              <td><strong><BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink></strong><small>{displayName(b.pickup)} → {displayName(b.drop)}</small></td>
               <td><strong>{serviceLabel(b.service)}</strong><small>{b.vehicleCategory || b.vehicle}</small></td>
               <td><strong>{bizOf(b).businessBilledTo || "Company pays"}</strong><small>{rupee(fareOf(b))}</small></td>
               <td><Badge tone={toneForStatus(b.status)}>{b.status}</Badge></td>
@@ -348,7 +349,7 @@ function ReceiptForm({ a, existing, onClose, onSaved }: { a: BusinessAccount; ex
     <Modal title="Record company receipt" onClose={onClose} busy={busy} footer={<Button variant="primary" type="submit" form="receipt-form" loading={busy}>Record verified payment</Button>}>
       <form id="receipt-form" onSubmit={save} className="grid gap-4" noValidate>
         {error && <div className="ds-error" role="alert">{error}</div>}
-        <div className="ds-sheet-card" style={{ marginBottom: 0 }}><span>Bank receipt</span><strong>Record a new verified receipt</strong><small>{a.name} · {a.code}</small></div>
+        <div className="ds-sheet-card" style={{ marginBottom: 0 }}><span>Bank receipt</span><strong>Record a new verified receipt</strong><small>{displayName(a.name)} · {a.code}</small></div>
         <label className="ds-field"><span>Payment date</span><DateField label="Payment date" value={date} onChange={setDate} /></label>
         <label className="ds-field"><span>Amount received · ₹</span><input className="ds-input" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label className="ds-field"><span>Method</span><select className="ds-select" value={method} onChange={(e) => setMethod(e.target.value)}><option>Bank Transfer</option><option>UPI</option><option>Cheque</option></select></label>

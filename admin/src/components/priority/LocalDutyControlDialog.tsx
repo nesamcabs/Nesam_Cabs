@@ -6,6 +6,7 @@ import { ActionError } from "../../services/callables";
 import { useAccess, useCan, useCanDo, useDuty } from "../AccessContext";
 import { Modal } from "../Feedback";
 import { Button, Icon } from "../ui";
+import { displayName } from "../../utils/displayFormat";
 
 export interface ControlledDuty {
   id: string;
@@ -91,7 +92,7 @@ export default function LocalDutyControlDialog({ duty, onClose, onDone }: { duty
                 const free = o.status === "Assigned" && o.stage === "Not Started";
                 return (
                   <li key={o.id} className="ds-panel ds-panel-pad flex items-center justify-between gap-3">
-                    <div className="min-w-0"><strong className="text-[13px] text-ink">{o.code}</strong><p className="text-[12px] text-muted truncate">{o.pickup}</p><p className="text-[11px] text-faint">{free ? "Not yet at pickup" : o.stage}</p></div>
+                    <div className="min-w-0"><strong className="text-[13px] text-ink">{o.code}</strong><p className="text-[12px] text-muted truncate">{displayName(o.pickup)}</p><p className="text-[11px] text-faint">{free ? "Not yet at pickup" : o.stage}</p></div>
                     {free && mayControl && remove && <Button size="sm" loading={busy === o.id} disabled={busy !== null} onClick={() => run("release", o.id)}>Take back</Button>}
                   </li>
                 );

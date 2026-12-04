@@ -102,11 +102,10 @@ export const FIXED_RULES: FixedRule[] = [
 ];
 
 /** Where the other driver and vendor rules are already set. */
-export const SET_ELSEWHERE: { what: string; page: string; where: string }[] = [
-  { what: "Cancellation, no-show, late arrival, auto approve, auto cancel, deadlines", page: "pricing", where: "Service & Fare Settings → Rules & penalties" },
-  { what: "Who gets a priority duty first", page: "pricing", where: "Service & Fare Settings → Driver priority" },
-  { what: "Selfie to go On Duty", page: "pricing", where: "Service & Fare Settings → Driver verification" },
-  { what: "Booking window, trip-start distance, schedule gaps, duty release, settlement", page: "settings", where: "Settings → Operations & Security" },
+export const SET_ELSEWHERE: { what: string; page: string; tab?: string; where: string }[] = [
+  { what: "Cancellation, no-show, late arrival, auto approve, auto cancel, deadlines", page: "pricing", tab: "Rules & penalties", where: "Service & Fare Settings → Rules & penalties" },
+  { what: "Who gets a duty first: priority and release waves", page: "pricing", tab: "Driver priority", where: "Service & Fare Settings → Driver priority" },
+  { what: "Selfie to go On Duty", page: "pricing", tab: "Driver verification", where: "Service & Fare Settings → Driver verification" },
   { what: "Nesam Partner security deposit", page: "security-deposit", where: "Security Deposit" },
   { what: "Duty types a fleet driver gets", page: "vendor-drivers", where: "Fleet Drivers → Duty types" },
 ];

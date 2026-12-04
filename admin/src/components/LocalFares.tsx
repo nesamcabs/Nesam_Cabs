@@ -18,6 +18,8 @@ import ZonePincodes from "./ZonePincodes";
 import { Badge, Button, DataTable, EmptyState, Icon, toneForStatus } from "./ui";
 import { StageBar } from "./ui/ListKit";
 import { CardBody, Problems, RateTable, SaveBar, SettingCard, vehicleColumns, type VehicleCol } from "./RateTable";
+import { displayName } from "../utils/displayFormat";
+import InfoTip from "./ui/InfoTip";
 
 type Tab = "Rental packages" | "Pickup & Drop";
 const TABS: Tab[] = ["Pickup & Drop", "Rental packages"];
@@ -148,7 +150,7 @@ export default function LocalFares({ initialTab = "Rental packages", initialCity
 
   return (
     <div className="grid gap-4">
-      <p className="text-[12px] text-muted">Fixed local fares. Rental packages and Local fares are priced separately from each other and from Outstation. A new fare changes new quotes only; confirmed bookings keep their fare.</p>
+      <div className="inf-line inf-line--note"><span>How this works</span><InfoTip title="Fixed local fares" how={<>Fixed local fares. Rental packages and Local fares are priced separately from each other and from Outstation. A new fare changes new quotes only; confirmed bookings keep their fare.</>} /></div>
       {!only && <StageBar label="Local fares" tabs={TABS.map((t) => ({ id: t, label: serviceLabel(t) }))} value={tab} onChange={setTab} />}
       {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />Saved fares could not be loaded: {error}. Check your pricing access and reload.</div>}
       {tariff === undefined && !error && <p className="text-[12px] text-muted" role="status">Loading saved fares…</p>}
@@ -156,8 +158,7 @@ export default function LocalFares({ initialTab = "Rental packages", initialCity
 
       {ready && tab === "Rental packages" && (
         <section aria-labelledby="rental-h">
-          <h3 id="rental-h" className="text-[15px] font-bold text-ink">Rental packages</h3>
-          <p className="text-[12px] text-muted mb-3">Customer fare, partner payout, covered kilometres and extra usage for each package. A package shorter than the category minimum cannot be quoted.</p>
+          <h3 id="rental-h" className="text-[15px] font-bold text-ink">Rental packages<InfoTip title="Rental packages" how={<>Customer fare, partner payout, covered kilometres and extra usage for each package. A package shorter than the category minimum cannot be quoted.</>} /></h3>
           <DataTable label="Rental packages by vehicle category and hours" minWidth={1020} hideTools>
             <thead><tr><th>VEHICLE CATEGORY</th>{RENTAL_HOURS.map((h) => <th key={h}>{h} HOURS</th>)}</tr></thead>
             <tbody>{TARIFF_CLASSES.map((cls) => {
@@ -187,14 +188,13 @@ export default function LocalFares({ initialTab = "Rental packages", initialCity
               );
             })}</tbody>
           </DataTable>
-          <p className="text-[11px] text-faint mt-3">A rental is quoted at the saved package only when its hours are chosen on the booking; extra hours are recorded on the quote and billed at actuals.</p>
+          <div className="inf-line inf-line--note mt-3"><span>How this works</span><InfoTip title="How a rental is quoted" how={<>A rental is quoted at the saved package only when its hours are chosen on the booking; extra hours are recorded on the quote and billed at actuals.</>} /></div>
         </section>
       )}
 
       {ready && tab === "Pickup & Drop" && (
         <section aria-label="Local" className="space-y-4">
-          <SettingCard title="Local"
-            description="Choose a city, then set the rates for the whole city or for one of its zones. Zone rates are used for trips that start in that zone and stay in the city; a vehicle without zone rates uses the city rates.">
+          <SettingCard label="Local" title={<>Local<InfoTip title="Local" how={<>Choose a city, then set the rates for the whole city or for one of its zones. Zone rates are used for trips that start in that zone and stay in the city; a vehicle without zone rates uses the city rates.</>} /></>}>
             <CardBody>
               <div className="fm-place-picker">
                 <label className="fm-mini"><span>State</span>
@@ -212,8 +212,8 @@ export default function LocalFares({ initialTab = "Rental packages", initialCity
                 <label className="fm-mini"><span>City</span>
                   <select className="ds-select" value={cityId} disabled={adding} onChange={(e) => { setZoneId(""); void pickCity(e.target.value); }}>
                     <option value="">{adding ? "Adding..." : cityChoices.length || builtInChoices.length ? "Choose a city" : "No cities here"}</option>
-                    {cityChoices.length > 0 && <optgroup label="In Locations">{cityChoices.map((c) => <option key={c.id} value={c.id}>{c.name || c.city}{!stateSel && c.state ? ` · ${c.state}` : ""}</option>)}</optgroup>}
-                    {builtInChoices.length > 0 && <optgroup label="Add from the built-in list">{builtInChoices.map((b) => <option key={b.key} value={b.key}>{b.name}{!stateSel ? ` · ${b.state}` : ""}</option>)}</optgroup>}
+                    {cityChoices.length > 0 && <optgroup label="In locations">{cityChoices.map((c) => <option key={c.id} value={c.id}>{displayName(c.name) || displayName(c.city)}{!stateSel && c.state ? ` · ${c.state}` : ""}</option>)}</optgroup>}
+                    {builtInChoices.length > 0 && <optgroup label="Add from the built-in list">{builtInChoices.map((b) => <option key={b.key} value={b.key}>{displayName(b.name)}{!stateSel ? ` · ${b.state}` : ""}</option>)}</optgroup>}
                   </select>
                 </label>
               </div>
@@ -225,7 +225,7 @@ export default function LocalFares({ initialTab = "Rental packages", initialCity
                   <button type="button" role="tab" aria-selected={!zoneId} className={!zoneId ? "is-on" : ""} onClick={() => setZoneId("")}>Whole city</button>
                   {zones.map((z) => (
                     <button key={z.id} type="button" role="tab" aria-selected={zoneId === z.id} className={zoneId === z.id ? "is-on" : ""} onClick={() => setZoneId(z.id)}>
-                      {z.name || z.area}{zoneHasOwn(z.id) ? <span className="fm-seg__dot" title="Has its own rates" /> : null}
+                      {displayName(z.name) || displayName(z.area)}{zoneHasOwn(z.id) ? <span className="fm-seg__dot" title="Has its own rates" /> : null}
                     </button>
                   ))}
                 </div>

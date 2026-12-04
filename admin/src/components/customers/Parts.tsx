@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Icon, { type IconName } from "../ui/Icon";
 import type { Kpis } from "../../domain/customerDirectory";
-import { inr, isActiveStatus, isBlockedStatus, statusLabel } from "../../domain/customerDirectory";
+import { isActiveStatus, isBlockedStatus, statusLabel } from "../../domain/customerDirectory";
 import type { NumberViews } from "../../services/customerDirectoryService";
 import { BrandLogo } from "../booking/BrandLogo";
+import { money as inr } from "../../utils/displayFormat";
+import { displayName } from "../../utils/displayFormat";
 
 export const CARD = "bg-white rounded-[16px] border border-slate-200/90 shadow-xs";
 
@@ -32,78 +34,91 @@ export const BrandChip = ({ children }: { children: ReactNode }) => (
   <span className={`cd-brand cd-brand--${(typeof children === "string" && BRAND_TONE[children]) || "other"}`}>{typeof children === "string" && <BrandLogo brand={children} size={14} />}{children}</span>
 );
 
-function Kpi({ label, icon, tone, value, sub }: { label: string; icon: IconName; tone: "total" | "vip" | "corporate" | "due"; value: string; sub: string }) {
+/** In the list a brand is its logo alone; the name shows on hover. A brand without a logo keeps its named chip. */
+export const BrandMark = ({ name }: { name: string }) =>
+  BRAND_TONE[name]
+    ? <span className="cd-brandmark" role="img" aria-label={name} title={name}><BrandLogo brand={name} size={20} /></span>
+    : <BrandChip>{name}</BrandChip>;
+
+function Figure({ label, icon, value, note, alert }: { label: string; icon: IconName; value: string; note?: string; alert?: boolean }) {
   return (
-    <div className={`cd-kpi cd-kpi--${tone}`}>
-      <div className="flex items-start justify-between gap-2">
-        <span className="cd-kpi__label">{label}</span>
-        <span className="cd-kpi__icon" aria-hidden="true"><Icon name={icon} size={18} /></span>
+    <div className={`cdx-fig${alert ? " cdx-fig--alert" : ""}`}>
+      <span className="cdx-fig__icon" aria-hidden="true"><Icon name={icon} size={18} /></span>
+      <div className="min-w-0">
+        <p className="cdx-fig__label">{label}</p>
+        <p className="cdx-fig__value">{value}{note && <span className="cdx-fig__note">{note}</span>}</p>
       </div>
-      <p className="cd-kpi__value">{value}</p>
-      <p className="cd-kpi__sub">{sub}</p>
     </div>
   );
 }
 
-/** The four reference cards. Totals come from every customer the signed-in user may see, never from the list filters. */
-export function KpiCards({ k, views, viewsError, loading }: { k: Kpis; views: NumberViews | null; viewsError: string | null; loading: boolean }) {
+/** The four totals, in one line at the head of the list sheet. They come from every customer the signed-in user may see, never from the list filters. */
+export function SummaryStrip({ k, loading }: { k: Kpis; loading: boolean }) {
   const dash = (v: string) => (loading ? "—" : v);
-  const logged = viewsError ? "view log unavailable" : views ? `${views.total} reason-logged view${views.total === 1 ? "" : "s"}` : "loading views";
   return (
-    <section aria-label="Summary" className="grid grid-cols-2 @min-[880px]:grid-cols-4 gap-3.5">
-      <Kpi label="Total Customers" icon="users" tone="total" value={dash(String(k.total))} sub="Customer accounts on record" />
-      <Kpi label="Repeat / VIP (3+ Trips)" icon="crown" tone="vip" value={dash(String(k.vip))} sub="Regular riders and marked VIPs" />
-      <Kpi label="Corporate / GST" icon="building-2" tone="corporate" value={dash(String(k.corporate))} sub="Corporate accounts" />
-      <Kpi label="Pending Credit Due" icon="indian-rupee" tone="due" value={dash(inr(k.due))} sub={`${k.dueAccounts} due account${k.dueAccounts === 1 ? "" : "s"} • ${logged}`} />
-    </section>
+    <div className="cdx-summary" role="group" aria-label="Summary">
+      <Figure label="Total customers" icon="users" value={dash(String(k.total))} />
+      <Figure label="Repeat / VIP (3+ trips)" icon="crown" value={dash(String(k.vip))} />
+      <Figure label="Corporate / GST" icon="building-2" value={dash(String(k.corporate))} />
+      <Figure label="Pending credit due" icon="indian-rupee" value={dash(inr(k.due))} alert={!loading && k.due > 0.004}
+        note={!loading && k.dueAccounts ? `${k.dueAccounts} due account${k.dueAccounts === 1 ? "" : "s"}` : undefined} />
+    </div>
   );
 }
 
-const fmtTime = (ms: number) =>
-  ms ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(ms)) : "—";
+const dayFmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
+const timeFmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
 
 /** "Recent Customer Number Views (Mandatory Reason Audit Log)" — newest first. Master sees every entry, anyone else only their own. */
 export function AuditLedger({ views, error, onRetry }: { views: NumberViews | null; error: string | null; onRetry: () => void }) {
+  // Closed until asked for, so the list is not followed by a second table.
+  const [open, setOpen] = useState(false);
   return (
-    <section className="bg-white rounded-[16px] border border-amber-200/90 shadow-xs overflow-hidden" aria-labelledby="cd-ledger-title">
-      <div className="cd-ledger-head px-5 py-3 border-b border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
+    <section className={`${CARD} overflow-hidden`} aria-labelledby="cd-ledger-title">
+      <div className="cd-ledger-bar px-5 py-2.5">
         <div className="flex items-center gap-2.5">
           <span className="cd-ledger-icon" aria-hidden="true"><Icon name="shield-alert" size={16} /></span>
-          <h2 id="cd-ledger-title" className="text-xs leading-4 font-bold text-amber-950">Recent Customer Number Views (Mandatory Reason Audit Log)</h2>
+          <h2 id="cd-ledger-title" className="text-xs leading-4 font-bold text-slate-900">Customer number views{views ? ` (${views.total})` : ""}</h2>
         </div>
-        <span className="text-[10px] leading-4 font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
-          {views ? (views.scope === "all" ? "100% Logged" : "Your views") : "Audit log"}
-        </span>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">{open ? "Hide" : "Show"}</button>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs min-w-[640px]">
+      {open && <>
+      <div className="cdr-scroll cdr-scroll--log">
+        <table className="cdr cdr--log">
           <thead>
-            <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] leading-4 font-bold uppercase tracking-wider text-slate-400">
-              <th scope="col" className="py-2.5 px-5">Viewed By</th>
-              <th scope="col" className="py-2.5 px-4">Customer</th>
-              <th scope="col" className="py-2.5 px-4">Mandatory Reason Given</th>
-              <th scope="col" className="py-2.5 px-5 text-right">Time</th>
+            <tr className="cdr-cols">
+              <th scope="col" className="cdr-first">Viewed by</th>
+              <th scope="col">Role</th>
+              <th scope="col" className="cdr-start">Customer</th>
+              <th scope="col">Customer ID</th>
+              <th scope="col" className="cdr-start cdr-wrap">Mandatory reason given</th>
+              <th scope="col" className="cdr-start">Date</th>
+              <th scope="col">Time</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody>
             {error ? (
-              <tr><td colSpan={4} className="py-6 px-5 text-center text-slate-500" role="alert">The view log could not be loaded. <button type="button" className="font-semibold text-crimson-800 underline" onClick={onRetry}>Retry</button></td></tr>
+              <tr><td colSpan={7} className="cdr-empty" role="alert">The view log could not be loaded. <button type="button" className="font-semibold text-crimson-800 underline" onClick={onRetry}>Retry</button></td></tr>
             ) : !views ? (
-              <tr><td colSpan={4} className="py-6 px-5 text-center text-slate-400">Loading the view log…</td></tr>
+              <tr><td colSpan={7} className="cdr-empty">Loading the view log…</td></tr>
             ) : views.entries.length === 0 ? (
-              <tr><td colSpan={4} className="py-6 px-5 text-center text-slate-400">No customer numbers have been viewed yet.</td></tr>
+              <tr><td colSpan={7} className="cdr-empty">No customer numbers have been viewed yet.</td></tr>
             ) : views.entries.map((e) => (
               <tr key={e.id}>
-                <td className="py-2.5 px-5 font-semibold text-slate-900">{e.viewedBy}{e.viewedByRole ? <span className="font-normal text-slate-400"> · {e.viewedByRole}</span> : null}</td>
-                <td className="py-2.5 px-4 font-medium text-crimson-800">{e.customer}{e.customerCode ? ` (${e.customerCode})` : ""}</td>
-                <td className="py-2.5 px-4 text-slate-700">{e.reason}</td>
-                <td className="py-2.5 px-5 text-right text-[11px] text-slate-500 font-semibold whitespace-nowrap">{fmtTime(e.atMs)}</td>
+                <td className="cdr-first"><span className="cdr-title">{e.viewedBy}</span></td>
+                <td>{e.viewedByRole || "—"}</td>
+                <td className="cdr-start">{displayName(e.customer)}</td>
+                <td>{e.customerCode ? <span className="cdr-code">{e.customerCode}</span> : "—"}</td>
+                <td className="cdr-start cdr-wrap">{e.reason}</td>
+                <td className="cdr-start">{e.atMs ? dayFmt.format(new Date(e.atMs)) : "—"}</td>
+                <td>{e.atMs ? timeFmt.format(new Date(e.atMs)).toLowerCase() : "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       {views?.scope === "own" && <p className="px-5 py-2 text-[11px] text-slate-500 border-t border-slate-100">You can see your own views here. The Master account sees every view.</p>}
+      </>}
     </section>
   );
 }

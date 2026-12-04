@@ -28,6 +28,10 @@ import {
   validateAndCalculateCoupon,
 } from "../services/couponEngine";
 import { DateField } from "../components/DateTimePicker";
+import { displayName } from "../utils/displayFormat";
+import InfoTip from "../components/ui/InfoTip";
+import { Button, DataTable, EmptyState } from "../components/ui";
+import "../styles/couponsLook.css";
 
 const STATUS_BADGES: Record<CouponStatus, { bg: string; text: string; border: string }> = {
   Active: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
@@ -99,7 +103,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
   });
 
   // Simulator Test Widget
-  const [simCode, setSimCode] = useState("NESAM200");
+  const [simCode, setSimCode] = useState("");
   const [simSubtotal, setSimSubtotal] = useState<number>(1500);
   const [simService, setSimService] = useState("Airport Taxi");
   const [simResult, setSimResult] = useState<CouponValidationResult | null>(null);
@@ -365,7 +369,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
   };
 
   return (
-    <div className="p-4 lg:p-6 space-y-6 max-w-[1600px] mx-auto min-h-screen">
+    <div className="lcp">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-5 right-5 z-50 bg-ink text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-gray-800 animate-slide-up text-xs font-semibold">
@@ -374,365 +378,118 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
         </div>
       )}
 
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-ink tracking-tight">Offers & Coupons</h1>
-          <p className="text-xs text-muted mt-0.5">
-            Existing coupons created with the earlier form. Create new offers in Customer campaigns.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          
-        </div>
-      </div>
-
-      {/* Dashboard Summary Cards */}
-      {coupons.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white p-4 rounded-2xl border border-line shadow-xs flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-red-50 text-brand flex items-center justify-center font-bold">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
-              </svg>
+      <h1 className="sr-only">Offers & Coupons</h1>
+      <section className="cpn-sheet">
+        <header className="cpn-head">
+          <h2>Legacy coupon records<InfoTip title="About these records" how={<>Existing coupons created with the earlier form. Create new offers in Customer campaigns.</>} /></h2>
+          {coupons.length > 0 && (
+            <div className="cpn-figures">
+              {([["Total offers", stats.total], ["Active offers", stats.active], ["Scheduled offers", stats.scheduled], ["Total redemptions", stats.totalUsed]] as const).map(([label, value]) => (
+                <span key={label}><span>{label}</span><b>{value}</b></span>
+              ))}
             </div>
-            <div>
-              <div className="text-[11px] font-medium text-muted">Total Offers</div>
-              <div className="text-lg font-bold text-ink">{stats.total}</div>
-            </div>
-          </div>
+          )}
+        </header>
 
-          <div className="bg-white p-4 rounded-2xl border border-line shadow-xs flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <div>
-              <div className="text-[11px] font-medium text-muted">Active Offers</div>
-              <div className="text-lg font-bold text-ink">{stats.active}</div>
-            </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-2xl border border-line shadow-xs flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-            </div>
-            <div>
-              <div className="text-[11px] font-medium text-muted">Scheduled Offers</div>
-              <div className="text-lg font-bold text-ink">{stats.scheduled}</div>
-            </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-2xl border border-line shadow-xs flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <div>
-              <div className="text-[11px] font-medium text-muted">Total Redemptions</div>
-              <div className="text-lg font-bold text-ink">{stats.totalUsed}</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Interactive Coupon Test Simulator Widget */}
-      <div className="bg-white rounded-2xl border border-line p-4 sm:p-5 space-y-4 shadow-xs">
-        <div className="flex items-center justify-between border-b border-line pb-3">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-red-50 text-brand flex items-center justify-center font-bold text-xs">
-              🏷️
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-ink">Coupon Verification Test Engine</h2>
-              <p className="text-[11px] text-muted">
-                Simulate promo codes and subtotal thresholds to test real-time validation and discount calculations.
-              </p>
-            </div>
-          </div>
-          <span className="text-[10px] font-semibold bg-purple-50 text-purple-700 px-2 py-0.5 rounded border border-purple-200">
-            Engine Connected
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div>
-            <label className="block text-[10px] font-semibold text-muted mb-1">Coupon Code to Test</label>
-            <input
-              type="text"
-              value={simCode}
-              onChange={(e) => setSimCode(e.target.value)}
-              placeholder="e.g. NESAM200, AIRPORT10"
-              className="w-full p-2 border border-line rounded-xl font-mono uppercase text-xs focus:border-brand focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-semibold text-muted mb-1">Eligible Subtotal (₹)</label>
-            <input
-              type="number"
-              value={simSubtotal}
-              onChange={(e) => setSimSubtotal(parseFloat(e.target.value) || 0)}
-              className="w-full p-2 border border-line rounded-xl text-xs focus:border-brand focus:outline-none font-bold"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] font-semibold text-muted mb-1">Service Context</label>
-            <select
-              value={simService}
-              onChange={(e) => setSimService(e.target.value)}
-              className="w-full p-2 border border-line rounded-xl bg-white text-xs focus:border-brand focus:outline-none"
-            >
-              {services.length > 0
-                ? [...services].sort((a, b) => byServiceOrder(a.name, b.name)).map((s) => (
-                    <option key={s.id} value={s.name}>
-                      {serviceLabel(s.name)}
-                    </option>
-                  ))
-                : ["Local Rental", "One Way Taxi", "Outstation Cab", "Airport Taxi", "Tour Package"].map((srv) => (
-                    <option key={srv} value={srv}>
-                      {serviceLabel(srv)}
-                    </option>
-                  ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Live Simulation Output Display */}
-        {simResult && (
-          <div
-            className={`border rounded-xl p-3.5 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
-              simResult.valid
-                ? "bg-emerald-50/70 border-emerald-200 text-emerald-900"
-                : "bg-red-50/70 border-red-200 text-red-900"
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-white shrink-0 ${simResult.valid ? "bg-emerald-600" : "bg-red-600"}`}>
-                {simResult.valid ? "✓" : "✕"}
-              </span>
+        {loading ? (
+          <EmptyState title="Loading records…" />
+        ) : coupons.length === 0 ? (
+          <EmptyState title="No offers found." hint="Create new offers in Customer campaigns." />
+        ) : (
+          <>
+            {/* Controls Bar */}
+            <div className="cpn-bar">
               <div>
-                <div className="font-bold text-sm">{simResult.message}</div>
-                {simResult.coupon && (
-                  <div className="text-[10px] text-gray-600 mt-0.5">
-                    Code: <strong className="font-mono text-gray-900">{simResult.coupon.code}</strong> | Valid: {simResult.coupon.validFrom} to {simResult.coupon.validUntil}
-                  </div>
-                )}
+                <select className="cpn-select" aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                  <option value="All">All statuses</option>
+                  <option value="Active">Active</option>
+                  <option value="Scheduled">Scheduled</option>
+                  <option value="Expired">Expired</option>
+                  <option value="Inactive">Inactive</option>
+                </select>
+                <select className="cpn-select" aria-label="Discount type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+                  <option value="All">All types</option>
+                  <option value="PERCENTAGE">Percentage (%)</option>
+                  <option value="FIXED_AMOUNT">Fixed amount (₹)</option>
+                </select>
+                <select className="cpn-select" aria-label="Service" value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)}>
+                  <option value="All">All services</option>
+                  {[...services].sort((a, b) => byServiceOrder(a.name, b.name)).map((s) => (
+                    <option key={s.id} value={s.name}>{serviceLabel(s.name)}</option>
+                  ))}
+                </select>
+                <select className="cpn-select" aria-label="Sort" value={sortBy} onChange={(e) => setSortBy(e.target.value as any)}>
+                  <option value="newest">Sort: Newest</option>
+                  <option value="code">Sort: Code</option>
+                  <option value="discount">Sort: Discount</option>
+                  <option value="usage">Sort: Usage</option>
+                </select>
               </div>
+              <input type="search" className="cpn-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search code or offer name" aria-label="Search coupons" />
             </div>
 
-            {simResult.valid && (
-              <div className="text-right shrink-0">
-                <div className="text-[10px] text-gray-600">Final Payable Amount:</div>
-                <div className="text-base font-bold text-brand">
-                  ₹{simResult.finalPayableAmount.toLocaleString()}
-                  <span className="text-xs font-normal text-emerald-700 ml-1.5">(-₹{simResult.discountAmount})</span>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Main Content Directory */}
-      {loading ? (
-        <div className="bg-white rounded-2xl border border-line p-12 text-center shadow-xs">
-          <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-xs text-muted">Loading Master Offers & Coupons from Firestore…</p>
-        </div>
-      ) : coupons.length === 0 ? (
-        /* Empty State Placeholder (Matches Screenshot & Prompt Instructions) */
-        <div className="bg-white rounded-2xl border border-line p-10 sm:p-16 text-center max-w-2xl mx-auto my-8 shadow-xs">
-          <div className="w-16 h-16 rounded-2xl bg-red-50 text-brand flex items-center justify-center mx-auto mb-4 border border-red-100 shadow-inner">
-            <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
-            </svg>
-          </div>
-          <h2 className="text-lg font-bold text-ink mb-2">No offers found.</h2>
-          <p className="text-xs text-muted mb-6 leading-relaxed max-w-md mx-auto">
-            Existing coupons created with the earlier form. Create new offers in Customer campaigns.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            
-          </div>
-        </div>
-      ) : (
-        <div className="bg-white rounded-2xl border border-line p-4 sm:p-5 space-y-4 shadow-xs">
-          {/* Controls Bar */}
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-            <div className="relative flex-1">
-              <svg className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search offers by code, name, description..."
-                className="w-full pl-9 pr-4 py-2 border border-line rounded-xl text-xs focus:outline-none focus:border-brand"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 border border-line rounded-xl text-xs bg-white text-ink focus:outline-none focus:border-brand"
-              >
-                <option value="All">All Statuses</option>
-                <option value="Active">Active</option>
-                <option value="Scheduled">Scheduled</option>
-                <option value="Expired">Expired</option>
-                <option value="Inactive">Inactive</option>
-              </select>
-
-              <select
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-                className="px-3 py-2 border border-line rounded-xl text-xs bg-white text-ink focus:outline-none focus:border-brand"
-              >
-                <option value="All">All Types</option>
-                <option value="PERCENTAGE">Percentage (%)</option>
-                <option value="FIXED_AMOUNT">Fixed Amount (₹)</option>
-              </select>
-
-              <select
-                value={serviceFilter}
-                onChange={(e) => setServiceFilter(e.target.value)}
-                className="px-3 py-2 border border-line rounded-xl text-xs bg-white text-ink focus:outline-none focus:border-brand"
-              >
-                <option value="All">All Services</option>
-                {[...services].sort((a, b) => byServiceOrder(a.name, b.name)).map((s) => (
-                  <option key={s.id} value={s.name}>
-                    {serviceLabel(s.name)}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                className="px-3 py-2 border border-line rounded-xl text-xs bg-white text-ink focus:outline-none focus:border-brand"
-              >
-                <option value="newest">Sort: Newest</option>
-                <option value="code">Sort: Code</option>
-                <option value="discount">Sort: Discount</option>
-                <option value="usage">Sort: Usage</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Offers Table */}
-          <div className="overflow-x-auto border border-line rounded-xl">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-gray-50 border-b border-line text-muted font-semibold">
-                <tr>
-                  <th className="py-3 px-3">Offer / Code</th>
-                  <th className="py-3 px-3">Discount Value</th>
-                  <th className="py-3 px-3">Validity Window</th>
-                  <th className="py-3 px-3">Usage Stats</th>
-                  <th className="py-3 px-3">Service Scope</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {filteredCoupons.map((c) => {
-                  const effectiveStatus = getEffectiveCouponStatus(c);
-                  const badge = STATUS_BADGES[effectiveStatus] || STATUS_BADGES.Inactive;
-                  return (
-                    <tr key={c.id} className="hover:bg-gray-50/80 transition-colors">
-                      <td className="py-3 px-3 font-semibold text-ink">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 font-mono font-bold bg-ink text-white rounded text-[11px] tracking-wider">
-                            {c.code}
-                          </span>
-                          <span>{c.name}</span>
-                        </div>
-                        {c.description && <div className="text-[10px] text-gray-500 mt-0.5 line-clamp-1">{c.description}</div>}
-                      </td>
-
-                      <td className="py-3 px-3 font-bold text-brand">
-                        {c.discountType === "PERCENTAGE" ? (
-                          <span>
-                            {c.discountValue}% OFF
-                            {c.maximumDiscount && <span className="text-[10px] text-gray-500 font-normal"> (Max ₹{c.maximumDiscount})</span>}
-                          </span>
-                        ) : (
-                          <span>₹{c.discountValue} OFF</span>
-                        )}
-                        {c.minimumBookingAmount && (
-                          <div className="text-[10px] text-gray-500 font-normal">Min ₹{c.minimumBookingAmount}</div>
-                        )}
-                      </td>
-
-                      <td className="py-3 px-3 text-ink">
-                        <div>{c.validFrom} to {c.validUntil}</div>
-                      </td>
-
-                      <td className="py-3 px-3 text-ink font-medium">
-                        <div>
-                          {c.usedCount || 0} / {c.totalUsageLimit ? c.totalUsageLimit : "∞"} used
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-3 text-muted">
-                        {c.serviceNames && c.serviceNames.length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
-                            {[...c.serviceNames].sort(byServiceOrder).map((s) => (
-                              <span key={s} className="px-1.5 py-0.5 text-[10px] bg-gray-100 rounded text-gray-700">
-                                {serviceLabel(s)}
-                              </span>
-                            ))}
+            {/* Offers Table */}
+            {filteredCoupons.length === 0 ? (
+              <EmptyState title="No matching records" />
+            ) : (
+              <DataTable label="Legacy coupons" minWidth={900} hasActions>
+                <thead>
+                  <tr><th>Offer / code</th><th>Discount value</th><th>Validity window</th><th>Usage stats</th><th>Service scope</th><th>Status</th><th className="ds-actions">Actions</th></tr>
+                </thead>
+                <tbody>
+                  {filteredCoupons.map((c) => {
+                    const effectiveStatus = getEffectiveCouponStatus(c);
+                    const badge = STATUS_BADGES[effectiveStatus] || STATUS_BADGES.Inactive;
+                    return (
+                      <tr key={c.id}>
+                        <td><span className="cpn-code">{c.code}</span><small>{displayName(c.name)}</small>{c.description && <small className="line-clamp-1">{c.description}</small>}</td>
+                        <td>
+                          <strong>{c.discountType === "PERCENTAGE" ? `${c.discountValue}% OFF` : `₹${c.discountValue} OFF`}</strong>
+                          {c.discountType === "PERCENTAGE" && !!c.maximumDiscount && <small>Max ₹{c.maximumDiscount}</small>}
+                          {!!c.minimumBookingAmount && <small>Min ₹{c.minimumBookingAmount}</small>}
+                        </td>
+                        <td>{c.validFrom} to {c.validUntil}</td>
+                        <td>{c.usedCount || 0} / {c.totalUsageLimit ? c.totalUsageLimit : "∞"} used</td>
+                        <td>{c.serviceNames && c.serviceNames.length > 0 ? [...c.serviceNames].sort(byServiceOrder).map((s) => serviceLabel(s)).join(" · ") : "All services"}</td>
+                        <td><span className={`px-2 py-0.5 text-[10px] font-semibold rounded-full border ${badge.bg} ${badge.text} ${badge.border}`}>{effectiveStatus}</span></td>
+                        <td>{canEdit && (
+                          <div className="cpn-acts">
+                            <Button size="sm" variant="ghost" onClick={() => handleToggleStatus(c)}>{c.status === "Active" ? "Deactivate" : "Activate"}</Button>
+                            <Button size="sm" variant="ghost" icon="pencil" onClick={() => handleOpenEdit(c)}>Edit</Button>
+                            <Button size="sm" variant="ghost" onClick={() => handlePromptDelete(c)}>Delete</Button>
                           </div>
-                        ) : (
-                          <span className="text-[10px] text-gray-400">All Services</span>
-                        )}
-                      </td>
+                        )}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </DataTable>
+            )}
 
-                      <td className="py-3 px-3">
-                        <span className={`px-2 py-0.5 text-[10px] font-semibold rounded-full border ${badge.bg} ${badge.text} ${badge.border}`}>
-                          {effectiveStatus}
-                        </span>
-                      </td>
-
-                      <td className="py-3 px-3 text-right space-x-2">{canEdit && <>
-                        <button
-                          onClick={() => handleToggleStatus(c)}
-                          className={`text-[11px] font-semibold ${
-                            c.status === "Active" ? "text-amber-600 hover:underline" : "text-emerald-600 hover:underline"
-                          }`}
-                        >
-                          {c.status === "Active" ? "Deactivate" : "Activate"}
-                        </button>
-                        
-                        <button
-                          onClick={() => handleOpenEdit(c)}
-                          className="text-ink hover:underline font-semibold text-[11px]"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handlePromptDelete(c)}
-                          className="text-red-600 hover:underline font-semibold text-[11px]"
-                        >
-                          Delete
-                        </button></>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+            {/* Coupon test: only useful when there is a record to test against. */}
+            <div className="cpn-test">
+              <h3>Test a code<InfoTip title="Coupon test" how={<>Simulate promo codes and subtotal thresholds to test real-time validation and discount calculations.</>} /></h3>
+              <div className="cpn-test__fields">
+                <label><span>Coupon code to test</span><input type="text" className="cpn-search" value={simCode} onChange={(e) => setSimCode(e.target.value.toUpperCase())} /></label>
+                <label><span>Eligible subtotal (₹)</span><input type="number" className="cpn-search" value={simSubtotal} onChange={(e) => setSimSubtotal(parseFloat(e.target.value) || 0)} /></label>
+                <label><span>Service context</span>
+                  <select className="cpn-select" value={simService} onChange={(e) => setSimService(e.target.value)}>
+                    {(services.length > 0 ? [...services].sort((a, b) => byServiceOrder(a.name, b.name)).map((s) => s.name) : ["Local Rental", "One Way Taxi", "Outstation Cab", "Airport Taxi", "Tour Package"]).map((name) => (
+                      <option key={name} value={name}>{serviceLabel(name)}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {simResult && (
+                <p className="cpn-test__result" data-ok={simResult.valid} aria-live="polite">
+                  <b>{simResult.message}</b>
+                  {simResult.valid && <span>Final payable amount: ₹{simResult.finalPayableAmount.toLocaleString()} (-₹{simResult.discountAmount})</span>}
+                </p>
+              )}
+            </div>
+          </>
+        )}
+      </section>
 
       {/* Add / Edit Offer Modal */}
       {showModal && (
@@ -742,7 +499,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
             <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between bg-gray-50/50">
               <div>
                 <h3 className="text-base font-bold text-ink">
-                  {editingCoupon ? "Edit Offer / Coupon" : "Create Offer / Coupon"}
+                  {editingCoupon ? "Edit offer / coupon" : "Create offer / coupon"}
                 </h3>
                 <p className="text-[11px] text-muted">
                   Configure discount parameters, validity dates, usage caps, and service restrictions.
@@ -764,7 +521,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                   activeTab === "basic" ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"
                 }`}
               >
-                1. Basic Info & Code
+                1. Basic info & code
               </button>
               <button
                 onClick={() => setActiveTab("discount")}
@@ -772,7 +529,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                   activeTab === "discount" ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"
                 }`}
               >
-                2. Discount Configuration
+                2. Discount configuration
               </button>
               <button
                 onClick={() => setActiveTab("validity")}
@@ -780,7 +537,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                   activeTab === "validity" ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"
                 }`}
               >
-                3. Validity & Limits
+                3. Validity & limits
               </button>
               <button
                 onClick={() => setActiveTab("restrictions")}
@@ -809,7 +566,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Offer Title / Name *
+                        Offer title / name *
                       </label>
                       <input
                         type="text"
@@ -823,7 +580,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Coupon Code * (Uppercase, Normalized)
+                        Coupon code * (uppercase, normalized)
                       </label>
                       <input
                         type="text"
@@ -837,7 +594,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
 
                     <div className="sm:col-span-2">
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Short Description
+                        Short description
                       </label>
                       <input
                         type="text"
@@ -850,7 +607,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
 
                     <div className="sm:col-span-2">
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Terms & Conditions
+                        Terms & conditions
                       </label>
                       <textarea
                         rows={2}
@@ -870,21 +627,21 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Discount Type *
+                        Discount type *
                       </label>
                       <select
                         value={formData.discountType}
                         onChange={(e) => setFormData({ ...formData, discountType: e.target.value as DiscountType })}
                         className="w-full p-2.5 border border-line rounded-xl text-xs bg-white focus:border-brand focus:outline-none font-semibold"
                       >
-                        <option value="PERCENTAGE">Percentage (%) Discount</option>
-                        <option value="FIXED_AMOUNT">Fixed Amount (₹) Discount</option>
+                        <option value="PERCENTAGE">Percentage (%) discount</option>
+                        <option value="FIXED_AMOUNT">Fixed amount (₹) discount</option>
                       </select>
                     </div>
 
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        {formData.discountType === "PERCENTAGE" ? "Discount Percentage (%) *" : "Discount Amount (₹) *"}
+                        {formData.discountType === "PERCENTAGE" ? "Discount percentage (%) *" : "Discount amount (₹) *"}
                       </label>
                       <input
                         type="number"
@@ -899,7 +656,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                     {formData.discountType === "PERCENTAGE" && (
                       <div>
                         <label className="block text-[11px] font-semibold text-ink mb-1">
-                          Maximum Discount Cap (₹)
+                          Maximum discount cap (₹)
                         </label>
                         <input
                           type="number"
@@ -913,7 +670,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Minimum Booking Subtotal (₹)
+                        Minimum booking subtotal (₹)
                       </label>
                       <input
                         type="number"
@@ -933,10 +690,10 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Valid From Date *
+                        Valid from date *
                       </label>
                       <DateField
-                        label="Valid From Date"
+                        label="Valid from date"
                         clearable={false}
                         value={formData.validFrom}
                         onChange={(validFrom) => setFormData({ ...formData, validFrom })}
@@ -946,10 +703,10 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Valid Until Date *
+                        Valid until date *
                       </label>
                       <DateField
-                        label="Valid Until Date"
+                        label="Valid until date"
                         clearable={false}
                         value={formData.validUntil}
                         onChange={(validUntil) => setFormData({ ...formData, validUntil })}
@@ -959,7 +716,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Total Global Usage Limit
+                        Total global usage limit
                       </label>
                       <input
                         type="number"
@@ -972,7 +729,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Usage Limit Per Customer
+                        Usage limit per customer
                       </label>
                       <input
                         type="number"
@@ -991,7 +748,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                           onChange={(e) => setFormData({ ...formData, firstBookingOnly: e.target.checked })}
                           className="accent-brand"
                         />
-                        First-Time Customer Booking Only
+                        First-time customer booking only
                       </label>
                     </div>
                   </div>
@@ -1059,7 +816,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                   <div className="grid grid-cols-2 gap-3 pt-2">
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Master Status
+                        Master status
                       </label>
                       <select
                         value={formData.status}
@@ -1080,7 +837,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                           onChange={(e) => setFormData({ ...formData, adminBookingOnly: e.target.checked })}
                           className="accent-brand"
                         />
-                        Admin Booking Only
+                        Admin booking only
                       </label>
                     </div>
                   </div>
@@ -1113,7 +870,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                       }
                       className="px-3 py-2 bg-gray-100 text-ink rounded-xl font-semibold text-xs hover:bg-gray-200"
                     >
-                      Next Step →
+                      Next step →
                     </button>
                   )}
                 </div>
@@ -1135,7 +892,7 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                     {isSubmitting && (
                       <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
                     )}
-                    {editingCoupon ? "Save Changes" : "Create Offer"}
+                    {editingCoupon ? "Save changes" : "Create offer"}
                   </button>
                 </div>
               </div>
@@ -1155,14 +912,14 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                 </svg>
               </div>
               <div>
-                <h3 className="text-base font-bold text-ink">Delete Offer</h3>
-                <p className="text-xs text-muted">{deletingCoupon.code} ({deletingCoupon.name})</p>
+                <h3 className="text-base font-bold text-ink">Delete offer</h3>
+                <p className="text-xs text-muted">{deletingCoupon.code} ({displayName(deletingCoupon.name)})</p>
               </div>
             </div>
 
             {deleteRefNotice ? (
               <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs space-y-2">
-                <div className="font-bold">⚠️ Financial Audit Notice</div>
+                <div className="font-bold">⚠️ Financial audit notice</div>
                 <p>{deleteRefNotice}</p>
               </div>
             ) : (
@@ -1187,14 +944,14 @@ export default function LegacyCoupons({ canEdit }: { canEdit: boolean }) {
                   }}
                   className="px-4 py-2 bg-amber-600 text-white text-xs font-semibold rounded-xl hover:bg-amber-700"
                 >
-                  Deactivate Instead
+                  Deactivate instead
                 </button>
               ) : (
                 <button
                   onClick={handleConfirmDelete}
                   className="px-4 py-2 bg-red-600 text-white text-xs font-semibold rounded-xl hover:bg-red-700"
                 >
-                  Confirm Delete
+                  Confirm delete
                 </button>
               )}
             </div>

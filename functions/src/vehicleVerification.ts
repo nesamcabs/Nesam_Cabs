@@ -26,8 +26,8 @@ import {
 } from './domain/verification';
 import { findUploadedPhoto, logPhotoEvent, storageErrorInfo } from './photoStorage';
 import { approved, inIndia, text } from './shared';
-import { selfieDueAt, selfieFresh, selfieRulesOf, selfieTakenMs } from './domain/selfieRules';
-import { servicesOf } from './domain/localShift';
+import { selfieDueAt, selfieFresh, selfieRulesOf, selfieTakenMs, tripSelfieNeeded, tripServiceOf } from './domain/selfieRules';
+import { localModeOf, servicesOf } from './domain/localShift';
 
 const docId = (v: unknown, what: string): string => {
   if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(v)) throw new HttpsError('invalid-argument', `Invalid ${what}.`, { reason: 'invalid-id' });
@@ -60,6 +60,21 @@ const sessionPhotoPath = (uid: string, s: FirebaseFirestore.DocumentData, sessio
 
 /** The verification record key of a local duty (vehicle_verifications/shift_{id}); a booking id never starts with it. */
 export const shiftVerificationKey = (shiftId: string) => `shift_${shiftId}`;
+
+/** The driver's last selfie from any duty (server only), for the services asking "once a day". */
+const lastSelfieRef = (uid: string) => db.doc(`driver_selfies/${uid}`);
+
+/** What a trip's check needs now: the selfie by Admin → Driver verification, then the vehicle front. */
+function tripCheckPlan(b: FirebaseFirestore.DocumentData, ops: FirebaseFirestore.DocumentData | undefined, last: FirebaseFirestore.DocumentData | undefined, nowMs: number) {
+  const takenMs: number | null = (last?.takenAt as Timestamp | undefined)?.toMillis?.() ?? null;
+  const rules = selfieRulesOf(ops);
+  const service = tripServiceOf(b, localModeOf(b) !== null);
+  const selfie = tripSelfieNeeded(service, rules, takenMs, nowMs);
+  const required = TRIP_SLOTS.filter((slot) => slot !== 'selfie' || selfie);
+  // Already taken today ("once a day"): the trip carries that selfie. Switched off: it carries none.
+  const reused = !selfie && service && rules.trip[service].on ? text(last?.path, 600) : '';
+  return { required, reused };
+}
 
 /** A capture session for a local duty: the driver's selfie, once for the whole duty. */
 async function createShiftSession(driver: { uid: string; name: string }, shiftId: string, platform: string) {
@@ -106,10 +121,14 @@ export const createCaptureSession = onCall(async (request) => {
   await assertDeviceTrusted(driver.uid, platform);
   const bookingRef = db.doc(`bookings/${bookingId}`);
   const sessionRef = db.collection('capture_sessions').doc();
+  // The app asks what the check needs before showing its steps; nothing is written.
+  const planOnly = request.data?.planOnly === true;
   return db.runTransaction(async (tx) => {
-    const [snap, open] = await Promise.all([
+    const [snap, open, opsSnap, last] = await Promise.all([
       tx.get(bookingRef),
       tx.get(db.collection('capture_sessions').where('bookingId', '==', bookingId).where('status', '==', 'open')),
+      tx.get(db.doc('settings/operations')),
+      tx.get(lastSelfieRef(driver.uid)),
     ]);
     if (!snap.exists) throw new HttpsError('not-found', 'This trip no longer exists.');
     const b = snap.data()!;
@@ -120,17 +139,18 @@ export const createCaptureSession = onCall(async (request) => {
     if (done.exists && done.data()!.status === 'Submitted' && done.data()!.driverId === driver.uid) {
       throw new HttpsError('failed-precondition', 'Vehicle verification is already submitted for this trip. Ask NESAM if it must be redone.');
     }
+    const now = Date.now();
+    const plan = tripCheckPlan(b, opsSnap.data(), last.data(), now);
+    const slots = plan.required.map((s) => ({ slot: s, label: SLOT_LABEL[s] }));
+    if (planOnly) return { sessionId: '', expiresAtMs: 0, slots, vehicleNumber: text(b.assignedVehicleNumber) };
     // A new session replaces any earlier one: old photos can no longer be submitted.
     for (const s of open.docs) tx.update(s.ref, { status: 'superseded' });
-    const now = Date.now();
     tx.create(sessionRef, {
       id: sessionRef.id, driverId: driver.uid, bookingId, tripId: bookingId, vehicleId: text(b.assignedVehicleId), vehicleNumber: text(b.assignedVehicleNumber),
+      required: plan.required, reusedSelfie: plan.reused,
       platform, status: 'open', challenges: {}, submitted: {}, createdAt: FieldValue.serverTimestamp(), expiresAt: Timestamp.fromMillis(now + CAPTURE_SESSION_MS),
     });
-    return {
-      sessionId: sessionRef.id, expiresAtMs: now + CAPTURE_SESSION_MS,
-      slots: TRIP_SLOTS.map((s) => ({ slot: s, label: SLOT_LABEL[s] })), vehicleNumber: text(b.assignedVehicleNumber),
-    };
+    return { sessionId: sessionRef.id, expiresAtMs: now + CAPTURE_SESSION_MS, slots, vehicleNumber: text(b.assignedVehicleNumber) };
   });
 });
 
@@ -217,7 +237,7 @@ async function submitPhoto(request: CallableRequest, trace: CaptureTrace) {
   }
   trace.objectPath = path;
   const reject = async (type: string, message: string, reason: string) => {
-    await logSecurityEvent({ type, severity: 'medium', userId: driver.uid, role: 'driver', bookingId, source: 'server', details: { slot, sessionId }, ip }).catch(() => null);
+    await logSecurityEvent({ type, severity: type === 'gallery_capture_attempt' ? 'high' : 'medium', userId: driver.uid, role: 'driver', bookingId, source: 'server', details: { slot, sessionId }, ip }).catch(() => null);
     throw new HttpsError('failed-precondition', message, { reason });
   };
   if (ch.used === true) throw new HttpsError('failed-precondition', 'This instruction was already used. Request a new one to retake the photo.', { reason: 'instruction-used' });
@@ -370,11 +390,14 @@ export const finalizeVehicleVerification = onCall(async (request) => {
       return { level: 'low', score: 0, flagged: false, code: text(b.data()!.bookingId) || bookingId };
     }
     if (!ver.exists || !v || v.sessionId !== sessionId || v.driverId !== driver.uid) throw new HttpsError('failed-precondition', 'No photos were captured in this session.');
-    const missing = TRIP_SLOTS.filter((slot) => !v.photos?.[slot]);
-    if (missing.length) throw new HttpsError('failed-precondition', `Capture both photos first. Missing: ${missing.map((m) => SLOT_LABEL[m]).join(', ')}.`, { missing });
+    // What this session asked for when it was made, so a setting changed in between does not fail a check half done.
+    const required: readonly VehicleSlot[] = Array.isArray(s.required) && s.required.length ? s.required : TRIP_SLOTS;
+    const missing = required.filter((slot) => !v.photos?.[slot]);
+    if (missing.length) throw new HttpsError('failed-precondition', `Capture the photos first. Missing: ${missing.map((m) => SLOT_LABEL[m]).join(', ')}.`, { missing });
     if (!b.exists || b.data()!.assignedDriverId !== driver.uid) throw new HttpsError('permission-denied', 'This trip is no longer assigned to you.');
     // An older app's rear / dashboard photos count only when they belong to this session, never ones left from an earlier one.
-    const taken = VEHICLE_SLOTS.filter((slot) => TRIP_SLOTS.includes(slot) || String(v.photos?.[slot]?.path ?? '').includes(`/${sessionId}/`));
+    const taken = VEHICLE_SLOTS.filter((slot) => required.includes(slot) || String(v.photos?.[slot]?.path ?? '').includes(`/${sessionId}/`));
+    const selfie: string = taken.includes('selfie') ? v.driverSelfiePhoto ?? '' : text(s.reusedSelfie, 600);
     const rear: string = taken.includes('rear') ? v.vehicleRearPhoto ?? '' : '';
     const interior: string = taken.includes('interior') ? v.vehicleInteriorPhoto ?? '' : '';
     const scores = taken.map((slot) => v.photos[slot].riskScore as number);
@@ -382,11 +405,12 @@ export const finalizeVehicleVerification = onCall(async (request) => {
     const level = score >= 60 ? 'high' : score >= 25 ? 'medium' : 'low';
     const flagged = level !== 'low';
     const stamp = FieldValue.serverTimestamp();
-    tx.update(verRef, { status: 'Submitted', odometerReading: reading, riskScore: score, riskLevel: level, flagged, submittedAt: stamp, updatedAt: stamp });
+    tx.update(verRef, { status: 'Submitted', driverSelfiePhoto: selfie, odometerReading: reading, riskScore: score, riskLevel: level, flagged, submittedAt: stamp, updatedAt: stamp });
     tx.update(sessionRef, { status: 'completed', completedAt: stamp });
+    if (taken.includes('selfie')) tx.set(lastSelfieRef(driver.uid), { path: selfie, takenAt: Timestamp.now(), key: bookingId });
     tx.update(bookingRef, {
-      driverSelfiePhoto: v.driverSelfiePhoto, vehicleFrontPhoto: v.vehicleFrontPhoto, vehicleRearPhoto: rear, vehicleInteriorPhoto: interior,
-      preTrip: { driverSelfie: v.driverSelfiePhoto, vehicleFront: v.vehicleFrontPhoto, vehicleRear: rear, vehicleInterior: interior, odometerReading: reading, capturedAt: new Date().toISOString(), sessionId },
+      driverSelfiePhoto: selfie, vehicleFrontPhoto: v.vehicleFrontPhoto, vehicleRearPhoto: rear, vehicleInteriorPhoto: interior,
+      preTrip: { driverSelfie: selfie, vehicleFront: v.vehicleFrontPhoto, vehicleRear: rear, vehicleInterior: interior, odometerReading: reading, capturedAt: new Date().toISOString(), sessionId },
       vehicleVerification: { status: 'Submitted', riskLevel: level, flagged, submittedAt: Timestamp.now() }, startOdometer: reading, updatedAt: stamp,
     });
     return { level, score, flagged, code: text(b.data()!.bookingId) || bookingId };
@@ -397,6 +421,12 @@ export const finalizeVehicleVerification = onCall(async (request) => {
       recipientType: 'admin', recipientId: 'admin', category: 'trips', severity: res.level === 'high' ? 'critical' : 'warning', sound: 'general',
       title: `Vehicle photos flagged (${res.level} risk)`, message: `${driver.name} · trip ${res.code}. Review the photos before the trip proceeds.`, bookingId, bookingCode: res.code,
       cta: { label: 'Review photos', page: 'booking-detail', bookingId }, dedupeKey: `vv_flag_${bookingId}_${res.level}`, push: res.level === 'high',
+    }).catch(() => null);
+  } else if (!skipPhotos) {
+    await notify({
+      recipientType: 'admin', recipientId: 'admin', category: 'trips', severity: 'info', sound: 'general',
+      title: 'Trip photos to check', message: `${driver.name} · trip ${res.code}. Check the selfie and the vehicle.`, bookingId, bookingCode: res.code,
+      cta: { label: 'Check photos', page: 'trip-photos', bookingId }, dedupeKey: `vv_check_${sessionId}`, push: false,
     }).catch(() => null);
   }
   return { ok: true, flagged: res.flagged };
@@ -423,6 +453,7 @@ async function finalizeShiftVerification(driver: { uid: string; name: string }, 
     const stamp = FieldValue.serverTimestamp();
     tx.update(verRef, { status: 'Submitted', riskScore: score, riskLevel: level, flagged, submittedAt: stamp, updatedAt: stamp });
     tx.update(sessionRef, { status: 'completed', completedAt: stamp });
+    tx.set(lastSelfieRef(driver.uid), { path: v.driverSelfiePhoto ?? '', takenAt: Timestamp.now(), key });
     tx.update(shiftRef, {
       verification: {
         status: 'Submitted', sessionId: sessionRef.id, riskScore: score, riskLevel: level, flagged, submittedAt: Timestamp.now(),

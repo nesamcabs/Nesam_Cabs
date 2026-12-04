@@ -1,9 +1,11 @@
+import { DriverLink, VehicleLink } from "../peek/BookingLink";
 import { useEffect, useState } from "react";
 import { Badge, DataTable } from "../ui";
 import { subscribeToCollection, subscribeToDocument } from "../../services/adminFirestoreService";
 import { DISPATCH_STATE_LABEL, reliabilityRateText, tickPriorityDispatch, type RankRow } from "../../services/priorityService";
 import { refDateTime } from "../../domain/officeStage";
 import { toDate } from "../../utils/time";
+import { displayName } from "../../utils/displayFormat";
 
 interface Dispatch {
   cycle: number; state: string; service: string; publishedAt?: unknown; publishedByName?: string; firstStageSeconds: number; firstStageEndsAt?: unknown;
@@ -69,9 +71,9 @@ export default function DispatchHistory({ bookingId }: { bookingId: string }) {
           <DataTable label="First group" minWidth={640} hideTools>
             <thead><tr><th>#</th><th>PARTNER</th><th>TRIPS</th><th>HOURS</th><th>RATING</th><th className="ds-num">SCORE</th></tr></thead>
             <tbody>{group.map((r) => (r.kind === "vendor" ? (
-              <tr key={r.driverId}><td>{r.rank}</td><td><strong>{r.name}</strong><small>Nesam Partner</small></td><td colSpan={3}>Duty Completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)</td><td className="ds-num"><strong>{r.display}</strong></td></tr>
+              <tr key={r.driverId}><td>{r.rank}</td><td><strong>{displayName(r.name)}</strong><small>Nesam Partner</small></td><td colSpan={3}>Duty completion {reliabilityRateText(r.reliability?.completion.rate ?? null)} ({r.reliability?.completion.total ?? 0} records) · On-time assignment {reliabilityRateText(r.reliability?.onTime.rate ?? null)} ({r.reliability?.onTime.total ?? 0} records)</td><td className="ds-num"><strong>{r.display}</strong></td></tr>
             ) : (
-              <tr key={r.driverId}><td>{r.rank}</td><td><strong>{r.name}</strong><small>{r.vehicleNumber}{r.vendorId ? " · fleet driver" : " · Nesam driver"}</small></td><td>{r.trips} · {r.tripPoints.toFixed(2)}</td><td>{r.hours.toFixed(1)}h · {r.hourPoints.toFixed(2)}</td><td>{r.ratingAverage === null ? "No ratings yet" : `${r.ratingAverage.toFixed(2)}★ × ${r.ratingCount}`} · {r.ratingPoints.toFixed(2)}</td><td className="ds-num"><strong>{r.display}</strong></td></tr>
+              <tr key={r.driverId}><td>{r.rank}</td><td><strong><DriverLink id={r.driverId}>{displayName(r.name)}</DriverLink></strong><small><VehicleLink id={r.vehicleNumber} />{r.vendorId ? " · fleet driver" : " · Nesam driver"}</small></td><td>{r.trips} · {r.tripPoints.toFixed(2)}</td><td>{r.hours.toFixed(1)}h · {r.hourPoints.toFixed(2)}</td><td>{r.ratingAverage === null ? "No ratings yet" : `${r.ratingAverage.toFixed(2)}★ × ${r.ratingCount}`} · {r.ratingPoints.toFixed(2)}</td><td className="ds-num"><strong>{r.display}</strong></td></tr>
             )))}</tbody>
           </DataTable>
         )}
@@ -81,7 +83,7 @@ export default function DispatchHistory({ bookingId }: { bookingId: string }) {
         <ul className="ds-activity">
           {[...events].sort((a, b) => (ms(b.at) ?? 0) - (ms(a.at) ?? 0)).map((e) => (
             <li key={e.id}>
-              <strong>{EVENT_LABEL[e.type] ?? e.type}{e.driverName ? ` · ${e.driverName}` : ""}</strong>
+              <strong>{EVENT_LABEL[e.type] ?? e.type}{e.driverName ? ` · ${displayName(e.driverName)}` : ""}</strong>
               <span>{[e.names?.length ? e.names.join(", ") : "", e.offered !== undefined ? `${e.offered} partner${e.offered === 1 ? "" : "s"} offered` : "", e.stage ? `stage ${e.stage}` : "", e.reason ?? "", e.actorName ?? ""].filter(Boolean).join(" · ")}</span>
               <small>Cycle {e.cycle} · {refDateTime(e.at as never)}</small>
             </li>

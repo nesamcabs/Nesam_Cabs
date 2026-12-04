@@ -18,6 +18,7 @@ import { BellRingIcon, BookingIcon, MenuIcon, SupportChatIcon } from './HeaderIc
 import { RouteErrorBoundary } from '@/shared/components/RouteErrorBoundary';
 import { SideDrawer } from './SideDrawer';
 import { HeaderNotice } from './HeaderNotice';
+import { StyledNotice } from './StyledNotice';
 import { useBackToHome } from '@/lib/backToHome';
 import { AiChatbot } from './AiChatbot';
 import { ALL_ROUTES } from '@/pages/routes/routesData';
@@ -583,6 +584,7 @@ export function Shell() {
       >
         {t('Skip to content')}
       </a>
+      <StyledNotice />
       {!online ? (
         <div className="net-banner" role="status">
           {t('You’re offline. Bookings and live updates resume when you reconnect.')}

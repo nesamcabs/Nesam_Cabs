@@ -1,0 +1,2 @@
+Partner profile popup tidy (look only). To undo: remove the partnerProfile.css import and the pfp wrappers from
+PartnerRegistry.tsx (copy here is from just before the edit), and delete src/styles/partnerProfile.css.

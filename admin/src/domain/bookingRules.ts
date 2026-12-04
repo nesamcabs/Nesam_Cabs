@@ -2,7 +2,7 @@
 // every action; this copy makes the Bookings tabs, Dashboard cards and Needs Attention list agree with what the server will do.
 // Keep the two files the same below this header.
 import { tripSubStatusOf } from './bookingFlow';
-import { autoPublishRuleOf, autoTripTypeOf, type AutoPublishRule } from './publishing';
+import { AUTO_PUBLISH_TRIP_TYPES, AutoPublishTripType, autoPublishRuleOf, autoTripTypeOf, type AutoPublishRule } from './publishing';
 
 export const DEFAULT_GRACE_MINUTES = 30;
 export const MAX_GRACE_MINUTES = 720;
@@ -26,8 +26,53 @@ export interface LateArrivalRule extends PenaltyRule {
   tripTypes: AutoPublishRule['tripTypes'];
 }
 
+/**
+ * Wrong driver or wrong vehicle: the office marks a trip photo "wrong" (Admin → Trip photo check), calls the driver and the
+ * partner, and only then is the penalty charged. 'automatic' charges the saved amount on that confirmation; 'manual' lets the
+ * office set the amount then. Applies only to the services picked in `tripTypes`.
+ */
+export interface PhotoMismatchRule extends PenaltyRule {
+  mode: 'automatic' | 'manual';
+  /** What the partner is told on the penalty. */
+  reason: string;
+  tripTypes: AutoPublishRule['tripTypes'];
+}
+
+export const PHOTO_MISMATCH_DEFAULT_REASON = 'The driver or vehicle on the trip did not match the registered one.';
+
+/**
+ * "Reached pickup" distance: for each service switched on, the driver has to be within `km` of the pickup (a straight line)
+ * to mark it. Off = the tap is accepted anywhere, as before. The office's own override is never limited.
+ */
+export interface ReachedDistanceRow { enabled: boolean; km: number | null }
+export type ReachedDistanceRules = Record<AutoPublishTripType, ReachedDistanceRow>;
+export const MIN_REACHED_KM = 0.05;
+export const MAX_REACHED_KM = 25;
+
+/**
+ * Customer No-Show charge: what the customer pays when the driver waited at the pickup and closed the trip, by the booking's
+ * vehicle category. Every service except Local and Rental, which keep their own rules.
+ */
+export interface CustomerNoShowChargeRule {
+  enabled: boolean;
+  /** Vehicle category id → whole rupees. */
+  amounts: Record<string, number>;
+}
+
+/**
+ * Local and Rental cancellation, set by the office for each vehicle category: before the driver reaches the pickup, after
+ * they reach it, and when the customer does not come. Never saved = the charges that applied before there was a setting
+ * (free before, ₹50 once the driver is there, nothing for a no-show).
+ */
+export const LOCAL_CHARGE_KEYS = ['before', 'after', 'noShow'] as const;
+export type LocalChargeKey = (typeof LOCAL_CHARGE_KEYS)[number];
+export type LocalCancellationRules = Record<LocalChargeKey, CustomerNoShowChargeRule> & { saved: boolean };
+export const LOCAL_DEFAULT_AFTER_REACHED = 50;
+
 export interface BookingRules {
   autoApprove: boolean;
+  /** Services Auto Approve leaves to the office. Empty (and never saved) = every service. */
+  autoApproveOff: AutoPublishTripType[];
   /** Auto Publish: separate from Auto Approve, off until the office switches it on. */
   autoPublish: AutoPublishRule;
   autoCancelUnclaimed: boolean;
@@ -47,6 +92,14 @@ export interface BookingRules {
   /** Every duty's reporting time is this many minutes before its pickup time. */
   reportingMinutesBefore: number;
   lateArrival: LateArrivalRule;
+  photoMismatch: PhotoMismatchRule;
+  reachedDistance: ReachedDistanceRules;
+  /** The same, for closing the trip: within `km` of where it ends. */
+  tripEndDistance: ReachedDistanceRules;
+  /** "Trip not started": alert this many minutes after the reporting time. */
+  startAlert: { enabled: boolean; afterMinutes: number };
+  customerNoShowCharge: CustomerNoShowChargeRule;
+  localCancellation: LocalCancellationRules;
   /** The timing rules the office has switched off, with the number each one had so it comes back when switched on. */
   paused: PausedRules;
   version: number;
@@ -95,6 +148,138 @@ export function lateArrivalRuleOf(raw: unknown): LateArrivalRule {
   return { enabled: v.enabled === true && amount !== null && tripTypes.length > 0, amount, tripTypes };
 }
 
+/** The saved wrong driver / vehicle rule. Off until an amount and at least one service are saved. */
+export function photoMismatchRuleOf(raw: unknown): PhotoMismatchRule {
+  const v = (raw && typeof raw === 'object' ? raw : {}) as Doc;
+  const amount = rupees(v.amount);
+  const { tripTypes } = autoPublishRuleOf({ tripTypes: v.tripTypes });
+  const reason = typeof v.reason === 'string' && v.reason.trim() ? v.reason.trim().slice(0, 200) : PHOTO_MISMATCH_DEFAULT_REASON;
+  return { enabled: v.enabled === true && amount !== null && tripTypes.length > 0, amount, mode: v.mode === 'automatic' ? 'automatic' : 'manual', reason, tripTypes };
+}
+
+/** The saved distances. A service is on only with a distance in range. */
+export function reachedDistanceRulesOf(raw: unknown): ReachedDistanceRules {
+  const v = (raw && typeof raw === 'object' ? raw : {}) as Doc;
+  return Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => {
+    const km = typeof v[t]?.km === 'number' && v[t].km >= MIN_REACHED_KM && v[t].km <= MAX_REACHED_KM ? (v[t].km as number) : null;
+    return [t, { enabled: v[t]?.enabled === true && km !== null, km }];
+  })) as ReachedDistanceRules;
+}
+
+const kmText = (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${Math.round(km * 10) / 10} km`);
+
+/**
+ * Why this driver may not mark "Reached pickup" from where the phone is, or '' when they may. A booking without a map
+ * point for its pickup cannot be measured, so it is never refused. The phone's own margin of error (up to `maxAccuracyM`)
+ * counts in the driver's favour.
+ */
+export function reachedBlocker(b: Doc, at: { distanceKm: number | null; accuracy: number } | null, rules: BookingRules, maxAccuracyM: number): string {
+  const rule = rules.reachedDistance[autoTripTypeOf(b)];
+  if (!rule.enabled || !rule.km) return '';
+  const lat = Number(b.pickupLat ?? b.pickupLatitude), lng = Number(b.pickupLng ?? b.pickupLongitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || (!lat && !lng)) return '';
+  if (!at || at.distanceKm === null) return `Turn on location (GPS) and try again. Reached pickup can be marked only within ${kmText(rule.km)} of the pickup.`;
+  if (at.distanceKm - Math.min(at.accuracy, maxAccuracyM) / 1000 <= rule.km) return '';
+  return `You are ${kmText(at.distanceKm)} from the pickup. Mark Reached pickup within ${kmText(rule.km)} of it.`;
+}
+
+/** Where the trip ends on the map: the drop, or the pickup again for a Round Trip. Null = the booking has no such point. */
+export function endPointOf(b: Doc): { lat: number; lng: number } | null {
+  const round = autoTripTypeOf(b) === 'round_trip';
+  const lat = Number(round ? b.pickupLat ?? b.pickupLatitude : b.dropLat ?? b.dropLatitude);
+  const lng = Number(round ? b.pickupLng ?? b.pickupLongitude : b.dropLng ?? b.dropLongitude);
+  return Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng) ? { lat, lng } : null;
+}
+
+/**
+ * Why the driver may not close the trip from where the phone is, or '' when they may. `at.distanceKm` is measured from
+ * `endPointOf`. The office's own close is never limited.
+ */
+export function tripEndBlocker(b: Doc, at: { distanceKm: number | null; accuracy: number } | null, rules: BookingRules, maxAccuracyM: number): string {
+  const rule = rules.tripEndDistance[autoTripTypeOf(b)];
+  if (!rule.enabled || !rule.km || !endPointOf(b)) return '';
+  const place = autoTripTypeOf(b) === 'round_trip' ? 'the pickup (return point)' : 'the drop';
+  if (!at || at.distanceKm === null) return `Turn on location (GPS) and try again. This trip can be closed only within ${kmText(rule.km)} of ${place}.`;
+  if (at.distanceKm - Math.min(at.accuracy, maxAccuracyM) / 1000 <= rule.km) return '';
+  return `You are ${kmText(at.distanceKm)} from ${place}. The trip can be closed only within ${kmText(rule.km)} of it. If it really ended here, call the NESAM office.`;
+}
+
+export const DEFAULT_START_ALERT_MINUTES = 5;
+export function startAlertRuleOf(raw: unknown): BookingRules['startAlert'] {
+  const v = (raw && typeof raw === 'object' ? raw : {}) as Doc;
+  return { enabled: v.enabled === true, afterMinutes: wholeMinutes(v.afterMinutes, 0, MAX_WAIT_MINUTES) ?? DEFAULT_START_ALERT_MINUTES };
+}
+
+/**
+ * Whether "Trip not started" is due now: the driver has not reached the pickup by the reporting time, or has the customer's
+ * OTP and has still not started, for the set minutes. Once for each driver on the booking, and never for a duty more than
+ * a day old. A driver waiting at the pickup for the customer is not chased.
+ */
+export function startAlertDue(b: Doc, rules: BookingRules, nowMs: number): boolean {
+  const rule = rules.startAlert;
+  if (!rule.enabled || !['Assigned', 'Confirmed', 'Ongoing'].includes(String(b.status)) || !b.assignedDriverId) return false;
+  if (b.startAlert?.driverId === b.assignedDriverId) return false;
+  const step = tripSubStatusOf(b);
+  let due: number | null = null;
+  if (step === 'Not Started') due = reportingMsOf(b, rules);
+  else if (step === 'Reached Pickup') {
+    const otp = millisOf(b.boardingVerifiedAt);
+    due = otp === null ? null : Math.max(otp, pickupMsOf(b) ?? otp);
+  }
+  if (due === null) return false;
+  const over = nowMs - due;
+  return over >= rule.afterMinutes * 60000 && over < 24 * 3600000;
+}
+
+export function customerNoShowChargeRuleOf(raw: unknown): CustomerNoShowChargeRule {
+  const v = (raw && typeof raw === 'object' ? raw : {}) as Doc;
+  const amounts: Record<string, number> = {};
+  for (const [id, a] of Object.entries((v.amounts && typeof v.amounts === 'object' ? v.amounts : {}) as Doc)) {
+    const n = rupees(a);
+    if (n !== null) amounts[id] = n;
+  }
+  return { enabled: v.enabled === true && Object.keys(amounts).length > 0, amounts };
+}
+
+export function localCancellationRulesOf(raw: unknown): LocalCancellationRules {
+  const saved = !!raw && typeof raw === 'object';
+  const v = (saved ? raw : {}) as Doc;
+  return { saved, before: customerNoShowChargeRuleOf(v.before), after: customerNoShowChargeRuleOf(v.after), noShow: customerNoShowChargeRuleOf(v.noShow) };
+}
+
+/** One Local / Rental charge for a vehicle category, in rupees; 0 = none. */
+export function localChargeOf(rules: LocalCancellationRules | undefined, key: LocalChargeKey, categoryId: unknown): number {
+  if (!rules?.saved) return key === 'after' ? LOCAL_DEFAULT_AFTER_REACHED : 0;
+  return rules[key].enabled ? rules[key].amounts[String(categoryId ?? '')] ?? 0 : 0;
+}
+
+/** The two pickup buttons ("Customer not here", "Driver is not here") are for every service except Local and Rental. */
+export const pickupButtonsApply = (b: Doc): boolean => !['local', 'rental'].includes(autoTripTypeOf(b));
+
+/** The customer said the driver now on the booking is not at the pickup, and nobody has settled it. */
+export const driverMissingReported = (b: Doc): boolean =>
+  b.driverMissingReport?.status === 'Open' && b.driverMissingReport?.driverId === b.assignedDriverId;
+
+/** The charge for this booking if its customer does not come; 0 = none. */
+export const customerNoShowChargeOf = (b: Doc, rules: BookingRules): number =>
+  pickupButtonsApply(b) && rules.customerNoShowCharge.enabled ? rules.customerNoShowCharge.amounts[String(b.vehicleCategoryId ?? '')] ?? 0 : 0;
+
+/** When the wait for the customer is over; null before "Reached pickup" or while the wait is off. */
+export function customerWaitEndsMs(b: Doc, rules: BookingRules): number | null {
+  const reached = millisOf(b.reachedPickupAt);
+  const pickup = pickupMsOf(b);
+  const c = commitmentOf(b);
+  const wait = c ? c.terms.customerNoShowWaitMinutes : rules.customerNoShowWaitMinutes;
+  return reached === null || pickup === null || wait === null || wait === undefined ? null : Math.max(reached, pickup) + wait * 60000;
+}
+
+/** The saved list of services Auto Approve skips, in the fixed order, without unknown values. */
+export const autoApproveOffOf = (v: unknown): AutoPublishTripType[] => AUTO_PUBLISH_TRIP_TYPES.filter((t) => Array.isArray(v) && v.includes(t));
+
+/** Whether Auto Approve takes this booking: the main switch is on and the booking's own service is not switched off. */
+export const autoApproveApplies = (rules: Pick<BookingRules, "autoApprove" | "autoApproveOff">, b: Record<string, unknown>): boolean =>
+  rules.autoApprove && !rules.autoApproveOff.includes(autoTripTypeOf(b));
+
 /** settings/operations → the rules in force, with the defaults for anything never saved. */
 export function bookingRulesOf(ops: Doc | null | undefined): BookingRules {
   const o = ops ?? {};
@@ -119,6 +304,7 @@ export function bookingRulesOf(ops: Doc | null | undefined): BookingRules {
   return {
     paused,
     autoApprove: bool(r.autoApprove, false),
+    autoApproveOff: autoApproveOffOf(r.autoApproveOff),
     autoPublish: autoPublishRuleOf(r.autoPublish),
     autoCancelUnclaimed: bool(r.autoCancelUnclaimed, true),
     graceMinutes: wholeMinutes(r.graceMinutes, 0, MAX_GRACE_MINUTES) ?? DEFAULT_GRACE_MINUTES,
@@ -138,6 +324,12 @@ export function bookingRulesOf(ops: Doc | null | undefined): BookingRules {
     },
     reportingMinutesBefore: wholeMinutes(r.reportingMinutesBefore, 0, MAX_WAIT_MINUTES) ?? DEFAULT_REPORTING_MINUTES,
     lateArrival: lateArrivalRuleOf(r.lateArrival),
+    photoMismatch: photoMismatchRuleOf(r.photoMismatch),
+    reachedDistance: reachedDistanceRulesOf(r.reachedDistance),
+    tripEndDistance: reachedDistanceRulesOf(r.tripEndDistance),
+    startAlert: startAlertRuleOf(r.startAlert),
+    customerNoShowCharge: customerNoShowChargeRuleOf(r.customerNoShowCharge),
+    localCancellation: localCancellationRulesOf(r.localCancellation),
     version: Number.isInteger(r.version) ? r.version : 0,
   };
 }
@@ -283,6 +475,7 @@ export const FAILURE_LABEL: Record<FailureKind, string> = {
 
 export type AttentionReason =
   | 'past_cutoff' | 'no_pickup_time' | 'assignment_overdue' | 'not_started' | 'driver_no_show_review' | 'customer_wait_unconfigured'
+  | 'driver_missing_report' | 'customer_not_boarded'
   | 'cancellation_request' | 'reassign' | 'no_commitment' | 'liability_unclear' | 'unclaimed_past_cutoff' | 'auto_processing';
 export const ATTENTION_LABEL: Record<AttentionReason, string> = {
   past_cutoff: 'Claim cutoff passed with no partner',
@@ -292,6 +485,8 @@ export const ATTENTION_LABEL: Record<AttentionReason, string> = {
   not_started: 'Pickup passed, trip not started',
   driver_no_show_review: 'Possible driver no-show: decide who is liable',
   customer_wait_unconfigured: 'Driver at pickup, customer not boarded',
+  driver_missing_report: 'Customer says the driver is not at the pickup: call both',
+  customer_not_boarded: 'Waiting time over, driver has not closed the trip',
   cancellation_request: 'Partner cancellation request pending',
   reassign: 'Partner failed: reassign',
   no_commitment: 'Overdue with no recorded commitment',
@@ -348,14 +543,22 @@ export function lifecycleActionOf(b: Doc, rules: BookingRules, nowMs: number): L
       if (!ownerLiable && !vendorLiable) return { kind: 'attention', reason: 'driver_no_show_review' };
       return { kind: 'failure', failure: 'driver_no_show', commitment: c, penalty: terms!.noShowPenalty };
     }
+    if (driverMissingReported(b)) return { kind: 'attention', reason: 'driver_missing_report' };
     return nowMs >= due + grace ? { kind: 'attention', reason: 'not_started' } : null;
   }
+
+  // The customer says the driver is not there: nothing is closed on the driver's word until the office has checked.
+  if (driverMissingReported(b)) return { kind: 'attention', reason: 'driver_missing_report' };
 
   // Reached Pickup: a customer no-show needs the recorded arrival and the full configured wait after it.
   const reached = millisOf(b.reachedPickupAt);
   const cwait = terms ? terms.customerNoShowWaitMinutes : rules.customerNoShowWaitMinutes;
   if (cwait !== null && cwait !== undefined && reached !== null) {
-    return nowMs >= Math.max(reached, pickup) + cwait * 60000 ? { kind: 'customer_no_show' } : null;
+    const ends = Math.max(reached, pickup) + cwait * 60000;
+    // Local and Rental close by themselves. Everything else is closed by the driver ("Customer not here"); if nobody does,
+    // the office looks.
+    if (!pickupButtonsApply(b)) return nowMs >= ends ? { kind: 'customer_no_show' } : null;
+    return nowMs >= ends + grace ? { kind: 'attention', reason: 'customer_not_boarded' } : null;
   }
   return nowMs >= pickup + grace ? { kind: 'attention', reason: 'customer_wait_unconfigured' } : null;
 }

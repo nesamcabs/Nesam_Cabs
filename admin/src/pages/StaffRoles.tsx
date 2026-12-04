@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { auth } from "../services/firebase";
 import {
   StaffActionError,
@@ -12,6 +12,8 @@ import {
   subscribeStaffRoles,
   subscribeAllStaffSessions,
   subscribeContactAccessLogs,
+  fetchRevealDetails,
+  type RevealDetails,
   updateAdminAccess,
   migrateLegacyAdmins,
   setStaffStatus,
@@ -37,9 +39,13 @@ import {
 import { ConfirmDialog, ErrorBanner, Toast, useToast } from "../components/Feedback";
 import { formatDateTime12, formatTime12, isoDateIST } from "../utils/time";
 import { copyText } from "../utils/clipboard";
-import { attendanceOnDay, formatDuration, isLive, moduleCounts } from "../domain/staffAccess";
+import { attendanceOnDay, formatDuration, isLive, moduleCounts, splitBranch } from "../domain/staffAccess";
 import Icon from "../components/ui/Icon";
 import { DateField } from "../components/DateTimePicker";
+import { displayName } from "../utils/displayFormat";
+import InfoTip from "../components/ui/InfoTip";
+import { BookingLink } from "../components/peek/BookingLink";
+import "../styles/staffPage.css";
 
 type MainTab = "directory" | "attendance" | "activity" | "admins";
 
@@ -64,19 +70,6 @@ const AUDIT_LABEL: Record<string, string> = {
 };
 const isDev = import.meta.env.DEV;
 
-function Kpi({ label, value, hint, icon, tone }: { label: string; value: ReactNode; hint: string; icon: Parameters<typeof Icon>[0]["name"]; tone: string }) {
-  return (
-    <div className="h-full min-w-0 bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs flex flex-col">
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</span>
-        <span className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center ${tone}`}><Icon name={icon} size={16} /></span>
-      </div>
-      <p className="text-2xl font-bold text-slate-900 mt-2 tabular-nums">{value}</p>
-      <p className="text-[11px] text-slate-500 mt-0.5">{hint}</p>
-    </div>
-  );
-}
-
 export default function StaffRoles() {
   const me = auth.currentUser?.uid || "";
   const [mainTab, setMainTab] = useState<MainTab>("directory");
@@ -86,6 +79,13 @@ export default function StaffRoles() {
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [sessions, setSessions] = useState<StaffSessionRecord[]>([]);
   const [contactLogs, setContactLogs] = useState<ContactAccessLogRecord[]>([]);
+  const [reveals, setReveals] = useState<RevealDetails>({ people: {}, codes: {} });
+  useEffect(() => {
+    if (mainTab !== "activity" || !contactLogs.length) return;
+    let live = true;
+    void fetchRevealDetails(contactLogs).then((r) => { if (live) setReveals(r); });
+    return () => { live = false; };
+  }, [mainTab, contactLogs]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const { toast, show: showToast } = useToast(9000);
@@ -285,8 +285,15 @@ export default function StaffRoles() {
   // ── Activity, filtered by the chosen staff member (actor or affected account) ──
   const shownContactLogs = contactLogs.filter((l) => activityStaffFilter === "all" || l.actorId === activityStaffFilter);
   const shownAudit = audit.filter((e) => activityStaffFilter === "all" || e.actorId === activityStaffFilter || e.targetId === activityStaffFilter);
+  /** A person in plain words: name, else email, else the end of the record id. */
+  const personOf = (uid: string, saved?: string) => {
+    const account = allAccounts.find((a) => a.uid === uid);
+    const email = account?.email || (uid && uid === me ? auth.currentUser?.email : "");
+    return displayName(saved || account?.name) || email || (uid ? `Account …${uid.slice(-6)}` : "Unknown");
+  };
+  const targetOf = (id: string) => (id === "admins" ? "All admin accounts" : displayName(customRoles.find((r) => r.id === id)?.name) || personOf(id));
   const handleExportAudit = () => {
-    const rows = shownAudit.map((e) => `[${e.at ? formatDateTime12(e.at) : "—"}] ${e.actorName || nameOf(e.actorId) || e.actorId || "Unknown"} — ${AUDIT_LABEL[e.action] ?? e.action} — ${nameOf(e.targetId) || e.targetId}`);
+    const rows = shownAudit.map((e) => `[${e.at ? formatDateTime12(e.at) : "—"}] ${personOf(e.actorId, e.actorName)} — ${AUDIT_LABEL[e.action] ?? e.action} — ${targetOf(e.targetId)}`);
     void copy(`*NESAM CABS — Staff account history*\n\n${rows.join("\n")}`, "Account history copied.");
   };
 
@@ -301,75 +308,58 @@ export default function StaffRoles() {
   ];
 
   return (
-    <div className="w-full min-w-0 space-y-5">
+    <div className="stf w-full min-w-0 space-y-3">
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
-      <header className="tidy-head flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 flex-1 basis-[22rem]">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl leading-8 font-bold tracking-tight text-slate-900">Staff &amp; Access</h1>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-crimson-50 text-[#d6162a] border border-crimson-200">
-              <Icon name="shield-check" size={12} />Owner only
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">Create Staff IDs, assign roles and module access, and review sign-ins and number reveals.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setManageRolesOpen(true)} className={`${ACTION_BASE} bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 shadow-xs`}>
-            <Icon name="sliders-horizontal" size={16} className="text-slate-500" />Manage Roles ({totalRolesCount})
-          </button>
-          <button type="button" onClick={() => setCustomRoleOpen(true)} className={`${ACTION_BASE} bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900`}>
-            <Icon name="plus-circle" size={16} className="text-amber-700" />Add Extra Role
-          </button>
-          <button type="button" onClick={() => setEditorFor({ uid: null })} className={`${ACTION_BASE} bg-[#d6162a] hover:bg-[#b30f20] active:bg-[#6b1515] text-white shadow-xs`}>
-            <Icon name="user-round-plus" size={16} />Create Staff ID
-          </button>
-        </div>
-      </header>
+      <h1 className="sr-only">Staff &amp; Access</h1>
 
-      <section aria-label="Summary" className="@container">
-        <div className="tidy-kpis grid grid-cols-1 @min-[440px]:grid-cols-2 @min-[960px]:grid-cols-4 gap-3.5">
-          <Kpi label="Total Staff IDs" value={accounts === null ? "…" : staffIds.length} hint={`${activeCount} active · ${staffIds.length - activeCount} not active`} icon="users" tone="bg-slate-100 text-slate-600" />
-          <Kpi label="Signed in now" value={onlineUids.size} hint="Live sessions in the last 30 minutes" icon="clock" tone="bg-emerald-50 text-emerald-600" />
-          <Kpi label="Numbers masked" value={staffIds.length - revealCount} hint={`${revealCount} Staff ID${revealCount === 1 ? "" : "s"} may request or make a logged reveal`} icon="eye-off" tone="bg-amber-50 text-amber-600" />
-          <Kpi label="Configured roles" value={roles === null ? "…" : totalRolesCount} hint={`${ROLE_PRESETS_META.length} built-in · ${customRoles.length} custom`} icon="sliders-horizontal" tone="bg-red-50 text-[#d6162a]" />
-        </div>
-      </section>
-
-      <section className="min-w-0 bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-        <div className="border-b border-slate-200 bg-slate-50/50 overflow-x-auto">
-          <div className="flex items-center gap-1 px-3 sm:px-5 pt-2 min-w-max" role="tablist" aria-label="Staff workspace">
-            {tabs.map((t) => (
-              <button key={t.id} type="button" role="tab" aria-selected={mainTab === t.id} onClick={() => setMainTab(t.id)}
-                className={`h-11 px-3.5 text-xs whitespace-nowrap flex items-center gap-1.5 border-b-2 transition-colors ${mainTab === t.id ? "text-[#d6162a] font-bold border-[#d6162a]" : "text-slate-600 font-medium hover:text-slate-900 border-transparent"}`}>
-                <Icon name={t.icon} size={16} />{t.label}
-              </button>
-            ))}
+      <section className="stf-sheet min-w-0">
+        <div className="stf-top">
+          <div className="stf-figures" role="group" aria-label="Summary">
+            <span><b>{accounts === null ? "…" : activeCount}</b><span>Active</span></span>
+            <span><b>{accounts === null ? "…" : staffIds.length - activeCount}</b><span>Not active</span></span>
+            <span title="Live sessions in the last 30 minutes"><b>{onlineUids.size}</b><span>Signed in now</span></span>
+            <span title={`${revealCount} Staff ID${revealCount === 1 ? "" : "s"} may request or make a logged reveal`}><b>{staffIds.length - revealCount}</b><span>Numbers masked</span></span>
+            <InfoTip title="Staff & Access" how={<>Create Staff IDs, assign roles and module access, and review sign-ins and number reveals. Only the owner can open this page.</>} />
           </div>
+          <div className="stf-buttons">
+            <button type="button" onClick={() => setManageRolesOpen(true)} className={`${ACTION_BASE} bg-white hover:bg-slate-50 border border-slate-200 text-slate-700`}>
+              <Icon name="sliders-horizontal" size={16} className="text-slate-500" />Manage roles ({totalRolesCount})
+            </button>
+            <button type="button" onClick={() => setCustomRoleOpen(true)} className={`${ACTION_BASE} bg-white hover:bg-slate-50 border border-slate-200 text-slate-700`}>
+              <Icon name="plus-circle" size={16} className="text-slate-500" />Add extra role
+            </button>
+            <button type="button" onClick={() => setEditorFor({ uid: null })} className={`${ACTION_BASE} bg-[#d6162a] hover:bg-[#b30f20] active:bg-[#6b1515] text-white`}>
+              <Icon name="user-round-plus" size={16} />Create Staff ID
+            </button>
+          </div>
+        </div>
+
+        <div className="stf-tabs" role="tablist" aria-label="Staff workspace">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={mainTab === t.id} onClick={() => setMainTab(t.id)}>
+              <Icon name={t.icon} size={16} />{t.label}
+            </button>
+          ))}
         </div>
 
         {/* ── Staff IDs ── */}
         {mainTab === "directory" && (
           <div role="tabpanel" className="min-w-0">
-            <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0 flex-1 basis-[28rem] overflow-x-auto">
-                <div className="flex items-center gap-1.5 w-max" role="group" aria-label="Filter by role">
-                  <button type="button" onClick={() => setRoleFilter("All")} className={pillCls(roleFilter === "All")}>All ({staffIds.length})</button>
-                  {ROLE_PRESETS_META.map((meta) => {
-                    const key = `preset:${meta.preset}`;
-                    return <button key={meta.id} type="button" onClick={() => setRoleFilter(key)} className={pillCls(roleFilter === key)}>{meta.shortName} ({assignedTo(key)})</button>;
-                  })}
-                  {customRoles.map((r) => {
-                    const key = `role:${r.id}`;
-                    return <button key={r.id} type="button" onClick={() => setRoleFilter(key)} className={pillCls(roleFilter === key)}>{r.name} ({assignedTo(key)})</button>;
-                  })}
-                  {(["Suspended", "Inactive"] as const).map((st) => (
-                    <button key={st} type="button" onClick={() => setRoleFilter(st)} className={pillCls(roleFilter === st)}>{st} ({staffIds.filter((a) => a.profile?.accountStatus === st).length})</button>
-                  ))}
-                </div>
+            <div className="stf-filter">
+              {/* A role or status with nobody in it has no chip, unless it is the one being looked at. */}
+              <div className="stf-chips" role="group" aria-label="Filter by role">
+                {[
+                  { key: "All", label: "All", count: staffIds.length },
+                  ...ROLE_PRESETS_META.map((m) => ({ key: `preset:${m.preset}`, label: m.shortName, count: assignedTo(`preset:${m.preset}`) })),
+                  ...customRoles.map((r) => ({ key: `role:${r.id}`, label: displayName(r.name), count: assignedTo(`role:${r.id}`) })),
+                  ...(["Suspended", "Inactive"] as const).map((st) => ({ key: st, label: st, count: staffIds.filter((a) => a.profile?.accountStatus === st).length })),
+                ].filter((f) => f.key === "All" || f.key === roleFilter || f.count > 0).map((f) => (
+                  <button key={f.key} type="button" aria-pressed={roleFilter === f.key} onClick={() => setRoleFilter(f.key)} className={pillCls(roleFilter === f.key)}>{f.label} ({f.count})</button>
+                ))}
               </div>
-              <div className="relative w-full sm:w-72 shrink-0">
+              <div className="stf-search">
                 <Icon name="search" size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input type="search" aria-label="Search Staff IDs" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search name, login ID, code, mobile…"
                   className="w-full h-10 pl-9 pr-3 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#d6162a] focus:outline-none" />
@@ -393,60 +383,60 @@ export default function StaffRoles() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[880px] border-collapse text-xs">
+                <table className="text-xs">
                   <thead>
-                    <tr className="border-b border-slate-100 bg-slate-50/70">
-                      <th className={`${TH} pl-5`}>Staff &amp; login ID</th><th className={TH}>Role &amp; hub</th><th className={TH}>Modules &amp; privacy</th>
-                      <th className={TH}>Status</th><th className={`${TH} pr-5 text-right`}>Actions</th>
+                    <tr>
+                      <th className={`${TH} stf-who`}>Staff &amp; login ID</th><th className={TH}>Role &amp; hub</th><th className={TH}>Modules &amp; privacy</th>
+                      <th className={TH}>Status</th><th className={TH}>Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody>
                     {filteredStaffIds.map((a) => {
                       const p = a.profile!;
                       const mc = moduleCounts(p.matrix);
-                      const roleMeta = p.customRoleId ? undefined : ROLE_PRESETS_META.find((m) => m.preset === p.preset);
+                      const { hub, shift } = splitBranch(p.branch || "");
                       const online = onlineUids.has(a.uid);
                       const suspended = p.accountStatus === "Suspended";
                       const reveal = p.matrix.privacy.temporaryReveal ? "Temporary reveal" : p.matrix.privacy.requestApproval ? "Reveal on approval" : "Numbers masked";
                       const loginId = a.username || a.email.split("@")[0];
                       return (
-                        <tr key={a.uid} className="hover:bg-slate-50/60 align-top">
-                          <td className="py-3 pl-5 pr-4 max-w-[260px]">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-bold flex items-center justify-center shrink-0" aria-hidden="true">{(a.name || "ST").slice(0, 2).toUpperCase()}</div>
+                        <tr key={a.uid} className="hover:bg-slate-50/60">
+                          <td className="stf-who">
+                            <div className="stf-person">
+                              <span className="stf-avatar" aria-hidden="true">{(a.name || "ST").slice(0, 2).toUpperCase()}</span>
                               <div className="min-w-0">
-                                <strong className="block font-semibold text-slate-900 truncate" title={a.name}>{a.name || "—"}</strong>
-                                <span className="flex items-center gap-1 text-[11px] text-slate-500 font-mono min-w-0">
-                                  <span className="truncate" title={`${p.staffCode} · @${loginId}`}>{p.staffCode} · @{loginId}</span>
+                                <strong title={a.name}>{displayName(a.name) || "—"}</strong>
+                                <small className="stf-login">
+                                  <span>{p.staffCode} · @{loginId}</span>
                                   <button type="button" onClick={() => void copy(loginId, `Login ID @${loginId} copied.`)} aria-label={`Copy ID @${loginId}`} title="Copy ID (login ID only)"
-                                    className="shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-[#d6162a] hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#d6162a]">
+                                    className="shrink-0 w-6 h-5 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-[#d6162a] hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#d6162a]">
                                     <Icon name="copy" size={12} />
                                   </button>
-                                </span>
+                                </small>
+                                <small>{fmtPhone(p.phone)}</small>
                               </div>
                             </div>
                           </td>
-                          <td className="py-3 px-4 max-w-[220px]">
-                            <span className={`inline-block max-w-full truncate text-[10px] font-bold px-2 py-0.5 rounded-full border ${roleMeta?.badgeClass || "bg-amber-50 text-amber-800 border-amber-200"}`} title={roleLabelOf(a)}>{roleLabelOf(a)}</span>
-                            <span className="block text-[11px] text-slate-500 mt-1 truncate" title={p.branch}>{p.branch || "No hub set"}</span>
+                          <td>
+                            <strong>{displayName(roleLabelOf(a))}</strong>
+                            <small>{displayName(hub) || "No hub set"}</small>
+                            {shift && <small>{shift}</small>}
                           </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            <span className="block font-medium text-slate-800">{mc.enabled} of {mc.available} modules</span>
-                            <span className="text-[10px] text-slate-600">{reveal}</span>
+                          <td>
+                            <strong>{mc.enabled} of {mc.available} modules</strong>
+                            <small>{reveal}</small>
                           </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${suspended ? "text-red-700" : online ? "text-emerald-700" : "text-slate-500"}`}>
-                              <span className={`w-2 h-2 rounded-full ${suspended ? "bg-red-500" : online ? "bg-emerald-500" : "bg-slate-300"}`} aria-hidden="true" />
+                          <td>
+                            <span className={`stf-status${suspended ? " is-suspended" : online && p.accountStatus === "Active" ? " is-online" : ""}`}>
                               {suspended ? "Suspended" : p.accountStatus !== "Active" ? p.accountStatus : online ? "Online" : "Offline"}
                             </span>
-                            <span className="block text-[10px] text-slate-500 mt-0.5">{fmtPhone(p.phone)}</span>
                           </td>
-                          <td className="py-3 pl-4 pr-5">
-                            <div className="flex items-center justify-end gap-1.5">
+                          <td>
+                            <div className="stf-rowbuttons">
                               <button type="button" onClick={() => setEditorFor({ uid: a.uid })} className={`${ROW_BTN} bg-white border-slate-200 text-slate-700 hover:bg-slate-50`}>Edit access</button>
-                              <button type="button" onClick={() => setProfileUid(a.uid)} className={`${ROW_BTN} bg-slate-100 border-slate-100 text-slate-700 hover:bg-slate-200`}>Profile</button>
+                              <button type="button" onClick={() => setProfileUid(a.uid)} className={`${ROW_BTN} bg-white border-slate-200 text-slate-700 hover:bg-slate-50`}>Profile</button>
                               <button type="button" onClick={() => setConfirmStatus({ account: a, next: suspended ? "Active" : "Suspended" })}
-                                className={`${ROW_BTN} ${suspended ? "text-emerald-700 bg-emerald-50 border-emerald-100 hover:bg-emerald-100" : "text-red-700 bg-red-50 border-red-100 hover:bg-red-100"}`}>
+                                className={`${ROW_BTN} bg-white ${suspended ? "text-emerald-700 border-emerald-200 hover:bg-emerald-50" : "text-red-700 border-red-200 hover:bg-red-50"}`}>
                                 {suspended ? "Reactivate" : "Suspend"}
                               </button>
                             </div>
@@ -466,8 +456,7 @@ export default function StaffRoles() {
           <div role="tabpanel" className="min-w-0">
             <div className="p-4 border-b border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="text-xs font-bold text-slate-900">Attendance on {dayLabel} (India time)</h3>
-                <p className="text-[11px] text-slate-500">Worked time adds up each sign-in session on this day; sessions across midnight count on both days. A session without a logout ends at its last activity.</p>
+                <h3 className="text-xs font-bold text-slate-900">Attendance on {dayLabel} (India time)<InfoTip title="Attendance" how={<>Worked time adds up each sign-in session on this day; sessions across midnight count on both days. A session without a logout ends at its last activity.</>} /></h3>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <label className="sr-only" htmlFor="attendance-day">Day</label>
@@ -489,7 +478,7 @@ export default function StaffRoles() {
                     const dev = latestDevice(a.uid);
                     return (
                       <tr key={a.uid} className="hover:bg-slate-50/50">
-                        <td className="py-3 pl-5 pr-4 max-w-[240px]"><strong className="block font-semibold text-slate-900 truncate">{a.name}</strong><span className="text-[11px] text-slate-500 font-mono">{a.profile!.staffCode}</span></td>
+                        <td className="py-3 pl-5 pr-4 max-w-[240px]"><strong className="block font-semibold text-slate-900 truncate">{displayName(a.name)}</strong><span className="text-[11px] text-slate-500 font-mono">{a.profile!.staffCode}</span></td>
                         <td className="py-3 px-4 max-w-[260px] text-slate-700"><span className="block truncate" title={a.profile!.branch}>{a.profile!.branch || "—"}</span></td>
                         <td className="py-3 px-4 whitespace-nowrap text-slate-600">{d.firstAt ? formatTime12(d.firstAt) : "—"}</td>
                         <td className="py-3 px-4 whitespace-nowrap text-slate-600">{d.lastAt ? formatTime12(d.lastAt) : "—"}</td>
@@ -509,71 +498,62 @@ export default function StaffRoles() {
 
         {/* ── Activity & number reveal log ── */}
         {mainTab === "activity" && (
-          <div role="tabpanel" className="p-4 sm:p-5 space-y-5 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="text-sm font-bold text-slate-900">Customer number views &amp; account history</h3>
-                <p className="text-xs text-slate-500">Reveals are logged by the server with the signed-in staff member, booking, reason and time.</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {isDev && (
-                  <button type="button" onClick={() => setDevUnmaskOpen(true)} className={`${ACTION_BASE} h-9 bg-amber-50 border border-amber-200 text-amber-900`}>
-                    <Icon name="eye" size={14} />Reason form (dev preview)
-                  </button>
-                )}
-                <select aria-label="Staff member" value={activityStaffFilter} onChange={(e) => setActivityStaffFilter(e.target.value)} className={selectCls}>
-                  <option value="all">All staff</option>
-                  {staff.map((s) => <option key={s.uid} value={s.uid}>{s.name || s.email}{s.profile ? ` (${s.profile.staffCode})` : ""}</option>)}
-                </select>
-                <button type="button" onClick={handleExportAudit} className={`${ACTION_BASE} h-9 bg-brand text-white hover:bg-brand-dark`}>
-                  <Icon name="copy" size={14} />Copy account history
-                </button>
-              </div>
+          <div role="tabpanel" className="min-w-0">
+            <div className="stf-logbar">
+              <select aria-label="Staff member" value={activityStaffFilter} onChange={(e) => setActivityStaffFilter(e.target.value)} className={selectCls}>
+                <option value="all">All staff</option>
+                {staff.map((s) => <option key={s.uid} value={s.uid}>{displayName(s.name) || s.email}{s.profile ? ` (${s.profile.staffCode})` : ""}</option>)}
+              </select>
+              <button type="button" onClick={handleExportAudit} className={`${ACTION_BASE} h-9 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50`}>
+                <Icon name="copy" size={14} className="text-slate-500" />Copy account history
+              </button>
+              {isDev && <button type="button" onClick={() => setDevUnmaskOpen(true)} className="stf-devlink">Reason form (dev preview)</button>}
             </div>
 
-            <div className="rounded-2xl border border-amber-200/90 overflow-hidden shadow-xs min-w-0">
-              <div className="px-4 py-3 bg-amber-50/60 border-b border-amber-200/70 flex items-center gap-2">
-                <Icon name="shield-alert" size={16} className="text-amber-700" />
-                <span className="text-xs font-bold text-amber-950">Who viewed customer numbers ({shownContactLogs.length})</span>
-              </div>
-              <div className="overflow-x-auto bg-white">
-                <table className="w-full min-w-[760px] border-collapse text-xs">
-                  <thead><tr className="border-b border-slate-100 bg-slate-50/70">
-                    <th className={TH}>Staff member</th><th className={TH}>Booking</th><th className={TH}>Result</th><th className={TH}>Reason given</th><th className={`${TH} text-right`}>Time &amp; platform</th>
-                  </tr></thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {shownContactLogs.length === 0 ? (
-                      <tr><td colSpan={5} className="py-6 text-center text-slate-500">No number reveals recorded{activityStaffFilter !== "all" ? " for this staff member" : ""}.</td></tr>
-                    ) : shownContactLogs.map((log) => (
-                      <tr key={log.id} className="hover:bg-slate-50/60">
-                        <td className="py-2.5 px-4 font-semibold text-slate-900 max-w-[200px] truncate">{log.actorName || nameOf(log.actorId) || log.actorId || "Unknown"}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-700">{log.bookingId || "—"}</td>
-                        <td className="py-2.5 px-4"><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${log.action === "reveal" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{log.action === "reveal" ? "Revealed" : "Denied"}</span></td>
-                        <td className="py-2.5 px-4 text-slate-600 max-w-[320px] break-words">{log.reason || "—"}</td>
-                        <td className="py-2.5 px-4 text-right text-slate-500 text-[11px] whitespace-nowrap">{log.at ? formatDateTime12(log.at) : "—"}{log.platform ? ` · ${log.platform}` : ""}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <h3 className="stf-band">Customer number views ({shownContactLogs.length})<InfoTip title="Customer number views" how={<>Reveals are logged by the server with the signed-in staff member, booking, reason and time.</>} /></h3>
+            <div className="overflow-x-auto">
+              <table className="text-xs">
+                <thead><tr>
+                  <th className={TH}>Viewed by</th><th className={TH}>Booking</th><th className={TH}>Result</th><th className={TH}>Reason given</th><th className={TH}>Time</th>
+                </tr></thead>
+                <tbody>
+                  {shownContactLogs.length === 0 ? (
+                    <tr><td colSpan={5} className="stf-empty">No number reveals recorded{activityStaffFilter !== "all" ? " for this staff member" : ""}.</td></tr>
+                  ) : shownContactLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-slate-50/60">
+                      <td title={log.actorId}>
+                        <strong>{personOf(log.actorId, log.actorName || reveals.people[log.actorId]?.name)}</strong>
+                        <small>{reveals.people[log.actorId]?.kind || (log.role === "driver" ? "Driver" : log.role === "vendor" ? "NESAM Partner" : "Office")}</small>
+                      </td>
+                      <td title={log.bookingId}>{log.bookingId ? <BookingLink id={log.bookingId}>{reveals.codes[log.bookingId] || `…${log.bookingId.slice(-6)}`}</BookingLink> : "—"}</td>
+                      <td><span className={`stf-status${log.action === "reveal" ? " is-online" : " is-suspended"}`}>{log.action === "reveal" ? "Revealed" : "Denied"}</span></td>
+                      <td className="stf-reason">{log.reason ? (log.reason === "assigned-driver" ? "Driver of this trip" : /^[a-z]+([-_][a-z]+)+$/.test(log.reason) ? log.reason.replace(/[-_]/g, " ").replace(/^./, (c) => c.toUpperCase()) : log.reason) : "—"}</td>
+                      <td><strong>{log.at ? formatDateTime12(log.at) : "—"}</strong>{log.platform && <small>{displayName(log.platform)}</small>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
-            <div className="space-y-2.5 min-w-0">
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Account history ({shownAudit.length})</h4>
-              <ul className="border border-slate-200/90 rounded-2xl divide-y divide-slate-100 overflow-hidden bg-white shadow-xs">
-                {shownAudit.length === 0 ? <li className="p-6 text-center text-slate-500 text-xs">No account changes yet.</li> : shownAudit.slice(0, 50).map((e) => (
-                  <li key={e.id} className="p-3.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <strong className="text-slate-900 font-semibold">{e.actorName || nameOf(e.actorId) || "Unknown"}</strong>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{AUDIT_LABEL[e.action] ?? e.action}</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 break-all">{nameOf(e.targetId) ? `${nameOf(e.targetId)} · ` : ""}{e.targetId}</p>
-                    </div>
-                    <span className="text-[11px] text-slate-500 shrink-0">{e.at ? formatDateTime12(e.at) : "—"}</span>
-                  </li>
-                ))}
-              </ul>
+            <h3 className="stf-band">Account history ({shownAudit.length})</h3>
+            <div className="overflow-x-auto">
+              <table className="text-xs">
+                <thead><tr>
+                  <th className={TH}>Done by</th><th className={TH}>Action</th><th className={TH}>For</th><th className={TH}>Time</th>
+                </tr></thead>
+                <tbody>
+                  {shownAudit.length === 0 ? (
+                    <tr><td colSpan={4} className="stf-empty">No account changes yet.</td></tr>
+                  ) : shownAudit.slice(0, 50).map((e) => (
+                    <tr key={e.id} className="hover:bg-slate-50/60">
+                      <td title={e.actorId}><strong>{personOf(e.actorId, e.actorName)}</strong></td>
+                      <td>{AUDIT_LABEL[e.action] ?? e.action}</td>
+                      <td title={e.targetId}>{targetOf(e.targetId)}</td>
+                      <td><strong>{e.at ? formatDateTime12(e.at) : "—"}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
@@ -585,7 +565,7 @@ export default function StaffRoles() {
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 shrink-0 rounded-xl bg-[#d6162a] text-white font-bold text-sm flex items-center justify-center" aria-hidden="true">{(meAccount?.name || auth.currentUser?.email || "MA").slice(0, 2).toUpperCase()}</div>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900 truncate">{meAccount?.name || auth.currentUser?.displayName || "Signed-in owner"}</p>
+                  <p className="text-sm font-bold text-slate-900 truncate">{displayName(meAccount?.name) || auth.currentUser?.displayName || "Signed-in owner"}</p>
                   <p className="text-xs text-slate-500 truncate">{auth.currentUser?.email} · {meAccount?.isSuper ? "Super Admin" : meAccount?.roleName || "Admin"}</p>
                 </div>
               </div>
@@ -597,12 +577,12 @@ export default function StaffRoles() {
                 <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5"><Icon name="clock" size={14} className="text-amber-700" />Pending access requests ({openRequests.length})</h4>
                 {openRequests.map((r) => (
                   <div key={r.uid} className="p-4 rounded-xl border border-amber-200 bg-amber-50/30 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="min-w-0"><strong className="block font-semibold text-slate-900 truncate">{r.name || "Sign-up applicant"}</strong><p className="text-slate-500 truncate">{r.email}</p></div>
+                    <div className="min-w-0"><strong className="block font-semibold text-slate-900 truncate">{displayName(r.name) || "Sign-up applicant"}</strong><p className="text-slate-500 truncate">{r.email}</p></div>
                     <div className="flex flex-wrap items-center gap-2">
                       <select aria-label={`Role for ${r.email}`} value={approveRole[r.uid] || ""} onChange={(e) => setApproveRole({ ...approveRole, [r.uid]: e.target.value })} className={selectCls}>
                         <option value="">Select role…</option>
                         <option value={SUPER_ADMIN_ROLE}>Super Admin</option>
-                        {customRoles.map((ro) => <option key={ro.id} value={ro.id}>{ro.name}</option>)}
+                        {customRoles.map((ro) => <option key={ro.id} value={ro.id}>{displayName(ro.name)}</option>)}
                       </select>
                       <button type="button" disabled={busyId === r.uid} onClick={() => void handleApproveRequest(r.uid)} className={`${ROW_BTN} bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700`}>Approve</button>
                       <button type="button" disabled={busyId === r.uid} onClick={() => setDeclining(r)} className={`${ROW_BTN} bg-red-50 border-red-200 text-red-700 hover:bg-red-100`}>Decline</button>
@@ -622,7 +602,7 @@ export default function StaffRoles() {
                       const isSelf = s.uid === me;
                       return (
                         <tr key={s.uid} className="hover:bg-slate-50/50">
-                          <td className="py-2.5 px-4 font-semibold text-slate-900 max-w-[220px] truncate">{s.name || "—"} {isSelf && <span className="text-[10px] font-normal text-slate-500">(you)</span>}</td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-900 max-w-[220px] truncate">{displayName(s.name) || "—"} {isSelf && <span className="text-[10px] font-normal text-slate-500">(you)</span>}</td>
                           <td className="py-2.5 px-4 text-slate-600 max-w-[260px] truncate">{s.username ? `@${s.username}` : s.email || "—"}</td>
                           <td className="py-2.5 px-4 text-slate-700">{s.profile ? `Staff ID · ${roleLabelOf(s)}` : s.isSuper ? "Super Admin" : s.roleName || "Admin"}</td>
                           <td className="py-2.5 px-4"><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === "active" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"}`}>{s.profile ? s.profile.accountStatus : s.status === "active" ? "Active" : "Deactivated"}</span></td>

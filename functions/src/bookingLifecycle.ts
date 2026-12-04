@@ -15,11 +15,10 @@ import { auditInTx } from './audit';
 import { txnsRef } from './bookingPayments';
 import { sendCustomerMessage } from './customerComms';
 import { AUTO_CANCEL_CUSTOMER_REASON } from './domain/autoCancel';
-import { summarizePayments } from './domain/bookingFlow';
+import { maxRefund, summarizePayments } from './domain/bookingFlow';
 import {
   ATTENTION_LABEL, BookingRules, CommitmentSource, FAILURE_LABEL, FailureKind, LATE_ARRIVAL_LABEL, PartnerCommitment, bookingRulesOf, claimCutoffMs, commitmentFor, cutoffPassed,
-  lifecycleActionOf, millisOf,
-} from './domain/bookingRules';
+  lifecycleActionOf, millisOf, localChargeOf } from './domain/bookingRules';
 import { announceToPartners, money, prioritiseRepublished } from './marketplace';
 import { closeVendorAssignment } from './vendorReliability';
 import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
@@ -85,7 +84,7 @@ export function releaseAfterFailureInTx(tx: Transaction, c: FailureContext, push
   const canReopen = !!m && money(m.offeredPayout) > 0;
   const outcome: FailureOutcome = !cutoffOpen ? 'cancelled' : c.rules.republishOnFailure && canReopen ? 'republished' : 'attention';
   const oldDriver = { id: text(b.assignedDriverId), name: text(b.assignedDriverName || b.driver), vehicleId: text(b.assignedVehicleId), vehicleNumber: text(b.assignedVehicleNumber), vendorId: text(b.assignedVendorId) };
-  const failure = { kind: c.failure, label, detail: c.detail.slice(0, 300), party: c.party, partyId: c.partyId, partyName: c.partyName, commitmentId: c.commitmentId, outcome, at: Timestamp.fromMillis(c.nowMs), by: c.actor.uid, byName: c.actor.name };
+  const failure = { kind: c.failure, label, detail: c.detail.slice(0, 300), party: c.party, partyId: c.partyId, partyName: c.partyName, commitmentId: c.commitmentId, outcome, at: Timestamp.fromMillis(c.nowMs), by: c.actor.uid, byName: c.actor.name, ...(oldDriver.id ? { driverId: oldDriver.id } : {}) };
   const release: Record<string, unknown> = {
     tripStage: FieldValue.delete(), tripSubStatus: 'Not Started',
     assignedDriverId: '', assignedDriverName: '', driver: '', driverPhone: '', assignedVehicleId: '', assignedVehicleNumber: '',
@@ -210,23 +209,26 @@ export async function settleOverdueBooking(bookingId: string, nowMs = Date.now()
     }
     const paid = paidOf(b.fare, txns);
     if (action.kind === 'customer_no_show') {
+      // Local and Rental only: the office's no-show charge for the booked vehicle (0 unless it is switched on).
+      const charge = localChargeOf(rules.localCancellation, 'noShow', b.vehicleCategoryId);
+      const refundable = maxRefund(paid, charge);
       // The driver's arrival is recorded and the full wait has passed: closed as the customer's no-show. No partner penalty;
       // anything paid goes to finance for review through the usual refund record.
       tx.update(ref, {
-        status: 'Cancelled', cancelledAt: stamp, cancelReason: 'Customer did not board within the waiting time.', cancelledBy: 'system', cancellationFee: 0, needsAttention: FieldValue.delete(),
-        cancellation: { cancelledBy: { type: 'system', id: 'system', name: 'Booking rules' }, reason: `Customer No-Show: the driver reached the pickup and waited the configured time.`, outcome: 'Customer No-Show', fault: 'customer', charge: 0, at: stamp, amountPaid: paid, auto: 'customer_no_show' },
-        refund: paid > 0 ? { status: 'Pending', eligible: true, amount: paid, method: '', reference: '', requestedAt: stamp, note: 'Customer no-show: review before refunding.', history: [] } : { status: 'Not Applicable', eligible: false, amount: 0, history: [] },
+        status: 'Cancelled', cancelledAt: stamp, cancelReason: 'Customer did not board within the waiting time.', cancelledBy: 'system', cancellationFee: charge, needsAttention: FieldValue.delete(),
+        cancellation: { cancelledBy: { type: 'system', id: 'system', name: 'Booking rules' }, reason: `Customer No-Show: the driver reached the pickup and waited the configured time.`, outcome: 'Customer No-Show', fault: 'customer', charge, at: stamp, amountPaid: paid, auto: 'customer_no_show' },
+        refund: refundable > 0 ? { status: 'Pending', eligible: true, amount: refundable, method: '', reference: '', requestedAt: stamp, note: 'Customer no-show: review before refunding.', history: [] } : { status: 'Not Applicable', eligible: false, amount: 0, history: [] },
         updatedAt: stamp,
       });
       if (m.exists) tx.update(market, { status: 'Closed', closedReason: 'customer_no_show', closedAt: stamp, updatedAt: stamp });
       tx.create(ref.collection('events').doc(), { type: 'customer_no_show', actorId: 'system', actorRole: 'system', at: stamp });
-      auditInTx(tx, { action: 'booking_customer_no_show', entity: 'booking', entityId: bookingId, performedBy: 'system', performedByName: 'Booking rules', role: 'system', bookingId, previous: { status: b.status }, next: { status: 'Cancelled', fault: 'customer', paid } });
+      auditInTx(tx, { action: 'booking_customer_no_show', entity: 'booking', entityId: bookingId, performedBy: 'system', performedByName: 'Booking rules', role: 'system', bookingId, previous: { status: b.status }, next: { status: 'Cancelled', fault: 'customer', charge, paid } });
       for (const [rid, rtype] of [[text(b.assignedDriverId), 'driver'], [text(b.assignedVendorId), 'vendor']] as const) {
         if (!rid) continue;
         const n: NotifyInput = { recipientType: rtype, recipientId: rid, category: 'trips', severity: 'info', sound: 'general', event: 'cancelled', title: 'Closed as customer no-show', message: `Booking ${label} was closed: the customer did not board within the waiting time. No penalty applies to you.`, bookingId, bookingCode: label, push: true };
         pushes.push({ id: notifyInTx(tx, n), input: n });
       }
-      const admin: NotifyInput = { recipientType: 'admin', recipientId: 'admin', category: 'bookings', severity: 'warning', sound: 'general', push: true, title: `Customer no-show · ${label}`, message: `Closed after the driver's recorded arrival and the waiting time.${paid > 0 ? ` ${inr(paid)} paid: review the refund.` : ''}`, bookingId, bookingCode: label, cta: { label: 'Open booking', page: 'booking-detail', bookingId } };
+      const admin: NotifyInput = { recipientType: 'admin', recipientId: 'admin', category: 'bookings', severity: 'warning', sound: 'general', push: true, title: `Customer no-show · ${label}`, message: `Closed after the driver's recorded arrival and the waiting time.${charge > 0 ? ` Charge ${inr(charge)}.` : ''}${refundable > 0 ? ` Refund to review: ${inr(refundable)}.` : ''}`, bookingId, bookingCode: label, cta: { label: 'Open booking', page: 'booking-detail', bookingId } };
       pushes.push({ id: notifyInTx(tx, admin), input: admin });
       closed = b;
       closedReason = 'Customer did not board within the waiting time.';

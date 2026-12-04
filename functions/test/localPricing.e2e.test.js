@@ -13,8 +13,8 @@ const refused = (value, pattern) => { assert.equal(value.ok, false, JSON.stringi
 const spot = (name, pin, lat, lng) => ({ name, address: `${name}, Theni, Tamil Nadu ${pin}`, lat, lng, type: 'other' });
 const PICKUP = spot('Allinagaram', '625531', 10.0104, 77.4768);
 const DROP = spot('Veerapandi', '625534', 9.9695, 77.4393);
-const rule = (p = {}) => ({ minimumFare: 150, baseFare: 100, includedKm: 3, extraPerKm: 20, freeWaitMins: 5, waitPerMin: 2, ...p });
-const partner = { minimumFare: 120, baseFare: 80, includedKm: 3, extraPerKm: 15, freeWaitMins: 10, waitPerMin: 1 };
+const rule = (p = {}) => ({ minimumFare: 100, includedKm: 3, extraPerKm: 20, freeWaitMins: 5, waitPerMin: 2, ...p });
+const partner = { minimumFare: 80, includedKm: 3, extraPerKm: 15, freeWaitMins: 10, waitPerMin: 1 };
 const row = { customerFare: 900, partnerPayout: 700, includedKm: 40, extraKmRate: 14, extraHourRate: 150 };
 const district = () => ({ district: { customer: { sedan: rule() }, partner: { sedan: partner }, rental: { sedan: { 4: row } } }, zones: {}, areas: {} });
 const settings = () => {
@@ -120,10 +120,10 @@ test('approved pickup waiting is charged per minute after the free minutes', asy
 });
 
 test('a brand override and a zone override win over the shared district rate', async () => {
-  ok(await call(admin, 'saveLocalFares', { brand: 'people_taxi', ...DISTRICT, reason: 'People Taxi own district rate', fares: { data: { district: { customer: { sedan: rule({ baseFare: 130 }) }, partner: { sedan: partner } }, zones: {}, areas: {} }, expectedVersion: 0 } }));
+  ok(await call(admin, 'saveLocalFares', { brand: 'people_taxi', ...DISTRICT, reason: 'People Taxi own district rate', fares: { data: { district: { customer: { sedan: rule({ minimumFare: 130 }) }, partner: { sedan: partner } }, zones: {}, areas: {} }, expectedVersion: 0 } }));
   assert.equal((await quoteOf(localTrip({ brand: 'people_taxi' }))).fare.total, 414.75); // (310 + 85) × 1.05
   assert.equal((await quoteOf(localTrip())).fare.total, 383.25);
-  const zoned = { ...district(), zones: { z1: { customer: { sedan: rule({ baseFare: 200 }) } } } };
+  const zoned = { ...district(), zones: { z1: { customer: { sedan: rule({ minimumFare: 200 }) } } } };
   ok(await save({ geo: { data: { zones: [{ id: 'z1', name: 'Theni Zone', pins: ['625531'] }], tamil: {} }, expectedVersion: 1 }, fares: { data: zoned, expectedVersion: 1 } }));
   assert.equal((await quoteOf(localTrip())).fare.total, 488.25); // (380 + 85) × 1.05
   // Removing the zone removes its override.
@@ -133,7 +133,7 @@ test('a brand override and a zone override win over the shared district rate', a
 });
 
 test('a village rate applies only to pickups whose address names that village', async () => {
-  const withVillage = { ...district(), areas: { '625531~allinagaram': { customer: { sedan: rule({ baseFare: 180 }) } } } };
+  const withVillage = { ...district(), areas: { '625531~allinagaram': { customer: { sedan: rule({ minimumFare: 180 }) } } } };
   ok(await save({ fares: { data: withVillage, expectedVersion: 3 } }));
   assert.equal((await quoteOf(localTrip())).fare.total, 467.25); // (360 + 85) × 1.05
   const other = spot('Palanichettipatti', '625531', 10.0104, 77.4768);

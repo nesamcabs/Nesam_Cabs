@@ -4,7 +4,7 @@ import { Icon } from "../ui";
 export function Switch({ checked, onChange, disabled, label }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-2.5">
-      <span aria-hidden="true" className={`min-w-[56px] whitespace-nowrap text-right text-[12px] font-semibold${checked ? "text-[#15803d]" : "text-muted"}`}>{checked ? "Enabled" : "Disabled"}</span>
+      <span aria-hidden="true" className={`min-w-[56px] whitespace-nowrap text-right text-[12px] font-semibold ${checked ? "text-[#15803d]" : "text-muted"}`}>{checked ? "Enabled" : "Disabled"}</span>
       <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}
         className={`relative inline-block h-6 w-11 shrink-0 rounded-full transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-60 ${checked ? "bg-[#15803d]" : "bg-[#c3cbd6]"}`}>
         <span aria-hidden="true" className={`absolute left-[3px] top-[3px] h-[18px] w-[18px] rounded-full bg-white shadow transition-transform duration-200 ${checked ? "translate-x-5" : "translate-x-0"}`} />

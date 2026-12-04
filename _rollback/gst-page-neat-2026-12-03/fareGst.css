@@ -1,0 +1,21 @@
+/*
+ * Fares → GST & tax: headings, notes, lists, facts, fields and buttons sit in the middle of each card.
+ * The Brand / Service bar above is centred too. Look only.
+ */
+html body .ds-page-body.fare-reference .fs-scopebar { justify-content: center; }
+
+html body .ds-page-body.fare-reference #fare-gst-settings :is(section, h2, h3, h4, p, ul, li, dl, dt, dd, fieldset, label, label > span, small) { text-align: center; }
+/* Heading with its badge underneath. */
+html body .ds-page-body.fare-reference #fare-gst-settings section > .flex:first-child { flex-direction: column; justify-content: center; align-items: center; }
+/* A list is a centred block whose lines start at one straight edge. */
+html body .ds-page-body.fare-reference #fare-gst-settings ul.list-disc { width: fit-content; max-width: 100%; margin-inline: auto; padding-left: 18px; }
+html body .ds-page-body.fare-reference #fare-gst-settings ul.list-disc li { text-align: left; }
+html body .ds-page-body.fare-reference #fare-gst-settings li.flex { justify-content: center; }
+/* Long notes read in a narrower column. */
+html body .ds-page-body.fare-reference #fare-gst-settings section > p { max-width: 900px; margin-inline: auto; }
+/* Button rows and the "add an assignment" row. */
+html body .ds-page-body.fare-reference #fare-gst-settings :is(div.flex.gap-2, div.flex.items-end, div.mt-3.flex) { justify-content: center; }
+html body .ds-page-body.fare-reference #fare-gst-settings div.mt-3:has(> button) { display: flex; justify-content: center; }
+html body .ds-page-body.fare-reference #fare-gst-settings fieldset > button { display: flex; margin-inline: auto; }
+html body .ds-page-body.fare-reference #fare-gst-settings :is(.ds-input, .ds-select) { text-align: center; text-align-last: center; }
+html body .ds-page-body.fare-reference #fare-gst-settings .ds-check { justify-content: center; }

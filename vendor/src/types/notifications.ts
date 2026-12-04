@@ -6,6 +6,11 @@ export interface PartnerNotification {
   id: string;
   title: string;
   message: string;
+  /** Picture sent with an office notice (a ready design or an uploaded image); empty for none. */
+  imageUrl?: string;
+  /** Screen popup the office chose for this notice (one of 10 styles); popupOff = notification only, never pop up. */
+  popupStyle?: string;
+  popupOff?: boolean;
   time: string;
   read: boolean;
   createdAtMs: number;

@@ -1,0 +1,62 @@
+/*
+ * Fleet page (sidebar "Fleet", route "vehicles"), 3 Dec: the Vehicles · Drivers bar, then ONE white sheet holding the
+ * stages, the search and buttons, the record count and the list. Look only, and only this route: the same registers on
+ * their own pages are untouched. To undo, remove its import in pages/Vehicles.tsx.
+ */
+@media screen {
+  html body .ds-workspace[data-route='vehicles'] .ds-main .prg.prg.prg.prg {
+
+    /* ── Top bar: as wide as the sheet below ── */
+    & .prg-fleet [role='tablist'] { width: 100%; }
+    & .prg-fleet [role='tablist'] > [role='tab'] { justify-content: center; }
+    & .prg-fleet [role='tablist'] > [role='tab'] span { flex: 0 1 auto; }
+
+    /* ── Sheet, part 1: stages as one line of underline tabs ── */
+    & .prg-board { margin: 0; padding: 0 8px; border: 1px solid #e5e7eb; border-bottom-color: #eceef2; border-radius: 12px 12px 0 0; background: #fff; }
+    & .prg-board .ds-stage-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; width: 100%; margin: 0; padding: 0; border: 0; background: transparent; }
+    & .prg-board .ds-tab { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; width: auto; min-height: 46px; margin: 0; padding: 0 14px; border: 0; border-radius: 0; background: transparent; box-shadow: none; white-space: nowrap; }
+    & .prg-board .ds-tab:hover { border: 0; background: #f9fafb; box-shadow: none; }
+    & .prg-board .ds-tab .ds-tab-icon { display: none; }
+    & .prg-board .ds-tab .ds-tab-label { margin: 0; color: #4b5563; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+    & .prg-board .ds-tab .ds-tab-count { min-width: 22px; padding: 2px 7px; border-radius: 999px; background: #f3f4f6; color: #111827; font-size: 11.5px; font-weight: 700; line-height: 1.5; text-align: center; }
+    & .prg-board .ds-tab[data-zero] .ds-tab-count { color: #9ca3af; }
+    & .prg-board .ds-tab[aria-selected='true'] { border: 0; background: transparent; box-shadow: inset 0 -3px 0 #d6162a; }
+    & .prg-board .ds-tab[aria-selected='true'] .ds-tab-label { color: #b30f20; font-weight: 700; }
+    & .prg-board .ds-tab[aria-selected='true'] .ds-tab-count { background: #d6162a; color: #fff; }
+
+    /* ── Sheet, part 2: search, account status and the buttons on one line ── */
+    & .prg-desk { align-items: center; justify-content: space-between; gap: 10px 14px; margin: 0; padding: 12px; border: 1px solid #e5e7eb; border-width: 0 1px; border-radius: 0; background: #fff; box-shadow: none; }
+    & .prg-desk .ds-filterbar { flex: 1 1 440px; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px 14px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+    & .prg-desk .ds-search { flex: 1 1 240px !important; align-self: center; max-width: 440px; margin: 0; padding: 0; border: 0; }
+    & .prg-desk .ds-filterbar .ds-field { display: flex; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 8px; margin: 0; }
+    & .prg-desk .ds-filterbar .ds-field > span { display: inline-flex; align-items: center; gap: 4px; margin: 0; white-space: nowrap; }
+    & .prg-desk .ds-filterbar .ds-field .ds-select { width: 140px; }
+
+    /* ── Sheet, part 3: record count on the left, Select on the right ── */
+    & .ds-toolbar-count { flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 8px; margin: 0; padding: 6px 12px; border: 1px solid #e5e7eb; border-bottom: 0; background: #fff; }
+    & .ds-toolbar-count > strong { padding: 0; border: 0; background: transparent; color: #4b5563; font-size: 12px; }
+
+    /* ── Sheet, part 4: the list closes the sheet ── */
+    & .ds-table-host { margin-top: 0; border: 1px solid #e5e7eb; border-radius: 0 0 12px 12px; }
+    & > .ds-panel { border-radius: 0 0 12px 12px; }
+    & thead th { border-top: 1px solid #eceef2; }
+
+    /* Registration / name starts on one straight left edge. */
+    & table :is(thead th, tbody td):not(.ds-check-cell):first-of-type { padding-left: 20px; text-align: left; }
+    & table :is(thead th, tbody td).ds-check-cell + :is(th, td) { padding-left: 14px; text-align: left; }
+    & tbody .ds-person { justify-content: flex-start; }
+
+    /* Actions: two equal, clearly clickable buttons, no divider before them. */
+    & table .ds-actions { border-left: 0; box-shadow: none; }
+    & tbody .ds-actions > div { justify-content: center; gap: 6px; }
+    & tbody .ds-actions .ds-btn.ds-btn-ghost:not(.ds-btn-primary) { border: 1px solid #d1d5db; background: #fff; color: #374151; }
+    & tbody .ds-actions .ds-btn.ds-btn-ghost:not(.ds-btn-primary):hover:not(:disabled) { border-color: #d6162a; background: #fff; color: #b30f20; }
+  }
+
+  @media (max-width: 640px) {
+    html body .ds-workspace[data-route='vehicles'] .ds-main .prg.prg.prg.prg {
+      & .prg-board .ds-tab { min-height: 40px; padding: 0 9px; }
+      & .prg-desk .ds-search { max-width: none; flex-basis: 100% !important; }
+    }
+  }
+}

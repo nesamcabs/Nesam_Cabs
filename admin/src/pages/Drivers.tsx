@@ -26,6 +26,6 @@ export default function Drivers({ onOpenBooking, onNavigate, initialProfile }: {
   }
   return (
     <PartnerRegistry key={profile ?? "list"} kind="driver" initialProfile={profile} onOpenBooking={onOpenBooking} onNavigate={onNavigate}
-      aside={<><Button variant="ghost" icon="star" onClick={() => setView("activity")}>Activity &amp; Ratings</Button><Button variant="ghost" icon="scan-text" onClick={() => setView("kyc")}>KYC review desk</Button></>} />
+      aside={<><Button variant="ghost" icon="star" onClick={() => setView("activity")}>Activity &amp; ratings</Button><Button variant="ghost" icon="scan-text" onClick={() => setView("kyc")}>KYC review desk</Button></>} />
   );
 }

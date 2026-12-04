@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ACCOUNT_TYPES, DUTY_ACTIONS, MODULE_ACTIONS, STAFF_MODULES, STAFF_PRESETS, permissionsOf, PERMISSION_INFO, type StaffPreset } from "../../config/permissions";
 import {
   StaffActionError, saveStaffProfile, resetStaffPassword, setStaffStatus, subscribeStaffActivity, subscribeStaffAudit, subscribeStaffSessions,
@@ -9,6 +9,9 @@ import { formatDateTime12 } from "../../utils/time";
 import { Modal } from "../Feedback";
 import { Badge, Button, Tabs } from "../ui";
 import { partnerLabel } from "../../domain/partnerLabels";
+import { displayName } from "../../utils/displayFormat";
+import InfoTip from "../ui/InfoTip";
+import "../../styles/staffProfile.css";
 
 type Tab = "overview" | "access" | "sessions" | "activity";
 type Next = "Active" | "Inactive" | "Suspended";
@@ -143,15 +146,23 @@ export default function StaffProfilePanel({ account, onClose, onEdit, onInvite, 
   return (
     <>
       <Modal
-        title={account.name || account.email}
-        subtitle={`${p.staffCode} · ${p.preset}${p.branch ? ` · ${p.branch}` : ""}`}
-       
+        title={displayName(account.name) || account.email}
+        subtitle={`${p.staffCode} · ${p.preset}`}
         onClose={onClose}
         busy={busy}
-        size="xl"
-        footer={<Button onClick={onClose} disabled={busy}>Close</Button>}
+        size="lg"
+        footer={
+          <>
+            {(LIFECYCLE[p.accountStatus] ?? []).map((a) => (
+              <Button key={a.to} variant={a.danger ? "danger" : "primary"} disabled={busy} onClick={() => { setActionError(null); setReason(""); setChange(a); }}>{a.label}</Button>
+            ))}
+            {p.accountStatus === "Invited" && !account.username && <Button disabled={busy} onClick={() => void resendInvite()}>Resend invitation</Button>}
+            {account.username && <Button disabled={busy} onClick={() => setResetOpen(true)}>Reset password</Button>}
+            <Button icon="sliders-horizontal" disabled={busy} onClick={onEdit}>Edit access</Button>
+          </>
+        }
       >
-        <div className="space-y-4 text-xs">
+        <div className="spp">
           <Tabs<Tab>
             label="Staff profile sections"
             value={tab}
@@ -160,121 +171,123 @@ export default function StaffProfilePanel({ account, onClose, onEdit, onInvite, 
           />
 
           {tab === "overview" && (
-            <div className="space-y-4">
-              <dl className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {[["Staff ID", p.staffCode], ["Status", <Badge key="s" tone={statusTone(p.accountStatus)}>{p.accountStatus}</Badge>], ["Mobile", p.phone || "—"], [account.username ? "Username" : "Email (sign-in)", account.username || account.email || "—"], ["Email ID", account.contactEmail || p.contactEmail || "—"], ["Role preset", p.preset], ["Branch", p.branch || "—"], ["Created", when(account.createdAt)], ["Last change", when(p.updatedAt)]].map(([k, v]) => (
-                  <div key={String(k)}><dt className="text-[11px] text-faint">{k}</dt><dd className="font-semibold text-ink">{v}</dd></div>
+            <>
+              <dl className="spp-facts">
+                {([
+                  ["Status", <Badge key="s" tone={statusTone(p.accountStatus)}>{p.accountStatus}</Badge>],
+                  ["Mobile", p.phone || "—"],
+                  [account.username ? "Username" : "Email (sign-in)", account.username || account.email || "—"],
+                  ["Email ID", account.contactEmail || p.contactEmail || "—"],
+                  ["Created", when(account.createdAt)],
+                  ["Last change", when(p.updatedAt)],
+                  ["Branch", displayName(p.branch) || "—", true],
+                ] as [string, ReactNode, boolean?][]).map(([k, v, wide]) => (
+                  <div key={k} className={wide ? "spp-wide" : undefined}><dt>{k}</dt><dd>{v}</dd></div>
                 ))}
               </dl>
-              <div className="flex flex-wrap gap-2">
-                {(LIFECYCLE[p.accountStatus] ?? []).map((a) => (
-                  <Button key={a.to} variant={a.danger ? "danger" : "primary"} disabled={busy} onClick={() => { setActionError(null); setReason(""); setChange(a); }}>{a.label}</Button>
-                ))}
-                {p.accountStatus === "Invited" && !account.username && <Button disabled={busy} onClick={() => void resendInvite()}>Resend invitation</Button>}
-                {account.username && <Button disabled={busy} onClick={() => setResetOpen(true)}>Reset password</Button>}
-                <Button icon="sliders-horizontal" disabled={busy} onClick={onEdit}>Edit access</Button>
-              </div>
-              <section>
-                <h3 className="text-[13px] font-bold text-ink mb-2">Status history</h3>
-                {p.statusHistory.length === 0 ? <p className="text-faint">No status changes recorded.</p> : (
-                  <ul className="divide-y divide-hover border border-line rounded-lg">
+              <section className="spp-part">
+                <h3 className="spp-head">Status history<InfoTip title="Closing a staff account" how={<>Full & Final settlement and closure are not tracked for staff accounts in this system; deactivate the Staff ID when someone leaves.</>} /></h3>
+                {p.statusHistory.length === 0 ? <p className="spp-empty">No status changes recorded.</p> : (
+                  <ul className="spp-log">
                     {p.statusHistory.map((h, i) => (
-                      <li key={i} className="px-3 py-2">
-                        <strong className="text-ink">{h.action}</strong>{h.from || h.to ? ` · ${h.from || "—"} → ${h.to}` : ""}
-                        <span className="block text-[11px] text-muted">{h.reason || "No reason recorded"} · {h.byName || "—"} · {when(h.at)}</span>
+                      <li key={i}>
+                        <strong>{h.action}</strong>{h.from || h.to ? <em>{h.from || "—"} → {h.to}</em> : null}
+                        <span>{h.reason || "No reason recorded"} · {displayName(h.byName) || "—"} · {when(h.at)}</span>
                       </li>
                     ))}
                   </ul>
                 )}
               </section>
-              <p className="text-[11px] text-muted">Full & Final settlement and closure are not tracked for staff accounts in this system; deactivate the Staff ID when someone leaves.</p>
-            </div>
+            </>
           )}
 
           {tab === "access" && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap gap-1">
-                {permissionsOf(p.matrix).map((k) => <Badge key={k} tone="neutral">{PERMISSION_INFO[k].label}</Badge>)}
-              </div>
-              <div className="overflow-x-auto border border-line rounded-lg">
-                <table className="w-full min-w-[560px] text-[12px]">
-                  <thead><tr className="bg-surface-2 text-[11px] text-faint uppercase"><th className="px-3 py-2 text-left">Module</th>{MODULE_ACTIONS.map((a) => <th key={a} className="px-2 py-2 text-center">{a}</th>)}</tr></thead>
+            <>
+              <section className="spp-part">
+                <h3 className="spp-head">Permissions<InfoTip title="Master-only actions" how={<>Full customer contact, permanent block / unblock and reopening closed accounts stay Master-only.</>} /></h3>
+                <div className="spp-chips">
+                  {permissionsOf(p.matrix).map((k) => <Badge key={k} tone="neutral">{PERMISSION_INFO[k].label}</Badge>)}
+                </div>
+              </section>
+              <div className="spp-scroll">
+                <table className="spp-table min-w-[500px]">
+                  <thead><tr><th>Module</th>{MODULE_ACTIONS.map((a) => <th key={a}>{a}</th>)}</tr></thead>
                   <tbody>
-                    {modules.length === 0 && <tr><td colSpan={7} className="px-3 py-4 text-center text-faint">No modules granted.</td></tr>}
+                    {modules.length === 0 && <tr><td colSpan={7} className="spp-empty">No modules granted.</td></tr>}
                     {modules.map((m) => (
-                      <tr key={m} className="border-t border-line-soft">
-                        <th scope="row" className="px-3 py-2 text-left font-semibold text-ink">{m}</th>
-                        {MODULE_ACTIONS.map((a) => <td key={a} className="px-2 py-2 text-center">{p.matrix.modules[m]?.includes(a) ? "✓" : "—"}</td>)}
+                      <tr key={m}>
+                        <th scope="row">{m}</th>
+                        {MODULE_ACTIONS.map((a) => <td key={a}>{p.matrix.modules[m]?.includes(a) ? "✓" : "—"}</td>)}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <dl className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div><dt className="text-[11px] text-faint">Duty permissions</dt><dd className="text-ink">{DUTY_ACTIONS.filter(([k]) => p.duty.includes(k)).map(([, l]) => l).join(", ") || "None"}</dd></div>
-                <div><dt className="text-[11px] text-faint">Settlement approval limit</dt><dd className="text-ink">{p.matrix.bankLimit > 0 ? `₹${p.matrix.bankLimit.toLocaleString("en-IN")} per settlement` : "None"}</dd></div>
-                <div><dt className="text-[11px] text-faint">Account controls</dt><dd className="text-ink">{ACCOUNT_TYPES.filter((t) => (p.matrix.accountControls[t] ?? []).length).map((t) => `${partnerLabel(t)}: ${p.matrix.accountControls[t]!.join(", ")}`).join(" · ") || "None"}</dd></div>
-                <div><dt className="text-[11px] text-faint">Separate rights</dt><dd className="text-ink">{flags.join(", ") || "None"}</dd></div>
+              <dl className="spp-facts">
+                <div><dt>Duty permissions</dt><dd>{DUTY_ACTIONS.filter(([k]) => p.duty.includes(k)).map(([, l]) => l).join(", ") || "None"}</dd></div>
+                <div><dt>Settlement approval limit</dt><dd>{p.matrix.bankLimit > 0 ? `₹${p.matrix.bankLimit.toLocaleString("en-IN")} per settlement` : "None"}</dd></div>
+                <div><dt>Account controls</dt><dd>{ACCOUNT_TYPES.filter((t) => (p.matrix.accountControls[t] ?? []).length).map((t) => `${partnerLabel(t)}: ${p.matrix.accountControls[t]!.join(", ")}`).join(" · ") || "None"}</dd></div>
+                <div><dt>Separate rights</dt><dd>{flags.join(", ") || "None"}</dd></div>
               </dl>
-              <p className="text-[11px] text-muted">Full customer contact, permanent block / unblock and reopening closed accounts stay Master-only.</p>
-              <Button icon="sliders-horizontal" onClick={onEdit}>Edit access</Button>
-            </div>
+            </>
           )}
 
           {tab === "sessions" && (
-            <div className="space-y-3">
-              <p className="text-[11px] text-muted">One record per signed-in browser tab of the admin panel (heartbeat every 2 minutes). Revoking ends the tab and, for “all sessions”, the sign-in on every device.</p>
-              {loadError && <div role="alert" className="text-red-700">{loadError}</div>}
-              <Button variant="danger" disabled={busy} onClick={() => void revoke()}>Revoke all sessions</Button>
-              {sessions === null && !loadError ? <p className="text-faint">Loading sessions…</p> : (sessions ?? []).length === 0 ? <p className="text-faint">No sessions recorded for this Staff ID yet.</p> : (
-                <div className="overflow-x-auto border border-line rounded-lg">
-                  <table className="w-full min-w-[620px] text-[12px]">
-                    <thead><tr className="bg-surface-2 text-[11px] text-faint uppercase"><th className="px-3 py-2 text-left">Device</th><th className="px-3 py-2 text-left">Login / last active</th><th className="px-3 py-2 text-left">Ended</th><th className="px-3 py-2 text-left">Status</th><th /></tr></thead>
+            <>
+              <div className="spp-bar">
+                <h3 className="spp-head">Sessions<InfoTip title="About sessions" how={<>One record per signed-in browser tab of the admin panel (heartbeat every 2 minutes). Revoking ends the tab and, for “all sessions”, the sign-in on every device.</>} /></h3>
+                <Button variant="danger" size="sm" disabled={busy} onClick={() => void revoke()}>Revoke all sessions</Button>
+              </div>
+              {loadError && <div role="alert" className="spp-alert">{loadError}</div>}
+              {sessions === null && !loadError ? <p className="spp-empty">Loading sessions…</p> : (sessions ?? []).length === 0 ? <p className="spp-empty">No sessions recorded for this Staff ID yet.</p> : (
+                <div className="spp-scroll">
+                  <table className="spp-table min-w-[560px]">
+                    <thead><tr><th>Device</th><th>Login / last active</th><th>Ended</th><th>Status</th><th /></tr></thead>
                     <tbody>
                       {sessions!.map((s) => (
-                        <tr key={s.id} className="border-t border-line-soft">
-                          <td className="px-3 py-2">{s.device} · {s.browser}</td>
-                          <td className="px-3 py-2">{when(s.startedAt)}<span className="block text-[11px] text-faint">Active {when(s.lastActiveAt)}</span></td>
-                          <td className="px-3 py-2">{when(s.endedAt)}{s.endedByName && <span className="block text-[11px] text-faint">by {s.endedByName}</span>}</td>
-                          <td className="px-3 py-2"><Badge tone={sessionStatus(s) === "Online" ? "green" : "neutral"}>{sessionStatus(s)}</Badge></td>
-                          <td className="px-3 py-2 text-right">{s.status === "Online" && <Button size="sm" disabled={busy} onClick={() => void revoke(s.id)}>End</Button>}</td>
+                        <tr key={s.id}>
+                          <th scope="row">{s.device} · {s.browser}</th>
+                          <td>{when(s.startedAt)}<small>Active {when(s.lastActiveAt)}</small></td>
+                          <td>{when(s.endedAt)}{s.endedByName && <small>by {displayName(s.endedByName)}</small>}</td>
+                          <td><Badge tone={sessionStatus(s) === "Online" ? "green" : "neutral"}>{sessionStatus(s)}</Badge></td>
+                          <td>{s.status === "Online" && <Button size="sm" disabled={busy} onClick={() => void revoke(s.id)}>End</Button>}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               )}
-            </div>
+            </>
           )}
 
           {tab === "activity" && (
-            <div className="space-y-4">
-              {loadError && <div role="alert" className="text-red-700">{loadError}</div>}
-              <section>
-                <h3 className="text-[13px] font-bold text-ink mb-2">Access changes</h3>
-                {audit === null && !loadError ? <p className="text-faint">Loading…</p> : (audit ?? []).length === 0 ? <p className="text-faint">No access changes recorded.</p> : (
-                  <ul className="divide-y divide-hover border border-line rounded-lg">
+            <>
+              {loadError && <div role="alert" className="spp-alert">{loadError}</div>}
+              <section className="spp-part">
+                <h3 className="spp-head">Access changes</h3>
+                {audit === null && !loadError ? <p className="spp-empty">Loading…</p> : (audit ?? []).length === 0 ? <p className="spp-empty">No access changes recorded.</p> : (
+                  <ul className="spp-log">
                     {audit!.map((a) => (
-                      <li key={a.id} className="px-3 py-2">
-                        <strong className="text-ink">{AUDIT_TEXT[a.action] ?? a.action}</strong>
-                        {typeof a.details.from === "string" && typeof a.details.to === "string" && ` · ${a.details.from} → ${a.details.to}`}
-                        <span className="block text-[11px] text-muted">{typeof a.details.reason === "string" && a.details.reason ? `${a.details.reason} · ` : ""}by {a.actorName || "—"} · {when(a.at)}</span>
+                      <li key={a.id}>
+                        <strong>{AUDIT_TEXT[a.action] ?? a.action}</strong>
+                        {typeof a.details.from === "string" && typeof a.details.to === "string" && <em>{a.details.from} → {a.details.to}</em>}
+                        <span>{typeof a.details.reason === "string" && a.details.reason ? `${a.details.reason} · ` : ""}by {displayName(a.actorName) || "—"} · {when(a.at)}</span>
                       </li>
                     ))}
                   </ul>
                 )}
               </section>
-              <section>
-                <h3 className="text-[13px] font-bold text-ink mb-2">Workspace activity</h3>
-                {activity === null && !loadError ? <p className="text-faint">Loading…</p> : (activity ?? []).length === 0 ? <p className="text-faint">No activity recorded.</p> : (
-                  <ul className="divide-y divide-hover border border-line rounded-lg">
+              <section className="spp-part">
+                <h3 className="spp-head">Workspace activity</h3>
+                {activity === null && !loadError ? <p className="spp-empty">Loading…</p> : (activity ?? []).length === 0 ? <p className="spp-empty">No activity recorded.</p> : (
+                  <ul className="spp-log">
                     {activity!.map((a) => (
-                      <li key={a.id} className="px-3 py-2"><strong className="text-ink">{a.action}</strong> · {a.module}<span className="block text-[11px] text-muted">{when(a.at)}</span></li>
+                      <li key={a.id}><strong>{a.action}</strong><em>{a.module}</em><span>{when(a.at)}</span></li>
                     ))}
                   </ul>
                 )}
               </section>
-            </div>
+            </>
           )}
         </div>
       </Modal>

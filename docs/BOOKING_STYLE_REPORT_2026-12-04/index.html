@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NESAM Cabs booking screens — verification report</title>
+<style>
+body{margin:0;background:#f8fafc;color:#344054;font:15px/1.55 'Segoe UI',system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}
+h1{margin:0 0 4px;color:#1d2433;font-size:25px}h2{margin:34px 0 10px;color:#1d2433;font-size:19px;border-bottom:2px solid #d71920;padding-bottom:4px}h3{margin:20px 0 8px;font-size:16px}
+.box{background:#fff;border:1px solid #e4e7ec;border-radius:12px;padding:14px 18px;margin:12px 0}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e4e7ec;font-size:14px}th,td{padding:8px 10px;border-bottom:1px solid #e4e7ec;text-align:left;vertical-align:top}thead th{background:#f2f4f7;font-weight:600}
+td.ok a{color:#067647;font-weight:600;text-decoration:none}td.no a{color:#b42318;font-weight:700}.num{text-align:right;font-variant-numeric:tabular-nums}
+details{background:#fff;border:1px solid #e4e7ec;border-radius:10px;margin:6px 0;padding:8px 12px}summary{cursor:pointer;font-weight:600}details img{display:block;max-width:100%;height:auto;margin-top:10px}
+li{margin:4px 0}.muted{color:#667085;font-size:13.5px}
+</style></head><body><main>
+<h1>NESAM Cabs booking screens — verification report</h1>
+<p class="muted">Customer web app only (Nesam_Cabs/user/web). Tested 3–4 December 2026. Nothing has been committed, pushed or deployed.</p>
+
+<div class="box"><b>Result: all 24 combinations pass</b> (6 booking screens × English and Tamil × 390px and 360px phones): 240 of 240 checks, 0 page errors, 84 screens compared before and after. Each run ended with exactly one booking saved in the test database.</div>
+
+<h2>The 24 combinations</h2>
+<div class="wrap"><table><thead><tr><th>Screen</th><th>English · 390px</th><th>Tamil · 390px</th><th>English · 360px</th><th>Tamil · 360px</th><th class="num">Fare booked (sample)</th></tr></thead><tbody><tr><th>Local</th><td class="ok"><a href="#en-390-local">Pass 9/9</a></td><td class="ok"><a href="#ta-390-local">Pass 9/9</a></td><td class="ok"><a href="#en-360-local">Pass 9/9</a></td><td class="ok"><a href="#ta-360-local">Pass 9/9</a></td><td class="num">₹453.60</td></tr><tr><th>Rental</th><td class="ok"><a href="#en-390-rental">Pass 9/9</a></td><td class="ok"><a href="#ta-390-rental">Pass 9/9</a></td><td class="ok"><a href="#en-360-rental">Pass 9/9</a></td><td class="ok"><a href="#ta-360-rental">Pass 9/9</a></td><td class="num">₹2,520</td></tr><tr><th>Outstation · One Way</th><td class="ok"><a href="#en-390-oneway">Pass 11/11</a></td><td class="ok"><a href="#ta-390-oneway">Pass 11/11</a></td><td class="ok"><a href="#en-360-oneway">Pass 11/11</a></td><td class="ok"><a href="#ta-360-oneway">Pass 11/11</a><sup>†</sup></td><td class="num">₹4,505.20</td></tr><tr><th>Outstation · Round Trip</th><td class="ok"><a href="#en-390-roundtrip">Pass 11/11</a></td><td class="ok"><a href="#ta-390-roundtrip">Pass 11/11</a></td><td class="ok"><a href="#en-360-roundtrip">Pass 11/11</a></td><td class="ok"><a href="#ta-360-roundtrip">Pass 11/11</a></td><td class="num">₹21,300</td></tr><tr><th>Multicity</th><td class="ok"><a href="#en-390-multicity">Pass 10/10</a></td><td class="ok"><a href="#ta-390-multicity">Pass 10/10</a></td><td class="ok"><a href="#en-360-multicity">Pass 10/10</a></td><td class="ok"><a href="#ta-360-multicity">Pass 10/10</a></td><td class="num">₹10,412.50</td></tr><tr><th>Airport</th><td class="ok"><a href="#en-390-airport">Pass 10/10</a></td><td class="ok"><a href="#ta-390-airport">Pass 10/10</a></td><td class="ok"><a href="#en-360-airport">Pass 10/10</a></td><td class="ok"><a href="#ta-360-airport">Pass 10/10</a></td><td class="num">₹5,354</td></tr></tbody></table></div>
+<p class="muted">Each fare was the same in all four runs of its screen. Click a result to open its screenshots.<br>
+† Tamil 360px One Way: the red border of an empty field was read while still fading in (it fades over 0.16 s); six repeat tries all ended red.<br>
+Local and Multicity were run again in all four combinations after the last two fixes; all eight passed first time. Runs started between 11:30 PM and midnight failed because the app then hides the Today / Tomorrow button (no pickup is left that day); those screens were run again after midnight.</p>
+
+<h3>What each run checked</h3>
+<ul>
+<li><b>Signed in</b> as a test rider on every run.</li>
+<li><b>Local and Rental:</b> city button, "my location", plan sheet, fares, Ride now / Schedule, booking saved. Local books "Ride now" and then shows the finding-your-cab sheet; Rental books a scheduled ride.</li>
+<li><b>One Way, Round Trip, Multicity, Airport:</b> empty-field messages, place selection, date and time, car list with fares, review page, confirm, booking saved. Also the swap button (One Way), trip-days stepper and a stop (Round Trip), a stop (Multicity).</li>
+<li><b>Code:</b> type check passes, 125 of 125 unit tests pass, production build succeeds.</li>
+</ul>
+
+<h3>Validation messages seen</h3>
+<div class="wrap"><table><thead><tr><th>Screen</th><th>English</th><th>Tamil</th></tr></thead><tbody><tr><th>Rental</th><td>Select how many hours you need the car.</td><td>காரை எத்தனை மணி நேரம் வேண்டும் என்று தேர்ந்தெடுக்கவும்.</td></tr><tr><th>Outstation · One Way</th><td>Choose your drop location.</td><td>உங்கள் டிராப் இடத்தைத் தேர்ந்தெடுக்கவும்.</td></tr><tr><th>Outstation · Round Trip</th><td>Choose your drop location.</td><td>உங்கள் டிராப் இடத்தைத் தேர்ந்தெடுக்கவும்.</td></tr><tr><th>Multicity</th><td>Please select a starting pickup location. / Add at least one city between pickup and drop. / Please select a final destination drop point.</td><td>பிக்அப்புக்கும் டிராப்புக்கும் இடையில் குறைந்தது ஒரு நகரத்தைச் சேர்க்கவும். / இறுதி டிராப் இடத்தைத் தேர்ந்தெடுக்கவும்.</td></tr><tr><th>Airport</th><td>Choose your pickup location. / Choose the airport.</td><td>உங்கள் பிக்அப் இடத்தைத் தேர்ந்தெடுக்கவும். / விமான நிலையத்தைத் தேர்ந்தெடுக்கவும்.</td></tr></tbody></table></div>
+<p class="muted">Local has no empty-field message to test: its Confirm button stays off until a place is found.</p>
+
+<h2>Consistency, measured on every screen</h2>
+<div class="wrap"><table><tbody>
+<tr><th>Brand red</th><td>Main button #D71920, weight 600, on all six.</td></tr>
+<tr><th>Header</th><td>White with the same grey hairline on all six. Height differs, as before: 60px on the map screens (which show the logo in the header), 71px / 63px on the form screens.</td></tr>
+<tr><th>Bottom bar</th><td>Same grey outline, label colour #344054 and weight 500; selected tab red, weight 600.</td></tr>
+<tr><th>Fields and cards</th><td>White, border #E4E7EC; form fields have 14px corners.</td></tr>
+<tr><th>Type</th><td>Poppins with the Tamil fallback; no text heavier than semi-bold (600) on the booking screens or on the finding-your-cab sheet.</td></tr>
+<tr><th>Contrast</th><td>No text on a plain background below the usual readability ratio (4.5:1). One reading on the Tamil "Confirm drop" button was taken while it was still fading in; its screenshot shows white on solid red. Text over the map or photo was not measured.</td></tr>
+<tr><th>Page width</th><td>No sideways scrolling on any screen.</td></tr>
+<tr><th>Control positions</th><td>Unchanged, except the swap button on Outstation (10–17px, part of the look you approved) and the city buttons on the map: the visible ones move 1–2px and the difference adds up to 17px at the far end of the sideways row.</td></tr>
+<tr><th>Elsewhere</th><td>Desktop (1280px): no style changes. Trips, Account, Wallet, Notifications, Support, About, Legal, Saved places on a phone: no style changes. Tablets up to 899px wide do get the new look.</td></tr>
+</tbody></table></div>
+
+<h2>Changes made since you approved Outstation</h2>
+<p>These go beyond copying the approved look, and some alter the approved Outstation screen slightly.</p>
+<ul>
+<li>The same look applied to Local, Rental, Multicity and Airport.</li>
+<li>Darker grey for placeholder text and "Choose hours", darker amber for "Searching nearby", so they read clearly (includes Outstation).</li>
+<li>One brand red everywhere inside the booking card and map sheet; grey borders on the Multicity and Rental-duration boxes; the stop number is semi-bold.</li>
+<li>Multicity: date and time labels moved 2px so the Today / Tomorrow tag no longer covers them.</li>
+<li><b>Fixed an older fault:</b> in Tamil on 360px and 375px phones, "Ride now" lost its last letters and "Schedule" ran past its button. Both now wrap onto two lines.</li>
+<li><b>Finding your cab</b> sheet and the <b>Booking approved</b> notice: same type weights, greys and borders as the booking screens.</li>
+<li><b>Fixed an older fault:</b> in a Multicity stop row the "use my location" and delete buttons were drawn on top of each other, leaving about 13% of the location button tappable. They now sit side by side (83% of its square area, which is the whole round button). A long stop name ends in "…" a little sooner.</li>
+<li><b>Fixed an older fault:</b> on 360px phones the Multicity pickup date lost part of the year behind the calendar icon.</li>
+</ul>
+
+<h2>Found but not changed</h2>
+<ul>
+<li><b>Very small text:</b> Tamil bottom-bar labels 8.8–9.6px, rental "HRS" 8px (Tamil 7.5px), "Searching nearby" and some map-sheet labels about 9px. Most are older sizes; the smaller Today / Tomorrow tag (9.9px in Tamil) comes from the approved look. Enlarging them would change the layout.</li>
+<li><b>Capitals are mixed:</b> "Find Cab" against "Book ride", "Schedule ride", "Confirm pickup"; field labels are all capitals. Changing this means editing the wording.</li>
+<li><b>English left in Tamil view:</b> place and city names, car names, "seats · AC · km incl.", the booking notification's message, and some fare messages from the server.</li>
+<li><b>Long text ends in "…":</b> map addresses, airport names, the notification, and rental car details on 360px.</li>
+<li><b>Round Trip on small phones:</b> Find Cab can sit behind the bottom bar until you scroll.</li>
+<li><b>Not restyled:</b> place search, date and time pickers, car list, review and confirmation pages.</li>
+</ul>
+
+<h2>Limits of this testing</h2>
+<ul>
+<li><b>No real phone.</b> Headless Chrome on this computer only. iPhone Safari draws date fields differently and was not tried.</li>
+<li><b>Test environment, not live:</b> local Firebase emulators with the current server code on this computer (including other uncommitted work), sample fares, a stand-in for road distance and address lookup, OpenStreetMap instead of Google Maps.</li>
+<li><b>Sign-in screen and OTP not tested:</b> the test rider was signed in directly.</li>
+<li><b>Cash bookings only:</b> online payment, wallet, coupons and cancelling were not tested. No driver was assigned, so the driver and OTP sheet was not seen.</li>
+<li><b>Older browsers</b> (before iOS 15.4, Chrome 105, Firefox 121) would keep the old header, bottom bar and background.</li>
+<li><b>"Before" pictures</b> are the same page with the new stylesheet switched off, so both sides show the same data. Moving parts (logo shine, rotating note, calendar and clock icons) can differ between the two pictures.</li>
+</ul>
+
+<h2>Files</h2>
+<p>New: <code>user/web/src/styles/booking-calm.css</code>. Edited: one import line in <code>src/main.tsx</code> and one class name in <code>src/pages/book/BookingForm.tsx</code>. To undo everything, delete the stylesheet and the import. Other uncommitted files in the same folder belong to other work and should stay out of this commit.</p>
+
+<h2>Screenshots</h2>
+<h3>English · 390px</h3><details id="en-390-local"><summary>Local</summary><a href="images/en-390-local.jpg"><img loading="lazy" src="images/en-390-local.jpg" alt="Local, English · 390px, before and after"></a></details><details id="en-390-rental"><summary>Rental</summary><a href="images/en-390-rental.jpg"><img loading="lazy" src="images/en-390-rental.jpg" alt="Rental, English · 390px, before and after"></a></details><details id="en-390-oneway"><summary>Outstation · One Way</summary><a href="images/en-390-oneway.jpg"><img loading="lazy" src="images/en-390-oneway.jpg" alt="Outstation · One Way, English · 390px, before and after"></a></details><details id="en-390-roundtrip"><summary>Outstation · Round Trip</summary><a href="images/en-390-roundtrip.jpg"><img loading="lazy" src="images/en-390-roundtrip.jpg" alt="Outstation · Round Trip, English · 390px, before and after"></a></details><details id="en-390-multicity"><summary>Multicity</summary><a href="images/en-390-multicity.jpg"><img loading="lazy" src="images/en-390-multicity.jpg" alt="Multicity, English · 390px, before and after"></a></details><details id="en-390-airport"><summary>Airport</summary><a href="images/en-390-airport.jpg"><img loading="lazy" src="images/en-390-airport.jpg" alt="Airport, English · 390px, before and after"></a></details><h3>Tamil · 390px</h3><details id="ta-390-local"><summary>Local</summary><a href="images/ta-390-local.jpg"><img loading="lazy" src="images/ta-390-local.jpg" alt="Local, Tamil · 390px, before and after"></a></details><details id="ta-390-rental"><summary>Rental</summary><a href="images/ta-390-rental.jpg"><img loading="lazy" src="images/ta-390-rental.jpg" alt="Rental, Tamil · 390px, before and after"></a></details><details id="ta-390-oneway"><summary>Outstation · One Way</summary><a href="images/ta-390-oneway.jpg"><img loading="lazy" src="images/ta-390-oneway.jpg" alt="Outstation · One Way, Tamil · 390px, before and after"></a></details><details id="ta-390-roundtrip"><summary>Outstation · Round Trip</summary><a href="images/ta-390-roundtrip.jpg"><img loading="lazy" src="images/ta-390-roundtrip.jpg" alt="Outstation · Round Trip, Tamil · 390px, before and after"></a></details><details id="ta-390-multicity"><summary>Multicity</summary><a href="images/ta-390-multicity.jpg"><img loading="lazy" src="images/ta-390-multicity.jpg" alt="Multicity, Tamil · 390px, before and after"></a></details><details id="ta-390-airport"><summary>Airport</summary><a href="images/ta-390-airport.jpg"><img loading="lazy" src="images/ta-390-airport.jpg" alt="Airport, Tamil · 390px, before and after"></a></details><h3>English · 360px</h3><details id="en-360-local"><summary>Local</summary><a href="images/en-360-local.jpg"><img loading="lazy" src="images/en-360-local.jpg" alt="Local, English · 360px, before and after"></a></details><details id="en-360-rental"><summary>Rental</summary><a href="images/en-360-rental.jpg"><img loading="lazy" src="images/en-360-rental.jpg" alt="Rental, English · 360px, before and after"></a></details><details id="en-360-oneway"><summary>Outstation · One Way</summary><a href="images/en-360-oneway.jpg"><img loading="lazy" src="images/en-360-oneway.jpg" alt="Outstation · One Way, English · 360px, before and after"></a></details><details id="en-360-roundtrip"><summary>Outstation · Round Trip</summary><a href="images/en-360-roundtrip.jpg"><img loading="lazy" src="images/en-360-roundtrip.jpg" alt="Outstation · Round Trip, English · 360px, before and after"></a></details><details id="en-360-multicity"><summary>Multicity</summary><a href="images/en-360-multicity.jpg"><img loading="lazy" src="images/en-360-multicity.jpg" alt="Multicity, English · 360px, before and after"></a></details><details id="en-360-airport"><summary>Airport</summary><a href="images/en-360-airport.jpg"><img loading="lazy" src="images/en-360-airport.jpg" alt="Airport, English · 360px, before and after"></a></details><h3>Tamil · 360px</h3><details id="ta-360-local"><summary>Local</summary><a href="images/ta-360-local.jpg"><img loading="lazy" src="images/ta-360-local.jpg" alt="Local, Tamil · 360px, before and after"></a></details><details id="ta-360-rental"><summary>Rental</summary><a href="images/ta-360-rental.jpg"><img loading="lazy" src="images/ta-360-rental.jpg" alt="Rental, Tamil · 360px, before and after"></a></details><details id="ta-360-oneway"><summary>Outstation · One Way</summary><a href="images/ta-360-oneway.jpg"><img loading="lazy" src="images/ta-360-oneway.jpg" alt="Outstation · One Way, Tamil · 360px, before and after"></a></details><details id="ta-360-roundtrip"><summary>Outstation · Round Trip</summary><a href="images/ta-360-roundtrip.jpg"><img loading="lazy" src="images/ta-360-roundtrip.jpg" alt="Outstation · Round Trip, Tamil · 360px, before and after"></a></details><details id="ta-360-multicity"><summary>Multicity</summary><a href="images/ta-360-multicity.jpg"><img loading="lazy" src="images/ta-360-multicity.jpg" alt="Multicity, Tamil · 360px, before and after"></a></details><details id="ta-360-airport"><summary>Airport</summary><a href="images/ta-360-airport.jpg"><img loading="lazy" src="images/ta-360-airport.jpg" alt="Airport, Tamil · 360px, before and after"></a></details>
+</main>
+<script>function openHash(){const d=document.getElementById(location.hash.slice(1));if(d){d.open=true;d.scrollIntoView()}}addEventListener('hashchange',openHash);openHash();</script>
+</body></html>

@@ -1,0 +1,124 @@
+admin/src/App.tsx	labels
+admin/src/components/BookingRulesCard.tsx	labels
+admin/src/components/BulkCarImages.tsx	names
+admin/src/components/DateRules.tsx	names, labels
+admin/src/components/FareBreakupView.tsx	money
+admin/src/components/FareGstSettings.tsx	names
+admin/src/components/FareMatrix.tsx	names
+admin/src/components/FareOverrideModal.tsx	money
+admin/src/components/FixedRouteFares.tsx	names, labels
+admin/src/components/GstRegistrations.tsx	names
+admin/src/components/Header.tsx	labels
+admin/src/components/LocalFares.tsx	names, labels
+admin/src/components/PayoutActionModal.tsx	money
+admin/src/components/PincodePicker.tsx	names
+admin/src/components/PlacePicker.tsx	names, labels
+admin/src/components/RateTable.tsx	names
+admin/src/components/SettlementQueue.tsx	names
+admin/src/components/TripCheckDetails.tsx	money, names
+admin/src/components/ZonePincodes.tsx	names
+admin/src/components/accounts/RegisterForms.tsx	money, names
+admin/src/components/accounts/Statement.tsx	money, names
+admin/src/components/booking/AutoApprovePanel.tsx	labels
+admin/src/components/booking/BookingActions.tsx	money, names
+admin/src/components/booking/BookingBadges.tsx	labels
+admin/src/components/booking/BookingHistory.tsx	money
+admin/src/components/booking/BookingPanels.tsx	money, names
+admin/src/components/booking/CustomerSuggestions.tsx	names
+admin/src/components/booking/DutyDrawers.tsx	money, names
+admin/src/components/booking/DutyTerms.tsx	labels
+admin/src/components/booking/Enquiries.tsx	money, names, labels
+admin/src/components/booking/ExtraUsagePanel.tsx	money, names
+admin/src/components/booking/OfficeCells.tsx	names, labels
+admin/src/components/booking/OfficeCloseTripDialog.tsx	money, names
+admin/src/components/booking/QuickFare.tsx	names
+admin/src/components/booking/TripMoneyPanels.tsx	money, names
+admin/src/components/communication/Coupons.tsx	names
+admin/src/components/communication/Messages.tsx	names, labels
+admin/src/components/customers/CustomerTable.tsx	money, names
+admin/src/components/customers/Dialogs.tsx	money, names, labels
+admin/src/components/customers/Drawer.tsx	money, names, labels
+admin/src/components/customers/Parts.tsx	money, names, labels
+admin/src/components/dashboard/OperationsSection.tsx	money, names
+admin/src/components/dashboard/ScheduleCards.tsx	money, names, labels
+admin/src/components/localFares/LocationBar.tsx	names, labels
+admin/src/components/localFares/SharedSections.tsx	labels
+admin/src/components/localFares/TestQuote.tsx	names, labels
+admin/src/components/partners/AddDriverSheet.tsx	names, labels
+admin/src/components/partners/EditReviewDetails.tsx	names
+admin/src/components/partners/PartnerRegistry.tsx	money, names, labels
+admin/src/components/partners/QuickSwap.tsx	names
+admin/src/components/partners/WalletAdjustments.tsx	money
+admin/src/components/priority/DispatchHistory.tsx	names, labels
+admin/src/components/priority/DriverActivity.tsx	names
+admin/src/components/priority/DriverTripRequests.tsx	names
+admin/src/components/priority/ExtraMoneyComplaints.tsx	names
+admin/src/components/priority/LocalDutyControlDialog.tsx	names
+admin/src/components/priority/NesamStarBoard.tsx	names
+admin/src/components/priority/PriorityDispatchSettings.tsx	names, labels
+admin/src/components/priority/VendorReliability.tsx	labels
+admin/src/components/quickFareDesk/ConfirmBookingDialog.tsx	labels
+admin/src/components/quickFareDesk/DeskHeader.tsx	names, labels
+admin/src/components/quickFareDesk/FareResults.tsx	labels
+admin/src/components/quickFareDesk/FollowUpDialog.tsx	labels
+admin/src/components/quickFareDesk/FollowUpQueue.tsx	names, labels
+admin/src/components/quickFareDesk/MapPickerDialog.tsx	names, labels
+admin/src/components/quickFareDesk/SmallDialogs.tsx	labels
+admin/src/components/quickFareDesk/TripForm.tsx	labels
+admin/src/components/shell/AlertDialogs.tsx	names
+admin/src/components/shell/HeaderDialogs.tsx	names, labels
+admin/src/components/shell/SourcePicker.tsx	names
+admin/src/components/shell/navConfig.ts	labels
+admin/src/components/staff/StaffAccessEditor.tsx	names, labels
+admin/src/components/staff/StaffModals.tsx	names, labels
+admin/src/components/staff/StaffProfilePanel.tsx	names
+admin/src/components/ui/RecordKit.tsx	labels
+admin/src/i18n/ta.case.ts	Tamil
+admin/src/i18n/ta.ts	Tamil
+admin/src/main.tsx	type scale
+admin/src/pages/Accounts.tsx	money, names
+admin/src/pages/B2BIntegrations.tsx	names, labels
+admin/src/pages/BookingDetails.tsx	names
+admin/src/pages/Bookings.tsx	names
+admin/src/pages/BusinessAccounts.tsx	money, names, labels
+admin/src/pages/Customers.tsx	money, names, labels
+admin/src/pages/Dashboard.tsx	money, names, labels
+admin/src/pages/DriverEarnings.tsx	money, names, labels
+admin/src/pages/DriverKycDesk.tsx	names, labels
+admin/src/pages/DriverRatings.tsx	names
+admin/src/pages/Drivers.tsx	labels
+admin/src/pages/FullFinal.tsx	money, names
+admin/src/pages/Invoices.tsx	names, labels
+admin/src/pages/LegacyCoupons.tsx	names, labels
+admin/src/pages/LegalDocuments.tsx	labels
+admin/src/pages/LiveTrips.tsx	names, labels
+admin/src/pages/LocalDuties.tsx	money, names
+admin/src/pages/Locations.tsx	names, labels
+admin/src/pages/Marketplace.tsx	money, names, labels
+admin/src/pages/NotificationsPage.tsx	names, labels
+admin/src/pages/PartnerLinks.tsx	names
+admin/src/pages/PartnerRequests.tsx	money, names
+admin/src/pages/Payments.tsx	money, names, labels
+admin/src/pages/Penalties.tsx	money, names
+admin/src/pages/Pricing.tsx	names
+admin/src/pages/QuickFare.tsx	labels
+admin/src/pages/ReportsAnalytics.tsx	labels
+admin/src/pages/ReportsGst.tsx	money, names, labels
+admin/src/pages/Reviews.tsx	names, labels
+admin/src/pages/SecurityDeposit.tsx	money, names
+admin/src/pages/Settings.tsx	labels
+admin/src/pages/StaffRoles.tsx	names, labels
+admin/src/pages/Support.tsx	names, labels
+admin/src/pages/SupportTickets.tsx	names, labels
+admin/src/pages/TourPackages.tsx	names, labels
+admin/src/pages/TripPhotoReview.tsx	names, labels
+admin/src/pages/VehicleCategories.tsx	names, labels
+admin/src/pages/VehicleDesk.tsx	names, labels
+admin/src/pages/VendorApplications.tsx	names, labels
+admin/src/pages/VendorBids.tsx	money, names
+admin/src/pages/VendorFinance.tsx	money, names, labels
+admin/src/pages/Verification.tsx	names
+admin/src/styles/typography.css	type scale
+admin/src/utils/displayFormat.ts	names, money
+admin/package.json	test command
+scripts/admin-display-format.test.cjs	new test

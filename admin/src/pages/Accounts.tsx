@@ -1,3 +1,4 @@
+import { BookingLink } from "../components/peek/BookingLink";
 import { useEffect, useMemo, useState } from "react";
 import type { Booking, PaymentTransaction } from "../types";
 import { subscribePayments, subscribePayoutRequests } from "../services/adminFirestoreService";
@@ -14,11 +15,17 @@ import { RefundModal } from "../components/booking/BookingActions";
 import Statement from "../components/accounts/Statement";
 import { BankEntryForm, ExpenseForm, RefundRequestForm, SupplierBillForm, TaxPaymentForm, type AccountRef } from "../components/accounts/RegisterForms";
 import { paymentOf } from "../domain/bookingFlow";
-import { refDateTime, rupee } from "../domain/officeStage";
+import { refDateTime } from "../domain/officeStage";
 import { exportRows } from "../utils/exportData";
 import { bookingPickupDate, isoDateIST, toDate } from "../utils/time";
 import { DateField } from "../components/DateTimePicker";
 import "../styles/accountsBar.css";
+import "../styles/refunds.css";
+import "../styles/reconciliation.css";
+import { money as rupee } from "../utils/displayFormat";
+import { displayName } from "../utils/displayFormat";
+import InfoTip from "../components/ui/InfoTip";
+import { bookingPartnerCode } from "../utils/partnerCode";
 
 const TABS = ["Overview", "Collections", "Partner payouts", "Wallet & deposit", "Expenses & bills", "Bank & cash", "Tax payments", "Statements", "Reconciliation", "Refunds", "Daily closing"] as const;
 type Tab = (typeof TABS)[number];
@@ -112,14 +119,13 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
 
       {tab === "Collections" && (
         <section className="ds-panel ds-panel-pad">
-          <h2 className="text-[17px] font-bold text-ink">Customer collections</h2>
-          <p className="text-[12px] text-muted mb-3">Office / online receipts recorded against bookings. Driver collections appear in verified trip bill working.</p>
+          <h2 className="text-[17px] font-bold text-ink">Customer collections<InfoTip title="Customer collections" how={<>Office / online receipts recorded against bookings. Driver collections appear in verified trip bill working.</>} /></h2>
           {receipts.length === 0 ? <EmptyState /> : (
             <DataTable label="Customer collections" minWidth={760} hideTools>
               <thead><tr><th>Date</th><th>Receipt</th><th>Booking</th><th className="ds-num">Amount</th><th>Method</th><th>Reference</th></tr></thead>
               <tbody>{receipts.map((p) => {
                 const x = p as PaymentTransaction & { createdAt?: unknown; reference?: string; collectorName?: string };
-                return <tr key={p.id}><td>{dayOf(x.createdAt ?? p.date)}</td><td>{p.id.slice(-10)}</td><td>{p.bookingId}</td><td className="ds-num">{rupee(Number(String(p.amount).replace(/[^\d.]/g, "")) || 0)}</td><td>{p.method}</td><td>{x.reference || p.gateway || "—"}</td></tr>;
+                return <tr key={p.id}><td>{dayOf(x.createdAt ?? p.date)}</td><td>{p.id.slice(-10)}</td><td><BookingLink id={p.bookingId} /></td><td className="ds-num">{rupee(Number(String(p.amount).replace(/[^\d.]/g, "")) || 0)}</td><td>{p.method}</td><td>{x.reference || p.gateway || "—"}</td></tr>;
               })}</tbody>
             </DataTable>
           )}
@@ -128,13 +134,13 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
 
       {tab === "Partner payouts" && (
         <section className="ds-panel ds-panel-pad">
-          <p className="ds-note mb-3">Agreed payouts below are working liabilities from verified closed bills. Bank settlement entries stay separate.</p>
+          <div className="inf-line inf-line--note mb-3"><span>How this works</span><InfoTip title="About partner payouts" how={<>Agreed payouts below are working liabilities from verified closed bills. Bank settlement entries stay separate.</>} /></div>
           {closedBills.length === 0 ? <EmptyState /> : (
             <DataTable label="Partner payouts" minWidth={860}>
               <thead><tr><th>Booking</th><th>Bill date</th><th>Partner ID</th><th>Partner</th><th className="ds-num">Agreed payout</th><th className="ds-num">Driver collected</th><th className="ds-num">NESAM advance</th></tr></thead>
               <tbody>{closedBills.map((b) => {
                 const pay = paymentOf(b);
-                return <tr key={b.id}><td>{b.bookingId || b.id}</td><td>{dayOf(bookingPickupDate(b))}</td><td>{(b.assignedVendorId || b.assignedDriverId || "").slice(0, 12)}</td><td>{b.assignedVendorName || b.assignedDriverName || "—"}</td><td className="ds-num">{payoutOf(b)}</td><td className="ds-num">{pay.partnerCashHeld}</td><td className="ds-num">{pay.advancePaid}</td></tr>;
+                return <tr key={b.id}><td><BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink></td><td>{dayOf(bookingPickupDate(b))}</td><td>{bookingPartnerCode(b, data.vendorById, data.driverById) || "—"}</td><td>{displayName(b.assignedVendorName) || displayName(b.assignedDriverName) || "—"}</td><td className="ds-num">{payoutOf(b)}</td><td className="ds-num">{pay.partnerCashHeld}</td><td className="ds-num">{pay.advancePaid}</td></tr>;
               })}</tbody>
             </DataTable>
           )}
@@ -147,8 +153,8 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
               <DataTable label="Recorded bank settlements" minWidth={700} hideTools>
                 <thead><tr><th>Date</th><th>Partner</th><th className="ds-num">Amount</th><th>Reference</th><th>Source</th></tr></thead>
                 <tbody>
-                  {paid.map((p) => <tr key={p.id}><td>{p.processedAt?.slice(0, 10) || dayOf(p.createdAt)}</td><td>{p.vendorName || p.driverName}</td><td className="ds-num">{rupee(Number(p.amount))}</td><td>{p.utr || "—"}</td><td>Payout request</td></tr>)}
-                  {recorded.map((r) => <tr key={r.id}><td>{r.date}</td><td>{r.accountName}</td><td className="ds-num">{rupee(r.amount)}</td><td>{r.reference}</td><td>{r.description}</td></tr>)}
+                  {paid.map((p) => <tr key={p.id}><td>{p.processedAt?.slice(0, 10) || dayOf(p.createdAt)}</td><td>{displayName(p.vendorName) || displayName(p.driverName)}</td><td className="ds-num">{rupee(Number(p.amount))}</td><td>{p.utr || "—"}</td><td>Payout request</td></tr>)}
+                  {recorded.map((r) => <tr key={r.id}><td>{r.date}</td><td>{displayName(r.accountName)}</td><td className="ds-num">{rupee(r.amount)}</td><td>{r.reference}</td><td>{r.description}</td></tr>)}
                 </tbody>
               </DataTable>
             );
@@ -161,7 +167,7 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
       {tab === "Expenses & bills" && (
         <section className="ds-panel ds-panel-pad">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-            <div><h2 className="text-[17px] font-bold text-ink">Expenses &amp; supplier bills</h2><p className="text-[12px] text-muted">Record each bill once. GST eligibility is reviewed separately.</p></div>
+            <div><h2 className="text-[17px] font-bold text-ink">Expenses &amp; supplier bills<InfoTip title="Expenses & supplier bills" how={<>Record each bill once. GST eligibility is reviewed separately.</>} /></h2></div>
             {canFinance && <div className="flex gap-2"><Button icon="plus" onClick={() => setSheet("expense")}>Add expense</Button><Button icon="plus" onClick={() => setSheet("bill")}>Add supplier bill</Button></div>}
           </div>
           {(() => {
@@ -171,7 +177,7 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
               <DataTable label="Expenses and bills" minWidth={1040}>
                 <thead><tr><th>Date</th><th>Payee</th><th>Category</th><th>Bill reference</th><th className="ds-num">Taxable</th><th className="ds-num">Tax recorded</th><th className="ds-num">Total</th><th>ITC review</th><th>Source</th></tr></thead>
                 <tbody>{rows.map((r) => (
-                  <tr key={r.id}><td>{r.date}</td><td>{r.payee}</td><td>{r.category}</td><td>{r.reference}</td><td className="ds-num">{rupee(r.taxable ?? r.amount)}</td><td className="ds-num">{rupee(r.tax ?? 0)}</td><td className="ds-num">{rupee(r.amount)}</td>
+                  <tr key={r.id}><td>{r.date}</td><td>{displayName(r.payee)}</td><td>{r.category}</td><td>{r.reference}</td><td className="ds-num">{rupee(r.taxable ?? r.amount)}</td><td className="ds-num">{rupee(r.tax ?? 0)}</td><td className="ds-num">{rupee(r.amount)}</td>
                     <td>{canFinance ? <select className="ds-select" style={{ minHeight: 30 }} value={r.itcStatus ?? "Unreviewed"} onChange={(e) => markRegister(r.id, { itcStatus: e.target.value as RegisterEntry["itcStatus"] }).then(() => show("ITC review saved."))}><option>Unreviewed</option><option>Eligible</option><option>Ineligible</option></select> : r.itcStatus}</td>
                     <td>{r.kind === "expense" ? "Expense" : "Supplier bill"}{r.fileName && <small>{r.fileName}</small>}</td></tr>
                 ))}</tbody>
@@ -184,7 +190,7 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
       {tab === "Bank & cash" && (
         <section className="ds-panel ds-panel-pad">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-            <div><h2 className="text-[17px] font-bold text-ink">Bank &amp; cash entries</h2><p className="text-[12px] text-muted">Record account movements and attach year-end reconciliation separately.</p></div>
+            <div><h2 className="text-[17px] font-bold text-ink">Bank &amp; cash entries<InfoTip title="Bank & cash entries" how={<>Record account movements and attach year-end reconciliation separately.</>} /></h2></div>
             {canFinance && <Button icon="plus" onClick={() => setSheet("bank")}>Add entry</Button>}
           </div>
           {by("bank").length === 0 ? <EmptyState /> : (
@@ -199,10 +205,9 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
       {tab === "Tax payments" && (
         <section className="ds-panel ds-panel-pad">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-            <div><h2 className="text-[17px] font-bold text-ink">Tax payment register</h2><p className="text-[12px] text-muted">One payment record is shared with GST and Income Tax reports.</p></div>
+            <div><h2 className="text-[17px] font-bold text-ink">Tax payment register<InfoTip title="Tax payment register" how={<><p>One payment record is shared with GST and Income Tax reports.</p><p>Cash ledger deposit and liability discharged are tracked separately. A deposit alone does not mark a GST return as paid.</p></>} /></h2></div>
             {canFinance && <Button icon="plus" onClick={() => setSheet("tax")}>Record tax payment</Button>}
           </div>
-          <p className="ds-note mb-3">Cash ledger deposit and liability discharged are tracked separately. A deposit alone does not mark a GST return as paid.</p>
           <TaxTable rows={by("tax")} />
         </section>
       )}
@@ -245,20 +250,24 @@ function StatementPicker({ initial, customers, business, vendors, drivers }: { i
   useEffect(() => { if (!key && all[0]) setKey(`${all[0].type}:${all[0].id}`); }, [all.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (initial && all.some((a) => `${a.type}:${a.id}` === initial)) setKey(initial); }, [initial, all.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const acc = all.find((a) => `${a.type}:${a.id}` === key);
-  const opt = (a: Acc) => <option key={`${a.type}:${a.id}`} value={`${a.type}:${a.id}`}>{a.name} · {a.code}</option>;
+  const opt = (a: Acc) => <option key={`${a.type}:${a.id}`} value={`${a.type}:${a.id}`}>{displayName(a.name)} · {a.code}</option>;
+  const picker = (
+    <label className="ds-field stm-account"><span>Account</span>
+      <select className="ds-select" value={key} onChange={(e) => setKey(e.target.value)}>
+        {customers.length > 0 && <optgroup label="Customers">{customers.map(opt)}</optgroup>}
+        {business.length > 0 && <optgroup label="Business accounts">{business.map(opt)}</optgroup>}
+        {vendors.length > 0 && <optgroup label="Nesam Partners">{vendors.map(opt)}</optgroup>}
+        {drivers.length > 0 && <optgroup label="Drivers">{drivers.map(opt)}</optgroup>}
+      </select>
+    </label>
+  );
   return (
-    <section className="ds-panel ds-panel-pad">
-      <h2 className="text-[17px] font-bold text-ink">Full account statement</h2>
-      <p className="text-[12px] text-muted mb-3">Debit increases the amount owed to NESAM; credit reduces it. Deposit stays separate.</p>
-      <label className="ds-field mb-4" style={{ maxWidth: 460 }}><span>Account</span>
-        <select className="ds-select" value={key} onChange={(e) => setKey(e.target.value)}>
-          {customers.length > 0 && <optgroup label="Customers">{customers.map(opt)}</optgroup>}
-          {business.length > 0 && <optgroup label="Business accounts">{business.map(opt)}</optgroup>}
-          {vendors.length > 0 && <optgroup label="Nesam Partners">{vendors.map(opt)}</optgroup>}
-          {drivers.length > 0 && <optgroup label="Drivers">{drivers.map(opt)}</optgroup>}
-        </select>
-      </label>
-      {acc ? <Statement key={key} account={acc} code={acc.code} /> : <EmptyState />}
+    <section className="ds-panel stm-sheet">
+      <header className="stm-head">
+        <h2>Full account statement</h2>
+        <InfoTip title="Full account statement" how={<><p>Debit increases the amount owed to NESAM; credit reduces it. Deposit stays separate. A balance is receivable unless it is marked Payable.</p><p>Amounts use verified ledger entries and the selected month. Bank settlements, reversals and charges retain their original partner / trip reference. PDF opens the desktop print dialog; select Save as PDF.</p></>} />
+      </header>
+      {acc ? <Statement account={acc} code={acc.code} picker={picker} /> : <><div className="stm-bar">{picker}</div><EmptyState /></>}
     </section>
   );
 }
@@ -275,7 +284,7 @@ function WalletDeposit({ wallets, ledger, register, vendors }: { wallets: Map<st
   ].sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0));
   return (
     <section className="ds-panel ds-panel-pad">
-      <label className="ds-field mb-4" style={{ maxWidth: 400 }}><span>Nesam Partner</span><select className="ds-select" value={v.id} onChange={(e) => setId(e.target.value)}>{vendors.map((x) => <option key={x.id} value={x.id}>{x.name} · NSM-VN-{x.id.slice(0, 6).toUpperCase()}</option>)}</select></label>
+      <label className="ds-field mb-4" style={{ maxWidth: 400 }}><span>Nesam Partner</span><select className="ds-select" value={v.id} onChange={(e) => setId(e.target.value)}>{vendors.map((x) => <option key={x.id} value={x.id}>{displayName(x.name)} · NSM-VN-{x.id.slice(0, 6).toUpperCase()}</option>)}</select></label>
       <div className="ds-kpi-grid" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
         <div className="ds-kpi"><span className="ds-kpi-label">Working wallet</span><span className="ds-kpi-value">{rupee(w ? w.available + w.pending : 0)}</span><span className="ds-kpi-note">Separate operating balance</span></div>
         <div className="ds-kpi"><span className="ds-kpi-label">Security deposit</span><span className="ds-kpi-value">{rupee(dep)}</span><span className="ds-kpi-note">{dep ? "Active · Refund at F&F only" : "Not recorded"}</span></div>
@@ -306,15 +315,18 @@ function Reconciliation({ entries, payments, canFinance, onNew, onToast }: { ent
     onToast(ms === "Matched" ? "Entry matched." : "Amount or direction does not agree · marked as mismatch.");
   };
   return (
-    <section className="ds-panel ds-panel-pad">
-      <p className="text-[12px] text-muted">Verified registers and daily office controls.</p>
-      <div className="flex flex-wrap items-start justify-between gap-3 my-3">
-        <div><h2 className="text-[17px] font-bold text-ink">Payment reconciliation</h2><p className="text-[12px] text-muted">Compare recorded bank / gateway movements with customer receipts, settlements and refunds.</p></div>
+    <section className="ds-panel recon-sheet">
+      <div className="recon-head">
+        <h2>Payment reconciliation<InfoTip title="Payment reconciliation" how={<><p>Compare recorded bank / gateway movements with customer receipts, settlements and refunds.</p><p>Matching records does not transfer money. Amount and direction must both agree.</p></>} /></h2>
+        <div className="recon-tabs" role="group" aria-label="Status">
+          {["All", "Unmatched", "Matched", "Amount mismatch"].map((s) => {
+            const n = entries.filter((e) => s === "All" || (e.matchStatus ?? "Unmatched") === s).length;
+            return <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)}>{s}{n > 0 && <b>{n}</b>}</button>;
+          })}
+        </div>
         {canFinance && <Button icon="plus" onClick={onNew}>Record bank / gateway entry</Button>}
       </div>
-      <p className="ds-note mb-3">Matching records does not transfer money. Amount and direction must both agree.</p>
-      <label className="ds-field mb-3" style={{ maxWidth: 220 }}><span>Status</span><select className="ds-select" value={status} onChange={(e) => setStatus(e.target.value)}>{["All", "Unmatched", "Matched", "Amount mismatch"].map((s) => <option key={s}>{s}</option>)}</select></label>
-      {rows.length === 0 ? <EmptyState /> : (
+      {rows.length === 0 ? <EmptyState title={entries.length ? `No ${status.toLowerCase()} entries` : "No entries recorded yet"} hint={entries.length ? "Choose another status above." : "Bank and gateway entries you record will appear here."} /> : (
         <DataTable label="Reconciliation" minWidth={760} hasActions hideTools>
           <thead><tr><th>DATE / ACCOUNT</th><th>REFERENCE</th><th className="ds-num">AMOUNT / DIRECTION</th><th>STATUS</th><th className="ds-actions">ACTION</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.id}><td><strong>{r.date}</strong><small>{r.account}</small></td><td>{r.reference}<small>{r.description}</small></td><td className="ds-num"><strong>{rupee(r.amount)}</strong><small>{r.direction}</small></td><td><Badge tone={r.matchStatus === "Matched" ? "green" : r.matchStatus === "Amount mismatch" ? "red" : "amber"}>{r.matchStatus ?? "Unmatched"}</Badge>{r.matchedRef && <small>{r.matchedRef}</small>}</td><td className="ds-actions"><div>{canFinance && r.matchStatus !== "Matched" && <Button size="sm" onClick={() => { setMatching(r); setRef(""); }}>Match</Button>}</div></td></tr>)}</tbody>
@@ -332,31 +344,44 @@ function Reconciliation({ entries, payments, canFinance, onNew, onToast }: { ent
 
 function Refunds({ bookings, requests, canFinance, onNew, onProcess, onToast }: { bookings: Booking[]; requests: RegisterEntry[]; canFinance: boolean; onNew: () => void; onProcess: (b: Booking) => void; onToast: (t: string) => void }) {
   const [status, setStatus] = useState("All");
-  const label = (s: string) => (s === "Pending" ? "Pending approval" : s === "Completed" ? "Refunded" : s);
-  const rows = [
-    ...bookings.filter((b) => b.refund).map((b) => ({ key: b.id, ref: `Booking refund · ${b.bookingId || b.id}`, amount: b.refund!.amount, status: label(b.refund!.status), by: b.refund!.processedByName || "—", reference: b.refund!.reference || "", booking: b, request: null as RegisterEntry | null })),
-    ...requests.map((r) => ({ key: r.id, ref: `${r.bookingCode} · ${r.description}`, amount: r.amount, status: r.status || "Pending approval", by: r.createdByName || "—", reference: r.verifiedByName ? `Approved by ${r.verifiedByName}` : "", booking: bookings.find((b) => b.id === r.bookingId) ?? null, request: r })),
-  ].filter((r) => status === "All" || r.status === status);
+  const label = (s: string) => (s === "Pending" ? "Pending approval" : s === "Completed" ? "Refunded" : s === "Not Applicable" ? "No refund" : s);
+  const all = [
+    ...bookings.filter((b) => b.refund).map((b) => ({ key: b.id, ref: b.bookingId || b.id, note: "Booking refund", amount: b.refund!.amount, status: label(b.refund!.status), by: b.refund!.processedByName || "", reference: b.refund!.reference || "", booking: b, request: null as RegisterEntry | null })),
+    ...requests.map((r) => ({ key: r.id, ref: r.bookingCode || "—", note: r.description || "", amount: r.amount, status: r.status || "Pending approval", by: r.createdByName || "", reference: r.verifiedByName ? `Approved by ${r.verifiedByName}` : "", booking: bookings.find((b) => b.id === r.bookingId) ?? null, request: r })),
+  ];
+  // Bookings with nothing to pay back stay out of "All"; the "No refund" choice still lists them.
+  const rows = all.filter((r) => (status === "All" ? r.status !== "No refund" : r.status === status));
+  const actionsFor = (r: (typeof all)[number]) => {
+    if (!canFinance) return null;
+    if (r.request && r.status === "Pending approval") return <><Button size="sm" variant="primary" onClick={() => markRegister(r.request!.id, { status: "Approved" }).then(() => onToast("Refund approved. Process it from the booking's payments."))}>Approve</Button><Button size="sm" onClick={() => markRegister(r.request!.id, { status: "Rejected" }).then(() => onToast("Refund rejected."))}>Reject</Button></>;
+    if (r.request && r.status === "Approved") return <Button size="sm" onClick={() => markRegister(r.request!.id, { status: "Refunded" }).then(() => onToast("Refund marked as paid."))}>Mark refunded</Button>;
+    if (!r.request && r.booking && ["Pending approval", "Processing", "Failed"].includes(r.status)) return <Button size="sm" onClick={() => onProcess(r.booking!)}>Update</Button>;
+    return null;
+  };
+  const shown = rows.map((r) => ({ ...r, actions: actionsFor(r) }));
+  const hasActions = shown.some((r) => r.actions);
   return (
-    <section className="ds-panel ds-panel-pad">
-      <p className="text-[12px] text-muted">Verified registers and daily office controls.</p>
-      <div className="flex flex-wrap items-start justify-between gap-3 my-3">
-        <div><h2 className="text-[17px] font-bold text-ink">Customer refunds</h2><p className="text-[12px] text-muted">Approval, payment processing and bank confirmation stay separate.</p></div>
+    <section className="rfd-sheet">
+      <div className="rfd-head">
+        <h2>Customer refunds<InfoTip title="Customer refunds" how={<><p>Approval, payment processing and bank confirmation stay separate.</p><p>Bookings with nothing to pay back are listed only under "No refund".</p></>} /></h2>
+        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>{["All", "Pending approval", "Approved", "Processing", "Refunded", "Failed", "Rejected", "No refund"].map((s) => <option key={s} value={s}>{s === "All" ? "All statuses" : s}</option>)}</select>
         {canFinance && <Button icon="plus" onClick={onNew}>New refund</Button>}
       </div>
-      <label className="ds-field mb-3" style={{ maxWidth: 220 }}><span>Status</span><select className="ds-select" value={status} onChange={(e) => setStatus(e.target.value)}>{["All", "Pending approval", "Approved", "Processing", "Refunded", "Failed", "Rejected"].map((s) => <option key={s}>{s}</option>)}</select></label>
-      {rows.length === 0 ? <EmptyState /> : (
-        <DataTable label="Refunds" minWidth={760} hasActions hideTools>
-          <thead><tr><th>REFUND / BOOKING</th><th className="ds-num">AMOUNT</th><th>STATUS</th><th>HANDLED BY / REFERENCE</th><th className="ds-actions">ACTION</th></tr></thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.key}><td>{r.ref}</td><td className="ds-num">{rupee(r.amount)}</td><td><Badge tone={toneForStatus(r.status)}>{r.status}</Badge></td><td>{r.by}<small>{r.reference}</small></td>
-              <td className="ds-actions"><div>
-                {canFinance && r.request && r.status === "Pending approval" && <><Button size="sm" variant="primary" onClick={() => markRegister(r.request!.id, { status: "Approved" }).then(() => onToast("Refund approved. Process it from the booking's payments."))}>Approve</Button><Button size="sm" onClick={() => markRegister(r.request!.id, { status: "Rejected" }).then(() => onToast("Refund rejected."))}>Reject</Button></>}
-                {canFinance && r.request && r.status === "Approved" && <Button size="sm" onClick={() => markRegister(r.request!.id, { status: "Refunded" }).then(() => onToast("Refund marked as paid."))}>Mark refunded</Button>}
-                {canFinance && !r.request && r.booking && ["Pending approval", "Processing", "Failed"].includes(r.status) && <Button size="sm" onClick={() => onProcess(r.booking!)}>Update</Button>}
-              </div></td></tr>
-          ))}</tbody>
-        </DataTable>
+      {shown.length === 0 ? <EmptyState /> : (
+        <div className="rfd-scroll">
+          <table className="rfd-table" aria-label="Refunds">
+            <thead><tr><th>Booking</th><th>Amount</th><th>Status</th><th>Handled by</th>{hasActions && <th>Action</th>}</tr></thead>
+            <tbody>{shown.map((r) => (
+              <tr key={r.key}>
+                <td><strong>{r.booking ? <BookingLink id={r.booking.id}>{r.ref}</BookingLink> : r.ref}</strong><small>{r.note}</small></td>
+                <td><strong>{rupee(r.amount)}</strong></td>
+                <td><Badge tone={r.status === "No refund" ? "neutral" : toneForStatus(r.status)}>{r.status}</Badge></td>
+                <td>{r.by || "—"}{r.reference && <small>{r.reference}</small>}</td>
+                {hasActions && <td><div className="rfd-actions">{r.actions}</div></td>}
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -395,7 +420,7 @@ function DailyClosing({ bookings, payments, closings, canFinance, onToast }: { b
   return (
     <section className="ds-panel ds-panel-pad">
       <p className="text-[12px] text-muted mb-2">Verified registers and daily office controls.</p>
-      <p className="ds-note mb-3">Prepared snapshots stay unchanged after verification. Prepare a supplementary snapshot for later entries.</p>
+      <div className="inf-line inf-line--note mb-3"><span>How this works</span><InfoTip title="About daily closing" how={<>Prepared snapshots stay unchanged after verification. Prepare a supplementary snapshot for later entries.</>} /></div>
       <div className="flex flex-wrap items-end gap-3 mb-4">
         <label className="ds-field"><span>Date</span><DateField label="Date" value={date} onChange={setDate} /></label>
         {canFinance && <Button variant="primary" icon="clipboard-check" loading={busy} onClick={prepare}>Prepare closing</Button>}

@@ -1,3 +1,4 @@
+import { BookingLink } from "../components/peek/BookingLink";
 import { useEffect, useMemo, useState } from "react";
 import { collection, limit, onSnapshot, orderBy, query, type Timestamp } from "firebase/firestore";
 import { getDownloadURL, ref as storageRef } from "firebase/storage";
@@ -10,6 +11,9 @@ import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../components/FormKit";
 import { formatDateTime12 } from "../utils/time";
 import type { Vendor } from "../types";
+import { money } from "../utils/displayFormat";
+import { displayName } from "../utils/displayFormat";
+import InfoTip from "../components/ui/InfoTip";
 
 // Office desk for requests that partners (owner-drivers and vendors) send from the Driver and Partner apps:
 // duty cancellation (with the charge quoted when the request was submitted), bank-detail changes and document
@@ -61,7 +65,7 @@ interface Recharge { id: string; kind: "recharge" | "dues"; partyType: string; p
 const dateOf = (v: unknown): Date | null => (v && typeof (v as Timestamp).toDate === "function" ? (v as Timestamp).toDate() : null);
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-const rupee = (v: number) => `₹${v.toLocaleString("en-IN")}`;
+const rupee = (v: number) => money(v);
 
 function toRequest(id: string, d: Record<string, unknown>): PartnerRequest {
   return {
@@ -153,11 +157,8 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
       <div>
-        <h1 className="text-xl font-bold text-ink">Partner requests</h1>
-        <p className="text-sm text-muted">
-          Duty cancellations, bank changes and document renewals sent from the Driver and Partner apps. A duty stays with the partner until you approve its cancellation;
-          the charge shown is the one quoted when the request was submitted — you can apply or waive it.
-        </p>
+        <h1 className="text-xl font-bold text-ink">Partner requests<InfoTip title="Partner requests" how={<>Duty cancellations, bank changes and document renewals sent from the Driver and Partner apps. A duty stays with the partner until you approve its cancellation;
+          the charge shown is the one quoted when the request was submitted — you can apply or waive it.</>} /></h1>
       </div>
 
       <DriverTripRequests vendorName={vendorName} onOpenBooking={onOpenBooking} onDone={(t) => show(t)} />
@@ -200,13 +201,13 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
                     <tr key={r.id} className="hover:bg-surface-2">
                       <td className="px-4 py-3">
                         <div className="font-semibold text-ink">{TYPE_LABEL[r.type]}</div>
-                        <div className="text-xs text-muted">{r.type === "cancellation" ? r.bookingCode : r.type === "document_renewal" ? `${r.documentLabel} · ${r.entityName}` : `Account ending ${r.accountLast4}`}</div>
+                        <div className="text-xs text-muted">{r.type === "cancellation" ? <BookingLink id={r.bookingId}>{r.bookingCode}</BookingLink> : r.type === "document_renewal" ? `${r.documentLabel} · ${displayName(r.entityName)}` : `Account ending ${r.accountLast4}`}</div>
                       </td>
-                      <td className="px-4 py-3 text-body">{r.partyName || r.partyId}<div className="text-xs text-muted">{r.partyType === "vendor" ? "Nesam Partner" : "Nesam Driver"}</div></td>
+                      <td className="px-4 py-3 text-body">{displayName(r.partyName) || r.partyId}<div className="text-xs text-muted">{r.partyType === "vendor" ? "Nesam Partner" : "Nesam Driver"}</div></td>
                       <td className="px-4 py-3 text-body max-w-[22rem]">
                         {r.type === "cancellation" ? <>{r.reasonLabel} · potential charge {rupee(r.quotedPenalty)}<div className="text-xs text-muted">{r.ruleLabel}</div></>
                           : r.type === "document_renewal" ? <>New expiry {r.expiry}{r.previousExpiry ? <span className="text-muted"> (was {r.previousExpiry.slice(0, 10)})</span> : null}</>
-                          : <>{r.accountHolder} · {r.ifsc}</>}
+                          : <>{displayName(r.accountHolder)} · {r.ifsc}</>}
                       </td>
                       <td className="px-4 py-3"><span className={`inline-block px-2 py-0.5 rounded-md border text-xs font-semibold ${PILL[r.status]}`}>{r.status}</span></td>
                       <td className="px-4 py-3 text-xs text-muted whitespace-nowrap">{formatDateTime12(r.requestedAt) || "—"}</td>
@@ -228,7 +229,7 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
               <tbody className="divide-y divide-line">
                 {payments.map((r) => (
                   <tr key={r.kind + r.id}>
-                    <td className="px-4 py-3">{r.partyName}<div className="text-xs text-muted">{r.partyType} · {r.kind === "dues" ? "Outstanding dues" : "Wallet recharge"}</div></td>
+                    <td className="px-4 py-3">{displayName(r.partyName)}<div className="text-xs text-muted">{r.partyType} · {r.kind === "dues" ? "Outstanding dues" : "Wallet recharge"}</div></td>
                     <td className="px-4 py-3 font-semibold">{rupee(r.amount)}</td>
                     <td className="px-4 py-3">{r.kind === "dues" && r.status !== "created" ? rupee(r.applied) : "—"}</td>
                     <td className={`px-4 py-3 ${r.held > 0 ? "font-semibold text-amber-700" : ""}`}>{r.held > 0 ? rupee(r.held) : "—"}</td>
@@ -301,7 +302,7 @@ function RequestSheet({ request: r, onClose, onDone, onError, onOpenBooking }: {
         {r.type === "cancellation" && (
           <>
             <div>
-              <Row label="Booking">{r.bookingId && onOpenBooking ? <button className="text-brand font-semibold" onClick={() => onOpenBooking(r.bookingId)}>{r.bookingCode}</button> : r.bookingCode}</Row>
+              <Row label="Booking"><BookingLink id={r.bookingId}>{r.bookingCode}</BookingLink></Row>
               <Row label="Route">{r.route}</Row>
               <Row label="Pickup">{formatDateTime12(r.pickupAt) || "—"}</Row>
               <Row label="Accepted">{formatDateTime12(r.acceptedAt) || "—"}</Row>
@@ -326,7 +327,7 @@ function RequestSheet({ request: r, onClose, onDone, onError, onOpenBooking }: {
         )}
         {r.type === "bank_change" && (
           <div>
-            <Row label="Account holder">{r.accountHolder}</Row>
+            <Row label="Account holder">{displayName(r.accountHolder)}</Row>
             <Row label="New account ending">•••• {r.accountLast4}</Row>
             <Row label="IFSC">{r.ifsc}</Row>
             {r.bankName ? <Row label="Bank">{r.bankName}</Row> : null}
@@ -338,7 +339,7 @@ function RequestSheet({ request: r, onClose, onDone, onError, onOpenBooking }: {
         )}
         {r.type === "document_renewal" && (
           <div>
-            <Row label={r.entityType === "vehicle" ? "Vehicle" : "Driver"}>{r.entityName}</Row>
+            <Row label={r.entityType === "vehicle" ? "Vehicle" : "Driver"}>{displayName(r.entityName)}</Row>
             <Row label="Document">{r.documentLabel}</Row>
             <Row label="Current expiry">{r.previousExpiry ? r.previousExpiry.slice(0, 10) : "—"}</Row>
             <Row label="New expiry">{r.expiry}</Row>

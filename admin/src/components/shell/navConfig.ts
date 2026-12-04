@@ -6,6 +6,8 @@ export interface NavItem {
   icon: IconName;
   /** Not listed in the menu; the page itself and its permission stay. */
   hidden?: boolean;
+  /** Listed only for an admin who cannot open this other page (where the same thing otherwise lives). */
+  unlessAccess?: string;
 }
 
 export interface NavGroup {
@@ -26,7 +28,10 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "dashboard", label: "Dashboard", icon: "layout-dashboard" },
       { id: "bookings", label: "Bookings", icon: "calendar-check-2" },
       { id: "trips", label: "Trips", icon: "route" },
+      { id: "trip-tracking", label: "Live Tracking", icon: "map-pin" },
       { id: "local-duties", label: "Local Duties", icon: "route" },
+      // Opened from the header button (components/Header.tsx), not from the menu.
+      { id: "trip-photos", label: "Snap Check", icon: "file-check-2", hidden: true },
       { id: "marketplace", label: "Open Marketplace", icon: "radio-tower" },
       { id: "vendor-bids", label: "Nesam Partner Bids", icon: "badge-indian-rupee" },
       { id: "partner-requests", label: "Partner Requests", icon: "inbox" },
@@ -37,11 +42,11 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "People & Fleet",
     items: [
       { id: "customers", label: "Customers", icon: "contact-round" },
-      { id: "business", label: "Business accounts", icon: "building-2" },
+      { id: "business", label: "Business Accounts", icon: "building-2" },
       { id: "drivers", label: "Nesam Drivers", icon: "user-round-check" },
       { id: "vendors", label: "Nesam Partners", icon: "building" },
       { id: "vendor-drivers", label: "Fleet Drivers", icon: "users-round" },
-      { id: "vehicles", label: "Vehicles", icon: "car-front" },
+      { id: "vehicles", label: "Fleet", icon: "car-front" },
       { id: "verification", label: "Verification", icon: "file-check-2" },
       { id: "partner-links", label: "Partner Links", icon: "link" },
     ],
@@ -67,7 +72,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "pricing", label: "Service & Fare Settings", icon: "sliders-horizontal" },
       { id: "offers", label: "Offers & Coupons", icon: "ticket-percent" },
-      { id: "services", label: "Services", icon: "briefcase" },
+      // Hidden 3 Dec: the same switches are at the top of Service & Fare Settings → Booking rules.
+      { id: "services", label: "Services", icon: "briefcase", hidden: true },
       { id: "packages", label: "Tour Packages", icon: "map" },
       { id: "locations", label: "Locations", icon: "map-pin" },
     ],
@@ -88,7 +94,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "staff", label: "Staff & Access", icon: "shield-user" },
       { id: "security", label: "Security & Audit", icon: "history" },
-      { id: "partner-rules", label: "Rules & Limits", icon: "shield-check" },
+      // 3 Dec: now a tab of Service & Fare Settings; the menu row stays only for an admin without that page.
+      { id: "partner-rules", label: "Rules & Limits", icon: "shield-check", unlessAccess: "pricing" },
       { id: "settings", label: "Settings", icon: "settings" },
     ],
   },

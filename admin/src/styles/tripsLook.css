@@ -36,7 +36,7 @@ html body .trx .trx-board .ds-tab:last-child:not([data-zero='true']):not([aria-s
 html body .trx .ds-filterbar.trx-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 14px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 999px; background: #fff; box-shadow: 0 10px 22px -20px rgb(15 23 42 / .55); }
 html body .trx .trx-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; background: #f6f7f9; }
 html body .trx .trx-dates > span { padding: 0 10px 0 11px; color: var(--red-deep); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-html body .trx .trx-dates > button { min-height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: #374151; font: 600 12.5px/1 var(--font-sans); cursor: pointer; transition: background-color .16s ease, color .16s ease; }
+html body .trx .trx-dates > button { min-height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: #374151; font: 600 12px/1 var(--font-sans); cursor: pointer; transition: background-color .16s ease, color .16s ease; }
 html body .trx .trx-dates > button:hover { background: #fff; color: var(--red-deep); }
 html body .trx .trx-dates > button[aria-pressed='true'] { background: var(--red); color: #fff; box-shadow: 0 8px 14px -9px var(--red); }
 html body .trx .trx-dates > button:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
@@ -56,7 +56,7 @@ html body .trx .ds-panel.trx-empty { position: relative; overflow: hidden; borde
 html body .trx .trx-empty .ds-empty { gap: 8px; padding: 42px 20px 62px; }
 html body .trx .trx-empty .ds-empty > svg { box-sizing: border-box; width: 72px; height: 72px; padding: 20px; border-radius: 50%; background: var(--red); color: #fff; box-shadow: 0 0 0 8px rgb(214 22 42 / .10), 0 0 0 17px rgb(214 22 42 / .05); margin-bottom: 14px; }
 html body .trx .trx-empty .ds-empty > strong { color: var(--ink); font-size: 16px; font-weight: 800; }
-html body .trx .trx-empty .ds-empty > span { color: var(--muted); font-size: 12.5px; }
+html body .trx .trx-empty .ds-empty > span { color: var(--muted); font-size: 12px; }
 html body .trx .trx-empty::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 22px; height: 3px; background: repeating-linear-gradient(90deg, var(--red) 0 22px, transparent 22px 38px); opacity: .28; -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); }
 
 @media (prefers-reduced-motion: no-preference) {

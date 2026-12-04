@@ -1,0 +1,49 @@
+/* Reviews & ratings: one white sheet — figures, one filter line, then the list with unbroken names and numbers. */
+.ds-main .rvw-title { margin: 0 0 12px; text-align: center; }
+.ds-main .rvw-sheet { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
+
+.ds-main .rvw-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid #eaecf0; }
+.ds-main .rvw-figures > div { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; padding: 14px 10px; }
+.ds-main .rvw-figures > div + div { border-left: 1px solid #eaecf0; }
+.ds-main .rvw-figures span { color: #667085; font-size: 12px; font-weight: 600; }
+.ds-main .rvw-figures b { color: #101828; font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ds-main .rvw-figures b em { color: #98a2b3; font-size: 13px; font-style: normal; font-weight: 600; }
+.ds-main .rvw-figures b.rvw-warn { color: #a15c07; }
+.ds-main .rvw-figures b.rvw-bad { color: #b30f20; }
+.ds-main .rvw-figures small { color: #98a2b3; font-size: 11.5px; }
+
+.ds-main .rvw-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-bottom: 1px solid #eaecf0; }
+.ds-main .rvw-bar :is(input, select, button) { height: 38px; border: 1px solid #d0d5dd; border-radius: 9px; background-color: #fff; color: #344054; font-size: 13px; }
+.ds-main .rvw-bar input.rvw-search { flex: 1 1 280px; min-width: 0; padding: 0 12px; }
+.ds-main .rvw-bar select { padding: 0 10px; }
+.ds-main .rvw-bar button { display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ds-main .rvw-bar button:hover { background-color: #fff7f8; }
+
+.ds-main .rvw-table { width: 100%; border-collapse: collapse; }
+.ds-main .rvw-table th { padding: 9px 12px; border-bottom: 1px solid #eaecf0; background: #f9fafb; color: #667085; white-space: nowrap; }
+.ds-main .rvw-table td { padding: 12px; vertical-align: middle; color: #101828; }
+.ds-main .rvw-table tbody tr + tr { border-top: 1px solid #f0f1f4; }
+.ds-main .rvw-table tbody tr:hover { background: #fcfcfd; }
+.ds-main .rvw-table td :is(strong, small) { display: block; white-space: nowrap; }
+.ds-main .rvw-table td small { margin-top: 1px; color: #667085; }
+.ds-main .rvw-table td small.rvw-id { max-width: 130px; margin-inline: auto; overflow: hidden; color: #98a2b3; text-overflow: ellipsis; }
+.ds-main .rvw-rating { display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.ds-main .rvw-rating svg { width: 13px; height: 13px; }
+.ds-main .rvw-table td.rvw-text { min-width: 180px; max-width: 280px; }
+.ds-main .rvw-text p { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ds-main .rvw-muted { color: #98a2b3; }
+.ds-main .rvw-table td small.rvw-replied { color: #067647; font-weight: 600; }
+.ds-main .rvw-table td.rvw-none { padding: 44px 12px; color: #667085; }
+.ds-main .rvw-actions { display: flex; justify-content: center; gap: 6px; }
+.ds-main .rvw-actions button { padding: 5px 11px; border: 1px solid #e4e7ec; border-radius: 999px; background: #fff; color: #344054; font-size: 11.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ds-main .rvw-actions button:hover { background: #f9fafb; }
+.ds-main .rvw-actions button.rvw-publish { border-color: #abefc6; color: #067647; }
+
+@media (max-width: 720px) {
+  .ds-main .rvw-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ds-main .rvw-figures > div:nth-child(3) { border-left: 0; }
+  .ds-main .rvw-figures > div:nth-child(n + 3) { border-top: 1px solid #eaecf0; }
+  .ds-main .rvw-bar input.rvw-search { flex: 0 0 100%; }
+  .ds-main .rvw-bar select { flex: 1 1 40%; min-width: 0; padding: 0 4px; }
+  .ds-main .rvw-bar button.rvw-settings { flex: 0 0 auto; padding: 0 10px; }
+}

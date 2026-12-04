@@ -21,18 +21,21 @@ export const NOTE_MIN = 10;
 export const fetchDirectory = () => callFunction<{ directory: true }, DirectoryResult>("getCustomerDirectory", { directory: true });
 export const fetchSavedPlaces = (customerId: string) => callFunction<{ customerId: string }, { places: { id: string; name: string; address: string }[] }>("getCustomerSavedPlaces", { customerId });
 export const findCustomersByMobile = (phone: string) => callFunction<{ phone: string }, { ids: string[] }>("findCustomerByMobile", { phone });
+export const findCustomersByEmail = (email: string) => callFunction<{ email: string }, { ids: string[] }>("findCustomerByMobile", { email });
 export const revealCustomerNumber = (customerId: string, category: string, note: string) =>
-  callFunction<{ customerId: string; category: string; note: string; platform: string }, { phone: string; logId: string; revealSeconds: number }>("revealCustomerNumber", { customerId, category, note, platform: "admin" });
+  callFunction<{ customerId: string; category: string; note: string; platform: string }, { phone: string; email?: string; logId: string; revealSeconds: number }>("revealCustomerNumber", { customerId, category, note, platform: "admin" });
 export const fetchNumberViews = (limit = 20) => callFunction<{ limit: number }, NumberViews>("getCustomerNumberViews", { limit });
-/** Master only. Authorises (and logs) a directory export; with `includeNumbers` it also returns the full numbers, which needs a reason. */
+/** Master only. Authorises (and logs) a directory export; with `includeNumbers` it also returns the full numbers and emails, which needs a reason. */
 export const exportCustomerNumbers = (customerIds: string[], includeNumbers: boolean, reason = "") =>
-  callFunction<{ customerIds: string[]; includeNumbers: boolean; reason: string }, { numbers: Record<string, string>; authorized: boolean }>("exportCustomerNumbers", { customerIds, includeNumbers, reason });
+  callFunction<{ customerIds: string[]; includeNumbers: boolean; reason: string }, { numbers: Record<string, string>; emails?: Record<string, string>; authorized: boolean }>("exportCustomerNumbers", { customerIds, includeNumbers, reason });
 
 export interface CustomerInput {
   customerId?: string;
   name?: string; phone?: string; email?: string; city?: string; gender?: string; notes?: string;
   leadSource?: string; isVip?: boolean; isCorporate?: boolean; company?: string; gstin?: string;
   preferredCab?: string; preferredDriver?: string; status?: "Active" | "Blocked";
+  /** A blank email keeps the saved one; this removes it. */
+  removeEmail?: boolean;
 }
 export const saveCustomerProfile = (i: CustomerInput) => callFunction<CustomerInput, { id: string; created: boolean }>("saveCustomerProfile", i);
 

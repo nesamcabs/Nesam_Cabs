@@ -8,8 +8,12 @@ import { TA_OPERATIONS } from "./ta.operations";
 import { TA_FLEET } from "./ta.fleet";
 import { TA_FINANCE } from "./ta.finance";
 import { TA_OFFICE } from "./ta.office";
+import { addRecased } from "./ta.case";
+import { TA_AUDIT } from "./ta.audit";
 
 export const TA: Record<string, string> = {
+  // Lines that had no Tamil before; anything below with the same English wins.
+  ...TA_AUDIT,
   // Text of the ⓘ popovers. First, so a line the screens already translate keeps its own wording.
   ...HELP_TA,
   ...TA_HELP,
@@ -74,3 +78,6 @@ export const TA: Record<string, string> = {
   "trips": "பயணங்கள்",
   "accounts": "கணக்குகள்",
 };
+
+// Last: labels whose capital letters changed keep their Tamil.
+addRecased(TA);

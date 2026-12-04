@@ -126,6 +126,6 @@ test('the customer pays exactly the district local rate and km the office set, n
   const res = await quoteBooking.run(request('rider', { tripType: 'One Way', brand: 'nesam', pickup: theni(PICKUP), drop: theni(DROP), scheduledAt: rideNow() }));
   const q = res.quotes.find((x) => x.categoryId === 'sedan');
   assert.equal(q.ok, true, JSON.stringify(q));
-  // 8 km: ₹100 for the first 3 km + 5 km × ₹20 = ₹200, plus the district's 5% GST.
-  assert.deepEqual([q.model, q.includedKm, q.fare.distanceKm, q.extraKmRate, q.fare.total], ['local_pickup_drop', 8, 8, 20, 210]);
+  // 8 km: the ₹150 minimum fare covers the first 3 km + 5 km × ₹20 = ₹250, plus the district's 5% GST. The old base fare is unused.
+  assert.deepEqual([q.model, q.includedKm, q.fare.distanceKm, q.extraKmRate, q.fare.total], ['local_pickup_drop', 8, 8, 20, 262.5]);
 });

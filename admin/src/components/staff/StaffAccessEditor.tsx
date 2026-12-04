@@ -63,6 +63,9 @@ const ACTION_LABEL: Record<ModuleAction, string> = {
 export { ROLE_PRESETS_META, MODULE_GROUPS, type RolePresetMeta } from "./rolePresets";
 import { ROLE_PRESETS_META, MODULE_GROUPS, type RolePresetMeta } from "./rolePresets";
 import { partnerLabel } from "../../domain/partnerLabels";
+import { displayName } from "../../utils/displayFormat";
+import InfoTip from "../ui/InfoTip";
+import "../../styles/staffEditor.css";
 
 const SHIFT_OPTIONS = [
   "General Day Shift (09:00 AM – 06:00 PM)",
@@ -255,7 +258,7 @@ export default function StaffAccessEditor({
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
-    panel?.querySelector<HTMLElement>("input,select,button:not([aria-label='Close'])")?.focus({ preventScroll: true });
+    panel?.querySelector<HTMLElement>("input,select,button:not([aria-label='Close']):not(.inf-btn)")?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
       if (dialogs[dialogs.length - 1] !== panelRef.current) return;
@@ -449,105 +452,55 @@ export default function StaffAccessEditor({
   return (
     <>
       <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex justify-end" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-        <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="staff-editor-title" className="w-full sm:max-w-2xl min-w-0 bg-white h-full shadow-2xl flex flex-col drawer-slide-in">
+        <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="staff-editor-title" className="sfe w-full sm:max-w-2xl min-w-0 bg-white h-full shadow-2xl flex flex-col drawer-slide-in">
           {/* Drawer Header */}
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-crimson-50 text-[#d6162a] flex items-center justify-center font-bold">
-                <Icon name="user-round-plus" size={18} />
-              </div>
-              <div>
-                <h2 id="staff-editor-title" className="text-sm font-bold text-slate-900 break-words">
-                  {editing ? `Edit Access · ${account!.name || account!.email}` : "Create Staff Login ID"}
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  {editing
-                    ? `${account!.profile?.staffCode ?? ""} · ${status}`
-                    : "The login ID is suggested from the name; you can type your own."}
-                </p>
-              </div>
+          <div className="sfe-head">
+            <span className="sfe-icon"><Icon name="user-round-plus" size={17} /></span>
+            <div className="sfe-title">
+              <h2 id="staff-editor-title">
+                {editing ? `Edit Access · ${displayName(account!.name) || account!.email}` : "Create staff login ID"}
+              </h2>
+              {editing ? (
+                <p>{`${account!.profile?.staffCode ?? ""} · ${status}`}</p>
+              ) : (
+                <InfoTip title="Create staff login ID" how="The login ID is suggested from the name; you can type your own." />
+              )}
             </div>
-            <button
-              type="button"
-              onClick={close}
-              disabled={saving}
-              aria-label="Close"
-              className="w-8 h-8 shrink-0 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
-            >
+            <button type="button" onClick={close} disabled={saving} aria-label="Close" className="sfe-close">
               <Icon name="x" size={16} />
             </button>
           </div>
 
           {/* 3-Step Navigation Bar */}
-          <nav aria-label="Steps" className="px-3 sm:px-5 py-2.5 bg-slate-50 border-b border-slate-200/80 grid grid-cols-3 gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveStep(1)}
-              className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                activeStep === 1
-                  ? "bg-white text-[#d6162a] shadow-xs border border-slate-200/80"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span
-                className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center ${
-                  activeStep === 1 ? "bg-[#d6162a] text-white" : "bg-slate-200 text-slate-700"
-                }`}
-              >
-                1
-              </span>
-              <span>Profile &amp; Role</span>
+          <nav aria-label="Steps" className="sfe-tabs">
+            <button type="button" aria-current={activeStep === 1 ? "step" : undefined} onClick={() => setActiveStep(1)}>
+              <i>1</i>
+              <span>Profile &amp; role</span>
             </button>
-            <button
-              type="button"
+            <button type="button" aria-current={activeStep === 2 ? "step" : undefined}
               onClick={() => {
                 setTouched(true);
                 if (!step1Blocked) setActiveStep(2);
-              }}
-              className={`py-2 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-all ${
-                activeStep === 2
-                  ? "bg-white text-[#d6162a] font-bold shadow-xs border border-slate-200/80"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span
-                className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center ${
-                  activeStep === 2 ? "bg-[#d6162a] text-white font-bold" : "bg-slate-200 text-slate-700"
-                }`}
-              >
-                2
-              </span>
+              }}>
+              <i>2</i>
               <span>Modules ({counts.enabled}/{counts.available})</span>
             </button>
-            <button
-              type="button"
+            <button type="button" aria-current={activeStep === 3 ? "step" : undefined}
               onClick={() => {
                 setTouched(true);
                 if (!step1Blocked) setActiveStep(3);
-              }}
-              className={`py-2 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-all ${
-                activeStep === 3
-                  ? "bg-white text-[#d6162a] font-bold shadow-xs border border-slate-200/80"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span
-                className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center ${
-                  activeStep === 3 ? "bg-[#d6162a] text-white font-bold" : "bg-slate-200 text-slate-700"
-                }`}
-              >
-                3
-              </span>
-              <span>Duty &amp; Privacy</span>
+              }}>
+              <i>3</i>
+              <span>Duty &amp; privacy</span>
             </button>
           </nav>
 
           {/* Drawer Scrollable Body */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div className="sfe-body">
             {error && (
               <div
                 role="alert"
-                className={`p-3 rounded-xl border text-xs ${
+                className={`m-4 p-3 rounded-xl border text-xs ${
                   error.kind === "service"
                     ? "bg-amber-50 border-amber-200 text-amber-900"
                     : "bg-red-50 border-red-200 text-red-700"
@@ -568,227 +521,162 @@ export default function StaffAccessEditor({
 
             {/* ── STEP 1: IDENTITY, CREDENTIALS & ROLE PRESETS ── */}
             {activeStep === 1 && (
-              <div className="space-y-4 fade-in">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                      Full Name *
-                    </label>
-                    <input
-                      type="text"
-                      value={d.name}
-                      onChange={(e) => handleNameChange(e.target.value)}
-                      placeholder="e.g., Rajesh Kumar"
-                      className="w-full h-10 px-3 text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]"
-                    />
-                    {touched && identityErrors.name && (
-                      <p className="text-[10px] text-red-600 mt-1">{identityErrors.name}</p>
-                    )}
+              <div className="fade-in">
+                <section className="sfe-block sfe-grid">
+                  <div className="sfe-field">
+                    <label>Full name *</label>
+                    <input type="text" value={d.name} onChange={(e) => handleNameChange(e.target.value)} placeholder="e.g., Rajesh Kumar" className="sfe-input" />
+                    {touched && identityErrors.name && <p className="sfe-error">{identityErrors.name}</p>}
                   </div>
 
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                      Mobile Number *
-                    </label>
-                    <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#d6162a]">
-                      <span className="px-2.5 text-xs font-semibold text-slate-500 bg-slate-50 h-full flex items-center border-r border-slate-200">
-                        +91
-                      </span>
-                      <input
-                        type="tel"
-                        inputMode="tel"
-                        maxLength={18}
-                        value={d.phone}
-                        onChange={(e) => setD({ ...d, phone: e.target.value })}
-                        placeholder="10-digit mobile (+91 optional)"
-                        className="w-full h-full px-2.5 text-sm font-medium text-slate-900 focus:outline-none"
-                      />
+                  <div className="sfe-field">
+                    <label>Mobile number *</label>
+                    <div className="sfe-box">
+                      <span>+91</span>
+                      <input type="tel" inputMode="tel" maxLength={18} value={d.phone} onChange={(e) => setD({ ...d, phone: e.target.value })} placeholder="10-digit mobile (+91 optional)" />
                     </div>
-                    {touched && identityErrors.phone && (
-                      <p className="text-[10px] text-red-600 mt-1">{identityErrors.phone}</p>
-                    )}
+                    {touched && identityErrors.phone && <p className="sfe-error">{identityErrors.phone}</p>}
                   </div>
 
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                      Email ID (Optional)
-                    </label>
-                    <input
-                      type="email"
-                      value={d.contactEmail}
-                      onChange={(e) => setD({ ...d, contactEmail: e.target.value })}
-                      placeholder="staff@nesamtravels.com"
-                      className="w-full h-10 px-3 text-xs sm:text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]"
-                    />
-                    {touched && identityErrors.contactEmail && (
-                      <p className="text-[10px] text-red-600 mt-1">{identityErrors.contactEmail}</p>
-                    )}
+                  <div className="sfe-field">
+                    <label>Email ID (optional)</label>
+                    <input type="email" value={d.contactEmail} onChange={(e) => setD({ ...d, contactEmail: e.target.value })} placeholder="staff@nesamtravels.com" className="sfe-input" />
+                    {touched && identityErrors.contactEmail && <p className="sfe-error">{identityErrors.contactEmail}</p>}
                   </div>
 
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                      Branch / Hub
-                    </label>
-                    <input
-                      type="text"
-                      list="hub-options"
-                      value={d.hub}
-                      onChange={(e) => setD({ ...d, hub: e.target.value })}
-                      placeholder="e.g. Coimbatore HQ"
-                      className="w-full h-10 px-3 text-xs sm:text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]"
-                    />
+                  <div className="sfe-field">
+                    <label>Branch / hub</label>
+                    <input type="text" list="hub-options" value={d.hub} onChange={(e) => setD({ ...d, hub: e.target.value })} placeholder="e.g. Coimbatore HQ" className="sfe-input" />
                     <datalist id="hub-options">
                       {HUB_OPTIONS.map((h) => (
                         <option key={h} value={h} />
                       ))}
                     </datalist>
                   </div>
-                </div>
 
-                {/* Working Shift Selector */}
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                    Assigned Working Shift
-                  </label>
-                  <input
-                    type="text"
-                    list="shift-options"
-                    value={d.shift}
-                    onChange={(e) => setD({ ...d, shift: e.target.value })}
-                    placeholder="e.g. General Day Shift (09:00 AM – 06:00 PM)"
-                    className="w-full h-10 px-3 text-xs sm:text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]"
-                  />
-                  <datalist id="shift-options">
-                    {SHIFT_OPTIONS.map((s) => (
-                      <option key={s} value={s} />
-                    ))}
-                  </datalist>
-                </div>
+                  {/* Working Shift Selector */}
+                  <div className="sfe-field sfe-wide">
+                    <label>Assigned working shift</label>
+                    <input type="text" list="shift-options" value={d.shift} onChange={(e) => setD({ ...d, shift: e.target.value })} placeholder="e.g. General Day Shift (09:00 AM – 06:00 PM)" className="sfe-input" />
+                    <datalist id="shift-options">
+                      {SHIFT_OPTIONS.map((s) => (
+                        <option key={s} value={s} />
+                      ))}
+                    </datalist>
+                  </div>
+                </section>
 
                 {/* Login ID & one-time password (new Staff IDs). Existing passwords are never shown. */}
-                {!editing ? (
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-                      <Icon name="key-round" size={14} className="text-[#d6162a]" />
-                      <span>Login ID &amp; one-time password</span>
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="min-w-0">
-                        <label htmlFor="staff-login-id" className="block text-[10px] font-semibold text-slate-500 mb-1">Login ID *</label>
-                        <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#d6162a]">
-                          <span className="px-2.5 text-xs font-bold text-slate-400 bg-slate-50 h-full flex items-center border-r border-slate-200">@</span>
-                          <input id="staff-login-id" type="text" autoComplete="off" spellCheck={false} value={d.username}
-                            onChange={(e) => { setUsernameEdited(true); setD({ ...d, username: e.target.value.toLowerCase().replace(/\s+/g, "") }); }}
-                            maxLength={32} className="w-full min-w-0 h-full px-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none" />
-                        </div>
-                        {usernameEdited && (
-                          <button type="button" onClick={() => { setUsernameEdited(false); setD((x) => ({ ...x, username: suggestUsername(x.name, prefixOf(x), taken) })); }}
-                            className="mt-1 text-[11px] font-semibold text-[#d6162a] hover:underline">Use suggestion</button>
-                        )}
+                <section className="sfe-block">
+                  {!editing ? (
+                    <>
+                      <div className="sfe-blockhead">
+                        <h3>Login ID &amp; one-time password</h3>
+                        <InfoTip title="Login ID & one-time password" how="After the Staff ID is created you can copy the sign-in details once. Passwords are not stored or shown again; use Reset password in the profile later." />
                       </div>
-                      <div className="min-w-0">
-                        <label htmlFor="staff-password" className="block text-[10px] font-semibold text-slate-500 mb-1">One-time password *</label>
-                        <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#d6162a]">
-                          <input id="staff-password" type={showPassword ? "text" : "password"} autoComplete="new-password" value={d.password}
-                            onChange={(e) => setD({ ...d, password: e.target.value, confirmPassword: e.target.value })}
-                            className="w-full min-w-0 h-full px-3 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none" />
-                          <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"} className="px-2 h-full text-slate-400 hover:text-slate-700">
-                            <Icon name={showPassword ? "eye-off" : "eye"} size={14} />
-                          </button>
-                          <button type="button" onClick={regeneratePassword} title="Generate a new strong password"
-                            className="px-2.5 h-full text-[11px] font-bold text-[#d6162a] bg-crimson-50 hover:bg-crimson-100 border-l border-slate-200">New</button>
+                      <div className="sfe-grid">
+                        <div className="sfe-field">
+                          <label htmlFor="staff-login-id">Login ID *</label>
+                          <div className="sfe-box">
+                            <span>@</span>
+                            <input id="staff-login-id" type="text" autoComplete="off" spellCheck={false} value={d.username}
+                              onChange={(e) => { setUsernameEdited(true); setD({ ...d, username: e.target.value.toLowerCase().replace(/\s+/g, "") }); }}
+                              maxLength={32} />
+                          </div>
+                          {usernameEdited && (
+                            <button type="button" onClick={() => { setUsernameEdited(false); setD((x) => ({ ...x, username: suggestUsername(x.name, prefixOf(x), taken) })); }}
+                              className="sfe-link">Use suggestion</button>
+                          )}
+                        </div>
+                        <div className="sfe-field">
+                          <label htmlFor="staff-password">One-time password *</label>
+                          <div className="sfe-box">
+                            <input id="staff-password" type={showPassword ? "text" : "password"} autoComplete="new-password" value={d.password}
+                              onChange={(e) => setD({ ...d, password: e.target.value, confirmPassword: e.target.value })} />
+                            <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"} className="sfe-eye">
+                              <Icon name={showPassword ? "eye-off" : "eye"} size={14} />
+                            </button>
+                            <button type="button" onClick={regeneratePassword} title="Generate a new strong password" className="sfe-new">New</button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <p className="text-[11px] text-slate-500">After the Staff ID is created you can copy the sign-in details once. Passwords are not stored or shown again; use Reset password in the profile later.</p>
-                    {touched && credentialError && <p role="alert" className="text-[11px] text-red-600 font-medium">{credentialError}</p>}
-                  </div>
-                ) : (
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs min-w-0">
-                    <span className="font-semibold text-slate-700">Login ID: </span>
-                    <span className="font-mono text-slate-900 font-bold break-all">@{account!.username || account!.email}</span>
-                    <span className="block text-[11px] text-slate-500 mt-1">The login ID is fixed. To issue a new password, use Reset password in the profile.</span>
-                  </div>
-                )}
+                      {touched && credentialError && <p role="alert" className="sfe-error">{credentialError}</p>}
+                    </>
+                  ) : (
+                    <>
+                      <div className="sfe-blockhead">
+                        <span className="min-w-0 break-all"><b>Login ID: </b>@{account!.username || account!.email}</span>
+                        <InfoTip title="Login ID" how="The login ID is fixed. To issue a new password, use Reset password in the profile." />
+                      </div>
+                    </>
+                  )}
+                </section>
 
-                {/* Role Presets Selection Grid */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                      Select Nesam Cabs Role Preset
-                    </label>
+                {/* Role presets: one ticked list */}
+                <section className="sfe-block">
+                  <div className="sfe-blockhead sfe-blockhead--split">
+                    <h3>Select Nesam Cabs role preset</h3>
                     {onOpenCustomRole && (
-                      <button
-                        type="button"
-                        onClick={onOpenCustomRole}
-                        className="text-[11px] font-semibold text-[#d6162a] hover:underline flex items-center gap-1"
-                      >
+                      <button type="button" onClick={onOpenCustomRole} className="sfe-link">
                         <Icon name="plus" size={12} />
-                        <span>Add Extra Role</span>
+                        <span>Add extra role</span>
                       </button>
                     )}
                   </div>
                   {missingRole && (
-                    <p role="alert" className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                    <p role="alert" className="mb-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
                       The custom role “{d.customRoleName || d.customRoleId}” assigned to this Staff ID no longer exists. Its saved modules are kept; choose a role below to change it.
                     </p>
                   )}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="Role">
+                  <div className="sfe-roles" role="radiogroup" aria-label="Role">
                     {ROLE_PRESETS_META.map((meta) => {
                       const isSelected = !d.customRoleId && d.preset === meta.preset;
                       const pol = presetPolicy(meta.preset);
                       return (
-                        <button key={meta.id} type="button" role="radio" aria-checked={isSelected} onClick={() => choosePreset(meta.preset)}
-                          className={`text-left p-3 rounded-2xl border transition-all min-w-0 ${isSelected ? "bg-red-50/50 border-red-500 ring-2 ring-red-500/10 shadow-xs" : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50"}`}>
-                          <div className="flex items-center justify-between gap-1.5 mb-1">
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border truncate ${meta.badgeClass}`}>{meta.shortName}</span>
-                            {isSelected && <Icon name="check" size={14} className="text-red-600 shrink-0" />}
-                          </div>
-                          <h4 className="text-xs font-bold text-slate-900 break-words">{meta.name}</h4>
-                          <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{meta.desc}</p>
-                          <p className="mt-2 text-[10px] text-slate-500">{POLICY_TEXT[pol.reveal]} · {pol.exports ? "Some exports" : "No exports"}</p>
+                        <button key={meta.id} type="button" role="radio" aria-checked={isSelected} onClick={() => choosePreset(meta.preset)} className="sfe-role">
+                          <i className="sfe-dot" aria-hidden="true" />
+                          <span className="sfe-role-text">
+                            <strong>{displayName(meta.name)}</strong>
+                            <small>{meta.desc}</small>
+                          </span>
+                          <span className="sfe-role-note">
+                            <span>{POLICY_TEXT[pol.reveal]}</span>
+                            <span>{pol.exports ? "Some exports" : "No exports"}</span>
+                          </span>
                         </button>
                       );
                     })}
                     {customRoles === null && <p className="text-[11px] text-slate-500 p-3">Loading custom roles…</p>}
-                    {shownRoles.map((role) => {
-                      const isSelected = d.customRoleId === role.id;
-                      return (
-                        <button key={role.id} type="button" role="radio" aria-checked={isSelected} onClick={() => chooseCustomRole(role)}
-                          className={`text-left p-3 rounded-2xl border transition-all min-w-0 ${isSelected ? "bg-amber-50/60 border-amber-500 ring-2 ring-amber-500/10 shadow-xs" : "bg-white border-amber-200 hover:bg-amber-50/40"}`}>
-                          <div className="flex items-center justify-between gap-1.5 mb-1">
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-amber-100 text-amber-800 border-amber-200">Custom role</span>
-                            {isSelected && <Icon name="check" size={14} className="text-amber-700 shrink-0" />}
-                          </div>
-                          <h4 className="text-xs font-bold text-slate-900 break-words">{role.name}</h4>
-                          <p className="text-[11px] text-slate-500 mt-0.5">{role.basePreset ? `Starts from ${role.basePreset}` : "Keeps the current module access"}</p>
-                        </button>
-                      );
-                    })}
+                    {shownRoles.map((role) => (
+                      <button key={role.id} type="button" role="radio" aria-checked={d.customRoleId === role.id} onClick={() => chooseCustomRole(role)} className="sfe-role">
+                        <i className="sfe-dot" aria-hidden="true" />
+                        <span className="sfe-role-text">
+                          <strong>{displayName(role.name)}</strong>
+                          <small>{role.basePreset ? `Starts from ${role.basePreset}` : "Keeps the current module access"}</small>
+                        </span>
+                        <span className="sfe-role-note">Custom role</span>
+                      </button>
+                    ))}
                   </div>
-                </div>
+                </section>
               </div>
             )}
 
             {/* ── STEP 2: GROUPED WORKSPACE MODULES (17 MODULES) ── */}
             {activeStep === 2 && (
-              <div className="space-y-4 fade-in">
-                <div className="flex items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
-                  <p className="text-xs text-slate-600">
-                    Choose Off, View, Edit or Full per module; tick individual actions for an exception (shown as Custom). {counts.enabled} of {counts.available} modules enabled.
-                  </p>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 shrink-0 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={enabledOnly}
-                      onChange={(e) => setEnabledOnly(e.target.checked)}
-                      className="rounded border-slate-300 text-[#d6162a]"
-                    />
-                    <span>Enabled Only</span>
+              <div className="fade-in">
+                <div className="sfe-bar">
+                  <span>
+                    {counts.enabled} of {counts.available} modules enabled.
+                    <InfoTip title="Module access" how="Choose Off, View, Edit or Full per module; tick individual actions for an exception (shown as Custom)." />
+                  </span>
+                  <label>
+                    <input type="checkbox" checked={enabledOnly} onChange={(e) => setEnabledOnly(e.target.checked)} className="rounded border-slate-300 text-[#d6162a]" />
+                    <span>Enabled only</span>
                   </label>
                 </div>
 
-                <div className="space-y-4">
+                <div>
                   {MODULE_GROUPS.map((grp) => {
                     const filteredItems = enabledOnly
                       ? grp.items.filter((m) => (d.matrix.modules[m] ?? []).length > 0)
@@ -796,12 +684,8 @@ export default function StaffAccessEditor({
                     if (filteredItems.length === 0) return null;
 
                     return (
-                      <div key={grp.title} className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
-                        <div className="bg-slate-50 px-4 py-2 border-b border-slate-200">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                            {grp.title}
-                          </span>
-                        </div>
+                      <div key={grp.title}>
+                        <h3 className="sfe-band">{grp.title}</h3>
                         <div className="overflow-x-auto">
                           <table className="w-full text-xs">
                             <thead>
@@ -823,12 +707,10 @@ export default function StaffAccessEditor({
                                     <td className="px-4 py-2.5 font-semibold text-slate-800">
                                       {partnerLabel(m)}
                                       {isMasterOnly && (
-                                        <span className="block text-[10px] font-normal text-amber-700">Master Only</span>
+                                        <span className="block text-[10px] font-normal text-amber-700">Master only</span>
                                       )}
                                       {m === "Customers" && (
-                                        <span className="block text-[10px] font-normal text-slate-500">
-                                          Customer list export stays Master-only · number reveals need “Temporary reveal” (step 3)
-                                        </span>
+                                        <InfoTip title="Customers" how="Customer list export stays Master-only · number reveals need “Temporary reveal” (step 3)" />
                                       )}
                                     </td>
                                     <td className="px-2 py-2">
@@ -867,28 +749,21 @@ export default function StaffAccessEditor({
 
             {/* ── STEP 3: DUTY PERMISSIONS, PRIVACY & ACCOUNT CONTROLS ── */}
             {activeStep === 3 && (
-              <div className="space-y-4 fade-in">
+              <div className="fade-in">
                 {/* Duty Permissions */}
-                <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5 shadow-xs">
-                  <h4 className="text-xs font-bold text-slate-900">Duty Permissions</h4>
-                  <p className="text-[11px] text-slate-500">Each duty action requires Bookings view &amp; approve access.</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
+                <section className="sfe-block">
+                  <div className="sfe-blockhead">
+                    <h3>Duty permissions</h3>
+                    <InfoTip title="Duty permissions" how="Each duty action requires Bookings view & approve access." />
+                  </div>
+                  <div className="sfe-checks">
                     {DUTY_ACTIONS.map(([k, label]) => (
-                      <label
-                        key={k}
-                        className="flex items-center gap-2 p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          disabled={saving}
-                          checked={d.duty.includes(k)}
-                          onChange={(e) => toggleDuty(k, e.target.checked)}
-                          className="rounded border-slate-300 text-[#d6162a]"
-                        />
-                        <span className="font-medium text-slate-800">{label}</span>
+                      <label key={k}>
+                        <input type="checkbox" disabled={saving} checked={d.duty.includes(k)} onChange={(e) => toggleDuty(k, e.target.checked)} className="rounded border-slate-300 text-[#d6162a]" />
+                        <span>{label}</span>
                       </label>
                     ))}
-                    <label className="flex items-center gap-2 p-2 rounded-xl border border-slate-200/80 hover:bg-slate-50 cursor-pointer">
+                    <label>
                       <input
                         type="checkbox"
                         disabled={saving}
@@ -902,128 +777,79 @@ export default function StaffAccessEditor({
                         }}
                         className="rounded border-slate-300 text-[#d6162a]"
                       />
-                      <span className="font-medium text-slate-800">Driver &amp; Vehicle Swap</span>
+                      <span>Driver &amp; vehicle swap</span>
                     </label>
                   </div>
-                </div>
+                </section>
 
-                {/* Customer Privacy & Sensitive Data */}
-                <div className="p-4 rounded-2xl border border-amber-200/90 bg-amber-50/40 space-y-3 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-                      <Icon name="shield-alert" size={16} className="text-amber-700" />
-                      <span>Customer Privacy &amp; Sensitive Data</span>
-                    </h4>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
-                      Audit Logged
-                    </span>
+                {/* Customer Privacy & Sensitive Data (the ⓘ stays outside each <label>, so a label click ticks the box) */}
+                <section className="sfe-block">
+                  <div className="sfe-blockhead">
+                    <h3>Customer privacy &amp; sensitive data</h3>
+                    <span className="sfe-tag">Audit logged</span>
                   </div>
 
-                  <div className="space-y-2 text-xs">
-                    <div className="p-2.5 rounded-xl bg-white border border-amber-200/70">
-                      <p className="font-bold text-slate-900 flex items-center gap-1.5"><Icon name="eye-off" size={14} className="text-amber-700" />Customer numbers stay masked</p>
-                      <p className="text-[11px] text-slate-500">Every Staff ID sees masked numbers. A reveal needs a mandatory reason, is logged under this Staff ID, and hides again automatically.</p>
-                    </div>
-
-                    <label className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer">
-                      <div>
-                        <p className="font-semibold text-slate-800">Request a reveal for Master approval</p>
-                        <p className="text-[11px] text-slate-500">Asks the Master to approve a reveal on other bookings</p>
-                      </div>
-                      <input type="checkbox" checked={d.matrix.privacy.requestApproval === true} onChange={(e) => toggleFlag("privacy", "requestApproval", e.target.checked)}
-                        className="w-4 h-4 shrink-0 rounded border-slate-300 text-[#d6162a]" />
-                    </label>
-
-                    <label className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer">
-                      <div>
-                        <p className="font-semibold text-slate-800">Temporary reveal on handled bookings</p>
-                        <p className="text-[11px] text-slate-500">
-                          Allows reveal only on duties this person accepted, published, or handled
-                        </p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={d.matrix.privacy.temporaryReveal === true}
-                        onChange={(e) => toggleFlag("privacy", "temporaryReveal", e.target.checked)}
-                        className="w-4 h-4 rounded border-slate-300 text-[#d6162a]"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer">
-                      <div>
-                        <p className="font-semibold text-slate-800">Copy button after authorised reveal</p>
-                        <p className="text-[11px] text-slate-500">Allows copying number after an approved reveal</p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={d.matrix.privacy.copyAfterReveal === true}
-                        onChange={(e) => toggleFlag("privacy", "copyAfterReveal", e.target.checked)}
-                        className="w-4 h-4 rounded border-slate-300 text-[#d6162a]"
-                      />
-                    </label>
-
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-red-50/60 border border-red-200/80">
-                      <div>
-                        <p className="font-bold text-red-900 flex items-center gap-1.5">
-                          <Icon name="lock" size={14} className="text-red-700" />
-                          <span>Customer &amp; Driver Data Export</span>
-                        </p>
-                        <p className="text-[11px] text-red-700/90">
-                          Permanently disabled for all Staff IDs — Master Admin Only
-                        </p>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase bg-red-100 text-red-800 border border-red-200 shrink-0">
-                        Master Only
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="sfe-rows">
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                        Settlement Approval Limit (₹)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={d.matrix.bankLimit}
-                        onChange={(e) => setLimit(e.target.value)}
-                        className="w-full h-9 px-3 text-xs font-bold bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]"
-                      />
+                      <span>
+                        Customer numbers stay masked
+                        <InfoTip title="Customer numbers stay masked" how={<>Every Staff ID sees masked numbers. A reveal needs a mandatory reason, is logged under this Staff ID, and hides again automatically.</>} />
+                      </span>
+                      <Icon name="eye-off" size={15} className="text-slate-400" />
                     </div>
-                    <div className="flex flex-col justify-center gap-1.5 text-xs pt-2">
-                      <label className="inline-flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={d.matrix.sensitive.vendorPayout === true}
-                          onChange={(e) => toggleFlag("sensitive", "vendorPayout", e.target.checked)}
-                          className="rounded border-slate-300 text-[#d6162a]"
-                        />
-                        <span className="font-medium text-slate-700">View Nesam Partner Margin</span>
-                      </label>
-                      <label className="inline-flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={d.matrix.sensitive.bankDetails === true}
-                          onChange={(e) => toggleFlag("sensitive", "bankDetails", e.target.checked)}
-                          className="rounded border-slate-300 text-[#d6162a]"
-                        />
-                        <span className="font-medium text-slate-700">View Bank Settlement Details</span>
-                      </label>
+                    <div>
+                      <span>
+                        <label htmlFor="sfe-reveal-request">Request a reveal for Master approval</label>
+                        <InfoTip title="Request a reveal for Master approval" how="Asks the Master to approve a reveal on other bookings" />
+                      </span>
+                      <input id="sfe-reveal-request" type="checkbox" checked={d.matrix.privacy.requestApproval === true} onChange={(e) => toggleFlag("privacy", "requestApproval", e.target.checked)} className="rounded border-slate-300 text-[#d6162a]" />
+                    </div>
+                    <div>
+                      <span>
+                        <label htmlFor="sfe-reveal-temporary">Temporary reveal on handled bookings</label>
+                        <InfoTip title="Temporary reveal on handled bookings" how="Allows reveal only on duties this person accepted, published, or handled" />
+                      </span>
+                      <input id="sfe-reveal-temporary" type="checkbox" checked={d.matrix.privacy.temporaryReveal === true} onChange={(e) => toggleFlag("privacy", "temporaryReveal", e.target.checked)} className="rounded border-slate-300 text-[#d6162a]" />
+                    </div>
+                    <div>
+                      <span>
+                        <label htmlFor="sfe-reveal-copy">Copy button after authorised reveal</label>
+                        <InfoTip title="Copy button after authorised reveal" how="Allows copying number after an approved reveal" />
+                      </span>
+                      <input id="sfe-reveal-copy" type="checkbox" checked={d.matrix.privacy.copyAfterReveal === true} onChange={(e) => toggleFlag("privacy", "copyAfterReveal", e.target.checked)} className="rounded border-slate-300 text-[#d6162a]" />
+                    </div>
+                    <div>
+                      <span>
+                        Customer &amp; driver data export
+                        <InfoTip title="Customer & driver data export" how="Permanently disabled for all Staff IDs — Master Admin Only" />
+                      </span>
+                      <span className="sfe-tag">Master only</span>
+                    </div>
+                    <div>
+                      <span><label htmlFor="sfe-margin">View Nesam Partner margin</label></span>
+                      <input id="sfe-margin" type="checkbox" checked={d.matrix.sensitive.vendorPayout === true} onChange={(e) => toggleFlag("sensitive", "vendorPayout", e.target.checked)} className="rounded border-slate-300 text-[#d6162a]" />
+                    </div>
+                    <div>
+                      <span><label htmlFor="sfe-bank">View bank settlement details</label></span>
+                      <input id="sfe-bank" type="checkbox" checked={d.matrix.sensitive.bankDetails === true} onChange={(e) => toggleFlag("sensitive", "bankDetails", e.target.checked)} className="rounded border-slate-300 text-[#d6162a]" />
+                    </div>
+                    <div>
+                      <span><label htmlFor="sfe-limit">Settlement approval limit (₹)</label></span>
+                      <input id="sfe-limit" type="number" min={0} value={d.matrix.bankLimit} onChange={(e) => setLimit(e.target.value)} className="sfe-input sfe-limit" />
                     </div>
                   </div>
-                </div>
+                </section>
 
                 {/* Account Controls Matrix */}
-                <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5 shadow-xs">
-                  <h4 className="text-xs font-bold text-slate-900">Account Controls (Driver / Nesam Partner / Vehicle)</h4>
+                <section>
+                  <h3 className="sfe-band">Account Controls (Driver / Nesam Partner / Vehicle)</h3>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                    <table className="w-full text-xs">
                       <thead>
-                        <tr className="border-b border-slate-100 text-[10px] font-bold uppercase text-slate-400">
-                          <th className="py-2">Account Type</th>
+                        <tr>
+                          <th>Account type</th>
                           {ACCOUNT_ACTIONS.map((a) => (
-                            <th key={a} className="py-2 text-center capitalize">
+                            <th key={a} className="capitalize">
                               {a}
                             </th>
                           ))}
@@ -1032,9 +858,9 @@ export default function StaffAccessEditor({
                       <tbody className="divide-y divide-slate-100">
                         {ACCOUNT_TYPES.map((t) => (
                           <tr key={t}>
-                            <td className="py-2 font-medium text-slate-800">{partnerLabel(t)}</td>
+                            <td className="font-medium text-slate-800">{partnerLabel(t)}</td>
                             {ACCOUNT_ACTIONS.map((a) => (
-                              <td key={a} className="py-2 text-center">
+                              <td key={a}>
                                 <input
                                   type="checkbox"
                                   disabled={saving}
@@ -1049,11 +875,11 @@ export default function StaffAccessEditor({
                       </tbody>
                     </table>
                   </div>
-                </div>
+                </section>
 
                 {/* Requirements Resolution / Warnings */}
                 {added.length > 0 && (
-                  <div role="status" className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs">
+                  <div role="status" className="mx-4 mt-3 p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs">
                     <strong className="block mb-1">Also granted automatically:</strong>
                     <ul className="list-disc pl-5">
                       {added.map((r, i) => (
@@ -1064,7 +890,7 @@ export default function StaffAccessEditor({
                 )}
 
                 {(missing.length > 0 || problems.length > 0) && (
-                  <div role="alert" className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                  <div role="alert" className="mx-4 mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
                     <strong className="block mb-1">Resolve before saving:</strong>
                     <ul className="list-disc pl-5">
                       {problems.map((p) => (
@@ -1080,45 +906,39 @@ export default function StaffAccessEditor({
                         onClick={() => update({ matrix: d.matrix, duty: d.duty }, true)}
                         className="mt-2 px-3 py-1 bg-amber-700 text-white rounded-lg text-xs font-semibold hover:bg-amber-800"
                       >
-                        Add Required Access
+                        Add required access
                       </button>
                     )}
                   </div>
                 )}
 
                 {/* Admin notes (saved with the profile) and, when editing, the audited reason for this change */}
-                <div className="grid grid-cols-1 gap-3">
-                  <div>
-                    <label htmlFor="staff-admin-notes" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Admin notes · Master only</label>
+                <section className="sfe-block sfe-grid">
+                  <div className="sfe-field sfe-wide">
+                    <label htmlFor="staff-admin-notes">Admin notes · Master only</label>
                     <textarea id="staff-admin-notes" rows={2} maxLength={1000} value={d.adminNotes} onChange={(e) => setD({ ...d, adminNotes: e.target.value })}
-                      placeholder="e.g., Handles Coimbatore morning enquiries & quotes"
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a] resize-y" />
+                      placeholder="e.g., Handles Coimbatore morning enquiries & quotes" className="sfe-input sfe-notes" />
                   </div>
-                  <div>
-                    <label htmlFor="staff-reason" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">{editing ? "Reason for this change *" : "Reason (optional, kept in the history)"}</label>
+                  <div className="sfe-field sfe-wide">
+                    <label htmlFor="staff-reason">{editing ? "Reason for this change *" : "Reason (optional, kept in the history)"}</label>
                     <input id="staff-reason" type="text" value={d.reason} onChange={(e) => setD({ ...d, reason: e.target.value })} maxLength={300}
-                      placeholder={editing ? "e.g., Shift updated to night desk" : "e.g., New booking desk hire"}
-                      className="w-full h-10 px-3 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]" />
-                    {touched && reasonError && <p className="text-[10px] text-red-600 mt-1">{reasonError}</p>}
+                      placeholder={editing ? "e.g., Shift updated to night desk" : "e.g., New booking desk hire"} className="sfe-input" />
+                    {touched && reasonError && <p className="sfe-error">{reasonError}</p>}
                   </div>
-                </div>
+                </section>
               </div>
             )}
           </div>
 
-          {/* Sticky Drawer Footer with Live Summary Pill */}
-          <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
-            <div className="min-w-0 text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded-xl truncate">
-              Role: <strong className="text-slate-900">{d.customRoleId ? d.customRoleName : d.preset}</strong> • {counts.enabled}/{counts.available} modules • {revealMode}
-            </div>
+          {/* Sticky Drawer Footer with Live Summary */}
+          <div className="sfe-foot">
+            <p>
+              Role: <strong>{d.customRoleId ? d.customRoleName : d.preset}</strong> • {counts.enabled}/{counts.available} modules • {revealMode}
+            </p>
 
-            <div className="flex items-center gap-2 shrink-0 justify-end">
+            <div>
               {activeStep > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setActiveStep((s) => (s > 1 ? ((s - 1) as 1 | 2) : 1))}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
-                >
+                <button type="button" onClick={() => setActiveStep((s) => (s > 1 ? ((s - 1) as 1 | 2) : 1))} className="sfe-btn">
                   ← Back
                 </button>
               )}
@@ -1131,19 +951,14 @@ export default function StaffAccessEditor({
                     if (activeStep === 1 && step1Blocked) return;
                     setActiveStep((s) => ((s + 1) as 2 | 3));
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800"
+                  className="sfe-btn sfe-btn--red"
                 >
-                  Next Step →
+                  Next step →
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => void save()}
-                  disabled={saving || (touched && blocked)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#d6162a] hover:bg-[#b30f20] text-white shadow-xs flex items-center gap-1.5 disabled:opacity-50"
-                >
+                <button type="button" onClick={() => void save()} disabled={saving || (touched && blocked)} className="sfe-btn sfe-btn--red">
                   <Icon name="check" size={14} />
-                  <span>{saving ? "Saving…" : editing ? "Save Profile & Permissions" : "Create Staff Login"}</span>
+                  <span>{saving ? "Saving…" : editing ? "Save profile & permissions" : "Create staff login"}</span>
                 </button>
               )}
             </div>

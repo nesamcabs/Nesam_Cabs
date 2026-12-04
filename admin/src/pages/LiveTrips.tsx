@@ -1,3 +1,4 @@
+import { BookingLink, DriverLink, VehicleLink } from "../components/peek/BookingLink";
 import { formatDateTime12, formatShortDateTime12, formatHourLabel } from "../utils/time";
 import { useState, useEffect } from "react";
 import { serverTimestamp } from "firebase/firestore";
@@ -12,6 +13,8 @@ import { ConfirmDialog, ErrorBanner, Toast, useToast } from "../components/Feedb
 import { cancelBooking } from "../services/bookingOpsService";
 import { tripSubStatusOf } from "../domain/bookingFlow";
 import { BookingSourceBadge, bookingSourceRowCls } from "../components/booking/BookingBadges";
+import { displayName } from "../utils/displayFormat";
+import { bookingRef } from "../utils/recordCode";
 
 const when = (v: unknown) =>
   formatShortDateTime12(toDate(v)) || null;
@@ -74,13 +77,15 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
         setLiveTripsList(
           active.map((a: any) => ({
             id: a.id,
-            bookingId: a.bookingId || a.id,
+            bookingId: bookingRef(a),
             source: a.source,
             bookingSource: a.bookingSource || a.source,
             brand: a.brand,
             website: a.website,
             driver: a.driver || a.assignedDriverName || "Unassigned",
             vehicle: a.vehicle || a.assignedVehicleNumber || "—",
+            driverId: a.assignedDriverId || "",
+            vehicleId: a.assignedVehicleId || a.assignedVehicleNumber || "",
             pickup: a.pickup || a.pickupAddress || "—",
             drop: a.drop || a.dropAddress || "—",
             customerPhone: a.phone || a.customerPhone || "",
@@ -140,7 +145,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           {
-            label: "Active Trips",
+            label: "Active trips",
             value: liveTripsList.length,
             color: "#d6162a",
           },
@@ -185,7 +190,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Trip List */}
         <div className="space-y-3">
-          <h3 className="text-[13px] font-bold text-ink">Live Trip Feed</h3>
+          <h3 className="text-[13px] font-bold text-ink">Live trip feed</h3>
           {liveTripsList.map((t) => {
             const sc = statusConfig[t.status] || statusConfig["Trip Started"];
             return (
@@ -201,14 +206,14 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                         className="text-[11px] font-mono font-bold"
                         style={{ color: "#d6162a" }}
                       >
-                        {t.bookingId}
+                        <BookingLink id={t.id}>{t.bookingId}</BookingLink>
                       </div>
                       <BookingSourceBadge booking={t} size="sm" />
                     </div>
                     <div className="text-[12px] font-semibold text-ink mt-0.5">
-                      {t.driver}
+                      <DriverLink id={t.driverId}>{displayName(t.driver)}</DriverLink>
                     </div>
-                    <div className="text-[10px] text-faint">{t.vehicle}</div>
+                    <div className="text-[10px] text-faint"><VehicleLink id={t.vehicleId}>{t.vehicle}</VehicleLink></div>
                   </div>
                   <span
                     className={`text-[10px] font-semibold px-2 py-0.5 rounded-full`}
@@ -232,10 +237,10 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                   </div>
                   <div className="space-y-1.5">
                     <div className="text-muted truncate max-w-[160px]">
-                      {t.pickup}
+                      {displayName(t.pickup)}
                     </div>
                     <div className="text-muted truncate max-w-[160px]">
-                      {t.drop}
+                      {displayName(t.drop)}
                     </div>
                   </div>
                 </div>
@@ -319,12 +324,12 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                     className="w-1 h-3.5 rounded-full"
                     style={{ background: "#d6162a" }}
                   />
-                  Trip Details
+                  Trip details
                 </h4>
                 <div className="space-y-2">
                   {[
-                    { label: "Driver", value: trip.driver },
-                    { label: "Vehicle", value: trip.vehicle },
+                    { label: "Driver", value: <DriverLink id={trip.driverId}>{trip.driver}</DriverLink> },
+                    { label: "Vehicle", value: <VehicleLink id={trip.vehicleId}>{trip.vehicle}</VehicleLink> },
                     { label: "Nesam Partner", value: trip.vendor },
                     { label: "Started", value: trip.startedAt },
                     { label: "Fare", value: trip.fare },
@@ -366,7 +371,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                           d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
                         />
                       </svg>
-                      OTP Verified
+                      OTP verified
                     </div>
                     <div
                       className="text-[28px] font-bold tracking-widest"
@@ -396,7 +401,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                       </svg>
                     </div>
                     <div className="text-[12px] font-semibold text-yellow-700">
-                      Awaiting OTP Verification
+                      Awaiting OTP verification
                     </div>
                     <div className="text-[10px] text-faint mt-1">
                       Customer has not boarded yet
@@ -410,10 +415,10 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
             {(() => {
               // Rear and dashboard are no longer asked for; they show only on trips that have them.
               const photos = [
-                { label: "Driver Selfie", src: trip.preTrip?.driverSelfie },
-                { label: "Vehicle Front", src: trip.preTrip?.vehicleFront },
-                { label: "Vehicle Rear", src: trip.preTrip?.vehicleRear, old: true },
-                { label: "Dashboard / Interior", src: trip.preTrip?.vehicleInterior, old: true },
+                { label: "Driver selfie", src: trip.preTrip?.driverSelfie },
+                { label: "Vehicle front", src: trip.preTrip?.vehicleFront },
+                { label: "Vehicle rear", src: trip.preTrip?.vehicleRear, old: true },
+                { label: "Dashboard / interior", src: trip.preTrip?.vehicleInterior, old: true },
               ].filter((p) => !p.old || p.src);
               const submitted = photos.filter(
                 (p) => typeof p.src === "string" && p.src.length > 0,
@@ -425,7 +430,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                       className="w-1 h-3.5 rounded-full"
                       style={{ background: "#d6162a" }}
                     />
-                    Pre-Trip Verification Photos
+                    Pre-trip verification photos
                     <span
                       className={`ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full ${trip.hasVerificationPhotos || submitted.length === photos.length ?"text-green-600 bg-green-50" : "text-faint bg-hover"}`}
                     >
@@ -507,7 +512,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                   href={`tel:${trip.driverPhone}`}
                   className="flex-1 text-center py-2.5 text-[12px] font-semibold border border-line rounded-xl hover:bg-hover text-body transition-colors cursor-pointer block"
                 >
-                  Contact Driver
+                  Contact driver
                 </a>
               ) : (
                 <span className="flex-1 text-center py-2.5 text-[12px] font-semibold border border-line rounded-xl text-subtle block">No driver phone</span>
@@ -517,7 +522,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                   href={`tel:${trip.customerPhone}`}
                   className="flex-1 text-center py-2.5 text-[12px] font-semibold border border-line rounded-xl hover:bg-hover text-body transition-colors cursor-pointer block"
                 >
-                  Contact Customer
+                  Contact customer
                 </a>
               ) : (
                 <span className="flex-1 text-center py-2.5 text-[12px] font-semibold border border-line rounded-xl text-subtle block">No customer phone</span>
@@ -529,7 +534,7 @@ export default function LiveTrips({ onOpenBooking }: { onOpenBooking?: (id: stri
                 }}
                 className="flex-1 py-2.5 text-[12px] font-semibold border border-line rounded-xl hover:bg-brand-soft text-brand transition-colors cursor-pointer"
               >
-                Emergency Cancel
+                Emergency cancel
               </button>
             </div>
           </div>

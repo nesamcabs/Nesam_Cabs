@@ -5,6 +5,7 @@ import { compressCategoryImage, formatBytes, uploadCategoryMedia, categoryMediaP
 import { BRAND_IMAGE_BRANDS, setCategoryImage, type BrandImageKey } from "../services/categoryService";
 import { Modal } from "./Feedback";
 import { Button } from "./ui";
+import { displayName } from "../utils/displayFormat";
 
 type RowState = "ready" | "working" | "done" | "error";
 
@@ -165,7 +166,7 @@ export default function BulkCarImages({ categories, brand: lockedBrand, onClose,
             Save these images for
             <select value={pickedBrand} disabled={running} onChange={(e) => setBrand(e.target.value as BrandImageKey | "")} className="rounded-lg border border-line bg-white px-2 py-1.5 text-[12px] font-semibold">
               <option value="">All brands (shared image)</option>
-              {BRAND_IMAGE_BRANDS.map((b) => <option key={b.id} value={b.id}>{b.name} only</option>)}
+              {BRAND_IMAGE_BRANDS.map((b) => <option key={b.id} value={b.id}>{displayName(b.name)} only</option>)}
             </select>
           </label>
         )}

@@ -1,20 +1,16 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { MapPin, Route, Search, Timer } from "lucide-react";
+import { MapPin, Search } from "lucide-react";
 import { GST_STATES } from "../../domain/gstStates";
 import { DISTRICTS_BY_STATE } from "../../domain/pincodeDistricts";
 import type { AreaEntry } from "../../domain/pincodes";
 import type { Coverage, DistrictGeo } from "../../domain/localPricing";
 import { selectClass } from "./parts";
+import { displayName } from "../../utils/displayFormat";
 
 export interface PinOption { pin: string; label: string }
 
-/** State → District → Service zone → Area / Village → PIN code, with PIN search and the district's service coverage. */
-export default function LocationBar({ title, rental, lead, state, district, zoneId, areaKey, pin, geo, byDistrict, listed, pins, areaLabel, loading, coverage, canEdit, onState, onDistrict, onZone, onArea, onPin, onFound, onCoverage }: {
-  /** Heading of the page, with the brand under it. */
-  title: { name: string; sub: string };
-  rental: boolean;
-  /** The service switch, beside the PIN search. */
-  lead: ReactNode;
+/** State → District → Service zone → Area / Village → PIN code, with PIN search. A district already switched off also shows its switches. */
+export default function LocationBar({ state, district, zoneId, areaKey, pin, geo, byDistrict, listed, pins, areaLabel, loading, coverage, showCoverage, canEdit, onState, onDistrict, onZone, onArea, onPin, onFound, onCoverage }: {
   state: string; district: string; zoneId: string; areaKey: string;
   /** The chosen PIN code, or that of the chosen area. */
   pin: string;
@@ -28,6 +24,8 @@ export default function LocationBar({ title, rental, lead, state, district, zone
   areaLabel: (a: AreaEntry) => string;
   loading: boolean;
   coverage: Required<Coverage>; canEdit: boolean;
+  /** The district switches are listed only when one is off (saved or typed). */
+  showCoverage: boolean;
   onState: (code: string) => void; onDistrict: (name: string) => void; onZone: (id: string) => void; onArea: (key: string) => void; onPin: (pin: string) => void;
   onFound: (district: string, areaKey: string) => void;
   onCoverage: (key: keyof Coverage, on: boolean) => void;
@@ -45,15 +43,7 @@ export default function LocationBar({ title, rental, lead, state, district, zone
   return (
     <section className="lfx-hero" aria-label="Location">
       <div className="lfx-hero__top lf-between gap-3">
-        <div className="lfx-title">
-          <span className="lfx-title__icon">{rental ? <Timer className="w-5 h-5" /> : <Route className="w-5 h-5" />}</span>
-          <div className="min-w-0">
-            <p className="lfx-title__text">{title.name}</p>
-            <p className="lfx-title__sub">{title.sub}</p>
-          </div>
-        </div>
         <div className="lfx-hero__tools">
-        {lead}
         <div className="relative w-full lf-search">
           <div className="lfx-search">
             <Search className="w-3.5 h-3.5 shrink-0" />
@@ -98,10 +88,10 @@ export default function LocationBar({ title, rental, lead, state, district, zone
         <label className="block lfx-step"><span className="lf-label">Service zone</span>
           <select className={selectClass} value={zoneId} onChange={(e) => onZone(e.target.value)}>
             <option value="">All zones ({geo.zones.length})</option>
-            {geo.zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+            {geo.zones.map((z) => <option key={z.id} value={z.id}>{displayName(z.name)}</option>)}
           </select>
         </label>
-        <label className="block lfx-step"><span className="lf-label">Area / Village</span>
+        <label className="block lfx-step"><span className="lf-label">Area / village</span>
           <select className={selectClass} value={areaKey} disabled={loading} onChange={(e) => onArea(e.target.value)}>
             <option value="">{loading ? "Loading areas…" : `All mapped areas (${listed.length})`}</option>
             {listed.map((a) => <option key={a.key} value={a.key}>{areaLabel(a)}</option>)}
@@ -115,7 +105,7 @@ export default function LocationBar({ title, rental, lead, state, district, zone
         </label>
       </div>
 
-      <div className="lfx-coverage text-xs">
+      {showCoverage && <div className="lfx-coverage text-xs">
         <MapPin className="w-3.5 h-3.5 text-slate-400" />
         <span className="font-semibold text-slate-700">Service coverage</span>
         <span className="lfx-count">{listed.length} mapped areas</span>
@@ -126,7 +116,7 @@ export default function LocationBar({ title, rental, lead, state, district, zone
             <i aria-hidden="true" />{key === "local" ? "Local" : "Outstation"}: {coverage[key] ? "ON" : "OFF"}
           </button>
         ))}
-      </div>
+      </div>}
     </section>
   );
 }

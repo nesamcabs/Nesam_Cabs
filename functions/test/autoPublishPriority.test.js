@@ -22,12 +22,12 @@ const ON = { login: true, online: true, active: true, trip: false };
 const DRIVERS = ['dA', 'dB', 'dC', 'dD', 'dE'];
 const TRIPS = { dA: 12, dB: 9, dC: 6, dD: 2, dE: 0 };
 
-function world(t, { autoPublish = {}, autoApprove = false, status = 'Pending', priority = true } = {}) {
+function world(t, { autoPublish = {}, autoApprove = false, autoApproveOff, status = 'Pending', priority = true } = {}) {
   const now = Date.now();
   const seed = {
     'admins/admin1': { role: 'admin', status: 'active', staffRole: 'super_admin', name: 'Office' },
     'settings/config': { companyName: 'Nesam Cabs', smsEnabled: false, emailEnabled: false, whatsappEnabled: false, pushEnabled: false },
-    'settings/operations': { bookingRules: { autoApprove, autoPublish: { enabled: true, tripTypes: ['all'], mode: 'fixed', audience: 'drivers', ...autoPublish } } },
+    'settings/operations': { bookingRules: { autoApprove, ...(autoApproveOff ? { autoApproveOff } : {}), autoPublish: { enabled: true, tripTypes: ['all'], mode: 'fixed', audience: 'drivers', ...autoPublish } } },
     'vehicle_categories/sedan': { name: 'Sedan', tariffClass: 'sedan', seatingCapacity: 4, status: 'Active' },
     [PD.CONFIG_DOC]: { ...P.DEFAULT_PRIORITY_SETTINGS, version: 1, services: { local: { enabled: priority, radiusKm: 25 }, airport: { enabled: priority, radiusKm: 40 }, outstation: { enabled: priority, radiusKm: 0 } } },
     'bookings/bk1': {
@@ -86,6 +86,21 @@ test('manual approval with Auto Publish on: Fixed payout + Drivers starts one pr
 
 test('Auto Approve with Auto Publish on takes the same path', async (t) => {
   const db = world(t, { autoApprove: true });
+  assert.equal(await autoApproveIfEnabled('bk1'), true);
+  assertDispatchedOnce(db);
+});
+
+test('Auto Approve skips a service switched off; the office can still approve it, and other services are not affected', async (t) => {
+  const db = world(t, { autoApprove: true, autoApproveOff: ['one_way'] });
+  assert.equal(await autoApproveIfEnabled('bk1'), false);
+  assert.equal(db.get('bookings/bk1').status, 'Pending');
+  assert.equal(db.get('marketplace_trips/bk1'), undefined);
+  assert.equal((await approve()).published, true);
+  assertDispatchedOnce(db);
+});
+
+test('Auto Approve still takes a service that is on when another one is switched off', async (t) => {
+  const db = world(t, { autoApprove: true, autoApproveOff: ['rental', 'airport'] });
   assert.equal(await autoApproveIfEnabled('bk1'), true);
   assertDispatchedOnce(db);
 });

@@ -1,0 +1,44 @@
+/* Local Pickup & Drop rate table: even columns, every heading and value centred. */
+.lfx table.lf-table.lf-ride { table-layout: fixed; min-width: 860px; }
+.lfx table.lf-table.lf-ride th,
+.lfx table.lf-table.lf-ride td,
+.lfx table.lf-table.lf-ride th:first-child,
+.lfx table.lf-table.lf-ride td:first-child { text-align: center; vertical-align: middle; }
+.lfx table.lf-table.lf-ride th { font-size: 10.5px; white-space: nowrap; }
+
+.lfx table.lf-table.lf-ride th:nth-child(1) { width: 20%; }
+.lfx table.lf-table.lf-ride th:nth-child(2),
+.lfx table.lf-table.lf-ride th:nth-child(3),
+.lfx table.lf-table.lf-ride th:nth-child(4) { width: 14%; }
+.lfx table.lf-table.lf-ride th:nth-child(5) { width: 22%; }
+.lfx table.lf-table.lf-ride th:nth-child(6) { width: 16%; }
+
+.lfx table.lf-table.lf-ride td { height: 58px; }
+.lfx table.lf-table.lf-ride input.lf-num { width: 68px; text-align: center; font-size: 13px; font-weight: 700; }
+.lfx table.lf-table.lf-ride td:nth-child(5) input.lf-num { width: 48px; }
+.lfx table.lf-table.lf-ride td:nth-child(5) > div { justify-content: center; gap: 6px; }
+
+/* The icon and name sit under the heading, and all start on one straight left edge. The width fits the longest model line. */
+.lfx table.lf-table.lf-ride .lfx-vehicle { width: 154px; gap: 12px; max-width: 100%; margin: 0 auto; text-align: left; }
+.lfx table.lf-table.lf-ride .lfx-vehicle p { text-align: left; }
+.lfx table.lf-table.lf-ride .lfx-vehicle p:first-child { font-size: 13px; line-height: 1.35; }
+.lfx table.lf-table.lf-ride .lfx-vehicle p + p { margin-top: 1px; line-height: 1.35; }
+.lfx table.lf-table.lf-ride .lfx-vehicle .lf-ride-sub { font-size: 10.5px; font-weight: 500; color: #64748b; white-space: nowrap; }
+
+/* The source badge, with Clear under it. */
+.lfx table.lf-table.lf-ride td:last-child > span { align-items: center; }
+
+/* Hourly Rental table: the same look as the table above. */
+.lfx table.lf-table.lf-rent { table-layout: fixed; min-width: 860px; }
+.lfx table.lf-table.lf-rent th,
+.lfx table.lf-table.lf-rent td,
+.lfx table.lf-table.lf-rent th:first-child,
+.lfx table.lf-table.lf-rent td:first-child { text-align: center; vertical-align: middle; }
+.lfx table.lf-table.lf-rent th { font-size: 10.5px; white-space: nowrap; width: 14%; }
+.lfx table.lf-table.lf-rent th:last-child { width: 16%; }
+.lfx table.lf-table.lf-rent td { height: 56px; }
+.lfx table.lf-table.lf-rent input.lf-num { width: 76px; text-align: center; font-size: 13px; font-weight: 700; }
+.lfx table.lf-table.lf-rent .lfx-hours { min-width: 92px; padding: 7px 12px; font-size: 12.5px; }
+.lfx table.lf-table.lf-rent td:last-child > span { align-items: center; }
+/* Same grey heading as the table above; it stays solid because the heading is sticky. */
+.lfx table.lf-table.lf-rent thead th { background: var(--fs-surface-soft, #f8fafc); }

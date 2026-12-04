@@ -32,6 +32,8 @@ import { useOfficeData } from "../hooks/useOfficeData";
 import { ATTENTION_LABEL, attentionOf, nextDeadlineMs } from "../domain/bookingRules";
 import { bookingPickupDate, formatDate, formatTime12, isoDateIST } from "../utils/time";
 import { DateField } from "../components/DateTimePicker";
+import { displayName } from "../utils/displayFormat";
+import { bookingRef } from "../utils/recordCode";
 
 const STAGE_META: Record<OfficeStage, { icon: IconName; tone: TabTone }> = {
   "New bookings": { icon: "bell-ring", tone: "orange" },
@@ -245,7 +247,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
     return (
       <div>
         {primaryAction(b)}
-        <MenuButton iconOnly label={`More actions for booking ${b.bookingId || b.id}`} items={items} />
+        <MenuButton iconOnly label={`More actions for booking ${bookingRef(b)}`} items={items} />
       </div>
     );
   };
@@ -399,7 +401,7 @@ export default function Bookings({ onSelectBooking, initialTab, onQuickFare }: {
                 <div className="flex items-start justify-between gap-3 border-t border-line pt-2">
                   <div className="min-w-0">
                     <div><strong>{b.vehicleCategory || b.vehicle}</strong> <FuelTag b={b} /></div>
-                    <div className="text-xs text-muted mt-1">{displayTripType(tripTypeOf(b))} · {b.customer || "Customer not supplied"}</div>
+                    <div className="text-xs text-muted mt-1">{displayTripType(tripTypeOf(b))} · {displayName(b.customer) || "Customer not supplied"}</div>
                   </div>
                   <div className="shrink-0">{stageOf(b) === "New bookings" ? <FareCell b={b} /> : <PayoutCell b={b} market={data.marketById.get(b.id)} stage={stageOf(b) ?? ""} />}</div>
                 </div>
@@ -518,7 +520,7 @@ function ContactModal({ booking, onClose, onSaved }: { booking: Booking; onClose
     }
   };
   return (
-    <Modal title="Edit contact details" subtitle={`Booking ${booking.bookingId || booking.id} · fare, payment and status are changed from Booking Details`} onClose={onClose} busy={saving}
+    <Modal title="Edit contact details" subtitle={`Booking ${bookingRef(booking)} · fare, payment and status are changed from Booking Details`} onClose={onClose} busy={saving}
       footer={<><Button onClick={onClose} disabled={saving}>Cancel</Button><Button variant="primary" onClick={save} loading={saving}>Save changes</Button></>}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {error && <div role="alert" className="sm:col-span-2 ds-error" style={{ margin: 0 }}>{error}</div>}

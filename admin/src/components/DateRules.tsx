@@ -10,6 +10,7 @@ import {
 import { CardBody, SettingCard, type VehicleCol } from "./RateTable";
 import PlacePicker, { choiceOf, useAreaNames, usePlaceScope, type PlaceChoice } from "./PlacePicker";
 import InfoTip from "./ui/InfoTip";
+import { displayName } from "../utils/displayFormat";
 
 // Date-based, special and inherited rules, all inside the page (no side drawer): a filterable list, and the add / edit / switch on-off /
 // remove / details panels open right under the row they belong to. Every rule is an ordinary service_rules document that the booking
@@ -101,13 +102,24 @@ export default function DateRules({ rules, allRules, isOwn, fareScope, vehicles,
 
   return (
     <SettingCard id="rules-dates" label="Date-based and special rules" title={<>Date-based, special and inherited rules<InfoTip title="Date-based, special and inherited rules" what="Rules that run on pickup dates (festivals, strikes, peak days), pickup-only or drop-only rules, switched-off rules, and rules inherited from All brands." how="While a date rule is on, it overrides the table for its place when its priority is higher." /></>}
-      aside={canEdit && loaded && !loadError ? (
-        <div className="fm-seg" role="group" aria-label="Add a rule">
-          {(["availability", "categories", "pricing"] as RuleKind[]).map((k) => (
-            <button key={k} type="button" className={adding === k ? "is-on" : ""} onClick={() => { setOpen(null); setAdding(adding === k ? null : k); }}>
-              <Icon name={KIND_ICON[k]} size={13} /> {k === "availability" ? "Open / pause" : k === "categories" ? "Cabs shown" : "Price change"}
-            </button>
-          ))}
+      aside={loaded && !loadError ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="fm-seg" role="tablist" aria-label="Show rules">
+            {(["All", "Active", "Scheduled", "Ended", "Off"] as Filter[]).map((f) => (
+              <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? "is-on" : ""} onClick={() => setFilter(f)}>
+                {f === "Off" ? "Switched off" : f === "Active" ? "Active now" : f} <span className="fm-count">{counts[f]}</span>
+              </button>
+            ))}
+          </div>
+          {canEdit && (
+            <div className="fm-seg" role="group" aria-label="Add a rule">
+              {(["availability", "categories", "pricing"] as RuleKind[]).map((k) => (
+                <button key={k} type="button" className={adding === k ? "is-on" : ""} onClick={() => { setOpen(null); setAdding(adding === k ? null : k); }}>
+                  <Icon name={KIND_ICON[k]} size={13} /> {k === "availability" ? "Open / pause" : k === "categories" ? "Cabs shown" : "Price change"}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       ) : null}>
       {adding && (
@@ -121,15 +133,6 @@ export default function DateRules({ rules, allRules, isOwn, fareScope, vehicles,
         : !loaded ? <CardBody><p className="fm-sub" role="status">Loading saved rules…</p></CardBody>
         : (
           <>
-            <CardBody className="fm-body--inline">
-              <div className="fm-seg" role="tablist" aria-label="Show rules">
-                {(["All", "Active", "Scheduled", "Ended", "Off"] as Filter[]).map((f) => (
-                  <button key={f} type="button" role="tab" aria-selected={filter === f} className={filter === f ? "is-on" : ""} onClick={() => setFilter(f)}>
-                    {f === "Off" ? "Switched off" : f === "Active" ? "Active now" : f} <span className="fm-count">{counts[f]}</span>
-                  </button>
-                ))}
-              </div>
-            </CardBody>
             {shown.length === 0 ? (
               <CardBody>
                 <div className="fm-empty">
@@ -153,7 +156,7 @@ export default function DateRules({ rules, allRules, isOwn, fareScope, vehicles,
                         <Fragment key={r.id}>
                           <tr className={isOpen ? "is-open" : ""}>
                             <td data-label="Rule">
-                              <span className="fm-rules__name"><Icon name={KIND_ICON[r.kind]} size={14} /><strong>{r.name}</strong></span>
+                              <span className="fm-rules__name"><Icon name={KIND_ICON[r.kind]} size={14} /><strong>{displayName(r.name)}</strong></span>
                               <small>{KIND_LABEL[r.kind]} {sourceTag(r)}</small>
                             </td>
                             <td data-label="Where"><strong>{placeText(r.scope)}</strong><small>{(r.scope.side ?? "Pickup or drop")}{!isOwn(r) && r.fareService ? ` · ${serviceLabel(r.fareService)}` : ""}</small></td>
@@ -219,7 +222,7 @@ function Details({ rule, own, placeText, phase, onClose }: { rule: ServiceRule; 
   return (
     <div className="fm-form">
       <dl className="fm-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      {!own && <p className="fm-form__note"><Icon name="info" size={13} /> This rule is {rule.brand ? "an older one saved for every service of this brand" : "shared by every brand"}, so it can only be changed {rule.brand ? "by removing it from the booking settings list" : "under Brand → All brands (shared)"}.</p>}
+      {!own && <p className="fm-form__note"><Icon name="info" size={13} /> This rule is {rule.brand ? "an older one saved for every service of this brand" : "shared by every brand"}, so it can only be changed {rule.brand ? "by removing it from the booking settings list" : "under brand → All brands (shared)"}.</p>}
       <div className="fm-form__actions"><Button onClick={onClose}>Close</Button></div>
     </div>
   );
@@ -243,7 +246,7 @@ function StatusPanel({ rule, to, onCancel, onDone }: { rule: ServiceRule; to: "E
   };
   return (
     <div className={`fm-form fm-form--status ${to === "Removed" ? "is-danger" : ""}`} onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}>
-      <p className="fm-form__lead">{verb} <strong>{rule.name}</strong>? {to === "Removed" ? "Removed rules disappear from this list and stop applying. This cannot be undone." : to === "Disabled" ? "It stops applying until you switch it on again." : "It applies again right away."}</p>
+      <p className="fm-form__lead">{verb} <strong>{displayName(rule.name)}</strong>? {to === "Removed" ? "Removed rules disappear from this list and stop applying. This cannot be undone." : to === "Disabled" ? "It stops applying until you switch it on again." : "It applies again right away."}</p>
       <div className="fm-form__row">
         <input ref={input} className="ds-input" placeholder="Reason for this change" aria-label="Reason" maxLength={300} value={reason} disabled={busy}
           onChange={(e) => { setReason(e.target.value); setError(null); }} onKeyDown={(e) => { if (e.key === "Enter") void go(); }} />
@@ -355,7 +358,7 @@ function RuleForm({ kind, rule, fareScope, vehicles, allRules, placeText, stateO
   return (
     <div className="fm-form" onKeyDown={(e) => { if (e.key === "Escape" && !busy && (!dirty || window.confirm("Discard your unsaved changes?"))) onCancel(); }}>
       <div className="fm-form__head">
-        <strong>{rule ? `Edit ${rule.name}` : kind === "availability" ? "Open or pause bookings" : kind === "categories" ? "Choose the cabs customers see" : "Change the price"}</strong>
+        <strong>{rule ? `Edit ${displayName(rule.name)}` : kind === "availability" ? "Open or pause bookings" : kind === "categories" ? "Choose the cabs customers see" : "Change the price"}</strong>
         <span className="fm-hint">{fareScope.brand === "common" ? "All brands" : BRAND_LABELS[fareScope.brand]} → {serviceLabel(rule?.fareService || fareScope.service)}</span>
       </div>
       {rule && <p className="fm-form__note"><Icon name="info" size={13} /> Editing changes this rule everywhere it applies, not only for the place you were looking at.</p>}
@@ -374,7 +377,7 @@ function RuleForm({ kind, rule, fareScope, vehicles, allRules, placeText, stateO
             <div className="fm-cabs">
               {vehicles.map((v) => {
                 const on = cats.some((c) => norm(c) === norm(v.name));
-                return <label key={v.id} className={on ? "is-on" : ""}><input type="checkbox" checked={on} onChange={() => setCats(on ? cats.filter((c) => norm(c) !== norm(v.name)) : [...cats, v.name])} /><Icon name="car-front" size={14} />{v.name}</label>;
+                return <label key={v.id} className={on ? "is-on" : ""}><input type="checkbox" checked={on} onChange={() => setCats(on ? cats.filter((c) => norm(c) !== norm(v.name)) : [...cats, v.name])} /><Icon name="car-front" size={14} />{displayName(v.name)}</label>;
               })}
             </div>
           )}
@@ -414,11 +417,10 @@ function RuleForm({ kind, rule, fareScope, vehicles, allRules, placeText, stateO
         </section>
 
         <section className="fm-form__block">
-          <h4>4 · Details</h4>
+          <h4>4 · Details<InfoTip title="Which rule wins" how={<>When two rules cover the same trip, the more specific place wins, then the higher priority. Date rules usually need a priority above the table rules (which use 1).</>} /></h4>
           <div className="fm-form__two">
             <label className="fm-mini"><span>Name (optional)</span><input className="ds-input" value={name} maxLength={120} placeholder={autoName} onChange={(e) => setName(e.target.value)} /></label>
             <label className="fm-mini"><span>Priority (1–100)</span><input className="ds-input text-right" inputMode="numeric" value={priority} onChange={(e) => setPriority(e.target.value)} /></label>
-            <p className="fm-hint fm-form__span">When two rules cover the same trip, the more specific place wins, then the higher priority. Date rules usually need a priority above the table rules (which use 1).</p>
           </div>
         </section>
       </div>
@@ -433,7 +435,7 @@ function RuleForm({ kind, rule, fareScope, vehicles, allRules, placeText, stateO
         <Button onClick={() => { if (!busy && (!dirty || window.confirm("Discard your unsaved changes?"))) onCancel(); }} disabled={busy}>Cancel</Button>
         <Button variant="primary" icon="check" loading={busy} onClick={() => void save()}>{rule ? "Save changes" : targets.length > 1 ? `Save ${targets.length} rules` : "Save rule"}</Button>
       </div>
-      {conflict && !tried && <p className="fm-msg fm-msg--bad"><Icon name="circle-alert" size={13} /> This overlaps "{conflict.name}" (same place, service and priority). Change the place, dates or priority.</p>}
+      {conflict && !tried && <p className="fm-msg fm-msg--bad"><Icon name="circle-alert" size={13} /> This overlaps "{displayName(conflict.name)}" (same place, service and priority). Change the place, dates or priority.</p>}
       {(tried && problem) || error ? <p className="fm-msg fm-msg--bad" role="alert"><Icon name="circle-alert" size={13} /> {error || problem}</p> : null}
     </div>
   );

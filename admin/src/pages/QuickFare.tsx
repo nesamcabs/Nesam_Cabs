@@ -370,7 +370,7 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
   return (
     <div className="qfd-root w-full min-h-full bg-[#F8FAFC] text-slate-900">
       <main className="w-full px-4 sm:px-5 py-4 space-y-4">
-        <h1 className="sr-only">Quick Fare &amp; Enquiry Desk</h1>
+        <h1 className="sr-only">Quick Fare &amp; enquiry desk</h1>
 
         {topDue && (
           <DueBanner row={topDue} phone={revealed[topDue.id] ?? null} busy={working.has(topDue.id)} canBook={canBook}

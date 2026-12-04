@@ -101,7 +101,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
           <div className="flex-1 space-y-2.5 relative min-w-0">
             <div className={FIELD} data-place-field title={addressOf(trip.pickup)}>
               <div className="min-w-0 flex-1 flex flex-col justify-center">
-                <span className={LABEL} onClick={focusField} aria-hidden="true">{airportAt === "pickup" ? "Pickup Airport" : "Pickup Location"}</span>
+                <span className={LABEL} onClick={focusField} aria-hidden="true">{airportAt === "pickup" ? "Pickup airport" : "Pickup location"}</span>
                 <PlaceField variant="desk" label={airportAt === "pickup" ? "Pickup airport" : "Pickup location"} placeholder={airportAt === "pickup" ? "e.g., Coimbatore Airport" : "e.g., Coimbatore"}
                   text={trip.pickupText} value={trip.pickup} saved={data.pickups} near={null} airport={airportAt === "pickup"}
                   onChange={(text, p) => onPickPoint("pickup", p, text)} />
@@ -117,10 +117,10 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
                   <button type="button" onClick={addStop} disabled={stops.length >= DESK_MAX_STOPS}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#d6162a] bg-crimson-50/70 border border-crimson-200/70 hover:bg-crimson-50 disabled:opacity-50 disabled:cursor-not-allowed">
                     <Plus className="w-3 h-3" aria-hidden="true" />
-                    <span>{trip.multicity ? "Add Via-Stop" : "Add Itinerary Stop"}</span>
+                    <span>{trip.multicity ? "Add via-stop" : "Add itinerary stop"}</span>
                   </button>
                   {!trip.multicity && (
-                    <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full" title="Stops are visited in this order and priced on the road route through them">Itinerary Lock</span>
+                    <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full" title="Stops are visited in this order and priced on the road route through them">Itinerary lock</span>
                   )}
                   {stops.length >= DESK_MAX_STOPS && <span className="text-[10px] font-medium text-slate-400">Up to {DESK_MAX_STOPS} stops</span>}
                 </div>
@@ -154,7 +154,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
             {!rental && (
               <div className={FIELD} data-place-field title={addressOf(trip.drop)}>
                 <div className="min-w-0 flex-1 flex flex-col justify-center">
-                  <span className={LABEL} onClick={focusField} aria-hidden="true">{airportAt === "drop" ? "Drop Airport" : trip.multicity ? "Final Drop Location" : "Drop Location"}</span>
+                  <span className={LABEL} onClick={focusField} aria-hidden="true">{airportAt === "drop" ? "Drop airport" : trip.multicity ? "Final drop location" : "Drop location"}</span>
                   <PlaceField variant="desk" label={airportAt === "drop" ? "Drop airport" : trip.multicity ? "Final drop location" : "Drop location"} placeholder={airportAt === "drop" ? "e.g., Madurai Airport" : "e.g., Madurai"}
                     text={trip.dropText} value={trip.drop} saved={data.drops} near={trip.pickup} airport={airportAt === "drop"}
                     onChange={(text, p) => onPickPoint("drop", p, text)} />
@@ -172,7 +172,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
               <span className="flex items-center gap-2.5 min-w-0">
                 <span className="w-9 h-9 rounded-lg bg-crimson-50 text-[#d6162a] flex items-center justify-center shrink-0" aria-hidden="true"><Clock className="w-4 h-4" /></span>
                 <span className="min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Rental Duration</span>
+                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Rental duration</span>
                   <span className="block text-xs sm:text-sm font-bold text-slate-900 truncate">{hours} {hours === 1 ? "hour" : "hours"}{rentalKm ? ` • ${rentalKm} included` : ""}</span>
                 </span>
               </span>
@@ -184,7 +184,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-1.5 h-5 mb-1">
-              <label htmlFor="qfDateNative" className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Pickup Date</label>
+              <label htmlFor="qfDateNative" className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Pickup date</label>
               <DayChip value={trip.date} onChange={(date) => set({ date })} />
             </div>
             <DateField id="qfDateNative" label="Pickup date" clearable={false} min={today} value={trip.date} onChange={(date) => set({ date })}
@@ -192,7 +192,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
           </div>
           <div className="min-w-0">
             <div className="flex items-center h-5 mb-1">
-              <label htmlFor="qfTimeSelect" className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Pickup Time (12 Hrs)</label>
+              <label htmlFor="qfTimeSelect" className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Pickup time (12 hrs)</label>
             </div>
             <TimeField id="qfTimeSelect" label="Pickup time" value={trip.time} onChange={(time) => set({ time })}
               className="w-full h-11 px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#d6162a]" />
@@ -231,7 +231,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
           <button type="submit" disabled={busy} aria-busy={busy || undefined}
             className="flex-1 min-w-0 bg-[#d6162a] hover:bg-[#b30f20] active:scale-[0.99] text-white font-semibold text-sm py-3 rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-progress">
             {busy ? <LoaderCircle className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Calculator className="w-4 h-4" aria-hidden="true" />}
-            <span>{busy ? "Getting Fares…" : "Get Fare"}</span>
+            <span>{busy ? "Getting fares…" : "Get fare"}</span>
           </button>
         </div>
       </form>

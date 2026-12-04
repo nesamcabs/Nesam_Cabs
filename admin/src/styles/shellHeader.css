@@ -47,7 +47,7 @@
 .ds-header .hdr-icon > svg, .ds-header .hdr-mini > svg { width: 19px; height: 19px; }
 
 /* Count badges: one small style everywhere. */
-.ds-header .hdr-icon > span.absolute, .ds-header .hdr-mini > span { top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--hdr-main); color: #fff; font-size: 9.5px; font-weight: 700; line-height: 16px; box-shadow: 0 0 0 2px #fff; }
+.ds-header .hdr-icon > span.absolute, .ds-header .hdr-mini > span { top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--hdr-main); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; box-shadow: 0 0 0 2px #fff; }
 
 /* The bell swings gently while something is unread. */
 .ds-header .hdr-bell > svg { width: 20px; height: 20px; transform-origin: 50% 10%; }
@@ -102,9 +102,46 @@
 .ds-header .hdr-search > span { color: #4b5563; font-weight: 500; }
 .ds-header .hdr-search > kbd { border: 1px solid var(--hdr-line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; background: #fff; color: #4b5563; font-weight: 600; }
 
+/* Snap Check: a little taller than the rest, with a line that scans the face and a soft red ring that breathes. */
+.ds-header .hdr-snap { height: calc(var(--hdr-h) + 5px); border: 1.5px solid var(--hdr-main); border-radius: 12px; background: var(--hdr-tint); color: var(--hdr-main-deep); animation: hdr-snap-ring 2.2s ease-out infinite; transition: background-color .15s, color .15s; }
+.ds-header .hdr-snap__name { font-size: 14.5px; font-weight: 700; }
+.ds-header .hdr-snap__icon { position: relative; display: grid; flex: none; place-items: center; width: 22px; height: 22px; }
+.ds-header .hdr-snap__icon > i { position: absolute; left: 2px; right: 2px; top: 3px; height: 2px; border-radius: 2px; background: var(--hdr-main); box-shadow: 0 0 6px 1px var(--hdr-main); animation: hdr-snap-scan 1.4s ease-in-out infinite alternate; }
+.ds-header .hdr-snap:hover, .ds-header .hdr-snap[aria-current='page'] { background: var(--hdr-main); color: #fff; }
+.ds-header .hdr-snap:hover .hdr-snap__icon > i, .ds-header .hdr-snap[aria-current='page'] .hdr-snap__icon > i { background: #fff; box-shadow: 0 0 6px 1px #fff; }
+@keyframes hdr-snap-scan { from { transform: translateY(0); } to { transform: translateY(14px); } }
+@keyframes hdr-snap-ring { 0% { box-shadow: 0 0 0 0 rgb(214 22 42 / .38); } 70%, 100% { box-shadow: 0 0 0 7px rgb(214 22 42 / 0); } }
+@media (prefers-reduced-motion: reduce) { .ds-header .hdr-snap, .ds-header .hdr-snap__icon > i { animation: none; } .ds-header .hdr-snap__icon > i { display: none; } }
+
+/* The booking source gives up room to Snap Check: a smaller box, writing and logos. */
+.ds-header .hdr-source { height: calc(var(--hdr-h) - 4px); }
+.ds-header .hdr-source .src-card { gap: 6px; padding: 0 7px 0 5px; }
+.ds-header .hdr-source .src-card__text { font-size: 12px; }
+.ds-header .hdr-source .src-card__icon { width: 22px; height: 22px; }
+.ds-header .hdr-source .src-card__all > span { zoom: .8; }
+
 /* Quick Fare: the one solid red button. */
 .ds-header .hdr-quick { height: var(--hdr-h); border-radius: var(--hdr-r); background: var(--hdr-main); box-shadow: 0 6px 14px -9px var(--hdr-main); transition: background-color .15s; }
 .ds-header .hdr-quick:hover { background: var(--hdr-main-deep); }
+
+/* Every 4 seconds the calculator flips like a coin to ₹ (the fare is ready) and a streak of light crosses the button. */
+.ds-header .hdr-quick { position: relative; overflow: hidden; perspective: 220px; }
+.ds-header .hdr-quick__coin { display: grid; flex: none; place-items: center; width: 22px; height: 22px; transform-style: preserve-3d; animation: hdr-quick-flip 4s cubic-bezier(.45, .05, .3, 1) infinite; }
+.ds-header .hdr-quick__coin > span { grid-area: 1 / 1; display: grid; place-items: center; width: 22px; height: 22px; backface-visibility: hidden; }
+.ds-header .hdr-quick__coin > span + span { border-radius: 50%; background: #fff; color: var(--hdr-main); font-size: 14px; font-weight: 800; line-height: 1; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px rgb(214 22 42 / .35); transform: rotateY(180deg); }
+.ds-header .hdr-quick::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .45), transparent); pointer-events: none; transform: translateX(-130%) skewX(-20deg); animation: hdr-quick-shine 4s ease-in-out infinite; }
+@keyframes hdr-quick-flip {
+  0%, 46% { transform: translateY(0) rotateY(0deg); }
+  53% { transform: translateY(-4px) rotateY(90deg); }
+  60%, 86% { transform: translateY(0) rotateY(180deg); }
+  93% { transform: translateY(-4px) rotateY(270deg); }
+  100% { transform: translateY(0) rotateY(360deg); }
+}
+@keyframes hdr-quick-shine {
+  0%, 56% { transform: translateX(-130%) skewX(-20deg); }
+  76%, 100% { transform: translateX(340%) skewX(-20deg); }
+}
+@media (prefers-reduced-motion: reduce) { .ds-header .hdr-quick__coin, .ds-header .hdr-quick::after { animation: none; } }
 
 /* About this page, Lock, Sign out, Security and Account. */
 .ds-header .inf-btn--page { width: var(--hdr-h); height: var(--hdr-h); margin: 0; border: 0; border-radius: var(--hdr-r); background: transparent; color: var(--hdr-icon); }

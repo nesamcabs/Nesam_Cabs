@@ -1,8 +1,9 @@
+import FuelText from "../components/FuelText";
 import { VehicleRegisterCheck } from "../components/VehicleRegisterCheck";
 import { formatDateTime12, formatShortDateTime12, formatHourLabel } from "../utils/time";
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../services/firebase';
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Booking } from "../types";
 import {
   subscribeBookings,
@@ -12,8 +13,10 @@ import {
 } from "../services/adminFirestoreService";
 import { notifyPartner } from "../services/partnerNotices";
 import { attachRegisteredVehicle } from "../domain/partners";
+import { OTHER_REASON, accountReasons } from "../domain/accountReasons";
 import { formatName } from "../domain/names";
 import { ActionError, callFunction } from "../services/callables";
+import { displayName } from "../utils/displayFormat";
 
 // drivers/{uid} as written by the driver app's signup wizard.
 interface DriverDoc {
@@ -72,7 +75,7 @@ const statusPill: Record<string, string> = {
 
 const isExpired = (date?: string) => !!date && new Date(date).getTime() < Date.now();
 
-function Detail({ label, value }: { label: string; value?: string | number }) {
+function Detail({ label, value }: { label: string; value?: ReactNode }) {
   return (
     <div className="flex justify-between gap-3 py-1.5 border-b border-hover last:border-0 text-[12px]">
       <span className="text-faint">{label}</span>
@@ -323,10 +326,10 @@ export default function DriverKycDesk() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Total Drivers", value: counts.all, color: "#111" },
+          { label: "Total drivers", value: counts.all, color: "#111" },
           { label: "Pending Review", value: counts.review, color: "#D97706" },
           { label: "Approved", value: counts.Approved, color: "#10B981" },
-          { label: "Online Now", value: counts.online, color: "#d6162a" },
+          { label: "Online now", value: counts.online, color: "#d6162a" },
         ].map((s) => (
           <div key={s.label} className="bg-white rounded-xl border border-line shadow-sm p-4">
             <div className="text-[22px] font-bold" style={{ color: s.color }}>{s.value}</div>
@@ -368,7 +371,7 @@ export default function DriverKycDesk() {
               onClick={() => { setShowInvite(true); setInviteMsg(""); }}
               className="px-4 py-2 text-[12px] font-semibold text-white rounded-lg bg-brand"
             >
-              + Invite Driver
+              + Invite driver
             </button>
           </div>
         </div>
@@ -402,7 +405,7 @@ export default function DriverKycDesk() {
                         </div>
                       )}
                       <div>
-                        <div className="text-[12px] font-semibold text-ink">{r.name || "Unnamed"}</div>
+                        <div className="text-[12px] font-semibold text-ink">{displayName(r.name) || "Unnamed"}</div>
                         <div className="text-[11px] text-faint">{r.phone}</div>
                       </div>
                     </div>
@@ -459,7 +462,7 @@ export default function DriverKycDesk() {
                   </a>
                 )}
                 <div>
-                  <h3 className="text-base font-bold text-ink">{d.name || "Name not recorded yet"}</h3>
+                  <h3 className="text-base font-bold text-ink">{displayName(d.name) || "Name not recorded yet"}</h3>
                   <p className="text-[11px] text-faint">
                     {d.phone} • Submitted {fmtDate(d.submittedAt || d.createdAt)}
                   </p>
@@ -518,13 +521,13 @@ export default function DriverKycDesk() {
                 <div>
                   <p className="text-[12px] font-bold text-ink mb-1">Vehicle</p>
                   {d.vendorName && !(vi.vehicleNumber || d.vehicleNumber) ? (
-                    <p className="text-[11px] text-faint">Fleet driver — the vehicle is assigned by {d.vendorName}.</p>
+                    <p className="text-[11px] text-faint">Fleet driver — the vehicle is assigned by {displayName(d.vendorName)}.</p>
                   ) : (
                     <>
                       <Detail label="Registration" value={vi.vehicleNumber || d.vehicleNumber} />
                       <Detail label="Category" value={vi.vehicleType === "Premium SUV" ? "Innova Crysta" : vi.vehicleType} />
                       <Detail label="Vehicle" value={[vi.make, vi.model, vi.year && `(${vi.year})`].filter(Boolean).join(" ")} />
-                      <Detail label="Seats / Fuel" value={vi.capacity ? `${vi.capacity}+1 • ${vi.fuelType || ""}` : ""} />
+                      <Detail label="Seats / fuel" value={vi.capacity ? <>{vi.capacity}+1 • <FuelText value={vi.fuelType} empty="" /></> : ""} />
                       <Detail label="Insurance till" value={vi.insuranceExpiry} />
                       <Detail label="FC till" value={vi.fitnessExpiry} />
                       <Detail label="Permit till" value={vi.permitExpiry} />
@@ -559,6 +562,12 @@ export default function DriverKycDesk() {
                 <label className="text-[12px] font-bold text-ink block mb-1">
                   Reason / note to driver <span className="font-normal text-faint">(required to reject or suspend)</span>
                 </label>
+                {d.status === "Approved" && (
+                  <select className="ds-select mb-2" aria-label="Suspension reason" value="" onChange={(e) => setReason(e.target.value)}>
+                    <option value="">Pick a suspension reason</option>
+                    {accountReasons(d.vendorId ? "vendor-driver" : "driver", "Suspend ID").filter((r) => r !== OTHER_REASON).map((r) => <option key={r}>{r}</option>)}
+                  </select>
+                )}
                 <textarea
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
@@ -572,7 +581,7 @@ export default function DriverKycDesk() {
             <div className="flex flex-wrap justify-end gap-2 border-t px-6 py-4">
               {d.status === "Suspended" ? (
                 <button disabled={busy} onClick={() => reactivate(d)} className="px-5 py-2 bg-emerald-600 text-white text-xs font-bold rounded-lg disabled:opacity-60">
-                  Reactivate Account
+                  Reactivate account
                 </button>
               ) : (
                 <>
@@ -588,12 +597,12 @@ export default function DriverKycDesk() {
                   )}
                   {(d.status !== "Rejected" || d.docStatus !== "Rejected") && (
                     <button disabled={busy} onClick={() => reject(d)} className="px-4 py-2 border border-red-300 text-red-700 text-xs font-bold rounded-lg hover:bg-red-50 disabled:opacity-60">
-                      {d.status === "Approved" ? "Reject Document Update" : "Reject / Request Changes"}
+                      {d.status === "Approved" ? "Reject document update" : "Reject / request changes"}
                     </button>
                   )}
                   {(d.status !== "Approved" || d.docStatus !== "Approved") && (
                     <button disabled={busy} onClick={() => approve(d)} className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow disabled:opacity-60">
-                      {busy ? "Saving..." : d.status === "Approved" ? "✓ Approve Documents" : "✓ Approve Driver"}
+                      {busy ? "Saving..." : d.status === "Approved" ? "✓ Approve documents" : "✓ Approve driver"}
                     </button>
                   )}
                 </>
@@ -608,7 +617,7 @@ export default function DriverKycDesk() {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="text-base font-bold text-gray-900">Invite a Driver</h3>
+              <h3 className="text-base font-bold text-gray-900">Invite a driver</h3>
               <button onClick={() => setShowInvite(false)} className="text-gray-400 hover:text-gray-700">✕</button>
             </div>
             <p className="text-[12px] text-muted">
@@ -621,7 +630,7 @@ export default function DriverKycDesk() {
             </label>
             {inviteMsg && <p className="text-[12px] font-semibold text-body">{inviteMsg}</p>}
             <button onClick={createInvite} className="w-full p-2.5 bg-brand hover:bg-brand-dark text-white text-xs font-bold rounded-lg">
-              Save Invite
+              Save invite
             </button>
           </div>
         </div>

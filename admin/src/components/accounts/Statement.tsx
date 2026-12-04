@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { BookingLink } from "../peek/BookingLink";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Booking } from "../../types";
 import { subscribeLedger, type LedgerEntry } from "../../services/earningsService";
 import { isVerifiedOpening, subscribeRegister, type RegisterEntry } from "../../services/accountsService";
@@ -6,14 +7,17 @@ import { useBookings } from "../../hooks/useOfficeData";
 import { useCan } from "../AccessContext";
 import { Button, DataTable } from "../ui";
 import { exportRows } from "../../utils/exportData";
-import { rupee } from "../../domain/officeStage";
+import { money as rupee } from "../../utils/displayFormat";
 import { bookingPickupDate, isoDateIST } from "../../utils/time";
 import { paymentOf } from "../../domain/bookingFlow";
 import { AdjustmentForm, DepositForm, OpeningForm, SettlementForm, type AccountRef } from "./RegisterForms";
 import { ErrorBanner } from "../Feedback";
 import { MonthField } from "../DateTimePicker";
+import { displayName } from "../../utils/displayFormat";
+import InfoTip from "../ui/InfoTip";
+import "../../styles/statementSheet.css";
 
-export interface StatementLine { date: string; entry: string; sub?: string; ref: string; source: string; debit: number; credit: number }
+export interface StatementLine { date: string; entry: string; sub?: string; ref: string; source: string; debit: number; credit: number; bookingId?: string }
 
 /** Every dated entry of an account. Positive balance = owed to NESAM. */
 export function statementLines(account: AccountRef, ledger: LedgerEntry[], register: RegisterEntry[], bookings: Booking[]): { lines: StatementLine[]; deposit: number } {
@@ -37,10 +41,10 @@ export function statementLines(account: AccountRef, ledger: LedgerEntry[], regis
       if (!owner) continue;
       const day = isoDateIST(bookingPickupDate(b) ?? new Date());
       const pay = paymentOf(b);
-      if (b.status === "Completed") lines.push({ date: day, entry: "Trip charge", sub: "Verified final bill", ref: b.bookingId || b.id, source: "Booking", debit: pay.amountDue, credit: 0 });
-      if (b.status === "Cancelled" && (b.cancellation?.charge ?? 0) > 0) lines.push({ date: day, entry: "Cancellation charge", ref: b.bookingId || b.id, source: "Booking", debit: b.cancellation!.charge!, credit: 0 });
-      if (pay.totalPaid > 0) lines.push({ date: day, entry: "Payment received", sub: Object.keys(pay.paidByMethod).join(", "), ref: b.bookingId || b.id, source: "Receipts", debit: 0, credit: pay.totalPaid });
-      if (pay.refunded > 0) lines.push({ date: day, entry: "Refund paid", ref: b.bookingId || b.id, source: "Refunds", debit: pay.refunded, credit: 0 });
+      if (b.status === "Completed") lines.push({ date: day, entry: "Trip charge", sub: "Verified final bill", ref: b.bookingId || b.id, bookingId: b.id, source: "Booking", debit: pay.amountDue, credit: 0 });
+      if (b.status === "Cancelled" && (b.cancellation?.charge ?? 0) > 0) lines.push({ date: day, entry: "Cancellation charge", ref: b.bookingId || b.id, bookingId: b.id, source: "Booking", debit: b.cancellation!.charge!, credit: 0 });
+      if (pay.totalPaid > 0) lines.push({ date: day, entry: "Payment received", sub: Object.keys(pay.paidByMethod).join(", "), ref: b.bookingId || b.id, bookingId: b.id, source: "Receipts", debit: 0, credit: pay.totalPaid });
+      if (pay.refunded > 0) lines.push({ date: day, entry: "Refund paid", ref: b.bookingId || b.id, bookingId: b.id, source: "Refunds", debit: pay.refunded, credit: 0 });
     }
   }
   lines.sort((a, b) => a.date.localeCompare(b.date));
@@ -50,8 +54,13 @@ export function statementLines(account: AccountRef, ledger: LedgerEntry[], regis
 
 const word = (n: number, partner: boolean) => (n > 0 ? (partner ? "Receivable from partner" : "Receivable") : n < 0 ? (partner ? "Payable to partner" : "Payable") : "Settled");
 
-/** Monthly statement with opening / closing, exports and the recording actions. */
-export default function Statement({ account, code }: { account: AccountRef; code: string }) {
+const shortDate = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—");
+
+/**
+ * Monthly statement with opening / closing, exports and the recording actions.
+ * With `picker` (Accounts > Statements) it is laid out as one sheet; without it (partner popup, F&F) as a plain block.
+ */
+export default function Statement({ account, code, picker }: { account: AccountRef; code: string; picker?: ReactNode }) {
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [register, setRegister] = useState<RegisterEntry[]>([]);
   const [registerLoaded, setRegisterLoaded] = useState(false);
@@ -94,14 +103,79 @@ export default function Statement({ account, code }: { account: AccountRef; code
     [`${month}-01`, "Opening balance", "", "", "", "", opening], ...shown.map((l) => [l.date, l.entry, l.ref, l.source, l.debit || "", l.credit || "", l.bal]), [`${month}-${last}`, "Closing balance", "", "", debits, credits, closing],
   ], fmt);
   const loadError = registerError || (partner ? ledgerError : bookingState.error);
-  if (loadError) return <ErrorBanner message={`The statement could not be loaded: ${loadError}. Opening verification cannot be determined.`} onRetry={() => window.location.reload()} />;
-  if (!registerLoaded || (partner ? !ledgerLoaded : bookingState.rows === null)) return <p role="status">Loading statement and opening verification…</p>;
+  const ready = !loadError && registerLoaded && (partner ? ledgerLoaded : bookingState.rows !== null);
+  const failed = loadError ? <ErrorBanner message={`The statement could not be loaded: ${loadError}. Opening verification cannot be determined.`} onRetry={() => window.location.reload()} /> : null;
+  const waiting = <p role="status" className="stm-wait">Loading statement and opening verification…</p>;
+  const exportButtons = <><Button icon="printer" onClick={() => exp("print")}>Save as PDF</Button><Button icon="sheet" onClick={() => exp("xlsx")}>Export Excel</Button></>;
+  const openingButton = !hasOpening && <Button size="sm" icon="flag" disabledReason={openings.length > 1 ? "Reconcile the duplicate opening entries first." : futureOpening ? "Select the opening month or a later month." : undefined} onClick={() => setSheet("opening")}>{recordedOpening ? "Verify recorded opening" : "Record opening balance"}</Button>;
+  const adjustmentButton = <Button size="sm" icon="pencil" onClick={() => setSheet("adjustment")}>{partner ? "Account adjustment" : "Adjustment"}</Button>;
+  const settlementButton = partner && <Button size="sm" icon="landmark" onClick={() => setSheet("settlement")}>Record settlement</Button>;
+  const message = msg && <p className="ds-notice" role="status"><span>{msg}</span><button type="button" className="ds-link" onClick={() => setMsg(null)}>Dismiss</button></p>;
+  const openingHint = `This statement shows recorded entries only until opening verification is complete. ${canFinance ? "Use the opening action to record or verify it." : "Ask a finance-authorized staff member to record or verify it."}`;
+  const openingTitle = openings.length > 1 ? "Multiple opening entries" : futureOpening ? "Opening starts in a later month" : recordedOpening ? "Opening balance not verified" : "Opening balance not recorded";
+  const verifiedLine = hasOpening && <>Opening verified by {recordedOpening!.verifiedByName} · Reference {recordedOpening!.reference} · Effective {recordedOpening!.date}</>;
+  const depositTip = <InfoTip title="Security deposit" how={<>Separate from the working statement · Refund only at Full &amp; Final settlement</>} />;
+  const forms = (
+    <>
+      {sheet === "opening" && <OpeningForm key={`${account.type}:${account.id}:${recordedOpening?.id ?? 'new'}`} account={account} existing={recordedOpening} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); setMsg(t); }} />}
+      {sheet === "adjustment" && <AdjustmentForm account={account} existing={register} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); setMsg(t); }} />}
+      {sheet === "settlement" && <SettlementForm account={account} outstanding={closing} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); setMsg(t); }} />}
+      {sheet === "deposit" && <DepositForm account={account} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); setMsg(t); }} />}
+    </>
+  );
+
+  if (picker) {
+    // Positive balance (owed to NESAM) is the normal case, so only the other direction is spelt out in the table.
+    const balance = (n: number) => <>{rupee(Math.abs(n))}{n < 0 && <small>{partner ? "Payable to partner" : "Payable"}</small>}</>;
+    const figure = (label: string, value: number, side?: boolean) => (
+      <div><dt>{label}</dt><dd>{rupee(Math.abs(value))}</dd>{side && <small>{word(value, partner)}</small>}</div>
+    );
+    return (
+      <>
+        <div className="stm-bar">
+          {picker}
+          <label className="ds-field stm-month"><span>Month</span><MonthField label="Month" clearable={false} value={month} onChange={setMonth} /></label>
+          {ready && <div className="stm-exports">{exportButtons}</div>}
+        </div>
+        {failed ?? (!ready ? waiting : (
+          <>
+            <dl className="stm-figures">
+              {figure("Opening balance", opening, true)}
+              {figure(partner ? "Debits" : "Charges / debits", debits)}
+              {figure(partner ? "Credits" : "Receipts / credits", credits)}
+              {figure("Closing balance", closing, true)}
+            </dl>
+            {message}
+            <div className="stm-status">
+              {hasOpening
+                ? <span className="stm-state stm-state--ok">{verifiedLine}</span>
+                : <span className="stm-state" role="status">{openingTitle}<InfoTip title={openingTitle} how={<><p>{openingProblem}</p><p>{openingHint}</p></>} /></span>}
+              {partner && <span className="stm-deposit">Security deposit <b>{deposit ? rupee(deposit) : "Not recorded"}</b>{depositTip}</span>}
+              {canFinance && <span className="stm-actions">{openingButton}{adjustmentButton}{settlementButton}{partner && <Button size="sm" variant="ghost" onClick={() => setSheet("deposit")}>Record deposit</Button>}</span>}
+            </div>
+            <DataTable label="Statement" minWidth={760} hideTools>
+              <thead><tr><th>DATE</th><th>ENTRY</th><th>{partner ? "TRIP / REFERENCE" : "REFERENCE"}</th>{!partner && <th>SOURCE</th>}<th className="ds-num">DEBIT</th><th className="ds-num">CREDIT</th><th className="ds-num">BALANCE</th></tr></thead>
+              <tbody>
+                <tr className="stm-edge"><td>{shortDate(`${month}-01`)}</td><td><strong>Opening balance</strong></td><td>—</td>{!partner && <td />}<td className="ds-num">—</td><td className="ds-num">—</td><td className="ds-num">{balance(opening)}</td></tr>
+                {shown.map((l, i) => <tr key={i}><td>{shortDate(l.date)}</td><td><strong>{l.entry}</strong>{l.sub && <small>{l.sub}</small>}</td><td>{l.bookingId ? <BookingLink id={l.bookingId}>{l.ref}</BookingLink> : l.ref || "—"}</td>{!partner && <td>{l.source}</td>}<td className="ds-num">{l.debit ? rupee(l.debit) : "—"}</td><td className="ds-num">{l.credit ? rupee(l.credit) : "—"}</td><td className="ds-num">{balance(l.bal)}</td></tr>)}
+                <tr className="stm-edge"><td>{shortDate(`${month}-${last}`)}</td><td><strong>Closing balance</strong></td><td>—</td>{!partner && <td />}<td className="ds-num">{rupee(debits)}</td><td className="ds-num">{rupee(credits)}</td><td className="ds-num">{balance(closing)}</td></tr>
+              </tbody>
+            </DataTable>
+          </>
+        ))}
+        {forms}
+      </>
+    );
+  }
+
+  if (failed) return failed;
+  if (!ready) return waiting;
   return (
     <>
       {partner && <span className="ds-eyebrow">PARTNER ACCOUNT</span>}
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-        <div><strong className="text-[15px] text-ink">{partner ? "Monthly statement" : "Full account statement"}</strong><p className="text-[12px] text-muted">{account.name} · {code} · {month}</p></div>
-        <div className="flex gap-2"><Button icon="printer" onClick={() => exp("print")}>Save as PDF</Button><Button icon="sheet" onClick={() => exp("xlsx")}>Export Excel</Button></div>
+        <div><strong className="text-[15px] text-ink">{partner ? "Monthly statement" : "Full account statement"}</strong><p className="text-[12px] text-muted">{displayName(account.name)} · {code} · {month}</p></div>
+        <div className="flex gap-2">{exportButtons}</div>
       </div>
       <div className="flex flex-wrap items-end gap-4 mb-3">
         <label className="ds-field"><span>Month</span><MonthField label="Month" clearable={false} value={month} onChange={setMonth} /></label>
@@ -115,18 +189,17 @@ export default function Statement({ account, code }: { account: AccountRef; code
       </dl>
       {canFinance && (
         <div className="flex flex-wrap gap-2 mb-3">
-          {!hasOpening && <Button size="sm" icon="flag" disabledReason={openings.length > 1 ? "Reconcile the duplicate opening entries first." : futureOpening ? "Select the opening month or a later month." : undefined} onClick={() => setSheet("opening")}>{recordedOpening ? "Verify recorded opening" : "Record opening balance"}</Button>}
-          <Button size="sm" icon="pencil" onClick={() => setSheet("adjustment")}>{partner ? "Account adjustment" : "Adjustment"}</Button>
-          {partner && <Button size="sm" icon="landmark" onClick={() => setSheet("settlement")}>Record settlement</Button>}
+          {openingButton}
+          {adjustmentButton}
+          {settlementButton}
         </div>
       )}
-      {msg && <p className="ds-notice" role="status"><span>{msg}</span><button type="button" className="ds-link" onClick={() => setMsg(null)}>Dismiss</button></p>}
-      {!hasOpening && <div className="ds-note mb-3" role="status"><p>{openingProblem}</p><p className="text-[11px] text-muted mt-1">This statement shows recorded entries only until opening verification is complete. {canFinance ? 'Use the opening action above to record or verify it.' : 'Ask a finance-authorized staff member to record or verify it.'}</p></div>}
-      {hasOpening && <p className="text-[11px] text-muted mb-2">Opening verified by {recordedOpening!.verifiedByName} · Reference {recordedOpening!.reference} · Effective {recordedOpening!.date}</p>}
+      {message}
+      {!hasOpening && <div className="ds-note mb-3" role="status"><p>{openingProblem}</p><p className="text-[11px] text-muted mt-1">{openingHint}</p></div>}
+      {hasOpening && <p className="text-[11px] text-muted mb-2">{verifiedLine}</p>}
       {partner && (
         <div className="ds-note mb-3 flex flex-wrap items-center gap-3">
-          <span><strong>Security deposit</strong> {deposit ? rupee(deposit) : "Not recorded"} · {deposit ? "Active" : "Verification pending"}</span>
-          <span className="text-[11px] text-faint">Separate from the working statement · Refund only at Full &amp; Final settlement</span>
+          <span><strong>Security deposit</strong>{depositTip} {deposit ? rupee(deposit) : "Not recorded"} · {deposit ? "Active" : "Verification pending"}</span>
           {canFinance && <Button size="sm" variant="ghost" onClick={() => setSheet("deposit")}>Record deposit</Button>}
         </div>
       )}
@@ -134,15 +207,12 @@ export default function Statement({ account, code }: { account: AccountRef; code
         <thead><tr><th>DATE</th><th>ENTRY</th><th>{partner ? "TRIP / REFERENCE" : "REFERENCE"}</th>{!partner && <th>SOURCE</th>}<th className="ds-num">DEBIT</th><th className="ds-num">CREDIT</th><th className="ds-num">RUNNING BALANCE</th></tr></thead>
         <tbody>
           <tr><td>{month}-01</td><td><strong>Opening balance</strong></td><td>—</td>{!partner && <td />}<td className="ds-num">—</td><td className="ds-num">—</td><td className="ds-num">{rupee(Math.abs(opening))} · {word(opening, partner)}</td></tr>
-          {shown.map((l, i) => <tr key={i}><td>{l.date}</td><td><strong>{l.entry}</strong>{l.sub && <small>{l.sub}</small>}</td><td>{l.ref || "—"}</td>{!partner && <td>{l.source}</td>}<td className="ds-num">{l.debit ? rupee(l.debit) : "—"}</td><td className="ds-num">{l.credit ? rupee(l.credit) : "—"}</td><td className="ds-num">{rupee(Math.abs(l.bal))} · {word(l.bal, partner)}</td></tr>)}
+          {shown.map((l, i) => <tr key={i}><td>{l.date}</td><td><strong>{l.entry}</strong>{l.sub && <small>{l.sub}</small>}</td><td>{l.bookingId ? <BookingLink id={l.bookingId}>{l.ref}</BookingLink> : l.ref || "—"}</td>{!partner && <td>{l.source}</td>}<td className="ds-num">{l.debit ? rupee(l.debit) : "—"}</td><td className="ds-num">{l.credit ? rupee(l.credit) : "—"}</td><td className="ds-num">{rupee(Math.abs(l.bal))} · {word(l.bal, partner)}</td></tr>)}
           <tr><td>{month}-{last}</td><td><strong>Closing balance</strong></td><td>—</td>{!partner && <td />}<td className="ds-num">{rupee(debits)}</td><td className="ds-num">{rupee(credits)}</td><td className="ds-num">{rupee(Math.abs(closing))} · {word(closing, partner)}</td></tr>
         </tbody>
       </DataTable>
-      <p className="text-[11px] text-faint mt-3">Amounts use verified ledger entries and the selected month. Bank settlements, reversals and charges retain their original partner / trip reference. PDF opens the desktop print dialog; select Save as PDF.</p>
-      {sheet === "opening" && <OpeningForm key={`${account.type}:${account.id}:${recordedOpening?.id ?? 'new'}`} account={account} existing={recordedOpening} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); setMsg(t); }} />}
-      {sheet === "adjustment" && <AdjustmentForm account={account} existing={register} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); setMsg(t); }} />}
-      {sheet === "settlement" && <SettlementForm account={account} outstanding={closing} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); setMsg(t); }} />}
-      {sheet === "deposit" && <DepositForm account={account} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); setMsg(t); }} />}
+      <div className="inf-line inf-line--note mt-3"><span>How this works</span><InfoTip title="About this statement" how={<>Amounts use verified ledger entries and the selected month. Bank settlements, reversals and charges retain their original partner / trip reference. PDF opens the desktop print dialog; select Save as PDF.</>} /></div>
+      {forms}
     </>
   );
 }

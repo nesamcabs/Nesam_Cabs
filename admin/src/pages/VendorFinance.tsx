@@ -1,3 +1,4 @@
+import { BookingLink } from "../components/peek/BookingLink";
 import { useEffect, useMemo, useState } from "react";
 import type { Booking, Vendor } from "../types";
 import { subscribeBookings, subscribePayoutRequests, subscribeVendors } from "../services/adminFirestoreService";
@@ -24,6 +25,8 @@ import InfoTip from "../components/ui/InfoTip";
 import { MORE_HELP } from "../domain/helpContent";
 import PayoutActionModal from "../components/PayoutActionModal";
 import { DateField } from "../components/DateTimePicker";
+import { money } from "../utils/displayFormat";
+import { displayName } from "../utils/displayFormat";
 
 type Preset = "this-month" | "last-month" | "last-30" | "all" | "custom";
 type VendorDoc = Vendor & {
@@ -31,7 +34,7 @@ type VendorDoc = Vendor & {
   contactPerson?: string;
 };
 
-const rupees = (n: number) => { const v = Math.round(n * 100) / 100; return `₹${v.toLocaleString("en-IN", Number.isInteger(v) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
+const rupees = (n: number) => money(n);
 const dateLabel = (d: Date | null) => (d ? d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—");
 const vendorName = (v: VendorDoc) => v.companyName || v.business?.businessName || v.name || v.id;
 
@@ -189,16 +192,15 @@ export default function VendorFinance() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
       <div>
-        <h1 className="text-[20px] font-bold text-ink">Nesam Partner Finance</h1>
-        <p className="text-[13px] text-muted">Fleet Nesam partners earn the payout agreed for each trip (fixed when the trip is finalized) plus approved tolls. All figures come from the partner ledger kept by the server.</p>
+        <h1 className="text-[20px] font-bold text-ink">Nesam Partner Finance<InfoTip title="Nesam Partner Finance" how={<>Fleet Nesam partners earn the payout agreed for each trip (fixed when the trip is finalized) plus approved tolls. All figures come from the partner ledger kept by the server.</>} /></h1>
       </div>
 
       <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Gross Fares on Nesam Partner Trips (period)", value: formatINR(kpis.gross), color: "#d6162a" },
-          { label: "Nesam Partner Earnings (period)", value: formatINR(kpis.earnings), color: "#111" },
+          { label: "Gross fares on Nesam Partner trips (period)", value: formatINR(kpis.gross), color: "#d6162a" },
+          { label: "Nesam Partner earnings (period)", value: formatINR(kpis.earnings), color: "#111" },
           { label: `Open Payout Requests (${kpis.openCount})`, value: formatINR(kpis.openAmount), color: "#F59E0B" },
-          { label: "Paid Out to Nesam Partners (all time)", value: formatINR(kpis.paidOut), color: "#10B981" },
+          { label: "Paid out to Nesam Partners (all time)", value: formatINR(kpis.paidOut), color: "#10B981" },
         ].map((s) => (
           <div key={s.label} className="bg-white rounded-xl border border-line shadow-sm p-4">
             <div className="text-[20px] font-bold" style={{ color: s.color }}>{loading ? "—" : s.value}</div>
@@ -210,9 +212,9 @@ export default function VendorFinance() {
       <div className="tidy-tabrow flex flex-wrap items-center gap-3">
         <div className="tidy-seg flex gap-1 bg-white rounded-xl border border-line p-1 w-fit shadow-sm">
           {[
-            { key: "ledger" as const, label: "Nesam Partner Ledger" },
+            { key: "ledger" as const, label: "Nesam Partner ledger" },
             { key: "payouts" as const, label: `Payout Requests (${kpis.openCount})` },
-            { key: "monthly" as const, label: "Monthly Summary" },
+            { key: "monthly" as const, label: "Monthly summary" },
           ].map((t) => (
             <button
               key={t.key}
@@ -272,7 +274,7 @@ export default function VendorFinance() {
                 {filteredRows.map(({ vendor: v, status, s }) => (
                   <tr key={v.id} className="border-b border-hover last:border-0 hover:bg-surface-2">
                     <td className="px-4 py-3">
-                      <div className="text-[12px] font-semibold text-ink">{vendorName(v)}</div>
+                      <div className="text-[12px] font-semibold text-ink">{displayName(vendorName(v))}</div>
                       <div className="text-[10px] text-faint">{v.gstin || v.business?.gstNumber || "GSTIN not provided"}</div>
                     </td>
                     <td className="px-4 py-3">
@@ -327,7 +329,7 @@ export default function VendorFinance() {
             return (
               <div key={p.id} className="bg-white rounded-xl border border-line shadow-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
-                  <div className="text-[13px] font-bold text-ink">{p.vendorName || (v ? vendorName(v) : p.vendorId)}</div>
+                  <div className="text-[13px] font-bold text-ink">{displayName(p.vendorName) || (v ? vendorName(v) : p.vendorId)}</div>
                   <div className="text-[11px] text-faint">Requested {dateLabel(payoutRequestedAt(p))} • {p.method || "—"}: <span className="font-mono">{p.details || "—"}</span></div>
                   {bal && open && (
                     <div className="text-[11px] text-muted mt-0.5">Balance after reserving requests {rupees(bal.available)} • reserved incl. this request {rupees(bal.reserved)} • paid out {rupees(bal.paidOut)}</div>
@@ -342,7 +344,7 @@ export default function VendorFinance() {
                   </div>
                   {open && (
                     <div className="flex gap-2">
-                      <button onClick={() => setAction({ kind: "pay", payout: p })} className="text-[12px] font-semibold px-3 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700">Mark Paid</button>
+                      <button onClick={() => setAction({ kind: "pay", payout: p })} className="text-[12px] font-semibold px-3 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700">Mark paid</button>
                       {status === "Pending" && <button onClick={() => setAction({ kind: "defer", payout: p })} className="text-[12px] font-semibold px-3 py-2 rounded-lg border border-line text-muted hover:bg-hover">Defer</button>}
                       <button onClick={() => setAction({ kind: "reject", payout: p })} className="text-[12px] font-semibold px-3 py-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50">Reject</button>
                     </div>
@@ -359,8 +361,7 @@ export default function VendorFinance() {
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-line bg-surface-2 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[13px] font-bold text-ink">Nesam Partner Trips by Month</div>
-              <p className="text-[11px] text-faint">Platform GST on customer fares is reported in Reports & Analytics → GST Summary.</p>
+              <div className="text-[13px] font-bold text-ink">Nesam Partner trips by month<InfoTip title="Nesam Partner trips by month" how={<>Platform GST on customer fares is reported in Reports & Analytics → GST Summary.</>} /></div>
             </div>
             <button
               onClick={() =>
@@ -399,7 +400,7 @@ export default function VendorFinance() {
       )}
 
       {detail && (
-        <Modal title={vendorName(detail.vendor)} subtitle={`Nesam Partner ID ${detail.vendor.id}`} onClose={() => setDetailId(null)} size="xl">
+        <Modal title={displayName(vendorName(detail.vendor))} subtitle={`Nesam Partner ID ${detail.vendor.id}`} onClose={() => setDetailId(null)} size="xl">
           <div className="space-y-4 text-[12px]">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {[
@@ -434,8 +435,8 @@ export default function VendorFinance() {
                     .map((b) => (
                       <tr key={b.id} className="border-b border-hover">
                         <td className="px-3 py-2">{dateLabel(tripDate(b))}</td>
-                        <td className="px-3 py-2 font-mono text-brand">{b.bookingId || b.id}</td>
-                        <td className="px-3 py-2 max-w-[200px] truncate">{b.pickup} → {b.drop}</td>
+                        <td className="px-3 py-2 font-mono text-brand"><BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink></td>
+                        <td className="px-3 py-2 max-w-[200px] truncate">{displayName(b.pickup)} → {displayName(b.drop)}</td>
                         <td className="px-3 py-2">{rupees(parseAmount(b.fare))}</td>
                         <td className="px-3 py-2">{tripPayout(b) !== null ? rupees(tripPayout(b)!) : "Not finalized"}</td>
                         <td className="px-3 py-2">{b.tollCharges ? `${rupees(Number(b.tollCharges))}${b.tollsApproved ? "" : " (not approved)"}` : "—"}</td>

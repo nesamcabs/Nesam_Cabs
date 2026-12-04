@@ -42,6 +42,7 @@ import { msg, useT } from '@/i18n';
 import './findCab.css';
 import './localDone.css';
 import './rideTicket.css';
+import { DriverMissing } from './DriverMissing';
 import { isRideNow } from '@/lib/findingRide';
 
 const PHASE_TITLE: Record<TripRecord['phase'], string> = {
@@ -728,6 +729,7 @@ export function RidePage() {
           ) : null}
 
           {showDriver && trip.driver ? <DriverCard trip={trip} categories={categories} /> : null}
+          <DriverMissing trip={trip} now={now} />
 
           {/* Cancelled: who and why on top, the money in one line under it */}
           {phase === 'cancelled' ? (

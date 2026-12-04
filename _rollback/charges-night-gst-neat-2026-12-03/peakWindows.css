@@ -1,0 +1,36 @@
+/* Scheduled peak-hour pricing: one centred block, each peak window on one line under shared column names. */
+.lfx .lfx-peak { display: flex; flex-direction: column; gap: 8px; width: max-content; max-width: 100%; margin: 0 auto; }
+
+.lfx .lfx-peak__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-bottom: 12px; margin-bottom: 2px; border-bottom: 1px solid var(--lfx-line); }
+.lfx .lfx-peak__switches { display: flex; flex-wrap: wrap; gap: 8px; }
+.lfx .lfx-peak__days { display: flex; flex-wrap: wrap; gap: 4px; }
+.lfx .lfx-peak__days button { min-width: 38px; padding: 5px 0; border-radius: 999px; border: 1px solid var(--lfx-field); background: #fff; font-size: 11px; font-weight: 700; color: var(--lfx-muted); }
+.lfx .lfx-peak__days button[aria-pressed="true"] { border-color: var(--lfx-accent); background: var(--lfx-accent); color: #fff; }
+
+/* Tick, name, time, charge type, extra, max cap, remove: the heading line and every window share these widths. */
+.lfx .lfx-peak__cols { display: grid; grid-template-columns: 16px 128px 240px 152px 90px 76px 28px; align-items: center; column-gap: 12px; padding: 0 12px; border: 1px solid transparent; }
+.lfx .lfx-peak__head { font-size: 9.5px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--lfx-muted); }
+.lfx .lfx-peak__head > :nth-child(n + 3) { text-align: center; }
+.lfx .lfx-peak__row { padding-top: 8px; padding-bottom: 8px; border-color: var(--lfx-line); border-radius: 12px; background: #fff; }
+.lfx .lfx-peak__row.is-on { border-color: var(--lfx-accent-line); background: var(--lfx-accent-soft); }
+.lfx.lf-root .lfx-peak__row input.lf-bare { width: 100%; min-width: 0; height: 28px; border-bottom: 1px dashed transparent; border-radius: 0; font-size: 12px; font-weight: 700; color: var(--lfx-ink); text-align: left; }
+.lfx.lf-root .lfx-peak__row input.lf-bare:hover:not(:disabled), .lfx.lf-root .lfx-peak__row input.lf-bare:focus { border-bottom-color: var(--lfx-accent); }
+.lfx .lfx-peak__time, .lfx .lfx-peak__num { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.lfx.lf-root .lfx-peak__row select.lf-select { width: 100%; }
+.lfx .lfx-peak__unit { width: 10px; font-weight: 700; color: var(--lfx-muted); }
+.lfx .lfx-peak__tag { display: none; font-size: 11px; color: var(--lfx-muted); }
+.lfx .lfx-peak__remove { grid-column: 7; justify-self: center; padding: 6px; border-radius: 8px; color: #94a3b8; }
+.lfx .lfx-peak__remove:hover:not(:disabled) { color: var(--lfx-accent-dark); background: var(--lfx-accent-tint); }
+.lfx .lfx-peak__add { align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; border: 1px dashed var(--lfx-accent-line); font-size: 11px; font-weight: 700; color: var(--lfx-accent-dark); }
+.lfx .lfx-peak__add:hover:not(:disabled) { border-color: var(--lfx-accent); background: var(--lfx-accent-soft); }
+
+/* Narrow page: the columns no longer fit, so a window wraps and names its own boxes. */
+@container (max-width: 880px) {
+  .lfx .lfx-peak { width: 100%; }
+  .lfx .lfx-peak__bar { justify-content: center; }
+  .lfx .lfx-peak__head { display: none; }
+  .lfx .lfx-peak__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; }
+  .lfx.lf-root .lfx-peak__row input.lf-bare { width: 128px; }
+  .lfx.lf-root .lfx-peak__row select.lf-select { width: 152px; }
+  .lfx .lfx-peak__tag { display: inline; }
+}

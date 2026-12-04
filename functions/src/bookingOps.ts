@@ -22,7 +22,7 @@ import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify'
 import { txnsRef } from './bookingPayments';
 import { loadPrivatePricing, withPrivatePricing } from './pricingPrivate';
 import { CANCEL_FAULTS, CancelFault } from './domain/autoCancel';
-import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
+import { autoApproveApplies, bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
 import { commitmentFields } from './bookingLifecycle';
 import { closeVendorAssignment } from './vendorReliability';
 import { autoPublishApplies, autoTripTypeOf } from './domain/publishing';
@@ -30,6 +30,8 @@ import { runAutoPublish } from './autoPublish';
 import { endPriorityDispatch } from './priorityDispatch';
 import { approved, requireAdmin, requirePermission, requireSuperAdmin, text, requireDuty, requireAction, requireStaffFlag } from './shared';
 import { asOffered, driverReportText } from './domain/driverReporting';
+import { recomputeWallet } from './ledger';
+import { Holder, holderOfDuty, planUnallocation, writeUnallocation } from './unallocation';
 
 const code = (b: DocumentData, id: string) => text(b.bookingId) || id;
 
@@ -59,7 +61,7 @@ async function approveCore(bookingId: string, actor: Approver, note: string, aut
     const b = snap.data()!;
     const rules = bookingRulesOf(ops.data());
     const refuse = (m: string): null => { if (auto) return null; throw new HttpsError('failed-precondition', m); };
-    if (auto && (!rules.autoApprove || b.status !== 'Pending')) return null;
+    if (auto && (!autoApproveApplies(rules, b) || b.status !== 'Pending')) return null;
     const blocker = transitionBlocker(b.status, 'Approved');
     if (blocker) return refuse(blocker);
     const late = cutoffBlocker(b, rules, Date.now(), 'approve');
@@ -143,7 +145,7 @@ export async function runAutoApprovals(): Promise<{ checked: number; approved: n
   if (!rules.autoApprove) return { checked: 0, approved: 0 };
   const snap = await db.collection('bookings').where('status', '==', 'Pending').where('fareVerified', '==', true).limit(200).get();
   let approved = 0;
-  for (const d of snap.docs) if (await autoApproveIfEnabled(d.id)) approved++;
+  for (const d of snap.docs) if (autoApproveApplies(rules, d.data()) && await autoApproveIfEnabled(d.id)) approved++;
   return { checked: snap.size, approved };
 }
 
@@ -275,7 +277,7 @@ export async function reconcileCancelledBooking(bookingId: string, previousStatu
   const before = { status: previousStatus };
   await db.runTransaction(async (tx) => {
     const marketRef = db.doc(`marketplace_trips/${bookingId}`);
-    const [snap, m, all] = await Promise.all([tx.get(ref), tx.get(marketRef), tx.get(txnsRef(bookingId))]);
+    const [snap, m, all, ops] = await Promise.all([tx.get(ref), tx.get(marketRef), tx.get(txnsRef(bookingId)), tx.get(db.doc('settings/operations'))]);
     const b = snap.data();
     if (!snap.exists || !b || b.refund || b.status !== 'Cancelled') return;
     const paid = summarizePayments(money(b.fare), all.docs.map((d) => ({ amount: d.data().amount, method: d.data().method, status: d.data().status, kind: d.data().kind, collectorType: d.data().collectorType }))).totalPaid;
@@ -284,7 +286,7 @@ export async function reconcileCancelledBooking(bookingId: string, previousStatu
     const recorded = b.cancellation as { charge?: unknown } | undefined;
     const written = (b.cancelledAt as Timestamp | undefined)?.toMillis?.() ?? null;
     const saved = snap.updateTime?.toMillis?.() ?? Date.now();
-    const quote = recorded ? null : customerCancellationFee(b, written !== null && written <= saved + 60000 ? written : saved, before.status);
+    const quote = recorded ? null : customerCancellationFee(b, written !== null && written <= saved + 60000 ? written : saved, before.status, bookingRulesOf(ops.data()).localCancellation);
     const charge = quote ? quote.fee : Math.max(0, money(recorded?.charge ?? b.cancellationFee));
     const refundable = maxRefund(paid, charge);
     const stamp = FieldValue.serverTimestamp();
@@ -419,9 +421,12 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
   const ref = db.doc(`bookings/${bookingId}`);
   const market = db.doc(`marketplace_trips/${bookingId}`);
   const pushes: { id: string; input: NotifyInput }[] = [];
+  // A charge written with this change: that wallet is recomputed after the commit.
+  let charged: Holder | null = null;
 
   const out = await db.runTransaction(async (tx) => {
     pushes.length = 0;
+    charged = null;
     const [snap, m, verification, policy, privatePricing, ops] = await Promise.all([
       tx.get(ref), tx.get(market), tx.get(db.doc(`vehicle_verifications/${bookingId}`)), loadCommissionPolicy(tx), loadPrivatePricing(tx, bookingId), tx.get(db.doc('settings/operations')),
     ]);
@@ -452,7 +457,13 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
 
     // ── Remove ──
     if (action === 'remove') {
+      // The office's reason, and its charge when it has one (unallocation.ts).
+      const holder = await holderOfDuty(tx, b);
+      const plan = holder ? planUnallocation(b, ops.data(), holder, input) : null;
+      const taken = plan ? writeUnallocation(tx, plan, { bookingId, bookingCode: code(b, bookingId), b, actor: admin, detail: reason }) : {};
+      if (plan?.charged) charged = plan.holder;
       tx.update(ref, {
+        ...taken,
         status: 'Approved', tripStage: FieldValue.delete(), tripSubStatus: 'Not Started',
         assignedDriverId: '', assignedDriverName: '', driver: '', driverPhone: '', assignedVehicleId: '', assignedVehicleNumber: '',
         assignedVendorId: '', assignedVendorName: '', driverPayout: FieldValue.delete(), vendorPayout: FieldValue.delete(), payoutSource: FieldValue.delete(),
@@ -471,7 +482,7 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
       auditInTx(tx, { action: 'driver_removed', entity: 'booking', entityId: bookingId, performedBy: admin.uid, performedByName: admin.name, role: 'admin', bookingId, previous: oldDriver, next: { status: 'Approved' }, reason });
       for (const [rid, rtype] of [[oldDriverId, 'driver'], [oldDriver.vendorId, 'vendor']] as const) {
         if (!rid) continue;
-        const n: NotifyInput = { recipientType: rtype, recipientId: rid, category: 'trips', severity: 'warning', sound: 'general', event: 'reassigned', title: 'Trip removed from you', message: `Booking ${code(b, bookingId)} was reassigned by NESAM. ${reason}`, bookingId, bookingCode: code(b, bookingId), push: true, sentBy: admin.uid };
+        const n: NotifyInput = { recipientType: rtype, recipientId: rid, category: 'trips', severity: 'warning', sound: 'general', event: 'reassigned', title: 'Trip removed from you', message: `Booking ${code(b, bookingId)} was reassigned by NESAM. ${reason}${plan?.charged && plan.holder.id === rid ? ` ${inr(plan.charged)} is deducted from your wallet.` : ''}`, bookingId, bookingCode: code(b, bookingId), push: true, sentBy: admin.uid };
         pushes.push({ id: notifyInTx(tx, n), input: n });
       }
       return { action, booking: b, newDriver: null as null | { id: string; name: string } };
@@ -523,7 +534,14 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
       commission = p.commission;
     }
     const vehicleNumber = vehicle?.number ?? text(driver.assignedVehicleNumber || driver.vehicleNumber, 20);
+    // Taken from whoever answers for it now. Another driver of the same Nesam partner is not a removal: nothing is charged.
+    const holder = action === 'reassign' || b.assignedVendorId ? await holderOfDuty(tx, b) : null;
+    const moved = !!holder && holder.id !== (vendorId || newDriverId);
+    const plan = holder && moved ? planUnallocation(b, ops.data(), holder, input) : null;
+    const taken = plan ? writeUnallocation(tx, plan, { bookingId, bookingCode: code(b, bookingId), b, actor: admin, detail: reason }) : {};
+    if (plan?.charged) charged = plan.holder;
     tx.update(ref, {
+      ...taken,
       status: 'Assigned', tripStage: 'Assigned', tripSubStatus: 'Not Started',
       assignedDriverId: newDriverId, assignedDriverName: text(driver.name), driver: text(driver.name), driverPhone: text(driver.phone),
       assignedVehicleId: vehicle?.id ?? '', assignedVehicleNumber: vehicleNumber,
@@ -575,12 +593,14 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
     }
     for (const [rid, rtype] of [[oldDriverId, 'driver'], [oldDriver.vendorId && oldDriver.vendorId !== vendorId ? oldDriver.vendorId : '', 'vendor']] as const) {
       if (!rid || rid === newDriverId) continue;
-      const n: NotifyInput = { recipientType: rtype, recipientId: rid, category: 'trips', severity: 'warning', sound: 'general', event: 'reassigned', title: 'Trip reassigned', message: `Booking ${label} was reassigned to another driver. ${reason}`, bookingId, bookingCode: label, push: true, sentBy: admin.uid };
+      const n: NotifyInput = { recipientType: rtype, recipientId: rid, category: 'trips', severity: 'warning', sound: 'general', event: 'reassigned', title: 'Trip reassigned', message: `Booking ${label} was reassigned to another driver. ${reason}${plan?.charged && plan.holder.id === rid ? ` ${inr(plan.charged)} is deducted from your wallet.` : ''}`, bookingId, bookingCode: label, push: true, sentBy: admin.uid };
       pushes.push({ id: notifyInTx(tx, n), input: n });
     }
     return { action, booking: { ...b, assignedDriverName: text(driver.name), assignedVehicleNumber: vehicleNumber }, newDriver };
   });
   await pushAfterCommit(pushes);
+  const wallet = charged as Holder | null;
+  if (wallet) await recomputeWallet(wallet.type, wallet.id).catch((err) => console.warn('wallet recompute failed', err));
   // An office assignment while the duty was offered to priority drivers: their offers end and the history records it.
   await endPriorityDispatch(bookingId, { actor: { uid: admin.uid, name: admin.name } }).catch((err) => console.warn('priority close failed', err));
   if (out.newDriver) await sendCustomerMessage(bookingId, out.booking, 'driver_assigned').catch((err) => console.warn('customer message failed', err));

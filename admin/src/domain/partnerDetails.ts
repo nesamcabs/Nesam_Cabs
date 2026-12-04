@@ -141,6 +141,8 @@ export function documentSlots(kind: PartnerKind, r: Raw): DocSlot[] {
   return [
     url("dl-front", "Licence front", "licenseInfo", "frontPhotoUrl", "kyc", li),
     url("dl-back", "Licence back", "licenseInfo", "backPhotoUrl", "kyc", li),
+    // The selfie is kept on the driver record itself, where the Driver app and Verification read it.
+    { id: "selfie", label: "Driver selfie", field: "photoUrl", list: false, folder: "kyc", has: !!str(r.photoUrl) },
     // An owner driver's own cab papers kept on the application.
     ...(kind === "driver" && str(vi.vehicleNumber) ? [
       url("rc", "Cab RC", "vehicleInfo", "rcDocUrl", "vehicle", vi),
@@ -155,6 +157,7 @@ export function documentSlots(kind: PartnerKind, r: Raw): DocSlot[] {
 /** Uploads a document the partner gave the office. The old file stays in storage; the record points to the new one. */
 export async function uploadPartnerDocument(r: Raw, slot: DocSlot, file: File, reason: string) {
   const image = file.type.startsWith("image/");
+  if (slot.id === "selfie" && !image) throw new PartnerDetailError("The selfie must be a photo.");
   if (!image && file.type !== "application/pdf") throw new PartnerDetailError("Choose a photo or a PDF.");
   if (!file.size || file.size >= 10 * 1024 * 1024) throw new PartnerDetailError("The file must be smaller than 10 MB.");
   const ext = (file.name.split(".").pop() || (image ? "jpg" : "pdf")).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);

@@ -54,3 +54,33 @@ test('saving: admins with settings rights only, whole numbers 1 to 6, audited an
   await assert.rejects(call('a1', { enabled: true, perDay: { pickup_drop: 2, rental: 1 }, expectedVersion: 0 }), /changed by someone else/);
   assert.ok(db.list('audit_logs').some((x) => x.action === 'driver_selfie_rules_saved'));
 });
+
+test('other duties: each has its own switch, and every duty or once a day', () => {
+  assert.deepEqual(R.selfieRulesOf({ driverSelfie: { trip: { round_trip: { on: false }, airport: { mode: 'day' } } } }).trip, {
+    one_way: { on: true, mode: 'duty' }, round_trip: { on: false, mode: 'duty' }, multicity: { on: true, mode: 'duty' }, airport: { on: true, mode: 'day' },
+  });
+  assert.equal(R.tripServiceOf({ tripType: 'One Way' }, false), 'one_way');
+  assert.equal(R.tripServiceOf({ tripType: 'Round Trip' }, false), 'round_trip');
+  assert.equal(R.tripServiceOf({ tripType: 'Round Trip', multicity: true }, false), 'multicity');
+  assert.equal(R.tripServiceOf({ tripType: 'Airport Taxi' }, false), 'airport');
+  assert.equal(R.tripServiceOf({ tripType: 'Local Rental' }, true), null);
+  const rules = R.selfieRulesOf({ driverSelfie: { trip: { round_trip: { on: false }, airport: { mode: 'day' } } } });
+  const at = ist('2026-12-01T09:00:00');
+  assert.equal(R.tripSelfieNeeded('one_way', rules, at, at + HOUR), true);
+  assert.equal(R.tripSelfieNeeded('round_trip', rules, null, at), false);
+  assert.equal(R.tripSelfieNeeded('airport', rules, null, at), true);
+  assert.equal(R.tripSelfieNeeded('airport', rules, at, at + 10 * HOUR), false);
+  assert.equal(R.tripSelfieNeeded('airport', rules, at, ist('2026-12-02T00:01:00')), true);
+  assert.equal(R.tripSelfieNeeded(null, rules, at, at), true);
+});
+
+test('saving the other duties: checked, and kept when an older admin page does not send them', async (t) => {
+  const db = install(t, { 'admins/a1': { role: 'admin', status: 'active', staffRole: 'super_admin', name: 'Office' } });
+  const call = (data) => saveSelfieRules.run({ auth: { uid: 'a1', token: {} }, data, rawRequest: { headers: {}, ip: '127.0.0.1' } });
+  const base = { enabled: true, perDay: { pickup_drop: 1, rental: 1 } };
+  const trip = { one_way: { on: false, mode: 'duty' }, round_trip: { on: true, mode: 'day' }, multicity: { on: true, mode: 'duty' }, airport: { on: true, mode: 'duty' } };
+  await assert.rejects(call({ ...base, trip: { ...trip, airport: { on: true, mode: 'weekly' } } }), /every duty or once a day/);
+  await call({ ...base, trip });
+  await call(base);
+  assert.deepEqual(R.selfieRulesOf(db.get('settings/operations')).trip, trip);
+});

@@ -11,6 +11,7 @@ import { NesamStrip } from './kit/NesamStrip';
 import { playTone } from '../services/notificationService';
 import { formatDateTime12 } from '../utils/time';
 import { colors } from '../theme';
+import { StyledNoticePopup } from './StyledNoticePopup';
 
 /** A notification older than this is history, not news — it never pops up. */
 const FRESH_MS = 5 * 60 * 1000;
@@ -37,7 +38,7 @@ export function NotificationPopups({ notifications, onOpen, onRead }: { notifica
     const fresh = notifications.filter((n) => !seen.current!.has(n.id));
     fresh.forEach((n) => seen.current!.add(n.id));
     const now = Date.now();
-    const show = fresh.filter((n) => !n.read && n.popup && now - (n.createdAtMs || now) < FRESH_MS);
+    const show = fresh.filter((n) => !n.read && n.popup && !n.popupStyle && !n.popupOff && now - (n.createdAtMs || now) < FRESH_MS);
     if (!show.length) return;
     setPopups((cur) => [...cur, ...show.map((n) => ({ key: `${n.id}-${now}`, n }))].slice(-8));
     const lead = show.find((n) => n.severity === 'critical') ?? show[0]!;
@@ -47,9 +48,12 @@ export function NotificationPopups({ notifications, onOpen, onRead }: { notifica
 
   const visible = popups.slice(-MAX_VISIBLE);
   const close = (key: string) => setPopups((cur) => cur.filter((p) => p.key !== key));
-  if (!visible.length) return null;
+  const styled = <StyledNoticePopup notifications={notifications} brand="NESAM PARTNER" onRead={onRead} />;
+  if (!visible.length) return styled;
 
   return (
+    <>
+    {styled}
     <SafeAreaView style={styles.wrap} pointerEvents="box-none" edges={['top']}>
       {visible.map((p) => (
         <PopupCard
@@ -64,6 +68,7 @@ export function NotificationPopups({ notifications, onOpen, onRead }: { notifica
         />
       ))}
     </SafeAreaView>
+    </>
   );
 }
 

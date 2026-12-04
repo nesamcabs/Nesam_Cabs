@@ -75,8 +75,13 @@ export const RULE_HELP: Record<string, { example?: string; affects?: string; cau
 
 const SERVER_READS = t("The server reads the saved value on every action.", "ஒவ்வொரு செயலிலும் சர்வர் சேமித்த மதிப்பைப் படிக்கிறது.");
 
-/** Settings → Operations & Security. */
+/** Service & Fare Settings → Rules & Limits → Dispatch & security. */
 export const OPS_HELP = {
+  defaults: {
+    title: t("Dispatch rules", "டிஸ்பாட்ச் விதிகள்"),
+    what: t("These are working defaults pending business confirmation (pickup radius, buffers, the small-amount payout rule).", "இவை வணிக உறுதிப்படுத்தலுக்கு காத்திருக்கும் தற்காலிக மதிப்புகள் (pickup சுற்றளவு, இடைவெளி நேரம், சிறிய தொகை payout விதி)."),
+    how: t("Change them here; the server reads them on every action.", "இங்கே மாற்றலாம்; ஒவ்வொரு செயலிலும் சர்வர் இவற்றைப் படிக்கும்."),
+  },
   warn: {
     title: t("Warning before pickup (hours)", "Pickup-க்கு முன் எச்சரிக்கை (மணி)"),
     what: t("An approved or confirmed booking with no driver is flagged as a warning when its pickup is this close.", "டிரைவர் இல்லாத அங்கீகரித்த புக்கிங், pickup இவ்வளவு நெருங்கும்போது எச்சரிக்கையாகக் குறிக்கப்படும்."),
@@ -299,7 +304,7 @@ export const MORE_HELP = {
     what: t("The live selfie a driver takes to go On Duty for Local and Rental orders. Camera only; gallery photos are refused.", "Local, Rental ஆர்டர்களுக்கு On Duty செல்ல டிரைவர் எடுக்கும் நேரடி செல்ஃபி. கேமரா மட்டும்; கேலரி படம் ஏற்கப்படாது."),
     how: t("A new selfie is asked only between trips; an order the driver already has is never stopped. A driver on both services is asked by the stricter one.", "புதிய செல்ஃபி பயணங்களுக்கு இடையே மட்டுமே கேட்கப்படும்; கையில் உள்ள ஆர்டர் நிறுத்தப்படாது. இரு சேவையிலும் உள்ளவருக்குக் கடுமையான விதி."),
     usual: t("On, once a day for both services", "ஆன், இரு சேவைக்கும் நாளுக்கு ஒருமுறை"),
-    affects: t("Drivers on Local Pickup & Drop and Hourly Rental.", "Local Pickup & Drop, Hourly Rental டிரைவர்கள்."),
+    affects: t("The switch and the daily count: Local Pickup & Drop and Hourly Rental. One Way, Round Trip, Multicity and Airport each have their own switch: every duty or once a day.", "ஸ்விட்ச், நாள் எண்ணிக்கை: Local Pickup & Drop, Hourly Rental மட்டும். One Way, Round Trip, Multicity, Airport ஒவ்வொன்றுக்கும் தனி ஸ்விட்ச்: ஒவ்வொரு டூட்டி அல்லது நாளுக்கு ஒருமுறை."),
     caution: t("Off: drivers go On Duty without any selfie.", "ஆஃப் செய்தால் செல்ஃபி இல்லாமலே On Duty."),
   },
   ratingPopup: {
@@ -337,6 +342,11 @@ export const MORE_HELP = {
     what: t("The company name, GST number, contacts and address.", "நிறுவனப் பெயர், GST எண், தொடர்பு, முகவரி."),
     why: t("Invoices cannot be issued without a company name, a valid GSTIN and the registered address.", "நிறுவனப் பெயர், செல்லுபடி GSTIN, பதிவு முகவரி இல்லாமல் இன்வாய்ஸ் வழங்க முடியாது."),
     affects: t("Invoices.", "இன்வாய்ஸ்கள்."),
+  },
+  payment: {
+    title: t("Payment settings", "கட்டண அமைப்புகள்"),
+    what: t("The UPI ID used for manual payments.", "கைமுறைக் கட்டணங்களுக்கான UPI ID."),
+    caution: t("Payment gateway API secrets must never be stored in Firestore. Configure keys via environment variables on your server or Cloud Functions only.", "Payment gateway API ரகசியங்களை Firestore-ல் சேமிக்கவே கூடாது. சர்வர் அல்லது Cloud Functions-ன் environment variables-ல் மட்டும் அமைக்கவும்."),
   },
   channels: {
     title: t("Notification Channels", "அறிவிப்பு வழிகள்"),
@@ -474,7 +484,7 @@ export const PAGE_HELP: Record<string, HelpText> = {
   drivers: page("Nesam Drivers", "Nesam Drivers", t("Drivers with their own vehicle, by approval status. Add a driver, open the KYC review desk, activity and ratings.", "சொந்த வாகன டிரைவர்கள், ஒப்புதல் நிலைவாரியாக. சேர்க்க, KYC ஆய்வு, செயல்பாடு, மதிப்பீடுகள்.")),
   vendors: page("Nesam Partners", "Nesam Partners", t("Fleet partners by approval status, with applications and invites.", "Fleet partners ஒப்புதல் நிலைவாரியாக; விண்ணப்பங்கள், அழைப்புகள்.")),
   "vendor-drivers": page("Fleet Drivers", "Fleet Drivers", t("Drivers working for Nesam partners. Set duty types, swap or add a driver here.", "Nesam partners-க்காக வேலை செய்யும் டிரைவர்கள். டூட்டி வகை, மாற்றம், சேர்த்தல் இங்கே.")),
-  vehicles: page("Vehicles", "வாகனங்கள்", t("All partner vehicles by approval status. Add or swap a vehicle, or open the fleet desk.", "ஒப்புதல் நிலைவாரியாக அனைத்து வாகனங்கள். சேர்க்க, மாற்ற, fleet desk.")),
+  vehicles: page("Fleet", "வாகனங்கள் & ஓட்டுநர்கள்", t("Vehicles, Nesam Drivers and Fleet Drivers in one place. Add, swap, review and edit them here.", "வாகனங்கள், Nesam Drivers, Fleet Drivers ஒரே இடத்தில். சேர்க்க, மாற்ற, சரிபார்க்க, திருத்த.")),
   verification: page("Verification", "சரிபார்ப்பு", t("Applications and documents waiting for the office to check.", "அலுவலகச் சரிபார்ப்புக்குக் காத்திருக்கும் விண்ணப்பங்கள், ஆவணங்கள்.")),
   "partner-links": page("Partner Links", "பார்ட்னர் இணைப்புகள்", t("Drivers joining a fleet, and vehicles changing hands.", "Fleet-ல் சேரும் டிரைவர்கள், கை மாறும் வாகனங்கள்."), { how: t("A driver confirms with a code sent to their own phone; a vehicle is confirmed by the driver of its last trip. Anything that cannot finish automatically waits here.", "டிரைவர் தன் போனுக்கு வரும் குறியீட்டால் உறுதி செய்வார்; வாகனத்தைக் கடைசிப் பயண டிரைவர் உறுதி செய்வார். தானாக முடியாதவை இங்கே காத்திருக்கும்.") }),
   payments: page("Payments", "கட்டணங்கள்", t("Verified customer payments for completed trips.", "முடிந்த பயணங்களுக்கான சரிபார்த்த வாடிக்கையாளர் பணம்."), { how: t("Customers pay online (Razorpay), by UPI to the company, or cash to the driver. Record a payment from Awaiting Verification.", "ஆன்லைன் (Razorpay), நிறுவன UPI அல்லது டிரைவரிடம் ரொக்கம். ‘Awaiting Verification’-ல் பதிவு செய்யவும்.") }),
@@ -499,5 +509,5 @@ export const PAGE_HELP: Record<string, HelpText> = {
   staff: page("Staff & Access", "ஊழியர் & அனுமதி", t("Create Staff IDs, give roles and module access, and review sign-ins and number reveals.", "Staff ID உருவாக்க, பங்கு-அனுமதி தர, sign-in, எண் பார்வைகளைச் சரிபார்க்க."), { caution: t("Owner only.", "உரிமையாளர் மட்டும்.") }),
   security: page("Security & Audit", "பாதுகாப்பு & தணிக்கை", t("Security events reported by devices, and the audit log of important actions.", "சாதனங்கள் அறிவித்த பாதுகாப்பு நிகழ்வுகளும் முக்கியச் செயல்களின் தணிக்கைப் பதிவும்."), { caution: t("Reports from devices are signals for review, not proof. The server's own checks are recorded here.", "சாதன அறிக்கைகள் ஆய்வுக்கான சிக்னல்; ஆதாரம் அல்ல. சர்வர் சோதனைகள் இங்கே பதிவாகும்.") }),
   "partner-rules": page("Rules & Limits", "விதிகள் & வரம்புகள்", t("Driver and Nesam partner rules in one place. Change a number, then save.", "டிரைவர், Nesam partner விதிகள் ஒரே இடத்தில். எண்ணை மாற்றிச் சேமிக்கவும்."), { caution: t("A rule marked with an app name reaches partners once they use the new app version.", "செயலிப் பெயர் குறித்த விதி, புதிய பதிப்பைப் பயன்படுத்திய பிறகே பொருந்தும்.") }),
-  settings: page("Settings", "அமைப்புகள்", t("Company details, payment, notification channels and the operations and security rules the server reads.", "நிறுவன விவரம், கட்டணம், அறிவிப்பு வழிகள், சர்வர் படிக்கும் இயக்க-பாதுகாப்பு விதிகள்.")),
+  settings: page("Settings", "அமைப்புகள்", t("Company details, payment and notification channels.", "நிறுவன விவரம், கட்டணம், அறிவிப்பு வழிகள்.")),
 };

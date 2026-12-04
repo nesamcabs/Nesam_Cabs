@@ -22,6 +22,7 @@ import { addDaysISO, isoDateIST, ROUND_TRIP_MAX_DAYS } from "../../utils/time";
 import { DateField, DayChip, TimeField } from "../DateTimePicker";
 import { refDateTime, rupee } from "../../domain/officeStage";
 import { subscribeBusinessAccounts, type BusinessAccount } from "../../services/businessService";
+import { displayName } from "../../utils/displayFormat";
 
 /** The trip half of a booking: everything the estimate depends on, no customer details. */
 export interface QuickTrip {
@@ -718,7 +719,7 @@ export function EstimateList({ estimates, selected, onSelect }: { estimates: Cat
               <span className="ds-radio" aria-hidden="true">{on && <Icon name="check" size={12} />}</span>
               <span className="min-w-0">
                 <strong>{categoryCarName(category)}</strong>
-                <small>{category.name !== categoryCarName(category) ? `${category.name} · ` : ""}{seats ? `${seats} passengers · ` : ""}AC</small>
+                <small>{category.name !== categoryCarName(category) ? `${displayName(category.name)} · ` : ""}{seats ? `${seats} passengers · ` : ""}AC</small>
               </span>
               <span className="ds-estimate-km">{quote ? `${estimateFacts.includedKmOf(quote)} km included` : error}</span>
               <span className="ds-estimate-price">
@@ -800,7 +801,7 @@ export function SaveEnquiryDialog({ trip, estimate, serviceName, onClose, onSave
       <form id="save-enquiry" onSubmit={save} className="grid gap-4" noValidate>
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
         <div className="ds-sheet-card" style={{ marginBottom: 0 }}>
-          <strong style={{ marginTop: 0 }}>{trip.pickup?.name || trip.pickupText} → {trip.drop?.name || trip.dropText}</strong>
+          <strong style={{ marginTop: 0 }}>{displayName(trip.pickup?.name) || trip.pickupText} → {displayName(trip.drop?.name) || trip.dropText}</strong>
           <small>Estimate {rupee(estimate.quote?.quote.total ?? null)}</small>
         </div>
         <label className="ds-field"><span>Callback mobile · optional</span><input className="ds-input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>

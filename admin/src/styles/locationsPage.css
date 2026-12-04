@@ -1,0 +1,70 @@
+/* Locations: one white sheet — title and buttons, status strip, filters, one row per location. Look only. */
+.loc { text-align: center; }
+.loc .loc-sheet { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
+
+.loc .loc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #eaecf0; }
+.loc .loc-head h1 { display: flex; align-items: center; gap: 4px; margin: 0; color: #111827; font-size: 16px; font-weight: 700; line-height: 1.35; }
+.loc .loc-head__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.loc .loc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 6px 14px; border: 1px solid #dde2ea; border-radius: 10px; background: #fff; color: #111827; font-size: 12px; font-weight: 600; cursor: pointer; }
+.loc .loc-btn:hover:not(:disabled) { background: #f9fafb; }
+.loc .loc-btn:disabled { opacity: .5; cursor: default; }
+.loc .loc-btn--red, .loc .loc-btn--red:hover:not(:disabled) { border-color: #d6162a; background: #d6162a; color: #fff; }
+.loc .loc-btn--red:hover:not(:disabled) { background: #b30f20; }
+
+.loc .loc-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 16px; border-bottom: 1px solid #eaecf0; background: #f9fafb; }
+.loc .loc-status__pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.loc .loc-pill { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 3px 6px 3px 13px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: #374151; font-size: 12px; font-weight: 600; cursor: pointer; }
+.loc .loc-pill em { min-width: 21px; padding: 0 6px; border-radius: 999px; background: #eef0f4; color: #5b6675; font-size: 11px; font-style: normal; font-weight: 700; }
+.loc .loc-pill:hover { background: #fff; }
+.loc .loc-pill[aria-pressed='true'] { border-color: #f0a8b0; background: #fff1f2; color: #b30f20; }
+.loc .loc-pill[aria-pressed='true'] em { background: #d6162a; color: #fff; }
+.loc .loc-figures { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 0; font-size: 12px; }
+.loc .loc-figures > div { display: flex; align-items: baseline; gap: 6px; }
+.loc .loc-figures dt { color: #5b6675; }
+.loc .loc-figures dd { margin: 0; color: #111827; font-weight: 700; }
+
+.loc .loc-filters { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); gap: 8px; padding: 10px 16px; border-bottom: 1px solid #eaecf0; }
+.loc .loc-filters :is(input, select) { min-height: 34px; border: 1px solid #dde2ea; border-radius: 10px; background: #fff; color: #111827; font-size: 12px; outline: none; }
+.loc .loc-filters :is(input, select):focus { border-color: #d6162a; }
+.loc .loc-filters select { padding: 6px 12px; }
+.loc .loc-search { position: relative; min-width: 0; }
+.loc .loc-search svg { position: absolute; top: 50%; left: 12px; width: 15px; height: 15px; color: #98a2b3; transform: translateY(-50%); }
+.loc .loc-search input { width: 100%; padding: 6px 34px; }
+
+.loc .loc-scroll { overflow-x: auto; }
+.loc .loc-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.loc .loc-table th { padding: 8px 12px; border-bottom: 1px solid #eaecf0; background: #fff; color: #5b6675; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.loc .loc-table td { padding: 8px 12px; border-bottom: 1px solid #f0f1f4; color: #374151; vertical-align: middle; }
+.loc .loc-table tbody tr:hover { background: #fcfcfd; }
+.loc .loc-table td small { display: block; color: #98a2b3; font-size: 11px; }
+/* Names start at one straight left edge. */
+.loc .loc-table tr > :first-child { padding-left: 20px; text-align: left; }
+.loc .loc-name strong { display: block; color: #111827; font-size: 13px; font-weight: 700; }
+.loc .loc-name small { letter-spacing: .04em; }
+
+.loc .loc-uses { display: flex; flex-wrap: wrap; justify-content: center; white-space: nowrap; }
+.loc .loc-uses span + span::before { content: "·"; margin-inline: 7px; color: #aab3c0; }
+.loc .loc-flag { display: inline-flex; align-items: center; gap: 6px; color: #5b6675; font-weight: 600; white-space: nowrap; }
+.loc .loc-flag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #98a2b3; }
+.loc .loc-flag--on { color: #047857; }
+.loc .loc-flag--on::before { background: #10b981; }
+
+.loc .loc-acts { display: flex; justify-content: center; gap: 2px; white-space: nowrap; }
+.loc .loc-acts button { padding: 4px 9px; border: 0; border-radius: 8px; background: transparent; color: #111827; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.loc .loc-acts button:hover:not(:disabled) { background: #f2f4f7; }
+.loc .loc-acts button:disabled { opacity: .5; cursor: default; }
+.loc .loc-acts .is-pause { min-width: 84px; color: #b45309; }
+.loc .loc-acts .is-resume { min-width: 84px; color: #047857; }
+.loc .loc-acts .is-delete { color: #d6162a; }
+
+.loc .loc-state { padding: 40px 16px; color: #5b6675; font-size: 12px; }
+.loc .loc-state h2 { margin: 0 0 4px; color: #111827; font-size: 14px; font-weight: 700; }
+.loc .loc-link { margin-top: 6px; border: 0; background: transparent; color: #d6162a; font-size: 12px; font-weight: 600; cursor: pointer; }
+.loc .loc-foot { padding: 8px 16px; color: #5b6675; font-size: 11px; }
+.loc .loc-foot strong { color: #111827; }
+
+@media (max-width: 760px) {
+  .loc .loc-head, .loc .loc-status { justify-content: center; }
+  .loc .loc-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .loc .loc-search { grid-column: 1 / -1; }
+}

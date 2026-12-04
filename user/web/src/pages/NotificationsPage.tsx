@@ -111,6 +111,7 @@ export function NotificationsPage() {
             {!n.read ? <span className="sr-only">{t('Unread')}</span> : null}
           </span>
 
+          {n.imageUrl ? <img className="nc-card__pic" src={n.imageUrl} alt="" loading="lazy" /> : null}
           {booking ? (
             <>
               <span className="nc-route">

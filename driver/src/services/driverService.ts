@@ -75,6 +75,7 @@ import { namesAPlace, pickupLabel } from '../utils/places';
 import { emitWithPickupAreas } from './pickupAreas';
 import { mapLedgerEntry, mapWallet } from '../utils/ledger';
 import { categoryOf, ctaOf, severityOf, soundOf } from '../utils/notificationModel';
+import { pickupButtonsApply } from '../utils/noShow';
 
 export const BOOKINGS_COLLECTION = 'bookings';
 export const DRIVERS_COLLECTION = 'drivers';
@@ -856,11 +857,13 @@ export interface TripRules {
   pickupRadiusKm: number;
   /** Every duty reports this many minutes before its pickup time. */
   reportingMinutes: number;
+  /** Minutes the driver waits for a customer before "Customer not here" opens; null = off. */
+  noShowWaitMinutes?: number | null;
 }
 
 export function parseTripRules(d: Record<string, unknown> | undefined): TripRules {
   const n = (v: unknown, dflt: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : dflt);
-  return { startWindowMs: n(d?.tripStartWindowMinutes, 360, 15, 4320) * 60000, pickupRadiusKm: n(d?.pickupRadiusKm, 3, 0.1, 25), reportingMinutes: parseReportingMinutes(d) };
+  return { startWindowMs: n(d?.tripStartWindowMinutes, 360, 15, 4320) * 60000, pickupRadiusKm: n(d?.pickupRadiusKm, 3, 0.1, 25), reportingMinutes: parseReportingMinutes(d), noShowWaitMinutes: n((d?.bookingRules as { customerNoShowWaitMinutes?: unknown } | undefined)?.customerNoShowWaitMinutes, 0, 1, 240) || null };
 }
 
 export function subscribeToTripRules(callback: (rules: TripRules | null) => void) {
@@ -972,6 +975,10 @@ export function mapBooking(id: string, data: DocumentData): TripDetails {
     cashAtTripEnd: typeof data.cashAutoRecorded?.amount === "number" ? data.cashAutoRecorded.amount : undefined,
     fareLines: Array.isArray(data.fareBreakup?.lines) ? data.fareBreakup.lines : undefined,
     reachedPickupAt: toDateTime(data.reachedPickupAt),
+    pickupButtons: pickupButtonsApply(data),
+    noShowTerms: data.partnerCommitment ?? null,
+    customerCannotFindMe: data.driverMissingReport?.status === 'Open' && data.driverMissingReport?.driverId === data.assignedDriverId,
+    closedAsNoShow: data.cancellation?.outcome === 'Customer No-Show',
     acceptedAt: toDateTime(data.acceptedAt) ?? toDateTime(data.assignedAt),
     cancellationRequest: data.cancellationRequest && typeof data.cancellationRequest === 'object' && data.cancellationRequest.partyType === 'driver'
       ? { requestId: str(data.cancellationRequest.requestId), status: str(data.cancellationRequest.status), quotedPenalty: parseAmount(data.cancellationRequest.quotedPenalty) }
@@ -1209,6 +1216,9 @@ export function subscribeToDriverNotifications(recipientId: string, callback: (n
           sound: soundOf(base),
           bookingId: str(data.bookingId),
           bookingCode: str(data.bookingCode),
+          imageUrl: str(data.imageUrl),
+          popupStyle: str(data.popupStyle),
+          popupOff: data.screenPopup === false,
           ...ctaOf(base),
           popup: data.push !== false,
         };

@@ -181,6 +181,29 @@ test('T2. test mode: only a driver the office flagged may finish a trip check wi
   assert.equal((await db.doc(`vehicle_verifications/${TEST_TRIP}`).get()).data().testSkip, true);
 });
 
+test('T3. other duties follow the office: once a day carries the day’s selfie, off asks the vehicle front alone', async () => {
+  const daySelfie = (await db.doc(`bookings/${TRIP}`).get()).data().driverSelfiePhoto;
+  const run = async (id, rule, expected) => {
+    await db.doc('settings/operations').set({ driverSelfie: { trip: { one_way: rule } } }, { merge: true });
+    await db.doc(`bookings/${id}`).set({
+      id, bookingId: `NT-${id}`, tripType: 'One Way', distanceKm: 180, status: 'Assigned', tripStage: 'Assigned', tripSubStatus: 'Not Started', customerId: U.rider,
+      assignedDriverId: U.tripDrv, assignedVehicleId: 'scVeh3', assignedVehicleNumber: 'TN00SC0003',
+    });
+    const plan = await ok(U.tripDrv, 'createCaptureSession', { bookingId: id, platform: 'web', planOnly: true });
+    assert.deepEqual([plan.sessionId, plan.slots.map((s) => s.slot)], ['', ['front']]);
+    const session = await ok(U.tripDrv, 'createCaptureSession', { bookingId: id, platform: 'web' });
+    const front = await openSlot(U.tripDrv, session.sessionId, 'front');
+    await uploadAsApp(await as(U.tripDrv), front.storagePath, session.sessionId, 'front');
+    await ok(U.tripDrv, 'submitCapturePhoto', front);
+    await ok(U.tripDrv, 'finalizeVehicleVerification', { sessionId: session.sessionId, odometerReading: 48300 });
+    const b = (await db.doc(`bookings/${id}`).get()).data();
+    assert.deepEqual([b.driverSelfiePhoto, b.vehicleFrontPhoto, b.startOdometer], [expected, front.storagePath, 48300]);
+  };
+  await run('scDayTrip', { on: true, mode: 'day' }, daySelfie);
+  await run('scOffTrip', { on: false, mode: 'duty' }, '');
+  await db.doc('settings/operations').set({ driverSelfie: { trip: { one_way: { on: true, mode: 'duty' } } } }, { merge: true });
+});
+
 // The Admin SDK's getDownloadURL cannot work against the Storage emulator (it sends no credentials there), so these two run
 // the real customerDriverPhotos function in this process and stand in for the link signing alone. The stand-in answers only
 // for an object that really exists, and names the bucket and path it was asked to sign.

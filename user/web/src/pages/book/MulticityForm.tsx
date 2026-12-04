@@ -14,8 +14,7 @@ import { useBooking } from '@/state/Booking';
 import { setPendingReturn } from '@/lib/pendingReturn';
 import { saveDraft } from '@/lib/draft';
 import { loadMulticityDraft, multicityInstant, validMulticityDate, validMulticityPlace, type MulticityDraft } from '@core/utils/multicityDraft';
-import { useDeviceLocation, useLivePickupDefault, useOnline, useToday } from '@/lib/hooks';
-import { reverseGeocode } from '@core/services/geoService';
+import { useLivePickupDefault, useOnline, useToday } from '@/lib/hooks';
 import { combineDateTime, defaultPickup, latestPickup, quickDaySwitch, timeForDay, toDateInput } from '@/lib/schedule';
 import { Button } from '@/components/ui';
 import { Icon } from '@/components/Icon';
@@ -77,16 +76,6 @@ export function MulticityForm() {
   useLivePickupDefault(scheduleTouched, (next) => {
     setState((s) => (s.date === next.date && s.time === next.time ? s : { ...s, date: next.date, time: next.time }));
   });
-  // The device location becomes the pickup by default, unless one was chosen.
-  const { position } = useDeviceLocation(true, true);
-  const pickupFromGps = useRef(false);
-  useEffect(() => {
-    if (!position || pickupFromGps.current || state.pickup) return;
-    pickupFromGps.current = true;
-    void reverseGeocode(position).then((p) => {
-      setState((s) => (s.pickup ? s : { ...s, pickup: { ...p, type: 'current' } }));
-    });
-  }, [position, state.pickup]);
   const [addingStop, setAddingStop] = useState(false);
   const [timeFor, setTimeFor] = useState<'pickup' | 'return' | null>(null);
   const [dateOpen, setDateOpen] = useState(false);

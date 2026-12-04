@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Check city fares: read-only, this computer only (npm run dev). The production build uses index.html alone. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Check city fares</title>
+  <style>
+    body { margin: 0; padding: 28px 16px; background: #f6f7f9; color: #171c25; font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 720px; margin: 0 auto; }
+    h1 { margin: 0; font-size: 22px; }
+    h2 { margin: 22px 0 6px; font-size: 16px; }
+    p { margin: 4px 0 10px; color: #56606f; }
+    .verdict { padding: 12px 14px; border: 1px solid #f3b7c2; border-radius: 10px; background: #fff1f3; color: #8a0a22; font-weight: 700; }
+    ul { margin: 0; padding: 12px 14px 12px 32px; border: 1px solid #e1e5eb; border-radius: 12px; background: #fff; }
+    #signin { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+    #signin[hidden] { display: none; }
+    #signin input { flex: 1 1 200px; min-height: 44px; padding: 0 12px; border: 1px solid #cfd5dd; border-radius: 10px; font: inherit; }
+    #signin button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #d6162a; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    #signError { flex-basis: 100%; color: #b3122a; font-weight: 600; }
+    #signError:empty { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Check city fares</h1>
+    <p>Read only. Nothing on this page saves or changes a fare.</p>
+    <form id="signin" hidden>
+      <input id="login" autocomplete="username" placeholder="Admin email or Staff ID" aria-label="Admin email or Staff ID" required />
+      <input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required />
+      <button type="submit">Sign in</button>
+      <div id="signError" role="alert"></div>
+    </form>
+    <div id="out" aria-live="polite">Checking sign-in…</div>
+  </main>
+  <script type="module" src="/src/dev/checkCityFares.ts"></script>
+</body>
+</html>

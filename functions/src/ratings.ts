@@ -17,9 +17,15 @@ import { auditInTx } from './audit';
 import { notifyAdmins } from './notify';
 import { FOLLOW_UP_STATUSES, CleanRating, RatingProblem, cleanRating, isLowRating, nextAverage, summaryText } from './domain/ratingPolicy';
 import { docId } from './marketplace';
+import { fileExtraMoneyComplaint } from './extraMoney';
 import { requireAction, requirePermission, text } from './shared';
 
 export const DRIVER_RATINGS = 'driverRatings';
+
+/** The two switches on the admin Reviews page. Auto publish is off and the low-rating alert on until the office changes them. */
+export const REVIEW_POLICY_PATH = 'settings/review_policy';
+/** With auto publish on, only reviews of at least this many stars go live; the rest wait for the office. */
+export const AUTO_PUBLISH_MIN_STARS = 4;
 
 /** Turns a validation problem into the error a customer sees. */
 export function cleanOrThrow(raw: unknown): CleanRating {
@@ -93,6 +99,7 @@ export const recordId = (source: 'booking' | 'local_taxi', refId: string): strin
 /** Tells the office about a low rating (once per trip). Never blocks or fails the rating itself. */
 export async function alertLowRating(i: { id: string; stars: number; driverName: string; tripCode: string; reason: string; bookingId?: string }): Promise<void> {
   try {
+    if ((await db.doc(REVIEW_POLICY_PATH).get()).data()?.lowRatingAlert === false) return;
     await notifyAdmins({
       category: 'trips',
       severity: 'warning',
@@ -164,7 +171,9 @@ export async function syncRating(bookingId: string): Promise<boolean> {
     if (c.low) alert = { id: bookingId, stars: c.stars, driverName, tripCode: code, reason: c.reason, bookingId };
     return true;
   });
-  if (counted && alert) await alertLowRating(alert);
+  // An extra money complaint has its own notices, so the office is not told twice about the same trip.
+  const complaint = counted && (await fileExtraMoneyComplaint(bookingId).catch((err) => { console.warn('extra money complaint failed', bookingId, err); return false; }));
+  if (counted && alert && !complaint) await alertLowRating(alert);
   return counted;
 }
 
@@ -190,6 +199,8 @@ export const rateDriver = onCall(async (request) => {
     if (!snap.exists || !b || b.customerId !== uid) throw new HttpsError('not-found', 'This trip does not exist.');
     if (b.status !== 'Completed') throw new HttpsError('failed-precondition', 'You can rate a trip once it is completed.');
     if (b.rating != null) throw new HttpsError('already-exists', 'You have already rated this trip.');
+    const policy = (await tx.get(db.doc(REVIEW_POLICY_PATH))).data();
+    const autoPublish = policy?.autoPublish === true && c.stars >= AUTO_PUBLISH_MIN_STARS;
     const comment = summaryText(c);
     tx.update(ref, {
       rating: c.stars,
@@ -215,7 +226,8 @@ export const rateDriver = onCall(async (request) => {
       overallRating: c.stars,
       driverRating: c.stars,
       reviewText: comment,
-      status: 'Pending',
+      status: autoPublish ? 'Published' : 'Pending',
+      ...(autoPublish ? { moderation: { moderatedBy: 'Auto publish', moderatedAt: new Date().toISOString() } } : {}),
       createdAt: FieldValue.serverTimestamp(),
     });
   });

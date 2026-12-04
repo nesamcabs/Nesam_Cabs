@@ -1,3 +1,4 @@
+import { BookingLink } from "../components/peek/BookingLink";
 import { useEffect, useMemo, useState } from "react";
 import SettlementQueue from "../components/SettlementQueue";
 import GatewayPanel from "../components/GatewayPanel";
@@ -17,6 +18,13 @@ import { formatINR, parseAmount } from "../utils/analytics";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { formatDateTime12, formatShortDateTime12, formatHourLabel } from "../utils/time";
 import { DateField } from "../components/DateTimePicker";
+import { money } from "../utils/displayFormat";
+import { displayName } from "../utils/displayFormat";
+import { displayLabel } from "../utils/displayFormat";
+import InfoTip from "../components/ui/InfoTip";
+import "../styles/payments.css";
+import { shortCode } from "../utils/recordCode";
+import { BookingCode } from "../components/peek/BookingCode";
 
 const statusStyle: Record<string, string> = {
   Success: "text-green-700 bg-green-50 border-green-200",
@@ -26,7 +34,7 @@ const statusStyle: Record<string, string> = {
   Failed: "text-brand bg-red-50 border-red-200",
 };
 
-const rupees = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+const rupees = (n: number) => money(n);
 const dateLabel = (d: Date | null) =>
   d ? formatDateTime12(d) : "—";
 
@@ -139,91 +147,93 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
       if (to !== null && (t === undefined || t > to)) return false;
       return (
         !q ||
-        [p.id, p.bookingCode, p.customer, p.method, p.reference].some((v) => v.toLowerCase().includes(q))
+        [p.id, p.bookingCode, bookings.find((b) => b.id === p.bookingCode)?.bookingId ?? "", p.customer, p.method, p.reference].some((v) => v.toLowerCase().includes(q))
       );
     });
-  }, [payments, search, statusFilter, methodFilter, fromDate, toDateStr]);
+  }, [payments, bookings, search, statusFilter, methodFilter, fromDate, toDateStr]);
 
   const filteredTotal = filtered.filter((p) => isSuccessfulPayment(p.status)).reduce((s, p) => s + p.amount, 0);
+
+  const codeFor = (v: string) => shortCode(bookings.find((b) => b.id === v)?.bookingId || v);
 
   const exportCsv = () =>
     downloadCsv(
       `nesam_payments_${new Date().toISOString().slice(0, 10)}.csv`,
       ["Payment ID", "Booking", "Customer", "Amount", "Method", "Gateway", "Reference", "Date", "Status", "Verified By"],
-      filtered.map((p) => [p.id, p.bookingCode, p.customer, p.amount, p.method, p.gateway, p.reference, p.date ? p.date.toISOString() : "", p.status, adminName(p.verifiedBy)]),
+      filtered.map((p) => [p.id, codeFor(p.bookingCode), p.customer, p.amount, p.method, p.gateway, p.reference, p.date ? p.date.toISOString() : "", p.status, adminName(p.verifiedBy)]),
     );
 
   return (
-    <div className="p-6 space-y-5">
+    <div className="p-6 space-y-3">
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
       <div className="tidy-head flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-[20px] font-bold text-ink">Payment Transactions & Collections</h1>
-          <p className="text-[13px] text-muted">
-            Verified customer payments for completed trips. Customers pay online (Razorpay), by UPI to the company, or cash to the driver.
-          </p>
+          <h1 className="text-[20px] font-bold text-ink">Payment transactions & collections<InfoTip title="Payment transactions & collections" how={<>Verified customer payments for completed trips. Customers pay online (Razorpay), by UPI to the company, or cash to the driver.</>} /></h1>
         </div>
       </div>
 
-      <GatewayPanel onToast={(t) => show(t)} />
+      <div className="pay-sheet">
+        <GatewayPanel onToast={(t) => show(t)} />
 
-      {/* KPIs */}
-      <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: "Total Collected", value: formatINR(kpis.collected), color: "#d6162a" },
-          { label: "Today's Collection", value: formatINR(kpis.today), color: "#111" },
-          { label: "Payments Recorded", value: kpis.count.toLocaleString("en-IN"), color: "#10B981" },
-          { label: `Awaiting Verification (${kpis.awaitingCount} trips)`, value: formatINR(kpis.awaitingAmount), color: "#F59E0B" },
-        ].map((s) => (
-          <div key={s.label} className="bg-white rounded-xl border border-line shadow-sm p-4">
-            <div className="text-[20px] font-bold" style={{ color: s.color }}>{loading ? "—" : s.value}</div>
-            <div className="text-[11px] text-faint mt-0.5">{s.label}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Chart + Methods */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 bg-white rounded-xl border border-line shadow-sm p-5">
-          <h3 className="text-[14px] font-bold text-ink mb-5">Collections — Last 7 Days (₹)</h3>
-          <ResponsiveContainer width="100%" height={210}>
-            <BarChart data={weekData} barSize={28}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#F0F0F0" vertical={false} />
-              <XAxis dataKey="day" tick={{ fontSize: 11, fill: "#999" }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: "#999" }} axisLine={false} tickLine={false} allowDecimals={false} tickFormatter={(v) => formatINR(Number(v))} />
-              <Tooltip
-                formatter={(v) => [rupees(Number(v)), "Collected"]}
-                contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #E5E5E5" }}
-              />
-              <Bar dataKey="amount" fill="#d6162a" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-        <div className="bg-white rounded-xl border border-line shadow-sm p-5">
-          <h3 className="text-[14px] font-bold text-ink mb-4">Payment Methods</h3>
-          {methodBreakdown.length > 0 ? (
-            <div className="space-y-3.5">
-              {methodBreakdown.map((m) => (
-                <div key={m.method}>
-                  <div className="flex justify-between text-[12px] mb-1">
-                    <span className="font-semibold text-body">{m.method}</span>
-                    <span className="font-bold text-ink">{m.amount} ({m.pct}%)</span>
-                  </div>
-                  <div className="h-2 bg-hover rounded-full overflow-hidden">
-                    <div className="h-full rounded-full transition-all" style={{ width: `${m.pct}%`, background: "#d6162a" }} />
-                  </div>
-                </div>
-              ))}
+        {/* KPIs */}
+        <div className="pay-figures">
+          {[
+            { label: "Total collected", value: formatINR(kpis.collected) },
+            { label: "Today's collection", value: formatINR(kpis.today) },
+            { label: "Payments recorded", value: kpis.count.toLocaleString("en-IN") },
+            { label: `Awaiting Verification (${kpis.awaitingCount} trips)`, value: formatINR(kpis.awaitingAmount), warn: kpis.awaitingCount > 0 },
+          ].map((s) => (
+            <div key={s.label}>
+              <span>{s.label}</span>
+              <b className={s.warn ? "pay-warn" : undefined}>{loading ? "—" : s.value}</b>
             </div>
-          ) : (
-            <div className="py-8 text-center text-[12px] text-faint">No payments recorded yet.</div>
-          )}
+          ))}
         </div>
-      </div>
+
+        {/* Chart + Methods */}
+        <div className="pay-mid">
+          <div>
+            <h3>Collections — Last 7 days (₹)</h3>
+            <ResponsiveContainer width="100%" height={160}>
+              <BarChart data={weekData} barSize={24}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#F0F0F0" vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 11, fill: "#999" }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: "#999" }} axisLine={false} tickLine={false} allowDecimals={false} tickFormatter={(v) => formatINR(Number(v))} />
+                <Tooltip
+                  cursor={{ fill: "#f7f8fa" }}
+                  formatter={(v) => [rupees(Number(v)), "Collected"]}
+                  contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #E5E5E5" }}
+                />
+                <Bar dataKey="amount" fill="#d6162a" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div>
+            <h3>Payment methods</h3>
+            {methodBreakdown.length > 0 ? (
+              <div className="space-y-3">
+                {methodBreakdown.map((m) => (
+                  <div key={m.method}>
+                    <div className="flex justify-between text-[12px] mb-1">
+                      <span className="font-semibold text-body">{displayLabel(m.method)}</span>
+                      <span className="font-bold text-ink">{m.amount} ({m.pct}%)</span>
+                    </div>
+                    <div className="h-1.5 bg-hover rounded-full overflow-hidden">
+                      <div className="h-full rounded-full transition-all" style={{ width: `${m.pct}%`, background: "#d6162a" }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-8 text-center text-[12px] text-faint">No payments recorded yet.</div>
+            )}
+          </div>
+        </div>
 
       {/* Tabs */}
+      <div className="pay-tabs">
       <div className="tidy-seg flex gap-1 bg-white rounded-xl border border-line p-1 w-fit shadow-sm">
         {[
           { key: "transactions" as const, label: `Transactions (${payments.length})` },
@@ -240,76 +250,62 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
           </button>
         ))}
       </div>
+      </div>
 
       {tab === "settlements" ? (
         <SettlementQueue onOpenBooking={onSelectBooking} />
       ) : tab === "transactions" ? (
-        <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-line space-y-3 bg-surface-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-[14px] font-bold text-ink">Payment Transactions</h3>
-                <span className="text-[11px] text-faint">
-                  {filtered.length} shown • {formatINR(filteredTotal)} collected
-                </span>
-              </div>
-              <button
-                onClick={exportCsv}
-                disabled={filtered.length === 0}
-                className="text-[12px] font-semibold px-4 py-2 rounded-lg border border-line bg-white text-brand hover:bg-brand-soft cursor-pointer disabled:opacity-40"
-              >
-                📥 Export CSV
-              </button>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+        <div>
+          <div className="pay-bar">
               <input
                 type="search"
                 placeholder="Search payment, booking, customer, reference…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="flex-1 min-w-[200px] px-3 py-1.5 text-[12px] border border-line rounded-lg focus:outline-none focus:border-brand"
               />
-              <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 text-[12px] border border-line rounded-lg bg-white">
+              <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="All">All statuses</option>
                 {statuses.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
               </select>
-              <select aria-label="Method" value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} className="px-3 py-1.5 text-[12px] border border-line rounded-lg bg-white">
+              <select aria-label="Method" value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)}>
                 <option value="All">All methods</option>
                 {methods.map((m) => (
-                  <option key={m} value={m}>{m}</option>
+                  <option key={m} value={m}>{displayLabel(m)}</option>
                 ))}
               </select>
-              <label className="text-[11px] text-muted flex items-center gap-1">
+              <label>
                 From
-                <DateField label="From" value={fromDate} onChange={setFromDate} className="px-2 py-1 text-[12px] border border-line rounded-lg" />
+                <DateField label="From" value={fromDate} onChange={setFromDate} />
               </label>
-              <label className="text-[11px] text-muted flex items-center gap-1">
+              <label>
                 To
-                <DateField label="To" value={toDateStr} onChange={setToDateStr} className="px-2 py-1 text-[12px] border border-line rounded-lg" />
+                <DateField label="To" value={toDateStr} onChange={setToDateStr} />
               </label>
-            </div>
-            {dateRangeError && <p className="text-[11px] text-red-600">{dateRangeError}</p>}
+            <button onClick={exportCsv} disabled={filtered.length === 0}>
+              Export CSV
+            </button>
+            {dateRangeError && <p>{dateRangeError}</p>}
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px]">
+            <table className="pay-table min-w-[900px]">
               <thead>
-                <tr className="bg-surface-2 border-b border-line">
+                <tr>
                   {["Date", "Booking", "Customer", "Amount", "Method", "Reference", "Status", ""].map((h) => (
-                    <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold text-faint uppercase tracking-wide whitespace-nowrap">{h}</th>
+                    <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((p) => (
-                  <tr key={p.id} className="table-row border-b border-hover hover:bg-gray-50/60 last:border-0 transition-colors">
+                  <tr key={p.id}>
                     <td className="px-4 py-3 text-[11px] text-muted whitespace-nowrap">{dateLabel(p.date)}</td>
-                    <td className="px-4 py-3 text-[11px] font-mono font-semibold" style={{ color: "#d6162a" }}>{p.bookingCode || "—"}</td>
-                    <td className="px-4 py-3 text-[12px] font-medium text-ink">{p.customer || "—"}</td>
+                    <td className="px-4 py-3 text-[11px] font-mono font-semibold" style={{ color: "#d6162a" }}><BookingCode id={p.bookingCode} /></td>
+                    <td className="px-4 py-3 text-[12px] font-medium text-ink">{displayName(p.customer) || "—"}</td>
                     <td className="px-4 py-3 text-[12px] font-bold text-ink">{rupees(p.amount)}</td>
-                    <td className="px-4 py-3 text-[12px] text-body font-medium">{p.method}</td>
+                    <td className="px-4 py-3 text-[12px] text-body font-medium">{displayLabel(p.method)}</td>
                     <td className="px-4 py-3 text-[11px] text-muted font-mono max-w-[180px] truncate">{p.reference || "—"}</td>
                     <td className="px-4 py-3">
                       <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusStyle[p.status] || "text-gray-600 bg-gray-100 border-gray-200"}`}>{p.status}</span>
@@ -324,36 +320,36 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
               </tbody>
             </table>
             {!loading && filtered.length === 0 && (
-              <div className="py-12 text-center text-[13px] text-faint">
+              <div className="pay-empty">
                 {payments.length === 0 ? "No payments recorded yet." : "No payments match your filters."}
               </div>
             )}
-            {loading && <div className="py-12 text-center text-[13px] text-faint">Loading payments…</div>}
+            {loading && <div className="pay-empty">Loading payments…</div>}
+          </div>
+          <div className="pay-foot">
+            {filtered.length} shown • {formatINR(filteredTotal)} collected
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-line bg-surface-2">
-            <h3 className="text-[14px] font-bold text-ink">Completed Trips With a Balance Due</h3>
-            <p className="text-[11px] text-faint">
-              Record each payment received — cash, UPI or bank transfer, in one or more parts, and who collected it. The paid amount and balance are worked out from these records.
-            </p>
+        <div>
+          <div className="pay-note">
+            <h3>Completed trips with a balance due<InfoTip title="Completed trips with a balance due" how={<>Record each payment received — cash, UPI or bank transfer, in one or more parts, and who collected it. The paid amount and balance are worked out from these records.</>} /></h3>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px]">
+            <table className="pay-table min-w-[850px]">
               <thead>
-                <tr className="bg-surface-2 border-b border-line">
+                <tr>
                   {["Booking", "Customer", "Route", "Method", "Balance Due", "Completed", ""].map((h) => (
-                    <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold text-faint uppercase tracking-wide whitespace-nowrap">{h}</th>
+                    <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {awaiting.map((b) => (
-                  <tr key={b.id} className="border-b border-hover last:border-0 hover:bg-gray-50/60">
-                    <td className="px-4 py-3 text-[11px] font-mono font-semibold" style={{ color: "#d6162a" }}>{b.bookingId || b.id}</td>
-                    <td className="px-4 py-3 text-[12px] text-ink">{b.customer || b.customerName || "—"}</td>
-                    <td className="px-4 py-3 text-[11px] text-muted max-w-[220px] truncate">{b.pickup} → {b.drop}</td>
+                  <tr key={b.id}>
+                    <td className="px-4 py-3 text-[11px] font-mono font-semibold" style={{ color: "#d6162a" }}><BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink></td>
+                    <td className="px-4 py-3 text-[12px] text-ink">{displayName(b.customer) || displayName(b.customerName) || "—"}</td>
+                    <td className="px-4 py-3 text-[11px] text-muted max-w-[220px] truncate">{displayName(b.pickup)} → {displayName(b.drop)}</td>
                     <td className="px-4 py-3 text-[12px] text-body">{b.paymentMethod || "—"}</td>
                     <td className="px-4 py-3 text-[12px] font-bold text-ink">
                       {rupees(expectedAmount(b))}
@@ -374,17 +370,18 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
               </tbody>
             </table>
             {!loading && awaiting.length === 0 && (
-              <div className="py-12 text-center text-[13px] text-faint">No completed trips are waiting for payment verification.</div>
+              <div className="pay-empty">No completed trips are waiting for payment verification.</div>
             )}
           </div>
         </div>
       )}
+      </div>
 
       {viewing && (
         <Modal title={`Payment ${viewing.id}`} onClose={() => setViewing(null)}>
           <div className="grid grid-cols-2 gap-2 text-[12px]">
             {[
-              ["Booking", viewing.bookingCode || "—"],
+              ["Booking", <BookingCode key="b" id={viewing.bookingCode} />],
               ["Customer", viewing.customer || "—"],
               ["Amount", rupees(viewing.amount)],
               ["Status", viewing.status],
@@ -394,7 +391,7 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
               ["Recorded", dateLabel(viewing.date)],
               ["Verified by", viewing.verifiedBy ? adminName(viewing.verifiedBy) : "—"],
             ].map(([k, v]) => (
-              <div key={k} className="p-2.5 bg-gray-50 rounded-lg border border-gray-100">
+              <div key={String(k)} className="p-2.5 bg-gray-50 rounded-lg border border-gray-100">
                 <div className="text-[10px] text-gray-500">{k}</div>
                 <div className="font-semibold text-gray-900 break-words">{v}</div>
               </div>

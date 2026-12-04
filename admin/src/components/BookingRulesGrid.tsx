@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { rankRules, saveRule, setRuleStatus, type RuleKind, type ServiceRule } from "../services/serviceRulesService";
 import { BRAND_LABELS, serviceLabel, type FareWorkspaceScope } from "../services/tariffService";
 import { Button, Icon } from "./ui";
+import InfoTip from "./ui/InfoTip";
 import PlacePicker, { emptyChoice, isVillage, useAreaNames, usePlaceScope } from "./PlacePicker";
 import { Modal } from "./Feedback";
 import { parentOf } from "../domain/placeZones";
 import { isPincode } from "../domain/pincodes";
 import { CardBody, Problems, RateTable, SaveBar, SettingCard, type RateColumn, type RateRow, type VehicleCol } from "./RateTable";
+import "./bookingPlacesRow.css";
 
 // Booking rules on one page: one row per place, and across the top whether bookings are open and which cabs customers see.
 // (Price changes have their own table, PriceChangeRules, where each change names its service and packages.) Each changed cell is saved as an ordinary service rule (service_rules), exactly what the booking server applies
@@ -48,7 +50,8 @@ export function specialRules(rules: ServiceRule[], isOwn: (r: ServiceRule) => bo
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   for (const list of groups.values()) inTable.add(rankRules(list)[0]!.id);
-  return live.filter((r) => !inTable.has(r.id) && !(r.kind === "pricing" && standing(r)));
+  // A switched-off standing price change stays in the price-change table, where its switch turns it back on.
+  return live.filter((r) => !inTable.has(r.id) && !(r.kind === "pricing" && standing({ ...r, status: "Enabled" })));
 }
 
 export default function BookingRulesGrid({ rules, isOwn, fareScope, vehicles, canEdit, loaded, loadError, stateName, stateOptions, citiesOf, onToast }: {
@@ -204,8 +207,11 @@ export default function BookingRulesGrid({ rules, isOwn, fareScope, vehicles, ca
   };
 
   // ── The table ──────────────────────────────────────────────────────────────────────────────────────────────────
+  // The "gap" columns are empty: they keep the Location, Booking and Cabs shown boxes apart (styles/bookingRulesPage.css).
   const columns: RateColumn[] = [
-    { key: "avail", name: "Status", group: "Booking", width: 172 },
+    { key: "gap:location", name: "", group: "", width: 20 },
+    { key: "avail", name: "Status", group: "Booking", width: 210 },
+    { key: "gap", name: "", group: "", width: 20 },
     ...vehicles.map((v) => ({ key: `cat:${v.name}`, name: v.name, group: "Cabs shown" })),
     { key: "reset", name: "", group: "", width: 86 },
   ];
@@ -230,6 +236,7 @@ export default function BookingRulesGrid({ rules, isOwn, fareScope, vehicles, ca
           title: v.avail === "" ? `Follows ${fromText(v.inhA)}` : "Set for this place",
           onChange: (x: string) => setDraft(p, { avail: x as Draft["avail"] }),
         };
+        if (col.startsWith("gap")) return { display: "" };
         if (col.startsWith("cat:")) {
           const cat = col.slice(4);
           const list = v.cats ?? v.inheritedCats;
@@ -265,21 +272,22 @@ export default function BookingRulesGrid({ rules, isOwn, fareScope, vehicles, ca
   return (
     <div className="space-y-4">
       <SettingCard id="rules-places" label={`Booking rules for ${where}`}
-        title={`Places and cabs · ${where}`}
-        description="One row per place. Choose whether bookings are open and which cabs customers can book. Price changes are set per service in the table below. A faded cell follows the wider place above it; change it to set this place on its own."
+        title={<>Places and cabs · {where}<InfoTip title="Places and cabs" what="One row per place. Choose whether bookings are open and which cabs customers can book. Price changes are set per service in the table below." how="A faded cell follows the wider place above it; change it to set this place on its own." /></>}
         footer={canEdit
           ? <SaveBar reason={reason} onReason={setReason} onSave={save} busy={busy} disabled={!pending || problems.length > 0 || !loaded || !!loadError} message={message}
               note={pending ? `${ops.length} change${ops.length === 1 ? "" : "s"} not saved yet.` : "Faded = follows the wider place. Limited = the office confirms each booking."} />
           : null}>
         {canEdit && (
           <CardBody>
-            <PlacePicker value={pick} onChange={setPick} scope={scope} stateOptions={stateOptions} citiesOf={citiesOf} statePlaceholder="Choose a state" />
-            <div className="mt-3"><Button icon="plus" onClick={addPlace} disabled={!canAdd}>{scope.targets.length < 2 ? "Add place" : `Add ${scope.targets.length} places`}</Button></div>
+            <div className="brp-places">
+              <PlacePicker value={pick} onChange={setPick} scope={scope} stateOptions={stateOptions} citiesOf={citiesOf} statePlaceholder="Choose a state" />
+              <Button icon="plus" onClick={addPlace} disabled={!canAdd}>{scope.targets.length < 2 ? "Add place" : `Add ${scope.targets.length} places`}</Button>
+            </div>
           </CardBody>
         )}
         {loadError ? <CardBody><p className="ds-error" role="alert">Saved rules could not be loaded: {loadError}. Reload to try again.</p></CardBody>
           : !loaded ? <CardBody><p className="fm-sub" role="status">Loading saved rules…</p></CardBody>
-          : <RateTable label={`Booking rules for ${where}`} disabled={!canEdit || busy} columns={columns} groups={[{ title: "", rows }]} cornerWidth={210} minWidth={500 + vehicles.length * 92} />}
+          : <RateTable label={`Booking rules for ${where}`} disabled={!canEdit || busy} columns={columns} groups={[{ title: "", rows }]} cornerGroup="Location" corner="Place" cornerWidth={230} minWidth={560 + vehicles.length * 92} />}
         <Problems items={problems} />
       </SettingCard>
       {removing && (

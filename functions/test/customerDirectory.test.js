@@ -36,6 +36,11 @@ test('the directory projection never contains a raw number and handles legacy fi
   assert.equal(row.phoneMasked, '+91 98765 •••••');
   assert.equal(row.hasPhone, true);
   assert.equal(row.email, '');
+  assert.equal(row.hasEmail, false);
+  const mailed = d.projectCustomer('x2', { name: 'Mail', email: 'ramesh.k@example.com' });
+  assert.equal(mailed.emailMasked, 'ra•••••@example.com');
+  assert.equal(mailed.hasEmail, true);
+  assert.ok(!JSON.stringify(mailed).includes('ramesh.k'));
   assert.equal(row.customerCode, 'NSM-CU-ABCDEF');
   assert.deepEqual(row.brands, []);
   assert.ok(!JSON.stringify(row).includes('43210'));

@@ -11,6 +11,7 @@ import { Notice, inputCls, primaryBtn, secondaryBtn } from "./FormKit";
 import { DateField } from "./DateTimePicker";
 import InfoTip from "./ui/InfoTip";
 import { MORE_HELP } from "../domain/helpContent";
+import "../styles/paymentOptions.css";
 
 /**
  * Service & Fare Settings › Payment options. The three choices a customer sees when booking — "Book now, pay later", "Pay part now"
@@ -87,8 +88,8 @@ function OptionEditor({ id, rule, percent, recommended, onChange, canEdit, probl
   const copy = COPY[id];
   const range = rule.schedule.mode === "Range";
   return (
-    <section className={`rounded-2xl border p-4 space-y-4 ${rule.visible ? "border-line bg-white" : "border-line bg-gray-50"}`} aria-label={copy.title(percent)}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className={`po-opt rounded-2xl border p-4 space-y-3 ${rule.visible ? "border-line bg-white" : "border-line bg-gray-50"}`} aria-label={copy.title(percent)}>
+      <div className="po-opt__head">
         <div className="min-w-0">
           <h3 className="text-[15px] font-bold text-ink flex flex-wrap items-center gap-2">
             {copy.title(percent)}
@@ -102,7 +103,7 @@ function OptionEditor({ id, rule, percent, recommended, onChange, canEdit, probl
         </label>
       </div>
 
-      <div className={`grid gap-4 md:grid-cols-2 ${rule.visible ? "" : "opacity-50 pointer-events-none"}`} aria-disabled={!rule.visible}>
+      <div className={`po-opt__rules ${rule.visible ? "" : "opacity-50 pointer-events-none"}`} aria-disabled={!rule.visible}>
         <fieldset className="space-y-2">
           <legend className="text-[12px] font-bold uppercase tracking-wide text-muted">Dates</legend>
           <div className="flex flex-wrap gap-4 text-[13px]">
@@ -196,9 +197,9 @@ export default function PaymentOptionsCard() {
   const onlineBlocked = gateway && (!gateway.keyConfigured || !gateway.onlineEnabled);
 
   return (
-    <div className="space-y-4">
-      <section className="bg-white rounded-2xl border border-line shadow-sm p-5 space-y-4" aria-label="Payment options">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="po-page space-y-3">
+      <section className="po-top bg-white rounded-2xl border border-line shadow-sm p-4 space-y-3" aria-label="Payment options">
+        <div className="po-head">
           <div>
             <h2 className="text-base font-bold text-ink">Payment options<InfoTip {...MORE_HELP.paymentOptions} current={saved ? `${PAY_OPTION_IDS.filter((id) => form.options[id].visible).length} of 3 shown` : undefined} /></h2>
           </div>
@@ -209,7 +210,7 @@ export default function PaymentOptionsCard() {
         {error && <Notice tone="error">{error} <button type="button" className="font-bold underline cursor-pointer" onClick={() => void load()}>Try again</button></Notice>}
         {onlineBlocked && <Notice tone="warn">Online options (“Pay part now” and “Pay 100% now”) are hidden from every customer until Razorpay is ready: {!gateway!.keyConfigured ? "the API keys are not set." : "customer online payments are switched off on the Payments page."} “Book now, pay later” still works.</Notice>}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="po-settings">
           <label className="space-y-1 block">
             <span className="text-[12px] font-bold uppercase tracking-wide text-muted">Part payment now (%)</span>
             <div className="flex items-center gap-2">
@@ -230,11 +231,13 @@ export default function PaymentOptionsCard() {
         </div>
       </section>
 
-      {PAY_OPTION_IDS.map((id) => (
-        <OptionEditor key={id} id={id} rule={form.options[id]} percent={form.partPercent} recommended={form.recommended === id} canEdit={canEdit} onChange={(p) => setOption(id, p)} problem={optionProblem(id)} />
-      ))}
+      <div className="po-grid">
+        {PAY_OPTION_IDS.map((id) => (
+          <OptionEditor key={id} id={id} rule={form.options[id]} percent={form.partPercent} recommended={form.recommended === id} canEdit={canEdit} onChange={(p) => setOption(id, p)} problem={optionProblem(id)} />
+        ))}
+      </div>
 
-      <div className="sticky bottom-0 z-10 -mx-1 rounded-2xl border border-line bg-white/95 backdrop-blur p-3 shadow-sm flex flex-wrap items-center gap-3">
+      <div className="po-save sticky bottom-0 z-10 rounded-2xl border border-line bg-white/95 backdrop-blur p-3 shadow-sm flex flex-wrap items-center gap-3">
         {canEdit ? (
           <>
             <button type="button" onClick={() => void save()} disabled={!dirty || !!problem || busy} className={primaryBtn}>{busy ? "Saving…" : "Save payment options"}</button>

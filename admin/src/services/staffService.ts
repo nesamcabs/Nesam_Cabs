@@ -4,7 +4,7 @@
  * writes to admins/ and staff_roles/), which also writes the audit log.
  */
 import { callBackend } from "./backend";
-import { collection, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { db } from "./firebase";
 import { describeDataError } from "./adminFirestoreService";
 import { parseIndianMobile } from "../utils/phone";
@@ -467,6 +467,33 @@ export function subscribeAllStaffSessions(cb: (rows: StaffSessionRecord[]) => vo
       ),
     (err) => onError(describeDataError(err)),
   );
+}
+
+export interface RevealDetails {
+  /** By record id: viewers who are drivers or partners, not office accounts. */
+  people: Record<string, { name: string; kind: string }>;
+  /** Booking record id → Booking ID (NTT-…). */
+  codes: Record<string, string>;
+}
+
+/** Names and Booking IDs for the number-reveal log, which stores record ids only. Anything unreadable is left out. */
+export async function fetchRevealDetails(rows: ContactAccessLogRecord[]): Promise<RevealDetails> {
+  const out: RevealDetails = { people: {}, codes: {} };
+  const read = async (path: string, id: string) => (await getDoc(doc(db, path, id)).catch(() => null))?.data();
+  const unique = (list: string[]) => Array.from(new Set(list.filter(Boolean)));
+  await Promise.all([
+    ...unique(rows.map((r) => r.bookingId)).map(async (id) => {
+      const code = str((await read("bookings", id))?.bookingId);
+      if (code) out.codes[id] = code;
+    }),
+    ...unique(rows.filter((r) => r.role !== "staff").map((r) => r.actorId)).map(async (id) => {
+      const driver = await read("drivers", id);
+      const found = driver ?? (await read("vendors", id));
+      const name = str(found?.name) || str(found?.fullName) || str(found?.ownerName);
+      if (name) out.people[id] = { name, kind: !driver ? "NESAM Partner" : driver.vendorId ? "Fleet Driver" : "NESAM Driver" };
+    }),
+  ]);
+  return out;
 }
 
 /** Customer contact access / unmask logs (newest first). */

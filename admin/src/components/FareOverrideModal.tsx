@@ -3,8 +3,10 @@ import type { Booking } from "../types";
 import { Modal } from "./Feedback";
 import { AdminBookingError, fareOverrideBlocker, overrideBookingFare } from "../services/adminBookingService";
 import { parseAmount } from "../utils/analytics";
+import { money } from "../utils/displayFormat";
+import { bookingRef } from "../utils/recordCode";
 
-const rupees = (n: number) => { const v = Math.round(n * 100) / 100; return `₹${v.toLocaleString("en-IN", Number.isInteger(v) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
+const rupees = (n: number) => money(n);
 
 /** Changes a booking's fare through the server (reason required, audited). */
 export default function FareOverrideModal({ booking, onClose, onDone }: { booking: Booking; onClose: () => void; onDone: (fare: number) => void }) {
@@ -40,7 +42,7 @@ export default function FareOverrideModal({ booking, onClose, onDone }: { bookin
   return (
     <Modal
       title={legacy ? "Verify / set fare" : "Change fare"}
-      subtitle={`Booking ${booking.bookingId || booking.id}`}
+      subtitle={`Booking ${bookingRef(booking)}`}
       onClose={onClose}
       busy={busy}
       footer={

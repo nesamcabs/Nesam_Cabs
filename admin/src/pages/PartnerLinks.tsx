@@ -10,6 +10,8 @@ import { formatDateTime12 } from "../utils/time";
 import InfoTip from "../components/ui/InfoTip";
 import { PEOPLE_FLEET_HELP } from "../domain/helpContent";
 import type { Vendor } from "../types";
+import { displayName } from "../utils/displayFormat";
+import { shortRef, vendorRef } from "../utils/recordCode";
 
 type LinkStatus = "Awaiting OTP" | "Office review" | "Completed" | "Rejected" | "Cancelled";
 
@@ -146,7 +148,7 @@ export default function PartnerLinks() {
   }, [links, tab, search, kindFilter]);
 
   const current = links.find((l) => l.id === selected) ?? null;
-  const vendorName = (id: string) => vendors.find((v) => v.id === id)?.companyName || id.slice(0, 8);
+  const vendorName = (id: string) => vendors.find((v) => v.id === id)?.companyName || vendorRef(id);
 
   const tabs: [Tab, string, number?][] = [["review", "Needs review", stats.review], ["all", "All requests", stats.total], ["start", "Start a link"], ["agreements", "Agreements", acceptances.length]];
 
@@ -156,11 +158,8 @@ export default function PartnerLinks() {
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
       <div>
-        <h1 className="text-xl font-bold text-ink">Partner links</h1>
-        <p className="text-sm text-muted">
-          Nesam Drivers and Fleet Drivers joining a fleet, and vehicles changing hands. A driver confirms with a code sent to their own phone; a vehicle is confirmed by the driver of its last trip.
-          Anything that cannot finish automatically waits here for you.
-        </p>
+        <h1 className="text-xl font-bold text-ink">Partner links<InfoTip title="Partner links" how={<>Nesam Drivers and Fleet Drivers joining a fleet, and vehicles changing hands. A driver confirms with a code sent to their own phone; a vehicle is confirmed by the driver of its last trip.
+          Anything that cannot finish automatically waits here for you.</>} /></h1>
       </div>
 
       <div className="tidy-kpis grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -237,9 +236,7 @@ export default function PartnerLinks() {
 
       {tab === "agreements" && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
-          <div className="px-4 py-3 border-b border-line bg-surface-2 text-sm text-muted">
-            Who accepted which version of the Nesam partner and driver agreements, and when. Texts are edited under Terms &amp; Privacy.
-          </div>
+          <div className="inf-line inf-line--note"><span>How this works</span><InfoTip title="About agreements" how={<>Who accepted which version of the Nesam partner and driver agreements, and when. Texts are edited under Terms &amp; Privacy.</>} /></div>
           {acceptances.length === 0 ? <div className="py-12 text-center text-sm text-muted">No acceptances recorded yet.</div> : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -251,7 +248,7 @@ export default function PartnerLinks() {
                     <tr key={a.id}>
                       <td className="px-4 py-2.5 font-semibold text-ink">{a.title}</td>
                       <td className="px-4 py-2.5 capitalize">{a.role}</td>
-                      <td className="px-4 py-2.5 text-xs text-muted">{a.role === "vendor" ? vendorName(a.userId) : a.userId.slice(0, 10)}</td>
+                      <td className="px-4 py-2.5 text-xs text-muted">{a.role === "vendor" ? vendorName(a.userId) : shortRef(a.userId)}</td>
                       <td className="px-4 py-2.5">v{a.version}</td>
                       <td className="px-4 py-2.5 text-xs text-muted whitespace-nowrap">{formatDateTime12(a.acceptedAt) || "—"}</td>
                       <td className="px-4 py-2.5 text-xs text-muted">{a.source || "app"}</td>
@@ -321,7 +318,7 @@ function StartLink({ vendors, canPeople, canFleet, onDone, onError }: {
 
   return (
     <div className="bg-white rounded-xl border border-line shadow-sm p-5 max-w-2xl space-y-4">
-      <p className="text-sm text-muted">Start a link on a Nesam partner's behalf, for example when they phone the office. You can send the confirmation code, or put it straight in the queue and approve it yourself with a written reason.</p>
+      <div className="inf-line inf-line--note"><span>How this works</span><InfoTip title="Starting a link" how={<>Start a link on a Nesam partner's behalf, for example when they phone the office. You can send the confirmation code, or put it straight in the queue and approve it yourself with a written reason.</>} /></div>
       <div className="flex gap-2">
         {([["driver", "Driver", canPeople], ["vehicle", "Vehicle", canFleet]] as const).map(([k, label, ok]) => (
           <button key={k} disabled={!ok} onClick={() => { setKind(k); setFound(null); setError(""); setSubject(""); }}
@@ -346,7 +343,7 @@ function StartLink({ vendors, canPeople, canFleet, onDone, onError }: {
         <Field label="Move to Nesam partner">
           <select className={inputCls} value={toVendorId} onChange={(e) => setToVendorId(e.target.value)}>
             <option value="">Choose an approved Nesam partner</option>
-            {vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.id}</option>)}
+            {vendors.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || v.id}</option>)}
           </select>
         </Field>
       )}
@@ -462,7 +459,7 @@ function LinkDialog({ link, canAct, onClose, onToast }: { link: PartnerLink; can
               {events.map((e) => (
                 <li key={e.id} className="text-sm border-l-2 border-line pl-3">
                   <div className="font-semibold text-ink capitalize">{e.type.replace(/_/g, " ")}{e.method ? ` · ${e.method}` : ""}</div>
-                  <div className="text-xs text-muted">{e.actorName} ({e.actorRole}) · {formatDateTime12(e.at) || "—"}</div>
+                  <div className="text-xs text-muted">{displayName(e.actorName)} ({e.actorRole}) · {formatDateTime12(e.at) || "—"}</div>
                   {e.reason && <div className="text-xs text-muted">“{e.reason}”</div>}
                 </li>
               ))}

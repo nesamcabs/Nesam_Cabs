@@ -4,6 +4,10 @@ import { AlertBadge, StatusBadge } from "../booking/BookingBadges";
 import ReportingTime from "../booking/ReportingTime";
 import { paymentOf, penaltyStatusOf, unassignedSeverity, type UnassignedThresholds } from "../../domain/bookingFlow";
 import { bookingPickupDate, dayOffsetIST, formatTime12, relativeFromNow } from "../../utils/time";
+import { money } from "../../utils/displayFormat";
+import { displayName } from "../../utils/displayFormat";
+import InfoTip from "../ui/InfoTip";
+import { bookingRef } from "../../utils/recordCode";
 
 interface Props {
   bookings: Booking[];
@@ -28,11 +32,11 @@ function TripCard({ b, now, thresholds, onOpen }: { b: Booking; now: Date; thres
           <StatusBadge status={b.status} />
         </div>
         <ReportingTime b={b} />
-        <div className="text-sm font-semibold text-ink mt-0.5">{b.customer}</div>
-        <div className="text-sm text-body truncate">{b.pickup} → {b.drop}</div>
+        <div className="text-sm font-semibold text-ink mt-0.5">{displayName(b.customer)}</div>
+        <div className="text-sm text-body truncate">{displayName(b.pickup)} → {displayName(b.drop)}</div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-muted">
           <span>{b.vehicleCategory || b.vehicle}</span>
-          <span className={b.assignedDriverId ? "" : "font-semibold text-red-700"}>{b.assignedDriverName || b.driver || (b.assignedVendorName ? `Nesam Partner: ${b.assignedVendorName}` : "No driver assigned")}</span>
+          <span className={b.assignedDriverId ? "" : "font-semibold text-red-700"}>{displayName(b.assignedDriverName) || displayName(b.driver) || (b.assignedVendorName ? `Nesam Partner: ${displayName(b.assignedVendorName)}` : "No driver assigned")}</span>
           {p && b.status !== "Completed" && <span>{relativeFromNow(p, now)}</span>}
         </div>
         {sev !== "none" && sev !== "normal" && <div className="mt-1"><AlertBadge severity={sev} /></div>}
@@ -49,7 +53,7 @@ function TripColumn({ title, subtitle, rows, now, thresholds, loading, onSelect 
         <span className="text-xs text-muted">{subtitle} · {rows.length} trip{rows.length === 1 ? "" : "s"}</span>
       </div>
       {loading ? <p className="text-sm text-muted" role="status">Loading…</p> : rows.length === 0 ? <p className="text-sm text-muted py-4 text-center">No trips scheduled.</p> : (
-        <ul className="space-y-2 max-h-[26rem] overflow-auto pr-1">{rows.map((b) => <TripCard key={b.id} b={b} now={now} thresholds={thresholds} onOpen={() => onSelect(b.id)} />)}</ul>
+        <ul className="space-y-2">{rows.map((b) => <TripCard key={b.id} b={b} now={now} thresholds={thresholds} onOpen={() => onSelect(b.id)} />)}</ul>
       )}
     </section>
   );
@@ -87,7 +91,7 @@ export default function OperationsSection({ bookings, penalties, now, thresholds
     return { today, tomorrow, unassigned, approved, completedToday,paymentsDue, paymentsDueAmount, refundsPending, refundsPendingAmount, penaltiesOpen };
   }, [bookings, penalties, now, thresholds]);
 
-  const rupees = (n: number) => { const v = Math.round(n * 100) / 100; return `₹${v.toLocaleString("en-IN", Number.isInteger(v) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
+  const rupees = (n: number) => money(n);
   const critical = data.unassigned.filter((u) => u.sev === "critical").length;
   const cards: { label: string; value: string; sub?: string; tone: "red" | "amber" | "blue" | "green" | "neutral"; go: string; tab?: string }[] = [
     // Approved (open to partners) and Unassigned trips are the Published and Assignment pending cards above, so they are not repeated here.
@@ -112,16 +116,15 @@ export default function OperationsSection({ bookings, penalties, now, thresholds
 
       {data.unassigned.length > 0 && (
         <section className="dsh-card dsh-nodriver rounded-xl border border-red-200 bg-white shadow-sm p-4" aria-label="Bookings without a driver">
-          <h3 className="text-[15px] font-bold text-ink mb-1">⚠ Pickup coming up — no driver assigned</h3>
-          <p className="text-xs text-muted mb-3">Warning within {thresholds.warningHours} h of pickup, urgent within {thresholds.criticalHours} h. Change these in Settings.</p>
+          <h3 className="text-[15px] font-bold text-ink mb-1">⚠ Pickup coming up — no driver assigned<InfoTip title="Pickup coming up, no driver assigned" how={<>Warning within {thresholds.warningHours} h of pickup, urgent within {thresholds.criticalHours} h. Change these in Settings.</>} /></h3>
           <ul className="grid grid-cols-1 lg:grid-cols-2 gap-2">
             {data.unassigned.slice(0, 6).map(({ b, sev }) => {
               const p = bookingPickupDate(b);
               return (
                 <li key={b.id}>
                   <button type="button" onClick={() => onSelectBooking(b.id)} className={`w-full text-left p-3 rounded-lg border focus:outline-none focus:ring-2 focus:ring-brand ${sev === "critical" ? "border-red-300 bg-red-50" : "border-amber-300 bg-amber-50"}`}>
-                    <div className="flex justify-between gap-2"><span className="font-bold text-ink">{p ? formatTime12(p) : b.time} · {b.bookingId || b.id}</span><AlertBadge severity={sev} label={p ? relativeFromNow(p, now).replace(/^in /, "") : undefined} /></div>
-                    <div className="text-sm text-body truncate">{b.customer} · {b.pickup} → {b.drop}</div>
+                    <div className="flex justify-between gap-2"><span className="font-bold text-ink">{p ? formatTime12(p) : b.time} · {bookingRef(b)}</span><AlertBadge severity={sev} label={p ? relativeFromNow(p, now).replace(/^in /, "") : undefined} /></div>
+                    <div className="text-sm text-body truncate">{displayName(b.customer)} · {displayName(b.pickup)} → {displayName(b.drop)}</div>
                     <ReportingTime b={b} />
                   </button>
                 </li>

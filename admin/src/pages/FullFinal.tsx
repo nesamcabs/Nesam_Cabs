@@ -1,16 +1,19 @@
+import { BookingLink, DriverLink } from "../components/peek/BookingLink";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { collection, doc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { useAccess, useCan } from "../components/AccessContext";
 import { useOfficeData } from "../hooks/useOfficeData";
 import { changeAccount, type PartnerKind, type Raw } from "../domain/partners";
-import { refDateTime, rupee } from "../domain/officeStage";
+import { refDateTime } from "../domain/officeStage";
 import { paymentOf } from "../domain/bookingFlow";
 import { bookingPickupDate } from "../utils/time";
 import { Modal, Toast, useToast } from "../components/Feedback";
 import { Badge, Button, DataTable, EmptyState, PageHeader } from "../components/ui";
 import { StageBar } from "../components/ui/ListKit";
 import Statement from "../components/accounts/Statement";
+import { money as rupee } from "../utils/displayFormat";
+import { displayName } from "../utils/displayFormat";
 
 interface FFRecord {
   id: string;
@@ -53,7 +56,7 @@ export default function FullFinal({ initialTab, onOpenBooking }: { initialTab?: 
           <tbody>{sorted.map((r) => (
             <tr key={r.id}>
               <td><strong>NSM-FF-{r.id.slice(0, 6).toUpperCase()}</strong><div><Badge tone={r.status === "Closed" ? "neutral" : "green"}>{r.status}</Badge></div></td>
-              <td><strong>{r.partnerName}</strong><small>{r.partnerKind === "vendor" ? "Nesam Partner" : r.partnerKind === "vehicle" ? "Vehicle" : "Driver"} · {r.partnerId.slice(0, 10)}</small></td>
+              <td><strong>{displayName(r.partnerName)}</strong><small>{r.partnerKind === "vendor" ? "Nesam Partner" : r.partnerKind === "vehicle" ? "Vehicle" : "Driver"} · {r.partnerId.slice(0, 10)}</small></td>
               <td className="ds-num"><strong>{rupee(Math.abs(r.balance))}</strong><small>{r.balance > 0 ? "Paid to account holder" : r.balance < 0 ? "Collected" : "Nil"}</small></td>
               <td className="ds-num">{rupee(r.depositRefund)}</td>
               <td>{r.reference}<small>{r.reason}</small></td>
@@ -74,8 +77,8 @@ export default function FullFinal({ initialTab, onOpenBooking }: { initialTab?: 
             return (
               <tr key={b.id}>
                 <td>{refDateTime(bookingPickupDate(b))}</td>
-                <td><strong>{b.bookingId || b.id}</strong><small>{b.pickup} → {b.drop}</small></td>
-                <td>{b.assignedVendorName || b.assignedDriverName || "—"}</td>
+                <td><strong><BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink></strong><small>{displayName(b.pickup)} → {displayName(b.drop)}</small></td>
+                <td>{displayName(b.assignedVendorName) || (b.assignedDriverName ? <DriverLink id={b.assignedDriverId}>{displayName(b.assignedDriverName)}</DriverLink> : "—")}</td>
                 <td className="ds-num">{rupee(p.amountDue)}</td>
                 <td><Badge tone={p.status === "Paid" ? "green" : "amber"}>{p.status}</Badge><small>Driver collected {rupee(p.partnerCashHeld)}</small></td>
                 <td className="ds-actions"><div><Button size="sm" variant="primary" disabled={!canFinance} onClick={() => onOpenBooking?.(b.id)}>Verify bill</Button></div></td>
@@ -117,7 +120,7 @@ function ReopenSheet({ r, onClose, onDone }: { r: FFRecord; onClose: () => void;
     <Modal title="Reopen closed account" onClose={onClose} busy={busy} footNote="Master only · history retained" footer={<Button variant="primary" type="submit" form="reopen-form" loading={busy}>Reopen account</Button>}>
       <form id="reopen-form" onSubmit={save} className="grid gap-4" noValidate>
         {error && <div className="ds-error" role="alert">{error}</div>}
-        <div className="ds-sheet-card" style={{ marginBottom: 0 }}><strong style={{ marginTop: 0 }}>{r.partnerName}</strong><small>Closed {refDateTime(r.closedAt?.toDate() ?? null)} · {r.reference}</small></div>
+        <div className="ds-sheet-card" style={{ marginBottom: 0 }}><strong style={{ marginTop: 0 }}>{displayName(r.partnerName)}</strong><small>Closed {refDateTime(r.closedAt?.toDate() ?? null)} · {r.reference}</small></div>
         <label className="ds-field"><span>Reason for reopening</span><input className="ds-input" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <label className="ds-check"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />The closed statement stays unchanged; a new reactivation cycle starts with a fresh opening.</label>
       </form>

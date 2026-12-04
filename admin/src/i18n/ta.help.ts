@@ -1,6 +1,13 @@
 // Tamil for lines shown inside the ⓘ popovers that come from the screens' own data (rule names and meanings, fare rows,
 // booking rules). The popovers' written text has its Tamil beside it in domain/helpContent.ts.
 export const TA_HELP: Record<string, string> = {
+  "How this works": "இது எப்படி வேலை செய்கிறது",
+  // ── Time-based Round Trip: the ⓘ beside the card name (components/TimeBasedRoundTripCard.tsx) ──
+  "Time-based Round Trip": "நேர அடிப்படையிலான Round Trip",
+  "Customers choose days, not a return time. Package fares include driver allowance.": "வாடிக்கையாளர் நாட்களைத் தேர்ந்தெடுப்பார்; திரும்பும் நேரம் அல்ல. பேக்கேஜ் கட்டணத்தில் டிரைவர் படி அடங்கும்.",
+  "Diesel / Petrol and CNG have their own amounts; change Fuel to set the other. Hours, km limits and names are the same for both. Add packages like 1, 3 or 6 hours with Add hour slab; they are listed by hours.": "Diesel / Petrol, CNG இரண்டுக்கும் தனித்தனி தொகை; மற்றதை அமைக்க Fuel-ஐ மாற்றவும். மணி, km வரம்பு, பெயர்கள் இரண்டுக்கும் ஒன்றே. 1, 3, 6 மணி போன்ற பேக்கேஜ்களை Add hour slab மூலம் சேர்க்கலாம்; அவை மணி வரிசையில் காட்டும்.",
+  "A vehicle left empty is not offered that slab.": "காலியாக விட்ட வாகனத்துக்கு அந்த slab காட்டாது.",
+
   // ── Route fares: the ⓘ beside "Add a route fare" (components/FixedRouteFares.tsx) ──
   "Route fare": "வழித்தடக் கட்டணம்",
   "An agreed fare for one route. Routes without one keep the normal pricing.": "ஒரு வழித்தடத்துக்கு ஒப்புக்கொண்ட கட்டணம். இது இல்லாத வழித்தடங்களில் வழக்கமான கட்டணமே.",
@@ -9,6 +16,34 @@ export const TA_HELP: Record<string, string> = {
   // ── Rules & Limits: who sees which duty (components/DutyVisibility.tsx) ──
   "Who sees which duty": "எந்த டூட்டி யாருக்குத் தெரியும்",
   "Limits & other rules": "வரம்புகள் & மற்ற விதிகள்",
+  "Dispatch & security": "டிஸ்பாட்ச் & பாதுகாப்பு",
+  "Minimum notice before pickup": "Pickup-க்கு முன் குறைந்தபட்ச அறிவிப்பு",
+  "Furthest pickup": "அதிகபட்ச முன்பதிவு",
+  "Pickup radius": "Pickup சுற்றளவு",
+  "Start window before pickup": "Pickup-க்கு முன் தொடங்கும் நேரம்",
+  "Location must be fresher than": "Location இதைவிடப் புதியதாக இருக்க வேண்டும்",
+  "Location accuracy no worse than": "Location துல்லியம் இதற்குள்",
+  "Operating buffer": "இடைவெளி நேரம்",
+  "Repositioning speed": "அடுத்த இடத்துக்குச் செல்லும் வேகம்",
+  "Trip length when unknown": "தெரியாதபோது பயண நேரம்",
+  "Payout due after completion": "பயணம் முடிந்தபின் payout",
+  "Small amount below": "சிறிய தொகை வரம்பு",
+  "Small amounts": "சிறிய தொகைகள்",
+  "Warning before pickup": "Pickup-க்கு முன் எச்சரிக்கை",
+  "Urgent before pickup": "Pickup-க்கு முன் அவசரம்",
+  "Re-check device every": "சாதனத்தை மீண்டும் சோதிக்க",
+  "minutes": "நிமிடம்",
+  "days ahead": "நாட்கள் முன்",
+  "km": "கி.மீ",
+  "seconds": "விநாடி",
+  "metres": "மீட்டர்",
+  "km/h": "கி.மீ/மணி",
+  "hours": "மணி",
+  "Booking window": "புக்கிங் கால வரம்பு",
+  "Trip start and pickup gate": "பயணத் தொடக்கம் & pickup",
+  "Driver and vehicle scheduling": "டிரைவர், வாகன நேர அட்டவணை",
+  "Unassigned booking alerts": "டிரைவர் இல்லாத புக்கிங் எச்சரிக்கை",
+  "Driver device security": "டிரைவர் சாதனப் பாதுகாப்பு",
   "Duty types": "டூட்டி வகைகள்",
   "Cab categories": "கார் வகைகள்",
   "Local · Ride now": "Local · உடனடி",
@@ -134,7 +169,9 @@ export const TA_HELP: Record<string, string> = {
   "Nesam Partner Assignment Deadline": "Nesam Partner ஒதுக்கீட்டுக் கெடு",
   "Time allowed for a Nesam partner to assign a driver and vehicle. Nesam Partners see this before accepting.": "Nesam partner டிரைவர், வாகனம் ஒதுக்க அனுமதித்த நேரம். ஏற்கும் முன் இதைப் பார்ப்பார்கள்.",
   "A driver who has not marked “Reached pickup” within this time is recorded as a no-show. For a Nesam partner’s driver the Nesam partner is liable.": "இந்நேரத்திற்குள் “Reached pickup” குறிக்காத டிரைவர் no-show. Nesam partner-ன் டிரைவர் எனில் partner பொறுப்பு.",
-  "The trip can be closed only after the driver marks “Reached pickup” and waits for this duration. No partner penalty applies.": "டிரைவர் “Reached pickup” குறித்து இந்நேரம் காத்த பிறகே பயணத்தை மூடலாம். பார்ட்னர் அபராதம் இல்லை.",
+  "Counted after the driver marks “Reached pickup”. One Way, Round Trip, Multicity and Airport: the driver then presses “Customer not here” to close the trip. Local and Rental close by themselves. No partner penalty applies.": "டிரைவர் “Reached pickup” குறித்த பிறகு கணக்கிடப்படும். One Way, Round Trip, Multicity, Airport: அதன் பிறகு டிரைவர் “Customer not here” அழுத்தி பயணத்தை மூடுவார். Local, Rental தானாக மூடும். பார்ட்னர் அபராதம் இல்லை.",
+  "What a Local or Rental customer pays, by vehicle. Cancelling is always free while no driver is assigned. The no-show charge applies when the trip closes after the Customer No-Show Wait.": "Local, Rental வாடிக்கையாளர் கட்டுவது, வண்டி வாரியாக. ஓட்டுநர் ஒதுக்கப்படாத வரை ரத்து எப்போதும் இலவசம். Customer No-Show Wait முடிந்து பயணம் மூடும்போது no-show கட்டணம் சேரும்.",
+  "Added when the driver waits at the pickup and presses “Customer not here”. Taken from what the customer paid; the rest goes to refund review. One Way, Round Trip, Multicity and Airport only: Local and Rental are not charged here.": "டிரைவர் பிக்கப்பில் காத்து “Customer not here” அழுத்தும்போது சேரும். வாடிக்கையாளர் கட்டியதில் கழிக்கப்படும்; மீதி refund review-க்கு போகும். One Way, Round Trip, Multicity, Airport மட்டும்: Local, Rental-க்கு இங்கே கட்டணம் இல்லை.",
   "Assignment Missed": "ஒதுக்கீடு தவறியது",
   "Duty accepted, but no driver and vehicle assigned by the deadline.": "டூட்டி ஏற்றும் கெடுவுக்குள் டிரைவர், வாகனம் ஒதுக்கவில்லை.",
   "Late Arrival": "தாமத வருகை",
@@ -147,4 +184,8 @@ export const TA_HELP: Record<string, string> = {
   "Car image": "கார் படம்",
   "Shown on this brand’s site only. Without one, the brand uses the shared car image.": "இந்த brand-ன் தளத்தில் மட்டும் காட்டப்படும். இது இல்லையென்றால் பொதுவான கார் படம் பயன்படும்.",
   "PNG, JPG or WebP, up to 25 MB. It is compressed automatically, the category name is written on the yellow number plate, and it is published when you save the category.": "PNG, JPG அல்லது WebP, 25 MB வரை. படம் தானாகச் சுருக்கப்படும், மஞ்சள் number plate-ல் வகைப் பெயர் எழுதப்படும், வகையைச் சேமிக்கும்போது வெளியிடப்படும்.",
+
+  // ── Add / edit customer popup (components/customers/Dialogs.tsx) ──
+  "The mobile number cannot be changed here.": "மொபைல் எண்ணை இங்கே மாற்ற முடியாது.",
+  "Enter the company name, the 15-character GSTIN, or both.": "நிறுவனப் பெயர், 15 எழுத்து GSTIN, அல்லது இரண்டையும் உள்ளிடவும்.",
 };

@@ -3,8 +3,9 @@ import { PayoutActionError, deferPayout, markPayoutPaid, rejectPayout, type Payo
 import { auth } from "../services/firebase";
 import { parseAmount } from "../utils/analytics";
 import { Modal } from "./Feedback";
+import { money } from "../utils/displayFormat";
 
-const rupees = (n: number) => { const v = Math.round(n * 100) / 100; return `₹${v.toLocaleString("en-IN", Number.isInteger(v) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; };
+const rupees = (n: number) => money(n);
 
 /** Mark paid (with UTR), defer or reject a driver / vendor payout request. */export default function PayoutActionModal({
   kind,

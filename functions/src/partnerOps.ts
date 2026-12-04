@@ -32,6 +32,7 @@ import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { mailOfficePartnerRequest } from './officeMail';
 import { approved, requireAdmin, requirePermission, text, requireAction, requireDuty, requireStaffFlag } from './shared';
 import { bookingRulesOf, commitmentOf } from './domain/bookingRules';
+import { reasonsOf } from './domain/unallocationReasons';
 import { announceToPartners, prioritiseRepublished } from './marketplace';
 import { paidOf, releaseAfterFailureInTx, type FailureOutcome } from './bookingLifecycle';
 import { txnsRef } from './bookingPayments';
@@ -93,7 +94,7 @@ export function cancellationPolicyOf(settings: DocumentData | undefined): Cancel
   };
 }
 
-export type CancellationRule = 'last_minute' | 'grace' | 'after_grace' | 'off';
+export type CancellationRule = 'last_minute' | 'grace' | 'after_grace' | 'off' | 'reason';
 export interface CancellationQuote { amount: number; rule: CancellationRule; ruleLabel: string }
 
 /**
@@ -111,12 +112,8 @@ export function cancellationQuote(pickupAt: number, acceptedAt: number, requeste
   return { amount: policy.afterGraceCharge, rule: 'after_grace', ruleLabel: `More than ${policy.graceHours} hours after accepting` };
 }
 
-export const CANCELLATION_REASONS: Record<string, string> = {
-  vehicle: 'Vehicle breakdown', health: 'Health issue', emergency: 'Personal emergency', other: 'Other reason',
-};
-
 /** When the vendor accepted / was given this duty, or the owner-driver accepted it. */
-function acceptedAtOf(b: DocumentData, type: PartyType): number | null {
+export function acceptedAtOf(b: DocumentData, type: PartyType): number | null {
   const fields = type === 'vendor' ? ['assignedVendorAt', 'acceptedAt', 'confirmedAt', 'assignedAt'] : ['acceptedAt', 'assignedAt'];
   for (const f of fields) { const m = millisOf(b[f]); if (m) return m; }
   return null;
@@ -136,8 +133,7 @@ export const requestDutyCancellation = onCall({ timeoutSeconds: 60 }, async (req
   const party = await partyOf(request.auth?.uid);
   const input = request.data ?? {};
   const bookingId = docId(input.bookingId, 'booking');
-  const reason = text(input.reason, 20);
-  if (!CANCELLATION_REASONS[reason]) throw new HttpsError('invalid-argument', 'Select a reason.');
+  const reason = text(input.reason, 40);
   const details = text(input.details, 500);
   if (details.length < 10) throw new HttpsError('invalid-argument', 'Describe the issue in at least 10 characters.');
   const quoted = input.quotedPenalty;
@@ -170,15 +166,20 @@ export const requestDutyCancellation = onCall({ timeoutSeconds: 60 }, async (req
     const acceptedAt = acceptedAtOf(b, holder) ?? Date.now();
     if (!pickupAt) throw new HttpsError('failed-precondition', 'This duty has no pickup time. Call the NESAM office.');
     const now = Date.now();
+    // The office's reason list: it also says whether this reason is charged at all.
+    const chosen = reasonsOf(settings.data()).find((r) => r.id === reason && r.partner);
+    if (!chosen) throw new HttpsError('invalid-argument', 'Select a reason.');
     // Booking Rules & Penalties: the charges this partner was shown when committing (Vendor / Driver Cancellation), else today's.
     const rules = bookingRulesOf(settings.data());
     const commitment = commitmentOf(b);
     const mine = commitment && commitment.party === holder && commitment.partyId === party.uid ? commitment : null;
     const chargesOn = mine ? mine.terms.cancellationCharges : rules.penalties[holder === 'vendor' ? 'vendorCancellation' : 'driverCancellation'].enabled;
     const policy = mine?.terms.cancellationPolicy ?? cancellationPolicyOf(settings.data());
-    const quote: CancellationQuote = chargesOn
-      ? cancellationQuote(pickupAt, Math.min(acceptedAt, now), now, policy)
-      : { amount: 0, rule: 'off', ruleLabel: 'Cancellation charges are off' };
+    const quote: CancellationQuote = !chargesOn
+      ? { amount: 0, rule: 'off', ruleLabel: 'Cancellation charges are off' }
+      : !chosen.penalty ? { amount: 0, rule: 'reason', ruleLabel: 'No charge for this reason' }
+        : chosen.amount ? { amount: chosen.amount, rule: 'reason', ruleLabel: 'Set for this reason' }
+        : cancellationQuote(pickupAt, Math.min(acceptedAt, now), now, policy);
     // The charge shown on the form must be the one recorded; if the window moved while the form was open, show the new one.
     if (quoted !== undefined && quoted !== quote.amount) {
       throw new HttpsError('failed-precondition', 'The cancellation window changed. Review the updated charge, then submit again.', { code: 'quote-changed', amount: quote.amount, ruleLabel: quote.ruleLabel });
@@ -190,7 +191,7 @@ export const requestDutyCancellation = onCall({ timeoutSeconds: 60 }, async (req
       id: requestRef.id, type: 'cancellation', status: 'Pending', partyType: holder, partyId: party.uid, partyName: party.name,
       [holder === 'vendor' ? 'vendorId' : 'driverId']: party.uid,
       bookingId, bookingCode, route, pickupAt: Timestamp.fromMillis(pickupAt), acceptedAt: Timestamp.fromMillis(acceptedAt), requestedAt: stamp,
-      reason, reasonLabel: CANCELLATION_REASONS[reason], details, quotedPenalty: quote.amount, rule: quote.rule, ruleLabel: quote.ruleLabel,
+      reason, reasonLabel: chosen.label, details, quotedPenalty: quote.amount, rule: quote.rule, ruleLabel: quote.ruleLabel,
       finalPenalty: null, decidedAt: null, decidedBy: '', adminReason: '', createdAt: stamp, updatedAt: stamp,
     });
     tx.update(ref, {
@@ -201,7 +202,7 @@ export const requestDutyCancellation = onCall({ timeoutSeconds: 60 }, async (req
     auditInTx(tx, { action: 'partner_cancellation_requested', entity: 'booking', entityId: bookingId, performedBy: party.uid, performedByName: party.name, role: holder, bookingId, next: { reason, quotedPenalty: quote.amount, rule: quote.rule }, reason: details });
     const n: NotifyInput = {
       recipientType: 'admin', recipientId: 'admin', category: 'bookings', severity: 'warning', sound: 'general', push: true,
-      title: 'Partner cancellation request', message: `${party.name} (${holder}) asked to cancel ${bookingCode}: ${CANCELLATION_REASONS[reason]}. Potential charge ${inr(quote.amount)}.`,
+      title: 'Partner cancellation request', message: `${party.name} (${holder}) asked to cancel ${bookingCode}: ${chosen.label}. Potential charge ${inr(quote.amount)}.`,
       bookingId, bookingCode, cta: { label: 'Review request', page: 'partner-requests', bookingId },
     };
     pushes.push({ id: notifyInTx(tx, n), input: n });

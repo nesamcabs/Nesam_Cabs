@@ -1,3 +1,4 @@
+import FuelText, { joinParts } from "../FuelText";
 import { CalendarClock, CircleCheck, ClockAlert, Eye, LoaderCircle, ShieldAlert } from "lucide-react";
 import {
   DESK_BRANDS,
@@ -16,21 +17,24 @@ import {
   type QueueFilter,
 } from "../../domain/quickFareDesk";
 import type { NumberView } from "../../services/customerDirectoryService";
+import { BrandLogo } from "../booking/BrandLogo";
+import { displayName } from "../../utils/displayFormat";
+import { BookingCode } from "../peek/BookingCode";
 
 const pickupOf = (ms: number | null) => (ms ? `${ddmmyyyy(istDateOf(ms))}, ${clock12(istTimeOf(ms))}` : "");
 
 function Badge({ row, nowMs }: { row: DeskQueueRow; nowMs: number }) {
   if (row.status === "due") {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">
-        <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse" aria-hidden="true" />Due Now
+      <span className="dk-fu__tag bg-red-50 text-red-700 border-red-200">
+        <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse" aria-hidden="true" />Due now
       </span>
     );
   }
-  if (row.status === "booked") return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Booked ✓</span>;
-  if (row.status === "lost") return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">Lost • {row.lostReason || "Closed"}</span>;
+  if (row.status === "booked") return <span className="dk-fu__tag bg-emerald-50 text-emerald-700 border-emerald-200">Booked ✓</span>;
+  if (row.status === "lost") return <span className="dk-fu__tag bg-slate-100 text-slate-600 border-slate-200">Lost</span>;
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200" title={reminderLabel(row, nowMs)}>
+    <span className="dk-fu__tag bg-amber-50 text-amber-800 border-amber-200" title={reminderLabel(row, nowMs)}>
       <CalendarClock className="w-3 h-3" aria-hidden="true" />{row.followUpAtMs ? scheduleLabel(row.followUpAtMs) : "Upcoming"}
     </span>
   );
@@ -57,13 +61,10 @@ export function FollowUpQueue({ rows, filter, onFilter, nowMs, loading, error, r
   const shown = filter === "all" ? rows : rows.filter((r) => r.status === filter);
   return (
     <section id="followUpQueueSection" className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden scroll-mt-4" aria-labelledby="qfQueueTitle">
-      <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+      <div className="dk-fu-head">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0" aria-hidden="true"><ClockAlert className="w-4 h-4" /></div>
-          <div className="min-w-0">
-            <h2 id="qfQueueTitle" className="text-sm font-bold text-slate-900">Follow-Up Queue &amp; Alerts</h2>
-            <p className="text-[11px] text-slate-500">Track callers who asked for a fare — call back when alert triggers &amp; convert to booking</p>
-          </div>
+          <h2 id="qfQueueTitle" className="text-sm font-bold text-slate-900" title="Callers who asked for a fare: call back when the alert is due, then book">Follow-up queue &amp; alerts</h2>
         </div>
         <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl flex-wrap" role="group" aria-label="Filter follow-ups">
           {QUEUE_FILTERS.map((f) => (
@@ -86,58 +87,63 @@ export function FollowUpQueue({ rows, filter, onFilter, nowMs, loading, error, r
           const open = r.status === "due" || r.status === "upcoming";
           const working = busy.has(r.id);
           const pickup = pickupOf(r.pickupAtMs);
+          const brand = DESK_BRANDS[r.brand].name;
+          // Only what was actually chosen: an unasked fuel adds no tag.
+          const extras = [
+            r.manual ? "Draft quote" : "",
+            r.fromDesk && !r.manual && deskRequestedFuelLabel(r.fuel) !== "Not specified" ? <FuelText value={deskRequestedFuelLabel(r.fuel)} /> : "",
+            ...(r.fromDesk && !r.manual ? deskAddOnLabels(r.addOns) : []),
+          ].filter(Boolean);
           return (
-            <div key={r.id} role="listitem" className="px-5 py-3.5 hover:bg-slate-50/70 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge row={r} nowMs={nowMs} />
-                  <span className="text-sm font-bold text-slate-900">{r.name || "Enquiry Caller"}</span>
+            // The same four columns on every row: caller, trip, fare, state.
+            <div key={r.id} role="listitem" className="dk-fu hover:bg-slate-50/70 transition-colors">
+              <div className="min-w-0">
+                <p className="dk-fu__line">
+                  <span className="cursor-default" role="img" aria-label={brand} title={brand}><BrandLogo brand={brand} size={16} /></span>
+                  <span className="dk-fu__main">{displayName(r.name) || "Enquiry Caller"}</span>
+                </p>
+                <p className="dk-fu__line dk-fu__sub">
                   {phone ? (
-                    <a href={`tel:${phone}`} className="text-xs font-semibold text-emerald-700 hover:underline">{spacedPhone(phone)}</a>
-                  ) : r.masked ? (
-                    <span className="text-xs font-semibold text-slate-600">{r.masked}</span>
-                  ) : (
-                    <span className="text-xs font-medium text-slate-400">No number</span>
-                  )}
+                    <a href={`tel:${phone}`} className="font-semibold text-emerald-700 hover:underline">{spacedPhone(phone)}</a>
+                  ) : <span>{r.masked || "No number"}</span>}
                   {!phone && r.masked && (
                     <button type="button" disabled={!canReveal} onClick={() => onReveal(r)} aria-label={`View number of ${r.name || "caller"}`}
-                      title={canReveal ? "Mandatory reason required to view the full number" : "Your Staff ID does not include viewing full customer numbers"}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 disabled:opacity-50 disabled:cursor-not-allowed">
-                      <Eye className="w-3 h-3" aria-hidden="true" /><span>View #</span>
+                      title={canReveal ? "View number (a reason is required)" : "Your Staff ID does not include viewing full customer numbers"}
+                      className="dk-fu__eye">
+                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   )}
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{DESK_BRANDS[r.brand].name}</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-700 font-medium">
-                  <span>
-                    {r.route}
-                    {pickup && <> • <span className="text-slate-500">{pickup}</span></>}
-                    {(r.vehicle || r.fare !== null) && <> • <strong className="text-[#d6162a]">{r.vehicle || "Vehicle"}{r.fare !== null ? ` (${formatINR(r.fare)})` : ""}</strong></>}
-                  </span>
-                  {r.manual && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-900 text-white">Draft quote</span>}
-                  {r.fromDesk && !r.manual && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{deskRequestedFuelLabel(r.fuel)}</span>}
-                  {r.fromDesk && !r.manual && deskAddOnLabels(r.addOns).map((a) => (
-                    <span key={a} className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-crimson-50 text-[#d6162a] border border-crimson-200/70">{a}</span>
-                  ))}
-                </div>
-                {r.note && <p className="text-[11px] text-slate-500 italic">“{r.note}”</p>}
+                </p>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <div className="min-w-0">
+                <p className="dk-fu__main">{r.route}</p>
+                {pickup && <p className="dk-fu__sub">{displayName(pickup)}</p>}
+                {r.note && <p className="dk-fu__sub italic truncate" title={r.note}>“{r.note}”</p>}
+              </div>
+
+              <div className="min-w-0">
+                {r.fare !== null && <p className="dk-fu__main">{formatINR(r.fare)}</p>}
+                {(r.vehicle || r.fare !== null) && <p className="dk-fu__sub">{r.vehicle || "Vehicle"}</p>}
+                {extras.length > 0 && <p className="dk-fu__sub">{joinParts(extras, " • ")}</p>}
+              </div>
+
+              <div className="dk-fu__end">
+                <Badge row={r} nowMs={nowMs} />
                 {open ? (
-                  <>
-                    <button type="button" disabled={working} onClick={() => onLost(r)} className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-red-700 bg-red-100/90 border border-red-200 hover:bg-red-200/80 transition-colors disabled:opacity-50">Lost</button>
-                    <button type="button" disabled={working} onClick={() => onSnooze(r)} className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50">Snooze +15m</button>
+                  <div className="dk-fu__buttons">
+                    <button type="button" disabled={working} onClick={() => onLost(r)} className="dk-fu__btn">Lost</button>
+                    <button type="button" disabled={working} onClick={() => onSnooze(r)} className="dk-fu__btn">Snooze +15m</button>
                     {canBook && (
-                      <button type="button" disabled={working} onClick={() => onBook(r)} className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs flex items-center gap-1 disabled:opacity-50">
+                      <button type="button" disabled={working} onClick={() => onBook(r)} className="dk-fu__btn dk-fu__btn--book">
                         <CircleCheck className="w-3.5 h-3.5" aria-hidden="true" /><span>Fare OK • Book</span>
                       </button>
                     )}
-                  </>
+                  </div>
                 ) : r.status === "booked" ? (
-                  <span className="text-xs font-semibold text-emerald-700">Converted to Booking{r.bookingId ? ` (${r.bookingId})` : ""}</span>
+                  r.bookingId && <p className="dk-fu__sub"><BookingCode id={r.bookingId} /></p>
                 ) : (
-                  <span className="text-xs font-medium text-slate-400">Closed ({r.lostReason || "Lost"})</span>
+                  <p className="dk-fu__sub">{r.lostReason || "Closed"}</p>
                 )}
               </div>
             </div>
@@ -168,7 +174,7 @@ export function NumberViewLog({ rows, scope, loading, error, nowMs, onRetry }: {
       <div className="px-5 py-3 bg-amber-50/60 border-b border-amber-200/70 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
-          <h2 id="qfViewLogTitle" className="text-xs font-bold text-amber-950">Caller Number View Log (Mandatory Reason Required)</h2>
+          <h2 id="qfViewLogTitle" className="text-xs font-bold text-amber-950">Caller number view log (mandatory reason required)</h2>
         </div>
         <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-900" title="A number is released only after the server has saved the view and its reason">100% Audited</span>
       </div>
@@ -176,9 +182,9 @@ export function NumberViewLog({ rows, scope, loading, error, nowMs, onRetry }: {
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              <th scope="col" className="py-2 px-5">Staff Account</th>
+              <th scope="col" className="py-2 px-5">Staff account</th>
               <th scope="col" className="py-2 px-4">Caller</th>
-              <th scope="col" className="py-2 px-4">Mandatory Reason Given</th>
+              <th scope="col" className="py-2 px-4">Mandatory reason given</th>
               <th scope="col" className="py-2 px-5 text-right">Time</th>
             </tr>
           </thead>
@@ -186,7 +192,7 @@ export function NumberViewLog({ rows, scope, loading, error, nowMs, onRetry }: {
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="py-2 px-5 font-semibold text-slate-900">{r.viewedBy}{r.viewedByRole ? <span className="font-medium text-slate-400"> ({r.viewedByRole})</span> : null}</td>
-                <td className="py-2 px-4 font-medium text-[#d6162a]">{r.customer || "Enquiry Caller"} ({r.customerCode})</td>
+                <td className="py-2 px-4 font-medium text-[#d6162a]">{displayName(r.customer) || "Enquiry Caller"} ({r.customerCode})</td>
                 <td className="py-2 px-4 text-slate-700">{r.reason}</td>
                 <td className="py-2 px-5 text-right text-[11px] font-semibold text-slate-500 whitespace-nowrap">{viewTime(r.atMs, nowMs)}</td>
               </tr>

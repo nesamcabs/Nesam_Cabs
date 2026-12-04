@@ -27,10 +27,10 @@ export function RevealDialog({ caller, onReveal, onClose }: { caller: string; on
     }
   };
   return (
-    <DeskDialog title="Mandatory Reason to View Number" subtitle={caller} icon={<Eye className="w-4 h-4" />} tone="amberStrong" header="amber" variant="center" size="md" busy={busy} onClose={onClose}>
+    <DeskDialog title="Mandatory reason to view number" subtitle={caller} icon={<Eye className="w-4 h-4" />} tone="amberStrong" header="amber" variant="center" size="md" busy={busy} onClose={onClose}>
       <form onSubmit={submit} className="p-5 space-y-3.5 text-xs" noValidate>
         <div>
-          <label htmlFor="qfRrPreset" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Reason Category *</label>
+          <label htmlFor="qfRrPreset" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Reason category *</label>
           <select id="qfRrPreset" data-autofocus required value={category} disabled={busy} onChange={(e) => { setCategory(e.target.value); setError(null); }}
             className="w-full h-9 px-2.5 font-semibold border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#d6162a]">
             <option value="">-- Select valid reason --</option>
@@ -38,14 +38,14 @@ export function RevealDialog({ caller, onReveal, onClose }: { caller: string; on
           </select>
         </div>
         <div>
-          <label htmlFor="qfRrDetail" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Detailed Note (Min {REVEAL_NOTE_MIN} characters) *</label>
+          <label htmlFor="qfRrDetail" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Detailed note (min {REVEAL_NOTE_MIN} characters) *</label>
           <input id="qfRrDetail" required maxLength={200} disabled={busy} value={note} onChange={(e) => { setNote(e.target.value); setError(null); }}
             placeholder="e.g., Calling back caller to confirm the quoted booking" className="w-full h-9 px-3 border border-slate-200 rounded-xl focus:outline-none focus:border-[#d6162a]" />
         </div>
         {error && <div role="alert" className="px-3 py-2 rounded-xl font-medium bg-amber-50 text-amber-800 border border-amber-200">{error}</div>}
         <button type="submit" disabled={busy} className="w-full bg-[#d6162a] hover:bg-[#b30f20] text-white font-semibold py-2.5 rounded-xl flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-progress">
           {busy && <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
-          {busy ? "Logging Reason…" : "Log Reason & Reveal Number"}
+          {busy ? "Logging reason…" : "Log reason & reveal number"}
         </button>
       </form>
     </DeskDialog>
@@ -69,7 +69,7 @@ export function LostDialog({ caller, onSave, onClose }: { caller: string; onSave
     }
   };
   return (
-    <DeskDialog title="Mark Enquiry as Lost" subtitle={caller || "Select why caller did not book"} header="plain" variant="center" size="sm" busy={busy} onClose={onClose}>
+    <DeskDialog title="Mark enquiry as lost" subtitle={caller || "Select why caller did not book"} header="plain" variant="center" size="sm" busy={busy} onClose={onClose}>
       <form onSubmit={submit} className="p-5 space-y-3 text-xs">
         <fieldset className="space-y-2" disabled={busy}>
           <legend className="sr-only">Select why the caller did not book</legend>
@@ -83,7 +83,7 @@ export function LostDialog({ caller, onSave, onClose }: { caller: string; onSave
         {error && <div role="alert" className="px-3 py-2 rounded-xl font-medium bg-amber-50 text-amber-800 border border-amber-200">{error}</div>}
         <button type="submit" disabled={busy} className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 rounded-xl flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-progress">
           {busy && <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
-          {busy ? "Saving…" : "Save Lost Reason"}
+          {busy ? "Saving…" : "Save lost reason"}
         </button>
       </form>
     </DeskDialog>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { rentalRulePackages, type RentalPackageRule } from '../services/rentalPackageRule';
 import { Button } from './ui';
+import InfoTip from "./ui/InfoTip";
 
 const FIELDS = [
   ['firstHourFare', 'First-hour customer fare (INR)'],
@@ -28,8 +29,7 @@ export default function RentalPackageBuilder({ initialRule, hourly, disabled, on
     setGenerated(true);
   };
   return <section className="rounded-lg border border-line p-4 space-y-3" style={{ gridColumn: '1 / -1' }} aria-label="Rental package settings">
-    <h3 className="text-sm font-bold">Rental package settings · 1–15 hours</h3>
-    <p className="text-xs text-muted">Set how fare, partner payout and included kilometres scale with duration. Generate the packages, review or edit individual rows below, then save the fares. No prices change until you save.</p>
+    <h3 className="text-sm font-bold">Rental package settings · 1–15 hours<InfoTip title="Rental package settings" how={<>Set how fare, partner payout and included kilometres scale with duration. Generate the packages, review or edit individual rows below, then save the fares. No prices change until you save.</>} /></h3>
     <fieldset disabled={disabled} className="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
       <label className="ds-field"><span>Kilometre allowance</span><select aria-label="Kilometre allowance" className="ds-select" value={mode} onChange={e => { setMode(e.target.value as RentalPackageRule['kmMode']); setGenerated(false); }}>
         <option value="per_hour">Kilometres per rental hour</option><option value="per_trip">Fixed kilometres per trip</option>

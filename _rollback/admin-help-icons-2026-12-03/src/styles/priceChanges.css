@@ -1,0 +1,77 @@
+/*
+ * Booking rules → Price changes by service: the add form is one soft box with everything in the middle,
+ * read from top to bottom (place, percentages, services, Add). Look only.
+ */
+html body .ds-main #rules-prices .pc-add { margin: 14px 16px 0; padding: 16px 18px 18px; border: 1px solid #ececf0; border-radius: 14px; background: #fafafb; text-align: center; }
+
+html body .ds-main #rules-prices .pc-add .lf-search { max-width: 340px; margin-inline: auto; }
+html body .ds-main #rules-prices .pc-add .lf-search input { text-align: center; }
+html body .ds-main #rules-prices .pc-add select:not(:disabled) { background-color: #fff; }
+
+html body .ds-main #rules-prices .pc-add .fm-place-picker { justify-content: center; }
+html body .ds-main #rules-prices .pc-add .fm-mini { width: 190px; text-align: center; }
+html body .ds-main #rules-prices .pc-add .fm-mini > input { background-color: #fff; text-align: center; }
+
+/* Services as chips; the ticked ones turn light red. */
+html body .ds-main #rules-prices .pc-add fieldset { margin-top: 16px; }
+html body .ds-main #rules-prices .pc-add legend { width: 100%; margin-bottom: 4px; text-align: center; }
+html body .ds-main #rules-prices .pc-services { justify-content: center; gap: 8px; }
+html body .ds-main #rules-prices .pc-services > label { min-height: 34px; padding: 0 14px; border: 1px solid #dfe3ea; border-radius: 999px; background: #fff; font-weight: 600; }
+html body .ds-main #rules-prices .pc-services > label:has(input:checked) { border-color: var(--color-brand); background: #fdf1f2; color: var(--color-brand); }
+
+html body .ds-main #rules-prices .pc-empty { margin: 0; padding: 14px; border: 1px dashed #d9dee6; border-radius: 12px; color: var(--color-muted); font-size: 13px; text-align: center; }
+
+/* The two percentages, the services and Add on one line; the place picker stays above. Narrow screens wrap. */
+html body .ds-main #rules-prices .pc-add { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 12px 14px; }
+html body .ds-main #rules-prices .pc-add > * { margin: 0; }
+html body .ds-main #rules-prices .pc-add > .lf-root { flex: 1 0 100%; }
+html body .ds-main #rules-prices .pc-add .fm-place-picker { flex-wrap: nowrap; gap: 8px; }
+html body .ds-main #rules-prices .pc-add .fm-mini { width: 104px; }
+html body .ds-main #rules-prices .pc-add .fm-mini > input { box-sizing: border-box; height: 30px; min-height: 30px; border-radius: 8px; font-size: 12px; }
+html body .ds-main #rules-prices .pc-add fieldset { min-width: 0; padding: 0; border: 0; }
+html body .ds-main #rules-prices .pc-add legend { padding: 0; }
+html body .ds-main #rules-prices .pc-services { margin: 0; gap: 6px; }
+html body .ds-main #rules-prices .pc-services > label { position: relative; box-sizing: border-box; gap: 0; height: 30px; min-height: 30px; padding: 0 11px; border-radius: 8px; font-size: 12px; font-weight: 650; white-space: nowrap; }
+html body .ds-main #rules-prices .pc-add > div:last-child > button { height: 30px; min-height: 30px; padding: 0 12px; border-radius: 8px; font-size: 12px; white-space: nowrap; }
+/* Services read as small buttons: the tick box is hidden (still there for the keyboard), chosen ones fill red with a tick. */
+html body .ds-main #rules-prices .pc-services > label > input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+html body .ds-main #rules-prices .pc-services > label:hover { border-color: color-mix(in srgb, var(--color-brand) 45%, #fff); }
+html body .ds-main #rules-prices .pc-services > label:has(input:checked) { border-color: var(--color-brand); background: var(--color-brand); color: #fff; }
+html body .ds-main #rules-prices .pc-services > label:has(input:checked)::before { content: "\2713"; margin-right: 5px; font-weight: 800; }
+html body .ds-main #rules-prices .pc-services > label:has(input:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+/* Round Trip packages (shown only for a Round Trip) sit in the same line: name on top, box under it. Chosen names hang below the box. */
+html body .ds-main #rules-prices .pc-add > fieldset ~ div:not(:last-child) { position: relative; flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 4px; }
+html body .ds-main #rules-prices .pc-add > fieldset ~ div:not(:last-child) summary { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-width: 128px; height: 30px; min-height: 30px; padding: 0 12px; border-radius: 8px; background-image: none; font-size: 12px; white-space: nowrap; }
+html body .ds-main #rules-prices .pc-add > fieldset ~ div:not(:last-child) summary::before { content: "\25BE"; order: 1; }
+html body .ds-main #rules-prices .pc-add > fieldset ~ div:not(:last-child) summary::-webkit-details-marker { display: none; }
+html body .ds-main #rules-prices .pc-add > fieldset ~ div:not(:last-child) > span:last-child:not(:first-child) { position: absolute; top: 100%; left: 50%; max-width: 220px; overflow: hidden; transform: translateX(-50%); font-size: 10.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { html body .ds-main #rules-prices .pc-add .fm-mini { width: 40vw; } }
+
+/* Saved changes: one line per place, click to open its services. */
+html body .ds-main #rules-prices table .pc-group { cursor: pointer; }
+html body .ds-main #rules-prices table .pc-group:hover, html body .ds-main #rules-prices table .pc-group.is-open { background: #fafafb; }
+html body .ds-main #rules-prices .pc-toggle { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+html body .ds-main #rules-prices .pc-toggle svg { color: var(--color-brand); }
+html body .ds-main #rules-prices .pc-count { display: inline-block; padding: 2px 10px; border: 1px solid #e4e7ec; border-radius: 999px; background: #fff; font-size: 11px; font-weight: 650; white-space: nowrap; }
+html body .ds-main #rules-prices .pc-unsaved { margin-left: 6px; font-size: 10px; font-weight: 700; color: #92600a; }
+html body .ds-main #rules-prices table .pc-child > td:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--color-brand) 35%, #fff); }
+/* Smaller boxes, so the rows stay short. */
+html body .ds-main #rules-prices table :is(input.ds-input, summary.ds-select) { box-sizing: border-box; height: 30px; min-height: 30px; border-radius: 8px; font-size: 12px; }
+html body .ds-main #rules-prices table summary.ds-select { padding-block: 0; line-height: 28px; }
+html body .ds-main #rules-prices table .pc-off > td:nth-child(-n+5) { opacity: .5; }
+
+/* Saved rows in bold: dark names, red figures, evenly spaced numbers (Poppins, as everywhere in the panel). */
+html body .ds-main #rules-prices table { color: var(--color-ink); font-variant-numeric: tabular-nums; }
+html body .ds-main #rules-prices table thead th { color: var(--color-ink); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; border-bottom: 2px solid var(--color-brand); }
+html body .ds-main #rules-prices table tbody td { color: var(--color-ink); font-weight: 700; }
+html body .ds-main #rules-prices table tbody td:first-child, html body .ds-main #rules-prices .pc-toggle { color: var(--color-ink); font-size: 14.5px; font-weight: 800; letter-spacing: .01em; }
+html body .ds-main #rules-prices table tbody td:nth-child(2) { font-size: 13.5px; letter-spacing: .015em; }
+html body .ds-main #rules-prices table :is(input.ds-input, summary.ds-select) { color: var(--color-ink); font-weight: 800; }
+html body .ds-main #rules-prices table input.ds-input:not(.ds-input--bad) { color: var(--color-brand); font-size: 14px; }
+html body .ds-main #rules-prices table :is(.pc-group, tr) > td:is(:nth-child(4), :nth-child(5)) { color: var(--color-brand); font-size: 14.5px; font-weight: 800; }
+html body .ds-main #rules-prices .pc-count { border-color: color-mix(in srgb, var(--color-brand) 30%, #fff); background: #fdf3f4; color: var(--color-brand); font-weight: 800; }
+html body .ds-main #rules-prices .pc-unsaved { font-weight: 800; letter-spacing: .02em; }
+html body .ds-main #rules-prices table .fm-linkbtn { color: var(--color-ink); font-size: 12.5px; font-weight: 800; letter-spacing: .02em; }
+html body .ds-main #rules-prices table tr:not(.pc-group) > td:last-child .fm-linkbtn { color: var(--color-brand); }
+html body .ds-main #rules-prices .fm-foot__note { color: var(--color-body); font-weight: 600; }
+html body .ds-main #rules-prices .fm-foot :is(.fm-reason, button) { font-weight: 700; }

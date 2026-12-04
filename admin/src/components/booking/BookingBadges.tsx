@@ -159,7 +159,7 @@ export function BookingSourceBanner({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-bold text-sm text-emerald-900">Booked from {BRAND_LOOK.onewaycarrentals.name}</span>
-            <span className="text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-600 text-white">Online Website Booking</span>
+            <span className="text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-600 text-white">Online website booking</span>
           </div>
           <p className="text-xs text-emerald-700 mt-0.5">This customer requested a ride directly through the One Way Car Rentals website portal.</p>
         </div>
@@ -174,7 +174,7 @@ export function BookingSourceBanner({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-bold text-sm text-blue-900">Booked from {BRAND_LOOK.people_taxi.name}</span>
-            <span className="text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full bg-blue-600 text-white">Online Website Booking</span>
+            <span className="text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full bg-blue-600 text-white">Online website booking</span>
           </div>
           <p className="text-xs text-blue-700 mt-0.5">This customer requested a ride directly through the People Taxi website portal.</p>
         </div>

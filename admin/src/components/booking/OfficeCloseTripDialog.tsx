@@ -4,8 +4,11 @@ import { Modal } from "../Feedback";
 import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../FormKit";
 import { officeCloseTrip, type CloseSummary } from "../../services/bookingOpsService";
 import { ActionError } from "../../services/callables";
+import { money } from "../../utils/displayFormat";
+import { displayName } from "../../utils/displayFormat";
+import { bookingRef } from "../../utils/recordCode";
 
-const rupees = (n: number) => `₹${(Math.round(n * 100) / 100).toLocaleString("en-IN")}`;
+const rupees = (n: number) => money(n);
 const CHARGES = [["toll", "Toll"], ["parking", "Parking / entry"], ["permit", "State permit / extra bata"]] as const;
 type ChargeKey = (typeof CHARGES)[number][0];
 
@@ -46,7 +49,7 @@ export default function OfficeCloseTripDialog({ booking, onClose, onDone }: { bo
 
   return (
     <Modal
-      title="Close trip from office" subtitle={booking.bookingId || booking.id} onClose={onClose} busy={busy}
+      title="Close trip from office" subtitle={bookingRef(booking)} onClose={onClose} busy={busy}
       footer={<>
         <button onClick={onClose} disabled={busy} className={secondaryBtn}>Cancel</button>
         {preview
@@ -70,7 +73,7 @@ export default function OfficeCloseTripDialog({ booking, onClose, onDone }: { bo
               <div className="flex justify-between"><span>Total km</span><strong>{preview.totalKm ?? km} km</strong></div>
               {preview.extraKm > 0 && <div className="flex justify-between"><span>Extra km</span><strong>{preview.extraKm} km{preview.extraKmAmount !== null ? ` · ${rupees(preview.extraKmAmount)}` : ""}</strong></div>}
               <div className="flex justify-between"><span>Quoted fare → final fare</span><strong>{rupees(preview.quotedFare)} → {rupees(preview.fare)}</strong></div>
-              {preview.tolls.map((t, i) => <div key={i} className="flex justify-between"><span>{t.name}</span><strong>{rupees(t.amount)}</strong></div>)}
+              {preview.tolls.map((t, i) => <div key={i} className="flex justify-between"><span>{displayName(t.name)}</span><strong>{rupees(t.amount)}</strong></div>)}
               <div className="flex justify-between border-t border-line pt-1"><span>Total amount due</span><strong>{rupees(preview.amountDue)}</strong></div>
               {preview.fareReview && <Notice tone="warn">This trip ran past the booked package. Review the fare before collecting or releasing payouts.</Notice>}
             </div>

@@ -78,3 +78,45 @@ html body .ds-main .prg .ds-pager .ds-btn { border-radius: 999px; }
   html body .ds-main .prg .prg-desk .ds-filterbar .ds-field { flex: 1 1 100%; }
   html body .ds-main .prg .ds-table-foot { border-radius: 18px; padding-left: 8px; }
 }
+
+/* ── Select: at the end of the count row; tick boxes show only while selecting ── */
+html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg.prg.prg .ds-toolbar-count > .ds-btn.prg-select { margin-left: auto; padding-inline: 14px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #111827; font-weight: 600; }
+html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg.prg.prg .ds-toolbar-count > .ds-btn.prg-select:is(:hover, [aria-pressed='true']) { border-color: #d6162a; color: #b30f20; }
+html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg.prg.prg .ds-check-cell input { accent-color: #d6162a; }
+
+/* Name and number read from one left edge beside the initials. */
+html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg.prg.prg tbody .ds-person > div { text-align: left; }
+
+/* peopleFleetLook.css counts columns with the tick box first. Without it, every column is one place earlier. */
+@media screen and (min-width: 768px) and (max-width: 1100px) {
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg.prg.prg--plain table col:nth-child(1) { width: 18% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg.prg.prg--plain table col:nth-child(2) { width: 22% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg.prg.prg--plain table col:nth-child(3) { width: 19% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg.prg.prg--plain table col:nth-child(4) { width: 15% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg.prg.prg--plain table col:nth-child(5) { width: 15% !important; }
+  html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']:where(:has(.prg:not([data-register='vehicle'])))) .ds-main .prg.prg.prg--plain table col:nth-child(6) { width: 11% !important; }
+  html body .ds-workspace[data-route='vehicles'] .ds-main :where([data-register='vehicle']).prg.prg.prg--plain table col:nth-child(1) { width: 18% !important; }
+  html body .ds-workspace[data-route='vehicles'] .ds-main :where([data-register='vehicle']).prg.prg.prg--plain table col:nth-child(2) { width: 12% !important; }
+  html body .ds-workspace[data-route='vehicles'] .ds-main :where([data-register='vehicle']).prg.prg.prg--plain tbody td:nth-child(1) strong { white-space: nowrap; overflow-wrap: normal; font-size: 11.5px; }
+}
+
+/* ── Fleet page: Vehicles · Nesam Drivers · Fleet Drivers in one bar ── */
+html body .ds-main .prg.prg.prg.prg .prg-fleet { display: flex; justify-content: center; margin: 0 0 12px; }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] { display: flex; gap: 0; width: min(760px, 100%); margin: 0; padding: 0; overflow: hidden; border: 1px solid #e4e7ec; border-radius: 10px; background: #fff; box-shadow: 0 1px 2px rgb(16 24 40 / .06); }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'] { position: relative; display: flex; flex: 1 1 0; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; min-height: 54px; margin: 0; padding: 9px 16px; border: 0; border-radius: 0; background: #fff; color: #344054; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: left; box-shadow: none; cursor: pointer; }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'] + [role='tab'] { border-left: 1px solid #e4e7ec; }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab']:hover { background: #fafbfc; }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab']:focus-visible { outline: 2px solid #d6162a; outline-offset: -3px; }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'] i { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #f2f4f7; color: #667085; font-style: normal; }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'] span { flex: 1; min-width: 0; margin: 0; padding: 0; background: transparent; color: inherit; }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'] b { flex: none; min-width: 0; height: auto; padding: 0; background: transparent; color: #101828; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'][aria-selected='true'] { background: #fff7f8; color: #b30f20; box-shadow: inset 0 -3px 0 #d6162a; }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'][aria-selected='true']:hover { background: #fff7f8; }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'][aria-selected='true'] i { background: #d6162a; color: #fff; }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'][aria-selected='true'] span { background: transparent; color: inherit; }
+html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'][aria-selected='true'] b { background: transparent; color: #b30f20; }
+@media screen and (max-width: 640px) {
+  html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'] { flex-direction: column; justify-content: center; gap: 3px; padding: 8px 4px; font-size: 11px; text-align: center; }
+  html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'] i { display: none; }
+  html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'] b { order: -1; font-size: 17px; }
+}

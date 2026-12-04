@@ -1,3 +1,4 @@
+import FuelText from "../FuelText";
 import { serviceLabel } from "../../domain/serviceNames";
 import DateTime12Input from "../DateTime12Input";
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
@@ -7,12 +8,13 @@ import { Modal } from "../Feedback";
 import DutyTerms from "./DutyTerms";
 import "../../styles/publishDuty.css";
 import { Button, Icon } from "../ui";
+import InfoTip from "../ui/InfoTip";
 import { assignDriver, publishToMarketplace } from "../../services/bookingOpsService";
 import { awardBid, rejectBid } from "../../services/marketplaceService";
 import { ActionError } from "../../services/callables";
 import { db } from "../../services/firebase";
 import type { OfficeData } from "../../hooks/useOfficeData";
-import { fareOf, refDateTime, routeLabel, rupee, suggestedPayoutOf, tripTypeOf } from "../../domain/officeStage";
+import { fareOf, refDateTime, routeLabel, suggestedPayoutOf, tripTypeOf } from "../../domain/officeStage";
 import { requestedFuelOf } from "../../domain/fuel";
 import {
   BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT, DEFAULT_DUTY_TERMS, DUTY_TERM_ITEMS, RECIPIENTS,
@@ -21,8 +23,11 @@ import {
 } from "../../domain/publishing";
 import { bookingPickupDate, isoDateIST, toDate } from "../../utils/time";
 import ReportingTime from "./ReportingTime";
+import { money as rupee } from "../../utils/displayFormat";
+import { displayName } from "../../utils/displayFormat";
+import { bookingRef, partyRef, vendorRef } from "../../utils/recordCode";
 
-const code = (b: Booking) => b.bookingId || b.id;
+const code = (b: Booking) => bookingRef(b);
 const errText = (e: unknown, fallback: string) => (e instanceof ActionError || e instanceof Error ? e.message || fallback : fallback);
 
 /**
@@ -36,7 +41,7 @@ export function DutyCard({ b, extra }: { b: Booking; extra?: ReactNode }) {
       <span>{p ? refDateTime(p) : `${b.date} · ${b.time}`}</span>
       <ReportingTime b={b} />
       <strong>{routeLabel(b)}</strong>
-      <p className="ds-sheet-trip">{serviceLabel(tripTypeOf(b))} · {b.vehicleCategory || b.vehicle} · Fuel: {requestedFuelOf(b)}</p>
+      <p className="ds-sheet-trip">{serviceLabel(tripTypeOf(b))} · {b.vehicleCategory || b.vehicle} · Fuel: <FuelText value={requestedFuelOf(b)} /></p>
       <small>Booking ID {code(b)}{extra ? <> · {extra}</> : null}</small>
     </div>
   );
@@ -160,7 +165,7 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
     >
       <form id="publish-duty-form" onSubmit={submit} noValidate>
         <ErrorLine text={error} />
-        <DutyCard b={booking} extra={<>Customer {booking.customer || "Not supplied"} · {booking.phone || "Not supplied"}</>} />
+        <DutyCard b={booking} extra={<>Customer {displayName(booking.customer) || "Not supplied"} · {booking.phone || "Not supplied"}</>} />
         {notice && (
           <div className="ds-alert mb-4" data-tone={notice.tone === "red" ? "bad" : "warn"} role="status">
             <Icon name="triangle-alert" />
@@ -177,8 +182,8 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
           {/* Named separately only when it is not simply the suggested amount. */}
           {(edit || overridden) && <div><dt>{mode === "bid" ? "Publish payout (start)" : "Publish payout"}</dt><dd>{startNum > 0 ? rupee(startNum) : "From the saved tariff"}{overridden ? " · office override" : ""}</dd></div>}
         </dl>
-        <div className="ds-field mb-1"><span>Who can take it · choose one or more</span></div>
-        <div className="ds-seg ds-seg-mode mb-2" role="group" aria-label="Who can take it" style={{ "--ds-seg": 3 } as CSSProperties}>
+        <div className="ds-field mb-1"><span>Who can take it · choose one or more<InfoTip title="Who can take it" how={sendToHelp(sendTo)} /></span></div>
+        <div className="ds-seg ds-seg-mode mb-4" role="group" aria-label="Who can take it" style={{ "--ds-seg": 3 } as CSSProperties}>
           {RECIPIENTS.map(([value, label]) => {
             const on = recipientsOf(sendTo).includes(value);
             return (
@@ -188,7 +193,6 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
             );
           })}
         </div>
-        <p className="text-[12px] text-muted mb-4">{sendToHelp(sendTo)}</p>
         {mode === "fixed" ? (
           <>
             <label className={`ds-field ${canSetPayout ? "mb-4" : "mb-2"}`}>
@@ -317,8 +321,8 @@ export function PublishedDutyDrawer({ booking, market, onClose, onEditPayout, on
             <li key={bid.id} className="ds-panel ds-panel-pad">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <strong className="text-[13px] text-ink">{i + 1}. {bid.vendorName || bid.driverName || "Partner"}</strong>
-                  <div className="text-[11px] text-faint">{bid.fleetVendorId ? `Fleet Driver of ${bid.fleetVendorName || "a Nesam Partner"}` : bid.bidderType === "driver" ? "Driver" : "Nesam Partner"} · {bid.vendorId || bid.driverId}</div>
+                  <strong className="text-[13px] text-ink">{i + 1}. {displayName(bid.vendorName) || displayName(bid.driverName) || "Partner"}</strong>
+                  <div className="text-[11px] text-faint">{bid.fleetVendorId ? `Fleet Driver of ${bid.fleetVendorName || "a Nesam Partner"}` : bid.bidderType === "driver" ? "Driver" : "Nesam Partner"} · {bid.bidderType === "driver" ? partyRef("driver", bid.driverId || bid.vendorId) : vendorRef(bid.vendorId)}</div>
                 </div>
                 <div className="text-right">
                   <strong className="text-[15px] text-ink">{rupee(Number(bid.vendorCounterRate ?? bid.amount) || 0)}</strong>
@@ -453,13 +457,13 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
         {step === 1 && (
           <>
             {vendorFixed ? (
-              <div className="ds-note mb-4"><span className="block text-[11px] text-muted">Accepted Nesam partner</span><strong>{vendor?.companyName || vendor?.name || booking.assignedVendorName} · {vendorFixed.slice(0, 12)}</strong></div>
+              <div className="ds-note mb-4"><span className="block text-[11px] text-muted">Accepted Nesam partner</span><strong>{displayName(vendor?.companyName) || displayName(vendor?.name) || displayName(booking.assignedVendorName)} · {vendorFixed.slice(0, 12)}</strong></div>
             ) : (
               <label className="ds-field mb-4">
                 <span>Nesam Partner</span>
                 <select className="ds-select" value={vendorId} onChange={(e) => { setVendorId(e.target.value); setDriverId(""); setVehicleId(""); }}>
                   <option value="">Choose Nesam partner</option>
-                  {vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name} · {v.id.slice(0, 12)}</option>)}
+                  {vendors.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || displayName(v.name)} · {vendorRef(v.id)}</option>)}
                 </select>
               </label>
             )}
@@ -469,7 +473,7 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
                 <option value="">Choose driver</option>
                 {drivers.map((d) => {
                   const why = driverBlock(d);
-                  return <option key={d.id} value={d.id} disabled={!!why}>{d.name} · {licence(d)}{why ? ` — ${why}` : ""}</option>;
+                  return <option key={d.id} value={d.id} disabled={!!why}>{displayName(d.name)} · {licence(d)}{why ? ` — ${why}` : ""}</option>;
                 })}
               </select>
             </label>
@@ -490,8 +494,8 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
         {step === 3 && (
           <>
             <dl className="ds-facts mb-4" data-cols={2}>
-              <div><dt>Nesam Partner</dt><dd>{vendor?.companyName || vendor?.name} · {vendorId.slice(0, 12)}</dd></div>
-              <div><dt>Driver</dt><dd>{driver?.name} · {licence(driver)}</dd></div>
+              <div><dt>Nesam Partner</dt><dd>{displayName(vendor?.companyName) || displayName(vendor?.name)} · {vendorRef(vendorId)}</dd></div>
+              <div><dt>Driver</dt><dd>{displayName(driver?.name)} · {licence(driver)}</dd></div>
               <div><dt>Vehicle</dt><dd>{vehicle?.vehicleNumber || vehicle?.number} · {vehicle?.model || vehicle?.category}</dd></div>
               <div><dt>Agreed payout</dt><dd>{rupee(agreedPayout)}</dd></div>
             </dl>
@@ -510,7 +514,7 @@ export function AssignOnBehalfDrawer({ booking, data, agreedPayout, onClose, onD
             </label>
           </>
         )}
-        <p className="text-[11px] text-faint mt-4">Linked, verified IDs only. Documents and schedule overlap are checked at final confirmation.</p>
+        <div className="inf-line inf-line--note mt-4"><span>How this works</span><InfoTip title="Checks at confirmation" how={<>Linked, verified IDs only. Documents and schedule overlap are checked at final confirmation.</>} /></div>
       </form>
     </Modal>
   );

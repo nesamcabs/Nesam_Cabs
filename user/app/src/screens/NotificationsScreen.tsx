@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { FlatList, ScrollView } from '../components/layout';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAvoid } from '../components/KeyboardAvoid';
@@ -86,6 +86,7 @@ export function NotificationsScreen() {
                     <Text style={styles.itemTitle}>{n.title}</Text>
                     <Text style={styles.timeText}>{n.time}</Text>
                   </View>
+                  {n.imageUrl ? <Image source={{ uri: n.imageUrl }} style={styles.picture} resizeMode="contain" /> : null}
                   <Text style={styles.itemMessage}>{n.message}</Text>
                 </View>
               </Pressable>
@@ -113,5 +114,6 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   itemTitle: { fontFamily: fonts.semiBold, fontSize: 13.5, lineHeight: 19, color: colors.ink, flex: 1 },
   timeText: { fontFamily: fonts.regular, fontSize: 10.5, color: '#9A958C' },
+  picture: { alignSelf: 'stretch', aspectRatio: 2, marginTop: 8, borderRadius: 10 },
   itemMessage: { fontFamily: fonts.regular, marginTop: 4, color: '#66615A', fontSize: 12, lineHeight: 18 },
 });

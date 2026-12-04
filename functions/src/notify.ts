@@ -91,6 +91,8 @@ export interface NotifyInput {
   dedupeKey?: string;
   /** Interruptive (heads-up + sound) when true; quiet inbox entry otherwise. */
   push?: boolean;
+  /** false = `notify` stores the record as asked but sends nothing to the phone. */
+  devicePush?: boolean;
   /** Who caused it, for the audit view. */
   sentBy?: string;
   /** Which customer site this is for (a rider's login works on all three), e.g. the booking's brand. */
@@ -208,7 +210,7 @@ export async function notify(input: NotifyInput, store: Firestore = db): Promise
     id = (await inbox.add(record(n))).id;
   }
   await store.collection('notification_deliveries').add(deliveryRow(id, n, 'in_app', 'sent'));
-  if (n.push !== false) await deliverPush(id, n).catch((err) => console.warn('push failed', err));
+  if (n.push !== false && n.devicePush !== false) await deliverPush(id, n).catch((err) => console.warn('push failed', err));
   return id;
 }
 
@@ -286,7 +288,8 @@ export async function deliverPush(notificationId: string, n: NotifyInput): Promi
   const sound = n.sound ?? 'general';
   const res = await getMessaging().sendEachForMulticast({
     tokens: targets.map((t) => t.token),
-    notification: { title: clip(n.title, 100), body: clip(n.message, 200) },
+    // A notice with a picture (Communication designs) shows it in the phone's notification too.
+    notification: { title: clip(n.title, 100), body: clip(n.message, 200), ...(typeof n.meta?.imageUrl === 'string' && n.meta.imageUrl ? { imageUrl: n.meta.imageUrl } : {}) },
     // `audience` lets an app ignore a tap on anything that is not its own.
     data: { notificationId, audience: n.recipientType, category: n.category, severity: n.severity ?? 'info', bookingId: n.bookingId ?? '', page: n.cta?.page ?? '' },
     android: {

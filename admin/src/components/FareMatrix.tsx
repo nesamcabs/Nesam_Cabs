@@ -22,7 +22,9 @@ import { CardBody, Problems, RateTable, SaveBar, SettingCard, SharedLegend, vehi
 import { NUM_KEYS, OLD_RULE_KEYS, PKG_FIELDS, emptyForm, formOf, type Form, type NumKey, type PkgField } from "./fareForm";
 import RentalPackageBuilder from "./RentalPackageBuilder";
 import { fareHelp } from "../domain/helpContent";
+import "../styles/fareLabels.css";
 import { brandSyncFor } from "../services/fareBrandSync";
+import { displayName } from "../utils/displayFormat";
 
 // One table for a Brand → Service: the fields run down the side, the vehicles run across the top. Each vehicle is still saved as its own
 // business_config/tariff_v2.brandOverrides[brand][service][class]; a blank box inherits, a typed value is this scope's own price.
@@ -105,7 +107,8 @@ function rowsOf(t: Tariff | null | undefined, scope: FareWorkspaceScope, card: M
     ...partner.map((def): Row => ({ group: "partner", label: def.label, sub: def.unit, def })),
   ];
   if (!showCng) {
-    if (service !== "Local Rental") {
+    // No waiting boxes for Hourly Rental or Round Trip. Values already saved are kept as they are.
+    if (service !== "Local Rental" && service !== "Round Trip") {
       rows.push({ group: "extras", label: "Waiting · customer pays", sub: "₹/hour", def: d("waitingPerHour", "Waiting", "₹/hour", oldExtras?.customer?.waitingPerHour ?? (Number.isFinite(outstation?.waitingPerHour) ? outstation?.waitingPerHour : undefined)) });
       rows.push({ group: "extras", label: "Waiting · partner gets", sub: "₹/hour", def: d("partnerWaitingPerHour", "Partner waiting", "₹/hour", oldExtras?.partner?.waitingPerHour) });
     }
@@ -258,29 +261,38 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", pa
   };
 
   // What customers are offered for each vehicle with these values.
-  const statusOf = (c: MatrixCard): { tone: "ok" | "warn" | "off"; short: string; text: string } => {
+  const statusOf = (c: MatrixCard): { tone: "ok" | "warn" | "off"; short: string; text: string; note?: string; fields?: string[] } => {
     if (isRental) {
       const hours = offeredHours(c.cls);
       return hours.length
         ? { tone: "ok", short: "Ready", text: `Offers the ${hours.join(", ")} hour package${hours.length > 1 ? "s" : ""}.` }
-        : { tone: "warn", short: "No package", text: "No package is offered yet. Fill every value of a package (fare, payout, km, extra km, extra hour)." };
+        : { tone: "warn", short: "No package", text: "No package is offered yet. Fill every value of a package (fare, payout, km, extra km, extra hour).", note: "No package offered. Fill all five values of a package." };
     }
     const rows = rowsByCard.get(c.cls) ?? [];
     const money = rows.filter((r) => r.group !== "extras").map((r) => r.def);
     const missing = money.filter((def) => def.need && !meets(c.cls, def)).map((def) => def.label);
     if (showCng) {
       const started = money.some((def) => def.need && def.key.startsWith("cng") && effective(c.cls, def) !== undefined);
-      if (!started) return { tone: "off", short: "Not offered", text: "CNG is not offered. Fill the CNG rates to offer it, or leave them blank." };
-      if (missing.length) return { tone: "warn", short: "Incomplete", text: `CNG is not offered until these are filled: ${missing.join(", ")}.` };
+      if (!started) return { tone: "off", short: "Not offered", text: "CNG is not offered. Fill the CNG rates to offer it, or leave them blank.", note: "CNG not offered. Fill the CNG rates to offer it." };
+      if (missing.length) return { tone: "warn", short: "Incomplete", text: `CNG is not offered until these are filled: ${missing.join(", ")}.`, note: "CNG not offered. Still to fill:", fields: missing };
       return { tone: "ok", short: "Ready", text: "Customers can choose CNG or Diesel / Petrol." };
     }
-    if (missing.length) return { tone: "warn", short: "Incomplete", text: `Customers are not quoted these fares until these are filled: ${missing.join(", ")}.` };
+    if (missing.length) return { tone: "warn", short: "Incomplete", text: `Customers are not quoted these fares until these are filled: ${missing.join(", ")}.`, note: "Not quoted to customers. Still to fill:", fields: missing };
     return { tone: "ok", short: "Ready", text: "Ready." };
   };
   const statuses = new Map(cards.map((c) => [c.cls, statusOf(c)]));
-  const problems = shownCards.flatMap((c) => {
+  // Vehicles with the same gap share one line under the table, instead of one long sentence each.
+  const gaps = new Map<string, { tone: "ok" | "warn" | "off"; note: string; fields: string[]; names: string[] }>();
+  for (const c of part === "extras" ? [] : shownCards) {
     const s = statuses.get(c.cls)!;
-    const out = s.tone === "ok" || part === "extras" ? [] : [`${c.name}: ${s.text}`];
+    if (s.tone === "ok" || !s.note) continue;
+    const key = `${s.note}|${(s.fields ?? []).join("|")}`;
+    const gap = gaps.get(key) ?? { tone: s.tone, note: s.note, fields: s.fields ?? [], names: [] };
+    gap.names.push(displayName(c.name));
+    gaps.set(key, gap);
+  }
+  const problems = shownCards.flatMap((c) => {
+    const out: string[] = [];
     const rows = rowsByCard.get(c.cls) ?? [];
     for (let i = 0; part !== "fares" && i < rows.length - 1; i++) {
       const a = rows[i]!, b = rows[i + 1]!;
@@ -395,7 +407,7 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", pa
                 <span>Fill from hourly rates</span>
                 <select className="ds-select" value="" disabled={busy || !!loadError} onChange={(e) => setBuilderFor((e.target.value || null) as TariffClass | null)}>
                   <option value="">Choose a vehicle…</option>
-                  {cards.map((c) => <option key={c.cls} value={c.cls}>{c.name}</option>)}
+                  {cards.map((c) => <option key={c.cls} value={c.cls}>{displayName(c.name)}</option>)}
                 </select>
               </label>
             )}
@@ -410,7 +422,7 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", pa
           })()}
           groups={[...(showPackages ? [pkgGroup] : []), ...groups.map((g) => ({
             tone: g,
-            title: part === "extras" && g === "extras" ? "Waiting & hill station" : showCng && g !== "extras" ? `CNG · ${GROUP_TITLE[g]}` : GROUP_TITLE[g],
+            title: part === "extras" && g === "extras" ? (baseRows.some((r) => r.def.key === "waitingPerHour") ? "Waiting & hill station" : "Hill station") :showCng && g !== "extras" ? `CNG · ${GROUP_TITLE[g]}` : GROUP_TITLE[g],
             rows: baseRows.map((r, i) => ({ r, i })).filter(({ r }) => r.group === g && inPart(r)).map(({ r, i }) => ({
               key: r.def.key, label: r.label, unit: r.sub, required: !!r.def.need, info: fareHelp(r.label, scope.service),
               cell: (cls: string) => {
@@ -431,6 +443,18 @@ export default function FareMatrix({ scope, cards, vehicles, fuel = "petrol", pa
             })),
           })).filter((g) => g.rows.length)]} />}
         {invalid && <p className="ds-error m-3" role="alert">Enter numbers of 0 or more only.</p>}
+        {gaps.size > 0 && (
+          <ul className="fm-gaps" role="status">
+            {[...gaps.entries()].map(([key, g]) => (
+              <li key={key} className={g.tone === "off" ? "is-off" : undefined}>
+                <Icon name="circle-alert" size={14} />
+                <strong>{g.names.length > 1 && g.names.length === shownCards.length ? `All ${g.names.length} vehicles` : g.names.join(", ")}</strong>
+                <span>{g.note}</span>
+                {g.fields.map((f) => <em key={f}>{f}</em>)}
+              </li>
+            ))}
+          </ul>
+        )}
         <Problems items={problems} />
         {showCng && !noCngVehicle && <p className="fm-note">Extra charges are the same for CNG and Diesel / Petrol. Set them in Extra charges.</p>}
       </SettingCard>

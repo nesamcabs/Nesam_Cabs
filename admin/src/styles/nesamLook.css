@@ -61,7 +61,7 @@
   html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab:focus-visible { outline: 2px solid var(--s); outline-offset: -3px; }
   html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab .ds-tab-icon { grid-area: icon; box-sizing: border-box; width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--s) 12%, #fff); color: var(--s); opacity: 1; transition: background-color .16s, color .16s; }
   html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab:hover .ds-tab-icon { background: var(--s); color: #fff; }
-  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab .ds-tab-label { grid-area: name; color: var(--th-red-deep); font-size: 10.5px; font-weight: 700; letter-spacing: .03em; line-height: 1.3; text-transform: uppercase; white-space: normal; overflow-wrap: anywhere; }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab .ds-tab-label { grid-area: name; color: var(--th-red-deep); font-size: 11px; font-weight: 700; letter-spacing: .03em; line-height: 1.3; text-transform: uppercase; white-space: normal; overflow-wrap: anywhere; }
   html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab .ds-tab-count { position: static; grid-area: count; min-width: 0; padding: 0; border-radius: 0; background: transparent; color: var(--th-ink); font: 800 22px/1 var(--font-display); font-variant-numeric: tabular-nums; }
   html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab[data-zero='true'] .ds-tab-count { color: #b6bfcc; }
   /* The open stage: light red, a red line underneath, the icon filled. */

@@ -79,7 +79,7 @@ export function InboxProvider({ userId, children }: { userId?: string | null; ch
         if (seen.current.has(n.id)) continue;
         seen.current.add(n.id);
         // Paying online right now: "Booking confirmed" is not shown until the payment is complete.
-        if (!n.read && !(isHoldingBookingConfirmed() && n.title === 'Booking confirmed')) fresh.push(n);
+        if (!n.read && !n.popupStyle && !n.popupOff && !(isHoldingBookingConfirmed() && n.title === 'Booking confirmed')) fresh.push(n);
       }
       // Oldest first, so the popups follow the order they arrived in.
       if (fresh.length) setQueue((q) => [...q, ...fresh.sort((a, b) => a.createdAtMs - b.createdAtMs)].slice(-10));

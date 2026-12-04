@@ -17,6 +17,9 @@ import {
 } from "../services/locationService";
 import { auth } from "../services/firebase";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
+import { displayName } from "../utils/displayFormat";
+import InfoTip from "../components/ui/InfoTip";
+import "../styles/locationsPage.css";
 
 const STATES_LIST = [
   "Tamil Nadu",
@@ -29,17 +32,6 @@ const STATES_LIST = [
   "Goa",
   "Other",
 ];
-
-const TYPE_BADGES: Record<LocationType, { bg: string; text: string; border: string }> = {
-  City: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
-  "Area / Locality": { bg: "bg-indigo-50", text: "text-indigo-700", border: "border-indigo-200" },
-  Airport: { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-200" },
-  "Railway Station": { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-  "Bus Stand": { bg: "bg-orange-50", text: "text-orange-700", border: "border-orange-200" },
-  Landmark: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
-  "Tourist Place": { bg: "bg-teal-50", text: "text-teal-700", border: "border-teal-200" },
-  Other: { bg: "bg-gray-50", text: "text-gray-700", border: "border-gray-200" },
-};
 
 type FormTab = "basic" | "geo" | "services";
 const TAB_FIELDS: Record<FormTab, LocationField[]> = {
@@ -86,7 +78,6 @@ export default function Locations() {
   const [stateFilter, setStateFilter] = useState<string>("All");
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [sortBy, setSortBy] = useState<"name" | "city" | "type" | "displayOrder">("displayOrder");
-  const [viewMode, setViewMode] = useState<"table" | "grid">("grid");
 
   // Modal Form State
   const [showModal, setShowModal] = useState(false);
@@ -277,424 +268,177 @@ export default function Locations() {
 
   const blockingRefs = deleteRefs ? deleteRefs.fareRules + deleteRefs.coupons + deleteRefs.children : 0;
 
+  const clearFilters = () => {
+    setSearch("");
+    setTypeFilter("All");
+    setStateFilter("All");
+    setStatusFilter("All");
+  };
+
   return (
-    <div className="p-4 lg:p-6 space-y-6 max-w-[1600px] mx-auto min-h-screen">
+    <div className="loc p-4 lg:p-6 max-w-[1600px] mx-auto">
       <Toast toast={toast} />
       {loadError && <ErrorBanner message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />}
 
-      {/* Header Bar */}
-      <div className="tidy-head flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-ink tracking-tight">Locations</h1>
-          <p className="text-xs text-muted mt-0.5">
-            Manage master cities, airports, railway stations, bus stands, and pickup points across Tamil Nadu & beyond.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleSeedCities}
-            disabled={seeding}
-            className="px-4 py-2 text-xs font-semibold rounded-xl border border-line text-ink bg-white hover:bg-gray-50 transition-all disabled:opacity-50"
-          >
-            {seeding ? "Adding cities…" : "Add built-in cities"}
-          </button>
-          <button
-            onClick={handleOpenCreate}
-            className="px-4 py-2 text-xs font-semibold text-white rounded-xl hover:opacity-90 transition-all shadow-md flex items-center gap-2"
-            style={{ background: "#d6162a" }}
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            Add Location
-          </button>
-        </div>
-      </div>
-
-      {/* Summary Dashboard Cards (Only when real data exists) */}
-      {locations.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white p-4 rounded-2xl border border-line shadow-xs flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-red-50 text-brand flex items-center justify-center font-bold">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+      <section className="loc-sheet">
+        <header className="loc-head">
+          <h1>Locations<InfoTip title="Locations" how={<>Manage master cities, airports, railway stations, bus stands, and pickup points across Tamil Nadu & beyond.</>} /></h1>
+          <div className="loc-head__acts">
+            <button type="button" onClick={handleSeedCities} disabled={seeding} className="loc-btn">
+              {seeding ? "Adding cities…" : "Add built-in cities"}
+            </button>
+            <button type="button" onClick={handleOpenCreate} className="loc-btn loc-btn--red">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
               </svg>
-            </div>
-            <div>
-              <div className="text-[11px] font-medium text-muted">Total Locations</div>
-              <div className="text-lg font-bold text-ink">{stats.total}</div>
-            </div>
+              Add location
+            </button>
           </div>
+        </header>
 
-          <div className="bg-white p-4 rounded-2xl border border-line shadow-xs flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-            </div>
-            <div>
-              <div className="text-[11px] font-medium text-muted">Cities & Towns</div>
-              <div className="text-lg font-bold text-ink">{stats.cities}</div>
-            </div>
+        {loading ? (
+          <div className="loc-state">
+            <div className="w-7 h-7 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+            <p>Loading Master locations from Firestore…</p>
           </div>
-
-          <div className="bg-white p-4 rounded-2xl border border-line shadow-xs flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-              </svg>
-            </div>
-            <div>
-              <div className="text-[11px] font-medium text-muted">Transport Hubs</div>
-              <div className="text-lg font-bold text-ink">{stats.transportHubs}</div>
-            </div>
+        ) : locations.length === 0 ? (
+          <div className="loc-state">
+            <h2>No locations found.</h2>
+            <p>Add the cities, airports, stations and pickup points your services operate from.</p>
           </div>
-
-          <div className="bg-white p-4 rounded-2xl border border-line shadow-xs flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <div>
-              <div className="text-[11px] font-medium text-muted">Active Locations</div>
-              <div className="text-lg font-bold text-ink">{stats.active}</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Main Content Area */}
-      {loading ? (
-        <div className="bg-white rounded-2xl border border-line p-12 text-center shadow-xs">
-          <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-xs text-muted">Loading Master Locations from Firestore…</p>
-        </div>
-      ) : locations.length === 0 ? (
-        /* Empty State Placeholder (Matches Screenshot & Prompt Instructions) */
-        <div className="bg-white rounded-2xl border border-line p-10 sm:p-16 text-center max-w-2xl mx-auto my-8 shadow-xs">
-          <div className="w-16 h-16 rounded-2xl bg-red-50 text-brand flex items-center justify-center mx-auto mb-4 border border-red-100 shadow-inner">
-            <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-          </div>
-          <h2 className="text-lg font-bold text-ink mb-2">No locations found.</h2>
-          <p className="text-xs text-muted leading-relaxed max-w-md mx-auto">
-            Add the cities, airports, stations and pickup points your services operate from.
-          </p>
-        </div>
-      ) : (
-        <div className="bg-white rounded-2xl border border-line p-4 sm:p-5 space-y-4 shadow-xs">
-          {/* Controls Bar: Search, Filters, Sort, View Toggle */}
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-            {/* Search Input */}
-            <div className="relative flex-1">
-              <svg className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search locations by name, code, city, district, pincode…"
-                className="w-full pl-9 pr-4 py-2 border border-line rounded-xl text-xs focus:outline-none focus:border-brand transition-colors"
-              />
+        ) : (
+          <>
+            <div className="loc-status">
+              <div className="loc-status__pills">
+                {([["All", "All", stats.total], ["Active", "Active", stats.active], ["Inactive", "Inactive", stats.total - stats.active]] as const).map(([value, label, count]) => (
+                  <button key={value} type="button" className="loc-pill" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>
+                    <span>{label}</span>
+                    <em>{count}</em>
+                  </button>
+                ))}
+              </div>
+              <dl className="loc-figures">
+                <div><dt>Cities & towns</dt><dd>{stats.cities}</dd></div>
+                <div><dt>Transport hubs</dt><dd>{stats.transportHubs}</dd></div>
+              </dl>
             </div>
 
-            {/* Filter Selects */}
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Type Filter */}
-              <select
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-                className="px-3 py-2 border border-line rounded-xl text-xs bg-white text-ink focus:outline-none focus:border-brand"
-              >
-                <option value="All">All Types</option>
+            <div className="loc-filters">
+              <div className="loc-search">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search locations by name, code, city, district, pincode…"
+                />
+              </div>
+              <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+                <option value="All">All types</option>
                 {LOCATION_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {t}
                   </option>
                 ))}
               </select>
-
-              {/* State Filter */}
-              <select
-                value={stateFilter}
-                onChange={(e) => setStateFilter(e.target.value)}
-                className="px-3 py-2 border border-line rounded-xl text-xs bg-white text-ink focus:outline-none focus:border-brand"
-              >
-                <option value="All">All States</option>
+              <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
+                <option value="All">All states</option>
                 {STATES_LIST.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
                 ))}
               </select>
-
-              {/* Status Filter */}
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 border border-line rounded-xl text-xs bg-white text-ink focus:outline-none focus:border-brand"
-              >
-                <option value="All">All Statuses</option>
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
-
-              {/* Sort By */}
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                className="px-3 py-2 border border-line rounded-xl text-xs bg-white text-ink focus:outline-none focus:border-brand"
-              >
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value as any)}>
                 <option value="displayOrder">Sort: Order</option>
                 <option value="name">Sort: Name</option>
                 <option value="city">Sort: City</option>
                 <option value="type">Sort: Type</option>
               </select>
+            </div>
 
-              {/* View Switcher */}
-              <div className="flex border border-line rounded-xl p-0.5 bg-gray-50">
-                <button
-                  onClick={() => setViewMode("grid")}
-                  className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-all ${
-                    viewMode === "grid" ? "bg-white text-ink shadow-xs" : "text-muted hover:text-ink"
-                  }`}
-                  title="Grid view"
-                >
-                  Grid
-                </button>
-                <button
-                  onClick={() => setViewMode("table")}
-                  className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-all ${
-                    viewMode === "table" ? "bg-white text-ink shadow-xs" : "text-muted hover:text-ink"
-                  }`}
-                  title="Table view"
-                >
-                  Table
+            {filteredLocations.length === 0 ? (
+              <div className="loc-state">
+                <p>No locations match your current search or filters.</p>
+                <button type="button" onClick={clearFilters} className="loc-link">
+                  Clear all filters
                 </button>
               </div>
-            </div>
-          </div>
-
-          {/* Results Info */}
-          <div className="text-[11px] text-muted flex items-center justify-between border-t border-line pt-3">
-            <span>
-              Showing <strong className="text-ink">{filteredLocations.length}</strong> of {locations.length} location records
-            </span>
-          </div>
-
-          {/* Locations Directory Display */}
-          {filteredLocations.length === 0 ? (
-            <div className="p-8 text-center border border-dashed border-line rounded-xl bg-gray-50">
-              <p className="text-xs text-muted">No locations match your current search or filters.</p>
-              <button
-                onClick={() => {
-                  setSearch("");
-                  setTypeFilter("All");
-                  setStateFilter("All");
-                  setStatusFilter("All");
-                }}
-                className="mt-2 text-xs font-semibold text-brand hover:underline"
-              >
-                Clear all filters
-              </button>
-            </div>
-          ) : viewMode === "grid" ? (
-            /* Grid View */
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
-              {filteredLocations.map((loc) => {
-                const badge = TYPE_BADGES[loc.type] || TYPE_BADGES.Other;
-                return (
-                  <div
-                    key={loc.id}
-                    className="bg-white border border-line rounded-2xl p-4 space-y-3 hover:border-gray-300 transition-all hover:shadow-sm flex flex-col justify-between"
-                  >
-                    <div className="space-y-2">
-                      {/* Top Header */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${badge.bg} ${badge.text} ${badge.border}`}>
-                              {loc.type}
+            ) : (
+              <div className="loc-scroll">
+                <table className="loc-table">
+                  <thead>
+                    <tr>
+                      <th>Location</th>
+                      <th>Type</th>
+                      <th>City / state</th>
+                      <th>Booking</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredLocations.map((loc) => {
+                      const active = loc.status === "Active";
+                      const sameAsName = (loc.area || "").trim().toLowerCase() === (loc.name || "").trim().toLowerCase();
+                      const extra = [
+                        loc.area && !sameAsName ? displayName(loc.area) : "",
+                        loc.address || "",
+                        loc.pincode || "",
+                        typeof loc.lat === "number" && typeof loc.lng === "number" ? `${loc.lat}, ${loc.lng}` : "",
+                      ].filter(Boolean).join(" · ");
+                      return (
+                        <tr key={loc.id}>
+                          <td className="loc-name">
+                            <strong>{displayName(loc.name)}</strong>
+                            {loc.code && <small>{loc.code}</small>}
+                          </td>
+                          <td>{loc.type}</td>
+                          <td>
+                            <span>
+                              {displayName(loc.city)}
+                              {loc.district && `, ${loc.district}`} ({loc.state})
                             </span>
-                            {loc.code && (
-                              <span className="px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-gray-100 text-gray-700 rounded border border-gray-200">
-                                {loc.code}
-                              </span>
-                            )}
-                          </div>
-                          <h3 className="text-sm font-bold text-ink mt-1.5 leading-snug">{loc.name}</h3>
-                        </div>
+                            {extra && <small>{extra}</small>}
+                          </td>
+                          <td>
+                            <div className="loc-uses">
+                              {loc.pickupEnabled && <span>Pickup</span>}
+                              {loc.dropEnabled && <span>Drop</span>}
+                              {loc.onlineBookingEnabled && <span>Online booking</span>}
+                              {!loc.pickupEnabled && !loc.dropEnabled && !loc.onlineBookingEnabled && "—"}
+                            </div>
+                          </td>
+                          <td>
+                            <span className={active ? "loc-flag loc-flag--on" : "loc-flag"}>{loc.status}</span>
+                          </td>
+                          <td>
+                            <div className="loc-acts">
+                              <button type="button" onClick={() => handleOpenEdit(loc)}>Edit</button>
+                              <button type="button" onClick={() => handleToggleStatus(loc)} disabled={statusBusyId === loc.id} className={active ? "is-pause" : "is-resume"}>
+                                {active ? "Deactivate" : "Activate"}
+                              </button>
+                              <button type="button" onClick={() => handlePromptDelete(loc)} className="is-delete">Delete</button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
-                        <span
-                          className={`px-2 py-0.5 text-[10px] font-semibold rounded-full border ${
-                            loc.status === "Active"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-gray-100 text-gray-600 border-gray-200"
-                          }`}
-                        >
-                          {loc.status}
-                        </span>
-                      </div>
-
-                      {/* City & Geography */}
-                      <div className="text-xs text-muted space-y-1">
-                        <div className="flex items-center gap-1 text-ink font-medium">
-                          <svg className="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                          </svg>
-                          <span>
-                            {loc.city}
-                            {loc.district && `, ${loc.district}`} ({loc.state})
-                          </span>
-                        </div>
-
-                        {loc.area && (
-                          <div className="text-[11px] text-muted pl-4">Locality: {loc.area}</div>
-                        )}
-
-                        {loc.address && (
-                          <p className="text-[11px] text-muted line-clamp-2 pl-4 italic">
-                            "{loc.address}"
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Coordinates badge if available */}
-                      {(loc.lat !== undefined || loc.lng !== undefined) && (
-                        <div className="text-[10px] font-mono text-gray-500 bg-gray-50 px-2 py-1 rounded border border-gray-200 inline-block">
-                          Lat: {loc.lat ?? "N/A"}, Lng: {loc.lng ?? "N/A"}
-                        </div>
-                      )}
-
-                      {/* Availability Badges */}
-                      <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                        {loc.pickupEnabled && (
-                          <span className="px-2 py-0.5 text-[10px] bg-emerald-50 text-emerald-700 rounded border border-emerald-100 font-medium">
-                            ✓ Pickup
-                          </span>
-                        )}
-                        {loc.dropEnabled && (
-                          <span className="px-2 py-0.5 text-[10px] bg-blue-50 text-blue-700 rounded border border-blue-100 font-medium">
-                            ✓ Drop
-                          </span>
-                        )}
-                        {loc.onlineBookingEnabled && (
-                          <span className="px-2 py-0.5 text-[10px] bg-purple-50 text-purple-700 rounded border border-purple-100 font-medium">
-                            ✓ Online Booking
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Card Actions Footer */}
-                    <div className="flex items-center justify-between pt-3 border-t border-line">
-                      <button
-                        onClick={() => handleToggleStatus(loc)}
-                        className={`text-[11px] font-semibold ${
-                          loc.status === "Active" ? "text-amber-600 hover:text-amber-800" : "text-emerald-600 hover:text-emerald-800"
-                        }`}
-                      >
-                        {loc.status === "Active" ? "Deactivate" : "Activate"}
-                      </button>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => handleOpenEdit(loc)}
-                          className="px-2.5 py-1 text-[11px] font-semibold text-ink bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handlePromptDelete(loc)}
-                          className="px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="loc-foot">
+              <span>
+                Showing <strong>{filteredLocations.length}</strong> of {locations.length} location records
+              </span>
             </div>
-          ) : (
-            /* Table View */
-            <div className="overflow-x-auto border border-line rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-gray-50 border-b border-line text-muted font-semibold">
-                  <tr>
-                    <th className="py-3 px-3">Location</th>
-                    <th className="py-3 px-3">Type</th>
-                    <th className="py-3 px-3">City / State</th>
-                    <th className="py-3 px-3">Pincode</th>
-                    <th className="py-3 px-3">Pickup / Drop</th>
-                    <th className="py-3 px-3">Status</th>
-                    <th className="py-3 px-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {filteredLocations.map((loc) => {
-                    const badge = TYPE_BADGES[loc.type] || TYPE_BADGES.Other;
-                    return (
-                      <tr key={loc.id} className="hover:bg-gray-50/80 transition-colors">
-                        <td className="py-3 px-3 font-semibold text-ink">
-                          <div>{loc.name}</div>
-                          {loc.code && <div className="text-[10px] font-mono text-gray-500">{loc.code}</div>}
-                        </td>
-                        <td className="py-3 px-3">
-                          <span className={`px-2 py-0.5 text-[10px] font-bold rounded border ${badge.bg} ${badge.text} ${badge.border}`}>
-                            {loc.type}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 text-ink">
-                          {loc.city}, {loc.state}
-                        </td>
-                        <td className="py-3 px-3 text-muted font-mono">{loc.pincode || "—"}</td>
-                        <td className="py-3 px-3">
-                          <div className="flex gap-1">
-                            {loc.pickupEnabled && <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">Pickup</span>}
-                            {loc.dropEnabled && <span className="text-[10px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">Drop</span>}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3">
-                          <span
-                            className={`px-2 py-0.5 text-[10px] font-semibold rounded-full border ${
-                              loc.status === "Active"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-gray-100 text-gray-600 border-gray-200"
-                            }`}
-                          >
-                            {loc.status}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 text-right space-x-2">
-                          <button
-                            onClick={() => handleOpenEdit(loc)}
-                            className="text-ink hover:underline font-semibold"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => handlePromptDelete(loc)}
-                            className="text-red-600 hover:underline font-semibold"
-                          >
-                            Delete
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
+          </>
+        )}
+      </section>
 
       {/* Add / Edit Location Modal Form */}
       {showModal && (
@@ -704,7 +448,7 @@ export default function Locations() {
             <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between bg-gray-50/50">
               <div>
                 <h3 className="text-base font-bold text-ink">
-                  {editingLocation ? "Edit Master Location" : "Add Master Location"}
+                  {editingLocation ? "Edit Master location" : "Add Master location"}
                 </h3>
                 <p className="text-[11px] text-muted">
                   Configure reusable location data for bookings, services, and tour packages.
@@ -729,7 +473,7 @@ export default function Locations() {
                     : "border-transparent text-muted hover:text-ink"
                 }`}
               >
-                1. Basic Info & Type
+                1. Basic info & type
                 {tabHasError("basic") && <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-red-600 align-middle" aria-label="has errors" />}
               </button>
               <button
@@ -741,7 +485,7 @@ export default function Locations() {
                     : "border-transparent text-muted hover:text-ink"
                 }`}
               >
-                2. Geography & Coordinates
+                2. Geography & coordinates
                 {tabHasError("geo") && <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-red-600 align-middle" aria-label="has errors" />}
               </button>
               <button
@@ -753,7 +497,7 @@ export default function Locations() {
                     : "border-transparent text-muted hover:text-ink"
                 }`}
               >
-                3. Availability & Services
+                3. Availability & services
                 {tabHasError("services") && <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-red-600 align-middle" aria-label="has errors" />}
               </button>
             </div>
@@ -775,7 +519,7 @@ export default function Locations() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="sm:col-span-2">
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Location Name *
+                        Location name *
                       </label>
                       <input
                         type="text"
@@ -790,7 +534,7 @@ export default function Locations() {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Location Type *
+                        Location type *
                       </label>
                       <select
                         value={formData.type}
@@ -807,7 +551,7 @@ export default function Locations() {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Location Code / IATA
+                        Location code / IATA
                       </label>
                       <input
                         type="text"
@@ -821,19 +565,19 @@ export default function Locations() {
 
                     <div className="sm:col-span-2">
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Parent Location (Optional Hierarchy)
+                        Parent location (optional hierarchy)
                       </label>
                       <select
                         value={formData.parentLocationId}
                         onChange={(e) => setFormData({ ...formData, parentLocationId: e.target.value })}
                         className="w-full p-2.5 border border-line rounded-xl text-xs bg-white focus:border-brand focus:outline-none"
                       >
-                        <option value="">No Parent (Top-level)</option>
+                        <option value="">No parent (top-level)</option>
                         {locations
                           .filter((l) => !editingLocation || l.id !== editingLocation.id)
                           .map((l) => (
                             <option key={l.id} value={l.id}>
-                              {l.name} ({l.city}, {l.state})
+                              {displayName(l.name)} ({displayName(l.city)}, {l.state})
                             </option>
                           ))}
                       </select>
@@ -870,7 +614,7 @@ export default function Locations() {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        District / Region
+                        District / region
                       </label>
                       <input
                         type="text"
@@ -883,7 +627,7 @@ export default function Locations() {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        City / Town *
+                        City / town *
                       </label>
                       <input
                         type="text"
@@ -898,7 +642,7 @@ export default function Locations() {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Area / Locality
+                        Area / locality
                       </label>
                       <input
                         type="text"
@@ -925,7 +669,7 @@ export default function Locations() {
 
                     <div className="sm:col-span-2">
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Full Address Description
+                        Full address description
                       </label>
                       <textarea
                         rows={2}
@@ -972,7 +716,7 @@ export default function Locations() {
               {activeTab === "services" && (
                 <div className="space-y-4">
                   <div className="p-3 bg-gray-50 border border-line rounded-xl space-y-2">
-                    <div className="text-[11px] font-bold text-ink">Booking Availability Config</div>
+                    <div className="text-[11px] font-bold text-ink">Booking availability config</div>
                     {errNode("usage")}
                   <div className="grid grid-cols-2 gap-2 text-xs">
                       <label className="flex items-center gap-2 cursor-pointer p-2 bg-white rounded-lg border border-line">
@@ -982,7 +726,7 @@ export default function Locations() {
                           onChange={(e) => setFormData({ ...formData, pickupEnabled: e.target.checked })}
                           className="accent-brand"
                         />
-                        <span className="text-ink font-medium">Pickup Allowed</span>
+                        <span className="text-ink font-medium">Pickup allowed</span>
                       </label>
 
                       <label className="flex items-center gap-2 cursor-pointer p-2 bg-white rounded-lg border border-line">
@@ -992,7 +736,7 @@ export default function Locations() {
                           onChange={(e) => setFormData({ ...formData, dropEnabled: e.target.checked })}
                           className="accent-brand"
                         />
-                        <span className="text-ink font-medium">Drop Allowed</span>
+                        <span className="text-ink font-medium">Drop allowed</span>
                       </label>
 
                       <label className="flex items-center gap-2 cursor-pointer p-2 bg-white rounded-lg border border-line">
@@ -1002,7 +746,7 @@ export default function Locations() {
                           onChange={(e) => setFormData({ ...formData, onlineBookingEnabled: e.target.checked })}
                           className="accent-brand"
                         />
-                        <span className="text-ink font-medium">Online Customer Booking</span>
+                        <span className="text-ink font-medium">Online customer booking</span>
                       </label>
 
                       <label className="flex items-center gap-2 cursor-pointer p-2 bg-white rounded-lg border border-line">
@@ -1012,7 +756,7 @@ export default function Locations() {
                           onChange={(e) => setFormData({ ...formData, adminBookingEnabled: e.target.checked })}
                           className="accent-brand"
                         />
-                        <span className="text-ink font-medium">Admin Booking Only</span>
+                        <span className="text-ink font-medium">Admin booking only</span>
                       </label>
                     </div>
                   </div>
@@ -1021,7 +765,7 @@ export default function Locations() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Master Status
+                        Master status
                       </label>
                       <select
                         value={formData.status}
@@ -1035,7 +779,7 @@ export default function Locations() {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-ink mb-1">
-                        Display Order Sequence
+                        Display order sequence
                       </label>
                       <input
                         type="number"
@@ -1050,7 +794,7 @@ export default function Locations() {
                   {/* Associated Services */}
                   <div>
                     <label className="block text-[11px] font-semibold text-ink mb-1">
-                      Associated Travel Services
+                      Associated travel services
                     </label>
                     <div className="border border-line rounded-xl p-3 bg-white space-y-1.5 max-h-36 overflow-y-auto">
                       {services.length === 0 ? (
@@ -1097,7 +841,7 @@ export default function Locations() {
                       onClick={() => setActiveTab(activeTab === "basic" ? "geo" : "services")}
                       className="px-3 py-2 bg-gray-100 text-ink rounded-xl font-semibold text-xs hover:bg-gray-200"
                     >
-                      Next Step →
+                      Next step →
                     </button>
                   )}
                 </div>
@@ -1119,7 +863,7 @@ export default function Locations() {
                     {isSubmitting && (
                       <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
                     )}
-                    {editingLocation ? "Save Changes" : "Create Location"}
+                    {editingLocation ? "Save changes" : "Create location"}
                   </button>
                 </div>
               </div>
@@ -1147,7 +891,7 @@ export default function Locations() {
                   disabled={deleteBusy}
                   className="px-4 py-2 bg-amber-600 text-white text-xs font-semibold rounded-xl hover:bg-amber-700 disabled:opacity-50"
                 >
-                  Deactivate Instead
+                  Deactivate instead
                 </button>
               )}
               <button
@@ -1155,7 +899,7 @@ export default function Locations() {
                 disabled={deleteBusy || !deleteRefs || blockingRefs > 0}
                 className="px-4 py-2 bg-red-600 text-white text-xs font-semibold rounded-xl hover:bg-red-700 disabled:opacity-50"
               >
-                {deleteBusy ? "Deleting…" : "Confirm Delete"}
+                {deleteBusy ? "Deleting…" : "Confirm delete"}
               </button>
             </>
           }
