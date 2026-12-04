@@ -1,7 +1,10 @@
 // The office's own check of a trip's photos (Admin → Trip photo check): is the selfie this driver, and the photo
 // the assigned vehicle? A person decides; nothing here reads the pictures.
 //
-// While the wrong driver / vehicle rule is on, a "wrong" also opens a case (vehicle_verifications.mismatch.{driverId}). It
+// Every "wrong" is counted on the driver (drivers/{id}.photoMistakes). The first `warnings` times of the same mistake are
+// only a warning.
+//
+// While the wrong driver / vehicle rule is on, a "wrong" after the warnings also opens a case (vehicle_verifications.mismatch.{driverId}). It
 // is kept apart from the review so a retake does not erase it, and charged only by decidePhotoMismatch, after the calls.
 //
 // "Wrong" before the customer's boarding OTP is entered (and so before the start) sends the check back: the verification is no longer Submitted, so
@@ -12,7 +15,7 @@ import { DocumentData, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { audit } from './audit';
 import { inr, notify, notifyInTx, pushAfterCommit, NotifyInput } from './notify';
-import { bookingRulesOf, MAX_RULE_PENALTY } from './domain/bookingRules';
+import { bookingRulesOf, MAX_RULE_PENALTY, photoMistakeNumber, PhotoMistakeLog, samePhotoMistake } from './domain/bookingRules';
 import { autoTripTypeOf } from './domain/publishing';
 import { tripSubStatusOf } from './domain/bookingFlow';
 import { requireAction, requirePermission, text } from './shared';
@@ -72,16 +75,33 @@ export const reviewTripPhotos = onCall(async (request) => {
     const rule = bookingRulesOf(opsSnap.data()).photoMismatch;
     const cases: Record<string, DocumentData> = { ...(v.mismatch ?? {}) };
     const covered = rule.enabled && (rule.tripTypes.includes('all') || rule.tripTypes.includes(autoTripTypeOf(b)));
+    // The driver's count of each mistake. Marking a photo correct takes it out of the count again.
+    const log: PhotoMistakeLog = { ...(driverSnap.data()?.photoMistakes ?? {}) };
+    const keyOf = (part: Part) => `${bookingId}_${sessionId}_${part}`;
+    const times: Partial<Record<Part, number>> = {};
+    let counted = false;
+    for (const { part, verdict, note } of marks) {
+      const key = keyOf(part);
+      const had = log[key];
+      if (verdict === 'ok') {
+        delete log[key];
+        continue;
+      }
+      times[part] = photoMistakeNumber(log, key, part, note);
+      if (had && samePhotoMistake(had, part, note)) continue;
+      counted = true;
+      log[key] = { part, reason: note, n: times[part]!, bookingCode: text(b.bookingId) || bookingId, at: Timestamp.now() };
+    }
     for (const { part, verdict, note } of marks) {
       const open: DocumentData | undefined = cases[v.driverId];
-      if (verdict === 'wrong' && !retakeOnly && (open ? open.status === 'Open' : covered)) {
+      if (verdict === 'wrong' && !retakeOnly && (open ? open.status === 'Open' : covered && times[part]! > rule.warnings)) {
         const path = String((part === 'selfie' ? v.driverSelfiePhoto : v.vehicleFrontPhoto) ?? '');
         cases[v.driverId] = {
           ...(open ?? {
             status: 'Open', driverId: String(v.driverId), vendorId: text(b.assignedVendorId) || text(driverSnap.data()?.vendorId),
             bookingCode: text(b.bookingId) || bookingId, vehicleNumber: text(v.vehicleNumber), amount: rule.amount, mode: rule.mode, reason: rule.reason,
           }),
-          parts: { ...(open?.parts ?? {}), [part]: { note, path, byName: actor.name, at: Timestamp.now() } },
+          parts: { ...(open?.parts ?? {}), [part]: { note, path, count: times[part], byName: actor.name, at: Timestamp.now() } },
         };
       } else if (verdict === 'ok' && open?.status === 'Open' && open.parts?.[part]) {
         // Marked correct after all (an office mistake): that photo leaves the case.
@@ -93,12 +113,17 @@ export const reviewTripPhotos = onCall(async (request) => {
     }
     const mismatchOpen = Object.values(cases).some((c) => c.status === 'Open');
     tx.update(verRef, { review, status, mismatch: cases, mismatchOpen, updatedAt: stamp });
+    if (driverSnap.exists && (counted || Object.keys(log).length !== Object.keys(driverSnap.data()!.photoMistakes ?? {}).length)) {
+      tx.update(driverSnap.ref, { photoMistakes: log });
+    }
+    // The warning this is (the highest, when both photos are refused); 0 when it is not within the warnings.
+    const warning = covered && cases[v.driverId]?.status !== 'Open' ? Math.max(0, ...Object.values(times).filter((n) => n! <= rule.warnings) as number[]) : 0;
     if (status !== v.status) {
       tx.update(bookingRef, { 'vehicleVerification.status': status, updatedAt: stamp });
     }
     // A refused selfie is not carried to the driver's other trips of the day ("once a day").
     if (refused.some((m) => m.part === 'selfie') && last.exists && last.data()!.path === v.driverSelfiePhoto) tx.delete(lastRef);
-    return { penaltyCase: cases[v.driverId]?.status === 'Open', retake: status === 'Rejected', driverId: String(v.driverId), code: text(b.bookingId) || bookingId, previous: Object.fromEntries(marks.map((m) => [m.part, text(before[m.part]?.verdict)])) };
+    return { warning, warnings: rule.warnings, counted, penaltyCase: cases[v.driverId]?.status === 'Open', retake: status === 'Rejected', driverId: String(v.driverId), code: text(b.bookingId) || bookingId, previous: Object.fromEntries(marks.map((m) => [m.part, text(before[m.part]?.verdict)])) };
   });
 
   await audit({
@@ -109,11 +134,19 @@ export const reviewTripPhotos = onCall(async (request) => {
     await notify({
       recipientType: 'driver', recipientId: res.driverId, category: 'trips', severity: 'warning', sound: 'general',
       title: 'Take your trip photos again',
-      message: `NESAM refused the ${refused.map((m) => PART_LABEL[m.part]).join(' and ')} for trip ${res.code}: ${[...new Set(refused.map((m) => m.note))].join('; ')}`.slice(0, 300),
+      message: `${res.warning ? `Warning ${res.warning} of ${res.warnings}. ` : ''}NESAM refused the ${refused.map((m) => PART_LABEL[m.part]).join(' and ')} for trip ${res.code}: ${[...new Set(refused.map((m) => m.note))].join('; ')}`.slice(0, 300),
+      bookingId, bookingCode: res.code,
+    }).catch(() => null);
+  } else if (refused.length && res.warning && res.counted && !retakeOnly) {
+    // Too late for new photos: the driver is still told of the warning.
+    await notify({
+      recipientType: 'driver', recipientId: res.driverId, category: 'trips', severity: 'warning', sound: 'general',
+      title: `Trip photo warning ${res.warning} of ${res.warnings}`,
+      message: `Trip ${res.code}: ${[...new Set(refused.map((m) => m.note))].join('; ')}. After ${res.warnings} warnings the same mistake brings a penalty.`.slice(0, 300),
       bookingId, bookingCode: res.code,
     }).catch(() => null);
   }
-  return { ok: true, retake: res.retake, penaltyCase: res.penaltyCase };
+  return { ok: true, retake: res.retake, penaltyCase: res.penaltyCase, warning: res.warning };
 });
 
 /**

@@ -83,6 +83,7 @@ export const saveBookingRules = onCall(async (request) => {
     if (!pm || typeof pm !== 'object' || typeof pm.enabled !== 'boolean') bad(`Choose on or off for ${what}.`);
     if (pm.amount !== null && !isRupees(pm.amount)) bad(`${what}: enter whole rupees up to ${MAX_RULE_PENALTY.toLocaleString('en-IN')}.`);
     if (pm.mode !== 'automatic' && pm.mode !== 'manual') bad(`${what}: choose Automatic or Manual.`);
+    if (pm.warnings !== undefined && !(Number.isInteger(pm.warnings) && pm.warnings >= 0 && pm.warnings <= 10)) bad(`${what}: warnings must be a whole number from 0 to 10.`);
     const types: unknown[] = Array.isArray(pm.tripTypes) ? pm.tripTypes : bad(`${what}: choose the services.`);
     if (!types.every((t) => t === 'all' || (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad(`${what}: choose valid services.`);
     if (pm.enabled && !pm.amount) bad(`${what}: save an amount before switching it on.`);
@@ -190,7 +191,7 @@ export const saveBookingRules = onCall(async (request) => {
       reportingMinutesBefore: reportingOff ? 0 : report === undefined ? before.reportingMinutesBefore : report,
       lateArrival: reportingOff ? { ...late, enabled: false } : late,
       photoMismatch: pm === undefined ? before.photoMismatch
-        : photoMismatchRuleOf({ ...pm, tripTypes: pm.tripTypes.includes('all') ? ['all'] : [...new Set(pm.tripTypes as string[])] }),
+        : photoMismatchRuleOf({ warnings: before.photoMismatch.warnings, ...pm, tripTypes: pm.tripTypes.includes('all') ? ['all'] : [...new Set(pm.tripTypes as string[])] }),
       startAlert: sa === undefined ? before.startAlert : startAlertRuleOf(sa),
       reachedDistance: rd === undefined ? before.reachedDistance : reachedDistanceRulesOf(rd),
       tripEndDistance: ed === undefined ? before.tripEndDistance : reachedDistanceRulesOf(ed),

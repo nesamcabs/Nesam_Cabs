@@ -196,7 +196,7 @@ export interface BookingRulesInput {
   /** Late Arrival at Pickup (reached after the reporting time): the amount and the services it applies to. */
   lateArrival?: { enabled: boolean; amount: number | null; tripTypes: string[] };
   /** Wrong driver / vehicle on the trip photos: charged only after the office's phone confirmation. */
-  photoMismatch?: { enabled: boolean; amount: number | null; mode: "automatic" | "manual"; reason: string; tripTypes: string[] };
+  photoMismatch?: { enabled: boolean; amount: number | null; mode: "automatic" | "manual"; reason: string; tripTypes: string[]; warnings: number };
   /** Timing rules switched off, with the minutes each had (domain/bookingRules.ts PausedRules). */
   paused?: { reporting: number | null; assignment: boolean; driverNoShow: number | null; customerNoShow: number | null };
   /** "Reached pickup" only within this many km of the pickup, for each service switched on. */

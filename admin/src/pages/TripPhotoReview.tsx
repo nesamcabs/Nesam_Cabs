@@ -15,6 +15,7 @@ import PhotoMismatchCase, { CallButton, type MismatchCase } from "../components/
 import { useOperationsSettings } from "../hooks/useOperationsSettings";
 import TripCheckDetails from "../components/TripCheckDetails";
 import { formatName } from "../domain/names";
+import { photoMistakeNumber, samePhotoMistake, type PhotoMistakeLog } from "../domain/bookingRules";
 import { tripSubStatusOf } from "../domain/bookingFlow";
 import { formatDateTime12, toDate } from "../utils/time";
 import { displayName } from "../utils/displayFormat";
@@ -55,6 +56,8 @@ const REASONS: Record<Part, string[]> = {
 const url = (v: unknown): string => (typeof v === "string" && v.startsWith("https://") ? v : "");
 const bag = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 
+/** The name of one photo in the driver's mistake count; the server writes the same. */
+const mistakeKey = (c: Check, part: Part) => `${c.id}_${c.sessionId}_${part}`;
 const partsOf = (c: Check): Part[] => [...(c.driverSelfiePhoto ? ["selfie" as const] : []), ...(c.vehicleFrontPhoto ? ["vehicle" as const] : [])];
 /** The marks that belong to the photos now on the record; a retake has none yet. */
 const marksOf = (c: Check) => (c.review?.sessionId === c.sessionId ? c.review : undefined);
@@ -106,10 +109,11 @@ export default function TripPhotoReview({ onOpenBooking, onOpenRules }: { onOpen
 
   const decide = async (c: Check, marks: { part: Part; verdict: Verdict; note?: string }[], retakeOnly: boolean) => {
     try {
-      const r = await callFunction<object, { retake: boolean; penaltyCase?: boolean }>("reviewTripPhotos", { bookingId: c.id, sessionId: c.sessionId, marks, retakeOnly });
-      const next = r.penaltyCase ? " Now call and apply the penalty below, or on the “Call & penalty” tab." : "";
-      show(marks.every((m) => m.verdict === "ok") ? "Marked correct."
-        : retakeOnly ? "The driver is asked to take the photos again and start the trip. No penalty."
+      const r = await callFunction<object, { retake: boolean; penaltyCase?: boolean; warning?: number }>("reviewTripPhotos", { bookingId: c.id, sessionId: c.sessionId, marks, retakeOnly });
+      const next = r.penaltyCase ? " Now call and apply the penalty below, or on the “Call & Penalty” tab."
+        : r.warning ? ` Warning ${r.warning} of ${rule.warnings} given, no penalty yet.` : "";
+      show(marks.every((m) => m.verdict === "ok") ? "Verified."
+        : retakeOnly && !r.warning ? "The driver is asked to take the photos again and start the trip. No penalty."
           : (r.retake ? "Marked wrong. The driver must take the photos again before starting." : "Marked wrong. The OTP is entered or the trip has started, so no new photos are asked.") + next);
       return true;
     } catch (e) {
@@ -124,13 +128,13 @@ export default function TripPhotoReview({ onOpenBooking, onOpenRules }: { onOpen
       <PageHeader title="Snap Check" />
       <Tabs<View>
         label="Photo checks"
-        tabs={[{ id: "pending", label: `To check (${count("pending")})` }, { id: "wrong", label: `Wrong (${count("wrong")})` }, { id: "penalty", label: `Call & penalty (${cases.length})` }, { id: "checked", label: `Correct (${count("checked")})` }]}
+        tabs={[{ id: "pending", label: `To Verify (${count("pending")})` }, { id: "checked", label: `Verified (${count("checked")})` }, { id: "wrong", label: `Wrong (${count("wrong")})` }, { id: "penalty", label: `Call & Penalty (${cases.length})` }]}
         value={view}
         onChange={setView}
       />
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[13px]">
         <span className="font-semibold text-ink">Wrong driver / vehicle penalty:</span>
-        <Badge tone={rule.enabled ? "green" : "amber"}>{rule.enabled ? `On · ₹${(rule.amount ?? 0).toLocaleString("en-IN")} · ${rule.mode === "automatic" ? "Automatic" : "Manual"}` : "Off"}</Badge>
+        <Badge tone={rule.enabled ? "green" : "amber"}>{rule.enabled ? `On · ₹${(rule.amount ?? 0).toLocaleString("en-IN")} · ${rule.mode === "automatic" ? "Automatic" : "Manual"} · after ${rule.warnings} warnings` : "Off"}</Badge>
         <button type="button" className="ds-link font-bold" onClick={onOpenRules}>Change in Rules &amp; penalties</button>
       </div>
       {error ? <ErrorState message={error} onRetry={() => setRetry((n) => n + 1)} />
@@ -145,7 +149,7 @@ export default function TripPhotoReview({ onOpenBooking, onOpenRules }: { onOpen
             })}
           </div>
         ))
-        : !shown.length ? <EmptyState icon="file-check-2" title={view === "pending" ? "No photos to check" : "Nothing here"} hint="Trip photos appear here as drivers submit them." />
+        : !shown.length ? <EmptyState icon="file-check-2" title={view === "pending" ? "No photos to verify" : "Nothing here"} hint="Trip photos appear here as drivers submit them." />
         : (
           <div className="grid gap-4">
             {shown.map((c) => {
@@ -155,6 +159,10 @@ export default function TripPhotoReview({ onOpenBooking, onOpenRules }: { onOpen
               const marks = view === "wrong" ? c.review : marksOf(c);
               const waiting = c.status !== "Submitted";
               const penaltyCase = c.mismatch?.[c.driverId];
+              const mistakes = driver?.photoMistakes as PhotoMistakeLog | undefined;
+              // Which time each wrong photo on this card was.
+              const times = partsOf(c).filter((p) => marks?.[p]?.verdict === "wrong").map((p) => mistakes?.[mistakeKey(c, p)]?.n ?? 0);
+              const warned = rule.warnings > 0 && times.length && times.every((n) => n > 0 && n <= rule.warnings) ? Math.max(...times) : 0;
               // The partner to phone and charge: the case's own, else the driver's Nesam partner.
               const partnerId = penaltyCase?.vendorId || String(driver?.vendorId ?? "");
               const partner = partnerId ? (data.vendorById.get(partnerId) as unknown as Record<string, unknown> | undefined) : undefined;
@@ -182,11 +190,14 @@ export default function TripPhotoReview({ onOpenBooking, onOpenRules }: { onOpen
                         reference={part === "selfie" ? url(driver?.photoUrl) : url(vehicle?.photoUrl) || url(bag(driver?.vehicleInfo).frontPhotoUrl)}
                         shot={part === "selfie" ? c.photos?.selfie : c.photos?.front}
                         mark={marks?.[part]}
+                        mistakes={mistakes}
+                        times={mistakes?.[mistakeKey(c, part)]?.n}
                       />
                     ))}
                   </div>
                   {mayEdit && !waiting && (
-                    <DecisionBar parts={partsOf(c)} allOk={partsOf(c).every((part) => marks?.[part]?.verdict === "ok")} canRetake={canRetake} ruleOn={rule.enabled}
+                    <DecisionBar parts={partsOf(c)} verified={partsOf(c).every((part) => marks?.[part]?.verdict === "ok") ? partsOf(c).map((part) => marks![part]!) : undefined} canRetake={canRetake} ruleOn={rule.enabled}
+                      warnings={rule.warnings} mistakes={mistakes} keyOf={(part) => mistakeKey(c, part)}
                       onDecide={(list, retakeOnly) => decide(c, list, retakeOnly)} />
                   )}
                   {penaltyCase?.status === "Open" ? (
@@ -200,7 +211,8 @@ export default function TripPhotoReview({ onOpenBooking, onOpenRules }: { onOpen
                         {penaltyCase?.status === "Applied" ? `Penalty of ₹${penaltyCase.amount.toLocaleString("en-IN")} applied.`
                           : penaltyCase?.status === "NoPenalty" ? "Closed without a penalty."
                             : !rule.enabled ? "The penalty rule is off."
-                              : markedWrong ? "No penalty case: this service is not covered, or the photo was marked before the rule was on (mark Correct, then Wrong again)."
+                              : warned ? `Warning ${warned} of ${rule.warnings}. The penalty opens after ${rule.warnings} warnings for the same mistake.`
+                              : markedWrong ? "No penalty case: this service is not covered, or the photo was marked before the rule was on (mark Verified, then Wrong again)."
                                 : "Mark a photo Wrong to apply the penalty."}
                       </span>
                       {!penaltyCase && mayPenalise && <Button size="sm" variant="danger" disabled>Apply penalty</Button>}
@@ -215,9 +227,16 @@ export default function TripPhotoReview({ onOpenBooking, onOpenRules }: { onOpen
   );
 }
 
-function PartCheck({ part, path, reference, shot, mark }: {
-  part: Part; path: string; reference: string; shot?: Shot; mark?: Mark;
+function PartCheck({ part, path, reference, shot, mark, mistakes, times }: {
+  part: Part; path: string; reference: string; shot?: Shot; mark?: Mark; mistakes?: PhotoMistakeLog; times?: number;
 }) {
+  // This driver's count of each mistake made with this photo, over all trips.
+  const past = Object.values(mistakes ?? {}).filter((m) => m.part === part).reduce<{ reason: string; count: number }[]>((list, m) => {
+    const row = list.find((r) => samePhotoMistake(m, part, r.reason));
+    if (row) row.count += 1;
+    else list.push({ reason: m.reason, count: 1 });
+    return list;
+  }, []);
   const title = TITLE[part];
   const flags = (shot?.signals ?? []).filter((s) => s.weight >= 15);
   const earlier = part === "selfie" && shot?.path !== path;
@@ -226,7 +245,7 @@ function PartCheck({ part, path, reference, shot, mark }: {
     <div className="rounded-xl border border-line p-3 grid gap-2 content-start">
       <div className="flex items-center justify-between gap-2">
         <strong className="text-[13px] text-ink">{title}</strong>
-        {mark && <Badge tone={mark.verdict === "ok" ? "green" : "red"}>{mark.verdict === "ok" ? "Correct" : "Wrong"}</Badge>}
+        {mark && <Badge tone={mark.verdict === "ok" ? "green" : "red"}>{mark.verdict === "ok" ? "Verified" : "Wrong"}</Badge>}
       </div>
       <div className="grid grid-cols-2 gap-2">
         <figure className="grid gap-1">
@@ -241,14 +260,22 @@ function PartCheck({ part, path, reference, shot, mark }: {
         </figure>
       </div>
       {flags.map((s) => <p key={s.code} className="text-[12px] text-amber-800 flex items-start gap-1"><Icon name="triangle-alert" size={13} />{s.message}</p>)}
-      {mark && <p className="text-[12px] text-muted">{mark.note ? `${mark.note} · ` : ""}{displayName(mark.byName)}</p>}
+      {mark && <p className="text-[12px] text-muted">{mark.note ? `${mark.note} · ` : ""}{mark.verdict === "wrong" && times ? `Time ${times} · ` : ""}{displayName(mark.byName)}</p>}
+      {past.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-line pt-2">
+          <span className="text-[12px] font-semibold text-ink">Same mistake count:</span>
+          {past.map((r) => <Badge key={r.reason} tone="amber">{r.reason} × {r.count}</Badge>)}
+        </div>
+      )}
     </div>
   );
 }
 
-/** One decision for the card: both photos correct, or say which is wrong, then ask for new photos or open the penalty. */
-function DecisionBar({ parts, allOk, canRetake, ruleOn, onDecide }: {
-  parts: Part[]; allOk: boolean; canRetake: boolean; ruleOn: boolean;
+/** One decision for the card: verified (then who did it shows in the button's place), or say which is wrong, then ask for new photos or open the penalty. */
+function DecisionBar({ parts, verified, canRetake, ruleOn, warnings, mistakes, keyOf, onDecide }: {
+  warnings: number; mistakes?: PhotoMistakeLog; keyOf: (part: Part) => string;
+  /** The marks of every photo, once all are verified. */
+  parts: Part[]; verified?: Mark[]; canRetake: boolean; ruleOn: boolean;
   onDecide: (marks: { part: Part; verdict: Verdict; note?: string }[], retakeOnly: boolean) => Promise<boolean>;
 }) {
   const [asking, setAsking] = useState(false);
@@ -257,6 +284,11 @@ function DecisionBar({ parts, allOk, canRetake, ruleOn, onDecide }: {
   // A part is picked as wrong when it has an entry in `notes`; with one photo it is picked already.
   const picked = parts.filter((p) => notes[p] !== undefined);
   const ready = picked.length > 0 && picked.every((p) => notes[p]!.trim());
+  // Which time each picked mistake would be: within the warnings it is only a warning.
+  const timesOf = (p: Part, reason: string) => photoMistakeNumber(mistakes, keyOf(p), p, reason);
+  const times = ready ? picked.map((p) => timesOf(p, notes[p]!.trim())) : [];
+  const penalise = times.some((n) => n > warnings);
+  const warnOnly = ruleOn && warnings > 0 && !penalise;
 
   const send = async (key: string, retakeOnly: boolean) => {
     setBusy(key);
@@ -269,7 +301,11 @@ function DecisionBar({ parts, allOk, canRetake, ruleOn, onDecide }: {
   if (!asking) {
     return (
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <Button variant="primary" icon="check" loading={busy === "ok"} disabled={allOk || !!busy} onClick={() => void send("ok", false)}>{parts.length > 1 ? "Both correct" : "Correct"}</Button>
+        {verified ? (
+          <Badge tone="green">Verified by {[...new Set(verified.map((m) => displayName(m.byName)).filter(Boolean))].join(", ") || "office"}{verified[0]?.at ? ` · ${formatDateTime12(toDate(verified[0].at as never))}` : ""}</Badge>
+        ) : (
+          <Button variant="primary" icon="check" loading={busy === "ok"} disabled={!!busy} onClick={() => void send("ok", false)}>Verified</Button>
+        )}
         <Button icon="circle-x" disabled={!!busy} onClick={() => { setNotes(parts.length === 1 ? { [parts[0]]: "" } : {}); setAsking(true); }}>Wrong</Button>
       </div>
     );
@@ -290,7 +326,7 @@ function DecisionBar({ parts, allOk, canRetake, ruleOn, onDecide }: {
         <div key={p} className="grid gap-1.5">
           <div className="flex flex-wrap justify-center gap-1.5">
             {REASONS[p].map((r) => (
-              <button key={r} type="button" aria-pressed={notes[p] === r} className={choice(notes[p] === r)} onClick={() => setNotes((n) => ({ ...n, [p]: r }))}>{r}</button>
+              <button key={r} type="button" aria-pressed={notes[p] === r} className={choice(notes[p] === r)} onClick={() => setNotes((n) => ({ ...n, [p]: r }))}>{r}{timesOf(p, r) > 1 ? ` (done ${timesOf(p, r) - 1})` : ""}</button>
             ))}
           </div>
           <input value={notes[p]} onChange={(e) => setNotes((n) => ({ ...n, [p]: e.target.value.slice(0, 300) }))} placeholder="What is wrong? The driver sees this"
@@ -298,9 +334,11 @@ function DecisionBar({ parts, allOk, canRetake, ruleOn, onDecide }: {
         </div>
       ))}
       <div className="flex flex-wrap items-center justify-center gap-2">
-        {canRetake && <Button icon="refresh-cw" loading={busy === "retake"} disabled={!ready || !!busy} onClick={() => void send("retake", true)}>Retake &amp; start again (no penalty)</Button>}
+        {canRetake && !warnOnly && <Button icon="refresh-cw" loading={busy === "retake"} disabled={!ready || !!busy} onClick={() => void send("retake", true)}>Retake &amp; start again (no penalty)</Button>}
         {(ruleOn || !canRetake) && (
-          <Button variant="danger" loading={busy === "wrong"} disabled={!ready || !!busy} onClick={() => void send("wrong", false)}>{ruleOn ? "Wrong + penalty" : "Mark wrong"}</Button>
+          <Button variant="danger" loading={busy === "wrong"} disabled={!ready || !!busy} onClick={() => void send("wrong", false)}>
+            {!ruleOn ? "Mark wrong" : !warnOnly ? "Wrong + penalty" : ready ? `Give warning ${Math.max(...times)} of ${warnings}` : "Give warning"}
+          </Button>
         )}
         <Button variant="ghost" disabled={!!busy} onClick={() => setAsking(false)}>Cancel</Button>
       </div>

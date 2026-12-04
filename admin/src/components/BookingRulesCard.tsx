@@ -44,7 +44,7 @@ interface Form {
   reached: Record<AutoPublishTripType, { on: boolean; km: string }>;
   alertOn: boolean; alertAfter: string;
   ending: Record<AutoPublishTripType, { on: boolean; km: string }>;
-  pmOn: boolean; pmAmount: string; pmMode: "automatic" | "manual"; pmReason: string; pmTypes: AutoPublishRule["tripTypes"];
+  pmOn: boolean; pmAmount: string; pmMode: "automatic" | "manual"; pmReason: string; pmTypes: AutoPublishRule["tripTypes"]; pmWarnings: string;
   lastMinuteHours: string; lastMinuteCharge: string; graceHours: string; afterGraceCharge: string;
   noShowOn: boolean; noShowAmounts: Record<string, string>;
   /** Local & Rental cancellation. While it was never saved and not touched here, the old charges stay (₹50 after reached). */
@@ -68,7 +68,7 @@ function formOf(s: OperationsSettings): Form {
     alertOn: r.startAlert.enabled, alertAfter: String(r.startAlert.afterMinutes),
     reached: Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, { on: r.reachedDistance[t].enabled, km: str(r.reachedDistance[t].km) }])) as Form["reached"],
     ending: Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, { on: r.tripEndDistance[t].enabled, km: str(r.tripEndDistance[t].km) }])) as Form["ending"],
-    pmOn: r.photoMismatch.enabled, pmAmount: str(r.photoMismatch.amount), pmMode: r.photoMismatch.mode, pmReason: r.photoMismatch.reason, pmTypes: [...r.photoMismatch.tripTypes],
+    pmOn: r.photoMismatch.enabled, pmAmount: str(r.photoMismatch.amount), pmMode: r.photoMismatch.mode, pmReason: r.photoMismatch.reason, pmTypes: [...r.photoMismatch.tripTypes], pmWarnings: String(r.photoMismatch.warnings),
     local: Object.fromEntries(LOCAL_CHARGE_KEYS.map((k) => [k, {
       on: r.localCancellation.saved ? r.localCancellation[k].enabled : k === "after",
       amounts: Object.fromEntries(Object.entries(r.localCancellation[k].amounts).map(([id, a]) => [id, String(a)])),
@@ -118,6 +118,7 @@ function problemOf(f: Form): string | null {
   if (f.alertOn && !minutesOk(f.alertAfter, 0)) return `Trip not started alert: whole minutes from 0 to ${MAX_WAIT_MINUTES}.`;
   const pm = f.pmAmount.trim();
   if (pm !== "" && (!whole(pm) || num(pm) < 1 || num(pm) > MAX_RULE_PENALTY)) return `Wrong Driver / Vehicle: whole rupees from 1 to ${MAX_RULE_PENALTY.toLocaleString("en-IN")}.`;
+  if (!whole(f.pmWarnings.trim()) || num(f.pmWarnings.trim()) > 10) return "Wrong Driver / Vehicle: warnings from 0 to 10.";
   if (f.pmOn && pm === "") return "Wrong Driver / Vehicle: enter the amount before switching it on.";
   if (f.pmOn && !f.pmTypes.length) return "Wrong Driver / Vehicle: choose at least one service.";
   if (f.pmOn && f.pmReason.trim().length < 10) return "Wrong Driver / Vehicle: write the reason (at least 10 characters).";
@@ -169,8 +170,8 @@ function LateArrivalFields({ reporting, types, onTypes, disabled }: {
 }
 
 /** How the wrong driver / vehicle penalty is charged, why, and for which services; shown only while it is on. */
-function MismatchFields({ mode, reason, types, disabled, onMode, onReason, onTypes }: {
-  mode: Form["pmMode"]; reason: string; types: AutoPublishRule["tripTypes"]; disabled?: boolean;
+function MismatchFields({ mode, reason, types, warnings, disabled, onMode, onReason, onTypes, onWarnings }: {
+  mode: Form["pmMode"]; reason: string; types: AutoPublishRule["tripTypes"]; warnings: string; disabled?: boolean; onWarnings: (v: string) => void;
   onMode: (m: Form["pmMode"]) => void; onReason: (v: string) => void; onTypes: (t: AutoPublishRule["tripTypes"]) => void;
 }) {
   return (
@@ -186,6 +187,9 @@ function MismatchFields({ mode, reason, types, disabled, onMode, onReason, onTyp
         <Chips label="Wrong driver or vehicle services" disabled={disabled} selected={types}
           options={(["all", ...AUTO_PUBLISH_TRIP_TYPES] as const).map((t) => [t, LATE_SERVICE_LABEL[t]] as const)}
           onPick={(t) => onTypes(toggleTripType(types, t))} />
+      </PanelStep>
+      <PanelStep n={4} title="Warnings first" help="The same mistake (same photo, same reason) by the same driver is only a warning this many times. The next time opens the penalty. 0 = penalty from the first time.">
+        <NumberBox label="Warnings before the penalty" unit="warnings" value={warnings} disabled={disabled} onChange={onWarnings} />
       </PanelStep>
     </div>
   );
@@ -439,7 +443,7 @@ export default function BookingRulesCard() {
         startAlert: { enabled: form.alertOn, afterMinutes: minutesOk(form.alertAfter, 0) ? num(form.alertAfter) : ops.rules.startAlert.afterMinutes },
         reachedDistance: Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, { enabled: form.reached[t].on, km: form.reached[t].km.trim() === "" ? null : num(form.reached[t].km) }])),
         tripEndDistance: Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, { enabled: form.ending[t].on, km: form.ending[t].km.trim() === "" ? null : num(form.ending[t].km) }])),
-        photoMismatch: { enabled: form.pmOn, amount: amount(form.pmAmount), mode: form.pmMode, reason: form.pmReason.trim(), tripTypes: form.pmTypes },
+        photoMismatch: { enabled: form.pmOn, amount: amount(form.pmAmount), mode: form.pmMode, reason: form.pmReason.trim(), tripTypes: form.pmTypes, warnings: Number(form.pmWarnings) },
         customerNoShowCharge: {
           enabled: form.noShowOn && form.customerOn,
           amounts: Object.fromEntries(Object.entries(form.noShowAmounts).filter(([, v]) => v.trim() !== "" && num(v) > 0).map(([id, v]) => [id, num(v)])),
@@ -560,7 +564,7 @@ export default function BookingRulesCard() {
         <Penalty title="Wrong driver / vehicle" who="Driver / Nesam Partner" help="The trip selfie or car photo does not match. Mark it wrong on Snap Check (top bar), call the driver and the Nesam partner, then confirm. A Nesam driver is charged; for a Nesam partner’s driver the Nesam partner is charged." checked={form.pmOn} disabled={off} onChange={(v) => set({ pmOn: v })}>
           <NumberBox prefix="₹" width="w-24" label="Wrong driver or vehicle penalty amount" value={form.pmAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ pmAmount: v })} />
         </Penalty>
-        {form.pmOn && <MismatchFields mode={form.pmMode} reason={form.pmReason} types={form.pmTypes} disabled={off}
+        {form.pmOn && <MismatchFields mode={form.pmMode} reason={form.pmReason} types={form.pmTypes} warnings={form.pmWarnings} disabled={off} onWarnings={(pmWarnings) => set({ pmWarnings })}
           onMode={(pmMode) => set({ pmMode })} onReason={(pmReason) => set({ pmReason })} onTypes={(pmTypes) => set({ pmTypes })} />}
         <Penalty title="Cancellation" who="Nesam Partner" help="Office approves the Nesam partner’s request to cancel an accepted duty." checked={form.vcOn} disabled={off} onChange={(v) => set({ vcOn: v })}>
           <span className="text-[12px] text-muted">As per fee schedule below</span>

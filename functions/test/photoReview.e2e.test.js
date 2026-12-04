@@ -73,7 +73,7 @@ async function seedRule(rule, vendorId = '') {
   await seed();
   await db.doc(`drivers/${DRIVER}`).set({ name: 'Kumar', vendorId });
   await db.doc(`vendors/${VENDOR}`).set({ companyName: 'Kumar Travels' });
-  await db.doc('settings/operations').set({ bookingRules: { photoMismatch: { enabled: true, amount: 500, mode: 'automatic', reason: 'Driver or vehicle did not match.', tripTypes: ['all'], ...rule } } });
+  await db.doc('settings/operations').set({ bookingRules: { photoMismatch: { enabled: true, amount: 500, mode: 'automatic', reason: 'Driver or vehicle did not match.', tripTypes: ['all'], warnings: 0, ...rule } } });
 }
 
 test('no case while the rule is off', async () => {
@@ -158,4 +158,32 @@ test('once the customer OTP is entered the driver is not sent back', async () =>
   assert.equal(r.penaltyCase, true);
   assert.equal((await ver()).status, 'Submitted');
   assert.equal((await booking()).vehicleVerification.status, 'Submitted');
+});
+
+test('three times the same mistake is a warning; the fourth opens the penalty case', async () => {
+  await seedRule({ warnings: 3 });
+  const log = async () => (await db.doc(`drivers/${DRIVER}`).get()).data().photoMistakes;
+  const retake = (sessionId) => db.doc(`vehicle_verifications/${ID}`).set({ sessionId, status: 'Submitted' }, { merge: true });
+  const wrong = (sessionId, note = 'Not the assigned vehicle') => call({ sessionId, part: 'vehicle', verdict: 'wrong', note });
+  for (const n of [1, 2, 3]) {
+    await retake(`s${n}`);
+    const r = await wrong(`s${n}`);
+    assert.equal(r.warning, n);
+    assert.equal(r.penaltyCase, false);
+  }
+  // Marking the same photo again does not count twice.
+  assert.equal((await wrong('s3')).warning, 3);
+  assert.equal(Object.keys(await log()).length, 3);
+  // A different mistake starts its own count.
+  await retake('s4');
+  assert.equal((await wrong('s4', 'Number plate is not readable')).warning, 1);
+  await retake('s5');
+  const fourth = await wrong('s5');
+  assert.equal(fourth.penaltyCase, true);
+  assert.equal(fourth.warning, 0);
+  assert.equal((await ver()).mismatch[DRIVER].parts.vehicle.count, 4);
+  // Correcting an office mistake takes it out of the count and drops the case.
+  await call({ sessionId: 's5', part: 'vehicle', verdict: 'ok' });
+  assert.equal(Object.keys(await log()).length, 4);
+  assert.equal((await ver()).mismatchOpen, false);
 });

@@ -268,7 +268,7 @@ export const TA_AUDIT: Record<string, string> = {
   "Set at publication": "வெளியிடும்போது நிர்ணயிக்கப்படும்",
   "Route not set": "வழித்தடம் இல்லை",
   "No booking linked": "முன்பதிவு இணைக்கவில்லை",
-  "No photos to check": "சரிபார்க்கப் புகைப்படங்கள் இல்லை",
+  "No photos to verify": "சரிபார்க்கப் புகைப்படங்கள் இல்லை",
   "Trip photos appear here as drivers submit them.": "ஓட்டுநர்கள் அனுப்பும் பயணப் புகைப்படங்கள் இங்கே வரும்.",
   "Acceptance time not recorded": "ஏற்ற நேரம் பதிவாகவில்லை",
   "Extra money": "கூடுதல் பணம்",

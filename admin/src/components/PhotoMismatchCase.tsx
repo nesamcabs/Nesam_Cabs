@@ -16,7 +16,7 @@ export interface MismatchCase {
   amount: number;
   mode: "automatic" | "manual";
   reason: string;
-  parts: Partial<Record<"selfie" | "vehicle", { note?: string; path?: string; byName?: string }>>;
+  parts: Partial<Record<"selfie" | "vehicle", { note?: string; path?: string; byName?: string; count?: number }>>;
 }
 
 type Person = Record<string, unknown> | undefined;
@@ -93,7 +93,7 @@ export default function PhotoMismatchCase({ bookingId, item, driver, partner, ca
         {(["selfie", "vehicle"] as const).filter((p) => item.parts[p]).map((p) => (
           <figure key={p} className="grid w-44 gap-1 content-start">
             {item.parts[p]!.path && <StoragePhoto path={item.parts[p]!.path!} label={p === "selfie" ? "Driver selfie marked wrong" : "Vehicle photo marked wrong"} />}
-            <figcaption className="text-[12px] text-body"><b>{p === "selfie" ? "Selfie" : "Vehicle"}:</b> {item.parts[p]!.note}</figcaption>
+            <figcaption className="text-[12px] text-body"><b>{p === "selfie" ? "Selfie" : "Vehicle"}:</b> {item.parts[p]!.note}{item.parts[p]!.count ? ` · ${item.parts[p]!.count} times` : ""}</figcaption>
           </figure>
         ))}
       </div>}

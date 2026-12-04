@@ -51,6 +51,25 @@ export interface PhotoMismatchRule extends PenaltyRule {
   /** What the partner is told on the penalty. */
   reason: string;
   tripTypes: AutoPublishRule['tripTypes'];
+  /** This many times the same mistake is only a warning; the next one opens a penalty case. 0 = no warnings. */
+  warnings: number;
+}
+
+export const PHOTO_DEFAULT_WARNINGS = 3;
+export const MAX_PHOTO_WARNINGS = 10;
+
+/** One photo marked wrong, kept on the driver (drivers/{id}.photoMistakes.{booking_session_part}); `n` is which time it was. */
+export interface PhotoMistake { part: 'selfie' | 'vehicle'; reason: string; n: number; bookingCode?: string; at?: unknown }
+export type PhotoMistakeLog = Record<string, PhotoMistake>;
+
+/** The same mistake: the same photo refused for the same reason. */
+export const samePhotoMistake = (m: PhotoMistake, part: string, reason: string) => m.part === part && m.reason.trim().toLowerCase() === reason.trim().toLowerCase();
+
+/** Which time this is, if the photo named by `key` is marked wrong for `reason` (marking it again does not count twice). */
+export function photoMistakeNumber(log: PhotoMistakeLog | undefined, key: string, part: string, reason: string): number {
+  const had = log?.[key];
+  if (had && samePhotoMistake(had, part, reason)) return had.n;
+  return Object.entries(log ?? {}).filter(([k, m]) => k !== key && samePhotoMistake(m, part, reason)).length + 1;
 }
 
 export const PHOTO_MISMATCH_DEFAULT_REASON = 'The driver or vehicle on the trip did not match the registered one.';
@@ -169,7 +188,8 @@ export function photoMismatchRuleOf(raw: unknown): PhotoMismatchRule {
   const amount = rupees(v.amount);
   const { tripTypes } = autoPublishRuleOf({ tripTypes: v.tripTypes });
   const reason = typeof v.reason === 'string' && v.reason.trim() ? v.reason.trim().slice(0, 200) : PHOTO_MISMATCH_DEFAULT_REASON;
-  return { enabled: v.enabled === true && amount !== null && tripTypes.length > 0, amount, mode: v.mode === 'automatic' ? 'automatic' : 'manual', reason, tripTypes };
+  const warnings = wholeMinutes(v.warnings, 0, MAX_PHOTO_WARNINGS) ?? PHOTO_DEFAULT_WARNINGS;
+  return { enabled: v.enabled === true && amount !== null && tripTypes.length > 0, amount, mode: v.mode === 'automatic' ? 'automatic' : 'manual', reason, tripTypes, warnings };
 }
 
 /** The saved distances. A service is on only with a distance in range. */
