@@ -23,7 +23,7 @@ import { goTab } from '../navigation/navItems';
 export default function MarketplaceScreen() {
   const navigation = useNavigation();
   const { notify } = useShell();
-  const { account, activeTrip, requestsPaused, offersError, myBookingsOffers, pendingTripRequestBookingIds, takenPriority, vehicleMissing, dutyTypesOff: typesOff } = useDriverData();
+  const { account, activeTrip, requestsPaused, offersError, myBookingsOffers, pendingTripRequestBookingIds, takenPriority, vehicleMissing, dutyTypesOff: typesOff, officeDutyOff = [] } = useDriverData();
   const { driver } = account;
   const presence = usePresence(notify);
   const { mode } = useLayout();
@@ -114,7 +114,9 @@ export default function MarketplaceScreen() {
         <NxInfo style={{ marginTop: 0, marginBottom: 14 }}>
           {vendorDriver
             ? `The NESAM office has switched off ${[...typesOff].sort(byTripOrder).join(', ')} duties for you. Fleet-assigned trips still appear in My Trips.`
-            : `Not showing ${[...typesOff].sort(byTripOrder).join(', ')} trips. Change this with the car button on the Drive page.`}
+            : officeDutyOff.length
+              ? `Not showing ${[...typesOff].sort(byTripOrder).join(', ')} trips. The NESAM office has switched off ${[...officeDutyOff].sort(byTripOrder).join(', ')}; call the office to change that.`
+              : `Not showing ${[...typesOff].sort(byTripOrder).join(', ')} trips. Change this with the car button on the Drive page.`}
         </NxInfo>
       ) : null}
       {body}

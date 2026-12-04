@@ -211,7 +211,7 @@ export const decideDriverTripRequest = onCall({ timeoutSeconds: 60 }, async (req
       fulfilmentRoute: 'driver', assignedAt: stamp,
       // The vendor is the payee (once, when the trip completes) and the responsible partner.
       vendorPayout: payout, driverPayout: FieldValue.delete(), payoutSource: 'offered', confirmedAt: stamp, acceptedAt: stamp, assignedVendorAt: stamp,
-      ...commitmentFields(ops.data(), 'vendor', vendorId, vendorName, asVendor ? 'accepted' : 'office'),
+      ...commitmentFields(ops.data(), 'vendor', vendorId, vendorName, asVendor ? 'accepted' : 'office', b),
       lastAssignment: { action: 'assign', by: uid, byName: actorName, reason: assignReason, at: stamp },
       assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
     });

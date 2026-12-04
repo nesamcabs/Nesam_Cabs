@@ -312,7 +312,8 @@ export function useSecurityRecharge() {
     </>
   );
 
-  return { card, dialogs, ask, canRecharge, message: msg };
+  // `due` stays 0 until the driver's own record has loaded.
+  return { card, dialogs, ask, canRecharge, due: deposit ? remaining : 0, message: msg };
 }
 
 const styles = StyleSheet.create({

@@ -7,10 +7,12 @@ export type TripEndCashSkip =
   | 'not-completed' | 'not-cash' | 'company-pays' | 'fare-unverified' | 'fare-review' | 'extras-waiting' | 'refund' | 'already-paid' | 'nothing-due';
 
 /** `b` is the booking as it will be once the trip has ended; `txns` are the payments already recorded on it. */
-export function tripEndCash(b: DocumentData, txns: PaymentTxn[]): { amount: number; skip: '' } | { amount: 0; skip: TripEndCashSkip } {
+export function tripEndCash(b: DocumentData, txns: PaymentTxn[],
+  // The driver confirmed at Trip End how the balance was received (Cash or UPI), whatever method the booking named.
+  collected = false): { amount: number; skip: '' } | { amount: 0; skip: TripEndCashSkip } {
   const no = (skip: TripEndCashSkip) => ({ amount: 0 as const, skip });
   if (b.status !== 'Completed') return no('not-completed');
-  if (b.paymentMethod !== 'Cash') return no('not-cash');
+  if (!collected && b.paymentMethod !== 'Cash') return no('not-cash');
   // A business account that pays the bill settles with the office, not with the driver.
   if (b.businessAccountId && b.businessBilledTo !== 'Passenger pays') return no('company-pays');
   if (b.fareVerified !== true) return no('fare-unverified');

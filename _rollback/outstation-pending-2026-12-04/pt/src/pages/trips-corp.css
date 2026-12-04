@@ -1,0 +1,191 @@
+/* My bookings, in the same language as the booking pass: a sliding tab bar, a slim search, and one small boarding
+   pass per booking. Selectors that must settle the shared .tabs / .search / .toolbar rules start with html body. */
+.page--bookings .bk-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+
+/* ── Tabs: the blue highlight slides like a drop of liquid ── */
+/* One even 10px: under the header, between the tabs and the search, and above the first card. On phones the header
+   already leaves 8px of its own below it, so the page adds only 2px. */
+html body .page--bookings .toolbar { gap: 10px; margin-bottom: 10px; }
+@media (max-width: 899.98px) { html body .page.page--bookings { padding-top: 2px; } }
+html body .page--bookings .tabs--trips {
+  --i: 0; --step: calc((100% - 6px) / 3);
+  position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 3px; overflow: visible;
+  border: 1px solid #dbe5fb; border-radius: 999px; background: #fff; box-shadow: 0 6px 14px -12px rgb(21 94 239 / .6);
+}
+html body .page--bookings .tabs--trips[data-pos='1'] { --i: 1; }
+html body .page--bookings .tabs--trips[data-pos='2'] { --i: 2; }
+html body .page--bookings .tabs--trips::before {
+  content: ''; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: calc(3px + var(--i) * var(--step)); right: calc(3px + (2 - var(--i)) * var(--step));
+  border-radius: 999px; background: linear-gradient(120deg, #3b82f6, #155eef 55%, #0a3fb8); box-shadow: 0 6px 12px -6px rgb(21 94 239 / .85);
+  transition: right .24s cubic-bezier(.5, 0, .2, 1), left .5s cubic-bezier(.34, 1.56, .5, 1) .07s;
+}
+html body .page--bookings .tabs--trips[data-dir='back']::before { transition: left .24s cubic-bezier(.5, 0, .2, 1), right .5s cubic-bezier(.34, 1.56, .5, 1) .07s; }
+html body .page--bookings .tabs--trips .tab {
+  min-height: 34px; margin: 0; padding: 0 6px; border: 0; border-radius: 999px; background: transparent; box-shadow: none;
+  color: #56627c; font-size: .8rem; font-weight: 900; transition: color .3s ease;
+}
+html body .page--bookings .tabs--trips .tab::after { display: none; }
+html body .page--bookings .tabs--trips .tab[aria-selected='true'] { background: transparent; box-shadow: none; color: #fff; }
+
+/* ── Search: a slim pill with its icon in a round badge ── */
+html body .page--bookings .search { gap: 8px; height: 42px; padding: 0 12px 0 4px; border: 1px solid #dbe5fb; box-shadow: 0 6px 14px -12px rgb(21 94 239 / .6); }
+html body .page--bookings .search:focus-within { border-color: var(--brand, #1665e8); box-shadow: 0 0 0 3px rgb(22 101 232 / .16); }
+html body .page--bookings .search > .icon { box-sizing: border-box; flex: none; width: 33px !important; height: 33px !important; padding: 8px; border-radius: 50%; background: #eaf1ff; }
+html body .page--bookings .search input { font-size: .86rem; }
+
+/* ── One booking: the "Choose your cab" ride ticket. A date and time band, the Pickup → Drop timeline, then a notched
+   tear line above the cab and fare on a pale stub. ── */
+/* No box of its own: each part paints itself, so the notches at the tear line are real cut-outs. The thin outline and
+   the shadow follow them. */
+.page--bookings .bk { overflow: hidden; border-radius: 12px; filter: drop-shadow(0 0 1px #b4c7ee) drop-shadow(0 8px 10px rgb(11 70 196 / .13)); color: #0f1f3d; }
+.page--bookings .bk__link { display: block; color: inherit; text-decoration: none; }
+.page--bookings .bk__link:hover { text-decoration: none; }
+.page--bookings .bk__link:focus-visible { outline: 2px solid var(--brand, #1665e8); outline-offset: -3px; }
+
+.page--bookings .bk__band {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 3px 5px 3px 10px; color: #fff;
+  background: linear-gradient(110deg, #1d6bff 0%, #0b46c4 60%, #0a348f 100%);
+  font-size: .7rem; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums;
+}
+.page--bookings .bk__band > span { display: inline-flex; align-items: center; gap: 6px; min-height: 19px; white-space: nowrap; }
+.page--bookings .bk__band > .bk__time { padding: 0 8px; border-radius: 999px; background: #fff; color: #0b46c4; }
+.page--bookings .bk__time > .icon { color: #155eef; }
+.page--bookings .bk__mid { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 10px; background: #fff; }
+.page--bookings .bk__stops { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.page--bookings .bk__stop { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; }
+.page--bookings .bk__stop small, .page--bookings .bk__stop b { grid-column: 2; }
+.page--bookings .bk .bk__stop small { color: #7b879d; font-size: .46rem; font-weight: 900; letter-spacing: .12em; line-height: 1.2; text-transform: uppercase; }
+.page--bookings .bk__stop b { color: #0f172a; font-size: .76rem; font-weight: 900; letter-spacing: -0.01em; line-height: 1.15; overflow-wrap: anywhere; }
+.page--bookings .bk__dot, .page--bookings .bk__pin { grid-column: 1; grid-row: 1 / span 2; align-self: center; justify-self: center; }
+/* Pickup is a green ring, drop a red pin; a dashed road joins them. */
+.page--bookings .bk__dot { box-sizing: border-box; width: 11px; height: 11px; border: 3px solid #16a34a; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgb(22 163 74 / .15); }
+.page--bookings .bk__pin { display: grid; color: #dc2626; }
+.page--bookings .bk__stop--from::after { content: ''; position: absolute; left: 7px; top: calc(50% + 9px); height: calc(100% - 15px); border-left: 2px dashed #b9c6de; }
+.page--bookings .bk__tag {
+  display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 3px 9px 3px 8px; border: 1.5px solid #c7d8fb; border-radius: 999px; background: #fff;
+  color: #155eef; box-shadow: 0 4px 10px -7px rgb(11 70 196 / .8); font-size: .5rem; font-weight: 900; letter-spacing: .09em; text-transform: uppercase; white-space: nowrap;
+}
+/* The words stay in the theme blue; the dot alone shows the status colour. */
+.page--bookings .bk__tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--dot, currentColor); }
+
+/* Under the tear line (a notch bitten out of each side): the cab and the fare. */
+.page--bookings .bk__foot {
+  display: flex; align-items: center; gap: 9px; padding: 4px 10px; border-top: 2px dashed #cdd9f1;
+  background: radial-gradient(circle at 0 0, transparent 7px, #f5f8ff 7.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 0, transparent 7px, #f5f8ff 7.5px) right / 51% 100% no-repeat;
+  /* Fills the gaps between the dashes too, so the outline's glow does not join them into a solid line. */
+  background-origin: border-box;
+}
+.page--bookings .bk__art { flex: none; box-sizing: content-box; width: 40px; height: 23px; padding: 1px 3px; border-radius: 8px; background: #fff; object-fit: contain; }
+.page--bookings .bk__cab,
+.page--bookings .bk__fare { display: grid; min-width: 0; }
+.page--bookings .bk__cab { flex: 1; justify-items: start; gap: 1px; }
+.page--bookings .bk__cab strong { font-size: .68rem; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
+.page--bookings .bk .bk__cab small { padding: 0 6px; border-radius: 5px; background: #155eef; color: #fff; font-size: .49rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.page--bookings .bk__fare { flex: none; justify-items: end; }
+.page--bookings .bk__fare strong { color: var(--brand, #1665e8); font-size: .9rem; font-weight: 900; line-height: 1.25; }
+.page--bookings .bk--bad .bk__fare strong { color: #9f1239; }
+.page--bookings .bk small { color: #5d6980; font-size: .57rem; font-weight: 800; line-height: 1.6; }
+.page--bookings .bk small.pay-success { color: #14713c; }
+.page--bookings .bk small.pay-danger { color: #b3261e; }
+
+/* Boarding OTP: a soft strip with a shield badge, each digit on its own white key in the theme blue. */
+.page--bookings .bk__otp { display: flex; align-items: center; gap: 7px; padding: 3px 10px; border-block: 1px solid #d6e3fb; background: linear-gradient(120deg, #f4f8ff, #e6efff); }
+.page--bookings .bk__otp-badge { flex: none; display: grid; place-items: center; width: 23px; height: 23px; border-radius: 7px; background: var(--brand, #1665e8); color: #fff; }
+.page--bookings .bk__otp-text { display: grid; flex: 1; min-width: 0; }
+.page--bookings .bk__otp strong { font-size: .55rem; font-weight: 900; letter-spacing: .12em; line-height: 1.4; text-transform: uppercase; }
+.page--bookings .bk .bk__otp small { line-height: 1.3; }
+.page--bookings .bk__otp-code { flex: none; display: flex; gap: 3px; }
+.page--bookings .bk__otp-code b { display: grid; place-items: center; width: 19px; height: 23px; padding-bottom: 2px; box-sizing: border-box; border: 1.5px solid #b9d0fb; border-radius: 7px; background: #fff; color: var(--brand, #1665e8); box-shadow: 0 -2.5px 0 var(--brand, #1665e8) inset; font-size: .82rem; font-weight: 900; line-height: 1; }
+
+/* Actions: small pills. "View details" is the blue one, its arrow in a white badge. */
+.page--bookings .bk__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 6px; background: #fff; }
+.page--bookings .bk__act {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 27px; padding: 0 10px; border: 1px solid #cfdefc; border-radius: 999px;
+  background: #fff; color: var(--brand, #1665e8); font: inherit; font-size: .65rem; font-weight: 900; text-decoration: none; cursor: pointer; transition: transform .3s cubic-bezier(.34, 1.8, .5, 1), background-color .2s ease;
+}
+.page--bookings .bk__act:hover { text-decoration: none; background: #f2f6ff; }
+.page--bookings .bk__act:active { transform: scale(.94); transition-duration: .08s; }
+.page--bookings .bk__act--danger { border-color: #f3cccc; color: #b3261e; }
+.page--bookings .bk__act--danger:hover { background: #fff5f4; }
+.page--bookings .bk__act--view { margin-left: auto; gap: 7px; padding: 0 3px 0 12px; border: 0; background: linear-gradient(120deg, #3b82f6, #155eef 55%, #0a3fb8); color: #fff; box-shadow: 0 8px 14px -9px rgb(21 94 239 / .9); }
+.page--bookings .bk__act--view:hover { background: linear-gradient(120deg, #2f74ee, #0f52d6 55%, #08328f); color: #fff; }
+.page--bookings .bk__act--view > .icon { box-sizing: border-box; width: 21px !important; height: 21px !important; padding: 5px; border-radius: 50%; background: #fff; color: #155eef; }
+.page--bookings .bk__act:focus-visible { outline: 2px solid var(--brand, #1665e8); outline-offset: 2px; }
+
+/* ── Cancelled: the same ticket in red. The status is a rubber stamp, and the road between the stops is crossed out. ── */
+.page--bookings .bk--bad { filter: drop-shadow(0 0 1px #eab4bf) drop-shadow(0 8px 10px rgb(136 19 55 / .13)); }
+.page--bookings .bk--bad .bk__band { background: linear-gradient(110deg, #e11d48 0%, #9f1239 60%, #4c0519 100%); }
+.page--bookings .bk--bad .bk__band > .bk__time { color: #9f1239; }
+.page--bookings .bk--bad .bk__time > .icon { color: #be123c; }
+.page--bookings .bk--bad .bk__foot {
+  border-top-color: #f2c6cf;
+  background-image: radial-gradient(circle at 0 0, transparent 7px, #fff5f7 7.5px), radial-gradient(circle at 100% 0, transparent 7px, #fff5f7 7.5px);
+}
+.page--bookings .bk.bk--bad .bk__cab small { background: #9f1239; }
+.page--bookings .bk--bad .bk__stop--from::before {
+  content: ''; position: absolute; z-index: 1; left: 2.5px; top: calc(100% - 5px); width: 11px; height: 11px; border-radius: 50%;
+  background:
+    linear-gradient(45deg, transparent 44%, #fff 44% 56%, transparent 56%) center / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 44%, #fff 44% 56%, transparent 56%) center / 6px 6px no-repeat,
+    #be123c;
+  box-shadow: 0 0 0 2px #fff;
+}
+.page--bookings .bk--bad .bk__mid > .bk__tag {
+  position: relative; margin-right: 4px; padding: 3px 8px; border: 3.5px double #be123c; border-radius: 7px; background: rgb(225 29 72 / .05);
+  color: #be123c; box-shadow: none; font-size: .6rem; letter-spacing: .13em; transform: rotate(-9deg);
+}
+.page--bookings .bk--bad .bk__tag::before { content: none; }
+/* The ink ring that bursts out when the stamp lands. */
+.page--bookings .bk--bad .bk__tag::after { content: ''; position: absolute; inset: -4px; border: 2px solid #e11d48; border-radius: 10px; opacity: 0; pointer-events: none; }
+
+@media (max-width: 359.98px) {
+  .page--bookings .bk__band { padding-left: 8px; font-size: .66rem; }
+  .page--bookings .bk__mid { gap: 6px; padding: 5px 8px; }
+  .page--bookings .bk__stop b { font-size: .72rem; }
+  .page--bookings .bk__mid > .bk__tag { padding: 4px 7px; letter-spacing: .04em; }
+  .page--bookings .bk--bad .bk__mid > .bk__tag { padding: 3px 5px; font-size: .54rem; letter-spacing: .05em; }
+  .page--bookings .bk__foot { padding: 4px 8px; }
+}
+@media (min-width: 900px) { .page--bookings .bk-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .page--bookings .bk { animation: bk-rise .4s cubic-bezier(.2, .8, .3, 1) both; }
+  .page--bookings .bk:nth-child(2) { animation-delay: .06s; }
+  .page--bookings .bk:nth-child(3) { animation-delay: .12s; }
+  .page--bookings .bk:nth-child(n + 4) { animation-delay: .16s; }
+}
+/* Cancelled only. --hit is the moment the stamp starts to fall; it lands .26s later. */
+@media (prefers-reduced-motion: no-preference) {
+  .page--bookings .bk--bad { --hit: .45s; }
+  .page--bookings .bk--bad:nth-child(2) { --hit: .75s; }
+  .page--bookings .bk--bad:nth-child(3) { --hit: 1.05s; }
+  .page--bookings .bk--bad:nth-child(n + 4) { --hit: 1.25s; }
+  .page--bookings .bk--bad .bk__mid > .bk__tag { animation: bk-stamp .46s cubic-bezier(.6, 0, .85, .4) var(--hit) both; }
+  .page--bookings .bk--bad .bk__tag::after { animation: bk-ink .6s ease-out calc(var(--hit) + .26s) both; }
+  .page--bookings .bk--bad .bk__link { animation: bk-jolt .36s linear calc(var(--hit) + .26s); }
+  .page--bookings .bk--bad .bk__stop--from::before { animation: bk-cut .4s cubic-bezier(.34, 1.9, .5, 1) calc(var(--hit) + .46s) both; }
+}
+@keyframes bk-stamp {
+  0% { opacity: 0; transform: rotate(-28deg) scale(3.2); }
+  25% { opacity: 1; }
+  56% { transform: rotate(-9deg) scale(.86); animation-timing-function: ease-out; }
+  78% { transform: rotate(-9deg) scale(1.08); animation-timing-function: ease-in-out; }
+  100% { opacity: 1; transform: rotate(-9deg) scale(1); }
+}
+@keyframes bk-ink {
+  0% { opacity: .85; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.45, 2.1); }
+}
+@keyframes bk-jolt {
+  18% { transform: translate(0, 4px) rotate(.7deg); }
+  38% { transform: translate(-4px, -1px) rotate(-.6deg); }
+  58% { transform: translate(3px, 1px) rotate(.35deg); }
+  78% { transform: translate(-1px, 0); }
+}
+@keyframes bk-cut { from { opacity: 0; transform: rotate(-180deg) scale(0); } }
+@media (prefers-reduced-motion: reduce) {
+  html body .page--bookings .tabs--trips::before,
+  html body .page--bookings .tabs--trips[data-dir='back']::before,
+  .page--bookings .bk__act { transition: none; }
+}
+@keyframes bk-rise { from { opacity: 0; transform: translateY(12px); } }

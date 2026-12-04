@@ -11,6 +11,7 @@ import {
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { driverDutyAccess, tierRefusal } from './domain/cabTier';
 import { driverRoleOf } from './domain/driverRole';
+import { fuelRuleBlocker } from './domain/fuelRule';
 import { text } from './shared';
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : Number(String(v ?? '').replace(/[^\d.-]/g, '')) || 0);
@@ -26,8 +27,11 @@ export function bookingDutyClass(b: DocumentData): DutyClass | null {
   return dutyClassOf({ dutyClass: b.dutyClass, name: b.vehicleCategory || b.vehicle, seats: b.passengerSeatsRequired });
 }
 
-/** Vehicle must match the booked duty class and seats and keep every required document valid through the trip. */
-export function assertVehicleEligible(v: DocumentData, vehicleId: string, b: DocumentData, cfg: ScheduleConfig) {
+/**
+ * Vehicle must match the booked duty class, seats and fuel and keep every required document valid through the trip.
+ * `atStart` (the trip start) leaves the fuel alone: it was checked when the vehicle was given the duty.
+ */
+export function assertVehicleEligible(v: DocumentData, vehicleId: string, b: DocumentData, cfg: ScheduleConfig, { atStart = false } = {}) {
   const name = text(v.vehicleNumber) || 'The vehicle';
   const verdict = vehicleServesDuty(
     { vehicleClass: v.vehicleClass, category: v.category, make: v.make, model: v.model, name: v.name, seatingCapacity: v.seatingCapacity ?? v.seats },
@@ -37,6 +41,8 @@ export function assertVehicleEligible(v: DocumentData, vehicleId: string, b: Doc
   // the booked class or seats. Its documents still have to last the trip.
   const agreedSubstitute = !!vehicleId && b.vehicleSubstitute?.vehicleId === vehicleId;
   if (!verdict.ok && !agreedSubstitute) throw new HttpsError('failed-precondition', `${name}: ${verdict.reason}`, { code: 'vehicle-not-eligible', vehicleId });
+  const fuelProblem = atStart || agreedSubstitute ? '' : fuelRuleBlocker(cfg.fuelRule, b, v);
+  if (fuelProblem) throw new HttpsError('failed-precondition', `${name}: ${fuelProblem}`, { code: 'vehicle-not-eligible', vehicleId });
   const window = tripWindowOf(b, pickupInstant(b)?.getTime() ?? null, cfg);
   if (window) {
     for (const [field, what] of [['insuranceExpiry', 'insurance'], ['fitnessExpiry', 'fitness certificate'], ['permitExpiry', 'permit'], ['pucExpiry', 'PUC certificate'], ['rcExpiry', 'registration']] as const) {

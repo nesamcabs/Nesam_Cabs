@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useOfficeData } from "../../hooks/useOfficeData";
-import { correctVehicleNumber, removeVehicleRecord, setVehicleRepair, type Raw } from "../../domain/partners";
+import { removeVehicleRecord, setVehicleRepair, type Raw } from "../../domain/partners";
 import { VehicleActionError } from "../../services/vehicleService";
 import { useAccess, useCan, useCanDo } from "../AccessContext";
 import { Modal } from "../Feedback";
@@ -9,20 +9,22 @@ import { Badge, Button, Icon } from "../ui";
 const REPAIR_REASONS = ["Breakdown", "Service / repair", "Accident", "Nesam Partner asked to stop duties", "Other"];
 const REMOVE_REASONS = ["Vehicle sold", "Added by mistake", "Duplicate record", "Nesam Partner asked to remove", "Other"];
 
-type Sheet = "repair" | "number" | "remove";
+type Sheet = "repair" | "remove";
 
 /**
  * What the office does for a vehicle on the vendor's behalf (the vendor app has no service status and no remove):
- * under repair / back in service, correcting a wrong registration number, and removing a sold or wrongly added vehicle.
+ * under repair / back in service and removing a sold or wrongly added vehicle. A wrong registration number is
+ * corrected in Edit vehicle details. The account buttons passed in as children share the same action grid.
  */
-export default function VehicleControls({ raw, number, held, onReactivate, onDone, onRemoved }: {
+export default function VehicleControls({ raw, number, held, onEdit, onDone, onRemoved, children }: {
   raw: Raw;
   number: string;
   /** The account is on hold (inactive, suspended, dispute hold…): the service status then follows the account. */
   held: boolean;
-  onReactivate: () => void;
+  onEdit: () => void;
   onDone: (t: string) => void;
   onRemoved: (t: string) => void;
+  children?: ReactNode;
 }) {
   const data = useOfficeData();
   const access = useAccess();
@@ -47,23 +49,19 @@ export default function VehicleControls({ raw, number, held, onReactivate, onDon
   };
 
   return (
-    <div className="ds-panel ds-panel-pad mt-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <strong className="text-[13px] text-ink">Service status</strong>
+    <div className="pfp-veh">
+      <div className="pfp-veh-state">
+        <strong>Service status</strong>
         <Badge tone={state === "Not in service" ? "red" : repair ? "amber" : "green"}>{state}</Badge>
+        {(held || offRoad) && <small>{held ? "The account is on hold. Reactivate ID puts the vehicle back in service." : "No new duties go to this vehicle until it is back in service."}</small>}
       </div>
-      <p className="text-[12px] text-muted mt-1">
-        {held ? "The account is on hold. Reactivate ID puts the vehicle back in service."
-          : offRoad ? "No new duties go to this vehicle until it is back in service."
-          : "The Nesam partner cannot change this. Mark it here when the vehicle breaks down or goes for repair."}
-      </p>
-      <div className="flex flex-wrap gap-2 mt-3">
-        {held ? <Button icon="shield-x" onClick={onReactivate}>Reactivate ID</Button>
-          : mayEdit && (offRoad
-            ? <Button variant="primary" disabled={loading} loading={restoring} onClick={backInService}>Back in service</Button>
-            : <Button disabled={loading} onClick={() => setSheet("repair")}>Mark under repair</Button>)}
-        {mayEdit && <Button variant="ghost" icon="pencil" disabled={loading} onClick={() => setSheet("number")}>Correct vehicle number</Button>}
-        {mayRemove && <Button variant="danger" disabled={loading} onClick={() => setSheet("remove")}>Remove vehicle</Button>}
+      <div className="pfp-veh-actions">
+        {mayEdit && <Button variant="primary" icon="pencil" onClick={onEdit}>Edit vehicle details</Button>}
+        {!held && mayEdit && (offRoad
+          ? <Button icon="check" disabled={loading} loading={restoring} onClick={backInService}>Back in service</Button>
+          : <Button icon="settings" disabled={loading} onClick={() => setSheet("repair")}>Mark under repair</Button>)}
+        {children}
+        {mayRemove && <Button className="pfp-veh-remove" variant="danger" disabled={loading} onClick={() => setSheet("remove")}>Remove vehicle</Button>}
       </div>
       {!mayEdit && !mayRemove && <p className="text-[11px] text-faint mt-2">Your access does not include vehicle changes. Ask the Master account.</p>}
       {sheet && (
@@ -77,24 +75,21 @@ export default function VehicleControls({ raw, number, held, onReactivate, onDon
 function ControlSheet({ sheet, raw, number, onClose, onDone }: { sheet: Sheet; raw: Raw; number: string; onClose: () => void; onDone: (t: string) => void }) {
   const data = useOfficeData();
   const [reason, setReason] = useState("");
-  const [next, setNext] = useState("");
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const paired = data.drivers.filter((d) => d.assignedVehicleId === raw.id);
-  const title = sheet === "repair" ? "Mark under repair" : sheet === "number" ? "Correct vehicle number" : "Remove vehicle";
+  const title = sheet === "repair" ? "Mark under repair" : "Remove vehicle";
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (sheet === "number" && !next.trim()) return setError("Enter the correct number.");
-    if (!reason.trim()) return setError(sheet === "number" ? "Enter what was wrong." : "Select a reason.");
+    if (!reason.trim()) return setError("Select a reason.");
     if (sheet === "remove" && !sure) return setError("Tick the box to confirm the removal.");
     setBusy(true); setError(null);
     try {
       if (sheet === "repair") await setVehicleRepair(raw, true, reason, data.bookings ?? []);
-      else if (sheet === "number") await correctVehicleNumber(raw, next, reason.trim(), data.drivers, data.bookings ?? []);
       else await removeVehicleRecord(raw, data.drivers, data.bookings ?? []);
-      onDone(sheet === "repair" ? `${number} is under repair.` : sheet === "number" ? `${number} changed to ${next.trim().toUpperCase()}.` : `${number} was removed.`);
+      onDone(sheet === "repair" ? `${number} is under repair.` : `${number} was removed.`);
     } catch (err) {
       setError(err instanceof VehicleActionError ? err.message : "The vehicle was not changed. Check your permissions and try again.");
       setBusy(false);
@@ -106,16 +101,7 @@ function ControlSheet({ sheet, raw, number, onClose, onDone }: { sheet: Sheet; r
       footer={<Button variant={sheet === "remove" ? "danger" : "primary"} type="submit" form="vehicle-control-form" loading={busy}>{title}</Button>}>
       <form id="vehicle-control-form" onSubmit={save} className="grid gap-4" noValidate>
         {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
-        {sheet === "number" && (
-          <>
-            <label className="ds-field"><span>Correct registration number</span><input className="ds-input" value={next} onChange={(e) => setNext(e.target.value.toUpperCase())} placeholder="TN 01 AB 1234" maxLength={16} autoFocus /></label>
-            <label className="ds-field"><span>What was wrong</span><input className="ds-input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} /></label>
-            <div className="ds-note">Check the RC document before saving. Earlier bookings keep the old number.</div>
-          </>
-        )}
-        {sheet !== "number" && (
-          <label className="ds-field"><span>Reason</span><select className="ds-select" value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Select reason</option>{(sheet === "repair" ? REPAIR_REASONS : REMOVE_REASONS).map((x) => <option key={x}>{x}</option>)}</select></label>
-        )}
+        <label className="ds-field"><span>Reason</span><select className="ds-select" value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Select reason</option>{(sheet === "repair" ? REPAIR_REASONS : REMOVE_REASONS).map((x) => <option key={x}>{x}</option>)}</select></label>
         {sheet === "repair" && <div className="ds-note">No new duties go to this vehicle until you mark it back in service.</div>}
         {sheet === "remove" && (
           <>

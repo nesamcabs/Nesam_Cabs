@@ -6,16 +6,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
 import { useInbox } from '../../context/Inbox';
-import { Sheet } from '../../components/ui';
 import { DetailGrid, Page } from '../../components/shell/Page';
 import { Btn, Empty, KV, MenuItem, Small, TextLink } from '../../components/kit/core';
 import { Text } from '../../components/kit/Text';
 import { dayTime, fullStop, placeTitle, plate, rupees, tripTypeLabel } from '../../components/kit/format';
 import { goBack, goSection } from '../../navigation/navigationRef';
 import { SUPPORT_PHONE } from '../../config/constants';
-import { assignDeadline, missedPenaltyOf, missedPenaltyText, noShowOf, noShowText, type PartnerRequestRecord } from '../../services/partnerOps';
+import { assignDeadline, opsFor, serviceKindOf, type PartnerRequestRecord } from '../../services/partnerOps';
 import type { RootStackParamList } from '../../navigation/types';
 import { CancellationSheet } from './CancellationSheet';
+import { DutyTermsSheet } from './DutyTermsSheet';
+import { HIDDEN_NUMBER } from './OpenBookingCard';
 import { PlainSheet, SHEET_TEXT } from './PlainSheet';
 import { TripSummary, TripTimeline } from './TripTimeline';
 import { canChange, payoutOf, SETTLEMENT_LABEL, STAGE_BADGE, stageOf } from './logic';
@@ -42,7 +43,8 @@ export function BookingDetailScreen() {
   }
 
   const st = stageOf(b);
-  const deadline = assignDeadline(b.acceptedAt, b.pickupAt, d.ops, b.assignBy);
+  const ops = opsFor(d.ops, serviceKindOf(b.tripType));
+  const deadline = assignDeadline(b.acceptedAt, b.pickupAt, ops, b.assignBy);
   const late = !!deadline && deadline.getTime() < now;
   const due = d.dues.find((x) => x.id === b.id) ?? null;
   const fines = penalties.filter((p) => p.bookingId === b.id);
@@ -52,7 +54,7 @@ export function BookingDetailScreen() {
   const facts: { label: string; value: string; wide?: boolean }[] = [
     ...(b.via?.length ? [{ label: 'Tour cities', value: [placeTitle(b.pickupAddress), ...b.via, placeTitle(b.dropAddress)].join(' → '), wide: true }] : []),
     { label: 'Customer', value: b.customerName || '—' },
-    { label: 'Customer mobile', value: b.customerPhoneMasked || 'Shared with the driver before pickup' },
+    { label: 'Customer mobile', value: HIDDEN_NUMBER },
     ...(b.includedKm ? [{ label: 'Included distance', value: `${b.includedKm} km` }] : []),
     ...(b.paymentMethod ? [{ label: 'Customer payment', value: b.paymentMethod }] : []),
     { label: 'Booking ID', value: b.bookingId },
@@ -105,7 +107,7 @@ export function BookingDetailScreen() {
           {deadline ? (
             <View style={styles.deadline} accessibilityRole={late ? 'alert' : undefined}>
               <Text style={[styles.deadlineTitle, late && { color: SHEET_TEXT.red }]}>{late ? 'Assignment deadline missed' : `Assign by ${dayTime(deadline)}`}</Text>
-              {d.ops.assignmentDeadlineOn ? <Text style={[styles.deadlineNote, { color: late ? SHEET_TEXT.red : SHEET_TEXT.amber }]}>Missing the deadline: {rupees(d.ops.missedAssignmentPenalty)} after office review.</Text> : null}
+              {ops.assignmentDeadlineOn ? <Text style={[styles.deadlineNote, { color: late ? SHEET_TEXT.red : SHEET_TEXT.amber }]}>Missing the deadline: {rupees(d.ops.missedAssignmentPenalty)} after office review.</Text> : null}
             </View>
           ) : null}
           <Small style={{ marginTop: 8 }}>Choose the driver, then the vehicle. The customer sees ‘Driver assigned’ once you confirm both.</Small>
@@ -118,7 +120,7 @@ export function BookingDetailScreen() {
               <Text style={styles.place} numberOfLines={1}>{b.driverName || '—'}</Text>
               <Small style={styles.kind}>{b.vehicleNumber ? plate(b.vehicleNumber) : '—'}</Small>
             </View>
-            {canChange(b) ? <Btn small kind="secondary" icon="swap-horizontal" title="Change" label="Change driver or vehicle" onPress={() => navigation.navigate('Assign', { id: b.id })} /> : null}
+            {canChange(b) ? <Btn small kind="secondary" icon="swap-horizontal" title="Reassign" label="Change driver or vehicle" onPress={() => navigation.navigate('Assign', { id: b.id })} /> : null}
           </View>
         </PlainSheet>
       ) : null}
@@ -200,21 +202,7 @@ export function BookingDetailScreen() {
     <Page title="Booking details" subtitle={b.bookingId} controls={false}>
       <DetailGrid main={main} side={side} gap={10} />
       {sheet === 'cancel' ? <CancellationSheet booking={b} onClose={() => setSheet('')} /> : null}
-      {sheet === 'terms' ? (
-        <Sheet visible onClose={() => setSheet('')} title="Duty terms & penalty details">
-          <KV rows={[
-            ['Agreed vendor payout', rupees(payoutOf(b))],
-            b.includedKm ? ['Included distance', `${b.includedKm} km`] : null,
-            ['Assignment deadline', deadline ? dayTime(deadline) : '—'],
-            ['Missed assignment deadline', missedPenaltyText(missedPenaltyOf(d.ops, b.missedPenalty))],
-            ['Driver no-show', noShowText(noShowOf(d.ops, b.noShow))],
-            [`Cancellation within ${d.ops.cancellation.graceHours} h of accepting`, rupees(0)],
-            [`Cancellation after ${d.ops.cancellation.graceHours} h of accepting`, rupees(d.ops.cancellation.afterGraceCharge)],
-            [`Cancellation within ${d.ops.cancellation.lastMinuteHours} h of pickup`, rupees(d.ops.cancellation.lastMinuteCharge)],
-          ]} />
-          <Small style={{ marginTop: 14 }}>Office-confirmed penalties are recorded in the working wallet. Only the confirmed driver and vehicle can operate the duty. Valid reasons may be waived by the NESAM office.</Small>
-        </Sheet>
-      ) : null}
+      {sheet === 'terms' ? <DutyTermsSheet booking={b} onClose={() => setSheet('')} /> : null}
     </Page>
   );
 }

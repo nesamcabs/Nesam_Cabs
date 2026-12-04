@@ -38,3 +38,11 @@ test('trip end is measured from the drop, and from the pickup on a round trip', 
   assert.equal(tripEndBlocker({ tripType: 'One Way' }, null, rules, 200), '');
   assert.equal(tripEndBlocker(b, at(42), bookingRulesOf({}), 200), '');
 });
+
+test('the unit the office chose is kept; older saves read as metres under 1 km', () => {
+  const r = rules({ one_way: { enabled: true, km: 1.5, unit: 'm' }, local: { enabled: true, km: 0.2 }, airport: { enabled: true, km: 2 } }).reachedDistance;
+  assert.equal(r.one_way.unit, 'm');
+  assert.equal(r.one_way.km, 1.5);
+  assert.equal(r.local.unit, 'm');
+  assert.equal(r.airport.unit, 'km');
+});

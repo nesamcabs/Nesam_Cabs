@@ -87,6 +87,7 @@ export const TA_HELP: Record<string, string> = {
   "Smallest payout": "குறைந்தபட்ச payout",
   "The least a driver or Nesam partner may ask to withdraw. With Withdraw off, nobody can ask for a payout; requests already made are not affected.": "டிரைவர்/Nesam partner எடுக்கக் கேட்கும் குறைந்தபட்சத் தொகை. Withdraw ஆஃப் எனில் யாரும் கேட்க முடியாது; ஏற்கனவே கேட்டவை பாதிக்கப்படாது.",
   "Wallet needed to take a duty": "டூட்டி எடுக்கத் தேவையான வாலட்",
+  "Withdraw wait after a trip": "பயணம் முடிந்து withdraw காத்திருப்பு",
   "A driver or Nesam partner whose wallet is below this cannot accept, bid on or request a new duty. A fleet driver needs it in the Nesam partner's wallet. Duties already taken and the office's own assignments are not affected. 0 means no limit.": "வாலட் இதற்குக் கீழ் உள்ளவர் புதிய டூட்டியை ஏற்கவோ ஏலம் கேட்கவோ கோரவோ முடியாது. Fleet driver-க்கு Nesam partner வாலட்டில் இருக்க வேண்டும். ஏற்கனவே எடுத்தவையும் அலுவலக ஒதுக்கீடும் பாதிக்கப்படாது. 0 என்றால் வரம்பு இல்லை.",
   "Smallest recharge or deposit payment": "குறைந்தபட்ச ரீசார்ஜ்/டெபாசிட்",
   "For one online payment.": "ஒரு ஆன்லைன் பணம் செலுத்தலுக்கு.",

@@ -1,5 +1,5 @@
 import { BookingLink, DriverLink, VehicleLink } from "../peek/BookingLink";
-import { CalendarClock, CalendarDays, CarFront, CircleAlert, RotateCw, UserRound } from "lucide-react";
+import { CarFront, CircleAlert, RotateCw, UserRound } from "lucide-react";
 import { assigneeOf, type TripRow } from "../../domain/commandDesk";
 import { fareOf } from "../../domain/officeStage";
 import { addDaysISO, bookingPickupDate, formatTime12, isoDateIST } from "../../utils/time";
@@ -58,27 +58,31 @@ function ScheduleCard({ id, title, icon, date, rows, loading, error, onRetry, on
   onManage: (bookingId: string) => void;
   empty: string;
 }) {
-  const Icon = icon === "today" ? CalendarClock : CalendarDays;
-  const count = error ? "—" : loading ? "…" : tripCount(rows.length);
+  // The calendar leaf is cut from the same date text the head shows: "Fri, 04 Dec 2026".
+  const [, day, month] = date.split(" ");
+  const count = error ? "—" : loading ? "…" : String(rows.length);
+  const unit = rows.length === 1 && !error && !loading ? "trip" : "trips";
   const countText = error ? "Trip count unavailable" : loading ? "Loading trips" : tripCount(rows.length);
   return (
     <article aria-labelledby={`${id}-title`} aria-busy={loading || undefined} className={`dsh-card dsh-schedule dsh-schedule--${icon} bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col min-w-0`}>
-      <header className="dsh-head px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span aria-hidden="true" className={`grid place-items-center w-9 h-9 rounded-xl shrink-0 ${icon === "today" ? "bg-[var(--color-brand-soft)] text-[var(--color-brand)]" : "bg-slate-100 text-slate-600"}`}>
-            <Icon className="w-[18px] h-[18px]" strokeWidth={1.85} />
-          </span>
-          <div className="min-w-0">
-            <h3 id={`${id}-title`} className="text-xs font-bold uppercase tracking-wider text-slate-800">{title}</h3>
-            <p className="text-[11px] font-medium text-slate-500 truncate">{date}</p>
-          </div>
+      <header className="dcl-head">
+        <div className="dcl-leaf" aria-hidden="true">
+          <span>{month}</span>
+          <b>{day}</b>
         </div>
-        <span className="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold tabular-nums" aria-label={countText} title={countText}>{count}</span>
+        <div className="dcl-title">
+          <h3 id={`${id}-title`}>{title}</h3>
+          <p>{date}</p>
+        </div>
+        <div className="dcl-num" title={countText}>
+          <b>{count}</b>
+          <span>{unit}</span>
+        </div>
       </header>
 
-      <div className="flex-1 min-h-[148px]">
+      <div className="flex-1">
         {error ? (
-          <div role="alert" className="h-full min-h-[148px] flex flex-col items-center justify-center gap-2 p-5 text-center">
+          <div role="alert" className="h-full min-h-[108px] flex flex-col items-center justify-center gap-2 p-5 text-center">
             <CircleAlert className="w-5 h-5 text-amber-600" strokeWidth={1.85} aria-hidden="true" />
             <p className="text-xs font-bold text-slate-800">The schedule could not be loaded.</p>
             <p className="text-[11px] text-slate-500 max-w-[320px] break-words">{error}</p>
@@ -98,7 +102,10 @@ function ScheduleCard({ id, title, icon, date, rows, loading, error, onRetry, on
             ))}
           </ul>
         ) : rows.length === 0 ? (
-          <div className="h-full min-h-[148px] flex items-center justify-center p-6 text-center text-xs text-slate-500">{empty}</div>
+          <div className="dcl-empty h-full">
+            <span className="dcl-empty__icon" aria-hidden="true"><CarFront size={24} strokeWidth={1.85} /></span>
+            <p className="dcl-empty__title">{empty}</p>
+          </div>
         ) : (
           <ul className="divide-y divide-slate-100" aria-label={`${title}, ${tripCount(rows.length)}`}>
             {rows.map((r) => <ScheduleRow key={r.b.id} row={r} onManage={onManage} />)}
@@ -118,48 +125,52 @@ function ScheduleRow({ row, onManage }: { row: TripRow; onManage: (bookingId: st
   const driver = b.assignedDriverName || b.driver || "";
   const assigned = Boolean(b.assignedDriverId || driver);
   const who = assigneeOf(namesShown(row));
-  const car = b.vehicleCategory || b.vehicle || "";
+  const rawCar = b.vehicleCategory || b.vehicle || "";
+  // "HATCHBACK" reads as "Hatchback"; short codes (SUV, MUV) stay as they are.
+  const car = /^[A-Z]{4,}$/.test(rawCar) ? rawCar[0] + rawCar.slice(1).toLowerCase() : rawCar;
   const route = `${displayName(b.pickup) || "Pickup not set"} → ${displayName(b.drop) || "Drop not set"}`;
   return (
-    <li className="px-4 sm:px-5 py-3 flex items-start gap-3 hover:bg-slate-50/80 transition-colors">
-      <div className="w-[52px] shrink-0 pt-0.5 text-center" title="Pickup time (IST)">
-        <p className="text-[13px] font-extrabold text-slate-900 tabular-nums leading-tight">{clock || "—"}</p>
-        <p className="text-[10px] font-bold text-slate-500 leading-tight">{period || "time"}</p>
+    <li className="sch-row hover:bg-slate-50/80 transition-colors">
+      <div className="sch-time" title="Pickup time (IST)">
+        <p className="font-extrabold tabular-nums">{clock || "—"}</p>
+        <p>{period || "time"}</p>
       </div>
 
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="sch-body">
+        <p className="sch-route" title={route}>{route}</p>
+        <div className="sch-ids">
           <span className="font-mono text-[11px] font-bold text-[#D6162A]"><BookingLink id={b.id}>{ref}</BookingLink></span>
           <BookingSourceBadge booking={b} size="sm" />
           <StatusBadge status={b.status} />
         </div>
-        <p className="text-xs font-semibold text-slate-900 mt-1 line-clamp-2 break-words" title={route}>{route}</p>
-        <ReportingTime b={b} />
-        {assigned ? (
-          <p className="mt-1 flex items-center gap-x-3 gap-y-0.5 flex-wrap text-[11px] text-slate-600">
-            <span className="inline-flex items-center gap-1 min-w-0">
+        <div className="sch-facts">
+          <ReportingTime b={b} />
+          {assigned ? (
+            <span className="sch-fact">
               <UserRound className="w-3.5 h-3.5 shrink-0 text-slate-400" strokeWidth={1.85} aria-hidden="true" />
               <span className="truncate"><span className="sr-only">Driver: </span><DriverLink id={b.assignedDriverId}>{displayName(driver) || "Driver assigned"}</DriverLink></span>
             </span>
-            {(b.assignedVehicleNumber || car) && (
-              <span className="inline-flex items-center gap-1 min-w-0">
-                <CarFront className="w-3.5 h-3.5 shrink-0 text-slate-400" strokeWidth={1.85} aria-hidden="true" />
-                <span className="truncate"><span className="sr-only">Vehicle: </span>{b.assignedVehicleNumber ? <><VehicleLink id={b.assignedVehicleId || b.assignedVehicleNumber}>{b.assignedVehicleNumber}</VehicleLink>{car ? ` · ${car}` : ""}</> : car}</span>
-              </span>
-            )}
-          </p>
-        ) : (
-          <p className="mt-1 flex items-center gap-1.5 flex-wrap text-[11px] text-slate-600">
-            <span className="px-1.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 font-bold">Driver not assigned</span>
-            <span className="min-w-0 line-clamp-2 break-words">{[who.primary, who.secondary, car].filter(Boolean).join(" · ")}</span>
-          </p>
-        )}
+          ) : (
+            <span className="sch-flag">Driver not assigned</span>
+          )}
+        </div>
       </div>
 
-      <div className="shrink-0 flex flex-col items-end gap-1.5">
-        {fare > 0 ? <span className="text-xs font-extrabold text-slate-900 tabular-nums">{rupee(fare)}</span> : <span className="text-[11px] text-slate-400">Fare not set</span>}
+      <div className="sch-extra">
+        {(car || (assigned && b.assignedVehicleNumber)) && (
+          <span className="sch-fact">
+            <CarFront className="w-3.5 h-3.5 shrink-0 text-slate-400" strokeWidth={1.85} aria-hidden="true" />
+            <span className="truncate"><span className="sr-only">Vehicle: </span>{assigned && b.assignedVehicleNumber ? <><VehicleLink id={b.assignedVehicleId || b.assignedVehicleNumber}>{b.assignedVehicleNumber}</VehicleLink>{car ? ` · ${displayName(car)}` : ""}</> : displayName(car)}</span>
+          </span>
+        )}
+        {!assigned && who.primary && <span className="sch-fact">{who.primary}</span>}
+        {!assigned && who.secondary && <span className="sch-fact">{who.secondary}</span>}
+      </div>
+
+      <div className="sch-side">
+        {fare > 0 ? <span className="sch-fare tabular-nums">{rupee(fare)}</span> : <span className="sch-nofare">Fare not set</span>}
         <button type="button" onClick={() => onManage(b.id)} aria-label={`Manage booking ${ref}`}
-          className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#D6162A] hover:bg-[#B30F20] text-white shadow-2xs transition-colors">
+          className="bg-[#D6162A] hover:bg-[#B30F20] text-white shadow-2xs transition-colors">
           Manage
         </button>
       </div>

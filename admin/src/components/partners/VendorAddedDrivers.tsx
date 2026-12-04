@@ -19,7 +19,10 @@ export interface VendorInvite {
   licenseNumber?: string;
   licenseExpiry?: string;
   licenseDocUrl?: string;
+  licenseBackDocUrl?: string;
   selfieUrl?: string;
+  /** Set when the office turned this driver down before: a re-add then waits for the office. */
+  officeReview?: boolean;
   preApproved?: boolean;
   approvalStatus?: string;
   rejectionReason?: string;
@@ -29,6 +32,10 @@ export interface VendorInvite {
 interface InviteIds { aadhaarNumber?: string; aadhaarFrontUrl?: string; aadhaarBackUrl?: string; panNumber?: string; panPhotoUrl?: string }
 
 export const last10= (v?: string) => (v || "").replace(/\D/g, "").slice(-10);
+/** Whether the partner's own papers let this driver sign in without the office (functions/src/identityRegistration.ts). */
+export const signsInDirectly = (i: VendorInvite) => !i.officeReview && i.approvalStatus !== "Rejected" && !!i.licenseNumber && !!i.selfieUrl && !!i.licenseDocUrl && !!i.licenseBackDocUrl
+  && !!i.licenseExpiry && i.licenseExpiry >= new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
 export const inviteState = (i: VendorInvite): "Approved" | "Rejected" | "Unapproved" =>
   i.preApproved ? "Approved" : i.approvalStatus === "Rejected" ? "Rejected" : "Unapproved";
 
@@ -77,7 +84,7 @@ export function InviteReviewDialog({ invite: i, onClose, onDone }: { invite: Ven
   return (
     <Modal
       title={i.name || "Fleet Driver"}
-      subtitle="Added by a Nesam partner · waiting for NESAM to verify"
+      subtitle={signsInDirectly(i) ? "Added by a Nesam partner · signs in directly" : "Added by a Nesam partner · waiting for NESAM to verify"}
       onClose={onClose}
       busy={busy}
       centered
@@ -97,7 +104,8 @@ export function InviteReviewDialog({ invite: i, onClose, onDone }: { invite: Ven
         {row("Fleet (Nesam partner)", i.vendorName || "Nesam Partner")}
         {row("Driving licence number", <code>{i.licenseNumber || "Not provided"}</code>)}
         {row("Licence valid till", i.licenseExpiry || "Not provided")}
-        {row("Licence photo", i.licenseDocUrl ? <a href={i.licenseDocUrl} target="_blank" rel="noopener noreferrer">Open file</a> : "Not uploaded")}
+        {row("Licence back", i.licenseBackDocUrl ? <a href={i.licenseBackDocUrl} target="_blank" rel="noopener noreferrer">Open file</a> : "Not uploaded")}
+        {row("Licence front", i.licenseDocUrl ? <a href={i.licenseDocUrl} target="_blank" rel="noopener noreferrer">Open file</a> : "Not uploaded")}
         {row("Selfie", i.selfieUrl ? <a href={i.selfieUrl} target="_blank" rel="noopener noreferrer">Open file</a> : "Not uploaded")}
         {ids?.aadhaarNumber || ids?.aadhaarFrontUrl || ids?.aadhaarBackUrl ? row("Aadhaar", <>{ids.aadhaarNumber ? <code>{ids.aadhaarNumber}</code> : null} {ids.aadhaarFrontUrl ? <a href={ids.aadhaarFrontUrl} target="_blank" rel="noopener noreferrer">Open front</a> : null} {ids.aadhaarBackUrl ? <a href={ids.aadhaarBackUrl} target="_blank" rel="noopener noreferrer">Open back</a> : null}</>) : null}
         {ids?.panNumber || ids?.panPhotoUrl ? row("PAN", <>{ids.panNumber ? <code>{ids.panNumber}</code> : null} {ids.panPhotoUrl ? <a href={ids.panPhotoUrl} target="_blank" rel="noopener noreferrer">Open file</a> : null}</>) : null}
@@ -111,7 +119,7 @@ export function InviteReviewDialog({ invite: i, onClose, onDone }: { invite: Ven
           </div>
         ) : null}
         {error ? <div role="alert" style={{ marginTop: 10, color: "#b42318", fontSize: 12 }}>{error}</div> : null}
-        <p style={{ fontSize: 12, opacity: 0.65, marginTop: 12 }}>An approved driver is approved automatically when they sign in to the Nesam Driver app with this number.</p>
+        <p style={{ fontSize: 12, opacity: 0.65, marginTop: 12 }}>{signsInDirectly(i) ? "The Nesam partner answers for this driver: they go straight in when they sign in with this number. Reject to stop that." : "An approved driver is approved automatically when they sign in to the Nesam Driver app with this number."}</p>
       </div>
     </Modal>
   );

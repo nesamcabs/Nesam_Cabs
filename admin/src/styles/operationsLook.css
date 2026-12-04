@@ -400,24 +400,33 @@
   html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* ── Dashboard: Today's / Tomorrow's schedule — one head row, left-aligned rows that line up ── */
+/* ── Dashboard: Today's / Tomorrow's schedule — left-aligned rows that line up (the head is in dashboardLeaf.css) ── */
 @media screen {
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .dsh-head { flex-direction: row; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; text-align: left; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .dsh-head > div { flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; text-align: left; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .dsh-head > div > div { text-align: left; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .dsh-head > div > span { width: 34px; height: 34px; border-radius: var(--op-r-ctl); background: #f3f4f6; color: var(--op-text); }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .dsh-head h3 { margin: 0; font-size: 12px; text-align: left; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .dsh-head p { margin: 1px 0 0; text-align: left; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .dsh-head > span:last-child { padding: 2px 10px; border: 1px solid var(--op-line); border-radius: var(--op-r-ctl); background: var(--op-soft); color: var(--op-text); }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule li { padding: 12px 16px; text-align: left; align-items: flex-start; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule li > div:first-child { width: 56px; padding-top: 2px; text-align: left; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule li > div:first-child p:first-child { font-size: 14px; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule li > div.min-w-0 { text-align: left; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule li > div.min-w-0 :is(p, span, div) { text-align: left; justify-content: flex-start; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule li > div.min-w-0 > div:first-child { justify-content: flex-start; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule li > div:last-child { flex: none; min-width: 92px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule li > div:last-child :is(p, span) { text-align: right; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule li button { min-width: 78px; height: 32px; border-radius: var(--op-r-ctl); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-row { display: grid; grid-template-columns: 64px minmax(0, max-content) 148px minmax(96px, 1fr); column-gap: 18px; align-items: stretch; padding: 14px 16px; text-align: left; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-time { min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px solid var(--op-line); border-radius: var(--op-r-ctl); background: var(--op-soft); text-align: center; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-time p { margin: 0; text-align: center; line-height: 1.2; font-size: 10.5px; font-weight: 700; color: var(--op-muted); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-time p:first-child { font-size: 15px; font-weight: 800; color: var(--op-ink); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-body { min-width: 0; display: grid; grid-template-rows: repeat(3, minmax(28px, auto)); row-gap: 6px; align-content: start; align-items: center; justify-items: start; text-align: left; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-route { margin: 0; text-align: left; font-size: 13.5px; font-weight: 700; line-height: 1.35; color: var(--op-ink); overflow-wrap: anywhere; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule :is(.sch-ids, .sch-facts) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; text-align: left; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-ids { justify-content: flex-start; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-facts { justify-content: flex-start; font-size: 11.5px; color: var(--op-text); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-facts small.ds-report { display: inline-block; margin: 0; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule :is(.sch-fact, .sch-flag) { display: inline-flex; align-items: center; gap: 5px; min-width: 0; min-height: 26px; padding: 2px 9px; border: 1px solid var(--op-line); border-radius: 6px; background: #fff; line-height: 1.3; font-size: 12px; font-weight: 800; color: var(--op-ink); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-flag { border-color: #fde68a; background: #fffbeb; color: #92400e; font-weight: 700; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-side { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 8px; min-width: 96px; text-align: right; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-extra { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; font-size: 11.5px; color: var(--op-text); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-extra .sch-fact { justify-content: center; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule :is(.sch-fare, .sch-nofare) { line-height: 28px; text-align: right; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-nofare { font-size: 11px; color: var(--op-muted); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-fare { font-size: 14px; font-weight: 800; color: var(--op-ink); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-side button { min-width: 88px; height: 32px; padding: 0 14px; border-radius: var(--op-r-ctl); font-size: 11.5px; font-weight: 700; }
+}
+
+/* Phones: fare and Manage drop below the trip details. */
+@media screen and (max-width: 520px) {
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-row { grid-template-columns: 58px minmax(0, 1fr); row-gap: 10px; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule :is(.sch-extra, .sch-side) { grid-column: 2; width: 100%; max-width: 200px; }
 }
 
 /* ── Published duty drawer: facts, tags and actions in tidy rows ── */

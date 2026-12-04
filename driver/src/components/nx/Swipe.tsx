@@ -21,13 +21,16 @@ interface Props {
   disabled?: boolean;
   /** Another action is already running on the screen. */
   busy?: boolean;
+  /** Green for starting a trip; red otherwise. */
+  tone?: 'red' | 'green';
 }
 
 /**
  * The reference's slide-to-confirm control, built from PanResponder + Animated. TalkBack / VoiceOver users get an
  * "activate" action on the same element, so the gesture is never the only way in.
  */
-export function NxSwipe({ label, onCommit, disabled = false, busy = false }: Props) {
+export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone = 'red' }: Props) {
+  const green = tone === 'green';
   const [x] = useState(() => new Animated.Value(0));
   const [trackWidth, setTrackWidth] = useState(0);
   const [complete, setComplete] = useState(false);
@@ -107,7 +110,7 @@ export function NxSwipe({ label, onCommit, disabled = false, busy = false }: Pro
   return (
     <View
       onLayout={onLayout}
-      style={[styles.track, complete && styles.trackDone, inactive && !complete && styles.trackOff]}
+      style={[styles.track, green && styles.trackDone, complete && styles.trackDone, inactive && !complete && styles.trackOff]}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
@@ -118,11 +121,11 @@ export function NxSwipe({ label, onCommit, disabled = false, busy = false }: Pro
       {...responder.panHandlers}
     >
       {/* The fill is a full-width bar slid in from the left with the knob (translateX only — width cannot use the native driver). */}
-      <Animated.View style={[styles.fill, complete && styles.fillDone, { width: trackWidth, left: KNOB + INSET * 2 - trackWidth, transform: [{ translateX: x }] }]} pointerEvents="none" />
-      <Text style={[styles.label, complete && { color: nx.green }, inactive && !complete && { color: '#E6A1A9' }]} pointerEvents="none">
+      <Animated.View style={[styles.fill, green && styles.fillDone, complete && styles.fillDone, { width: trackWidth, left: KNOB + INSET * 2 - trackWidth, transform: [{ translateX: x }] }]} pointerEvents="none" />
+      <Text style={[styles.label, green && { color: nx.green }, complete && { color: nx.green }, inactive && !complete && { color: green ? '#8FC3A9' : '#E6A1A9' }]} pointerEvents="none">
         {complete ? 'Working…' : label}
       </Text>
-      <Animated.View style={[styles.knob, complete && styles.knobDone, inactive && !complete && styles.knobOff, { transform: [{ translateX: x }] }]} pointerEvents="none">
+      <Animated.View style={[styles.knob, green && styles.knobGreen, complete && styles.knobDone, inactive && !complete && (green ? styles.knobGreenOff : styles.knobOff), { transform: [{ translateX: x }] }]} pointerEvents="none">
         <NxIcon name={complete ? 'check' : 'chevron'} size={22} color={nx.white} />
       </Animated.View>
     </View>
@@ -142,4 +145,6 @@ const styles = StyleSheet.create({
   knob: { position: 'absolute', left: INSET, top: INSET, width: KNOB, height: KNOB, borderRadius: 11, backgroundColor: nx.tripRed, alignItems: 'center', justifyContent: 'center', shadowColor: nx.tripRed, shadowOpacity: 0.15, shadowRadius: 4, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   knobDone: { backgroundColor: nx.green },
   knobOff: { backgroundColor: '#E8A3AB' },
+  knobGreen: { backgroundColor: nx.green, shadowColor: nx.green },
+  knobGreenOff: { backgroundColor: '#9CCBB3' },
 });

@@ -2,6 +2,7 @@
 // bank change, security deposit, settlement statements and the office's operating limits. Lists are Firestore
 // listeners; every change goes through a server function.
 import { setPartnerRules } from '../utils/partnerRules';
+import { fuelRuleOf, type FuelRule } from '../utils/fuelRule';
 import { collection, doc, onSnapshot, query, where, type DocumentData, type Timestamp } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { callFunction } from './callables';
@@ -21,10 +22,22 @@ export interface OperationsConfig {
   noShowWaitMinutes: number;
   cancellation: { lastMinuteHours: number; lastMinuteCharge: number; graceHours: number; afterGraceCharge: number };
   cancelReasons?: CancelReason[];
+  /** Services with no cancellation charge. */
+  penaltyOff?: string[];
   /** False when the office has switched the vendor cancellation charges off. */
   cancellationCharges: boolean;
   /** Every duty's reporting time is this many minutes before its pickup time. */
   reportingMinutes: number;
+  /** Services with no early reporting time. */
+  reportingOff?: string[];
+  /** Services with no assignment deadline, no driver no-show and no customer no-show wait. Read through opsFor. */
+  assignmentOff?: string[];
+  driverNoShowOff?: string[];
+  /** Services switched off under Partner penalties (Assignment missed, No-Show, Nesam Partner cancellation). */
+  assignmentPenaltyOff?: string[];
+  noShowPenaltyOff?: string[];
+  vendorCancelOff?: string[];
+  customerNoShowOff?: string[];
   /** The Late Arrival penalty and the services it applies to (['all'] or a list); null while it is off. */
   lateArrival: { amount: number; tripTypes: string[] } | null;
   /** Minutes the driver waits at the pickup before a duty closes as a customer no-show; 0 = not set. */
@@ -32,6 +45,8 @@ export interface OperationsConfig {
   supportPhone: string;
   /** Seconds after publication before vendors may accept or bid (settings/operations.dutyRelease); 0 = immediately. */
   vendorReleaseSeconds: number;
+  /** Which fuel may serve a duty (settings/operations.fuelRule). */
+  fuelRule: FuelRule;
 }
 
 export interface PartnerRequestRecord {
@@ -80,9 +95,11 @@ const rupees = (v: unknown, d: number) => (typeof v === 'number' && Number.isSaf
 const TRIP_TYPES = ['all', 'one_way', 'round_trip', 'multicity', 'local', 'rental', 'airport'];
 
 /** The booking rules the vendor is told before accepting. Same reading as functions/src/domain/bookingRules.ts. */
-function dutyRulesOf(raw: unknown): Pick<OperationsConfig, 'cancellationCharges' | 'reportingMinutes' | 'lateArrival' | 'customerWaitMinutes'> {
+function dutyRulesOf(raw: unknown): Pick<OperationsConfig, 'cancellationCharges' | 'reportingMinutes' | 'reportingOff' | 'lateArrival' | 'customerWaitMinutes' | 'assignmentOff' | 'driverNoShowOff' | 'customerNoShowOff' | 'assignmentPenaltyOff' | 'noShowPenaltyOff' | 'vendorCancelOff'> {
   const r = (raw && typeof raw === 'object' ? raw : {}) as {
-    reportingMinutesBefore?: unknown; customerNoShowWaitMinutes?: unknown;
+    reportingMinutesBefore?: unknown; customerNoShowWaitMinutes?: unknown; reportingOff?: unknown;
+    assignmentOff?: unknown; driverNoShowOff?: unknown; customerNoShowOff?: unknown;
+    assignmentPenaltyOff?: unknown; noShowPenaltyOff?: unknown; vendorCancelOff?: unknown;
     lateArrival?: { enabled?: unknown; amount?: unknown; tripTypes?: unknown };
     penalties?: { vendorCancellation?: { enabled?: unknown } };
   };
@@ -90,9 +107,17 @@ function dutyRulesOf(raw: unknown): Pick<OperationsConfig, 'cancellationCharges'
   const late = r.lateArrival;
   const amount = rupees(late?.amount, 0);
   const tripTypes = Array.isArray(late?.tripTypes) ? late.tripTypes.filter((t): t is string => TRIP_TYPES.includes(t as string)) : ['all'];
+  const kinds = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string') : []);
   return {
+    assignmentOff: kinds(r.assignmentOff),
+    driverNoShowOff: kinds(r.driverNoShowOff),
+    customerNoShowOff: kinds(r.customerNoShowOff),
+    assignmentPenaltyOff: kinds(r.assignmentPenaltyOff),
+    noShowPenaltyOff: kinds(r.noShowPenaltyOff),
+    vendorCancelOff: kinds(r.vendorCancelOff),
     cancellationCharges: r.penalties?.vendorCancellation?.enabled !== false,
     reportingMinutes: minutes(r.reportingMinutesBefore, 0) ?? 15,
+    reportingOff: Array.isArray(r.reportingOff) ? r.reportingOff.filter((t): t is string => typeof t === 'string') : [],
     lateArrival: late?.enabled === true && amount > 0 && tripTypes.length ? { amount, tripTypes } : null,
     customerWaitMinutes: minutes(r.customerNoShowWaitMinutes, 1) ?? 0,
   };
@@ -107,6 +132,21 @@ export function serviceKindOf(...names: string[]): string {
   if (has(/rental|hour/i)) return 'rental';
   if (has(/pickup\s*&|local/i)) return 'local';
   return 'one_way';
+}
+
+/** The rules for one service: a deadline or no-show rule the office switched off for it reads as off (server rulesFor). */
+export function opsFor(ops: OperationsConfig, kind: string): OperationsConfig {
+  const assignment = !ops.assignmentOff?.includes(kind), driver = !ops.driverNoShowOff?.includes(kind), customer = !ops.customerNoShowOff?.includes(kind);
+  const missed = !ops.assignmentPenaltyOff?.includes(kind), noShow = !ops.noShowPenaltyOff?.includes(kind), cancel = !ops.vendorCancelOff?.includes(kind);
+  if (assignment && driver && customer && missed && noShow && cancel) return ops;
+  return {
+    ...ops,
+    ...(assignment ? {} : { assignmentWindowHours: 72, assignBeforePickupHours: 0, assignmentDeadlineOn: false }),
+    ...(assignment && missed ? {} : { missedAssignmentPenalty: 0, missedPenaltyAutomatic: false }),
+    ...(driver && noShow ? {} : { noShowPenalty: 0, noShowWaitMinutes: 0 }),
+    ...(cancel ? {} : { cancellationCharges: false }),
+    ...(customer ? {} : { customerWaitMinutes: 0 }),
+  };
 }
 
 export function mapOperations(d: DocumentData | undefined): OperationsConfig {
@@ -134,7 +174,9 @@ export function mapOperations(d: DocumentData | undefined): OperationsConfig {
     noShowWaitMinutes: noShowAmount > 0 ? noShowWait : 0,
     cancellation: { lastMinuteHours: hours(c.lastMinuteHours, 4), lastMinuteCharge: rupees(c.lastMinuteCharge, 1000), graceHours: hours(c.graceHours, 4), afterGraceCharge: rupees(c.afterGraceCharge, 500) },
     cancelReasons: partnerReasonsOf(d?.unallocationReasons),
+    penaltyOff: Array.isArray(d?.unallocationPenaltyOff) ? d.unallocationPenaltyOff : [],
     ...dutyRulesOf(d?.bookingRules),
+    fuelRule: fuelRuleOf(d),
     supportPhone: s(d?.supportPhone) || '+919025033330',
     // Same reading as functions/src/release.ts releaseConfigOf: waves are off unless enabled.
     vendorReleaseSeconds: (() => {

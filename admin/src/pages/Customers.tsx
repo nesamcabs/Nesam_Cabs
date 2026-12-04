@@ -9,7 +9,7 @@ import { ExportDialog, type ExportSpec } from "../components/ui/RecordKit";
 import { csv, type ExportFormat } from "../utils/exportData";
 import { useAccess, useCan, useCanDo } from "../components/AccessContext";
 import { CdToast } from "../components/customers/Layer";
-import { AuditLedger, BTN_ACTION, BTN_PRIMARY, BTN_SECONDARY, CARD, SummaryStrip } from "../components/customers/Parts";
+import { AuditLedger, BTN_ACTION, BTN_PRIMARY, BTN_SECONDARY, CARD } from "../components/customers/Parts";
 import { CustomerTable, customerCodeOf, emailOf, extraColumnsOf, maskedEmailOf } from "../components/customers/CustomerTable";
 import { CustomerDrawer } from "../components/customers/Drawer";
 import { CustomerFormDialog, MarkPaidDialog, RevealDialog } from "../components/customers/Dialogs";
@@ -251,20 +251,19 @@ export default function Customers({ onNavigate, onBookCustomer }: {
 
       {/* Not clipped: the Brand list opens over the card. */}
       <section className={CARD} aria-label="Customers">
-        <SummaryStrip k={kpis} loading={customers === null} />
-        <div className="cdx-tabs">
+        {/* One line: group tabs (their counts are the totals; the money due sits on Credit Due), then search, brand and Select. */}
+        <div className="cdx-bar">
           <div role="group" aria-label="Segment" className="cdx-tabs__list">
             {SEGMENTS.map((t) => (
               <button key={t.id} type="button" aria-pressed={segment === t.id} onClick={() => { setSegment(t.id); setPage(1); }}
-                className="cdx-tab">{t.label} <span className="cdx-tab__count">{counts[t.id]}</span></button>
+                className="cdx-tab">{t.label} <span className="cdx-tab__count">{counts[t.id]}</span>
+                {t.id === "Due" && kpis.due > 0.004 && <span className="cdx-tab__due" title="Pending credit due">{inr(kpis.due)}</span>}</button>
             ))}
           </div>
-          <InfoTip {...PEOPLE_FLEET_HELP.groups} />
-        </div>
-        <div className="cdx-tools">
+          <div className="cdx-tools">
             <div className="cdx-search relative">
               <Icon name="search" size={14} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input type="search" aria-label="Search customers" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search name, ID (NSM-CU), mobile or city..."
+              <input type="search" aria-label="Search customers" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search name, ID or mobile"
                 className="w-full h-9 pl-8 pr-3 text-xs font-medium bg-slate-50 border border-slate-200 rounded-[12px] focus:bg-white focus:border-crimson-800 focus:outline-none" />
             </div>
             <div className="cd-brandpick">
@@ -276,11 +275,13 @@ export default function Customers({ onNavigate, onBookCustomer }: {
                 ]} />
             </div>
             {(canEdit || canExport) && (
-              <button type="button" aria-pressed={selecting} disabled={busyBulk} onClick={() => (selecting ? stopSelecting() : setSelecting(true))} className={`${BTN_SECONDARY} whitespace-nowrap`}>
+              <button type="button" aria-pressed={selecting} disabled={busyBulk} onClick={() => (selecting ? stopSelecting() : setSelecting(true))} className={`cdx-btn ${BTN_SECONDARY} whitespace-nowrap`}>
                 <Icon name={selecting ? "x" : "list-checks"} size={16} className="text-slate-500" /><span>{selecting ? "Cancel" : "Select"}</span>
               </button>
             )}
-            {filtersOn && <button type="button" onClick={clearFilters} className="h-9 px-3 rounded-[12px] text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200/80">Clear</button>}
+            {filtersOn && <button type="button" onClick={clearFilters} className="cdx-btn h-9 px-3 rounded-[12px] text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200/80">Clear</button>}
+            <InfoTip {...PEOPLE_FLEET_HELP.groups} />
+          </div>
         </div>
 
         {selecting && (

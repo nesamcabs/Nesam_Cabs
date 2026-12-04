@@ -106,7 +106,7 @@ export function VehicleSheet({ raw, name, onClose, onDone }: { raw: Raw; name: s
           {date("fitnessExpiry", "FC valid till")}
         </div>
         <label className="ds-field vrf-form-wide"><span>What was wrong</span><input className="ds-input" value={reason} maxLength={200} onChange={(e) => { setReason(e.target.value); setError(null); }} /></label>
-        <p className="ds-note vrf-form-wide">Match every value with the uploaded RC and papers before saving.</p>
+        <p className="ds-note vrf-form-wide">Match every value with the uploaded RC and papers before saving. Earlier bookings keep the old vehicle number.</p>
       </form>
     </Modal>
   );

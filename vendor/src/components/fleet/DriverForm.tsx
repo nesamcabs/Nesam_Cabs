@@ -1,4 +1,4 @@
-// Add driver, shown as a bottom sheet like the vehicle form: selfie and licence photo, the driver's details with the
+// Add driver, shown as a bottom sheet like the vehicle form: selfie and licence (front and back), the driver's details with the
 // licence's last valid day, Aadhaar and PAN (optional), then the mobile number. Papers are scanned, and on the web a scan
 // fills the fields that are still empty.
 // The mobile number is checked against NESAM's records as soon as all ten digits are in: a number with no ID can be
@@ -44,6 +44,7 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
   const [submitted, setSubmitted] = useState(false);
   const [licence, setLicence] = useState('');
   const [licenceUrl, setLicenceUrl] = useState('');
+  const [licenceBackUrl, setLicenceBackUrl] = useState('');
   const [selfieUrl, setSelfieUrl] = useState('');
   const [expiry, setExpiry] = useState('');
   const [aadhaar, setAadhaar] = useState('');
@@ -108,6 +109,10 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
     setReading((n) => n + 1);
     try { await readPaper(kind, file); } finally { setReading((n) => n - 1); }
   };
+  // The licence back is read only while the number or the date is still missing.
+  const readLicenceBack = (file: LocalFile) => {
+    if (!latest.current.licence || !latest.current.expiry) void read('licence', file);
+  };
   // The back is read only while the number is still empty.
   const readAadhaarBack = (file: LocalFile) => {
     if (!latest.current.aadhaar) void read('aadhaarBack', file);
@@ -171,7 +176,7 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
 
   const invite = async () => {
     setSubmitted(true);
-    if (!name.trim() || !valid || !isLicence(licence) || expiryError || !licenceUrl || !selfieUrl || aadhaarError || panError) {
+    if (!name.trim() || !valid || !isLicence(licence) || expiryError || !licenceUrl || !licenceBackUrl || !selfieUrl || aadhaarError || panError) {
       setError('Please complete the fields marked in red.');
       return;
     }
@@ -180,7 +185,7 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
     if (uploads > 0) { setError('Please wait for the upload to finish.'); return; }
     setBusy(true); setError('');
     try {
-      await inviteDriver(identity, mobile, '', formatName(name),{ number: licence, expiry, photoUrl: licenceUrl, selfieUrl },
+      await inviteDriver(identity, mobile, '', formatName(name),{ number: licence, expiry, photoUrl: licenceUrl, backPhotoUrl: licenceBackUrl, selfieUrl },
         { aadhaarNumber: digitsOnly(aadhaar), aadhaarFrontUrl: aadhaarUrl, aadhaarBackUrl, panNumber: pan, panPhotoUrl: panUrl });
       setInvited(true); flash(`Driver added: ${formatPhone(mobile)}.`);
     } catch (e) { setError(e instanceof VendorActionError ? e.message : describeDataError(e)); }
@@ -189,7 +194,7 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
   const newNumber = () => { setMobile(''); setError(''); setLookup({ key: '', status: 'new' }); };
   const reset = () => {
     turns.current = { licence: turns.current.licence + 1, aadhaar: turns.current.aadhaar + 1, aadhaarBack: turns.current.aadhaarBack + 1, pan: turns.current.pan + 1 };
-    setLicence(''); setLicenceUrl(''); setSelfieUrl(''); setName(''); setExpiry(''); setAadhaar(''); setAadhaarUrl(''); setAadhaarBackUrl(''); setPan(''); setPanUrl('');
+    setLicence(''); setLicenceUrl(''); setLicenceBackUrl(''); setSelfieUrl(''); setName(''); setExpiry(''); setAadhaar(''); setAadhaarUrl(''); setAadhaarBackUrl(''); setPan(''); setPanUrl('');
     setNotes(NO_NOTES); setLicenceScan(null); setDraft(newDraft()); setSubmitted(false); setInvited(false); newNumber();
   };
 
@@ -211,7 +216,7 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
       <View>
         {invited ? (
           <>
-            <Notice tone="green" title="Driver added" text={`NESAM will verify the licence. ${formatPhone(mobile)} can now sign in to the NESAM Driver app with a mobile OTP, and appears in your fleet once they do.`} />
+            <Notice tone="green" title="Driver added" text={`${formatPhone(mobile)} can now sign in to the NESAM Driver app with a mobile OTP and goes straight in. As the Nesam partner, you are responsible for this driver.`} />
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
               <Btn kind="secondary" icon="people-outline" title="View drivers" onPress={() => { onClose(); goSection('Fleet', { tab: 'Drivers' }); }} style={{ flex: 1 }} />
               <Btn kind="secondary" icon="add" title="Add another" onPress={reset} style={{ flex: 1 }} />
@@ -233,24 +238,20 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
                 error={submitted && !selfieUrl ? 'Upload the driver’s selfie' : ''}
                 onBusyChange={onBusyChange}
               />
-              <DocRow
+              <FrontBackRow
                 key={`licence-${draft}`}
                 icon="card-outline"
-                title="Driving licence photo"
-                capture="scan"
-                onFile={(file) => void read('licence', file)}
+                title="Driving licence"
                 note={notes.licence}
                 vehicleId={draft}
                 folder="drivers"
-                kind="licence"
-                value={licenceUrl}
-                onChange={setLicenceUrl}
-                required
-                error={submitted && !licenceUrl ? 'Scan the driving licence' : ''}
                 onBusyChange={onBusyChange}
-              >
-                {licenceLines ? <ScanResult lines={licenceLines} /> : null}
-              </DocRow>
+                sides={[
+                  { label: 'Front', kind: 'licence', value: licenceUrl, onChange: setLicenceUrl, onFile: (file) => void read('licence', file), error: submitted && !licenceUrl ? 'Scan the front' : '' },
+                  { label: 'Back', kind: 'licence-back', value: licenceBackUrl, onChange: setLicenceBackUrl, onFile: readLicenceBack, error: submitted && !licenceBackUrl ? 'Scan the back' : '' },
+                ]}
+              />
+              {licenceLines ? <ScanResult lines={licenceLines} /> : null}
             </Section>
 
             <Section>

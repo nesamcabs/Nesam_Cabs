@@ -1,0 +1,106 @@
+/*
+ * Service & Fare Settings → Rules & penalties, laid out as the road a booking travels: each stop under a centred heading. Red and white only; nothing is filled black.
+ * This page reads from the left (labels, then their control), unlike the rest of the panel (styles/centerText.css).
+ */
+.brx { --brx-tint: #fdf3f4; --brx-line: #f0d5d8; --brx-soft: #fafbfc; display: grid; gap: 18px; width: 100%; }
+.ds-main .brx { text-align: left; }
+.ds-main .brx input.brx-reason { text-align: left; }
+.ds-main .brx ul.brx-notes { width: auto; margin: 0; }
+
+/* ── Stops, each under a centred heading ───────────────────────────── */
+.brx-stops { display: grid; gap: 18px; }
+.brx-stop { min-width: 0; }
+.brx-stop__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 12px; min-height: 34px; padding-top: 6px; margin-bottom: 8px; text-align: center; }
+.brx-stop__head h3 { margin: 0; color: var(--color-ink); font-size: 15px; font-weight: 800; }
+.brx-stop__head p { margin: 0; color: var(--color-muted); font-size: 12px; }
+.brx-card { overflow: hidden; border: 1px solid var(--color-line); border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / .05); }
+.brx-card > * + * { border-top: 1px solid var(--color-line); }
+
+/* ── One setting: icon, words, control ─────────────────────────────── */
+.brx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 15px 20px; }
+.brx-row__ico { display: grid; flex: none; place-items: center; align-self: flex-start; width: 36px; height: 36px; border-radius: 11px; background: var(--brx-tint); color: var(--color-brand); }
+.brx-row__lead { display: flex; flex: 1 1 340px; gap: 14px; min-width: 0; }
+.brx-row__words { min-width: 0; max-width: 760px; }
+.brx-row__title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--color-ink); font-size: 13px; font-weight: 700; }
+.brx-row__help { margin: 2px 0 0; color: var(--color-muted); font-size: 12px; line-height: 1.55; }
+.brx-row__control { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.brx-note { display: flex; align-items: flex-start; gap: 7px; width: fit-content; max-width: 100%; margin-top: 7px; padding: 4px 10px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--brx-soft); color: var(--color-ink); font-size: 12px; font-weight: 600; line-height: 1.5; }
+.brx-note > svg, .brx-note__dot { flex: none; margin-top: 3px; }
+.brx-note__dot { width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: #9aa5b5; }
+.brx-note.is-on { border-color: #cfe9d8; background: #f3fbf5; }
+.brx-note.is-on .brx-note__dot { background: #15803d; }
+
+/* ── Time rules: one plain sentence, then the same thing as clock times ── */
+.brx-row__plain { display: grid; justify-items: start; gap: 6px; margin-top: 3px; }
+.ds-main .brx p.brx-rule { margin: 0; color: var(--color-body); font-size: 12px; line-height: 1.55; }
+.brx-eg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.brx-eg__point { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border: 1px solid var(--color-line); border-radius: 8px; background: var(--brx-soft); color: var(--color-muted); font-size: 11.5px; font-weight: 600; }
+.brx-eg__point b { color: var(--color-ink); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.brx-eg__point.is-limit { border-color: var(--brx-line); background: var(--brx-tint); color: var(--color-brand); }
+.brx-eg__point.is-limit b { color: var(--color-brand); }
+.brx-eg__arrow { color: var(--color-muted); font-size: 13px; font-weight: 700; }
+.brx-eg__head { color: var(--color-muted); font-size: 11px; font-weight: 700; }
+.brx-eg__also { color: var(--color-muted); font-size: 11.5px; line-height: 1.5; }
+/* The number boxes of these rows sit in one column (two limits stack), each row with its own switch at the end. */
+.brx-timing { display: flex; align-items: center; gap: 18px; }
+.brx-timing__boxes { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+
+/* ── Settings that open under a switch ─────────────────────────────── */
+.brx-panel { padding: 6px 20px 6px 70px; background: var(--brx-soft); }
+.brx-panel__step { position: relative; display: grid; grid-template-columns: 24px 132px minmax(0, 1fr); gap: 4px 12px; padding: 11px 0; }
+.brx-panel__step + .brx-panel__step { border-top: 1px dashed var(--color-line-strong); }
+.brx-panel__no { display: grid; place-items: center; width: 24px; height: 24px; margin-top: 6px; border-radius: 7px; background: var(--brx-tint); color: var(--color-brand); font-size: 12px; font-weight: 800; }
+.brx-panel__title { padding-top: 9px; color: var(--color-ink); font-size: 12px; font-weight: 700; }
+.brx-panel__help { margin: 6px 0 0; color: var(--color-muted); font-size: 12px; line-height: 1.55; }
+.brx-panel__foot { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 0 8px; border-top: 1px dashed var(--color-line-strong); color: var(--color-muted); font-size: 12px; line-height: 1.55; }
+.brx-panel__foot > svg { flex: none; margin-top: 2px; color: var(--color-brand); }
+@media (max-width: 760px) {
+  .brx-panel { padding-left: 20px; }
+  .brx-panel__step { grid-template-columns: 24px minmax(0, 1fr); }
+  .brx-panel__step > :last-child { grid-column: 2; }
+}
+
+/* ── Choices: the picked one is outlined red with a red tick ───────── */
+.brx-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.brx-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 14px; border: 1.5px solid var(--color-line-strong); border-radius: 999px; background: #fff; color: var(--color-body); font-size: 12px; font-weight: 600; cursor: pointer; transition: border-color 120ms ease, background 120ms ease, color 120ms ease; }
+.brx-chip:hover:not(:disabled):not(.is-on) { border-color: #d99aa1; color: var(--color-ink); }
+.brx-chip.is-on { padding-left: 8px; border-color: var(--color-brand); background: var(--brx-tint); color: var(--color-brand); font-weight: 700; }
+.brx-chip__tick { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--color-brand); color: #fff; }
+.brx-chip:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.brx-chip:disabled { cursor: not-allowed; opacity: .6; }
+
+/* ── Notes box and the save bar ────────────────────────────────────── */
+.brx-save { position: sticky; bottom: 0; z-index: 10; padding: 11px 14px; border: 1px solid var(--brx-line); border-radius: 14px; background: #fff; box-shadow: 0 -6px 20px rgb(15 23 42 / .09); }
+.brx-save__state { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: var(--color-muted); }
+.brx-save__state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #c3cbd6; }
+.brx-save__state.is-dirty { color: #b45309; }
+.brx-save__state.is-dirty::before { background: #d97706; }
+
+
+/* Customer charges: one line a charge (name and switch), one column a vehicle. Each table sits under its own title, with no line between. */
+.brx-row:has(+ .brx-local) { justify-content: center; padding-bottom: 4px; }
+.brx-row:has(+ .brx-local) .brx-row__lead { flex: 0 1 auto; align-items: center; }
+.brx-row:has(+ .brx-local) .brx-row__ico { align-self: center; }
+.brx-row:has(+ .brx-local) .brx-row__words { text-align: center; }
+.brx-row:has(+ .brx-local) .brx-row__title { justify-content: center; }
+.brx-card > .brx-row + .brx-local { border-top: 0; }
+.brx-local { overflow-x: auto; padding: 0 20px 14px; }
+.brx-local table { margin: 0 auto; border-collapse: collapse; font-size: 12px; color: var(--color-ink); }
+.brx-local th, .brx-local td { padding: 7px 5px; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--color-line); }
+.brx-local tbody tr:last-child > * { border-bottom: 0; }
+.brx-local th { font-weight: 600; }
+.brx-local tr > :first-child { padding-right: 16px; text-align: left; }
+/* One fixed width for the names, so the vehicle columns of both tables fall in the same place. */
+.brx-local__charge { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 260px; }
+.brx-local td > span { height: 28px; }
+.brx-local td > span > span { padding: 0 7px; font-size: 12px; }
+.brx-local td input { font-size: 12px; }
+
+/* Distance limits by service: km box and switch side by side; the switch colour says on or off. */
+.brx-dist th, .brx-dist td { padding: 7px 10px; }
+.brx-dist thead th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-muted); }
+.brx-dist tr > :first-child { padding-left: 4px; }
+.brx-dist__cell { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.brx-dist__cell > span:first-child { height: 30px; }
+.brx-dist__cell > span:first-child > span { padding: 0 6px; font-size: 11.5px; }
+.brx-dist__cell > span:last-child > span[aria-hidden="true"] { display: none; }

@@ -334,7 +334,8 @@ export function VehicleForm({
     insuranceDocUrl: form.insuranceDocUrl ? '' : 'Scan the insurance policy',
     permitExpiry: isBike ? '' : !form.permitExpiry ? 'Required' : form.permitExpiry <= today ? 'Permit has expired' : '',
     statePermitDocUrl: isBike || form.statePermitDocUrl ? '' : 'Scan the permit',
-    fitnessExpiry: !isBike && form.fitnessExpiry && form.fitnessExpiry <= today ? 'Fitness certificate has expired' : '',
+    fitnessExpiry: isBike ? '' : !form.fitnessExpiry ? 'Required' : form.fitnessExpiry <= today ? 'Fitness certificate has expired' : '',
+    fitnessDocUrl: isBike || form.fitnessDocUrl ? '' : 'Scan the fitness certificate',
   };
   const err = (k: keyof typeof errors) => (submitted ? errors[k] : '');
 
@@ -525,8 +526,8 @@ export function VehicleForm({
                   onChange={(u) => set('statePermitDocUrl', u)} onBusyChange={onBusy} error={err('statePermitDocUrl')}>
                   <CalendarField inline label="Valid till" value={form.permitExpiry} onChange={(d) => set('permitExpiry', d)} minimumDate={new Date()} error={err('permitExpiry')} />
                 </DocRow>
-                <DocRow plain flat pdf capture="scan" onFile={readInto('fitness')} note={notes.fitness} review={reviews.fitness} icon="construct-outline" title="Fitness certificate (FC)" vehicleId={id} kind="fitness" value={form.fitnessDocUrl}
-                  onChange={(u) => set('fitnessDocUrl', u)} onBusyChange={onBusy}>
+                <DocRow plain flat pdf capture="scan" onFile={readInto('fitness')} note={notes.fitness} review={reviews.fitness} icon="construct-outline" title="Fitness certificate (FC)" vehicleId={id} kind="fitness" required value={form.fitnessDocUrl}
+                  onChange={(u) => set('fitnessDocUrl', u)} onBusyChange={onBusy} error={err('fitnessDocUrl')}>
                   <CalendarField inline label="Valid till" value={form.fitnessExpiry} onChange={(d) => set('fitnessExpiry', d)} minimumDate={new Date()} error={err('fitnessExpiry')} />
                 </DocRow>
               </>

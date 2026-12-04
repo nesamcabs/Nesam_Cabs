@@ -33,6 +33,9 @@ export default function AutoPublishPanel({ rule, onChange, disabled, terms }: {
   rule: AutoPublishRule; onChange: (r: AutoPublishRule) => void; disabled?: boolean; terms: Record<string, number>;
 }) {
   const [page, setPage] = useState<PostingModeKey>(() => (AUTO_PUBLISH_TRIP_TYPES.some((t) => rule.services[t].enabled && rule.services[t].mode === "fixed") || !AUTO_PUBLISH_TRIP_TYPES.some((t) => rule.services[t].enabled) ? "fixed" : "bid"));
+  // The table is a drop-down: closed until it is asked for.
+  const [open, setOpen] = useState(false);
+  const shown = rule.enabled && open;
   const count = (mode: PostingModeKey) => AUTO_PUBLISH_TRIP_TYPES.filter((t) => rule.services[t].enabled && rule.services[t].mode === mode).length;
   // The older single fields are worked out again from the switches every time.
   const change = (type: AutoPublishTripType, next: AutoServiceRule) => onChange(autoPublishRuleOf({ ...rule, services: { ...rule.services, [type]: next } }));
@@ -53,7 +56,7 @@ export default function AutoPublishPanel({ rule, onChange, disabled, terms }: {
         {rule.enabled ? (
           <div className="ap-tabs" role="tablist" aria-label="Publishing method">
             {PAGES.map(({ mode, icon }) => (
-              <button key={mode} type="button" role="tab" aria-selected={page === mode} className={`ap-tab ${page === mode ? "is-on" : ""}`} onClick={() => setPage(mode)}>
+              <button key={mode} type="button" role="tab" aria-selected={page === mode} className={`ap-tab ${page === mode ? "is-on" : ""}`} onClick={() => { setPage(mode); setOpen(true); }}>
                 <Icon name={icon} size={15} />
                 <span>{MODE_LABEL[mode]}</span>
                 <span className="ap-tab__count">{count(mode)}</span>
@@ -61,10 +64,15 @@ export default function AutoPublishPanel({ rule, onChange, disabled, terms }: {
             ))}
           </div>
         ) : <span className="ap-bar__off">The office team publishes bookings from To Publish.</span>}
-        <span className="ap-bar__switch"><Switch label="Auto Publish" checked={rule.enabled} disabled={disabled} onChange={(enabled) => onChange({ ...rule, enabled })} /></span>
+        <span className="ap-bar__switch"><Switch label="Auto Publish" checked={rule.enabled} disabled={disabled} onChange={(enabled) => { setOpen(enabled); onChange({ ...rule, enabled }); }} /></span>
+        {rule.enabled && (
+          <button type="button" className="ap-drop" aria-expanded={open} aria-label={open ? "Hide trip types" : "Show trip types"} onClick={() => setOpen(!open)}>
+            <Icon name="chevron-down" size={18} />
+          </button>
+        )}
       </div>
 
-      {rule.enabled && (
+      {shown && (
         <div className="ap-table">
           <div className="ap-cols ap-head" aria-hidden="true">
             <span className="ap-head__type">Trip type</span>

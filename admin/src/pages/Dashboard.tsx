@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import Icon from "../components/ui/Icon";
 import "../styles/dashboardFonts";
 import "../styles/dashboardLook.css";
+import "../styles/dashboardLeaf.css";
 import {
   AreaChart,
   Area,
@@ -320,26 +321,25 @@ function MasterDashboard({
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Left: New Bookings Queue */}
             <div className="dsh-card dsh-queue bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col">
-              <div className="dsh-head px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                    New bookings (review &amp; approve)
-                  </h2>
+              <div className="dcl-head">
+                <div className="dcl-leaf dcl-leaf--count">
+                  <span>Waiting</span>
+                  <b>{shown(stageC.new)}</b>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleStageCardClick("new")}
-                  className="text-[11px] font-semibold text-[#D6162A] hover:underline"
-                >
-                  View all ({shown(stageC.new)})
+                <div className="dcl-title">
+                  <h2>New bookings</h2>
+                  <p>Review &amp; approve</p>
+                </div>
+                <button type="button" className="dcl-btn" onClick={() => handleStageCardClick("new")}>
+                  View all
                 </button>
               </div>
               <div className="p-4 space-y-2.5 flex-1">
                 {scopedRows.filter((r) => r.stage === "new").length === 0 ? (
-                  <div className="h-full min-h-[140px] flex flex-col items-center justify-center text-center p-4 text-slate-400" role={listNotice ? "status" : undefined}>
-                    <p className="text-xs font-bold text-slate-700">{listNotice ?? "No new bookings awaiting review"}</p>
-                    {!listNotice && <p className="text-[11px] mt-0.5">New bookings appear here immediately for office review.</p>}
+                  <div className="dcl-empty h-full" role={listNotice ? "status" : undefined}>
+                    <span className="dcl-empty__icon" aria-hidden="true"><Icon name="inbox" size={24} /></span>
+                    <p className="dcl-empty__title">{listNotice ?? "No new bookings awaiting review"}</p>
+                    {!listNotice && <p className="dcl-empty__sub">New bookings appear here immediately for office review.</p>}
                   </div>
                 ) : (
                   scopedRows.filter((r) => r.stage === "new").slice(0, 5).map((r) => (
@@ -388,26 +388,25 @@ function MasterDashboard({
 
             {/* Right: Assignment Priority Queue */}
             <div className="dsh-card dsh-queue bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col">
-              <div className="dsh-head px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#D6162A] animate-pulse" />
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                    Assignment priority (own cab / Nesam Partner)
-                  </h2>
+              <div className="dcl-head">
+                <div className="dcl-leaf dcl-leaf--count">
+                  <span>Waiting</span>
+                  <b>{shown(stageC.assign)}</b>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleStageCardClick("assign")}
-                  className="text-[11px] font-semibold text-[#D6162A] hover:underline"
-                >
-                  Open queue ({shown(stageC.assign)})
+                <div className="dcl-title">
+                  <h2>Assignment priority</h2>
+                  <p>Own cab / Nesam Partner</p>
+                </div>
+                <button type="button" className="dcl-btn" onClick={() => handleStageCardClick("assign")}>
+                  Open queue
                 </button>
               </div>
               <div className="p-4 space-y-2.5 flex-1">
                 {scopedRows.filter((r) => r.stage === "assign").length === 0 ? (
-                  <div className="h-full min-h-[140px] flex flex-col items-center justify-center text-center p-4 text-slate-400" role={listNotice ? "status" : undefined}>
-                    <p className="text-xs font-bold text-slate-700">{listNotice ?? "All accepted duties are allocated"}</p>
-                    {!listNotice && <p className="text-[11px] mt-0.5">Duties needing cab &amp; driver assignment appear here.</p>}
+                  <div className="dcl-empty h-full" role={listNotice ? "status" : undefined}>
+                    <span className="dcl-empty__icon" aria-hidden="true"><Icon name="user-round-check" size={24} /></span>
+                    <p className="dcl-empty__title">{listNotice ?? "All accepted duties are allocated"}</p>
+                    {!listNotice && <p className="dcl-empty__sub">Duties needing cab &amp; driver assignment appear here.</p>}
                   </div>
                 ) : (
                   scopedRows.filter((r) => r.stage === "assign").slice(0, 5).map((r) => (
@@ -561,43 +560,44 @@ function MasterDashboard({
             </div>
 
             {/* Revenue by Booking Source */}
-            <div className="dsh-card lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs flex flex-col justify-between space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Revenue by booking source</h3>
-                  <p className="text-[11px] text-slate-500">Nesam Cabs vs PeopleTaxi.in vs One Way Car Rentals</p>
+            <div className="dsh-card lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col overflow-hidden">
+              <div className="dcl-head">
+                <div className="dcl-leaf dcl-leaf--count">
+                  <span>Bookings</span>
+                  <b>{shown(cmdSummary.count)}</b>
                 </div>
-                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                  3 Channels
-                </span>
+                <div className="dcl-title">
+                  <h3>Revenue by booking source</h3>
+                  <p>{cmdWin.scope.replace(" · IST", "")}</p>
+                </div>
+                <div className="dcl-num">
+                  <b>{money(cmdSummary.booked)}</b>
+                  <span>Total</span>
+                </div>
               </div>
 
-              <div className="space-y-3.5">
+              <ul className="dsr-list">
                 {SOURCE_ORDER.map((s) => {
                   const bkg = cmdSummary.bySource[s];
-                  const totalBooked = Math.max(1, cmdSummary.booked);
-                  const pct = Math.round((bkg.booked / totalBooked) * 100);
-                  const colorCls = s === "nesam" ? "bg-[#D6162A]" : s === "people_taxi" ? "bg-[#E8606C]" : "bg-[#B30F20]";
+                  const pct = Math.round((bkg.booked / Math.max(1, cmdSummary.booked)) * 100);
                   return (
-                    <div key={s} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-slate-800">{SOURCE_NAME[s]}</span>
-                        <span className="font-extrabold text-slate-900">
-                          {money(bkg.booked)} <span className="text-[11px] text-slate-400 font-normal">{bookingsReady ? `(${bkg.count} trips • ${pct}%)` : ""}</span>
-                        </span>
+                    <li key={s} className={`dsr-row dsr-row--${s}`}>
+                      <span className="dsr-logo"><BrandLogo brand={BRAND_LOOK[s]} size={26} /></span>
+                      <div className="dsr-name">
+                        <strong>{SOURCE_NAME[s]}</strong>
+                        <small>{bookingsReady ? `${bkg.count} ${bkg.count === 1 ? "trip" : "trips"}` : pendingText}</small>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                        <div className={`h-full rounded-full ${colorCls} transition-all duration-500`} style={{ width: `${pct}%` }} />
+                      <div className="dsr-amt">
+                        <strong>{money(bkg.booked)}</strong>
+                        <small>{bookingsReady ? `${pct}%` : pendingText}</small>
                       </div>
-                    </div>
+                      <div className="dsr-bar" aria-hidden="true">
+                        <i style={{ width: `${bookingsReady ? pct : 0}%` }} />
+                      </div>
+                    </li>
                   );
                 })}
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs flex items-center justify-between">
-                <span className="text-slate-600">Total bookings in window:</span>
-                <span className="font-bold text-slate-900">{bookingsReady ? `${cmdSummary.count} bookings` : pendingText}</span>
-              </div>
+              </ul>
             </div>
           </section>
 

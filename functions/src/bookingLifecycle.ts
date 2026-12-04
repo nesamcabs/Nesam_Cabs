@@ -18,7 +18,7 @@ import { AUTO_CANCEL_CUSTOMER_REASON } from './domain/autoCancel';
 import { maxRefund, summarizePayments } from './domain/bookingFlow';
 import {
   ATTENTION_LABEL, BookingRules, CommitmentSource, FAILURE_LABEL, FailureKind, LATE_ARRIVAL_LABEL, PartnerCommitment, bookingRulesOf, claimCutoffMs, commitmentFor, cutoffPassed,
-  lifecycleActionOf, millisOf, localChargeOf } from './domain/bookingRules';
+  lifecycleActionOf, millisOf, localChargeOf, rulesFor } from './domain/bookingRules';
 import { announceToPartners, money, prioritiseRepublished } from './marketplace';
 import { closeVendorAssignment } from './vendorReliability';
 import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
@@ -31,9 +31,10 @@ const code = (b: DocumentData, id: string) => text(b.bookingId) || id;
 type Pushes = { id: string; input: NotifyInput }[];
 
 /** Booking fields recording the commitment a party just made (frozen penalty amounts and waits included). */
-export function commitmentFields(ops: DocumentData | undefined, party: 'vendor' | 'driver', partyId: string, partyName: string, source: CommitmentSource, nowMs = Date.now()): Record<string, unknown> {
-  const rules = bookingRulesOf(ops);
-  const c = commitmentFor(party, partyId, partyName, source, rules, cancellationPolicyOf(ops), nowMs);
+export function commitmentFields(ops: DocumentData | undefined, party: 'vendor' | 'driver', partyId: string, partyName: string, source: CommitmentSource, booking: DocumentData, nowMs = Date.now()): Record<string, unknown> {
+  // Terms for this booking's service: a deadline or no-show rule that is not for it is not kept on the commitment.
+  const rules = rulesFor(bookingRulesOf(ops), booking);
+  const c = commitmentFor(party, partyId, partyName, source, rules, cancellationPolicyOf(ops), nowMs, booking);
   return { partnerCommitment: { ...c, at: Timestamp.fromMillis(nowMs) }, needsAttention: FieldValue.delete() };
 }
 
@@ -82,7 +83,7 @@ export function releaseAfterFailureInTx(tx: Transaction, c: FailureContext, push
   const offerCutoff = millisOf(m?.cutoffAt);
   const cutoffOpen = !cutoffPassed(b, c.rules, c.nowMs) && !(offerCutoff !== null && c.nowMs >= offerCutoff);
   const canReopen = !!m && money(m.offeredPayout) > 0;
-  const outcome: FailureOutcome = !cutoffOpen ? 'cancelled' : c.rules.republishOnFailure && canReopen ? 'republished' : 'attention';
+  const outcome: FailureOutcome = !cutoffOpen ? 'cancelled' : rulesFor(c.rules, b).republishOnFailure && canReopen ? 'republished' : 'attention';
   const oldDriver = { id: text(b.assignedDriverId), name: text(b.assignedDriverName || b.driver), vehicleId: text(b.assignedVehicleId), vehicleNumber: text(b.assignedVehicleNumber), vendorId: text(b.assignedVendorId) };
   const failure = { kind: c.failure, label, detail: c.detail.slice(0, 300), party: c.party, partyId: c.partyId, partyName: c.partyName, commitmentId: c.commitmentId, outcome, at: Timestamp.fromMillis(c.nowMs), by: c.actor.uid, byName: c.actor.name, ...(oldDriver.id ? { driverId: oldDriver.id } : {}) };
   const release: Record<string, unknown> = {

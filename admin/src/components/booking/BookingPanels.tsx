@@ -141,7 +141,7 @@ export interface VerificationDoc {
   flagged?: boolean;
   odometerReading?: number;
   submittedAt?: unknown;
-  photos?: Partial<Record<"front" | "rear" | "interior", PhotoInfo>>;
+  photos?: Partial<Record<"front" | "rear" | "interior" | "odometer", PhotoInfo>>;
   vehicleNumber?: string;
 }
 
@@ -162,12 +162,12 @@ export function StoragePhoto({ path, label }: { path: string; label: string }) {
   );
 }
 
-export function VehicleVerificationPanel({ doc, error }: { doc: VerificationDoc | null | undefined; error: string | null }) {
+export function VehicleVerificationPanel({ doc, error, endOdometer }: { doc: VerificationDoc | null | undefined; error: string | null; endOdometer?: string }) {
   if (error) return <Notice tone="error">{error}</Notice>;
   if (doc === undefined) return <p className="text-sm text-muted" role="status">Loading verification…</p>;
   if (!doc || (doc.status !== "Submitted" && doc.status !== "InProgress" && doc.status !== "Superseded" && doc.status !== "Rejected")) return <p className="text-sm text-muted">No vehicle photos have been submitted for this trip yet.</p>;
   // Rear and dashboard are no longer asked for; they show only on trips that have them.
-  const all: ["front" | "rear" | "interior", string][] = [["front", "Vehicle front"], ["rear", "Vehicle rear"], ["interior", "Dashboard / interior"]];
+  const all: ["front" | "rear" | "interior" | "odometer", string][] = [["front", "Vehicle front"], ["odometer", "Starting odometer"], ["rear", "Vehicle rear"], ["interior", "Dashboard / interior"]];
   const slots = all.filter(([slot]) => slot === "front" || doc.photos?.[slot]);
   return (
     <div className="space-y-3">
@@ -192,6 +192,12 @@ export function VehicleVerificationPanel({ doc, error }: { doc: VerificationDoc 
             </div>
           );
         })}
+        {endOdometer && (
+          <div className="space-y-1">
+            <div className="text-xs font-semibold text-body">Ending odometer</div>
+            <StoragePhoto path={endOdometer} label="Ending odometer" />
+          </div>
+        )}
       </div>
       <p className="text-xs text-muted">Risk flags are signals for review — they are not proof that a photo is genuine or fake.</p>
     </div>

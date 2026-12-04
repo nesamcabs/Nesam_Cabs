@@ -19,9 +19,9 @@ interface Form {
 }
 
 const DEFAULTS: Form = {
-  minLead: "30", maxDays: "30", radius: "3", fixAge: "120", fixAcc: "200", startWindow: "360",
+  minLead: "30", maxDays: "30", radius: "3", fixAge: "120", fixAcc: "200", startWindow: "180",
   buffer: "45", speed: "40", tripMin: "180", waves: false, ownersAll: "120", vendors: "180", topRated: "4.5",
-  settleSmall: "300", settleMode: "payout", settleHours: "4",
+  settleSmall: "300", settleMode: "payout", settleHours: "5",
 };
 
 const fromOps = (o: Ops | null): Form => ({

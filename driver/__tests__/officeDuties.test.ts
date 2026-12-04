@@ -14,6 +14,12 @@ describe('office duty switches for vendor drivers', () => {
     expect(officeDutiesOff(settings, 'd3')).toEqual(['Rental']);
   });
 
+  it('holds an owner driver to their own list only', () => {
+    const settings = { off: ['rental'], drivers: { o1: { off: ['airport'] } } };
+    expect(officeDutiesOff(settings, 'o1', false)).toEqual(['Airport']);
+    expect(officeDutiesOff(settings, 'o2', false)).toEqual([]);
+  });
+
   it('names a duty the way the switches are named', () => {
     expect(officeTypeName({ tripType: 'Local Rental', service: '' } as never)).toBe('Rental');
     expect(officeTypeName({ tripType: 'Round Trip', service: 'Outstation' } as never)).toBe('Round Trip');

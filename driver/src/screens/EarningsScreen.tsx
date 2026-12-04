@@ -1,22 +1,26 @@
-// Earnings & Wallet: one page for the driver's money. The balance and the payout action sit on top, then what was credited
-// (7-day chart and totals), what is still under settlement review, and one activity list for trip
-// payouts, wallet ledger entries and payout requests. Every figure comes from the server's wallet ledger
+// Earnings & Wallet. The Earnings page is one account statement: what was credited (totals and 7-day chart), and one
+// activity table for trip payouts, wallet ledger entries and payout requests.
+// The wallet cards at the end of this file are the Wallet page, opened from Profile. Every figure comes from the server's wallet ledger
 // (wallets/driver_{uid}, wallet_ledger, payout_requests); the phone only sums what the server credited.
 import React, { useMemo, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/nx/Text';
 import { useDriverData } from '../context/DriverData';
-import { NxScreen, useShell } from '../components/nx/Shell';
+import { NxScreen } from '../components/nx/Shell';
 import { useLayout } from '../components/nx/layout';
 import { NxDialog } from '../components/nx/Dialog';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
-import { NxBadge, NxButton, NxCardHeading, NxEmpty, NxField, NxFormError, NxInfo, NxListItem, NxPills, NxRow, NxSheet, isHovered, placeName } from '../components/nx/primitives';
+import { NxBadge, NxButton, NxEmpty, NxField, NxFormError, NxInfo, NxPills, NxRow, isHovered, placeName } from '../components/nx/primitives';
 import { NxStrip } from '../components/nx/NxStrip';
 import { payoutLabel } from '../components/nx/tripFormat';
 import { DuesCard, useSecurityRecharge } from '../components/nx/PartnerPayments';
-import { goTab } from '../navigation/navItems';
 import { DriverActionError, minPayout, requestPayout, validatePayoutAmount, withdrawOn } from '../services/driverService';
 import { last7Days, summarizeEarnings, tripEarningStatus } from '../utils/ledger';
+import { heldTripMoney } from '../utils/withdrawHold';
+import { partnerRules } from '../utils/partnerRules';
+import { useNow } from '../hooks/useNow';
+import { formatTime12 } from '../utils/time';
 import { AreaSwitch } from '../components/nx/AreaSwitch';
 import { type DutyArea, dutyAreaOf } from '../utils/dutyArea';
 import { formatINR } from '../utils/format';
@@ -41,7 +45,6 @@ const ENTRY_STATUS: Record<string, string> = {
   completed: 'Completed',
   cancelled: 'Released',
 };
-const ENTRY_ICON: Record<string, NxIconName> = { trip_earning: 'car', toll_reimbursement: 'trip', cash_collected: 'wallet', payout: 'bank', penalty: 'alert' };
 
 type Activity = 'trips' | 'ledger' | 'payouts';
 /** Rows shown before "Show all"; the full list is capped at the server's latest entries. */
@@ -62,10 +65,11 @@ function weekRange(now = new Date()): string {
   return `${fmt(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6))} – ${fmt(now)}`;
 }
 
-/** Earnings: what was credited (7-day chart and totals), what is under settlement review, and the trip activity. */
+/** Earnings: one white statement sheet with the side switch, the credited figures and the activity table. */
 export function EarningsScreen() {
   const { account, wallet, walletError, completedTrips, autoOrBike } = useDriverData();
   const { dashboard } = useLayout();
+  const navigation = useNavigation();
   const [picked, setPicked] = useState<DutyArea>('Local');
   // An auto or a bike takes local rides only: no switch, everything is shown.
   const area = autoOrBike ? null : picked;
@@ -78,7 +82,6 @@ export function EarningsScreen() {
     );
   }
 
-  const openWallet = <NxButton title="Open wallet" icon="wallet" variant="secondary" trailingIcon="arrow" onPress={() => goTab('Profile')} />;
   return (
     <NxScreen>
       {walletError ? (
@@ -91,37 +94,25 @@ export function EarningsScreen() {
           Cash fares you collected exceed your earnings; upcoming earnings settle this first.
         </NxInfo>
       ) : null}
-      {area ? (
-        <AreaSwitch
-          value={area}
-          counts={{ Local: completedTrips.filter((t) => dutyAreaOf(t) === 'Local').length, Outstation: completedTrips.filter((t) => dutyAreaOf(t) === 'Outstation').length }}
-          onChange={setPicked}
-        />
-      ) : null}
-      {dashboard ? (
-        <View style={styles.columns}>
-          <View style={styles.mainCol}>
-            <EarningsCard area={area} />
-            <ActivityCard area={area} />
-          </View>
-          <View style={styles.sideCol}>
-            <ReviewCard area={area} />
-            {openWallet}
-          </View>
+      <View style={[styles.sheet, dashboard && styles.sheetWide]}>
+        {area ? (
+          <AreaSwitch
+            value={area}
+            counts={{ Local: completedTrips.filter((t) => dutyAreaOf(t) === 'Local').length, Outstation: completedTrips.filter((t) => dutyAreaOf(t) === 'Outstation').length }}
+            onChange={setPicked}
+          />
+        ) : null}
+        <CreditedSection area={area} />
+        <ActivitySection area={area} />
+        <View style={styles.walletLink}>
+          <NxButton title="Open wallet" icon="wallet" variant="ghost" trailingIcon="arrow" onPress={() => navigation.navigate('ProfileSection', { section: 'wallet' })} style={styles.walletLinkButton} />
         </View>
-      ) : (
-        <>
-          <EarningsCard area={area} />
-          <ReviewCard area={area} />
-          <ActivityCard area={area} />
-          {openWallet}
-        </>
-      )}
+      </View>
     </NxScreen>
   );
 }
 
-/** The owner-driver's wallet on the Profile page: withdraw and recharge, the two balances and dues. */
+/** The owner-driver's Wallet page: withdraw and recharge, the two balances and dues. */
 export function WalletSections() {
   const { account, walletError } = useDriverData();
   if (account.driver.vendorId) return null;
@@ -142,10 +133,13 @@ export function WalletSections() {
 
 /** The NESAM Partner wallet layout: Withdraw and Recharge tiles on top, then Working Wallet and Security Recharge. */
 function WalletOverview() {
-  const { wallet } = useDriverData();
+  const { wallet, ledger } = useDriverData();
   const recharge = useSecurityRecharge();
   const [open, setOpen] = useState(false);
-  const withdrawable = Math.max(0, Math.floor(wallet.available));
+  // A recent trip's money waits before it can be withdrawn (the server refuses it too).
+  const now = useNow();
+  const waiting = heldTripMoney(ledger, now, partnerRules().withdrawHoldHours);
+  const withdrawable = Math.max(0, Math.floor(wallet.available - waiting.held));
   const canWithdraw = withdrawOn() && withdrawable >= minPayout();
   const negative = wallet.available < 0;
   // One red button at a time: what is owed has its own button below, else the recharge, else withdraw.
@@ -183,6 +177,12 @@ function WalletOverview() {
         <Text style={styles.balanceHint}>
           {negative ? 'Cash fares you collected exceed your earnings. Upcoming earnings settle this first, or you can pay below.' : withdrawOn() ? `Available balance · Minimum withdrawal ${formatINR(minPayout())}` : 'Available balance · Withdrawals are turned off by NESAM right now'}
         </Text>
+        {waiting.held > 0 && wallet.available > 0 ? (
+          <View style={styles.heldBanner}>
+            <NxIcon name="clock" size={13} color={nx.amber} />
+            <Text style={styles.reserved}>{formatINR(Math.min(waiting.held, wallet.available))} can be withdrawn after {formatTime12(new Date(waiting.releaseAtMs))}</Text>
+          </View>
+        ) : null}
         {wallet.reserved ? (
           <View style={styles.heldBanner}>
             <NxIcon name="clock" size={13} color={nx.amber} />
@@ -205,7 +205,7 @@ function WalletOverview() {
   );
 }
 
-/** One wallet action tile on Profile: a tinted icon badge beside the label; `turn` points the arrow up. */
+/** One wallet action tile: a tinted icon badge beside the label; `turn` points the arrow up. */
 function WalletAction({ icon, turn, label, primary, disabled, onPress }: { icon: NxIconName; turn?: boolean; label: string; primary?: boolean; disabled?: boolean; onPress: () => void }) {
   return (
     <Pressable
@@ -223,7 +223,7 @@ function WalletAction({ icon, turn, label, primary, disabled, onPress }: { icon:
       ]}
     >
       <View style={[styles.walletActionIcon, primary && !disabled && styles.walletActionIconPrimary, disabled && styles.walletActionIconOff]}>
-        <View style={turn ? styles.turnUp : undefined}><NxIcon name={icon} size={13} color={disabled ? nx.faint : primary ? nx.white : '#2F5BD3'} strokeWidth={2.2} /></View>
+        <View style={turn ? styles.turnUp : undefined}><NxIcon name={icon} size={11} color={disabled ? nx.faint : primary ? nx.white : '#2F5BD3'} strokeWidth={2.2} /></View>
       </View>
       <Text style={[styles.walletActionText, primary && !disabled && { color: nx.white }, disabled && { color: nx.faint }]} numberOfLines={1}>{label}</Text>
     </Pressable>
@@ -263,9 +263,19 @@ function useAreaData(area: DutyArea | null) {
   }, [area, completedTrips, upcomingTrips, cancelledTrips, ledger]);
 }
 
-function EarningsCard({ area }: { area: DutyArea | null }) {
+/** The small "i" that opens a section's explanation. */
+function InfoToggle({ label, open, onPress }: { label: string; open: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }} hitSlop={10} style={[styles.info, open && styles.infoOn]}>
+      <Text style={[styles.infoText, open && { color: nx.white }]}>i</Text>
+    </Pressable>
+  );
+}
+
+function CreditedSection({ area }: { area: DutyArea | null }) {
   const { credited } = useAreaData(area);
   const { phone } = useLayout();
+  const [help, setHelp] = useState(false);
   const earnings = useMemo(() => summarizeEarnings(credited), [credited]);
   const days = useMemo(() => last7Days(credited), [credited]);
   const max = Math.max(0, ...days.map((d) => d.amount));
@@ -276,25 +286,26 @@ function EarningsCard({ area }: { area: DutyArea | null }) {
     ['Toll refunds', earnings.tollReimbursements],
   ];
   return (
-    <NxSheet>
-      <NxCardHeading title="Credited earnings" right={<NxBadge label="Credited" tone="green" icon="check" />} />
-      <View style={styles.summary}>
-        <View style={styles.summaryHero}>
-          <Text style={styles.summaryLabel} numberOfLines={1}>Last 7 days</Text>
-          <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>{formatINR(earnings.thisWeekEarnings)}</Text>
-          <Text style={styles.summarySub} numberOfLines={1}>{weekRange()}</Text>
+    <View>
+      <View style={styles.head}>
+        <View style={styles.headLabel}>
+          <Text style={styles.caps} numberOfLines={1} accessibilityRole="header">CREDITED · LAST 7 DAYS</Text>
+          <InfoToggle label="About credited earnings" open={help} onPress={() => setHelp((v) => !v)} />
         </View>
-        <View style={styles.summaryLines}>
-          {stats.map(([label, value], i) => (
-            <View key={label} style={[styles.summaryLine, i === stats.length - 1 && { borderBottomWidth: 0 }]}>
-              <Text style={styles.statLabel} numberOfLines={1}>{label}</Text>
-              <Text style={styles.statValue} numberOfLines={1}>{formatINR(value)}</Text>
-            </View>
-          ))}
-        </View>
+        <Text style={styles.headValue} numberOfLines={1} adjustsFontSizeToFit>{formatINR(earnings.thisWeekEarnings)}</Text>
+        <Text style={styles.range} numberOfLines={1}>{weekRange()}</Text>
+        {help ? <Text style={[styles.note, styles.noteCentre]}>Earnings are credited once NESAM verifies the trip fare. Approved toll receipts on non-cash trips are reimbursed.</Text> : null}
+      </View>
+      <View style={styles.stats}>
+        {stats.map(([label, value], i) => (
+          <View key={label} style={[styles.stat, i === stats.length - 1 && { borderRightWidth: 0 }]}>
+            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
+            <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{formatINR(value)}</Text>
+          </View>
+        ))}
       </View>
       <View
-        style={[styles.chart, phone ? { height: 104, gap: 4 } : { height: 144, gap: 10 }]}
+        style={[styles.chart, phone ? { height: 112, gap: 4 } : { height: 148, gap: 10 }]}
         accessible
         accessibilityRole="image"
         accessibilityLabel={`Credited daily earnings: ${days.map((d) => `${d.label} ${formatINR(d.amount)}`).join(', ')}`}
@@ -321,40 +332,31 @@ function EarningsCard({ area }: { area: DutyArea | null }) {
           </View>
         ) : null}
       </View>
-      <Text style={styles.note}>Earnings are credited once NESAM verifies the trip fare. Approved toll receipts on non-cash trips are reimbursed.</Text>
-    </NxSheet>
-  );
-}
-
-// ── Under settlement review ─────────────────────────────────────────────────
-
-function ReviewCard({ area }: { area: DutyArea | null }) {
-  const { ledger } = useDriverData();
-  const { trips: completedTrips } = useAreaData(area);
-  const { openSupport } = useShell();
-  // Completed trips whose earning is not credited yet, or is credited but waiting for the customer's payment.
-  const waiting = completedTrips.filter((t) => {
-    if (t.fleetTrip) return false;
-    const status = tripEarningStatus(ledger, t.id);
-    return status === '' || status === 'pending';
-  });
-  const total = waiting.reduce((s, t) => s + (t.payoutRecorded ? t.driverEarnings : 0), 0);
-  return (
-    <NxSheet>
-      <NxCardHeading
-        title="Under settlement review"
-        caption={waiting.length ? `${waiting.length} completed trip${waiting.length === 1 ? '' : 's'} awaiting approval` : 'No trips waiting for approval'}
-        right={<Text style={styles.total}>{formatINR(total)}</Text>}
-      />
-      <Text style={styles.note}>Quoted driver payouts. Closing a trip does not mark its payment as received; earnings move to your balance once NESAM verifies the customer’s payment.</Text>
-      <NxButton title="Get settlement help" icon="help" variant="secondary" compact onPress={() => openSupport()} style={{ marginTop: 12 }} />
-    </NxSheet>
+    </View>
   );
 }
 
 // ── Activity: trip payouts, ledger, payout requests ─────────────────────────
 
-function ActivityCard({ area }: { area: DutyArea | null }) {
+/** One line of the activity table: what it was on the left, the money or status on the right. */
+function Row({ title, caption, value, valueColor = nx.ink, valueCaption, right, strike }: { title: string; caption?: string; value?: string; valueColor?: string; valueCaption?: string; right?: React.ReactNode; strike?: boolean }) {
+  return (
+    <View style={styles.row}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.rowTitle} numberOfLines={2}>{title}</Text>
+        {caption ? <Text style={styles.rowCaption} numberOfLines={3}>{caption}</Text> : null}
+      </View>
+      {right ?? (
+        <View style={styles.rowEnd}>
+          <Text style={[styles.rowValue, { color: valueColor }, strike && styles.strike]} numberOfLines={1}>{value}</Text>
+          {valueCaption ? <Text style={styles.rowCaption} numberOfLines={2}>{valueCaption}</Text> : null}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function ActivitySection({ area }: { area: DutyArea | null }) {
   const { account, ledger, payouts } = useDriverData();
   const { trips: areaTrips, credited, entries: areaEntries } = useAreaData(area);
   const earnings = useMemo(() => summarizeEarnings(credited), [credited]);
@@ -378,76 +380,75 @@ function ActivityCard({ area }: { area: DutyArea | null }) {
       </Text>
     );
   } else if (tab === 'trips') {
-    const shown = trips.slice(0, limit);
-    body = shown.map((t, i) => {
+    body = trips.slice(0, limit).map((t) => {
       const status = tripEarningStatus(ledger, t.id);
       return (
-        <NxListItem
+        <Row
           key={t.id}
-          icon="car"
           title={`${placeName(t.pickup.address)} → ${placeName(t.drop.address)}`}
           caption={`${t.bookingId} · ${t.completedAt ? formatDate(t.completedAt) : t.scheduledDate}`}
           value={t.payoutRecorded && !t.fleetTrip ? `+${payoutLabel(t)}` : payoutLabel(t)}
-          valueColor={t.payoutRecorded ? nx.green : nx.muted}
+          valueColor={t.payoutRecorded ? nx.ink : nx.muted}
           valueCaption={t.fleetTrip ? 'Settled by fleet' : status ? TRIP_STATUS[status] || status : 'Not credited yet'}
-          last={i === shown.length - 1}
         />
       );
     });
   } else if (tab === 'ledger') {
-    const shown = entries.slice(0, limit);
-    body = shown.map((e, i) => (
-      <NxListItem
+    body = entries.slice(0, limit).map((e) => (
+      <Row
         key={e.id}
-        icon={ENTRY_ICON[e.type] ?? 'wallet'}
         title={`${ENTRY_LABEL[e.type] ?? e.type}${e.bookingCode ? ` · ${e.bookingCode}` : ''}`}
         caption={[e.createdAt ? formatDateTime12(e.createdAt) : '', ENTRY_STATUS[e.status] ?? ''].filter(Boolean).join(' · ')}
         value={`${e.direction === 'debit' ? '−' : '+'}${formatINR(e.amount)}`}
         valueColor={e.direction === 'debit' ? nx.red : nx.green}
         strike={e.status === 'cancelled'}
-        last={i === shown.length - 1}
       />
     ));
   } else {
-    const shown = payouts.slice(0, limit);
-    body = shown.map((po, i) => (
-      <NxListItem
+    body = payouts.slice(0, limit).map((po) => (
+      <Row
         key={po.id}
-        icon="bank"
         title={`${po.method} · ${formatINR(po.amount)}`}
         caption={[po.details, `Requested ${po.requestedAt}`, po.utr ? `UTR ${po.utr}` : '', po.processedAt ? `Processed ${formatDateTime12(po.processedAt)}` : ''].filter(Boolean).join(' · ')}
         right={<NxBadge label={po.status} tone={po.status === 'Paid' ? 'green' : po.status === 'Pending' || po.status === 'Deferred' ? 'amber' : 'neutral'} />}
-        last={i === shown.length - 1}
       />
     ));
   }
 
-  const caption =
-    tab === 'trips'
-      ? `${earnings.totalTripsCompleted} credited · tolls ${formatINR(earnings.tollReimbursements)}`
-      : tab === 'ledger'
-        ? 'Credits and debits recorded by NESAM'
-        : 'Reviewed by NESAM finance';
+  const caption = tab === 'trips' ? `${earnings.totalTripsCompleted} credited` : tab === 'ledger' ? 'Recorded by NESAM' : 'Reviewed by NESAM finance';
+  const columns = tab === 'trips' ? ['TRIP', 'PAYOUT'] : tab === 'ledger' ? ['ENTRY', 'AMOUNT'] : ['REQUEST', 'STATUS'];
+  const tabs: { value: Activity; label: string }[] = [
+    { value: 'trips', label: `Trips ${trips.length}` },
+    { value: 'ledger', label: `Ledger ${entries.length}` },
+    { value: 'payouts', label: `Payouts ${payouts.length}` },
+  ];
 
   return (
-    <NxSheet>
-      <NxCardHeading title="Activity" caption={caption} />
-      <NxPills<Activity>
-        label="Activity type"
-        value={tab}
-        onChange={choose}
-        fill
-        style={styles.tabs}
-        options={[
-          { value: 'trips', label: `Trips (${trips.length})` },
-          { value: 'ledger', label: `Ledger (${entries.length})` },
-          { value: 'payouts', label: `Payouts (${payouts.length})` },
-        ]}
-      />
+    <View>
+      <View style={styles.activityHead}>
+        <Text style={styles.activityTitle} accessibilityRole="header">Activity</Text>
+        <Text style={styles.range} numberOfLines={1}>{caption}</Text>
+      </View>
+      <View style={styles.chips} accessibilityRole="tablist" accessibilityLabel="Activity type">
+        {tabs.map((o) => {
+          const on = o.value === tab;
+          return (
+            <Pressable key={o.value} onPress={() => choose(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={(s) => [styles.chip, on && styles.chipOn, !on && isHovered(s) && { backgroundColor: nx.page }]}>
+              <Text style={[styles.chipText, on && { color: nx.red }]} numberOfLines={1}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {count ? (
+        <View style={styles.columnsRow}>
+          <Text style={styles.columnName}>{columns[0]}</Text>
+          <Text style={styles.columnName}>{columns[1]}</Text>
+        </View>
+      ) : null}
       {body}
-      {count > PREVIEW ? <NxButton title={all ? 'Show less' : `Show all ${count}`} variant="secondary" compact onPress={() => setAll((v) => !v)} style={{ marginTop: 14 }} /> : null}
-      {tab === 'ledger' ? <Text style={[styles.note, { marginTop: 14 }]}>Driver ID {account.driver.id.slice(0, 8).toUpperCase()}</Text> : null}
-    </NxSheet>
+      {count > PREVIEW ? <NxButton title={all ? 'Show less' : `Show all ${count}`} variant="secondary" compact onPress={() => setAll((v) => !v)} style={{ marginTop: 10, marginHorizontal: 14 }} /> : null}
+      {tab === 'ledger' ? <Text style={[styles.note, { paddingHorizontal: 14 }]}>Driver ID {account.driver.id.slice(0, 8).toUpperCase()}</Text> : null}
+    </View>
   );
 }
 
@@ -467,8 +468,8 @@ function PayoutDialog({ withdrawable, onClose }: { withdrawable: number; onClose
     const invalid = validatePayoutAmount(value, withdrawable);
     if (invalid) return setError(invalid);
     // The server pays only to the account saved in the profile.
-    if (method === 'UPI' && !bank.upiId) return setError('No UPI ID in your profile. Add one from Profile first.');
-    if (method === 'Bank Transfer' && !bank.accountNumber) return setError('No bank account in your profile. Add one from Profile first.');
+    if (method === 'UPI' && !bank.upiId) return setError('No UPI ID saved. Add one under Payout account on this page first.');
+    if (method === 'Bank Transfer' && !bank.accountNumber) return setError('No bank account saved. Add one under Payout account on this page first.');
     setSubmitting(true);
     setError('');
     try {
@@ -527,7 +528,7 @@ function PayoutDialog({ withdrawable, onClose }: { withdrawable: number; onClose
           </View>
           <NxRow
             label="Paid to"
-            value={method === 'UPI' ? bank.upiId || 'No UPI ID in your profile' : bank.accountNumber ? `${bank.accountHolder} · A/c ••••${bank.accountNumber.slice(-4)}` : bank.accountHolder || 'No account on file'}
+            value={method === 'UPI' ? bank.upiId || 'No UPI ID saved' : bank.accountNumber ? `${bank.accountHolder} · A/c ••••${bank.accountNumber.slice(-4)}` : bank.accountHolder || 'No account on file'}
           />
           {method === 'Bank Transfer' && bank.accountNumber ? <NxRow label="IFSC" value={bank.ifsc} last /> : null}
           <NxFormError message={error} />
@@ -539,27 +540,68 @@ function PayoutDialog({ withdrawable, onClose }: { withdrawable: number; onClose
 
 const styles = StyleSheet.create({
   pageNote: { marginTop: 0, marginBottom: 16 },
-  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
-  mainCol: { flex: 1.5, minWidth: 0 },
-  sideCol: { flex: 1, minWidth: 0 },
-  total: { fontSize: 18, fontWeight: '700', letterSpacing: -0.4, color: nx.ink },
+  // The statement sheet: full-width sections split by thin rules.
+  sheet: { overflow: 'hidden', backgroundColor: nx.white, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 16, marginBottom: 12, minWidth: 0 },
+  sheetWide: { width: '100%', maxWidth: 720, alignSelf: 'center' },
+  head: { alignItems: 'center', paddingHorizontal: 14, paddingTop: 13, paddingBottom: 11 },
+  headLabel: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  caps: { flexShrink: 1, fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 0.9, color: nx.muted },
+  range: { flexShrink: 1, fontSize: 10.5, lineHeight: 14, color: nx.muted },
+  headValue: { fontSize: 31, lineHeight: 38, fontWeight: '700', letterSpacing: -1, color: nx.ink, textAlign: 'center', marginTop: 4 },
+  info: { width: 16, height: 16, borderRadius: 8, borderWidth: 1.4, borderColor: nx.red, alignItems: 'center', justifyContent: 'center' },
+  infoOn: { backgroundColor: nx.red },
+  infoText: { fontSize: 9.5, lineHeight: 12, fontWeight: '700', color: nx.red },
   note: { fontSize: 11, lineHeight: 17, color: nx.muted, marginTop: 8 },
-  empty: { fontSize: 12, lineHeight: 19, color: nx.muted, paddingVertical: 18, textAlign: 'center' },
-  tabs: { marginTop: 4, marginBottom: 4, maxWidth: '100%' },
+  noteCentre: { textAlign: 'center' },
+  stats: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#E8EBF0' },
+  stat: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 9, paddingHorizontal: 3, borderRightWidth: 1, borderRightColor: '#E8EBF0' },
+  statLabel: { fontSize: 10, lineHeight: 14, color: nx.muted },
+  statValue: { fontSize: 12.5, lineHeight: 18, fontWeight: '700', color: nx.ink },
 
-  // The Profile page's wallet cards follow the NESAM Cabs theme: crisp white card, top strip and inset stats tray.
+  // Chart
+  chart: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 14, marginVertical: 12 },
+  col: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'flex-end', gap: 5, minWidth: 0 },
+  barValue: { fontSize: 9.5, fontWeight: '600', color: nx.muted, height: 14 },
+  track: { flex: 1, width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
+  bar: { width: '100%', maxWidth: 20, minHeight: 3, backgroundColor: nx.redBar, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  barNow: { backgroundColor: nx.red },
+  day: { fontSize: 10, color: nx.muted },
+  dayNow: { color: nx.red, fontWeight: '700' },
+  chartEmpty: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 24, alignItems: 'center', justifyContent: 'center' },
+  chartEmptyText: { fontSize: 11.5, color: nx.muted, backgroundColor: nx.white, paddingHorizontal: 10, paddingVertical: 4, textAlign: 'center' },
+
+  // Activity table
+  activityHead: { alignItems: 'center', paddingHorizontal: 14, paddingTop: 12, paddingBottom: 9, borderTopWidth: 1, borderTopColor: '#E8EBF0' },
+  activityTitle: { fontSize: 13.5, lineHeight: 19, fontWeight: '700', color: nx.ink },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, paddingHorizontal: 14, paddingBottom: 10 },
+  chip: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, borderWidth: 1, borderColor: '#E4E7EC' },
+  chipOn: { borderColor: nx.red, backgroundColor: nx.redSoft },
+  chipText: { fontSize: 11, lineHeight: 15, fontWeight: '700', color: nx.muted },
+  columnsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 5, backgroundColor: '#FAFBFC', borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#E8EBF0' },
+  columnName: { fontSize: 9.5, lineHeight: 13, fontWeight: '700', letterSpacing: 0.8, color: nx.muted },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: '#E8EBF0' },
+  rowTitle: { fontSize: 12, lineHeight: 17, fontWeight: '600', color: nx.ink },
+  rowCaption: { fontSize: 10, lineHeight: 15, color: nx.muted },
+  rowEnd: { alignItems: 'flex-end', maxWidth: '42%' },
+  rowValue: { fontSize: 12.5, lineHeight: 17, fontWeight: '700' },
+  strike: { textDecorationLine: 'line-through' },
+  empty: { fontSize: 12, lineHeight: 19, color: nx.muted, paddingVertical: 18, paddingHorizontal: 14, textAlign: 'center' },
+  walletLink: { padding: 12 },
+  walletLinkButton: { borderColor: '#F3C4CD' },
+
+  // The Wallet page's cards follow the NESAM Cabs theme: crisp white card, top strip and inset stats tray.
   walletNote: { marginTop: 0, marginBottom: 12 },
   walletActions: { flexDirection: 'row', gap: 10, marginBottom: 12 },
   walletAction: {
     flex: 1,
     minWidth: 0,
-    minHeight: 48,
+    minHeight: 38,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    borderRadius: 14,
+    gap: 6,
+    paddingHorizontal: 10,
+    borderRadius: 11,
     borderWidth: 1,
     borderColor: '#DCE2EC',
     backgroundColor: nx.white,
@@ -581,10 +623,10 @@ const styles = StyleSheet.create({
   },
   walletActionPrimaryHover: { backgroundColor: nx.redDark, borderColor: nx.redDark },
   walletActionOff: { backgroundColor: '#F1F4F8', borderColor: '#E2E6EE', shadowOpacity: 0, elevation: 0 },
-  walletActionIcon: { width: 26, height: 26, borderRadius: 8, backgroundColor: '#EEF3FF', alignItems: 'center', justifyContent: 'center' },
+  walletActionIcon: { width: 20, height: 20, borderRadius: 6,backgroundColor: '#EEF3FF', alignItems: 'center', justifyContent: 'center' },
   walletActionIconPrimary: { backgroundColor: 'rgba(255, 255, 255, 0.20)' },
   walletActionIconOff: { backgroundColor: '#E4E8F0' },
-  walletActionText: { flexShrink: 1, fontSize: 13.5, lineHeight: 18, fontWeight: '700', color: nx.ink },
+  walletActionText: { flexShrink: 1, fontSize: 12.5, lineHeight: 16,fontWeight: '700', color: nx.ink },
   turnUp: { transform: [{ rotate: '-90deg' }] },
   balance: {
     overflow: 'hidden',
@@ -632,28 +674,4 @@ const styles = StyleSheet.create({
   figureDot: { width: 5, height: 5, borderRadius: 2.5 },
   figureLabel: { flexShrink: 1, fontSize: 10, lineHeight: 14, fontWeight: '500', color: nx.muted },
   figureValue: { fontSize: 13, lineHeight: 18, fontWeight: '700', color: nx.ink },
-
-  // Credited: the week in a red block beside the other totals
-  summary: { flexDirection: 'row', overflow: 'hidden', borderWidth: 1, borderColor: '#F7CDD3', borderRadius: 14, marginTop: 2 },
-  summaryHero: { width: '40%', maxWidth: 220, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 12, backgroundColor: nx.red },
-  summaryLabel: { fontSize: 10.5, fontWeight: '600', color: nx.white },
-  summaryValue: { fontSize: 22, fontWeight: '700', letterSpacing: -0.5, color: nx.white, marginTop: 1 },
-  summarySub: { fontSize: 9.5, color: '#FFE3E7', marginTop: 1 },
-  summaryLines: { flex: 1, minWidth: 0, justifyContent: 'center', paddingVertical: 4, paddingHorizontal: 12 },
-  summaryLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 4, borderBottomWidth: 1, borderStyle: 'dashed', borderBottomColor: '#E7EAF0' },
-
-  // Chart
-  chart: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 12 },
-  col: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'flex-end', gap: 6, minWidth: 0 },
-  barValue: { fontSize: 9.5, fontWeight: '600', color: nx.muted, height: 14 },
-  track: { flex: 1, width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
-  bar: { width: '100%', maxWidth: 38, minHeight: 3, backgroundColor: nx.redBar, borderTopLeftRadius: 6, borderTopRightRadius: 6, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
-  barNow: { backgroundColor: nx.red },
-  day: { fontSize: 10, color: nx.muted },
-  dayNow: { color: nx.red, fontWeight: '700' },
-  chartEmpty: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 24, alignItems: 'center', justifyContent: 'center' },
-  chartEmptyText: { fontSize: 11.5, color: nx.muted, backgroundColor: nx.white, paddingHorizontal: 10, paddingVertical: 4, textAlign: 'center' },
-
-  statLabel: { flexShrink: 1, fontSize: 11, color: nx.muted },
-  statValue: { fontSize: 12.5, fontWeight: '700', color: nx.ink },
 });

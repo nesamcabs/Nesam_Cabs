@@ -8,6 +8,7 @@ import { transferAttachment } from "../../domain/partners";
 import { Modal } from "../Feedback";
 import Button from "../ui/Button";
 import Badge from "../ui/Badge";
+import InfoTip from "../ui/InfoTip";
 import { displayName } from "../../utils/displayFormat";
 
 const ACTIVE = ["Approved", "Confirmed", "Assigned", "Ongoing"];
@@ -61,16 +62,20 @@ export default function QuickSwap({ kind, onClose, onDone }: { kind: "vendor-dri
   };
 
   return (
-    <Modal title={isVehicle ? "Swap vehicle" : "Swap driver"} subtitle="Move it directly. No OTP is sent." onClose={onClose} busy={busy} centered
+    <Modal title={isVehicle ? "Swap vehicle" : "Swap driver"} onClose={onClose} busy={busy} centered
       footer={<Button variant="primary" type="submit" form="quick-swap" loading={busy} disabled={!found || !to}>Swap now</Button>}>
-      <form id="quick-swap" onSubmit={save} className="grid gap-4" noValidate>
-        <label className="ds-field">
-          <span>{isVehicle ? "Vehicle registration number" : "Driver mobile number"}</span>
-          <input className="ds-input" value={query} onChange={(e) => { setQuery(e.target.value); setError(""); }} placeholder={isVehicle ? "TN 01 AB 1234" : "98765 43210"} inputMode={isVehicle ? "text" : "tel"} autoFocus autoCapitalize={isVehicle ? "characters" : "off"} />
-        </label>
+      <form id="quick-swap" onSubmit={save} className="grid gap-3 text-center" noValidate>
+        <div className="ds-field">
+          {/* The ⓘ sits outside the label, so tapping the words still goes to the box. */}
+          <span className="flex items-center justify-center gap-1.5">
+            <label htmlFor="quick-swap-find">{isVehicle ? "Vehicle registration number" : "Driver mobile number"}</label>
+            <InfoTip title={isVehicle ? "Swap vehicle" : "Swap driver"} how={<>It moves directly; no OTP is sent. Only approved, active Nesam partners are listed, and any vehicle–driver pairing is released. The permanent ID and earlier trips and payouts stay as they were. The swap is recorded in the status history with your name.</>} />
+          </span>
+          <input id="quick-swap-find" className="ds-input" value={query} onChange={(e) => { setQuery(e.target.value); setError(""); }} placeholder={isVehicle ? "TN 01 AB 1234" : "98765 43210"} inputMode={isVehicle ? "text" : "tel"} autoFocus autoCapitalize={isVehicle ? "characters" : "off"} />
+        </div>
 
         {found ? (
-          <div className="ds-sheet-card" style={{ marginBottom: 0 }}>
+          <div className="ds-sheet-card grid justify-items-center gap-0.5" style={{ marginBottom: 0 }}>
             <span>{isVehicle ? "Vehicle on NESAM" : "Driver on NESAM"}</span>
             <strong>{label}</strong>
             <small>
@@ -84,17 +89,15 @@ export default function QuickSwap({ kind, onClose, onDone }: { kind: "vendor-dri
         ) : null}
 
         <label className="ds-field">
-          <span>Move to</span>
+          <span className="text-center">Move to</span>
           <select className="ds-select" value={to} onChange={(e) => { setTo(e.target.value); setError(""); }} disabled={!found}>
             <option value="">Choose where to move</option>
             {currentVendorId ? <option value={OWN}>{ownLabel}</option> : null}
             {vendors.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || displayName(v.name)}</option>)}
           </select>
-          <span className="text-[11px] text-faint">Approved, active Nesam partners only. Any vehicle–driver pairing is released.</span>
         </label>
-        <label className="ds-field"><span>Note · optional</span><input className="ds-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Owner asked on call" /></label>
+        <label className="ds-field"><span className="text-center">Note · optional</span><input className="ds-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Owner asked on call" /></label>
         {error ? <div className="ds-error" role="alert">{error}</div> : null}
-        <p className="text-[12px] text-muted">The permanent ID and earlier trips and payouts stay as they were. The swap is recorded in the status history with your name.</p>
       </form>
     </Modal>
   );

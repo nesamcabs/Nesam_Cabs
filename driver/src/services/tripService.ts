@@ -23,7 +23,9 @@ const fixOf = (f?: Fix | null) => (f ? { lat: f.lat, lng: f.lng, accuracy: f.acc
 
 export function advanceTrip(args: { bookingId: string; to: TripStep; location?: Fix | null; endOdometer?: number; totalKm?: number; tolls?: TollReceipt[]; requestId: string;
   /** A metered Local ride: the server works out the kilometres and hours itself. */
-  meter?: { endAtMs: number }; points?: object[] }) {
+  meter?: { endAtMs: number }; points?: object[];
+  /** The closing screen of a typed-kilometre trip: the end photo was taken, the kilometres checked, the money received. */
+  flow?: 2; kmConfirmed?: boolean; collectedBy?: 'Cash' | 'UPI' }) {
   return callFunction<unknown, { ok: boolean; duplicate: boolean; stage: TripStep }>('advanceTrip', {
     bookingId: args.bookingId,
     to: args.to,
@@ -34,8 +36,26 @@ export function advanceTrip(args: { bookingId: string; to: TripStep; location?: 
     ...(args.totalKm !== undefined ? { totalKm: args.totalKm } : {}),
     ...(args.tolls ? { tolls: args.tolls } : {}),
     ...(args.meter ? { meter: args.meter, points: args.points ?? [] } : {}),
+    ...(args.flow ? { flow: args.flow, kmConfirmed: args.kmConfirmed === true, ...(args.collectedBy ? { collectedBy: args.collectedBy } : {}) } : {}),
   });
 }
+
+export interface TypedBill {
+  km: number;
+  bookedKm: number;
+  kmCheck: 'ok' | 'confirm';
+  fare: number;
+  tolls: number;
+  toCollect: number;
+  /** The server will record the payment itself when the trip is closed. */
+  autoRecord: boolean;
+  companyPays: boolean;
+  method: 'Cash' | 'UPI';
+}
+
+/** What the typed kilometres come to, before the trip is closed. Refused when they are far beyond the booking. */
+export const previewTypedEnd = (bookingId: string, totalKm: number, tolls: TollReceipt[]) =>
+  callFunction<unknown, TypedBill>('previewTripEnd', { bookingId, totalKm, tolls, platform: CLIENT_PLATFORM });
 
 /**
  * The customer's number for the call button. The server releases it only to the booking's current

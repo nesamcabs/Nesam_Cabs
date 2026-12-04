@@ -52,8 +52,15 @@
   :is(.pfp, #_) .pfp-actions ~ p { margin-top: 8px; }
   :is(.pfp, #_) .pfp-approval { justify-content: center; padding: 10px 12px; border: 1px solid var(--l); border-radius: 10px; background: var(--soft); }
 
-  /* ── Vehicle service status ── */
-  :is(.pfp, #_) .ds-panel.mt-4 > div { justify-content: center; }
+  /* ── Vehicle: service status line, then one grid of equal buttons ── */
+  :is(.pfp, #_) .pfp-veh { margin-top: 14px; }
+  :is(.pfp, #_) .pfp-veh-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--ink); }
+  :is(.pfp, #_) .pfp-veh-state small { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+  :is(.pfp, #_) .pfp-veh-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  :is(.pfp, #_) .pfp-veh-actions .ds-btn { justify-content: center; min-height: 38px; margin: 0; padding-inline: 8px; }
+  :is(.pfp, #_) .pfp-veh-actions .ds-btn:not(.ds-btn-primary, .pfp-veh-remove) { border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: var(--ink); }
+  :is(.pfp, #_) .pfp-veh-actions .ds-btn:not(.ds-btn-primary, .pfp-veh-remove):hover:not(:disabled) { border-color: var(--red); color: #b30f20; }
+  :is(.pfp, #_) .pfp-veh-actions .pfp-veh-remove { grid-column: 1 / -1; justify-self: center; min-width: 180px; }
 
   /* ── Tables and history ── */
   :is(.pfp, #_) .ds-table :is(th, td) { text-align: center; }
@@ -67,5 +74,6 @@
   :is(.pfp, #_) .ds-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :is(.pfp, #_) .pfp-strip .ds-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   :is(.pfp, #_) .pfp-actions .ds-btn { flex-basis: calc(50% - 4px); }
+  :is(.pfp, #_) .pfp-veh-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :is(.pfp, #_) > .ds-tabs > .ds-tab { flex-grow: 0; }
 }

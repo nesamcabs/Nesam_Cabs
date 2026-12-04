@@ -19,7 +19,7 @@ import { DriverMissing } from '../components/DriverMissing';
 import { RatingCard } from '../components/RatingCard';
 import { TripReceipt } from '../components/TripReceipt';
 import { PayOnline } from '../components/PayOnline';
-import { FareLines, tripFareLines } from '../components/FareLines';
+import { FareLines, tripFareLines, tripFareTotal } from '../components/FareLines';
 import { useTripGst } from '../hooks/useTripGst';
 import { SafetySheet, shareTrip } from '../components/SafetySheet';
 import { subscribeToBoardingOtp, subscribeToBooking } from '../services/rideService';
@@ -247,7 +247,7 @@ export function ActiveRideScreen({ route, navigation }: Props) {
         {/* Fare details */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Fare details</Text>
-          <FareLines lines={tripFareLines(trip)} total={trip.fareBreakdown?.total ?? trip.fare} tolls={trip.tollCharges + (trip.tollGst ?? 0)} gst={gst} />
+          <FareLines lines={tripFareLines(trip)} total={tripFareTotal(trip)} tolls={trip.tollCharges + (trip.tollGst ?? 0)} gst={gst} />
           {trip.couponCode ? <Text style={styles.notes}>{`Promo ${trip.couponCode} applied.`}</Text> : null}
         </View>
 

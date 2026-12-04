@@ -7,7 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Text } from './nx/Text';
 import { NxIcon } from './nx/Icon';
-import { DutyDialog } from './nx/Duties';
+import { DutyDialog, RefusalBox } from './nx/Duties';
 import { DropTripCard } from './nx/DropTripCard';
 import type { RideRequests } from './NotificationPopups';
 import { useShell } from './nx/Shell';
@@ -18,6 +18,7 @@ import { navigationRef } from '../navigation/navigationRef';
 import { acceptMarketplaceTrip, declineDispatchOffer, DriverActionError } from '../services/driverService';
 import { goToPlace, useDrivePrefs } from '../services/drivePrefs';
 import { startRinging } from '../services/notificationService';
+import { openOnDrive } from '../services/driveTrip';
 import type { MarketplaceOffer } from '../types/driver';
 import { INSTANT_MS, isWantedNow, ringsNow } from '../utils/dispatch';
 import { takesDirectly } from '../utils/driverRole';
@@ -69,8 +70,12 @@ export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests)
     onRequests?.({ open, duties: ringKey ? ringKey.split(',') : [] });
   }, [onRequests, open, ringKey]);
 
+  // The server refused this request: the reason stays on the sheet, with no ringing or countdown, until the driver closes it.
+  const [refusal, setRefusal] = useState({ id: '', why: '' });
+  const refused = refusal.id === requestId ? refusal.why : '';
+
   // The countdown restarts for each request (and after the details dialog closes); state is derived while rendering.
-  const timerKey = asking && request ? missKey(request) : '';
+  const timerKey = asking && request && !refused ? missKey(request) : '';
   const [timer, setTimer] = useState({ key: '', at: 0 });
   if (timer.key !== timerKey) setTimer({ key: timerKey, at: now });
   // How long a request stays up (the office's setting).
@@ -91,6 +96,8 @@ export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests)
   }, [timerKey, notify]);
 
   const openTrip = (o: MarketplaceOffer) => {
+    // A ride that runs at once goes straight into its steps on Drive; one booked ahead waits for the start slider.
+    if (isWantedNow(o, Date.now())) openOnDrive(o.bookingId || o.id);
     if (navigationRef.isReady()) navigationRef.navigate('TripFlow', { bookingId: o.bookingId || o.id });
   };
   const accept = async (o: MarketplaceOffer) => {
@@ -102,13 +109,18 @@ export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests)
       notify('ok', 'Duty assigned. Take the vehicle photos before you head to the pickup.');
       openTrip(o);
     } catch (e) {
-      notify('error', e instanceof DriverActionError ? e.message : describeError(e, 'This duty is no longer available.'));
+      const why = e instanceof DriverActionError ? e.message : describeError(e, 'This duty is no longer available.');
+      setRefusal({ id: o.id, why });
+      // The toast is for when the sheet has already gone (the duty left the list).
+      notify('error', why);
     } finally {
       setAccepting(false);
     }
   };
   const decline = (o: MarketplaceOffer) => {
     setSkipped((l) => [...l, o.id]);
+    // Closing a refused request is not the driver declining it.
+    if (refused) return;
     notify('ok', 'Request declined. You are still online.');
     // A priority offer is declined on the server too: it is not offered again in this cycle, and when the whole first group
     // declines the duty opens to the other drivers at once.
@@ -126,6 +138,7 @@ export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests)
               left={left}
               away={isValidLatLng(here) && isValidLatLng(request.pickup) ? haversineKm(here, request.pickup) : null}
               busy={accepting}
+              refused={refused}
               onDecline={() => decline(request)}
               onAccept={() => (request.mode === 'bid_review' && mayBid ? setDetail(request) : void accept(request))}
               onDetails={() => setDetail(request)}
@@ -174,7 +187,7 @@ function rideTime(minutes: number | undefined, km: number) {
   return minutes ? { shown: said, said } : { shown: `≈${said}`, said: `about ${said}` };
 }
 
-function RequestSheet({ offer, mayBid, left, away, busy, onDecline, onAccept, onDetails }: { offer: MarketplaceOffer; mayBid: boolean; left: number; away: number | null; busy: boolean; onDecline: () => void; onAccept: () => void; onDetails: () => void }) {
+function RequestSheet({ offer, mayBid, left, away, busy, refused, onDecline, onAccept, onDetails }: { offer: MarketplaceOffer; mayBid: boolean; left: number; away: number | null; busy: boolean; refused: string; onDecline: () => void; onAccept: () => void; onDetails: () => void }) {
   const { width } = useWindowDimensions();
   const rental = offer.tripType === 'Local Rental';
   const bid = offer.mode === 'bid_review' && mayBid;
@@ -200,13 +213,15 @@ function RequestSheet({ offer, mayBid, left, away, busy, onDecline, onAccept, on
           <Text style={styles.newText} numberOfLines={1}>{rental ? 'New rental' : 'New local ride'}</Text>
         </View>
         <View style={styles.carChip}><Text style={styles.carText} numberOfLines={1}>{car}</Text></View>
-        <View style={[styles.clock, urgent && { backgroundColor: AMBER }]} accessible accessibilityLabel={`${left} seconds left to answer`}>
-          <NxIcon name="clock" size={13} color={urgent ? ON_AMBER : RED} strokeWidth={2.4} />
-          <Text style={[styles.clockText, urgent && { color: ON_AMBER }]}>{`${left}s`}</Text>
-        </View>
+        {refused ? null : (
+          <View style={[styles.clock, urgent && { backgroundColor: AMBER }]} accessible accessibilityLabel={`${left} seconds left to answer`}>
+            <NxIcon name="clock" size={13} color={urgent ? ON_AMBER : RED} strokeWidth={2.4} />
+            <Text style={[styles.clockText, urgent && { color: ON_AMBER }]}>{`${left}s`}</Text>
+          </View>
+        )}
       </View>
       <View style={styles.track} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <View style={[styles.trackFill, { width: `${share * 100}%` }, urgent && { backgroundColor: AMBER }]} />
+        {refused ? null : <View style={[styles.trackFill, { width: `${share * 100}%` }, urgent && { backgroundColor: AMBER }]} />}
       </View>
 
       <Pressable onPress={onDetails} accessibilityRole="button" accessibilityLabel="Open ride details" style={({ pressed }) => pressed && { opacity: 0.85 }}>
@@ -230,10 +245,12 @@ function RequestSheet({ offer, mayBid, left, away, busy, onDecline, onAccept, on
         </View>
       </Pressable>
 
+      {refused ? <View style={styles.refusedBox}><RefusalBox title="You can't accept this duty" message={refused} /></View> : null}
+
       <View style={styles.buttons}>
-        <Pressable onPress={onDecline} disabled={busy} accessibilityRole="button" accessibilityLabel="Decline"
+        <Pressable onPress={onDecline} disabled={busy} accessibilityRole="button" accessibilityLabel={refused ? 'Close' : 'Decline'}
           style={({ pressed }) => [styles.decline, pressed && { backgroundColor: '#F3F4F6' }]}>
-          <Text style={styles.declineText}>Decline</Text>
+          <Text style={styles.declineText}>{refused ? 'Close' : 'Decline'}</Text>
         </Pressable>
         <Pressable onPress={onAccept} disabled={busy} accessibilityRole="button" accessibilityLabel={label}
           style={({ pressed }) => [styles.accept, pressed && { backgroundColor: nx.redDark }]}>
@@ -277,6 +294,7 @@ const styles = StyleSheet.create({
   link: { width: 2, height: 12, marginLeft: 9, marginVertical: 1, backgroundColor: nx.fieldLine },
   route: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   stops: { flex: 1, minWidth: 0 },
+  refusedBox: { marginTop: 14 },
   buttons: { flexDirection: 'row', gap: 11, marginTop: 16 },
   decline: { width: 108, height: 54, borderRadius: 15, borderWidth: 1.5, borderColor: nx.fieldLine, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center' },
   declineText: { fontSize: 14, fontWeight: '800', color: INK },

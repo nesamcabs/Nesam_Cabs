@@ -21,6 +21,10 @@ function filled(): RegistrationData {
   d.vehicle = {
     ...d.vehicle,
     vehicleNumber: 'TN 01 AB 1234',
+    make: 'Maruti Suzuki',
+    model: 'Dzire',
+    year: '2022',
+    rcBackDocUrl: 'u',
     rcNumber: 'TN01AB1234',
     rcDocUrl: 'u',
     insuranceDocUrl: 'u',
@@ -42,12 +46,12 @@ describe('onboarding validation (spec page 13)', () => {
     expect(validateStep(2, d, { today: TODAY, autoDetect: true })).toEqual({});
   });
 
-  it('asks for nothing but the page-13 inputs', () => {
+  it('asks only for what the add forms ask', () => {
     const d = emptyRegistration('+91 98765 43210');
     expect(Object.keys(validateStep(1, d, { today: TODAY, autoDetect: true })).sort()).toEqual(['dlBack', 'dlFront', 'licenseExpiry', 'licenseNumber', 'photoUrl']);
     // No name, date of birth, address, Aadhaar, PAN, emergency contact or bank is ever required.
     const all = { ...validateStep(1, d, { today: TODAY, autoDetect: true }), ...validateStep(2, d, { today: TODAY, autoDetect: true }) };
-    for (const k of ['name', 'dob', 'gender', 'address', 'city', 'pincode', 'emergencyContact', 'aadhaarNumber', 'panNumber', 'accountNumber', 'ifsc', 'make', 'model', 'color', 'year', 'insuranceNumber', 'statePermitNumber']) {
+    for (const k of ['dob', 'gender', 'address', 'city', 'pincode', 'emergencyContact', 'aadhaarNumber', 'panNumber', 'accountNumber', 'ifsc', 'color', 'insuranceNumber', 'statePermitNumber']) {
       expect(all).not.toHaveProperty(k);
     }
   });
@@ -103,10 +107,10 @@ describe('onboarding validation (spec page 13)', () => {
     expect(validateStep(2, d, { today: TODAY, autoDetect: true })).toEqual({});
   });
 
-  it('a register year must be from 1990 to this year; no year at all is allowed', () => {
+  it('a register year must be from 1990 to this year', () => {
     const thisYear = new Date().getFullYear();
     const problem = (year: string) => validateStep(2, { ...filled(), vehicle: { ...filled().vehicle, year } }, { today: TODAY, autoDetect: true }).vehicleNumber;
-    for (const year of ['', '1990', '2005', String(thisYear)]) expect(problem(year)).toBeUndefined();
+    for (const year of ['1990', '2005', String(thisYear)]) expect(problem(year)).toBeUndefined();
     for (const year of ['1989', String(thisYear + 1), '26', 'abcd']) expect(problem(year)).toContain(`from 1990 to ${thisYear}`);
   });
 
@@ -131,6 +135,24 @@ describe('onboarding validation (spec page 13)', () => {
     expect(isPlate('22BH1234AA')).toBe(true);
     expect(isPlate('NOTAPLATE')).toBe(false);
     expect(isPlate('TN01')).toBe(false);
+  });
+});
+
+describe('the same set as the vendor forms', () => {
+  it('a sign-up needs the name; a papers refresh does not need the newer details', () => {
+    const d = filled();
+    expect(validateStep(1, d, { today: TODAY, signup: true }).name).toBeTruthy();
+    d.vehicle = { ...d.vehicle, make: '', model: '', year: '', rcBackDocUrl: '', vahan: manualSnapshot('TN01AB1234') };
+    expect(Object.keys(validateStep(2, d, { today: TODAY, autoDetect: false })).sort()).toEqual(['make', 'model', 'rcBackDocUrl', 'year']);
+    expect(validateStep(2, d, { today: TODAY, autoDetect: false, update: true })).toEqual({});
+  });
+
+  it('a bike has no permit or FC but needs its back photo', () => {
+    const d = filled();
+    d.vehicle = { ...d.vehicle, vehicleType: 'Bike', capacity: 1, fuelType: 'Petrol', fitnessDocUrl: '', fitnessExpiry: '', statePermitDocUrl: '', permitExpiry: '', vahan: manualSnapshot('TN01AB1234') };
+    expect(Object.keys(validateStep(2, d, { today: TODAY, autoDetect: false }))).toEqual(['rearPhotoUrl']);
+    d.vehicle.rearPhotoUrl = 'u';
+    expect(validateStep(2, d, { today: TODAY, autoDetect: false })).toEqual({});
   });
 });
 

@@ -19,6 +19,8 @@ import { requestDepositRefund, subscribeToDepositPayments, type DepositPaymentRe
 import { auth } from '../../config/firebase';
 import { describeDataError } from '../../utils/retry';
 import type { LedgerRecord } from '../../types/operations';
+import { heldTripMoney } from '../../utils/wallet';
+import { partnerRules } from '../../utils/partnerRules';
 import type { WalletTab } from '../../navigation/types';
 import { penaltyTone } from './PenaltyScreen';
 import { NesamStrip } from '../../components/kit/NesamStrip';
@@ -59,7 +61,7 @@ function WalletActionTile({ icon, label, onPress, primary, disabled }: { icon: I
       ]}
     >
       <View style={[styles.walletActionIcon, primary && !disabled && styles.walletActionIconPrimary, disabled && styles.walletActionIconDisabled]}>
-        <Ionicons name={icon} size={15} color={disabled ? '#8B93A2' : primary ? colors.white : '#2F5BD3'} />
+        <Ionicons name={icon} size={13} color={disabled ? '#8B93A2' : primary ? colors.white : '#2F5BD3'} />
       </View>
       <Text style={[styles.walletActionText, primary && !disabled && { color: colors.white }, disabled && { color: '#8B93A2' }]} numberOfLines={1}>
         {label}
@@ -74,7 +76,14 @@ export function WalletOverview() {
   const { wide } = useLayout();
   const [sheet, setSheet] = useState<'' | 'payout' | 'dues' | 'deposit' | 'history'>('');
   const w = d.wallet;
-  const withdrawable = Math.max(0, Math.floor(w.available));
+  // A recent trip's money waits before it can be withdrawn (the server refuses it too). Looked at again once a minute.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const waiting = heldTripMoney(d.ledger, now, partnerRules().withdrawHoldHours);
+  const withdrawable = Math.max(0, Math.floor(w.available - waiting.held));
   const negative = w.available < 0;
   const dep = d.deposit;
   // Once a refund is requested or the deposit is settled, only the office changes it.
@@ -129,6 +138,12 @@ export function WalletOverview() {
             </View>
             <Text style={[styles.balanceValue, negative && { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>{rupees(w.available)}</Text>
             <Small style={styles.balanceHint}>{negative ? 'Outstanding amount. Upcoming earnings are adjusted first, or you can pay now.' : withdrawOn() ? `Available balance · Minimum withdrawal ${rupees(minPayout())}` : 'Available balance · Withdrawals are turned off by NESAM right now'}</Small>
+            {waiting.held > 0 && w.available > 0 ? (
+              <View style={styles.heldBanner}>
+                <Ionicons name="time-outline" size={13} color={colors.warning} />
+                <Text style={styles.heldText}>{rupees(Math.min(waiting.held, w.available))} can be withdrawn after {new Date(waiting.releaseAtMs).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true })}</Text>
+              </View>
+            ) : null}
             {w.reserved ? (
               <View style={styles.heldBanner}>
                 <Ionicons name="time-outline" size={13} color={colors.warning} />
@@ -356,13 +371,13 @@ const styles = StyleSheet.create({
   walletAction: {
     flex: 1,
     minWidth: 0,
-    minHeight: 48,
+    minHeight: 38,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    borderRadius: 14,
+    gap: 6,
+    paddingHorizontal: 10,
+    borderRadius: 11,
     borderWidth: 1,
     borderColor: '#DCE2EC',
     backgroundColor: colors.white,
@@ -390,16 +405,16 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   walletActionIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
+    width: 20,
+    height: 20,
+    borderRadius: 6,
     backgroundColor: '#EEF3FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   walletActionIconPrimary: { backgroundColor: 'rgba(255, 255, 255, 0.20)' },
   walletActionIconDisabled: { backgroundColor: '#E4E8F0' },
-  walletActionText: { fontFamily, fontSize: 13.5, lineHeight: 18, fontWeight: '700', color: colors.ink, flexShrink: 1 },
+  walletActionText: { fontFamily, fontSize: 12.5, lineHeight: 16,fontWeight: '700', color: colors.ink, flexShrink: 1 },
   balance: {
     overflow: 'hidden',
     justifyContent: 'space-between',

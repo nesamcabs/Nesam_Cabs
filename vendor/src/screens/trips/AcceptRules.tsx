@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/kit/Text';
 import { dayText, rupees, timeText } from '../../components/kit/format';
-import { serviceKindOf, type OperationsConfig } from '../../services/partnerOps';
+import { opsFor, serviceKindOf, type OperationsConfig } from '../../services/partnerOps';
 import type { MarketTrip } from '../../types/operations';
 import { colors, fontFamily } from '../../theme';
 
@@ -20,7 +20,8 @@ const clock = (at: Date, pickup: Date) => (dayText(at) === dayText(pickup) ? tim
 /** When the driver has to be at the pickup: the reporting minutes ahead of it, or that long from now for a late accept. */
 export const reportingBy = (pickup: Date, minutes: number, now: number) => new Date(Math.max(pickup.getTime() - minutes * 60000, now + minutes * 60000));
 
-export function penaltyLines(ops: OperationsConfig, trip: MarketTrip, pickup: Date | null, assignBy: Date, now: number): PenaltyLine[] {
+export function penaltyLines(all: OperationsConfig, trip: MarketTrip, pickup: Date | null, assignBy: Date, now: number): PenaltyLine[] {
+  const ops = opsFor(all, serviceKindOf(trip.tripType, trip.service));
   const lines: PenaltyLine[] = [];
   const missed = ops.missedAssignmentPenalty;
   lines.push({
@@ -36,11 +37,13 @@ export function penaltyLines(ops: OperationsConfig, trip: MarketTrip, pickup: Da
     const at = pickup ? ` (${clock(new Date(from + ops.noShowWaitMinutes * 60000), pickup)})` : '';
     lines.push({ title: 'Driver no-show', when: `“Reached pickup” not marked ${ops.noShowWaitMinutes} min after pickup${at}`, amount: rupees(ops.noShowPenalty), note: 'Automatic' });
   }
-  const late = ops.lateArrival;
+  // A service with its reporting time switched off reports at the pickup time and has no Late Arrival.
+  const minutes = ops.reportingOff?.includes(serviceKindOf(trip.tripType, trip.service)) ? 0 : ops.reportingMinutes;
+  const late = ops.reportingOff?.includes(serviceKindOf(trip.tripType, trip.service)) ? null : ops.lateArrival;
   if (late && (late.tripTypes.includes('all') || late.tripTypes.includes(serviceKindOf(trip.tripType, trip.service)))) {
     lines.push({
       title: 'Late arrival at pickup',
-      when: pickup ? `Driver reaches after ${clock(reportingBy(pickup, ops.reportingMinutes, now), pickup)}` : 'Driver reaches after the reporting time',
+      when: pickup ? `Driver reaches after ${clock(reportingBy(pickup, minutes, now), pickup)}` : 'Driver reaches after the reporting time',
       amount: rupees(late.amount),
       note: 'Automatic',
     });
@@ -67,12 +70,14 @@ export function cancelTiers(ops: OperationsConfig, pickup: Date | null, now: num
   ];
 }
 
-export function dutyRules(ops: OperationsConfig, trip: MarketTrip, pickup: Date | null, tags: { included: string; extras: string }, now: number): { icon: IconName; text: string }[] {
+export function dutyRules(all: OperationsConfig, trip: MarketTrip, pickup: Date | null, tags: { included: string; extras: string }, now: number): { icon: IconName; text: string }[] {
+  const ops = opsFor(all, serviceKindOf(trip.tripType, trip.service));
   const car = trip.vehicleCategory ? `${trip.vehicleCategory} ` : '';
   const rules: { icon: IconName; text: string }[] = [
     { icon: 'car-outline', text: `Send only an approved driver and an approved ${car}vehicle with valid documents.` },
   ];
-  if (pickup) rules.push({ icon: 'time-outline', text: `Driver must reach the pickup by ${clock(reportingBy(pickup, ops.reportingMinutes, now), pickup)} (reporting time).` });
+  const reportMinutes = ops.reportingOff?.includes(serviceKindOf(trip.tripType, trip.service)) ? 0 : ops.reportingMinutes;
+  if (pickup) rules.push({ icon: 'time-outline', text: `Driver must reach the pickup by ${clock(reportingBy(pickup, reportMinutes, now), pickup)} (reporting time).` });
   rules.push({ icon: 'camera-outline', text: 'Before starting, the driver takes the vehicle photos and verifies the customer’s boarding OTP.' });
   if (ops.customerWaitMinutes > 0) rules.push({ icon: 'person-outline', text: `If the customer does not board within ${ops.customerWaitMinutes} min after the driver reaches (counted from pickup time at the earliest), it is a customer no-show. No penalty for you.` });
   if (tags.included) rules.push({ icon: 'wallet-outline', text: `${tags.included.replace(/ Included$/, '')}: included in the payout.` });

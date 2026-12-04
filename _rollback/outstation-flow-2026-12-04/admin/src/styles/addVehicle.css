@@ -1,0 +1,67 @@
+/* Admin "Add vehicle" (components/partners/AddVehicleSheet.tsx): the vendor app's three-card method in the admin's red + white,
+   compact and centred. Everything is under .avx. */
+html body .avx { display: grid; gap: 10px; }
+html body .avx .avx-card { display: grid; gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--color-line); border-radius: 12px; background: #fff; }
+html body .avx .avx-title { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--color-ink); text-align: center; }
+html body .avx .ds-field { min-width: 0; margin: 0; }
+html body .avx .ds-field > span { display: flex; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+html body .avx :is(.ds-input, .ds-select) { width: 100%; min-width: 0; text-align: center; text-align-last: center; }
+html body .avx input.ds-input[readonly] { background: #f8fafc; color: var(--color-muted); }
+
+html body .avx .avx-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+html body .avx .avx-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
+html body .avx .avx-plate { width: min(320px, 100%); justify-self: center; }
+html body .avx .avx-plate input { font-weight: 700; letter-spacing: .06em; }
+
+/* RC front | back */
+html body .avx .avx-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html body .avx .avx-side { display: grid; justify-items: center; gap: 4px; min-width: 0; padding: 8px; border: 1px solid var(--color-line); border-radius: 10px; }
+html body .avx .avx-side[data-done] { border-color: #f0b9be; background: #fff8f8; }
+html body .avx .avx-side > strong { font-size: 12px; color: var(--color-ink); }
+html body .avx :is(.avx-side, .avx-row-name) > small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--color-muted); }
+
+/* File buttons */
+html body .avx .avx-buttons { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+html body .avx .avx-pill { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 14px; border: 1.5px solid var(--color-brand); border-radius: 999px; background: #fff; font-size: 11.5px; font-weight: 700; color: var(--color-brand); cursor: pointer; }
+html body .avx .avx-pill[data-again] { border-color: var(--color-line); color: var(--color-ink); }
+html body .avx .avx-pill:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+html body .avx .avx-pill[aria-disabled="true"] { opacity: .45; cursor: default; }
+html body .avx .avx-link { padding: 0; border: 0; background: none; font-size: 11px; font-weight: 700; color: var(--color-brand); cursor: pointer; }
+
+/* Fuel boxes: one colour for each fuel, as in the vendor app */
+html body .avx .avx-fuels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: min(380px, 100%); margin-inline: auto; }
+html body .avx .avx-fuels button { display: grid; justify-items: center; gap: 2px; padding: 5px 2px; border: 1.5px solid #d9dfe9; border-radius: 11px; background: #fff; font-size: 11px; font-weight: 700; color: var(--color-ink); cursor: pointer; }
+html body .avx .avx-fuels i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--tile); }
+html body .avx .avx-fuels img { width: 16px; height: 16px; }
+html body .avx .avx-fuels [data-fuel="Diesel"] { --tile: #fff0dc; --line: #e07b00; --soft: #fff4e0; --text: #a85a00; }
+html body .avx .avx-fuels [data-fuel="Petrol"] { --tile: #e8f0ff; --line: #2f6df6; --soft: #edf3ff; --text: #1d4fc4; }
+html body .avx .avx-fuels [data-fuel="CNG"] { --tile: #e2f6e9; --line: #16a34a; --soft: #e8f8ee; --text: #11773a; }
+html body .avx .avx-fuels [data-fuel="Electric"] { --tile: #f0eafd; --line: #7c4ddb; --soft: #f4effd; --text: #5b2fb0; }
+html body .avx .avx-fuels button[aria-checked="true"] { border-color: var(--line); background: var(--soft); color: var(--text); }
+
+/* Photos and papers: one row each */
+html body .avx .avx-list { gap: 0; padding-block: 2px; }
+html body .avx .avx-row { display: grid; gap: 6px; min-width: 0; padding: 9px 0; }
+html body .avx .avx-row + :is(.avx-row, .avx-roof, .avx-warn) { border-top: 1px solid var(--color-line); }
+html body .avx .avx-row-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; }
+html body .avx .avx-row-head > svg { color: var(--color-brand); }
+html body .avx .avx-row-name { display: grid; justify-items: start; min-width: 0; text-align: left; }
+html body .avx .avx-row-name > strong { text-align: left; font-size: 12px; color: var(--color-ink); }
+html body .avx .avx-till { display: grid; grid-template-columns: auto minmax(0, 190px); align-items: center; justify-content: center; gap: 8px; }
+
+html body .avx .avx-note { margin: 0; padding: 5px 9px; border-radius: 8px; background: #fff6e5; font-size: 11px; font-weight: 600; color: #8a5a00; text-align: center; }
+html body .avx .avx-note[data-ok] { background: #e9f8ee; color: #11773a; }
+html body .avx .avx-warn { margin: 0; padding: 6px 0; font-size: 12px; font-weight: 600; color: var(--color-brand); text-align: center; }
+
+html body .avx .avx-checks { display: grid; gap: 7px; justify-self: center; }
+html body .avx .avx-check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--color-ink); cursor: pointer; }
+html body .avx .avx-check input { flex: none; accent-color: var(--color-brand); }
+html body .avx .avx-roof { justify-content: center; padding: 9px 0; }
+html body .avx .avx-approve { font-weight: 700; }
+html body .avx .avx-state { display: flex; justify-content: center; }
+
+@media (max-width: 560px) {
+  html body .avx .avx-pair, html body .avx .avx-trio { grid-template-columns: minmax(0, 1fr); }
+  html body .avx .avx-row-head { grid-template-columns: auto minmax(0, 1fr); }
+  html body .avx .avx-row-head > .avx-buttons { grid-column: 1 / -1; }
+}

@@ -2,11 +2,10 @@ import { useState } from "react";
 import PartnerRegistry from "../components/partners/PartnerRegistry";
 import { last10, useVendorInvites } from "../components/partners/VendorAddedDrivers";
 import { useAccess } from "../components/AccessContext";
-import { Button, Icon } from "../components/ui";
+import { Icon } from "../components/ui";
 import type { IconName } from "../components/ui/Icon";
 import { canAccessPage, canExportFrom } from "../config/permissions";
 import { useOfficeData } from "../hooks/useOfficeData";
-import VehicleDesk from "./VehicleDesk";
 import "../styles/fleetPage.css";
 
 type View = "vehicle" | "driver" | "vendor-driver";
@@ -14,18 +13,14 @@ const PAGE_OF = { vehicle: "vehicles", driver: "drivers", "vendor-driver": "vend
 
 /**
  * Fleet: vehicles and drivers on one page, as on the partner app's Fleet screen. Drivers are split into Nesam Drivers and
- * Fleet Drivers; each list is the same registry (add, swap, view, review) as on its own page. The previous Fleet desk stays
- * one click away.
+ * Fleet Drivers; each list is the same registry (add, swap, view, review) as on its own page.
  */
 export default function Vehicles({ onOpenBooking, onNavigate, initialProfile }: { onOpenBooking: (id: string) => void; onNavigate?: (page: string, tab?: string) => void; initialProfile?: string }) {
-  const [desk, setDesk] = useState(false);
   const [view, setView] = useState<View>("vehicle");
   const [profile, setProfile] = useState(initialProfile);
   const access = useAccess();
   const data = useOfficeData();
   const invites = useVendorInvites(true);
-
-  if (desk) return <VehicleDesk onBack={() => setDesk(false)} />;
 
   // A staff ID sees only the driver lists it may open on their own pages.
   const own = canAccessPage(access, "drivers");
@@ -56,7 +51,6 @@ export default function Vehicles({ onOpenBooking, onNavigate, initialProfile }: 
         // "Open that vehicle" from a driver row stays on this page.
         if (page === "vehicles" && tab?.startsWith("profile:")) { setView("vehicle"); setProfile(tab.slice("profile:".length)); }
         else onNavigate?.(page, tab);
-      }}
-      aside={view === "vehicle" ? <Button variant="ghost" icon="car-front" onClick={() => setDesk(true)}>Fleet desk</Button> : undefined} />
+      }} />
   );
 }

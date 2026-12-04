@@ -65,12 +65,14 @@ export const shiftVerificationKey = (shiftId: string) => `shift_${shiftId}`;
 const lastSelfieRef = (uid: string) => db.doc(`driver_selfies/${uid}`);
 
 /** What a trip's check needs now: the selfie by Admin → Driver verification, then the vehicle front. */
-function tripCheckPlan(b: FirebaseFirestore.DocumentData, ops: FirebaseFirestore.DocumentData | undefined, last: FirebaseFirestore.DocumentData | undefined, nowMs: number) {
+function tripCheckPlan(b: FirebaseFirestore.DocumentData, ops: FirebaseFirestore.DocumentData | undefined, last: FirebaseFirestore.DocumentData | undefined, nowMs: number, withOdometer: boolean) {
   const takenMs: number | null = (last?.takenAt as Timestamp | undefined)?.toMillis?.() ?? null;
   const rules = selfieRulesOf(ops);
   const service = tripServiceOf(b, localModeOf(b) !== null);
   const selfie = tripSelfieNeeded(service, rules, takenMs, nowMs);
-  const required = TRIP_SLOTS.filter((slot) => slot !== 'selfie' || selfie);
+  const required: VehicleSlot[] = TRIP_SLOTS.filter((slot) => slot !== 'selfie' || selfie);
+  // The odometer photo is for typed-kilometre trips, and only from an app that can take it.
+  if (withOdometer && !localModeOf(b)) required.push('odometer');
   // Already taken today ("once a day"): the trip carries that selfie. Switched off: it carries none.
   const reused = !selfie && service && rules.trip[service].on ? text(last?.path, 600) : '';
   return { required, reused };
@@ -109,6 +111,29 @@ async function createShiftSession(driver: { uid: string; name: string }, shiftId
   });
 }
 
+/** The ending odometer photo of a running One Way, Round Trip, Multicity or Airport trip. */
+async function createEndOdometerSession(driver: { uid: string }, bookingId: string, platform: string) {
+  const sessionRef = db.collection('capture_sessions').doc();
+  return db.runTransaction(async (tx) => {
+    const [snap, open] = await Promise.all([
+      tx.get(db.doc(`bookings/${bookingId}`)),
+      tx.get(db.collection('capture_sessions').where('bookingId', '==', bookingId).where('status', '==', 'open')),
+    ]);
+    if (!snap.exists) throw new HttpsError('not-found', 'This trip no longer exists.');
+    const b = snap.data()!;
+    if (b.assignedDriverId !== driver.uid) throw new HttpsError('permission-denied', 'This trip is not assigned to you.');
+    if (b.status !== 'Ongoing' || tripSubStatusOf(b) !== 'Trip Started' || localModeOf(b)) throw new HttpsError('failed-precondition', 'The ending odometer photo is taken while the trip is running.');
+    for (const s of open.docs) tx.update(s.ref, { status: 'superseded' });
+    const now = Date.now();
+    tx.create(sessionRef, {
+      id: sessionRef.id, driverId: driver.uid, bookingId, tripId: bookingId, vehicleId: text(b.assignedVehicleId), vehicleNumber: text(b.assignedVehicleNumber),
+      phase: 'end', required: ['odometer'], reusedSelfie: '',
+      platform, status: 'open', challenges: {}, submitted: {}, createdAt: FieldValue.serverTimestamp(), expiresAt: Timestamp.fromMillis(now + CAPTURE_SESSION_MS),
+    });
+    return { sessionId: sessionRef.id, expiresAtMs: now + CAPTURE_SESSION_MS, slots: [{ slot: 'odometer', label: SLOT_LABEL.odometer }], vehicleNumber: text(b.assignedVehicleNumber) };
+  });
+}
+
 export const createCaptureSession = onCall(async (request) => {
   const driver = await activeDriver(request.auth?.uid);
   const platform = text(request.data?.platform, 12) || 'android';
@@ -119,6 +144,8 @@ export const createCaptureSession = onCall(async (request) => {
   }
   const bookingId = docId(request.data?.bookingId, 'booking');
   await assertDeviceTrusted(driver.uid, platform);
+  if (request.data?.phase === 'end') return createEndOdometerSession(driver, bookingId, platform);
+  const withOdometer = request.data?.odometerPhoto === true;
   const bookingRef = db.doc(`bookings/${bookingId}`);
   const sessionRef = db.collection('capture_sessions').doc();
   // The app asks what the check needs before showing its steps; nothing is written.
@@ -140,7 +167,7 @@ export const createCaptureSession = onCall(async (request) => {
       throw new HttpsError('failed-precondition', 'Vehicle verification is already submitted for this trip. Ask NESAM if it must be redone.');
     }
     const now = Date.now();
-    const plan = tripCheckPlan(b, opsSnap.data(), last.data(), now);
+    const plan = tripCheckPlan(b, opsSnap.data(), last.data(), now, withOdometer);
     const slots = plan.required.map((s) => ({ slot: s, label: SLOT_LABEL[s] }));
     if (planOnly) return { sessionId: '', expiresAtMs: 0, slots, vehicleNumber: text(b.assignedVehicleNumber) };
     // A new session replaces any earlier one: old photos can no longer be submitted.
@@ -170,7 +197,7 @@ async function loadSession(sessionId: string, uid: string) {
 export const getSlotChallenge = onCall(async (request) => {
   const driver = await activeDriver(request.auth?.uid);
   const sessionId = docId(request.data?.sessionId, 'session');
-  if (!isVehicleSlot(request.data?.slot)) throw new HttpsError('invalid-argument', 'Choose selfie, front, rear or interior.');
+  if (!isVehicleSlot(request.data?.slot)) throw new HttpsError('invalid-argument', 'Choose selfie, front or odometer.');
   const slot: VehicleSlot = request.data.slot;
   const { ref, s } = await loadSession(sessionId, driver.uid);
   const now = Date.now();
@@ -220,7 +247,7 @@ async function submitPhoto(request: CallableRequest, trace: CaptureTrace) {
   const input = request.data ?? {};
   const sessionId = docId(input.sessionId, 'session');
   trace.sessionId = sessionId;
-  if (!isVehicleSlot(input.slot)) throw new HttpsError('invalid-argument', 'Choose selfie, front, rear or interior.', { reason: 'invalid-slot' });
+  if (!isVehicleSlot(input.slot)) throw new HttpsError('invalid-argument', 'Choose selfie, front or odometer.', { reason: 'invalid-slot' });
   const slot: VehicleSlot = input.slot;
   trace.slot = slot;
   trace.stage = 'session';
@@ -310,22 +337,24 @@ async function submitPhoto(request: CallableRequest, trace: CaptureTrace) {
     await logSecurityEvent({ type: 'reused_vehicle_photo', severity: 'high', userId: driver.uid, role: 'driver', bookingId, source: 'server', details: { slot, sessionId, firstUsedOn: String(exact.data()!.bookingId) }, ip });
     throw new HttpsError('failed-precondition', 'This exact photo was already submitted before. Capture a new photo with the camera.', { reason: 'photo-reused' });
   }
-  if (phash) {
+  // One car's dashboard looks the same every day, and its digits glare and shimmer: only exact reuse counts for it.
+  const dashboard = slot === 'odometer';
+  if (phash && !dashboard) {
     for (const p of priors.values()) {
       if (p.phash && hammingDistance(phash, p.phash) <= NEAR_DUPLICATE_DISTANCE) { sig('near_duplicate_other_trip', 60, 'Looks almost identical to a photo from another trip.'); break; }
     }
     for (const d of sameSession.docs) {
       if (d.data().slot !== slot && d.data().phash && hammingDistance(phash, d.data().phash) <= 4) { sig('same_picture_two_slots', 50, `Looks the same as the ${SLOT_LABEL[d.data().slot as VehicleSlot] ?? 'other'} photo.`); break; }
     }
-  } else sig('image_unreadable', 15, 'The image could not be analysed.');
+  } else if (!phash) sig('image_unreadable', 15, 'The image could not be analysed.');
 
   // Pixel signals.
   const img = analyzeImage(bytes);
   if (img) {
     if (Math.max(img.width, img.height) < 640) sig('low_resolution', 15, 'Very low resolution.');
     if (looksLikeScreenshot(img.width, img.height, hasCameraExif)) sig('screenshot_dimensions', 40, 'The size matches a phone screen capture.');
-    if (img.glareRatio > 0.25) sig('display_glare', 20, 'Large bright glare, as when photographing a screen.');
-    if (img.moireScore > 2.4) sig('screen_moire', 30, 'Fine repeating texture typical of photographing a display.');
+    if (!dashboard && img.glareRatio > 0.25) sig('display_glare', 20, 'Large bright glare, as when photographing a screen.');
+    if (!dashboard && img.moireScore > 2.4) sig('screen_moire', 30, 'Fine repeating texture typical of photographing a display.');
   }
   // Location at capture (shared voluntarily by the driver).
   const gps = inIndia(input.gps?.lat, input.gps?.lng) ? { lat: input.gps.lat as number, lng: input.gps.lng as number, accuracy: Number.isFinite(input.gps.accuracy) ? Math.round(input.gps.accuracy) : null } : null;
@@ -337,6 +366,20 @@ async function submitPhoto(request: CallableRequest, trace: CaptureTrace) {
     instruction: ch.instruction, code: ch.code, riskScore: risk.score, riskLevel: risk.level, signals,
   };
   trace.stage = 'save';
+  // The ending odometer photo goes straight onto the trip; the start check's record is left as it is.
+  if (s.phase === 'end') {
+    if (slot !== 'odometer') throw new HttpsError('invalid-argument', 'Only the odometer is photographed at the end.', { reason: 'invalid-slot' });
+    const bookingRef = db.doc(`bookings/${bookingId}`);
+    await db.runTransaction(async (tx) => {
+      const [sess, booking] = await Promise.all([tx.get(sessionRef), tx.get(bookingRef)]);
+      if (sess.data()!.status !== 'open') throw new HttpsError('failed-precondition', 'This capture session is no longer valid. Take the photo again.', { reason: 'session-closed' });
+      if (booking.data()?.assignedDriverId !== driver.uid || booking.data()?.status !== 'Ongoing') throw new HttpsError('failed-precondition', 'This trip is not in progress.', { reason: 'trip-not-running' });
+      tx.update(bookingRef, { endOdometerPhoto: path, endOdometerPhotoAt: Timestamp.now(), endOdometerPhotoRisk: risk.level, updatedAt: FieldValue.serverTimestamp() });
+      tx.update(sessionRef, { status: 'completed', completedAt: FieldValue.serverTimestamp(), [`challenges.${slot}.used`]: true, [`submitted.${slot}`]: true });
+      tx.set(hashRef, { driverId: driver.uid, bookingId, vehicleId: s.vehicleId, slot, sessionId, phash: phash ?? '', createdAt: FieldValue.serverTimestamp() });
+    });
+    return { slot, label: SLOT_LABEL[slot], accepted: true, flagged: risk.level !== 'low' };
+  }
   const verRef = db.doc(`vehicle_verifications/${bookingId}`);
   await db.runTransaction(async (tx) => {
     const [cur, sess] = await Promise.all([tx.get(verRef), tx.get(sessionRef)]);
@@ -400,6 +443,7 @@ export const finalizeVehicleVerification = onCall(async (request) => {
     const selfie: string = taken.includes('selfie') ? v.driverSelfiePhoto ?? '' : text(s.reusedSelfie, 600);
     const rear: string = taken.includes('rear') ? v.vehicleRearPhoto ?? '' : '';
     const interior: string = taken.includes('interior') ? v.vehicleInteriorPhoto ?? '' : '';
+    const odometer: string = taken.includes('odometer') ? v.startOdometerPhoto ?? '' : '';
     const scores = taken.map((slot) => v.photos[slot].riskScore as number);
     const score = Math.min(100, Math.max(...scores) + (scores.filter((x) => x >= 25).length > 1 ? 15 : 0));
     const level = score >= 60 ? 'high' : score >= 25 ? 'medium' : 'low';
@@ -409,8 +453,8 @@ export const finalizeVehicleVerification = onCall(async (request) => {
     tx.update(sessionRef, { status: 'completed', completedAt: stamp });
     if (taken.includes('selfie')) tx.set(lastSelfieRef(driver.uid), { path: selfie, takenAt: Timestamp.now(), key: bookingId });
     tx.update(bookingRef, {
-      driverSelfiePhoto: selfie, vehicleFrontPhoto: v.vehicleFrontPhoto, vehicleRearPhoto: rear, vehicleInteriorPhoto: interior,
-      preTrip: { driverSelfie: selfie, vehicleFront: v.vehicleFrontPhoto, vehicleRear: rear, vehicleInterior: interior, odometerReading: reading, capturedAt: new Date().toISOString(), sessionId },
+      driverSelfiePhoto: selfie, vehicleFrontPhoto: v.vehicleFrontPhoto, vehicleRearPhoto: rear, vehicleInteriorPhoto: interior, startOdometerPhoto: odometer,
+      preTrip: { driverSelfie: selfie, vehicleFront: v.vehicleFrontPhoto, vehicleRear: rear, vehicleInterior: interior, odometerPhoto: odometer, odometerReading: reading, capturedAt: new Date().toISOString(), sessionId },
       vehicleVerification: { status: 'Submitted', riskLevel: level, flagged, submittedAt: Timestamp.now() }, startOdometer: reading, updatedAt: stamp,
     });
     return { level, score, flagged, code: text(b.data()!.bookingId) || bookingId };

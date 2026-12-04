@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { AlarmClock, Bell, Calculator,CalendarPlus, ClipboardClock, Lock, LogOut, Menu, ScanFace, Search, Settings2, ShieldCheck, UserRound, Volume2, VolumeX } from "lucide-react";
+import { AlarmClock, Bell, Calculator,CalendarPlus, ClipboardClock, Lock, LogOut, MapPin, Menu, ScanFace, Search, Settings2, ShieldCheck, UserRound, Volume2, VolumeX } from "lucide-react";
 import { countAwaitingAssignment, countNewBookings } from "../hooks/useNavBadges";
 import { CATEGORY_LABEL, TONE_CLASSES, categoryOf, ctaLabelOf, toneOf } from "../services/notificationModel";
 import { useNotifications } from "./NotificationHost";
@@ -237,6 +237,18 @@ export default function Header({ pageId, title, onNavigate, onOpen, onQuickFare,
             <span className="flex-1 min-w-0 text-[13px] font-medium text-slate-500 truncate @min-[1340px]:@max-[1439px]:sr-only">Search records…</span>
             <kbd className="hidden @min-[740px]:inline @min-[1340px]:@max-[1679px]:hidden shrink-0 px-1.5 py-0.5 rounded-md border border-slate-200 bg-white text-[10.5px] font-semibold text-slate-400">{isMac ? "⌘K" : "Ctrl K"}</kbd>
           </button>
+
+          {/* Live Tracking shortcut, icon only: a pin that hops on a spreading ring (styles/shellHeader.css) */}
+          {canAccessPage(access, "trip-tracking") && (
+            <button type="button" onClick={() => onNavigate("trip-tracking")} aria-label="Live Tracking" title="Live Tracking · every trip's steps"
+              aria-current={pageId === "trip-tracking" ? "page" : undefined}
+              className={`hdr-track inline-grid place-items-center shrink-0 ${SQUARE} ${SIZE} rounded-xl ${PALE} ${FOCUS} transition-colors`}>
+              <span className="hdr-track__icon" aria-hidden="true">
+                <i />
+                <MapPin className="w-[21px] h-[21px]" strokeWidth={2.2} />
+              </span>
+            </button>
+          )}
 
           {/* Snap Check: trip selfie and vehicle photo check (moved here from the sidebar) */}
           {canAccessPage(access, "trip-photos") && (

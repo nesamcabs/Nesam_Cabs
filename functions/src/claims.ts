@@ -17,6 +17,7 @@ import { classAllows, dutyClassOf, vehicleClassOf } from './domain/eligibility';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { sendCustomerMessage } from './customerComms';
 import { assertDriverCategory, assertDriverEligible, assertScheduleFree, bookingDutyClass, loadHeldDuties, loadScheduleConfig } from './eligibility';
+import { fuelRuleBlocker, fuelRuleOf } from './domain/fuelRule';
 import { assertAudience, assignableVehicle, docId, money } from './marketplace';
 import { offerAudienceOf } from './domain/publishing';
 import { releaseBlocker, releaseConfigOf } from './release';
@@ -175,7 +176,7 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
           : { driverPayout: payout }),
         acceptedAt: stamp, assignedAt: stamp, assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
         // The confirmed acceptance is the commitment: the no-show wait and penalty in force now are kept for this duty.
-        ...commitmentFields(settings.data(), fleetVendorId ? 'vendor' : 'driver', fleetVendorId || party.uid, responsibleName, 'accepted'),
+        ...commitmentFields(settings.data(), fleetVendorId ? 'vendor' : 'driver', fleetVendorId || party.uid, responsibleName, 'accepted', b),
         ...(duty ? { ...duty.bookingFields, driverResponse: { driverId: party.uid, viewedAt: stamp, acknowledgedAt: stamp } } : {}),
       });
       tx.update(market, { status: 'Assigned', assignedDriverId: party.uid, assignedDriverName: text(party.data.name), ...(fleetVendorId ? { assignedVendorId: fleetVendorId, assignedVendorName: vendorName } : {}), acceptedAt: stamp, updatedAt: stamp });
@@ -187,14 +188,14 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
       }
     } else {
       // Driver + vehicle must be confirmed by this time (Partner app "Assign by").
-      const assignBy = assignByFor(Date.now(), at ? at.getTime() : null, settings.data());
+      const assignBy = assignByFor(Date.now(), at ? at.getTime() : null, settings.data(), b);
       tx.update(ref, {
         status: 'Confirmed', assignedVendorId: party.uid, assignedVendorName: partnerName, vendorPayout: payout, payoutSource: 'offered', fulfilmentRoute: 'marketplace',
         confirmedAt: stamp, acceptedAt: stamp, assignedVendorAt: stamp, assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
         // Missing it can lead to an office penalty, and counts as late in Vendor Reliability.
         assignBy: Timestamp.fromMillis(assignBy),
         ...openVendorAssignment(party.uid, assignBy, 'accept'),
-        ...commitmentFields(settings.data(), 'vendor', party.uid, partnerName, 'accepted'),
+        ...commitmentFields(settings.data(), 'vendor', party.uid, partnerName, 'accepted', b),
       });
       tx.update(market, { status: 'Assigned', assignedVendorId: party.uid, assignedVendorName: partnerName, acceptedAt: stamp, updatedAt: stamp });
     }
@@ -280,7 +281,11 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
     const bidVehicleId = party.kind === 'driver' ? text(party.data.assignedVehicleId) : '';
     if (bidVehicleId) {
       const bidVehicle = (await tx.get(db.doc(`vehicles/${bidVehicleId}`))).data();
-      if (bidVehicle) assertDriverCategory(party.data, bidVehicle, b, visibility.data());
+      if (bidVehicle) {
+        assertDriverCategory(party.data, bidVehicle, b, visibility.data());
+        const fuelProblem = fuelRuleBlocker(fuelRuleOf(settings.data()), b, bidVehicle);
+        if (fuelProblem) throw new HttpsError('failed-precondition', fuelProblem, { code: 'vehicle-not-eligible' });
+      }
     }
     // Consent to accept automatically when the approved payout reaches this bid, and to assign within the window.
     const autoAcceptConsent = request.data?.autoAcceptConsent === true;

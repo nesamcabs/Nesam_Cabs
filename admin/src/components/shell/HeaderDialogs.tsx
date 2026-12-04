@@ -27,6 +27,7 @@ import { revokeStaffSessions } from "../../services/staffSessionService";
 import { displayName } from "../../utils/displayFormat";
 import InfoTip from "../ui/InfoTip";
 import "../../styles/soundSettings.css";
+import "../../styles/superAdminDrawer.css";
 import { customerRef, shortCode, vendorRef } from "../../utils/recordCode";
 import { BookingCode } from "../peek/BookingCode";
 
@@ -354,24 +355,30 @@ function PolicyDialog({ policy, onClose }: { policy: PrivacyPolicy; onClose: () 
 // ── Super Admin card ──────────────────────────────────────────────────────
 
 export function ProfileDialog({ access, name, email, onClose, onNavigate, onSignOut }: { access: AdminAccess; name: string; email: string; onClose: () => void; onNavigate: (p: string) => void; onSignOut: () => void }) {
+  const areas = access.isSuper ? ["Company operations", "Staff permissions", "Bookings", "People", "Finance", "Communications"] : access.permissions.map((p) => PERMISSION_INFO[p].label);
   return (
-    <Modal title={access.isSuper ? "Super Admin" : access.roleName} onClose={onClose}>
-      <div className="flex items-start gap-3 mb-4">
-        <span className="inline-grid place-items-center w-11 h-11 rounded-lg bg-brand-soft text-brand"><Icon name="shield-check" /></span>
-        <div>
-          <strong className="block text-[15px] text-ink">NESAM Master Control</strong>
-          <span className="block text-[12px] text-muted">{name} · {email}</span>
-          <span className="block text-[11px] text-faint mt-1">NSM-SA-{(auth.currentUser?.uid ?? "").slice(0, 6).toUpperCase()}</span>
-        </div>
-      </div>
-      <Badge tone={access.isSuper ? "green" : "blue"}>{access.isSuper ? "Full access" : `${access.permissions.length} areas`}</Badge>
-      <p className="text-[12px] text-body mt-3">
-        {access.isSuper ? "Company operations, staff permissions, bookings, people, finance and communications." : access.permissions.map((p) => PERMISSION_INFO[p].label).join(", ")}
-      </p>
-      <div className="flex flex-wrap gap-2 mt-5">
-        {access.isSuper && <Button icon="shield-user" onClick={() => { onClose(); onNavigate("staff"); }}>Staff &amp; Access</Button>}
+    <Modal title={access.isSuper ? "Super Admin" : access.roleName} onClose={onClose} footer={
+      <>
+        <Button className="sad-out" variant="ghost" icon="log-out" onClick={onSignOut}>Sign out</Button>
         <Button icon="settings" onClick={() => { onClose(); onNavigate("settings"); }}>Company settings</Button>
-        <Button variant="ghost" icon="log-out" onClick={onSignOut}>Sign out</Button>
+        {access.isSuper && <Button variant="primary" icon="shield-user" onClick={() => { onClose(); onNavigate("staff"); }}>Staff &amp; Access</Button>}
+      </>
+    }>
+      <div className="sad">
+        <div className="sad-who">
+          <span className="sad-mark" aria-hidden="true"><Icon name="shield-check" /></span>
+          <strong>NESAM Master Control</strong>
+          <Badge tone={access.isSuper ? "green" : "blue"}>{access.isSuper ? "Full access" : `${access.permissions.length} areas`}</Badge>
+        </div>
+        <dl className="sad-facts">
+          <div><dt>Name</dt><dd>{displayName(name)}</dd></div>
+          <div><dt>Email</dt><dd>{email}</dd></div>
+          <div><dt>Admin ID</dt><dd>NSM-SA-{(auth.currentUser?.uid ?? "").slice(0, 6).toUpperCase()}</dd></div>
+        </dl>
+        <section className="sad-part">
+          <h3>Access</h3>
+          <ul>{areas.map((x) => <li key={x}>{x}</li>)}</ul>
+        </section>
       </div>
     </Modal>
   );

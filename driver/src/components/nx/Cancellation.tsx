@@ -12,7 +12,7 @@ import { EMERGENCY_NUMBER, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../co
 import type { TripDetails } from '../../types/driver';
 import { DEFAULT_CANCEL_REASONS, quote, requestDutyCancellation,type CancellationPolicy, type DriverCancellation } from '../../services/partnerRequests';
 import { useDriverData } from '../../context/DriverData';
-import { DEFAULT_REPORTING_MINUTES, reportingMs } from '../../utils/reporting';
+import { DEFAULT_REPORTING_MINUTES, reportingMs, serviceKind } from '../../utils/reporting';
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
@@ -24,28 +24,38 @@ const call = (n: string) => void Linking.openURL(`tel:${n}`);
 export const canRequestCancellation = (t: TripDetails, request: DriverCancellation | null) =>
   !t.fleetTrip && t.subStatus === 'Not Started' && !request && ['Approved', 'Confirmed', 'Assigned'].includes(t.status);
 
+function PolicyRow({ label, sub, amount }: { label: string; sub?: string; amount: number }) {
+  return (
+    <View style={styles.policyRow}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.policyLabel}>{label}</Text>
+        {sub ? <Text style={styles.policySub}>{sub}</Text> : null}
+      </View>
+      <Text style={[styles.policyAmount, { color: amount ? nx.redDark : nx.green }]}>{inr(amount)}</Text>
+    </View>
+  );
+}
+
+/** The three charges, grouped by how far away the pickup is. */
 export function PolicyTable({ policy: p }: { policy: CancellationPolicy }) {
-  const rows: [string, number][] = [
-    [`Pickup in ${p.lastMinuteHours} hours or less`, p.lastMinuteCharge],
-    [`Pickup more than ${p.lastMinuteHours} hours away · cancel within ${p.graceHours} hours of acceptance`, 0],
-    [`Pickup more than ${p.lastMinuteHours} hours away · cancel after ${p.graceHours} hours of acceptance`, p.afterGraceCharge],
-  ];
   return (
     <View style={styles.policy}>
-      <Text style={styles.policyTitle}>Cancellation policy</Text>
-      {rows.map(([label, amount]) => (
-        <View key={label} style={styles.policyRow}><Text style={styles.policyLabel}>{label}</Text><Text style={styles.policyAmount}>{inr(amount)}</Text></View>
-      ))}
-      <Text style={[nxText.small, { marginTop: 8 }]}>Valid reasons may be waived by NESAM admin. The last-{p.lastMinuteHours}-hours rule takes priority over the acceptance grace period.</Text>
+      <Text style={styles.policyGroup}>Pickup in {p.lastMinuteHours} hours or less</Text>
+      <PolicyRow label="Any time you cancel" sub="Even if you have just accepted" amount={p.lastMinuteCharge} />
+      <Text style={[styles.policyGroup, styles.policyGroupNext]}>Pickup more than {p.lastMinuteHours} hours away</Text>
+      <PolicyRow label={`Within ${p.graceHours} hours of accepting`} amount={0} />
+      <View style={styles.policyLine} />
+      <PolicyRow label={`After ${p.graceHours} hours of accepting`} amount={p.afterGraceCharge} />
     </View>
   );
 }
 
 export function PolicyDialog({ visible, onClose, policy }: { visible: boolean; onClose: () => void; policy: CancellationPolicy }) {
   return (
-    <NxDialog visible={visible} onClose={onClose} eyebrow="NESAM DUTY TERMS" title="Cancellation & waiver" footer={<NxButton title="Understood" trailingIcon="check" onPress={onClose} />}>
+    <NxDialog visible={visible} onClose={onClose} compact title="Cancellation & waiver" footer={<NxButton title="Understood" compact onPress={onClose} />}>
       <PolicyTable policy={policy} />
-      <View style={styles.note}><NxIcon name="shield" size={15} color={nx.muted} /><Text style={[nxText.small, { flex: 1 }]}>Charges are based on the time your request is submitted. Admin review time does not increase the quoted penalty.</Text></View>
+      <View style={styles.note}><NxIcon name="shield" size={14} color={nx.muted} /><Text style={styles.noteText}>NESAM admin may waive the charge for a valid reason.</Text></View>
+      <View style={styles.note}><NxIcon name="clock" size={14} color={nx.muted} /><Text style={styles.noteText}>The charge is set by the time you send the request, not by when admin reviews it.</Text></View>
     </NxDialog>
   );
 }
@@ -118,9 +128,11 @@ function RequestDialog({ visible, onClose, trip, policy, onDone }: { visible: bo
   const reasons = policy.reasons ?? DEFAULT_CANCEL_REASONS;
   // A reason the office does not charge shows no penalty, and one with its own amount shows that, whatever the time window says.
   const picked = reasons.find((r) => r.id === reason);
-  const free = picked?.penalty === false;
+  // The office can also switch the penalty off for a whole service.
+  const serviceOff = !!policy.penaltyOff?.includes(serviceKind([trip.tripType, trip.serviceType]));
+  const free = serviceOff || picked?.penalty === false;
   const shown = served?.reason === reason && reason ? served
-    : free && q ? { amount: 0, rule: 'No charge for this reason' }
+    : free && q ? { amount: 0, rule: serviceOff ? 'No charge for this service' : 'No charge for this reason' }
       : picked?.amount && q ? { amount: picked.amount, rule: 'Set for this reason' } : q;
   const submit = async () => {
     setError('');
@@ -228,12 +240,16 @@ const styles = StyleSheet.create({
   rules: { marginTop: 10, gap: 4, paddingHorizontal: 4 },
   officeNumber: { textAlign: 'center', fontSize: 15, fontWeight: '700', color: nx.ink, marginTop: 10 },
   officeNote: { textAlign: 'center', fontSize: 12, color: nx.muted, marginTop: 4 },
-  policy: { borderWidth: 1, borderColor: nx.line, borderRadius: nxRadius.button, padding: 14, marginTop: 6 },
-  policyTitle: { fontSize: 13, fontWeight: '700', color: nx.ink, marginBottom: 8 },
-  policyRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 7, borderTopWidth: 1, borderTopColor: nx.line },
-  policyLabel: { flex: 1, fontSize: 12, color: nx.label, lineHeight: 18 },
-  policyAmount: { fontSize: 13, fontWeight: '700', color: nx.ink },
-  note: { flexDirection: 'row', gap: 8, marginTop: 14, alignItems: 'flex-start' },
+  policy: { borderWidth: 1, borderColor: nx.line, borderRadius: nxRadius.button, overflow: 'hidden', marginTop: 6 },
+  policyGroup: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: nx.muted, backgroundColor: nx.page, paddingHorizontal: 12, paddingVertical: 6 },
+  policyGroupNext: { borderTopWidth: 1, borderTopColor: nx.line },
+  policyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 9 },
+  policyLine: { height: 1, marginHorizontal: 12, backgroundColor: nx.lineSoft },
+  policyLabel: { fontSize: 12.5, lineHeight: 18, fontWeight: '600', color: nx.ink },
+  policySub: { fontSize: 11, lineHeight: 16, color: nx.muted },
+  policyAmount: { fontSize: 14.5, lineHeight: 20, fontWeight: '700' },
+  note: { flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'flex-start' },
+  noteText: { flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: 17, color: nx.muted },
   card: { borderWidth: 1, borderColor: nx.line, borderRadius: 14, overflow: 'hidden', backgroundColor: nx.white },
   cardTrip: { paddingHorizontal: 12, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: nx.line },
   cardRoute: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: nx.ink },

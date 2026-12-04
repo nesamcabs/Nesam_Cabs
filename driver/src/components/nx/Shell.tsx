@@ -87,39 +87,41 @@ function SupportDialog({ visible, onClose, context }: { visible: boolean; onClos
     <NxDialog
       visible={visible}
       onClose={onClose}
+      compact
       eyebrow={context.tripCode ?? 'NESAM driver support'}
-      title={context.tripCode ? (context.started ? 'Trip started · Office help' : 'Help & office') : 'A helping hand, whenever needed.'}
-      footer={
-        <>
-          <NxButton title="Call NESAM office" icon="phone" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityLabel={`Call NESAM office on ${SUPPORT_PHONE_DISPLAY}`} />
-          <Text style={styles.footnote}>Opens your device’s calling app.</Text>
-        </>
-      }
+      title={context.tripCode ? (context.started ? 'Trip started · Office help' : 'Help & office') : 'Help & support'}
+      footer={<NxButton title="Call NESAM office" icon="phone" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityLabel={`Call NESAM office on ${SUPPORT_PHONE_DISPLAY}`} />}
     >
-      <Text style={styles.helpIntro}>
-        {context.tripCode
-          ? context.started
-            ? 'For changes after starting your duty, call the NESAM office. Our team will handle the next steps.'
-            : 'For a duty change, call the NESAM office. Any change is made by the NESAM team.'
-          : 'For assigned duty changes, documents or settlement questions, contact the NESAM office.'}
-      </Text>
-      <Text style={styles.supportPhone}>{SUPPORT_PHONE_DISPLAY}</Text>
-      <Text style={styles.helpSub}>Keep your trip ID ready so our team can help.</Text>
-      <HelpChoice icon="alert" title={`Emergency: police (${EMERGENCY_NUMBER})`} sub={`In danger or an accident, call ${EMERGENCY_NUMBER} first.`} danger onPress={() => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`)} />
-      <HelpChoice icon="document" title="Email NESAM" sub={SUPPORT_EMAIL} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
+      <View style={styles.helpNumber}>
+        <Text style={styles.helpCaps}>NESAM OFFICE</Text>
+        <Text style={styles.supportPhone} numberOfLines={1} adjustsFontSizeToFit>{SUPPORT_PHONE_DISPLAY}</Text>
+        <Text style={styles.helpIntro}>
+          {context.tripCode
+            ? context.started
+              ? 'For changes after starting your duty, call the NESAM office. Our team will handle the next steps.'
+              : 'For a duty change, call the NESAM office. Any change is made by the NESAM team.'
+            : 'Duty changes, documents and settlements. Keep your trip ID ready.'}
+        </Text>
+      </View>
+      <View style={styles.helpList}>
+        <HelpChoice icon="alert" title={`Emergency: police (${EMERGENCY_NUMBER})`} sub={`In danger or an accident, call ${EMERGENCY_NUMBER} first.`} danger onPress={() => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`)} />
+        <HelpChoice icon="document" title="Email NESAM" sub={SUPPORT_EMAIL} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} last />
+      </View>
     </NxDialog>
   );
 }
 
-function HelpChoice({ icon, title, sub, onPress, danger }: { icon: 'alert' | 'document'; title: string; sub: string; onPress: () => void; danger?: boolean }) {
+function HelpChoice({ icon, title, sub, onPress, danger, last }: { icon: 'alert' | 'document'; title: string; sub: string; onPress: () => void; danger?: boolean; last?: boolean }) {
   return (
-    <Pressable style={(s) => [styles.helpChoice, isHovered(s) && { backgroundColor: nx.page }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>
-      <NxIcon name={icon} size={18} color={danger ? nx.red : nx.muted} />
-      <View style={{ flex: 1 }}>
+    <Pressable style={(s) => [styles.helpChoice, last && { borderBottomWidth: 0 }, isHovered(s) && { backgroundColor: nx.page }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>
+      <View style={[styles.helpIcon, danger && { backgroundColor: nx.redSoft }]}>
+        <NxIcon name={icon} size={15} color={danger ? nx.red : nx.muted} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.helpChoiceTitle}>{title}</Text>
         <Text style={styles.helpChoiceSub}>{sub}</Text>
       </View>
-      <NxIcon name="chevron" size={16} color={nx.muted} />
+      <NxIcon name="chevron" size={14} color={nx.muted} />
     </Pressable>
   );
 }
@@ -159,8 +161,11 @@ export function NxScreen({
   subtitle,
   maxWidth = 1180,
   footerNote,
+  fit,
 }: {
   children: React.ReactNode;
+  /** A page meant to be seen without scrolling: tight edges, and a child may stretch to fill the screen. */
+  fit?: boolean;
   /** A small second line under the company name in the page footer. */
   footerNote?: string;
   refreshControl?: React.ReactElement<RefreshControlProps>;
@@ -185,13 +190,13 @@ export function NxScreen({
       <KeyboardAvoid>
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={{ paddingTop: frame.phone ? 18 : 6, paddingHorizontal: frame.gutter, paddingBottom: (frame.bottomNav ? 24 : 32) + (frame.bottomNav ? 0 : insets.bottom) }}
+          contentContainerStyle={{ flexGrow: fit ? 1 : undefined, paddingTop: fit ? 8 : frame.phone ? 18 : 6, paddingHorizontal: frame.gutter, paddingBottom: (fit ? 4 : frame.bottomNav ? 24 : 32) + (frame.bottomNav ? 0 : insets.bottom) }}
           keyboardShouldPersistTaps="handled"
           refreshControl={refreshControl}
         >
-          <View style={{ width: '100%', maxWidth, alignSelf: 'center' }}>
+          <View style={{ width: '100%', maxWidth, alignSelf: 'center', flexGrow: fit ? 1 : undefined }}>
             {children}
-            <View style={[styles.footer, frame.phone && { justifyContent: 'center' }]}>
+            <View style={[styles.footer, frame.phone && { justifyContent: 'center' }, fit && { marginTop: 2, marginBottom: 0 }]}>
               <View style={styles.footerLeft}>
                 <NxIcon name="shield" size={12} color={nx.subtle} />
                 <Text style={styles.footerText}>{COPYRIGHT_HOLDER}</Text>
@@ -333,11 +338,13 @@ const styles = StyleSheet.create({
   toast: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 480, backgroundColor: nx.ink, borderRadius: 11, paddingVertical: 13, paddingHorizontal: 18, shadowColor: '#111', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
   toastError: { backgroundColor: nx.redDark },
   toastText: { flexShrink: 1, color: nx.white, fontSize: 12.5, fontWeight: '500', lineHeight: 18 },
-  footnote: { fontSize: 11, color: nx.muted, textAlign: 'center' },
-  helpIntro: { fontSize: 12.5, lineHeight: 20, color: nx.muted },
-  supportPhone: { fontSize: 26, fontWeight: '700', letterSpacing: -0.5, color: nx.ink, marginVertical: 12 },
-  helpSub: { fontSize: 11.5, color: nx.muted, marginBottom: 10 },
-  helpChoice: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 14, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth, borderColor: nx.line },
+  helpNumber: { alignItems: 'center', paddingTop: 4, paddingBottom: 12 },
+  helpCaps: { fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 0.9, color: nx.muted },
+  supportPhone: { fontSize: 23, lineHeight: 30, fontWeight: '700', letterSpacing: -0.5, color: nx.ink, textAlign: 'center', marginTop: 2 },
+  helpIntro: { fontSize: 11, lineHeight: 16, color: nx.muted, textAlign: 'center', marginTop: 2 },
+  helpList: { borderWidth: 1, borderColor: nx.line, borderRadius: 12, overflow: 'hidden' },
+  helpChoice: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 11, borderBottomWidth: 1, borderBottomColor: nx.line },
+  helpIcon: { width: 30, height: 30, borderRadius: 9, backgroundColor: nx.page, alignItems: 'center', justifyContent: 'center' },
   helpChoiceTitle: { fontSize: 12.5, fontWeight: '600', color: nx.ink },
   helpChoiceSub: { fontSize: 11, color: nx.muted, marginTop: 2 },
 });

@@ -58,17 +58,19 @@ export function VerificationStatusScreen({ account, onSignOut, onResubmit }: { a
     return <HeldView driver={driver} onSignOut={onSignOut} />;
   }
 
-  // Selfie, licence and — for an owner-driver — the vehicle documents.
+  // Selfie, licence and — for an owner-driver — the vehicle documents. A bike has no permit.
+  const car = account.vehicle;
+  const bike = car.vehicleType === 'Bike';
   const checklist = [
     { label: 'Live selfie', done: !!account.profile.photoUrl },
-    { label: `Driving licence${account.license.number ? ` · ${account.license.number}` : ''}`, done: !!account.license.frontPhotoUrl },
-    ...(driver.vendorId ? [] : [{ label: `Vehicle papers${account.vehicle.vehicleNumber ? ` · ${account.vehicle.vehicleNumber}` : ''}`, done: !!account.vehicle.rcDocUrl && !!account.vehicle.insuranceDocUrl && !!account.vehicle.statePermitDocUrl }]),
+    { label: `Driving licence${account.license.number ? ` · ${account.license.number}` : ''}`, done: !!account.license.frontPhotoUrl && !!account.license.backPhotoUrl },
+    ...(driver.vendorId ? [] : [{ label: `Vehicle papers${car.vehicleNumber ? ` · ${car.vehicleNumber}` : ''}`, done: !!car.rcDocUrl && !!car.insuranceDocUrl && (bike || (!!car.statePermitDocUrl && !!car.fitnessDocUrl)) }]),
   ];
   return (
     <AuthFrame>
       <AuthCard>
         <Hero icon="clock" tone="amber" badge="Under review" />
-        <Text style={styles.title}>Verification pending</Text>
+        <Text style={styles.title}>Waiting for approval</Text>
         <Text style={styles.body}>Thanks {first}! The NESAM team is verifying your documents — usually within 24–48 hours. This screen opens your workspace automatically once you are approved.</Text>
         <View style={styles.list}>
           {checklist.map((c, i) => (

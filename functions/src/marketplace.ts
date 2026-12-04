@@ -23,6 +23,7 @@ import { PAYOUT_NOT_SET, CommissionPolicy, partnerPayoutFor, resolveCommission }
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { loadCommissionPolicy } from './commission';
 import { assertDriverEligible, assertScheduleFree, assertVehicleEligible, bookingDutyClass, driverAccessTo, loadHeldDuties, loadScheduleConfig } from './eligibility';
+import { fuelBrandOf, fuelRuleBlocker, fuelRuleOf, fuelServiceOf } from './domain/fuelRule';
 import { CLASS_MATRIX, DutyClass, VEHICLE_CLASSES } from './domain/eligibility';
 import { releaseConfigOf } from './release';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
@@ -257,6 +258,8 @@ function marketOfferBase(bookingId: string, b: DocumentData, category: ReturnTyp
     vehicleCategory: text(b.vehicleCategory) || text(b.vehicle), vehicleCategoryId: text(b.vehicleCategoryId),
     // The fuel the customer booked: a CNG car, or any petrol / diesel car (the vendor sees it on the duty).
     fuelType: b.fuelType === 'cng' ? 'cng' : 'diesel_petrol',
+    // What the partner apps read the fuel rule by (domain/fuelRule.ts).
+    brandId: fuelBrandOf(b), ...(fuelServiceOf(b) ? { fuelService: fuelServiceOf(b) } : {}),
     addOns: bookingAddOnsOf(b.addOns ?? b.fareBreakdown?.addOns ?? b.tripExtras),
     // Lower-case aliases an older claim compared a vehicle type against; the vehicle classes are authoritative.
     eligibleVehicleTypes: category?.matchVehicleTypes ?? [],
@@ -446,16 +449,18 @@ export async function announceToPartners(bookingId: string, b: DocumentData, off
 
 /** announceToPartners with the number of partners whose notice could not be stored, so Auto Publish can try those again. */
 async function announce(bookingId: string, b: DocumentData, offer: DocumentData, audience: Audience, topRatedMin: number, tag: string): Promise<{ sent: number; failed: number }> {
-  const [drivers, vendors, officeDuties, visibility] = await Promise.all([
+  const [drivers, vendors, officeDuties, visibility, operations] = await Promise.all([
     db.collection('drivers').where('status', '==', 'Approved').where('presenceStatus', '==', 'Online').limit(300).get(),
     db.collection('vendors').where('status', 'in', ['APPROVED', 'Approved', 'Active']).limit(200).get(),
     db.doc(VENDOR_DRIVER_DUTIES_PATH).get(),
     db.doc(DUTY_VISIBILITY_PATH).get(),
+    db.doc('settings/operations').get(),
   ]);
+  const fuelRule = fuelRuleOf(operations.data());
   const when = pickupInstant(b);
   const messageFor = (time: string) => `${partnerPickup(b)} → ${text(b.drop)}${time} · ${text(b.vehicleCategory)}${b.fuelType === 'cng' ? ' (CNG)' : ''} · payout ${inr(money(offer.offeredPayout))}`;
   // A driver is told the reporting time; a vendor the pickup time.
-  const driverMessage = messageFor(driverReportText(asOffered(b), bookingRulesOf((await db.doc('settings/operations').get()).data())));
+  const driverMessage = messageFor(driverReportText(asOffered(b), bookingRulesOf(operations.data())));
   const base = {
     category: 'bookings' as const, severity: 'info' as const, sound: 'new_booking' as const, event: 'new_duty' as const, push: true,
     title: 'New trip available',
@@ -472,8 +477,8 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
   const dutyVehicle = new Map<string, string>();
   if (localNow) {
     const need = { mode: localNow, classes: Array.isArray(offer.eligibleVehicleClasses) ? offer.eligibleVehicleClasses as string[] : [], pickup: { lat: Number(b.pickupLat), lng: Number(b.pickupLng) }, pickupMs };
-    const [shifts, ops] = await Promise.all([db.collection('local_shifts').where('status', '==', 'Active').limit(500).get(), db.doc('settings/operations').get()]);
-    const selfieRules = selfieRulesOf(ops.data());
+    const shifts = await db.collection('local_shifts').where('status', '==', 'Active').limit(500).get();
+    const selfieRules = selfieRulesOf(operations.data());
     const serving = shifts.docs.filter((x) => !localDutyProblem(x.data(), need, nowMs, selfieRules));
     onDuty = new Set(serving.map((x) => String(x.data().driverId)));
     for (const x of serving) dutyVehicle.set(String(x.data().driverId), String(x.data().vehicleId ?? ''));
@@ -485,9 +490,9 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
   const mayTake = (id: string, d: DocumentData) => {
     const linked = driverVehicles.get(vehicleIdOf(id, d));
     // An owner driver whose vehicle is not linked yet is judged by the one on their profile; a vendor driver needs a paired one.
-    const own = d.vehicleInfo ? { category: d.vehicleInfo.vehicleType, make: d.vehicleInfo.make, model: d.vehicleInfo.model } : d.vehicleType ? { category: d.vehicleType } : null;
+    const own = d.vehicleInfo ? { category: d.vehicleInfo.vehicleType, make: d.vehicleInfo.make, model: d.vehicleInfo.model, fuelType: d.vehicleInfo.fuelType } : d.vehicleType ? { category: d.vehicleType } : null;
     const vehicle = linked ?? (d.vendorId ? null : own);
-    return !!vehicle && driverAccessTo(d, vehicle, { vehicleCategory: offer.vehicleCategory, dutyClass: offer.dutyClass }, visibility.data()) === 'accept';
+    return !!vehicle && !fuelRuleBlocker(fuelRule, b, vehicle) && driverAccessTo(d, vehicle, { vehicleCategory: offer.vehicleCategory, dutyClass: offer.dutyClass }, visibility.data()) === 'accept';
   };
   // Rules & Limits → who sees which duty: a panel switched off for this kind is not told.
   const kind = dutyKindOf(offerDutyFacts(offer), b, offer.rideNow, millisOf(offer.publishedAt) ?? nowMs, pickupMs, nowMs);
@@ -837,9 +842,9 @@ export const assignVendor = onCall({ timeoutSeconds: 60 }, async (request) => {
       ...(payout.commission ? { commission: payout.commission } : {}),
       fulfilmentRoute: 'vendor', confirmedAt: stamp, assignedVendorAt: stamp,
       // Driver + vehicle must be confirmed by this time, as for a duty the vendor accepted itself (Partner app "Assign by").
-      assignBy: Timestamp.fromMillis(assignByFor(Date.now(), pickupInstant(b)?.getTime() ?? null, ops.data())),
-      ...openVendorAssignment(vendorId, assignByFor(Date.now(), pickupInstant(b)?.getTime() ?? null, ops.data()), 'office'),
-      ...commitmentFields(ops.data(), 'vendor', vendorId, vendorName, 'office'),
+      assignBy: Timestamp.fromMillis(assignByFor(Date.now(), pickupInstant(b)?.getTime() ?? null, ops.data(), b)),
+      ...openVendorAssignment(vendorId, assignByFor(Date.now(), pickupInstant(b)?.getTime() ?? null, ops.data(), b), 'office'),
+      ...commitmentFields(ops.data(), 'vendor', vendorId, vendorName, 'office', b),
       lastAssignment: { action: 'assign_vendor', by: admin.uid, byName: admin.name, reason, at: Timestamp.now() }, assignmentChanges: FieldValue.increment(1), updatedAt: stamp,
     });
     // Close any published offer so partners cannot still claim or bid on it.
@@ -938,7 +943,7 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
         ...(fleetVendorId
           ? { assignedVendorId: fleetVendorId, assignedVendorName: vendorName, vendorPayout: payout, confirmedAt: stamp, acceptedAt: stamp, assignedVendorAt: stamp }
           : { driverPayout: payout }),
-        ...commitmentFields(ops.data(), fleetVendorId ? 'vendor' : 'driver', fleetVendorId || bid.driverId, fleetVendorId ? vendorName : text(driver.name), 'bid'),
+        ...commitmentFields(ops.data(), fleetVendorId ? 'vendor' : 'driver', fleetVendorId || bid.driverId, fleetVendorId ? vendorName : text(driver.name), 'bid', bk),
       });
       tx.update(market, { status: 'Assigned', assignedDriverId: bid.driverId, assignedDriverName: text(driver.name), ...(fleetVendorId ? { assignedVendorId: fleetVendorId, assignedVendorName: vendorName } : {}), acceptedBidId: bidId, updatedAt: stamp });
     } else {
@@ -948,9 +953,9 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
         status: 'Confirmed', assignedVendorId: bid.vendorId, assignedVendorName: text(bid.vendorName), vendorPayout: payout, payoutSource: 'bid', fulfilmentRoute: 'marketplace',
         confirmedAt: stamp, acceptedAt: stamp, assignedVendorAt: stamp, updatedAt: stamp,
         // The vendor consented to this when bidding: confirm driver + vehicle by this time (Partner app "Assign by").
-        assignBy: Timestamp.fromMillis(assignByFor(Date.now(), pickupInstant(bk)?.getTime() ?? null, ops.data())),
-        ...openVendorAssignment(bid.vendorId, assignByFor(Date.now(), pickupInstant(bk)?.getTime() ?? null, ops.data()), 'bid'),
-        ...commitmentFields(ops.data(), 'vendor', bid.vendorId, text(bid.vendorName), 'bid'),
+        assignBy: Timestamp.fromMillis(assignByFor(Date.now(), pickupInstant(bk)?.getTime() ?? null, ops.data(), bk)),
+        ...openVendorAssignment(bid.vendorId, assignByFor(Date.now(), pickupInstant(bk)?.getTime() ?? null, ops.data(), bk), 'bid'),
+        ...commitmentFields(ops.data(), 'vendor', bid.vendorId, text(bid.vendorName), 'bid', bk),
       });
       tx.update(market, { status: 'Assigned', assignedVendorId: bid.vendorId, assignedVendorName: text(bid.vendorName), acceptedBidId: bidId, updatedAt: stamp });
     }
@@ -1029,7 +1034,7 @@ export const assignIndependentDriver = onCall(async (request) => {
       status: 'Assigned', tripStage: 'Assigned', assignedDriverId: driverId, assignedDriverName: text(driver.name), driver: text(driver.name),
       driverPhone: text(driver.phone), assignedVehicleId: vehicle?.id ?? '', assignedVehicleNumber: vehicle?.number ?? text(driver.assignedVehicleNumber || driver.vehicleNumber, 20),
       driverPayout: payout, payoutSource: 'offered', fulfilmentRoute: 'marketplace', assignedAt: stamp, updatedAt: stamp,
-      ...commitmentFields(ops.data(), 'driver', driverId, text(driver.name), 'office'),
+      ...commitmentFields(ops.data(), 'driver', driverId, text(driver.name), 'office', b.data()!),
     });
     tx.update(market, { status: 'Assigned', assignedDriverId: driverId, assignedDriverName: text(driver.name), updatedAt: stamp });
     tx.create(booking.collection('events').doc(), { type: 'driver_assigned', actorId: admin.uid, actorRole: 'admin', driverId, at: stamp });

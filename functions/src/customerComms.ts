@@ -22,6 +22,32 @@ export interface CustomerContact {
   email: string;
 }
 
+/** The detailed bill of a trip closed on its kilometres: what was run, then how the fare is made up (zero lines left out). */
+export function finalBillRows(b: DocumentData): [string, string][] {
+  const f = b.finalFare as { totalKm?: number; quotedKm?: number; extraKm?: number; days?: number } | null | undefined;
+  if (!f || !(Number(f.totalKm) > 0)) return [];
+  const fare = (b.fareBreakdown ?? {}) as Record<string, any>;
+  const km = (v: unknown) => `${Math.round(Number(v) * 10) / 10} km`;
+  const money = (label: string, v: unknown): [string, string][] => (Number(v) ? [[label, rupees(Number(v))]] : []);
+  return [
+    ['Distance run', km(f.totalKm)],
+    ...(Number(f.quotedKm) > 0 ? [['Distance booked', km(f.quotedKm)] as [string, string]] : []),
+    ...(Number(f.extraKm) > 0 ? [['Extra distance', km(f.extraKm)] as [string, string]] : []),
+    ...(Number(f.days) > 1 ? [['Days', String(f.days)] as [string, string]] : []),
+    ...money('Distance charge', (Number(fare.baseFare) || 0) + (Number(fare.distanceFare) || 0)),
+    ...money('Time charge', fare.timeFare),
+    ...money('Driver allowance', fare.driverAllowance),
+    ...money('Night allowance', fare.nightCharge),
+    ...money('Minimum fare top-up', fare.minimumFareAdjustment),
+    ...money('Fare adjustment', (Number(fare.globalAdjustment?.amount) || 0) + (Number(fare.adminAdjustment) || 0)),
+    ...money('Roof carrier', fare.addOns?.carrierCharge),
+    ...money('Pet travel', fare.addOns?.petCharge),
+    ...money('Discount', -(Number(fare.discount) || 0)),
+    ...money('Platform fee', fare.platformFee),
+    ...money('GST', fare.gst),
+  ];
+}
+
 export function contactOf(b: DocumentData): CustomerContact {
   const wa = b.customerWhatsapp && typeof b.customerWhatsapp === 'object' ? b.customerWhatsapp : null;
   const phone = typeof b.phone === 'string' ? b.phone : '';
@@ -116,7 +142,7 @@ export function composeCustomerMessage(kind: CustomerMessageKind, b: DocumentDat
       return out(`Trip ${code} completed — receipt`, line, {
         title: 'Thank you for travelling with us',
         paragraphs: [`Your trip is complete. Here is your summary.`],
-        rows: [...trip, ['Fare', rupees(b.fare)], ...(Number(b.tollCharges) > 0 ? [['Tolls & parking', rupees(b.tollCharges)] as [string, string]] : []),
+        rows: [...trip, ...finalBillRows(b), ['Fare', rupees(b.fare)], ...(Number(b.tollCharges) > 0 ? [['Tolls & parking', rupees(b.tollCharges)] as [string, string]] : []),
           ...(passThroughTax(b).added > 0 ? [['GST on tolls & parking', rupees(passThroughTax(b).added)] as [string, string]] : []),
           ['Paid', rupees(b.paymentSummary?.totalPaid)], ['Balance due', rupees(b.paymentSummary?.balanceDue)]],
         note: 'Your tax invoice is issued by the office. Reply to this email if anything on the trip needs a correction.',

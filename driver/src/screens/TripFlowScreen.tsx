@@ -21,17 +21,21 @@ import { NxDialog } from '../components/nx/Dialog';
 import { NxIcon } from '../components/nx/Icon';
 import { NxBackLink, NxBadge, NxButton, NxEmpty, NxField, NxFormError, NxInfo, NxRouteStack, NxRow, NxSheet, NxStatusLine, isHovered, nxText, placeName } from '../components/nx/primitives';
 import { NxSwipe, SWIPE_HELP } from '../components/nx/Swipe';
-import { arrivalWindow, durationText, kmText, payoutCaption, payoutLabel, tripStageLabel, tripWhen } from '../components/nx/tripFormat';
+import { arrivalWindow, durationText, kmText, payoutCaption, payoutLabel, tripIsActive, tripStageLabel, tripWhen } from '../components/nx/tripFormat';
 import { PhotoField } from '../components/forms';
 import { DEFAULT_PAYMENT_METHODS, DriverActionError, saveTripTolls, subscribeToPaymentMethods, tollTotal } from '../services/driverService';
 import { ActionError } from '../services/callables';
 import { refreshDeviceIntegrity } from '../services/deviceSecurity';
 import { getCurrentPosition, LocationError } from '../services/locationService';
-import { advanceTrip, driverCustomerNoShow, newRequestId, recordCollection, revealCustomerContact, verifyBoarding, type Fix, type TripStep } from '../services/tripService';
+import { advanceTrip, driverCustomerNoShow, newRequestId, previewTypedEnd, recordCollection, revealCustomerContact, verifyBoarding, type Fix, type TripStep, type TypedBill } from '../services/tripService';
+import { AskButtons, CollectBox, EndOdometerPhoto } from '../components/nx/TripClosing';
 import { TripPhotoCheck } from '../components/nx/TripPhotoCheck';
+import { TripPickup } from '../components/nx/TripPickup';
+import { MyTripCard } from '../components/nx/MyTripCard';
 import { LocalRideView } from '../components/nx/LocalRideView';
 import { CustomerNotHere } from '../components/nx/CustomerNotHere';
 import { noShowWaitMinutes } from '../utils/noShow';
+import { serviceKind } from '../utils/reporting';
 import { clearTripMeter, fetchTripBill, meterUnavailable, pendingTripPoints, type TripBill } from '../services/tripMeter';
 import type { TollReceipt, TripDetails } from '../types/driver';
 import { formatINR, formatPhone, localMobile } from '../utils/format';
@@ -69,13 +73,20 @@ export function TripFlowScreen({ route }: Props) {
   return <TripFlow key={trip.id} trip={trip} detailsOnly={detailsOnly} />;
 }
 
-function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnly?: boolean }) {
+/** The same steps run inside the Drive tab. `onClose` puts the map back, once the trip is over. */
+export function DriveTrip({ trip, onClose }: { trip: TripDetails; onClose: () => void }) {
+  return <TripFlow key={trip.id} trip={trip} onClose={onClose} />;
+}
+
+function TripFlow({ trip, detailsOnly = false, onClose }: { trip: TripDetails; detailsOnly?: boolean; onClose?: () => void }) {
   const navigation = useNavigation();
   const { notify, openSupport } = useShell();
-  const { rules, cancellations, cancelPolicy } = useDriverData();
+  const { rules, cancellations, cancelPolicy, account } = useDriverData();
   const cancellation = cancellations.find((c) => c.bookingId === trip.id) ?? null;
   const pendingCancel = cancellation?.status === 'Pending';
   const [helpOpen, setHelpOpen] = useState(false);
+  // The selfie or vehicle photo is on screen: its card stretches to what is left, so the page needs no scrolling.
+  const [photoStep, setPhotoStep] = useState(false);
   // The vendor sees "Viewed" once the assigned driver opens the duty.
   const needsView = !trip.driverResponse?.viewedAt && !['Completed', 'Cancelled', 'Rejected'].includes(trip.status);
   useEffect(() => {
@@ -88,6 +99,13 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
   const [totalKm, setTotalKm] = useState('');
   const [tolls, setTolls] = useState<TollReceipt[]>(trip.tolls);
   const [tollOpen, setTollOpen] = useState(false);
+  // A One Way, Round Trip, Multicity or Airport trip closes with an odometer photo, the typed kilometres and a bill to confirm.
+  const typed = !trip.localMode;
+  const [endPhoto, setEndPhoto] = useState('');
+  const [typedBill, setTypedBill] = useState<TypedBill | null>(null);
+  const [ask, setAsk] = useState<'close' | 'km' | null>(null);
+  const [kmConfirmed, setKmConfirmed] = useState(false);
+  const [receivedBy, setReceivedBy] = useState<'Cash' | 'UPI'>('Cash');
   // A Local or Rental ride's bill, worked out by the server; shown before the driver confirms the end.
   const [bill, setBill] = useState<TripBill | null>(null);
   const [payAmount, setPayAmount] = useState('');
@@ -114,7 +132,9 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
   const when = tripWhen(trip);
   const arrival = arrivalWindow(trip, rules, now);
   const opensText = arrival.opensAt ? `${arrival.opensAt.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })}, ${formatTime12(arrival.opensAt)} IST` : '';
-  const arrivalNote = !arrival.open && rules ? `Marking arrival opens ${opensText} — ${durationText(rules.startWindowMs)} before the pickup time. You can take the vehicle photos now.` : '';
+  const arrivalNote = !arrival.open && rules ? `Marking arrival opens ${opensText} — ${durationText(rules.startWindowMs)} before the pickup time.` : '';
+  // The trip-start steps (photos, arrival, OTP) appear only inside the start window; earlier the page is the booking alone.
+  const notYet = !finished && !cancelled && !tripIsActive(trip) && !arrival.open;
   const phone = localMobile(revealedPhone || trip.customerPhone);
   const blockers = startBlockers(trip);
   const km = Number(totalKm);
@@ -140,7 +160,7 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
   const hereOrNull = (): Promise<Fix | null> => getCurrentPosition(8000).catch(() => null);
 
   /** Runs a trip step; if the server says this phone needs a fresh integrity check, does it and retries once. */
-  const step = async (to: TripStep, extra: { location?: Fix | null; totalKm?: number; tolls?: TollReceipt[]; meter?: { endAtMs: number }; points?: object[] } = {}) => {
+  const step = async (to: TripStep, extra: { location?: Fix | null; totalKm?: number; tolls?: TollReceipt[]; meter?: { endAtMs: number }; points?: object[]; flow?: 2; kmConfirmed?: boolean; collectedBy?: 'Cash' | 'UPI' } = {}) => {
     const call = () => advanceTrip({ bookingId: trip.id, to, requestId: requestId(to), ...extra });
     try {
       await call();
@@ -167,17 +187,21 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
       notify('ok', 'Trip closed: the customer did not come.');
     }, 'Could not close the trip.');
 
+  // The right OTP starts the trip by itself; only a trip still missing its photos waits.
   const checkOtp = () =>
     act(async () => {
       await verifyBoarding(trip.id, otp);
       setOtp('');
-      notify('ok', trip.verificationSubmitted ? 'Boarding OTP verified. Slide to start the trip when the customer is on board.' : 'Boarding OTP verified. Complete the vehicle photos, then start the trip.');
-    }, 'Could not verify the OTP.');
+      if (!trip.verificationSubmitted) return notify('ok', 'Boarding OTP verified. Complete the vehicle photos, then start the trip.');
+      await step('Trip Started', { location: await hereOrNull() });
+      return notify('ok', 'Trip started.');
+    }, 'Could not verify the OTP and start the trip.');
 
   const endTrip = () =>
     act(async () => {
-      await step('Trip Ended', { location: await hereOrNull(), totalKm: km, tolls });
-      notify('ok', 'Trip closed. Your final balance is ready.');
+      const collect = typedBill && !typedBill.companyPays && typedBill.toCollect > 0;
+      await step('Trip Ended', { location: await hereOrNull(), totalKm: km, tolls, ...(typed && typedBill ? { flow: 2 as const, kmConfirmed, ...(collect ? { collectedBy: receivedBy } : {}) } : {}) });
+      notify('ok', 'Trip closed.');
     }, 'Could not end the trip. Please try again.');
 
   /** Asks the server what the ride comes to. A server without the meter closes the trip the earlier way. */
@@ -237,12 +261,31 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
     }, 'Could not record the payment.');
   };
 
+  const endPhotoDone = !!endPhoto || !!trip.endOdometerPhoto || account.driver.photoCheckTest === true;
+
   const goReview = () => {
+    if (typed && !endPhotoDone) return setError('Take the ending odometer photo first.');
     if (!(km > 0)) return setError('Enter the total kilometres driven for the whole trip.');
     if (km > 6000) return setError('That distance looks wrong — please check it.');
     setError('');
-    setClosing('review');
-    return undefined;
+    if (!typed) {
+      setClosing('review');
+      return undefined;
+    }
+    setKmConfirmed(false);
+    return void act(async () => {
+      let next: TypedBill | null = null;
+      try {
+        next = await previewTypedEnd(trip.id, km, tolls);
+      } catch (err) {
+        // A server without the bill preview closes the trip the earlier way.
+        if (!meterUnavailable(err) && !/trip meter/i.test(reason(err, ''))) throw err;
+      }
+      setTypedBill(next);
+      if (next) setReceivedBy(next.method);
+      if (next?.kmCheck === 'confirm') setAsk('km');
+      else setClosing('review');
+    }, 'Could not work out the fare. Check your connection and try again.');
   };
 
   const callCustomer = async () => {
@@ -275,32 +318,51 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
   const revealSpan = `${revealHours} ${revealHours === 1 ? 'hour' : 'hours'}`;
   const unlockText = Number.isFinite(unlockAt) ? `${new Date(unlockAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })} · ${formatTime12(new Date(unlockAt))} IST` : `${revealSpan} before pickup`;
 
+  // The place the driver is heading to: the pickup, then the drop. An hourly rental has no drop.
+  const heading = sub === 'Trip Started' || closing !== 'trip' ? ('Drop' as const) : ('Pickup' as const);
+  const headingTo = heading === 'Pickup' ? trip.pickup : trip.localMode === 'rental' ? null : trip.drop;
   const customerCard =
     !finished && !cancelled ? (
       <NxSheet style={styles.head}>
-        <View style={styles.spread}>
-          <Text style={[styles.cardTitle, styles.custTitle]}>Customer details</Text>
-          <NxBadge label={contactOpen ? 'Available' : 'Private'} tone={contactOpen ? 'green' : 'neutral'} icon={contactOpen ? 'check' : 'shield'} />
-        </View>
         <View style={styles.custRow}>
           <View style={styles.custIcon}>
-            <NxIcon name="user" size={14} color={nx.red} />
+            <NxIcon name="user" size={16} color={nx.red} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.custValue} numberOfLines={2}>{trip.customerName || 'Customer'}</Text>
+            <View style={styles.custNameLine}>
+              <Text style={styles.custValue} numberOfLines={2}>{trip.customerName || 'Customer'}</Text>
+              <NxBadge label={contactOpen ? 'Available' : 'Private'} tone={contactOpen ? 'green' : 'neutral'} icon={contactOpen ? 'check' : 'shield'} />
+            </View>
             <Text style={[styles.custPhone, !phone && { letterSpacing: 1.2, color: '#8E959F' }]}>{phone ? formatPhone(phone) : trip.customerPhoneMasked || '**********'}</Text>
+            {headingTo?.address ? (
+              <View style={styles.custPlace}>
+                <NxIcon name="pin" size={11} color={nx.red} />
+                <Text style={styles.custPlaceText} numberOfLines={1}>{`${heading}: ${placeName(headingTo.address)}`}</Text>
+              </View>
+            ) : null}
           </View>
           <Pressable
-            style={(s) => [styles.call, (!contactOpen || calling) && { backgroundColor: nx.page }, contactOpen && !calling && isHovered(s) && { backgroundColor: nx.redFill }]}
+            style={(s) => [styles.iconAction, (!contactOpen || calling) && { backgroundColor: nx.page }, contactOpen && !calling && isHovered(s) && { backgroundColor: nx.redFill }]}
             disabled={!contactOpen || calling}
             onPress={() => void callCustomer()}
             accessibilityRole="button"
             accessibilityLabel={contactOpen ? 'Call customer' : `Customer calling opens ${revealSpan} before pickup`}
-            hitSlop={7}
+            hitSlop={4}
           >
-            <NxIcon name="phone" size={12} color={contactOpen && !calling ? nx.tripRed : '#9BA2AC'} />
-            <Text style={[styles.callText, (!contactOpen || calling) && { color: '#9BA2AC' }]}>{calling ? '…' : 'Call'}</Text>
+            <NxIcon name="phone" size={15} color={contactOpen && !calling ? nx.tripRed : '#9BA2AC'} />
           </Pressable>
+          {headingTo && (headingTo.address || headingTo.lat != null) ? (
+            <Pressable
+              style={(s) => [styles.iconAction, styles.mapAction, isHovered(s) && { backgroundColor: nx.redFill }]}
+              onPress={() => void Linking.openURL(heading === 'Drop' ? mapsTour(trip) : mapsDirections(trip.pickup))}
+              accessibilityRole="button"
+              accessibilityLabel={`Open the ${heading.toLowerCase()} in Google Maps`}
+              hitSlop={4}
+            >
+              <NxIcon name="pin" size={13} color={nx.tripRed} />
+              <Text style={styles.callText}>Map</Text>
+            </Pressable>
+          ) : null}
         </View>
         {contactOpen ? null : (
           <View style={styles.unlock}>
@@ -322,6 +384,22 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
   const fareCard = !finished && !cancelled ? <FareCard trip={trip} extras={extras} toCollect={toCollect} /> : null;
 
   // ── Stage panels ──────────────────────────────────────────────────────────
+  const navigateButton = (label: 'Pickup' | 'Drop') => {
+    const loc = label === 'Pickup' ? trip.pickup : trip.drop;
+    return loc.address || loc.lat != null ? (
+      <Pressable
+        style={(s) => [styles.call, isHovered(s) && { backgroundColor: nx.redFill }]}
+        onPress={() => void Linking.openURL(label === 'Pickup' ? mapsDirections(loc) : mapsTour(trip))}
+        accessibilityRole="button"
+        accessibilityLabel={`Navigate to ${label.toLowerCase()} in Google Maps`}
+        hitSlop={7}
+      >
+        <NxIcon name="pin" size={12} color={nx.tripRed} />
+        <Text style={styles.callText}>Navigate</Text>
+      </Pressable>
+    ) : null;
+  };
+
   /** A pickup or drop place with its Navigate button, on one line. */
   const placeBox = (label: 'Pickup' | 'Drop', style?: StyleProp<ViewStyle>) => {
     const loc = label === 'Pickup' ? trip.pickup : trip.drop;
@@ -332,29 +410,45 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
           <Text style={nxText.small}>{label}</Text>
           <Text style={styles.pickupAddr}>{loc.address || '—'}</Text>
         </View>
-        {loc.address || loc.lat != null ? (
-          <Pressable
-            style={(s) => [styles.call, isHovered(s) && { backgroundColor: nx.redFill }]}
-            onPress={() => void Linking.openURL(label === 'Pickup' ? mapsDirections(loc) : mapsTour(trip))}
-            accessibilityRole="button"
-            accessibilityLabel={`Navigate to ${label.toLowerCase()} in Google Maps`}
-            hitSlop={7}
-          >
-            <NxIcon name="pin" size={12} color={nx.tripRed} />
-            <Text style={styles.callText}>Navigate</Text>
-          </Pressable>
-        ) : null}
+        {navigateButton(label)}
       </View>
     );
   };
 
-  const photoChecks = (heading?: string) => (
-    <NxSheet>
-      {heading ? <Text style={nxText.heading}>{heading}</Text> : null}
-      {placeBox('Pickup', heading ? undefined : { marginTop: 0 })}
-      <TripPhotoCheck tripId={trip.id} />
+  const photoChecks = (submitLabel?: string) => (
+    <NxSheet style={[styles.head, photoStep && styles.stretch]}>
+      <TripPhotoCheck tripId={trip.id} submitLabel={submitLabel} onPhotoStep={setPhotoStep} />
       {arrivalNote ? <Text style={nxText.note}>{arrivalNote}</Text> : null}
     </NxSheet>
+  );
+
+  const pickupStage = (arrived: boolean) => (
+    <TripPickup
+      address={trip.pickup.address}
+      timeText={trip.pickupAt ? `${formatTime12(trip.pickupAt)} IST` : ''}
+      customerName={trip.customerName}
+      arrived={arrived}
+      verified={arrived && trip.boardingVerified}
+      otp={otp}
+      onOtp={(t) => {
+        setOtp(t);
+        setError('');
+      }}
+      busy={busy}
+      error={error}
+      canArrive={arrival.open}
+      arrivalNote={arrivalNote}
+      canStart={trip.boardingVerified && trip.verificationSubmitted}
+      stillNeeded={trip.boardingVerified && trip.verificationSubmitted ? '' : blockers.join(' and ')}
+      verifyLabel={trip.verificationSubmitted ? 'Verify OTP & Start Journey' : 'Verify OTP & Continue'}
+      onNavigate={trip.pickup.address || trip.pickup.lat != null ? () => void Linking.openURL(mapsDirections(trip.pickup)) : undefined}
+      onArrive={() => {
+        acknowledgeAssignment(trip.id, 'acknowledged');
+        void reachedPickup();
+      }}
+      onVerify={() => void checkOtp()}
+      onStart={() => void startTrip()}
+    />
   );
 
   let content: React.ReactNode;
@@ -364,7 +458,7 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
         <NxBadge label={trip.closedAsNoShow ? 'Customer no-show' : 'Cancelled by NESAM'} tone="neutral" />
         <Text style={[nxText.heading, { marginTop: 16 }]}>{trip.closedAsNoShow ? 'Customer did not come' : 'Duty cancelled'}</Text>
         <Text style={[nxText.copy, { marginTop: 7 }]}>{trip.closedAsNoShow ? 'This trip is closed. No penalty applies to you.' : 'This duty is no longer assigned to you. Call the NESAM office if you have a question about it.'}</Text>
-        <NxButton title="Browse available duties" trailingIcon="arrow" onPress={() => goTab('Home')} style={{ marginTop: 20 }} />
+        {onClose ? <NxButton title="Done" trailingIcon="check" onPress={onClose} style={{ marginTop: 20 }} /> : <NxButton title="Browse available duties" trailingIcon="arrow" onPress={() => goTab('Home')} style={{ marginTop: 20 }} />}
       </NxSheet>
     );
   } else if (finished) {
@@ -383,12 +477,12 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
           <Text style={styles.doneTitle}>Trip completed</Text>
         </View>
         <View style={[styles.collection, settled && { backgroundColor: nx.greenSoft }]}>
-          <Text style={[styles.collectionLabel, settled && { color: '#286B4C' }]}>{settled ? 'Trip payment' : 'Cash to collect'}</Text>
+          <Text style={[styles.collectionLabel, settled && { color: '#286B4C' }]}>{settled ? 'Trip payment' : takeCash && trip.cashAtTripEndMethod === 'UPI' ? 'Received by UPI' : 'Cash to collect'}</Text>
           <Text style={[styles.collectionValue, settled && { color: nx.green }]} numberOfLines={1} adjustsFontSizeToFit>
             {takeCash ? formatINR(takeCash) : balance == null ? 'Pending' : paid ? formatINR(0) : formatINR(balance)}
           </Text>
           <Text style={[styles.collectionNote, settled && { color: '#286B4C' }]}>
-            {takeCash ? 'Recorded as cash received. If the customer did not pay, tell the NESAM office.' : balance == null ? 'Payment confirmation required' : paid ? 'No additional trip payment due' : 'Collect from the customer and record it'}
+            {takeCash ? `Recorded as ${trip.cashAtTripEndMethod === 'UPI' ? 'UPI' : 'cash'} received. If the customer did not pay, tell the NESAM office.` : balance == null ? 'Payment confirmation required' : paid ? 'No additional trip payment due' : typed ? 'Collect from the customer. The NESAM office will check and record it.' : 'Collect from the customer and record it'}
           </Text>
         </View>
         {(trip.totalPaid ?? 0) > 0 && !takeCash ? <NxStatusLine>{formatINR(trip.totalPaid ?? 0)} paid so far</NxStatusLine> : null}
@@ -424,43 +518,26 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
         {trip.localShiftId ? (
           // On local duty the next order is one tap away.
           <>
-            <NxButton compact title="Next order · Drive" icon="taxi" trailingIcon="arrow" onPress={() => goTab('Local', { tab: trip.localMode ?? undefined, at: Date.now() })} style={{ marginTop: 12 }} />
-            <NxButton compact title="My Trips" variant="ghost" onPress={() => goTab('Trip', { tab: 'completed' })} style={{ marginTop: 4 }} />
+            <NxButton compact title="Next order · Drive" icon="taxi" trailingIcon="arrow" onPress={() => { onClose?.(); goTab('Local', { tab: trip.localMode ?? undefined, at: Date.now() }); }} style={{ marginTop: 12 }} />
+            <NxButton compact title="My Trips" variant="ghost" onPress={() => { onClose?.(); goTab('Trip', { tab: 'completed' }); }} style={{ marginTop: 4 }} />
           </>
         ) : (
-          <NxButton compact title="Back to My Trips" trailingIcon="arrow" onPress={() => goTab('Trip', { tab: 'completed' })} style={{ marginTop: 12 }} />
+          onClose ? (
+            <NxButton compact title="Done" trailingIcon="check" onPress={onClose} style={{ marginTop: 12 }} />
+          ) : (
+            <NxButton compact title="Back to My Trips" trailingIcon="arrow" onPress={() => goTab('Trip', { tab: 'completed' })} style={{ marginTop: 12 }} />
+          )
         )}
-      </NxSheet>
-    );
-  } else if (detailsOnly) {
-    content = (
-      <NxSheet style={styles.head}>
-        <Text style={[styles.cardTitle, styles.custTitle, { marginBottom: 4 }]}>Route & schedule</Text>
-        {trip.localMode === 'rental' ? (
-          <>
-            {placeBox('Pickup', { marginTop: 6, marginBottom: 0 })}
-            <Text style={[nxText.small, { marginTop: 8 }]}>Hourly rental duty — vehicle stays with the customer for the booked hours.</Text>
-          </>
-        ) : tour ? (
-          <>
-            <NxRouteStack pickup={trip.pickup.address} drop={trip.drop.address} via={trip.via} compact />
-            <NxButton compact title="Navigate through tour cities" icon="pin" onPress={() => void Linking.openURL(mapsTour(trip))} />
-          </>
-        ) : (
-          <>
-            {placeBox('Pickup', { marginTop: 6, marginBottom: 6 })}
-            {placeBox('Drop', { marginTop: 0, marginBottom: 0 })}
-          </>
-        )}
-        <NxInfo tone="neutral" icon="car" style={{ marginTop: 12 }}>
-          Trip start, vehicle photos, boarding OTP and closing steps run on the Drive tab.
-        </NxInfo>
-        <NxButton compact title="Go to Drive" icon="car" trailingIcon="arrow" onPress={() => goTab('Local')} style={{ marginTop: 12 }} />
       </NxSheet>
     );
   } else if (closing === 'form') {
     content = (
       <>
+        {typed ? (
+          <NxSheet style={styles.head}>
+            <EndOdometerPhoto tripId={trip.id} taken={endPhoto || !!trip.endOdometerPhoto} onTaken={(uri) => { setEndPhoto(uri); setError(''); }} />
+          </NxSheet>
+        ) : null}
         <NxSheet style={styles.head}>
           <Text style={[styles.cardTitle, styles.custTitle, styles.otpText]}>Total running KM</Text>
           {trip.distanceKm > 0 ? <Text style={[nxText.small, styles.otpText]}>Booked about {Math.round(trip.distanceKm)} km</Text> : null}
@@ -508,6 +585,7 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
           {trip.paymentMode !== 'Cash' ? <NxButton compact variant="soft" title="Add toll receipt" icon="plus" onPress={() => setTollOpen(true)} style={{ marginTop: 10 }} /> : null}
         </NxSheet>
 
+        {typed ? null : (
         <NxSheet style={styles.head}>
           <View style={styles.spread}>
             <Text style={[styles.cardTitle, styles.custTitle]}>Payment from customer</Text>
@@ -526,9 +604,10 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
           {payMethod !== 'Cash' ? <NxField compact label={payMethod === 'UPI' ? 'UPI transaction ID' : 'Transfer reference'} value={payRef} onChangeText={setPayRef} autoCapitalize="characters" /> : null}
           <NxButton compact title={busy ? 'Saving…' : 'Record payment'} variant="secondary" disabled={busy || toCollect <= 0} onPress={() => void collect()} style={{ marginTop: 10 }} />
         </NxSheet>
+        )}
 
         <NxFormError message={error} />
-        <NxButton title="Review & Close" trailingIcon="arrow" onPress={goReview} style={{ marginTop: error ? 10 : 0 }} />
+        <NxButton title={typed ? (busy ? 'Working out…' : 'Show Fare') : 'Review & Close'} trailingIcon="arrow" loading={typed && busy} onPress={goReview} style={{ marginTop: error ? 10 : 0 }} />
         <NxButton
           compact
           title="Back to trip"
@@ -550,16 +629,24 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
         <View style={{ marginTop: 14 }}>
           <NxRow label="Total running KM" value={`${km} km`} />
           {trip.distanceKm > 0 ? <NxRow label="Booking coverage" value={`about ${Math.round(trip.distanceKm)} km`} /> : null}
+          {typedBill ? <NxRow label="Final fare" value={formatINR(typedBill.fare)} /> : null}
           {tolls.length ? <NxRow label="Toll & parking receipts" value={`${tolls.length} · ${formatINR(totalTolls)}`} /> : null}
           {!trip.fleetTrip ? <NxRow label="Your payout" value={payoutLabel(trip)} last /> : null}
         </View>
-        <View style={{ marginTop: 14 }}>
-          {toCollect > 0 ? (
-            <NxStatusLine tone="amber" icon="clock">{`${formatINR(toCollect)} still to be collected from the customer`}</NxStatusLine>
-          ) : (
-            <NxStatusLine>{(trip.totalPaid ?? 0) > 0 ? 'Booking paid in full' : 'No balance due'}</NxStatusLine>
-          )}
-        </View>
+        {typedBill ? (
+          <>
+            <CollectBox amount={typedBill.toCollect} companyPays={typedBill.companyPays} method={receivedBy} onMethod={setReceivedBy} />
+            {typedBill.kmCheck === 'confirm' ? <NxInfo tone="amber" icon="alert" style={{ marginTop: 12 }}>The office will check this trip before the payment is recorded.</NxInfo> : null}
+          </>
+        ) : (
+          <View style={{ marginTop: 14 }}>
+            {toCollect > 0 ? (
+              <NxStatusLine tone="amber" icon="clock">{`${formatINR(toCollect)} still to be collected from the customer`}</NxStatusLine>
+            ) : (
+              <NxStatusLine>{(trip.totalPaid ?? 0) > 0 ? 'Booking paid in full' : 'No balance due'}</NxStatusLine>
+            )}
+          </View>
+        )}
         <NxFormError message={error} />
         <NxButton title={busy ? 'Closing…' : 'Confirm & Close'} trailingIcon="check" loading={busy} onPress={() => void endTrip()} style={{ marginTop: 18 }} />
         <NxButton title="Edit kilometres" variant="ghost" disabled={busy} onPress={() => setClosing('form')} style={{ marginTop: 6 }} />
@@ -588,6 +675,10 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
           label="Slide to End Trip"
           onCommit={async () => {
             setError('');
+            if (typed) {
+              setAsk('close');
+              return false;
+            }
             setClosing('form');
             return true;
           }}
@@ -595,45 +686,15 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
       </NxSheet>
     );
   } else if (sub === 'Reached Pickup') {
-    const ready = trip.boardingVerified && trip.verificationSubmitted;
     content = (
       <>
-        {!trip.boardingVerified ? (
-          <NxSheet style={styles.head}>
-            <Text style={[styles.cardTitle, styles.custTitle, styles.otpText]}>Boarding OTP</Text>
-            <Text style={[nxText.small, styles.otpText]}>Ask {trip.customerName || 'the customer'} for the 4-digit OTP after they board.</Text>
-            <TextInput
-              value={otp}
-              onChangeText={(t) => {
-                setOtp(t.replace(/\D/g, '').slice(0, 4));
-                setError('');
-              }}
-              keyboardType="number-pad"
-              maxLength={4}
-              placeholder="••••"
-              placeholderTextColor="#B4BAC4"
-              style={styles.otpInput}
-              accessibilityLabel="Boarding OTP"
-              autoComplete="one-time-code"
-              textContentType="oneTimeCode"
-            />
-            <NxFormError message={error} />
-            <NxButton compact title={busy ? 'Verifying…' : 'Verify & Continue'} trailingIcon="arrow" loading={busy} disabled={otp.length !== 4} onPress={() => void checkOtp()} style={{ marginTop: 10 }} />
-            <Text style={[styles.otpHint, styles.otpText]}>5 wrong tries lock the check for 10 minutes.</Text>
-          </NxSheet>
-        ) : null}
-        {!trip.verificationSubmitted ? photoChecks('Vehicle photos needed') : null}
-        <NxSheet style={styles.head}>
-          {trip.boardingVerified ? <NxStatusLine>Customer on board · OTP verified</NxStatusLine> : null}
-          {!ready ? <Text style={[nxText.small, styles.otpText, trip.boardingVerified && { marginTop: 10 }]}>Still needed: {blockers.join(' and ')}.</Text> : null}
-          {trip.boardingVerified ? <NxFormError message={error} /> : null}
-          <NxSwipe key="start-trip" label="Slide to Start Trip" disabled={!ready} busy={busy} onCommit={startTrip} />
-        </NxSheet>
+        {pickupStage(true)}
+        {!trip.verificationSubmitted ? photoChecks('Submit Photos') : null}
         {trip.pickupButtons && !trip.boardingVerified && !trip.customerCannotFindMe ? (
           <CustomerNotHere
             reachedAt={trip.reachedPickupAt}
             pickupAt={trip.pickupAt}
-            waitMinutes={noShowWaitMinutes(trip.noShowTerms, rules?.noShowWaitMinutes ?? null)}
+            waitMinutes={noShowWaitMinutes(trip.noShowTerms, rules?.noShowOff?.includes(serviceKind([trip.tripType, trip.serviceType])) ? null : rules?.noShowWaitMinutes ?? null)}
             called={calledCustomer}
             canCall={contactOpen}
             calling={calling}
@@ -647,32 +708,29 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
   } else if (!trip.verificationSubmitted) {
     content = photoChecks();
   } else {
-    content = (
-      <NxSheet style={styles.head}>
-        {placeBox('Pickup', { marginTop: 0, marginBottom: 0 })}
-        <NxFormError message={error} />
-        <NxSwipe
-          key="mark-reached"
-          label="Slide to Mark Reached"
-          disabled={!arrival.open}
-          busy={busy}
-          onCommit={() => {
-            acknowledgeAssignment(trip.id, 'acknowledged');
-            return reachedPickup();
-          }}
-        />
-        {arrivalNote ? <Text style={nxText.note}>{arrivalNote}</Text> : null}
-      </NxSheet>
-    );
+    content = pickupStage(false);
   }
 
   const statusCard = cancellation && cancellation.status !== 'Approved' ? <CancellationStatus request={cancellation} /> : null;
   const helpLabel = pendingCancel ? 'Request help' : sub === 'Not Started' ? (trip.fleetTrip ? 'Help / Call office' : 'Help / Request Cancellation') : 'Trip help / Call office';
-  const goBack = () => (navigation.canGoBack() ? navigation.goBack() : goTab(detailsOnly ? 'Trip' : trip.localShiftId ? 'Local' : 'Trip'));
+  // On Drive there is no page to go back to: the ride screen's back button opens My Trips, and the trip waits here.
+  const goBack = () => (onClose ? goTab('Trip') : navigation.canGoBack() ? navigation.goBack() : goTab(detailsOnly ? 'Trip' : trip.localShiftId ? 'Local' : 'Trip'));
+
+  // A booking not being run: the same one card My Trips shows.
+  if ((detailsOnly || notYet) && !finished && !cancelled) {
+    return (
+      <NxScreen maxWidth={TRIP_COLUMN} phoneHeading={false}>
+        <View style={styles.toolbar}>
+          <NxBackLink label="My Trips" onPress={goBack} small />
+        </View>
+        <MyTripCard trip={trip} startNote={notYet && rules ? `Trip start opens on the Drive tab on ${opensText}, ${durationText(rules.startWindowMs)} before pickup.` : undefined} />
+      </NxScreen>
+    );
+  }
 
   // A Local or Rental ride has its own map screen while it is live; the steps and server calls are the ones above.
   // Closing the trip, a completed or cancelled one and the details view stay on this page.
-  if (trip.localMode && !detailsOnly && !finished && !cancelled && closing === 'trip') {
+  if (trip.localMode && !detailsOnly && !notYet && !finished && !cancelled && closing === 'trip') {
     // One slide: the customer's OTP is checked first (when it still needs to be), then the trip starts.
     const checkOtpAndStart = () =>
       act(async () => {
@@ -706,7 +764,7 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
               {trip.status === 'Ongoing' ? <ExtraUsageCard trip={trip} onDone={(m) => notify('ok', m)} /> : null}
             </View>
           }
-          backLabel={trip.localShiftId ? 'Drive' : 'My Trips'}
+          backLabel={trip.localShiftId && !onClose ? 'Drive' : 'My Trips'}
           onBack={goBack}
           helpLabel={helpLabel}
           onHelp={() => (sub === 'Not Started' ? setHelpOpen(true) : openSupport({ tripCode: trip.bookingId, started: true }))}
@@ -745,24 +803,33 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
   }
 
   return (
-    <NxScreen maxWidth={TRIP_COLUMN} phoneHeading={false}>
-      <View style={styles.toolbar}>
-        <NxBackLink label={detailsOnly ? 'My Trips' : trip.localShiftId ? 'Drive' : 'My Trips'} onPress={() => (navigation.canGoBack() ? navigation.goBack() : goTab(detailsOnly ? 'Trip' : trip.localShiftId ? 'Local' : 'Trip'))} small />
-        {!finished && !cancelled ? (
-          <Pressable
-            style={(s) => [styles.help, isHovered(s) && { backgroundColor: nx.page }]}
-            hitSlop={6}
-            onPress={() => (sub === 'Not Started' ? setHelpOpen(true) : openSupport({ tripCode: trip.bookingId, started: true }))}
-            accessibilityRole="button"
-            accessibilityLabel={sub === 'Not Started' ? 'Help and request cancellation for this duty' : 'Trip help and call the NESAM office'}
-          >
-            <NxIcon name="help" size={13} color={nx.red} />
-            <Text style={styles.helpText} numberOfLines={2}>
-              {helpLabel}
-            </Text>
-          </Pressable>
-        ) : null}
-      </View>
+    <NxScreen maxWidth={TRIP_COLUMN} phoneHeading={false} fit>
+      {onClose ? null : (
+        <View style={styles.toolbar}>
+          <NxBackLink label={detailsOnly ? 'My Trips' : trip.localShiftId ? 'Drive' : 'My Trips'} onPress={goBack} small />
+        </View>
+      )}
+      {/* Top of the page: the steps, then who the customer is, then the trip. */}
+      {!cancelled && !detailsOnly && !notYet ? (
+        <NxSheet style={styles.head}>
+          <View style={styles.progress} accessibilityRole="progressbar" accessibilityLabel="Trip progress" accessibilityValue={{ min: 0, max: 4, now: Math.min(phase, 4) }} accessibilityHint={SWIPE_HELP}>
+            {labels.map((label, i) => {
+              const state = phase >= 4 || i < phase ? 'done' : i === phase ? 'active' : 'waiting';
+              return (
+                <View key={label} style={styles.progressItem}>
+                  <View style={[styles.progressBar, state === 'done' && { backgroundColor: nx.green }, state === 'active' && { backgroundColor: nx.tripRed }]} />
+                  <Text style={[styles.progressText, state === 'done' && { color: nx.green }, state === 'active' && { color: nx.tripRed, fontWeight: '700' }]}>{label}</Text>
+                </View>
+              );
+            })}
+          </View>
+        </NxSheet>
+      ) : null}
+
+      {pendingCancel ? statusCard : null}
+      {trip.customerCannotFindMe && !finished && !cancelled && sub !== 'Trip Started' ? <NxInfo tone="red" style={{ marginTop: 0, marginBottom: 12 }}>The customer says you are not at the pickup. Go there and call them now.</NxInfo> : null}
+      {customerCard}
+
       <NxSheet style={styles.head}>
         <View style={styles.headTop}>
           <Text style={styles.meta} numberOfLines={2}>
@@ -794,24 +861,8 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
             <Text style={styles.dateText}>Reached pickup {formatTime12(trip.reachedPickupAt)}</Text>
           </View>
         ) : null}
-        {!cancelled && !detailsOnly ? (
-          <View style={styles.progress} accessibilityRole="progressbar" accessibilityLabel="Trip progress" accessibilityValue={{ min: 0, max: 4, now: Math.min(phase, 4) }} accessibilityHint={SWIPE_HELP}>
-            {labels.map((label, i) => {
-              const state = phase >= 4 || i < phase ? 'done' : i === phase ? 'active' : 'waiting';
-              return (
-                <View key={label} style={styles.progressItem}>
-                  <View style={[styles.progressBar, state === 'done' && { backgroundColor: nx.green }, state === 'active' && { backgroundColor: nx.tripRed }]} />
-                  <Text style={[styles.progressText, state === 'done' && { color: nx.green }, state === 'active' && { color: nx.tripRed, fontWeight: '700' }]}>{label}</Text>
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
       </NxSheet>
 
-      {pendingCancel ? statusCard : null}
-      {trip.customerCannotFindMe && !finished && !cancelled && sub !== 'Trip Started' ? <NxInfo tone="red" style={{ marginTop: 0, marginBottom: 12 }}>The customer says you are not at the pickup. Go there and call them now.</NxInfo> : null}
-      {customerCard}
       {pendingCancel ? null : content}
       {!pendingCancel ? statusCard : null}
       {closing === 'trip' ? fareCard : null}
@@ -825,7 +876,6 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
         </Pressable>
       ) : null}
 
-      <HelpCancellationDialog visible={helpOpen} onClose={() => setHelpOpen(false)} trip={trip} request={cancellation} policy={cancelPolicy} onDone={(m) => notify('ok', m)} />
       <TollDialog
         key={tollOpen ? 'open' : 'closed'}
         visible={tollOpen}
@@ -838,6 +888,14 @@ function TripFlow({ trip, detailsOnly = false }: { trip: TripDetails; detailsOnl
           setTollOpen(false);
         }}
       />
+      <NxDialog visible={ask === 'close'} onClose={() => setAsk(null)} title="Close this trip?" compact maxWidth={380}>
+        <Text style={[nxText.copy, { marginBottom: 14 }]}>Has the customer reached the final drop? Next: the ending odometer photo and the kilometres.</Text>
+        <AskButtons back="Not yet" go="Yes, close trip" onBack={() => setAsk(null)} onGo={() => { setAsk(null); setClosing('form'); }} />
+      </NxDialog>
+      <NxDialog visible={ask === 'km'} onClose={() => setAsk(null)} title="Check the kilometres" compact maxWidth={380}>
+        <Text style={[nxText.copy, { marginBottom: 14 }]}>{`Booked about ${typedBill?.bookedKm ?? 0} km, you entered ${km} km. Is ${km} km correct?`}</Text>
+        <AskButtons back="Edit KM" go="Yes, correct" onBack={() => setAsk(null)} onGo={() => { setAsk(null); setKmConfirmed(true); setClosing('review'); }} />
+      </NxDialog>
     </NxScreen>
   );
 }
@@ -856,15 +914,27 @@ function FareRow({ label, detail, value, valueColor, last }: { label: string; de
   );
 }
 
+function FareStat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    </View>
+  );
+}
+
 /** The customer invoice the driver collects against: fare, what is already paid, what is left to collect. */
 function FareCard({ trip, extras, toCollect }: { trip: TripDetails; extras: NonNullable<TripDetails['fareLines']>; toCollect: number }) {
   const [open, setOpen] = useState(false);
   return (
     <NxSheet style={styles.head}>
       <Text style={[styles.cardTitle, styles.custTitle, { marginBottom: 2 }]}>Fare & collection</Text>
-      {trip.fleetTrip ? null : <FareRow label={`Your payout · ${payoutCaption(trip)}`} value={payoutLabel(trip)} />}
-      <FareRow label="Customer fare" value={formatINR(trip.fareAmount)} />
-      <FareRow label="Advance paid" value={formatINR(trip.totalPaid ?? 0)} />
+      {/* Side by side, so the trip page fits one screen. */}
+      <View style={styles.stats}>
+        {trip.fleetTrip ? null : <FareStat label={`Your payout · ${payoutCaption(trip)}`} value={payoutLabel(trip)} />}
+        <FareStat label="Customer fare" value={formatINR(trip.fareAmount)} />
+        <FareStat label="Advance paid" value={formatINR(trip.totalPaid ?? 0)} />
+      </View>
       <View style={styles.balance}>
         <Text style={styles.balanceLabel}>Balance to collect</Text>
         <Text style={[styles.balanceValue, { color: toCollect > 0 ? nx.red : nx.green }]}>{formatINR(toCollect)}</Text>
@@ -941,33 +1011,42 @@ function TollDialog({ visible, trip, onClose, onSaved }: { visible: boolean; tri
 
 const styles = StyleSheet.create({
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 },
-  // The two toolbar pills share one height, border and type, so they sit on one line.
-  help: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1, minHeight: 30, paddingVertical: 3, paddingLeft: 9, paddingRight: 11, borderRadius: 15, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: nx.white },
-  helpText: { flexShrink: 1, fontSize: 11, fontWeight: '700', lineHeight: 15, color: nx.ink },
   // The trip header card: small and centred.
-  head: { paddingVertical: 11 },
-  headTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 4 },
+  head: { paddingVertical: 6, paddingHorizontal: 12, marginBottom: 6 },
+  stretch: { flexGrow: 1 },
+  headTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 2 },
   meta: { flexShrink: 1, fontSize: 10.5, letterSpacing: 0.3, color: nx.tripMuted },
-  route: { fontSize: 16, fontWeight: '700', letterSpacing: -0.3, lineHeight: 22, color: nx.tripInk, textAlign: 'center' },
-  dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 4 },
+  route: { fontSize: 16, fontWeight: '700', letterSpacing: -0.3, lineHeight: 21, color: nx.tripInk, textAlign: 'center' },
+  dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 2 },
   dateText: { fontSize: 10.5, color: nx.tripMuted, flexShrink: 1, textAlign: 'center' },
-  progress: { flexDirection: 'row', gap: 6, marginTop: 9, paddingTop: 9, borderTopWidth: 1, borderTopColor: nx.line },
-  progressItem: { flex: 1, alignItems: 'center', gap: 4 },
-  progressBar: { alignSelf: 'stretch', height: 3, borderRadius: 2, backgroundColor: '#E0E5ED' },
-  progressText: { fontSize: 10, color: nx.tripMuted },
+  progress: { flexDirection: 'row', gap: 6 },
+  progressItem: { flex: 1, alignItems: 'center', gap: 2 },
+  progressBar: { alignSelf: 'stretch', height: 4, borderRadius: 3, backgroundColor: '#E0E5ED' },
+  progressText: { fontSize: 10.5, lineHeight: 14, fontWeight: '700', color: nx.tripMuted },
   spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 4 },
   cardTitle: { fontSize: 13.5, lineHeight: 20, fontWeight: '700', color: nx.red },
   custTitle: { fontSize: 12, lineHeight: 17 },
-  custRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 2 },
-  custIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: nx.redSoft, alignItems: 'center', justifyContent: 'center' },
-  custValue: { fontSize: 12.5, lineHeight: 17, fontWeight: '700', color: nx.tripInk },
+  custRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  custIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: nx.redSoft, alignItems: 'center', justifyContent: 'center' },
+  custNameLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  custValue: { flexShrink: 1, fontSize: 13.5, lineHeight: 18, fontWeight: '700', color: nx.tripInk },
+  custPlace: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 },
+  custPlaceText: { flexShrink: 1, fontSize: 11, lineHeight: 15, color: nx.tripMuted },
+  iconAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minWidth: 32, height: 32, borderRadius: 10, backgroundColor: nx.redSoft },
+  mapAction: { paddingHorizontal: 10 },
   custPhone: { fontSize: 11, lineHeight: 15, fontWeight: '500', color: nx.tripInk },
   call: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 30, paddingHorizontal: 11, borderRadius: 8, backgroundColor: nx.redSoft },
   callText: { fontSize: 11, fontWeight: '700', color: nx.tripRed },
-  unlock: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: nx.page, borderRadius: 9, paddingVertical: 10, paddingHorizontal: 11, marginTop: 12 },
+  unlock: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: nx.page, borderRadius: 9, paddingVertical: 7, paddingHorizontal: 11, marginTop: 8 },
   unlockTitle: { fontSize: 11.5, fontWeight: '500', color: nx.tripInk, marginBottom: 2 },
   pickupSummary: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, paddingHorizontal: 11, marginTop: 10, marginBottom: 4, borderRadius: 10, backgroundColor: nx.page },
   pickupAddr: { fontSize: 12.5, fontWeight: '600', color: nx.tripInk, marginTop: 1 },
+  legs: { marginTop: 6, borderWidth: 1, borderColor: nx.line, borderRadius: 12, overflow: 'hidden' },
+  leg: { paddingTop: 7, paddingBottom: 9, paddingHorizontal: 11 },
+  legDivided: { borderTopWidth: 1, borderTopColor: nx.line },
+  legTop: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 30 },
+  legLabel: { flex: 1, fontSize: 11, fontWeight: '700', color: nx.tripMuted },
+  legAddr: { fontSize: 12.5, lineHeight: 18, fontWeight: '600', color: nx.tripInk, marginTop: 2 },
   doneRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   doneTitle: { fontSize: 13.5, fontWeight: '700', color: nx.tripInk },
   successIcon: { width: 22, height: 22, borderRadius: 11, backgroundColor: nx.greenSoft, alignItems: 'center', justifyContent: 'center' },
@@ -981,8 +1060,6 @@ const styles = StyleSheet.create({
   kmUnit: { fontSize: 13, color: nx.tripMuted, textAlign: 'right' },
   kmSide: { width: 24 },
   otpText: { textAlign: 'center' },
-  otpHint: { fontSize: 10.5, lineHeight: 15, color: nx.tripMuted, marginTop: 8 },
-  otpInput: { minHeight: 46, marginTop: 10, borderWidth: 1, borderColor: nx.fieldLine, borderRadius: 10, textAlign: 'center', fontSize: 22, fontWeight: '700', letterSpacing: 10, color: nx.tripInk, paddingVertical: 8, backgroundColor: nx.white },
   toll: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: nx.line },
   tollImg: { width: 36, height: 36, borderRadius: 8 },
   tollName: { flex: 1, fontSize: 12.5, color: nx.tripInk },
@@ -991,16 +1068,20 @@ const styles = StyleSheet.create({
   method: { flexGrow: 1, flexBasis: 80, paddingHorizontal: 8, minHeight: 32, borderRadius: 8, borderWidth: 1, borderColor: nx.line, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center' },
   methodOn: { backgroundColor: nx.red, borderColor: nx.red },
   methodText: { fontSize: 12, fontWeight: '600', color: nx.muted },
-  disclosure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 34, marginTop: 4 },
+  disclosure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 26, marginTop: 2 },
   disclosureText: { fontSize: 11, fontWeight: '700', color: nx.tripRed },
   fareRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: nx.line },
   fareLabel: { fontSize: 11.5, lineHeight: 16, color: nx.tripInk },
   fareDetail: { fontSize: 10, lineHeight: 14, color: nx.tripMuted },
   fareValue: { fontSize: 11.5, fontWeight: '700', color: nx.tripInk },
-  balance: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 4, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 9, backgroundColor: nx.page },
+  stats: { flexDirection: 'row', gap: 6, marginTop: 2 },
+  stat: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4, paddingHorizontal: 4, borderRadius: 9, borderWidth: 1, borderColor: nx.line },
+  statLabel: { fontSize: 10, lineHeight: 13, color: nx.tripMuted, textAlign: 'center' },
+  statValue: { fontSize: 12, lineHeight: 17, fontWeight: '700', color: nx.tripInk },
+  balance: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 4, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 9, backgroundColor: nx.page },
   balanceLabel: { fontSize: 12, fontWeight: '700', color: nx.tripInk },
   balanceValue: { fontSize: 15, fontWeight: '700' },
   fareNote: { fontSize: 10, lineHeight: 14, color: nx.tripMuted, marginTop: 6 },
-  bottomHelp: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, marginTop: 4 },
+  bottomHelp: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 20 },
   bottomHelpText: { fontSize: 11.5, color: nx.tripMuted },
 });

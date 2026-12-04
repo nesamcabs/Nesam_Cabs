@@ -31,8 +31,8 @@ import { recomputeWallet, walletId } from './ledger';
 import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { mailOfficePartnerRequest } from './officeMail';
 import { approved, requireAdmin, requirePermission, text, requireAction, requireDuty, requireStaffFlag } from './shared';
-import { bookingRulesOf, commitmentOf } from './domain/bookingRules';
-import { reasonsOf } from './domain/unallocationReasons';
+import { bookingRulesOf, commitmentOf, rulesFor } from './domain/bookingRules';
+import { penaltyOffFor, reasonsOf } from './domain/unallocationReasons';
 import { announceToPartners, prioritiseRepublished } from './marketplace';
 import { paidOf, releaseAfterFailureInTx, type FailureOutcome } from './bookingLifecycle';
 import { txnsRef } from './bookingPayments';
@@ -170,7 +170,7 @@ export const requestDutyCancellation = onCall({ timeoutSeconds: 60 }, async (req
     const chosen = reasonsOf(settings.data()).find((r) => r.id === reason && r.partner);
     if (!chosen) throw new HttpsError('invalid-argument', 'Select a reason.');
     // Booking Rules & Penalties: the charges this partner was shown when committing (Vendor / Driver Cancellation), else today's.
-    const rules = bookingRulesOf(settings.data());
+    const rules = rulesFor(bookingRulesOf(settings.data()), b);
     const commitment = commitmentOf(b);
     const mine = commitment && commitment.party === holder && commitment.partyId === party.uid ? commitment : null;
     const chargesOn = mine ? mine.terms.cancellationCharges : rules.penalties[holder === 'vendor' ? 'vendorCancellation' : 'driverCancellation'].enabled;
@@ -178,6 +178,7 @@ export const requestDutyCancellation = onCall({ timeoutSeconds: 60 }, async (req
     const quote: CancellationQuote = !chargesOn
       ? { amount: 0, rule: 'off', ruleLabel: 'Cancellation charges are off' }
       : !chosen.penalty ? { amount: 0, rule: 'reason', ruleLabel: 'No charge for this reason' }
+        : penaltyOffFor(settings.data(), b) ? { amount: 0, rule: 'reason', ruleLabel: 'No charge for this service' }
         : chosen.amount ? { amount: chosen.amount, rule: 'reason', ruleLabel: 'Set for this reason' }
         : cancellationQuote(pickupAt, Math.min(acceptedAt, now), now, policy);
     // The charge shown on the form must be the one recorded; if the window moved while the form was open, show the new one.
@@ -974,14 +975,14 @@ export async function assertDutyWallet(tx: Transaction, ops: unknown, kind: Part
 }
 
 /** Assignment window for a vendor-accepted duty: hours after acceptance, but never later than the cut-off before pickup. */
-export function assignByFor(acceptedAt: number, pickupAt: number | null, settings: DocumentData | undefined): number {
+export function assignByFor(acceptedAt: number, pickupAt: number | null, settings: DocumentData | undefined, booking: DocumentData = {}): number {
   const s = (settings ?? {}) as Record<string, unknown>;
   const windowH = hours(s.vendorAssignmentWindowHours, 2);
   const beforeH = hours(s.vendorAssignBeforePickupHours, 1);
   const byWindow = acceptedAt + windowH * 3600000;
   if (!pickupAt) return byWindow;
-  // Deadline switched off (Booking rules & penalties): only the pickup itself limits it.
-  if ((s.bookingRules as { paused?: { assignment?: unknown } } | undefined)?.paused?.assignment === true) return pickupAt;
+  // Deadline switched off, or not for this service (Booking rules & penalties): only the pickup itself limits it.
+  if (rulesFor(bookingRulesOf(s), booking).paused.assignment) return pickupAt;
   const preferred = Math.min(byWindow, pickupAt - beforeH * 3600000);
   // Urgent duties (that cut-off has already passed): never later than the pickup itself.
   return preferred > acceptedAt ? preferred : Math.min(byWindow, pickupAt);

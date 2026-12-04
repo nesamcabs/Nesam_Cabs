@@ -43,6 +43,7 @@ import {
 } from '../services/driverService';
 import { EMPTY_WALLET, summarizeEarnings } from '../utils/ledger';
 import { driverDutyAccess, type VehicleFacts, vehicleTierOf } from '../utils/cabTier';
+import { fuelRuleHides } from '../utils/fuelRule';
 import { offerKind, panelOfDriver, panelShows } from '../utils/dutyVisibility';
 import { describeError } from '../utils/retry';
 import { describeSignals, runDeviceChecks } from '../services/deviceSecurity';
@@ -54,7 +55,7 @@ import { goToPlace, releaseGoTo, updateDrivePrefs, useDrivePrefs } from '../serv
 import { useOwnPosition } from '../hooks/useOwnPosition';
 import { isOnTheWay, noticesOnTheWay } from '../utils/goTo';
 import { isTripInHand, onDutyFor } from '../utils/dispatch';
-import { DEFAULT_REPORTING_MINUTES, reportingMs, tripReportAt } from '../utils/reporting';
+import { DEFAULT_REPORTING_MINUTES, minutesForService, reportingMs, tripReportAt } from '../utils/reporting';
 import { useDutySince } from '../services/dutyClock';
 import { useNow } from '../hooks/useNow';
 import { useDutyKeeper } from '../hooks/useDutyKeeper';
@@ -111,8 +112,10 @@ interface DriverDataValue {
   rulesVersion?: number;
   /** The vehicle driven is an auto or a bike: local rides only, with no Bookings or My Trips pages. */
   autoOrBike: boolean;
-  /** Trip types not offered to this driver: the office's switches for a vendor driver, the phone's own for an owner driver. */
+  /** Trip types not offered to this driver: the office's switches, and for an owner driver the phone's own too. */
   dutyTypesOff: string[];
+  /** The types the office has switched off: an owner driver cannot switch these on. */
+  officeDutyOff: string[];
   /** A fleet driver may bid only while their partner has driver bidding on; an owner driver always may. */
   canBid: boolean;
   /** The car a vendor driver's vendor paired, to show on screen; null until there is one. Unused for an owner driver. */
@@ -187,7 +190,8 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
   const [walletError, setWalletError] = useState('');
   const [rules, setRules] = useState<TripRules | null>(null);
   const reportingMinutes = rules?.reportingMinutes ?? DEFAULT_REPORTING_MINUTES;
-  const bookings = useMemo(() => bookedTrips.map((t) => ({ ...t, reportAt: tripReportAt(t, reportingMinutes) })), [bookedTrips, reportingMinutes]);
+  const reportingOff = rules?.reportingOff;
+  const bookings = useMemo(() => bookedTrips.map((t) => ({ ...t, reportAt: tripReportAt(t, minutesForService(reportingMinutes, reportingOff, t)) })), [bookedTrips, reportingMinutes, reportingOff]);
 
   useEffect(
     () =>
@@ -235,8 +239,8 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
   const fleetVendor = account.driver.vendorId ?? '';
   const profile = account.vehicle;
   const myVehicle = useMemo<VehicleFacts | null>(
-    () => paired ?? (fleetVendor ? null : { category: profile.vehicleType, make: profile.make, model: profile.model, seatingCapacity: profile.capacity }),
-    [paired, fleetVendor, profile.vehicleType, profile.make, profile.model, profile.capacity],
+    () => paired ?? (fleetVendor ? null : { category: profile.vehicleType, make: profile.make, model: profile.model, seatingCapacity: profile.capacity, fuelType: profile.fuelType }),
+    [paired, fleetVendor, profile.vehicleType, profile.make, profile.model, profile.capacity, profile.fuelType],
   );
   const fleetDriver = true; // every driver can run local duty (fleet drivers for their partner, owner-drivers for themselves)
   const [fleetShifts, setShifts] = useState<LocalShift[]>([]);
@@ -285,21 +289,24 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     if (cancelled.length) void updateDrivePrefs(driverId, (p) => releaseGoTo(p, cancelled)).catch(() => undefined);
   }, [driverId, drivePrefs.goToDay, bookings, cancellations]);
   // A vendor driver's trip types are the office's to set (the server holds to them too); switches once saved on the phone
-  // no longer count for them. An owner driver keeps their own.
+  // no longer count for them. An owner driver keeps their own, except for the types the office has switched off.
   const [rulesVersion, setRulesVersion] = useState(0);
+  const [operations, setOperations] = useState<unknown>(null);
   useEffect(() => subscribeToPartnerRules((ops) => {
     setPartnerRules(ops);
+    setOperations(ops);
     setRulesVersion((n) => n + 1);
   }), []);
   const [fleetBidding, setFleetBidding] = useState(false);
   useEffect(() => (fleetVendor ? subscribeToFleetBidding(fleetVendor, setFleetBidding) : undefined), [fleetVendor]);
   const canBid = !fleetVendor || fleetBidding;
   const [officeDuties, setOfficeDuties] = useState<unknown>(null);
-  useEffect(() => (fleetVendor ? subscribeToOfficeDuties(setOfficeDuties) : undefined), [fleetVendor]);
+  useEffect(() => subscribeToOfficeDuties(setOfficeDuties), []);
   // Rules & Limits → who sees which duty, and which lower cab categories a driver gets (both kinds of driver).
   const [visibility, setVisibility] = useState<unknown>(null);
   useEffect(() => subscribeToDutyVisibility(setVisibility), []);
-  const typesOff = useMemo(() => (fleetVendor ? officeDutiesOff(officeDuties, driverId) : drivePrefs.off), [fleetVendor, officeDuties, driverId, drivePrefs.off]);
+  const officeOff = useMemo(() => officeDutiesOff(officeDuties, driverId, !!fleetVendor), [fleetVendor, officeDuties, driverId]);
+  const typesOff = useMemo(() => (fleetVendor ? officeOff : [...new Set([...drivePrefs.off, ...officeOff])]), [fleetVendor, officeOff, drivePrefs.off]);
   // Go-To narrows an owner-driver's open duties to the ones on the way; a fleet driver's trips come from the fleet.
   const heading = account.driver.vendorId ? null : goToPlace(drivePrefs);
   const here = useOwnPosition(!!heading);
@@ -358,7 +365,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     // A live priority offer joins the list (the server already checked this driver for it, so the trip-type filter does not hide it).
     const livePriority = priorityOffers.filter((o) => o.priority?.status === 'Offered' && onWay(o));
     const priorityIds = new Set(livePriority.map((o) => o.id));
-    const named = (o: MarketplaceOffer) => ({ ...o, reportMs: o.pickupMs ? reportingMs(o.pickupMs, reportingMinutes, clock) : undefined, carName: categoryNames.byId[o.vehicleCategoryId ?? ''] || categoryNames.byName[o.vehicleCategory.trim().toLowerCase()] || o.carName });
+    const named = (o: MarketplaceOffer) => ({ ...o, reportMs: o.pickupMs ? reportingMs(o.pickupMs, minutesForService(reportingMinutes, rules?.reportingOff, o), clock) : undefined, carName: categoryNames.byId[o.vehicleCategoryId ?? ''] || categoryNames.byName[o.vehicleCategory.trim().toLowerCase()] || o.carName });
     // A duty the office sent to the other kind of driver only is not listed (the server refuses it too).
     const namedOffers = rawOffers.filter((o) => !priorityIds.has(o.id) && offeredToDriver(account.driver, o)).map(named);
     // A trip type the driver switched off (Drive page → car button) is not offered; a request already sent stays listed.
@@ -370,12 +377,14 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     const forMyVehicle = namedOffers.flatMap((o) => {
       if (requested.has(o.bookingId)) return [o];
       if (!shown(o)) return [];
+      // A CNG car is not shown a Diesel / Petrol duty (utils/fuelRule.ts).
+      if (fuelRuleHides(operations, o, myVehicle)) return [];
       const access = driverDutyAccess(account.driver, myVehicle, o, visibility);
       return access === 'none' ? [] : [access === 'view' ? { ...o, viewOnly: true } : o];
     });
     const wanted: MarketplaceOffer[] = [
       ...livePriority.map(({ updatedMs: _u, ...o }) => named(o)).filter(shown),
-      ...forMyVehicle.filter((o) => requested.has(o.bookingId) || (!typesOff.includes(fleetVendor ? officeTypeName(o) : tripName(o)) && onWay(o))),
+      ...forMyVehicle.filter((o) => requested.has(o.bookingId) || (!officeOff.includes(officeTypeName(o)) && (!!fleetVendor || !drivePrefs.off.includes(tripName(o))) && onWay(o))),
     ];
     const shownNotices = heading ? noticesOnTheWay(notifications, new Set(wanted.flatMap((o) => [o.id, o.bookingId]))) : notifications;
     const takenPriority = priorityOffers.filter((o) => o.priority?.status === 'Taken' && onWay(o) && clock - o.updatedMs < 10 * 60_000).map((o) => ({ id: o.id, bookingId: o.bookingId, atMs: o.updatedMs }));
@@ -419,11 +428,12 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       vehicleMissing: !!fleetVendor && !myVehicle && (!pairedId || linked.id === pairedId),
       pairedCar: fleetVendor && myVehicle ? pairedCarOf(myVehicle) : null,
       dutyTypesOff: typesOff,
+      officeDutyOff: officeOff,
       canBid,
       rulesVersion,
       autoOrBike: !!myVehicle && ['auto', 'bike'].includes(String(vehicleTierOf(myVehicle))),
     };
-  }, [visibility, rulesVersion, account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, heading, here, offersError, dispatchOffersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id, reportingMinutes, canBid]);
+  }, [visibility, operations, rulesVersion, account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, officeOff, drivePrefs.off, heading, here, offersError, dispatchOffersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id, reportingMinutes, canBid]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

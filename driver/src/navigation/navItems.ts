@@ -49,7 +49,7 @@ export const PAGE_TITLES: Record<string, [string, string]> = {
   Marketplace: ['Bookings', 'Available duties for your vehicle.'],
   Local: ['Drive', 'Local and Rental orders, one after another.'],
   Trip: ['My Trips', 'Your accepted and assigned journeys.'],
-  Earnings: ['Earnings', 'What was credited, and what is under settlement review.'],
+  Earnings: ['Earnings', 'What was credited, and your activity.'],
   Profile: ['My Profile', 'Your vehicle, documents & preferences.'],
   TripFlow: ['Trip Details', 'Start, navigate, board and close your trip.'],
   PreTrip: ['Trip photos', 'Live trip-start photographs.'],

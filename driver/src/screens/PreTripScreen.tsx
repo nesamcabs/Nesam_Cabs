@@ -38,8 +38,8 @@ import { nx } from '../theme/nx';
 type Props = NativeStackScreenProps<RootStackParamList, 'PreTrip'>;
 
 const message = (e: unknown, fallback: string) => (e instanceof ActionError ? e.message : describeError(e, fallback));
-const SLOT_ICON: Record<Slot, NxIconName> = { selfie: 'user', front: 'car' };
-const SUBJECT: Record<Slot, string> = { selfie: 'selfie', front: 'vehicle front' };
+const SLOT_ICON: Record<Slot, NxIconName> = { selfie: 'user', front: 'car', odometer: 'car' };
+const SUBJECT: Record<Slot, string> = { selfie: 'selfie', front: 'vehicle front', odometer: 'odometer' };
 
 function BackToTrip({ onPress }: { onPress: () => void }) {
   return <NxBackLink label="Trip" onPress={onPress} />;
@@ -109,7 +109,8 @@ export function PreTripScreen({ route, navigation }: Props) {
     );
   }
 
-  const slots = shift ? SLOTS.filter((s) => s.slot === 'selfie') : SLOTS;
+  // The server says which photos a trip needs; until it has, the odometer is not assumed.
+  const slots = SLOTS.filter((s) => (shift ? s.slot === 'selfie' : session?.slots?.length ? session.slots.some((x) => x.slot === s.slot) : s.slot !== 'odometer'));
   const allTaken = slots.every((s) => photos[s.slot]);
   const readingNum = Number(reading);
   const ready = allTaken && (!!shift || readingNum > 0);
@@ -129,7 +130,7 @@ export function PreTripScreen({ route, navigation }: Props) {
 
   const finish = async () => {
     if (!session) return;
-    if (!allTaken) return setError(shift ? 'Take your selfie first.' : 'Take both photos first.');
+    if (!allTaken) return setError(shift ? 'Take your selfie first.' : 'Take all the photos first.');
     if (!shift && !(readingNum > 0)) return setError('Enter the starting odometer reading.');
     setError('');
     setBusy(true);
@@ -352,7 +353,7 @@ export function CaptureModal({ session, slot, simple, onClose, onDone }: { sessi
             <Text style={styles.backText}>Trip checks</Text>
           </Pressable>
           <View style={styles.top}>
-            <Text style={[nxText.routeTitle, styles.topTitle]}>{simple ? 'Take your selfie' : selfie ? 'Take a live selfie' : 'Vehicle front'}</Text>
+            <Text style={[nxText.routeTitle, styles.topTitle]}>{simple ? 'Take your selfie' : selfie ? 'Take a live selfie' : slot === 'odometer' ? 'Odometer reading' : 'Vehicle front'}</Text>
             {!simple ? (
               <View style={styles.live}>
                 <View style={styles.liveDot} />
@@ -364,7 +365,7 @@ export function CaptureModal({ session, slot, simple, onClose, onDone }: { sessi
           {!permission ? null : !permission.granted ? (
             <View style={styles.permission}>
               <NxIcon name="camera" size={34} color={nx.muted} />
-              <Text style={[nxText.copy, { textAlign: 'center' }]}>{simple ? 'NESAM Driver needs the camera to take your selfie.' : 'NESAM Driver needs the camera to take your selfie and the vehicle photo.'}</Text>
+              <Text style={[nxText.copy, { textAlign: 'center' }]}>{simple ? 'NESAM Driver needs the camera to take your selfie.' : 'NESAM Driver needs the camera to take your selfie and the vehicle photos.'}</Text>
               <NxButton title={permission.canAskAgain ? 'Allow camera' : 'Camera is blocked in Settings'} disabled={!permission.canAskAgain} onPress={() => void requestPermission()} />
             </View>
           ) : (

@@ -45,7 +45,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "business", label: "Business Accounts", icon: "building-2" },
       { id: "drivers", label: "Nesam Drivers", icon: "user-round-check" },
       { id: "vendors", label: "Nesam Partners", icon: "building" },
-      { id: "vendor-drivers", label: "Fleet Drivers", icon: "users-round" },
+      // 4 Dec: now the Fleet Drivers tab of Fleet; the menu row stays only for an admin without that page.
+      { id: "vendor-drivers", label: "Fleet Drivers", icon: "users-round", unlessAccess: "vehicles" },
       { id: "vehicles", label: "Fleet", icon: "car-front" },
       { id: "verification", label: "Verification", icon: "file-check-2" },
       { id: "partner-links", label: "Partner Links", icon: "link" },

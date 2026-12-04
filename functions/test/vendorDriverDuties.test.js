@@ -38,10 +38,18 @@ test("a driver's own list replaces the general one, both ways", () => {
   assert.deepEqual(dutyTypesOff(settings, 'd3'), ['rental']);
 });
 
-test('an owner driver is never held to the office switches', () => {
+test('the general list never applies to an owner driver', () => {
   const settings = { off: [...DUTY_TYPES] };
   assert.equal(dutyTypeBlocker(settings, 'o1', { vendorId: '' }, rental), '');
   assert.equal(dutyTypeBlocker(settings, 'o1', {}, rental), '');
+});
+
+test('an owner driver is held to the types the office switched off for them alone', () => {
+  const settings = { off: ['airport'], drivers: { o1: { off: ['rental'] } } };
+  assert.match(dutyTypeBlocker(settings, 'o1', {}, rental), /switched off Rental duties/);
+  assert.equal(dutyTypeBlocker(settings, 'o1', {}, { tripType: 'Airport Taxi' }), '');
+  assert.equal(dutyTypeBlocker(settings, 'o2', {}, rental), '');
+  assert.deepEqual(dutyTypesOff(settings, 'o2', false), []);
 });
 
 test('a short in-city One Way that rings as a local order counts as Local', () => {

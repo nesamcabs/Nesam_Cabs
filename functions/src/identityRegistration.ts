@@ -138,6 +138,20 @@ export const submitDriverRegistration = onCall(OPTS, async (request) => {
     // mark without a checked licence never skips the office's review.
     const officeApproved = !!invite && invite.preApproved === true && invite.approvalStatus === 'Approved'
       && !!compact(invite.licenseNumber) && normalizeLicenceNumber(invite.licenseNumber) === normalizeLicenceNumber(licence);
+    // A fleet answers for the driver it added, so that driver goes straight in without waiting for the office: when the
+    // fleet gave the whole set (this very licence, in date, its front and back, and the selfie) and the office has not
+    // turned the invitation down. The office can still check the papers, suspend or reject the account afterwards.
+    const fleetVouched = !!fleetId && !!invite && invite.officeReview !== true && invite.approvalStatus !== 'Rejected'
+      && !!compact(invite.licenseNumber) && normalizeLicenceNumber(invite.licenseNumber) === normalizeLicenceNumber(licence)
+      && /^\d{4}-\d{2}-\d{2}$/.test(text(invite.licenseExpiry, 10)) && text(invite.licenseExpiry, 10) >= isoDateIST(new Date())
+      && !!text(invite.selfieUrl, 2000) && !!text(invite.licenseDocUrl, 2000) && !!text(invite.licenseBackDocUrl, 2000);
+    // What the fleet answers for is what goes on the record, not what the request says.
+    if (fleetVouched) {
+      application.photoUrl = text(invite!.selfieUrl, 2000);
+      application.licenseExpiry = text(invite!.licenseExpiry, 10);
+      application.licenseInfo = { ...bag(application.licenseInfo), expiryDate: text(invite!.licenseExpiry, 10), frontPhotoUrl: text(invite!.licenseDocUrl, 2000), backPhotoUrl: text(invite!.licenseBackDocUrl, 2000) };
+      if (text(invite!.name, 80)) application.name = formatName(text(invite!.name, 80));
+    }
 
     const [topCab, nestedCab] = [String(application.vehicleNumber ?? ''), String(bag(application.vehicleInfo).vehicleNumber ?? '')];
     // One application names one cab: a second number could otherwise be stored without being claimed.
@@ -151,7 +165,8 @@ export const submitDriverRegistration = onCall(OPTS, async (request) => {
       uid, id: uid, role: 'driver', phone: shownPhone(phone), phoneE164: phone,
       ...(text(invite?.vehicleAssignment, 20) ? { assignedVehicleNumber: text(invite?.vehicleAssignment, 20) } : {}),
       licenseNumber: licence, licenseInfo: { ...bag(application.licenseInfo), number: licence }, license: 'Submitted',
-      status: officeApproved ? 'Approved' : 'Pending', verified: false, docStatus: 'Pending', presenceStatus: 'Offline',
+      status: officeApproved || fleetVouched ? 'Approved' : 'Pending', verified: false, docStatus: 'Pending', presenceStatus: 'Offline',
+      ...(fleetVouched && !officeApproved ? { approvedByFleet: true } : {}),
       vendorId: fleetId, vendorName: fleetId ? text(invite?.vendorName, 120) : '',
       submittedAt: FieldValue.serverTimestamp(), createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
     };
@@ -231,7 +246,9 @@ export const createDriverInvite = onCall(OPTS, async (request) => {
     const changed = !!compact(earlier) && normalizeLicenceNumber(earlier) !== normalizeLicenceNumber(effective);
     const record: Record<string, unknown> = {
       ...kept,
-      ...pick(bag(request.data), ['name', 'licenseDocUrl', 'selfieUrl', 'licenseExpiry', 'vehicleAssignment']),
+      ...pick(bag(request.data), ['name', 'licenseDocUrl', 'licenseBackDocUrl', 'selfieUrl', 'licenseExpiry', 'vehicleAssignment']),
+      // Once the office has turned a driver down, sending them again waits for the office: the fleet alone cannot let them in.
+      ...(vendor && (now?.approvalStatus === 'Rejected' || now?.officeReview === true) ? { officeReview: true } : {}),
       phone,
       ...(effective ? { licenseNumber: effective } : {}),
       ...(vendor ? { vendorId: vendor.id, vendorName: vendor.name, preApproved: false }
@@ -565,11 +582,15 @@ async function attachInTx(tx: Transaction, driverId: string, staff: AdminAccess,
   else {
     const type = text(info.vehicleType || d.vehicleType, 40);
     tx.create(db.doc(`vehicles/${vehicleId}`), {
-      id: vehicleId, vehicleNumber: number, vendorId: '', vendorName: '', categoryId: '', category: REGISTERED_CATEGORY[type] ?? type,
+      id: vehicleId, vehicleNumber: number, vendorId: '', vendorName: '', categoryId: '',
+      // The old sign-up's "Premium SUV" meant an Innova Crysta. A model that says otherwise keeps its own category.
+      category: type === 'Premium SUV' && text(info.model, 40) && !/crysta/i.test(text(info.model, 40)) ? type : REGISTERED_CATEGORY[type] ?? type,
       make: text(info.make, 40), model: text(info.model, 40), year: text(info.year, 8), seatingCapacity: Number(info.capacity) || 0, fuelType: text(info.fuelType, 20),
       status: 'Active', assignedDriverId: driverId, assignedDriverName: text(d.name, 80), rcNumber: compact(number), rcDocUrl: text(info.rcDocUrl, 2000),
       insuranceExpiry: text(info.insuranceExpiry, 12), insuranceDocUrl: text(info.insuranceDocUrl, 2000), fitnessExpiry: text(info.fitnessExpiry, 12), fitnessDocUrl: text(info.fitnessDocUrl, 2000),
       permitExpiry: text(info.permitExpiry, 12), statePermitDocUrl: text(info.statePermitDocUrl, 2000), photoUrl: text(info.frontPhotoUrl, 2000),
+      rcBackDocUrl: text(info.rcBackDocUrl, 2000), backPhotoUrl: text(info.rearPhotoUrl, 2000), color: text(info.color, 40),
+      roofCarrier: info.roofCarrier === true, roofCarrierPhotoUrl: text(info.roofCarrierPhotoUrl, 2000),
       // Reviewed on its own in Verification, like any vehicle the office adds.
       docStatus: 'Pending', rejectionReason: '', source: 'driver-registration', createdAt: stamp, updatedAt: stamp,
     });

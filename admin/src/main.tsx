@@ -31,6 +31,8 @@ import './styles/operationsLook.css'
 import './styles/peopleFleetLook.css'
 // Fares → Booking rules page: reads from the left, services as small tiles.
 import './styles/bookingRulesPage.css'
+// Open Marketplace "Post booking" form and the posting choices it shares with the Publish popup.
+import './styles/postingForm.css'
 // One type scale for every page and popup (sizes, weights, the one font). Keep after all page styles.
 import './styles/typography.css'
 // Tamil typography & language switcher styling (html[lang="ta"]).

@@ -23,7 +23,9 @@ import { haversineKm, ROAD_FACTOR } from '../../utils/geo';
 import { TRIP_NAMES } from '../../utils/tripName';
 import { LiveMap, type MapData } from './LiveMap';
 import { NxButton, NxInfo, placeName } from './primitives';
-import { tripIsActive } from './tripFormat';
+import { NxSwipe } from './Swipe';
+import { arrivalWindow, tripIsActive } from './tripFormat';
+import { openOnDrive } from '../../services/driveTrip';
 import { runningDuty } from '../../services/dutySwitch';
 import { retryDuty, useDutyState } from '../../services/dutyState';
 import { openDutySelfie } from '../../navigation/openDutySelfie';
@@ -84,7 +86,7 @@ export function DriveHome() {
   const navigation = useNavigation();
   const focused = useIsFocused();
   const { notify } = useShell();
-  const { account, nextTrip, activeTrip, requestsPaused, unreadCount, shifts, shiftsLoaded, refreshShifts, vehicleMissing, dutyTypesOff: typesOff, autoOrBike, offersError } = useDriverData();
+  const { account, nextTrip, activeTrip, requestsPaused, unreadCount, shifts, shiftsLoaded, refreshShifts, vehicleMissing, dutyTypesOff: typesOff, autoOrBike, offersError, rules } = useDriverData();
   // On the narrowest phones Go-To keeps only its icon, so the top line still fits.
   const narrow = useWindowDimensions().width < 360;
   const { driver } = account;
@@ -207,6 +209,14 @@ export function DriveHome() {
   };
 
   const doc = driver.docStatus === 'Approved' ? null : DOC[driver.docStatus] ?? null;
+  // A duty in progress is named in the bottom panel; the card on top is only for a different duty.
+  const paused = activeTrip && requestsPaused !== false ? activeTrip : null;
+  const topDuty = nextTrip && nextTrip.id !== paused?.id ? nextTrip : null;
+  // Until the trip has started the panel carries the start slider; the start steps then take over this tab (screens/DriveScreen).
+  const toStart = !!paused && paused.subStatus !== 'Trip Started';
+  const startWindow = paused && toStart ? arrivalWindow(paused, rules, now) : null;
+  const pausedAt = paused ? shownAt(paused) : null;
+  const pausedWhen = pausedAt ? `${dutyDay(pausedAt, now)} · ${formatTime12(pausedAt)}` : '';
 
   // A passing loss of signal after a good fix is not worth a banner: the last position stays on the map.
   const problem = gps && !(fix && (gps === 'unavailable' || gps === 'timeout')) ? GPS_NOTICE[gps] : null;
@@ -220,8 +230,8 @@ export function DriveHome() {
   const overlay = (
     <>
       {/* One size for all: two round buttons (trip types / fleet controls, notifications) and two equal pills (duty switch, Go-To). */}
-      <View style={styles.topBar}>
-        <Pressable onPress={() => setPanel('types')} style={({ pressed }) => [styles.card, styles.carButton, !fleet && styles.carButtonLight, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={carButtonLabel}>
+      <View style={[styles.card, styles.topBar]}>
+        <Pressable onPress={() => setPanel('types')} style={({ pressed }) => [styles.card, styles.flat, styles.carButton, !fleet && styles.carButtonLight, !fleet && styles.outlined, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={carButtonLabel}>
           {fleet ? <NxIcon name="fleetDrive" size={22} color={nx.white} strokeWidth={1.9} /> : <DriveCarIcon moving={focused} localOnly={autoOrBike} />}
           {offCount ? (
             <View style={styles.badge}>
@@ -236,11 +246,11 @@ export function DriveHome() {
         <DutySlider on={presence.online} onTrip={!!activeTrip} busy={presence.busy || (notReady && readiness.phase === 'starting')} notReady={notReady} onToggle={toggleOnline} />
         <View style={styles.topEnd}>
           {/* A car laps the button's edge: white while off, red while heading somewhere. */}
-          <Pressable onPress={() => setPanel('goto')} style={({ pressed }) => [styles.card, styles.goTo, narrow && styles.goToNarrow, heading && styles.goToOn, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={heading ? `Go-To on, heading to ${heading.name}` : 'Go-To saved locations'}>
+          <Pressable onPress={() => setPanel('goto')} style={({ pressed }) => [styles.card, styles.flat, styles.goTo, narrow && styles.goToNarrow, heading && styles.goToOn, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={heading ? `Go-To on, heading to ${heading.name}` : 'Go-To saved locations'}>
             <GoToLapFace on={!!heading} width={narrow ? TOP_HEIGHT : TOP_PILL_WIDTH} height={TOP_HEIGHT} moving={focused} />
             {narrow ? null : <Text style={[styles.goToText, heading && { color: nx.white }]} numberOfLines={1}>Go-To</Text>}
           </Pressable>
-          <Pressable onPress={() => navigation.navigate('Notifications')} style={({ pressed }) => [styles.card, styles.bell, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
+          <Pressable onPress={() => navigation.navigate('Notifications')} style={({ pressed }) => [styles.card, styles.flat, styles.bell, styles.outlined, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
             <NxIcon name="bell" size={18} color={nx.ink} strokeWidth={2.2} />
             {unreadCount ? (
               <View style={[styles.badge, { backgroundColor: nx.red }]}>
@@ -294,23 +304,23 @@ export function DriveHome() {
           <Text style={styles.searchingText}>Finding your location…</Text>
         </View>
       ) : null}
-      {nextTrip ? (
+      {topDuty ? (
         <Pressable
-          onPress={() => navigation.navigate('TripFlow', { bookingId: nextTrip.id })}
+          onPress={() => navigation.navigate('TripFlow', { bookingId: topDuty.id })}
           style={({ pressed }) => [styles.card, styles.duty, pressed && { opacity: 0.92 }]}
           accessibilityRole="button"
-          accessibilityLabel={`${tripIsActive(nextTrip) ? 'Current duty' : 'Next assigned duty'}, ${dutyDay(shownAt(nextTrip), now)}. ${dutyLine(nextTrip)}. View`}
+          accessibilityLabel={`${tripIsActive(topDuty) ? 'Current duty' : 'Next assigned duty'}, ${dutyDay(shownAt(topDuty), now)}. ${dutyLine(topDuty)}. View`}
         >
           <View style={styles.dutyIcon}>
             <NxIcon name="calendar" size={18} color={nx.red} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.dutyLabel} numberOfLines={1}>
-              {tripIsActive(nextTrip) ? 'Current duty' : 'Next assigned duty'}
-              {nextTrip.pickupAt ? ` · ${dutyDay(shownAt(nextTrip), now)}` : ''}
+              {tripIsActive(topDuty) ? 'Current duty' : 'Next assigned duty'}
+              {topDuty.pickupAt ? ` · ${dutyDay(shownAt(topDuty), now)}` : ''}
             </Text>
             <Text style={styles.dutyLine} numberOfLines={1}>
-              {dutyLine(nextTrip)}
+              {dutyLine(topDuty)}
             </Text>
           </View>
           <Text style={styles.dutyView}>View ›</Text>
@@ -340,18 +350,35 @@ export function DriveHome() {
         overlay={overlay}
         floating={floating}
       >
-        {activeTrip && requestsPaused !== false ? (
+        {paused ? (
           <>
             <View style={styles.readyRow}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.live}>Duty in progress</Text>
+                <Text style={styles.live}>{[paused && tripIsActive(paused) ? 'Duty in progress' : 'Your duty', toStart ? pausedWhen : ''].filter(Boolean).join(' · ')}</Text>
                 <Text style={styles.ready} numberOfLines={2}>
-                  {placeName(activeTrip.pickup.address)} → {placeName(activeTrip.drop.address)}
+                  {placeName(paused.pickup.address)} → {placeName(paused.drop.address)}
                 </Text>
                 <Text style={styles.readyNote}>Local requests are paused while you are on this duty.</Text>
               </View>
             </View>
-            <NxButton title="Resume duty" trailingIcon="arrow" onPress={() => navigation.navigate('TripFlow', { bookingId: activeTrip.id })} style={{ marginTop: 16 }} />
+            {toStart ? (
+              <>
+                <NxSwipe
+                  key={paused.id}
+                  label="Slide to Start Trip"
+                  tone="green"
+                  disabled={!startWindow?.open}
+                  onCommit={async () => {
+                    openOnDrive(paused.id);
+                    // The knob goes back, ready for the next time this page is shown.
+                    return false;
+                  }}
+                />
+                {startWindow && !startWindow.open && startWindow.opensAt ? <Text style={styles.readyNote}>{`Trip start opens ${dutyDay(startWindow.opensAt, now)} at ${formatTime12(startWindow.opensAt)}.`}</Text> : null}
+              </>
+            ) : (
+              <NxButton title="Resume duty" trailingIcon="arrow" onPress={() => openOnDrive(paused.id)} style={{ marginTop: 16 }} />
+            )}
           </>
         ) : notReady ? (
           <>
@@ -440,7 +467,11 @@ const styles = StyleSheet.create({
   gpsButtonText: { fontSize: 12.5, fontWeight: '700', color: nx.white },
   searching: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 40, paddingHorizontal: 14, borderRadius: 20 },
   searchingText: { fontSize: 12.5, fontWeight: '600', color: nx.ink },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  // One white box behind the top line. It reaches a little into the page gutter so all four controls still fit.
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, padding: 6, marginHorizontal: -4, borderRadius: 18 },
+  // Inside that box the buttons drop their own shadows; the white ones get a thin line instead.
+  flat: { shadowOpacity: 0, elevation: 0 },
+  outlined: { borderWidth: 1, borderColor: nx.line },
   topEnd: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   bell: { width: TOP_HEIGHT, height: TOP_HEIGHT, borderRadius: TOP_HEIGHT / 2, alignItems: 'center', justifyContent: 'center' },
   // The trip-types button: a round red button with the settings sliders.

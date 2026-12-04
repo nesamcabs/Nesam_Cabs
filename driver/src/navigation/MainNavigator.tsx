@@ -10,8 +10,7 @@ import { useDriverData } from '../context/DriverData';
 import { HomeScreen } from '../screens/HomeScreen';
 import MarketplaceScreen from '../screens/MarketplaceScreen';
 import { TripsScreen } from '../screens/TripsScreen';
-import { DriveHome } from '../components/nx/DriveHome';
-import { TripFlowScreen } from '../screens/TripFlowScreen';
+import { DriveScreen, TripPage } from '../screens/DriveScreen';
 import { EarningsScreen } from '../screens/EarningsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { ProfileSectionScreen, PROFILE_SECTION_TITLES } from '../screens/ProfileSectionScreen';
@@ -52,8 +51,8 @@ function Pages() {
   const fleet = !!account.driver.vendorId;
   return (
     <Tab.Navigator initialRouteName="Local" backBehavior="history" screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: nx.page } }} tabBar={() => null}>
-      {/* Always the map: local duty runs behind the On Duty switch. The old duty page (screens/LocalTaxiScreen) is not shown. */}
-      <Tab.Screen name="Local" component={DriveHome} />
+      {/* The map, or the whole of a trip once it is started (screens/DriveScreen). The old duty page (screens/LocalTaxiScreen) is not shown. */}
+      <Tab.Screen name="Local" component={DriveScreen} />
       <Tab.Screen name="Marketplace" component={MarketplaceScreen} />
       <Tab.Screen name="Trip" component={TripsScreen} />
       {fleet ? null : <Tab.Screen name="Earnings" component={EarningsScreen} />}
@@ -61,29 +60,6 @@ function Pages() {
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
-}
-
-/** State restoration: a driver with an assigned / ongoing trip lands on it. */
-function TripAutoFocus() {
-  const { activeTrip } = useDriverData();
-  const tripId = activeTrip?.id ?? null;
-  useEffect(() => {
-    if (!tripId) return undefined;
-    let tries = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const attempt = () => {
-      if (!navigationRef.isReady()) {
-        if (tries++ < 20) timer = setTimeout(attempt, 100);
-        return;
-      }
-      const current = navigationRef.getCurrentRoute()?.name;
-      if (current === 'TripFlow' || current === 'PreTrip') return;
-      navigationRef.navigate('TripFlow', { bookingId: tripId });
-    };
-    timer = setTimeout(attempt, 0);
-    return () => clearTimeout(timer);
-  }, [tripId]);
-  return null;
 }
 
 /** Popups with tones for new events, the penalty acknowledgement that cannot be skipped, and push taps. */
@@ -144,15 +120,17 @@ export function MainNavigator({ onSignOut }: { onSignOut: () => void }) {
         <AppFrame>
           <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: nx.page }, animation: 'fade_from_bottom' }}>
             <Stack.Screen name="Tabs" component={Pages} />
-            <Stack.Screen name="TripFlow" component={TripFlowScreen} />
+            <Stack.Screen name="TripFlow" component={TripPage} />
             <Stack.Screen name="PreTrip" component={PreTripScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
             <Stack.Screen
               name="ProfileSection"
               component={ProfileSectionScreen}
               options={({ route }) => ({
-                headerShown: true,
+                // The NESAM Score page draws its own heading (name and NESAM mark).
+                headerShown: route.params.section !== 'score',
                 title: PROFILE_SECTION_TITLES[route.params.section],
+                headerTitleAlign: 'center',
                 headerTintColor: nx.ink,
                 headerShadowVisible: false,
                 headerStyle: { backgroundColor: nx.white },
@@ -173,7 +151,6 @@ export function MainNavigator({ onSignOut }: { onSignOut: () => void }) {
             />
           </Stack.Navigator>
         </AppFrame>
-        <TripAutoFocus />
         <LocationSharing />
         <Alerts />
       </ShellProvider>

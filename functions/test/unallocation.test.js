@@ -124,6 +124,34 @@ test('a reason’s own amount does nothing when cancellation charges are off', a
   assert.deepEqual(penalties(db), []);
 });
 
+test('a service with penalty switched off: nothing is charged, to the office or to the partner', async (t) => {
+  const reasons = R.DEFAULT_REASONS.map((r) => (r.id === 'vehicle' ? { ...r, amount: 750 } : r));
+  const db = world(t, { operations: { unallocationReasons: reasons, unallocationPenaltyOff: ['one_way'] } });
+  const q = await U.previewUnallocation.run(request('admin1', { bookingId: 'bk1', reasonId: 'vehicle' }));
+  assert.deepEqual([q.amount, q.ruleLabel], [0, 'No charge for this service']);
+  const out = await O.requestDutyCancellation.run(request('dA', { bookingId: 'bk1', details: 'Not able to drive today', reason: 'health', quotedPenalty: 0 }));
+  assert.equal(out.quotedPenalty, 0);
+  await remove({ reasonId: 'vehicle' });
+  assert.deepEqual([penalties(db), debits(db)], [[], []]);
+});
+
+test('a service switched off leaves the other services charged', async (t) => {
+  const db = world(t, { operations: { unallocationPenaltyOff: ['local', 'rental'] } });
+  await remove({ reasonId: 'vehicle', penalty: 'apply', quotedPenalty: 1000 });
+  assert.deepEqual(penalties(db), [['Driver', 'dA', 1000, 'Deducted']]);
+});
+
+test('saving the services: kept when not sent, unknown ones refused', async (t) => {
+  const db = world(t);
+  const save = (penaltyOff) => U.saveUnallocationReasons.run(request('admin1', { reasons: R.DEFAULT_REASONS, ...(penaltyOff === undefined ? {} : { penaltyOff }) }));
+  await save(['rental', 'airport']);
+  await save();
+  assert.deepEqual(db.get('settings/operations').unallocationPenaltyOff, ['rental', 'airport']);
+  for (const bad of [['bus'], 'rental']) await assert.rejects(save(bad), /service is not valid/);
+  await save([]);
+  assert.deepEqual(db.get('settings/operations').unallocationPenaltyOff, []);
+});
+
 test('saving amounts: whole rupees are kept, nonsense is refused', async (t) => {
   const db = world(t);
   const save = (amount) => U.saveUnallocationReasons.run(request('admin1', { reasons: R.DEFAULT_REASONS.map((r) => (r.id === 'vehicle' ? { ...r, amount } : r)) }));

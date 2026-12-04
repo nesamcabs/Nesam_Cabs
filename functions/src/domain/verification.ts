@@ -9,18 +9,21 @@ import * as jpeg from 'jpeg-js';
 // The driver's own live selfie (identity) plus the vehicle front. Both are taken live with the in-app camera;
 // the selfie slot is what Tariff & Operations v2 p.11 requires before departure. Rear and dashboard are no longer
 // asked for, but are still accepted so a driver app that has not been updated can finish its check.
-export const VEHICLE_SLOTS = ['selfie', 'front', 'rear', 'interior'] as const;
+// A One Way, Round Trip, Multicity or Airport trip also photographs the odometer, at the start and again at the end. The
+// server asks for it only from an app that says it can take it (vehicleVerification.ts).
+export const VEHICLE_SLOTS = ['selfie', 'front', 'rear', 'interior', 'odometer'] as const;
 export type VehicleSlot = (typeof VEHICLE_SLOTS)[number];
 /** What a trip's check needs before it can be submitted. */
 export const TRIP_SLOTS: readonly VehicleSlot[] = ['selfie', 'front'];
 /** A local duty's check is the driver's camera selfie alone: no vehicle photos and no odometer reading. */
 export const SHIFT_SLOTS: readonly VehicleSlot[] = ['selfie'];
 
-export const SLOT_FIELD: Record<VehicleSlot, 'driverSelfiePhoto' | 'vehicleFrontPhoto' | 'vehicleRearPhoto' | 'vehicleInteriorPhoto'> = {
+export const SLOT_FIELD: Record<VehicleSlot, 'driverSelfiePhoto' | 'vehicleFrontPhoto' | 'vehicleRearPhoto' | 'vehicleInteriorPhoto' | 'startOdometerPhoto'> = {
   selfie: 'driverSelfiePhoto',
   front: 'vehicleFrontPhoto',
   rear: 'vehicleRearPhoto',
   interior: 'vehicleInteriorPhoto',
+  odometer: 'startOdometerPhoto',
 };
 
 export const SLOT_LABEL: Record<VehicleSlot, string> = {
@@ -28,6 +31,7 @@ export const SLOT_LABEL: Record<VehicleSlot, string> = {
   front: 'Vehicle front',
   rear: 'Vehicle rear',
   interior: 'Dashboard / interior',
+  odometer: 'Odometer',
 };
 
 export const isVehicleSlot = (v: unknown): v is VehicleSlot => (VEHICLE_SLOTS as readonly string[]).includes(String(v));
@@ -46,6 +50,7 @@ const INSTRUCTIONS: Record<VehicleSlot, string[]> = {
   front: ['Turn the headlights on', 'Keep the number plate fully readable', 'Stand about 3 metres in front of the vehicle'],
   rear: ['Turn the parking lights on', 'Keep the number plate fully readable', 'Open the boot slightly'],
   interior: ['Show the dashboard with the ignition on', 'Include the steering wheel and odometer', 'Keep the cabin lights on'],
+  odometer: ['Switch the ignition on and keep the kilometre reading sharp', 'Hold the phone straight in front of the odometer', 'Fill the frame with the kilometre reading'],
 };
 
 /** A fresh instruction per photo, chosen with a secure random source. */

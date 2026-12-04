@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
-import Icon, { type IconName } from "../ui/Icon";
-import type { Kpis } from "../../domain/customerDirectory";
+import Icon from "../ui/Icon";
 import { isActiveStatus, isBlockedStatus, statusLabel } from "../../domain/customerDirectory";
 import type { NumberViews } from "../../services/customerDirectoryService";
 import { BrandLogo } from "../booking/BrandLogo";
@@ -39,32 +38,6 @@ export const BrandMark = ({ name }: { name: string }) =>
   BRAND_TONE[name]
     ? <span className="cd-brandmark" role="img" aria-label={name} title={name}><BrandLogo brand={name} size={20} /></span>
     : <BrandChip>{name}</BrandChip>;
-
-function Figure({ label, icon, value, note, alert }: { label: string; icon: IconName; value: string; note?: string; alert?: boolean }) {
-  return (
-    <div className={`cdx-fig${alert ? " cdx-fig--alert" : ""}`}>
-      <span className="cdx-fig__icon" aria-hidden="true"><Icon name={icon} size={18} /></span>
-      <div className="min-w-0">
-        <p className="cdx-fig__label">{label}</p>
-        <p className="cdx-fig__value">{value}{note && <span className="cdx-fig__note">{note}</span>}</p>
-      </div>
-    </div>
-  );
-}
-
-/** The four totals, in one line at the head of the list sheet. They come from every customer the signed-in user may see, never from the list filters. */
-export function SummaryStrip({ k, loading }: { k: Kpis; loading: boolean }) {
-  const dash = (v: string) => (loading ? "—" : v);
-  return (
-    <div className="cdx-summary" role="group" aria-label="Summary">
-      <Figure label="Total customers" icon="users" value={dash(String(k.total))} />
-      <Figure label="Repeat / VIP (3+ trips)" icon="crown" value={dash(String(k.vip))} />
-      <Figure label="Corporate / GST" icon="building-2" value={dash(String(k.corporate))} />
-      <Figure label="Pending credit due" icon="indian-rupee" value={dash(inr(k.due))} alert={!loading && k.due > 0.004}
-        note={!loading && k.dueAccounts ? `${k.dueAccounts} due account${k.dueAccounts === 1 ? "" : "s"}` : undefined} />
-    </div>
-  );
-}
 
 const dayFmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
 const timeFmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });

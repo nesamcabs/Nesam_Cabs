@@ -54,9 +54,10 @@ export const RULE_HELP: Record<string, { example?: string; affects?: string; cau
   maxHeldOrders: { example: t("At 2, a driver on a trip may also hold one next order.", "2 என்றால், பயணத்தில் உள்ள டிரைவர் அடுத்த ஒரு ஆர்டரையும் வைத்திருக்கலாம்."), affects: t("Drivers.", "டிரைவர்கள்.") },
   maxHandBacks: { example: t("At 3, a driver may give back three orders in one duty before reaching the pickup.", "3 என்றால், ஒரு டூட்டியில் pickup-ஐ அடையும் முன் 3 ஆர்டர்களைத் திருப்பித் தரலாம்."), affects: t("Drivers.", "டிரைவர்கள்.") },
   shiftMaxHours: { example: t("At 12, a duty started at 8:00 AM cannot run past 8:00 PM.", "12 என்றால், காலை 8:00-க்குத் தொடங்கிய டூட்டி இரவு 8:00-ஐத் தாண்ட முடியாது."), affects: t("Drivers on local duty.", "Local டூட்டியில் உள்ள டிரைவர்கள்.") },
-  expiryWarningDays: { example: t("At 30, an insurance ending on 31 January is marked from 1 January.", "30 என்றால், ஜனவரி 31 முடியும் இன்சூரன்ஸ் ஜனவரி 1 முதல் குறிக்கப்படும்."), affects: t("Nesam Partner app.", "Nesam Partner செயலி.") },
+  expiryWarningDays: { example: t("At 30, an insurance ending on 31 January is marked from 1 January.", "30 என்றால், ஜனவரி 31 முடியும் இன்சூரன்ஸ் ஜனவரி 1 முதல் குறிக்கப்படும்."), affects: t("Driver app and Nesam Partner app.", "Driver செயலி, Nesam Partner செயலி.") },
   minPayout: { example: t("At ₹500, a wallet of ₹400 cannot be withdrawn yet.", "₹500 என்றால், ₹400 உள்ள வாலட்டில் இருந்து இன்னும் எடுக்க முடியாது."), affects: t("Drivers and Nesam partners.", "டிரைவர்கள், Nesam partners.") },
   withdrawOn: { caution: t("Off stops new payout requests; requests already made are not affected.", "ஆஃப் செய்தால் புதிய payout கோரிக்கை நிற்கும்; ஏற்கனவே செய்தவை பாதிக்கப்படாது.") },
+  withdrawHoldHours: { example: t("At 5, money from a trip that ended at 1:00 PM can be withdrawn from 6:00 PM.", "5 என்றால், மதியம் 1:00 முடிந்த பயணத்தின் பணத்தை மாலை 6:00 முதல் எடுக்கலாம்."), affects: t("Drivers and Nesam partners.", "டிரைவர்கள், Nesam partners.") },
   minDutyWallet: { example: t("At ₹500, a partner with ₹300 in the wallet cannot accept a new duty. 0 means no limit.", "₹500 என்றால், வாலட்டில் ₹300 உள்ளவர் புதிய டூட்டி ஏற்க முடியாது. 0 என்றால் வரம்பு இல்லை."), affects: t("Drivers and Nesam partners.", "டிரைவர்கள், Nesam partners.") },
   topupMin: { affects: t("Online recharge and deposit payments.", "ஆன்லைன் ரீசார்ஜ், டெபாசிட் பணம்."), caution: t("It cannot be more than the largest payment.", "அதிகபட்சப் பணத்தை விட அதிகமாக இருக்க முடியாது.") },
   topupMax: { affects: t("Online recharge and deposit payments.", "ஆன்லைன் ரீசார்ஜ், டெபாசிட் பணம்."), caution: t("It cannot be less than the smallest payment.", "குறைந்தபட்சப் பணத்தை விடக் குறைவாக இருக்க முடியாது.") },
@@ -146,8 +147,8 @@ export const OPS_HELP = {
   startWindow: {
     title: t("Start window (minutes before pickup)", "பயணம் தொடங்கும் நேர வரம்பு (நிமிடம்)"),
     what: t("The earliest a driver may start for the pickup.", "Pickup-க்காக டிரைவர் மிக விரைவாக எப்போது புறப்படலாம்."),
-    usual: "360", allowed: "15 – 4320",
-    example: t("At 360, a 6:00 PM pickup can be started from 12:00 noon.", "360 என்றால், மாலை 6:00 pickup-ஐ மதியம் 12:00 முதல் தொடங்கலாம்."),
+    usual: "300", allowed: "15 – 4320",
+    example: t("At 300, a 6:00 PM pickup can be started from 1:00 PM.", "300 என்றால், மாலை 6:00 pickup-ஐ மதியம் 1:00 முதல் தொடங்கலாம்."),
     affects: t("Drivers.", "டிரைவர்கள்."),
   },
   fixAge: {
@@ -215,8 +216,8 @@ export const OPS_HELP = {
   settleHours: {
     title: t("Payout due after completion (hours)", "பயணம் முடிந்து payout கெடு (மணி)"),
     what: t("When the amount owed to a partner for a completed trip falls due.", "முடிந்த பயணத்திற்குப் பார்ட்னருக்குத் தர வேண்டிய தொகையின் கெடு."),
-    usual: "4", allowed: "0 – 168",
-    example: t("At 4, a trip completed at 2:00 PM is due by 6:00 PM.", "4 என்றால், மதியம் 2:00 முடிந்த பயணத்தின் கெடு மாலை 6:00."),
+    usual: "5", allowed: "0 – 168",
+    example: t("At 5, a trip completed at 1:00 PM is due by 6:00 PM.", "5 என்றால், மதியம் 1:00 முடிந்த பயணத்தின் கெடு மாலை 6:00."),
     affects: t("Settlements to drivers and Nesam partners.", "டிரைவர்கள், Nesam partners-க்கான செட்டில்மென்ட்."),
   },
   settleSmall: {

@@ -1,4 +1,5 @@
 import { partnerRules } from '../utils/partnerRules';
+import { fuelFactsOf } from '../utils/fuelRule';
 import { callBackend, settleBooking, settlePayout } from './backend';
 import { ActionError, callFunction } from './callables';
 // Vendor operations: marketplace, bidding, dispatch, fleet, drivers, invites
@@ -359,6 +360,7 @@ export function mapVendorBooking(id: string, d: DocumentData): VendorBooking {
     date: str(d.date),
     time: str(d.time),
     vehicleCategory: str(d.vehicleCategory || d.vehicle),
+    fuel: fuelFactsOf(d),
     status: str(d.status),
     tripStage: str(d.tripStage),
     driverId: str(d.assignedDriverId),
@@ -813,7 +815,11 @@ export function subscribeToInvites(vendorId: string, cb: (i: DriverInviteRecord[
               name: str(x.name),
               vehicleAssignment: str(x.vehicleAssignment),
               createdAt: toDate(x.createdAt),
-              approval: x.preApproved === true ? ('Approved' as const) : x.approvalStatus === 'Rejected' ? ('Rejected' as const) : ('Pending' as const),
+              // With the whole set of papers the partner answers for the driver, who goes straight in (the server decides the
+              // same way). The office can still reject, and a driver it rejected before waits for it again.
+              approval: x.approvalStatus === 'Rejected' && x.preApproved !== true ? ('Rejected' as const)
+                : x.preApproved === true || (x.officeReview !== true && !!str(x.licenseNumber) && !!str(x.selfieUrl) && !!str(x.licenseDocUrl) && !!str(x.licenseBackDocUrl) && str(x.licenseExpiry) >= new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))
+                  ? ('Approved' as const) : ('Pending' as const),
               rejectionReason: str(x.rejectionReason),
               licenseNumber: str(x.licenseNumber),
             };
@@ -825,13 +831,13 @@ export function subscribeToInvites(vendorId: string, cb: (i: DriverInviteRecord[
 }
 
 /** Pre-registers a driver by phone (doc id = +91XXXXXXXXXX). Never pre-approved. */
-export async function inviteDriver(vendor: VendorIdentity, mobile10: string, vehicleNumber: string, name = '', licence?: { number: string; expiry: string; photoUrl: string; selfieUrl: string }, ids?: { aadhaarNumber: string; aadhaarFrontUrl: string; aadhaarBackUrl: string; panNumber: string; panPhotoUrl: string }): Promise<void> {
+export async function inviteDriver(vendor: VendorIdentity, mobile10: string, vehicleNumber: string, name = '', licence?: { number: string; expiry: string; photoUrl: string; backPhotoUrl: string; selfieUrl: string }, ids?: { aadhaarNumber: string; aadhaarFrontUrl: string; aadhaarBackUrl: string; panNumber: string; panPhotoUrl: string }): Promise<void> {
   if (!/^[6-9]\d{9}$/.test(mobile10)) throw new VendorActionError('invalid-phone', 'Enter a valid 10-digit mobile number.');
   const phone = `+91${mobile10}`;
   await numberCall('createDriverInvite', {
     phone,
     name: name.trim().slice(0, 80),
-    ...(licence ? { licenseNumber: licence.number.toUpperCase().replace(/[\s-]/g, ''), licenseExpiry: licence.expiry, licenseDocUrl: licence.photoUrl, selfieUrl: licence.selfieUrl } : {}),
+    ...(licence ? { licenseNumber: licence.number.toUpperCase().replace(/[\s-]/g, ''), licenseExpiry: licence.expiry, licenseDocUrl: licence.photoUrl, licenseBackDocUrl: licence.backPhotoUrl, selfieUrl: licence.selfieUrl } : {}),
     vehicleAssignment: vehicleNumber.trim().toUpperCase() || null,
     // Optional. The server keeps these apart from the invitation.
     ...(ids ?? {}),

@@ -10,8 +10,26 @@ import { colors, fonts, space } from '../theme';
 
 /** The lines to show for a booked trip: the server's breakup, else one rebuilt from the stored fare. */
 export function tripFareLines(trip: TripRecord): FareLine[] {
-  if (trip.fareLines.length) return trip.fareLines;
-  return trip.fareBreakdown ? linesFromBreakdown(trip.fareBreakdown) : [{ key: 'fare', label: 'Ride fare', amount: trip.fare, treatment: 'included', detail: '' }];
+  const done = trip.status === 'Completed';
+  // A finished trip: the stored lines are the booking-time quote, so the bill is built from the final figures instead.
+  const lines: FareLine[] = done && trip.finalBill && trip.fareBreakdown
+    ? linesFromBreakdown(trip.fareBreakdown)
+    : trip.fareLines.length
+      ? trip.fareLines
+      : trip.fareBreakdown ? linesFromBreakdown(trip.fareBreakdown) : [{ key: 'fare', label: 'Ride fare', amount: trip.fare, treatment: 'included', detail: '' }];
+  return done && trip.extraCharges
+    ? [...lines, { key: 'extraUsage', label: 'Waiting / hill / roof carrier (approved)', amount: trip.extraCharges, treatment: 'included', detail: '' }]
+    : lines;
+}
+
+/** The total over those lines (tolls are shown and added separately). */
+export const tripFareTotal = (trip: TripRecord): number => (trip.fareBreakdown?.total ?? trip.fare) + (trip.status === 'Completed' ? trip.extraCharges ?? 0 : 0);
+
+/** "650 km run · 500 km booked · 150 km extra" once the trip has ended; '' before. */
+export function finalKmLine(trip: TripRecord): string {
+  const f = trip.status === 'Completed' ? trip.finalBill : null;
+  if (!f) return '';
+  return [`${f.totalKm} km run`, f.bookedKm > 0 ? `${Math.round(f.bookedKm)} km booked` : '', f.extraKm > 0 ? `${Math.round(f.extraKm * 10) / 10} km extra` : ''].filter(Boolean).join(' · ');
 }
 
 const money = (n: number) => (n < 0 ? `−${formatINR(-n)}` : formatINR(n));

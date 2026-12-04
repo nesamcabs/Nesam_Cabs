@@ -4,6 +4,7 @@ import FareAdjustmentCard from '../components/FareAdjustmentCard';
 import PlatformFeeCard from '../components/PlatformFeeCard';
 import PaymentOptionsCard from '../components/PaymentOptionsCard';
 import BookingRulesCard from '../components/BookingRulesCard';
+import FuelRuleCard from '../components/FuelRuleCard';
 import UnallocationReasonsCard from '../components/UnallocationReasonsCard';
 import PriorityDispatchSettings from '../components/priority/PriorityDispatchSettings';
 import DriverSelfieSettings from '../components/DriverSelfieSettings';
@@ -508,7 +509,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       </div>}
       {tab === "Platform fee" && <PlatformFeeCard />}
       {tab === "Payment options" && <PaymentOptionsCard />}
-      {tab === "Rules & penalties" && <><BookingRulesCard /><UnallocationReasonsCard /></>}
+      {tab === "Rules & penalties" && <><BookingRulesCard /><FuelRuleCard /><UnallocationReasonsCard /></>}
       {tab === "Driver priority" && <><PriorityDispatchSettings /><DispatchRulesCard part="release" /></>}
       {tab === "Driver verification" && <DriverSelfieSettings />}
       {tab === "Rules & Limits" && canSeeRules && <PartnerRules embedded onDirtyChange={dirty => { workspaceDirty.current = dirty; }}

@@ -285,7 +285,7 @@ export default function AddVehicleSheet({ onClose, onDone }: { onClose: () => vo
         // The vehicle is already registered: a pairing that fails is reported, not thrown.
         pairNote = await pairNewVehicle(r.vehicleId, number, { id: driver.id, name: driver.name })
           .then(() => ` Paired with ${driver.name}.`)
-          .catch(() => ` It was not paired with ${driver.name}: pair them in the Fleet desk.`);
+          .catch(() => ` It was not paired with ${driver.name}: pair them in the vehicle's Edit vehicle details.`);
       }
       onDone(`${number} registered · ${approvalStatus}.${pairNote}`);
     } catch (err) {

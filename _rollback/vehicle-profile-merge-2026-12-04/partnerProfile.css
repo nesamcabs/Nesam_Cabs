@@ -1,0 +1,71 @@
+/*
+ * The partner profile popup (Nesam Driver, Nesam Partner, Fleet Driver, Vehicle) and every tab inside it:
+ * compact, centred, one box per group. Look only (components/partners/PartnerRegistry.tsx).
+ * `:is(.pfp, #_)` is only there so these rules win over the section-wide popup styles.
+ * To undo, remove the import in PartnerRegistry.tsx.
+ */
+@media screen {
+  :is(.pfp, #_) { --l: #e5e7eb; --soft: #f9fafb; --ink: #111827; --text: #374151; --muted: #6b7280; --red: #d6162a; text-align: center; }
+
+  /* ── Name line and tab row ── */
+  :is(.pfp, #_) .ds-profile-head { margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--l); }
+  :is(.pfp, #_) .ds-profile-head > div { text-align: left; }
+  :is(.pfp, #_) > .ds-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; width: 100%; margin: 0 0 14px; padding: 4px; }
+  :is(.pfp, #_) > .ds-tabs > .ds-tab { flex: 1 0 auto; justify-content: center; padding: 8px 10px; text-align: center; white-space: nowrap; }
+
+  /* ── Detail boxes: one sheet with thin lines, not a box for each value ── */
+  :is(.pfp, #_) .ds-facts { gap: 0; margin: 0 0 12px; overflow: hidden; border: 1px solid var(--l); border-radius: 10px; background: #fff; }
+  :is(.pfp, #_) .ds-facts > div { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 9px 10px; border: 0; border-radius: 0; background: transparent; box-shadow: 1px 0 0 var(--l), 0 1px 0 var(--l); text-align: center; }
+  :is(.pfp, #_) .ds-facts dt { margin: 0 0 2px; color: var(--muted); font-size: 11px; font-weight: 600; }
+  :is(.pfp, #_) .ds-facts dd { margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+  :is(.pfp, #_) .ds-facts dd small { font-size: 11px; font-weight: 500; }
+
+  /* ── Account status strip ── */
+  :is(.pfp, #_) .pfp-strip { margin: 0 0 12px; padding: 0; overflow: hidden; }
+  :is(.pfp, #_) .pfp-strip .ds-facts { margin: 0; border: 0; border-radius: 0; }
+  :is(.pfp, #_) .pfp-strip-note { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; padding: 7px 12px; border-top: 1px solid var(--l); background: var(--soft); }
+  :is(.pfp, #_) .pfp-strip-note p { margin: 0; text-align: center; }
+
+  /* ── Section headings, header rows and notes: all from the centre ── */
+  :is(.pfp, #_) :is(h3, h4) { text-align: center; }
+  :is(.pfp, #_) .flex.flex-wrap { justify-content: center; }
+  :is(.pfp, #_) div.flex.justify-between { justify-content: center; text-align: center; }
+  :is(.pfp, #_) div.flex.justify-between:has(> div:first-child > strong) { flex-direction: column; align-items: center; gap: 8px; }
+  :is(.pfp, #_) div.flex.justify-between:not(:has(> div:first-child > strong)) { flex-wrap: wrap; gap: 6px 18px; }
+  :is(.pfp, #_) :is(p, .ds-note, .ds-eyebrow) { text-align: center; }
+  :is(.pfp, #_) .ds-eyebrow { display: block; }
+  :is(.pfp, #_) > .ds-btn { display: flex; width: fit-content; margin-inline: auto; }
+  :is(.pfp, #_) .ds-toolbar-count { justify-content: center; }
+  :is(.pfp, #_) .ds-chip-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+
+  /* ── NESAM Star and Partner Reliability: one card each ── */
+  :is(.pfp, #_) section[aria-label] { margin-top: 12px; padding: 12px; border: 1px solid var(--l); border-radius: 10px; justify-items: stretch; }
+  :is(.pfp, #_) section[aria-label] > div { display: flex; justify-content: center; }
+  :is(.pfp, #_) section[aria-label] .ds-facts { display: grid; margin: 0; }
+  :is(.pfp, #_) section[aria-label] > p { margin: 0; }
+
+  /* ── Overview actions: same size, same outline, centred rows ── */
+  :is(.pfp, #_) .pfp-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+  :is(.pfp, #_) .pfp-actions > div { display: contents; }
+  :is(.pfp, #_) .pfp-actions .ds-btn { flex: 0 0 calc(25% - 6px); justify-content: center; min-height: 38px; margin: 0; padding-inline: 8px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: var(--ink); }
+  :is(.pfp, #_) .pfp-actions .ds-btn:hover:not(:disabled) { border-color: var(--red); background: #fff; color: #b30f20; }
+  :is(.pfp, #_) .pfp-actions ~ p { margin-top: 8px; }
+  :is(.pfp, #_) .pfp-approval { justify-content: center; padding: 10px 12px; border: 1px solid var(--l); border-radius: 10px; background: var(--soft); }
+
+  /* ── Vehicle service status ── */
+  :is(.pfp, #_) .ds-panel.mt-4 > div { justify-content: center; }
+
+  /* ── Tables and history ── */
+  :is(.pfp, #_) .ds-table :is(th, td) { text-align: center; }
+  :is(.pfp, #_) .ds-table td.ds-actions > div { justify-content: center; }
+  :is(.pfp, #_) .ds-activity { overflow: hidden; border: 1px solid var(--l); border-radius: 10px; }
+  :is(.pfp, #_) .ds-activity > li { padding: 10px 14px; text-align: left; }
+  :is(.pfp, #_) .ds-activity > li:last-child { border-bottom: 0; }
+}
+
+@media screen and (max-width: 760px) {
+  :is(.pfp, #_) .ds-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.pfp, #_) .pfp-strip .ds-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :is(.pfp, #_) .pfp-actions .ds-btn { flex-basis: calc(50% - 4px); }
+  :is(.pfp, #_) > .ds-tabs > .ds-tab { flex-grow: 0; }
+}

@@ -18,7 +18,8 @@ import {
 } from "../../domain/partners";
 import { OTHER_REASON, accountReasons } from "../../domain/accountReasons";
 import { refDateTime, tripTypeOf } from "../../domain/officeStage";
-import { bookingPickupDate } from "../../utils/time";
+import { bookingPickupDate, formatDate, formatTime12, isoDateIST } from "../../utils/time";
+import { vehicleFormOf } from "../../domain/vehicleDetails";
 import ReportingTime from "../booking/ReportingTime";
 import { ErrorBanner, Modal, Toast, useToast } from "../Feedback";
 import { Badge, Button, DataTable, EmptyState, Icon, InfoTip, PageHeader, Tabs, TableSkeleton, toneForStatus } from "../ui";
@@ -26,7 +27,9 @@ import { PEOPLE_FLEET_HELP } from "../../domain/helpContent";
 import { StageBar } from "../ui/ListKit";
 import type { TabItem } from "../ui/Tabs";
 import QuickSwap from "./QuickSwap";
-import { VehicleSheet as VehicleEditSheet } from "./EditReviewDetails";
+import VehicleEditForm from "./VehicleEditForm";
+import VehicleDocumentTable from "./VehicleDocumentTable";
+import { approvalBlockers, availabilityOf, mapVehicle, vehicleDocuments, type Availability } from "../../services/vehicleService";
 import VehicleControls from "./VehicleControls";
 import PartnerOfficeControls from "./PartnerOfficeControls";
 import { VendorDriverDutiesButton, VendorDriverDutiesControl } from "./VendorDriverDuties";
@@ -38,6 +41,7 @@ import { DriverActivityProfile } from "../priority/DriverActivity";
 import { VendorReliabilityPanel } from "../priority/VendorReliability";
 import { NesamStarPanel } from "../priority/NesamStar";
 import "../../styles/partnerProfile.css";
+import "../../styles/reviewApproval.css";
 import "../../styles/partnerRegistry.css";
 import { money as rupee } from "../../utils/displayFormat";
 import { displayName } from "../../utils/displayFormat";
@@ -101,6 +105,8 @@ function dutiesOf(row: PartnerRow, bookings: Booking[]): Booking[] {
 
 const ACTIVE = ["Approved", "Confirmed", "Assigned", "Ongoing"];
 
+const DUTY_STATES: Availability[] = ["Available", "On Trip", "Awaiting Approval", "Documents Rejected", "Maintenance", "Inactive"];
+
 // ── Registry page ─────────────────────────────────────────────────────────
 
 export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside, initialProfile, switcher, hideExport }: {
@@ -133,6 +139,10 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
   const [inviteId, setInviteId] = useState<string | null>(null);
   const [quickSwap, setQuickSwap] = useState(false);
   const [linking, setLinking] = useState<string | null>(null);
+  // Vehicle list only.
+  const [duty, setDuty] = useState<"All" | Availability>("All");
+  const [owner, setOwner] = useState("All");
+  const [category, setCategory] = useState("All");
 
   /** Makes (or pairs) the vehicle record of an approved owner-driver from what they registered. */
   const linkVehicle = async (r: PartnerRow) => {
@@ -169,14 +179,25 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
     for (const a of APPROVALS) c[a] = all.filter((r) => r.approval === a).length;
     return c;
   }, [all]);
+  const dutyOf = (r: PartnerRow) => availabilityOf(mapVehicle(r.raw as unknown as Vehicle), data.bookings ?? []);
+  // Shown as one spelling whatever was typed: "Suv" and "SUV" are the same category.
+  const categoryOf = (r: PartnerRow) => { const c = s(r.raw.category); return /^(suv|muv)$/i.test(c) ? c.toUpperCase() : c; };
+  const owners = kind === "vehicle" ? Array.from(new Map(all.filter((r) => r.linkedId).map((r) => [r.linkedId, r.linked])).entries()).sort((a, b) => a[1].localeCompare(b[1])) : [];
+  const categories = kind === "vehicle" ? Array.from(new Set(all.map(categoryOf).filter(Boolean))).sort() : [];
   const filtered = all
     .filter(inTab)
     .filter((r) => account === "All" || r.account === account)
     .filter((r) => {
+      if (kind !== "vehicle") return true;
+      if (duty !== "All" && dutyOf(r) !== duty) return false;
+      if (owner !== "All" && (owner === "NESAM" ? !!r.linkedId : r.linkedId !== owner)) return false;
+      return category === "All" || categoryOf(r) === category;
+    })
+    .filter((r) => {
       const t = q.trim().toLowerCase();
       if (!t) return true;
       const d = t.replace(/\D/g, "");
-      return [r.name, r.code, r.email, r.linked, r.id].some((v) => v.toLowerCase().includes(t)) || (d.length >= 4 && r.phone.replace(/\D/g, "").includes(d));
+      return [r.name, r.code, r.email, r.linked, r.id, s(r.raw.assignedDriverName), kind === "vehicle" ? s(r.raw.rcNumber) : ""].some((v) => v.toLowerCase().includes(t)) || (d.length >= 4 && r.phone.replace(/\D/g, "").includes(d));
     });
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const cur = Math.min(page, pages);
@@ -210,8 +231,8 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
     }
   })();
 
-  const colWidths = kind === "vehicle" ? [175, 105, 90, 200, 110, 120, 90, 170] : [220, 195, 175, 120, 140, 170];
-  const filtering = !!q || account !== "All" || tab !== "All";
+  const colWidths = kind === "vehicle" ? [175, 105, 80, 165, 170, 110, 90, 165] : [220, 195, 175, 120, 140, 170];
+  const filtering = !!q || account !== "All" || tab !== "All" || duty !== "All" || owner !== "All" || category !== "All";
 
   const cells = (r: PartnerRow): ReactNode[] => {
     const statusCells = [
@@ -220,16 +241,18 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
     ];
     if (kind === "vehicle") {
       const v = r.raw as unknown as Vehicle;
-      const exp = [v.insuranceExpiry, v.fitnessExpiry, v.permitExpiry].filter(Boolean).some((x) => Date.parse(x!) < Date.now());
+      // Only the papers that need attention are named; FC is "if applicable", so a missing one is not a problem.
+      const docs = vehicleDocuments(mapVehicle(v)).filter((d) => d.state !== "Valid" && (d.required || d.state !== "Missing"));
+      const problems = (["Expired", "Expiring", "Missing"] as const).map((state) => [state, docs.filter((d) => d.state === state).map((d) => d.short).join(", ")] as const).filter(([, list]) => list);
       return [
         <div className="ds-person"><span className="prg-avatar" aria-hidden="true"><Icon name="car-front" size={17} /></span><div><strong>{displayName(r.name)}</strong><small>{displayName(v.model || v.make) || "Model not recorded"}</small></div></div>,
-        // Shown as one spelling whatever was typed: "Suv" and "SUV" are the same category.
-        <strong>{/^(suv|muv)$/i.test(v.category || "") ? v.category!.toUpperCase() : v.category || "—"}</strong>,
+        <strong>{categoryOf(r) || "—"}</strong>,
         <strong><FuelText value={vehicleFuelOf(v)} /></strong>,
         <>{displayName(r.linked)}</>,
-        <Badge tone={exp ? "red" : r.approval === "Approved" ? "green" : "amber"}>{exp ? "Expired" : r.approval === "Approved" ? "Verified" : "Pending"}</Badge>,
+        problems.length === 0 ? <Badge tone="green">All valid</Badge>
+          : <div className="prg-docs">{problems.map(([state, list]) => <span key={state} data-state={state}><b>{state}</b> {list}</span>)}</div>,
         <Badge tone={approvalTone(r.approval)}>{r.approval}</Badge>,
-        <><Badge tone={toneForStatus(r.account === "Active" ? "Active" : r.account)}>{r.account}</Badge>{r.raw.status === "Maintenance" && !isHold(r.account) && <small>Under repair</small>}</>,
+        <><Badge tone={toneForStatus(r.account === "Active" ? "Active" : r.account)}>{r.account}</Badge>{r.raw.status === "Maintenance" && !isHold(r.account) && <small>Under repair</small>}{dutyOf(r) === "On Trip" && <small>On trip</small>}</>,
       ];
     }
     const person = <div className="ds-person"><Initials name={r.name} /><div><strong>{displayName(r.name)}</strong><small>{r.code}</small></div></div>;
@@ -289,13 +312,29 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
           <label className="ds-field"><span>Account status<InfoTip {...PEOPLE_FLEET_HELP.account} /></span>
             <select className="ds-select" value={account} onChange={(e) => { setAccount(e.target.value as typeof account); setPage(1); }}>{["All", ...ACCOUNTS].map((a) => <option key={a}>{a}</option>)}</select>
           </label>
+          {kind === "vehicle" && (
+            <>
+              <label className="ds-field"><span>Duty status</span>
+                <select className="ds-select" value={duty} onChange={(e) => { setDuty(e.target.value as typeof duty); setPage(1); }}>{["All", ...DUTY_STATES].map((a) => <option key={a}>{a}</option>)}</select>
+              </label>
+              <label className="ds-field"><span>Owner</span>
+                <select className="ds-select" value={owner} onChange={(e) => { setOwner(e.target.value); setPage(1); }}>
+                  <option value="All">All</option><option value="NESAM">NESAM-owned</option>
+                  {owners.map(([id, name]) => <option key={id} value={id}>{displayName(name)}</option>)}
+                </select>
+              </label>
+              <label className="ds-field"><span>Category</span>
+                <select className="ds-select" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>{["All", ...categories].map((a) => <option key={a}>{a}</option>)}</select>
+              </label>
+            </>
+          )}
         </div>
         <div className="prg-actions">{aside}{kind === "vendor-driver" && <VendorDriverDutiesButton onDone={show} />}{!hideExport && <Button icon="download" onClick={() => setExporting(true)}>Export data</Button>}{kind !== "vendor" && <><Button icon="arrow-left-right" onClick={() => setQuickSwap(true)}>{kind === "vehicle" ? "Swap vehicle" : "Swap driver"}</Button><InfoTip {...PEOPLE_FLEET_HELP.swap} /></>}{cfg.add && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "add" })}>{cfg.add}</Button>}</div>
       </div>
       <div className="ds-toolbar-count">
         <strong>{filtered.length} {filtered.length === 1 ? "record" : "records"}{selecting ? ` · ${sel.ids.size} selected` : ""}</strong>
         <InfoTip {...PEOPLE_FLEET_HELP.stages} />
-        {filtering && <Button variant="ghost" size="sm" icon="rotate-ccw" onClick={() => { setQ(""); setAccount("All"); setTab("All"); setPage(1); }}>Clear filters</Button>}
+        {filtering && <Button variant="ghost" size="sm" icon="rotate-ccw" onClick={() => { setQ(""); setAccount("All"); setTab("All"); setDuty("All"); setOwner("All"); setCategory("All"); setPage(1); }}>Clear filters</Button>}
         {(selecting || filtered.length > 0) && <Button size="sm" className="prg-select" icon={selecting ? "x" : "list-checks"} aria-pressed={selecting} onClick={() => { if (selecting) sel.clear(); setSelecting(!selecting); }}>{selecting ? "Cancel" : "Select"}</Button>}
       </div>
       {rows === null ? <div className="ds-panel"><TableSkeleton rows={4} cols={head.length} /></div> : filtered.length === 0 ? <div className="ds-panel"><EmptyState /></div> : (
@@ -333,11 +372,12 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
 
 // ── Profile ───────────────────────────────────────────────────────────────
 
-type PTab = "Overview" | "Vehicles" | "Fleet" | "Wallet" | "Duties" | "Activity & Ratings" | "Accounts" | "Documents" | "Controls" | "Status history" | "Transfers";
+type PTab = "Overview" | "Vehicles" | "Fleet" | "Wallet" | "Duties" | "Activity & Ratings" | "Accounts" | "Documents" | "Controls" | "Status history" | "History" | "Transfers";
 
 function tabsFor(kind: PartnerKind): PTab[] {
   if (kind === "vendor") return ["Overview", "Fleet", "Wallet", "Duties", "Accounts", "Documents", "Controls", "Status history"];
-  if (kind === "vehicle") return ["Overview", "Documents", "Duties", "Controls", "Status history", "Transfers"];
+  // A vehicle's controls and transfer button sit on Overview, and its transfers are lines in History: no tabs of their own.
+  if (kind === "vehicle") return ["Overview", "Documents", "Duties", "History"];
   return ["Overview", "Vehicles", "Duties", "Activity & Ratings", "Accounts", "Documents", "Controls", "Status history", "Transfers"];
 }
 
@@ -345,7 +385,7 @@ function ProfileHead({ row }: { row: PartnerRow }) {
   return (
     <div className="ds-profile-head">
       <Initials name={row.name} />
-      <div><strong>{displayName(row.name)}</strong><small>{CONFIG[row.kind].idLabel} · {row.code} · {CONFIG[row.kind].plural}</small></div>
+      <div><strong>{displayName(row.name)}</strong>{row.kind !== "vehicle" && <small>{CONFIG[row.kind].idLabel} · {row.code} · {CONFIG[row.kind].plural}</small>}</div>
       <Badge tone={toneForStatus(row.account)}>{row.account}</Badge>
     </div>
   );
@@ -380,35 +420,71 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
   const d = row.raw as unknown as Driver & Vehicle & Vendor & Raw;
   const phone = row.phone;
   const control = (a: AccountAction) => { setAction(a); setSheet("account"); };
-  const vehicleControls = row.kind === "vehicle" && (
-    <VehicleControls raw={row.raw} number={row.code} held={isHold(row.account)} onReactivate={() => control("Reactivate ID")}
-      onDone={onToast} onRemoved={(t) => { onClose(); onToast(t); }} />
+  const accountButtons = (
+    <>
+      <Button icon="shield-x" onClick={() => control(isHold(row.account) ? "Reactivate ID" : "Suspend ID")}>{isHold(row.account) ? "Reactivate ID" : "Suspend ID"}</Button>
+      <Button icon="flag" onClick={() => control(row.dispute === "Open" ? "Resolve dispute" : "Open dispute")}>{row.dispute === "Open" ? "Resolve dispute" : "Open dispute"}</Button>
+      <Button variant="ghost" icon="settings-2" onClick={() => control("Mark inactive")}>More controls</Button>
+    </>
+  );
+  const approvalLine = (
+    <div className="flex flex-wrap items-center gap-2 mt-4 pfp-approval">
+      <span className="text-[12px] text-muted">Approval</span><Badge tone={approvalTone(row.approval)}>{row.approval}</Badge>
+      <Button size="sm" onClick={onReview}>Review approval</Button>
+      {row.kind !== "vehicle" && <Button size="sm" variant="ghost" onClick={() => setTab("Accounts")}>Monthly statement</Button>}
+      {row.kind !== "vendor" && row.kind !== "vehicle" && <Button size="sm" variant="ghost" onClick={() => setSheet("transfer")}>Transfer attachment</Button>}
+    </div>
   );
 
-  const overview = (
+  // Each value once: the number and account status are in the head, so only what is not shown there appears here.
+  const vehicle = row.kind === "vehicle" ? vehicleFormOf(row.raw) : null;
+  const vehicleOverview = vehicle && (
+    <>
+      {(isHold(row.account) || row.dispute === "Open") && (
+        <div className="ds-note mb-3">Account: {row.account}{row.dispute === "Open" ? " · Dispute open" : ""}{isHold(row.account) ? " · No new duties" : ""}</div>
+      )}
+      <dl className="ds-facts" data-cols={3}>
+        {([
+          ["Owner", displayName(row.linked) || "—"],
+          ["Assigned driver", <DriverLink key="d" id={s(row.raw.assignedDriverId)}>{displayName(s(row.raw.assignedDriverName) || data.drivers.find((x) => x.id === s(row.raw.assignedDriverId))?.name) || "Unassigned"}</DriverLink>],
+          ["Make / model", [vehicle.make, vehicle.model].filter(Boolean).map((x) => displayName(x)).join(" ") || "Not recorded"],
+          ["Category", vehicle.category || "—"],
+          ["Fuel type", <FuelText key="f" value={vehicleFuelOf(row.raw as { fuelType?: string; fuel?: string })} empty="Not recorded" />],
+          ["Seats", vehicle.seatingCapacity || "—"],
+          ["Year", vehicle.year || "—"],
+          ["RC number", vehicle.rcNumber || "Not recorded"],
+          ["Roof carrier", (row.raw.roofCarrier as boolean) ? "Available" : "Not available"],
+        ] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      <VehicleControls raw={row.raw} number={row.code} held={isHold(row.account)} onEdit={() => setSheet("edit")}
+        onDone={onToast} onRemoved={(t) => { onClose(); onToast(t); }}>
+        {accountButtons}
+        <Button icon="arrow-left-right" onClick={() => setSheet("transfer")}>Transfer attachment</Button>
+      </VehicleControls>
+      {approvalLine}
+    </>
+  );
+
+  const overview = vehicleOverview || (
     <>
       <StatusStrip row={row} />
-      <dl className="ds-facts" data-cols={row.kind === "vehicle" ? 3 : 4}>
+      <dl className="ds-facts" data-cols={4}>
         {([
-          [row.kind === "vehicle" ? "Vehicle ID · registration" : row.kind === "vendor" ? "Permanent ID" : "Driver ID · DL number", row.code],
+          [row.kind === "vendor" ? "Permanent ID" : "Driver ID · DL number", row.code],
           ["Role", cfg.plural],
           ["Registered mobile", phone || "Not provided"],
           ["Email", row.email || "Not supplied"],
           ["Status", row.account],
           ["Linked business", row.kind === "driver" ? `${row.name} · Nesam Driver` : row.linked || "—"],
-          ...(row.kind === "vehicle" ? [["Make / model", [d.make, d.model].filter(Boolean).join(" · ") || "Not recorded"], ["Category", d.category || "—"], ["Fuel type", <FuelText key="f" value={vehicleFuelOf(row.raw as { fuelType?: string; fuel?: string })} empty="Not recorded" />], ["Roof carrier", (row.raw.roofCarrier as boolean) ? "Available" : "Not available"]] as const
-            : row.kind === "vendor" ? [["City", d.city || "—"], ["GSTIN", d.gstin || d.gst || "Not supplied"]] as const
+          ...(row.kind === "vendor" ? [["City", d.city || "—"], ["GSTIN", d.gstin || d.gst || "Not supplied"]] as const
             : [["Driving licence", d.licenseNumber || d.license || "—"], ["Licence valid until", d.licenseExpiry || "—"]] as const),
         ] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
       {row.kind !== "vehicle" && !row.raw.__invite && <NesamStarPanel kind={row.kind === "vendor" ? "vendor" : "driver"} id={row.id} />}
       {row.kind === "vendor" && !row.raw.__invite && <VendorReliabilityPanel vendorId={row.id} />}
-      {vehicleControls}
       <div className="pfp-actions">
       <div className="flex flex-wrap gap-2 mt-5">
-        <Button icon="shield-x" onClick={() => control(isHold(row.account) ? "Reactivate ID" : "Suspend ID")}>{isHold(row.account) ? "Reactivate ID" : "Suspend ID"}</Button>
-        <Button icon="flag" onClick={() => control(row.dispute === "Open" ? "Resolve dispute" : "Open dispute")}>{row.dispute === "Open" ? "Resolve dispute" : "Open dispute"}</Button>
-        <Button variant="ghost" icon="settings-2" onClick={() => control("Mark inactive")}>More controls</Button>
+        {accountButtons}
         <Button variant="ghost" icon="pencil" onClick={() => setSheet("edit")}>Edit profile</Button>
         {row.kind !== "vehicle" && <Button variant="ghost" icon="file-check-2" onClick={() => setSheet("ff")}>Full &amp; Final</Button>}
       </div>
@@ -422,14 +498,9 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
       )}
       {row.kind !== "vehicle" && !row.raw.__invite && <PartnerOfficeControls kind={row.kind} raw={row.raw} name={row.name} onDone={onToast} />}
       </div>
-      {row.kind === "vendor-driver" && !row.raw.__invite && <VendorDriverDutiesControl driverId={String(row.raw.id)} name={row.name} onDone={onToast} />}
+      {(row.kind === "vendor-driver" || row.kind === "driver") && !row.raw.__invite && <VendorDriverDutiesControl driverId={String(row.raw.id)} name={row.name} fleet={row.kind === "vendor-driver"} onDone={onToast} />}
       <p className="text-[11px] text-faint mt-2">Partner panel opens in read-only mode.</p>
-      <div className="flex flex-wrap items-center gap-2 mt-4 pfp-approval">
-        <span className="text-[12px] text-muted">Approval</span><Badge tone={approvalTone(row.approval)}>{row.approval}</Badge>
-        <Button size="sm" onClick={onReview}>Review approval</Button>
-        {row.kind !== "vehicle" && <Button size="sm" variant="ghost" onClick={() => setTab("Accounts")}>Monthly statement</Button>}
-        {row.kind !== "vendor" && <Button size="sm" variant="ghost" onClick={() => setSheet("transfer")}>Transfer attachment</Button>}
-      </div>
+      {approvalLine}
     </>
   );
 
@@ -448,21 +519,16 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
       {tab === "Controls" && (
         <>
           <StatusStrip row={row} />
-          <div className="flex flex-wrap gap-2">
-            <Button icon="shield-x" onClick={() => control(isHold(row.account) ? "Reactivate ID" : "Suspend ID")}>{isHold(row.account) ? "Reactivate ID" : "Suspend ID"}</Button>
-            <Button icon="flag" onClick={() => control(row.dispute === "Open" ? "Resolve dispute" : "Open dispute")}>{row.dispute === "Open" ? "Resolve dispute" : "Open dispute"}</Button>
-            <Button variant="ghost" icon="settings-2" onClick={() => control("Mark inactive")}>More controls</Button>
-          </div>
-          {vehicleControls}
+          <div className="flex flex-wrap gap-2">{accountButtons}</div>
           <p className="text-[11px] text-faint mt-4">View record · {refDateTime(new Date())} · {auth.currentUser?.displayName || auth.currentUser?.email} · {row.code}</p>
         </>
       )}
-      {tab === "Status history" && <HistoryTab row={row} />}
+      {(tab === "Status history" || tab === "History") && <HistoryTab row={row} />}
       {tab === "Transfers" && <TransfersTab row={row} onNew={() => setSheet("transfer")} />}
       </div>
 
       {sheet === "account" && <AccountSheet row={row} initial={action} duties={duties.filter((b) => ACTIVE.includes(b.status))} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); onToast(t); }} />}
-      {sheet === "edit" && row.kind === "vehicle" && <VehicleEditSheet raw={row.raw} name={row.name} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); onToast(t); }} />}
+      {sheet === "edit" && row.kind === "vehicle" && <VehicleEditForm raw={row.raw} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); onToast(t); }} />}
       {sheet === "edit" && row.kind !== "vehicle" && <EditSheet row={row} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); onToast(t); }} />}
       {sheet === "ff" && <FullFinalSheet row={row} duties={duties} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); onToast(t); }} />}
       {sheet === "panel" && <PartnerPanelSheet row={row} onClose={() => setSheet(null)} />}
@@ -523,15 +589,19 @@ function DutiesTab({ row, duties, onOpenBooking, onPanel }: { row: PartnerRow; d
   const counts = { Upcoming: 0, "On trip": 0, Completed: 0, "Cancelled / Removed": 0 } as Record<string, number>;
   duties.forEach((b) => counts[group(b)]++);
   const pending = duties.filter((b) => group(b) === "Upcoming" && !b.assignedDriverId).length;
-  const list = duties.filter((b) => group(b) === f).filter((b) => !pendingOnly || !b.assignedDriverId).sort((a, z) => (bookingPickupDate(a)?.getTime() ?? 0) - (bookingPickupDate(z)?.getTime() ?? 0));
+  const list = duties.filter((b) => group(b) === f).filter((b) => !pendingOnly || f !== "Upcoming" || !b.assignedDriverId).sort((a, z) => (bookingPickupDate(a)?.getTime() ?? 0) - (bookingPickupDate(z)?.getTime() ?? 0));
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-        <div><strong className="text-[15px] text-ink">{row.kind === "vehicle" ? "Vehicle duties" : "Partner duties"}</strong><p className="text-[12px] text-muted">Upcoming {counts.Upcoming} · Assignment pending {pending} · On trip {counts["On trip"]}</p></div>
-        {row.kind !== "vehicle" && <Button size="sm" icon="eye" onClick={onPanel}>View partner panel</Button>}
-      </div>
+      {row.kind !== "vehicle" && (
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+          <div><strong className="text-[15px] text-ink">Partner duties</strong><p className="text-[12px] text-muted">Upcoming {counts.Upcoming} · Assignment pending {pending} · On trip {counts["On trip"]}</p></div>
+          <Button size="sm" icon="eye" onClick={onPanel}>View partner panel</Button>
+        </div>
+      )}
       <div className="ds-chip-row">{(["Upcoming", "On trip", "Completed", "Cancelled / Removed"] as const).map((k) => <Button key={k} size="sm" variant={f === k ? "primary" : "secondary"} onClick={() => setF(k)}>{k} · {counts[k]}</Button>)}</div>
-      <div className="flex items-center justify-between mb-2 text-[12px] text-muted"><span>{list.length} allocation{list.length === 1 ? "" : "s"} · Earliest pickup first</span><label className="ds-check"><input type="checkbox" checked={pendingOnly} onChange={(e) => setPendingOnly(e.target.checked)} />Assignment pending only</label></div>
+      {(row.kind !== "vehicle" || (f === "Upcoming" && pending > 0)) && (
+        <div className="flex items-center justify-between mb-2 text-[12px] text-muted">{row.kind !== "vehicle" && <span>{list.length} allocation{list.length === 1 ? "" : "s"} · Earliest pickup first</span>}<label className="ds-check"><input type="checkbox" checked={pendingOnly} onChange={(e) => setPendingOnly(e.target.checked)} />Assignment pending only</label></div>
+      )}
       {list.length === 0 ? <p className="text-[13px] text-muted">No duties in this selection.</p> : (
         <DataTable label="Duties" minWidth={900} fixed hasActions>
           <thead><tr><th>PICKUP DATE / TIME · IST</th><th>ROUTE / DUTY</th><th>TRIP TYPE / CAR</th><th>ACCEPTED AT · IST</th><th>DRIVER + CAB</th><th className="ds-actions">ACTION</th></tr></thead>
@@ -547,7 +617,7 @@ function DutiesTab({ row, duties, onOpenBooking, onPanel }: { row: PartnerRow; d
           ))}</tbody>
         </DataTable>
       )}
-      <p className="text-[11px] text-faint mt-3">Removed allocations retain their original driver, cab and payout. View duty opens the current booking.</p>
+      {row.kind !== "vehicle" && <p className="text-[11px] text-faint mt-3">Removed allocations retain their original driver, cab and payout. View duty opens the current booking.</p>}
     </>
   );
 }
@@ -557,10 +627,17 @@ function StatementTab({ row }: { row: PartnerRow; onNavigate?: (page: string, ta
 }
 
 function DocumentsTab({ row, onOpen }: { row: PartnerRow; onOpen: () => void }) {
-  const r = row.raw as unknown as Driver & Vehicle & Raw;
-  const docs: [string, string | undefined][] = row.kind === "vehicle"
-    ? [["Registration certificate", s(r.rcExpiry) || undefined], ["Insurance", r.insuranceExpiry], ["Fitness certificate", r.fitnessExpiry], ["Permit", r.permitExpiry]]
-    : row.kind === "vendor" ? [["Owner ID", undefined], ["Business proof (optional)", undefined]]
+  const r = row.raw as unknown as Driver & Raw;
+  if (row.kind === "vehicle") {
+    return (
+      <>
+        {row.approval === "Rejected" && s(row.raw.rejectionReason) && <div className="ds-note mb-3">Rejection reason: {s(row.raw.rejectionReason)}</div>}
+        <VehicleDocumentTable raw={row.raw} />
+        <Button className="mt-3" icon="file-check-2" onClick={onOpen}>Open verification</Button>
+      </>
+    );
+  }
+  const docs: [string, string | undefined][] = row.kind === "vendor" ? [["Owner ID", undefined], ["Business proof (optional)", undefined]]
     : [["Driving licence", r.licenseExpiry]];
   const dates = docs.map(([, d]) => d).filter(Boolean) as string[];
   const soonest = dates.sort()[0];
@@ -569,7 +646,7 @@ function DocumentsTab({ row, onOpen }: { row: PartnerRow; onOpen: () => void }) 
       <dl className="ds-facts mb-4" data-cols={3}>
         <div><dt>Verification</dt><dd>{row.approval === "Approved" ? "Verified" : row.approval}</dd></div>
         <div><dt>Current document validity</dt><dd>{soonest || "Not recorded"}</dd></div>
-        {row.kind !== "vehicle" && <div><dt>Mobile consent</dt><dd>{row.phone ? "Verified" : "Pending"}</dd></div>}
+        <div><dt>Mobile consent</dt><dd>{row.phone ? "Verified" : "Pending"}</dd></div>
       </dl>
       <DataTable label="Documents" minWidth={420} hideTools>
         <thead><tr><th>DOCUMENT</th><th>VALID UNTIL</th></tr></thead>
@@ -583,13 +660,23 @@ function DocumentsTab({ row, onOpen }: { row: PartnerRow; onOpen: () => void }) 
 
 function HistoryTab({ row }: { row: PartnerRow }) {
   const hist = [...((row.raw.statusHistory as HistoryEntry[] | undefined) ?? []), ...((row.raw.approvalHistory as HistoryEntry[] | undefined) ?? [])].sort((a, b) => (b.at?.toMillis?.() ?? 0) - (a.at?.toMillis?.() ?? 0));
+  const vehicle = row.kind === "vehicle";
+  const when = (h: HistoryEntry) => (h.at?.toDate ? h.at.toDate().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "");
+  const groups: { h: HistoryEntry; note: string; key: string; times: HistoryEntry[] }[] = [];
+  for (const h of hist) {
+    const note = [h.reason, h.remarks, h.until ? `until ${refDateTime(new Date(h.until))}` : ""].filter(Boolean).join(" · ");
+    const key = [h.action, h.from, h.to, h.byName, h.at?.toDate ? isoDateIST(h.at.toDate()) : ""].join("|");
+    const last = groups[groups.length - 1];
+    if (vehicle && !note && last && !last.note && last.key === key) last.times.push(h);
+    else groups.push({ h, note, key, times: [h] });
+  }
   return (
     <>
-      <StatusStrip row={row} />
-      <p className="text-[12px] text-muted mb-3">Every change is a separate record. Times are shown in IST, including seconds.</p>
+      {!vehicle && <StatusStrip row={row} />}
+      {!vehicle && <p className="text-[12px] text-muted mb-3">Every change is a separate record. Times are shown in IST, including seconds.</p>}
       {hist.length === 0 ? <p className="text-[13px] text-muted">No status changes have been recorded for this ID.</p> : (
-        <ul className="ds-activity">{hist.map((h, i) => (
-          <li key={i}><strong>{h.action}{h.from && h.to ? ` · ${h.from} → ${h.to}` : ""}</strong><span>{[h.reason, h.remarks, h.until ? `until ${refDateTime(new Date(h.until))}` : ""].filter(Boolean).join(" · ")}</span><small>{displayName(h.byName)} · {h.at?.toDate ? h.at.toDate().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : ""}</small></li>
+        <ul className="ds-activity">{groups.map(({ h, note, times }, i) => (
+          <li key={i}><strong>{h.action}{h.from && h.to ? ` · ${h.from} → ${h.to}` : ""}{times.length > 1 ? ` · ${times.length} times` : ""}</strong><span>{times.length > 1 ? times.map((t) => (t.at?.toDate ? formatTime12(t.at.toDate()) : "")).filter(Boolean).join(", ") : note}</span><small>{displayName(h.byName)} · {times.length > 1 ? (h.at?.toDate ? formatDate(h.at.toDate()) : "") : when(h)}</small></li>
         ))}</ul>
       )}
     </>
@@ -633,22 +720,37 @@ function ReviewSheet({ row, onClose, onDone }: { row: PartnerRow; onClose: () =>
     if (decision !== "Approved" && reason.trim().length < 5) return setError("Record the reason / requested corrections.");
     if (decision === row.approval && !reason.trim()) return setError("Choose a different decision or record a note.");
     if (!ok) return setError("Confirm you verified the profile, consent and required documents.");
+    if (row.kind === "vehicle" && decision === "Approved") {
+      const blockers = approvalBlockers(mapVehicle(row.raw as unknown as Vehicle));
+      if (blockers.length) return setError(`Cannot approve yet — ${blockers.join("; ")}.`);
+    }
     setBusy(true);
     try { const vehicleNote = await decideApproval(row.kind, row.raw, decision, reason.trim()); onDone(`${row.name}: approval ${decision.toLowerCase()}.${vehicleNote ? ` ${vehicleNote}` : ""}`); }
     catch { setError("The decision was not recorded. Check your permissions and try again."); setBusy(false); }
   };
   return (
-    <Modal title="Review approval" onClose={onClose} busy={busy} footer={<Button variant="primary" type="submit" form="review-form" loading={busy}>Record decision</Button>}>
-      <form id="review-form" onSubmit={save} className="grid gap-4" noValidate>
+    <Modal title="Review approval" onClose={onClose} busy={busy} centered footer={<Button variant="primary" type="submit" form="review-form" loading={busy}>Record decision</Button>}>
+      <form id="review-form" onSubmit={save} className="rvx" noValidate>
         <ProfileHead row={row} />
-        <p className="ds-note">Approval decisions do not clear a suspension, dispute hold or F&amp;F closure.</p>
         <ErrorLine text={error} />
-        <label className="ds-field"><span>Approval decision</span><select className="ds-select" value={decision} onChange={(e) => setDecision(e.target.value as Approval)}>{APPROVALS.map((a) => <option key={a}>{a}</option>)}</select></label>
-        <label className="ds-field"><span>Reason / requested corrections</span><textarea className="ds-input" rows={3} maxLength={400} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <fieldset className="rvx-choices">
+          <legend>Approval decision<InfoTip title="Approval decision" what="Approval decisions do not clear a suspension, dispute hold or F&F closure." /></legend>
+          <div>
+            {APPROVALS.map((a) => (
+              <label key={a}>
+                <input type="radio" name="approval-decision" checked={decision === a} onChange={() => { setDecision(a); setError(null); }} />
+                {a}{a === row.approval && <small>Now</small>}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label className="ds-field"><span>Reason / requested corrections{decision === "Approved" && row.approval !== "Approved" ? " · optional" : ""}</span><textarea className="ds-input" rows={2} maxLength={400} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <label className="ds-check"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />I verified the profile, consent and required documents.</label>
-        <details className="ds-disclosure"><summary>Approval history · {history.length}</summary>
-          {history.length === 0 ? <p className="text-[12px] text-muted">No earlier decision.</p> : <ul className="ds-activity">{history.map((h, i) => <li key={i}><strong>{h.to}</strong><span>{h.reason}</span><small>{displayName(h.byName)} · {refDateTime(h.at)}</small></li>)}</ul>}
-        </details>
+        {history.length > 0 && (
+          <details className="ds-disclosure"><summary>Approval history · {history.length}</summary>
+            <ul className="ds-activity">{history.map((h, i) => <li key={i}><strong>{h.to}</strong><span>{h.reason}</span><small>{displayName(h.byName)} · {refDateTime(h.at)}</small></li>)}</ul>
+          </details>
+        )}
       </form>
     </Modal>
   );

@@ -1,0 +1,40 @@
+/* The rate-your-driver card, "live mood face": a band across the top, tinted by the rating, with the face, the question,
+   the word and the stars; then the options in two even columns, a short comment box and one blue button. Used on the
+   ride page and in the rating popup (ratingPopup.css only sets the popup's own frame). */
+html body .card.rating { justify-items: stretch; gap: 10px; padding: 0 0 14px; overflow: hidden; text-align: center; }
+html body .card.rating.rating--done { gap: 0; padding: 0; }
+html body .card.rating > :not(.rating__mood, .sr-only) { margin-inline: 14px; }
+.rating:not(.rating--done) { grid-template-columns: minmax(0, 1fr); }
+
+html body .rating .rating__mood { display: grid; justify-items: center; gap: 6px; padding: 14px 16px 10px; outline: none; background: var(--brand-soft); transition: background-color .3s ease; }
+html body .rating .rating__mood[data-stars='1'] { background: #ffeceb; }
+html body .rating .rating__mood[data-stars='2'] { background: #fff1e6; }
+html body .rating .rating__mood[data-stars='3'] { background: #fff8e1; }
+html body .rating .rating__mood[data-stars='4'] { background: #eef9e8; }
+html body .rating .rating__mood[data-stars='5'] { background: #e4f8ee; }
+
+.rating .mood-face { display: block; width: 108px; height: 108px; animation: mood-bounce .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes mood-bounce { from { transform: scale(.82) rotate(-8deg); } }
+
+html body .rating .rating__mood h2 { margin: 4px 0 0; font-size: .95rem; line-height: 1.35; text-wrap: balance; }
+html body .rating .rating__mood .rating__label { margin: 0; min-height: 1.5em; color: var(--ink); font-size: 1.05rem; font-weight: 900; line-height: 1.5; }
+html body .rating .rating__mood .rating__row { justify-content: center; gap: 8px; }
+html body .rating .rating__mood .rating__star { min-width: 40px; }
+html body .rating .rating__mood .rating__star.is-on { color: #ffb300; }
+html body .rating .rating__mood .rating__stars { margin: 0; color: #ffb300; font-size: 2rem; line-height: 1.2; letter-spacing: .08em; }
+html body .rating .rating__mood p.muted { margin: 0; font-size: .82rem; font-weight: 800; }
+
+/* Two even columns; a single option left on the last line takes the whole line. */
+.rating .rating__tags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; justify-self: stretch; }
+.rating .rating__tags > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+html body .rating .rating__tags .chip { justify-content: center; width: 100%; min-height: 40px; height: auto; margin: 0; padding: 6px 8px; border: 1.5px solid var(--brand-tint); border-radius: 12px; background: #fff; box-shadow: none; color: var(--ink); font-size: .8rem; font-weight: 800; line-height: 1.25; text-align: center; white-space: normal; }
+html body .rating .rating__tags .chip[aria-pressed='true'] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+html body .rating .rating__tags .chip[aria-pressed='true']::before { content: '✓'; font-weight: 900; }
+
+html body .rating textarea.textarea { justify-self: stretch; box-sizing: border-box; width: auto; min-height: 68px; height: 68px; padding: 10px 12px; border: 1.5px solid var(--brand-tint); border-radius: 12px; background: var(--brand-soft); font-size: 1rem; line-height: 1.4; resize: none; }
+html body .rating textarea.textarea:focus { border-color: var(--brand); background: #fff; }
+
+.rating .rating__lead { font-size: .85rem; line-height: 1.45; }
+.rating .rating__q { margin-block: 0 -6px; justify-self: start; text-align: left; }
+html body .rating > .btn { justify-self: stretch; width: auto; min-height: 46px; border-radius: 999px; }
+html body .rating > .btn:disabled { border-color: transparent; background: var(--brand-tint); box-shadow: none; color: var(--muted); opacity: 1; }

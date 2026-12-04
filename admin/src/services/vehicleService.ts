@@ -219,7 +219,7 @@ export function vehicleDocuments(v: FleetVehicle, now = new Date()): VehicleDocu
       key: "fitness",
       label: "Fitness certificate (FC)",
       short: "FC",
-      required: false,
+      required: true,
       expiry: v.fitnessExpiry,
       url: v.fitnessDocUrl,
       state:
@@ -230,7 +230,7 @@ export function vehicleDocuments(v: FleetVehicle, now = new Date()): VehicleDocu
   ];
   // A bike has no permit or FC; one that was uploaded anyway is still listed, but not required.
   if (!isBikeCategory(v.category)) return rows;
-  return rows.filter((d) => d.key === "rc" || d.key === "insurance" || !!d.url).map((d) => (d.key === "permit" ? { ...d, required: false } : d));
+  return rows.filter((d) => d.key === "rc" || d.key === "insurance" || !!d.url).map((d) => (d.key === "permit" || d.key === "fitness" ? { ...d, required: false } : d));
 }
 
 /** Reasons the vehicle's documents cannot be approved yet ([] = approvable). */

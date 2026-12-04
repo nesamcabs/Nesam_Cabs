@@ -1,0 +1,19 @@
+/* Booking rules → Places and cabs: the five place boxes and "Add place" on one line. The PIN search joins the line
+   once a state is chosen (it can do nothing before that). Look only; the other pages using PlacePicker are untouched. */
+.brp-places { display: flex; align-items: flex-end; gap: 12px; text-align: left; }
+.brp-places > .lf-root { display: flex; flex: 1 1 0; align-items: flex-end; gap: 12px; min-width: 0; }
+.brp-places > .lf-root > * { margin: 0; }
+.brp-places .lf-five { order: 1; flex: 1 1 0; min-width: 0; }
+.brp-places .lf-search { order: 2; flex: none; width: 150px; }
+.brp-places .lf-search:has(input:disabled) { display: none; }
+/* The matches list is wider than the small search box, and opens towards the left. */
+.brp-places .lf-search > .absolute { left: auto; width: 280px; }
+html body .ds-main .brp-places select { text-align: left; text-align-last: left; }
+html body .ds-main .brp-places .ds-btn { flex: none; height: 36px; min-height: 36px; border-radius: 12px; }
+
+@media (max-width: 1100px) {
+  .brp-places, .brp-places > .lf-root { flex-direction: column; align-items: stretch; }
+  .brp-places > .lf-root, .brp-places .lf-five { flex: none; }
+  .brp-places .lf-search { width: 100%; }
+  .brp-places .lf-search > .absolute { left: 0; width: auto; }
+}

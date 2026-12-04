@@ -64,35 +64,38 @@ export const TRIP_END_CASH_ID = 'trip_end_cash';
  * `txns` its payments so far. Writes only, so the caller must have finished its reads. Returns the booking fields to save
  * with the trip, or null when nothing is to be recorded (domain/tripEndCash.ts says why).
  */
-export function recordTripEndCash(tx: Transaction, bookingId: string, b: DocumentData, txns: DocumentData[], driver: { uid: string; name: string }):
+export function recordTripEndCash(tx: Transaction, bookingId: string, b: DocumentData, txns: DocumentData[], driver: { uid: string; name: string },
+  // How the driver said the balance was received on the closing screen; absent from an older app (cash trips only then).
+  received?: 'Cash' | 'UPI'):
   { amount: number; fields: Record<string, unknown> } | null {
   if (txns.some((t) => t.id === TRIP_END_CASH_ID)) return null;
   const prior = txns.map(toPaymentTxn);
-  const { amount } = tripEndCash(b, prior);
+  const { amount } = tripEndCash(b, prior, !!received);
+  const method = received ?? 'Cash';
   if (!(amount > 0)) return null;
   const ref = db.doc(`bookings/${bookingId}`);
   const paymentDate = new Date();
   const kind = 'final';
   const collectorName = text(b.assignedDriverName || b.driver) || driver.name;
   const txn = {
-    id: TRIP_END_CASH_ID, bookingId, bookingCode: text(b.bookingId) || bookingId, amount, method: 'Cash', kind, status: 'Success',
+    id: TRIP_END_CASH_ID, bookingId, bookingCode: text(b.bookingId) || bookingId, amount, method, kind, status: 'Success',
     collectorType: 'driver' as CollectorType, collectorId: driver.uid, collectorName,
-    paymentDate: Timestamp.fromDate(paymentDate), reference: '', notes: 'Recorded automatically when the cash trip ended.',
+    paymentDate: Timestamp.fromDate(paymentDate), reference: '', notes: 'Recorded automatically when the trip ended.',
     enteredBy: 'system', enteredByRole: 'system', enteredByName: 'Trip End (automatic)', automatic: true, createdAt: FieldValue.serverTimestamp(),
   };
   const after = summarizePayments(amountDueFor(b), [...prior, toPaymentTxn({ ...txn, paymentDate: txn.paymentDate })], null);
   tx.create(txnsRef(bookingId).doc(TRIP_END_CASH_ID), txn);
   tx.set(db.doc(`payments/${bookingId}_${TRIP_END_CASH_ID}`), {
     id: `${bookingId}_${TRIP_END_CASH_ID}`, bookingId: txn.bookingCode, bookingDocumentId: bookingId, customerId: b.customerId ?? '', customer: b.customer ?? '',
-    amount, method: 'Cash', status: 'Success', gateway: 'Collected by driver', reference: '', date: paymentDate.toISOString(), verifiedBy: 'system',
+    amount, method, status: 'Success', gateway: 'Collected by driver', reference: '', date: paymentDate.toISOString(), verifiedBy: 'system',
     collectorType: 'driver', collectorId: driver.uid, collectorName, kind, createdAt: FieldValue.serverTimestamp(),
   });
-  tx.create(ref.collection('events').doc(), { type: 'payment_recorded', actorId: 'system', actorRole: 'system', amount, method: 'Cash', kind, collectorType: 'driver', automatic: true, at: FieldValue.serverTimestamp() });
+  tx.create(ref.collection('events').doc(), { type: 'payment_recorded', actorId: 'system', actorRole: 'system', amount, method, kind, collectorType: 'driver', automatic: true, at: FieldValue.serverTimestamp() });
   auditInTx(tx, {
     action: 'payment_recorded', entity: 'payment', entityId: TRIP_END_CASH_ID, performedBy: 'system', performedByName: 'Trip End (automatic)', role: 'system', bookingId,
-    next: { amount, method: 'Cash', kind, collectorType: 'driver', collectorId: driver.uid, totalPaid: after.totalPaid, balanceDue: after.balanceDue, status: after.status },
+    next: { amount, method, kind, collectorType: 'driver', collectorId: driver.uid, totalPaid: after.totalPaid, balanceDue: after.balanceDue, status: after.status },
   });
-  return { amount, fields: { ...summaryFields(b, after), cashAutoRecorded: { amount, paymentId: TRIP_END_CASH_ID, collectorId: driver.uid, at: Timestamp.now() } } };
+  return { amount, fields: { ...summaryFields(b, after), cashAutoRecorded: { amount, method, paymentId: TRIP_END_CASH_ID, collectorId: driver.uid, at: Timestamp.now() } } };
 }
 
 interface Caller {

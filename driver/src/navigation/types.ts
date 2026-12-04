@@ -7,7 +7,7 @@ export type TabParamList = {
   /** Local duty: `tab` picks Hourly Rental or Pickup & Drop. */
   Local: { tab?: 'rental' | 'pickup_drop'; at?: number } | undefined;
   Trip: { tab?: 'upcoming' | 'active' | 'completed' | 'cancelled' } | undefined;
-  /** One page for money: balance, credited earnings, settlement review, payout account and activity. */
+  /** One page for money: balance, credited earnings, payout account and activity. */
   Earnings: undefined;
   /** Who the driver is, notifications, help, the owner-driver's wallet and the account menu. */
   Profile: undefined;
@@ -16,7 +16,7 @@ export type TabParamList = {
 export type TabName = keyof TabParamList;
 
 /** The pages opened from the My Profile menu. */
-export type ProfileSection = 'details' | 'contact' | 'documents' | 'licence' | 'penalties';
+export type ProfileSection = 'details' | 'vehicle' | 'penalties' | 'score' | 'wallet';
 
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;

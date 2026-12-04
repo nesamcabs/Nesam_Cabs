@@ -14,7 +14,7 @@ import { dayText, dayTime, marketFrom, marketPickup, marketTo, marketType, place
 import { flash } from '../../components/kit/flash';
 import { NesamStrip } from '../../components/kit/NesamStrip';
 import { AcceptRules } from './AcceptRules';
-import { missedPenaltyOf, missedPenaltyText, noShowOf, noShowText } from '../../services/partnerOps';
+import { missedPenaltyOf, missedPenaltyText, noShowOf, noShowText, opsFor, serviceKindOf } from '../../services/partnerOps';
 import { acceptOfferedRate, declinePriorityOffer, isEligibleVehicle, submitCounterBid, withdrawBid } from '../../services/vendorService';
 import type { DutyTerms, FleetDriver, FleetVehicle, MarketTrip, TermValue, VendorBid } from '../../types/operations';
 import { colors, fontFamily } from '../../theme';
@@ -204,12 +204,13 @@ export function DutyRow({ trip: t, bid, onAction, list }: { trip: MarketTrip; bi
 /** Accept the posted payout. Blocked while a penalty notice waits for acknowledgement. */
 export function AcceptDialog({ trip, onClose, onDone }: { trip: MarketTrip; onClose: () => void; onDone: () => void }) {
   const d = useVendorData();
+  const ops = opsFor(d.ops, serviceKindOf(trip.tripType, trip.service));
   const navigation = useNavigation();
   const { unacknowledged } = useInbox();
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const by = assignByIfAcceptedNow(trip, d.ops.assignmentWindowHours, d.ops.assignBeforePickupHours);
+  const by = assignByIfAcceptedNow(trip, ops.assignmentWindowHours, ops.assignBeforePickupHours);
   const gate = unacknowledged[0];
   const now = useNow(30000);
 
@@ -233,7 +234,7 @@ export function AcceptDialog({ trip, onClose, onDone }: { trip: MarketTrip; onCl
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   const pickup = marketPickup(trip);
-  const penalty = missedPenaltyOf(d.ops);
+  const penalty = missedPenaltyOf(ops);
   const warning = fleetWarning(trip, d.vehicles, d.drivers);
   const left = by.getTime() - now;
   const facts: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }[] = [
@@ -278,7 +279,7 @@ export function AcceptDialog({ trip, onClose, onDone }: { trip: MarketTrip; onCl
         {left > 0 ? <View style={ad.dueLeft}><Text style={ad.dueLeftText}>{untilText(left)}</Text></View> : null}
       </View>
 
-      <AcceptRules ops={d.ops} trip={trip} pickup={pickup} assignBy={by} tags={dutyTags(trip)} now={now} />
+      <AcceptRules ops={ops} trip={trip} pickup={pickup} assignBy={by} tags={dutyTags(trip)} now={now} />
 
       {warning ? <Notice tone="red" icon="car-outline" title="Check your fleet first" text={penalty.amount > 0 ? `${warning} Missing the assignment deadline leads to a ${rupees(penalty.amount)} penalty.` : warning} style={{ marginBottom: 12 }} /> : null}
 
@@ -296,6 +297,7 @@ export function AcceptDialog({ trip, onClose, onDone }: { trip: MarketTrip; onCl
 /** Quote a payout; NESAM reviews bids (awardMarketplaceBid) and, if it accepts yours, allocates the duty at your quote. */
 export function BidDialog({ trip, onClose, onDone }: { trip: MarketTrip; onClose: () => void; onDone: () => void }) {
   const d = useVendorData();
+  const ops = opsFor(d.ops, serviceKindOf(trip.tripType, trip.service));
   const existing = d.bids.find((b) => b.tripId === trip.id && b.status === OPEN_BID) ?? null;
   const [amount, setAmount] = useState(existing ? String(existing.vendorCounterRate) : '');
   const [consent, setConsent] = useState(false);
@@ -313,7 +315,7 @@ export function BidDialog({ trip, onClose, onDone }: { trip: MarketTrip; onClose
       onDone();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
-  const penalty = missedPenaltyOf(d.ops);
+  const penalty = missedPenaltyOf(ops);
   const warning = fleetWarning(trip, d.vehicles, d.drivers);
   return (
     <Sheet visible onClose={onClose} title={existing ? 'Update bid' : 'Place bid'} dismissible={!busy} centeredTitle>
@@ -348,7 +350,7 @@ export function BidDialog({ trip, onClose, onDone }: { trip: MarketTrip; onClose
         <View style={bd.tile}>
           <View style={bd.tileIcon}><Ionicons name="alarm-outline" size={15} color={colors.primary} /></View>
           <Text style={bd.tileLabel}>Assignment window</Text>
-          <Text style={bd.tileValue}>{d.ops.assignmentDeadlineOn ? `${d.ops.assignmentWindowHours} hours after NESAM allocates it` : 'Before the pickup time'}</Text>
+          <Text style={bd.tileValue}>{ops.assignmentDeadlineOn ? `${ops.assignmentWindowHours} hours after NESAM allocates it` : 'Before the pickup time'}</Text>
         </View>
         <View style={bd.tile}>
           <View style={bd.tileIcon}><Ionicons name={penalty.amount > 0 ? 'warning-outline' : 'information-circle-outline'} size={15} color={colors.primary} /></View>
@@ -356,16 +358,16 @@ export function BidDialog({ trip, onClose, onDone }: { trip: MarketTrip; onClose
           <Text style={[bd.tileValue, penalty.amount > 0 && bd.tileRed]}>{missedPenaltyText(penalty)}</Text>
         </View>
       </View>
-      {d.ops.noShowPenalty > 0 ? (
+      {ops.noShowPenalty > 0 ? (
         <View style={bd.tiles}>
           <View style={bd.tile}>
             <View style={bd.tileIcon}><Ionicons name="warning-outline" size={15} color={colors.primary} /></View>
             <Text style={bd.tileLabel}>Driver no-show</Text>
-            <Text style={[bd.tileValue, bd.tileRed]}>{noShowText(noShowOf(d.ops))}</Text>
+            <Text style={[bd.tileValue, bd.tileRed]}>{noShowText(noShowOf(ops))}</Text>
           </View>
         </View>
       ) : null}
-      {d.ops.assignmentDeadlineOn ? <Text style={bd.help}>Confirm at least {d.ops.assignBeforePickupHours} hour before pickup where possible.</Text> : null}
+      {ops.assignmentDeadlineOn ? <Text style={bd.help}>Confirm at least {ops.assignBeforePickupHours} hour before pickup where possible.</Text> : null}
 
       {warning ? <Notice tone="red" icon="car-outline" title="Check your fleet first" text={warning} style={{ marginBottom: 8 }} /> : null}
       <Pressable onPress={() => setConsent(!consent)} accessibilityRole="checkbox" accessibilityState={{ checked: consent }} aria-checked={consent}

@@ -14,7 +14,7 @@ import { txnsRef } from './bookingPayments';
 import { clearResolvedAttention, paidOf, runOverdueAssignments } from './bookingLifecycle';
 import { sendCustomerMessage } from './customerComms';
 import { AUTO_CANCEL_CUSTOMER_REASON, AUTO_CANCEL_LOOKBACK_HOURS, AutoCancelKind, autoCancelKindOf, autoCancelReasonOf } from './domain/autoCancel';
-import { bookingRulesOf, claimCutoffMs } from './domain/bookingRules';
+import { bookingRulesOf, claimCutoffMs, graceMinutesFor, rulesFor } from './domain/bookingRules';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { reconcileBooking } from './reconcile';
@@ -43,17 +43,18 @@ async function cancelIfDue(bookingId: string, nowMs: number): Promise<Done | 'at
     const kind = autoCancelKindOf(b, m.exists ? m.data() : null, waiting.length, nowMs, claimCutoffMs(b, rules));
     if (!kind) return null;
     const stamp = FieldValue.serverTimestamp();
-    if (!rules.autoCancelUnclaimed) {
+    if (!rulesFor(rules, b).autoCancelUnclaimed) {
       // Auto-cancel is off: nobody can take it any more (the cutoff passed), so the office decides.
       if (b.needsAttention?.reason === 'unclaimed_past_cutoff') return null;
       tx.update(ref, { needsAttention: { reason: 'unclaimed_past_cutoff', since: Timestamp.fromMillis(nowMs) } });
       return 'attention';
     }
     const paid = paidOf(b.fare, all);
-    const { outcome, reason } = autoCancelReasonOf(kind, rules.graceMinutes, b.lastFailure);
+    const grace = graceMinutesFor(rules, b);
+    const { outcome, reason } = autoCancelReasonOf(kind, grace, b.lastFailure);
     // An old booking found the first time the job runs is closed without messaging the customer about a trip long gone.
     const at = pickupInstant(b)?.getTime() ?? nowMs;
-    const quiet = nowMs - at > rules.graceMinutes * 60000 + AUTO_CANCEL_LOOKBACK_HOURS * 3600000;
+    const quiet = nowMs - at > grace * 60000 +AUTO_CANCEL_LOOKBACK_HOURS * 3600000;
     tx.update(ref, {
       status: 'Cancelled', cancelledAt: stamp, cancelReason: AUTO_CANCEL_CUSTOMER_REASON, cancelledBy: 'system', cancellationFee: 0, needsAttention: FieldValue.delete(),
       cancellation: { cancelledBy: { type: 'system', id: '', name: 'Auto-cancel' }, reason, outcome, charge: 0, at: stamp, amountPaid: paid, auto: kind },

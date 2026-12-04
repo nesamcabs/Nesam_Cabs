@@ -49,6 +49,12 @@ export function tripStageLabel(t: TripDetails): string {
 
 export const tripIsActive = (t: TripDetails) => t.subStatus !== 'Not Started' || t.verificationSubmitted;
 
+/** How long after its pickup time an unstarted trip still counts as active by itself (as long as it holds the driver). */
+const DUE_FOR_MS = 3 * 3600000;
+/** The pickup time has come and the driver has not started: the trip turns active on its own. */
+export const pickupTimeCame = (t: TripDetails, now: number) =>
+  t.status === 'Assigned' && !tripIsActive(t) && !!t.pickupAt && now >= t.pickupAt.getTime() && now - t.pickupAt.getTime() <= DUE_FOR_MS;
+
 export function payoutLabel(t: TripDetails): string {
   if (t.fleetTrip) return 'Paid by your fleet';
   return t.payoutRecorded ? formatINR(t.driverEarnings) : 'Not recorded';
@@ -74,8 +80,9 @@ export function durationText(ms: number): string {
  * pickup time; the screen only mirrors that. With no rules or no pickup time it never blocks — the server's own message
  * is shown if it refuses.
  */
-export function arrivalWindow(trip: Pick<TripDetails, 'pickupAt'>, rules: { startWindowMs: number } | null, now: number): { open: boolean; opensAt: Date | null } {
-  if (!rules || !trip.pickupAt) return { open: true, opensAt: null };
+export function arrivalWindow(trip: Pick<TripDetails, 'pickupAt' | 'localMode'>, rules: { startWindowMs: number } | null, now: number): { open: boolean; opensAt: Date | null } {
+  // A Local or Rental ride has no start window: it can be run as soon as it is accepted.
+  if (!rules || !trip.pickupAt || trip.localMode) return { open: true, opensAt: null };
   const opensAt = new Date(trip.pickupAt.getTime() - rules.startWindowMs);
   return { open: now >= opensAt.getTime(), opensAt };
 }

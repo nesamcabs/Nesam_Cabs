@@ -33,8 +33,8 @@ export function openNotificationTarget(page: string, { tripId, fleet }: Notifica
       return goTab(fleet ? 'Home' : 'Earnings');
     case 'wallet':
     case 'payouts':
-      // The wallet is part of the Profile page.
-      return goTab(fleet ? 'Home' : 'Profile');
+      // The wallet is its own page under Profile.
+      return fleet ? goTab('Home') : navigationRef.navigate('ProfileSection', { section: 'wallet' });
     case 'profile':
     case 'penalties':
     case 'documents':

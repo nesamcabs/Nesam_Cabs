@@ -8,6 +8,8 @@
 // • wallets/{type}_{id} is recomputed from the ledger after every change;
 //   every app reads it and never calculates a balance of its own.
 // Clients can't write any of this (firestore.rules).
+import { heldTripMoney } from './domain/withdrawHold';
+import { formatDateTime12 } from './domain/time';
 import { partnerRulesOf } from './domain/partnerRules';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore';
@@ -183,7 +185,7 @@ export const requestPartnerPayout = onCall(async (request) => {
   if (!['driver', 'vendor'].includes(input.role)) throw new HttpsError('invalid-argument', 'Choose a partner role.');
   if (!Number.isSafeInteger(input.amount) || input.amount < 100 || input.amount > 10000000) throw new HttpsError('invalid-argument', 'Enter a valid payout amount of at least ₹100.');
   // The office's minimum, for drivers and vendors alike.
-  const { minPayout, withdrawOn } = partnerRulesOf((await db.doc('settings/operations').get()).data());
+  const { minPayout, withdrawOn, withdrawHoldHours } = partnerRulesOf((await db.doc('settings/operations').get()).data());
   if (input.amount < minPayout) throw new HttpsError('invalid-argument', `Minimum ${input.role === 'vendor' ? 'fleet ' : ''}payout is ₹${minPayout}.`);
   if (!['UPI', 'Bank Transfer'].includes(input.method)) throw new HttpsError('invalid-argument', 'Invalid payout method.');
   const role: PartnerType = input.role;
@@ -207,8 +209,13 @@ export const requestPartnerPayout = onCall(async (request) => {
     if (!withdrawOn) throw new HttpsError('failed-precondition', 'Withdrawals are turned off by NESAM right now. Your balance stays in your wallet.', { code: 'withdraw-off' });
     // The ledger is the only source of the withdrawable balance.
     const balance = walletTotals(entries.docs.map((d) => d.data())).available;
-    const available = Math.max(0, Math.floor(balance));
+    // A recent trip's money waits before it can be withdrawn.
+    const waiting = heldTripMoney(entries.docs.map((d) => d.data()), Date.now(), withdrawHoldHours);
+    const available = Math.max(0, Math.floor(balance - waiting.held));
     if (input.amount > available) {
+      if (waiting.held > 0 && input.amount <= Math.floor(balance)) {
+        throw new HttpsError('failed-precondition', `Available now ₹${available}. A trip's money can be withdrawn ${withdrawHoldHours} hours after the trip; more is released at ${formatDateTime12(new Date(waiting.releaseAtMs))}.`, { code: 'withdraw-hold' });
+      }
       throw new HttpsError('failed-precondition', balance < 0
         ? `Cash fares you collected exceed your earnings by ₹${Math.ceil(-balance)}. Nothing is available to withdraw.`
         : `Available balance is ₹${available}. Earnings become available once the customer's payment is verified.`);

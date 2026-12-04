@@ -129,8 +129,8 @@ export default function AddDriverSheet({ role, onClose, onDone }: { role: "Nesam
   const expired = !!f.validUntil && f.validUntil < today;
   const expiredText = expired ? `This driving licence expired on ${shownDate(f.validUntil)}. It cannot be approved. Untick approval to save the record on hold, or enter the renewed validity.` : "";
   const pending = checks.filter((c) => !c).length + (f.shownNumber ? 0 : 1) + (f.validUntil && !expired ? 0 : 1) + (f.reference ? 0 : 1) + (approve ? 0 : 1);
-  // Approval needs the selfie and the licence front. Without them the record can still be saved on hold.
-  const missingPhotos = [files.selfie ? "" : "driver selfie", files.licence ? "" : "licence front photo"].filter(Boolean).join(" and ");
+  // Approval needs the selfie and both sides of the licence. Without them the record can still be saved on hold.
+  const missingPhotos = [files.selfie ? "" : "driver selfie", files.licence ? "" : "licence front photo", files.licenceBack ? "" : "licence back photo"].filter(Boolean).join(" and ");
   const photoText = approve && missingPhotos ? `Add the ${missingPhotos} to approve, or untick approval to save the record on hold.` : "";
 
   const problem = () => {
@@ -173,8 +173,8 @@ export default function AddDriverSheet({ role, onClose, onDone }: { role: "Nesam
       let why = "";
       if (wanted) {
         outcome = "on hold";
-        const lost = failed.filter((x) => x === DRIVER_FILES.selfie.label || x === DRIVER_FILES.licence.label);
-        if (lost.length) why = " Not approved, because the selfie or licence front did not upload. Add it from the driver’s profile with Upload a document.";
+        const lost = failed.filter((x) => x === DRIVER_FILES.selfie.label || x === DRIVER_FILES.licence.label || x === DRIVER_FILES.licenceBack.label);
+        if (lost.length) why = " Not approved, because the selfie or a licence side did not upload. Add it from the driver’s profile with Upload a document.";
         else {
           try {
             const record = { id: r.driverId, name, vendorId, status: "Pending", approvalStatus: held, accountStatus: "Active" };

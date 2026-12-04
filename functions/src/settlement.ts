@@ -1,7 +1,7 @@
 // Partner settlement due-tracking (Tariff & Operations v2 p.10-12).
 //
 //   net settlement = approved partner entitlement − amounts the partner actually collected
-//   positive → NESAM owes a payout, due at completed_at + 4 hours (state Due → Processing → Paid)
+//   positive → NESAM owes a payout, due at completed_at + 5 hours (state Due → Processing → Paid)
 //   negative → the partner owes NESAM; the wallet ledger already carries that debit
 //
 // The wallet ledger (ledger.ts) remains the one record of balances. This module only tracks WHEN a
@@ -22,7 +22,7 @@ import { docId } from './marketplace';
 import { approvedPartnerExtraPaise, loadPrivatePricing } from './pricingPrivate';
 import { requirePermission, text, requireAction, requireWithinBankLimit } from './shared';
 
-export const SETTLEMENT_PAYOUT_HOURS = 4;
+export const SETTLEMENT_PAYOUT_HOURS = 5;
 export const SETTLEMENT_STATES = ['Due', 'Processing', 'Paid', 'Failed', 'On Hold', 'Wallet'] as const;
 export type SettlementState = (typeof SETTLEMENT_STATES)[number];
 
@@ -33,7 +33,7 @@ const money = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 export interface SettlementPolicy {
   /** Amounts below this follow `belowThreshold`. 0 disables the special case. */
   smallAmount: number;
-  /** 'payout' → same 4-hour payout as any amount; 'wallet' → stays in the wallet, partner withdraws it. */
+  /** 'payout' → same 5-hour payout as any amount; 'wallet' → stays in the wallet, partner withdraws it. */
   belowThreshold: 'payout' | 'wallet';
   payoutHours: number;
 }

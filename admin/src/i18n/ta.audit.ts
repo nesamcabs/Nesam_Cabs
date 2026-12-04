@@ -7,6 +7,8 @@ export const TA_AUDIT: Record<string, string> = {
   "Master Admin": "முதன்மை நிர்வாகி",
   "Snap Check": "ஸ்னாப் செக்",
   "Snap Check · trip selfie and vehicle photo": "ஸ்னாப் செக் · பயண செல்ஃபி, வண்டிப் படம்",
+  "Live Tracking": "நேரடிக் கண்காணிப்பு",
+  "Live Tracking · every trip's steps":"நேரடிக் கண்காணிப்பு · ஒவ்வொரு பயணத்தின் படிகள்",
   "Nesam Partners": "Nesam கூட்டாளர்கள்",
   "Scroll to see all columns": "எல்லா நெடுவரிசைகளையும் காண நகர்த்தவும்",
   "Showing": "காட்டப்படுவது",

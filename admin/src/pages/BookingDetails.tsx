@@ -351,7 +351,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
         <div className="grid gap-5">
           {timelineCard}
           <Card title="Vehicle verification photos" right={canOps && booking.status === "Assigned" && booking.assignedDriverId && sub === "Not Started" ? <Button size="sm" onClick={() => setSheet("reached")}>Mark pickup reached…</Button> : undefined}>
-            <VehicleVerificationPanel doc={verification} error={verificationError} />
+            <VehicleVerificationPanel doc={verification} error={verificationError} endOdometer={booking.endOdometerPhoto} />
           </Card>
         </div>
       )}
@@ -456,7 +456,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
               ["Payment status", pay.status],
             ]} />
             <div className="flex flex-wrap gap-2 mt-4">
-              {canFinance && <Button variant="primary" icon="receipt-indian-rupee" onClick={() => setSheet("pay")}>Record payment</Button>}
+              {canFinance && !(completed && pay.balanceDue <= 0) && <Button variant="primary" icon="receipt-indian-rupee" onClick={() => setSheet("pay")}>Record payment</Button>}
               {canFinance && completed && <Button icon="clipboard-check" onClick={() => setSheet("final")}>Verify final bill</Button>}
               {canFinance && completed && <Button icon="files" loading={busy === "invoice"} onClick={issueInvoice}>Generate tax invoice</Button>}
               {canFinance && !["Cancelled", "Rejected"].includes(booking.status) && <Button variant="ghost" icon="pencil" onClick={() => setSheet("fare")}>{booking.fareVerified === true ? "Exceptional fare change…" : "Verify / set fare…"}</Button>}

@@ -1,0 +1,40 @@
+/* Rules & penalties → Duty removal reasons: one compact box, reason names on one straight left edge,
+   a name looks like plain text until it is pointed at. */
+.urx { width: 100%; max-width: 740px; margin: 20px auto 0; }
+.urx-card { overflow-x: auto; border: 1px solid var(--color-line); border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / .05); }
+/* Which services are charged: one line above the table, on the same left edge as the reason names. */
+.urx-services { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 20px; border-bottom: 1px solid var(--color-line); }
+.urx-services__title { color: var(--color-muted); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.urx-service { display: inline-flex; align-items: center; gap: 6px; color: var(--color-ink); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.urx-service input { width: 16px; height: 16px; accent-color: var(--color-brand); cursor: pointer; }
+.urx-service input:disabled { cursor: not-allowed; }
+.urx-row { display: grid; grid-template-columns: minmax(190px, 1fr) 90px 108px 72px 94px 34px; align-items: center; min-height: 40px; padding: 0 10px; }
+.urx-row + .urx-row { border-top: 1px solid #eef1f5; }
+.urx-row:not(.urx-row--head):hover { background: #fafbfc; }
+.urx-row--head { min-height: 32px; border-bottom: 1px solid var(--color-line); background: #f7f9fb; color: var(--color-muted); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+html body .ds-main .urx .urx-row--head span:first-child { padding-left: 10px; text-align: left; }
+.urx-row--head span + span { text-align: center; }
+.urx-tick { display: flex; justify-content: center; }
+.urx-tick input { width: 16px; height: 16px; accent-color: var(--color-brand); cursor: pointer; }
+.urx-tick input:disabled { cursor: not-allowed; }
+.urx-tick svg { color: #98a2b3; }
+.urx-tick .pw svg { color: inherit; }
+.urx-tick .pw input { width: 100%; height: 100%; }
+html body .ds-main .urx input.urx-amount { justify-self: center; width: 90px; height: 30px; min-height: 30px; padding: 0 6px; border: 1px solid var(--color-line-strong); border-radius: 8px; background: #fff; color: var(--color-ink); font-size: 13px; font-weight: 700; text-align: center; }
+html body .ds-main .urx input.urx-amount::placeholder { color: #98a2b3; font-size: 11.5px; font-weight: 500; }
+html body .ds-main .urx input.urx-amount:focus { border-color: var(--color-brand); box-shadow: 0 0 0 3px rgb(214 22 42 / .12); outline: 0; }
+html body .ds-main .urx input.urx-amount:disabled { border-color: transparent; background: transparent; cursor: not-allowed; }
+
+/* centerText.css centres every input; these names start at the left. */
+html body .ds-main .urx input.urx-name { width: 100%; height: 30px; min-height: 30px; padding: 0 9px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--color-ink); font-size: 13px; font-weight: 600; text-align: left; text-overflow: ellipsis; }
+html body .ds-main .urx input.urx-name:not(:disabled):hover { border-color: var(--color-line-strong); background: #fff; }
+html body .ds-main .urx input.urx-name:focus { border-color: var(--color-brand); background: #fff; box-shadow: 0 0 0 3px rgb(214 22 42 / .12); outline: 0; }
+
+.urx-del { display: flex; justify-self: end; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; color: #98a2b3; cursor: pointer; }
+.urx-del:hover { background: #fdf3f4; color: var(--color-brand); }
+
+.urx-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 12px; border-top: 1px solid var(--color-line); }
+.urx-add { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; color: var(--color-brand); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.urx-add:hover:not(:disabled) { background: #fdf3f4; }
+.urx-add:disabled { cursor: not-allowed; opacity: .5; }
+.urx-foot__end { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }

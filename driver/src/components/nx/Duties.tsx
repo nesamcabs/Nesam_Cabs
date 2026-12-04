@@ -267,19 +267,32 @@ const BID_TEXT: Record<string, { label: string; tone: 'amber' | 'green' | 'neutr
 export function MyBidsDialog({ visible, onClose, bids, loaded }: { visible: boolean; onClose: () => void; bids: DriverBid[]; loaded: boolean }) {
   const { notify } = useShell();
   const [busyId, setBusyId] = useState('');
+  const [failed, setFailed] = useState({ code: '', why: '' });
+  // A closed popup forgets the last failure.
+  if (!visible && failed.why) setFailed({ code: '', why: '' });
   const withdraw = async (b: DriverBid) => {
     setBusyId(b.id + b.tripId);
+    setFailed({ code: '', why: '' });
     try {
       await withdrawBid(b);
       notify('ok', 'Your bid was withdrawn.');
     } catch (e) {
-      notify('error', e instanceof DriverActionError ? e.message : describeError(e, 'Your bid could not be withdrawn.'));
+      const why = e instanceof DriverActionError ? e.message : describeError(e, 'Your bid could not be withdrawn.');
+      setFailed({ code: b.bookingId, why });
+      // The toast is for when the popup has already been closed.
+      notify('error', why);
     } finally {
       setBusyId('');
     }
   };
+  const footer = (
+    <>
+      <RefusalBox title={`Bid ${failed.code} not withdrawn`} message={failed.why} />
+      <NxButton title="Done" variant="secondary" onPress={onClose} />
+    </>
+  );
   return (
-    <NxDialog visible={visible} onClose={onClose} eyebrow="Available duties" title="My bids" footer={<NxButton title="Done" variant="secondary" onPress={onClose} />}>
+    <NxDialog visible={visible} onClose={onClose} eyebrow="Available duties" title="My bids" footer={footer}>
       {!loaded ? <Text style={styles.optionText}>Loading your bids…</Text> : null}
       {loaded && !bids.length ? <Text style={styles.optionText}>No bids yet. Open a bidding duty and send your expected payout.</Text> : null}
       {bids.map((b) => {
@@ -303,6 +316,20 @@ export function MyBidsDialog({ visible, onClose, bids, loaded }: { visible: bool
 
 // ── Accept / bid dialog ─────────────────────────────────────────────────────
 
+/** Why the duty could not be taken, in the server's words. It sits inside the popup: a toast would be hidden behind it. */
+export function RefusalBox({ title, message }: { title: string; message: string }) {
+  if (!message) return null;
+  return (
+    <View style={styles.refusal} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+      <NxIcon name="alert" size={16} color={nx.red} />
+      <View style={styles.refusalText}>
+        <Text style={styles.refusalTitle}>{title}</Text>
+        <Text style={styles.refusalReason}>{message}</Text>
+      </View>
+    </View>
+  );
+}
+
 /**
  * Duty details with Accept (or, for duties NESAM reviews, a counter bid). `onAccepted` runs after a successful accept.
  * `scheduled` is for an advance/scheduled booking: being online and having no active trip stop an
@@ -318,6 +345,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
   const [rate, setRate] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  const [refused, setRefused] = useState('');
   const [busy, setBusy] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
   const [forId, setForId] = useState<string | null>(null);
@@ -328,6 +356,8 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
     setNote('');
     setError('');
   }
+  // A closed popup forgets the last refusal, so opening it again starts clean.
+  if (!offer && refused) setRefused('');
   // A bidding duty opens its bid form, unless "Accept duty" was chosen: then it is taken at the current offer.
   // Owner drivers bid; a fleet driver bids while their partner has it switched on, and an accepted bid is paid to the fleet.
   const viewOnly = offer?.viewOnly === true;
@@ -337,6 +367,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
   const accept = async () => {
     if (!offer || offer.viewOnly || (!scheduled && activeTrip)) return;
     setAccepting(true);
+    setRefused('');
     try {
       if (requestOnly) {
         await requestRoundTripDuty(offer);
@@ -349,7 +380,10 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
       }
       onAccepted?.(offer);
     } catch (e) {
-      notify('error', e instanceof DriverActionError ? e.message : describeError(e, requestOnly ? 'This trip could not be requested.' : 'This duty is no longer available.'));
+      const why = e instanceof DriverActionError ? e.message : describeError(e, requestOnly ? 'This trip could not be requested.' : 'This duty is no longer available.');
+      setRefused(why);
+      // The toast is for when the popup has already gone (the duty left the list).
+      notify('error', why);
     } finally {
       setAccepting(false);
     }
@@ -396,6 +430,8 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
     { amount: formatINR(p.lastMinuteCharge), when: `Within ${p.lastMinuteHours} h of pickup` },
   ];
   const w = offer ? offerWhen(offer) : null;
+  /** Cancellation charges matter only where this popup itself accepts the duty. */
+  const charged = !viewOnly && !bid && !requestOnly;
   const facts = offer && w ? [
     ['Pickup date', w.date],
     ...(w.time ? [['Pickup time', `${w.time} IST`]] : []),
@@ -426,29 +462,14 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
             </>
           ) : requestOnly ? (
             <>
+              <RefusalBox title="Request not sent" message={refused} />
               <NxButton title={pending ? 'Request sent' : accepting ? 'Sending…' : 'Request this trip'} trailingIcon="check" loading={accepting} disabled={pending} onPress={() => void accept()} />
               <Text style={styles.footnote}>{pending ? "Waiting for your fleet to approve or decline it." : "Sent to your fleet for approval. It's yours only once they approve it."}</Text>
             </>
           ) : (
             <>
+              <RefusalBox title="You can't accept this duty" message={refused} />
               <NxButton title={accepting ? 'Accepting…' : blocked || 'Accept duty'} trailingIcon="check" loading={accepting} disabled={!!blocked} onPress={() => void accept()} />
-              <View>
-                <View style={styles.policyHead}>
-                  <Text style={styles.policyTitle}>Cancellation charges</Text>
-                  <Text style={styles.policyLink} onPress={() => setPolicyOpen(true)} accessibilityRole="link">
-                    View policy
-                  </Text>
-                </View>
-                <View style={styles.tiers}>
-                  {tiers.map((t, i) => (
-                    <View key={t.when} style={[styles.tier, i > 0 && styles.tierSplit]}>
-                      <Text style={[styles.tierAmount, t.free && styles.tierFree]}>{t.amount}</Text>
-                      <Text style={styles.tierWhen}>{t.when}</Text>
-                    </View>
-                  ))}
-                </View>
-                <Text style={styles.policy}>Valid reasons may be waived.</Text>
-              </View>
             </>
           )
         }
@@ -478,7 +499,38 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
                 <NxFormError message={error} />
               </>
             ) : null}
-            <NxInfo>Toll, parking and state tax are extra. Collect them against actual receipts and record them at trip end.</NxInfo>
+            <View style={styles.rules}>
+              <View style={styles.rulesHead}>
+                <Text style={styles.rulesTitle} accessibilityRole="header">Duty rules</Text>
+                {charged ? (
+                  <Text style={styles.policyLink} onPress={() => setPolicyOpen(true)} accessibilityRole="link">
+                    View policy
+                  </Text>
+                ) : null}
+              </View>
+              <View style={styles.rule}>
+                <NxIcon name="rupee" size={14} color={nx.muted} />
+                <View style={styles.ruleBody}>
+                  <Text style={styles.ruleName}>Toll, parking, state tax are extra</Text>
+                  <Text style={styles.ruleNote}>Collect with receipts · record at trip end</Text>
+                </View>
+              </View>
+              {charged ? (
+                <View style={[styles.rule, styles.ruleSplit]}>
+                  <NxIcon name="close" size={14} color={nx.muted} />
+                  <View style={styles.ruleBody}>
+                    <Text style={styles.ruleName}>If you cancel</Text>
+                    {tiers.map((t) => (
+                      <View key={t.when} style={styles.tier}>
+                        <Text style={styles.tierWhen}>{t.when}</Text>
+                        <Text style={[styles.tierAmount, t.free && styles.tierFree]}>{t.amount}</Text>
+                      </View>
+                    ))}
+                    <Text style={styles.ruleNote}>Valid reasons may be waived.</Text>
+                  </View>
+                </View>
+              ) : null}
+            </View>
             {!scheduled && activeTrip ? <NxInfo tone="amber" icon="clock">You already have an active trip. Finish it before accepting another.</NxInfo> : null}
           </>
         ) : null}
@@ -498,16 +550,23 @@ const styles = StyleSheet.create({
   bidCode: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, color: nx.muted },
   bidNote: { fontSize: 11.5, color: nx.muted, marginTop: 6 },
   footnote: { fontSize: 11, color: nx.muted, textAlign: 'center' },
-  policy: { fontSize: 10.5, color: nx.muted, textAlign: 'center', marginTop: 6 },
-  policyHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 },
-  policyTitle: { fontSize: 11.5, fontWeight: '700', color: nx.ink },
+  refusal: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: nx.redBar, backgroundColor: nx.redSoft },
+  refusalText: { flex: 1, minWidth: 0 },
+  refusalTitle: { fontSize: 12.5, lineHeight: 17, fontWeight: '800', color: nx.redDark },
+  refusalReason: { fontSize: 12, lineHeight: 17, color: nx.ink, marginTop: 2 },
+  rules: { borderWidth: 1, borderColor: nx.line, borderRadius: 12, paddingHorizontal: 12 },
+  rulesHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: nx.line },
+  rulesTitle: { fontSize: 12.5, fontWeight: '700', color: nx.ink },
+  rule: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, paddingVertical: 9 },
+  ruleSplit: { borderTopWidth: 1, borderTopColor: nx.line },
+  ruleBody: { flex: 1, minWidth: 0 },
+  ruleName: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: nx.ink },
+  ruleNote: { fontSize: 10.5, lineHeight: 15, color: nx.muted, marginTop: 3 },
   policyLink: { fontSize: 11.5, color: nx.red, fontWeight: '600' },
-  tiers: { flexDirection: 'row', borderWidth: 1, borderColor: nx.line, borderRadius: 10 },
-  tier: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 4, paddingVertical: 6 },
-  tierSplit: { borderLeftWidth: 1, borderLeftColor: nx.line },
-  tierAmount: { fontSize: 13, fontWeight: '700', color: nx.red },
+  tier: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 5 },
+  tierWhen: { flexShrink: 1, fontSize: 11.5, color: nx.muted },
+  tierAmount: { fontSize: 12.5, fontWeight: '700', color: nx.red },
   tierFree: { color: nx.green },
-  tierWhen: { fontSize: 10, lineHeight: 14, color: nx.muted, textAlign: 'center', marginTop: 1 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, marginBottom: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: nx.line },
   fact: { flexGrow: 1, flexBasis: '50%', paddingVertical: 8 },
   factNext: { borderTopWidth: 1, borderTopColor: nx.line },

@@ -1,0 +1,109 @@
+/*
+ * Fleet desk (Fleet → "Fleet desk"), 3 Dec: one white sheet holding the title line, the status tabs with their counts,
+ * the filters and the list. Look only. Used by pages/VehicleDesk.tsx alone.
+ */
+@media screen {
+  html body .ds-workspace .ds-main .vdk.vdk {
+    padding: 20px 24px;
+
+    & .vdk-sheet { overflow: hidden; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; }
+
+    & .vdk-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #eceef2; }
+    & .vdk-head > div:first-child { justify-self: start; }
+    & .vdk-head > div:last-child { justify-self: end; }
+    & .vdk-title { display: flex; align-items: center; gap: 6px; }
+    & .vdk-title h2 { margin: 0; color: #111827; font-size: 15px; font-weight: 700; }
+
+    & .vdk-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; padding: 0 8px; border-bottom: 1px solid #eceef2; }
+    & .vdk-tabs button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: #4b5563; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+    & .vdk-tabs button:hover { background: #f9fafb; }
+    & .vdk-tabs b { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: #f3f4f6; color: #111827; font-size: 11.5px; font-weight: 700; }
+    & .vdk-tabs button[data-zero] b { color: #9ca3af; }
+    & .vdk-tabs button[aria-pressed='true'] { color: #b30f20; font-weight: 700; box-shadow: inset 0 -3px 0 #d6162a; }
+    & .vdk-tabs button[aria-pressed='true'] b { background: #d6162a; color: #fff; }
+
+    & .vdk-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #eceef2; }
+    & .vdk-search { position: relative; display: flex; flex: 0 1 360px; align-items: center; min-width: 220px; }
+    & .vdk-search svg { position: absolute; left: 11px; color: #6b7280; pointer-events: none; }
+    & .vdk-filters :is(input, select) { box-sizing: border-box; height: 36px; min-height: 36px; margin: 0; border: 1px solid #d1d5db; border-radius: 8px; background-color: #fff; color: #111827; font-size: 12px; }
+    & .vdk-filters .vdk-search input { width: 100%; padding: 0 10px 0 34px; text-align: left; }
+    & .vdk-filters select { width: auto; max-width: 240px; padding-inline: 12px 30px; }
+    & .vdk-clear { border: 0; background: transparent; color: #b30f20; font-size: 12px; font-weight: 700; cursor: pointer; }
+
+    & .vdk-scroll { overflow-x: auto; }
+    & table { width: 100%; border-collapse: collapse; }
+    & table:not(#printable-invoice table) :is(thead th, tbody td) { padding-inline: 10px; text-align: center; }
+    & table:not(#printable-invoice table) :is(thead th, tbody td):first-child { padding-left: 20px; text-align: left; }
+    & table:not(#printable-invoice table) tbody td { font-size: 12px; }
+    & tbody td strong { font-weight: 600; }
+    & tbody td small { display: block; margin-top: 2px; }
+    & .vdk-number { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+    & .vdk-none { color: #9ca3af; }
+
+    & .vdk-docs { display: grid; justify-items: center; gap: 2px; }
+    & .vdk-docs p { display: flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; font-size: 11.5px; }
+    & .vdk-docs p::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    & .vdk-docs b { font-weight: 700; }
+    & .vdk-docs span { color: #374151; }
+    & .vdk-docs p[data-state='Valid'] { color: #166534; }
+    & .vdk-docs p[data-state='Expiring'] { color: #92400e; }
+    & .vdk-docs p[data-state='Expired'] { color: #b91c1c; }
+    & .vdk-docs p[data-state='Missing'] { color: #6b7280; }
+
+    & .vdk-status { display: inline-block; padding: 2px 9px; border-width: 1px; border-style: solid; border-radius: 6px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+
+    & .vdk-actions { display: flex; align-items: center; justify-content: center; gap: 6px; }
+    & .vdk-actions button { display: inline-flex; align-items: center; justify-content: center; min-width: 62px; height: 30px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #374151; font-size: 12px; font-weight: 600; cursor: pointer; }
+    & .vdk-actions button:hover { border-color: #d6162a; color: #b30f20; }
+    & .vdk-actions button[data-main] { border-color: #d6162a; color: #b30f20; font-weight: 700; }
+    & .vdk-actions button.vdk-remove { min-width: 30px; width: 30px; border-color: transparent; color: #b91c1c; }
+    & .vdk-actions button.vdk-remove:hover { border-color: #fecaca; background: #fef2f2; }
+
+    & .vdk-empty { display: grid; justify-items: center; gap: 6px; padding: 44px 14px; color: #6b7280; font-size: 12px; }
+    & .vdk-empty strong { color: #111827; font-size: 13px; }
+  }
+}
+
+@media screen and (max-width: 767px) {
+  html body .ds-workspace .ds-main .vdk.vdk {
+    padding: 12px;
+
+    & .vdk-head { grid-template-columns: 1fr 1fr; }
+    & .vdk-title { grid-row: 1; grid-column: 1 / -1; justify-self: center; }
+    & .vdk-search { flex-basis: 100%; }
+  }
+}
+
+/* ── The vehicle popup and the edit / register popup (4 Dec). ':is(.vdx, #_)' only outranks the shared popup styles. ── */
+@media screen {
+  :is(.vdx, #_) .vdx-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 10px; }
+  :is(.vdx, #_) .vdx-facts > div { min-width: 0; padding: 9px 10px; text-align: center; box-shadow: 1px 0 0 #e5e7eb, 0 1px 0 #e5e7eb; }
+  :is(.vdx, #_) .vdx-facts dt { margin: 0 0 2px; color: #6b7280; font-size: 11px; font-weight: 600; }
+  :is(.vdx, #_) .vdx-facts dd { margin: 0; color: #111827; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+
+  :is(.vdx, #_) .vdx-table { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 10px; }
+  :is(.vdx, #_) .vdx-table table { width: 100%; border-collapse: collapse; }
+  :is(.vdx, #_) .vdx-table :is(th, td) { padding: 9px 10px; border-bottom: 1px solid #eceef2; text-align: center; vertical-align: middle; font-size: 12px; }
+  :is(.vdx, #_) .vdx-table th { background: #f9fafb; color: #374151; font-size: 11px; font-weight: 700; }
+  :is(.vdx, #_) .vdx-table :is(th, td):first-child { padding-left: 14px; text-align: left; }
+  :is(.vdx, #_) .vdx-table tbody tr:last-child td { border-bottom: 0; }
+  :is(.vdx, #_) .vdx-table td strong { display: block; color: #111827; font-weight: 700; }
+  :is(.vdx, #_) .vdx-table td small { display: block; color: #6b7280; font-size: 11px; }
+  :is(.vdx, #_) .vdx-table a { color: #b30f20; font-weight: 700; }
+  :is(.vdx, #_) .vdx-none { color: #9ca3af; }
+
+  :is(.vdx, #_) .vdx-docs { overflow: hidden; border: 1px solid #e5e7eb; border-radius: 10px; }
+  :is(.vdx, #_) .vdx-docs h4 { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 8px 12px; border-bottom: 1px solid #eceef2; background: #f9fafb; color: #111827; font-size: 12px; font-weight: 700; }
+  :is(.vdx, #_) .vdx-doc { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #eceef2; }
+  :is(.vdx, #_) .vdx-doc:last-child { border-bottom: 0; }
+  :is(.vdx, #_) .vdx-doc > label { margin: 0; text-align: left; }
+  :is(.vdx, #_) .vdx-doc > label strong { display: block; color: #111827; font-size: 12px; font-weight: 700; }
+  :is(.vdx, #_) .vdx-doc > label small { display: block; color: #6b7280; font-size: 11px; font-weight: 500; }
+  /* The name is already at the start of the row. */
+  :is(.vdx, #_) .vdx-doc > div:last-child > span:first-child { display: none; }
+}
+
+@media screen and (max-width: 640px) {
+  :is(.vdx, #_) .vdx-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.vdx, #_) .vdx-doc { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}

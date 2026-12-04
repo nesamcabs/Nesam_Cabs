@@ -1,0 +1,116 @@
+<!doctype html><html lang="ta"><head><meta charset="utf-8"><title>NESAM Corporate Posts</title>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Manrope,'Anek Tamil','Nirmala UI',sans-serif;color:#14181f;background:#e9ebee}
+.post{width:1080px;height:1350px;background:#fff;position:relative;overflow:hidden;padding:62px 80px 56px;display:flex;flex-direction:column}
+.post:before{content:"";position:absolute;left:0;top:0;width:100%;height:14px;background:#d6162a}
+header{display:flex;justify-content:space-between;align-items:center}
+header img{height:62px}
+header span{font-size:19px;font-weight:700;letter-spacing:4px;color:#6b7280}
+h1{font-family:'Anek Tamil','Nirmala UI';font-weight:800;font-size:80px;line-height:1.16;margin-top:46px}
+h1 em{font-style:normal;color:#d6162a;display:block}
+.sub{font:500 33px/1.45 'Anek Tamil','Nirmala UI';color:#4b5563;margin-top:18px}
+footer{flex:none;margin-top:auto;border-top:3px solid #14181f;padding-top:22px;display:flex;justify-content:space-between;align-items:flex-end}
+footer small{display:block;font-size:18px;font-weight:700;letter-spacing:3px;color:#6b7280;margin-bottom:4px}
+footer b{font-size:46px;font-weight:800}
+footer div:last-child{text-align:right}
+footer div:last-child b{font-size:28px;color:#d6162a;line-height:1.7}
+/* tariff */
+table{width:100%;border-collapse:collapse;margin-top:36px}
+th{text-align:right;font:600 25px 'Anek Tamil','Nirmala UI';color:#6b7280;padding-bottom:16px;border-bottom:3px solid #14181f}
+td{text-align:right;font-size:50px;font-weight:800;border-bottom:1px solid #d9dce1;padding:29px 0}
+th:first-child,td:first-child{text-align:left}
+td:first-child{font-size:34px;width:40%}
+td:first-child i{display:block;font-style:normal;font:500 22px 'Anek Tamil','Nirmala UI';color:#6b7280}
+td:nth-child(2){color:#d6162a}
+td:last-child{font-size:34px;font-weight:600}
+.terms{margin-top:26px;font:500 25px/1.6 'Anek Tamil','Nirmala UI';color:#374151;border-left:6px solid #d6162a;padding-left:24px}
+/* route */
+.route{margin-top:40px;position:relative}
+.route:before{content:"";position:absolute;left:15px;top:42px;bottom:42px;width:6px;background:#d6162a}
+.stop{display:flex;align-items:center;height:108px;position:relative}
+.stop u{width:36px;height:36px;border-radius:50%;background:#fff;border:7px solid #d6162a;margin-right:36px;z-index:1}
+.stop.end u{background:#d6162a}
+.stop b{font:700 42px 'Anek Tamil','Nirmala UI'}
+.stop span{margin-left:auto;font-size:21px;font-weight:700;letter-spacing:3px;color:#9aa1ac}
+.dates{display:grid;grid-template-columns:1fr 1fr;margin-top:24px;border-top:1px solid #d9dce1;border-bottom:1px solid #d9dce1}
+.dates div{padding:24px 0;font:500 25px 'Anek Tamil','Nirmala UI';color:#6b7280}
+.dates div+div{border-left:1px solid #d9dce1;padding-left:34px}
+.dates b{display:block;font:800 40px 'Anek Tamil','Nirmala UI';color:#14181f}
+.fleet{font:600 27px 'Anek Tamil','Nirmala UI';margin-top:18px;margin-bottom:18px;color:#374151}
+/* one way */
+.leg{margin-top:62px}
+.leg .line{display:flex;align-items:center}
+.leg .line u{width:34px;height:34px;border-radius:50%;background:#d6162a;flex:none}
+.leg .line i{flex:1;border-top:10px solid #d6162a}
+.leg .line s{border:20px solid transparent;border-left:32px solid #d6162a;border-right:0;flex:none}
+.leg .cap{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:26px;font:700 38px 'Anek Tamil','Nirmala UI'}
+.leg .cap b{font:800 56px 'Anek Tamil','Nirmala UI';color:#d6162a}
+.leg.back{margin-top:60px;color:#9aa1ac}
+.leg.back .line u{background:#c4c8cf}
+.leg.back .line i{border-top:8px dashed #c4c8cf}
+.leg.back .line s{border-left:0;border-right:32px solid #c4c8cf}
+.leg.back .cap b{color:#14181f;font-size:96px;line-height:1}
+.ex{margin-top:56px;font:500 29px/1.6 'Anek Tamil','Nirmala UI';color:#374151;background:#f5f6f8;padding:28px 34px}
+/* airport */
+.air{margin-top:30px;border-top:3px solid #14181f}
+.air div{display:flex;align-items:center;border-bottom:1px solid #d9dce1;height:112px}
+.air b{font-size:68px;font-weight:800;width:250px;letter-spacing:2px}
+.air span{font:600 34px 'Anek Tamil','Nirmala UI';color:#374151}
+.air s{margin-left:auto;text-decoration:none;font-size:40px;color:#d6162a;font-weight:800}
+/* gallery */
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,432px);gap:30px;justify-content:center;padding:30px}
+.frame{width:432px;height:540px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.12)}
+.frame .post{transform:scale(.4);transform-origin:0 0}
+.cap2{font:700 20px 'Anek Tamil','Nirmala UI';margin-bottom:8px}
+body.one{background:#fff}
+</style></head><body>
+<template id="p1"><section class="post">
+<header><img src="logo.png"><span>TARIFF</span></header>
+<h1>கட்டணம் இதுதான்.<em>முன்பே தெரியும்.</em></h1>
+<table><tr><th>வாகனம்</th><th>One Way /km</th><th>Round Trip /km</th><th>Driver bata</th></tr>
+<tr><td>Sedan<i>4 பேர்</i></td><td>₹15</td><td>₹14</td><td>₹400</td></tr>
+<tr><td>SUV 6+1<i>Ertiga</i></td><td>₹20</td><td>₹19</td><td>₹400</td></tr>
+<tr><td>SUV 7+1<i>Innova / Ertiga</i></td><td>₹20</td><td>₹19</td><td>₹400</td></tr>
+<tr><td>Innova Crysta<i>7 பேர்</i></td><td>₹26</td><td>₹22</td><td>₹600</td></tr></table>
+<div class="terms">One Way: குறைந்தபட்சம் 130 km<br>Round Trip: ஒரு நாளுக்கு 250 km<br>Toll, Parking, Permit: ரசீதுப்படி தனி</div>
+<footer><div><small>BOOKING</small><b>90250 99990</b></div><div><b>nesamcabs.com</b></div></footer></section></template>
+<template id="p2"><section class="post">
+<header><img src="logo.png"><span>SEASON 2026–27</span></header>
+<h1 style="margin-top:34px">சபரிமலை யாத்திரை<em style="font-size:54px">தேனியிலிருந்து</em></h1>
+<div class="route">
+<div class="stop end"><u></u><b>தேனி</b><span>THENI</span></div>
+<div class="stop"><u></u><b>கம்பம்</b><span>CUMBUM</span></div>
+<div class="stop"><u></u><b>குமுளி</b><span>KUMILY</span></div>
+<div class="stop"><u></u><b>எருமேலி</b><span>ERUMELI</span></div>
+<div class="stop end"><u></u><b>நிலக்கல்</b><span>NILAKKAL</span></div></div>
+<div class="dates"><div>மண்டல பூஜை<b>27 டிசம்பர்</b></div><div>மகரவிளக்கு<b>14 ஜனவரி</b></div></div>
+<div class="fleet">Sedan · SUV · Innova · Tempo Traveller</div>
+<footer><div><small>BOOKING</small><b>90250 99990</b></div><div><b>nesamcabs.com</b></div></footer></section></template>
+<template id="p3"><section class="post">
+<header><img src="logo.png"><span>ONE WAY DROP</span></header>
+<h1>போவதற்கு மட்டும்<em>கட்டணம்.</em></h1>
+<div class="sub">திரும்பி வரும் காலி பயணத்துக்கு நீங்கள் பணம் தர வேண்டாம்.</div>
+<div class="leg"><div class="cap"><span>நீங்கள் போகும் பயணம்</span><b>₹15/km முதல்</b></div><div class="line"><u></u><i></i><s></s></div></div>
+<div class="leg back"><div class="cap"><span>கார் திரும்பும் பயணம்</span><b>₹0</b></div><div class="line"><s></s><i></i><u></u></div></div>
+<div class="ex">குறைந்தபட்சம் 130 km · Driver bata தனி<br>Toll, Parking, Permit: ரசீதுப்படி தனி</div>
+<footer><div><small>BOOKING</small><b>90250 99990</b></div><div><b>nesamcabs.com</b></div></footer></section></template>
+<template id="p4"><section class="post">
+<header><img src="logo.png"><span>AIRPORT TRANSFER</span></header>
+<h1>விமானம் உங்களுக்காக<em>காத்திருக்காது.</em></h1>
+<div class="sub">Pickup &amp; Drop — முன்பதிவு செய்து கவலையின்றி செல்லுங்கள்.</div>
+<div class="air">
+<div><b>IXM</b><span>மதுரை</span><s>→</s></div>
+<div><b>CJB</b><span>கோயம்புத்தூர்</span><s>→</s></div>
+<div><b>TRZ</b><span>திருச்சி</span><s>→</s></div>
+<div><b>MAA</b><span>சென்னை</span><s>→</s></div>
+<div><b>BLR</b><span>பெங்களூரு</span><s>→</s></div></div>
+<footer><div><small>BOOKING</small><b>90250 99990</b></div><div><b>nesamcabs.com</b></div></footer></section></template>
+<script>
+const q=new URLSearchParams(location.search).get('p'),get=k=>document.getElementById(k).content.cloneNode(true);
+if(q){document.body.className='one';document.body.appendChild(get(q));}
+else{const g=document.createElement('div');g.className='gallery';
+[['p1','1 · கட்டண அட்டவணை'],['p2','2 · சபரிமலை'],['p3','3 · One Way'],['p4','4 · Airport']].forEach(([k,n])=>{const c=document.createElement('div');c.innerHTML=`<div class="cap2">${n}</div><div class="frame"></div>`;c.querySelector('.frame').appendChild(get(k));g.appendChild(c);});
+document.body.appendChild(g);}
+</script></body></html>

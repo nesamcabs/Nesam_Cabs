@@ -98,19 +98,22 @@ function driverDocs(r: Raw, vendorDriver: boolean, privateData: Bag): VerifyDoc[
 
   slot(out, "Driver", "selfie", "Selfie", r.photoUrl, true);
   slot(out, "Driver", "dl-front", "Licence front", li.frontPhotoUrl, true, li.expiryDate || r.licenseExpiry);
-  slot(out, "Driver", "dl-back", "Licence back", li.backPhotoUrl, !vendorDriver);
+  slot(out, "Driver", "dl-back", "Licence back", li.backPhotoUrl, true);
   slot(out, "Driver", "dl-renewed", "Renewed licence", li.renewedDocUrl, false, r.licenseExpiry);
 
   slot(out, "Identity", "aadhaar-front", "Aadhaar front", id.aadhaarFrontUrl, false);
   slot(out, "Identity", "aadhaar-back", "Aadhaar back", id.aadhaarBackUrl, false);
   slot(out, "Identity", "pan", "PAN card", id.panPhotoUrl, false);
 
+  // An own bike needs no permit or FC; its back photo is needed instead (the same list as a vehicle record).
+  const ownBike = isBikeCategory(vi.vehicleType || r.vehicleType);
   slot(out, "Vehicle", "rc", "RC", vi.rcDocUrl, ownCab);
+  slot(out, "Vehicle", "rc-back", "RC back", vi.rcBackDocUrl, false);
   slot(out, "Vehicle", "insurance", "Insurance", vi.insuranceDocUrl, ownCab, vi.insuranceExpiry);
-  slot(out, "Vehicle", "fitness", "Fitness (FC)", vi.fitnessDocUrl, ownCab, vi.fitnessExpiry);
-  slot(out, "Vehicle", "permit", "Permit", vi.statePermitDocUrl, ownCab, vi.permitExpiry);
+  slot(out, "Vehicle", "fitness", "Fitness (FC)", vi.fitnessDocUrl, ownCab && !ownBike, vi.fitnessExpiry);
+  slot(out, "Vehicle", "permit", "Permit", vi.statePermitDocUrl, ownCab && !ownBike, vi.permitExpiry);
   slot(out, "Vehicle", "front", "Front (plate)", vi.frontPhotoUrl, ownCab);
-  slot(out, "Vehicle", "rear", "Rear", vi.rearPhotoUrl, false);
+  slot(out, "Vehicle", "rear", "Rear", vi.rearPhotoUrl, ownCab && ownBike);
   slot(out, "Vehicle", "side", "Side", vi.sidePhotoUrl, false);
   slot(out, "Vehicle", "interior", "Interior", vi.interiorPhotoUrl, false);
   return out;
@@ -128,7 +131,7 @@ function vehicleDocs(r: Raw): VerifyDoc[] {
   slot(out, "Papers", "rc-back", "RC back", r.rcBackDocUrl, false);
   slot(out, "Papers", "insurance", "Insurance", r.insuranceDocUrl, true, r.insuranceExpiry);
   slot(out, "Papers", "permit", "Permit", r.statePermitDocUrl, !bike, r.permitExpiry);
-  slot(out, "Papers", "fitness", "Fitness (FC)", r.fitnessDocUrl, false, r.fitnessExpiry);
+  slot(out, "Papers", "fitness", "Fitness (FC)", r.fitnessDocUrl, !bike, r.fitnessExpiry);
   slot(out, "Papers", "puc", "PUC", r.pucDocUrl, false, r.pucExpiry);
   slot(out, "Photos", "photo", bike ? "Front photo" : "Vehicle photo", r.photoUrl, bike);
   slot(out, "Photos", "back", "Back photo", r.backPhotoUrl, bike);

@@ -7,7 +7,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { DocumentData, FieldValue, Transaction } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
-import { BookingRules, MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, PENALTY_KEYS, autoApproveOffOf, bookingRulesOf, customerNoShowChargeRuleOf, photoMismatchRuleOf, reachedDistanceRulesOf, startAlertRuleOf, MIN_REACHED_KM, MAX_REACHED_KM, LOCAL_CHARGE_KEYS } from './domain/bookingRules';
+import { BookingRules, MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, PENALTY_KEYS, autoApproveOffOf, bookingRulesOf, customerNoShowChargeRuleOf, photoMismatchRuleOf, reachedDistanceRulesOf, startAlertRuleOf, preAlertRuleOf, MIN_REACHED_KM, MAX_REACHED_KM, LOCAL_CHARGE_KEYS } from './domain/bookingRules';
 import { cancellationPolicyOf } from './partnerOps';
 import { autoPublishRuleOf, AUTO_PUBLISH_TRIP_TYPES, DRIVER_GROUPS, OFFER_AUDIENCES } from './domain/publishing';
 import { requireAction, requirePermission } from './shared';
@@ -94,6 +94,45 @@ export const saveBookingRules = onCall(async (request) => {
   const sa = input.startAlert;
   if (sa !== undefined && (!sa || typeof sa !== 'object' || typeof sa.enabled !== 'boolean' || !isMinutes(sa.afterMinutes, 0, MAX_WAIT_MINUTES))) {
     bad(`Trip not started alert: choose on or off and whole minutes from 0 to ${MAX_WAIT_MINUTES}.`);
+  }
+  const pa = input.preAlert;
+  if (pa !== undefined && (!pa || typeof pa !== 'object' || typeof pa.enabled !== 'boolean' || !isMinutes(pa.beforeMinutes, 1, MAX_WAIT_MINUTES))) {
+    bad(`Trip reminder: choose on or off and whole minutes from 1 to ${MAX_WAIT_MINUTES}.`);
+  }
+  // Services switched off under Reporting time and the two alerts: an older admin build does not send them.
+  for (const [list, on, what] of [
+    [input.reportingOff, input.paused?.reporting === null, 'Reporting time'],
+    [input.preAlertOff, pa?.enabled === true, 'Trip reminder'],
+    [input.startAlertOff, sa?.enabled === true, 'Trip not started alert'],
+  ] as const) {
+    if (list === undefined) continue;
+    if (!Array.isArray(list) || !list.every((t) => (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad(`${what}: choose valid services.`);
+    if (on && autoApproveOffOf(list).length === AUTO_PUBLISH_TRIP_TYPES.length) bad(`${what}: choose at least one service.`);
+  }
+  // Services switched off under the assignment deadline and the two no-show waits: likewise kept when not sent.
+  for (const [list, on, what] of [
+    [input.assignmentOff, input.paused?.assignment === false, 'Nesam Partner assignment deadline'],
+    [input.driverNoShowOff, driverWait !== null, 'Driver no-show wait'],
+    [input.customerNoShowOff, customerWait !== null, 'Customer no-show wait'],
+  ] as const) {
+    if (list === undefined) continue;
+    if (!Array.isArray(list) || !list.every((t) => (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad(`${what}: choose valid services.`);
+    if (on && autoApproveOffOf(list).length === AUTO_PUBLISH_TRIP_TYPES.length) bad(`${what}: choose at least one service.`);
+  }
+  // Services switched off under Unclaimed bookings and Partner penalties: likewise kept when not sent. The grace period has
+  // no switch of its own, so it may be off for every service.
+  for (const [list, on, what] of [
+    [input.autoCancelOff, input.autoCancelUnclaimed, 'Auto Cancel unclaimed bookings'],
+    [input.graceOff, false, 'Pickup grace period'],
+    [input.republishOff, input.republishOnFailure, 'Republish after partner failure'],
+    [input.assignmentPenaltyOff, penalties.vendorAssignmentMissed.enabled, 'Assignment missed penalty'],
+    [input.noShowPenaltyOff, penalties.driverNoShow.enabled, 'No-Show penalty'],
+    [input.vendorCancelOff, penalties.vendorCancellation.enabled, 'Nesam Partner cancellation'],
+    [input.driverCancelOff, penalties.driverCancellation.enabled, 'Driver cancellation'],
+  ] as const) {
+    if (list === undefined) continue;
+    if (!Array.isArray(list) || !list.every((t) => (AUTO_PUBLISH_TRIP_TYPES as readonly unknown[]).includes(t))) bad(`${what}: choose valid services.`);
+    if (on && autoApproveOffOf(list).length === AUTO_PUBLISH_TRIP_TYPES.length) bad(`${what}: choose at least one service.`);
   }
   const rd = input.reachedDistance;
   const ed = input.tripEndDistance;
@@ -193,10 +232,24 @@ export const saveBookingRules = onCall(async (request) => {
       photoMismatch: pm === undefined ? before.photoMismatch
         : photoMismatchRuleOf({ warnings: before.photoMismatch.warnings, ...pm, tripTypes: pm.tripTypes.includes('all') ? ['all'] : [...new Set(pm.tripTypes as string[])] }),
       startAlert: sa === undefined ? before.startAlert : startAlertRuleOf(sa),
+      preAlert: pa === undefined ? before.preAlert : preAlertRuleOf(pa),
+      reportingOff: input.reportingOff === undefined ? before.reportingOff : autoApproveOffOf(input.reportingOff),
+      preAlertOff: input.preAlertOff === undefined ? before.preAlertOff : autoApproveOffOf(input.preAlertOff),
+      startAlertOff: input.startAlertOff === undefined ? before.startAlertOff : autoApproveOffOf(input.startAlertOff),
       reachedDistance: rd === undefined ? before.reachedDistance : reachedDistanceRulesOf(rd),
       tripEndDistance: ed === undefined ? before.tripEndDistance : reachedDistanceRulesOf(ed),
       customerNoShowCharge: ns === undefined ? before.customerNoShowCharge : customerNoShowChargeRuleOf(ns),
       paused,
+      assignmentOff: input.assignmentOff === undefined ? before.assignmentOff : autoApproveOffOf(input.assignmentOff),
+      driverNoShowOff: input.driverNoShowOff === undefined ? before.driverNoShowOff : autoApproveOffOf(input.driverNoShowOff),
+      customerNoShowOff: input.customerNoShowOff === undefined ? before.customerNoShowOff : autoApproveOffOf(input.customerNoShowOff),
+      autoCancelOff: input.autoCancelOff === undefined ? before.autoCancelOff : autoApproveOffOf(input.autoCancelOff),
+      graceOff: input.graceOff === undefined ? before.graceOff : autoApproveOffOf(input.graceOff),
+      republishOff: input.republishOff === undefined ? before.republishOff : autoApproveOffOf(input.republishOff),
+      assignmentPenaltyOff: input.assignmentPenaltyOff === undefined ? before.assignmentPenaltyOff : autoApproveOffOf(input.assignmentPenaltyOff),
+      noShowPenaltyOff: input.noShowPenaltyOff === undefined ? before.noShowPenaltyOff : autoApproveOffOf(input.noShowPenaltyOff),
+      vendorCancelOff: input.vendorCancelOff === undefined ? before.vendorCancelOff : autoApproveOffOf(input.vendorCancelOff),
+      driverCancelOff: input.driverCancelOff === undefined ? before.driverCancelOff : autoApproveOffOf(input.driverCancelOff),
       ...(lc !== undefined ? { localCancellation: { before: customerNoShowChargeRuleOf(lc.before), after: customerNoShowChargeRuleOf(lc.after), noShow: customerNoShowChargeRuleOf(lc.noShow) } }
         : before.localCancellation.saved ? { localCancellation: { before: before.localCancellation.before, after: before.localCancellation.after, noShow: before.localCancellation.noShow } } : {}),
       updatedBy: actor.uid, updatedByName: actor.name, updatedAt: FieldValue.serverTimestamp(),

@@ -7,7 +7,7 @@ import { settleBooking } from './backend';
 
 /** A reason the office offers partners; `penalty` off means that reason is never charged, `amount` is its own fixed charge. */
 export interface CancelReason { id: string; label: string; penalty: boolean; amount?: number }
-export interface CancellationPolicy { lastMinuteHours: number; lastMinuteCharge: number; graceHours: number; afterGraceCharge: number; reasons?: CancelReason[] }
+export interface CancellationPolicy { lastMinuteHours: number; lastMinuteCharge: number; graceHours: number; afterGraceCharge: number; reasons?: CancelReason[]; /** Services with no cancellation penalty. */ penaltyOff?: string[] }
 export const DEFAULT_POLICY: CancellationPolicy = { lastMinuteHours: 4, lastMinuteCharge: 1000, graceHours: 4, afterGraceCharge: 500 };
 
 export interface DriverCancellation {
@@ -57,7 +57,7 @@ const rupees = (v: unknown, d: number) => (typeof v === 'number' && Number.isSaf
 export function subscribeToCancellationPolicy(cb: (p: CancellationPolicy) => void) {
   return onSnapshot(doc(db, 'settings', 'operations'), (snap) => {
     const c = (snap.data()?.partnerCancellation ?? {}) as Record<string, unknown>;
-    cb({ lastMinuteHours: hours(c.lastMinuteHours, 4), lastMinuteCharge: rupees(c.lastMinuteCharge, 1000), graceHours: hours(c.graceHours, 4), afterGraceCharge: rupees(c.afterGraceCharge, 500), reasons: partnerReasonsOf(snap.data()?.unallocationReasons) });
+    cb({ lastMinuteHours: hours(c.lastMinuteHours, 4), lastMinuteCharge: rupees(c.lastMinuteCharge, 1000), graceHours: hours(c.graceHours, 4), afterGraceCharge: rupees(c.afterGraceCharge, 500), reasons: partnerReasonsOf(snap.data()?.unallocationReasons), penaltyOff: Array.isArray(snap.data()?.unallocationPenaltyOff) ? snap.data()!.unallocationPenaltyOff : [] });
   }, () => cb(DEFAULT_POLICY));
 }
 

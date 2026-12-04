@@ -2,6 +2,12 @@
    a name looks like plain text until it is pointed at. */
 .urx { width: 100%; max-width: 740px; margin: 20px auto 0; }
 .urx-card { overflow-x: auto; border: 1px solid var(--color-line); border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / .05); }
+/* Which services are charged: one line above the table, on the same left edge as the reason names. */
+.urx-services { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 20px; border-bottom: 1px solid var(--color-line); }
+.urx-services__title { color: var(--color-muted); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.urx-service { display: inline-flex; align-items: center; gap: 6px; color: var(--color-ink); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.urx-service input { width: 16px; height: 16px; accent-color: var(--color-brand); cursor: pointer; }
+.urx-service input:disabled { cursor: not-allowed; }
 .urx-row { display: grid; grid-template-columns: minmax(190px, 1fr) 90px 108px 72px 94px 34px; align-items: center; min-height: 40px; padding: 0 10px; }
 .urx-row + .urx-row { border-top: 1px solid #eef1f5; }
 .urx-row:not(.urx-row--head):hover { background: #fafbfc; }

@@ -15,6 +15,7 @@ import { UNPUBLISHED, agreedPayoutOf, assignableVehicle, docId, money, resolvePa
 import { loadCommissionPolicy } from './commission';
 import { assertDriverEligible, assertScheduleFree, bookingDutyClass, loadHeldDuties, loadScheduleConfig } from './eligibility';
 import { vehicleServesDuty } from './domain/eligibility';
+import { fuelRuleBlocker } from './domain/fuelRule';
 import { REFUND_STATUSES, RefundStatus, maxRefund, refundBlocker, summarizePayments, transitionBlocker } from './domain/bookingFlow';
 import { customerCancellationFee } from './domain/customerCancellation';
 import { formatDateTime12, pickupInstant } from './domain/time';
@@ -518,7 +519,7 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
     const asked = customerApprovedVehicle ? { ...b, vehicleSubstitute: { vehicleId } } : b;
     const vehicle = vehicleId ? await assignableVehicle(tx, vehicleId, vendorId, newDriverId, asked) : null;
     // Recorded only when the vehicle really is outside the booked category or seats; later checks (trip start) read it.
-    const substitute = customerApprovedVehicle && vehicle && !vehicleServesDuty(vehicle.data, { dutyClass: bookingDutyClass(b), passengerSeatsRequired: b.passengerSeatsRequired }).ok
+    const substitute = customerApprovedVehicle && vehicle && (!vehicleServesDuty(vehicle.data, { dutyClass: bookingDutyClass(b), passengerSeatsRequired: b.passengerSeatsRequired }).ok || fuelRuleBlocker(scheduleCfg.fuelRule, b, vehicle.data))
       ? { vehicleId: vehicle.id, vehicleNumber: vehicle.number, vehicleCategory: text(vehicle.data.category || vehicle.data.vehicleClass, 40), bookedCategory: text(b.vehicleCategory || b.vehicle, 80), customerApproved: true, note: reason, by: admin.uid, byName: admin.name, at: Timestamp.now() }
       : null;
     assertScheduleFree(vehicleHeld, vehicle?.number ? `Vehicle ${vehicle.number}` : 'This vehicle', b, bookingId, scheduleCfg, force);
@@ -556,7 +557,7 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
       // The office put this partner on the duty: a commitment without automatic penalties. A vendor's own commitment is kept.
       ...(vendorId && b.assignedVendorId === vendorId && b.partnerCommitment
         ? { needsAttention: FieldValue.delete() }
-        : commitmentFields(ops.data(), vendorId ? 'vendor' : 'driver', vendorId || newDriverId, vendorId ? vendorName : text(driver.name), 'office')),
+        : commitmentFields(ops.data(), vendorId ? 'vendor' : 'driver', vendorId || newDriverId, vendorId ? vendorName : text(driver.name), 'office', b)),
     });
     // Close any published offer so a competing claim or bid cannot win after this commit.
     if (m.exists) {

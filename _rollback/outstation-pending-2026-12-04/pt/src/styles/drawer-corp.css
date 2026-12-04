@@ -1,0 +1,199 @@
+/* ── Side drawer (menu), corporate style ─────────────────────────────────────────────────────────────────────────
+   The same visual language as the booking pages (ride-corp.css): a pale grey canvas, white cards with one thin border,
+   small uppercase section headings with a short brand-blue bar, and one set of line icons in soft blue tiles.
+   The account sits on top as a deep navy card (theme ink), with a "Verified" badge and the emergency contact on a white
+   strip below. Loaded last, so it settles the earlier drawer / account rules. */
+
+/* Menu button: crisp ink bars; the shorter blue middle bar slides out to full length on hover. */
+html body .topbar .menu-btn { border-radius: 12px; color: #0c1b3d; transition: background 0.18s ease; }
+html body .topbar .menu-btn:hover { background: #edf4ff; }
+html body .topbar .menu-btn:focus-visible { outline: 2px solid var(--brand, #1665e8); outline-offset: 2px; }
+html body .topbar .menu-btn .menu-icon { display: block; margin: auto; }
+html body .topbar .menu-btn .menu-icon__mid { transform-box: fill-box; transform-origin: left center; transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+html body .topbar .menu-btn:hover .menu-icon__mid,
+html body .topbar .menu-btn[aria-expanded='true'] .menu-icon__mid { transform: scaleX(1.6); }
+
+/* Panel, header and close button. */
+html body .drawer--profile .drawer__panel { background: #f4f6fb; }
+/* The logo sits in the true centre: equal side padding, and the close button is taken out of the row. */
+html body .drawer--profile .drawer__head { position: relative; justify-content: center; padding: 12px 56px; border-bottom: 1px solid #e3e8f1; background: #fff; }
+html body .drawer--profile .drawer__close {
+  position: absolute; top: 50%; right: 12px; translate: 0 -50%;
+  width: 36px; height: 36px; border: 1px solid #e3e8f1; border-radius: 10px; background: #fff; color: #0f1f3d;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+html body .drawer--profile .drawer__close:hover { border-color: #a9c8fb; background: #edf4ff; color: var(--brand, #1665e8); }
+html body .drawer--profile .drawer__body { padding: 16px 14px 28px; }
+html body .drawer--profile .account--drawer,
+html body .drawer--profile .account--drawer .account__groups { gap: 18px; }
+
+/* Account card: a small light ticket. The name and a round arrow on top; past a torn line, the number and the Verified
+   tag. No photo. The editor opens under it in its own white card. */
+html body .drawer--profile .profile-card.profile-card--combined { overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html body .drawer--profile .profile-card--combined .profile-card__head { position: relative; display: block; overflow: hidden; padding: 0; border: 1.5px solid #cfdefc; border-radius: 18px; background: linear-gradient(180deg, #fff 0 48px, #f2f6ff 48px); box-shadow: 0 14px 24px -22px rgb(13 45 110 / 0.7); }
+/* A half-round bite out of each side, level with the torn line. */
+html body .drawer--profile .profile-card--combined .profile-card__head::before,
+html body .drawer--profile .profile-card--combined .profile-card__head::after { content: ''; position: absolute; top: 40px; width: 16px; height: 16px; box-sizing: border-box; border: 1.5px solid #cfdefc; border-radius: 50%; background: #f4f6fb; pointer-events: none; }
+html body .drawer--profile .profile-card--combined .profile-card__head::before { left: -9px; }
+html body .drawer--profile .profile-card--combined .profile-card__head::after { right: -9px; }
+html body .drawer--profile .profile-card--combined .profile-card__open { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+html body .drawer--profile .profile-card--combined .profile-card__info { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 48px 36px; align-items: center; column-gap: 8px; }
+html body .drawer--profile .profile-card__who { display: contents; }
+html body .drawer--profile .profile-card--combined .profile-card__name { grid-column: 1 / -1; grid-row: 1; min-width: 0; padding: 0 50px 0 16px; color: #0f1f3d; font-size: 1.02rem; font-weight: 900; }
+html body .drawer--profile .profile-card--combined .profile-card__sub { grid-column: 1; grid-row: 2; align-self: stretch; margin: 0 0 0 14px; border-top: 0; color: #3d517c; font-size: 0.8rem; font-weight: 800; line-height: 36px; }
+html body .drawer--profile .profile-card__badge { grid-column: 2; grid-row: 2; display: inline-flex; align-items: center; gap: 3px; margin-right: 13px; padding: 1px 8px 1px 6px; border-radius: 999px; background: #e7f7ee; color: #15803d; font-size: 0.55rem; font-weight: 900; letter-spacing: 0.08em; line-height: 1.8; text-transform: uppercase; }
+/* The torn line. */
+html body .drawer--profile .profile-card--combined .profile-card__info::after { content: ''; position: absolute; top: 47px; left: 14px; right: 14px; border-top: 2px dashed #cfdefc; }
+html body .drawer--profile .profile-card--combined .profile-card__open > .icon { position: absolute; z-index: 1; top: 9px; right: 11px; box-sizing: content-box; width: 16px; height: 16px; padding: 7px; border-radius: 50%; background: var(--brand, #1665e8); color: #fff; }
+html body .drawer--profile .profile-card--combined .profile-card__open:hover > .icon { color: #fff; transform: none; }
+html body .drawer--profile .profile-card--combined .profile-card__open.is-open > .icon { color: #fff; transform: rotate(90deg); }
+html body .drawer--profile .profile-card--combined .profile-card__open:focus-visible { outline: 2px solid var(--brand, #1665e8); outline-offset: -4px; border-radius: 16px; }
+html body .drawer--profile .profile-card--combined .profile-card__head + .inline-edit { margin-top: 10px; padding-top: 14px; border: 1px solid #dde7fb; border-radius: 16px; }
+html body .drawer--profile .profile-card--combined .profile-card__extra { border-top: 0; background: #fff; }
+html body .drawer--profile .profile-card--combined .profile-card__extra .setting { min-height: 56px; padding: 8px 14px; }
+html body .drawer--profile .profile-card--combined .profile-card__extra .setting:hover { background: #f7f9fd; }
+
+/* Signed out: the same light ticket, with the Sign in button below the torn line. The section keeps its height in the
+   drawer's column because it is not allowed to shrink (it clips the bites). */
+html body .drawer--profile .drawer-welcome {
+  display: grid; flex: none; gap: 4px; overflow: hidden; padding: 16px 16px 0; border: 1.5px solid #cfdefc; border-radius: 18px;
+  background: #fff; text-align: center; box-shadow: 0 14px 24px -22px rgb(13 45 110 / 0.7);
+}
+html body .drawer--profile .drawer-welcome__eyebrow { color: var(--brand, #1665e8); font-size: 0.625rem; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; }
+html body .drawer--profile .drawer-welcome__title { color: #0f1f3d; font-size: 1.0625rem; font-weight: 900; line-height: 1.3; letter-spacing: -0.01em; }
+html body .drawer--profile .drawer-welcome__text { margin: 0; color: #55627f; font-size: 0.8rem; font-weight: 600; line-height: 1.45; text-wrap: balance; }
+/* The torn line, with a half-round bite out of each side. */
+html body .drawer--profile .drawer-welcome__foot { position: relative; margin: 10px -16px 0; padding: 12px 16px 14px; border-top: 2px dashed #cfdefc; background: #f2f6ff; }
+html body .drawer--profile .drawer-welcome__foot::before,
+html body .drawer--profile .drawer-welcome__foot::after { content: ''; position: absolute; top: -9px; width: 16px; height: 16px; box-sizing: border-box; border: 1.5px solid #cfdefc; border-radius: 50%; background: #f4f6fb; pointer-events: none; }
+html body .drawer--profile .drawer-welcome__foot::before { left: -9px; }
+html body .drawer--profile .drawer-welcome__foot::after { right: -9px; }
+html body .drawer--profile .drawer-welcome__btn {
+  width: 100%; min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--brand, #1665e8); color: #fff;
+  font: inherit; font-size: 0.875rem; font-weight: 800; cursor: pointer; box-shadow: 0 10px 18px -12px rgb(22 101 232 / 0.9);
+  transition: background 0.18s ease;
+}
+html body .drawer--profile .drawer-welcome__btn:hover { background: var(--brand-hover, #0f52c4); }
+html body .drawer--profile .drawer-welcome__btn:focus-visible { outline: 2px solid var(--brand, #1665e8); outline-offset: 3px; }
+
+/* Section headings: small caps with a short brand-blue bar. */
+html body .drawer--profile .account .group { gap: 8px; }
+html body .drawer--profile .account .group > h2.eyebrow {
+  position: relative; display: block; width: auto; margin: 0 0 0 2px; padding: 0 0 0 11px; background: none;
+  color: #5b6780; font-size: 0.65625rem; font-weight: 900; letter-spacing: 0.14em; line-height: 1.4;
+}
+html body .drawer--profile .account .group > h2.eyebrow::before {
+  content: ''; position: absolute; top: 50%; left: 0; width: 3px; height: 12px; margin-top: -6px; border-radius: 2px; background: var(--brand, #1665e8);
+}
+
+/* Menu cards and rows. */
+html body .drawer--profile .account .card--list { border: 1px solid #e3e8f1; border-radius: 16px; background: #fff; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04); }
+html body .drawer--profile .account .setting { min-height: 62px; padding: 10px 14px; gap: 12px; color: #0f1f3d; }
+html body .drawer--profile .account .setting + .setting { border-top: 1px solid #eef1f6; }
+html body .drawer--profile .account a.setting:hover,
+html body .drawer--profile .account button.setting:hover { background: #f7f9fd; }
+html body .drawer--profile .account .setting__label { color: #0f1f3d; font-size: 0.90625rem; font-weight: 800; letter-spacing: -0.005em; }
+html body .drawer--profile .account .setting__value { color: #7b879d; font-size: 0.78rem; font-weight: 700; }
+html body .drawer--profile .account .setting > .icon:last-child { color: #a3adbf; }
+html body .drawer--profile .account .setting:hover > .icon:last-child { color: var(--brand, #1665e8); transform: translateX(3px); }
+
+/* Icon tiles: soft blue, filling blue on hover; the emergency row is red. */
+html body .drawer--profile .account .setting__icon--line {
+  display: grid; place-items: center; flex: none; width: 38px; height: 38px;
+  border: 1px solid #d6e6ff; border-radius: 11px; background: #edf4ff; color: var(--brand, #1665e8);
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+html body .drawer--profile .account .setting:hover .setting__icon--line { border-color: var(--brand, #1665e8); background: var(--brand, #1665e8); color: #fff; transform: none; }
+html body .drawer--profile .account .setting--red .setting__icon--line { border-color: #fbd5d1; background: #fff1f0; color: #d92d20; }
+html body .drawer--profile .account .setting--red:hover .setting__icon--line { border-color: #d92d20; background: #d92d20; color: #fff; }
+
+/* Log out: a quiet outlined button on its own. */
+html body .drawer--profile .drawer-signout {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px;
+  border: 1px solid #f3d0cd; border-radius: 14px; background: #fff; color: #b42318;
+  font: inherit; font-size: 0.90625rem; font-weight: 800; cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+html body .drawer--profile .drawer-signout:hover { border-color: #e9a29b; background: #fff5f4; }
+html body .drawer--profile .drawer-signout:focus-visible { outline: 2px solid #b42318; outline-offset: 2px; }
+html body .drawer--profile .account__legal { margin: 12px 0 0; color: #8a94a8; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.02em; }
+
+/* Two-line rows (label + short description), here and on the account page. */
+.setting__text { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; }
+.setting__text .setting__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setting__hint { overflow: hidden; color: var(--muted, #5b6472); font-size: 0.75rem; font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+html body .drawer--profile .setting__hint { color: #66728a; }
+
+@media (prefers-reduced-motion: reduce) {
+  html body .topbar .menu-btn .menu-icon__mid,
+  html body .drawer--profile .account .setting__icon--line { transition: none; }
+}
+
+/* The editor's second block */
+html body .drawer--profile .profile-card--combined .inline-edit { background: #fff; }
+.profile-sub { margin: 16px 0 8px; padding-top: 14px; border-top: 1px solid #e3e8f1; color: #0f1f3d; font-size: .7rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+.email-verify { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: -4px 0 0; color: #8a4b05; font-size: .75rem; font-weight: 700; }
+.email-verify button { min-height: 32px; padding: 0 12px; border: 1.5px solid var(--brand, #1665e8); border-radius: 9px; background: #fff; color: var(--brand, #1665e8); font: inherit; font-weight: 800; cursor: pointer; }
+.email-verify button:disabled { opacity: .6; cursor: progress; }
+.email-verify small { flex-basis: 100%; color: #b42318; font-size: .72rem; }
+.email-verify--ok { color: #14713c; }
+
+/* Compact editor: no blank stretches, Save and Cancel side by side with the field above */
+html body .drawer--profile .inline-edit .simple-form { gap: 10px; padding: 12px; }
+html body .drawer--profile .inline-edit .field { gap: 4px; margin: 0; min-height: 0; }
+html body .drawer--profile .inline-edit .field > :not(label):not(input):not(.input):not([class*="prefix"]):not([class*="wrap"]):not([class*="control"]):not([class*="error"]) { display: none; }
+html body .drawer--profile .inline-edit .btn { min-height: 44px; margin: 0; }
+html body .drawer--profile .inline-edit .btn--ghost { min-height: 36px; }
+html body .drawer--profile .inline-edit .simple-form__lead { display: none; }
+html body .drawer--profile .inline-edit .email-verify { margin: -4px 0 0; }
+html body .drawer--profile .inline-edit .profile-sub { margin: 10px 0 8px; }
+
+/* ── The menu under the account card ── */
+/* Titles in the middle between two fine rules that end in a blue dot, as on the booking page. */
+html body .drawer--profile .account .group > h2.eyebrow { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 0; text-align: center; color: #0f1f3d; font-size: 0.62rem; }
+html body .drawer--profile .account .group > h2.eyebrow::before,
+html body .drawer--profile .account .group > h2.eyebrow::after { content: ''; position: static; flex: 1 1 14px; max-width: 46px; width: auto; height: 5px; margin: 0; border-radius: 0; background: radial-gradient(circle, var(--brand, #1665e8) 2px, transparent 2.6px) right / 5px 5px no-repeat, linear-gradient(90deg, transparent, #9dbbf5) center / 100% 1px no-repeat; }
+html body .drawer--profile .account .group > h2.eyebrow::after { transform: scaleX(-1); }
+
+/* Bookings & payments: three tiles side by side. Their descriptions are still read out. */
+html body .drawer--profile .account .group--trips .card--list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html body .drawer--profile .account .group--trips .setting { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 7px; min-width: 0; min-height: 0; padding: 11px 5px 9px; border: 1.5px solid #dde7fb; border-radius: 18px 18px 18px 6px; background: #fff; text-align: center; transition: border-color 0.15s ease, transform 0.15s ease; }
+html body .drawer--profile .account .group--trips .setting:hover { border-color: var(--brand, #1665e8); background: #fff; transform: translateY(-2px); }
+html body .drawer--profile .account .group--trips .setting__icon--line { width: 40px; height: 40px; border: 0; border-radius: 50%; background: #eaf1ff; box-shadow: 0 0 0 4px #f5f8ff; }
+html body .drawer--profile .account .group--trips .setting:hover .setting__icon--line { background: var(--brand, #1665e8); color: #fff; }
+html body .drawer--profile .account .group--trips .setting__text { flex: 0 0 auto; justify-items: center; width: 100%; }
+html body .drawer--profile .account .group--trips .setting__label { overflow: visible; font-size: 0.72rem; line-height: 1.3; white-space: normal; text-wrap: balance; }
+html body .drawer--profile .account .group--trips .setting__hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html body .drawer--profile .account .group--trips .card--list .setting > span.icon:last-child { display: none !important; }
+
+/* Language: one slim pill, the current choice in a blue tag. */
+html body .drawer--profile .account .setting--lang { min-height: 46px; padding: 5px 10px 5px 6px; gap: 10px; }
+html body .drawer--profile .account .card--list:has(.setting--lang) { overflow: hidden; border: 1.5px solid #dde7fb; border-radius: 23px; }
+html body .drawer--profile .account .setting--lang .setting__icon--line { width: 34px; height: 34px; border: 0; border-radius: 50%; }
+html body .drawer--profile .account .setting--lang .setting__label { overflow: visible; font-size: 0.8rem; line-height: 1.35; white-space: normal; }
+html body .drawer--profile .account .setting--lang .setting__hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html body .drawer--profile .account .setting--lang .setting__value { flex: none; padding: 2px 11px; border-radius: 999px; background: var(--brand, #1665e8); color: #fff; font-size: 0.68rem; font-weight: 900; }
+html body .drawer--profile .account .setting--lang[aria-expanded='true'] > .icon:last-child { transform: rotate(90deg); }
+
+/* Support & information: stops along a dashed route. */
+html body .drawer--profile .account .group--help .card--list { position: relative; padding: 3px 0; border: 1.5px solid #dde7fb; border-radius: 18px; }
+html body .drawer--profile .account .group--help .card--list::before { content: ''; position: absolute; top: 28px; bottom: 28px; left: 28px; border-left: 2px dashed #bcd2fb; pointer-events: none; }
+html body .drawer--profile .account .group--help .setting { min-height: 50px; padding: 6px 12px; gap: 12px; border: 0; background: none; }
+html body .drawer--profile .account .group--help .setting:hover { background: #f5f8ff; }
+html body .drawer--profile .account .group--help .setting__icon--line { position: relative; z-index: 1; width: 34px; height: 34px; border: 2px solid var(--brand, #1665e8); border-radius: 50%; background: #fff; }
+html body .drawer--profile .account .group--help .setting:hover .setting__icon--line { background: var(--brand, #1665e8); color: #fff; }
+html body .drawer--profile .account .group--help .setting__icon--line svg { width: 17px; height: 17px; }
+html body .drawer--profile .account .group--help .setting__label { font-size: 0.82rem; }
+html body .drawer--profile .account .group--help .setting__hint { font-size: 0.68rem; }
+
+/* Log out: a small pill in the middle. */
+html body .drawer--profile .drawer-signout { width: auto; min-width: 150px; min-height: 40px; margin: 0 auto; padding: 0 22px; border-radius: 999px; font-size: 0.8rem; }
+html body .drawer--profile .account__legal { text-align: center; }
+@media (max-width: 339.98px) {
+  html body .drawer--profile .account .setting--lang { gap: 7px; }
+  html body .drawer--profile .account .setting--lang .setting__label { font-size: 0.72rem; }
+  html body .drawer--profile .account .setting--lang .setting__value { padding: 2px 8px; }
+  html body .drawer--profile .account .group--trips .card--list { gap: 6px; }
+  html body .drawer--profile .account .group--trips .setting__label { font-size: 0.66rem; }
+}
+@media (prefers-reduced-motion: reduce) { html body .drawer--profile .account .group--trips .setting { transition: none; } }

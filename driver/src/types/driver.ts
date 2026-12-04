@@ -11,7 +11,14 @@ export type ApprovalStatus = 'Pending' | 'Approved' | 'Rejected' | 'Suspended';
 
 export type DocumentStatus = 'Pending' | 'Approved' | 'Rejected';
 
-export type VehicleCategory = 'Hatchback' | 'Sedan' | 'SUV' | 'Premium SUV' | 'Tempo Traveller';
+export type VehicleCategory = 'Hatchback' | 'Sedan' | 'SUV' | 'Premium SUV' | 'Tempo Traveller' | 'Mini Bus' | 'Bus' | 'Auto' | 'Bike';
+
+/** The office's decision on one file; it stands only while the file keeps the expiry date that was checked. */
+export interface DocVerdict {
+  ok: boolean;
+  why: string;
+  expiry: string;
+}
 
 export interface DriverProfile {
   id: string;
@@ -41,6 +48,8 @@ export interface DriverProfile {
   approvalStatus: ApprovalStatus;
   docStatus: DocumentStatus;
   rejectionReason?: string;
+  /** What the office decided about each uploaded file, by its URL (approvalHistory). */
+  docVerdicts?: Record<string, DocVerdict>;
   presenceStatus: DriverStatus;
   /** The fleet operator has put this driver on hold (vendor fleet panel); NESAM stops giving them duties. */
   fleetSuspended: boolean;
@@ -152,6 +161,11 @@ export interface VehicleDetails {
   rearPhotoUrl: string;
   sidePhotoUrl: string;
   interiorPhotoUrl: string;
+  /** The back of the RC card. */
+  rcBackDocUrl: string;
+  /** A roof carrier on the vehicle (required on CNG) and its photo. */
+  roofCarrier?: boolean;
+  roofCarrierPhotoUrl: string;
   /** Automatic detection result; absent until the vehicle was checked. */
   vahan?: VahanSnapshot;
 }
@@ -258,6 +272,10 @@ export interface TripDetails {
   totalPaid?: number;
   /** The cash the server recorded as collected by this driver when the cash trip ended (what to take from the customer). */
   cashAtTripEnd?: number;
+  /** How that money was received: 'UPI' when the driver said so, else cash. */
+  cashAtTripEndMethod?: 'Cash' | 'UPI';
+  /** The ending odometer photo, once taken (its storage path). */
+  endOdometerPhoto?: string;
   /** The customer fare as the booking stored it: what is included and what is payable separately. */
   fareLines?: { key: string; label: string; detail?: string; amount: number | null; treatment: 'included' | 'extra' | 'not_applicable' }[];
   reachedPickupAt?: Date | null;
@@ -350,6 +368,9 @@ export interface PriorityOfferInfo {
 }
 
 export interface MarketplaceOffer {
+  /** Whose booking it is and which service it counts as, for the office's fuel rule (utils/fuelRule.ts). */
+  brandId?: string;
+  fuelService?: string;
   /** The booked category's saved class, read by the category rule (utils/cabTier.ts). */
   dutyClass?: string;
   /** Shown but not takeable: one category above the driver's own. The office may assign it if the customer agrees. */

@@ -1,0 +1,67 @@
+<!doctype html><html lang="ta"><head><meta charset="utf-8"><title>NESAM Insta Post Designs</title>
+<link href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@500;700;800&family=Montserrat:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Montserrat,'Mukta Malar','Nirmala UI',sans-serif;color:#111827;background:#eef0f3}
+.post{width:1080px;height:1350px;position:relative;overflow:hidden;background:#fff}
+.post>*{position:absolute}
+.logo{height:112px;left:50%;transform:translateX(-50%);top:50px}
+.t{font-family:'Mukta Malar','Nirmala UI',sans-serif;font-weight:800;text-align:center;left:0;right:0;line-height:1.18}
+.chips{left:50px;right:50px;display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
+.chips span{background:#fff;border:3px solid #d6162a;border-radius:60px;padding:11px 28px;font-size:29px;font-weight:800}
+.foot{left:0;right:0;bottom:0;height:178px;background:#d6162a;color:#fff;text-align:center;padding-top:24px}
+.foot b{display:block;font-size:62px;font-weight:900;letter-spacing:1px}
+.foot small{display:block;font-size:30px;font-weight:600;margin-top:4px}
+/* A */
+.a .bg{width:1080px;left:0;top:-170px}
+.a .fade{left:0;right:0;top:0;height:640px;background:linear-gradient(#fff 22%,rgba(255,255,255,.88) 60%,rgba(255,255,255,0))}
+.a .chips{bottom:208px;left:30px;right:30px;gap:12px;flex-wrap:nowrap}.a .chips span{padding:11px 22px;font-size:27px}
+/* B */
+.b .big{top:208px;font-size:128px;font-weight:900;text-align:center;left:0;right:0;line-height:1.02;color:#d6162a}
+.b .big i{display:block;font-style:normal;color:#111827;font-size:76px}
+.b .t{top:462px;z-index:1;font-size:54px}
+.b .disc{width:820px;height:820px;border-radius:50%;background:#fdecee;left:130px;top:590px}
+.b .car{width:970px;left:55px;top:462px}
+.b .list{left:60px;right:60px;bottom:212px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.b .list span{background:#fff;border-radius:18px;border-bottom:6px solid #d6162a;box-shadow:0 6px 22px rgba(0,0,0,.09);text-align:center;padding:18px 6px;font:800 32px/1.25 'Mukta Malar','Nirmala UI'}
+/* C */
+.c .photo{left:0;top:445px;width:1080px;height:727px;object-fit:cover;object-position:74% 50%}
+.c .rule{left:0;right:0;top:437px;height:8px;background:#d6162a}
+.c .chips{bottom:204px}
+/* preview */
+.gallery{display:flex;gap:28px;padding:28px;justify-content:center;flex-wrap:wrap}
+.card{text-align:center}.card h2{font:800 22px 'Mukta Malar','Nirmala UI';margin-bottom:10px}
+.card div.frame{width:432px;height:540px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.15)}
+.card .post{transform:scale(.4);transform-origin:0 0;text-align:left}
+.card a{display:inline-block;margin-top:12px;color:#d6162a;font-weight:800}
+body.one{background:#fff}
+</style></head><body>
+<template id="a"><div class="post a">
+<img class="bg" src="img/hero-mobile.png"><div class="fade"></div><img class="logo" src="img/logo-line.png">
+<div class="t" style="top:210px;font-size:96px">ஊருக்குப் போகணுமா?</div>
+<div class="t" style="top:338px;font-size:62px;color:#d6162a">NESAM Cabs இருக்கு!</div>
+<div class="t" style="top:440px;font-size:38px;font-weight:700">புக் செய்யும் முன்பே கட்டணம் தெரியும்</div>
+<div class="chips"><span>One Way Drop</span><span>Round Trip</span><span>Airport</span><span>Local</span><span>Rental</span></div>
+<div class="foot"><b>90250 99990</b><small>www.nesamcabs.com</small></div></div></template>
+<template id="b"><div class="post b">
+<img class="logo" src="img/logo-line.png">
+<div class="big">ONE WAY<i>DROP TAXI</i></div>
+<div class="t">போகும் வழிக்கு மட்டும் கட்டணம்</div>
+<div class="disc"></div><img class="car" src="img/sedan.png">
+<div class="list"><span>கட்டணம் முன்பே தெரியும்</span><span>சரிபார்க்கப்பட்ட டிரைவர்கள்</span><span>சுத்தமான<br>AC கார்</span></div>
+<div class="foot"><b>90250 99990</b><small>www.nesamcabs.com</small></div></div></template>
+<template id="c"><div class="post c">
+<img class="logo" src="img/logo-line.png">
+<div class="t" style="top:200px;font-size:84px">குடும்பத்தோட பயணமா?</div>
+<div class="t" style="top:316px;font-size:48px;color:#d6162a">நிம்மதியா போங்க, நாங்க ஓட்டுறோம்</div>
+<img class="photo" src="img/hero-family.png"><div class="rule"></div>
+<div class="chips" style="bottom:204px"><span>Innova &amp; SUV</span><span>Sedan</span><span>Outstation</span><span>Pilgrimage</span></div>
+<div class="foot"><b>90250 99990</b><small>www.nesamcabs.com</small></div></div></template>
+<script>
+const q=new URLSearchParams(location.search).get('p'),get=k=>document.getElementById(k).content.cloneNode(true);
+if(q){document.body.className='one';document.body.appendChild(get(q));}
+else{const g=document.createElement('div');g.className='gallery';
+for(const [k,n] of [['a','Design 1 · ஊர் பயணம்'],['b','Design 2 · One Way Drop'],['c','Design 3 · குடும்பம்']]){
+const c=document.createElement('div');c.className='card';c.innerHTML=`<h2>${n}</h2><div class="frame"></div><a href="nesam-post-${k}.png" download>PNG திற</a>`;
+c.querySelector('.frame').appendChild(get(k));g.appendChild(c);}document.body.appendChild(g);}
+</script></body></html>

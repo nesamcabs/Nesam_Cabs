@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Icon } from "../ui";
 import type { IconName } from "../ui/Icon";
 import InfoTip from "../ui/InfoTip";
@@ -8,12 +9,14 @@ import "../../styles/autoPublish.css";
 const ICONS: Record<AutoPublishTripType, IconName> = { local: "map-pin", rental: "clock", one_way: "arrow-right", round_trip: "arrow-left-right", multicity: "route", airport: "plane" };
 
 /**
- * Auto Approve New Bookings: one line with the main switch, then one box with every service side by side, each on or off.
- * `skipped` holds the services left to the office, so a service nobody has touched is on.
+ * Auto Approve New Bookings: one line with the main switch, then a drop-down box with every service side by side, each on
+ * or off. `skipped` holds the services left to the office, so a service nobody has touched is on.
  */
 export default function AutoApprovePanel({ enabled, skipped, onEnabled, onSkipped, disabled }: {
   enabled: boolean; skipped: AutoPublishTripType[]; onEnabled: (on: boolean) => void; onSkipped: (types: AutoPublishTripType[]) => void; disabled?: boolean;
 }) {
+  // The services are a drop-down, as in Auto Publish: closed until asked for.
+  const [open, setOpen] = useState(false);
   const flip = (type: AutoPublishTripType, on: boolean) => onSkipped(AUTO_PUBLISH_TRIP_TYPES.filter((t) => (t === type ? !on : skipped.includes(t))));
 
   return (
@@ -25,10 +28,15 @@ export default function AutoApprovePanel({ enabled, skipped, onEnabled, onSkippe
           how={enabled ? "Only the services switched on are approved automatically. The office approves the rest." : undefined}
           affects={enabled ? "New bookings with a verified fare move to To Publish automatically." : undefined} />
         {!enabled && <span className="ap-bar__off">The office team approves each new booking.</span>}
-        <span className="ap-bar__switch"><Switch label="Auto Approve new bookings" checked={enabled} disabled={disabled} onChange={onEnabled} /></span>
+        <span className="ap-bar__switch"><Switch label="Auto Approve new bookings" checked={enabled} disabled={disabled} onChange={(on) => { setOpen(on); onEnabled(on); }} /></span>
+        {enabled && (
+          <button type="button" className="ap-drop" aria-expanded={open} aria-label={open ? "Hide services" : "Show services"} onClick={() => setOpen(!open)}>
+            <Icon name="chevron-down" size={18} />
+          </button>
+        )}
       </div>
 
-      {enabled && (
+      {enabled && open && (
         <div className="aa-box">
           <ul className="aa-strip">
             {AUTO_PUBLISH_TRIP_TYPES.map((type) => {

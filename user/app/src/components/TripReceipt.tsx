@@ -6,7 +6,7 @@ import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import type { TripRecord } from '../types';
-import { FareLines, tripFareLines } from './FareLines';
+import { FareLines, finalKmLine, tripFareLines, tripFareTotal } from './FareLines';
 import { useTripGst } from '../hooks/useTripGst';
 import { GST_LINE_KEYS, gstReceiptHtml, gstViewOfFare, type GstView } from '../utils/gst';
 import { COMPANY_NAME, COMPANY_UPI_ID, CUSTOMER_PAYMENTS_ENABLED, GST_RATE } from '../config/constants';
@@ -75,7 +75,7 @@ ${trip.driver ? `<b>Driver:</b> ${escapeHtml(trip.driver.name)} · ${escapeHtml(
 <b>Payment:</b> ${escapeHtml(trip.paymentMethod)} (${escapeHtml(trip.paymentStatus)})</div>
 <table>${rows}<tr class="total"><td>Total</td><td class="r">${escapeHtml(money(payableAmount(trip)))}</td></tr></table>
 ${gstBox}${paidRows}${extrasBox}
-<p class="muted">${gstNote} Upfront fare based on ${escapeHtml(formatDistance(trip.distanceKm))} / ${escapeHtml(formatDuration(trip.durationMin))} estimated. Thank you for riding with NESAM.</p>
+<p class="muted">${gstNote} ${finalKmLine(trip) ? `Final bill: ${escapeHtml(finalKmLine(trip))}.` : `Upfront fare based on ${escapeHtml(formatDistance(trip.distanceKm))} / ${escapeHtml(formatDuration(trip.durationMin))} estimated.`} Thank you for riding with NESAM.</p>
 </body></html>`;
 }
 
@@ -116,7 +116,8 @@ export function TripReceipt({ trip, customerName }: { trip: TripRecord; customer
           <Text style={type.h3}>Receipt</Text>
           <Text style={type.small}>{trip.bookingId}</Text>
         </View>
-        <FareLines lines={tripFareLines(trip)} total={trip.fareBreakdown?.total ?? trip.fare} tolls={trip.tollCharges + (trip.tollGst ?? 0)} gst={gst} />
+        {finalKmLine(trip) ? <Text style={[type.small, { marginBottom: space.sm }]}>{finalKmLine(trip)}</Text> : null}
+        <FareLines lines={tripFareLines(trip)} total={tripFareTotal(trip)} tolls={trip.tollCharges + (trip.tollGst ?? 0)} gst={gst} />
         {trip.paid && trip.paid.totalPaid > 0 ? (
           <View style={[styles.head, { marginTop: space.sm }]}>
             <Text style={type.small}>Paid so far {formatINR(trip.paid.totalPaid)}</Text>

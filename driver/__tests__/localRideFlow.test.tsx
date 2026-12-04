@@ -157,7 +157,7 @@ describe('Local and Rental ride screen', () => {
 
   it('an outstation duty keeps the ordinary trip page', () => {
     const text = textOf(open({ localMode: null, serviceType: 'One way', distanceKm: 300 }));
-    expect(text).toContain('Customer details');
+    expect(text).toContain('Stage 2 · Customer pickup');
     expect(text).not.toContain('Head to pickup');
   });
 });

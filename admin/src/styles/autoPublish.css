@@ -1,10 +1,15 @@
 /* Auto Publish: one line (title, Fixed payout / Bidding, main switch), then one white table of trip types by recipient. */
 .ap { background: #fff; }
 .ap-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 13px 20px; }
-.ap-bar__ico { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--brx-tint); color: var(--color-brand); }
+.ap-bar__ico { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--brx-tint, #fdf3f4); color: var(--color-brand); }
 .ap-bar__title { color: var(--color-ink); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .ap-bar__off { color: var(--color-muted); font-size: 12px; }
 .ap-bar__switch { margin-left: auto; }
+.ap-drop { display: grid; flex: none; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--color-line); border-radius: 9px; background: #fff; color: var(--color-brand); cursor: pointer; }
+.ap-drop:hover { border-color: var(--color-brand); background: var(--brx-tint, #fdf3f4); }
+.ap-drop:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.ap-drop svg { transition: transform 150ms ease; }
+.ap-drop[aria-expanded="true"] svg { transform: rotate(180deg); }
 .ap-tabs { display: inline-flex; gap: 3px; margin-left: 12px; padding: 3px; border: 1px solid var(--color-line); border-radius: 10px; background: var(--brx-soft); }
 .ap-tab { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 13px; border: 0; border-radius: 8px; background: transparent; color: var(--color-body); font-size: 12px; font-weight: 700; cursor: pointer; }
 .ap-tab:hover:not(.is-on) { background: var(--brx-tint); }

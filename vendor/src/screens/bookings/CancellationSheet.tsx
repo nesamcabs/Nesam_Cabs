@@ -9,7 +9,7 @@ import { Text } from '../../components/kit/Text';
 import { Btn, Choice, Empty, Feedback, RouteTitle, Small } from '../../components/kit/core';
 import { placeTitle, rupees } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
-import { DEFAULT_CANCEL_REASONS, quoteCancellation, requestCancellation } from '../../services/partnerOps';
+import { DEFAULT_CANCEL_REASONS, quoteCancellation, requestCancellation, serviceKindOf } from '../../services/partnerOps';
 import type { VendorBooking } from '../../types/operations';
 import { colors, fontFamily } from '../../theme';
 import { canChange } from './logic';
@@ -37,9 +37,11 @@ export function CancellationSheet({ booking, onClose }: { booking: VendorBooking
   const reasons = d.ops.cancelReasons ?? DEFAULT_CANCEL_REASONS;
   // A reason the office does not charge shows no charge, and one with its own amount shows that, whatever the time window says.
   const picked = reasons.find((r) => r.id === reason);
-  const free = picked?.penalty === false;
+  // The office can also switch the charge off for a whole service.
+  const serviceOff = !!b && !!d.ops.penaltyOff?.includes(serviceKindOf(b.tripType));
+  const free = serviceOff || picked?.penalty === false;
   const shown = served && served.id === id && served.reason === reason ? served
-    : free && quote ? { amount: 0, rule: 'No charge for this reason' }
+    : free && quote ? { amount: 0, rule: serviceOff ? 'No charge for this service' : 'No charge for this reason' }
       : picked?.amount && quote ? { amount: picked.amount, rule: 'Set for this reason' } : quote;
 
   const choose = (x: VendorBooking) => { setId(x.id); setQuote(quoteCancellation(x.pickupAt, x.acceptedAt, d.ops.cancellation)); };

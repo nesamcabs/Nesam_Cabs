@@ -35,29 +35,31 @@ export function postingPayload(v: PostingOptionsValue): { ok: true; data: Record
 export default function PostingOptions({ value, onChange }: { value: PostingOptionsValue; onChange: (v: PostingOptionsValue) => void }) {
   const set = (patch: Partial<PostingOptionsValue>) => onChange({ ...value, ...patch });
   return (
-    <div className="space-y-3 text-sm">
-      <fieldset className="space-y-2">
+    <div className="pbo text-sm">
+      <fieldset>
         <legend className="font-semibold text-ink">How partners take this duty</legend>
-        <label className="flex items-start gap-2">
-          <input type="radio" name="posting-mode" checked={value.mode === "accept_offer"} onChange={() => set({ mode: "accept_offer" })} className="mt-1 accent-brand" />
-          <span><strong>Accept the current offer</strong> — the first eligible partner to accept gets it; bids are not accepted.</span>
-        </label>
-        <label className="flex items-start gap-2">
-          <input type="radio" name="posting-mode" checked={value.mode === "bid_review"} onChange={() => set({ mode: "bid_review" })} className="mt-1 accent-brand" />
-          <span><strong>Bids reviewed by NESAM</strong> — partners send a counter amount; you choose a bid and assign.</span>
-        </label>
+        <div className="pbo-modes">
+          <label className="pbo-card">
+            <input type="radio" name="posting-mode" checked={value.mode === "accept_offer"} onChange={() => set({ mode: "accept_offer" })} className="accent-brand" />
+            <span><strong>Accept the current offer</strong><small>First eligible partner to accept gets it. No bids.</small></span>
+          </label>
+          <label className="pbo-card">
+            <input type="radio" name="posting-mode" checked={value.mode === "bid_review"} onChange={() => set({ mode: "bid_review" })} className="accent-brand" />
+            <span><strong>Bids reviewed by NESAM</strong><small>Partners send a counter amount. You choose a bid and assign.</small></span>
+          </label>
+        </div>
       </fieldset>
-      <label className="flex items-center gap-2 font-semibold text-body">
+      <label className="pbo-check font-semibold text-body">
         <input type="checkbox" checked={value.escalate} onChange={(e) => set({ escalate: e.target.checked })} className="w-4 h-4 accent-brand" />
         Raise the offer 5% every hour until a partner takes it
       </label>
       {value.escalate && (
-        <Field label="Ceiling (₹)" hint="The offer never exceeds this or the customer fare. The customer fare stays fixed.">
+        <Field className="pbo-extra" label="Ceiling (₹)" hint="The offer never exceeds this or the customer fare. The customer fare stays fixed.">
           <input value={value.ceiling} onChange={(e) => set({ ceiling: e.target.value.replace(/[^\d.]/g, "") })} inputMode="decimal" className={inputCls} />
         </Field>
       )}
-      <Field label="Stop offering before pickup (minutes, optional)" hint="When the cut-off passes with no partner, the offer closes and you are alerted.">
-        <input value={value.cutoffMinutes} onChange={(e) => set({ cutoffMinutes: e.target.value.replace(/\D/g, "") })} inputMode="numeric" className={inputCls} />
+      <Field className="pbo-extra" label="Stop offering before pickup (minutes, optional)" hint="If no partner takes it by then, the offer closes and you are alerted.">
+        <input value={value.cutoffMinutes} onChange={(e) => set({ cutoffMinutes: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="No cut-off" className={inputCls} />
       </Field>
     </div>
   );

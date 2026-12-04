@@ -4,6 +4,7 @@
 // transaction, so a client that skips its own checks changes nothing.
 
 import { localOnlyClassOf } from './localPricing';
+import { fuelRuleOf, type FuelRule } from './fuelRule';
 
 // ── Vehicle class matrix ────────────────────────────────────────────────────
 
@@ -121,6 +122,8 @@ export interface ScheduleConfig {
   repositionKmh: number;
   /** Used when a route's duration is unknown. */
   defaultTripMinutes: number;
+  /** Which fuel may serve a duty (domain/fuelRule.ts), read from the same settings document. */
+  fuelRule?: FuelRule;
 }
 
 export const DEFAULT_SCHEDULE: ScheduleConfig = { bufferMinutes: 45, repositionKmh: 40, defaultTripMinutes: 180 };
@@ -132,6 +135,7 @@ export function scheduleConfigOf(v: unknown): ScheduleConfig {
     bufferMinutes: pick(o.assignmentBufferMinutes, DEFAULT_SCHEDULE.bufferMinutes, 0, 600),
     repositionKmh: pick(o.repositionSpeedKmh, DEFAULT_SCHEDULE.repositionKmh, 10, 120),
     defaultTripMinutes: pick(o.defaultTripMinutes, DEFAULT_SCHEDULE.defaultTripMinutes, 30, 2880),
+    fuelRule: fuelRuleOf(o),
   };
 }
 

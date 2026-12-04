@@ -146,10 +146,12 @@ export function documentSlots(kind: PartnerKind, r: Raw): DocSlot[] {
     // An owner driver's own cab papers kept on the application.
     ...(kind === "driver" && str(vi.vehicleNumber) ? [
       url("rc", "Cab RC", "vehicleInfo", "rcDocUrl", "vehicle", vi),
+      url("rc-back", "Cab RC back", "vehicleInfo", "rcBackDocUrl", "vehicle", vi),
       url("insurance", "Cab insurance", "vehicleInfo", "insuranceDocUrl", "vehicle", vi),
       url("fitness", "Cab fitness (FC)", "vehicleInfo", "fitnessDocUrl", "vehicle", vi),
       url("permit", "Cab permit", "vehicleInfo", "statePermitDocUrl", "vehicle", vi),
       url("front", "Cab front photo", "vehicleInfo", "frontPhotoUrl", "vehicle", vi),
+      url("rear", "Cab back photo", "vehicleInfo", "rearPhotoUrl", "vehicle", vi),
     ] : []),
   ];
 }

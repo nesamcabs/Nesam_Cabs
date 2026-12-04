@@ -1,0 +1,64 @@
+/* ── Driver card: the "ride pass" ──
+   The cab's front photo runs across the top. The driver's round selfie stands on its lower edge beside the name. A torn
+   ticket line then sets off the number plate, large and centred, as the one thing to match; Call and WhatsApp sit under it. */
+.dvc { display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; border: 1px solid #d9e4fa; border-radius: 20px; background: #fff; box-shadow: 0 18px 34px -26px rgb(22 101 232 / .7); }
+
+/* The cab. A thin taxi-yellow stripe closes the photo. */
+.dvc__stage { position: relative; overflow: hidden; border-bottom: 3px solid #ffd23f; background: linear-gradient(180deg, #eaf2ff, #d3e3ff); aspect-ratio: 2 / 1; }
+.dvc__stage > a { display: block; width: 100%; height: 100%; }
+.dvc__stage img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dvc__stage.is-art img { box-sizing: border-box; padding: 30px 12px 20px; object-fit: contain; }
+.dvc__seal, .dvc__tag { position: absolute; display: inline-flex; align-items: center; gap: 4px; max-width: calc(100% - 16px); border-radius: 999px; pointer-events: none; font-weight: 900; text-transform: uppercase; white-space: nowrap; }
+.dvc__seal { top: 8px; left: 8px; padding: 4px 10px; background: var(--brand, #1665e8); box-shadow: 0 6px 12px -6px rgb(8 40 110 / .8); color: #fff; font-size: .6rem; letter-spacing: .09em; }
+.dvc__tag { right: 8px; bottom: 6px; padding: 2px 8px; background: rgb(255 255 255 / .94); color: #0f52c4; font-size: .52rem; letter-spacing: .08em; line-height: 1.6; }
+
+/* The driver: a round photo half on the cab picture, ringed in green once the live selfie is in. */
+.dvc__hero { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 0 12px; }
+.dvc__face { position: relative; z-index: 1; flex: none; width: 82px; height: 82px; margin: -30px 0 0; border: 3px solid #fff; border-radius: 50%; background: #eaf2ff; box-shadow: 0 0 0 2.5px var(--brand, #1665e8), 0 10px 18px -8px rgb(8 40 110 / .6); }
+.dvc__face.is-live { box-shadow: 0 0 0 2.5px #16a34a, 0 10px 18px -8px rgb(8 40 110 / .6); }
+.dvc__face > a { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; }
+.dvc__face img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 28%; }
+.dvc__initials { display: grid; place-items: center; width: 100%; height: 100%; color: var(--brand, #1665e8); font-size: 1.5rem; font-weight: 900; }
+.dvc__face figcaption {
+  position: absolute; left: 50%; bottom: -8px; padding: 1px 7px; border-radius: 999px; translate: -50% 0; pointer-events: none;
+  background: #0f1f3d; color: #fff; font-size: .48rem; font-weight: 900; letter-spacing: .06em; line-height: 1.6; text-transform: uppercase; white-space: nowrap;
+}
+.dvc__face.is-live figcaption { background: #15803d; }
+
+.dvc__who { display: grid; justify-items: start; min-width: 0; padding-top: 6px; }
+.dvc__who p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 0; }
+.dvc__who strong { color: #0f1f3d; font-size: 1rem; font-weight: 900; line-height: 1.25; text-transform: capitalize; overflow-wrap: anywhere; }
+.dvc__who > small { color: #5d6980; font-size: .7rem; font-weight: 700; line-height: 1.35; }
+.dvc__rating { padding: 0 7px; border-radius: 999px; background: #fff4d1; color: #7a4b00; font-size: .66rem; font-weight: 800; }
+.dvc__phone { color: var(--brand, #1665e8); font-size: .76rem; font-weight: 800; text-decoration: none; }
+.dvc__note { margin: 10px 12px 0; color: #5d6980; font-size: .66rem; font-weight: 700; line-height: 1.4; text-align: center; }
+.dvc__note + .dvc__note { margin-top: 2px; }
+
+/* The torn line: dashes with a half-round bite out of each side. */
+.dvc__match { position: relative; display: grid; justify-items: center; gap: 5px; margin-top: 12px; padding: 11px 14px 0; }
+.dvc__match::before { content: ''; position: absolute; top: 0; left: 14px; right: 14px; border-top: 2px dashed #cfdefc; }
+.dvc__match::after {
+  content: ''; position: absolute; top: -9px; left: -1px; right: -1px; height: 20px; pointer-events: none;
+  background:
+    radial-gradient(circle at 0 50%, #fff 7.5px, #d9e4fa 8px 9px, transparent 9.5px),
+    radial-gradient(circle at 100% 50%, #fff 7.5px, #d9e4fa 8px 9px, transparent 9.5px);
+}
+.dvc__match > small { color: #5d6980; font-size: .56rem; font-weight: 900; letter-spacing: .14em; text-align: center; text-transform: uppercase; }
+
+/* An Indian taxi plate: yellow, black letters, the blue IND strip on the left. */
+.dvc__plate {
+  display: inline-flex; align-items: stretch; max-width: 100%; overflow: hidden;
+  border: 2.5px solid #111827; border-radius: 8px; background: #ffd23f; color: #111827; box-shadow: 0 8px 14px -10px rgb(0 0 0 / .6);
+}
+.dvc__plate i { display: grid; place-items: center; padding: 0 5px; background: #1d4ed8; color: #fff; font-size: .52rem; font-style: normal; font-weight: 900; letter-spacing: .04em; }
+.dvc__plate b { padding: 3px 14px; font-size: 1.05rem; font-weight: 900; letter-spacing: .1em; white-space: nowrap; }
+
+.dvc__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 8px 8px; }
+.dvc__actions a {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 40px; padding: 0 10px; border-radius: 999px;
+  font-size: .78rem; font-weight: 900; text-decoration: none; white-space: nowrap;
+}
+.dvc__call { background: var(--brand, #1665e8); color: #fff; }
+.dvc__wa { border: 1.5px solid #25d366; background: #effcf3; color: #128c4a; }
+.dvc__end { height: 12px; }
+.dvc__nophone { margin: 0; padding: 10px 12px; color: #55627a; font-size: .74rem; font-weight: 700; text-align: center; }

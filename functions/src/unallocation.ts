@@ -8,9 +8,9 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { DocumentData, FieldValue, Timestamp, Transaction } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
-import { bookingRulesOf, commitmentOf } from './domain/bookingRules';
+import { bookingRulesOf, commitmentOf, rulesFor } from './domain/bookingRules';
 import { pickupInstant } from './domain/time';
-import { BUILT_IN_REASONS, MAX_AMOUNT, MAX_LABEL, MAX_REASONS, MIN_LABEL, UnallocationReason, amountOf, reasonsOf } from './domain/unallocationReasons';
+import { BUILT_IN_REASONS, MAX_AMOUNT, MAX_LABEL, MAX_REASONS, MIN_LABEL, UnallocationReason, amountOf, penaltyOffFor, penaltyOffOf, reasonsOf } from './domain/unallocationReasons';
 import { walletId } from './ledger';
 import { acceptedAtOf, cancellationPolicyOf, cancellationQuote } from './partnerOps';
 import { requireAction, requirePermission, text } from './shared';
@@ -33,7 +33,8 @@ export async function holderOfDuty(tx: Transaction, b: DocumentData): Promise<Ho
 /** The charge for taking the duty back now: the same terms and windows as the partner's own cancellation request. */
 function quoteFor(b: DocumentData, ops: DocumentData | undefined, holder: Holder, reason: UnallocationReason, now: number): { amount: number; ruleLabel: string } {
   if (!reason.penalty) return { amount: 0, ruleLabel: 'No charge for this reason' };
-  const rules = bookingRulesOf(ops);
+  if (penaltyOffFor(ops, b)) return { amount: 0, ruleLabel: 'No charge for this service' };
+  const rules = rulesFor(bookingRulesOf(ops), b);
   const commitment = commitmentOf(b);
   const mine = commitment && commitment.party === holder.type && commitment.partyId === holder.id ? commitment : null;
   const on = mine ? mine.terms.cancellationCharges : rules.penalties[holder.type === 'vendor' ? 'vendorCancellation' : 'driverCancellation'].enabled;
@@ -158,12 +159,18 @@ export const saveUnallocationReasons = onCall(async (request) => {
   });
   if (BUILT_IN_REASONS.some((id) => !seen.has(id))) bad('The built-in partner reasons cannot be removed.');
   if (!reasons.some((r) => r.office)) bad('Keep at least one reason for the office.');
+  // The services with no penalty. Not sent (an older admin build): the saved choice stays.
+  const sent = request.data?.penaltyOff;
+  if (sent !== undefined && (!Array.isArray(sent) || penaltyOffOf({ unallocationPenaltyOff: sent }).length !== sent.length)) bad('A service is not valid. Reload and try again.');
+  const penaltyOff = sent === undefined ? undefined : penaltyOffOf({ unallocationPenaltyOff: sent });
   const ref = db.doc('settings/operations');
   await db.runTransaction(async (tx) => {
-    const before = reasonsOf((await tx.get(ref)).data());
-    // mergeFields: the list is replaced whole, nothing else in the document is touched.
-    tx.set(ref, { unallocationReasons: reasons, updatedAt: FieldValue.serverTimestamp() }, { mergeFields: ['unallocationReasons', 'updatedAt'] });
-    auditInTx(tx, { action: 'unallocation_reasons_saved', entity: 'settings', entityId: 'operations.unallocationReasons', performedBy: actor.uid, performedByName: actor.name, role: 'admin', previous: { reasons: before }, next: { reasons }, reason: 'Duty removal reasons changed' });
+    const saved = (await tx.get(ref)).data();
+    const before = reasonsOf(saved);
+    // mergeFields: the lists are replaced whole, nothing else in the document is touched.
+    const off = penaltyOff ? { unallocationPenaltyOff: penaltyOff } : {};
+    tx.set(ref, { unallocationReasons: reasons, ...off, updatedAt: FieldValue.serverTimestamp() }, { mergeFields: ['unallocationReasons', ...Object.keys(off), 'updatedAt'] });
+    auditInTx(tx, { action: 'unallocation_reasons_saved', entity: 'settings', entityId: 'operations.unallocationReasons', performedBy: actor.uid, performedByName: actor.name, role: 'admin', previous: { reasons: before, penaltyOff: penaltyOffOf(saved) }, next: { reasons, penaltyOff: penaltyOff ?? penaltyOffOf(saved) }, reason: 'Duty removal reasons changed' });
   });
   return { ok: true };
 });

@@ -1,7 +1,7 @@
-// Driver onboarding validation (spec page 13). The wizard collects only:
-//   step 1  selfie + driving licence
-//   step 2  vehicle: registration number (detected from the register), RC,
-//           insurance, FC, permit and the vehicle-front photo
+// Driver onboarding validation. The same set as the vendor app's Add driver and Register vehicle forms:
+//   step 1  name, selfie, driving licence (front and back); Aadhaar and PAN optional
+//   step 2  vehicle: number, make, model, category, year, seats, RC front and back, insurance, permit, FC and the
+//           vehicle photo. A bike has no permit or FC and needs its back photo too.
 // Vendor employee drivers have step 1 only — their vehicle is assigned by the
 // vendor. Dates are compared as local calendar days (the Web used UTC, which
 // misjudged expiry before 05:30 IST). The format validators below are shared
@@ -80,6 +80,10 @@ export interface ValidateOptions {
   originalIdentity?: Partial<IdentityDetails>;
   /** Override AUTO_VEHICLE_DETECTION (tests). */
   autoDetect?: boolean;
+  /** A first sign-up: the name is asked for here. */
+  signup?: boolean;
+  /** An approved driver refreshing papers: a record made before these were asked for is not held back by them. */
+  update?: boolean;
   today?: string;
 }
 
@@ -99,6 +103,7 @@ export function validateStep(step: number, d: RegistrationData, opts: ValidateOp
 
   if (step === 1) {
     req('photoUrl', d.profile.photoUrl, 'A selfie is required');
+    if (opts.signup && d.profile.name.trim().length < 2) e.name = 'Enter your name as on the licence';
     const l = d.license;
     if (l.number.replace(/[\s-]/g, '').length < 10 || !/^[A-Z]{2}/i.test(l.number.trim())) e.licenseNumber = 'Enter a valid driving licence number';
     req('licenseExpiry', l.expiryDate);
@@ -124,19 +129,35 @@ export function validateStep(step: number, d: RegistrationData, opts: ValidateOp
     else if (v.vahan.status === 'not_found') e.vehicleNumber = 'This registration number was not found in the vehicle register. Check it and try again.';
     else if (v.vahan.duplicate) e.vehicleNumber = 'This vehicle is already registered with another NESAM partner. Contact NESAM support.';
     else if (v.vahan.status !== 'found' && !v.vahan.manualType) e.vehicleType = 'Choose your vehicle type.';
-    // The year comes from the register look-up (there is no box to type it); one outside the rule is refused.
-    if (v.year && !isVehicleYear(v.year)) e.vehicleNumber = `The vehicle register shows the year ${v.year}. Vehicles made from ${MIN_VEHICLE_YEAR} to ${maxVehicleYear()} can be registered. Contact NESAM support.`;
+    // A year outside the rule is refused: from the register look-up, or as typed.
+    if (v.year && !isVehicleYear(v.year)) {
+      if (opts.autoDetect ?? AUTO_VEHICLE_DETECTION) e.vehicleNumber = `The vehicle register shows the year ${v.year}. Vehicles made from ${MIN_VEHICLE_YEAR} to ${maxVehicleYear()} can be registered. Contact NESAM support.`;
+      else e.year = `Enter a year from ${MIN_VEHICLE_YEAR} to ${maxVehicleYear()}.`;
+    }
+    const bike = v.vehicleType === 'Bike';
+    if (!opts.update) {
+      req('make', v.make, 'Choose the make');
+      req('model', v.model, 'Choose the model');
+      req('year', v.year, 'Enter the year');
+      if (!(v.capacity >= (bike ? 1 : 2))) e.capacity = 'Choose the passenger seats';
+      req('rcBackDocUrl', v.rcBackDocUrl, 'Scan the RC back');
+      if (v.fuelType === 'CNG' && !bike && v.vehicleType !== 'Auto') req('roofCarrierPhotoUrl', v.roofCarrierPhotoUrl, 'Upload a photo of the roof carrier');
+    }
     req('rcDocUrl', v.rcDocUrl, 'RC photo is required');
     req('insuranceDocUrl', v.insuranceDocUrl, 'Insurance photo is required');
     req('insuranceExpiry', v.insuranceExpiry);
     if (v.insuranceExpiry && !isFutureDate(v.insuranceExpiry, today)) e.insuranceExpiry = 'Insurance has expired';
-    req('fitnessDocUrl', v.fitnessDocUrl, 'FC photo is required');
-    req('fitnessExpiry', v.fitnessExpiry);
-    if (v.fitnessExpiry && !isFutureDate(v.fitnessExpiry, today)) e.fitnessExpiry = 'Fitness certificate has expired';
-    req('statePermitDocUrl', v.statePermitDocUrl, 'Permit photo is required');
-    req('permitExpiry', v.permitExpiry);
-    if (v.permitExpiry && !isFutureDate(v.permitExpiry, today)) e.permitExpiry = 'Permit has expired';
+    // A bike has no permit or FC; it needs its back photo instead.
+    if (!bike) {
+      req('fitnessDocUrl', v.fitnessDocUrl, 'FC photo is required');
+      req('fitnessExpiry', v.fitnessExpiry);
+      if (v.fitnessExpiry && !isFutureDate(v.fitnessExpiry, today)) e.fitnessExpiry = 'Fitness certificate has expired';
+      req('statePermitDocUrl', v.statePermitDocUrl, 'Permit photo is required');
+      req('permitExpiry', v.permitExpiry);
+      if (v.permitExpiry && !isFutureDate(v.permitExpiry, today)) e.permitExpiry = 'Permit has expired';
+    }
     req('frontPhotoUrl', v.frontPhotoUrl, 'Vehicle front photo is required');
+    if (bike) req('rearPhotoUrl', v.rearPhotoUrl, 'Vehicle back photo is required');
   }
 
   return e;

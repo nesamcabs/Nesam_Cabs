@@ -34,11 +34,14 @@ interface Props {
   ratingCount?: number;
 }
 
+/** The ID the driver reads out to NESAM. */
+export const shownDriverId = (driverId: string) => `NSM-DR-${driverId.slice(0, 6).toUpperCase()}`;
+
 export function DriverBadge({ driverId, name, role, status, rating, ratingCount = 0 }: Props) {
   const approved = status === 'Approved';
   const isFleet = role !== 'DCO';
   const tone = approved ? nx.green : nx.amber;
-  const shownId = `NSM-DR-${driverId.slice(0, 6).toUpperCase()}`;
+  const shownId = shownDriverId(driverId);
   return (
     <View style={styles.head}>
       <View style={styles.sealOuter}>
@@ -50,10 +53,12 @@ export function DriverBadge({ driverId, name, role, status, rating, ratingCount 
         </View>
       </View>
       <View style={styles.details}>
-        <Text style={styles.name} numberOfLines={2}>{name}</Text>
-        <View style={[styles.rolePill, isFleet && styles.rolePillFleet]}>
-          <View style={[styles.roleDot, isFleet && styles.roleDotFleet]} />
-          <Text style={[styles.roleText, isFleet && styles.roleTextFleet]} numberOfLines={1}>{role}</Text>
+        <View style={styles.nameRow}>
+          <Text style={styles.name} numberOfLines={2}>{name}</Text>
+          <View style={[styles.rolePill, isFleet && styles.rolePillFleet]}>
+            <View style={[styles.roleDot, isFleet && styles.roleDotFleet]} />
+            <Text style={[styles.roleText, isFleet && styles.roleTextFleet]} numberOfLines={1}>{role}</Text>
+          </View>
         </View>
         <StarRating rating={rating} count={ratingCount} />
         <View style={styles.metaRow}>
@@ -72,7 +77,7 @@ export function DriverBadge({ driverId, name, role, status, rating, ratingCount 
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  details: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 4 },
+  details: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4 },
   sealOuter: {
     width: 64,
     height: 64,
@@ -105,7 +110,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logo: { width: 46, height: 46 },
-  name: { textAlign: 'left', fontSize: 16.5, lineHeight: 21, fontWeight: '700', letterSpacing: -0.3, color: nx.ink, textTransform: 'capitalize' },
+  // Name and role share one line; a long name or fleet label drops the pill to the next line instead of cutting it.
+  nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 7, rowGap: 4, maxWidth: '100%' },
+  name: { flexShrink: 1, textAlign: 'center', fontSize: 16.5, lineHeight: 21, fontWeight: '700', letterSpacing: -0.3, color: nx.ink, textTransform: 'capitalize' },
   rolePill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -123,11 +130,11 @@ const styles = StyleSheet.create({
   roleDotFleet: { backgroundColor: '#2F5BD3' },
   roleText: { flexShrink: 1, fontSize: 10.5, lineHeight: 14, fontWeight: '700', color: nx.redDark },
   roleTextFleet: { color: '#2F5BD3' },
-  rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-start', columnGap: 5, rowGap: 2, maxWidth: '100%' },
+  rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 5, rowGap: 2, maxWidth: '100%' },
   stars: { flexDirection: 'row', gap: 2 },
   ratingValue: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: nx.ink },
   ratingCount: { fontSize: 11, lineHeight: 15, fontWeight: '500', color: nx.muted },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2, maxWidth: '100%' },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 2, maxWidth: '100%' },
   idPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 7, backgroundColor: '#F6F7F9', borderWidth: 1, borderColor: '#E4E7EC' },
   idText: { fontSize: 10.5, lineHeight: 14, fontWeight: '600', letterSpacing: 0.5, color: nx.text },
   statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 7, backgroundColor: nx.greenSoft, borderWidth: 1, borderColor: '#BFE9D0' },

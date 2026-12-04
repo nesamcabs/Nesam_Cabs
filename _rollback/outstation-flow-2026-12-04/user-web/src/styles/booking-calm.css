@@ -1,0 +1,281 @@
+/* Booking screens on phones and narrow screens (Local, Rental, Outstation One Way / Round Trip, Multicity, Airport):
+   the same layouts, drawn lighter. Colour, weight, borders, shadows and a few alignments only. Part 1 is the booking form
+   (.bf--calm) and the header and bottom bar around it; part 2 is the Local / Rental map sheet (.lr). The desktop layout
+   and the other pages are untouched. Delete this file and its import to undo. */
+@media (max-width: 899.98px) {
+  html body .shell:has(.bf--calm, .lr) {
+    --oc-red: #d71920;
+    --oc-bg: #f8fafc;
+    --oc-card: #fff;
+    --oc-text: #344054;
+    --oc-muted: #667085;
+    --oc-faint: #98a2b3;
+    --oc-line: #e4e7ec;
+    --oc-radius: 14px;
+  }
+
+  /* ── Page: light, neutral, the photo kept but quieter ── */
+  html body .shell:has(.bf--calm, .lr) .topbar { box-shadow: 0 1px 0 var(--oc-line); }
+  html body .shell:has(.bf--calm, .lr) .topbar .btn--primary { border-color: var(--oc-red); background: var(--oc-red); box-shadow: none; font-weight: 600; }
+  html body .shell .home:has(.bf--calm)::before,
+  html body .shell .home:has(.bf--calm)::after { opacity: 0.25; }
+  html body .shell .home:has(.bf--calm) .home__wrap::before { opacity: 0.25; }
+  html body .shell .home .home-hero:has(> .bf--calm) { background-color: var(--oc-bg); }
+  html body .shell .home .home-hero:has(> .bf--calm)::after { background: rgb(248 250 252 / 0.93); }
+  html body .shell .home .home-hero:has(> .bf--calm) .hero-copy h1 { color: var(--oc-red); font-weight: 600; }
+  html body .shell .home .home-hero:has(> .bf--calm) .hero-copy h1 .hero-accent:not(#x) { color: var(--oc-text); -webkit-text-fill-color: var(--oc-text); font-weight: 500; }
+
+  /* ── Booking card ── */
+  html body .shell .bf.bf--calm {
+    border: 1px solid var(--oc-line);
+    background: var(--oc-card);
+    box-shadow: 0 4px 16px -8px rgb(16 24 40 / 0.08);
+  }
+
+  /* Service note */
+  html body .shell .bf.bf--calm .svc-note.svc-note.svc-note--lamp { border: 1px solid var(--oc-line); border-radius: var(--oc-radius); box-shadow: none; color: var(--oc-text); }
+  html body .shell .bf.bf--calm .svc-note .svc-lamp__tag { color: var(--oc-red); font-weight: 600; }
+  html body .shell .bf.bf--calm .svc-note .svc-lamp__view,
+  html body .shell .bf.bf--calm .svc-note .svc-lamp__view * { color: var(--oc-text); font-weight: 500; }
+
+  /* One Way / Round Trip */
+  html body .shell .bf.bf.bf--calm .tabs.bf-journey { border: 1px solid var(--oc-line); border-radius: 999px; background: var(--oc-bg); box-shadow: none; }
+  html body .shell .bf.bf.bf--calm .tabs.bf-journey .tab { border-color: transparent; background: transparent; box-shadow: none; color: var(--oc-text); font-weight: 500; }
+  html body .shell .bf.bf.bf--calm .tabs.bf-journey .tab.is-active { background: var(--oc-red); color: #fff; font-weight: 600; }
+  html body .shell .bf.bf.bf--calm .tabs.bf-journey .tab::after { background: transparent; }
+  html body .shell .bf.bf.bf--calm .tabs.bf-journey .tab:disabled { color: var(--oc-faint); }
+
+  /* Pickup, drop and stops */
+  html body .shell .bf.bf.bf--calm :is(.bf-form .bf-route, .bf-multicity) .bf-field:not(.is-invalid) { border: 1px solid var(--oc-line); border-radius: var(--oc-radius); background: var(--oc-card); box-shadow: none; }
+  html body .shell .bf.bf.bf--calm :is(.bf-form .bf-route, .bf-multicity) .bf-field:not(.is-invalid):focus-within { border-color: var(--oc-faint); box-shadow: 0 0 0 3px rgb(152 162 179 / 0.18); }
+  html body .shell .bf.bf.bf--calm :is(.bf-form, .bf-multicity) .bf-label.bf-label.bf-label { color: var(--oc-muted); font-weight: 600; letter-spacing: 0.05em; }
+  html body .shell .bf.bf.bf--calm :is(.bf-form .bf-route, .bf-multicity) .bf-field .bf-trigger { padding-left: 0; color: var(--oc-text); font-weight: 500; }
+  html body .shell .bf.bf.bf--calm :is(.bf-form .bf-route, .bf-multicity) .bf-field .bf-trigger::placeholder { color: var(--oc-muted); font-weight: 400; }
+  html body .shell .bf.bf--calm :is(.bf-form, .bf-multicity) .bf-addr { color: var(--oc-muted); font-weight: 400; }
+
+  /* Location and swap buttons: one size, one column, grey ring, red glyph */
+  html body .shell .bf.bf.bf--calm :is(.bf-form .bf-route, .bf-multicity) .bf-field button.pf__btn,
+  html body .shell .bf.bf.bf--calm .bf-form .bf-route .bf-swap {
+    border: 1px solid var(--oc-line);
+    background: var(--oc-card);
+    color: var(--oc-red);
+    box-shadow: none;
+  }
+  html body .shell .bf.bf.bf--calm .bf-form .bf-route .bf-swap { width: 34px; height: 34px; min-height: 34px; box-shadow: 0 0 0 3px var(--oc-card); }
+  html body .shell .bf.bf.bf--calm .bf-form .bf-route .bf-stop-remove { border-color: var(--oc-line); box-shadow: none; }
+  html body .shell .bf.bf.bf.bf.bf.bf.bf--calm .bf-route__tools .bf-round-stop-add.bf-round-stop-add.bf-round-stop-add:not(.is-invalid) { border: 1px solid var(--oc-line); box-shadow: none; color: var(--oc-text); font-weight: 600; }
+
+  /* One column: the swap button sits under the location buttons, and Drop starts on the same line as Pickup. */
+  @container (max-width: 759.98px) {
+    html body .shell .bf.bf.bf--calm .bf-form .bf-route:not(.bf-route--round) > .bf-swap { margin-right: 10px; }
+    html body .shell .bf.bf.bf--calm .bf-form .bf-route.bf-route--round .bf-route__tools .bf-swap { right: 10px !important; }
+    html body .shell .bf.bf.bf--calm .bf-form .bf-route:not(.bf-route--round) .bf-pin.bf-pin--drop { margin: 0 6px 0 1px; }
+  }
+
+  /* Pickup date and time: same box, label and value on one left edge, icons the same size on one line */
+  html body .shell .bf.bf.bf--calm :is(.bf-form, .bf-multicity) .bf-row .bf-cell--schedule .bf-datewrap .bf-input:not([aria-invalid]),
+  html body .shell .bf.bf.bf--calm :is(.bf-form, .bf-multicity) .bf-row .bf-cell--schedule .bf-time:not([aria-invalid]) { border: 1px solid var(--oc-line); box-shadow: none; }
+  html body .shell .bf.bf.bf--calm :is(.bf-form, .bf-multicity) .bf-row .bf-cell--schedule .bf-datewrap .bf-input,
+  html body .shell .bf.bf.bf--calm :is(.bf-form, .bf-multicity) .bf-row .bf-cell--schedule .bf-time {
+    border-radius: var(--oc-radius);
+    padding-left: 13px;
+    color: var(--oc-text);
+    font-weight: 500;
+    text-align: left;
+  }
+  html body .shell .bf.bf.bf--calm .bf-datewrap .bf-input::-webkit-datetime-edit { text-align: left; }
+  html body .shell .bf.bf--calm .bf-datewrap .bf-input::-webkit-date-and-time-value { margin: 0; text-align: left; }
+  html body .shell .bf.bf--calm :is(.bf-form, .bf-multicity) .bf-cell--schedule .bf-label--out { left: 14px; }
+  html body .shell .bf.bf.bf--calm .bf-datewrap::after { top: auto; right: 12px; bottom: 9px; width: 20px; height: 20px; translate: none; transform: none; background-color: var(--oc-text); }
+  html body .shell .bf.bf.bf--calm .bf-time .clock-icon { top: auto; right: 12px; bottom: 9px; width: 20px; height: 20px; translate: none; transform: none; color: var(--oc-muted); }
+
+  /* "Tomorrow" / "Today": a small tinted tag */
+  html body .shell .bf.bf.bf--calm .bf-chip.bf-chip--switch {
+    border: 1px solid #f6caca;
+    background: #fef3f3;
+    color: var(--oc-red);
+    box-shadow: none;
+    font-weight: 600;
+    font-size: 0.66rem;
+  }
+
+  /* Round Trip days */
+  html body .shell .bf.bf.bf--calm .bf-form .bf-row--round-schedule .bf-round-days { border: 1px solid var(--oc-line); border-radius: var(--oc-radius); box-shadow: none; }
+  html body .shell .bf.bf.bf--calm .bf-form .bf-round-days > .bf-label--out { color: var(--oc-text); font-weight: 600; }
+  html body .shell .bf.bf.bf--calm .bf-form .bf-round-days .bf-days__end { color: var(--oc-muted); font-weight: 500; }
+  html body .shell .bf.bf.bf--calm .bf-form .bf-round-days .bf-duration-stepper { border: 1px solid var(--oc-line); background: var(--oc-bg); box-shadow: none; }
+  html body .shell .bf.bf.bf--calm .bf-form .bf-round-days .bf-duration-stepper button { border-color: var(--oc-line); background: var(--oc-card); box-shadow: none; color: var(--oc-red); font-weight: 600; }
+  html body .shell .bf.bf.bf--calm .bf-form .bf-round-days .bf-duration-stepper button:disabled { color: var(--oc-faint); }
+  html body .shell .bf.bf.bf--calm .bf-form .bf-round-days .bf-duration-stepper .bf-days__input { background-color: transparent; color: var(--oc-text); font-weight: 600; }
+
+  /* Find Cab: the one strong red block (its sheen and cab pulse are kept) */
+  html body .shell .bf.bf.bf--calm :is(.bf-form, .bf-multicity) .bf-submit { border-color: var(--oc-red); border-radius: var(--oc-radius); background: var(--oc-red); box-shadow: 0 4px 10px -6px rgb(215 25 32 / 0.45); font-weight: 600; }
+  html body .shell .bf.bf.bf--calm :is(.bf-form, .bf-multicity) .bf-submit .bf-findcab__text { font-weight: 600; }
+
+  /* Bottom bar: same icons and shape, a quiet grey outline and even labels */
+  html body .shell:has(.bf--calm, .lr) .tabbar .tabbar__outline { filter: drop-shadow(0 3px 8px rgb(16 24 40 / 0.08)); }
+  html body .shell:has(.bf--calm, .lr) .tabbar .tabbar__outline path { stroke: #d0d5dd; stroke-width: 1.25px; }
+  html body .shell:has(.bf--calm, .lr) .tabbar.tabbar--outlined .tabbar__link .tabbar__label { color: var(--oc-text); font-weight: 500; }
+  /* The chosen service keeps its moving shine, which needs a transparent text colour over a gradient. */
+  html body .shell:has(.bf--calm, .lr) .tabbar.tabbar--outlined .tabbar__link.is-active .tabbar__label { color: transparent; background-image: linear-gradient(100deg, var(--oc-red) 0, var(--oc-red) 40%, #f7a1a4 50%, var(--oc-red) 60%, var(--oc-red) 100%); font-weight: 600; }
+}
+
+/* ═════════ Airport and Multicity details, and the Local / Rental map sheet ═════════ */
+@media (max-width: 899.98px) {
+  html body .shell .bf.bf--calm .bf-hint { color: var(--oc-muted); font-weight: 400; }
+  html body .shell .bf.bf.bf--calm .bf-multicity .bf-section:first-child { border-color: var(--oc-line); box-shadow: none; }
+  html body .shell .bf.bf.bf--calm .bf-multicity .bf-stop-remove { border-color: var(--oc-line); box-shadow: none; }
+  /* Multicity: the date and time labels sit where the other forms have them, clear of the Today / Tomorrow tag. */
+  html body .shell .bf.bf.bf--calm .bf-multicity .bf-cell--schedule .bf-label--out { translate: 0 2px; }
+  html body .shell .bf.bf.bf--calm .bf-multicity .bf-chip.bf-chip--switch { translate: 0 -2px; }
+
+  /* Findings of the style check: one brand red, no extra-bold left, grey boxes, readable small text. */
+  html body .shell .bf.bf--calm,
+  html body .shell .lr.lr { --brand: var(--oc-red); }
+  html body .shell .bf.bf.bf--calm .bf-pin.bf-pin--stop { font-weight: 600; }
+  html body .shell .bf.bf.bf.bf.bf.bf.bf--calm .bf-route__tools .bf-round-stop-add.bf-round-stop-add.bf-round-stop-add.is-invalid { font-weight: 600; }
+  html body .shell .bf.bf.bf--calm .bf-multicity { border-color: var(--oc-line); }
+  html body .shell .lr.lr .lr-dur { border-color: var(--oc-line); }
+  html body .shell .lr.lr .lr-near.is-none .lr-near__eyebrow { color: #9a5300; }
+
+  /* ── Map controls: white, a hairline, a soft shadow ── */
+  html body .shell .lr.lr .lr-round,
+  html body .shell .lr.lr .lr-close,
+  html body .shell .lr.lr .lr-search,
+  html body .shell .lr.lr .lr-chip:not(.is-on),
+  html body .shell .lr.lr .lr-mapbar:not(.has-near) .lr-locate {
+    border: 1px solid var(--oc-line);
+    background: var(--oc-card);
+    box-shadow: 0 3px 10px -4px rgb(16 24 40 / 0.16);
+  }
+  html body .shell .lr.lr .lr-round,
+  html body .shell .lr.lr .lr-close { color: var(--oc-text); }
+  html body .shell .lr.lr .lr-search { border-radius: var(--oc-radius); color: var(--oc-text); font-weight: 500; }
+  html body .shell .lr.lr .lr-search svg { color: var(--oc-red); }
+  html body .shell .lr.lr .lr-search .is-empty { color: var(--oc-muted); font-weight: 400; }
+  html body .shell .lr.lr .lr-chip { color: var(--oc-text); font-weight: 500; }
+  html body .shell .lr.lr .lr-chip.is-on { border: 1px solid var(--oc-red); background: var(--oc-red); box-shadow: none; color: #fff; font-weight: 600; }
+  html body .shell .lr.lr .lr-mapbar .lr-locate { color: var(--oc-red); }
+  html body .shell .lr.lr .lr-mapbar .lr-locate.is-on { border: 1px solid #f6caca; background: #fef3f3; box-shadow: 0 3px 10px -4px rgb(16 24 40 / 0.16); color: var(--oc-red); }
+  html body .shell .lr.lr .lr-mapbar.has-near { box-shadow: 0 -6px 18px -12px rgb(16 24 40 / 0.18); }
+  html body .shell .lr.lr .lr-near__text b { color: var(--oc-text); font-weight: 600; }
+  html body .shell .lr.lr .lr-near__eyebrow { font-weight: 600; }
+
+  /* ── The sheet ── */
+  html body .shell .lr.lr .lr-sheet { border: 1px solid var(--oc-line); background: var(--oc-card); box-shadow: 0 -6px 22px -10px rgb(16 24 40 / 0.16); color: var(--oc-text); }
+  html body .shell .lr.lr .lr-mapbar.has-near ~ .lr-sheet { border-top: 0; }
+  html body .shell .lr.lr .lr-addr { border: 1px solid var(--oc-line); background: var(--oc-card); }
+  html body .shell .lr.lr .lr-addr strong { color: var(--oc-text); font-weight: 500; }
+  html body .shell .lr.lr .lr-addr small { color: var(--oc-muted); font-weight: 400; }
+  html body .shell .lr.lr .lr-addr .is-empty { color: var(--oc-muted); font-weight: 400; }
+  html body .shell .lr.lr .lr-sheet .lr-cta { border-radius: var(--oc-radius); font-weight: 600; }
+  html body .shell .lr.lr .lr-sheet .lr-cta:not(:disabled) { background: var(--oc-red); box-shadow: 0 4px 10px -6px rgb(215 25 32 / 0.45); color: #fff; }
+  html body .shell .lr.lr .lr-sheet .lr-cta:disabled { border: 1px solid var(--oc-line); background: var(--oc-bg); box-shadow: none; color: var(--oc-faint); }
+  html body .shell .lr.lr .lr-link { color: var(--oc-red); font-weight: 600; }
+  html body .shell .lr.lr .lr-hint { color: var(--oc-muted); }
+  html body .shell .lr.lr .lr-perm p { font-weight: 500; }
+  html body .shell .lr.lr .lr-perm button { background: var(--oc-red); font-weight: 600; }
+  html body .shell .lr.lr .lr-warn { font-weight: 500; }
+
+  /* Trip: pickup and drop */
+  html body .shell .lr.lr .lr-sheet .lr-trip { border: 1px solid var(--oc-line); box-shadow: none; }
+  html body .shell .lr.lr .lr-sheet .lr-trip strong { color: var(--oc-text); font-weight: 500; }
+  html body .shell .lr.lr .lr-sheet .lr-trip em { color: var(--oc-red); font-weight: 600; }
+
+  /* Booking for, payment, Ride now / Schedule */
+  html body .shell .lr.lr .lr-for__label { color: var(--oc-muted); font-weight: 600; }
+  html body .shell .lr.lr .lr-for__chip { border: 1px solid var(--oc-line); color: var(--oc-muted); font-weight: 500; box-shadow: none; }
+  html body .shell .lr.lr .lr-for__chip.is-on { border-color: var(--oc-red); background: #fef3f3; color: var(--oc-red); font-weight: 600; }
+  html body .shell .lr.lr .lr-opts__btn { border: 1px solid var(--oc-line); box-shadow: none; color: var(--oc-red); }
+  html body .shell .lr.lr .lr-whenpick__opt { border: 1px solid var(--oc-line); box-shadow: none; }
+  html body .shell .lr.lr .lr-whenpick__opt.is-on { border-color: var(--oc-red); background: #fef3f3; box-shadow: none; }
+  html body .shell .lr.lr .lr-whenpick__opt .lr-whenpick__text strong { color: var(--oc-text); font-weight: 500; }
+  html body .shell .lr.lr .lr-whenpick__opt.is-on .lr-whenpick__text strong { font-weight: 600; }
+  html body .shell .lr.lr .lr-whenpick__opt.is-on .lr-whenpick__icon { background: var(--oc-red); }
+  html body .shell .lr.lr .lr-who__body label,
+  html body .shell .lr.lr .lr-who-sum__text small { color: var(--oc-muted); font-weight: 500; }
+  html body .shell .lr.lr .lr-who .lr-who__body input,
+  html body .shell .lr.lr .lr-who-sum__text strong { color: var(--oc-text); font-weight: 500; }
+  html body .shell .lr.lr .lr-who__ok { background: var(--oc-red); font-weight: 600; }
+  html body .shell .lr.lr .lr-who-sum__edit { border: 1px solid var(--oc-line); color: var(--oc-red); font-weight: 600; }
+
+  /* Rental hours */
+  html body .shell .lr.lr .lr-dur__label { color: var(--oc-muted); font-weight: 600; }
+  html body .shell .lr.lr .lr-dur__pick { color: var(--oc-red); font-weight: 600; }
+  html body .shell .lr.lr .lr-dur__pick.is-empty { color: var(--oc-muted); font-weight: 500; }
+  html body .shell .lr.lr .lr-dur__opt:not(.is-on) { border-color: var(--oc-line); background: var(--oc-card); box-shadow: none; color: var(--oc-text); }
+  html body .shell .lr.lr .lr-dur__opt.is-on { border-color: var(--oc-red); background: var(--oc-red); box-shadow: none; color: #fff; }
+  html body .shell .lr.lr .lr-dur__opt strong { font-weight: 600; }
+  html body .shell .lr.lr .lr-dur__opt small { font-weight: 500; }
+
+  /* Schedule: date and time */
+  html body .shell .lr.lr .lr-dtrow .lr-dt { border: 1px solid var(--oc-line); box-shadow: none; }
+  html body .shell .lr.lr .lr-dtrow .lr-dt__label { color: var(--oc-muted); font-weight: 600; }
+  html body .shell .lr.lr .lr-dtrow .lr-dt__date,
+  html body .shell .lr.lr .lr-dtrow .lr-dt__value { color: var(--oc-text); font-weight: 500; }
+  html body .shell .lr.lr .lr-dtrow .lr-dt--time svg { color: var(--oc-muted); }
+  html body .shell .lr.lr .lr-dtrow .lr-dt__chip { border: 1px solid #f6caca; background: #fef3f3; box-shadow: none; color: var(--oc-red); font-weight: 600; }
+
+  /* Cabs */
+  html body .shell .lr.lr .lr-cab { border: 1px solid var(--oc-line); box-shadow: none; }
+  html body .shell .lr.lr .lr-cab.is-on { border-color: var(--oc-red); background: #fef7f7; box-shadow: none; }
+  html body .shell .lr.lr .lr-cab .lr-cab__text strong { color: var(--oc-text); font-weight: 600; }
+  html body .shell .lr.lr .lr-cab .lr-cab__text small { color: var(--oc-muted); font-weight: 400; }
+  html body .shell .lr.lr .lr-cab .lr-cab__price b { color: var(--oc-text); font-weight: 600; }
+  html body .shell .lr.lr .lr-cabs__note:not(.lr-cabs__note--warn) { background: var(--oc-bg); color: var(--oc-muted); font-weight: 500; }
+
+  /* Back · Book ride · X */
+  html body .shell .lr.lr .lr-foot .lr-foot__row .lr-foot__back { border: 1px solid var(--oc-line); background: var(--oc-card); color: var(--oc-red); box-shadow: none; }
+
+  /* A ride already in hand */
+  html body .shell .lr.lr .lr-inhand__ride { border: 1px solid var(--oc-line); box-shadow: 0 6px 14px -10px rgb(16 24 40 / 0.3); }
+  html body .shell .lr.lr .lr-inhand__text small,
+  html body .shell .lr.lr .lr-inhand__text b { font-weight: 600; }
+}
+
+/* Tamil on narrower phones (360 and 375 wide): "Ride now" and "Schedule" keep their whole words inside the buttons. */
+@media (max-width: 389.98px) {
+  html[lang='ta'] body .shell .lr.lr .lr-whenpick__opt { gap: 4px; padding-inline: 4px; }
+  html[lang='ta'] body .shell .lr.lr .lr-whenpick__opt .lr-whenpick__icon { width: 22px; height: 22px; }
+  html[lang='ta'] body .shell .lr.lr .lr-whenpick__text { min-width: 0; }
+  html[lang='ta'] body .shell .lr.lr .lr-whenpick__opt .lr-whenpick__text strong { font-size: 0.72rem; line-height: 1.2; white-space: normal; }
+}
+
+/* Multicity's date box is a little narrower than the others: on small phones keep the whole date clear of the calendar. */
+@media (max-width: 374.98px) {
+  html body .shell .bf.bf.bf.bf--calm .bf-multicity .bf-row .bf-cell--schedule .bf-datewrap .bf-input { padding-left: 10px; padding-right: 26px; }
+  html body .shell .bf.bf.bf--calm .bf-multicity .bf-cell--schedule .bf-label--out { left: 11px; }
+  html body .shell .bf.bf.bf.bf--calm .bf-multicity .bf-row .bf-cell--schedule .bf-time { padding-left: 10px; }
+  html body .shell .bf.bf.bf--calm .bf-multicity .bf-datewrap::after { right: 7px; width: 18px; height: 18px; }
+}
+
+/* ═════════ Multicity stop rows, and what follows "Ride now": the finding sheet and its notification ═════════ */
+@media (max-width: 899.98px) {
+  /* Multicity stop row: "use my location" and delete were drawn on top of each other. They now sit side by side. */
+  html body .shell .bf.bf.bf--calm .bf-multicity .bf-field:has(> .bf-stop-remove) .pf__btn.pf__btn--locate { margin-right: 42px; }
+  html body .shell .bf.bf.bf--calm .bf-multicity .bf-field:has(> .bf-stop-remove) .bf-trigger.bf-trigger { padding-right: 44px; text-overflow: ellipsis; }
+
+  /* Finding your cab */
+  html body .shell .lr.lr .lr-finding__title strong { color: var(--oc-text); font-weight: 600; }
+  html body .shell .lr.lr .lr-finding__title .lr-dots i { font-weight: 600; }
+  html body .shell .lr.lr .lr-finding__title small { color: var(--oc-muted); font-weight: 500; }
+  html body .shell .lr.lr .lr-finding__steps li { color: var(--oc-muted); font-weight: 500; }
+  html body .shell .lr.lr .lr-finding__steps li.is-done { color: var(--oc-text); }
+  html body .shell .lr.lr .lr-finding__steps li.is-now { color: var(--oc-red); font-weight: 600; }
+  html body .shell .lr.lr .lr-finding__route { border: 1px solid var(--oc-line); background: var(--oc-bg); }
+  html body .shell .lr.lr .lr-finding__stop { color: var(--oc-text); font-weight: 500; }
+  html body .shell .lr.lr .lr-finding__hours { background: var(--oc-bg); }
+  html body .shell .lr.lr .lr-finding__cab { border-left-color: var(--oc-line); }
+  html body .shell .lr.lr .lr-finding__cab small { color: var(--oc-muted); font-weight: 600; }
+  html body .shell .lr.lr .lr-finding__cab b { color: var(--oc-text); font-weight: 600; }
+  html body .shell .lr.lr .lr-finding__foot { border-top-color: var(--oc-line); }
+  html body .shell .lr.lr .lr-finding__fee { font-weight: 600; }
+  html body .shell .lr.lr .lr-finding__cancel { border: 1px solid var(--oc-line); font-weight: 600; }
+
+  /* The notification that takes the header's place on a booking screen */
+  html body .shell:has(.bf--calm, .lr) .header-notice { border-color: var(--oc-line); box-shadow: none; }
+  html body .shell:has(.bf--calm, .lr) .header-notice .header-notice__main { color: var(--oc-text); }
+  html body .shell:has(.bf--calm, .lr) .header-notice .header-notice__text strong { color: var(--oc-text); font-weight: 600; }
+  html body .shell:has(.bf--calm, .lr) .header-notice .header-notice__text span { color: var(--oc-muted); font-weight: 500; }
+  html body .shell:has(.bf--calm, .lr) .header-notice .header-notice__timer { background: var(--oc-red); }
+}

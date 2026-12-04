@@ -34,6 +34,7 @@ interface Check {
   driverSelfiePhoto?: string;
   vehicleFrontPhoto?: string;
   odometerReading?: number;
+  startOdometerPhoto?: string;
   submittedAt?: unknown;
   testSkip?: boolean;
   inheritedFromShift?: string;
@@ -195,6 +196,22 @@ export default function TripPhotoReview({ onOpenBooking, onOpenRules }: { onOpen
                       />
                     ))}
                   </div>
+                  {c.startOdometerPhoto || b?.endOdometerPhoto ? (
+                    <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+                      {c.startOdometerPhoto ? (
+                        <div className="grid gap-1">
+                          <span className="text-[12px] font-semibold text-body">Starting odometer{c.odometerReading ? ` · ${c.odometerReading.toLocaleString("en-IN")} km` : ""}</span>
+                          <StoragePhoto path={c.startOdometerPhoto} label="Starting odometer" />
+                        </div>
+                      ) : null}
+                      {b?.endOdometerPhoto ? (
+                        <div className="grid gap-1">
+                          <span className="text-[12px] font-semibold text-body">Ending odometer{b.totalKm ? ` · ${b.totalKm} km run` : ""}</span>
+                          <StoragePhoto path={b.endOdometerPhoto} label="Ending odometer" />
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {mayEdit && !waiting && (
                     <DecisionBar parts={partsOf(c)} verified={partsOf(c).every((part) => marks?.[part]?.verdict === "ok") ? partsOf(c).map((part) => marks![part]!) : undefined} canRetake={canRetake} ruleOn={rule.enabled}
                       warnings={rule.warnings} mistakes={mistakes} keyOf={(part) => mistakeKey(c, part)}

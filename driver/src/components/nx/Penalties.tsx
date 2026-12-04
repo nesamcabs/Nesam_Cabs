@@ -25,6 +25,12 @@ const STATE: Record<PenaltyStatus, { label: string; tone: NxTone }> = {
 
 const canDispute = (p: DriverPenalty) => p.status === 'Pending' || p.status === 'Acknowledged';
 
+/** An automatic penalty's reason repeats its category and description ("… — automatic, from the terms …"). */
+const isAuto = (p: DriverPenalty) => p.reason.includes(' — automatic, from ');
+
+/** The lines under a penalty, without saying the same thing twice. */
+const details = (p: DriverPenalty) => Array.from(new Set([isAuto(p) ? '' : p.reason, p.description].filter(Boolean)));
+
 export function PenaltiesPanel({ penalties }: { penalties: DriverPenalty[] }) {
   const [open, setOpen] = useState<DriverPenalty | null>(null);
   const outstanding = penalties.filter((p) => p.status === 'Pending' || p.status === 'Acknowledged' || p.status === 'Disputed');
@@ -33,34 +39,32 @@ export function PenaltiesPanel({ penalties }: { penalties: DriverPenalty[] }) {
   return (
     <NxSheet>
       <NxCardHeading
-        title="Penalties"
-        caption={penalties.length ? 'Issued by NESAM or your fleet operator' : 'You have no penalties on record'}
-        right={outstanding.length ? <NxBadge label={`${formatINR(due)} open`} tone="red" /> : <NxBadge label="Clear" tone="green" icon="check" />}
+        title={penalties.length ? `${penalties.length} ${penalties.length === 1 ? 'penalty' : 'penalties'}` : 'No penalties'}
+        caption={penalties.length ? 'From NESAM or your fleet operator' : 'You have no penalties on record'}
+        right={outstanding.length ? <NxBadge label={`${formatINR(due)} open`} tone="red" /> : <NxBadge label="Nothing to pay" tone="green" icon="check" />}
       />
       {penalties.map((p) => {
         const s = STATE[p.status];
         return (
           <View key={p.id} style={styles.row}>
-            <View style={styles.top}>
-              <Text style={styles.reason} numberOfLines={2}>
-                {p.category}
-                {p.reason ? ` — ${p.reason}` : ''}
+            <View style={styles.line}>
+              <Text style={styles.title} numberOfLines={2}>{p.category}</Text>
+              <Text style={[styles.amount, p.status === 'Waived' && styles.amountWaived]}>{formatINR(p.amount)}</Text>
+            </View>
+            <View style={styles.line}>
+              <Text style={styles.meta}>
+                {[p.bookingCode, p.issuedAt ? formatDateTime12(p.issuedAt) : ''].filter(Boolean).join(' · ')}
               </Text>
-              <Text style={styles.amount}>{formatINR(p.amount)}</Text>
+              <NxBadge label={s.label} tone={s.tone} style={styles.state} />
             </View>
-            <Text style={styles.meta}>
-              {[p.bookingCode, p.issuedAt ? formatDateTime12(p.issuedAt) : '', p.issuedByName ? `by ${p.issuedByName}` : ''].filter(Boolean).join(' · ')}
-            </Text>
-            {p.description ? <Text style={styles.desc}>{p.description}</Text> : null}
+            {details(p).map((text) => <Text key={text} style={styles.desc}>{text}</Text>)}
+            {isAuto(p) || p.issuedByName ? <Text style={styles.by}>{isAuto(p) ? 'Applied automatically' : `Issued by ${p.issuedByName}`}</Text> : null}
             {p.disputeNote ? <Text style={styles.desc}>Your dispute: {p.disputeNote}</Text> : null}
-            <View style={styles.foot}>
-              <NxBadge label={s.label} tone={s.tone} />
-              {canDispute(p) ? <NxButton title="Dispute" variant="secondary" compact onPress={() => setOpen(p)} /> : null}
-            </View>
+            {canDispute(p) ? <NxButton title="Dispute" variant="secondary" compact onPress={() => setOpen(p)} style={styles.dispute} /> : null}
           </View>
         );
       })}
-      {penalties.length ? <NxInfo>A penalty you think is wrong can be disputed until it is paid or deducted. NESAM reviews every dispute.</NxInfo> : null}
+      {penalties.some(canDispute) ? <NxInfo>A penalty you think is wrong can be disputed until it is paid or deducted. NESAM reviews every dispute.</NxInfo> : null}
       {open ? <DisputeDialog penalty={open} onClose={() => setOpen(null)} /> : null}
     </NxSheet>
   );
@@ -111,12 +115,15 @@ function DisputeDialog({ penalty, onClose }: { penalty: DriverPenalty; onClose: 
 }
 
 const styles = StyleSheet.create({
-  // A short card each: what it was for and how much, then the duty and time, then where it stands.
-  row: { marginTop: 8, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 9, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 12 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
-  reason: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 18, fontWeight: '700', color: nx.ink },
-  amount: { fontSize: 16, lineHeight: 21, fontWeight: '700', color: nx.redDark },
-  meta: { fontSize: 10.5, lineHeight: 15, color: nx.muted, marginTop: 2 },
-  desc: { fontSize: 11.5, color: nx.text, marginTop: 4, lineHeight: 17 },
-  foot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 7, paddingTop: 7, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
+  // One list in one sheet, a hairline between penalties: what and how much, then which duty and where it stands.
+  row: { marginTop: 10, paddingTop: 11, borderTopWidth: 1, borderTopColor: '#EEF0F4' },
+  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  title: { flex: 1, minWidth: 0, fontSize: 13, lineHeight: 19, fontWeight: '700', color: nx.ink },
+  amount: { fontSize: 14.5, lineHeight: 19, fontWeight: '700', color: nx.redDark },
+  amountWaived: { color: nx.muted, textDecorationLine: 'line-through' },
+  meta: { flex: 1, minWidth: 0, fontSize: 10.5, lineHeight: 15, color: nx.muted },
+  state: { alignSelf: 'center', paddingVertical: 2 },
+  desc: { fontSize: 11.5, color: nx.text, marginTop: 5, lineHeight: 17 },
+  by: { fontSize: 10.5, lineHeight: 15, color: nx.muted, marginTop: 3 },
+  dispute: { alignSelf: 'flex-end', marginTop: 8 },
 });

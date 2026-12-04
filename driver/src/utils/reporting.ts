@@ -15,6 +15,34 @@ export function parseReportingMinutes(operations: Record<string, unknown> | unde
   return minutesOf(rules?.reportingMinutesBefore) ?? DEFAULT_REPORTING_MINUTES;
 }
 
+/** The service a duty counts as (functions/src/domain/publishing.ts autoTripTypeOf). */
+export function serviceKind(names: unknown[]): string {
+  const has = (re: RegExp) => names.some((x) => typeof x === 'string' && re.test(x));
+  if (has(/airport/i)) return 'airport';
+  if (has(/multi/i)) return 'multicity';
+  if (has(/round/i)) return 'round_trip';
+  if (has(/rental|hour/i)) return 'rental';
+  if (has(/pickup\s*&|local/i)) return 'local';
+  return 'one_way';
+}
+
+/** settings/operations → the services the office switched the reporting time off for. */
+export function parseReportingOff(operations: Record<string, unknown> | undefined): string[] {
+  const off = (operations?.bookingRules as { reportingOff?: unknown } | undefined)?.reportingOff;
+  return Array.isArray(off) ? off.filter((t): t is string => typeof t === 'string') : [];
+}
+
+/** settings/operations → the services with no customer no-show wait. */
+export function parseNoShowOff(operations: Record<string, unknown> | undefined): string[] {
+  const off = (operations?.bookingRules as { customerNoShowOff?: unknown } | undefined)?.customerNoShowOff;
+  return Array.isArray(off) ? off.filter((t): t is string => typeof t === 'string') : [];
+}
+
+/** The saved minutes for this duty's service: 0 (the pickup time itself) while that service is switched off. */
+export function minutesForService(saved: number, off: string[] | undefined, duty: { tripType?: unknown; serviceType?: unknown; service?: unknown }): number {
+  return off?.includes(serviceKind([duty.tripType, duty.serviceType, duty.service])) ? 0 : saved;
+}
+
 /** What a booking recorded when the duty was taken: when, and the minutes in force then. */
 export interface DutyCommitment { atMs: number; minutes: number | null }
 

@@ -34,13 +34,15 @@ import { refreshShiftSummary } from './localShifts';
 import { autoPenaltyInTx } from './bookingLifecycle';
 import { bookingRulesOf, endPointOf, lateArrivalChargeOf, reachedBlocker, tripEndBlocker } from './domain/bookingRules';
 import { distanceKm } from './domain/verification';
+import { KmCheck, kmCheck } from './domain/kmCheck';
+import { tripEndCash } from './domain/tripEndCash';
 
 // Operational limits. All are staff-configurable in settings/operations; these defaults are the
 // working values in the Tariff & Operations spec (pickup radius 3 km, subject to confirmation).
 const DEFAULT_PICKUP_RADIUS_KM = 3;
 const DEFAULT_FIX_MAX_AGE_S = 120;
 const DEFAULT_FIX_MAX_ACCURACY_M = 200;
-const DEFAULT_START_WINDOW_MIN = 360;
+const DEFAULT_START_WINDOW_MIN = 180;
 const MAX_TOTAL_KM = 6000;
 
 interface TripLimits { radiusKm: number; maxAgeMs: number; maxAccuracyM: number; startWindowMs: number }
@@ -238,9 +240,46 @@ export const recordTripTrack = onCall(async (request) => {
   return { ok: true, saved: points.length };
 });
 
+/** The typed kilometres of a One Way, Round Trip, Multicity or Airport trip, compared with what was booked. */
+function typedKmCheck(b: DocumentData, privatePricing: DocumentData | null | undefined, totalKm: number): KmCheck {
+  const pricing = (withPrivatePricing(b, privatePricing ?? null).pricing ?? {}) as Partial<PricingSnapshot>;
+  return kmCheck(totalKm, Number(pricing.quotedKm ?? b.distanceKm) || 0, Number(pricing.includedKm) || 0);
+}
+const kmReviewReason = (totalKm: number, c: KmCheck) => `Driver entered ${totalKm} km against ${c.bookedKm} km booked`;
+const kmBlockedText = (c: KmCheck) => `That is far more than the ${c.bookedKm} km booked. Check the kilometres, or call the NESAM office.`;
+
+/** The bill of a typed-kilometre trip as it would be if closed now. Nothing is changed. */
+async function previewTypedEnd(auth: { uid: string } | undefined, input: Record<string, any>) {
+  const driver = await activeDriver(auth?.uid);
+  const bookingId = docId(input.bookingId, 'booking');
+  await assertDeviceTrusted(driver.uid, text(input.platform, 12) || 'android');
+  const snap = await db.doc(`bookings/${bookingId}`).get();
+  if (!snap.exists) throw new HttpsError('not-found', 'This trip no longer exists.');
+  const b = snap.data()!;
+  if (b.assignedDriverId !== driver.uid) throw new HttpsError('permission-denied', 'This trip is not assigned to you.');
+  if (b.status !== 'Ongoing' || tripSubStatusOf(b) !== 'Trip Started') throw new HttpsError('failed-precondition', 'This trip is not in progress.');
+  if (localModeOf(b)) throw new HttpsError('failed-precondition', 'A Local or Rental ride is billed by the trip meter.');
+  const [privatePricing, payments] = await Promise.all([db.runTransaction((tx) => loadPrivatePricing(tx, bookingId)), txnsRef(bookingId).get()]);
+  const totalKm = Number(input.totalKm);
+  const update = buildTripEnd(b, privatePricing, { totalKm, ...(input.tolls != null ? { tolls: input.tolls } : {}) }, Timestamp.now(), null);
+  const check = typedKmCheck(b, privatePricing, totalKm);
+  if (check.level === 'block') throw new HttpsError('invalid-argument', kmBlockedText(check), { code: 'km-blocked', bookedKm: check.bookedKm });
+  const after: DocumentData = { ...b, ...update, ...(check.level === 'confirm' ? { fareReview: { required: true } } : {}) };
+  const txns = payments.docs.map((d) => ({ ...d.data(), id: d.id }) as DocumentData);
+  const { summary } = derivedPaymentFields(after, txns);
+  const record = tripEndCash(after, txns.map((t) => ({ amount: Number(t.amount) || 0, method: String(t.method ?? ''), kind: t.kind, collectorType: t.collectorType, status: t.status, paymentDate: null })), true);
+  // The driver is told the totals only: how the fare is built up is for the customer.
+  return {
+    ok: true, km: totalKm, bookedKm: check.bookedKm, kmCheck: check.level, fare: Number(after.fare) || 0,
+    tolls: Number(after.tollCharges) || 0, toCollect: summary.balanceDue, autoRecord: record.amount > 0,
+    companyPays: record.skip === 'company-pays', method: b.paymentMethod === 'UPI' ? 'UPI' : 'Cash',
+  };
+}
+
 /** The bill of a Local trip as it would be if it ended now. Nothing is changed except saving the readings sent with it. */
 export const previewTripEnd = onCall({ timeoutSeconds: 60 }, async (request) => {
   const input = request.data ?? {};
+  if (typeof input.totalKm === 'number') return previewTypedEnd(request.auth, input);
   const { bookingId, b } = await meteredTrip(request.auth, input);
   const tail = batchOf(input.points);
   if (tail.length) await trackRef(bookingId).doc(String(tail[0]!.t)).set({ points: tail, at: Timestamp.now() });
@@ -283,7 +322,7 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
       tx.get(ref), to === 'Reached Pickup' || to === 'Trip Started' ? tx.get(db.doc(`vehicle_verifications/${bookingId}`)) : Promise.resolve(null),
       tx.get(db.doc('settings/operations')),
       to === 'Reached Pickup' || to === 'Trip Started' ? tx.get(db.collection('bookings').where('assignedDriverId', '==', driver.uid).where('status', '==', 'Ongoing')) : Promise.resolve(null),
-      to === 'Reached Pickup' ? tx.get(db.doc(`drivers/${driver.uid}`)) : Promise.resolve(null),
+      to === 'Reached Pickup' || to === 'Trip Ended' ? tx.get(db.doc(`drivers/${driver.uid}`)) : Promise.resolve(null),
       // The partner side of the pricing snapshot is private: it is read here only to work out the partner's final payout.
       to === 'Trip Ended' ? loadPrivatePricing(tx, bookingId) : Promise.resolve(null),
       to === 'Trip Ended' ? tx.get(txnsRef(bookingId)) : Promise.resolve(null),
@@ -319,9 +358,10 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
         const busy = sameVehicle.docs.find((d) => d.id !== bookingId);
         if (busy) throw new HttpsError('failed-precondition', `This vehicle is still on trip ${text(busy.data().bookingId) || busy.id}. It must finish before this one can start.`, { code: 'vehicle-in-use', bookingId: busy.id });
       }
-      // Start check: it is this driver's trip, the licence and vehicle are valid, and it is not too early.
+      // Start check: it is this driver's trip, the licence and vehicle are valid, and it is not too early. A Local or Rental
+      // ride has no start window: it can be run as soon as it is accepted.
       const at = pickupInstant(b);
-      if (at && at.getTime() - Date.now() > limits.startWindowMs) {
+      if (at && !localModeOf(b) && at.getTime() - Date.now() > limits.startWindowMs) {
         throw new HttpsError('failed-precondition', `This trip can be started from ${formatDateTime12(new Date(at.getTime() - limits.startWindowMs))}.`, { code: 'too-early' });
       }
       const scheduleCfg = await loadScheduleConfig(tx);
@@ -332,7 +372,7 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
         if (!vs.exists || !v || v.docStatus !== 'Approved' || ['Inactive', 'Maintenance', 'Accident Hold'].includes(v.status)) {
           throw new HttpsError('failed-precondition', 'The assigned vehicle is not approved or not in service. Contact NESAM support.', { code: 'vehicle-blocked' });
         }
-        assertVehicleEligible(v, vs.id, b, scheduleCfg);
+        assertVehicleEligible(v, vs.id, b, scheduleCfg, { atStart: true });
       }
       // Reached pickup distance (Booking Rules): for a service switched on, the driver has to be near the pickup.
       const rules = bookingRulesOf(settingsSnap.data());
@@ -396,6 +436,20 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
       const endMs = Number.isFinite(asked) && asked <= nowMs && asked >= nowMs - PREVIEW_VALID_MS && asked > millisOf(b.tripStartedAt) ? asked : nowMs;
       const tail = metered ? batchOf(input.points) : [];
       const meter = metered ? meterOf(b, privatePricing, [...trackPointsOf(track?.docs ?? []), ...tail], endMs, fix) : null;
+      // The newer closing screen (flow 2) of a typed-kilometre trip: the ending odometer photo and the kilometre check. An
+      // older app sends no flow and closes as before.
+      let kmFlag: KmCheck | null = null;
+      if (input.flow === 2 && !meter && !localModeOf(b)) {
+        if (driverDoc?.data()?.photoCheckTest !== true && !String(b.endOdometerPhoto ?? '').startsWith(`drivers/${driver.uid}/`)) {
+          throw new HttpsError('failed-precondition', 'Take the ending odometer photo first.', { code: 'end-photo-required' });
+        }
+        const check = typeof input.totalKm === 'number' ? typedKmCheck(b, privatePricing, input.totalKm) : null;
+        if (check?.level === 'block') throw new HttpsError('invalid-argument', kmBlockedText(check), { code: 'km-blocked', bookedKm: check.bookedKm });
+        if (check?.level === 'confirm') {
+          if (input.kmConfirmed !== true) throw new HttpsError('failed-precondition', `Booked about ${check.bookedKm} km, you entered ${input.totalKm} km. Check and confirm.`, { code: 'km-confirm', bookedKm: check.bookedKm });
+          kmFlag = check;
+        }
+      }
       update = meter
         ? {
           ...base, ...buildTripEnd(b, privatePricing, { ...input, endOdometer: undefined, totalKm: meter.km }, stamp, geo, { endMs, extraHours: meter.extraHours }),
@@ -407,18 +461,24 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
           ...(meter.review && !b.fareReview ? { fareReview: { required: true, reason: meter.review, at: Timestamp.now() } } : {}),
         }
         : { ...base, ...buildTripEnd(b, privatePricing, input, stamp, geo) };
+      // Confirmed although it differs from the booking: the office checks it, and nothing is recorded as paid by itself.
+      if (kmFlag && !update.fareReview) update = { ...update, fareReview: { required: true, reason: kmReviewReason(Number(input.totalKm), kmFlag), at: Timestamp.now() } };
       if (meter && tail.length) tx.set(trackRef(bookingId).doc(String(tail[0]!.t)), { points: tail, at: Timestamp.now() });
       adminMsg = `Trip ${label} completed by ${driver.name}.`;
       if (meter?.review) adminMsg += ` Check the meter: ${meter.review}.`;
-      // A cash trip is paid to the driver at the drop: that cash is recorded now, so every app shows the trip as Paid.
-      const cash = recordTripEndCash(tx, bookingId, { ...b, ...update }, payments!.docs.map((d) => ({ ...d.data(), id: d.id })), driver);
+      if (kmFlag) adminMsg += ` Check the kilometres: ${kmReviewReason(Number(input.totalKm), kmFlag)}.`;
+      // A cash trip is paid to the driver at the drop: that cash is recorded now, so every app shows the trip as Paid. The
+      // newer closing screen also says how it was received, so a UPI payment to the driver is recorded the same way.
+      const received = input.flow === 2 && (input.collectedBy === 'Cash' || input.collectedBy === 'UPI') ? input.collectedBy : undefined;
+      const cash = recordTripEndCash(tx, bookingId, { ...b, ...update }, payments!.docs.map((d) => ({ ...d.data(), id: d.id })), driver, received);
       if (cash) {
         update = { ...update, ...cash.fields };
-        adminMsg += ` ${inr(cash.amount)} cash recorded as collected.`;
+        adminMsg += ` ${inr(cash.amount)} ${received ?? 'Cash'} recorded as collected.`;
         // The driver is told what to take from the customer, on any version of the Driver app.
         const n: NotifyInput = {
           recipientType: 'driver', recipientId: driver.uid, category: 'payments', severity: 'info', sound: 'general', push: true, sentBy: 'system',
-          title: `Collect ${inr(cash.amount)} cash`, message: `Trip ${label} ended. ${inr(cash.amount)} is recorded as cash received from the customer. If the customer did not pay, tell the NESAM office.`,
+          title: received === 'UPI' ? `${inr(cash.amount)} received by UPI` : `Collect ${inr(cash.amount)} cash`,
+          message: `Trip ${label} ended. ${inr(cash.amount)} is recorded as ${received === 'UPI' ? 'UPI' : 'cash'} received from the customer. If the customer did not pay, tell the NESAM office.`,
           bookingId, bookingCode: label,
         };
         pushes.push({ id: notifyInTx(tx, n), input: n });

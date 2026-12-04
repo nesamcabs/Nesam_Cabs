@@ -63,11 +63,12 @@ import type {
   VehicleDetails,
 } from '../types/driver';
 import { withTimeout } from '../utils/retry';
+import { verdictsOf } from '../utils/docReview';
 import { compactNumber, keepStoredFuel, keepStoredNumbers, sameLicenceNumber,samePlateNumber, storedCabOf, storedLicenceOf } from '../utils/identityNumbers';
 import type { VehicleFacts } from '../utils/cabTier';
 import { normalizeAadhaar, normalizePan } from '../validation/kyc';
 import { toDate as toDateTime } from '../utils/time';
-import { parseDutyCommitment, parseReportingMinutes } from '../utils/reporting';
+import { parseDutyCommitment, parseReportingMinutes, parseReportingOff, parseNoShowOff } from '../utils/reporting';
 import { tripSubStatusOf } from '../utils/tripFlow';
 import { localModeOf } from '../utils/localDuty';
 import { tripDurationOf } from '../utils/tripDuration';
@@ -168,6 +169,8 @@ export const EMPTY_VEHICLE: VehicleDetails = {
   rearPhotoUrl: '',
   sidePhotoUrl: '',
   interiorPhotoUrl: '',
+  rcBackDocUrl: '',
+  roofCarrierPhotoUrl: '',
 };
 export const EMPTY_BANK: BankDetails = { accountHolder: '', accountNumber: '', ifsc: '', bankName: '', upiId: '' };
 
@@ -244,6 +247,7 @@ export function mapDriverDoc(uid: string, data: DocumentData): DriverAccount {
     approvalStatus: approval,
     docStatus,
     rejectionReason: data.rejectionReason || undefined,
+    docVerdicts: verdictsOf(data.approvalHistory),
     presenceStatus: presence,
     ...holdOf(data),
   };
@@ -280,6 +284,7 @@ export function mapDriverDoc(uid: string, data: DocumentData): DriverAccount {
       ...pickStrings(vi, Object.keys(EMPTY_VEHICLE).filter((k) => k !== 'capacity')),
       vehicleType: (vi.vehicleType || 'Sedan') as VehicleCategory,
       capacity: typeof vi.capacity === 'number' ? vi.capacity : 4,
+      ...(typeof vi.roofCarrier === 'boolean' ? { roofCarrier: vi.roofCarrier } : {}),
       ...(vi.vahan && typeof vi.vahan === 'object' ? { vahan: vi.vahan as VahanSnapshot } : {}),
     },
     bank: { ...EMPTY_BANK, ...pickStrings(bank, Object.keys(EMPTY_BANK)) },
@@ -313,6 +318,7 @@ export interface DriverInvite {
   rejectionReason?: string;
   licenseNumber?: string;
   licenseDocUrl?: string;
+  licenseBackDocUrl?: string;
   selfieUrl?: string;
   licenseExpiry?: string;
   vehicleAssignment?: string | null;
@@ -366,7 +372,7 @@ export async function claimDriverInvite(_uid: string, _phoneE164: string, invite
     profile: {
       name: (invite.name || 'Driver').trim(),
       photoUrl: invite.selfieUrl || '',
-      licenseInfo: { number: licenceNo, frontPhotoUrl: invite.licenseDocUrl || '', expiryDate: invite.licenseExpiry || '' },
+      licenseInfo: { number: licenceNo, frontPhotoUrl: invite.licenseDocUrl || '', backPhotoUrl: invite.licenseBackDocUrl || '', expiryDate: invite.licenseExpiry || '' },
       licenseNumber: licenceNo,
       licenseExpiry: invite.licenseExpiry || '',
     },
@@ -428,6 +434,8 @@ export function identityFields(data: RegistrationData, original?: Partial<Identi
  */
 export function driverApplication(data: RegistrationData): Record<string, unknown> {
   const sent: Record<string, unknown> = { ...registrationFields(data), name: data.profile.name.trim() };
+  // What the Aadhaar scan read for the profile; nothing is sent for a blank one.
+  for (const key of ['dob', 'address', 'city', 'pincode'] as const) if (data.profile[key]?.trim()) sent[key] = data.profile[key].trim();
   for (const key of ['license', 'docStatus', 'submittedAt', 'updatedAt']) delete sent[key];
   return sent;
 }
@@ -470,8 +478,30 @@ export type ContactFields = Pick<DriverProfile, 'email' | 'dob' | 'address' | 'c
   bank: BankDetails;
 };
 
+/** Where one document is saved: on the driver record, or (identity papers) in driver_private. */
+export interface DocSlot {
+  field?: string;
+  identity?: 'aadhaarFrontUrl' | 'aadhaarBackUrl' | 'panPhotoUrl';
+  /** Fields that keep this paper's "valid till" date. */
+  expiryFields?: string[];
+}
+
+/** Replaces one document only; the others stay as they are. It goes back to NESAM for review (docStatus 'Pending'). */
+export async function replaceDriverDocument(uid: string, slot: DocSlot, url: string, expiry?: string): Promise<void> {
+  const batch = writeBatch(db);
+  batch.update(doc(db, DRIVERS_COLLECTION, uid), {
+    ...(slot.field ? { [slot.field]: url } : {}),
+    ...(expiry ? Object.fromEntries((slot.expiryFields ?? []).map((f) => [f, expiry])) : {}),
+    docStatus: 'Pending',
+    submittedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  if (slot.identity) batch.set(doc(db, 'driver_private', uid), { identity: { [slot.identity]: url }, updatedAt: serverTimestamp() }, { merge: true });
+  await withTimeout(batch.commit(), WRITE_TIMEOUT_MS);
+}
+
 /** Contact / payout details that don't need re-verification. */
-export async function updateDriverContactDetails(uid: string, fields: ContactFields): Promise<void> {
+export async function updateDriverContactDetails(uid: string, fields: Partial<ContactFields>): Promise<void> {
   await withTimeout(writeDriverProfile(uid, { ...fields, updatedAt: serverTimestamp() }), WRITE_TIMEOUT_MS);
 }
 
@@ -533,6 +563,8 @@ export function mapOffer(id: string, data: DocumentData): MarketplaceOffer & { c
     localDuty: data.localDuty === true,
     ...(typeof data.rideNow === 'boolean' ? { rideNow: data.rideNow } : {}),
     fuelType: str(data.fuelType),
+    brandId: str(data.brandId),
+    fuelService: str(data.fuelService),
     timePackage: timePackageOf(data.timePackage),
     duration: tripDurationOf(data),
     terms: termsOf(data.terms),
@@ -857,13 +889,17 @@ export interface TripRules {
   pickupRadiusKm: number;
   /** Every duty reports this many minutes before its pickup time. */
   reportingMinutes: number;
+  /** Services with no early reporting time. */
+  reportingOff?: string[];
   /** Minutes the driver waits for a customer before "Customer not here" opens; null = off. */
   noShowWaitMinutes?: number | null;
+  /** Services with no customer no-show wait. */
+  noShowOff?: string[];
 }
 
 export function parseTripRules(d: Record<string, unknown> | undefined): TripRules {
   const n = (v: unknown, dflt: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : dflt);
-  return { startWindowMs: n(d?.tripStartWindowMinutes, 360, 15, 4320) * 60000, pickupRadiusKm: n(d?.pickupRadiusKm, 3, 0.1, 25), reportingMinutes: parseReportingMinutes(d), noShowWaitMinutes: n((d?.bookingRules as { customerNoShowWaitMinutes?: unknown } | undefined)?.customerNoShowWaitMinutes, 0, 1, 240) || null };
+  return { startWindowMs: n(d?.tripStartWindowMinutes, 180, 15, 4320) * 60000, pickupRadiusKm: n(d?.pickupRadiusKm, 3, 0.1, 25), reportingMinutes: parseReportingMinutes(d), reportingOff: parseReportingOff(d), noShowOff: parseNoShowOff(d), noShowWaitMinutes: n((d?.bookingRules as { customerNoShowWaitMinutes?: unknown } | undefined)?.customerNoShowWaitMinutes, 0, 1, 240) || null };
 }
 
 export function subscribeToTripRules(callback: (rules: TripRules | null) => void) {
@@ -973,6 +1009,8 @@ export function mapBooking(id: string, data: DocumentData): TripDetails {
     balanceDue: typeof data.paymentSummary?.balanceDue === "number" ? data.paymentSummary.balanceDue : undefined,
     totalPaid: typeof data.paymentSummary?.totalPaid === "number" ? data.paymentSummary.totalPaid : undefined,
     cashAtTripEnd: typeof data.cashAutoRecorded?.amount === "number" ? data.cashAutoRecorded.amount : undefined,
+    cashAtTripEndMethod: data.cashAutoRecorded?.method === "UPI" ? "UPI" : undefined,
+    endOdometerPhoto: str(data.endOdometerPhoto) || undefined,
     fareLines: Array.isArray(data.fareBreakup?.lines) ? data.fareBreakup.lines : undefined,
     reachedPickupAt: toDateTime(data.reachedPickupAt),
     pickupButtons: pickupButtonsApply(data),

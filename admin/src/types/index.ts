@@ -48,6 +48,8 @@ export interface Booking {
   tripMeter?: { billedKm: number; basis: 'booked' | 'gps' | 'included'; gpsKm: number; quality: 'good' | 'partial' | 'none'; usedMinutes: number; extraHours: number };
   totalKm?: number;
   distanceDiscrepancy?: { odometerKm: number; enteredKm: number };
+  /** The ending odometer photo the driver took at Trip End (its storage path). */
+  endOdometerPhoto?: string;
   reachedPickupOverride?: { by: string; byName?: string; reason: string };
   tripEndAt?: any;
   billableDays?: number;

@@ -10,8 +10,9 @@ import { Avatar, Btn, CarImage, Check, Choice, Empty, Feedback, Notice, Small, S
 import { PlainSheet } from './PlainSheet';
 import { dayTime, plate, rupees } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
+import { fuelRuleBlocks } from '../../utils/fuelRule';
 import { defaultVehicleForDriver, dispatchBlocker, dispatchDriver, dispatchNote, isEligibleVehicle, resolveAssignedVehicle, VendorActionError } from '../../services/vendorService';
-import { assignDeadline, missedPenaltyOf, noShowOf } from '../../services/partnerOps';
+import { assignDeadline, missedPenaltyOf, noShowOf, opsFor, serviceKindOf } from '../../services/partnerOps';
 import { describeDataError } from '../../utils/retry';
 import { goSection } from '../../navigation/navigationRef';
 import type { RootStackParamList } from '../../navigation/types';
@@ -40,12 +41,16 @@ export function AssignScreen() {
 
   const driver = d.drivers.find((x) => x.id === driverId) ?? null;
   const usable = d.vehicles.filter(isEligibleVehicle);
-  const vehicle = usable.find((v) => v.id === vehicleId) ?? null;
-  const deadline = assignDeadline(b.acceptedAt, b.pickupAt, d.ops, b.assignBy);
+  // The office's fuel rule: a CNG car cannot be chosen for a Diesel / Petrol duty (the server refuses it too).
+  const wrongFuel = (v: (typeof usable)[number]) => fuelRuleBlocks(d.ops.fuelRule, b.fuel, v);
+  const vehicle = usable.find((v) => v.id === vehicleId && !wrongFuel(v)) ?? null;
+  const fuelPicked = usable.some((v) => v.id === vehicleId && wrongFuel(v));
+  const ops = opsFor(d.ops, serviceKindOf(b.tripType));
+  const deadline = assignDeadline(b.acceptedAt, b.pickupAt, ops, b.assignBy);
   const replacing = !!b.driverId;
   const matches = (category: string) => !b.vehicleCategory || !category || category.toLowerCase() === b.vehicleCategory.toLowerCase();
-  const missed = missedPenaltyOf(d.ops, b.missedPenalty);
-  const noShow = noShowOf(d.ops, b.noShow);
+  const missed = missedPenaltyOf(ops, b.missedPenalty);
+  const noShow = noShowOf(ops, b.noShow);
 
   const next = () => {
     setError('');
@@ -105,12 +110,12 @@ export function AssignScreen() {
           {usable.length === 0 ? (
             <Notice tone="amber" title="No approved vehicles in service" text="Vehicles become assignable once NESAM approves their documents. If an approved vehicle is missing here, contact NESAM." action={<Btn kind="secondary" small icon="car-outline" title="Open Fleet" onPress={() => goSection('Fleet')} />} />
           ) : usable.map((v) => (
-            <Choice key={v.id} title={plate(v.vehicleNumber)} selected={vehicleId === v.id} onPress={() => { setVehicleId(v.id); setError(''); }}
+            <Choice key={v.id} title={plate(v.vehicleNumber)} selected={vehicleId === v.id && !wrongFuel(v)} disabled={wrongFuel(v)} onPress={() => { setVehicleId(v.id); setError(''); }}
               sub={[[[v.make, v.model].filter(Boolean).join(' '), v.category].filter(Boolean).join(' · '), v.assignedDriverName ? `Paired with ${v.assignedDriverName}` : ''].filter(Boolean).join('\n')}
-              reason={matches(v.category) ? undefined : `Booked category is ${b.vehicleCategory}`}
+              reason={wrongFuel(v) ? 'CNG car: not for a Diesel / Petrol duty' : matches(v.category) ? undefined : `Booked category is ${b.vehicleCategory}`}
               left={<CarImage category={v.category} model={v.model} width={58} height={36} />} />
           ))}
-          {vehicleId && !vehicle ? <Notice tone="amber" title="The previously selected vehicle is no longer active or approved" text="Select another vehicle." /> : null}
+          {vehicleId && !vehicle && !fuelPicked ? <Notice tone="amber" title="The previously selected vehicle is no longer active or approved" text="Select another vehicle." /> : null}
         </>
       ) : (
         <>

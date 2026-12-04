@@ -7,13 +7,14 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import { useVendorData } from '../../context/VendorData';
 import { Page } from '../../components/shell/Page';
 import { Btn, Dropdown, Feedback, Grid, Strip } from '../../components/kit/core';
-import { dayTime, numericDate, placeTitle, plate, rupees, stateRoute, timeText, tripTypeLabel } from '../../components/kit/format';
+import { dayTime, fullStop, numericDate, placeTitle, plate, rupees, stateRoute, timeText, tripTypeLabel } from '../../components/kit/format';
 import { goSection } from '../../navigation/navigationRef';
-import { assignDeadline } from '../../services/partnerOps';
+import { assignDeadline, opsFor, serviceKindOf } from '../../services/partnerOps';
 import type { VendorBooking } from '../../types/operations';
 import type { BookingTab, RootStackParamList } from '../../navigation/types';
 import { useNow } from '../trips/parts';
 import { BookingTicket, ReleasedCard, type Status } from './BookingTicket';
+import { OpenBookingCard } from './OpenBookingCard';
 import { liveLabel } from './TripTimeline';
 import { EmptyRoad, PastTrips, StageRoad } from './TripRoad';
 import { payoutOf, STAGE_BADGE, stageOf, type Stage } from './logic';
@@ -114,7 +115,7 @@ export function BookingCard({ b, now }: { b: VendorBooking; now: number }) {
   const navigation = useNavigation();
   const d = useVendorData();
   const st = stageOf(b);
-  const deadline = st === 'Accepted' ? assignDeadline(b.acceptedAt, b.pickupAt, d.ops, b.assignBy) : null;
+  const deadline = st === 'Accepted' ? assignDeadline(b.acceptedAt, b.pickupAt, opsFor(d.ops, serviceKindOf(b.tripType)), b.assignBy) : null;
   const late = !!deadline && deadline.getTime() < now;
   const cancelPending = b.cancellationRequest?.status === 'Pending' || d.requests.some((r) => r.bookingId === b.id && r.type === 'cancellation' && r.status === 'Pending');
   const atPickup = st === 'On Trip' && !b.trip.startedAt && !!b.trip.reachedPickupAt;
@@ -138,8 +139,26 @@ export function BookingCard({ b, now }: { b: VendorBooking; now: number }) {
   const team = [b.driverName, b.vehicleNumber ? plate(b.vehicleNumber) : ''].filter(Boolean).join(' · ');
   // Only an interstate trip needs its states named ("TN-KL").
   const region = stateRoute(b.pickupAddress, b.dropAddress);
-  const running = st === 'Upcoming' || st === 'On Trip';
   const day = b.pickupAt ? dayWord(b.pickupAt) : '';
+
+  // A duty still to be done is complete on this card; there is no second page to open.
+  if (st === 'Accepted' || st === 'Upcoming' || st === 'On Trip') {
+    const ops = opsFor(d.ops, serviceKindOf(b.tripType));
+    return (
+      <OpenBookingCard
+        b={b}
+        status={line}
+        time={b.pickupAt ? timeText(b.pickupAt) : b.time || '—'}
+        date={b.pickupAt ? day || numericDate(b.pickupAt) : b.date || '—'}
+        stops={[fullStop(b.pickupAddress), ...(b.via ?? []), fullStop(b.dropAddress)]}
+        meta={[tripTypeLabel(b.tripType), b.includedKm ? `${b.includedKm.toLocaleString('en-IN')} km` : '', b.duration, carName(b.vehicleCategory || 'Vehicle'), region.includes('-') ? region : ''].filter(Boolean).join(' · ')}
+        team={team || undefined}
+        payout={rupees(payoutOf(b))}
+        deadline={deadline ? `${late ? 'Assignment deadline missed' : `Assign by ${dayTime(deadline)}`}${ops.assignmentDeadlineOn ? ` · Missing it: ${rupees(d.ops.missedAssignmentPenalty)} after office review` : ''}` : undefined}
+        cancelPending={cancelPending}
+      />
+    );
+  }
 
   return (
     <BookingTicket
@@ -153,12 +172,10 @@ export function BookingCard({ b, now }: { b: VendorBooking; now: number }) {
       meta={[tripTypeLabel(b.tripType), b.includedKm ? `${b.includedKm.toLocaleString('en-IN')} km` : '', b.duration,
         carName(b.vehicleCategory || 'Vehicle'), region.includes('-') ? region : ''].filter(Boolean).join(' · ')}
       team={team || undefined}
-      phone={running ? b.driverPhone : ''}
       payoutLabel={st === 'Completed' ? 'Trip payout' : st === 'Cancelled' ? 'Agreed payout' : 'Vendor payout'}
       payout={rupees(payoutOf(b))}
       onPress={open}
       accessibilityLabel={`Open booking ${b.bookingId}`}
-      action={st === 'Accepted' ? { label: 'Assign', onPress: () => navigation.navigate('Assign', { id: b.id }) } : undefined}
     />
   );
 }

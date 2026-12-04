@@ -54,8 +54,34 @@ export function mapLedgerEntry(id: string, d: Data): LedgerRecord | null {
     amount: num(d.netAmount) ?? 0,
     status: str(d.status),
     bookingCode: str(d.bookingCode),
+    bookingId: str(d.bookingId),
     createdAt: toDate(d.createdAt),
   };
+}
+
+// A trip's money can be withdrawn only some hours after the trip (Rules & Limits → withdrawHoldHours). The server refuses
+// an early request (functions/src/domain/withdrawHold.ts); this shows the same figure. Change them together.
+const HELD_CREDITS = ['trip_earning', 'toll_reimbursement', 'extra_charge'];
+export function heldTripMoney(entries: LedgerRecord[], nowMs: number, holdHours: number): { held: number; releaseAtMs: number } {
+  const trips = new Map<string, { at: number; net: number }>();
+  for (const e of entries) {
+    const credit = HELD_CREDITS.includes(e.type) && e.status === 'available';
+    const cash = e.type === 'cash_collected' && e.status !== 'cancelled';
+    if (!e.bookingId || (!credit && !cash)) continue;
+    const trip = trips.get(e.bookingId) ?? { at: 0, net: 0 };
+    if (e.type === 'trip_earning') trip.at = e.createdAt?.getTime() ?? 0;
+    trip.net += (credit ? 1 : -1) * e.amount;
+    trips.set(e.bookingId, trip);
+  }
+  let held = 0;
+  let releaseAtMs = 0;
+  for (const t of trips.values()) {
+    const release = t.at + holdHours * 3600000;
+    if (!t.at || release <= nowMs || t.net <= 0) continue;
+    held += t.net;
+    releaseAtMs = releaseAtMs ? Math.min(releaseAtMs, release) : release;
+  }
+  return { held: Math.round(held * 100) / 100, releaseAtMs };
 }
 
 const EARNING_TYPES = ['trip_earning', 'toll_reimbursement'];

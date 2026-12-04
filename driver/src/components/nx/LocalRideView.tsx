@@ -244,7 +244,7 @@ function AtPickup(p: Props) {
       {!trip.verificationSubmitted ? (
         <View style={{ marginTop: 10 }}>
           <Text style={styles.label}>Vehicle photos needed</Text>
-          <TripPhotoCheck tripId={trip.id} />
+          <TripPhotoCheck tripId={trip.id} submitLabel="Submit Photos" />
         </View>
       ) : null}
       {trip.boardingVerified ? (

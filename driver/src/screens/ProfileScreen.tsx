@@ -1,26 +1,28 @@
 // My Profile: everything about the driver on one page. Who they are, with Notifications and Help (there is no header on
-// phones); the owner-driver's wallet; then the menu of profile pages (details, contact & payout, documents, licence & ID,
+// phones); then the menu of profile pages (the owner-driver's wallet, personal details with contact & payout and licence & ID, vehicle,
 // penalties) and the account actions. The duty switch is on the Drive page only.
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Alert, Animated, Easing, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useNavigation } from '@react-navigation/native';
 import { Text } from '../components/nx/Text';
+import { rejectedPapers } from '../components/nx/Documents';
 import { useDriverData } from '../context/DriverData';
 import { useSignOut } from '../navigation/signOut';
 import type { ProfileSection } from '../navigation/types';
-import { NxScreen, useShell } from '../components/nx/Shell';
-import { WalletSections } from './EarningsScreen';
+import { NxScreen } from '../components/nx/Shell';
+import { useSecurityRecharge } from '../components/nx/PartnerPayments';
 import { NxTwoPane, useLayout } from '../components/nx/layout';
 import { DriverBadge } from '../components/nx/DriverBadge';
 import { PolicyDialog } from '../components/nx/Cancellation';
+import { DeleteAccountDialog } from '../components/nx/DeleteAccountDialog';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
 import { NxStrip } from '../components/nx/NxStrip';
-import { NesamStarCard } from '../components/nx/NesamStarCard';
+import { NesamScoreStrip } from '../components/nx/NesamScore';
 import { isHovered } from '../components/nx/primitives';
 import { requestAccountDeletion } from '../services/partnerRequests';
 import { formatINR } from '../utils/format';
-import { SUPPORT_EMAIL } from '../config/constants';
+import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../config/constants';
 import { nx } from '../theme/nx';
 import { goTab } from '../navigation/navItems';
 
@@ -66,6 +68,18 @@ function ActionRow({
       {!last ? <View style={styles.actionDivider} /> : null}
     </View>
   );
+}
+
+/** The owner-driver's way into the Wallet page; the line under it says the balance, and what is owed. */
+function WalletRow({ onPress }: { onPress: () => void }) {
+  const { wallet } = useDriverData();
+  const { due } = useSecurityRecharge();
+  const negative = wallet.available < 0;
+  const alert = negative || due > 0;
+  const sub = negative
+    ? `Dues pending ${formatINR(-wallet.available)}`
+    : `Balance ${formatINR(wallet.available)}${due > 0 ? ` · Recharge ${formatINR(due)} due` : ''}`;
+  return <ActionRow icon="wallet" title="Wallet" sub={sub} iconBg={alert ? '#FFF1F3' : '#EEF3FF'} iconColor={alert ? nx.red : '#2F5BD3'} onPress={onPress} />;
 }
 
 /** Runs 0 to 1 over and over while `on`. It is null when off, and for people who have turned off animations. */
@@ -138,13 +152,13 @@ function HeaderButton({ icon, label, count, ringing, accent, onPress }: { icon: 
 export function ProfileScreen() {
   const navigation = useNavigation();
   const signOut = useSignOut();
-  const { openSupport } = useShell();
   const { wide } = useLayout();
   const { account, cancelPolicy, penalties, unreadCount, upcomingTrips, autoOrBike } = useDriverData();
   const { driver } = account;
   const fleet = !!driver.vendorId;
   const [policyOpen, setPolicyOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deletionOpen, setDeletionOpen] = useState(false);
   const open = (section: ProfileSection) => navigation.navigate('ProfileSection', { section });
 
   const confirmSignOut = () =>
@@ -153,49 +167,37 @@ export function ProfileScreen() {
       { text: 'Sign out', style: 'destructive', onPress: signOut },
     ]);
 
-  const confirmDeletion = () =>
-    Alert.alert(
-      'Delete your account?',
-      'NESAM will verify the request, settle anything still open (duties, dues, wallet and deposit) and then delete your account and personal data. Records we must keep by law, such as trip and settlement records, are retained.',
-      [
-        { text: 'Keep my account', style: 'cancel' },
-        {
-          text: 'Request deletion',
-          style: 'destructive',
-          onPress: () => {
-            if (deleting) return;
-            setDeleting(true);
-            requestAccountDeletion('driver')
-              .then((r) => Alert.alert(r.alreadyOpen ? 'Already requested' : 'Request received', `Reference ${r.reference}. NESAM will confirm by phone or email.`))
-              .catch((e: unknown) => Alert.alert('Request not sent', e instanceof Error ? e.message : 'Please try again.'))
-              .finally(() => setDeleting(false));
-          },
-        },
-      ],
-    );
+  const requestDeletion = () => {
+    setDeletionOpen(false);
+    if (deleting) return;
+    setDeleting(true);
+    requestAccountDeletion('driver')
+      .then((r) => Alert.alert(r.alreadyOpen ? 'Already requested' : 'Request received', `Reference ${r.reference}. NESAM will confirm by phone or email.`))
+      .catch((e: unknown) => Alert.alert('Request not sent', e instanceof Error ? e.message : 'Please try again.'))
+      .finally(() => setDeleting(false));
+  };
 
   const owed = penalties.filter((p) => p.status === 'Pending' || p.status === 'Acknowledged' || p.status === 'Disputed').reduce((s, p) => s + p.amount, 0);
-  const docSub = driver.docStatus === 'Approved' ? 'All documents approved' : driver.docStatus === 'Rejected' ? 'Action needed: upload again' : 'Under review by NESAM';
-
-  const docTone = driver.docStatus === 'Approved' ? { bg: nx.greenSoft, fg: nx.green } : driver.docStatus === 'Rejected' ? { bg: '#FFF1F3', fg: nx.red } : { bg: nx.amberSoft, fg: nx.amber };
+  const rejected = rejectedPapers(account);
+  // The driver's own papers are on Personal details; its row says when they need attention.
+  const detailsAlert = driver.docStatus === 'Rejected' && (rejected.profile || !rejected.vehicle);
+  const inReview = driver.docStatus !== 'Approved' && driver.docStatus !== 'Rejected';
+  const detailsSub = detailsAlert ? 'Action needed: upload again' : inReview ? 'Documents under review by NESAM' : fleet ? 'Name, contact, bank and documents' : 'Name, contact and documents';
   const penaltyTone = owed > 0 ? { bg: '#FFF1F3', fg: nx.red } : { bg: nx.greenSoft, fg: nx.green };
 
   const left = (
     <>
       <View style={styles.heroCard}>
         <NxStrip height={3} />
-        <View style={styles.heroGlowRed} pointerEvents="none" />
-        <View style={styles.heroGlowBlue} pointerEvents="none" />
         <View style={styles.heroInner}>
           <DriverBadge driverId={driver.id} name={driver.name} status={driver.approvalStatus} rating={driver.rating} ratingCount={driver.ratingCount} role={fleet ? `Fleet Driver · ${driver.vendorName || 'Fleet operator'}` : 'DCO'} />
+          <NesamScoreStrip onPress={() => open('score')} />
           <View style={styles.quick}>
             <HeaderButton icon="bell" label="Notifications" count={unreadCount || undefined} onPress={() => navigation.navigate('Notifications')} />
-            <HeaderButton icon="phone" label="Help & SOS" ringing accent onPress={() => openSupport()} />
+            <HeaderButton icon="phone" label="Support" ringing accent onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
           </View>
         </View>
       </View>
-      <NesamStarCard />
-      <WalletSections />
     </>
   );
 
@@ -212,10 +214,9 @@ export function ProfileScreen() {
         <View style={styles.menuCard}>
           {/* An auto or bike has no My Trips button in the bar: the page is opened from here. */}
           {autoOrBike ? <ActionRow icon="routePins" title="My Trips" sub={upcomingTrips.length ? `${upcomingTrips.length} upcoming · and your completed rides` : 'Your upcoming and completed rides'} iconBg="#EEF3FF" iconColor="#2F5BD3" onPress={() => goTab('Trip')} /> : null}
-          <ActionRow icon="user" title="Personal & vehicle" sub="Mobile, vehicle, registration, rating" iconBg="#FFF1F3" iconColor={nx.red} onPress={() => open('details')} />
-          <ActionRow icon="bank" title="Contact & payout account" sub="Email, address, emergency contact, bank, UPI" iconBg="#EEF3FF" iconColor="#2F5BD3" onPress={() => open('contact')} />
-          <ActionRow icon="document" title="Document verification" sub={docSub} iconBg={docTone.bg} iconColor={docTone.fg} onPress={() => open('documents')} />
-          <ActionRow icon="shield" title="Licence & ID" sub="Licence, Aadhaar and PAN details" iconBg="#FFF1F3" iconColor={nx.red} onPress={() => open('licence')} />
+          <ActionRow icon="user" title="Personal details" sub={detailsSub} iconBg={inReview ? nx.amberSoft : '#FFF1F3'} iconColor={inReview ? nx.amber : nx.red} onPress={() => open('details')} />
+          <ActionRow icon="car" title="Vehicle" sub={rejected.vehicle ? 'Action needed: upload again' : fleet ? 'Model, registration, seats, fuel' : 'Car details and documents'} iconBg={rejected.vehicle ? '#FFF1F3' : '#EEF3FF'} iconColor={rejected.vehicle ? nx.red : '#2F5BD3'} onPress={() => open('vehicle')} />
+          {fleet ? null : <WalletRow onPress={() => open('wallet')} />}
           <ActionRow icon="alert" title="Penalties" sub={owed > 0 ? `${formatINR(owed)} open` : 'You have no open penalties'} iconBg={penaltyTone.bg} iconColor={penaltyTone.fg} onPress={() => open('penalties')} last />
         </View>
       </View>
@@ -231,7 +232,7 @@ export function ProfileScreen() {
         <View style={styles.menuCard}>
           {fleet ? null : <ActionRow icon="shield" title="Cancellation policy" sub="Charges and waivers for duty cancellations" iconBg="#EEF3FF" iconColor="#2F5BD3" onPress={() => setPolicyOpen(true)} />}
           <ActionRow icon="document" title="Email NESAM" sub={SUPPORT_EMAIL} iconBg="#EEF3FF" iconColor="#2F5BD3" onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
-          <ActionRow icon="trash" title={deleting ? 'Sending request…' : 'Delete my account'} sub="NESAM verifies and settles before deleting" iconBg="#FFF1F3" iconColor={nx.redDark} onPress={confirmDeletion} />
+          <ActionRow icon="trash" title={deleting ? 'Sending request…' : 'Delete my account'} sub="NESAM verifies and settles before deleting" iconBg="#FFF1F3" iconColor={nx.redDark} onPress={() => setDeletionOpen(true)} />
           <ActionRow icon="logout" title="Sign out" iconBg={nx.redSoft} iconColor={nx.red} onPress={confirmSignOut} danger last />
         </View>
       </View>
@@ -243,6 +244,7 @@ export function ProfileScreen() {
       {/* Stacked on a phone, the cards' own bottom margins already space the two halves. */}
       <NxTwoPane left={left} right={right} leftFlex={0.8} rightFlex={1.2} gap={wide ? 24 : 0} when={wide} />
       <PolicyDialog visible={policyOpen} onClose={() => setPolicyOpen(false)} policy={cancelPolicy} />
+      <DeleteAccountDialog visible={deletionOpen} onClose={() => setDeletionOpen(false)} onRequest={requestDeletion} />
     </NxScreen>
   );
 }
@@ -260,24 +262,6 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 5 },
     elevation: 2,
-  },
-  heroGlowRed: {
-    position: 'absolute',
-    top: -54,
-    right: -38,
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: 'rgba(207, 0, 53, 0.055)',
-  },
-  heroGlowBlue: {
-    position: 'absolute',
-    bottom: -64,
-    left: -34,
-    width: 136,
-    height: 136,
-    borderRadius: 68,
-    backgroundColor: 'rgba(47, 91, 211, 0.045)',
   },
   heroInner: { paddingTop: 15, paddingBottom: 13, paddingHorizontal: 14 },
   quick: { flexDirection: 'row', gap: 9, marginTop: 13, paddingTop: 12, borderTopWidth: 1, borderColor: nx.lineSoft },
@@ -336,7 +320,7 @@ const styles = StyleSheet.create({
   },
   headerCountText: { fontSize: 9, lineHeight: 11, fontWeight: '700', color: nx.white },
   menuGroup: { gap: 8 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 4 },
   sectionMark: { width: 4, height: 14, borderRadius: 2, overflow: 'hidden' },
   sectionMarkTop: { flex: 1, backgroundColor: nx.red },
   sectionMarkEnd: { flex: 1, backgroundColor: '#2F5BD3' },

@@ -63,7 +63,9 @@ export const PHOTO_MISMATCH_DEFAULT_REASON = 'The driver or vehicle on the trip 
  * "Reached pickup" distance: for each service switched on, the driver has to be within `km` of the pickup (a straight line)
  * to mark it. Off = the tap is accepted anywhere, as before. The office's own override is never limited.
  */
-export interface ReachedDistanceRow { enabled: boolean; km: number | null }
+/** `km` is what is measured; `unit` is only how the office typed it and sees it again. */
+export type DistanceUnit = 'km' | 'm';
+export interface ReachedDistanceRow { enabled: boolean; km: number | null; unit: DistanceUnit }
 export type ReachedDistanceRules = Record<AutoPublishTripType, ReachedDistanceRow>;
 export const MIN_REACHED_KM = 0.05;
 export const MAX_REACHED_KM = 25;
@@ -92,6 +94,10 @@ export interface BookingRules {
   autoApprove: boolean;
   /** Services Auto Approve leaves to the office. Empty (and never saved) = every service. */
   autoApproveOff: AutoPublishTripType[];
+  /** Services with no early reporting time, no reminder before it, and no "Trip not started" alert. Empty = every service. */
+  reportingOff: AutoPublishTripType[];
+  preAlertOff: AutoPublishTripType[];
+  startAlertOff: AutoPublishTripType[];
   /** Auto Publish: separate from Auto Approve, off until the office switches it on. */
   autoPublish: AutoPublishRule;
   autoCancelUnclaimed: boolean;
@@ -117,10 +123,24 @@ export interface BookingRules {
   tripEndDistance: ReachedDistanceRules;
   /** "Trip not started": alert this many minutes after the reporting time. */
   startAlert: { enabled: boolean; afterMinutes: number };
+  preAlert: { enabled: boolean; beforeMinutes: number };
   customerNoShowCharge: CustomerNoShowChargeRule;
   localCancellation: LocalCancellationRules;
   /** The timing rules the office has switched off, with the number each one had so it comes back when switched on. */
   paused: PausedRules;
+  /** Services switched off under the assignment deadline and the two no-show waits. Read through rulesFor. */
+  assignmentOff: AutoPublishTripType[];
+  driverNoShowOff: AutoPublishTripType[];
+  customerNoShowOff: AutoPublishTripType[];
+  /** Services switched off under Unclaimed bookings (Auto Cancel, grace period, republish). Empty = every service. */
+  autoCancelOff: AutoPublishTripType[];
+  graceOff: AutoPublishTripType[];
+  republishOff: AutoPublishTripType[];
+  /** Services switched off under Partner penalties: Assignment missed, No-Show and the two Cancellation lines. */
+  assignmentPenaltyOff: AutoPublishTripType[];
+  noShowPenaltyOff: AutoPublishTripType[];
+  vendorCancelOff: AutoPublishTripType[];
+  driverCancelOff: AutoPublishTripType[];
   version: number;
 }
 
@@ -182,7 +202,9 @@ export function reachedDistanceRulesOf(raw: unknown): ReachedDistanceRules {
   const v = (raw && typeof raw === 'object' ? raw : {}) as Doc;
   return Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => {
     const km = typeof v[t]?.km === 'number' && v[t].km >= MIN_REACHED_KM && v[t].km <= MAX_REACHED_KM ? (v[t].km as number) : null;
-    return [t, { enabled: v[t]?.enabled === true && km !== null, km }];
+    // Saved before there was a choice: under 1 km reads as metres.
+    const unit: DistanceUnit = v[t]?.unit === 'm' || v[t]?.unit === 'km' ? v[t].unit : km !== null && km < 1 ? 'm' : 'km';
+    return [t, { enabled: v[t]?.enabled === true && km !== null, km, unit }];
   })) as ReachedDistanceRules;
 }
 
@@ -238,7 +260,7 @@ export function startAlertRuleOf(raw: unknown): BookingRules['startAlert'] {
 export function startAlertDue(b: Doc, rules: BookingRules, nowMs: number): boolean {
   const rule = rules.startAlert;
   if (!rule.enabled || !['Assigned', 'Confirmed', 'Ongoing'].includes(String(b.status)) || !b.assignedDriverId) return false;
-  if (b.startAlert?.driverId === b.assignedDriverId) return false;
+  if (b.startAlert?.driverId === b.assignedDriverId || rules.startAlertOff.includes(autoTripTypeOf(b))) return false;
   const step = tripSubStatusOf(b);
   let due: number | null = null;
   if (step === 'Not Started') due = reportingMsOf(b, rules);
@@ -249,6 +271,27 @@ export function startAlertDue(b: Doc, rules: BookingRules, nowMs: number): boole
   if (due === null) return false;
   const over = nowMs - due;
   return over >= rule.afterMinutes * 60000 && over < 24 * 3600000;
+}
+
+export const DEFAULT_PRE_ALERT_MINUTES = 60;
+export function preAlertRuleOf(raw: unknown): BookingRules['preAlert'] {
+  const v = (raw && typeof raw === 'object' ? raw : {}) as Doc;
+  return { enabled: v.enabled === true, beforeMinutes: wholeMinutes(v.beforeMinutes, 1, MAX_WAIT_MINUTES) ?? DEFAULT_PRE_ALERT_MINUTES };
+}
+
+/**
+ * Whether the reminder before the reporting time is due now: once for each driver on the booking, only before the reporting
+ * time and before the driver has moved. Not for "Ride now", nor for a duty taken after the reminder time had already come.
+ */
+export function preAlertDue(b: Doc, rules: BookingRules, nowMs: number): boolean {
+  const rule = rules.preAlert;
+  if (!rule.enabled || !['Assigned', 'Confirmed'].includes(String(b.status)) || !b.assignedDriverId || b.pickupChoice === 'now' || rules.preAlertOff.includes(autoTripTypeOf(b))) return false;
+  if (b.preAlert?.driverId === b.assignedDriverId || tripSubStatusOf(b) !== 'Not Started') return false;
+  const reporting = reportingMsOf(b, rules);
+  if (reporting === null) return false;
+  const from = reporting - rule.beforeMinutes * 60000;
+  const taken = commitmentOf(b);
+  return nowMs >= from && nowMs < reporting && !(taken && taken.atMs >= from);
 }
 
 export function customerNoShowChargeRuleOf(raw: unknown): CustomerNoShowChargeRule {
@@ -289,16 +332,46 @@ export function customerWaitEndsMs(b: Doc, rules: BookingRules): number | null {
   const reached = millisOf(b.reachedPickupAt);
   const pickup = pickupMsOf(b);
   const c = commitmentOf(b);
-  const wait = c ? c.terms.customerNoShowWaitMinutes : rules.customerNoShowWaitMinutes;
+  const wait = c ? c.terms.customerNoShowWaitMinutes : rulesFor(rules, b).customerNoShowWaitMinutes;
   return reached === null || pickup === null || wait === null || wait === undefined ? null : Math.max(reached, pickup) + wait * 60000;
 }
 
-/** The saved list of services Auto Approve skips, in the fixed order, without unknown values. */
+/** A saved list of services switched off (Auto Approve, reporting time, the two alerts), in the fixed order, without unknown values. */
 export const autoApproveOffOf = (v: unknown): AutoPublishTripType[] => AUTO_PUBLISH_TRIP_TYPES.filter((t) => Array.isArray(v) && v.includes(t));
 
 /** Whether Auto Approve takes this booking: the main switch is on and the booking's own service is not switched off. */
 export const autoApproveApplies = (rules: Pick<BookingRules, "autoApprove" | "autoApproveOff">, b: Record<string, unknown>): boolean =>
   rules.autoApprove && !rules.autoApproveOff.includes(autoTripTypeOf(b));
+
+/**
+ * The rules as they stand for this booking's service: whatever is not for it reads as switched off. A deadline or no-show
+ * wait that is off takes its penalty with it.
+ */
+export function rulesFor(rules: BookingRules, b: Doc): BookingRules {
+  const type = autoTripTypeOf(b);
+  const on = (off: AutoPublishTripType[]) => !off.includes(type);
+  const assignment = on(rules.assignmentOff), driver = on(rules.driverNoShowOff), customer = on(rules.customerNoShowOff);
+  const unpriced = { enabled: false, amount: null };
+  const penalty = (k: PenaltyKey, applies: boolean) => (applies ? rules.penalties[k] : unpriced);
+  return {
+    ...rules,
+    autoCancelUnclaimed: rules.autoCancelUnclaimed && on(rules.autoCancelOff),
+    republishOnFailure: rules.republishOnFailure && on(rules.republishOff),
+    paused: assignment ? rules.paused : { ...rules.paused, assignment: true },
+    vendorAssignment: assignment ? rules.vendorAssignment : { ...rules.vendorAssignment, configured: false },
+    driverNoShowWaitMinutes: driver ? rules.driverNoShowWaitMinutes : null,
+    customerNoShowWaitMinutes: customer ? rules.customerNoShowWaitMinutes : null,
+    penalties: {
+      vendorAssignmentMissed: penalty("vendorAssignmentMissed", assignment && on(rules.assignmentPenaltyOff)),
+      driverNoShow: penalty("driverNoShow", driver && on(rules.noShowPenaltyOff)),
+      vendorCancellation: penalty("vendorCancellation", on(rules.vendorCancelOff)),
+      driverCancellation: penalty("driverCancellation", on(rules.driverCancelOff)),
+    },
+  };
+}
+
+/** The grace period after pickup for this booking's service: none while the service is switched off. */
+export const graceMinutesFor = (rules: BookingRules, b: Doc): number => (rules.graceOff.includes(autoTripTypeOf(b)) ? 0 : rules.graceMinutes);
 
 /** settings/operations → the rules in force, with the defaults for anything never saved. */
 export function bookingRulesOf(ops: Doc | null | undefined): BookingRules {
@@ -323,8 +396,21 @@ export function bookingRulesOf(ops: Doc | null | undefined): BookingRules {
   };
   return {
     paused,
+    assignmentOff: autoApproveOffOf(r.assignmentOff),
+    driverNoShowOff: autoApproveOffOf(r.driverNoShowOff),
+    customerNoShowOff: autoApproveOffOf(r.customerNoShowOff),
+    autoCancelOff: autoApproveOffOf(r.autoCancelOff),
+    graceOff: autoApproveOffOf(r.graceOff),
+    republishOff: autoApproveOffOf(r.republishOff),
+    assignmentPenaltyOff: autoApproveOffOf(r.assignmentPenaltyOff),
+    noShowPenaltyOff: autoApproveOffOf(r.noShowPenaltyOff),
+    vendorCancelOff: autoApproveOffOf(r.vendorCancelOff),
+    driverCancelOff: autoApproveOffOf(r.driverCancelOff),
     autoApprove: bool(r.autoApprove, false),
     autoApproveOff: autoApproveOffOf(r.autoApproveOff),
+    reportingOff: autoApproveOffOf(r.reportingOff),
+    preAlertOff: autoApproveOffOf(r.preAlertOff),
+    startAlertOff: autoApproveOffOf(r.startAlertOff),
     autoPublish: autoPublishRuleOf(r.autoPublish),
     autoCancelUnclaimed: bool(r.autoCancelUnclaimed, true),
     graceMinutes: wholeMinutes(r.graceMinutes, 0, MAX_GRACE_MINUTES) ?? DEFAULT_GRACE_MINUTES,
@@ -348,6 +434,7 @@ export function bookingRulesOf(ops: Doc | null | undefined): BookingRules {
     reachedDistance: reachedDistanceRulesOf(r.reachedDistance),
     tripEndDistance: reachedDistanceRulesOf(r.tripEndDistance),
     startAlert: startAlertRuleOf(r.startAlert),
+    preAlert: preAlertRuleOf(r.preAlert),
     customerNoShowCharge: customerNoShowChargeRuleOf(r.customerNoShowCharge),
     localCancellation: localCancellationRulesOf(r.localCancellation),
     version: Number.isInteger(r.version) ? r.version : 0,
@@ -361,7 +448,7 @@ export function claimCutoffMs(b: Doc, rules: BookingRules): number | null {
   const frozen = millisOf(b.claimCutoffAt);
   if (frozen !== null) return frozen;
   const at = pickupMsOf(b);
-  return at === null ? null : at + rules.graceMinutes * 60000;
+  return at === null ? null : at + graceMinutesFor(rules, b) * 60000;
 }
 
 export const cutoffPassed = (b: Doc, rules: BookingRules, nowMs: number): boolean => {
@@ -373,7 +460,7 @@ export const cutoffPassed = (b: Doc, rules: BookingRules, nowMs: number): boolea
 export function cutoffBlocker(b: Doc, rules: BookingRules, nowMs: number, action: 'approve' | 'publish' | 'accept' | 'assign'): string {
   if (!cutoffPassed(b, rules, nowMs)) return '';
   const what = action === 'approve' ? 'approved' : action === 'publish' ? 'published' : action === 'accept' ? 'accepted' : 'assigned';
-  return `The claim cutoff (${rules.graceMinutes} minutes after pickup) has passed, so this booking can no longer be ${what}.`;
+  return `The claim cutoff (${graceMinutesFor(rules, b)} minutes after pickup) has passed, so this booking can no longer be ${what}.`;
 }
 
 // ── Partner commitment ──────────────────────────────────────────────────────
@@ -409,8 +496,10 @@ export interface PartnerCommitment {
  * none. An office assignment is not something the partner agreed to, so it carries no automatic penalty.
  */
 export function commitmentFor(party: 'vendor' | 'driver', partyId: string, partyName: string, source: CommitmentSource, rules: BookingRules,
-  cancellationPolicy: CommitmentTerms['cancellationPolicy'], nowMs: number): PartnerCommitment {
+  cancellationPolicy: CommitmentTerms['cancellationPolicy'], nowMs: number, booking?: Doc): PartnerCommitment {
   const auto = source !== 'office';
+  // A service with its reporting time switched off reports at the pickup time and carries no Late Arrival.
+  const noReporting = !!booking && rules.reportingOff.includes(autoTripTypeOf(booking));
   const amount = (k: PenaltyKey) => (auto && rules.penalties[k].enabled ? rules.penalties[k].amount ?? 0 : 0);
   return {
     id: `${party}_${partyId}_${nowMs}`.slice(0, 120), party, partyId, partyName, source, atMs: nowMs,
@@ -423,8 +512,8 @@ export function commitmentFor(party: 'vendor' | 'driver', partyId: string, party
       vendorDeadlineConfigured: rules.vendorAssignment.configured,
       driverNoShowWaitMinutes: rules.driverNoShowWaitMinutes,
       customerNoShowWaitMinutes: rules.customerNoShowWaitMinutes,
-      reportingMinutesBefore: rules.reportingMinutesBefore,
-      lateArrival: auto && rules.lateArrival.enabled ? { ...rules.lateArrival, tripTypes: [...rules.lateArrival.tripTypes] } : null,
+      reportingMinutesBefore: noReporting ? 0 : rules.reportingMinutesBefore,
+      lateArrival: auto && !noReporting && rules.lateArrival.enabled ? { ...rules.lateArrival, tripTypes: [...rules.lateArrival.tripTypes] } : null,
     },
   };
 }
@@ -443,6 +532,10 @@ export const commitmentOf = (b: Doc): PartnerCommitment | null => {
 const reportingDueMs = (pickup: number, before: number, takenAt: number | null): number =>
   Math.max(pickup - before * 60000, takenAt === null ? -Infinity : takenAt + before * 60000);
 
+/** The saved reporting minutes for this booking's service: 0 (the pickup time itself) while that service is switched off. */
+export const reportingMinutesOf = (b: Doc, rules: BookingRules): number =>
+  (rules.reportingOff.includes(autoTripTypeOf(b)) ? 0 : rules.reportingMinutesBefore);
+
 /**
  * A duty's reporting time, for every duty: with the minutes frozen when it was taken, else the ones saved now. Null without a
  * pickup time, and for a "Ride now" nobody has taken yet (its time is set when it is taken).
@@ -452,7 +545,7 @@ export function reportingMsOf(b: Doc, rules: BookingRules): number | null {
   if (pickup === null) return null;
   const c = commitmentOf(b);
   if (!c && b.pickupChoice === 'now') return null;
-  return reportingDueMs(pickup, c?.terms.reportingMinutesBefore ?? rules.reportingMinutesBefore, c ? c.atMs : null);
+  return reportingDueMs(pickup, c?.terms.reportingMinutesBefore ?? reportingMinutesOf(b, rules), c ? c.atMs : null);
 }
 
 /** "10:00 AM pickup → 9:45 AM reporting" for the settings preview. */
@@ -526,7 +619,8 @@ const ACCEPTED = ['Confirmed', 'Assigned'];
  * What the lifecycle job must do with an accepted or assigned booking now, from its own deadlines and trip state. A failure is
  * returned only with a recorded commitment that names the liable party; everything uncertain is Needs Attention.
  */
-export function lifecycleActionOf(b: Doc, rules: BookingRules, nowMs: number): LifecycleAction {
+export function lifecycleActionOf(b: Doc, saved: BookingRules, nowMs: number): LifecycleAction {
+  const rules = rulesFor(saved, b);
   if (!ACCEPTED.includes(String(b.status))) return null;
   const pickup = pickupMsOf(b);
   if (pickup === null) return { kind: 'attention', reason: 'no_pickup_time' };
@@ -593,7 +687,7 @@ export function attentionOf(b: Doc, rules: BookingRules, nowMs: number): Attenti
   const stored = b.needsAttention?.reason as AttentionReason | undefined;
   if (stored && ATTENTION_LABEL[stored]) return stored;
   if (pickupMsOf(b) === null) return 'no_pickup_time';
-  if (s === 'Pending' || s === 'Approved') return cutoffPassed(b, rules, nowMs) ? (rules.autoCancelUnclaimed ? 'past_cutoff' : 'unclaimed_past_cutoff') : null;
+  if (s === 'Pending' || s === 'Approved') return cutoffPassed(b, rules, nowMs) ? (rulesFor(rules, b).autoCancelUnclaimed ?'past_cutoff' : 'unclaimed_past_cutoff') : null;
   const a = lifecycleActionOf(b, rules, nowMs);
   if (!a) return null;
   return a.kind === 'attention' ? a.reason : 'auto_processing';

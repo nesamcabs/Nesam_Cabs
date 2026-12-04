@@ -52,7 +52,9 @@ ${trip.driver ? `<b>Driver:</b> ${escapeHtml(trip.driver.name)} · ${escapeHtml(
 <b>Payment:</b> ${escapeHtml(trip.paymentMethod)}${isPaid(trip) ? ' (Paid)' : ''}</div>
 <table>${rows}<tr class="total"><td>Total</td><td class="r">${escapeHtml(money(payableAmount(trip)))}</td></tr></table>
 ${gstBox}${paidRows}${extrasBox}
-<p class="muted">${gstNote} Upfront fare based on ${escapeHtml(formatDistance(trip.distanceKm))} / ${escapeHtml(formatDuration(trip.durationMin))} estimated. Thank you for riding with NESAM Cabs.</p>
+<p class="muted">${gstNote} ${trip.finalBill
+    ? `Final bill: ${escapeHtml(String(trip.finalBill.totalKm))} km run${trip.finalBill.bookedKm > 0 ? `, ${escapeHtml(String(Math.round(trip.finalBill.bookedKm)))} km booked` : ''}${trip.finalBill.extraKm > 0 ? `, ${escapeHtml(String(Math.round(trip.finalBill.extraKm * 10) / 10))} km extra` : ''}.`
+    : `Upfront fare based on ${escapeHtml(formatDistance(trip.distanceKm))} / ${escapeHtml(formatDuration(trip.durationMin))} estimated.`} Thank you for riding with NESAM Cabs.</p>
 <p class="muted">Fare &amp; Payment Policy: ${escapeHtml(policyUrl('payment'))} · Refund Policy: ${escapeHtml(policyUrl('refund'))}</p>
 </body></html>`;
 }

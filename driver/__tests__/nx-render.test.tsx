@@ -109,6 +109,7 @@ import { ProfileSectionScreen } from '../src/screens/ProfileSectionScreen';
 import MarketplaceScreen from '../src/screens/MarketplaceScreen';
 import { TripsScreen } from '../src/screens/TripsScreen';
 import { TripFlowScreen } from '../src/screens/TripFlowScreen';
+import { arrivalWindow } from '../src/components/nx/tripFormat';
 import { EarningsScreen } from '../src/screens/EarningsScreen';
 import { ProfileScreen } from '../src/screens/ProfileScreen';
 import { NotificationsScreen } from '../src/screens/NotificationsScreen';
@@ -171,7 +172,7 @@ describe('tab screens render', () => {
     expect(text).not.toContain('Available duties');
   });
 
-  it('My Trips shows the tabs with counts, customer details and View Details without trip-start buttons', () => {
+  it('My Trips shows the tabs with counts, every detail on the card, without trip-start buttons', () => {
     mockBookings = [trip({}), trip({ id: 't2', bookingId: 'NT-1002', fleetTrip: true, pickupAt: at(1.5) }), trip({ id: 't3', bookingId: 'NT-0990', status: 'Completed', subStatus: 'Trip Ended', completedAt: at(-30) }), trip({ id: 't4', bookingId: 'NT-0975', status: 'Cancelled' })];
     const tree = mount(<TripsScreen />);
     // Each stop of the road is named with its list and count.
@@ -180,34 +181,38 @@ describe('tab screens render', () => {
     }
     const text = textOf(tree);
     expect(text).toContain('Sample Customer');
-    expect(text).toContain('View Details');
+    expect(text).toContain('Help / Cancel');
+    expect(text).not.toContain('View Details');
     expect(text).toContain('Paid by your fleet');
     expect(text).toContain('Settled by your fleet operator');
     expect(text).not.toContain('Start trip');
     expect(text).not.toContain('Continue trip');
   });
 
-  it('Earnings, Profile (with the wallet) and Notifications render their sections', () => {
-    // Money is split in two: Earnings (credited, settlement review, activity) and the wallet on Profile (balance, payout account).
+  it('Earnings, Wallet, Profile and Notifications render their sections', () => {
+    // Money is split in two: Earnings (credited, activity) and the Wallet page (balance, recharge), opened from Profile.
     const money = textOf(mount(<EarningsScreen />));
-    expect(money).toContain('Credited earnings');
-    expect(money).toContain('Under settlement review');
-    expect(money).toContain('Trips (');
-    expect(money).toContain('Payouts (');
+    expect(money).toContain('CREDITED · LAST 7 DAYS');
+    expect(money).not.toContain('Under review');
+    expect(money).toContain('Trips ');
+    expect(money).toContain('Payouts ');
     expect(money).toContain('Open wallet');
     expect(money).not.toContain('WORKING WALLET');
-    const wallet = textOf(mount(<ProfileScreen />));
+    const wallet = textOf(mount(<ProfileSectionScreen {...({ route: { params: { section: 'wallet' } } } as unknown as React.ComponentProps<typeof ProfileSectionScreen>)} />));
     expect(wallet).toContain('WORKING WALLET');
     // The recharge is the office's fixed amount: there is no box to type one.
     for (const t of ['SECURITY RECHARGE', 'Withdraw', 'Recharge']) expect(wallet).toContain(t);
     expect(wallet).not.toContain('Add to deposit');
     expect(wallet).toContain('₹8,450');
-    // The payout account has one way in: the menu row below, not a card of its own.
-    expect(wallet).not.toContain('PAYOUT ACCOUNT');
-    // what the header used to hold, and the account actions, are on the same page
-    for (const t of ['Document verification', 'Contact & payout account', 'Notifications', 'Help & SOS', 'Delete my account']) expect(wallet).toContain(t);
+    // The payout account is part of the Wallet page.
+    for (const t of ['Payout account', 'Account holder']) expect(wallet).toContain(t);
+    // Profile only links to the wallet; what the header used to hold, and the account actions, are on it.
+    const profile = textOf(mount(<ProfileScreen />));
+    for (const t of ['Wallet', 'Balance ₹8,450', 'Personal details', 'Notifications', 'Support', 'Delete my account']) expect(profile).toContain(t);
+    expect(profile).not.toContain('WORKING WALLET');
+    expect(profile).not.toContain('SECURITY RECHARGE');
     // The duty switch is on the Drive page only.
-    expect(wallet).not.toContain('Duty status');
+    expect(profile).not.toContain('Duty status');
     // Booking and trip notices have their own pages, so the inbox lists neither them nor their filters.
     const inbox = textOf(mount(<NotificationsScreen />));
     expect(inbox).toContain('Payout sent');
@@ -228,15 +233,23 @@ describe('tab screens render', () => {
 
   it('Profile is a short menu; each option opens its own page', () => {
     const menu = textOf(mount(<ProfileScreen />));
-    for (const t of ['Personal & vehicle', 'Contact & payout account', 'Document verification', 'Licence & ID', 'Penalties', 'Sign out']) expect(menu).toContain(t);
+    for (const t of ['Personal details', 'Vehicle', 'Penalties', 'Sign out']) expect(menu).toContain(t);
     // the long detail rows live on their own pages now
     expect(menu).not.toContain('Registration');
-    const page = (section: 'details' | 'contact' | 'documents' | 'licence' | 'penalties') =>
+    expect(menu).not.toContain('Contact & payout account');
+    const page = (section: 'details' | 'vehicle' | 'penalties') =>
       textOf(mount(<ProfileSectionScreen {...({ route: { params: { section } } } as unknown as React.ComponentProps<typeof ProfileSectionScreen>)} />));
-    expect(page('details')).toContain('Registration');
-    expect(page('contact')).toContain('Account holder');
-    expect(page('documents')).toContain('Driving licence (front)');
-    expect(page('licence')).toContain('Licence no.');
+    expect(page('vehicle')).toContain('Registration');
+    expect(page('details')).not.toContain('Registration');
+    // An owner driver's payout account is on the Wallet page, not here.
+    expect(page('details')).not.toContain('Account holder');
+    // Each page carries its own papers; there is no separate Document verification page.
+    expect(menu).not.toContain('Document verification');
+    expect(page('details')).toContain('Driving licence (front)');
+    expect(page('details')).not.toContain('Vehicle documents');
+    expect(page('vehicle')).toContain('Vehicle documents');
+    expect(page('details')).toContain('Licence no.');
+    expect(page('details')).toContain('Sample Driver');
   });
 
   it('NxBrand shows the NESAM DRIVER banner, and only the emblem on the tablet rail', () => {
@@ -294,25 +307,30 @@ describe('trip flow stages', () => {
 
   it('before the photos: asks for the live photo check', () => {
     const text = flow(trip({}));
-    expect(text).toContain('Driver Selfie');
-    expect(text).toContain('Take photo');
-    expect(text).toContain('Starting odometer reading');
-    expect(text).toContain('Submit verification');
-    expect(text).toContain('Customer details');
+    for (const part of ['Driver Selfie', 'Take Selfie Photo']) expect(text).toContain(part);
+    expect(text).not.toContain('Start · Step');
+    expect(text).not.toContain('Starting odometer reading');
   });
 
-  it('photos done: offers the mark-reached slider and navigation', () => {
+  it('photos done: offers the arrival button, the OTP boxes and navigation', () => {
     const text = flow(trip({ verificationSubmitted: true }));
     expect(text).not.toContain('Reached the location?');
-    expect(text).toContain('Slide to Mark Reached');
+    expect(text).toContain('I Have Arrived at Pickup');
+    expect(text).toContain('Enter Customer Boarding OTP');
     expect(text).toContain('Navigate');
   });
 
-  it('at pickup without the OTP: asks for the boarding OTP and keeps Start locked', () => {
+  it('at pickup without the OTP: asks for the boarding OTP, which starts the trip', () => {
     const text = flow(trip({ verificationSubmitted: true, subStatus: 'Reached Pickup', status: 'Ongoing' }));
     expect(text).toContain('Boarding OTP');
-    expect(text).toContain('Slide to Start Trip');
-    expect(text).toContain('Still needed');
+    expect(text).toContain('Verify OTP & Start Journey');
+    expect(text).not.toContain('I Have Arrived at Pickup');
+  });
+
+  it('a Local ride has no start window, whatever the pickup time', () => {
+    const rules = { startWindowMs: 5 * 3600000 };
+    expect(arrivalWindow(trip({ localMode: 'pickup_drop', pickupAt: at(20) }), rules, Date.now()).open).toBe(true);
+    expect(arrivalWindow(trip({ pickupAt: at(20) }), rules, Date.now()).open).toBe(false);
   });
 
   it('on the trip: offers the end-trip slider and the drop navigation', () => {
@@ -327,10 +345,10 @@ describe('trip flow stages', () => {
     expect(flow(trip({ status: 'Cancelled' }))).toContain('Duty cancelled');
   });
 
-  it('does not invent a start window: with no server rules the arrival slider is never blocked', () => {
+  it('does not invent a start window: with no server rules the arrival button is never blocked', () => {
     mockRules = null;
     const text = flow(trip({ verificationSubmitted: true, pickupAt: at(20) }));
-    expect(text).toContain('Slide to Mark Reached');
+    expect(text).toContain('I Have Arrived at Pickup');
     expect(text).not.toContain('Marking arrival opens');
   });
 
@@ -339,12 +357,24 @@ describe('trip flow stages', () => {
     const text = flow(trip({ verificationSubmitted: true, pickupAt: at(20) }));
     expect(text).toContain('Marking arrival opens');
     expect(text).toContain('6 hours before the pickup time');
-    // the photo check is preparation and stays available
-    expect(flow(trip({ pickupAt: at(20) }))).toContain('Take photo');
     mockRules = null;
   });
 
-  it('opens the arrival slider once inside the configured window', () => {
+  it('before the start window the page is the booking alone: no photos, no sliders', () => {
+    mockRules = { startWindowMs: 5 * 3600000, pickupRadiusKm: 3 };
+    const early = flow(trip({ pickupAt: at(20) }));
+    expect(early).toContain('Report by');
+    expect(early).toContain('Trip start opens on the Drive tab');
+    expect(early).toContain('5 hours before pickup');
+    expect(early).not.toContain('Take Selfie Photo');
+    expect(early).not.toContain('I Have Arrived at Pickup');
+    expect(early).not.toContain('Go to Drive');
+    // inside the window the trip-start steps are there
+    expect(flow(trip({ pickupAt: at(4) }))).toContain('Take Selfie Photo');
+    mockRules = null;
+  });
+
+  it('opens the arrival button once inside the configured window', () => {
     mockRules = { startWindowMs: 6 * 3600000, pickupRadiusKm: 3 };
     const text = flow(trip({ verificationSubmitted: true, pickupAt: at(2) }));
     expect(text).not.toContain('Marking arrival opens');
@@ -363,11 +393,11 @@ describe('trip flow stages', () => {
     mockBookings = [t];
     mockActiveTrip = t;
     const text = textOf(mount(<TripFlowScreen {...({ route: { params: { bookingId: t.id, detailsOnly: true } }, navigation: {} } as never)} />));
-    expect(text).toContain('Customer details');
-    expect(text).toContain('Route & schedule');
-    expect(text).toContain('Go to Drive');
-    expect(text).not.toContain('Slide to Mark Reached');
-    expect(text).not.toContain('Slide to Start Trip');
+    for (const part of ['Report by', 'Driver payout']) expect(text).toContain(part);
+    // Details only: nothing is navigated or started from here.
+    for (const part of ['Go to Drive', 'Navigate', 'Route & schedule', 'Fare & collection']) expect(text).not.toContain(part);
+    expect(text).not.toContain('I Have Arrived at Pickup');
+    expect(text).not.toContain('Start Journey');
   });
 });
 

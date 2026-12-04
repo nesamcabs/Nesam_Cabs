@@ -24,7 +24,7 @@ function install(t, seed = {}) {
     return {
       path, id: path.split('/').pop(),
       get: async () => snapshot(path),
-      set: async (data, opts) => write(path, data, opts?.merge),
+      set: async (data, opts) => write(path, data, opts?.merge || !!opts?.mergeFields),
       create: async (data) => { if (store.has(path)) throw Object.assign(new Error('already exists: ' + path), { code: 6 }); write(path, data); },
       update: async (data) => { if (!store.has(path)) throw new Error('missing: ' + path); write(path, data, true); },
       delete: async () => { store.delete(path); },
@@ -55,7 +55,7 @@ function install(t, seed = {}) {
   const runTransaction = (fn) => {
     const run = queue.then(() => fn({
       get: (target) => target.get(),
-      set: (r, data, opts) => { write(r.path, data, opts?.merge); },
+      set: (r, data, opts) => { write(r.path, data, opts?.merge || !!opts?.mergeFields); },
       create: (r, data) => { if (store.has(r.path)) throw new Error('already exists: ' + r.path); write(r.path, data); },
       update: (r, data) => { write(r.path, data, true); },
       delete: (r) => { store.delete(r.path); },

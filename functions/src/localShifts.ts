@@ -38,6 +38,7 @@ import { selfieDueAt, selfieFresh, selfieNeededText, selfieRulesOf, selfieTakenM
 import { DUTY_VISIBILITY_PATH, bookingKindOf, dutyKindOf, panelOfDriver, panelShows, visibilityBlocker } from './domain/dutyVisibility';
 import { sendCustomerMessage } from './customerComms';
 import { assertDriverCategory, assertDriverEligible, assertScheduleFree, bookingDutyClass, driverAccessTo, loadHeldDuties, loadScheduleConfig } from './eligibility';
+import { fuelRuleBlocker, fuelRuleOf } from './domain/fuelRule';
 import { assertAudience, assignableVehicle, docId, eligibleClassesFor, money, prioritiseRepublished } from './marketplace';
 import { VENDORS_ONLY_FOR_FLEET_DRIVER, audienceAllows, driverGroupBlocker, fleetDriverMayTake, offerAudienceOf } from './domain/publishing';
 import { DISPATCHING, afterPriorityClaim, priorityClaimGate, priorityClaimWrites } from './priorityDispatch';
@@ -398,9 +399,10 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
   const orders: BoardOrder[] = [];
   const seen = new Set<string>();
   const dutyCar = (await db.doc(`vehicles/${text(s.vehicleId, 128) || '-'}`).get()).data();
+  const fuelRule = fuelRuleOf(settings.data());
   const classOk = (b: DocumentData) => {
     const classes = eligibleClassesFor(bookingDutyClass(b));
-    return (!classes.length || !vClass || classes.includes(vClass)) && !!dutyCar && driverAccessTo(driver.data, dutyCar, b, visibility.data()) === 'accept';
+    return (!classes.length || !vClass || classes.includes(vClass)) && !!dutyCar && driverAccessTo(driver.data, dutyCar, b, visibility.data()) === 'accept' && !fuelRuleBlocker(fuelRule, b, dutyCar);
   };
 
   for (const d of fleet?.docs ?? []) {
@@ -469,7 +471,7 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
     const bookings = top.length ? await db.getAll(...top.map((c) => db.doc(`bookings/${c.id}`))) : [];
     top.forEach((c, i) => {
       const b = bookings[i]?.data();
-      if (!b || !awaitingFulfilment(b) || b.fareVerified !== true) return;
+      if (!b || !awaitingFulfilment(b) || b.fareVerified !== true || fuelRuleBlocker(fuelRule, b, dutyCar)) return;
       orders.push(orderOf(c.id, b, 'marketplace', c.mode, { ...c.pick, approx: true }, here, c.at, now, c.o));
     });
   }
@@ -686,7 +688,7 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
       // The vendor's own order taken by its driver: the vendor's "assign a driver by" is met.
       ...(fleetOrder ? vendorAssignmentMet(b, vendorId, 'fleet_driver', now) : {}),
       // Who answers for a published duty taken here (penalties follow it): an owner driver, or a vendor driver's vendor.
-      ...(marketOrder ? commitmentFields(ops, owner ? 'driver' : 'vendor', owner ? driver.uid : vendorId, owner ? driver.name : vendorName, 'accepted') : {}),
+      ...(marketOrder ? commitmentFields(ops, owner ? 'driver' : 'vendor', owner ? driver.uid : vendorId, owner ? driver.name : vendorName, 'accepted', b) : {}),
     });
     tx.set(verificationRef, inheritedVerification(s, shiftId, bookingId, driver.uid));
     if (gate) {

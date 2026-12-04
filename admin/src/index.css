@@ -76,7 +76,7 @@
   --duration-ui: 150ms;
 
   /* Layout */
-  --size-sidebar: 224px;
+  --size-sidebar: 250px;
   --size-sidebar-collapsed: 68px;
   --size-header: 72px;
 
@@ -236,28 +236,34 @@ input:not(:focus):not([aria-invalid="true"]):not([data-invalid="true"]):invalid 
 }
 .ds-collapse:hover { background: var(--color-hover); color: var(--color-body); }
 .ds-nav { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -13px; padding: 0 13px; }
-.ds-nav-group { font-size: 10px; letter-spacing: 1.3px; font-weight: 700; text-transform: uppercase; color: var(--color-subtle); padding: 18px 12px 6px; }
-.ds-nav-group:first-child { padding-top: 6px; }
+/* Group headings: a red tag and a fading rule, so each block of the menu is easy to find. */
+.ds-nav-group { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: 1px; font-weight: 800; text-transform: uppercase; padding: 16px 2px 7px; }
+.ds-nav-group > span { flex: none; padding: 4px 10px; border-radius: 6px; line-height: 1.35; background: var(--color-brand); color: #fff; }
+.ds-nav-group::after { content: ""; flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--color-brand), transparent); opacity: .35; }
+div:first-child > .ds-nav-group { padding-top: 6px; }
+.ds-sidebar[data-collapsed='true'] .ds-nav-group { justify-content: center; padding-inline: 0; }
+.ds-sidebar[data-collapsed='true'] .ds-nav-group > span { padding: 0 8px; }
+.ds-sidebar[data-collapsed='true'] .ds-nav-group::after { display: none; }
 .ds-nav-item {
-  position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 11px; margin: 1px 0;
+  position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 9px; margin: 1px 0;
   border: 0; border-radius: 7px; background: transparent; text-align: left; cursor: pointer;
-  font: 600 13px/1.3 var(--font-sans); color: #657184;
+  font: 600 14px/1.3 var(--font-sans); color: var(--color-ink);
   transition: background-color var(--duration-ui) ease, color var(--duration-ui) ease;
 }
 .ds-nav-item:hover { background: #f4f6f9; color: var(--color-ink-2); }
 .ds-nav-item[aria-current='page'] { background: var(--color-brand-tint); color: var(--color-brand-ink); font-weight: 700; box-shadow: inset 3px 0 0 var(--color-brand-accent); }
-.ds-nav-item svg { width: 18px; height: 18px; flex: none; }
+.ds-nav-item svg { width: 19px; height: 19px; flex: none; }
 .ds-nav-item > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-nav-count {
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center;
-  background: var(--color-brand); color: #fff; font: 700 10px/1 var(--font-sans);
+  background: var(--color-brand); color: #fff; font: 700 11px/1 var(--font-sans);
 }
 .ds-sidebar[data-collapsed='true'] .ds-nav-item { justify-content: center; padding-inline: 0; }
 .ds-sidebar[data-collapsed='true'] .ds-nav-count { position: absolute; top: 2px; right: 6px; min-width: 16px; height: 16px; font-size: 10px; }
 .ds-master-tag { display: flex; gap: 9px; align-items: center; padding: 14px 10px 0; border-top: 1px solid #eff0f3; margin-top: 12px; }
 .ds-master-tag svg { width: 20px; height: 20px; color: var(--color-brand-accent); flex: none; }
-.ds-master-tag strong { display: block; font-size: 11px; color: var(--color-ink); }
-.ds-master-tag small { display: block; font-size: 10px; color: var(--color-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.ds-master-tag strong { display: block; font-size: 13px; color: var(--color-ink); }
+.ds-master-tag small { display: block; font-size: 12px; color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 175px; }
 
 .ds-main-wrap { flex: 1; min-width: 0; margin-left: var(--size-sidebar); display: flex; flex-direction: column; transition: margin-left 220ms var(--ease-ui); }
 .ds-workspace[data-collapsed='true'] .ds-main-wrap { margin-left: var(--size-sidebar-collapsed); }

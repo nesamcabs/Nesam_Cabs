@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useCan, useCanDo } from "./AccessContext";
 import { Notice, inputCls, primaryBtn } from "./FormKit";
 import { Icon } from "./ui";
 import InfoTip from "./ui/InfoTip";
 import { Chips, Switch } from "./booking/ruleControls";
+import DropButton from "./booking/DropButton";
 import AutoPublishPanel from "./booking/AutoPublishPanel";
 import AutoApprovePanel from "./booking/AutoApprovePanel";
 import type { IconName } from "./ui/Icon";
@@ -13,11 +14,25 @@ import { ActionError } from "../services/callables";
 import { useOperationsSettings, type OperationsSettings } from "../hooks/useOperationsSettings";
 import { subscribeVehicleCategories } from "../services/adminFirestoreService";
 import type { VehicleCategory } from "../types";
-import { DEFAULT_REPORTING_MINUTES, LOCAL_CHARGE_KEYS, LOCAL_DEFAULT_AFTER_REACHED, type LocalChargeKey, MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, MIN_REACHED_KM, MAX_REACHED_KM, assignByMs, gracePreview, reportingPreview } from "../domain/bookingRules";
+import { DEFAULT_REPORTING_MINUTES, LOCAL_CHARGE_KEYS, LOCAL_DEFAULT_AFTER_REACHED, type LocalChargeKey, MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, MIN_REACHED_KM, MAX_REACHED_KM, assignByMs, gracePreview, reportingPreview, type DistanceUnit, type ReachedDistanceRow } from "../domain/bookingRules";
 import {
   AUTO_PUBLISH_TRIP_LABEL, AUTO_PUBLISH_TRIP_TYPES,
   toggleTripType,type AutoPublishRule, type AutoPublishTripType,
 } from "../domain/publishing";
+
+/** One distance box: what is typed, in km or in metres. Saved as km with the unit beside it. */
+interface DistanceInput { on: boolean; value: string; unit: DistanceUnit }
+
+const distanceInput = (r: ReachedDistanceRow): DistanceInput =>
+  ({ on: r.enabled, unit: r.unit, value: r.km === null ? "" : String(r.unit === "m" ? Math.round(r.km * 1000) : r.km) });
+const kmOf = (d: DistanceInput): number | null => (d.value.trim() === "" ? null : Number(d.value.trim()) / (d.unit === "m" ? 1000 : 1));
+/** Switching the unit keeps the same distance: 2 km becomes 2000 m. */
+const inUnit = (d: DistanceInput, unit: DistanceUnit): Partial<DistanceInput> => {
+  const km = kmOf(d);
+  if (unit === d.unit || km === null || !Number.isFinite(km)) return { unit };
+  return { unit, value: String(unit === "m" ? Math.round(km * 1000) : Math.round(km * 1e6) / 1e6) };
+};
+const rangeText = (unit: DistanceUnit) => (unit === "m" ? `${MIN_REACHED_KM * 1000} to ${MAX_REACHED_KM * 1000} m` : `${MIN_REACHED_KM} to ${MAX_REACHED_KM} km`);
 
 /**
  * Service & Fare Settings → Rules & penalties. What the server does with a booking from New Bookings to Completed:
@@ -27,6 +42,10 @@ import {
 interface Form {
   autoApprove: boolean;
   autoApproveOff: AutoPublishTripType[];
+  reportingOff: AutoPublishTripType[]; preOff: AutoPublishTripType[]; alertOff: AutoPublishTripType[];
+  assignOff: AutoPublishTripType[]; driverSkip: AutoPublishTripType[]; customerSkip: AutoPublishTripType[];
+  cancelSkip: AutoPublishTripType[]; graceSkip: AutoPublishTripType[]; republishSkip: AutoPublishTripType[];
+  vamSkip: AutoPublishTripType[]; dnsSkip: AutoPublishTripType[]; vcSkip: AutoPublishTripType[]; dcSkip: AutoPublishTripType[];
   autoPublish: AutoPublishRule;
   autoCancelUnclaimed: boolean;
   grace: string;
@@ -41,9 +60,10 @@ interface Form {
   reporting: string;
   reportingOn: boolean; assignOn: boolean; driverOn: boolean; customerOn: boolean;
   lateOn: boolean; lateAmount: string; lateTypes: AutoPublishRule["tripTypes"];
-  reached: Record<AutoPublishTripType, { on: boolean; km: string }>;
+  reached: Record<AutoPublishTripType, DistanceInput>;
   alertOn: boolean; alertAfter: string;
-  ending: Record<AutoPublishTripType, { on: boolean; km: string }>;
+  preOn: boolean; preBefore: string;
+  ending: Record<AutoPublishTripType, DistanceInput>;
   pmOn: boolean; pmAmount: string; pmMode: "automatic" | "manual"; pmReason: string; pmTypes: AutoPublishRule["tripTypes"]; pmWarnings: string;
   lastMinuteHours: string; lastMinuteCharge: string; graceHours: string; afterGraceCharge: string;
   noShowOn: boolean; noShowAmounts: Record<string, string>;
@@ -66,8 +86,13 @@ function formOf(s: OperationsSettings): Form {
     reporting: String(r.paused.reporting ?? r.reportingMinutesBefore),
     lateOn: r.lateArrival.enabled, lateAmount: str(r.lateArrival.amount), lateTypes: [...r.lateArrival.tripTypes],
     alertOn: r.startAlert.enabled, alertAfter: String(r.startAlert.afterMinutes),
-    reached: Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, { on: r.reachedDistance[t].enabled, km: str(r.reachedDistance[t].km) }])) as Form["reached"],
-    ending: Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, { on: r.tripEndDistance[t].enabled, km: str(r.tripEndDistance[t].km) }])) as Form["ending"],
+    preOn: r.preAlert.enabled, preBefore: String(r.preAlert.beforeMinutes),
+    reportingOff: [...r.reportingOff], preOff: [...r.preAlertOff], alertOff: [...r.startAlertOff],
+    assignOff: [...r.assignmentOff], driverSkip: [...r.driverNoShowOff], customerSkip: [...r.customerNoShowOff],
+    cancelSkip: [...r.autoCancelOff], graceSkip: [...r.graceOff], republishSkip: [...r.republishOff],
+    vamSkip: [...r.assignmentPenaltyOff], dnsSkip: [...r.noShowPenaltyOff], vcSkip: [...r.vendorCancelOff], dcSkip: [...r.driverCancelOff],
+    reached: Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, distanceInput(r.reachedDistance[t])])) as Form["reached"],
+    ending: Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, distanceInput(r.tripEndDistance[t])])) as Form["ending"],
     pmOn: r.photoMismatch.enabled, pmAmount: str(r.photoMismatch.amount), pmMode: r.photoMismatch.mode, pmReason: r.photoMismatch.reason, pmTypes: [...r.photoMismatch.tripTypes], pmWarnings: String(r.photoMismatch.warnings),
     local: Object.fromEntries(LOCAL_CHARGE_KEYS.map((k) => [k, {
       on: r.localCancellation.saved ? r.localCancellation[k].enabled : k === "after",
@@ -108,14 +133,17 @@ function problemOf(f: Form): string | null {
   if (f.lateOn && f.reportingOn && late === "") return "Late Arrival: enter the amount before switching it on.";
   if (f.lateOn && f.reportingOn && !f.lateTypes.length) return "Late Arrival: choose at least one service.";
   for (const t of AUTO_PUBLISH_TRIP_TYPES) {
-    const km = f.reached[t].km.trim();
-    if (km !== "" && !(num(km) >= MIN_REACHED_KM && num(km) <= MAX_REACHED_KM)) return `Reached pickup distance (${AUTO_PUBLISH_TRIP_LABEL[t]}): ${MIN_REACHED_KM} to ${MAX_REACHED_KM} km.`;
-    if (f.reached[t].on && km === "") return `Reached pickup distance (${AUTO_PUBLISH_TRIP_LABEL[t]}): enter the km before switching it on.`;
-    const end = f.ending[t].km.trim();
-    if (end !== "" && !(num(end) >= MIN_REACHED_KM && num(end) <= MAX_REACHED_KM)) return `Trip end distance (${AUTO_PUBLISH_TRIP_LABEL[t]}): ${MIN_REACHED_KM} to ${MAX_REACHED_KM} km.`;
-    if (f.ending[t].on && end === "") return `Trip end distance (${AUTO_PUBLISH_TRIP_LABEL[t]}): enter the km before switching it on.`;
+    for (const [row, what] of [[f.reached[t], "Reached pickup distance"], [f.ending[t], "Trip end distance"]] as const) {
+      const km = kmOf(row);
+      if (km !== null && !(km >= MIN_REACHED_KM && km <= MAX_REACHED_KM)) return `${what} (${AUTO_PUBLISH_TRIP_LABEL[t]}): ${rangeText(row.unit)}.`;
+      if (row.on && km === null) return `${what} (${AUTO_PUBLISH_TRIP_LABEL[t]}): enter the distance before switching it on.`;
+    }
   }
   if (f.alertOn && !minutesOk(f.alertAfter, 0)) return `Trip not started alert: whole minutes from 0 to ${MAX_WAIT_MINUTES}.`;
+  if (f.preOn && !minutesOk(f.preBefore, 1)) return `Trip reminder: whole minutes from 1 to ${MAX_WAIT_MINUTES}.`;
+  for (const [on, skipped, what] of [[f.reportingOn, f.reportingOff, "Reporting time"], [f.preOn, f.preOff, "Trip reminder"], [f.alertOn, f.alertOff, "Trip not started alert"], [f.assignOn, f.assignOff, "Nesam Partner assignment deadline"], [f.driverOn, f.driverSkip, "Driver no-show wait"], [f.customerOn, f.customerSkip, "Customer no-show wait"], [f.autoCancelUnclaimed, f.cancelSkip, "Auto Cancel unclaimed bookings"], [f.republishOnFailure, f.republishSkip, "Republish after partner failure"], [f.vamOn && f.assignOn, f.vamSkip, "Assignment missed"], [f.dnsOn && f.driverOn, f.dnsSkip, "No-Show"], [f.vcOn, f.vcSkip, "Nesam Partner cancellation"], [f.dcOn, f.dcSkip, "Driver cancellation"]] as const) {
+    if (on && skipped.length === AUTO_PUBLISH_TRIP_TYPES.length) return `${what}: choose at least one service.`;
+  }
   const pm = f.pmAmount.trim();
   if (pm !== "" && (!whole(pm) || num(pm) < 1 || num(pm) > MAX_RULE_PENALTY)) return `Wrong Driver / Vehicle: whole rupees from 1 to ${MAX_RULE_PENALTY.toLocaleString("en-IN")}.`;
   if (!whole(f.pmWarnings.trim()) || num(f.pmWarnings.trim()) > 10) return "Wrong Driver / Vehicle: warnings from 0 to 10.";
@@ -149,30 +177,25 @@ function PanelStep({ n, title, help, children }: { n: number; title: string; hel
   );
 }
 
-const LATE_SERVICE_LABEL: Record<"all" | (typeof AUTO_PUBLISH_TRIP_TYPES)[number], string> = { ...AUTO_PUBLISH_TRIP_LABEL, all: "All services" };
+/** Late Arrival and Wrong driver / vehicle save the services that are ON (["all"] for every one); the switches work with those off. */
+const skippedOf = (types: AutoPublishRule["tripTypes"]): AutoPublishTripType[] => (types.includes("all") ? [] : AUTO_PUBLISH_TRIP_TYPES.filter((t) => !types.includes(t)));
+const typesOf = (skipped: AutoPublishTripType[]): AutoPublishRule["tripTypes"] => (skipped.length ? AUTO_PUBLISH_TRIP_TYPES.filter((t) => !skipped.includes(t)) : ["all"]);
 
-/** When an arrival counts as late and for which services, shown under the Late Arrival line only while it is on. */
-function LateArrivalFields({ reporting, types, onTypes, disabled }: {
-  reporting: string; types: AutoPublishRule["tripTypes"]; onTypes: (t: AutoPublishRule["tripTypes"]) => void; disabled?: boolean;
-}) {
+/** When an arrival counts as late, shown under the Late Arrival line only while it is on. */
+function LateArrivalFields({ reporting }: { reporting: string }) {
   return (
     <div className="brx-panel" aria-label="Late arrival settings">
       <PanelStep n={1} title="Late when" help="Times are read to the minute: with a 9:45 AM reporting time, 9:45 is on time and 9:46 is late. The minutes are set under Reporting Time above.">
         <p className="pt-2 text-[13px] font-semibold text-ink">“Reached pickup” is marked after the reporting time{/^\d+$/.test(reporting) ? ` (${reportingPreview(Number(reporting))})` : ""}.</p>
       </PanelStep>
-      <PanelStep n={2} title="Services" help={types.length ? types.includes("all") ? "The penalty applies to all services." : `The penalty applies to ${types.map((t) => LATE_SERVICE_LABEL[t]).join(", ")}. Other services are not charged.` : "Choose at least one service."}>
-        <Chips label="Late arrival services" disabled={disabled} selected={types}
-          options={(["all", ...AUTO_PUBLISH_TRIP_TYPES] as const).map((t) => [t, LATE_SERVICE_LABEL[t]] as const)}
-          onPick={(t) => onTypes(toggleTripType(types, t))} />
-      </PanelStep>
     </div>
   );
 }
 
-/** How the wrong driver / vehicle penalty is charged, why, and for which services; shown only while it is on. */
-function MismatchFields({ mode, reason, types, warnings, disabled, onMode, onReason, onTypes, onWarnings }: {
-  mode: Form["pmMode"]; reason: string; types: AutoPublishRule["tripTypes"]; warnings: string; disabled?: boolean; onWarnings: (v: string) => void;
-  onMode: (m: Form["pmMode"]) => void; onReason: (v: string) => void; onTypes: (t: AutoPublishRule["tripTypes"]) => void;
+/** How the wrong driver / vehicle penalty is charged and why; shown only while it is on. */
+function MismatchFields({ mode, reason, warnings, disabled, onMode, onReason, onWarnings }: {
+  mode: Form["pmMode"]; reason: string; warnings: string; disabled?: boolean; onWarnings: (v: string) => void;
+  onMode: (m: Form["pmMode"]) => void; onReason: (v: string) => void;
 }) {
   return (
     <div className="brx-panel" aria-label="Wrong driver or vehicle settings">
@@ -183,12 +206,7 @@ function MismatchFields({ mode, reason, types, warnings, disabled, onMode, onRea
       <PanelStep n={2} title="Reason" help="The partner sees this on the penalty, with what was wrong in the photo.">
         <input value={reason} disabled={disabled} aria-label="Penalty reason" onChange={(e) => onReason(e.target.value.slice(0, 200))} className={box("w-full")} />
       </PanelStep>
-      <PanelStep n={3} title="Services" help={types.length ? types.includes("all") ? "The penalty applies to all services." : `The penalty applies to ${types.map((t) => LATE_SERVICE_LABEL[t]).join(", ")}. Other services are not charged.` : "Choose at least one service."}>
-        <Chips label="Wrong driver or vehicle services" disabled={disabled} selected={types}
-          options={(["all", ...AUTO_PUBLISH_TRIP_TYPES] as const).map((t) => [t, LATE_SERVICE_LABEL[t]] as const)}
-          onPick={(t) => onTypes(toggleTripType(types, t))} />
-      </PanelStep>
-      <PanelStep n={4} title="Warnings first" help="The same mistake (same photo, same reason) by the same driver is only a warning this many times. The next time opens the penalty. 0 = penalty from the first time.">
+      <PanelStep n={3} title="Warnings first" help="The same mistake (same photo, same reason) by the same driver is only a warning this many times. The next time opens the penalty. 0 = penalty from the first time.">
         <NumberBox label="Warnings before the penalty" unit="warnings" value={warnings} disabled={disabled} onChange={onWarnings} />
       </PanelStep>
     </div>
@@ -197,7 +215,7 @@ function MismatchFields({ mode, reason, types, warnings, disabled, onMode, onRea
 
 /** A small number box with what it counts written beside it. */
 function NumberBox({ value, onChange, disabled, label, prefix, unit, placeholder, width = "w-14", unitWidth = "", decimal }: {
-  value: string; onChange: (v: string) => void; disabled?: boolean; label: string; prefix?: string; unit?: string; placeholder?: string; width?: string; unitWidth?: string; decimal?: boolean;
+  value: string; onChange: (v: string) => void; disabled?: boolean; label: string; prefix?: string; unit?: ReactNode; placeholder?: string; width?: string; unitWidth?: string; decimal?: boolean;
 }) {
   return (
     <span className={`inline-flex h-9 shrink-0 items-stretch overflow-hidden rounded-lg border border-[#d9dfe7] bg-white focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand/15 ${disabled ? "opacity-60" : ""}`}>
@@ -228,7 +246,7 @@ const Effect = ({ on, children }: { on: boolean; children: ReactNode }) => (
   <span className={`brx-note ${on ? "is-on" : ""}`}><span aria-hidden="true" className="brx-note__dot" /><span>{children}</span></span>
 );
 
-const PENALTY_COLS = "@[860px]:grid-cols-[minmax(0,1fr)_minmax(168px,max-content)_180px_118px]";
+const PENALTY_COLS = "@[860px]:grid-cols-[minmax(0,1fr)_minmax(168px,max-content)_180px_164px]";
 
 /** Minutes from midnight as "9:45 AM", for the worked examples. */
 const clock = (mins: number) => {
@@ -266,37 +284,71 @@ function AssignExamples({ windowHours, beforeHours, rules }: { windowHours: numb
   );
 }
 
+/** Lets a row's own switch open its drop-down when it is switched on, as Auto Approve does. */
+const OpenRow = createContext<(open: boolean) => void>(() => {});
+function RowSwitch({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
+  const open = useContext(OpenRow);
+  return <Switch label={label} checked={checked} disabled={disabled} onChange={(v) => { open(v); onChange(v); }} />;
+}
+
 /** A timing rule's number boxes with its own on / off switch beside them. */
 function Timing({ label, on, onSwitch, disabled, children }: { label: string; on: boolean; onSwitch: (v: boolean) => void; disabled?: boolean; children: ReactNode }) {
   return (
     <div className="brx-timing">
       <div className="brx-timing__boxes">{children}</div>
-      <Switch label={label} checked={on} disabled={disabled} onChange={onSwitch} />
+      <RowSwitch label={label} checked={on} disabled={disabled} onChange={onSwitch} />
     </div>
   );
 }
 
-/** One setting: its icon, name and a short line on the left, its control on the right. */
-function Row({ icon, title, about, help, plain, badge, children }: { icon: IconName; title: string; about: string; help?: ReactNode; plain?: ReactNode; badge?: ReactNode; children?: ReactNode }) {
+/** One line of services under a rule, each with its own switch. `skipped` holds the ones switched off. */
+function ServiceSwitches({ label, skipped, disabled, onSkipped }: { label: string; skipped: AutoPublishTripType[]; disabled?: boolean; onSkipped: (types: AutoPublishTripType[]) => void }) {
   return (
-    <div className={`brx-row ${plain ? "brx-row--timing" : ""}`}>
-      <div className="brx-row__lead">
-        <span className="brx-row__ico" aria-hidden="true"><Icon name={icon} size={17} /></span>
-        <div className="brx-row__words">
-          <div className="brx-row__title"><span>{title}</span><InfoTip title={title} what={about} />{badge}</div>
-          {plain && <div className="brx-row__plain">{plain}</div>}
-          {help && <p className="brx-row__help">{help}</p>}
-        </div>
-      </div>
-      {children && <div className="brx-row__control">{children}</div>}
+    <div role="group" aria-label={`${label} services`} className="brx-svc">
+      {AUTO_PUBLISH_TRIP_TYPES.map((type) => {
+        const on = !skipped.includes(type);
+        return (
+          <span key={type} className={`brx-svc__item ${on ? "is-on" : ""}`}>
+            <span>{AUTO_PUBLISH_TRIP_LABEL[type]}</span>
+            <Switch bare label={`${label} · ${AUTO_PUBLISH_TRIP_LABEL[type]}`} checked={on} disabled={disabled}
+              onChange={(v) => onSkipped(AUTO_PUBLISH_TRIP_TYPES.filter((t) => (t === type ? !v : skipped.includes(t))))} />
+          </span>
+        );
+      })}
     </div>
+  );
+}
+
+/**
+ * One setting: its icon and name on the left, its control on the right. Its explanation, `below` (a full line under both)
+ * and `table` (the box that follows the row) are a drop-down, closed until the arrow is pressed.
+ */
+function Row({ icon, title, about, help, plain, badge, below, table, children }: { icon: IconName; title: string; about: string; help?: ReactNode; plain?: ReactNode; badge?: ReactNode; below?: ReactNode; table?: ReactNode; children?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const drops = !!(help || plain || below || table);
+  return (
+    <OpenRow.Provider value={setOpen}>
+      <div className={`brx-row ${drops ? "brx-row--drop" : ""} ${open && plain ? "brx-row--timing" : ""}`}>
+        <div className="brx-row__lead">
+          <span className="brx-row__ico" aria-hidden="true"><Icon name={icon} size={17} /></span>
+          <div className="brx-row__words">
+            <div className="brx-row__title"><span>{title}</span><InfoTip title={title} what={about} />{badge}</div>
+            {open && plain && <div className="brx-row__plain">{plain}</div>}
+            {open && help && <p className="brx-row__help">{help}</p>}
+          </div>
+        </div>
+        {(children || drops) && <div className="brx-row__control">{children}{drops && <DropButton open={open} onToggle={() => setOpen(!open)} name={title} />}</div>}
+        {open && below}
+      </div>
+      {open && table}
+    </OpenRow.Provider>
   );
 }
 
 type DistanceRows = Form["reached"];
 type DistancePatch = Partial<DistanceRows[AutoPublishTripType]>;
 
-/** The two distance limits: one line a limit, one column a service, each with its km and its own switch. */
+/** The two distance limits: one line a limit, one column a service, each with its distance (km or m) and its own switch. */
 function DistanceTable({ reached, ending, disabled, onReached, onEnding }: {
   reached: DistanceRows; ending: DistanceRows; disabled?: boolean;
   onReached: (t: AutoPublishTripType, patch: DistancePatch) => void; onEnding: (t: AutoPublishTripType, patch: DistancePatch) => void;
@@ -313,7 +365,13 @@ function DistanceTable({ reached, ending, disabled, onReached, onEnding }: {
               {AUTO_PUBLISH_TRIP_TYPES.map((t) => (
                 <td key={t}>
                   <div className="brx-dist__cell">
-                    <NumberBox decimal width="w-10" unit="km" label={`${AUTO_PUBLISH_TRIP_LABEL[t]} ${name.toLowerCase()}`} value={rows[t].km} disabled={disabled} placeholder="—" onChange={(km) => onRow(t, { km })} />
+                    <NumberBox decimal width="w-12" label={`${AUTO_PUBLISH_TRIP_LABEL[t]} ${name.toLowerCase()}`} value={rows[t].value} disabled={disabled} placeholder="—" onChange={(value) => onRow(t, { value })}
+                      unit={
+                        <select className="brx-dist__unit" aria-label={`${AUTO_PUBLISH_TRIP_LABEL[t]} ${name.toLowerCase()} unit`} value={rows[t].unit} disabled={disabled} onChange={(e) => onRow(t, inUnit(rows[t], e.target.value as DistanceUnit))}>
+                          <option value="km">km</option>
+                          <option value="m">m</option>
+                        </select>
+                      } />
                     <Switch label={`${AUTO_PUBLISH_TRIP_LABEL[t]} ${name.toLowerCase()} limit`} checked={rows[t].on} disabled={disabled} onChange={(on) => onRow(t, { on })} />
                   </div>
                 </td>
@@ -364,19 +422,28 @@ function ChargeTable({ label, vehicles, lines }: {
 }
 
 /** One line of the penalty table: the violation, who pays, the amount (or where it comes from) and its switch. */
-function Penalty({ title, who, help, checked, onChange, disabled, needs, children }: {
-  title: string; who: "Nesam Partner" | "Driver" | "Driver / Nesam Partner"; help: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; needs?: string; children: ReactNode;
+function Penalty({ title, who, help, checked, onChange, disabled, needs, below, panel, children }: {
+  title: string; who: "Nesam Partner" | "Driver" | "Driver / Nesam Partner"; help: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; needs?: string; below?: ReactNode; panel?: ReactNode; children: ReactNode;
 }) {
+  // The services and any further settings are a drop-down: closed until asked for, or until the penalty is switched on.
+  const [open, setOpen] = useState(false);
   return (
-    <div className={`flex flex-wrap items-center gap-x-4 gap-y-2.5 px-5 py-3 @[860px]:grid ${PENALTY_COLS}`}>
+    <>
+    <div className={`brx-pen flex flex-wrap items-center gap-x-4 gap-y-2.5 px-5 py-3 @[860px]:grid ${PENALTY_COLS}`}>
       <div className="min-w-0 flex-1 basis-[240px]">
         <div className="text-[13.5px] font-semibold text-ink">{title}<InfoTip title={title} what={help} affects={who} /></div>
         {needs && <p className="brx-row__help">{needs}</p>}
       </div>
       <span><span className={`whitespace-nowrap rounded-md px-2.5 py-0.5 text-[11px] font-semibold ${who === "Nesam Partner" ? "border border-[#e2e8f0] bg-[#f8fafc] text-brand" : "border border-line-strong bg-white text-body"}`}>{who}</span></span>
       <div>{children}</div>
-      <div className="flex justify-end"><Switch label={title} checked={checked} disabled={disabled} onChange={onChange} /></div>
+      <div className="flex items-center justify-end gap-2.5">
+        <Switch label={title} checked={checked} disabled={disabled} onChange={(v) => { setOpen(v); onChange(v); }} />
+        <DropButton open={open} onToggle={() => setOpen(!open)} name={`${title} (${who})`} />
+      </div>
+      {open && below}
     </div>
+    {open && panel}
+    </>
   );
 }
 
@@ -441,8 +508,13 @@ export default function BookingRulesCard() {
         reportingMinutesBefore: form.reportingOn ? num(form.reporting) : 0,
         lateArrival: { enabled: form.lateOn && form.reportingOn, amount: amount(form.lateAmount), tripTypes: form.lateTypes },
         startAlert: { enabled: form.alertOn, afterMinutes: minutesOk(form.alertAfter, 0) ? num(form.alertAfter) : ops.rules.startAlert.afterMinutes },
-        reachedDistance: Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, { enabled: form.reached[t].on, km: form.reached[t].km.trim() === "" ? null : num(form.reached[t].km) }])),
-        tripEndDistance: Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, { enabled: form.ending[t].on, km: form.ending[t].km.trim() === "" ? null : num(form.ending[t].km) }])),
+        preAlert: { enabled: form.preOn, beforeMinutes: minutesOk(form.preBefore, 1) ? num(form.preBefore) : ops.rules.preAlert.beforeMinutes },
+        reportingOff: form.reportingOff, preAlertOff: form.preOff, startAlertOff: form.alertOff,
+        assignmentOff: form.assignOff, driverNoShowOff: form.driverSkip, customerNoShowOff: form.customerSkip,
+        autoCancelOff: form.cancelSkip, graceOff: form.graceSkip, republishOff: form.republishSkip,
+        assignmentPenaltyOff: form.vamSkip, noShowPenaltyOff: form.dnsSkip, vendorCancelOff: form.vcSkip, driverCancelOff: form.dcSkip,
+        reachedDistance: Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, { enabled: form.reached[t].on, km: kmOf(form.reached[t]), unit: form.reached[t].unit }])),
+        tripEndDistance: Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, { enabled: form.ending[t].on, km: kmOf(form.ending[t]), unit: form.ending[t].unit }])),
         photoMismatch: { enabled: form.pmOn, amount: amount(form.pmAmount), mode: form.pmMode, reason: form.pmReason.trim(), tripTypes: form.pmTypes, warnings: Number(form.pmWarnings) },
         customerNoShowCharge: {
           enabled: form.noShowOn && form.customerOn,
@@ -477,22 +549,26 @@ export default function BookingRulesCard() {
       </Group>
 
       <Group title="Unclaimed bookings" about="When no one accepts in time, or a partner fails.">
-        <Row icon="calendar-x" title="Auto Cancel unclaimed bookings" about="No driver or Nesam partner can accept a booking after its cutoff time." help={<>
+        <Row icon="calendar-x" title="Auto Cancel unclaimed bookings" about="No driver or Nesam partner can accept a booking after its cutoff time. A service switched off here is not cancelled automatically: it moves to Needs Attention."
+          below={<ServiceSwitches label="Auto Cancel" skipped={form.cancelSkip} disabled={off || !form.autoCancelUnclaimed} onSkipped={(cancelSkip) => set({ cancelSkip })} />} help={<>
           <Effect on={form.autoCancelUnclaimed}>{form.autoCancelUnclaimed ? "Bookings not accepted by the cutoff are cancelled automatically." : "Bookings not accepted by the cutoff move to Needs Attention."}</Effect></>}>
-          <Switch label="Auto Cancel unclaimed bookings" checked={form.autoCancelUnclaimed} disabled={off} onChange={(v) => set({ autoCancelUnclaimed: v })} />
+          <RowSwitch label="Auto Cancel unclaimed bookings" checked={form.autoCancelUnclaimed} disabled={off} onChange={(v) => set({ autoCancelUnclaimed: v })} />
         </Row>
-        <Row icon="hourglass" title="Pickup grace period" about="Extra time after pickup during which a booking stays open. Published duties keep their original cutoff." help={<>
+        <Row icon="hourglass" title="Pickup grace period" about="Extra time after pickup during which a booking stays open. A service switched off here has no extra time: it closes at the pickup time. Published duties keep their original cutoff."
+          below={<ServiceSwitches label="Pickup grace period" skipped={form.graceSkip} disabled={off} onSkipped={(graceSkip) => set({ graceSkip })} />} help={<>
           <span className="brx-note"><Icon name="clock" size={12} />Example: {gracePreview(grace)}</span></>}>
           <NumberBox label="Grace period in minutes" value={form.grace} disabled={off} unit="min after pickup" unitWidth="w-[132px]" onChange={(v) => set({ grace: v })} />
         </Row>
-        <Row icon="refresh-cw" title="Republish after partner failure" about="Applies when the assigned driver or Nesam partner fails before the cutoff." help={<>
+        <Row icon="refresh-cw" title="Republish after partner failure" about="Applies when the assigned driver or Nesam partner fails before the cutoff. For a service switched off here, the office reassigns the booking."
+          below={<ServiceSwitches label="Republish" skipped={form.republishSkip} disabled={off || !form.republishOnFailure} onSkipped={(republishSkip) => set({ republishSkip })} />} help={<>
           <Effect on={form.republishOnFailure}>{form.republishOnFailure ? "The same booking returns to Open Duties automatically." : "The office team reassigns the booking."}</Effect></>}>
-          <Switch label="Republish after partner failure" checked={form.republishOnFailure} disabled={off} onChange={(v) => set({ republishOnFailure: v })} />
+          <RowSwitch label="Republish after partner failure" checked={form.republishOnFailure} disabled={off} onChange={(v) => set({ republishOnFailure: v })} />
         </Row>
       </Group>
 
       <Group title="Deadlines & waiting times" about="When partners must arrive, and how long they are waited for.">
-        <Row icon="alarm-clock" title="Reporting time" about="When the driver has to be at the pickup. Shown on every duty. A duty already accepted keeps the time it was accepted with."
+        <Row icon="alarm-clock" title="Reporting time" about="When the driver has to be at the pickup. Shown on every duty. A duty already accepted keeps the time it was accepted with. A service switched off here reports at the pickup time, with no Late Arrival penalty."
+          below={<ServiceSwitches label="Reporting time" skipped={form.reportingOff} disabled={off || !form.reportingOn} onSkipped={(reportingOff) => set({ reportingOff })} />}
           plain={!form.reportingOn ? <p className="brx-rule">Off: there is no early reporting time. The driver reports at the pickup time, and the Late Arrival penalty is off.</p> : whole(form.reporting) ? <>
             <p className="brx-rule">{num(form.reporting) > 0 ? `Driver must reach the pickup ${num(form.reporting)} min before the pickup time.` : "Driver must reach the pickup by the pickup time."}</p>
             <Example from={600} fromIs="pickup" to={600 - num(form.reporting)} toIs="driver must be there" />
@@ -502,16 +578,24 @@ export default function BookingRulesCard() {
             <NumberBox label="Reporting minutes before pickup" value={form.reporting} disabled={off || !form.reportingOn} unit="min before pickup" unitWidth="w-[140px]" onChange={(v) => set({ reporting: v })} />
           </Timing>
         </Row>
-        <Row icon="bell" title="Trip not started alert" about="The driver, their Nesam partner and the office are notified once when the driver has not reached the pickup this long after the reporting time, or has the customer’s OTP and still has not started. It appears in the header’s notifications; its sound is set in Notification sounds (Trip not started). It is checked while the admin panel is open and by the server’s scheduled job.">
+        <Row icon="clock" title="Trip reminder before reporting" about="The driver and their Nesam partner are reminded once, this long before the reporting time. Not sent for Ride now, or when the duty was taken after the reminder time. It is checked while the admin panel is open and by the server’s scheduled job. Sent only for the services switched on."
+          below={<ServiceSwitches label="Trip reminder" skipped={form.preOff} disabled={off || !form.preOn} onSkipped={(preOff) => set({ preOff })} />}>
+          <Timing label="Trip reminder before reporting" on={form.preOn} disabled={off} onSwitch={(preOn) => set({ preOn })}>
+            <NumberBox label="Minutes before the reporting time" value={form.preBefore} disabled={off || !form.preOn} unit="min before reporting time" unitWidth="w-[180px]" onChange={(v) => set({ preBefore: v })} />
+          </Timing>
+        </Row>
+        <Row icon="bell" title="Trip not started alert" about="The driver, their Nesam partner and the office are notified once when the driver has not reached the pickup this long after the reporting time, or has the customer’s OTP and still has not started. It appears in the header’s notifications; its sound is set in Notification sounds (Trip not started). It is checked while the admin panel is open and by the server’s scheduled job. Sent only for the services switched on."
+          below={<ServiceSwitches label="Trip not started alert" skipped={form.alertOff} disabled={off || !form.alertOn} onSkipped={(alertOff) => set({ alertOff })} />}>
           <Timing label="Trip not started alert" on={form.alertOn} disabled={off} onSwitch={(alertOn) => set({ alertOn })}>
             <NumberBox label="Minutes after the reporting time" value={form.alertAfter} disabled={off || !form.alertOn} unit="min after reporting time" unitWidth="w-[180px]" onChange={(v) => set({ alertAfter: v })} />
           </Timing>
         </Row>
-        <Row icon="map-pin" title="Distance limits" about="Reached pickup: the driver can mark it only within this distance of the pickup. Trip end & bill: the driver can close the trip only within this distance of the drop (Round Trip: of the pickup, where it returns). Straight-line distance. A booking without that map point is not checked, and the office can always do both from Booking details. A switch that is off means no limit." />
-        <DistanceTable reached={form.reached} ending={form.ending} disabled={off}
-          onReached={(t, patch) => set({ reached: { ...form.reached, [t]: { ...form.reached[t], ...patch } } })}
-          onEnding={(t, patch) => set({ ending: { ...form.ending, [t]: { ...form.ending[t], ...patch } } })} />
+        <Row icon="map-pin" title="Distance limits" about="Reached pickup: the driver can mark it only within this distance of the pickup. Trip end & bill: the driver can close the trip only within this distance of the drop (Round Trip: of the pickup, where it returns). Choose km or m (metres) beside each box. Straight-line distance. A booking without that map point is not checked, and the office can always do both from Booking details. A switch that is off means no limit."
+          table={<DistanceTable reached={form.reached} ending={form.ending} disabled={off}
+            onReached={(t, patch) => set({ reached: { ...form.reached, [t]: { ...form.reached[t], ...patch } } })}
+            onEnding={(t, patch) => set({ ending: { ...form.ending, [t]: { ...form.ending[t], ...patch } } })} />} />
         <Row icon="user-round-check" title="Nesam Partner assignment deadline" badge={!form.assignOn || configured ? undefined : <NotSet />}
+          below={<ServiceSwitches label="Assignment deadline" skipped={form.assignOff} disabled={off || !form.assignOn} onSkipped={(assignOff) => set({ assignOff })} />}
           about="Time allowed for a Nesam partner to assign a driver and vehicle. Nesam Partners see this before accepting." help={form.assignOn && !ops.rules.vendorAssignment.configured && !ops.rules.paused.assignment ? "Until saved, the Partner app shows 2 h / 1 h and no penalty applies." : undefined}
           plain={!form.assignOn ? <p className="brx-rule">Off: there is no assignment deadline. The Nesam Partner can assign up to the pickup time, and the Assignment Missed penalty is off.</p> : configured && hoursOk(form.windowHours) && hoursOk(form.beforeHours) && num(form.windowHours) > 0 ? <>
             <p className="brx-rule">{num(form.beforeHours) > 0
@@ -525,6 +609,7 @@ export default function BookingRulesCard() {
           </Timing>
         </Row>
         <Row icon="clock-alert" title="Driver no-show wait" badge={form.driverOn && form.driverWait.trim() === "" ? <NotSet /> : undefined}
+          below={<ServiceSwitches label="Driver no-show wait" skipped={form.driverSkip} disabled={off || !form.driverOn} onSkipped={(driverSkip) => set({ driverSkip })} />}
           about="A driver who has not marked “Reached pickup” within this time is recorded as a no-show. For a Nesam partner’s driver the Nesam partner is liable."
           plain={!form.driverOn ? <p className="brx-rule">Off: no driver is marked No-Show automatically, and the No-Show penalty is off.</p> : whole(form.driverWait) ? <>
             <p className="brx-rule">{`Driver not at the pickup ${num(form.driverWait)} min after the pickup time is a No-Show.`}</p>
@@ -535,6 +620,7 @@ export default function BookingRulesCard() {
           </Timing>
         </Row>
         <Row icon="user-round-x" title="Customer no-show wait" badge={form.customerOn && form.customerWait.trim() === "" ? <NotSet /> : undefined}
+          below={<ServiceSwitches label="Customer no-show wait" skipped={form.customerSkip} disabled={off || !form.customerOn} onSkipped={(customerSkip) => set({ customerSkip })} />}
           about="Counted after the driver marks “Reached pickup”. One Way, Round Trip, Multicity and Airport: the driver then presses “Customer not here” to close the trip. Local and Rental close by themselves. No partner penalty applies."
           plain={!form.customerOn ? <p className="brx-rule">Off: neither the driver nor the system closes a trip when the customer does not come. The office handles it.</p> : whole(form.customerWait) ? <>
             <p className="brx-rule">{`Driver waits ${num(form.customerWait)} min for the customer. After that the driver can close the trip. Local and Rental close by themselves.`}</p>
@@ -549,27 +635,33 @@ export default function BookingRulesCard() {
 
       <Group title="Partner penalties" about="What a driver or Nesam partner is charged.">
         <div aria-hidden="true" className={`hidden gap-x-4 bg-[#f7f9fb] px-5 py-2 text-[10.5px] font-bold uppercase tracking-wider text-muted @[860px]:grid ${PENALTY_COLS}`}>
-          <span>Violation</span><span>Applies to</span><span>Penalty amount</span><span className="text-right">Status</span>
+          <span>Violation</span><span>Applies to</span><span>Penalty amount</span><span className="pr-11 text-right">Status</span>
         </div>
-        <Penalty title="Assignment missed" who="Nesam Partner" help="Duty accepted, but no driver and vehicle assigned by the deadline." checked={form.vamOn && form.assignOn} disabled={off || !form.assignOn} needs={form.assignOn ? undefined : "Switch on Nesam Partner Assignment Deadline above to use this."} onChange={(v) => set({ vamOn: v })}>
+        <Penalty title="Assignment missed" who="Nesam Partner" help="Duty accepted, but no driver and vehicle assigned by the deadline." checked={form.vamOn && form.assignOn} disabled={off || !form.assignOn} needs={form.assignOn ? undefined : "Switch on Nesam Partner Assignment Deadline above to use this."} onChange={(v) => set({ vamOn: v })}
+          below={<ServiceSwitches label="Assignment missed penalty" skipped={form.vamSkip} disabled={off || !form.vamOn || !form.assignOn} onSkipped={(vamSkip) => set({ vamSkip })} />}>
           <NumberBox prefix="₹" width="w-24" label="Nesam Partner assignment missed amount" value={form.vamAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ vamAmount: v })} />
         </Penalty>
-        <Penalty title="No-Show" who="Driver / Nesam Partner" help="The driver did not reach the pickup point on time. A Nesam driver is charged; for a Nesam partner’s driver the Nesam partner is charged." checked={form.dnsOn && form.driverOn} disabled={off || !form.driverOn} needs={form.driverOn ? undefined : "Switch on Driver No-Show Wait above to use this."} onChange={(v) => set({ dnsOn: v })}>
+        <Penalty title="No-Show" who="Driver / Nesam Partner" help="The driver did not reach the pickup point on time. A Nesam driver is charged; for a Nesam partner’s driver the Nesam partner is charged." checked={form.dnsOn && form.driverOn} disabled={off || !form.driverOn} needs={form.driverOn ? undefined : "Switch on Driver No-Show Wait above to use this."} onChange={(v) => set({ dnsOn: v })}
+          below={<ServiceSwitches label="No-Show penalty" skipped={form.dnsSkip} disabled={off || !form.dnsOn || !form.driverOn} onSkipped={(dnsSkip) => set({ dnsSkip })} />}>
           <NumberBox prefix="₹" width="w-24" label="Driver no-show amount" value={form.dnsAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ dnsAmount: v })} />
         </Penalty>
-        <Penalty title="Late Arrival" who="Driver / Nesam Partner" help="Reached the pickup after the reporting time. The trip continues. The partner who accepted the duty is charged." checked={form.lateOn && form.reportingOn} disabled={off || !form.reportingOn} needs={form.reportingOn ? undefined : "Switch on Reporting Time above to use this."} onChange={(v) => set({ lateOn: v })}>
+        <Penalty title="Late Arrival" who="Driver / Nesam Partner" help="Reached the pickup after the reporting time. The trip continues. The partner who accepted the duty is charged." checked={form.lateOn && form.reportingOn} disabled={off || !form.reportingOn} needs={form.reportingOn ? undefined : "Switch on Reporting Time above to use this."} onChange={(v) => set({ lateOn: v })}
+          below={<ServiceSwitches label="Late arrival penalty" skipped={skippedOf(form.lateTypes)} disabled={off || !form.lateOn || !form.reportingOn} onSkipped={(skipped) => set({ lateTypes: typesOf(skipped) })} />}
+          panel={form.lateOn && form.reportingOn ? <LateArrivalFields reporting={form.reporting} /> : undefined}>
           <NumberBox prefix="₹" width="w-24" label="Late arrival penalty amount" value={form.lateAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ lateAmount: v })} />
         </Penalty>
-        {form.lateOn && form.reportingOn && <LateArrivalFields reporting={form.reporting} types={form.lateTypes} disabled={off} onTypes={(lateTypes) => set({ lateTypes })} />}
-        <Penalty title="Wrong driver / vehicle" who="Driver / Nesam Partner" help="The trip selfie or car photo does not match. Mark it wrong on Snap Check (top bar), call the driver and the Nesam partner, then confirm. A Nesam driver is charged; for a Nesam partner’s driver the Nesam partner is charged." checked={form.pmOn} disabled={off} onChange={(v) => set({ pmOn: v })}>
+        <Penalty title="Wrong driver / vehicle" who="Driver / Nesam Partner" help="The trip selfie or car photo does not match. Mark it wrong on Snap Check (top bar), call the driver and the Nesam partner, then confirm. A Nesam driver is charged; for a Nesam partner’s driver the Nesam partner is charged." checked={form.pmOn} disabled={off} onChange={(v) => set({ pmOn: v })}
+          below={<ServiceSwitches label="Wrong driver or vehicle penalty" skipped={skippedOf(form.pmTypes)} disabled={off || !form.pmOn} onSkipped={(skipped) => set({ pmTypes: typesOf(skipped) })} />}
+          panel={form.pmOn ? <MismatchFields mode={form.pmMode} reason={form.pmReason} warnings={form.pmWarnings} disabled={off} onWarnings={(pmWarnings) => set({ pmWarnings })}
+            onMode={(pmMode) => set({ pmMode })} onReason={(pmReason) => set({ pmReason })} /> : undefined}>
           <NumberBox prefix="₹" width="w-24" label="Wrong driver or vehicle penalty amount" value={form.pmAmount} disabled={off} placeholder="Amount" onChange={(v) => set({ pmAmount: v })} />
         </Penalty>
-        {form.pmOn && <MismatchFields mode={form.pmMode} reason={form.pmReason} types={form.pmTypes} warnings={form.pmWarnings} disabled={off} onWarnings={(pmWarnings) => set({ pmWarnings })}
-          onMode={(pmMode) => set({ pmMode })} onReason={(pmReason) => set({ pmReason })} onTypes={(pmTypes) => set({ pmTypes })} />}
-        <Penalty title="Cancellation" who="Nesam Partner" help="Office approves the Nesam partner’s request to cancel an accepted duty." checked={form.vcOn} disabled={off} onChange={(v) => set({ vcOn: v })}>
+        <Penalty title="Cancellation" who="Nesam Partner" help="Office approves the Nesam partner’s request to cancel an accepted duty." checked={form.vcOn} disabled={off} onChange={(v) => set({ vcOn: v })}
+          below={<ServiceSwitches label="Nesam Partner cancellation" skipped={form.vcSkip} disabled={off || !form.vcOn} onSkipped={(vcSkip) => set({ vcSkip })} />}>
           <span className="text-[12px] text-muted">As per fee schedule below</span>
         </Penalty>
-        <Penalty title="Cancellation" who="Driver" help="Office approves the Nesam driver’s request to cancel an accepted duty." checked={form.dcOn} disabled={off} onChange={(v) => set({ dcOn: v })}>
+        <Penalty title="Cancellation" who="Driver" help="Office approves the Nesam driver’s request to cancel an accepted duty." checked={form.dcOn} disabled={off} onChange={(v) => set({ dcOn: v })}
+          below={<ServiceSwitches label="Driver cancellation" skipped={form.dcSkip} disabled={off || !form.dcOn} onSkipped={(dcSkip) => set({ dcSkip })} />}>
           <span className="text-[12px] text-muted">As per fee schedule below</span>
         </Penalty>
         <div className="border-l-[3px] border-l-brand bg-[#f7f9fb] px-5 py-2.5">
@@ -597,16 +689,16 @@ export default function BookingRulesCard() {
 
       <Group title="Customer charges" about="What a customer is charged.">
         <Row icon="user-round-x" title="Customer No-Show Charge" about="Added when the driver waits at the pickup and presses “Customer not here”. Taken from what the customer paid; the rest goes to refund review. One Way, Round Trip, Multicity and Airport only: Local and Rental are not charged here."
-          help={form.customerOn ? undefined : "Switch on Customer No-Show Wait above to use this."} />
-        <ChargeTable label="No-show charge by vehicle" vehicles={vehicles} lines={[{
+          help={form.customerOn ? undefined : "Switch on Customer No-Show Wait above to use this."}
+          table={<ChargeTable label="No-show charge by vehicle" vehicles={vehicles} lines={[{
           key: "noShow", name: "Customer no-show", switchLabel: "Customer No-Show Charge", on: form.noShowOn && form.customerOn, locked: off || !form.customerOn, boxesOff: off || !form.customerOn,
           amounts: form.noShowAmounts, amountLabel: (v) => `${v} no-show charge`, onSwitch: (noShowOn) => set({ noShowOn }), onAmount: (id, v) => set({ noShowAmounts: { ...form.noShowAmounts, [id]: v } }),
-        }]} />
-        <Row icon="calendar-x" title="Local & Rental cancellation" about="What a Local or Rental customer pays, by vehicle. Cancelling is always free while no driver is assigned. The no-show charge applies when the trip closes after the Customer No-Show Wait." />
-        <ChargeTable label="Local and rental cancellation by vehicle" vehicles={vehicles} lines={LOCAL_CHARGE_KEYS.map((k) => ({
+        }]} />} />
+        <Row icon="calendar-x" title="Local & Rental cancellation" about="What a Local or Rental customer pays, by vehicle. Cancelling is always free while no driver is assigned. The no-show charge applies when the trip closes after the Customer No-Show Wait."
+          table={<ChargeTable label="Local and rental cancellation by vehicle" vehicles={vehicles} lines={LOCAL_CHARGE_KEYS.map((k) => ({
           key: k, name: LOCAL_CHARGE_LABEL[k], switchLabel: `Local and Rental: ${LOCAL_CHARGE_LABEL[k]}`, on: form.local[k].on, locked: off, boxesOff: off || !form.local[k].on,
           amounts: localAmounts(k), amountLabel: (v: string) => `${v}: ${LOCAL_CHARGE_LABEL[k]}`, onSwitch: (on: boolean) => setLocal(k, { on }), onAmount: (id: string, v: string) => setLocal(k, { amounts: { ...localAmounts(k), [id]: v } }),
-        }))} />
+        }))} />} />
       </Group>
       </div>
 

@@ -9,10 +9,12 @@ const LIMITS = {
   requestScreenSeconds: [30, 15, 90, true],
   minPayout: [500, 100, 10000, true],
   withdrawOn: [1, 0, 1, true],
+  withdrawHoldHours: [5, 0, 72, true],
   topupMin: [100, 1, 10000, true],
   topupMax: [100000, 10000, 100000, true],
   phoneRevealHours: [8, 1, 48, true],
   maxHeldOrders: [2, 1, 2, true],
+  expiryWarningDays: [30, 7, 90, true],
 } as const;
 
 export type DriverRules = Record<keyof typeof LIMITS, number>;

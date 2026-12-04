@@ -215,7 +215,7 @@ service firebase.storage {
       allow create: if isDriverOwner(driverId) && newObject() && liveTripOf(driverId, bookingId)
                        && request.resource.contentType == 'image/jpeg'
                        && request.resource.size > 10 * 1024 && request.resource.size < 8 * 1024 * 1024
-                       && slot.matches('(selfie|front|rear|interior)-[0-9]+\\.jpg')
+                       && slot.matches('(selfie|front|rear|interior|odometer)-[0-9]+\\.jpg')
                        && request.resource.metadata.get('source', '') == 'camera_session'
                        && request.resource.metadata.get('sessionId', '') == sessionId
                        && slot.matches(request.resource.metadata.get('slot', 'none') + '-[0-9]+\\.jpg');

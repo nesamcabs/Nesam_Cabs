@@ -177,6 +177,21 @@ export interface BookingRulesInput {
   autoApprove: boolean;
   /** Services Auto Approve leaves to the office. */
   autoApproveOff?: string[];
+  /** Services switched off under Reporting time, the reminder before it and "Trip not started". */
+  reportingOff?: string[];
+  preAlertOff?: string[];
+  startAlertOff?: string[];
+  /** Services switched off under the assignment deadline and the two no-show waits. */
+  assignmentOff?: string[];
+  driverNoShowOff?: string[];
+  customerNoShowOff?: string[];
+  autoCancelOff?: string[];
+  graceOff?: string[];
+  republishOff?: string[];
+  assignmentPenaltyOff?: string[];
+  noShowPenaltyOff?: string[];
+  vendorCancelOff?: string[];
+  driverCancelOff?: string[];
   /** Auto Publish after approval (domain/publishing.ts). */
   autoPublish?: {
     enabled: boolean; tripTypes: string[]; mode: "fixed" | "bid"; audience: "all" | "drivers" | "vendors"; driverGroup: "" | "owner" | "fleet";
@@ -200,11 +215,13 @@ export interface BookingRulesInput {
   /** Timing rules switched off, with the minutes each had (domain/bookingRules.ts PausedRules). */
   paused?: { reporting: number | null; assignment: boolean; driverNoShow: number | null; customerNoShow: number | null };
   /** "Reached pickup" only within this many km of the pickup, for each service switched on. */
-  reachedDistance?: Record<string, { enabled: boolean; km: number | null }>;
+  reachedDistance?: Record<string, { enabled: boolean; km: number | null; unit: "km" | "m" }>;
   /** "Trip not started" alert: minutes after the reporting time. */
   startAlert?: { enabled: boolean; afterMinutes: number };
+  /** Reminder to the driver and their partner this many minutes before the reporting time. */
+  preAlert?: { enabled: boolean; beforeMinutes: number };
   /** The same for closing the trip: within this many km of where it ends. */
-  tripEndDistance?: Record<string, { enabled: boolean; km: number | null }>;
+  tripEndDistance?: Record<string, { enabled: boolean; km: number | null; unit: "km" | "m" }>;
   /** Customer No-Show charge by vehicle category id (every service except Local and Rental). */
   customerNoShowCharge?: { enabled: boolean; amounts: Record<string, number> };
   /** Local / Rental cancellation by vehicle category id; omit to leave it as saved. */

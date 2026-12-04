@@ -120,3 +120,12 @@ html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'][a
   html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'] i { display: none; }
   html body .ds-main .prg.prg.prg.prg .prg-fleet [role='tablist'] > [role='tab'] b { order: -1; font-size: 17px; }
 }
+
+/* Vehicle list: only the papers that need attention are named. */
+@media screen {
+  .prg .prg-docs { display: grid; justify-items: center; gap: 2px; font-size: 11.5px; }
+  .prg .prg-docs span { color: #6b7280; }
+  .prg .prg-docs span[data-state='Expired'] { color: #b91c1c; }
+  .prg .prg-docs span[data-state='Expiring'] { color: #92400e; }
+  .prg .prg-docs b { font-weight: 700; }
+}

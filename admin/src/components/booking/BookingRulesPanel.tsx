@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Booking } from "../../types";
-import { ATTENTION_LABEL, FAILURE_LABEL, LATE_ARRIVAL_LABEL, attentionOf, claimCutoffMs, commitmentOf, millisOf, type BookingRules, type FailureKind } from "../../domain/bookingRules";
+import { ATTENTION_LABEL, FAILURE_LABEL, LATE_ARRIVAL_LABEL, attentionOf, claimCutoffMs, commitmentOf, graceMinutesFor, millisOf, type BookingRules, type FailureKind } from "../../domain/bookingRules";
 import { refDateTime, rupee } from "../../domain/officeStage";
 import { tripTypesText } from "../../domain/publishing";
 import { reportingText } from "./ReportingTime";
@@ -25,7 +25,7 @@ export default function BookingRulesPanel({ booking, rules, nowMs }: { booking: 
   const cancel = b.cancellation as Doc | undefined;
   const rows: [string, ReactNode][] = [
     ["Reporting time", reportingText(booking, rules) || "No valid pickup time"],
-    ["Claim cutoff", cutoff === null ? "No valid pickup time" : `${refDateTime(new Date(cutoff))}${b.claimCutoffAt ? " · fixed when published" : ` · pickup + ${rules.graceMinutes} min`}`],
+    ["Claim cutoff", cutoff === null ? "No valid pickup time" : `${refDateTime(new Date(cutoff))}${b.claimCutoffAt ? " · fixed when published" : ` · pickup + ${graceMinutesFor(rules, b)} min`}`],
     ["Needs attention", attention ? ATTENTION_LABEL[attention] : "No"],
   ];
   if (c) {

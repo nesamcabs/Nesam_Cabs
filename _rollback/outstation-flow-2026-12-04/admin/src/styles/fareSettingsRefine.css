@@ -1,0 +1,900 @@
+/* ============================================================================
+ * NESAM CABS ADMIN — Service & Fare Settings Visual Refinement (All 12 Tabs)
+ * Strictly scoped to .ds-page-body.fare-reference (and Pricing/Categories popups)
+ * so no other Admin page, Header, Sidebar, or sibling application is modified.
+ * ============================================================================ */
+
+.ds-page-body.fare-reference {
+  --fs-border: #e2e8f0;
+  --fs-border-strong: #cbd5e1;
+  --fs-surface-soft: #f8fafc;
+  --fs-surface-subtle: #f1f5f9;
+  --fs-ink: #0f172a;
+  --fs-body: #334155;
+  --fs-muted: #64748b;
+  --vc-line: #e2e8f0;
+  --vc-soft: #f8fafc;
+  --vc-red: #d6162a;
+  --brx-tint: #f8fafc;
+  --brx-line: #e2e8f0;
+  --dp-tint: #f8fafc;
+  --dp-rose: #e2e8f0;
+  --dp-line: #e2e8f0;
+  --dp-tone: #cbd5e1;
+  --lfx-line: #e2e8f0;
+  --lfx-soft: #f8fafc;
+  --lfx-shadow: 0 8px 24px -6px rgb(15 23 42 / 0.12);
+}
+
+/* ── 0. Shell Navigation Bar & Scope Picker ── */
+.ds-page-body.fare-reference .fs-top,
+.ds-page-body.fare-reference .u27-main-tabs {
+  background: #ffffff;
+  border: 1px solid var(--fs-border);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.04);
+}
+
+.ds-page-body.fare-reference .fs-tile,
+.ds-page-body.fare-reference .fs-nav__item {
+  border-color: transparent;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.ds-page-body.fare-reference .fs-tile__ico,
+.ds-page-body.fare-reference .fs-nav__ico {
+  border-color: var(--fs-border);
+  background: var(--fs-surface-soft);
+}
+
+.ds-page-body.fare-reference .fs-nav__item--extra {
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.ds-page-body.fare-reference .fs-nav__item--extra:hover {
+  background: var(--fs-surface-soft);
+  border-color: var(--fs-border);
+}
+
+.ds-page-body.fare-reference .fs-tile.is-on .fs-tile__ico,
+.ds-page-body.fare-reference .fs-nav__item.is-on .fs-nav__ico {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgb(214 22 42 / 0.22);
+}
+
+.ds-page-body.fare-reference .fs-scopebar {
+  gap: 10px 14px;
+}
+
+.ds-page-body.fare-reference .fs-path,
+.ds-page-body.fare-reference .fs-fuel {
+  background: #ffffff;
+  border: 1px solid var(--fs-border);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
+}
+
+.ds-page-body.fare-reference .fs-pick__card {
+  border-color: transparent;
+  background: transparent;
+}
+
+.ds-page-body.fare-reference .fs-pick__card:hover,
+.ds-page-body.fare-reference .fs-pick__card[aria-expanded="true"] {
+  background: var(--fs-surface-soft);
+  border-color: var(--fs-border);
+}
+
+/* ── 1. Neutralize global centerText.css ambiguity inside Service & Fare Settings ── */
+.ds-page-body.fare-reference .ds-panel,
+.ds-page-body.fare-reference .ds-panel-pad,
+.ds-page-body.fare-reference .xc-card,
+.ds-page-body.fare-reference .fm-card,
+.ds-page-body.fare-reference .ds-inline-sheet {
+  border: 1px solid var(--fs-border);
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.04);
+}
+
+.ds-page-body.fare-reference :is(.ds-panel, .ds-panel-pad, .ds-inline-sheet, [aria-label="Platform fee"], [aria-label="Payment options"], [aria-label="Driver verification"]) :is(h2, h3, h4, p, legend, dt, dd, th, td, label, .ds-field, .ds-field > span, .ds-field > small, .fm-mini, .fm-mini > span) {
+  text-align: left;
+}
+
+.ds-page-body.fare-reference .svc-tile__words,
+.ds-page-body.fare-reference .fm-head > div:first-child,
+.ds-page-body.fare-reference .fm-sub,
+.ds-page-body.fare-reference .xc-card__head h3 {
+  text-align: left;
+}
+
+/* Re-affirm intentional alignment for centered widgets & tabular numeric columns */
+.ds-page-body.fare-reference .fs-tile,
+.ds-page-body.fare-reference .fs-nav__item,
+.ds-page-body.fare-reference .dp-hero__top,
+.ds-page-body.fare-reference .dp-flow li,
+.ds-page-body.fare-reference .vc-head-info,
+.ds-page-body.fare-reference .vc-head-info :is(h2, p),
+.ds-page-body.fare-reference .vc-card,
+.ds-page-body.fare-reference .vc-card :is(h3, p),
+.ds-page-body.fare-reference .fm-table th.fm-vehicle,
+.ds-page-body.fare-reference .fm-two button,
+.ds-page-body.fare-reference .text-center {
+  text-align: center;
+}
+
+.ds-page-body.fare-reference .text-right,
+.ds-page-body.fare-reference th.ds-actions,
+.ds-page-body.fare-reference td.ds-actions {
+  text-align: right;
+}
+
+/* Clean dark neutral hierarchy for field labels & static GST metadata */
+.ds-page-body.fare-reference .ds-facts dt,
+.ds-page-body.fare-reference .ds-field > span,
+.ds-page-body.fare-reference .fm-mini > span {
+  color: var(--fs-muted);
+}
+
+.ds-page-body.fare-reference .ds-facts dd {
+  color: var(--fs-ink);
+}
+
+.ds-page-body.fare-reference .ds-facts--inline {
+  border: 1px solid var(--fs-border);
+  border-radius: 12px;
+  background: var(--fs-surface-soft);
+  padding: 12px 16px;
+}
+
+/* ── 2. Prevent <select> and form controls from overflowing mobile 375px without breaking compact w-* inputs ── */
+.ds-page-body.fare-reference .ds-field,
+.ds-page-body.fare-reference .fm-mini,
+.ds-page-body.fare-reference .ds-grid-2 > *,
+.ds-page-body.fare-reference .ds-grid-3 > *,
+.ds-page-body.fare-reference .ds-grid-4 > *,
+.ds-page-body.fare-reference .rf-strip > * {
+  min-width: 0;
+}
+
+.ds-page-body.fare-reference .ds-select,
+.ds-page-body.fare-reference .ds-input {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border-color: #d6dde7;
+}
+
+.ds-page-body.fare-reference :is(.ds-field, .fm-mini, .rf-cell) > :is(.ds-select, .ds-input) {
+  width: 100%;
+}
+
+.ds-page-body.fare-reference :is(.ds-input, .ds-select).w-20 { width: 5rem; }
+.ds-page-body.fare-reference :is(.ds-input, .ds-select).w-24 { width: 6rem; }
+.ds-page-body.fare-reference :is(.ds-input, .ds-select).w-28,
+.ds-page-body.fare-reference #pf-sample { width: 160px; }
+.ds-page-body.fare-reference :is(.ds-input, .ds-select).w-auto { width: auto; }
+
+.ds-page-body.fare-reference .ds-select:focus,
+.ds-page-body.fare-reference .ds-input:focus {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px rgb(214 22 42 / 0.1);
+}
+
+.ds-page-body.fare-reference .ds-panel [class*="bg-"] {
+  min-width: 0;
+}
+
+/* Clean table headers across inline sheets (Change history, GST history, Driver Priority history, DateRules) */
+.ds-page-body.fare-reference .ds-table thead th,
+.ds-page-body.fare-reference .ds-inline-sheet .ds-table thead th {
+  background: var(--fs-surface-soft);
+  color: var(--fs-body);
+  border-bottom: 1.5px solid var(--fs-border-strong);
+  box-shadow: none;
+  text-align: left;
+}
+
+.ds-page-body.fare-reference .ds-table tbody th,
+.ds-page-body.fare-reference .ds-table tbody td {
+  border-color: var(--fs-border);
+}
+
+/* ── 3. Fare Matrix & RateTable Enterprise Polish (Tabs 1, 2b, 4, 5) ── */
+.ds-page-body.fare-reference .fs-main .fm-card {
+  border: 1px solid var(--fs-border);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.04);
+}
+
+.ds-page-body.fare-reference .fs-main .fm-head > div:first-child::before {
+  background: var(--color-brand);
+  width: 3px;
+}
+
+.ds-page-body.fare-reference .fs-main .fm-table thead th,
+.ds-page-body.fare-reference .fs-main .fm-table thead tr.fm-colgroups th,
+.ds-page-body.fare-reference .fm-table thead th {
+  background: var(--fs-surface-soft);
+  color: var(--fs-ink);
+  border: 0;
+  border-bottom: 1.5px solid var(--fs-border-strong);
+  box-shadow: none;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.ds-page-body.fare-reference .fs-main .fm-table thead tr.fm-colgroups th {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+
+.ds-page-body.fare-reference .fs-main .fm-table .fm-colgroups th > span {
+  color: var(--fs-muted);
+  border-bottom-color: var(--fs-border);
+}
+
+.ds-page-body.fare-reference .fs-main .fm-table thead th.is-hot {
+  background: var(--fs-surface-subtle);
+  color: var(--color-brand);
+  box-shadow: inset 0 -2px 0 var(--color-brand);
+}
+
+.ds-page-body.fare-reference .fs-main .fm-table thead th.fm-linked {
+  background: var(--fs-surface-subtle);
+}
+
+.ds-page-body.fare-reference .fs-main .fm-table tbody tr:focus-within > * {
+  background: #fafbfd;
+}
+
+.ds-page-body.fare-reference .fs-main .fm-table tbody tr:focus-within > th.fm-field {
+  color: var(--fs-ink);
+}
+
+.ds-page-body.fare-reference .fs-main .fm-vehicle__name,
+.ds-page-body.fare-reference .fm-vehicle__name {
+  color: var(--fs-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+@media (min-width: 768px) {
+  .ds-page-body.fare-reference .fs-main .fm-table :is(.fm-corner, tbody .fm-field) {
+    min-width: 235px;
+  }
+  .ds-page-body.fare-reference .fs-main .fm-field__label {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.3;
+  }
+}
+
+.ds-page-body.fare-reference .fs-main .fm-field__row {
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.ds-page-body.fare-reference .fs-main .fm-field__unit {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ds-page-body.fare-reference .fs-main .fm-group th,
+.ds-page-body.fare-reference .fm-group th {
+  background: var(--fs-surface-soft);
+  color: var(--fs-body);
+  border-top: 1px solid var(--fs-border);
+  border-bottom: 1px solid var(--fs-border);
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.ds-page-body.fare-reference .fm-input {
+  height: 36px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fs-body);
+  background: var(--fs-surface-soft);
+  border: 1px dashed #cbd5e1;
+  text-align: center;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.ds-page-body.fare-reference .fm-input.is-own {
+  background: #ffffff;
+  color: var(--fs-ink);
+  border: 1.5px solid #94a3b8;
+}
+
+.ds-page-body.fare-reference .fm-input:focus {
+  outline: none;
+  background: #ffffff;
+  border: 1.5px solid var(--color-brand);
+  box-shadow: 0 0 0 3px rgb(214 22 42 / 0.12);
+}
+
+/* Mobile horizontal scroll tables: prevent column overlap and tiny input crushing at 375px */
+@media (max-width: 767px) {
+  .ds-page-body.fare-reference .fm-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ds-page-body.fare-reference .fm-table {
+    min-width: 780px;
+  }
+  .ds-page-body.fare-reference .fm-table .fm-corner,
+  .ds-page-body.fare-reference .fm-table tbody .fm-field {
+    position: static !important;
+    width: 158px !important;
+    min-width: 158px !important;
+    max-width: 175px !important;
+    padding: 10px 12px !important;
+  }
+  .ds-page-body.fare-reference .fm-table .fm-field__row {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+  .ds-page-body.fare-reference .fm-table thead th:not(.fm-corner),
+  .ds-page-body.fare-reference .fm-table tbody td {
+    min-width: 106px !important;
+    padding: 8px 8px !important;
+  }
+  .ds-page-body.fare-reference .fm-table .fm-input {
+    min-width: 82px;
+  }
+}
+
+/* ── 4. Extra Charges (Tab 2) & Global Fare Adjustment Car Cards (Tab 5) ── */
+.ds-page-body.fare-reference .xc-tab {
+  background: #ffffff;
+  border: 1px solid var(--fs-border);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
+}
+
+.ds-page-body.fare-reference .xc-tab.is-open {
+  background: #ffffff;
+  border: 1.5px solid var(--color-brand);
+  box-shadow: inset 0 2px 0 var(--color-brand), 0 4px 12px rgb(15 23 42 / 0.05);
+}
+
+.ds-page-body.fare-reference .xc-tab.is-open::after {
+  display: none;
+}
+
+html body .ds-page-body.fare-reference .xc-car,
+html body .ds-page-body.fare-reference .xc-car.is-on {
+  background: #ffffff;
+  border: 1px solid var(--fs-border);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
+}
+
+html body .ds-page-body.fare-reference .xc-car.is-on {
+  border-color: var(--fs-border-strong);
+}
+
+html body .ds-page-body.fare-reference .xc-car__head,
+html body .ds-page-body.fare-reference .xc-car.is-on .xc-car__head {
+  background: var(--fs-surface-soft);
+  border-top: 0;
+  border-bottom: 1px solid var(--fs-border);
+  min-height: 76px;
+  align-items: flex-start;
+}
+
+html body .ds-page-body.fare-reference .xc-card--strike .xc-car__head {
+  min-height: 52px;
+  align-items: center;
+}
+
+html body .ds-page-body.fare-reference .xc-amount__box {
+  border: 1px solid #d6dde7;
+  background: #ffffff;
+}
+
+html body .ds-page-body.fare-reference .xc-car:not(.is-on) .xc-amount__box,
+html body .ds-page-body.fare-reference .xc-amount__box:has(input:disabled) {
+  background: var(--fs-surface-subtle);
+  border-color: var(--fs-border);
+}
+
+html body .ds-page-body.fare-reference .xc-car:not(.is-on) .xc-amount__box input:disabled {
+  background: transparent;
+}
+
+html body .ds-page-body.fare-reference .xc-card .fm-foot {
+  background: var(--fs-surface-soft);
+  border-top: 1px solid var(--fs-border);
+}
+
+html body .ds-page-body.fare-reference .xc-card .fm-foot__row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+html body .ds-page-body.fare-reference .xc-card .fm-foot__note {
+  order: 0;
+  text-align: left;
+  flex: 1 1 220px;
+}
+
+html body .ds-page-body.fare-reference .xc-card .fm-foot__actions {
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+/* ── 5. Local Pickup & Drop + Hourly Rental (Tab 1c, 1d) ── */
+.ds-page-body.fare-reference .lfx-hero {
+  background: #ffffff;
+  border: 1px solid var(--fs-border);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.04);
+}
+
+.ds-page-body.fare-reference .lfx-hero__top {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border-bottom: 1px solid var(--fs-border);
+}
+
+.ds-page-body.fare-reference .lfx-title__icon {
+  background: #fef2f2;
+  color: var(--color-brand);
+  border: 1px solid #fecdd3;
+  box-shadow: none;
+}
+
+.ds-page-body.fare-reference .lfx-search {
+  background: #ffffff;
+  border: 1px solid var(--fs-border-strong);
+}
+
+.ds-page-body.fare-reference .lfx-search:focus-within {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px rgb(214 22 42 / 0.1);
+}
+
+.ds-page-body.fare-reference .lfx table.lf-table thead tr {
+  background: var(--fs-surface-soft);
+  border-bottom: 1.5px solid var(--fs-border-strong);
+}
+
+.ds-page-body.fare-reference .lfx table.lf-table thead th {
+  color: var(--fs-body);
+}
+
+.ds-page-body.fare-reference .lfx-glyph {
+  background: var(--fs-surface-soft);
+  border: 1px solid var(--fs-border);
+  color: var(--color-brand);
+}
+
+.ds-page-body.fare-reference .lfx table.lf-table tbody tr.is-selected {
+  background: #f8fafc;
+  box-shadow: inset 3px 0 0 var(--color-brand);
+}
+
+.ds-page-body.fare-reference .lfx table.lf-table tbody tr.is-selected .lfx-glyph {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: #ffffff;
+}
+
+.ds-page-body.fare-reference .lfx-slip {
+  background: #ffffff;
+  border: 1px solid var(--fs-border);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.05);
+}
+
+.ds-page-body.fare-reference .lfx-slip__head {
+  background: #0f172a;
+  color: #ffffff;
+  border-bottom: 2px solid var(--color-brand);
+}
+
+.ds-page-body.fare-reference .lfx-receipt {
+  background: var(--fs-surface-soft);
+  border: 1px solid var(--fs-border);
+}
+
+.ds-page-body.fare-reference .lfx-acc {
+  background: #ffffff;
+  border: 1px solid var(--fs-border);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
+}
+
+.ds-page-body.fare-reference .lfx-acc__icon {
+  background: var(--fs-surface-soft);
+  border: 1px solid var(--fs-border);
+}
+
+.ds-page-body.fare-reference .lfx-savebar {
+  background: #ffffff;
+  border: 1px solid var(--fs-border-strong);
+  box-shadow: 0 8px 24px -6px rgb(15 23 42 / 0.14);
+}
+
+/* ── 6. Fixed Route Fares (Tab 4) ── */
+.ds-page-body.fare-reference .rf-scope {
+  background: var(--fs-surface-soft);
+  border: 1px solid var(--fs-border);
+  color: var(--fs-body);
+}
+
+.ds-page-body.fare-reference .rf-count {
+  background: var(--fs-surface-subtle);
+  color: var(--fs-ink);
+  border: 1px solid var(--fs-border-strong);
+}
+
+html body .ds-page-body.fare-reference .fs-main .fm-card.rf-add > fieldset > .fm-scroll {
+  border: 1px solid var(--fs-border);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+html body .ds-page-body.fare-reference .fs-main .fm-card.rf-add .fm-table thead th {
+  box-shadow: inset 0 -1.5px 0 var(--fs-border-strong);
+}
+
+html body .ds-page-body.fare-reference tr.rf-route > th {
+  background: var(--fs-surface-soft) !important;
+  border-top: 1px solid var(--fs-border);
+  border-bottom: 1px solid var(--fs-border);
+  color: var(--fs-ink);
+}
+
+html body .ds-page-body.fare-reference .rf-saved :is(.fm-scroll, .ds-table-wrap, .overflow-x-auto) {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ds-page-body.fare-reference .rf-row.is-picked > td {
+  background: var(--fs-surface-soft);
+}
+
+.ds-page-body.fare-reference .rf-actions button:hover {
+  background: var(--fs-surface-soft);
+  border-color: var(--fs-border-strong);
+}
+
+@media (min-width: 1100px) {
+  .ds-page-body.fare-reference .rf-strip {
+    grid-template-columns: minmax(170px, 1.2fr) minmax(170px, 1.2fr) minmax(160px, 1fr) minmax(170px, 1.1fr) minmax(185px, 1.2fr);
+  }
+}
+
+/* ── 7. Booking Rules (Tab 5) ── */
+.ds-page-body.fare-reference .fm-subnav {
+  background: #ffffff;
+  border: 1px solid var(--fs-border);
+}
+
+.ds-page-body.fare-reference .svc-tile {
+  border: 1px solid var(--fs-border);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.ds-page-body.fare-reference .svc-tile__ico {
+  background: var(--fs-surface-soft);
+  color: var(--color-brand);
+  border: 1px solid var(--fs-border);
+}
+
+.ds-page-body.fare-reference .fm-preview {
+  background: var(--fs-surface-soft);
+  border: 1px solid var(--fs-border);
+  color: var(--fs-ink);
+}
+
+/* ── 8. Platform Fee (Tab 6), Payment Options (Tab 7), Driver Verification (Tab 10) ── */
+.ds-page-body.fare-reference [aria-label="Platform fee"] table {
+  min-width: 680px;
+}
+
+.ds-page-body.fare-reference [aria-label="Platform fee"] table th,
+.ds-page-body.fare-reference [aria-label="Platform fee"] table td {
+  text-align: left;
+  vertical-align: middle;
+}
+
+.ds-page-body.fare-reference [aria-label="Platform fee"] table th:nth-child(2),
+.ds-page-body.fare-reference [aria-label="Platform fee"] table th:nth-child(3),
+.ds-page-body.fare-reference [aria-label="Platform fee"] table th:nth-child(4),
+.ds-page-body.fare-reference [aria-label="Platform fee"] table td:nth-child(2),
+.ds-page-body.fare-reference [aria-label="Platform fee"] table td:nth-child(3),
+.ds-page-body.fare-reference [aria-label="Platform fee"] table td:nth-child(4) {
+  text-align: center;
+}
+
+.ds-page-body.fare-reference [aria-label="Payment options"] .sticky {
+  background: #ffffff;
+  border-color: var(--fs-border-strong);
+  box-shadow: 0 8px 24px -6px rgb(15 23 42 / 0.14);
+  z-index: 15;
+}
+
+.ds-page-body.fare-reference [aria-label="Driver verification"] select.ds-select {
+  width: 76px;
+  min-width: 76px;
+}
+
+/* ── 9. Rules & Penalties (Tab 8) ── */
+.ds-page-body.fare-reference .brx-card {
+  background: #ffffff;
+  border: 1px solid var(--fs-border);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.04);
+}
+
+.ds-page-body.fare-reference .brx-chips > .brx-chip {
+  border-color: var(--fs-border-strong);
+  background: #ffffff;
+  color: var(--fs-body);
+}
+
+.ds-page-body.fare-reference .brx-chips > .brx-chip:hover {
+  background: var(--fs-surface-soft);
+  border-color: #94a3b8;
+}
+
+.ds-page-body.fare-reference .brx-chips > .brx-chip[aria-pressed="true"] {
+  border-color: var(--color-brand);
+  background: #fef2f2;
+  color: #9f1239;
+}
+
+.ds-page-body.fare-reference .ap-row {
+  border-color: var(--fs-border);
+  background: #ffffff;
+}
+
+.ds-page-body.fare-reference .ap-row.is-on {
+  border-color: var(--fs-border-strong);
+  box-shadow: inset 3px 0 0 var(--color-brand);
+}
+
+.ds-page-body.fare-reference .brx-eg__point.is-limit {
+  background: #fef2f2;
+  border-color: #fecdd3;
+  color: #9f1239;
+}
+
+.ds-page-body.fare-reference .brx-panel {
+  border-color: var(--fs-border);
+  background: var(--fs-surface-soft);
+}
+
+.ds-page-body.fare-reference .brx-save {
+  background: #ffffff;
+  border: 1px solid var(--fs-border-strong);
+  box-shadow: 0 8px 24px -6px rgb(15 23 42 / 0.14);
+}
+
+/* ── 10. Driver Priority (Tab 9) ── */
+html body .ds-page-body.fare-reference .dp-card {
+  background: #ffffff;
+  border: 1px solid var(--fs-border);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.04);
+}
+
+html body .ds-page-body.fare-reference .dp-card::before,
+html body .ds-page-body.fare-reference .dp-hero::before {
+  display: none;
+}
+
+html body .ds-page-body.fare-reference .dp-hero {
+  border-top: 3px solid var(--color-brand);
+}
+
+html body .ds-page-body.fare-reference .dp-version,
+html body .ds-page-body.fare-reference .dp-total {
+  background: var(--fs-surface-subtle);
+  border-color: var(--fs-border);
+  color: var(--fs-ink);
+}
+
+html body .ds-page-body.fare-reference .dp-flow li + li::before {
+  border-top-color: var(--fs-border-strong);
+}
+
+html body .ds-page-body.fare-reference .dp-service,
+html body .ds-page-body.fare-reference .dp-service.is-on {
+  background: #ffffff;
+  border: 1px solid var(--fs-border);
+  box-shadow: none;
+}
+
+html body .ds-page-body.fare-reference .dp-service.is-on {
+  border-color: var(--fs-border-strong);
+}
+
+html body .ds-page-body.fare-reference .dp-split > div,
+html body .ds-page-body.fare-reference .dp-split__row {
+  background: var(--fs-surface-soft);
+  border: 1px solid var(--fs-border);
+  border-top: 1px solid var(--fs-border);
+}
+
+html body .ds-page-body.fare-reference .dp-preview {
+  justify-content: flex-start;
+}
+
+html body .ds-page-body.fare-reference .dp-hist th {
+  background: var(--fs-surface-soft);
+  color: var(--fs-body);
+  border-bottom: 1.5px solid var(--fs-border-strong);
+}
+
+html body .ds-page-body.fare-reference .dp-hist td,
+html body .ds-page-body.fare-reference .dp-hist th {
+  text-align: left;
+}
+
+html body .ds-page-body.fare-reference .dp-save {
+  background: #ffffff;
+  border: 1px solid var(--fs-border-strong);
+  box-shadow: 0 4px 14px -4px rgb(15 23 42 / 0.08);
+}
+
+html body .ds-page-body.fare-reference [aria-label="Release in waves"] {
+  border: 1px solid var(--fs-border);
+  background: #ffffff;
+}
+
+/* ── 11. Vehicle Categories (Tab 11: high specificity matching html body .vc rules) ── */
+html body .ds-page-body.fare-reference .vc {
+  --vc-line: #e2e8f0;
+  --vc-soft: #f8fafc;
+}
+
+html body .ds-page-body.fare-reference .vc-brands,
+html body .ds-page-body.fare-reference .vc-search,
+html body .ds-page-body.fare-reference .vc-chips,
+html body .ds-page-body.fare-reference .vc-sort,
+html body .ds-page-body.fare-reference .vc-card {
+  border-color: var(--fs-border);
+}
+
+html body .ds-page-body.fare-reference .vc-card {
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.04);
+}
+
+html body .ds-page-body.fare-reference .vc-card:hover {
+  border-color: var(--fs-border-strong);
+  box-shadow: 0 8px 20px -8px rgb(15 23 42 / 0.12);
+}
+
+html body .ds-page-body.fare-reference .vc-shot {
+  background: var(--fs-surface-soft);
+  border-bottom: 0;
+}
+
+html body .ds-page-body.fare-reference .vc-road {
+  height: 1px;
+  margin: 0 14px;
+  border-top: 1px solid var(--fs-border);
+  background: none;
+}
+
+html body .ds-page-body.fare-reference .vc-facts {
+  background: var(--fs-surface-soft);
+  border: 1px solid var(--fs-border);
+}
+
+html body .ds-page-body.fare-reference .vc-btn--danger {
+  background: #ffffff;
+  border-color: #fecdd3;
+  color: #b91c1c;
+}
+
+html body .ds-page-body.fare-reference .vc-btn--danger:hover {
+  background: #fef2f2;
+  border-color: #fda4af;
+}
+
+html body .ds-page-body.fare-reference .vc .vcm-head {
+  border-top: 3px solid var(--color-brand);
+  border-bottom: 1px solid var(--fs-border);
+  background: #ffffff;
+}
+
+html body .ds-page-body.fare-reference .vc .vcm-body {
+  background: var(--fs-surface-soft);
+}
+
+html body .ds-page-body.fare-reference .vc .vcm-card {
+  border-color: var(--fs-border);
+}
+
+html body .ds-page-body.fare-reference .vc .vcm-card > section + section {
+  border-top-color: var(--fs-border);
+}
+
+html body .ds-page-body.fare-reference .vc .vcm-box h4 {
+  color: var(--fs-body);
+  justify-content: flex-start;
+}
+
+html body .ds-page-body.fare-reference .vc .vcm-field :is(input, select) {
+  border-color: #d6dde7;
+  text-align: left;
+}
+
+html body .ds-page-body.fare-reference .vc .vcm-chips {
+  justify-content: flex-start;
+}
+
+html body .ds-page-body.fare-reference .vc .vcm-chip {
+  border-color: var(--fs-border);
+}
+
+html body .ds-page-body.fare-reference .vc .vcm-chip:has(input:checked) {
+  border-color: var(--fs-border-strong);
+  background: var(--fs-surface-soft);
+  color: var(--fs-ink);
+}
+
+html body .ds-page-body.fare-reference .vc .vcm-stage {
+  background: var(--fs-surface-soft);
+  border: 1px solid var(--fs-border);
+}
+
+html body .ds-page-body.fare-reference .vc .vcm-stage::after {
+  display: none;
+}
+
+/* ── 12. Disabled Primary Buttons across all 12 tabs (neutral when unchanged; NESAM Red when actionable) ── */
+html body .ds-page-body.fare-reference :is(.ds-btn-primary, .fm-save, .lfx-save, .brx-save__btn, .dp-btn--primary, button[class*="bg-brand"]):disabled {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #64748b !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+
+/* ── 13. View Change / Pricing Modal Refinement (Tab 12) ── */
+:is([data-page-popup="pricing"], [data-page-popup="categories"]) .ds-dialog-head {
+  background: #ffffff;
+  color: var(--fs-ink);
+  border-top: 3px solid var(--color-brand);
+  border-bottom: 1px solid var(--fs-border);
+}
+
+:is([data-page-popup="pricing"], [data-page-popup="categories"]) .ds-dialog-head h2 {
+  color: var(--fs-ink);
+  text-align: left;
+}
+
+:is([data-page-popup="pricing"], [data-page-popup="categories"]) .ds-dialog-head p {
+  color: var(--fs-muted);
+  text-align: left;
+}
+
+:is([data-page-popup="pricing"], [data-page-popup="categories"]) .ds-dialog-head .ds-btn-ghost {
+  color: var(--fs-muted);
+  background: var(--fs-surface-soft);
+  border-color: var(--fs-border);
+}
+
+:is([data-page-popup="pricing"], [data-page-popup="categories"]) .ds-facts > div,
+:is([data-page-popup="pricing"], [data-page-popup="categories"]) .ds-facts dt,
+:is([data-page-popup="pricing"], [data-page-popup="categories"]) .ds-facts dd {
+  text-align: left;
+}
+
+:is([data-page-popup="pricing"], [data-page-popup="categories"]) .ds-facts dt {
+  color: var(--fs-muted);
+}
+
+:is([data-page-popup="pricing"], [data-page-popup="categories"]) .ds-facts dd {
+  color: var(--fs-ink);
+}

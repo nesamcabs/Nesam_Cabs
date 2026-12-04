@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF4A60"/><stop offset="1" stop-color="#C00030"/></linearGradient>
+    <linearGradient id="n" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#46516F"/><stop offset=".5" stop-color="#2A324C"/><stop offset="1" stop-color="#181F34"/></linearGradient>
+    <linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#58648A"/><stop offset="1" stop-color="#2C354F"/></linearGradient>
+    <radialGradient id="s"><stop offset="0" stop-color="#1B2238" stop-opacity=".3"/><stop offset="1" stop-color="#1B2238" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="32" cy="58" rx="28" ry="4" fill="url(#s)"/>
+  <!-- cards -->
+  <g transform="rotate(-20 28 18)"><rect x="12" y="9" width="34" height="22" rx="4" fill="#9A0027"/><rect x="12" y="7" width="34" height="22" rx="4" fill="url(#r)"/><rect x="17" y="12" width="9" height="3.500" rx="1.700" fill="#fff" fill-opacity=".8"/></g>
+  <g transform="rotate(-7 36 22)"><rect x="18" y="13" width="34" height="20" rx="4" fill="url(#r)"/><rect x="18" y="13" width="34" height="3" rx="1.500" fill="#fff" fill-opacity=".35"/></g>
+  <!-- wallet -->
+  <rect x="6" y="24" width="52" height="33" rx="8" fill="#0F1526"/>
+  <rect x="6" y="21" width="52" height="33" rx="8" fill="url(#n)"/>
+  <path d="M9 26c1-2 3-2.800 6-2.800h34c3 0 5 .8 6 2.800" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.800" stroke-linecap="round"/>
+  <path d="M43 30h18v15H43a7.500 7.500 0 0 1 0-15Z" fill="url(#f)"/>
+  <circle cx="45" cy="37.500" r="3.800" fill="#fff"/>
+  <circle cx="45" cy="37.500" r="1.800" fill="#D5103F"/>
+</svg>

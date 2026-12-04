@@ -75,7 +75,7 @@ interface Props {
 }
 
 export function TripTypesDialog({ driverId, onClose }: Props) {
-  const { account, vehicleMissing, pairedCar, dutyTypesOff, autoOrBike } = useDriverData();
+  const { account, vehicleMissing, pairedCar, dutyTypesOff, officeDutyOff = [], autoOrBike } = useDriverData();
   const { driver, vehicle } = account;
   const fleet = !!driver.vendorId;
   const saved = useDrivePrefs(driverId).off;
@@ -106,7 +106,7 @@ export function TripTypesDialog({ driverId, onClose }: Props) {
   }
 
   const shownTypes: readonly string[] = autoOrBike ? DRIVE_TYPES : TRIP_NAMES;
-  const activeCount = shownTypes.filter((n) => !off.includes(n)).length;
+  const activeCount = shownTypes.filter((n) => !off.includes(n) && !officeDutyOff.includes(n)).length;
   return (
     <NxDialog
       visible
@@ -130,6 +130,7 @@ export function TripTypesDialog({ driverId, onClose }: Props) {
 
       <TripGroups
         off={off}
+        locked={officeDutyOff}
         fleet={false}
         localOnly={autoOrBike}
         onFlip={flip}
@@ -140,38 +141,29 @@ export function TripTypesDialog({ driverId, onClose }: Props) {
   );
 }
 
-function TripGroups({ off, fleet, localOnly, onFlip }: { off: string[]; fleet: boolean; /** An auto or bike: no Bookings, so only the types that ring. */ localOnly?: boolean; onFlip?: (name: string) => void }) {
+function TripGroups({ off, locked = [], fleet, localOnly, onFlip }: { off: string[]; /** Switched off by the office: shown Off, with no switch. */ locked?: string[]; fleet: boolean; /** An auto or bike: no Bookings, so only the types that ring. */ localOnly?: boolean; onFlip?: (name: string) => void }) {
+  const row = (name: string, i: number) => {
+    const held = locked.includes(name);
+    return (
+      <TripTypeRow
+        key={name}
+        name={name}
+        note={held ? 'Switched off by the NESAM office' : fleet ? ABOUT[name]!.fleetNote : ABOUT[name]!.note}
+        on={!held && !off.includes(name)}
+        first={i === 0}
+        onFlip={onFlip && !held ? () => onFlip(name) : undefined}
+      />
+    );
+  };
   return (
     <>
       <View style={styles.sectionBlock}>
-        <View style={styles.groupCard}>
-          {DRIVE_TYPES.map((name, i) => (
-            <TripTypeRow
-              key={name}
-              name={name}
-              note={fleet ? ABOUT[name]!.fleetNote : ABOUT[name]!.note}
-              on={!off.includes(name)}
-              first={i === 0}
-              onFlip={onFlip ? () => onFlip(name) : undefined}
-            />
-          ))}
-        </View>
+        <View style={styles.groupCard}>{DRIVE_TYPES.map(row)}</View>
       </View>
 
       {localOnly ? null : (
         <View style={styles.sectionBlock}>
-          <View style={styles.groupCard}>
-            {FLEET_BOOKING_TYPES.map((name, i) => (
-              <TripTypeRow
-                key={name}
-                name={name}
-                note={fleet ? ABOUT[name]!.fleetNote : ABOUT[name]!.note}
-                on={!off.includes(name)}
-                first={i === 0}
-                onFlip={onFlip ? () => onFlip(name) : undefined}
-              />
-            ))}
-          </View>
+          <View style={styles.groupCard}>{FLEET_BOOKING_TYPES.map(row)}</View>
         </View>
       )}
     </>
@@ -195,7 +187,7 @@ function FleetDriveControls({ off, autoOrBike, onClose, vendorName, fleetSuspend
       visible
       compact
       onClose={onClose}
-      eyebrow={vendorName}
+      hideHeader
       title="Fleet Drive Controls"
       footer={<NxButton compact title="Done" onPress={onClose} />}
     >
@@ -224,8 +216,6 @@ function FleetDriveControls({ off, autoOrBike, onClose, vendorName, fleetSuspend
 
       {/* Drive live ringing vs open fleet-eligible bookings */}
       <TripGroups off={off} fleet localOnly={autoOrBike} />
-
-      <Text style={styles.officeNote}>The NESAM office sets these. Call the office to change them.</Text>
 
       {(autoOrBike ? DRIVE_TYPES : TRIP_NAMES).every((n) => off.includes(n)) ? (
         <NxInfo tone="amber" style={{ marginTop: 12 }}>
@@ -257,6 +247,5 @@ const styles = StyleSheet.create({
   fleetType: { fontSize: 12.5, fontWeight: '600', color: nx.muted, flexShrink: 0, maxWidth: '45%' },
   notice: { marginTop: 10, marginBottom: 2 },
   sectionBlock: { marginTop: 8 },
-  officeNote: { marginTop: 12, fontSize: 11.5, lineHeight: 17, color: nx.muted, textAlign: 'center' },
   groupCard: { backgroundColor: nx.white, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 12, paddingHorizontal: 10 },
 });

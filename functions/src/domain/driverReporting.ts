@@ -1,6 +1,6 @@
 // The time a driver is told for a duty, in messages sent to them: the reporting time, the same one the Driver app shows and
 // Late Arrival is judged by (domain/bookingRules.ts). Vendors and customers keep being told the booked pickup time.
-import { BookingRules, commitmentOf, pickupMsOf, reportingMsOf } from './bookingRules';
+import { BookingRules, commitmentOf, pickupMsOf, reportingMinutesOf, reportingMsOf } from './bookingRules';
 import { formatDateTime12 } from './time';
 
 type Doc = Record<string, any>;
@@ -14,7 +14,7 @@ export function driverReportingMs(b: Doc, rules: BookingRules, nowMs: number): n
   if (commitmentOf(b)) return reportingMsOf(b, rules);
   const pickup = pickupMsOf(b);
   if (pickup === null) return null;
-  const before = rules.reportingMinutesBefore * 60000;
+  const before = reportingMinutesOf(b, rules) * 60000;
   return Math.max(pickup - before, nowMs + before);
 }
 

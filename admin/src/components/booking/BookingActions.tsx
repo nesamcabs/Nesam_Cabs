@@ -16,6 +16,8 @@ import { formatDateTime12 } from "../../utils/time";
 import { money } from "../../utils/displayFormat";
 import { displayName } from "../../utils/displayFormat";
 import { bookingRef } from "../../utils/recordCode";
+import { fuelRuleBlocks } from "../../domain/fuelRule";
+import { useOperationsSettings } from "../../hooks/useOperationsSettings";
 
 const rupees = (n: number) => money(n);
 const code = (b: Booking) => bookingRef(b);
@@ -138,6 +140,8 @@ export function AssignDriverModal({ booking, drivers, vehicles, vendors, onClose
   const pairedVehicle = chosen?.assignedVehicleId ? vehicles.find((v) => v.id === chosen.assignedVehicleId) : undefined;
   const effectiveVehicle = vehicles.find((v) => v.id === (vehicleId || chosen?.assignedVehicleId));
   const oldVehicle = booking.assignedVehicleNumber || "—";
+  const { fuelRule } = useOperationsSettings();
+  const wrongFuel = (v: object | undefined) => fuelRuleBlocks({ fuelRule }, booking, v);
   const action = removing ? "remove" : hasDriver ? "reassign" : "assign";
   // Who answers for the duty now: the Nesam partner when there is one, else the driver. Moving it away from them asks the
   // office's reason and may be charged; another driver of the same partner does not.
@@ -219,16 +223,19 @@ export function AssignDriverModal({ booking, drivers, vehicles, vendors, onClose
               <Field label="Vehicle" hint={pairedVehicle ? `Paired vehicle: ${pairedVehicle.vehicleNumber}` : "This driver has no paired vehicle record."}>
                 <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} className={inputCls}>
                   <option value="">{pairedVehicle ? `Use paired vehicle (${pairedVehicle.vehicleNumber})` : "No vehicle record"}</option>
-                  {ownerVehicles.filter((v) => v.id !== pairedVehicle?.id).map((v) => <option key={v.id} value={v.id}>{v.vehicleNumber} · {v.category}</option>)}
+                  {ownerVehicles.filter((v) => v.id !== pairedVehicle?.id).map((v) => <option key={v.id} value={v.id}>{v.vehicleNumber} · {v.category}{wrongFuel(v) ? " · CNG, not for this duty" : ""}</option>)}
                 </select>
               </Field>
+            )}
+            {chosen && !substitute && wrongFuel(effectiveVehicle) && (
+              <Notice tone="warn">{effectiveVehicle?.vehicleNumber} is a CNG vehicle and this is a Diesel / Petrol duty. Choose another vehicle, or tick “Customer agreed to a different vehicle” below.</Notice>
             )}
           </>
         )}
         {!removing && (
           <label className="flex items-start gap-2 text-body">
             <input type="checkbox" checked={substitute} onChange={(e) => { setSubstitute(e.target.checked); setError(null); }} className="w-4 h-4 mt-0.5 accent-brand" />
-            <span><span className="font-semibold">Customer agreed to a different vehicle</span><span className="block text-xs text-muted">Booked: {booking.vehicleCategory || booking.vehicle || "—"}. Tick only after the customer has said yes. The booked category and seats are then not enforced for this vehicle; its documents still are.</span></span>
+            <span><span className="font-semibold">Customer agreed to a different vehicle</span><span className="block text-xs text-muted">Booked: {booking.vehicleCategory || booking.vehicle || "—"}. Tick only after the customer has said yes. The booked category, seats and fuel rule are then not enforced for this vehicle; its documents still are.</span></span>
           </label>
         )}
         {unallocating && <UnallocationFields bookingId={booking.id} value={choice} onChange={setChoice} refresh={refresh} />}

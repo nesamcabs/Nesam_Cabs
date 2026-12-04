@@ -404,7 +404,21 @@ export function RidePage() {
   const invoice = (
     <>
       {printing ? <Notice tone="error">{t(printing)}</Notice> : null}
-      <FareBreakdown lines={tripFareLines(trip)} total={total} tolls={trip.tollCharges + (trip.tollGst ?? 0)} policies={['payment', 'refund']} gst={gst} />
+      {trip.finalBill ? (
+        <dl className="facts">
+          <div><dt>{t('Total km run')}</dt><dd>{trip.finalBill.totalKm} km</dd></div>
+          {trip.finalBill.bookedKm > 0 ? <div><dt>{t('Booked km')}</dt><dd>{Math.round(trip.finalBill.bookedKm)} km</dd></div> : null}
+          {trip.finalBill.extraKm > 0 ? <div><dt>{t('Extra km')}</dt><dd>{Math.round(trip.finalBill.extraKm * 10) / 10} km</dd></div> : null}
+          {trip.finalBill.days > 1 ? <div><dt>{t('Days')}</dt><dd>{trip.finalBill.days}</dd></div> : null}
+        </dl>
+      ) : null}
+      <FareBreakdown
+        lines={[...tripFareLines(trip), ...(trip.extraCharges ? [{ key: 'extraUsage', label: 'Waiting / hill / roof carrier (approved)', amount: trip.extraCharges, treatment: 'included' as const, detail: '' }] : [])]}
+        total={total + (trip.extraCharges ?? 0)}
+        tolls={trip.tollCharges + (trip.tollGst ?? 0)}
+        policies={['payment', 'refund']}
+        gst={gst}
+      />
       {trip.paid && trip.paid.totalPaid > 0 ? (
         <p className="muted small">
           {t('Paid so far {paid} · Balance {due}', { paid: formatINR(trip.paid.totalPaid), due: formatINR(trip.paid.balanceDue) })}

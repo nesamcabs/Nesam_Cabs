@@ -5,7 +5,7 @@ import type { TripDetails } from '../../types/driver';
 import { useDriverData } from '../../context/DriverData';
 import { placeName } from './primitives';
 import { TripTicket } from './TripTicket';
-import { arrivalWindow, dayLabel, kmText, payoutCaption, payoutLabel, shortDate, tripIsActive, tripStageLabel, tripWhen } from './tripFormat';
+import { arrivalWindow, dayLabel, kmText, payoutCaption, payoutLabel, pickupTimeText, shortDate, tripIsActive, tripStageLabel, tripWhen } from './tripFormat';
 import { shownAt } from '../../utils/reporting';
 
 export function TripCard({ trip, now, onOpen }: { trip: TripDetails; now: number; onOpen: () => void }) {
@@ -23,6 +23,7 @@ export function TripCard({ trip, now, onOpen }: { trip: TripDetails; now: number
       tone={pendingCancel ? 'amber' : active ? 'red' : 'green'}
       time={when.time ? `Report by ${when.time}` : '—'}
       date={`${day || when.date}${day === 'Today' || day === 'Tomorrow' ? ` · ${shortDate(shownAt(trip))}` : ''}`}
+      pickup={pickupTimeText(trip) ? `Pickup time ${pickupTimeText(trip)}` : undefined}
       from={placeName(trip.pickup.address)}
       to={placeName(trip.drop.address)}
       via={trip.via}

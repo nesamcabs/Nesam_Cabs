@@ -113,6 +113,25 @@
 @keyframes hdr-snap-ring { 0% { box-shadow: 0 0 0 0 rgb(214 22 42 / .38); } 70%, 100% { box-shadow: 0 0 0 7px rgb(214 22 42 / 0); } }
 @media (prefers-reduced-motion: reduce) { .ds-header .hdr-snap, .ds-header .hdr-snap__icon > i { animation: none; } .ds-header .hdr-snap__icon > i { display: none; } }
 
+/* Live Tracking, icon only, as tall as Snap Check beside it: the pin hops and a ring spreads where it lands. */
+.ds-header .hdr-track { width: calc(var(--hdr-h) + 5px); height: calc(var(--hdr-h) + 5px); border: 1px solid var(--hdr-line); border-radius: 12px; background: #fff; color: var(--hdr-main); transition: background-color .15s, color .15s, border-color .15s; }
+.ds-header .hdr-track__icon { position: relative; display: grid; place-items: center; width: 24px; height: 28px; }
+.ds-header .hdr-track__icon > svg { position: relative; margin-bottom: 4px; transform-origin: 50% 100%; animation: hdr-track-hop 2s ease-in-out infinite; }
+.ds-header .hdr-track__icon > i { position: absolute; left: 50%; bottom: 0; width: 20px; height: 7px; margin-left: -10px; border: 1.5px solid currentColor; border-radius: 50%; opacity: 0; animation: hdr-track-ripple 2s ease-out infinite; }
+.ds-header .hdr-track:hover { border-color: var(--hdr-main); background: var(--hdr-tint); }
+.ds-header .hdr-track[aria-current='page'] { border-color: var(--hdr-main); background: var(--hdr-main); color: #fff; }
+@keyframes hdr-track-hop {
+  0%, 50%, 100% { transform: translateY(0) scale(1); }
+  18% { transform: translateY(-5px) scale(1); }
+  36% { transform: translateY(0) scale(1.12, .88); }
+}
+@keyframes hdr-track-ripple {
+  0%, 34% { transform: scale(.35); opacity: 0; }
+  38% { opacity: .85; }
+  85%, 100% { transform: scale(1.35); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .ds-header .hdr-track__icon > svg, .ds-header .hdr-track__icon > i { animation: none; } }
+
 /* The booking source gives up room to Snap Check: a smaller box, writing and logos. */
 .ds-header .hdr-source { height: calc(var(--hdr-h) - 4px); }
 .ds-header .hdr-source .src-card { gap: 6px; padding: 0 7px 0 5px; }
@@ -179,7 +198,7 @@ aside.ds-sidebar { padding-top: 0; }
 .ds-sidebar .ds-collapse::before { background: linear-gradient(90deg, transparent, var(--hdr-line-strong)); }
 .ds-sidebar .ds-collapse::after { background: linear-gradient(90deg, var(--hdr-line-strong), transparent); }
 .ds-sidebar .ds-collapse:focus-visible { outline: none; }
-.ds-collapse__pill { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px 0 3px; border: 1px solid var(--hdr-line); border-radius: 9px; background: #fff; box-shadow: 0 4px 10px -8px rgb(15 23 42 / .5); font: 700 11px/1 var(--font-sans); white-space: nowrap; transition: background .18s, border-color .18s, color .18s; }
+.ds-collapse__pill { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px 0 3px; border: 1px solid var(--hdr-line); border-radius: 9px; background: #fff; box-shadow: 0 4px 10px -8px rgb(15 23 42 / .5); font: 700 12px/1 var(--font-sans); white-space: nowrap; transition: background .18s, border-color .18s, color .18s; }
 .ds-collapse__icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--hdr-main); color: #fff; transition: background .18s, color .18s; }
 .ds-collapse__icon svg { transition: transform .18s; }
 .ds-sidebar .ds-collapse:hover .ds-collapse__pill { border-color: var(--hdr-main); background: var(--hdr-main); color: #fff; }

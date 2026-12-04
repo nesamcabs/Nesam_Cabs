@@ -75,6 +75,8 @@ export interface VendorBid {
 }
 
 export interface VendorBooking {
+  /** What the office's fuel rule reads (utils/fuelRule.ts): which cars may take this duty. */
+  fuel?: import('../utils/fuelRule').FuelFacts;
   addOns?: { roofCarrier: boolean; pets: boolean; carrierCharge: number; petCharge: number };
   id: string;
   bookingId: string;
@@ -278,5 +280,7 @@ export interface LedgerRecord {
   amount: number;
   status: string;
   bookingCode: string;
+  /** The trip an entry belongs to; empty for a payout, recharge or office entry. */
+  bookingId?: string;
   createdAt: Date | null;
 }

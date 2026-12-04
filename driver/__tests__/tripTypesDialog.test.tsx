@@ -94,14 +94,14 @@ describe('TripTypesDialog', () => {
     });
 
     const body = textOf(tree.root);
-    expect(body).toContain('Sri Murugan Travels');
-    expect(body).toContain('Fleet Drive Controls');
+    // No heading over the card: neither the fleet's name nor the popup's title is shown (the title is only read out).
+    expect(body).not.toContain('Sri Murugan Travels');
     // The paired car is shown, never the blank profile's default.
     expect(body).toContain('TN38CD4321');
     expect(body).toContain('SUV');
     expect(body).not.toContain('Sedan');
     for (const gone of ['ACTIVE SERVICES', 'LIVE RINGING', 'BOOKINGS']) expect(body).not.toContain(gone);
-    expect(body).toContain('The NESAM office sets these. Call the office to change them.');
+    expect(body).not.toContain('The NESAM office sets these.');
     for (const name of TRIP_NAMES) {
       const state = ['Local', 'Airport'].includes(name) ? 'off' : 'on';
       expect(tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === `${name} trips: ${state}`)).toHaveLength(1);

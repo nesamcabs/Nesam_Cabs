@@ -17,7 +17,7 @@ export interface EditableRule {
   /** false: a decimal is allowed. */
   whole?: false;
   /** The rule is applied by a partner app, so it reaches partners only once they run an app version that reads it. */
-  app?: "Driver app" | "Nesam Partner app" | "Partner apps";
+  app?: "Driver app" | "Nesam Partner app" | "Driver + Partner apps";
   /** An on/off switch (1 or 0), shown on the row of the rule with this key. */
   beside?: string;
 }
@@ -41,7 +41,7 @@ export const RULE_GROUPS: RuleGroup[] = [
   {
     title: "Documents",
     rules: [
-      { key: "expiryWarningDays", label: "Show “Expiring soon”", help: "A vehicle or licence is marked this many days before its document ends.", unit: "days before expiry", def: 30, min: 7, max: 90, app: "Nesam Partner app" },
+      { key: "expiryWarningDays", label: "Show “Expiring soon”", help: "A vehicle or licence is marked this many days before its document ends.", unit: "days before expiry", def: 30, min: 7, max: 90, app: "Driver + Partner apps" },
     ],
   },
   {
@@ -49,6 +49,7 @@ export const RULE_GROUPS: RuleGroup[] = [
     rules: [
       { key: "minPayout", label: "Smallest payout", help: "The least a driver or Nesam partner may ask to withdraw. With Withdraw off, nobody can ask for a payout; requests already made are not affected.", unit: "₹", def: 500, min: 100, max: 10000 },
       { key: "withdrawOn", label: "Withdraw", help: "Turns payout requests on or off.", unit: "", def: 1, min: 0, max: 1, beside: "minPayout" },
+      { key: "withdrawHoldHours", label: "Withdraw wait after a trip", help: "A trip's money shows in the wallet at once but can be withdrawn only after this many hours. 0 means at once.", unit: "hours", def: 5, min: 0, max: 72 },
       { key: "minDutyWallet", label: "Wallet needed to take a duty", help: "A driver or Nesam partner whose wallet is below this cannot accept, bid on or request a new duty. A fleet driver needs it in the Nesam partner's wallet. Duties already taken and the office's own assignments are not affected. 0 means no limit.", unit: "₹", def: 0, min: 0, max: 10000 },
       { key: "topupMin", label: "Smallest recharge or deposit payment", help: "For one online payment.", unit: "₹", def: 100, min: 1, max: 10000 },
       { key: "topupMax", label: "Largest recharge or deposit payment", help: "For one online payment. The total deposit limit is not changed.", unit: "₹", def: 100000, min: 10000, max: 100000 },
@@ -98,7 +99,7 @@ export const FIXED_RULES: FixedRule[] = [
   { title: "Trip-start photos", value: "Selfie and vehicle front. A local duty asks for the selfie only (set under Service & Fare Settings → Driver verification).", why: "The camera steps in the driver app are built for these photos." },
   { title: "Safety limits on money", value: "One penalty or one wallet adjustment: at most ₹1,00,000. Total security deposit: at most ₹10,00,000.", why: "A guard against typing mistakes." },
   { title: "Night hours", value: "Night Bata (night allowance): 11 PM to 6 AM. Local night fare: 10 PM to 5 AM. The amounts are editable in Service & Fare Settings.", why: "Two separate business rules. Their hours are part of the fares customers pay, so they are not changed here." },
-  { title: "Nesam Driver's own switches", value: "A Nesam driver chooses their duty types and Go-To places in their app.", why: "Saved only on their phone, so the office cannot see them. Fleet Drivers' duty types are set under Fleet Drivers → Duty types." },
+  { title: "Nesam Driver's own switches", value: "A Nesam driver chooses their duty types and Go-To places in their app, except the types the office has switched off for them.", why: "Their own choices are saved only on their phone, so the office cannot see them. The office switches a type off in the driver's profile under Fleet → Nesam Drivers." },
 ];
 
 /** Where the other driver and vendor rules are already set. */
@@ -107,7 +108,7 @@ export const SET_ELSEWHERE: { what: string; page: string; tab?: string; where: s
   { what: "Who gets a duty first: priority and release waves", page: "pricing", tab: "Driver priority", where: "Service & Fare Settings → Driver priority" },
   { what: "Selfie to go On Duty", page: "pricing", tab: "Driver verification", where: "Service & Fare Settings → Driver verification" },
   { what: "Nesam Partner security deposit", page: "security-deposit", where: "Security Deposit" },
-  { what: "Duty types a fleet driver gets", page: "vendor-drivers", where: "Fleet Drivers → Duty types" },
+  { what: "Duty types a fleet driver gets", page: "vendor-drivers", where: "Fleet → Fleet Drivers → Duty types" },
 ];
 
 type Stored = { partnerRules?: Record<string, unknown> } | null | undefined;

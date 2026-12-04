@@ -4,6 +4,8 @@
 // schedule (partnerCancellation).
 // Mirrored in admin domain/unallocationReasons.ts, driver services/partnerRequests.ts and vendor services/partnerOps.ts.
 
+import { AUTO_PUBLISH_TRIP_TYPES, AutoPublishTripType, autoTripTypeOf } from './publishing';
+
 export interface UnallocationReason {
   id: string;
   label: string;
@@ -16,6 +18,19 @@ export interface UnallocationReason {
   /** Listed for a driver / Nesam partner asking to cancel. */
   partner: boolean;
 }
+
+/**
+ * Services where taking a duty back is never charged, whatever the reason (settings/operations.unallocationPenaltyOff):
+ * one choice for the whole list. Only the switched-off ones are stored, so nothing saved means every service is charged.
+ */
+export const penaltyOffOf = (settings: Record<string, unknown> | null | undefined): AutoPublishTripType[] => {
+  const off = settings?.unallocationPenaltyOff;
+  return AUTO_PUBLISH_TRIP_TYPES.filter((t) => Array.isArray(off) && off.includes(t));
+};
+
+/** Whether this booking's own service is one of them. */
+export const penaltyOffFor = (settings: Record<string, unknown> | null | undefined, booking: Record<string, any>): boolean =>
+  penaltyOffOf(settings).includes(autoTripTypeOf(booking));
 
 /** The keys installed partner apps send. They stay in the list and stay open to partners. */
 export const BUILT_IN_REASONS = ['vehicle', 'health', 'emergency', 'other'];

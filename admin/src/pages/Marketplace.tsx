@@ -223,19 +223,15 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
       {showPostingForm && (
         <section
           aria-label="Post booking form"
-          className="bg-white rounded-2xl border border-line shadow-sm p-5 space-y-4 transition-all"
+          className="pbf bg-white rounded-2xl border border-line shadow-sm space-y-4 transition-all"
         >
-          <div className="flex items-center justify-between pb-3 border-b border-line-soft">
-            <div>
+          <div className="pbf-head">
               <h2 className="text-base font-bold text-ink">Post booking to Open Marketplace<InfoTip title="Post to Open Marketplace" how={<><p>The booking must be fare-verified and approved. Partners will receive real-time notifications based on eligibility.</p><p>ℹ️ When posted, Nesam partners will see this trip under their Marketplace offers. If no custom payout is specified by Finance, the offer is the tariff's partner payout.</p></>} /></h2>
-            </div>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-red-50 text-brand border border-red-200">
-              Operations action
-            </span>
+            <span className="pbf-tag">Operations action</span>
           </div>
 
-          <form onSubmit={handlePost} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <form onSubmit={handlePost}>
+            <div className="pbf-fields">
               <Field
                 label="Booking code or document ID"
                 required
@@ -273,20 +269,15 @@ export default function Marketplace({ onSelectBooking }: MarketplaceProps) {
                   </span>
                 </div>
               )}
-
-              <div className="flex items-end">
-                <button
-                  type="submit"
-                  disabled={busy || !bookingCode.trim()}
-                  className={`w-full md:w-auto ${primaryBtn} h-[42px] flex items-center justify-center gap-2`}
-                >
-                  {busy ? "Broadcasting…" : "Broadcast to marketplace →"}
-                </button>
-              </div>
             </div>
 
             <PostingOptions value={posting.value} onChange={posting.set} />
 
+            <div className="pbf-send">
+              <button type="submit" disabled={busy || !bookingCode.trim()} className={primaryBtn}>
+                {busy ? "Broadcasting…" : "Broadcast to marketplace →"}
+              </button>
+            </div>
           </form>
         </section>
       )}

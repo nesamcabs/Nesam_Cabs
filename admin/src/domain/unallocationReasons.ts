@@ -1,6 +1,14 @@
 // Why an assigned duty is taken back, and whether that reason is charged (settings/operations.unallocationReasons).
 // Mirrors functions/src/domain/unallocationReasons.ts: the server validates and applies the same list.
 
+import { AUTO_PUBLISH_TRIP_TYPES, type AutoPublishTripType } from "./publishing";
+
+/** Services where taking a duty back is never charged, whatever the reason: one choice for the whole list. */
+export const penaltyOffOf = (settings: Record<string, unknown> | null | undefined): AutoPublishTripType[] => {
+  const off = settings?.unallocationPenaltyOff;
+  return AUTO_PUBLISH_TRIP_TYPES.filter((t) => Array.isArray(off) && off.includes(t));
+};
+
 export interface UnallocationReason {
   id: string;
   label: string;

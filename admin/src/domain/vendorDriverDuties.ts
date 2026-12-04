@@ -1,6 +1,7 @@
 /**
- * Which duty types the office lets a vendor driver be offered and take (settings/vendor_driver_duties):
- * `off` for every vendor driver, and `drivers.{id}.off`, a driver's own list that replaces it.
+ * Which duty types the office lets a driver be offered and take (settings/vendor_driver_duties):
+ * `off` for every vendor driver, and `drivers.{id}.off`, one driver's own list (it replaces the general one for a vendor
+ * driver; for an owner driver it is the only one, and locks those switches on their phone).
  * The server holds to it (functions/src/domain/vendorDriverDuties.ts) and the driver app shows it
  * (driver/src/utils/officeDuties.ts); change the three together. Pure.
  */

@@ -103,6 +103,13 @@ function place(prefix: 'pickup' | 'drop', d: Record<string, unknown>): GeoPlace 
   };
 }
 
+/** The server's record of the finished trip's kilometres (bookings.finalFare), or null before the trip ends. */
+function finalBillOf(v: unknown): { totalKm: number; bookedKm: number; extraKm: number; days: number } | null {
+  const f = (v && typeof v === 'object' ? v : null) as Record<string, unknown> | null;
+  const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
+  return f && n(f.totalKm) > 0 ? { totalKm: n(f.totalKm), bookedKm: n(f.quotedKm), extraKm: n(f.extraKm), days: n(f.days) } : null;
+}
+
 function mapFareBreakdown(v: unknown, adjustment?: unknown): FareBreakdown | null {
   if (!v || typeof v !== 'object') return null;
   const f = v as Record<string, unknown>;
@@ -215,6 +222,7 @@ export function mapBooking(id: string, d: Record<string, unknown>): TripRecord {
         ? { status: str((d.refund as Record<string, unknown>).status), amount: num((d.refund as Record<string, unknown>).amount) }
         : null,
     tollCharges: num(d.tollCharges),
+    finalBill: finalBillOf(d.finalFare),
     tollGst: tollGstAdded(d),
     extraCharges: extras?.status === 'approved' ? num(extraCustomer?.totalPaise) / 100 : 0,
     couponCode: str(d.couponCode),

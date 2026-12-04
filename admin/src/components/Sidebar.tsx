@@ -80,7 +80,7 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggleCol
           {groups.map((group) => (
             <div key={group.label} role="group" aria-label={group.label}>
               <div className="ds-nav-group" aria-hidden="true">
-                {collapsed ? "·" : group.label}
+                <span>{collapsed ? "·" : group.label}</span>
               </div>
               {group.items.map((item) => {
                 const count = badgeFor(item.id, badges);

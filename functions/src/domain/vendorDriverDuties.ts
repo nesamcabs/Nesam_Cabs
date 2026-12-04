@@ -1,10 +1,12 @@
-// Which duty types the NESAM office lets a vendor driver be offered and take (the office's rule of 1 Dec 2026).
+// Which duty types the NESAM office lets a driver be offered and take (rule of 1 Dec 2026 for vendor drivers; owner drivers
+// added on 4 Dec 2026).
 //
 // settings/vendor_driver_duties, written by the office only:
-//   off              the types switched off for every vendor driver
-//   drivers.{id}.off a driver's own list; while it is there it replaces the general one for that driver
-// Nothing saved means every type is on. Owner drivers are never touched by it, and neither is a trip the office or the
-// vendor assigns directly: this only decides what is offered to a vendor driver and what they may take themselves.
+//   off              the types switched off for every vendor driver (it does not apply to owner drivers)
+//   drivers.{id}.off one driver's own list; for a vendor driver it replaces the general one, for an owner driver it is the
+//                    types they cannot switch on from their phone
+// Nothing saved means every type is on. A trip the office or the vendor assigns directly is never touched: this only
+// decides what is offered to a driver and what they may take themselves.
 //
 // The driver app (driver/src/utils/officeDuties.ts) and the admin (admin/src/domain/vendorDriverDuties.ts) read the same
 // document; change the three together.
@@ -37,11 +39,11 @@ export function dutyTypeOf(d: { tripType?: unknown; service?: unknown; serviceTy
 
 const cleanList = (v: unknown): DutyType[] => (Array.isArray(v) ? DUTY_TYPES.filter((t) => v.includes(t)) : []);
 
-/** The types switched off for this vendor driver: their own list when the office gave one, else the general list. */
-export function dutyTypesOff(settings: unknown, driverId: string): DutyType[] {
+/** The types switched off for this driver: their own list when the office gave one, else (vendor drivers only) the general list. */
+export function dutyTypesOff(settings: unknown, driverId: string, fleet = true): DutyType[] {
   const s = (settings && typeof settings === 'object' ? settings : {}) as { off?: unknown; drivers?: Record<string, { off?: unknown } | undefined> };
   const own = s.drivers?.[driverId];
-  return cleanList(own && Array.isArray(own.off) ? own.off : s.off);
+  return cleanList(own && Array.isArray(own.off) ? own.off : fleet ? s.off : []);
 }
 
 /**
@@ -52,10 +54,9 @@ export function dutyTypeBlocker(
   settings: unknown, driverId: string, driver: { vendorId?: unknown }, duty: Parameters<typeof dutyTypeOf>[0] & Record<string, unknown>,
   localMode: LocalMode | null = dutyLocalMode(bookingDutyFacts(duty)),
 ): string {
-  if (!str(driver.vendorId)) return '';
   const named = dutyTypeOf(duty);
   const type = named === 'one_way' && localMode === 'pickup_drop' ? 'local' : named;
-  return type && dutyTypesOff(settings, driverId).includes(type)
+  return type && dutyTypesOff(settings, driverId, !!str(driver.vendorId)).includes(type)
     ? `NESAM office has switched off ${DUTY_TYPE_LABEL[type]} duties for you. Call the office to change this.`
     : '';
 }

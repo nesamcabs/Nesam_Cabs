@@ -1,0 +1,308 @@
+/* ── Booking details page (/ride/:id, /trips/:id): the same corporate look as the booking pages ──
+   A blue confirmation pass (styles from pages/book/done.css), the map right under it, then white cards that each open
+   with a pale heading band and a blue tick. */
+.ride.ride--corp { --rc-line: #e3e8f1; --rc-ink: #0f1f3d; }
+.ride--corp .ride-head { margin-bottom: 10px; }
+/* The heading bar (Back + title) stays on screen right under the site header while the page scrolls, so Back is always
+   one tap away. It spans the page width on a soft frosted band that hides the content passing under it. The bar itself
+   is a slim white capsule; once stuck (RidePage adds .is-stuck) it lifts with a deeper shadow. */
+html body .ride--corp .ride-head {
+  position: sticky; top: calc(var(--nav-h) - 8px); z-index: 80;
+  margin: -8px calc(var(--gutter) * -1) 6px; padding: 4px var(--gutter);
+  background: color-mix(in srgb, var(--paper, #f2f6ff) 86%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+html body .ride--corp .ride-head__bar {
+  flex-wrap: nowrap; gap: 8px; padding: 2px; border: 1px solid #dbe5fb; border-radius: 999px;
+  background: linear-gradient(180deg, #fff, #f6f9ff); box-shadow: 0 4px 12px -9px rgb(21 94 239 / .55);
+  transition: box-shadow .25s ease, border-color .25s ease;
+}
+html body .ride--corp .ride-head.is-stuck .ride-head__bar { border-color: #c4d6fb; box-shadow: 0 10px 20px -11px rgb(15 45 110 / .55); }
+/* Back: a small blue round button, the same blue as the booking pass. The tap area stays finger-sized. */
+html body .ride--corp .ride-head__bar .icon-btn {
+  position: relative; width: 28px; height: 28px; border: 0; background: linear-gradient(135deg, #2a7bff, var(--brand, #1665e8) 55%, #0f52c4); color: #fff;
+  box-shadow: 0 5px 10px -5px rgb(21 94 239 / .85); transition: transform .35s cubic-bezier(.34, 1.8, .5, 1);
+}
+html body .ride--corp .ride-head__bar .icon-btn::before { content: ''; position: absolute; inset: -6px; }
+html body .ride--corp .ride-head__bar .icon-btn > .icon { width: 15px !important; height: 15px !important; }
+html body .ride--corp .ride-head__bar .icon-btn:active { transform: scale(.88); transition-duration: .08s; }
+@media (hover: hover) { html body .ride--corp .ride-head__bar .icon-btn:hover > .icon { translate: -2px 0; } }
+/* Title: small spaced capitals between two fine rules that end in a blue dot, like the reference on the pass. */
+html body .ride--corp .ride-head h1 {
+  display: flex; flex: 1; align-items: center; justify-content: center; gap: 9px; min-width: 0; margin: 0; color: var(--rc-ink);
+  font-size: .63rem; font-weight: 900; line-height: 1.3; letter-spacing: .15em; text-align: center; text-transform: uppercase;
+}
+html body .ride--corp .ride-head h1::before,
+html body .ride--corp .ride-head h1::after {
+  content: ''; flex: 0 1 34px; height: 5px;
+  background: radial-gradient(circle, var(--brand, #1665e8) 2px, transparent 2.6px) right / 5px 5px no-repeat, linear-gradient(90deg, transparent, #9dbbf5) center / 100% 1px no-repeat;
+}
+html body .ride--corp .ride-head h1::after { transform: scaleX(-1); }
+html body .ride--corp .ride-head__spacer { width: 28px; flex: none; }
+/* Narrow phones: shorter rules and tighter letters keep the title on one line. */
+@media (max-width: 359.98px) {
+  html body .ride--corp .ride-head h1 { gap: 6px; letter-spacing: .08em; }
+  html body .ride--corp .ride-head h1::before,
+  html body .ride--corp .ride-head h1::after { flex-basis: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { html body .ride--corp .ride-head__bar .icon-btn { transition: none; } }
+.ride--corp .dn { max-width: none; gap: 8px; }
+html body .ride.ride--corp { padding-top: 10px; }
+.ride--corp .ride__main,
+.ride--corp .ride__side,
+.ride--corp .ride__grid { gap: 8px; }
+@media (min-width: 960px) { .ride--corp .ride__grid { gap: 20px; } }
+
+html body .ride--corp .rcard { gap: 8px; overflow: hidden; padding: 0 12px 10px; border: 1px solid var(--rc-line); border-radius: 15px; background: #fff; box-shadow: none; }
+html body .ride--corp .rcard > header {
+  position: relative; margin: 0 -12px; padding: 7px 12px 6px 24px; border-bottom: 1px solid var(--rc-line); background: #f7f8fc;
+}
+html body .ride--corp .rcard > header::before { content: ''; position: absolute; left: 12px; top: 50%; width: 4px; height: 12px; margin-top: -6px; border-radius: 2px; background: var(--brand, #1665e8); }
+html body .ride--corp .rcard > header h2 { margin: 0; color: var(--rc-ink); font-size: .63rem; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
+html body .ride--corp .rcard--map { padding: 4px; }
+html body .ride--corp .rcard--map .rmap { overflow: hidden; border-radius: 13px; }
+
+html body .ride--corp .timeline__label { font-size: .76rem; font-weight: 800; }
+html body .ride--corp .timeline__tag { font-size: .6rem; font-weight: 900; letter-spacing: .09em; text-transform: uppercase; }
+html body .ride--corp .facts dt { color: #7b879d; font-size: .53rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+html body .ride--corp .facts dd { color: var(--rc-ink); font-size: .76rem; font-weight: 800; }
+html body .ride--corp .fare-total { font-size: .8rem; }
+html body .ride--corp .fare-total strong { font-size: 1.1rem; }
+html body .ride--corp .fare-total strong { color: var(--brand, #1665e8); }
+html body .ride--corp .option { font-size: .76rem; font-weight: 800; }
+
+/* ── The booking pass: a boarding-pass card ──
+   A top in the theme blue (brand and a live status dot, the reference between two fine rules, the route on a glass panel with a
+   road that flows towards the destination), a tear line, three facts side by side and the fare on its own band.
+   The selectors start with html body because done.css loads after this file. */
+html body .ride--corp .dn-card--pass .dn-card__top {
+  position: relative; overflow: hidden; isolation: isolate; padding: 5px 7px 6px;
+  background:
+    radial-gradient(70% 60% at 100% 0, rgb(255 255 255 / .2), transparent 70%),
+    linear-gradient(135deg, #2a7bff 0%, var(--brand, #1665e8) 55%, #0f52c4 100%);
+}
+html body .ride--corp .dn-card--pass.dn-card--bad .dn-card__top { background: linear-gradient(145deg, #4c0519 0%, #9f1239 55%, #e11d48 100%); }
+/* A faint dotted "map" behind the top half. */
+html body .ride--corp .dn-card--pass .dn-card__top::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(rgb(255 255 255 / .2) 1px, transparent 1.6px) 0 0 / 13px 13px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 75%); mask-image: linear-gradient(180deg, #000, transparent 75%);
+}
+
+html body .ride--corp .dn-card--pass .dn-card__head img { height: 17px; padding: 2px 6px; border-radius: 6px; }
+html body .ride--corp .dn-card--pass .dn-card__ref small:first-child { font-size: .48rem; line-height: 1.4; }
+
+/* Status: a white pill with a pulsing dot (green; amber while under review; red once cancelled). */
+/* Its words stay in the theme blue; the dot alone shows the status colour. */
+html body .ride--corp .dn-card--pass .dn-card__tag { gap: 5px; padding: 1px 8px 1px 7px; color: #0f52c4; font-size: .52rem; box-shadow: 0 6px 14px -8px rgb(13 58 168 / .7); }
+html body .ride--corp .dn-card--pass.dn-card--bad .dn-card__tag { color: #a81e35; }
+html body .ride--corp .dn-card--pass .dn-card__tag::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: #16a34a; }
+html body .ride--corp .dn-card--pass[data-tone='wait'] .dn-card__tag::before { background: #f59e0b; }
+html body .ride--corp .dn-card--pass[data-tone='bad'] .dn-card__tag::before { background: #dc2626; }
+
+/* Reference: its label sits between two fine rules, the number large under it. */
+html body .ride--corp .dn-card--pass .dn-card__ref { margin: 1px 0 0; padding: 0; border: 0; background: none; }
+html body .ride--corp .dn-card--pass .dn-card__ref small:first-child { display: flex; align-items: center; gap: 10px; }
+html body .ride--corp .dn-card--pass .dn-card__ref small:first-child::before,
+html body .ride--corp .dn-card--pass .dn-card__ref small:first-child::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .55)); }
+html body .ride--corp .dn-card--pass .dn-card__ref small:first-child::after { background: linear-gradient(90deg, rgb(255 255 255 / .55), transparent); }
+html body .ride--corp .dn-card--pass .dn-card__ref strong { margin-top: 0; font-size: clamp(.82rem, 3.7vw, .92rem); line-height: 1.25; letter-spacing: .08em; text-shadow: 0 2px 10px rgb(2 12 40 / .45); }
+
+/* Route: a glass panel; green at the start, red at the end, the road's dashes moving towards the destination. */
+html body .ride--corp .dn-card--pass .dn-card__route {
+  grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr); align-items: center; margin-top: 3px; padding: 2px 8px;
+  border: 1px solid rgb(255 255 255 / .2); border-radius: 10px; background: rgb(255 255 255 / .1);
+}
+html body .ride--corp .dn-card--pass .dn-card__route small { font-size: .47rem; line-height: 1.4; }
+html body .ride--corp .dn-card--pass .dn-card__line { height: 18px; }
+html body .ride--corp .dn-card--pass .dn-card__route strong { margin-top: 0; color: #fff; font-size: clamp(.68rem, 3.1vw, .77rem); line-height: 1.25; }
+@media (max-width: 359.98px) {
+  html body .ride--corp .dn-card--pass .dn-card__route { grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 4px; padding: 2px 6px; }
+  html body .ride--corp .dn-card--pass .dn-card__route strong { font-size: .72rem; }
+  html body .ride--corp .dn-card--pass .dn-card__line > span { width: 18px; height: 18px; }
+  html body .ride--corp .dn-card--pass .dn-card__line::after { display: none; }
+}
+html body .ride--corp .dn-card--pass .dn-card__line::before {
+  left: 8px; right: 8px; height: 2px; margin-top: -1px; border: 0;
+  background: repeating-linear-gradient(90deg, rgb(255 255 255 / .85) 0 6px, transparent 6px 11px);
+}
+html body .ride--corp .dn-card--pass .dn-card__line::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 8px; margin-top: -4px; pointer-events: none;
+  background: radial-gradient(circle, #34d399 3.5px, transparent 4px) left / 8px 8px no-repeat, radial-gradient(circle, #fb7185 3.5px, transparent 4px) right / 8px 8px no-repeat;
+}
+html body .ride--corp .dn-card--pass .dn-card__line > span { z-index: 1; width: 18px; height: 18px; box-shadow: 0 0 0 3px rgb(255 255 255 / .2); }
+
+/* Tear line with a notch cut out on each side. */
+html body .ride--corp .dn-card--pass .dn-card__stub {
+  grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 3px 3px 4px; border-top: 2px dashed #bcd0f5;
+  background: radial-gradient(circle at 0 0, transparent 11px, #fff 11.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 0, transparent 11px, #fff 11.5px) right / 51% 100% no-repeat;
+}
+/* Three facts: icon in a soft round badge, small label, the value, and a quieter second line. */
+html body .ride--corp .dn-card--pass .dn-card__stub > div { padding: 0 4px; border: 0; }
+/* done.css stretches the third fact across the whole row; here Pickup, Vehicle and Service stay on one line. */
+html body .ride--corp .dn-card--pass .dn-card__stub > div:not(.rd-fare) { grid-column: auto; align-self: start; }
+html body .ride--corp .dn-card--pass .dn-card__stub > div + div:not(.rd-fare) { border-left: 1px dashed #d6e0f3; }
+html body .ride--corp .dn-card--pass .dn-card__stub dt { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 3px; font-size: .48rem; letter-spacing: .1em; }
+html body .ride--corp .dn-card--pass .dn-card__stub dt > .icon { box-sizing: border-box; width: 14px !important; height: 14px !important; padding: 2.5px; border-radius: 50%; background: #eaf1ff; color: var(--brand, #1665e8); }
+html body .ride--corp .dn-card--pass .dn-card__stub dd { margin-top: 0; font-size: clamp(.6rem, 2.8vw, .66rem); line-height: 1.2; }
+html body .ride--corp .dn-card--pass .dn-card__stub dd.rd-sub { margin-top: 0; color: #55627a; font-size: .56rem; font-weight: 700; }
+
+/* The fare: label and how it is paid on the left, the amount large on the right. */
+html body .ride--corp .dn-card--pass .dn-card__stub > .rd-fare {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; grid-column: 1 / -1;
+  margin: 3px 4px 0; padding: 2px 9px; border: 1px solid #cfdefc; border-radius: 10px; background: linear-gradient(120deg, #f3f7ff, #e4eeff); text-align: left;
+}
+html body .ride--corp .dn-card--pass .rd-fare dt { gap: 5px; color: #43537a; }
+html body .ride--corp .dn-card--pass .rd-fare dt > .icon { width: 16px !important; height: 16px !important; padding: 3px; background: var(--brand, #1665e8); color: #fff; }
+html body .ride--corp .dn-card--pass .rd-fare dd:not(.rd-pay) { order: 3; margin: 0 0 0 auto; color: var(--brand, #1665e8); font-size: .94rem; font-weight: 900; white-space: nowrap; }
+html body .ride--corp .dn-card--pass .rd-fare dd.rd-pay { order: 2; margin: 0; padding: 0 7px; border-radius: 999px; background: #fff; color: #1b3a8a; font-size: .54rem; font-weight: 800; line-height: 1.6; }
+html body .ride--corp .dn-card--pass.dn-card--bad .rd-fare { border-color: #f6ccd4; background: linear-gradient(120deg, #fff6f7, #ffe9ed); }
+html body .ride--corp .dn-card--pass.dn-card--bad .rd-fare dt > .icon { background: #be123c; }
+html body .ride--corp .dn-card--pass.dn-card--bad .rd-fare dd:not(.rd-pay) { color: #9f1239; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html body .ride--corp .dn-card--pass:not(.dn-card--bad) .dn-card__tag::before { animation: rd-pulse 1.8s ease-out infinite; }
+  html body .ride--corp .dn-card--pass:not(.dn-card--bad) .dn-card__line::before { animation: rd-road .9s linear infinite; }
+  html body .ride--corp .dn-card--pass:not(.dn-card--bad) .dn-card__line > span { animation: rd-bob 1.8s ease-in-out infinite; }
+}
+@keyframes rd-pulse { 0% { box-shadow: 0 0 0 0 rgb(22 163 74 / .55); } 75%, 100% { box-shadow: 0 0 0 6px rgb(22 163 74 / 0); } }
+@keyframes rd-road { to { background-position: 11px 0; } }
+@keyframes rd-bob { 0%, 100% { translate: -3px 0; } 50% { translate: 3px 0; } }
+
+/* Trip progress, all in the theme blue: a finished step is a blue disc with a tick, the current one a ring with a dot
+   that pulses, and the note sits in its own soft blue box. */
+.rd-status { padding: 7px 8px 6px; border: 1px solid #dbe5fb; border-radius: 14px; background: #fff; box-shadow: 0 10px 20px -18px rgb(13 45 110 / .6); color: #0f1f3d; text-align: center; }
+.rd-status ol { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 5px; padding: 0; list-style: none; }
+.rd-status li { position: relative; padding-top: 18px; color: #8a96ab; font-size: .59rem; font-weight: 800; }
+.rd-status li::before { content: ''; position: absolute; z-index: 1; top: 0; left: 50%; display: grid; place-items: center; width: 15px; height: 15px; box-sizing: border-box; border: 2px solid #cfdcf6; border-radius: 50%; background: #fff; transform: translateX(-50%); }
+.rd-status li + li::after { content: ''; position: absolute; top: 6px; right: 50%; width: 100%; height: 2.5px; background: #e1eafb; }
+.rd-status li.is-done { color: #0f1f3d; }
+.rd-status li.is-done::before { content: '✓'; border: 0; background: linear-gradient(135deg, #2a7bff, var(--brand, #1665e8) 55%, #0f52c4); color: #fff; font-size: .54rem; font-weight: 900; line-height: 1; }
+.rd-status li.is-done::after, .rd-status li.is-now::after { background: linear-gradient(90deg, #2a7bff, var(--brand, #1665e8)); }
+.rd-status li.is-now { color: var(--brand, #1665e8); font-weight: 900; }
+.rd-status li.is-now::before { border: 2px solid var(--brand, #1665e8); background: radial-gradient(circle, var(--brand, #1665e8) 0 3px, #fff 3.5px); box-shadow: 0 0 0 4px rgb(22 101 232 / .16); }
+.rd-status p { margin: 0; padding: 4px 8px; border-radius: 9px; background: #f0f5ff; color: #0f3d99; font-size: .65rem; font-weight: 800; line-height: 1.4; }
+.rd-status small { display: block; margin-top: 3px; color: #6b7894; font-size: .57rem; font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) { .rd-status li.is-now::before { animation: rd-step 1.8s ease-out infinite; } }
+@keyframes rd-step { 0% { box-shadow: 0 0 0 0 rgb(22 101 232 / .45); } 75%, 100% { box-shadow: 0 0 0 7px rgb(22 101 232 / 0); } }
+
+html body .ride--corp .rcard--map .rmap,
+html body .ride--corp .rcard--map .rmap > * { height: 155px; min-height: 0; }
+/* Recentre button: a neat white rounded square with a thin border, clear of the map credit line. */
+html body .ride--corp .route-map__recenter {
+  right: 8px; bottom: 22px; width: 32px; height: 32px; border: 1px solid #e3e8f1; border-radius: 9px; background: #fff;
+  color: var(--brand, #1665e8); box-shadow: 0 6px 14px -8px rgb(15 31 61 / .45); cursor: pointer;
+  transition: background .18s ease, border-color .18s ease;
+}
+html body .ride--corp .route-map__recenter:hover { border-color: #a9c8fb; background: #edf4ff; }
+html body .ride--corp .route-map__recenter:focus-visible { outline: 2px solid var(--brand, #1665e8); outline-offset: 2px; }
+
+
+/* Assistance: one list card (icon · label · arrow, thin dividers), Call support with its number; Cancel apart, in red. */
+/* No white card around these: only the buttons themselves show. */
+html body .ride--corp .rcard--actions { gap: 8px; padding: 0; border: 0; background: none; }
+html body .ride--corp .assist { margin: 0; padding: 0; overflow: hidden; border: 1px solid #e3e8f1; border-radius: 14px; background: #fff; list-style: none; }
+html body .ride--corp .assist > li + li { border-top: 1px solid #eef1f6; }
+html body .ride--corp .assist__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: #0f1f3d;
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+html body .ride--corp .assist__row:hover { background: #f7f9fd; }
+html body .ride--corp .assist__row:focus-visible { outline: 2px solid var(--brand, #1665e8); outline-offset: -2px; }
+html body .ride--corp .assist__icon { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: #edf4ff; color: var(--brand, #1665e8); }
+html body .ride--corp .assist__label { flex: 1; min-width: 0; }
+html body .ride--corp .assist__row > .icon:last-child { flex: none; color: #a3adbf; }
+html body .ride--corp .assist__row.is-danger { color: #b42318; }
+html body .ride--corp .assist__row.is-danger .assist__icon { background: #fff1f0; color: #d92d20; }
+html body .ride--corp .assist__cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  border: 1px solid #f3c9c5;
+  border-radius: 12px;
+  background: #fff;
+  color: #b42318;
+  font: inherit;
+  font-size: .75rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+html body .ride--corp .assist__cancel:hover { border-color: #e9a29b; background: #fff5f4; }
+html body .ride--corp .assist__cancel:focus-visible { outline: 2px solid #b42318; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  html body .ride--corp .assist__row, html body .ride--corp .assist__cancel { transition: none; }
+}
+
+/* Boarding OTP: a slim "key" bar in the theme blue: a shield badge, the label with one short line under it, and each
+   digit on its own white key. It turns green once the driver has arrived. */
+html body .ride--corp .rd-otp {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 7px; padding: 4px 5px; border-radius: 12px;
+  background: linear-gradient(135deg, #2a7bff 0%, var(--brand, #1665e8) 55%, #0f52c4 100%); color: #fff; box-shadow: 0 8px 16px -12px rgb(22 101 232 / .85);
+}
+html body .ride--corp .rd-otp__badge { flex: none; display: grid; place-items: center; width: 25px; height: 25px; border: 1px solid rgb(255 255 255 / .28); border-radius: 8px; background: rgb(255 255 255 / .12); }
+html body .ride--corp .rd-otp__badge > .icon { width: 15px !important; height: 15px !important; }
+html body .ride--corp .rd-otp__text { display: grid; flex: 1; gap: 1px; min-width: 0; }
+html body .ride--corp .rd-otp strong { color: #fff; font-size: .59rem; font-weight: 900; letter-spacing: .12em; line-height: 1.35; text-transform: uppercase; }
+html body .ride--corp .rd-otp small { color: rgb(255 255 255 / .82); font-size: .57rem; font-weight: 700; line-height: 1.3; }
+html body .ride--corp .rd-otp__code { flex: none; display: flex; gap: 4px; }
+html body .ride--corp .rd-otp__code b {
+  display: grid; place-items: center; width: 21px; height: 26px; border-radius: 7px; background: #fff; color: var(--brand, #1665e8);
+  box-shadow: 0 -3px 0 #a9c8ff inset, 0 4px 8px -4px rgb(8 40 110 / .55); font-size: .9rem; font-weight: 900; line-height: 1; padding-bottom: 2px;
+}
+html body .ride--corp .rd-otp.is-arrived { background: linear-gradient(120deg, #05402a, #067647 55%, #16a34a); box-shadow: 0 8px 16px -12px rgb(6 118 71 / .85); }
+/* Its words are longer then, so they are set in ordinary letters to keep the bar slim. */
+html body .ride--corp .rd-otp.is-arrived strong { font-size: .66rem; letter-spacing: normal; text-transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  /* The keys drop in one after another; on arrival they keep hopping, to say the code is wanted now. */
+  html body .ride--corp .rd-otp__code b { animation: rd-key .45s cubic-bezier(.34, 1.7, .5, 1) both; }
+  html body .ride--corp .rd-otp__code b:nth-child(2) { animation-delay: .08s; }
+  html body .ride--corp .rd-otp__code b:nth-child(3) { animation-delay: .16s; }
+  html body .ride--corp .rd-otp__code b:nth-child(4) { animation-delay: .24s; }
+  html body .ride--corp .rd-otp__code b:nth-child(n + 5) { animation-delay: .32s; }
+  html body .ride--corp .rd-otp.is-arrived .rd-otp__code b { animation: rd-key-hop 1.6s ease-in-out infinite; }
+  html body .ride--corp .rd-otp.is-arrived .rd-otp__code b:nth-child(2) { animation-delay: .1s; }
+  html body .ride--corp .rd-otp.is-arrived .rd-otp__code b:nth-child(3) { animation-delay: .2s; }
+  html body .ride--corp .rd-otp.is-arrived .rd-otp__code b:nth-child(n + 4) { animation-delay: .3s; }
+}
+@keyframes rd-key { from { opacity: 0; transform: translateY(-10px) scale(.8); } }
+@keyframes rd-key-hop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-4px); } }
+
+/* Pay online and the driver card, one size down on this page only (the confirmation page keeps its own sizes). */
+html body .ride--corp .pay-online { gap: 5px; margin-top: 4px; }
+html body .ride--corp .pay-online .btn.pay-key { gap: 8px; min-height: 40px; padding: 4px; border-radius: 12px; }
+html body .ride--corp .pay-online .pay-key__badge { width: 32px; height: 32px; border-radius: 9px; }
+html body .ride--corp .pay-online .pay-key__label { font-size: .77rem; }
+html body .ride--corp .pay-online .pay-key__amount { min-height: 32px; padding: 0 10px 0 15px; border-radius: 9px; font-size: .92rem; }
+html body .ride--corp .pay-online .pay-online__fine { font-size: .6rem; }
+html body .ride--corp .dvc { border-radius: 16px; }
+html body .ride--corp .dvc__stage { aspect-ratio: 2.3 / 1; }
+html body .ride--corp .dvc__hero { gap: 10px; padding: 0 10px; }
+html body .ride--corp .dvc__face { width: 68px; height: 68px; margin-top: -24px; }
+html body .ride--corp .dvc__who strong { font-size: .84rem; }
+html body .ride--corp .dvc__who > small { font-size: .63rem; }
+html body .ride--corp .dvc__phone { font-size: .68rem; }
+html body .ride--corp .dvc__match { margin-top: 10px; padding-top: 9px; }
+html body .ride--corp .dvc__plate b { padding: 2px 10px; font-size: .88rem; }
+html body .ride--corp .dvc__actions { gap: 6px; padding: 8px 6px 6px; }
+html body .ride--corp .dvc__actions a { min-height: 32px; font-size: .7rem; }
+

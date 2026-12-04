@@ -12,10 +12,12 @@ import { callFunction } from './callables';
 import { uriToBlob } from './storageService';
 import type { Fix } from './tripService';
 
-export type Slot = 'selfie' | 'front';
+export type Slot = 'selfie' | 'front' | 'odometer';
 export const SLOTS: { slot: Slot; label: string; hint: string }[] = [
   { slot: 'selfie', label: 'Driver Selfie', hint: 'Face the camera with your face fully visible. Remove sunglasses and keep your cap off.' },
   { slot: 'front', label: 'Vehicle Front', hint: 'Stand in front so the whole front and the number plate are visible.' },
+  // Asked on a One Way, Round Trip, Multicity or Airport trip (the server says which photos a check needs).
+  { slot: 'odometer', label: 'Odometer', hint: 'Ignition on. The kilometre reading must be sharp and fill the frame.' },
 ];
 
 export interface CaptureSession {
@@ -36,11 +38,15 @@ export interface Challenge {
 
 /** A session for one trip (its booking id), or for a whole local duty ({ shiftId }) — the duty is checked once, before it starts. */
 export const createCaptureSession = (target: string | { shiftId: string }) =>
-  callFunction<unknown, CaptureSession>('createCaptureSession', typeof target === 'string' ? { bookingId: target, platform: CLIENT_PLATFORM } : { shiftId: target.shiftId, platform: CLIENT_PLATFORM });
+  callFunction<unknown, CaptureSession>('createCaptureSession', typeof target === 'string' ? { bookingId: target, platform: CLIENT_PLATFORM, odometerPhoto: true } : { shiftId: target.shiftId, platform: CLIENT_PLATFORM });
+
+/** The ending odometer photo of a running trip; taking it is all there is to do (no finalize step). */
+export const createEndOdometerSession = (bookingId: string) =>
+  callFunction<unknown, CaptureSession>('createCaptureSession', { bookingId, platform: CLIENT_PLATFORM, phase: 'end' });
 
 /** What a trip's check needs (a selfie or not), asked before the steps are shown. Starts nothing. */
 export const getTripCheckPlan = (bookingId: string) =>
-  callFunction<unknown, CaptureSession>('createCaptureSession', { bookingId, platform: CLIENT_PLATFORM, planOnly: true });
+  callFunction<unknown, CaptureSession>('createCaptureSession', { bookingId, platform: CLIENT_PLATFORM, planOnly: true, odometerPhoto: true });
 
 export const getSlotChallenge =(sessionId: string, slot: Slot) => callFunction<unknown, Challenge>('getSlotChallenge', { sessionId, slot });
 

@@ -208,6 +208,36 @@ test('invitations hold a number, hand it to the same phone, free it when withdra
   assert.equal((await apply('i-lapsed', phoneNo(), lic(63))).existing, false);
 });
 
+test('a fleet\'s driver goes straight in only with the whole set of papers, and never past an office rejection', async () => {
+  const full = (n) => ({ licenseNumber: lic(n), licenseExpiry: '2029-01-01', licenseDocUrl: 'https://example.test/front.jpg', licenseBackDocUrl: 'https://example.test/back.jpg', selfieUrl: 'https://example.test/selfie.jpg' });
+  const send = (phone, data) => reg.createDriverInvite.run(as('vendorA', '', { phone, name: 'Fleet Person', ...data }));
+
+  const ready = phoneNo();
+  await send(ready, full(200));
+  assert.equal((await apply('f-ready', ready, lic(200))).status, 'Approved');
+  const rec = (await db.doc('drivers/f-ready').get()).data();
+  assert.deepEqual([rec.approvedByFleet, rec.verified, rec.docStatus, rec.photoUrl, rec.licenseInfo.frontPhotoUrl, rec.licenseInfo.backPhotoUrl],
+    [true, false, 'Pending', 'https://example.test/selfie.jpg', 'https://example.test/front.jpg', 'https://example.test/back.jpg'], 'the papers the fleet sent, not the ones in the request');
+
+  const noBack = phoneNo();
+  await send(noBack, { ...full(201), licenseBackDocUrl: '' });
+  assert.equal((await apply('f-noback', noBack, lic(201))).status, 'Pending');
+
+  const expired = phoneNo();
+  await send(expired, { ...full(202), licenseExpiry: '2020-01-01' });
+  assert.equal((await apply('f-expired', expired, lic(202))).status, 'Pending');
+
+  const refused = phoneNo();
+  await send(refused, full(203));
+  await db.doc(`driver_invites/${refused}`).update({ approvalStatus: 'Rejected' });
+  await send(refused, full(203));
+  assert.equal((await apply('f-refused', refused, lic(203))).status, 'Pending', 'sending again does not pass an office rejection');
+
+  const other = phoneNo();
+  await send(other, full(204));
+  assert.equal((await apply('f-other', other, lic(205))).status, 'Pending', 'another licence is not vouched for');
+});
+
 test('a fleet\'s optional Aadhaar and PAN stay private and follow the driver at sign-up', async () => {
   const phone = phoneNo();
   const send = (extra) => reg.createDriverInvite.run(as('vendorA', '', { phone, name: 'With Ids', licenseNumber: lic(180), ...extra }));

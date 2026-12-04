@@ -1,0 +1,52 @@
+/* Settings: everything open on one page, no tabs — one wide white sheet, two halves. */
+.ds-main .set-page { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1240px; margin-inline: auto; }
+.ds-main .set-sheet { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
+
+.ds-main .set-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ds-main .set-split > * { min-width: 0; }
+.ds-main .set-split > * + * { border-left: 1px solid #eaecf0; }
+.ds-main .set-split > div > section + section { border-top: 1px solid #eaecf0; }
+
+.ds-main .set-title { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 20px 0; }
+.ds-main .set-title h3 { margin: 0; color: #101828; font-size: 13px; font-weight: 700; }
+.ds-main .set-body { padding: 10px 20px 16px; }
+.ds-main .set-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 12px; }
+.ds-main .set-grid.set-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ds-main .set-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.ds-main .set-wide { grid-column: 1 / -1; }
+.ds-main .set-field > span { color: #667085; font-size: 12px; font-weight: 600; }
+.ds-main .set-field :is(input, textarea) { width: 100%; min-width: 0; border: 1px solid #d0d5dd; border-radius: 9px; background: #fff; color: #101828; font-size: 13px; outline: none; }
+.ds-main .set-field input { height: 38px; padding: 0 12px; }
+.ds-main .set-field textarea { max-width: none; margin: 0; padding: 9px 12px; line-height: 1.55; resize: none; }
+/* Address: a box about as wide as an address, in the middle, its lines centred under the label. */
+.ds-main .set-address { align-items: center; }
+.ds-main .set-address textarea { max-width: 460px; text-align: center; }
+.ds-main .set-field :is(input, textarea):focus { border-color: #d6162a; box-shadow: 0 0 0 3px rgba(214, 22, 42, .12); }
+.ds-main .set-field input[readonly] { background: #f9fafb; color: #475467; }
+
+.ds-main .set-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 20px 16px; }
+.ds-main .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border: 1px solid #eaecf0; border-radius: 10px; cursor: pointer; }
+.ds-main .set-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
+.ds-main .set-row-text strong { color: #101828; font-size: 12px; font-weight: 600; }
+.ds-main .set-row-text small { color: #667085; font-size: 11px; }
+.ds-main .set-row > .relative { flex: 0 0 auto; }
+
+.ds-main .set-error { margin: 0; padding: 9px 20px; border-top: 1px solid #fecaca; background: #fef2f2; color: #b30f20; font-size: 12px; font-weight: 600; }
+
+.ds-main .set-foot { display: flex; justify-content: center; gap: 8px; padding: 10px 20px; border-top: 1px solid #eaecf0; background: #f9fafb; }
+.ds-main .set-foot p { margin: 0; color: #667085; font-size: 12px; }
+.ds-main .set-foot button { height: 36px; min-width: 110px; padding: 0 18px; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.ds-main .set-foot button:disabled { opacity: .5; cursor: default; }
+.ds-main .set-save { border: 1px solid #d6162a; background: #d6162a; color: #fff; }
+.ds-main .set-save:hover:not(:disabled) { background: #b81123; }
+.ds-main .set-save.set-saved { border-color: #067647; background: #067647; }
+.ds-main .set-cancel { border: 1px solid #d0d5dd; background: #fff; color: #475467; }
+.ds-main .set-cancel:hover:not(:disabled) { background: #f2f4f7; }
+
+@media (max-width: 1000px) {
+  .ds-main .set-split { grid-template-columns: minmax(0, 1fr); }
+  .ds-main .set-split > * + * { border-top: 1px solid #eaecf0; border-left: 0; }
+}
+@media (max-width: 560px) {
+  .ds-main .set-grid, .ds-main .set-grid.set-three, .ds-main .set-checks { grid-template-columns: minmax(0, 1fr); }
+}

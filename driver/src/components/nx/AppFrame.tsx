@@ -2,7 +2,7 @@
 // It wraps the whole stack, so the navigation never re-renders or jumps while pages change.
 import React from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { useDriverData } from '../../context/DriverData';
 import { goTab, navItemsFor, navOwner, type NavItem } from '../../navigation/navItems';
@@ -10,6 +10,7 @@ import { nx } from '../../theme/nx';
 import { initials } from '../../utils/format';
 import { NxBrand } from './Brand';
 import { NxIcon } from './Icon';
+import { PhoneTabBar } from './PhoneTabBar';
 import { isHovered } from './primitives';
 import { useFrame, useShell } from './Shell';
 
@@ -20,7 +21,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
       {frame.sideNav ? <Sidebar rail={frame.mode === 'rail'} width={frame.sidebarWidth} route={frame.route} /> : null}
       <View style={styles.workspace}>
         <View style={{ flex: 1 }}>{children}</View>
-        {frame.bottomNav ? <BottomNav route={frame.route} /> : null}
+        {frame.bottomNav ? <PhoneTabBar route={frame.route} /> : null}
       </View>
     </View>
   );
@@ -132,50 +133,6 @@ export function Avatar({ name, photoUrl, size = 53 }: { name: string; photoUrl?:
   );
 }
 
-// ── Phone bottom bar ────────────────────────────────────────────────────────
-
-function BottomNav({ route }: { route: string }) {
-  const { account, upcomingTrips, unreadCount, autoOrBike } = useDriverData();
-  const insets = useSafeAreaInsets();
-  const items = navItemsFor(!!account.driver.vendorId, autoOrBike).filter((i) => i.phone);
-  // Overview has no slot on phones. The wallet and the notifications are on the Profile page, which shows their unread count.
-  const owner = navOwner(route);
-  return (
-    <View style={[styles.bottom, { paddingBottom: 8 + insets.bottom, paddingLeft: 10 + insets.left, paddingRight: 10 + insets.right }]}>
-      {/* The tabs sit in one white card with a red outline all the way round. */}
-      <View style={styles.bottomCard} accessibilityRole="tablist" accessibilityLabel="Mobile pages">
-      {items.map((item) => {
-        const active = owner === item.id;
-        const color = active ? nx.red : nx.muted;
-        const count = item.id === 'Trip' ? upcomingTrips.length : item.id === 'Profile' ? unreadCount : 0;
-        return (
-          <Pressable
-            key={item.id}
-            onPress={() => goTab(item.id)}
-            style={({ pressed }) => [styles.bottomItem, pressed && { opacity: 0.7 }]}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={count ? `${item.label}, ${count}` : item.label}
-          >
-            <View>
-              <NxIcon name={item.icon} size={25} color={color} strokeWidth={2} />
-              {count ? (
-                <View style={styles.bottomBadge}>
-                  <Text style={styles.bottomBadgeText}>{count > 9 ? '9+' : count}</Text>
-                </View>
-              ) : null}
-            </View>
-            <Text style={[styles.bottomLabel, { color }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-              {item.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   app: { flex: 1, flexDirection: 'row', backgroundColor: nx.page },
   workspace: { flex: 1, minWidth: 0 },
@@ -204,10 +161,4 @@ const styles = StyleSheet.create({
   profileRole: { fontSize: 11, color: nx.muted, marginTop: 1 },
   avatar: { backgroundColor: '#F6E9E6', borderColor: nx.white, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', shadowColor: '#F0E3DE', shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 0, height: 0 } },
   avatarText: { fontWeight: '700', color: '#824B3F' },
-  bottom: { backgroundColor: nx.page, paddingTop: 6 },
-  bottomCard: { flexDirection: 'row', backgroundColor: nx.white, borderWidth: 1.5, borderColor: nx.red, borderRadius: 18, paddingHorizontal: 4, paddingTop: 9, paddingBottom: 8 },
-  bottomItem: { flex: 1, minWidth: 0, alignItems: 'center', gap: 5, minHeight: 50 },
-  bottomLabel: { fontSize: 11.5, fontWeight: '700' },
-  bottomBadge: { position: 'absolute', top: -6, right: -11, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: nx.muted, borderWidth: 1.5, borderColor: nx.white, alignItems: 'center', justifyContent: 'center' },
-  bottomBadgeText: { fontSize: 9.5, fontWeight: '800', color: nx.white },
 });
