@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
   smoke: { position: 'absolute', width: 14, height: 14, borderRadius: 7, borderWidth: 1.8, borderColor: nx.red },
   dot: { position: 'absolute', width: 6, height: 6, borderRadius: 3, backgroundColor: nx.red, opacity: 0.55 },
   // The drawing point: a red dot in a soft halo.
-  tip: { position: 'absolute', left: 0, top: 0, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(207,0,53,0.18)' },
+  tip: { position: 'absolute', left: 0, top: 0, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(227,30,36,0.18)' },
   tipDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: nx.red },
   title: { position: 'absolute', left: 11, top: 11, paddingHorizontal: 12, paddingVertical: 3, borderRadius: 15, backgroundColor: nx.white, ...SHADOW },
   titleText: { fontSize: 14, fontWeight: '800', color: nx.ink },

@@ -24,6 +24,7 @@ import { TRIP_NAMES } from '../../utils/tripName';
 import { LiveMap, type MapData } from './LiveMap';
 import { NxButton, NxInfo, placeName } from './primitives';
 import { NxSwipe } from './Swipe';
+import { TimeNotch, DutyRoute } from './DutyNotch';
 import { arrivalWindow, tripIsActive } from './tripFormat';
 import { openOnDrive } from '../../services/driveTrip';
 import { runningDuty } from '../../services/dutySwitch';
@@ -86,7 +87,7 @@ export function DriveHome() {
   const navigation = useNavigation();
   const focused = useIsFocused();
   const { notify } = useShell();
-  const { account, nextTrip, activeTrip, requestsPaused, unreadCount, shifts, shiftsLoaded, refreshShifts, vehicleMissing, dutyTypesOff: typesOff, autoOrBike, offersError, rules } = useDriverData();
+  const { account, nextTrip, upcomingTrips, activeTrip, requestsPaused, unreadCount, shifts, shiftsLoaded, refreshShifts, vehicleMissing, dutyTypesOff: typesOff, autoOrBike, offersError, rules } = useDriverData();
   // On the narrowest phones Go-To keeps only its icon, so the top line still fits.
   const narrow = useWindowDimensions().width < 360;
   const { driver } = account;
@@ -210,13 +211,18 @@ export function DriveHome() {
 
   const doc = driver.docStatus === 'Approved' ? null : DOC[driver.docStatus] ?? null;
   // A duty in progress is named in the bottom panel; the card on top is only for a different duty.
-  const paused = activeTrip && requestsPaused !== false ? activeTrip : null;
+  const held = activeTrip && requestsPaused !== false ? activeTrip : null;
+  // The start slider comes as soon as the start window opens (3 hours before), which is earlier than the duty begins to
+  // hold the driver. It stays for 3 hours past the pickup time. Local and Rental rides have no window.
+  const startable = rules
+    ? (upcomingTrips ?? []).find((t) => t.status === 'Assigned' && !tripIsActive(t) && !t.localMode && !!t.pickupAt && now - t.pickupAt.getTime() <= 3 * 3600000 && arrivalWindow(t, rules, now).open)
+    : undefined;
+  const paused = held && tripIsActive(held) ? held : startable ?? held;
   const topDuty = nextTrip && nextTrip.id !== paused?.id ? nextTrip : null;
   // Until the trip has started the panel carries the start slider; the start steps then take over this tab (screens/DriveScreen).
   const toStart = !!paused && paused.subStatus !== 'Trip Started';
   const startWindow = paused && toStart ? arrivalWindow(paused, rules, now) : null;
   const pausedAt = paused ? shownAt(paused) : null;
-  const pausedWhen = pausedAt ? `${dutyDay(pausedAt, now)} · ${formatTime12(pausedAt)}` : '';
 
   // A passing loss of signal after a good fix is not worth a banner: the last position stays on the map.
   const problem = gps && !(fix && (gps === 'unavailable' || gps === 'timeout')) ? GPS_NOTICE[gps] : null;
@@ -349,24 +355,24 @@ export function DriveHome() {
         map={({ inset }) => <LiveMap data={data} inset={inset} onFollowChange={setFollowing} fill label="Drive map" />}
         overlay={overlay}
         floating={floating}
+        notch={paused && toStart && pausedAt ? <TimeNotch day={dutyDay(pausedAt, now)} time={formatTime12(pausedAt)} /> : undefined}
       >
         {paused ? (
           <>
-            <View style={styles.readyRow}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.live}>{[paused && tripIsActive(paused) ? 'Duty in progress' : 'Your duty', toStart ? pausedWhen : ''].filter(Boolean).join(' · ')}</Text>
-                <Text style={styles.ready} numberOfLines={2}>
-                  {placeName(paused.pickup.address)} → {placeName(paused.drop.address)}
-                </Text>
-                <Text style={styles.readyNote}>Local requests are paused while you are on this duty.</Text>
-              </View>
-            </View>
+            <DutyRoute
+              label={tripIsActive(paused) ? 'Duty in progress' : 'Your duty'}
+              running={tripIsActive(paused)}
+              from={placeName(paused.pickup.address)}
+              to={paused.localMode === 'rental' || !paused.drop.address ? '' : placeName(paused.drop.address)}
+            />
+            {requestsPaused !== false ? <Text style={[styles.readyNote, styles.centred]}>Local requests are paused while you are on this duty.</Text> : null}
             {toStart ? (
               <>
                 <NxSwipe
                   key={paused.id}
                   label="Slide to Start Trip"
                   tone="green"
+                  pill
                   disabled={!startWindow?.open}
                   onCommit={async () => {
                     openOnDrive(paused.id);
@@ -374,7 +380,7 @@ export function DriveHome() {
                     return false;
                   }}
                 />
-                {startWindow && !startWindow.open && startWindow.opensAt ? <Text style={styles.readyNote}>{`Trip start opens ${dutyDay(startWindow.opensAt, now)} at ${formatTime12(startWindow.opensAt)}.`}</Text> : null}
+                {startWindow && !startWindow.open && startWindow.opensAt ? <Text style={[styles.readyNote, styles.centred]}>{`Trip start opens ${dutyDay(startWindow.opensAt, now)} at ${formatTime12(startWindow.opensAt)}.`}</Text> : null}
               </>
             ) : (
               <NxButton title="Resume duty" trailingIcon="arrow" onPress={() => openOnDrive(paused.id)} style={{ marginTop: 16 }} />
@@ -446,7 +452,6 @@ const SHADOW = { shadowColor: '#162033', shadowOpacity: 0.12, shadowRadius: 14, 
 
 const styles = StyleSheet.create({
   card: { backgroundColor: nx.white, ...SHADOW },
-  live: { fontSize: 11, color: nx.green, fontWeight: '600' },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 10 },
   services: { flexDirection: 'row', gap: 5, flexShrink: 1, flexWrap: 'wrap' },
   service: { paddingHorizontal: 9, minHeight: 35, borderRadius: 7, borderWidth: 1, borderColor: nx.line, alignItems: 'center', justifyContent: 'center' },
@@ -487,7 +492,6 @@ const styles = StyleSheet.create({
   goToText: { fontSize: 13, fontWeight: '800', color: nx.ink },
   note: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
   noteText: { flexShrink: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' },
-  readyRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16 },
-  ready: { fontSize: 25, lineHeight: 31, fontWeight: '800', color: nx.ink, letterSpacing: -0.8 },
   readyNote: { fontSize: 12.5, lineHeight: 18, color: nx.muted, marginTop: 6 },
+  centred: { textAlign: 'center' },
 });

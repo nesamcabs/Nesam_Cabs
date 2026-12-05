@@ -2,12 +2,12 @@
 // Every screen — sign-in, registration and the driver workspace — draws from these values, so the Android app and the
 // website look identical.
 export const nx = {
-  red: '#CF0035',
-  tripRed: '#CF0035',
-  redDark: '#B0002C',
-  redSoft: '#FFF0F3',
-  redFill: '#FFE0E4',
-  redBar: '#F6D9DC',
+  red: '#E31E24',
+  tripRed: '#E31E24',
+  redDark: '#C8171D',
+  redSoft: '#FFF1F1',
+  redFill: '#FFE1E2',
+  redBar: '#F9D7D8',
   ink: '#171C25',
   tripInk: '#1C1D24',
   text: '#424B5A',

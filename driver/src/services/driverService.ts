@@ -993,6 +993,7 @@ export function mapBooking(id: string, data: DocumentData): TripDetails {
     viaPlaces: viaPlacesOf(data),
     distanceKm: parseAmount(data.distanceKm),
     vehicleType: str(data.categoryName || data.vehicleCategory || data.vehicle),
+    fuelType: [data.fuelType, data.pricing?.fuelType].includes('cng') ? 'cng' : 'diesel_petrol',
     serviceType: tripName(data),
     fareAmount: fare,
     driverEarnings: payout,

@@ -180,6 +180,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   sendVerificationCode: fns.sendVerificationCode,
   verifyCustomerCode: fns.verifyCustomerCode,
   getLegalStatus: fns.getLegalStatus,
+  getPublicLegalDocument: fns.getPublicLegalDocument,
   acceptLegalDocuments: fns.acceptLegalDocuments,
   publishLegalDocument: fns.publishLegalDocument,
   saveLegalDraft: fns.saveLegalDraft,
@@ -250,4 +251,4 @@ export const RECONCILES_BOOKING = new Set([
 export const RECONCILES_PAYOUT = new Set(['requestPartnerPayout']);
 
 /** Callables a signed-out visitor may use: read-only fare quotes, support requests, and AI chatbot. */
-export const PUBLIC_CALLABLES: ReadonlySet<string> = new Set(['quoteBooking', 'chatWithBot', 'submitSupportRequest', 'searchGooglePlaces', 'reverseGoogleGeocode', 'getGoogleRoute', 'nearbyLocalDrivers']);
+export const PUBLIC_CALLABLES: ReadonlySet<string> = new Set(['quoteBooking', 'chatWithBot', 'submitSupportRequest', 'searchGooglePlaces', 'reverseGoogleGeocode', 'getGoogleRoute', 'nearbyLocalDrivers', 'getPublicLegalDocument']);

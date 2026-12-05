@@ -115,6 +115,7 @@ export function NxButton({
   disabled,
   style,
   compact,
+  large,
   accessibilityLabel,
 }: {
   title: string;
@@ -126,6 +127,8 @@ export function NxButton({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   compact?: boolean;
+  /** Bigger lettering and icon. */
+  large?: boolean;
   accessibilityLabel?: string;
 }) {
   const inactive = disabled || loading;
@@ -145,8 +148,8 @@ export function NxButton({
         style,
       ]}
     >
-      {loading ? <ActivityIndicator size="small" color={v.fg} /> : icon ? <NxIcon name={icon} size={17} color={v.fg} /> : null}
-      <Text style={[styles.buttonText, compact && { fontSize: 11.5 }, { color: v.fg }]} numberOfLines={1}>
+      {loading ? <ActivityIndicator size="small" color={v.fg} /> : icon ? <NxIcon name={icon} size={large ? 20 : 17} color={v.fg} /> : null}
+      <Text style={[styles.buttonText, compact && { fontSize: 11.5 }, large && { fontSize: 15 }, { color: v.fg }]} numberOfLines={1}>
         {title}
       </Text>
       {trailingIcon && !loading ? <NxIcon name={trailingIcon} size={17} color={v.fg} /> : null}
@@ -305,9 +308,9 @@ export function NxField({ label, hint, suffix, style, compact, ...input }: TextI
 export function NxFormError({ message }: { message: string }) {
   if (!message) return null;
   return (
-    <Text accessibilityRole="alert" style={styles.formError}>
-      {message}
-    </Text>
+    <View accessibilityRole="alert" style={styles.formErrorBox}>
+      <Text style={styles.formError}>{message}</Text>
+    </View>
   );
 }
 
@@ -640,7 +643,8 @@ const styles = StyleSheet.create({
   fieldWrapCompact: { minHeight: 38, marginTop: 4, borderRadius: 9, paddingHorizontal: 10 },
   fieldInputCompact: { fontSize: 13, paddingVertical: 7 },
   fieldSuffix: { fontSize: 14, color: nx.muted, marginLeft: 8 },
-  formError: { fontSize: 12, lineHeight: 19, color: nx.red, marginTop: 10 },
+  formErrorBox: { marginTop: 10, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: '#F7CDD3', backgroundColor: nx.redSoft },
+  formError: { fontSize: 11.5, lineHeight: 17, fontWeight: '600', color: nx.redDark, textAlign: 'center' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 15, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: nx.line },
   rowLabel: { flex: 1, fontSize: 12, lineHeight: 18, color: nx.tripMuted },
   rowValue: { flexShrink: 1, maxWidth: '62%', fontSize: 12.5, fontWeight: '600', color: nx.tripInk, textAlign: 'right' },

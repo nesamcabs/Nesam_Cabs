@@ -20,10 +20,12 @@ interface Props {
   compact?: boolean;
   /** A narrower or wider card than the usual one. */
   maxWidth?: number;
+  /** The eyebrow and title sit in the middle of the header, the ✕ still on the right. */
+  centred?: boolean;
 }
 
 /** The reference's modal: eyebrow + title + round ✕ over a scrollable body and a footer, on a dimmed backdrop. */
-export function NxDialog({ visible, onClose, eyebrow, title, children, footer, locked = false, hideHeader = false, compact = false, maxWidth }: Props) {
+export function NxDialog({ visible, onClose, eyebrow, title, children, footer, locked = false, hideHeader = false, compact = false, maxWidth, centred = false }: Props) {
   const close = () => {
     if (!locked) onClose();
   };
@@ -38,9 +40,10 @@ export function NxDialog({ visible, onClose, eyebrow, title, children, footer, l
         <View style={[styles.card, compact && styles.cardCompact, maxWidth ? { maxWidth } : null]} accessibilityViewIsModal accessibilityLabel={hideHeader ? title : undefined}>
           {hideHeader ? null : (
             <View style={[styles.header, compact && styles.headerCompact]}>
+              {centred ? <View style={styles.closeSpace} /> : null}
               <View style={{ flex: 1 }}>
-                {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
-                <Text style={[styles.title, compact && styles.titleCompact]} accessibilityRole="header">
+                {eyebrow ? <Text style={[styles.eyebrow, centred && styles.centred]}>{eyebrow}</Text> : null}
+                <Text style={[styles.title, compact && styles.titleCompact, centred && styles.centred]} accessibilityRole="header">
                   {title}
                 </Text>
               </View>
@@ -68,6 +71,8 @@ const styles = StyleSheet.create({
   eyebrow: { fontSize: 10, letterSpacing: 1.35, fontWeight: '700', color: nx.muted, marginBottom: 4, textTransform: 'uppercase' },
   title: { fontSize: 19, fontWeight: '700', letterSpacing: -0.5, color: nx.ink },
   close: { width: 33, height: 33, borderRadius: 17, backgroundColor: nx.page, alignItems: 'center', justifyContent: 'center' },
+  centred: { textAlign: 'center' },
+  closeSpace: { width: 33 },
   // flexShrink lets the body give up height (and scroll) when the card hits maxHeight, so the footer is never clipped.
   body: { flexGrow: 0, flexShrink: 1 },
   content: { paddingHorizontal: 22, paddingVertical: 20 },

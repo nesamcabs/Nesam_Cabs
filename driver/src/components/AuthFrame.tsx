@@ -76,17 +76,17 @@ export function AuthFrame({ children, footer }: { children: React.ReactNode; foo
 }
 
 /** White card holding a step of the form, topped by the NESAM strip. */
-export function AuthCard({ children, eyebrow, title, subtitle }: { children: React.ReactNode; eyebrow?: string; title?: string; subtitle?: React.ReactNode }) {
+export function AuthCard({ children, eyebrow, title, subtitle, centerTitle }: { children: React.ReactNode; eyebrow?: string; title?: string; subtitle?: React.ReactNode; centerTitle?: boolean }) {
   return (
     <View style={styles.card}>
       <View style={styles.strip} pointerEvents="none"><Strip height={4} /></View>
       {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
       {title ? (
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={[styles.title, centerTitle && { textAlign: 'center' }]} accessibilityRole="header">
           {title}
         </Text>
       ) : null}
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      {subtitle ? <Text style={[styles.subtitle, centerTitle && { textAlign: 'center' }]}>{subtitle}</Text> : null}
       {children}
     </View>
   );

@@ -4,6 +4,7 @@ import { BackHandler, Linking, Pressable, StyleSheet, View } from 'react-native'
 import { Text, TextInput } from '../../components/nx/Text';
 import type { ConfirmationResult } from 'firebase/auth';
 import { AuthCard, AuthFrame } from '../../components/AuthFrame';
+import { LegalLinks } from '../../components/LegalLinks';
 import { NxIcon } from '../../components/nx/Icon';
 import { NxButton, NxFormError, NxInfo, NxTextButton, isHovered } from '../../components/nx/primitives';
 import { useRecaptchaVerifier } from '../../components/RecaptchaVerifier';
@@ -25,7 +26,9 @@ function Choice({ title, onPress, primary }: { title: string; onPress: () => voi
       style={(s) => [styles.choice, primary && styles.choicePrimary, isHovered(s) && primary && { backgroundColor: nx.redDark }, s.pressed && { opacity: 0.9 }]}
     >
       <Text style={[styles.choiceTitle, primary && { color: nx.white }]}>{title}</Text>
-      <NxIcon name="arrow" size={18} color={primary ? nx.white : nx.ink} />
+      <View style={styles.choiceArrow}>
+        <NxIcon name="arrow" size={18} color={primary ? nx.white : nx.ink} />
+      </View>
     </Pressable>
   );
 }
@@ -118,25 +121,17 @@ export function AuthScreen() {
   if (step === 'welcome') {
     return (
       <AuthFrame footer={null}>
-        <AuthCard title="Welcome, Partner">
+        <AuthCard title="Welcome, Partner" centerTitle>
           <View style={{ gap: 12, marginTop: 22 }}>
-            <Choice title="Sign In" onPress={() => start('login')} primary />
+            <Choice title="Log In" onPress={() => start('login')} primary />
             <Choice title="Register as a Driver" onPress={() => start('signup')} />
           </View>
-          {!online ? <NxInfo tone="amber">You’re offline. Connect to the internet to sign in.</NxInfo> : null}
+          {!online ? <NxInfo tone="amber">You’re offline. Connect to the internet to log in.</NxInfo> : null}
           <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityRole="button" accessibilityLabel={`Call partner support on ${SUPPORT_PHONE_DISPLAY}`} style={styles.support}>
             <NxIcon name="phone" size={15} color={nx.red} />
             <Text style={styles.supportNumber}>{SUPPORT_PHONE_DISPLAY}</Text>
           </Pressable>
-          <View style={styles.agreement}>
-            <View style={styles.agreementIcon}><NxIcon name="shield" size={17} color={nx.red} /></View>
-            <View style={styles.agreementBody}>
-              <Text style={styles.agreementTitle}>Partner agreement</Text>
-              <Text style={styles.agreementText}>
-                By continuing, you accept the NESAM Driver Partner <Text style={styles.agreementDoc}>Terms & Conditions</Text> and acknowledge the <Text style={styles.agreementDoc}>Privacy Policy</Text>.
-              </Text>
-            </View>
-          </View>
+          <LegalLinks />
         </AuthCard>
       </AuthFrame>
     );
@@ -144,13 +139,12 @@ export function AuthScreen() {
 
   if (step === 'phone') {
     return (
-      <AuthFrame>
+      <AuthFrame footer={null}>
         <AuthCard
-          eyebrow={intent === 'signup' ? 'New driver partner' : 'Driver sign-in'}
-          title={intent === 'signup' ? 'Create your account' : 'Sign in with your mobile'}
-          subtitle={intent === 'signup' ? 'This number becomes your driver login and is shown to customers on trips.' : 'We’ll send a 6-digit OTP to your registered number.'}
+          centerTitle
+          title={intent === 'signup' ? 'Create your account' : 'Log in with your mobile'}
+          subtitle={intent === 'signup' ? 'Customers see this number on trips.' : 'We’ll send you an OTP.'}
         >
-          <Text style={styles.label}>{intent === 'signup' ? 'Mobile number' : 'Registered mobile number'}</Text>
           <View style={[styles.phoneField, !!error && { borderColor: nx.red }]}>
             <Text style={styles.prefix}>+91</Text>
             <View style={styles.prefixRule} />
@@ -184,9 +178,9 @@ export function AuthScreen() {
   }
 
   return (
-    <AuthFrame>
+    <AuthFrame footer={null}>
       <AuthCard
-        eyebrow="Verify your number"
+        centerTitle
         title="Enter the OTP"
         subtitle={
           <>
@@ -234,19 +228,13 @@ export function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  choice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 56, paddingHorizontal: 20, borderRadius: 12, borderWidth: 1.5, borderColor: nx.ink, backgroundColor: nx.white },
+  choice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 56, paddingHorizontal: 48, borderRadius: 12, borderWidth: 1.5, borderColor: nx.ink, backgroundColor: nx.white },
   choicePrimary: { backgroundColor: nx.tripRed, borderColor: nx.tripRed },
-  choiceTitle: { fontSize: 15, fontWeight: '700', color: nx.ink },
+  choiceTitle: { fontSize: 15, fontWeight: '700', color: nx.ink, textAlign: 'center' },
+  choiceArrow: { position: 'absolute', right: 20, top: 0, bottom: 0, justifyContent: 'center' },
   support: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 40, marginTop: 14 },
   supportNumber: { fontSize: 13, fontWeight: '700', color: nx.ink },
-  agreement: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 14, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#F7F8FA', borderWidth: 1, borderColor: nx.line },
-  agreementIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.redSoft },
-  agreementBody: { flex: 1, minWidth: 0 },
-  agreementTitle: { fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 1.1, textTransform: 'uppercase', color: nx.red },
-  agreementText: { fontSize: 11.5, lineHeight: 18, color: nx.muted, marginTop: 3 },
-  agreementDoc: { fontWeight: '700', color: nx.ink },
-  label: { fontSize: 12, fontWeight: '600', color: nx.ink, marginTop: 20 },
-  phoneField: { flexDirection: 'row', alignItems: 'center', minHeight: 54, marginTop: 8, borderWidth: 1, borderColor: nx.fieldLine, borderRadius: 12, backgroundColor: nx.white, paddingHorizontal: 14 },
+  phoneField: { flexDirection: 'row', alignItems: 'center', minHeight: 54, marginTop: 18, borderWidth: 1, borderColor: nx.fieldLine, borderRadius: 12, backgroundColor: nx.white, paddingHorizontal: 14 },
   prefix: { fontSize: 16, fontWeight: '700', color: nx.red },
   prefixRule: { width: 1, height: 24, backgroundColor: nx.line, marginHorizontal: 12 },
   phoneInput: { flex: 1, minWidth: 0, fontSize: 17, letterSpacing: 0.6, color: nx.ink, paddingVertical: 12 },

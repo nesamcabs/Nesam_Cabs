@@ -389,11 +389,16 @@ async function notifyDrivers(bookingId: string, b: DocumentData, card: Record<st
   let sent = 0;
   const rules = bookingRulesOf((await db.doc('settings/operations').get()).data());
   // A driver is told the reporting time; a vendor the pickup time.
-  const messageFor = (time: string) => `${routeOf(card, b)}${time} · ${text(b.vehicleCategory)} · payout ${inr(Number(card.offeredPayout) || 0)}`;
+  const messageFor = (time: string) => `${routeOf(card, b)}${time} · ${text(b.vehicleCategory)}`;
+  const payoutText = ` · payout ${inr(Number(card.offeredPayout) || 0)}`;
+  // A vendor driver is not told the partner payout.
+  const driverIds = ids.filter((id) => !vendors.has(id));
+  const driverDocs = driverIds.length ? await db.getAll(...driverIds.map((id) => db.doc(`drivers/${id}`))) : [];
+  const fleetDrivers = new Set(driverDocs.filter((d) => d.data()?.vendorId).map((d) => d.id));
   const forDriver = messageFor(driverReportText(asOffered(b), rules)), forVendor = messageFor(when(b));
   for (let i = 0; i < ids.length; i += 25) {
     await Promise.all(ids.slice(i, i + 25).map(async (id) => {
-      const base = vendors.has(id) ? forVendor : forDriver;
+      const base = (vendors.has(id) ? forVendor : forDriver) + (fleetDrivers.has(id) ? '' : payoutText);
       const n = await notify({
         recipientType: vendors.has(id) ? 'vendor' : 'driver', recipientId: id, category: 'bookings', severity: 'info', sound: 'new_booking', event: 'new_duty', push: true,
         title: kind === 'first' ? 'Priority duty for you' : 'New trip available',

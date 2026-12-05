@@ -30,7 +30,7 @@ export function TripCard({ trip, now, onOpen }: { trip: TripDetails; now: number
       meta={[trip.vehicleType || 'Cab', km, trip.serviceType].filter(Boolean).join(' · ')}
       status={badge}
       code={trip.bookingId}
-      caption={`Driver payout · ${payoutCaption(trip)}`}
+      caption={trip.fleetTrip ? payoutCaption(trip) : `Driver payout · ${payoutCaption(trip)}`}
       amount={payoutLabel(trip)}
       action={cta}
       onPress={onOpen}

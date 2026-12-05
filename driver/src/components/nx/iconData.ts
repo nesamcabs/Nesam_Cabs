@@ -1,6 +1,6 @@
 // GENERATED from driver/web/src/components/nx/icons.ts — the reference's SVG symbols (first 23) plus the matching extras
 // (alert, logout, camera, edit, trash, plus, bank). Same 24-unit grid; drawn with 1.8 round strokes by Icon.tsx.
-export type NxIconName = 'home' | 'trip' | 'chart' | 'wallet' | 'user' | 'bell' | 'arrow' | 'chevron' | 'calendar' | 'clock' | 'pin' | 'car' | 'check' | 'shield' | 'help' | 'close' | 'refresh' | 'power' | 'info' | 'copy' | 'phone' | 'document' | 'distance' | 'alert' | 'logout' | 'camera' | 'edit' | 'trash' | 'plus' | 'bank' | 'marketplace' | 'taxi' | 'navigate' | 'pause' | 'play' | 'map' | 'list' | 'locate' | 'sliders' | 'steering' | 'search' | 'clipboard' | 'rupee' | 'userCircle' | 'routePins' | 'tripTypes' | 'fleetDrive';
+export type NxIconName = 'phoneCall' | 'home' | 'trip' | 'chart' | 'wallet' | 'user' | 'bell' | 'arrow' | 'chevron' | 'calendar' | 'clock' | 'pin' | 'car' | 'check' | 'shield' | 'help' | 'close' | 'refresh' | 'power' | 'info' | 'copy' | 'phone' | 'document' | 'distance' | 'alert' | 'logout' | 'camera' | 'edit' | 'trash' | 'plus' | 'bank' | 'marketplace' | 'taxi' | 'navigate' | 'pause' | 'play' | 'map' | 'list' | 'locate' | 'sliders' | 'steering' | 'search' | 'clipboard' | 'rupee' | 'userCircle' | 'routePins' | 'tripTypes' | 'fleetDrive';
 
 export interface IconEl {
   tag: 'path' | 'circle' | 'rect' | 'line' | 'polyline';
@@ -29,6 +29,7 @@ export const ICON_DATA: Record<NxIconName, { viewBox: string; els: IconEl[] }> =
   info: { viewBox: '0 0 24 24', els: [{"tag":"circle","a":{"cx":"12","cy":"12","r":"9"}},{"tag":"path","a":{"d":"M12 11v6m0-10v.1"}}] },
   copy: { viewBox: '0 0 24 24', els: [{"tag":"rect","a":{"x":"8","y":"8","width":"12","height":"13","rx":"2"}},{"tag":"path","a":{"d":"M16 8V3H3v13h5"}}] },
   phone: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"m7 3 3 5-3 3a15 15 0 0 0 6 6l3-3 5 3-1 4C9 23 1 15 3 4z"}}] },
+  phoneCall: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"}}] },
   document: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M14 3H5v18h14V8l-5-5v5h5M8 12h8m-8 4h6"}}] },
   distance: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M3 5h18M3 19h18M6 5v14m12-14v14M6 9h4m4 6h4"}}] },
   alert: { viewBox: '0 0 24 24', els: [{"tag":"path","a":{"d":"M12 3 2.5 20h19L12 3Z"}},{"tag":"path","a":{"d":"M12 10v4m0 3v.1"}}] },

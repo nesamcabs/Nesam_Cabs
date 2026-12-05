@@ -57,7 +57,7 @@ export async function startBackgroundMeter(bookingId: string): Promise<boolean> 
       foregroundService: {
         notificationTitle: 'NESAM trip in progress',
         notificationBody: 'Recording the trip distance.',
-        notificationColor: '#CF0035',
+        notificationColor: '#E31E24',
         killServiceOnDestroy: false,
       },
     });

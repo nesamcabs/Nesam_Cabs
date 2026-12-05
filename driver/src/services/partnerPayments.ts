@@ -102,7 +102,7 @@ export function partnerCheckoutHtml(o: PartnerOrder, description: string): strin
     name: 'NESAM Tours & Travels',
     description,
     prefill: { name: o.name || undefined, contact: o.phone || undefined },
-    theme: { color: '#CF0035' },
+    theme: { color: '#E31E24' },
     retry: { enabled: true, max_count: 3 },
   };
   const json = JSON.stringify(options).replace(/</g, '\\u003c');

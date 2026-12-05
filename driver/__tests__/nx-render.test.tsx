@@ -183,8 +183,8 @@ describe('tab screens render', () => {
     expect(text).toContain('Sample Customer');
     expect(text).toContain('Help / Cancel');
     expect(text).not.toContain('View Details');
-    expect(text).toContain('Paid by your fleet');
-    expect(text).toContain('Settled by your fleet operator');
+    expect(text).toContain('Collect ');
+    expect(text).toContain('Advance paid ');
     expect(text).not.toContain('Start trip');
     expect(text).not.toContain('Continue trip');
   });
@@ -307,7 +307,8 @@ describe('trip flow stages', () => {
 
   it('before the photos: asks for the live photo check', () => {
     const text = flow(trip({}));
-    for (const part of ['Driver Selfie', 'Take Selfie Photo']) expect(text).toContain(part);
+    expect(text).toContain('Take Selfie Photo');
+    expect(text).not.toContain('Driver Selfie');
     expect(text).not.toContain('Start · Step');
     expect(text).not.toContain('Starting odometer reading');
   });
@@ -316,14 +317,14 @@ describe('trip flow stages', () => {
     const text = flow(trip({ verificationSubmitted: true }));
     expect(text).not.toContain('Reached the location?');
     expect(text).toContain('I Have Arrived at Pickup');
-    expect(text).toContain('Enter Customer Boarding OTP');
-    expect(text).toContain('Navigate');
+    expect(text).toContain('OTP opens after you arrive');
+    expect(text).toContain('Map');
   });
 
   it('at pickup without the OTP: asks for the boarding OTP, which starts the trip', () => {
     const text = flow(trip({ verificationSubmitted: true, subStatus: 'Reached Pickup', status: 'Ongoing' }));
     expect(text).toContain('Boarding OTP');
-    expect(text).toContain('Verify OTP & Start Journey');
+    expect(text).toContain('Verify');
     expect(text).not.toContain('I Have Arrived at Pickup');
   });
 

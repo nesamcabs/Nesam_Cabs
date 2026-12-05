@@ -7,6 +7,7 @@ import renderer, { act } from 'react-test-renderer';
 const HOUR = 3600000;
 const mockNavigate = jest.fn();
 let mockTrip: Record<string, unknown>;
+let mockHeld = true;
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }), useIsFocused: () => false }));
 jest.mock('../src/components/nx/Shell', () => {
   const R = require('react');
@@ -31,7 +32,7 @@ jest.mock('../src/services/riderVisibility', () => ({ useRiderVisibility: () => 
 jest.mock('../src/services/locationService', () => ({ getCurrentPosition: jest.fn(), getLocationPermission: jest.fn(), watchPosition: jest.fn(() => () => undefined) }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null], isLoaded: () => true, isLoading: () => false, loadAsync: jest.fn(), processFontFamily: (f: string) => f }));
 jest.mock('../src/context/DriverData', () => ({
-  useDriverData: () => ({ account: { driver: { id: 'd1', docStatus: 'Approved' } }, nextTrip: mockTrip, activeTrip: mockTrip, requestsPaused: true, unreadCount: 0, shifts: [], shiftsLoaded: true, refreshShifts: () => undefined, dutyTypesOff: [], rules: { startWindowMs: 5 * 3600000 } }),
+  useDriverData: () => ({ account: { driver: { id: 'd1', docStatus: 'Approved' } }, nextTrip: mockTrip, upcomingTrips: [mockTrip], activeTrip: mockTrip, requestsPaused: mockHeld, unreadCount: 0, shifts: [], shiftsLoaded: true, refreshShifts: () => undefined, dutyTypesOff: [], rules: { startWindowMs: 5 * 3600000 } }),
 }));
 
 import { DriveHome } from '../src/components/nx/DriveHome';
@@ -51,6 +52,7 @@ const slider = () => tree.root.findAll((n) => n.props.accessibilityRole === 'adj
 beforeEach(() => {
   mockNavigate.mockClear();
   mockOpen.mockClear();
+  mockHeld = true;
 });
 afterEach(() => act(() => tree.unmount()));
 
@@ -69,6 +71,14 @@ it('before the start window the slider is off and says when it opens', async () 
   expect(text).toContain('Trip start opens');
   await act(async () => { slider()!.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }); });
   expect(mockOpen).not.toHaveBeenCalled();
+});
+
+it('the slider is there once the start window is open, even before the duty holds the driver', async () => {
+  mockHeld = false;
+  const text = open(duty({ pickupAt: new Date(Date.now() + 2 * HOUR) }));
+  expect(text).not.toContain('Local requests are paused');
+  await act(async () => { slider()!.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }); });
+  expect(mockOpen).toHaveBeenCalledWith('t1');
 });
 
 it('a started trip offers Resume duty, with no start slider', () => {

@@ -60,7 +60,8 @@ export function BoardingTicket({
   date?: string;
   status: string;
   customerName: string;
-  customerPhone: string;
+  /** Left out on a finished trip: the driver has no more need of the number. */
+  customerPhone?: string;
   from: string;
   to: string;
   via?: string[];
@@ -97,9 +98,11 @@ export function BoardingTicket({
           <Text style={styles.customerName} numberOfLines={1}>
             {customerName}
           </Text>
-          <Text style={styles.customerPhone} numberOfLines={1}>
-            {customerPhone}
-          </Text>
+          {customerPhone ? (
+            <Text style={styles.customerPhone} numberOfLines={1}>
+              {customerPhone}
+            </Text>
+          ) : null}
           {onCall ? (
             <Pressable style={styles.callBtn} disabled={calling} onPress={onCall} accessibilityRole="button" accessibilityLabel="Call customer" hitSlop={8}>
               <NxIcon name="phone" size={13} color={nx.red} />
@@ -131,7 +134,7 @@ export function BoardingTicket({
         </View>
 
         <View style={styles.facts}>
-          <Text style={styles.meta} numberOfLines={1}>{meta ?? ''}</Text>
+          <Text style={styles.meta} numberOfLines={2}>{meta ?? ''}</Text>
           <View style={styles.factBadges}>
             {fleetTrip ? (
               <View style={styles.fleetPill}>
@@ -235,7 +238,7 @@ const styles = StyleSheet.create({
   dotPickup: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: nx.green, borderWidth: 2, borderColor: '#D6EEE2' },
   railDashes: { flex: 1, justifyContent: 'space-evenly', alignItems: 'center', marginVertical: 2 },
   railDash: { width: 2, height: 3, borderRadius: 1, backgroundColor: '#CBD5E1' },
-  dotDrop: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: nx.red, borderWidth: 2, borderColor: '#FFE0E4' },
+  dotDrop: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: nx.red, borderWidth: 2, borderColor: '#FFE1E2' },
   stops: { flex: 1, minWidth: 0, justifyContent: 'space-between', gap: 10 },
   stopText: { fontSize: 13, lineHeight: 18, fontWeight: '700', color: nx.ink },
   viaText: { fontSize: 11, lineHeight: 15, color: nx.muted, marginTop: 1 },

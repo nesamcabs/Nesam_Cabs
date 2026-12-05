@@ -226,6 +226,7 @@ export function NxMapScreen({
   more,
   overlay,
   floating,
+  notch,
   title,
   subtitle,
 }: {
@@ -235,6 +236,8 @@ export function NxMapScreen({
   more?: React.ReactNode;
   overlay?: React.ReactNode;
   floating?: React.ReactNode;
+  /** Hangs from the panel's top edge, in the middle. */
+  notch?: React.ReactNode;
   title?: string;
   subtitle?: string;
 }) {
@@ -279,6 +282,7 @@ export function NxMapScreen({
           </View>
           {panel ? (
             <ScrollView style={styles.sidePane} contentContainerStyle={{ paddingVertical: 18, paddingLeft: 20 }} keyboardShouldPersistTaps="handled">
+              {notch}
               {children}
               {more}
             </ScrollView>
@@ -302,7 +306,7 @@ export function NxMapScreen({
                     <View style={styles.grabber} />
                   </Pressable>
                 </View>
-              ) : <View style={styles.grabSpace} />}
+              ) : notch ? <View style={styles.notchSpace}>{notch}</View> : <View style={styles.grabSpace} />}
               <ScrollView contentContainerStyle={{ paddingHorizontal: frame.gutter, paddingBottom: frame.bottomNav ? 16 : insets.bottom + 18 }} keyboardShouldPersistTaps="handled">
                 {children}
                 {folded ? null : more}
@@ -326,6 +330,8 @@ const styles = StyleSheet.create({
   floatingRow: { alignItems: 'flex-end', marginBottom: 12 },
   grabZone: { height: 24, alignItems: 'center', justifyContent: 'center' },
   grabSpace: { height: 14 },
+  // Over the panel's own top line, so the notch looks cut from the edge.
+  notchSpace: { marginTop: -1 },
   grabber: { width: 40, height: 4, borderRadius: 2, backgroundColor: nx.fieldLine },
   sheet: { backgroundColor: nx.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, borderColor: nx.line, shadowColor: '#162033', shadowOpacity: 0.1, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 14 },
   wideBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingTop: 26, paddingBottom: 18, backgroundColor: nx.page },

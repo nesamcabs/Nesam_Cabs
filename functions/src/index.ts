@@ -43,7 +43,7 @@ export { remindDriverToStart } from './driverReminder';
 export { checkStartAlerts } from './startAlerts';
 export { reportSecurityEvent, getIntegrityNonce, verifyDeviceIntegrity } from './security';
 export { sendVerificationCode, verifyCustomerCode, whatsappWebhook } from './customerVerification';
-export { getLegalStatus, acceptLegalDocuments, publishLegalDocument, saveLegalDraft, seedLegalDocuments } from './legal';
+export { getLegalStatus, getPublicLegalDocument, acceptLegalDocuments,publishLegalDocument, saveLegalDraft, seedLegalDocuments } from './legal';
 export { unassignedBookingAlerts } from './scheduler';
 export { morningReturnJobs } from './morningReturn';
 export { approveAdminRequest, rejectAdminRequest, updateAdminAccess, saveStaffRole, deleteStaffRole, migrateLegacyAdmins } from './staff';

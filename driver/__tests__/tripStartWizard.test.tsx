@@ -46,7 +46,7 @@ afterEach(() => act(() => tree.unmount()));
 it('goes through the four steps and submits only from the review', async () => {
   await act(async () => { tree = renderer.create(<TripPhotoCheck tripId="t1" />); });
   await flush();
-  expect(text()).toContain('Driver Selfie');
+  expect(text()).not.toContain('Driver Selfie');
   // The next step is not offered before the selfie.
   expect(tree.root.findAll((n) => n.props.title === 'Next')).toHaveLength(0);
 
@@ -57,15 +57,15 @@ it('goes through the four steps and submits only from the review', async () => {
 
   await press(titled('Take Vehicle Photo'));
   await shoot('front');
-  await press(titled('Next: Odometer'));
-  expect(by(titled('Next: Review')).props.disabled).toBe(true);
+  await press(titled('Next'));
+  expect(by(titled('Submit')).props.disabled).toBe(true);
 
   await press(labelled('Take Odometer photo'));
   await shoot('odometer');
   await act(async () => { tree.root.findAll((n) => n.props.accessibilityLabel === 'Starting odometer reading' && typeof n.props.onChangeText === 'function')[0]!.props.onChangeText('45210'); });
   expect(text()).toContain('Starting Odometer');
-  await press(titled('Next: Review'));
-  expect(text()).toContain('Review & Start Procedure');
+  await press(titled('Submit'));
+  expect(text()).not.toContain('Review & Start Procedure');
   expect(text()).toContain('45,210 km');
   expect(mockFinalize).not.toHaveBeenCalled();
 
@@ -81,7 +81,7 @@ it('comes back to the same step with the photos after a refresh', async () => {
   await press(titled('Next'));
   await press(titled('Take Vehicle Photo'));
   await shoot('front');
-  await press(titled('Next: Odometer'));
+  await press(titled('Next'));
 
   await act(async () => tree.unmount());
   await act(async () => { tree = renderer.create(<TripPhotoCheck tripId="t2" />); });
@@ -89,7 +89,7 @@ it('comes back to the same step with the photos after a refresh', async () => {
   expect(text()).toContain('Starting Odometer');
   // The vehicle photo was kept: going back shows only Retake and the way forward.
   await press(labelled('Previous step'));
-  expect(by(titled('Next: Odometer'))).toBeTruthy();
+  expect(by(titled('Next'))).toBeTruthy();
   expect(by(labelled('Retake Vehicle Front photo'))).toBeTruthy();
   expect(tree.root.findAll((n) => n.props.accessibilityLabel === 'Previous step')).toHaveLength(0);
   expect(text()).not.toContain('Live camera only');

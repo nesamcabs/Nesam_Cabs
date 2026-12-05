@@ -49,6 +49,7 @@ export function CustomerNotHere({ reachedAt, pickupAt, waitMinutes, called, canC
         visible={asking}
         onClose={() => setAsking(false)}
         title="Close this trip?"
+        centred
         compact
         locked={busy}
         footer={

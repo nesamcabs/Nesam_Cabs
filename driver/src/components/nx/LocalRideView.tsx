@@ -1,11 +1,10 @@
-// The live screen of a Local or Rental ride: the map, a small route card over it, and a white sheet with one thing to do at
-// each step. Go to the pickup → customer's OTP → trip → end. A red cab on the road at the top of the sheet shows the step.
+// The live screen of a Local or Rental ride ("Cash First" design): the map, then a white sheet headed in red with the money
+// to collect, and one thing to do at each step. Go to the pickup → customer's OTP → trip → end.
 // This file only draws: every step is still the trip page's own server call (screens/TripFlowScreen.tsx), and the closing,
 // completed and cancelled screens stay there. Outstation duties never come here.
 import React, { useEffect, useState } from 'react';
 import { Animated, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import Svg, { Circle, Path } from 'react-native-svg';
 import { KeyboardAvoid } from '../KeyboardAvoid';
 import { Text, TextInput } from './Text';
 import { NxIcon, type NxIconName } from './Icon';
@@ -25,7 +24,6 @@ import type { TripBill } from '../../services/tripMeter';
 import { nx } from '../../theme/nx';
 
 const NATIVE = Platform.OS !== 'web';
-const STEPS = ['Pickup', 'OTP', 'Trip', 'Done'];
 /** Where the map looks before it has a position or a pickup point (Erode). */
 const REGION = { lat: 11.341, lng: 77.7172, zoom: 13 };
 
@@ -56,8 +54,6 @@ interface Props {
   /** A cancellation request: while it is pending it takes the step's place. */
   statusCard: React.ReactNode;
   pendingCancel: boolean;
-  /** Fare and extra usage: closed until asked for, so the map stays in view. */
-  more: React.ReactNode;
   backLabel: string;
   onBack: () => void;
   helpLabel: string;
@@ -82,7 +78,6 @@ export function LocalRideView(p: Props) {
   const focused = useIsFocused();
   const [fix, setFix] = useState<DevicePosition | null>(null);
   const [recentre, setRecentre] = useState(0);
-  const [showMore, setShowMore] = useState(false);
   useEffect(() => {
     if (!focused) return undefined;
     return watchPosition(setFix, () => undefined);
@@ -112,15 +107,9 @@ export function LocalRideView(p: Props) {
 
   // The bill takes the trip's place: nothing about the road is shown over it.
   const billing = stage === 'trip' && !!p.bill;
-  const card: { icon: NxIconName; title: string; sub: string } = billing
-    ? { icon: 'check', title: 'Trip bill', sub: 'Check it, then confirm to end the trip' }
-    : stage === 'pickup'
-      ? { icon: 'navigate', title: 'Head to pickup', sub: [away, placeName(trip.pickup.address)].filter(Boolean).join(' · ') }
-      : stage === 'otp'
-        ? { icon: 'pin', title: 'You are at the pickup', sub: placeName(trip.pickup.address) }
-        : rental
-          ? { icon: 'clock', title: 'Rental in progress', sub: 'Drive where the customer asks' }
-          : { icon: 'navigate', title: 'Head to drop', sub: [away, placeName(trip.drop.address)].filter(Boolean).join(' · ') };
+  const navigate = !billing && goingTo && (goingTo.address || target) ? () => void Linking.openURL(mapsDirections(goingTo)) : undefined;
+  const navLabel = `Navigate to ${stage === 'trip' ? 'drop' : 'pickup'} in Google Maps`;
+  const ride = { ...p, rental, away, navigate, navLabel };
 
   const overlay = (
     <>
@@ -132,26 +121,6 @@ export function LocalRideView(p: Props) {
           </Text>
         </View>
         <Round icon="help" label={p.helpLabel} onPress={p.onHelp} />
-      </View>
-      <View style={styles.routeCard}>
-        <View style={styles.routeIcon}>
-          <NxIcon name={card.icon} size={17} color={nx.red} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.routeTitle} numberOfLines={1}>{card.title}</Text>
-          <Text style={styles.routeSub} numberOfLines={1}>{card.sub}</Text>
-        </View>
-        {!billing && goingTo && (goingTo.address || target) ? (
-          <Pressable
-            style={({ pressed }) => [styles.navigate, pressed && { opacity: 0.85 }]}
-            onPress={() => void Linking.openURL(mapsDirections(goingTo))}
-            accessibilityRole="button"
-            accessibilityLabel={`Navigate to ${stage === 'trip' ? 'drop' : 'pickup'} in Google Maps`}
-          >
-            <NxIcon name="navigate" size={13} color={nx.white} />
-            <Text style={styles.navigateText}>Navigate</Text>
-          </Pressable>
-        ) : null}
       </View>
     </>
   );
@@ -174,23 +143,17 @@ export function LocalRideView(p: Props) {
         map={({ inset }) => <LiveMap data={map} inset={inset} fill label="Trip map" />}
         overlay={overlay}
         floating={floating}
+        // The bill shows its own amount, and a pending cancellation takes the step's place.
+        notch={billing || p.pendingCancel ? undefined : <CashHead toCollect={p.toCollect} mode={trip.paymentMode} />}
       >
-        <RideRail at={stage === 'pickup' ? 0 : stage === 'otp' ? 1 : p.bill ? 3 : 2} />
         {p.pendingCancel ? (
           p.statusCard
         ) : (
           <>
-            {stage === 'pickup' ? <ToPickup {...p} rental={rental} /> : stage === 'otp' ? <AtPickup {...p} /> : p.bill ? <Bill {...p} bill={p.bill} rental={rental} /> : <OnTrip {...p} rental={rental} />}
+            {stage === 'pickup' ? <ToPickup {...ride} /> : stage === 'otp' ? <AtPickup {...p} /> : p.bill ? <Bill {...p} bill={p.bill} rental={rental} /> : <OnTrip {...ride} />}
             {p.statusCard}
           </>
         )}
-        {billing ? null : <Pressable style={styles.moreButton} onPress={() => setShowMore((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: showMore }}>
-          <Text style={styles.moreText}>{showMore ? 'Hide' : stage === 'trip' ? 'Fare, waiting & extras' : 'Fare details'}</Text>
-          <View style={{ transform: [{ rotate: showMore ? '-90deg' : '90deg' }] }}>
-            <NxIcon name="chevron" size={12} color={nx.red} />
-          </View>
-        </Pressable>}
-        {showMore && !billing ? p.more : null}
       </NxMapScreen>
     </KeyboardAvoid>
   );
@@ -198,20 +161,21 @@ export function LocalRideView(p: Props) {
 
 // ── The three steps ─────────────────────────────────────────────────────────
 
-function ToPickup(p: Props & { rental: boolean }) {
+type RideProps = Props & { rental: boolean; away: string; navigate?: () => void; navLabel: string };
+
+function ToPickup(p: RideProps) {
   const { trip } = p;
   return (
     <>
-      <Customer contact={p.contact} />
+      <Customer contact={p.contact} onNavigate={p.navigate} navLabel={p.navLabel} />
       <View style={styles.places}>
-        <Place kind="pickup" label={p.reportBy ? `Pickup · report by ${p.reportBy}` : 'Pickup'} address={trip.pickup.address} />
+        <Place kind="pickup" label={['Pickup', p.reportBy ? `report by ${p.reportBy}` : '', p.away].filter(Boolean).join(' · ')} address={trip.pickup.address} />
         {p.rental ? (
           <Place kind="drop" label="Rental" address={`${trip.rentalHours ?? '—'} h package${trip.includedKm ? ` · ${trip.includedKm} km included` : ''}`} />
         ) : (
           <Place kind="drop" label="Drop" address={trip.drop.address} />
         )}
       </View>
-      <Money toCollect={p.toCollect} mode={trip.paymentMode} />
       {trip.notes ? <Text style={styles.customerNote}>Customer note: {trip.notes}</Text> : null}
       {!trip.verificationSubmitted ? (
         <View style={{ marginTop: 10 }}>
@@ -220,7 +184,7 @@ function ToPickup(p: Props & { rental: boolean }) {
       ) : (
         <>
           <NxFormError message={p.error} />
-          <NxSwipe key="mark-reached" label="Slide to Mark Reached" disabled={!p.arrivalOpen} busy={p.busy} onCommit={p.onReached} />
+          <NxSwipe key="mark-reached" label="Slide to Mark Reached" finish disabled={!p.arrivalOpen} busy={p.busy} onCommit={p.onReached} />
         </>
       )}
       {p.arrivalNote ? <Text style={styles.hint}>{p.arrivalNote}</Text> : null}
@@ -255,14 +219,12 @@ function AtPickup(p: Props) {
       <NxFormError message={p.error} />
       {/* With only the OTP left, the boxes above already say so. */}
       {!trip.verificationSubmitted ? <Text style={styles.hint}>Still needed: {blockers.join(' and ')}.</Text> : null}
-      <NxSwipe key="start-trip" label="Slide to Start Trip" disabled={!ready} busy={p.busy} onCommit={p.onStart} />
-      {/* Said before the recording starts (Google Play asks for it). */}
-      <Text style={styles.hint}>While the trip runs, your location is recorded to work out the fare, also when you use Google Maps or the screen is off.</Text>
+      <NxSwipe key="start-trip" label="Slide to Start Trip" tone="green" finish lockedText={trip.verificationSubmitted ? 'Enter OTP to start' : 'Take photos to start'} disabled={!ready} busy={p.busy} onCommit={p.onStart} />
     </>
   );
 }
 
-function OnTrip(p: Props & { rental: boolean }) {
+function OnTrip(p: RideProps) {
   const { trip } = p;
   return (
     <>
@@ -274,7 +236,7 @@ function OnTrip(p: Props & { rental: boolean }) {
         <Text style={styles.hint}>Drive where the customer asks. End the trip at their final stop.</Text>
       ) : (
         <View style={styles.places}>
-          <Place kind="drop" label="Drop" address={trip.drop.address} />
+          <Place kind="drop" label={['Drop', p.away].filter(Boolean).join(' · ')} address={trip.drop.address} />
         </View>
       )}
       <View style={styles.tiles}>
@@ -289,11 +251,10 @@ function OnTrip(p: Props & { rental: boolean }) {
             <Tile label="Payment" value={trip.paymentMode || '—'} />
           </>
         )}
-        <Tile label="To collect" value={formatINR(p.toCollect)} strong />
       </View>
-      <Customer contact={p.contact} />
+      <Customer contact={p.contact} onNavigate={p.navigate} navLabel={p.navLabel} />
       <NxFormError message={p.error} />
-      <NxSwipe key="end-trip" label="Slide to End Trip" onCommit={p.onEnd} />
+      <NxSwipe key="end-trip" label="Slide to End Trip" pill hint onCommit={p.onEnd} />
     </>
   );
 }
@@ -301,7 +262,6 @@ function OnTrip(p: Props & { rental: boolean }) {
 /** The ride's bill as the server worked it out. Nothing here is typed. */
 function Bill(p: Props & { bill: TripBill; rental: boolean }) {
   const { bill, trip } = p;
-  const cash = trip.paymentMode === 'Cash';
   const due = bill.toCollect > 0;
   return (
     <>
@@ -316,8 +276,6 @@ function Bill(p: Props & { bill: TripBill; rental: boolean }) {
         <Tile label="Time" value={spanText(bill.usedMinutes)} />
         {p.rental ? <Tile label="Extra hours" value={bill.extraHours ? `${bill.extraHours} h` : 'None'} strong={bill.extraHours > 0} /> : <Tile label="Payment" value={trip.paymentMode || '—'} />}
       </View>
-      <Text style={styles.hint}>Worked out by NESAM from this trip’s GPS and clock.{bill.review ? ' The GPS record was incomplete, so the office will check this trip.' : ''}</Text>
-      {cash && due ? <Text style={styles.cashFirst}>Take the cash first. Ending the trip records it as received.</Text> : null}
       {p.onAddToll ? <NxButton compact variant="ghost" title="Add toll receipt" icon="plus" onPress={p.onAddToll} style={{ marginTop: 6 }} /> : null}
       <NxFormError message={p.error} />
       <NxButton title={p.busy ? 'Closing…' : 'Confirm & End Trip'} trailingIcon="check" loading={p.busy} onPress={p.onConfirmEnd} style={{ marginTop: 10 }} />
@@ -327,49 +285,6 @@ function Bill(p: Props & { bill: TripBill; rental: boolean }) {
 }
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
-
-/** The steps as a short road: a red cab drives on to the one the ride is at. */
-function RideRail({ at }: { at: number }) {
-  const [x] = useState(() => new Animated.Value(Math.max(0, at - 1)));
-  const [width, setWidth] = useState(0);
-  const column = width / STEPS.length;
-  useEffect(() => {
-    Animated.spring(x, { toValue: at, useNativeDriver: NATIVE, bounciness: 5, speed: 6 }).start();
-  }, [at, x]);
-  return (
-    <View
-      style={styles.rail}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={`Step ${at + 1} of ${STEPS.length}: ${STEPS[at]}`}
-    >
-      <View style={styles.cabRoad}>
-        {width ? (
-          <Animated.View style={[styles.cab, { width: column, transform: [{ translateX: Animated.multiply(x, column) }] }]}>
-            <Svg width={26} height={16} viewBox="0 3 26 16">
-              <Path d="M2 15V11.4c0-1 .7-1.8 1.7-2l2.8-.5 2.6-3.8C9.6 4.4 10.3 4 11.1 4h4.6c.8 0 1.5.4 2 1l2.8 3.8 2 .6c.9.3 1.5 1.1 1.5 2V14c0 .6-.4 1-1 1z" fill={nx.red} />
-              <Path d="M8.3 8.8 10.4 5.8h2.5v3zM14.2 5.8h1.6l2.3 3h-3.9z" fill={nx.white} />
-              {[7, 19].map((cx) => <Circle key={cx} cx={cx} cy={15} r={2.8} fill={nx.red} stroke={nx.white} strokeWidth={1.2} />)}
-            </Svg>
-          </Animated.View>
-        ) : null}
-      </View>
-      <View style={styles.railSteps}>
-        {STEPS.map((step, i) => (
-          <View key={step} style={styles.railStep}>
-            <View style={styles.railLine}>
-              <View style={[styles.railHalf, i === 0 && { opacity: 0 }, i <= at && styles.railDone]} />
-              <View style={[styles.railDot, i <= at && styles.railDotDone, i === at && styles.railDotNow]} />
-              <View style={[styles.railHalf, i === STEPS.length - 1 && { opacity: 0 }, i < at && styles.railDone]} />
-            </View>
-            <Text style={[styles.railText, i === at && styles.railTextNow]} numberOfLines={1}>{step}</Text>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
 
 /** Four boxes for the customer's OTP; one hidden field over them takes the typing. They shake when it is refused. */
 function OtpBoxes({ value, onChange, error }: { value: string; onChange: (v: string) => void; error: string }) {
@@ -401,12 +316,11 @@ function OtpBoxes({ value, onChange, error }: { value: string; onChange: (v: str
           textContentType="oneTimeCode"
         />
       </Animated.View>
-      <Text style={styles.hint}>Ask the customer after they board. 5 wrong tries lock it for 10 minutes.</Text>
     </View>
   );
 }
 
-function Customer({ contact }: { contact: LocalRideContact }) {
+function Customer({ contact, onNavigate, navLabel }: { contact: LocalRideContact; onNavigate?: () => void; navLabel?: string }) {
   const name = contact.name || 'Customer';
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
   const off = !contact.open || contact.calling;
@@ -427,8 +341,13 @@ function Customer({ contact }: { contact: LocalRideContact }) {
         accessibilityLabel="Call customer"
         hitSlop={6}
       >
-        <NxIcon name="phone" size={17} color={off ? nx.muted : nx.red} />
+        <NxIcon name="phone" size={17} color={off ? nx.muted : nx.white} />
       </Pressable>
+      {onNavigate ? (
+        <Pressable style={({ pressed }) => [styles.navButton, pressed && { opacity: 0.85 }]} onPress={onNavigate} accessibilityRole="button" accessibilityLabel={navLabel} hitSlop={6}>
+          <NxIcon name="navigate" size={17} color={nx.white} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -445,12 +364,13 @@ function Place({ kind, label, address }: { kind: 'pickup' | 'drop'; label: strin
   );
 }
 
-function Money({ toCollect, mode }: { toCollect: number; mode: string }) {
+/** The red head of the sheet: what the driver collects from the customer. */
+function CashHead({ toCollect, mode }: { toCollect: number; mode: string }) {
   const due = toCollect > 0;
   return (
-    <View style={[styles.money, !due && { backgroundColor: nx.greenSoft }]}>
-      <Text style={styles.moneyLabel}>{due ? `Collect from customer${mode ? ` · ${mode}` : ''}` : 'Nothing to collect'}</Text>
-      <Text style={[styles.moneyValue, !due && { color: nx.green }]}>{formatINR(toCollect)}</Text>
+    <View style={[styles.cashHead, !due && { backgroundColor: nx.green }]} accessible>
+      <Text style={styles.cashLabel}>{!due ? 'NOTHING TO COLLECT' : mode === 'Cash' ? 'COLLECT CASH' : `COLLECT FROM CUSTOMER${mode ? ` · ${mode.toUpperCase()}` : ''}`}</Text>
+      <Text style={styles.cashValue} numberOfLines={1} adjustsFontSizeToFit>{formatINR(toCollect)}</Text>
     </View>
   );
 }
@@ -495,37 +415,22 @@ const styles = StyleSheet.create({
   round: { width: 38, height: 38, borderRadius: 19, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center', ...SHADOW },
   tag: { flexShrink: 1, height: 30, paddingHorizontal: 13, borderRadius: 15, backgroundColor: nx.white, justifyContent: 'center', ...SHADOW },
   tagText: { fontSize: 11.5, fontWeight: '800', color: nx.ink, letterSpacing: 0.2 },
-  routeCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 9, borderRadius: 16, backgroundColor: nx.white, borderLeftWidth: 4, borderLeftColor: nx.red, ...SHADOW },
-  routeIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: nx.redSoft, alignItems: 'center', justifyContent: 'center' },
-  routeTitle: { fontSize: 13, fontWeight: '800', color: nx.ink },
-  routeSub: { fontSize: 11, color: nx.muted, marginTop: 1 },
-  navigate: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 34, paddingHorizontal: 12, borderRadius: 11, backgroundColor: nx.red },
-  navigateText: { fontSize: 11.5, fontWeight: '800', color: nx.white },
   floating: { marginLeft: 'auto', alignItems: 'center', gap: 8 },
   sos: { width: 42, height: 42, borderRadius: 21, backgroundColor: nx.red, borderWidth: 2, borderColor: nx.white, alignItems: 'center', justifyContent: 'center', ...SHADOW },
   sosText: { fontSize: 11, fontWeight: '900', color: nx.white, letterSpacing: 0.4 },
 
-  rail: { marginBottom: 8 },
-  cabRoad: { height: 17 },
-  cab: { position: 'absolute', left: 0, top: 0, alignItems: 'center' },
-  railSteps: { flexDirection: 'row' },
-  railStep: { flex: 1, alignItems: 'center' },
-  railLine: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', height: 10 },
-  railHalf: { flex: 1, height: 3, backgroundColor: '#ECEEF2' },
-  railDone: { backgroundColor: nx.red },
-  railDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: nx.white, borderWidth: 2, borderColor: '#D5D9E0' },
-  railDotDone: { borderColor: nx.red, backgroundColor: nx.red },
-  railDotNow: { backgroundColor: nx.white, borderWidth: 3 },
-  railText: { fontSize: 10, color: nx.muted, marginTop: 3 },
-  railTextNow: { color: nx.red, fontWeight: '800' },
 
   customer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   avatar: { width: 38, height: 38, borderRadius: 13, backgroundColor: nx.redSoft, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 13, fontWeight: '800', color: nx.red },
   customerName: { fontSize: 13.5, fontWeight: '800', color: nx.ink },
   customerSub: { fontSize: 11, color: nx.muted, marginTop: 1 },
-  callButton: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: nx.red, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center' },
-  callOff: { borderColor: nx.line, backgroundColor: nx.page },
+  callButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#0E8540', alignItems: 'center', justifyContent: 'center' },
+  callOff: { backgroundColor: nx.page, borderWidth: 1, borderColor: nx.line },
+  navButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: nx.red, alignItems: 'center', justifyContent: 'center' },
+  cashHead: { alignItems: 'center', paddingTop: 9, paddingBottom: 8, paddingHorizontal: 12, borderTopLeftRadius: 21, borderTopRightRadius: 21, backgroundColor: nx.red, marginBottom: 6 },
+  cashLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 2, color: nx.white, textAlign: 'center' },
+  cashValue: { alignSelf: 'stretch', fontSize: 26, lineHeight: 33, fontWeight: '800', color: nx.white, textAlign: 'center' },
   customerNote: { fontSize: 11, lineHeight: 15, color: nx.ink, backgroundColor: nx.page, borderRadius: 9, padding: 8, marginTop: 8 },
 
   places: { marginTop: 4, gap: 8 },
@@ -535,9 +440,6 @@ const styles = StyleSheet.create({
   placeLabel: { fontSize: 10, fontWeight: '700', color: nx.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
   placeAddress: { fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: nx.ink },
 
-  money: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: nx.redSoft },
-  moneyLabel: { flexShrink: 1, fontSize: 11.5, fontWeight: '600', color: nx.ink },
-  moneyValue: { fontSize: 18, fontWeight: '800', color: nx.red },
 
   reached: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 11, backgroundColor: nx.greenSoft },
   reachedText: { fontSize: 11, fontWeight: '700', color: nx.green },
@@ -556,10 +458,7 @@ const styles = StyleSheet.create({
   billAmount: { alignItems: 'center', marginTop: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 14, backgroundColor: nx.redSoft },
   billLabel: { fontSize: 10.5, fontWeight: '700', color: nx.muted },
   billValue: { fontSize: 32, lineHeight: 40, fontWeight: '800', color: nx.red },
-  cashFirst: { fontSize: 11, fontWeight: '700', color: nx.ink, textAlign: 'center', marginTop: 6 },
 
-  moreButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 36, marginTop: 6 },
-  moreText: { fontSize: 11.5, fontWeight: '800', color: nx.red },
 
   liveRow: {flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 8, paddingVertical: 4, paddingHorizontal: 11, borderRadius: 12, backgroundColor: nx.greenSoft, marginBottom: 6 },
   liveText: { fontSize: 11, fontWeight: '800', color: nx.green, textTransform: 'uppercase', letterSpacing: 0.5 },

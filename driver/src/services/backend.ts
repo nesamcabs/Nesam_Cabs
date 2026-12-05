@@ -48,6 +48,21 @@ export async function callBackend<Req, Res>(name: string, data: Req, timeoutMs =
   return client.call<Res>(name, data, timeoutMs);
 }
 
+/** A server function that needs no sign-in (read-only ones the server lists as public). */
+export async function callPublicBackend<Req, Res>(name: string, data: Req): Promise<Res> {
+  if (!usesHttpApi) return (await httpsCallable<Req, Res>(getFunctions(app, 'asia-south1'), name, { timeout: 20000 })(data)).data;
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), 20000);
+  try {
+    const res = await fetch(`${API_URL}/api/call/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data }), signal: c.signal });
+    const payload = (await res.json()) as { data?: Res };
+    if (!res.ok || !payload.data) throw new BackendError('unavailable', 'Could not load. Please try again.');
+    return payload.data;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 /**
  * Asks the server to settle derived money state (refund record, paid / balance, partner
  * ledger) after one of the few direct Firestore writes the security rules still allow.

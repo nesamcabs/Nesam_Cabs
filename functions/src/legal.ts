@@ -11,6 +11,8 @@ import { db } from './admin';
 import { audit, auditInTx } from './audit';
 import { LEGAL_DEFAULTS, LEGAL_ROLES, LEGAL_TYPES, LegalRole, legalKey } from './domain/legalDefaults';
 import { requirePermission, requireSuperAdmin, text, requireAction } from './shared';
+import { rateLimited } from './http/util';
+import { requestIp } from './security';
 
 export interface RequiredDoc {
   key: string;
@@ -53,6 +55,22 @@ export const getLegalStatus = onCall(async (request) => {
   if (!isRole(request.data?.role)) throw new HttpsError('invalid-argument', 'Choose a role.');
   const role: LegalRole = request.data.role;
   return { role, missing: await missingAcceptances(uid, role), required: await requiredDocuments(role) };
+});
+
+/**
+ * The published Terms or Privacy Policy for a partner / customer, readable before sign-in (the apps' welcome screen).
+ * Only the title, text and version leave the server: never drafts, staff names or ids.
+ */
+export const getPublicLegalDocument = onCall(async (request) => {
+  const role = String(request.data?.role ?? '');
+  const type = String(request.data?.type ?? '');
+  if (!['driver', 'vendor', 'customer'].includes(role) || !['terms', 'privacy'].includes(type)) {
+    throw new HttpsError('invalid-argument', 'Choose a document.');
+  }
+  if (rateLimited(`legal:${requestIp(request) || 'unknown'}`, 30, 60_000)) throw new HttpsError('resource-exhausted', 'Too many requests. Please wait a moment.');
+  const d = (await db.doc(`legal_documents/${legalKey(type, role)}`).get()).data();
+  if (!d || d.status !== 'Published') throw new HttpsError('not-found', 'This document is not published yet.');
+  return { title: String(d.title ?? ''), body: String(d.body ?? ''), version: Number(d.version ?? 0) };
 });
 
 export const acceptLegalDocuments = onCall(async (request) => {

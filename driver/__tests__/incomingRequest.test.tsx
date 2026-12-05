@@ -23,6 +23,8 @@ const mockStop = jest.fn();
 const mockRing = jest.fn(() => mockStop);
 const mockAccept = jest.fn((..._args: unknown[]) => Promise.resolve());
 const mockNavigate = jest.fn();
+const mockGoTab = jest.fn();
+const mockOpenOnDrive = jest.fn();
 const mockNotify = jest.fn();
 
 jest.mock('../src/context/DriverData', () => ({
@@ -32,6 +34,8 @@ jest.mock('../src/components/nx/Shell', () => ({ useShell: () => ({ notify: mock
 jest.mock('../src/components/nx/Duties', () => ({ DutyDialog: () => null, dutyTags: () => ({ included: '', extras: 'Toll, Parking & State Tax Extra' }) }));
 jest.mock('../src/hooks/useOwnPosition', () => ({ useOwnPosition: () => mockHere }));
 jest.mock('../src/navigation/navigationRef', () => ({ navigationRef: { isReady: () => true, navigate: (...a: unknown[]) => mockNavigate(...a) } }));
+jest.mock('../src/navigation/navItems', () => ({ goTab: (...a: unknown[]) => mockGoTab(...a) }));
+jest.mock('../src/services/driveTrip', () => ({ openOnDrive: (...a: unknown[]) => mockOpenOnDrive(...a) }));
 jest.mock('../src/services/driverService', () => ({ acceptMarketplaceTrip: (...a: unknown[]) => mockAccept(...a), DriverActionError: class extends Error {} }));
 jest.mock('../src/services/drivePrefs', () => ({ useDrivePrefs: () => ({ off: [], places: [] }), goToPlace: () => null }));
 jest.mock('../src/services/notificationService', () => ({ startRinging: () => mockRing() }));
@@ -147,7 +151,10 @@ describe('the incoming request on screen', () => {
       press('Accept ride');
     });
     expect(mockAccept).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith('TripFlow', { bookingId: 'NT-1' });
+    // It stays on Drive, running the booking by its document id (not the NT code), with no other page in between.
+    expect(mockOpenOnDrive).toHaveBeenCalledWith('b1');
+    expect(mockGoTab).toHaveBeenCalledWith('Local');
+    expect(mockNavigate).not.toHaveBeenCalled();
     expect(mockStop).toHaveBeenCalled();
     expect(text()).not.toContain('New local ride');
   });

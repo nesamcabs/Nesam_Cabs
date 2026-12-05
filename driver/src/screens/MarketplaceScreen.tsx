@@ -19,6 +19,7 @@ import { isVendorDriver, takesDirectly } from '../utils/driverRole';
 import { goToPlace, updateDrivePrefs, useDrivePrefs } from '../services/drivePrefs';
 import { byTripOrder } from '../utils/tripName';
 import { goTab } from '../navigation/navItems';
+import { afterAccept } from '../navigation/afterAccept';
 
 export default function MarketplaceScreen() {
   const navigation = useNavigation();
@@ -127,7 +128,7 @@ export default function MarketplaceScreen() {
         pending={detail ? pendingTripRequestBookingIds.has(detail.id) : false}
         intent={intent}
         onClose={() => setDetail(null)}
-        onAccepted={detail && !takesDirectly(driver, detail) ? undefined : (o) => navigation.navigate('TripFlow', { bookingId: o.bookingId || o.id })}
+        onAccepted={detail && !takesDirectly(driver, detail) ? undefined : afterAccept}
       />
       <TypeFilterDialog visible={typeOpen} onClose={() => setTypeOpen(false)} types={feed.types} value={typeFilter} onChange={setTypeFilter} />
       <MyBidsDialog visible={bidsOpen} onClose={() => setBidsOpen(false)} bids={myBids.bids} loaded={myBids.loaded} />

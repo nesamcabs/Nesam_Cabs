@@ -35,9 +35,9 @@ export const MAP_CSS = `
 .nxmap .nx-pin.approx{border-style:dashed}
 .nxmap .nx-me{width:16px;height:16px;border-radius:50%;background:#2563EB;border:3px solid #fff;box-shadow:0 0 0 7px rgba(37,99,235,.18),0 1px 4px rgba(0,0,0,.3)}
 .nxmap .nx-car{position:relative;width:64px;height:64px;display:flex;align-items:center;justify-content:center}
-.nxmap .nx-halo{position:absolute;top:2px;right:2px;bottom:2px;left:2px;border-radius:50%;background:rgba(207,0,53,.13);border:1px solid rgba(207,0,53,.2);animation:nx-pulse 2.4s ease-out infinite}
+.nxmap .nx-halo{position:absolute;top:2px;right:2px;bottom:2px;left:2px;border-radius:50%;background:rgba(227,30,36,.13);border:1px solid rgba(227,30,36,.2);animation:nx-pulse 2.4s ease-out infinite}
 .nxmap .nx-beam{display:none;position:absolute;top:0;right:0;bottom:0;left:0;transition:transform .5s ease}
-.nxmap .nx-beam:after{content:'';position:absolute;top:1px;left:50%;margin-left:-8px;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:13px solid #CF0035;filter:drop-shadow(0 1px 2px rgba(22,32,51,.3))}
+.nxmap .nx-beam:after{content:'';position:absolute;top:1px;left:50%;margin-left:-8px;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:13px solid #E31E24;filter:drop-shadow(0 1px 2px rgba(22,32,51,.3))}
 .nxmap .nx-disc{position:relative;width:38px;height:38px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 12px rgba(22,32,51,.32)}
 @keyframes nx-pulse{0%{transform:scale(.7);opacity:1}100%{transform:scale(1.12);opacity:.3}}
 .nxmap.plain .leaflet-tile-pane{filter:saturate(.82) brightness(1.02)}
@@ -54,7 +54,7 @@ export const MAP_CSS = `
 
 export const MAP_ENGINE_JS = String.raw`
 window.__nesamMapEngine = function (L, host, config, send) {
-  var CAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CF0035" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 2-5h10l2 5m-16 9V9h18v8H3Zm2 0v3m14-3v3M6 13h2m8 0h2"/></svg>';
+  var CAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E31E24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 2-5h10l2 5m-16 9V9h18v8H3Zm2 0v3m14-3v3M6 13h2m8 0h2"/></svg>';
   host.className = 'nxmap';
   host.innerHTML = '<div class="nx-canvas"></div><button type="button" class="nx-fit">Recentre</button><div class="nx-tiles" role="status"><span>The map is not loading. Check your internet.</span><button type="button">Retry</button></div>';
   var canvas = host.querySelector('.nx-canvas'), fitButton = host.querySelector('.nx-fit'), tilesBox = host.querySelector('.nx-tiles');

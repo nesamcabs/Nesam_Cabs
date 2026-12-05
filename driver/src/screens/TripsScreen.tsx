@@ -16,13 +16,14 @@ import { NxIcon } from '../components/nx/Icon';
 import { NxStrip } from '../components/nx/NxStrip';
 import { MyTripCard } from '../components/nx/MyTripCard';
 import { BoardingTicket } from '../components/nx/BoardingTicket';
-import { kmText, payoutLabel, pickupTimeCame, tripIsActive, tripWhen } from '../components/nx/tripFormat';
+import { CompletedTripCard, shortPlace } from '../components/nx/CompletedTripCard';
+import { kmText, payoutCaption, payoutLabel, pickupTimeCame, tripIsActive, tripWhen } from '../components/nx/tripFormat';
 import { goTab } from '../navigation/navItems';
 import type { TabParamList } from '../navigation/types';
 import type { TripDetails } from '../types/driver';
 import { tripEarningStatus } from '../utils/ledger';
 import { formatINR, formatPhone, localMobile } from '../utils/format';
-import { formatDate } from '../utils/time';
+import { formatDate, formatTime12 } from '../utils/time';
 import { nx } from '../theme/nx';
 
 type Tab = TripStage;
@@ -77,11 +78,16 @@ export function TripsScreen({ route }: Partial<BottomTabScreenProps<TabParamList
     );
   } else if (tab === 'completed') {
     body = completedTrips.length ? (
-      <NxGrid columns={2} gap={12}>
-        {completedTrips.map((t) => (
-          <CompletedCard key={t.id} trip={t} status={tripEarningStatus(ledger, t.id)} onOpen={() => open(t)} />
-        ))}
-      </NxGrid>
+      byDay(completedTrips).map(({ day, trips }) => (
+        <View key={trips[0]!.id} style={styles.day}>
+          {day ? <Text style={styles.dayText}>{day}</Text> : null}
+          <NxGrid columns={2} gap={10}>
+            {trips.map((t) => (
+              <CompletedCard key={t.id} trip={t} status={tripEarningStatus(ledger, t.id)} onOpen={() => open(t)} />
+            ))}
+          </NxGrid>
+        </View>
+      ))
     ) : (
       <EmptyRoad title="No completed trips yet" text="Finished trips and their settlement status will appear here." />
     );
@@ -140,7 +146,7 @@ export function TripsScreen({ route }: Partial<BottomTabScreenProps<TabParamList
           </View>
           <Text style={styles.headTitle} accessibilityRole="header">{SECTION[tab]}</Text>
         </View>
-        {total ? (
+        {total && tab !== 'completed' ? (
           <View style={styles.headCount}>
             <Text style={styles.headMeta}>{total} {total === 1 ? 'trip' : 'trips'}</Text>
           </View>
@@ -162,25 +168,34 @@ function dropTitle(trip: TripDetails): string {
   return placeName(trip.drop.address);
 }
 
+const completedDay = (t: TripDetails) => (t.completedAt ? formatDate(t.completedAt) : tripWhen(t).date);
+
+/** Trips in the order given, grouped while the day stays the same. */
+function byDay(trips: TripDetails[]) {
+  const groups: { day: string; trips: TripDetails[] }[] = [];
+  for (const t of trips) {
+    const day = completedDay(t);
+    const last = groups[groups.length - 1];
+    if (last && last.day === day) last.trips.push(t);
+    else groups.push({ day, trips: [t] });
+  }
+  return groups;
+}
+
 function CompletedCard({ trip, status, onOpen }: { trip: TripDetails; status: string; onOpen: () => void }) {
   const settled = status === 'available';
-  const badge = trip.fleetTrip ? 'Settled by fleet' : status ? SETTLED[status] || status : 'Settlement pending';
-  const date = trip.completedAt ? formatDate(trip.completedAt) : tripWhen(trip).date;
+  const badge = trip.fleetTrip ? 'Completed' : status ? SETTLED[status] || status : 'Settlement pending';
   return (
-    <BoardingTicket
-      tone={settled || trip.fleetTrip ? 'green' : 'amber'}
-      time={date}
+    <CompletedTripCard
+      paid={settled || !!trip.fleetTrip}
       status={badge}
       customerName={trip.customerName || 'Customer'}
-      customerPhone={customerContact(trip)}
-      from={placeName(trip.pickup.address)}
-      to={dropTitle(trip)}
-      via={trip.via}
-      meta={[trip.vehicleType || 'Cab', kmText(trip.distanceKm), 'Completed'].filter(Boolean).join(' · ')}
+      from={shortPlace(trip.pickup.address)}
+      to={trip.localMode === 'rental' || !trip.drop.address ? 'Hourly Rental' : shortPlace(trip.drop.address)}
+      meta={[trip.completedAt ? formatTime12(trip.completedAt) : '', trip.vehicleType || 'Cab', kmText(trip.distanceKm)].filter(Boolean).join(' · ')}
       code={trip.bookingId}
-      fleetTrip={trip.fleetTrip}
       amount={payoutLabel(trip)}
-      caption={trip.fleetTrip ? 'Settled by your fleet operator' : settled ? 'Driver earnings credited' : 'Driver payout under review'}
+      caption={trip.fleetTrip ? payoutCaption(trip) : undefined}
       onPress={onOpen}
     />
   );
@@ -247,5 +262,7 @@ const styles = StyleSheet.create({
   headTitle: { fontSize: 13.5, fontWeight: '700', color: nx.ink, letterSpacing: 0.2 },
   headCount: { paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: 999, backgroundColor: nx.white, borderWidth: 1, borderColor: '#E4E7EC' },
   headMeta: { fontSize: 11, fontWeight: '600', color: nx.muted },
+  day: { marginBottom: 14 },
+  dayText: { textAlign: 'center', fontSize: 11, fontWeight: '600', color: nx.muted, marginBottom: 8 },
 
 });

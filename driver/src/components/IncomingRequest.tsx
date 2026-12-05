@@ -14,11 +14,10 @@ import { useShell } from './nx/Shell';
 import { useDriverData } from '../context/DriverData';
 import { useNow } from '../hooks/useNow';
 import { useOwnPosition } from '../hooks/useOwnPosition';
-import { navigationRef } from '../navigation/navigationRef';
+import { afterAccept } from '../navigation/afterAccept';
 import { acceptMarketplaceTrip, declineDispatchOffer, DriverActionError } from '../services/driverService';
 import { goToPlace, useDrivePrefs } from '../services/drivePrefs';
 import { startRinging } from '../services/notificationService';
-import { openOnDrive } from '../services/driveTrip';
 import type { MarketplaceOffer } from '../types/driver';
 import { INSTANT_MS, isWantedNow, ringsNow } from '../utils/dispatch';
 import { takesDirectly } from '../utils/driverRole';
@@ -95,11 +94,6 @@ export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests)
     };
   }, [timerKey, notify]);
 
-  const openTrip = (o: MarketplaceOffer) => {
-    // A ride that runs at once goes straight into its steps on Drive; one booked ahead waits for the start slider.
-    if (isWantedNow(o, Date.now())) openOnDrive(o.bookingId || o.id);
-    if (navigationRef.isReady()) navigationRef.navigate('TripFlow', { bookingId: o.bookingId || o.id });
-  };
   const accept = async (o: MarketplaceOffer) => {
     if (accepting) return;
     setAccepting(true);
@@ -107,7 +101,7 @@ export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests)
       await acceptMarketplaceTrip(driver, vehicle.vehicleNumber, o);
       setSkipped((l) => [...l, o.id]);
       notify('ok', 'Duty assigned. Take the vehicle photos before you head to the pickup.');
-      openTrip(o);
+      afterAccept(o);
     } catch (e) {
       const why = e instanceof DriverActionError ? e.message : describeError(e, 'This duty is no longer available.');
       setRefusal({ id: o.id, why });
@@ -133,6 +127,7 @@ export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests)
         <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={() => decline(request)}>
           <View style={styles.backdrop} accessibilityViewIsModal>
             <RequestSheet
+              fleet={!owner}
               offer={request}
               mayBid={mayBid}
               left={left}
@@ -146,7 +141,7 @@ export function IncomingRequest({ onRequests }: { onRequests?: (r: RideRequests)
           </View>
         </Modal>
       ) : null}
-      <DutyDialog offer={detail} onClose={() => setDetail(null)} onAccepted={openTrip} />
+      <DutyDialog offer={detail} onClose={() => setDetail(null)} onAccepted={afterAccept} />
     </>
   );
 }
@@ -187,7 +182,7 @@ function rideTime(minutes: number | undefined, km: number) {
   return minutes ? { shown: said, said } : { shown: `≈${said}`, said: `about ${said}` };
 }
 
-function RequestSheet({ offer, mayBid, left, away, busy, refused, onDecline, onAccept, onDetails }: { offer: MarketplaceOffer; mayBid: boolean; left: number; away: number | null; busy: boolean; refused: string; onDecline: () => void; onAccept: () => void; onDetails: () => void }) {
+function RequestSheet({ fleet, offer, mayBid, left, away, busy, refused, onDecline, onAccept, onDetails }: { /** A fleet driver is not shown the partner payout. */ fleet: boolean; offer: MarketplaceOffer; mayBid: boolean; left: number; away: number | null; busy: boolean; refused: string; onDecline: () => void; onAccept: () => void; onDetails: () => void }) {
   const { width } = useWindowDimensions();
   const rental = offer.tripType === 'Local Rental';
   const bid = offer.mode === 'bid_review' && mayBid;
@@ -205,7 +200,7 @@ function RequestSheet({ offer, mayBid, left, away, busy, refused, onDecline, onA
   const label = bid ? 'Place bid' : `Accept ${rental ? 'rental' : 'ride'}`;
   return (
     <View style={[styles.sheet, { width: Math.min(SHEET_MAX, width) }, NO_RING]} focusable accessibilityRole="alert"
-      accessibilityLabel={`${rental ? 'New rental' : 'New local ride'}. ${bid ? 'NESAM offer' : 'Your payout'} ${pay}. Pickup at ${when}${distance ? `, ${distance} away` : ''}.${ride ? ` Ride to drop ${ride.said}.` : ''}`}>
+      accessibilityLabel={`${rental ? 'New rental' : 'New local ride'}. ${fleet ? '' : `${bid ? 'NESAM offer' : 'Your payout'} ${pay}. `}Pickup at ${when}${distance ? `, ${distance} away` : ''}.${ride ? ` Ride to drop ${ride.said}.` : ''}`}>
       <View style={styles.grab} />
 
       <View style={styles.chips}>
@@ -226,11 +221,13 @@ function RequestSheet({ offer, mayBid, left, away, busy, refused, onDecline, onA
 
       <Pressable onPress={onDetails} accessibilityRole="button" accessibilityLabel="Open ride details" style={({ pressed }) => pressed && { opacity: 0.85 }}>
         <View style={styles.pay}>
-          <View style={{ flexShrink: 1, minWidth: 0 }}>
-            <Text style={styles.payLabel}>{bid ? 'NESAM OFFER' : 'YOUR PAYOUT'}</Text>
-            <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>{pay}</Text>
-          </View>
-          <View style={styles.trip}>
+          {fleet ? null : (
+            <View style={{ flexShrink: 1, minWidth: 0 }}>
+              <Text style={styles.payLabel}>{bid ? 'NESAM OFFER' : 'YOUR PAYOUT'}</Text>
+              <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>{pay}</Text>
+            </View>
+          )}
+          <View style={[styles.trip, fleet && styles.tripAlone]}>
             <Text style={styles.tripMain} numberOfLines={2}>{pack || when}</Text>
             <Text style={styles.tripSub} numberOfLines={1}>{pack ? `Pickup ${when}` : 'Pickup time'}</Text>
           </View>
@@ -281,6 +278,7 @@ const styles = StyleSheet.create({
   payLabel: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, color: nx.muted },
   amount: { fontSize: 29, lineHeight: 35, fontWeight: '900', letterSpacing: -0.8, color: INK },
   trip: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end' },
+  tripAlone: { flex: 1, alignItems: 'center' },
   tripMain: { fontSize: 15, lineHeight: 20, fontWeight: '800', color: INK, textAlign: 'right' },
   tripSub: { fontSize: 12, lineHeight: 16, color: nx.muted, marginTop: 2 },
   stop: { flexDirection: 'row', gap: 12 },

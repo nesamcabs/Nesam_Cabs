@@ -81,9 +81,9 @@ afterEach(() => {
 });
 
 describe('Local and Rental ride screen', () => {
-  it('on the way: route card, customer, places, cash to collect and the mark-reached slide', () => {
+  it('on the way: customer, places, cash to collect and the mark-reached slide', () => {
     const text = textOf(open({}));
-    for (const part of ['Head to pickup', 'Navigate', 'Divya Sample', 'Surampatti', 'Collect from customer', 'Slide to Mark Reached']) expect(text).toContain(part);
+    for (const part of ['COLLECT CASH', 'Navigate to pickup in Google Maps', 'Divya Sample', 'Surampatti', 'Slide to Mark Reached']) expect(text).toContain(part);
     expect(text).not.toContain('SOS');
   });
 
@@ -117,7 +117,7 @@ describe('Local and Rental ride screen', () => {
 
   it('on a rental: the package, no running timer, and the end slide', () => {
     const text = textOf(open({ localMode: 'rental', rentalHours: 4, includedKm: 40, status: 'Ongoing', subStatus: 'Trip Started', boardingVerified: true, tripStartedAt: new Date() }));
-    for (const part of ['Rental in progress', '40 km', 'To collect', 'Slide to End Trip', 'SOS']) expect(text).toContain(part);
+    for (const part of ['Rental in progress', '40 km', 'COLLECT CASH', 'Slide to End Trip', 'SOS']) expect(text).toContain(part);
     expect(text).not.toContain('Time left');
     expect(text).not.toContain('Head to drop');
   });
@@ -134,7 +134,7 @@ describe('Local and Rental ride screen', () => {
     const tree = open(onRental);
     await endSlide(tree);
     const text = textOf(tree);
-    for (const part of ['Trip bill', '₹1,143', '46.2 km', 'Extra hours', 'Take the cash first', 'Confirm & End Trip']) expect(text).toContain(part);
+    for (const part of ['Trip bill', '₹1,143', '46.2 km', 'Extra hours', 'Confirm & End Trip']) expect(text).toContain(part);
     expect(text).not.toContain('Total running KM');
     expect(tree.root.findAll((n) => typeof n.props.onChangeText === 'function')).toHaveLength(0);
     expect(mockAdvance).not.toHaveBeenCalled();
@@ -157,7 +157,7 @@ describe('Local and Rental ride screen', () => {
 
   it('an outstation duty keeps the ordinary trip page', () => {
     const text = textOf(open({ localMode: null, serviceType: 'One way', distanceKm: 300 }));
-    expect(text).toContain('Stage 2 · Customer pickup');
-    expect(text).not.toContain('Head to pickup');
+    expect(text).toContain('I Have Arrived at Pickup');
+    expect(text).not.toContain('COLLECT CASH');
   });
 });

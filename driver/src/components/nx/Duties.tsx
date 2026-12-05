@@ -5,7 +5,7 @@ import { byTripOrder, tripName } from '../../utils/tripName';
 import { isLocalOrRental } from '../../utils/dispatch';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from './Text';
+import { Text, TextInput } from './Text';
 import { useDriverData } from '../../context/DriverData';
 import { usePresence } from '../../hooks/usePresence';
 import { acceptMarketplaceTrip, declineDispatchOffer, DriverActionError, requestRoundTripDuty, submitDutyBid, withdrawBid, withdrawDutyBid, type DriverBid } from '../../services/driverService';
@@ -22,7 +22,7 @@ import { nx } from '../../theme/nx';
 import { PolicyDialog } from './Cancellation';
 import { NxDialog } from './Dialog';
 import { NxIcon } from './Icon';
-import { NxBadge, NxButton, NxField, NxFormError, NxInfo, NxRouteStack, NxRow, isHovered } from './primitives';
+import { NxBadge, NxButton, NxFormError, NxInfo, NxRow, isHovered, placeDetail, placeName } from './primitives';
 import { useShell } from './Shell';
 import { kmText, offerWhen } from './tripFormat';
 import { timePackageLine } from '../../utils/timePackage';
@@ -113,7 +113,9 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
   // Shown to the driver before accepting: the booked pickup time, and the time left to it. The reporting time shows after accepting.
   const at = offer.pickupMs ? new Date(offer.pickupMs) : null;
   const untilMs = at ? at.getTime() - now : 0;
-  const pay = formatINR(offer.offeredPayout);
+  // A fleet driver is never shown the partner payout.
+  const fleet = !!account.driver.vendorId;
+  const pay = fleet ? '' : formatINR(offer.offeredPayout);
   const tags = dutyTags(offer);
   const from = townOf(offer.pickup.address);
   const to = townOf(offer.drop.address);
@@ -134,7 +136,7 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
     : requestOnly ? [{ label: 'Request trip', icon: 'checkmark-done', tone: 'accept', onPress: () => onOpen('accept') }]
     : offer.mode === 'bid_review' && mayBid ? [
       { label: 'Place bid', icon: 'trending-up', tone: 'bid', onPress: () => onOpen('bid') },
-      { label: 'Accept', icon: 'checkmark-done', tone: 'accept', amount: pay, onPress: () => onOpen('accept') },
+      { label: 'Accept', icon: 'checkmark-done', tone: 'accept', amount: pay || undefined, onPress: () => onOpen('accept') },
     ]
     : offer.priority ? [
       // A priority offer: Decline tells the server (it is not offered again this cycle); Accept is the ordinary accept.
@@ -174,7 +176,7 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
         payoutLabel="Payout"
         actions={actions}
         onPress={() => onOpen()}
-        accessibilityLabel={`${from} to ${to}, ${pay}. Open duty`}
+        accessibilityLabel={`${from} to ${to}${pay ? `, ${pay}` : ''}. Open duty`}
       >
         {offer.priority ? <PriorityLine endsAtMs={offer.priority.stage === 1 ? offer.priority.endsAtMs : 0} /> : null}
         {lines.length ? (
@@ -183,6 +185,21 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
           </View>
         ) : null}
       </DutyTicket>
+    </View>
+  );
+}
+
+/** The route down the middle of the popup: each place centred, an arrow between. */
+function CentredRoute({ stops }: { stops: string[] }) {
+  return (
+    <View style={styles.centreRoute}>
+      {stops.map((address, i) => (
+        <React.Fragment key={`${i}-${address}`}>
+          {i ? <Text style={styles.centreArrow}>↓</Text> : null}
+          <Text style={styles.centrePlace} numberOfLines={2}>{placeName(address)}</Text>
+          {placeDetail(address) ? <Text style={styles.centreDetail} numberOfLines={2}>{placeDetail(address)}</Text> : null}
+        </React.Fragment>
+      ))}
     </View>
   );
 }
@@ -266,6 +283,7 @@ const BID_TEXT: Record<string, { label: string; tone: 'amber' | 'green' | 'neutr
 /** Every bid the driver has placed, with its status; one under review can be withdrawn. */
 export function MyBidsDialog({ visible, onClose, bids, loaded }: { visible: boolean; onClose: () => void; bids: DriverBid[]; loaded: boolean }) {
   const { notify } = useShell();
+  const fleet = !!useDriverData().account.driver.vendorId;
   const [busyId, setBusyId] = useState('');
   const [failed, setFailed] = useState({ code: '', why: '' });
   // A closed popup forgets the last failure.
@@ -294,7 +312,7 @@ export function MyBidsDialog({ visible, onClose, bids, loaded }: { visible: bool
   return (
     <NxDialog visible={visible} onClose={onClose} eyebrow="Available duties" title="My bids" footer={footer}>
       {!loaded ? <Text style={styles.optionText}>Loading your bids…</Text> : null}
-      {loaded && !bids.length ? <Text style={styles.optionText}>No bids yet. Open a bidding duty and send your expected payout.</Text> : null}
+      {loaded && !bids.length ? <Text style={styles.optionText}>No bids yet. Open a bidding duty and send your amount.</Text> : null}
       {bids.map((b) => {
         const t = BID_TEXT[b.status] ?? { label: b.status, tone: 'neutral' as const };
         return (
@@ -303,8 +321,8 @@ export function MyBidsDialog({ visible, onClose, bids, loaded }: { visible: bool
               <Text style={styles.bidCode}>{b.bookingId}</Text>
               <NxBadge label={t.label} tone={t.tone} />
             </View>
-            <NxRow label="Your minimum payout" value={formatINR(b.counterRate)} />
-            <NxRow label="NESAM offer when you bid" value={formatINR(b.offeredPayout)} />
+            <NxRow label={fleet ? 'Your bid amount' : 'Your minimum payout'} value={formatINR(b.counterRate)} />
+            {fleet ? null : <NxRow label="NESAM offer when you bid" value={formatINR(b.offeredPayout)} />}
             {b.note ? <Text style={styles.bidNote}>{b.note}</Text> : null}
             {b.status === 'Pending Review' ? <NxButton title={busyId === b.id + b.tripId ? 'Withdrawing…' : 'Withdraw bid'} variant="secondary" compact loading={busyId === b.id + b.tripId} onPress={() => void withdraw(b)} style={{ marginTop: 10 }} /> : null}
           </View>
@@ -343,7 +361,6 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
   const { driver, vehicle } = account;
   const [accepting, setAccepting] = useState(false);
   const [rate, setRate] = useState('');
-  const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [refused, setRefused] = useState('');
   const [busy, setBusy] = useState(false);
@@ -352,8 +369,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
   // A new offer resets the form (state is derived during render, the React-recommended pattern).
   if (offer && offer.id !== forId) {
     setForId(offer.id);
-    setRate(offer.offeredPayout > 0 ? String(offer.offeredPayout) : '');
-    setNote('');
+    setRate(!driver.vendorId && offer.offeredPayout > 0 ? String(offer.offeredPayout) : '');
     setError('');
   }
   // A closed popup forgets the last refusal, so opening it again starts clean.
@@ -399,7 +415,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
     setError('');
     setBusy(true);
     try {
-      await submitDutyBid(offer, value, note);
+      await submitDutyBid(offer, value, '');
       onClose();
       notify('ok', 'Bid sent. NESAM reviews bids and will notify you if it is accepted.');
     } catch (e) {
@@ -448,6 +464,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
         title={viewOnly ? 'View only duty' : requestOnly ? 'Round Trip request' : bid ? 'Duty bidding' : 'Available duty'}
         locked={accepting || busy}
         compact
+        centred
         footer={
           viewOnly ? (
             <>
@@ -456,7 +473,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
             </>
           ) : bid ? (
             <>
-              <NxButton title={busy ? 'Sending…' : blocked || 'Send bid for review'} trailingIcon="check" loading={busy} disabled={!!blocked} onPress={() => void sendBid()} />
+              <NxButton title={busy ? 'Sending…' : blocked || 'Place bid'} trailingIcon="check" loading={busy} disabled={!!blocked} onPress={() => void sendBid()} />
               <NxButton title="Withdraw my earlier bid" variant="ghost" compact disabled={busy} onPress={() => void withdraw()} />
               <Text style={styles.footnote}>NESAM reviews bids. The duty is assigned to you only if your bid is accepted.{driver.vendorId ? ' The amount is paid to your fleet.' : ''}</Text>
             </>
@@ -476,14 +493,14 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
       >
         {offer && w ? (
           <>
-            <View style={styles.payoutBox}>
-              <View style={{ flexShrink: 1 }}>
-                <Text style={styles.payoutBoxLabel}>{bid ? 'NESAM offer' : 'Your base payout'}</Text>
+            {driver.vendorId ? null : (
+              <View style={styles.payoutBox}>
+                  <Text style={styles.payoutBoxLabel}>{bid ? 'NESAM offer' : 'Your base payout'}</Text>
+                <Text style={styles.payoutBoxValue}>{formatINR(offer.offeredPayout)}</Text>
                 <Text style={styles.payoutBoxNote}>{bid ? 'Send a counter amount below' : 'Driver allowance included'}</Text>
               </View>
-              <Text style={styles.payoutBoxValue}>{formatINR(offer.offeredPayout)}</Text>
-            </View>
-            <NxRouteStack pickup={offer.pickup.address} drop={offer.drop.address} via={offer.via} compact />
+            )}
+            <CentredRoute stops={[offer.pickup.address, ...(offer.via ?? []), offer.drop.address]} />
             <View style={styles.facts}>
               {facts.map(([label, value], i) => (
                 <View key={label} style={[styles.fact, i > 1 && styles.factNext]}>
@@ -494,8 +511,8 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
             </View>
             {bid ? (
               <>
-                <NxField label="Your counter amount (₹)" value={rate} onChangeText={(t) => { setRate(t.replace(/[^\d.]/g, '').slice(0, 9)); setError(''); }} keyboardType="decimal-pad" />
-                <NxField label="Note for NESAM (optional)" value={note} onChangeText={(t) => setNote(t.slice(0, 300))} multiline />
+                <Text style={styles.amountLabel}>{driver.vendorId ? 'Your bid amount (₹)' : 'Your counter amount (₹)'}</Text>
+                <TextInput style={styles.amountInput} accessibilityLabel={driver.vendorId ? 'Your bid amount' : 'Your counter amount'} value={rate} onChangeText={(t) => { setRate(t.replace(/[^\d.]/g, '').slice(0, 9)); setError(''); }} keyboardType="decimal-pad" />
                 <NxFormError message={error} />
               </>
             ) : null}
@@ -509,7 +526,6 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
                 ) : null}
               </View>
               <View style={styles.rule}>
-                <NxIcon name="rupee" size={14} color={nx.muted} />
                 <View style={styles.ruleBody}>
                   <Text style={styles.ruleName}>Toll, parking, state tax are extra</Text>
                   <Text style={styles.ruleNote}>Collect with receipts · record at trip end</Text>
@@ -517,7 +533,6 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
               </View>
               {charged ? (
                 <View style={[styles.rule, styles.ruleSplit]}>
-                  <NxIcon name="close" size={14} color={nx.muted} />
                   <View style={styles.ruleBody}>
                     <Text style={styles.ruleName}>If you cancel</Text>
                     {tiers.map((t) => (
@@ -555,25 +570,31 @@ const styles = StyleSheet.create({
   refusalTitle: { fontSize: 12.5, lineHeight: 17, fontWeight: '800', color: nx.redDark },
   refusalReason: { fontSize: 12, lineHeight: 17, color: nx.ink, marginTop: 2 },
   rules: { borderWidth: 1, borderColor: nx.line, borderRadius: 12, paddingHorizontal: 12 },
-  rulesHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: nx.line },
+  rulesHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: nx.line },
   rulesTitle: { fontSize: 12.5, fontWeight: '700', color: nx.ink },
   rule: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, paddingVertical: 9 },
   ruleSplit: { borderTopWidth: 1, borderTopColor: nx.line },
   ruleBody: { flex: 1, minWidth: 0 },
-  ruleName: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: nx.ink },
-  ruleNote: { fontSize: 10.5, lineHeight: 15, color: nx.muted, marginTop: 3 },
+  ruleName: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: nx.ink, textAlign: 'center' },
+  ruleNote: { fontSize: 10.5, lineHeight: 15, color: nx.muted, marginTop: 3, textAlign: 'center' },
   policyLink: { fontSize: 11.5, color: nx.red, fontWeight: '600' },
   tier: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 5 },
   tierWhen: { flexShrink: 1, fontSize: 11.5, color: nx.muted },
   tierAmount: { fontSize: 12.5, fontWeight: '700', color: nx.red },
   tierFree: { color: nx.green },
   facts: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, marginBottom: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: nx.line },
-  fact: { flexGrow: 1, flexBasis: '50%', paddingVertical: 8 },
+  fact: { flexGrow: 1, flexBasis: '50%', alignItems: 'center', paddingVertical: 8 },
   factNext: { borderTopWidth: 1, borderTopColor: nx.line },
-  factLabel: { fontSize: 10.5, color: nx.muted },
-  factValue: { fontSize: 13, fontWeight: '600', color: nx.ink, marginTop: 1 },
-  payoutBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: nx.redSoft, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 4 },
-  payoutBoxLabel: { fontSize: 12, color: '#A6515A', fontWeight: '600' },
-  payoutBoxNote: { fontSize: 11, color: '#A6515A', marginTop: 1, opacity: 0.85 },
+  factLabel: { fontSize: 10.5, color: nx.muted, textAlign: 'center' },
+  factValue: { fontSize: 13, fontWeight: '600', color: nx.ink, marginTop: 1, textAlign: 'center' },
+  payoutBox: { alignItems: 'center', backgroundColor: nx.redSoft, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9, marginBottom: 6 },
+  centreRoute: { alignItems: 'center', paddingVertical: 4 },
+  centrePlace: { fontSize: 14.5, lineHeight: 20, fontWeight: '700', color: nx.ink, textAlign: 'center' },
+  centreDetail: { fontSize: 11, lineHeight: 15, color: nx.muted, textAlign: 'center' },
+  centreArrow: { fontSize: 13, lineHeight: 18, color: nx.red },
+  amountLabel: { fontSize: 12, fontWeight: '600', color: nx.ink, textAlign: 'center', marginTop: 2 },
+  amountInput: { height: 42, marginTop: 6, marginBottom: 10, borderWidth: 1, borderColor: nx.fieldLine, borderRadius: 10, backgroundColor: nx.white, fontSize: 16, color: nx.ink, textAlign: 'center' },
+  payoutBoxLabel: { fontSize: 12, color: '#A6515A', fontWeight: '600', textAlign: 'center' },
+  payoutBoxNote: { fontSize: 11, color: '#A6515A', marginTop: 1, opacity: 0.85, textAlign: 'center' },
   payoutBoxValue: { fontSize: 23, fontWeight: '700', letterSpacing: -0.7, color: nx.red },
 });

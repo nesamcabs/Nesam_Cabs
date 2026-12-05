@@ -458,13 +458,17 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
   ]);
   const fuelRule = fuelRuleOf(operations.data());
   const when = pickupInstant(b);
-  const messageFor = (time: string) => `${partnerPickup(b)} → ${text(b.drop)}${time} · ${text(b.vehicleCategory)}${b.fuelType === 'cng' ? ' (CNG)' : ''} · payout ${inr(money(offer.offeredPayout))}`;
+  const messageFor = (time: string) => `${partnerPickup(b)} → ${text(b.drop)}${time} · ${text(b.vehicleCategory)}${b.fuelType === 'cng' ? ' (CNG)' : ''}`;
+  const payoutText = ` · payout ${inr(money(offer.offeredPayout))}`;
   // A driver is told the reporting time; a vendor the pickup time.
-  const driverMessage = messageFor(driverReportText(asOffered(b), bookingRulesOf(operations.data())));
+  // A vendor driver is not told the partner payout.
+  const fleetMessage = messageFor(driverReportText(asOffered(b), bookingRulesOf(operations.data())));
+  const driverMessage = fleetMessage + payoutText;
+  const fleetDrivers = new Set(drivers.docs.filter((d) => d.data().vendorId).map((d) => d.id));
   const base = {
     category: 'bookings' as const, severity: 'info' as const, sound: 'new_booking' as const, event: 'new_duty' as const, push: true,
     title: 'New trip available',
-    message: messageFor(when ? ` · ${formatDateTime12(when)}` : ''),
+    message: messageFor(when ? ` · ${formatDateTime12(when)}` : '') + payoutText,
     bookingId, bookingCode: code(b, bookingId), cta: { label: 'View trip', page: 'marketplace', bookingId },
   };
   // An immediate Local / Rental duty is pushed (it rings) only to drivers who are online on a running Local Duty that serves
@@ -515,7 +519,7 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
   let sent = 0, failed = 0;
   for (let i = 0; i < targets.length; i += 25) {
     await Promise.all(targets.slice(i, i + 25).map(async (t) => {
-      const id = await notify({ ...base, ...(t.type === 'driver' ? { message: driverMessage } : {}), recipientId: t.id, recipientType: t.type, dedupeKey: `trip_available_${tag ? `${tag}_` : ''}${bookingId}_${t.id}` }).catch(() => { failed++; return null; });
+      const id = await notify({ ...base, ...(t.type === 'driver' ? { message: fleetDrivers.has(t.id) ? fleetMessage : driverMessage } : {}), recipientId: t.id, recipientType: t.type, dedupeKey: `trip_available_${tag ? `${tag}_` : ''}${bookingId}_${t.id}` }).catch(() => { failed++; return null; });
       if (id) sent++;
     }));
   }
@@ -964,7 +968,7 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
     auditInTx(tx, { action: 'bid_awarded', entity: 'booking', entityId: tripId, performedBy: admin.uid, performedByName: admin.name, role: 'admin', bookingId: tripId, next: { bidId, payout, bidder: bid.bidderId ?? bid.vendorId } });
     const to: NotifyInput = {
       recipientType: bid.bidderType === 'driver' ? 'driver' : 'vendor', recipientId: String(bid.bidderId ?? bid.vendorId), category: 'bookings', severity: 'success', sound: 'approval', event: 'bid_selected', push: true,
-      title: 'Your bid was accepted', message: `${label2} · ${inr(payout)}`, bookingId: tripId, bookingCode: label2, cta: { label: 'Open trip', page: 'trip', bookingId: tripId }, sentBy: admin.uid,
+      title: 'Your bid was accepted', message: bid.bidderType === 'driver' && fleetVendorId ? label2 : `${label2} · ${inr(payout)}`, bookingId: tripId, bookingCode: label2, cta: { label: 'Open trip', page: 'trip', bookingId: tripId }, sentBy: admin.uid,
     };
     pushes.push({ id: notifyInTx(tx, to), input: to });
     // The vendor is told: the trip, its amount and its responsibility are theirs.

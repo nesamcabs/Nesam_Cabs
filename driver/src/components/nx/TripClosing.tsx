@@ -35,12 +35,15 @@ export function EndOdometerPhoto({ tripId, taken, onTaken }: { tripId: string; t
   return (
     <>
       <View style={styles.row}>
-        <View style={styles.mark}>
-          {typeof taken === 'string' && taken ? <Image source={{ uri: taken }} style={styles.thumb} accessibilityLabel="Ending odometer photo" /> : <NxIcon name={taken ? 'check' : 'camera'} size={14} color={taken ? nx.green : nx.red} />}
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
+        {/* Shown once the photo is taken: its thumbnail, or a tick. */}
+        {taken ? (
+          <View style={styles.mark}>
+            {typeof taken === 'string' && taken ? <Image source={{ uri: taken }} style={styles.thumb} accessibilityLabel="Ending odometer photo" /> : <NxIcon name="check" size={14} color={nx.green} />}
+          </View>
+        ) : null}
+        <View style={{ alignItems: 'center' }}>
           <Text style={styles.title}>Ending odometer</Text>
-          <Text style={[styles.hint, !!taken && { color: nx.green }]}>{taken ? 'Captured live' : 'Photo of the dashboard reading'}</Text>
+          {taken ? <Text style={[styles.hint, { color: nx.green }]}>Captured live</Text> : null}
         </View>
         <Pressable style={styles.take} onPress={() => void open()} disabled={opening} accessibilityRole="button" accessibilityLabel={`${taken ? 'Retake' : 'Take'} ending odometer photo`} hitSlop={7}>
           <NxIcon name={taken ? 'refresh' : 'camera'} size={12} color={nx.tripRed} />
@@ -65,21 +68,12 @@ export function EndOdometerPhoto({ tripId, taken, onTaken }: { tripId: string; t
 }
 
 /** The amount to take from the customer, and how it was received. Nothing to choose when there is nothing to collect. */
-export function CollectBox({ amount, companyPays, method, onMethod }: { amount: number; companyPays: boolean; method: 'Cash' | 'UPI'; onMethod: (m: 'Cash' | 'UPI') => void }) {
+export function CollectBox({ amount, companyPays }: { amount: number; companyPays: boolean }) {
   const collect = !companyPays && amount > 0;
   return (
     <View style={[styles.collect, !collect && { backgroundColor: nx.greenSoft }]}>
-      <Text style={[styles.collectLabel, !collect && { color: nx.green }]}>{companyPays ? 'Company pays this trip' : collect ? `Collect from customer (${method})` : 'Already paid'}</Text>
+      <Text style={[styles.collectLabel, !collect && { color: nx.green }]}>{companyPays ? 'Company pays this trip' : collect ? 'Balance to collect' : 'Already paid'}</Text>
       <Text style={[styles.collectValue, !collect && { color: nx.green }]} numberOfLines={1} adjustsFontSizeToFit>{formatINR(collect ? amount : 0)}</Text>
-      {collect ? (
-        <View style={styles.methods}>
-          {(['Cash', 'UPI'] as const).map((m) => (
-            <Pressable key={m} style={[styles.method, method === m && styles.methodOn]} onPress={() => onMethod(m)} accessibilityRole="radio" accessibilityState={{ selected: method === m }} accessibilityLabel={`Received by ${m}`}>
-              <Text style={[styles.methodText, method === m && { color: nx.white }]}>{m}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -95,19 +89,15 @@ export function AskButtons({ back, go, onBack, onGo }: { back: string; go: strin
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  row: { alignItems: 'center', gap: 7, paddingVertical: 8 },
   mark: { width: 32, height: 32, borderRadius: 16, backgroundColor: nx.redSoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   thumb: { width: '100%', height: '100%' },
-  title: { fontSize: 12.5, fontWeight: '600', color: nx.tripInk },
+  title: { fontSize: 12.5, fontWeight: '600', color: nx.tripInk, textAlign: 'center' },
   hint: { fontSize: 10.5, lineHeight: 15, color: nx.muted },
   take: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 30, paddingHorizontal: 10, borderRadius: 8, backgroundColor: nx.redSoft },
   takeText: { fontSize: 11, fontWeight: '700', color: nx.tripRed },
   collect: { alignItems: 'center', gap: 4, marginTop: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: nx.redSoft },
   collectLabel: { fontSize: 11.5, fontWeight: '700', color: nx.redDark },
   collectValue: { fontSize: 28, lineHeight: 34, fontWeight: '700', color: nx.redDark },
-  methods: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  method: { minWidth: 84, alignItems: 'center', paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: '#F7CDD3', backgroundColor: nx.white },
-  methodOn: { backgroundColor: nx.red, borderColor: nx.red },
-  methodText: { fontSize: 12, fontWeight: '700', color: nx.redDark },
   ask: { flexDirection: 'row', gap: 10 },
 });

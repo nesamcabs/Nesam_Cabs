@@ -55,13 +55,29 @@ const DUE_FOR_MS = 3 * 3600000;
 export const pickupTimeCame = (t: TripDetails, now: number) =>
   t.status === 'Assigned' && !tripIsActive(t) && !!t.pickupAt && now >= t.pickupAt.getTime() && now - t.pickupAt.getTime() <= DUE_FOR_MS;
 
+/**
+ * A fleet driver is never shown the partner payout: only what is to be (or was) collected from the customer, and what the
+ * customer had paid before that.
+ */
+function fleetCash(t: TripDetails): { amount: string; caption: string } {
+  const paid = t.totalPaid ?? 0;
+  const due = t.balanceDue ?? Math.max(0, t.fareAmount - paid);
+  const taken = t.cashAtTripEnd;
+  // After Trip End the paid total includes what the driver took, so that is left out of the advance.
+  if (taken !== undefined) return { amount: `Collected ${formatINR(taken)}`, caption: `Advance paid ${formatINR(Math.max(0, paid - taken))}` };
+  return {
+    amount: due > 0 ? `Collect ${formatINR(due)}` : 'Nothing to collect',
+    caption: `${t.status === 'Completed' ? 'Customer paid' : 'Advance paid'} ${formatINR(paid)}`,
+  };
+}
+
 export function payoutLabel(t: TripDetails): string {
-  if (t.fleetTrip) return 'Paid by your fleet';
+  if (t.fleetTrip) return fleetCash(t).amount;
   return t.payoutRecorded ? formatINR(t.driverEarnings) : 'Not recorded';
 }
 
 export function payoutCaption(t: TripDetails): string {
-  if (t.fleetTrip) return 'Settled by your fleet operator';
+  if (t.fleetTrip) return fleetCash(t).caption;
   if (!t.payoutRecorded) return 'Payout not recorded yet';
   return t.payoutFinalized ? 'Finalized by NESAM finance' : 'Agreed payout';
 }

@@ -247,6 +247,8 @@ export interface TripDetails {
   viaPlaces?: TripLocation[];
   distanceKm: number;
   vehicleType: string;
+  /** The fuel the duty was booked on; a booking that says nothing is Diesel / Petrol, as on the published duty. */
+  fuelType?: 'cng' | 'diesel_petrol';
   serviceType: string;
   fareAmount: number;
   /** The agreed payout recorded on the booking; 0 when none is recorded (see payoutRecorded). */

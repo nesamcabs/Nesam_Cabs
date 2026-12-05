@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
 
 /** A soft drop shadow under the call button. */
 const lift = Platform.select({
-  web: { boxShadow: '0 12px 26px rgba(207,0,53,0.35)' } as object,
+  web: { boxShadow: '0 12px 26px rgba(227,30,36,0.35)' } as object,
   default: { shadowColor: nx.red, shadowOpacity: 0.35, shadowRadius: 13, shadowOffset: { width: 0, height: 10 }, elevation: 7 },
 });
 

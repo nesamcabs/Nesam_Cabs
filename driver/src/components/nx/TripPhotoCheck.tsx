@@ -23,10 +23,11 @@ const expired = (s: CaptureSession) => s.expiresAtMs <= Date.now();
 const message = (e: unknown, fallback: string) => (e instanceof ActionError ? e.message : describeError(e, fallback));
 
 type StepKey = Slot | 'confirm';
-const LOOK: Record<Slot, { short: string; title: string; about: string; ready: string; icon: NxIconName; button: string }> = {
-  selfie: { short: 'Selfie', title: 'Driver Selfie', about: 'Ensure your face is clearly visible in good lighting', ready: 'Front camera ready', icon: 'user', button: 'Take Selfie Photo' },
-  front: { short: 'Vehicle', title: 'Vehicle Front', about: 'Capture the front view with the number plate clearly visible', ready: 'Rear camera ready', icon: 'car', button: 'Take Vehicle Photo' },
-  odometer: { short: 'Odometer', title: 'Starting Odometer', about: 'Capture the meter photo and confirm the starting km', ready: 'Rear camera ready', icon: 'camera', button: 'Tap to Take Odometer Photo' },
+const LOOK: Record<Slot, { short: string; title: string; about: string; icon: NxIconName; button: string }> = {
+  // No heading over the selfie box.
+  selfie: { short: 'Selfie', title: '', about: '', icon: 'user', button: 'Take Selfie Photo' },
+  front: { short: 'Vehicle', title: 'Vehicle Front', about: '', icon: 'car', button: 'Take Vehicle Photo' },
+  odometer: { short: 'Odometer', title: 'Starting Odometer', about: '', icon: 'camera', button: 'Tap to Take Odometer Photo' },
 };
 
 export function TripPhotoCheck({ tripId, submitLabel = 'Proceed to Pickup', onPhotoStep }: { tripId: string; submitLabel?: string; /** Given by a page that lets the selfie or vehicle photo fill the height left on screen. */ onPhotoStep?: (on: boolean) => void }) {
@@ -191,7 +192,7 @@ export function TripPhotoCheck({ tripId, submitLabel = 'Proceed to Pickup', onPh
   const slotOf = (k: Slot) => SLOTS.find((x) => x.slot === k)!;
   const takeLabel = (k: Slot) => `${photos[k] ? 'Retake' : 'Take'} ${slotOf(k).label} photo`;
   const nextKey = keys[index + 1];
-  const nextTitle = nextKey === 'confirm' ? 'Next: Review' : nextKey ? nextKey === 'front' ? 'Next' : `Next: ${LOOK[nextKey].short}` : '';
+  const nextTitle = nextKey === 'confirm' ? 'Submit' : nextKey ? 'Next' : '';
   // Once a selfie or vehicle photo is taken, only Retake and Next are offered.
   const shot = (current === 'selfie' || current === 'front') && !!photos[current];
 
@@ -215,7 +216,7 @@ export function TripPhotoCheck({ tripId, submitLabel = 'Proceed to Pickup', onPh
   const heading = (title: string, about: string) => (
     <>
       <Text style={styles.title}>{title}</Text>
-      <Text style={styles.about}>{about}</Text>
+      {about ? <Text style={styles.about}>{about}</Text> : null}
     </>
   );
 
@@ -223,16 +224,14 @@ export function TripPhotoCheck({ tripId, submitLabel = 'Proceed to Pickup', onPh
     <>
       {current === 'selfie' || current === 'front' ? (
         <>
-          {heading(LOOK[current].title, LOOK[current].about)}
+          {LOOK[current].title ? heading(LOOK[current].title, LOOK[current].about) : null}
           {photos[current] ? (
             preview(current)
           ) : (
-            <View style={[styles.empty, photoSize]}>
+            <View style={[styles.empty, photoSize]} accessibilityLabel={slotOf(current).hint}>
               <View style={styles.emptyIcon}>
-                <NxIcon name={LOOK[current].icon} size={20} color={nx.red} />
+                <NxIcon name="camera" size={20} color={nx.red} />
               </View>
-              <Text style={styles.emptyTitle}>{LOOK[current].ready}</Text>
-              <Text style={styles.emptyText}>{slotOf(current).hint}</Text>
             </View>
           )}
         </>
@@ -240,7 +239,7 @@ export function TripPhotoCheck({ tripId, submitLabel = 'Proceed to Pickup', onPh
 
       {current === 'odometer' ? (
         <>
-          {heading(LOOK.odometer.title, odometerPhoto ? LOOK.odometer.about : 'Confirm the starting km on the meter')}
+          {heading(LOOK.odometer.title, '')}
           {!odometerPhoto ? null : photos.odometer ? (
             <View>
               {preview('odometer', true)}
@@ -281,7 +280,6 @@ export function TripPhotoCheck({ tripId, submitLabel = 'Proceed to Pickup', onPh
 
       {current === 'confirm' ? (
         <>
-          {heading('Review & Start Procedure', 'Tap any item to edit before you continue')}
           <View style={styles.tiles}>
             {keys.map((k) =>
               k === 'confirm' || (k === 'odometer' && !odometerPhoto) ? null : (
@@ -308,12 +306,6 @@ export function TripPhotoCheck({ tripId, submitLabel = 'Proceed to Pickup', onPh
       ) : null}
 
       <View style={styles.foot}>
-        {shot ? null : (
-          <View style={styles.cameraOnly}>
-            <NxIcon name="shield" size={13} color={nx.muted} />
-            <Text style={styles.hint}>Live camera only · Gallery upload unavailable</Text>
-          </View>
-        )}
         <NxFormError message={error} />
         <View style={styles.actions}>
           {index > 0 && !shot ? (
@@ -328,10 +320,10 @@ export function TripPhotoCheck({ tripId, submitLabel = 'Proceed to Pickup', onPh
                 <NxButton title={nextTitle} trailingIcon="chevron" onPress={() => goTo(nextKey!)} style={styles.grow} />
               </>
             ) : (
-              <NxButton title={opening === current ? 'Opening…' : LOOK[current].button} accessibilityLabel={takeLabel(current)} icon="camera" disabled={busy || !!opening} onPress={() => void take(current)} style={styles.grow} />
+              <NxButton title={opening === current ? 'Opening…' : LOOK[current].button} accessibilityLabel={takeLabel(current)} large icon="camera" disabled={busy || !!opening} onPress={() => void take(current)} style={styles.grow} />
             )
           ) : null}
-          {current === 'odometer' ? <NxButton title="Next: Review" trailingIcon="chevron" disabled={!done('odometer')} onPress={() => goTo('confirm')} style={styles.grow} /> : null}
+          {current === 'odometer' ? <NxButton title="Submit" trailingIcon="chevron" disabled={!done('odometer')} onPress={() => goTo('confirm')} style={styles.grow} /> : null}
           {current === 'confirm' ? <NxButton title={busy ? 'Submitting…' : submitLabel} trailingIcon="arrow" loading={busy} disabled={!allTaken || !(readingNum > 0)} onPress={() => void submit()} style={styles.grow} /> : null}
         </View>
         {testAccount && (current === 'selfie' || current === 'front') && !photos[current] ? (
@@ -367,9 +359,7 @@ const styles = StyleSheet.create({
   about: { marginBottom: 6, fontSize: 10.5, lineHeight: 14, color: nx.tripMuted, textAlign: 'center' },
   empty: { alignItems: 'center', justifyContent: 'center', padding: 8, borderRadius: 14, borderWidth: 2, borderStyle: 'dashed', borderColor: '#F7CDD3', backgroundColor: '#FFF8F9' },
   emptyShort: { minHeight: 74 },
-  emptyIcon: { width: 34, height: 34, borderRadius: 17, marginBottom: 4, backgroundColor: nx.redFill, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { fontSize: 12, fontWeight: '600', color: nx.tripInk, textAlign: 'center' },
-  emptyText: { marginTop: 2, fontSize: 10.5, lineHeight: 15, color: nx.tripMuted, textAlign: 'center' },
+  emptyIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: nx.redFill, alignItems: 'center', justifyContent: 'center' },
   emptyAction: { fontSize: 12, fontWeight: '700', color: nx.tripRed, textAlign: 'center' },
   preview: { borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: nx.line, backgroundColor: nx.page },
   previewImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
@@ -381,10 +371,10 @@ const styles = StyleSheet.create({
   retake: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 38, paddingHorizontal: 13, borderRadius: 11, backgroundColor: nx.page },
   retakeText: { fontSize: 11.5, fontWeight: '700', color: nx.tripInk },
   retakeOver: { position: 'absolute', right: 8, bottom: 8, minHeight: 30, paddingHorizontal: 10, borderRadius: 8, backgroundColor: nx.white },
-  odoLabel: { marginTop: 7, marginBottom: 4, fontSize: 11, fontWeight: '700', color: nx.tripMuted },
-  odoBox: { flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingLeft: 12, paddingRight: 10, borderWidth: 1, borderColor: nx.fieldLine, borderRadius: 10, backgroundColor: nx.white },
-  odoInput: { flex: 1, minWidth: 0, fontSize: 16, fontWeight: '700', color: nx.tripInk, paddingVertical: 6, width: '100%' },
-  odoUnitWrap: { alignSelf: 'stretch', justifyContent: 'center', marginLeft: 8, paddingLeft: 10, borderLeftWidth: 1, borderLeftColor: nx.line },
+  odoLabel: { marginTop: 7, marginBottom: 4, fontSize: 11, fontWeight: '700', color: nx.tripMuted, textAlign: 'center' },
+  odoBox: { flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingLeft: 50, paddingRight: 10, borderWidth: 1, borderColor: nx.fieldLine, borderRadius: 10, backgroundColor: nx.white },
+  odoInput: { flex: 1, minWidth: 0, fontSize: 16, fontWeight: '700', color: nx.tripInk, paddingVertical: 6, width: '100%', textAlign: 'center' },
+  odoUnitWrap: { alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center', width: 32, marginLeft: 8, paddingLeft: 8, borderLeftWidth: 1, borderLeftColor: nx.line },
   odoUnit: { fontSize: 12, fontWeight: '700', color: nx.tripMuted },
   scanNote: { marginTop: 6, fontSize: 10.5, lineHeight: 15, color: nx.tripMuted, textAlign: 'center' },
   tiles: { flexDirection: 'row', gap: 8 },
@@ -392,14 +382,12 @@ const styles = StyleSheet.create({
   tilePhoto: { alignSelf: 'stretch', height: 62, borderRadius: 8, overflow: 'hidden', backgroundColor: nx.redSoft, alignItems: 'center', justifyContent: 'center' },
   tileName: { marginTop: 5, fontSize: 11, fontWeight: '700', color: nx.tripInk },
   tileEdit: { fontSize: 10, fontWeight: '700', color: nx.tripRed },
-  kmRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, padding: 11, borderRadius: 12, borderWidth: 1, borderColor: nx.line, backgroundColor: nx.page },
-  kmLabel: { fontSize: 10.5, color: nx.tripMuted },
-  kmValue: { fontSize: 16, fontWeight: '700', color: nx.tripInk },
-  change: { minHeight: 30, justifyContent: 'center', paddingHorizontal: 11, borderRadius: 8, backgroundColor: nx.redSoft },
+  kmRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10, padding: 11, borderRadius: 12, borderWidth: 1, borderColor: nx.line, backgroundColor: nx.page },
+  kmLabel: { fontSize: 10.5, color: nx.tripMuted, textAlign: 'center' },
+  kmValue: { fontSize: 16, fontWeight: '700', color: nx.tripInk, textAlign: 'center' },
+  change: { position: 'absolute', right: 11, minHeight: 30, justifyContent: 'center', paddingHorizontal: 11, borderRadius: 8, backgroundColor: nx.redSoft },
   changeText: { fontSize: 11, fontWeight: '700', color: nx.tripRed },
   foot: { marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: nx.line },
-  cameraOnly: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 6 },
-  hint: { fontSize: 10.5, lineHeight: 15, color: nx.muted },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   back: { width: 38, minHeight: 38, borderRadius: 11, backgroundColor: nx.page, alignItems: 'center', justifyContent: 'center' },
   grow: { flex: 1, minHeight: 38 },
