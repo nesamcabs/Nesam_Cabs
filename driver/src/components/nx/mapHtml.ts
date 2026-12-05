@@ -27,6 +27,8 @@ export interface MapLine {
   from: LatLng;
   to: LatLng;
   tone: 'ink' | 'red';
+  /** The road to follow, as [lat, lng] points: drawn solid in place of the straight dashed line. */
+  path?: [number, number][];
 }
 
 /** The driver's own position, with what the phone knows about it. */

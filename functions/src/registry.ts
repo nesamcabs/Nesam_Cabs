@@ -32,6 +32,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   backfillFulfilmentRoute: fns.backfillFulfilmentRoute,
   // money
   recordPayment: fns.recordPayment,
+  setAutoRecordCash: fns.setAutoRecordCash,
   voidPayment: fns.voidPayment,
   saveFareAdjustment: fns.saveFareAdjustment,
   savePlatformFee: fns.savePlatformFee,

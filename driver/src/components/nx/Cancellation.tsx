@@ -60,15 +60,19 @@ export function PolicyDialog({ visible, onClose, policy }: { visible: boolean; o
   );
 }
 
-function Choice({ icon, title, sub, onPress, label }: { icon: 'document' | 'shield' | 'alert'; title: string; sub?: string; onPress: () => void; label?: string }) {
+/** One row of the help list; the same look as the Help & support popup (Shell.tsx). */
+function Choice({ icon, title, sub, onPress, label, last }: { icon: 'document' | 'shield' | 'alert'; title: string; sub: string; onPress: () => void; label?: string; last?: boolean }) {
+  const danger = icon === 'alert';
   return (
-    <Pressable style={styles.choice} onPress={onPress} accessibilityRole="button" accessibilityLabel={label ?? title}>
-      <NxIcon name={icon} size={18} color={icon === 'alert' ? nx.red : nx.tripRed} />
-      <View style={{ flex: 1 }}>
-        <Text style={styles.choiceTitle}>{title}</Text>
-        {sub ? <Text style={styles.choiceSub}>{sub}</Text> : null}
+    <Pressable style={(s) => [styles.choice, last && { borderBottomWidth: 0 }, s.pressed && { backgroundColor: nx.page }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={label ?? title}>
+      <View style={[styles.choiceIcon, danger && { backgroundColor: nx.redSoft }]}>
+        <NxIcon name={icon} size={15} color={danger ? nx.red : nx.muted} />
       </View>
-      <NxIcon name="chevron" size={16} color={nx.muted} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.choiceTitle}>{title}</Text>
+        <Text style={styles.choiceSub}>{sub}</Text>
+      </View>
+      <NxIcon name="chevron" size={14} color={nx.muted} />
     </Pressable>
   );
 }
@@ -89,29 +93,20 @@ export function HelpCancellationDialog({ visible, onClose, trip, request, policy
     : request?.status === 'Pending' ? 'Your request is with NESAM office. The duty remains assigned until admin approves the cancellation.'
       : request?.status === 'Declined' ? 'Your cancellation request was declined. The duty remains assigned. Call NESAM office to discuss the next steps.'
         : trip.fleetTrip ? 'Your vendor manages changes to this duty. Call your vendor or the NESAM office.'
-          : 'Before trip start, you can send a cancellation request in the app.';
+          : 'Before trip start, you can send a cancellation request here.';
   return (
-    <NxDialog visible={visible} onClose={close} eyebrow={trip.bookingId} title={started ? 'Trip started · Office help' : 'Help & Cancellation'}
-      footer={
-        <>
-          <NxButton title="Call NESAM Office" icon="phone" variant={started ? 'primary' : 'secondary'} onPress={() => call(SUPPORT_PHONE)} accessibilityLabel={`Call NESAM office on ${SUPPORT_PHONE_DISPLAY}`} />
-          <Text style={styles.officeNumber}>{SUPPORT_PHONE_DISPLAY}</Text>
-          <Text style={styles.officeNote}>{started ? 'Call the office for trip changes or an urgent issue.' : 'For an immediate or urgent issue, call the office.'}</Text>
-        </>
-      }>
-      <Text style={styles.intro}>{intro}</Text>
-      {canRequest ? (
-        <>
-          <Choice icon="document" title="Request cancellation" sub="Select reason → Send Request → Admin review" onPress={() => setMode('request')} />
-          <View style={styles.rules}>
-            {['Any potential penalty is shown before you submit.', 'The duty is cancelled only after admin approval.', 'Admin may waive the penalty for a valid reason.'].map((r) => (
-              <Text key={r} style={nxText.small}>• {r}</Text>
-            ))}
-          </View>
-        </>
-      ) : null}
-      {!started ? <Choice icon="shield" title="Cancellation policy" onPress={() => setMode('policy')} /> : null}
-      <Choice icon="alert" title={`Emergency: police (${EMERGENCY_NUMBER})`} sub={`In danger or an accident, call ${EMERGENCY_NUMBER} first.`} onPress={() => call(EMERGENCY_NUMBER)} label={`Call police emergency number ${EMERGENCY_NUMBER}`} />
+    <NxDialog visible={visible} onClose={close} compact eyebrow={trip.bookingId} title={started ? 'Trip started · Office help' : 'Help & Cancellation'}
+      footer={<NxButton title="Call NESAM Office" icon="phone" onPress={() => call(SUPPORT_PHONE)} accessibilityLabel={`Call NESAM office on ${SUPPORT_PHONE_DISPLAY}`} />}>
+      <View style={styles.office}>
+        <Text style={styles.officeCaps}>NESAM OFFICE</Text>
+        <Text style={styles.officeNumber} numberOfLines={1} adjustsFontSizeToFit>{SUPPORT_PHONE_DISPLAY}</Text>
+        <Text style={styles.intro}>{intro}</Text>
+      </View>
+      <View style={styles.list}>
+        {canRequest ? <Choice icon="document" title="Request cancellation" sub="Needs office approval" onPress={() => setMode('request')} /> : null}
+        {!started ? <Choice icon="shield" title="Cancellation policy" sub="Penalty and waiver" onPress={() => setMode('policy')} /> : null}
+        <Choice icon="alert" title={`Emergency: police (${EMERGENCY_NUMBER})`} sub={`In danger or an accident, call ${EMERGENCY_NUMBER} first.`} onPress={() => call(EMERGENCY_NUMBER)} label={`Call police emergency number ${EMERGENCY_NUMBER}`} last />
+      </View>
     </NxDialog>
   );
 }
@@ -233,12 +228,15 @@ export function CancelledRequestCard({ request: c }: { request: DriverCancellati
 }
 
 const styles = StyleSheet.create({
-  intro: { fontSize: 13, lineHeight: 20, color: nx.muted, marginBottom: 12 },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: nx.line, borderRadius: nxRadius.button, padding: 14, marginTop: 10, minHeight: 52 },
-  choiceTitle: { fontSize: 14, fontWeight: '600', color: nx.ink },
-  choiceSub: { fontSize: 12, color: nx.muted, marginTop: 2 },
-  rules: { marginTop: 10, gap: 4, paddingHorizontal: 4 },
-  officeNumber: { textAlign: 'center', fontSize: 15, fontWeight: '700', color: nx.ink, marginTop: 10 },
+  office: { alignItems: 'center', paddingBottom: 12 },
+  officeCaps: { fontSize: 10, letterSpacing: 1.35, fontWeight: '700', color: nx.muted },
+  officeNumber: { fontSize: 21, lineHeight: 28, fontWeight: '700', color: nx.ink, marginTop: 2 },
+  intro: { textAlign: 'center', fontSize: 11.5, lineHeight: 17, color: nx.muted, marginTop: 3 },
+  list: { borderWidth: 1, borderColor: nx.line, borderRadius: nxRadius.button, overflow: 'hidden' },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 11, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: nx.line },
+  choiceIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: nx.page, alignItems: 'center', justifyContent: 'center' },
+  choiceTitle: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: nx.ink },
+  choiceSub: { fontSize: 11, lineHeight: 16, color: nx.muted },
   officeNote: { textAlign: 'center', fontSize: 12, color: nx.muted, marginTop: 4 },
   policy: { borderWidth: 1, borderColor: nx.line, borderRadius: nxRadius.button, overflow: 'hidden', marginTop: 6 },
   policyGroup: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: nx.muted, backgroundColor: nx.page, paddingHorizontal: 12, paddingVertical: 6 },

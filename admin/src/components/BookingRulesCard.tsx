@@ -17,7 +17,7 @@ import type { VehicleCategory } from "../types";
 import { DEFAULT_REPORTING_MINUTES, LOCAL_CHARGE_KEYS, LOCAL_DEFAULT_AFTER_REACHED, type LocalChargeKey, MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, MIN_REACHED_KM, MAX_REACHED_KM, assignByMs, gracePreview, reportingPreview, type DistanceUnit, type ReachedDistanceRow } from "../domain/bookingRules";
 import {
   AUTO_PUBLISH_TRIP_LABEL, AUTO_PUBLISH_TRIP_TYPES,
-  toggleTripType,type AutoPublishRule, type AutoPublishTripType,
+  toggleTripType,type AutoPublishRule, type AutoPublishTripType, MAX_BID_START_BELOW_PERCENT,
 } from "../domain/publishing";
 
 /** One distance box: what is typed, in km or in metres. Saved as km with the unit beside it. */
@@ -47,6 +47,7 @@ interface Form {
   cancelSkip: AutoPublishTripType[]; graceSkip: AutoPublishTripType[]; republishSkip: AutoPublishTripType[];
   vamSkip: AutoPublishTripType[]; dnsSkip: AutoPublishTripType[]; vcSkip: AutoPublishTripType[]; dcSkip: AutoPublishTripType[];
   autoPublish: AutoPublishRule;
+  bidBelow: string;
   autoCancelUnclaimed: boolean;
   grace: string;
   republishOnFailure: boolean;
@@ -76,7 +77,7 @@ const str = (n: number | null | undefined) => (n === null || n === undefined ? "
 function formOf(s: OperationsSettings): Form {
   const r = s.rules, p = s.partnerCancellation;
   return {
-    autoApprove: r.autoApprove, autoApproveOff: [...r.autoApproveOff], autoPublish: { ...r.autoPublish, tripTypes: [...r.autoPublish.tripTypes] }, autoCancelUnclaimed: r.autoCancelUnclaimed, grace: String(r.graceMinutes), republishOnFailure: r.republishOnFailure,
+    autoApprove: r.autoApprove, autoApproveOff: [...r.autoApproveOff], autoPublish: { ...r.autoPublish, tripTypes: [...r.autoPublish.tripTypes] }, bidBelow: String(r.bidStartBelowPercent), autoCancelUnclaimed: r.autoCancelUnclaimed, grace: String(r.graceMinutes), republishOnFailure: r.republishOnFailure,
     windowHours: r.vendorAssignment.configured || r.paused.assignment ? String(r.vendorAssignment.windowHours) : "", beforeHours: r.vendorAssignment.configured || r.paused.assignment ? String(r.vendorAssignment.beforePickupHours) : "",
     driverWait: str(r.driverNoShowWaitMinutes ?? r.paused.driverNoShow), customerWait: str(r.customerNoShowWaitMinutes ?? r.paused.customerNoShow),
     reportingOn: r.paused.reporting === null, assignOn: !r.paused.assignment, driverOn: r.driverNoShowWaitMinutes !== null, customerOn: r.customerNoShowWaitMinutes !== null,
@@ -117,6 +118,7 @@ function problemOf(f: Form): string | null {
     const on = AUTO_PUBLISH_TRIP_TYPES.filter((t) => f.autoPublish.services[t].enabled);
     if (!on.length) return "Auto Publish: choose at least one trip type.";
   }
+  if (!whole(f.bidBelow) || num(f.bidBelow) < 1 || num(f.bidBelow) > MAX_BID_START_BELOW_PERCENT) return `Bidding start: a whole percent from 1 to ${MAX_BID_START_BELOW_PERCENT}.`;
   if (!whole(f.grace) || num(f.grace) > MAX_GRACE_MINUTES) return `Grace period: whole minutes from 0 to ${MAX_GRACE_MINUTES}.`;
   const anyHours = f.windowHours.trim() !== "" || f.beforeHours.trim() !== "";
   if (f.assignOn && anyHours && (!hoursOk(f.windowHours) || !hoursOk(f.beforeHours) || num(f.windowHours) <= 0)) return "Nesam Partner assignment deadline: enter both hour values (0–72; the window after accepting must be above 0).";
@@ -488,7 +490,7 @@ export default function BookingRulesCard() {
     const amount = (v: string) => (v.trim() === "" ? null : num(v));
     try {
       await saveBookingRules({
-        autoApprove: form.autoApprove, autoApproveOff: form.autoApproveOff, autoPublish: form.autoPublish, autoCancelUnclaimed: form.autoCancelUnclaimed, graceMinutes: num(form.grace), republishOnFailure: form.republishOnFailure,
+        autoApprove: form.autoApprove, autoApproveOff: form.autoApproveOff, autoPublish: form.autoPublish, bidStartBelowPercent: num(form.bidBelow), autoCancelUnclaimed: form.autoCancelUnclaimed, graceMinutes: num(form.grace), republishOnFailure: form.republishOnFailure,
         // Hours that are not valid are left as saved (possible only while the deadline is off).
         vendorAssignment: hoursOk(form.windowHours) && hoursOk(form.beforeHours) && num(form.windowHours) > 0 ? { windowHours: num(form.windowHours), beforePickupHours: num(form.beforeHours) } : null,
         driverNoShowWaitMinutes: form.driverOn ? num(form.driverWait) : null, customerNoShowWaitMinutes: form.customerOn ? num(form.customerWait) : null,
@@ -545,7 +547,10 @@ export default function BookingRulesCard() {
       <div className="brx-stops">
       <Group title="Approval & publishing" about="What happens when a new booking arrives.">
         <AutoApprovePanel enabled={form.autoApprove} skipped={form.autoApproveOff} disabled={off} onEnabled={(autoApprove) => set({ autoApprove })} onSkipped={(autoApproveOff) => set({ autoApproveOff })} />
-        <AutoPublishPanel rule={form.autoPublish} terms={ops.partnerRules} disabled={off} onChange={(autoPublish) => set({ autoPublish })} />
+        <AutoPublishPanel rule={form.autoPublish} terms={ops.partnerRules} bidStartBelow={ops.rules.bidStartBelowPercent} disabled={off} onChange={(autoPublish) => set({ autoPublish })} />
+        <Row icon="badge-indian-rupee" title="Bidding start amount" about="For a duty published as Bidding: the maximum payout is the driver payout, and the offer starts this percent below it. Used on the Publish duty panel, where the office can still change both amounts, and by Auto Publish.">
+          <NumberBox label="Bidding start percent below the driver payout" value={form.bidBelow} disabled={off} unit="% below driver payout" unitWidth="w-[170px]" onChange={(v) => set({ bidBelow: v })} />
+        </Row>
       </Group>
 
       <Group title="Unclaimed bookings" about="When no one accepts in time, or a partner fails.">

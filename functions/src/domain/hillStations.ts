@@ -153,7 +153,7 @@ export function parseHillStationConfig(raw: unknown, classKeys: readonly string[
 export function hillStationsOf(cfg?: HillStationConfig | null): HillStation[] {
   const off = new Set(cfg?.disabledStations ?? []);
   const byId = new Map<string, HillStation>(HILL_STATIONS.filter((s) => !off.has(s.id)).map((s) => [s.id, s]));
-  for (const s of cfg?.stations ?? []) byId.set(s.id, s);
+  for (const s of cfg?.stations ?? []) if (!off.has(s.id)) byId.set(s.id, s);
   return [...byId.values()];
 }
 

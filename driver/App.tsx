@@ -21,6 +21,7 @@ import { MainNavigator } from './src/navigation/MainNavigator';
 import { navigationRef } from './src/navigation/navigationRef';
 import { DriverDataProvider } from './src/context/DriverData';
 import { LegalGate } from './src/components/LegalGate';
+import { DeviceGate } from './src/components/DeviceGate';
 import { signOutUser, subscribeToAuthUser } from './src/services/authService';
 import { claimDriverInvite, emptyRegistration, formatPhone, getDriverInvite, subscribeToDriverAccount, type DriverInvite } from './src/services/driverService';
 import type { DriverAccount } from './src/types/driver';
@@ -174,6 +175,7 @@ function Root() {
     <LegalGate key={account.driver.id} role="driver">
       <DriverDataProvider account={account}>
         <MainNavigator onSignOut={signOut} />
+        <DeviceGate onSignOut={signOut} />
       </DriverDataProvider>
     </LegalGate>
   );

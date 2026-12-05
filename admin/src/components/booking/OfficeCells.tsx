@@ -61,20 +61,12 @@ export function AutoPublishHold({ b }: { b: Booking }) {
   return n ? <span className="ds-hold" data-tone={n.tone} title={n.detail}>{n.title}</span> : null;
 }
 
-/** The fuel the customer booked, as a small neutral label. */
-/** A small picture for the fuel: a leaf for CNG (the clean fuel), a fuel pump for Diesel. */
-function FuelIcon({ fuel }: { fuel: string }) {
-  if (fuel === "CNG") return <svg className="ds-fuel__icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M20 4C11 4 5 8.5 5 14.5c0 1.4.4 2.6 1 3.5C7.2 19.2 8.6 20 10.5 20 16 20 20 14 20 4Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M4 21c2-4 5-7 9-10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
-  if (fuel === "Diesel") return <svg className="ds-fuel__icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M15 9h2.5a2 2 0 0 1 2 2v5.5a1.5 1.5 0 0 0 3 0V8l-3-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /><path d="M7 8h5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>;
-  return null;
-}
-
+/** The fuel the customer booked: the word alone in its fuel colour — no box, no picture. */
 export function FuelTag({ b }: { b: Booking }) {
   const fuel = requestedFuelOf(b);
   return (
-    <span className="ds-fuel" data-fuel={fuel === FUEL_NOT_SPECIFIED ? undefined : fuel.toLowerCase()} data-unknown={fuel === FUEL_NOT_SPECIFIED ? "true" : undefined} title="Fuel the customer booked">
-      <span className="ds-fuel__dot" aria-hidden="true"><FuelIcon fuel={fuel} /></span>
-      <span className="ds-fuel__name">{fuel}</span>
+    <span className="ds-fuel" data-unknown={fuel === FUEL_NOT_SPECIFIED ? "true" : undefined} title="Fuel the customer booked">
+      {fuel === FUEL_NOT_SPECIFIED ? fuel : <FuelText value={fuel} />}
     </span>
   );
 }

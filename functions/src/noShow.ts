@@ -1,4 +1,5 @@
-// The two pickup buttons, for every service except Local and Rental (Admin → Rules & penalties):
+// A Local (Pickup & Drop) ride also uses driverCustomerNoShow ("Cancel ride"): 5 minutes after arrival, with the Local
+// no-show charge. Rental has neither. The two pickup buttons, for every other service (Admin → Rules & penalties):
 //   Driver app    "Customer not here"   after "Reached pickup" and the configured wait: closes the trip as the customer's
 //                                       no-show and records the charge for the booked vehicle category.
 //   Customer app  "Driver is not here"  from the pickup time: tells the office and the partner, and stops the trip being
@@ -10,7 +11,7 @@ import { DocumentData, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
 import { maxRefund, summarizePayments, tripSubStatusOf } from './domain/bookingFlow';
-import { bookingRulesOf, customerNoShowChargeOf, customerWaitEndsMs, driverMissingReported, pickupButtonsApply, pickupMsOf } from './domain/bookingRules';
+import { bookingRulesOf, customerNoShowChargeOf, customerWaitEndsMs, driverMissingReported, isLocalRide, localChargeOf, pickupButtonsApply, pickupMsOf } from './domain/bookingRules';
 import { formatDateTime12 } from './domain/time';
 import { distanceKm } from './domain/verification';
 import { txnsRef } from './bookingPayments';
@@ -63,7 +64,8 @@ export const driverCustomerNoShow = onCall(async (request) => {
     // A repeated tap after it closed changes nothing.
     if (b.status === 'Cancelled' && b.cancellation?.outcome === 'Customer No-Show') return { ok: true, duplicate: true, charge: money(b.cancellation.charge), booking: null };
     if (!['Assigned', 'Confirmed', 'Ongoing'].includes(b.status)) throw failed('This trip can no longer be closed.');
-    if (!pickupButtonsApply(b)) throw failed('Local and Rental trips are not closed from the app.');
+    const local = isLocalRide(b);
+    if (!local && !pickupButtonsApply(b)) throw failed('Rental trips are not closed from the app.');
     if (tripSubStatusOf(b) !== 'Reached Pickup') throw failed('Mark that you have reached the pickup first.');
     if (b.boardingVerifiedAt) throw failed("The customer's boarding OTP is verified, so the customer is with you.");
     if (driverMissingReported(b)) throw failed('The customer says you are not at the pickup. The NESAM office will call you and decide.', { code: 'driver-reported-missing' });
@@ -73,7 +75,7 @@ export const driverCustomerNoShow = onCall(async (request) => {
     const nowMs = Date.now();
     if (nowMs < ends) throw failed(`Wait for the customer until ${formatDateTime12(new Date(ends))}.`, { code: 'too-early', endsAtMs: ends });
 
-    const charge = customerNoShowChargeOf(b, rules);
+    const charge = local ? localChargeOf(rules.localCancellation, 'noShow', b.vehicleCategoryId) : customerNoShowChargeOf(b, rules);
     const paid = summarizePayments(money(b.fare), all.docs.map((d) => ({ amount: d.data().amount, method: d.data().method, status: d.data().status, kind: d.data().kind, collectorType: d.data().collectorType }))).totalPaid;
     const refundable = maxRefund(paid, charge);
     const fix = pickupFix(b, input.location);

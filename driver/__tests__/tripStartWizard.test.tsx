@@ -69,7 +69,7 @@ it('goes through the four steps and submits only from the review', async () => {
   expect(text()).toContain('45,210 km');
   expect(mockFinalize).not.toHaveBeenCalled();
 
-  await press(titled('Proceed to Pickup'));
+  await press(titled('Go to Pickup'));
   expect(mockFinalize).toHaveBeenCalledWith('sess1', 45210);
 });
 

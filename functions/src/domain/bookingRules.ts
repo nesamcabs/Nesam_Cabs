@@ -17,7 +17,7 @@
 // the booking when it is published, so a later settings change never moves a cutoff partners were already shown. A partner
 // commitment (a confirmed accept, an award or an office assignment) freezes the penalty amounts and waits that applied then.
 import { tripSubStatusOf } from './bookingFlow';
-import { AUTO_PUBLISH_TRIP_TYPES, AutoPublishTripType, AutoPublishRule, autoPublishRuleOf, autoTripTypeOf } from './publishing';
+import { AUTO_PUBLISH_TRIP_TYPES, AutoPublishTripType, AutoPublishRule, DEFAULT_BID_START_BELOW_PERCENT, MAX_BID_START_BELOW_PERCENT, autoPublishRuleOf, autoTripTypeOf } from './publishing';
 
 export const DEFAULT_GRACE_MINUTES = 30;
 export const MAX_GRACE_MINUTES = 720;
@@ -115,6 +115,8 @@ export interface BookingRules {
   startAlertOff: AutoPublishTripType[];
   /** Auto Publish: separate from Auto Approve, off until the office switches it on. */
   autoPublish: AutoPublishRule;
+  /** Bidding: the offer starts this percent below the driver payout, which is the most it can reach. */
+  bidStartBelowPercent: number;
   autoCancelUnclaimed: boolean;
   graceMinutes: number;
   republishOnFailure: boolean;
@@ -334,6 +336,10 @@ export function localChargeOf(rules: LocalCancellationRules | undefined, key: Lo
 /** The two pickup buttons ("Customer not here", "Driver is not here") are for every service except Local and Rental. */
 export const pickupButtonsApply = (b: Doc): boolean => !['local', 'rental'].includes(autoTripTypeOf(b));
 
+/** A Local (Pickup & Drop) ride: the driver waits this long after arriving, then may cancel. It is never closed by itself. */
+export const LOCAL_RIDE_WAIT_MINUTES = 5;
+export const isLocalRide = (b: Doc): boolean => autoTripTypeOf(b) === 'local';
+
 /** The customer said the driver now on the booking is not at the pickup, and nobody has settled it. */
 export const driverMissingReported = (b: Doc): boolean =>
   b.driverMissingReport?.status === 'Open' && b.driverMissingReport?.driverId === b.assignedDriverId;
@@ -347,7 +353,7 @@ export function customerWaitEndsMs(b: Doc, rules: BookingRules): number | null {
   const reached = millisOf(b.reachedPickupAt);
   const pickup = pickupMsOf(b);
   const c = commitmentOf(b);
-  const wait = c ? c.terms.customerNoShowWaitMinutes : rulesFor(rules, b).customerNoShowWaitMinutes;
+  const wait = isLocalRide(b) ? LOCAL_RIDE_WAIT_MINUTES : c ? c.terms.customerNoShowWaitMinutes : rulesFor(rules, b).customerNoShowWaitMinutes;
   return reached === null || pickup === null || wait === null || wait === undefined ? null : Math.max(reached, pickup) + wait * 60000;
 }
 
@@ -427,6 +433,7 @@ export function bookingRulesOf(ops: Doc | null | undefined): BookingRules {
     preAlertOff: autoApproveOffOf(r.preAlertOff),
     startAlertOff: autoApproveOffOf(r.startAlertOff),
     autoPublish: autoPublishRuleOf(r.autoPublish),
+    bidStartBelowPercent: wholeMinutes(r.bidStartBelowPercent, 1, MAX_BID_START_BELOW_PERCENT) ?? DEFAULT_BID_START_BELOW_PERCENT,
     autoCancelUnclaimed: bool(r.autoCancelUnclaimed, true),
     graceMinutes: wholeMinutes(r.graceMinutes, 0, MAX_GRACE_MINUTES) ?? DEFAULT_GRACE_MINUTES,
     republishOnFailure: bool(r.republishOnFailure, true),
@@ -681,12 +688,12 @@ export function lifecycleActionOf(b: Doc, saved: BookingRules, nowMs: number): L
 
   // Reached Pickup: a customer no-show needs the recorded arrival and the full configured wait after it.
   const reached = millisOf(b.reachedPickupAt);
-  const cwait = terms ? terms.customerNoShowWaitMinutes : rules.customerNoShowWaitMinutes;
+  const cwait = isLocalRide(b) ? LOCAL_RIDE_WAIT_MINUTES : terms ? terms.customerNoShowWaitMinutes : rules.customerNoShowWaitMinutes;
   if (cwait !== null && cwait !== undefined && reached !== null) {
     const ends = Math.max(reached, pickup) + cwait * 60000;
-    // Local and Rental close by themselves. Everything else is closed by the driver ("Customer not here"); if nobody does,
-    // the office looks.
-    if (!pickupButtonsApply(b)) return nowMs >= ends ? { kind: 'customer_no_show' } : null;
+    // Rental closes by itself. Everything else is closed by the driver (a Local ride's "Cancel ride", the others'
+    // "Customer not here"); if nobody does, the office looks.
+    if (autoTripTypeOf(b) === 'rental') return nowMs >= ends ? { kind: 'customer_no_show' } : null;
     return nowMs >= ends + grace ? { kind: 'attention', reason: 'customer_not_boarded' } : null;
   }
   return nowMs >= pickup + grace ? { kind: 'attention', reason: 'customer_wait_unconfigured' } : null;

@@ -67,6 +67,14 @@ it('opens the selfie by itself once, and keeps offering it', async () => {
   expect(dutyState()).toEqual({ phase: 'selfie', shiftId: 's1' });
 });
 
+it('offers the selfie again when a running duty’s selfie has been used by a ride', async () => {
+  mockSwitchOn.mockResolvedValue({ kind: 'selfie', shiftId: 's1' });
+  mount({ shifts: [{ status: 'Active', paused: false, selfieDueAt: new Date(Date.now() - 60000) } as LocalShift] });
+  await pass(SETTLE_MS);
+  expect(dutyState()).toEqual({ phase: 'selfie', shiftId: 's1' });
+  expect(mockSelfie).toHaveBeenCalledTimes(1);
+});
+
 it('shows the server’s reason, keeps trying, and tries at once when asked', async () => {
   mockSwitchOn.mockRejectedValue(new ActionError('A local duty already planned for you starts within the hour.'));
   mount();

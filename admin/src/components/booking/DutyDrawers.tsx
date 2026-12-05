@@ -1,7 +1,7 @@
 import FuelText from "../FuelText";
 import { serviceLabel } from "../../domain/serviceNames";
 import DateTime12Input from "../DateTime12Input";
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
 import type { Booking, Driver, MarketplaceTrip, Vehicle, Vendor } from "../../types";
 import { Modal } from "../Feedback";
@@ -14,10 +14,11 @@ import { awardBid, rejectBid } from "../../services/marketplaceService";
 import { ActionError } from "../../services/callables";
 import { db } from "../../services/firebase";
 import type { OfficeData } from "../../hooks/useOfficeData";
+import { useOperationsSettings } from "../../hooks/useOperationsSettings";
 import { fareOf, refDateTime, routeLabel, suggestedPayoutOf, tripTypeOf } from "../../domain/officeStage";
 import { requestedFuelOf } from "../../domain/fuel";
 import {
-  BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT, DEFAULT_DUTY_TERMS, DUTY_TERM_ITEMS, RECIPIENTS,
+  bidStartOf, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT, DEFAULT_DUTY_TERMS, DUTY_TERM_ITEMS, RECIPIENTS,
   autoPublishNotice, autoPublishOf, driverGroupOf, payoutRequestOf, payoutText, recipientsOf, samePayout, sendToHelp, sendToLabel, toggleRecipient,
   type DutyTermKey, type OfferAudience, type SendTo,
 } from "../../domain/publishing";
@@ -92,12 +93,14 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
   const notice = edit ? null : autoPublishNotice(booking);
   const [mode, setMode] = useState<"fixed" | "bid">((edit ? market?.mode === "bid_review" : planned?.mode === "bid") ? "bid" : "fixed");
   const [amount, setAmount] = useState(payoutText(start));
-  const [maximum, setMaximum] = useState(() => {
-    if (market?.ceiling) return String(market.ceiling);
-    if (!start) return "";
-    const ceiling = Math.ceil(start * BID_CEILING_FACTOR);
-    return String(fare > 0 ? Math.min(ceiling, Math.floor(fare)) : ceiling);
-  });
+  // Bidding: the driver payout is the most it can reach; the offer starts a set percent below it (Rules & penalties).
+  // Both boxes show these until something is typed. A published duty starts from the amount it is open at.
+  const below = useOperationsSettings().rules.bidStartBelowPercent;
+  const bidStart = edit ? start : suggested === null ? 0 : bidStartOf(suggested, below);
+  const [bidTyped, setBidAmount] = useState<string | null>(null);
+  const bidAmount = bidTyped ?? payoutText(bidStart);
+  const [maximumTyped, setMaximum] = useState<string | null>(null);
+  const maximum = maximumTyped ?? (market?.ceiling ? String(market.ceiling) : payoutText(suggested === null ? 0 : fare > 0 ? Math.min(suggested, Math.floor(fare)) : suggested));
   // Bidding closes 2 hours before the trip's pickup time unless the admin picks another time (never in the past).
   const [closes, setCloses] = useState(pickup ? localInput(new Date(Math.max(Date.now(), pickup.getTime() - BID_CLOSE_BEFORE_PICKUP_MINUTES * 60000))) : "");
   const [note, setNote] = useState("");
@@ -113,16 +116,21 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const typed = Number(amount) || 0;
-  const startNum = typed || start;
-  const step = Math.round(startNum * BID_STEP_PERCENT) / 100;
-  const overridden = suggested !== null && typed > 0 && !samePayout(typed, suggested);
+  // What the amount box shows and starts from, in the mode that is open.
+  const bidding = mode === "bid";
+  const value = bidding ? bidAmount : amount;
+  const from = bidding ? bidStart : start;
+  const typed = Number(value) || 0;
+  const step = Math.round((typed || from) * BID_STEP_PERCENT) / 100;
+  const overridden = from > 0 && typed > 0 && !samePayout(typed, from);
+  const places = booking.itinerary?.filter((p) => p.name).length ?? 0;
+  const pickupText = pickup ? refDateTime(pickup) : `${booking.date} · ${booking.time}`;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const request = payoutRequestOf({ typed: amount, start, edit: !!edit, canSetPayout });
+    const request = payoutRequestOf({ typed: value, start: from, edit: !!edit, canSetPayout });
     if (request.kind === "error") return setError(request.message);
-    const publishing = request.kind === "manual" ? request.amount : start;
+    const publishing = request.kind === "manual" ? request.amount : from;
     if (mode === "bid") {
       const ceiling = Number(maximum);
       if (!(ceiling > 0)) return setError("Enter the maximum payout.");
@@ -164,71 +172,95 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
       footer={<Button variant="primary" icon="send" type="submit" form="publish-duty-form" loading={busy}>{edit ? "Save payout" : "Publish duty"}</Button>}
     >
       <form id="publish-duty-form" onSubmit={submit} noValidate>
-        <ErrorLine text={error} />
-        <DutyCard b={booking} extra={<>Customer {displayName(booking.customer) || "Not supplied"} · {booking.phone || "Not supplied"}</>} />
-        {notice && (
-          <div className="ds-alert mb-4" data-tone={notice.tone === "red" ? "bad" : "warn"} role="status">
-            <Icon name="triangle-alert" />
-            <span><strong>{notice.title}</strong> · {notice.detail}</span>
+        <div className="pd-hero">
+          {places > 2 || !booking.drop ? (
+            <>
+              <strong className="pd-hero__tour">{booking.drop ? routeLabel(booking) : booking.pickup}</strong>
+              <small>{pickupText} · {serviceLabel(tripTypeOf(booking))}</small>
+            </>
+          ) : (
+            <div className="pd-route">
+              <div><strong>{booking.pickup}</strong><small>{pickupText}</small></div>
+              <span aria-hidden="true"><Icon name="arrow-right" size={17} /></span>
+              <div><strong>{booking.drop}</strong><small>{serviceLabel(tripTypeOf(booking))}</small></div>
+            </div>
+          )}
+          <div className="pd-pills">
+            <span>{booking.vehicleCategory || booking.vehicle}</span>
+            <span><FuelText value={requestedFuelOf(booking)} /></span>
+            <ReportingTime b={booking} />
           </div>
-        )}
-        <div className="ds-seg ds-seg-mode mb-4" role="group" aria-label="Publication mode">
-          <button type="button" aria-pressed={mode === "fixed"} onClick={() => setMode("fixed")}>{mode === "fixed" && <Icon name="check" size={14} />}Fixed payout</button>
-          <button type="button" aria-pressed={mode === "bid"} onClick={() => setMode("bid")}>{mode === "bid" && <Icon name="check" size={14} />}Bidding</button>
+          <p>{code(booking)} · {displayName(booking.customer) || "Customer not supplied"} · {booking.phone || "Phone not supplied"}</p>
         </div>
-        <dl className="ds-facts mb-4" data-cols={edit ? 3 : overridden ? 2 : 1}>
-          <div><dt>Suggested payout</dt><dd>{suggested === null ? "From the saved tariff when published" : rupee(suggested)}</dd></div>
-          {edit && <div><dt>Published now</dt><dd>{rupee(start)}</dd></div>}
-          {/* Named separately only when it is not simply the suggested amount. */}
-          {(edit || overridden) && <div><dt>{mode === "bid" ? "Publish payout (start)" : "Publish payout"}</dt><dd>{startNum > 0 ? rupee(startNum) : "From the saved tariff"}{overridden ? " · office override" : ""}</dd></div>}
-        </dl>
-        <div className="ds-field mb-1"><span>Who can take it · choose one or more<InfoTip title="Who can take it" how={sendToHelp(sendTo)} /></span></div>
-        <div className="ds-seg ds-seg-mode mb-4" role="group" aria-label="Who can take it" style={{ "--ds-seg": 3 } as CSSProperties}>
-          {RECIPIENTS.map(([value, label]) => {
-            const on = recipientsOf(sendTo).includes(value);
-            return (
-              <button key={value} type="button" aria-pressed={on} disabled={edit} onClick={() => setSendTo((s) => toggleRecipient(s, value))}>
-                {on && <Icon name="check" size={14} />}{label}
-              </button>
-            );
-          })}
-        </div>
-        {mode === "fixed" ? (
-          <>
-            <label className={`ds-field ${canSetPayout ? "mb-4" : "mb-2"}`}>
-              <span>Publish payout · ₹</span>
-              <input className="ds-input" type="number" min={1} max={1000000} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={!canSetPayout} style={{ fontSize: 17, fontWeight: 600, minHeight: 48 }} />
-            </label>
-            {!canSetPayout && <p className="text-[12px] text-muted mb-4">Changing the payout needs finance access.</p>}
-          </>
-        ) : (
-          <>
-            <div className="ds-form-grid mb-3">
-              <label className="ds-field"><span>Starting payout · ₹</span><input className="ds-input" type="number" min={1} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={!canSetPayout} /></label>
-              <label className="ds-field"><span>Maximum payout · ₹</span><input className="ds-input" type="number" min={1} step={1} value={maximum} onChange={(e) => setMaximum(e.target.value)} /></label>
+
+        <div className="pd-body">
+          <div className="pd-card">
+            <div className="pd-modes" role="group" aria-label="Publication mode">
+              <button type="button" aria-pressed={!bidding} onClick={() => setMode("fixed")}>Fixed payout</button>
+              <button type="button" aria-pressed={bidding} onClick={() => setMode("bid")}>Bidding</button>
             </div>
-            <p className="ds-note mb-3">
-              <strong>Every 1 hour · +5% of starting payout</strong>
-              <br />
-              Hourly increment: {rupee(step)}. Stops at the maximum or when the duty is accepted.
+            <label className="pd-amount">
+              <span>{bidding ? "Starting payout" : "Publish payout"}</span>
+              <span className="pd-amount__box">
+                <i aria-hidden="true">₹</i>
+                <input type="number" min={1} max={1000000} step="any" inputMode="decimal" value={value} disabled={!canSetPayout}
+                  onChange={(e) => (bidding ? setBidAmount(e.target.value) : setAmount(e.target.value))} />
+              </span>
+            </label>
+            <p className="pd-hint" data-changed={overridden}>
+              {edit ? <>Published now {rupee(start)}{suggested !== null && <> · Suggested payout {rupee(suggested)}</>}</>
+                : suggested === null ? "From the saved tariff when published"
+                : <>{overridden ? "Office override · " : ""}Suggested {rupee(from)}{bidding && <> · {below}% below driver payout</>}</>}
             </p>
-            <label className="ds-field mb-1">
-              <span>Bidding closes · IST</span>
-              <DateTime12Input value={closes} onChange={setCloses} />
-            </label>
-            <div className="flex gap-3 mb-3 text-[11px]">
-              <button type="button" className="ds-link" onClick={() => setCloses(localInput(new Date(Date.parse(`${isoDateIST(new Date())}T${closes.slice(11) || "08:00"}:00Z`) - 330 * 60000)))}>Today</button>
-              <button type="button" className="ds-link" onClick={() => setCloses(localInput(new Date(Date.parse(`${isoDateIST(new Date(Date.now() + 86400000))}T${closes.slice(11) || "08:00"}:00Z`) - 330 * 60000)))}>Tomorrow</button>
+            {!canSetPayout && <p className="pd-hint">Changing the payout needs finance access.</p>}
+            {bidding && (
+              <div className="pd-bid">
+                <label className="pd-field">
+                  <span>Maximum payout · ₹</span>
+                  <input className="ds-input" type="number" min={1} step="any" inputMode="decimal" value={maximum} onChange={(e) => setMaximum(e.target.value)} />
+                </label>
+                <label className="pd-field">
+                  <span>Bidding closes · IST</span>
+                  <DateTime12Input value={closes} onChange={setCloses} />
+                </label>
+                <div className="pd-days">
+                  <button type="button" onClick={() => setCloses(localInput(new Date(Date.parse(`${isoDateIST(new Date())}T${closes.slice(11) || "08:00"}:00Z`) - 330 * 60000)))}>Today</button>
+                  <button type="button" onClick={() => setCloses(localInput(new Date(Date.parse(`${isoDateIST(new Date(Date.now() + 86400000))}T${closes.slice(11) || "08:00"}:00Z`) - 330 * 60000)))}>Tomorrow</button>
+                </div>
+                <p className="pd-raise"><strong>Every 1 hour · +5% of starting payout</strong>Hourly increment: {rupee(step)}. Stops at the maximum or when the duty is accepted.</p>
+              </div>
+            )}
+          </div>
+
+          <ErrorLine text={error} />
+          {notice && (
+            <div className="ds-alert mb-4" data-tone={notice.tone === "red" ? "bad" : "warn"} role="status">
+              <Icon name="triangle-alert" />
+              <span><strong>{notice.title}</strong> · {notice.detail}</span>
             </div>
-          </>
-        )}
-        {edit ? (
-          <label className="ds-field mb-3">
-            <span>Reason for payout change</span>
-            <input className="ds-input" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
-          </label>
-        ) : null}
-        <DutyTerms items={items} onItems={setItems} receiptRequired={receipt} onReceiptRequired={setReceipt} />
+          )}
+
+          <div className="pd-head">Who can take it<InfoTip title="Who can take it" how={sendToHelp(sendTo)} /></div>
+          <div className="pd-who" role="group" aria-label="Who can take it">
+            {RECIPIENTS.map(([key, label]) => {
+              const on = recipientsOf(sendTo).includes(key);
+              return (
+                <button key={key} type="button" aria-pressed={on} disabled={edit} onClick={() => setSendTo((s) => toggleRecipient(s, key))}>
+                  <span className="pd-who__badge" aria-hidden="true">{label.split(" ").map((w) => w[0]).join("")}</span>
+                  <span className="pd-who__name">{label}</span>
+                  <span className="pd-who__switch" aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+          {edit ? (
+            <label className="pd-field mb-3">
+              <span>Reason for payout change</span>
+              <input className="ds-input" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
+            </label>
+          ) : null}
+          <DutyTerms items={items} onItems={setItems} receiptRequired={receipt} onReceiptRequired={setReceipt} />
+        </div>
       </form>
     </Modal>
   );

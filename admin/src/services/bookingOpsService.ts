@@ -198,6 +198,8 @@ export interface BookingRulesInput {
     /** Each trip type's own switch, method and recipients. */
     services?: Record<string, { enabled: boolean; mode: "fixed" | "bid"; audience: "all" | "drivers" | "vendors"; driverGroup: "" | "owner" | "fleet" }>;
   };
+  /** Bidding: the offer starts this percent below the driver payout. */
+  bidStartBelowPercent?: number;
   autoCancelUnclaimed: boolean;
   graceMinutes: number;
   republishOnFailure: boolean;
@@ -309,6 +311,8 @@ export const getTripPaymentOptions = (pickup: { name?: string; address?: string 
   });
 /** The office's on/off switch for customer online payments (UPI, cards, net banking through Razorpay). */
 export const setOnlinePayments = (enabled: boolean) => callFunction<{ enabled: boolean }, { onlineEnabled: boolean }>("setOnlinePayments", { enabled });
+/** The office's switch for recording trip cash by itself at Trip End. */
+export const setAutoRecordCash = (enabled: boolean) => callFunction<{ enabled: boolean }, { autoRecordCash: boolean }>("setAutoRecordCash", { enabled });
 /** The customer payment choices (Service & Fare Settings › Payment options). */
 export type { PaymentChoices, OptionRule, PayOptionId } from "../domain/paymentChoices";
 export const getPaymentChoiceSettings = () => callFunction<Record<string, never>, import("../domain/paymentChoices").PaymentChoices & { updatedByName: string; updatedAt: string | null }>("getPaymentChoiceSettings", {});

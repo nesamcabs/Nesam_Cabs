@@ -29,8 +29,8 @@ const TYPE_INFO: Record<AutoPublishTripType, { icon: IconName; what: string }> =
 const FIXED_TERMS = "The booking’s saved payout and standard duty terms apply: driver bata is included; toll, parking, state tax and night allowance are paid at actuals; receipts are required.";
 const SAVED_NOTE = "Applies only to bookings approved after you save. Bookings already in To Publish remain with the office team. A booking without a payout or valid bidding setup stays in To Publish, with the reason shown.";
 
-export default function AutoPublishPanel({ rule, onChange, disabled, terms }: {
-  rule: AutoPublishRule; onChange: (r: AutoPublishRule) => void; disabled?: boolean; terms: Record<string, number>;
+export default function AutoPublishPanel({ rule, onChange, disabled, terms, bidStartBelow }: {
+  rule: AutoPublishRule; onChange: (r: AutoPublishRule) => void; disabled?: boolean; terms: Record<string, number>; bidStartBelow: number;
 }) {
   const [page, setPage] = useState<PostingModeKey>(() => (AUTO_PUBLISH_TRIP_TYPES.some((t) => rule.services[t].enabled && rule.services[t].mode === "fixed") || !AUTO_PUBLISH_TRIP_TYPES.some((t) => rule.services[t].enabled) ? "fixed" : "bid"));
   // The table is a drop-down: closed until it is asked for.
@@ -52,7 +52,7 @@ export default function AutoPublishPanel({ rule, onChange, disabled, terms }: {
         <span className="ap-bar__title">Auto Publish</span>
         <InfoTip title="Auto Publish" what="Send approved bookings to partners without manual publishing."
           how={rule.enabled ? "Switch on the trip types that publish this way. Each type is on in one page only." : undefined}
-          affects={rule.enabled ? (page === "fixed" ? FIXED_TERMS : biddingTermsText(terms)) : undefined} caution={rule.enabled ? SAVED_NOTE : undefined} />
+          affects={rule.enabled ? (page === "fixed" ? FIXED_TERMS : biddingTermsText(terms, bidStartBelow)) : undefined} caution={rule.enabled ? SAVED_NOTE : undefined} />
         {rule.enabled ? (
           <div className="ap-tabs" role="tablist" aria-label="Publishing method">
             {PAGES.map(({ mode, icon }) => (

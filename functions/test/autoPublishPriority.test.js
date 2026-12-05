@@ -172,11 +172,11 @@ test('Bidding to Drivers keeps its own flow: an open post with escalation, drive
   const db = world(t, { autoPublish: { mode: 'bid' } });
   assert.equal((await approve()).published, true);
   const m = db.get('marketplace_trips/bk1');
-  assert.deepEqual([m.status, m.mode, m.audience, m.startOffer, m.ceiling, m.escalation.enabled], ['Open', 'bid_review', 'drivers', 2000, 2400, true]);
+  assert.deepEqual([m.status, m.mode, m.audience, m.startOffer, m.ceiling, m.escalation.enabled], ['Open', 'bid_review', 'drivers', 1800, 2000, true], 'starts 10% below the driver payout, which is the most');
   assert.equal(m.priority, undefined);
   assert.equal(db.get('priority_dispatch/bk1'), undefined);
-  await assert.rejects(submitMarketplaceBid.run(request('v1', { tripId: 'bk1', rate: 2200, autoAcceptConsent: true })), fails('drivers-only'));
-  assert.equal((await submitMarketplaceBid.run(request('dD', { tripId: 'bk1', rate: 2200 }))).ok, true);
+  await assert.rejects(submitMarketplaceBid.run(request('v1', { tripId: 'bk1', rate: 1900, autoAcceptConsent: true })), fails('drivers-only'));
+  assert.equal((await submitMarketplaceBid.run(request('dD', { tripId: 'bk1', rate: 1900 }))).ok, true);
   assert.equal(db.get('marketplace_trips/bk1').status, 'Bidding');
   assert.equal(db.get('bookings/bk1').status, 'Approved', 'a bid assigns nobody');
 });

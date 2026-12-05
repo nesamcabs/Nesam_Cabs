@@ -230,6 +230,8 @@ export const TA_OFFICE: Record<string, string> = {
   "Daily selfie verification": "தினசரி செல்ஃபி சரிபார்ப்பு",
   "Local & Rental selfie on": "Local & Rental செல்ஃபி ஆன்",
   "Local & Rental selfie off": "Local & Rental செல்ஃபி ஆஃப்",
+  "Local & Rental: selfie": "Local & Rental: செல்ஃபி",
+  "Taken going On Duty. Every duty: a new selfie after each ride, before the next. Once a day: the first On Duty of the day.": "On Duty செல்லும்போது எடுக்கப்படும். ஒவ்வொரு டூட்டிக்கும்: ஒவ்வொரு ride முடிந்ததும், அடுத்ததற்கு முன் புதிய செல்ஃபி. நாளுக்கு ஒருமுறை: அன்றைய முதல் On Duty.",
   "Other duties: selfie": "மற்ற டூட்டிகள்: செல்ஃபி",
   "Order: selfie, vehicle front photo, odometer. Off skips only the selfie.": "வரிசை: செல்ஃபி, வாகன முன்பக்கப் படம், ஓடோமீட்டர். ஆஃப் செய்தால் செல்ஃபி மட்டும் கேட்காது.",
   "Every duty": "ஒவ்வொரு டூட்டிக்கும்",

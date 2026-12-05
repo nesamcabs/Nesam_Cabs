@@ -568,18 +568,19 @@ function Stop({ address, first, mid }: { address: string; first?: boolean; mid?:
   );
 }
 
-/** "Koyambedu Bus Terminus, Chennai, TN" → "Koyambedu Bus Terminus". */
+/** A map plus code ("XF9R+JXV"): not a name anyone knows a place by. */
+const PLUS_CODE = /\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b/gi;
+const addressParts = (address: string | undefined): string[] =>
+  (address ?? '').split(',').map((p) => p.replace(PLUS_CODE, '').trim()).filter(Boolean);
+
+/** "Koyambedu Bus Terminus, Chennai, TN" → "Koyambedu Bus Terminus"; a plus code in front is skipped. */
 export function placeName(address: string | undefined): string {
-  const a = (address ?? '').trim();
-  const first = a.split(',')[0]?.trim();
-  return first || a || '—';
+  return addressParts(address)[0] || (address ?? '').trim() || '—';
 }
 
-/** Text after the first comma; empty when there is none. */
+/** The parts after the name; empty when there are none. */
 export function placeDetail(address: string | undefined): string {
-  const a = (address ?? '').trim();
-  const i = a.indexOf(',');
-  return i > 0 && i < a.length - 1 ? a.slice(i + 1).trim() : '';
+  return addressParts(address).slice(1).join(', ');
 }
 
 const ticketShadow = Platform.select({ web: { boxShadow: '0 8px 24px rgba(22,32,51,0.07)' } as object, default: { shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 1 } });

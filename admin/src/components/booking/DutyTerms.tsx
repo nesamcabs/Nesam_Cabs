@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Icon } from "../ui";
 import type { IconName } from "../ui/Icon";
-import { DUTY_TERM_CHOICES, DUTY_TERM_ITEMS, type DutyTermKey } from "../../domain/publishing";
+import { DUTY_TERM_CHOICES, DUTY_TERM_ITEMS, dutyTermsSummary, type DutyTermKey } from "../../domain/publishing";
 import "../../styles/dutyTerms.css";
 
 type Choice = (typeof DUTY_TERM_CHOICES)[number];
@@ -9,13 +9,12 @@ type Choice = (typeof DUTY_TERM_CHOICES)[number];
 const ITEM_ICON: Record<DutyTermKey, IconName> = {
   driverBata: "user-round", toll: "ticket", parking: "map-pin", stateTax: "landmark", nightAllowance: "clock",
 };
-/** The colour of each choice, on the tally and on the pressed button. */
+/** The colour of each pressed choice. */
 const TONE: Record<Choice, "in" | "extra" | "off"> = { Included: "in", "At actuals": "extra", "Not applicable": "off" };
-const TALLY: Record<Choice, string> = { Included: "In payout", "At actuals": "Extra at actuals", "Not applicable": "Not applicable" };
 
 /**
- * "Included / Extra terms" on the Publish duty panel, drawn as a duty slip: the tally on top says what the payout covers,
- * and each charge has its three choices side by side.
+ * "Included / Extra terms" on the Publish duty panel: closed, one line says what the payout covers; open, each charge has
+ * its three choices side by side.
  */
 export default function DutyTerms({ items, onItems, receiptRequired, onReceiptRequired }: {
   items: Record<DutyTermKey, string>;
@@ -27,27 +26,9 @@ export default function DutyTerms({ items, onItems, receiptRequired, onReceiptRe
   return (
     <details className="dtx">
       <summary>
-        <span className="dtx-head">
-          <span className="dtx-badge"><Icon name="receipt-indian-rupee" size={17} /></span>
-          <span className="dtx-title">Included / extra terms</span>
-          <Icon name="chevron-down" size={17} className="dtx-chevron" />
-        </span>
-        <span className="dtx-tally">
-          {DUTY_TERM_CHOICES.map((choice) => {
-            const names = DUTY_TERM_ITEMS.filter(([k]) => items[k] === choice).map(([, label]) => label);
-            if (!names.length) return null;
-            return (
-              <span key={choice} className="dtx-line" data-tone={TONE[choice]}>
-                <b>{TALLY[choice]}</b>
-                <span className="dtx-names">{names.map((n) => <i key={n}>{n}</i>)}</span>
-              </span>
-            );
-          })}
-          <span className="dtx-line" data-tone={receiptRequired ? "extra" : "off"}>
-            <b>Receipt</b>
-            <span className="dtx-names"><i>{receiptRequired ? "Required" : "Not required"}</i></span>
-          </span>
-        </span>
+        <span className="dtx-title">Included / extra terms</span>
+        <span className="dtx-sum">{dutyTermsSummary(items, receiptRequired)}</span>
+        <Icon name="chevron-down" size={17} className="dtx-chevron" />
       </summary>
 
       <div className="dtx-body">

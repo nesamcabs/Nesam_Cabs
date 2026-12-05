@@ -183,7 +183,7 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
       if (duty) {
         // The duty's photo check covers the order.
         tx.set(db.doc(`vehicle_verifications/${bookingId}`), duty.verification);
-        tx.update(duty.shiftRef, { lastOrderAt: stamp, orderIds: FieldValue.arrayUnion(bookingId), updatedAt: stamp });
+        tx.update(duty.shiftRef, { lastOrderAt: stamp, orderIds: FieldValue.arrayUnion(bookingId), ...duty.spent, updatedAt: stamp });
         dutyShiftId = duty.shiftId;
       }
     } else {

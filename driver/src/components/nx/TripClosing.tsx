@@ -1,6 +1,6 @@
 // The closing steps of a One Way, Round Trip, Multicity or Airport trip: the ending odometer photo, and the bill the driver
-// confirms. A Local or Rental ride closes on its own screen (LocalRideView). The driver sees totals only: how the fare is
-// built up is for the customer.
+// confirms. A Local or Rental ride closes on its own screen (LocalRideView). The bill is the customer's own: extra
+// kilometres, each charge and GST.
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
@@ -11,6 +11,7 @@ import { ActionError } from '../../services/callables';
 import { createEndOdometerSession, type CaptureSession } from '../../services/verificationService';
 import { describeError } from '../../utils/retry';
 import { formatINR } from '../../utils/format';
+import type { CustomerBill } from '../../services/tripService';
 import { nx } from '../../theme/nx';
 
 /** The row that takes the ending odometer photo. `taken` is the photo just taken, or true when the trip already holds one. */
@@ -72,8 +73,40 @@ export function CollectBox({ amount, companyPays }: { amount: number; companyPay
   const collect = !companyPays && amount > 0;
   return (
     <View style={[styles.collect, !collect && { backgroundColor: nx.greenSoft }]}>
-      <Text style={[styles.collectLabel, !collect && { color: nx.green }]}>{companyPays ? 'Company pays this trip' : collect ? 'Balance to collect' : 'Already paid'}</Text>
+      <Text style={[styles.collectLabel, !collect && { color: nx.green }]}>{companyPays ? 'Company pays this trip' : collect ? 'Balance to collect from customer' : 'Already paid'}</Text>
       <Text style={[styles.collectValue, !collect && { color: nx.green }]} numberOfLines={1} adjustsFontSizeToFit>{formatINR(collect ? amount : 0)}</Text>
+    </View>
+  );
+}
+
+/**
+ * The customer's bill: each charge, the GST, toll and parking, and the total. `due` is what is still to be collected and
+ * `paid` what was paid before it; anything they hold beyond the fare and tolls (approved extras) is "Other charges".
+ */
+export function BillCard({ bill, tolls, paid, due }: { bill: CustomerBill; tolls: number; paid: number; due: number }) {
+  const paise = (n: number) => Math.round(n * 100) / 100;
+  const other = due > 0 ? Math.max(0, paise(due + paid - bill.total - tolls)) : 0;
+  const money = (n: number) => (n < 0 ? `− ${formatINR(-n)}` : formatINR(n));
+  const line = (key: string, label: string, amount: number, detail?: string, color?: string) => (
+    <View key={key} style={styles.billRow}>
+      <View style={styles.billName}>
+        <Text style={styles.billLabel}>{label}</Text>
+        {detail ? <Text style={styles.billDetail}>{detail}</Text> : null}
+      </View>
+      <Text style={[styles.billAmount, color ? { color } : null]}>{money(amount)}</Text>
+    </View>
+  );
+  return (
+    <View style={styles.bill}>
+      {bill.lines.map((l) => line(l.key, l.label, l.amount, l.detail))}
+      {bill.tax.map((t) => line(t.label, t.label, t.amount))}
+      {tolls > 0 ? line('tolls', 'Toll & parking', tolls) : null}
+      {other > 0.5 ? line('otherCharges', 'Other charges', other) : null}
+      <View style={styles.billTotal}>
+        <Text style={styles.billTotalText}>Total</Text>
+        <Text style={styles.billTotalText}>{formatINR(paise(bill.total + tolls + (other > 0.5 ? other : 0)))}</Text>
+      </View>
+      {paid > 0 ? line('paid', 'Already paid', -paid, undefined, nx.green) : null}
     </View>
   );
 }
@@ -100,4 +133,12 @@ const styles = StyleSheet.create({
   collectLabel: { fontSize: 11.5, fontWeight: '700', color: nx.redDark },
   collectValue: { fontSize: 28, lineHeight: 34, fontWeight: '700', color: nx.redDark },
   ask: { flexDirection: 'row', gap: 10 },
+  bill: { marginTop: 12, paddingVertical: 4 },
+  billRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, paddingVertical: 5 },
+  billName: { flex: 1 },
+  billLabel: { fontSize: 12.5, color: nx.tripInk },
+  billDetail: { fontSize: 10.5, lineHeight: 15, color: nx.muted },
+  billAmount: { fontSize: 12.5, fontWeight: '700', color: nx.tripInk },
+  billTotal: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, paddingTop: 8, borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#E2E5EA' },
+  billTotalText: { fontSize: 15, fontWeight: '700', color: nx.tripInk },
 });

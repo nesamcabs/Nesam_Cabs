@@ -23,13 +23,22 @@ test('nothing is recorded when the money is not the driver’s or the bill is no
     [{ businessAccountId: 'acme', businessBilledTo: 'Company pays' }, 'company-pays'],
     [{ businessAccountId: 'acme' }, 'company-pays'],
     [{ fareVerified: false }, 'fare-unverified'],
-    [{ fareReview: { required: true } }, 'fare-review'],
     [{ extraUsage: { status: 'submitted' } }, 'extras-waiting'],
     [{ refund: { status: 'Pending', amount: 100 } }, 'refund'],
     [{ payment: 'Paid' }, 'already-paid'],
   ];
   for (const [over, why] of skips) assert.deepEqual(tripEndCash(trip(over), []), { amount: 0, skip: why }, why);
   assert.equal(tripEndCash(trip(), [paid(1000)]).skip, 'nothing-due');
+});
+
+test('a fare flagged for the office to check is still recorded', () => {
+  assert.equal(tripEndCash(trip({ fareReview: { required: true } }), []).amount, 1000);
+});
+
+test('with the office switch off nothing is recorded', () => {
+  assert.deepEqual(tripEndCash(trip(), [], true, false), { amount: 0, skip: 'switched-off' });
+  // The other answers do not change with the switch.
+  assert.equal(tripEndCash(trip({ businessAccountId: 'acme' }), [], true, false).skip, 'company-pays');
 });
 
 test('a company booking the passenger pays is still a cash trip', () => {

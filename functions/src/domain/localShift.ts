@@ -5,7 +5,7 @@
 // assigned duty at a time. Every order is still an ordinary booking with the ordinary server trip workflow; these rules only
 // decide which orders fit the duty, how many a driver may hold at once and how the duty's totals are worked out.
 
-import { type SelfieRules, selfieFresh, selfieNeededText, selfieTakenMs } from './selfieRules';
+import { type SelfieRules, selfieFresh, selfieNeededText, selfieTakenMs, selfieUsedMs } from './selfieRules';
 
 export type LocalMode = 'rental' | 'pickup_drop';
 export const LOCAL_MODES: readonly LocalMode[] = ['rental', 'pickup_drop'];
@@ -123,7 +123,7 @@ export function localDutyProblem(
   if (!shift || shift.status !== 'Active') return 'Go on duty to take immediate Local and Rental orders.';
   if (selfie) {
     const taken = selfieTakenMs(shift.verification);
-    if (!selfieFresh(taken, [need.mode], selfie, nowMs)) return selfieNeededText(taken);
+    if (!selfieFresh(taken, [need.mode], selfie, nowMs, selfieUsedMs(shift))) return selfieNeededText(taken);
   }
   if (shift.endRequestedAt) return 'Your duty is ending. No new orders can be taken.';
   if (shift.paused) return 'You are on a break. Resume the duty to take orders.';

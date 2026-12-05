@@ -117,25 +117,6 @@ export function WalletOverview() {
         <View style={[styles.balance, { flexGrow: 1 }]}>
           <View style={styles.balanceStrip} pointerEvents="none"><NesamStrip height={3} /></View>
           <View>
-            <View style={styles.cardHeader}>
-              <View style={styles.cardTag}>
-                <View style={styles.cardTagDot} />
-                <Text style={styles.cardTagText}>WORKING WALLET</Text>
-              </View>
-              {negative ? (
-                <View style={[styles.statusChip, styles.statusChipRed]}>
-                  <Text style={[styles.statusChipText, { color: colors.primaryDark }]}>Dues pending</Text>
-                </View>
-              ) : w.reserved ? (
-                <View style={[styles.statusChip, styles.statusChipAmber]}>
-                  <Text style={[styles.statusChipText, { color: colors.warning }]}>Payout held</Text>
-                </View>
-              ) : withdrawOn() ? (
-                <View style={styles.statusChip}>
-                  <Text style={styles.statusChipText}>Min {rupees(minPayout())}</Text>
-                </View>
-              ) : null}
-            </View>
             <Text style={[styles.balanceValue, negative && { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>{rupees(w.available)}</Text>
             <Small style={styles.balanceHint}>{negative ? 'Outstanding amount. Upcoming earnings are adjusted first, or you can pay now.' : withdrawOn() ? `Available balance · Minimum withdrawal ${rupees(minPayout())}` : 'Available balance · Withdrawals are turned off by NESAM right now'}</Small>
             {waiting.held > 0 && w.available > 0 ? (
@@ -447,19 +428,8 @@ const styles = StyleSheet.create({
   cardTagBlue: { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder },
   cardTagDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.primary },
   cardTagText: { fontFamily, fontSize: 10, lineHeight: 13, fontWeight: '700', letterSpacing: 0.8, color: '#C81E33' },
-  statusChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 7,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: '#E4E7EC',
-  },
-  statusChipRed: { backgroundColor: '#FFF1F3', borderColor: '#FAD0D7' },
-  statusChipAmber: { backgroundColor: colors.warningSoft, borderColor: colors.warningBorder },
-  statusChipText: { fontFamily, fontSize: 10, lineHeight: 14, fontWeight: '700', color: colors.text },
-  balanceValue: { fontFamily, fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.9, color: colors.ink, marginTop: 11 },
-  balanceHint: { fontSize: 11.5, lineHeight: 17, color: colors.muted, marginTop: 3 },
+  balanceValue: { fontFamily, fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.9, color: colors.ink, textAlign: 'center', marginTop: 2 },
+  balanceHint: { fontSize: 11.5, lineHeight: 17, color: colors.muted, textAlign: 'center', marginTop: 3 },
   heldBanner: {
     flexDirection: 'row',
     alignItems: 'center',

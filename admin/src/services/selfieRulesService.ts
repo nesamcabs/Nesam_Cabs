@@ -2,14 +2,13 @@
 import { callFunction } from "./callables";
 
 export type SelfieService = "pickup_drop" | "rental";
-export const MAX_SELFIES_PER_DAY = 6;
 export type TripService = "one_way" | "round_trip" | "multicity" | "airport";
 export type SelfieMode = "duty" | "day";
 export interface TripSelfieRule { on: boolean; mode: SelfieMode }
 
 export interface SelfieRulesInput {
   enabled: boolean;
-  perDay: Record<SelfieService, number>;
+  local: Record<SelfieService, TripSelfieRule>;
   trip: Record<TripService, TripSelfieRule>;
   expectedVersion: number;
   reason?: string;

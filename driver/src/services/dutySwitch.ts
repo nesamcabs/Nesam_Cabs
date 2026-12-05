@@ -1,6 +1,6 @@
 // What the On Duty switch does for Local and Rental orders. A Local Duty still runs behind it (the server rings, ranks and
 // accepts immediate local orders against one), but the driver never sets one up: On Duty starts or resumes it, Off Duty
-// pauses it, and the selfie is asked on the first On Duty of the day only (functions/src/localShifts.ts).
+// pauses it, and the selfie is asked when the office's rule says: once a day, or after each ride (functions/src/localShifts.ts).
 import type { LocalShift } from '../types/driver';
 import { ActionError } from './callables';
 import { createAutoDuty, endLocalShift, localShiftAction } from './localDutyService';
@@ -34,7 +34,7 @@ export async function switchDutyOn(shifts: LocalShift[], city: string, now = Dat
   }
   const active = shifts.find((s) => s.status === 'Active' && !over(s, now));
   if (active) {
-    // The selfie has run out (more than once a day is asked): a new one first, then the duty goes on.
+    // The selfie has run out (a new day, or a ride used it): a new one first, then the duty goes on.
     if (!selfieValid(active, now)) return { kind: 'selfie', shiftId: active.id };
     if (active.paused) await localShiftAction(active.id, 'resume');
     return { kind: 'on' };

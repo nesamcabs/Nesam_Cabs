@@ -5,6 +5,7 @@ import { FAST, WARM } from './hotOptions';
 import { rateLimited } from './http/util';
 import { requestIp } from './security';
 import { googleRouteRequest, inIndia, text } from './shared';
+import { readableAddress } from './domain/placeLabel';
 
 type Point = { lat: number; lng: number };
 
@@ -79,8 +80,10 @@ export const reverseGoogleGeocode = onCall({ timeoutSeconds: 30, cors: PUBLIC_CA
     || part('neighborhood', 'sublocality_level_1', 'sublocality_level_2', 'sublocality')
     || part('route')
     || part('locality', 'administrative_area_level_3', 'administrative_area_level_2')
-    || text(hit.formatted_address, 150) || 'Pinned location';
-  return { place: { id: `google-${text(hit.place_id, 180) || `${p.lat},${p.lng}`}`, name, address: text(hit.formatted_address, 300) || name, lat: p.lat, lng: p.lng, type: placeType(hit.types) } };
+    || text(readableAddress(text(hit.formatted_address, 300)), 150) || 'Pinned location';
+  // Google often puts a plus code in front of an address that has no street or door number; it is never shown.
+  const address = text(readableAddress(text(hit.formatted_address, 300), name), 300) || name;
+  return { place: { id: `google-${text(hit.place_id, 180) || `${p.lat},${p.lng}`}`, name, address, lat: p.lat, lng: p.lng, type: placeType(hit.types) } };
 });
 
 function decodePolyline(encoded: string): [number, number][] {

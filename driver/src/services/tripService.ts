@@ -40,7 +40,20 @@ export function advanceTrip(args: { bookingId: string; to: TripStep; location?: 
   });
 }
 
+/** The customer's bill line by line (before GST), its GST and total, as the server worked it out. */
+export interface CustomerBill {
+  lines: { key: string; label: string; detail?: string; amount: number }[];
+  tax: { label: string; amount: number }[];
+  total: number;
+}
+
 export interface TypedBill {
+  bill?: CustomerBill;
+  /** The kilometres the fare covered, and those run beyond them. */
+  coveredKm?: number;
+  extraKm?: number;
+  /** Already paid by the customer. */
+  paid?: number;
   km: number;
   bookedKm: number;
   kmCheck: 'ok' | 'confirm';

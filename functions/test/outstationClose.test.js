@@ -61,6 +61,6 @@ const done = { status: 'Completed',paymentMethod: 'UPI', fareVerified: true, far
 test('a UPI payment is recorded only when the driver confirms it was received', () => {
   assert.equal(tripEndCash(done, []).skip, 'not-cash');
   assert.equal(tripEndCash(done, [], true).amount, 1000);
-  assert.equal(tripEndCash({ ...done, fareReview: { required: true } }, [], true).skip, 'fare-review');
+  assert.equal(tripEndCash({ ...done, fareReview: { required: true } }, [], true).amount > 0, true);
   assert.equal(tripEndCash({ ...done, businessAccountId: 'x', businessBilledTo: 'Company' }, [], true).skip, 'company-pays');
 });

@@ -115,6 +115,21 @@ describe('Local and Rental ride screen', () => {
     expect(slide(tree, 'Slide to Start Trip').props.accessibilityState.disabled).toBe(true);
   });
 
+  it('Local ride: the 5-minute wait runs after "Reached", then the driver may cancel', () => {
+    const waiting = textOf(open({ ...atPickup, reachedPickupAt: new Date(Date.now() - 60000), pickupAt: new Date(Date.now() - 60000) }));
+    expect(waiting).toMatch(/Cancel ride in (3:5[0-9]|4:00)/);
+    const over = textOf(open({ ...atPickup, reachedPickupAt: new Date(Date.now() - 6 * 60000), pickupAt: new Date(Date.now() - 6 * 60000) }));
+    expect(over).toContain('Cancel ride');
+    expect(over).not.toContain('Cancel ride in');
+  });
+
+  it('no cancel for a rental, or once the customer is verified', () => {
+    const past = new Date(Date.now() - 6 * 60000);
+    for (const extra of [{ localMode: 'rental' }, { boardingVerified: true }]) {
+      expect(textOf(open({ ...atPickup, reachedPickupAt: past, pickupAt: past, ...extra }))).not.toContain('Cancel ride');
+    }
+  });
+
   it('on a rental: the package, no running timer, and the end slide', () => {
     const text = textOf(open({ localMode: 'rental', rentalHours: 4, includedKm: 40, status: 'Ongoing', subStatus: 'Trip Started', boardingVerified: true, tripStartedAt: new Date() }));
     for (const part of ['Rental in progress', '40 km', 'COLLECT CASH', 'Slide to End Trip', 'SOS']) expect(text).toContain(part);

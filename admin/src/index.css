@@ -1733,8 +1733,8 @@ html { scroll-padding-top: 150px; }
 .ds-seg-mode > button[aria-pressed='true'] { border-color: var(--color-ink); background: var(--color-ink); color: #fff; box-shadow: none; }
 .ds-disclosure-note { display: block; margin-top: 4px; font-size: 11px; font-weight: 500; line-height: 1.6; color: var(--color-muted); }
 
-/* Fuel under the vehicle class: a small neutral label, never a status colour. */
-.ds-fuel { display: inline-block; margin-top: 4px; padding: 1px 7px; border: 1px solid #dfe5ed; border-radius: 5px; background: #f5f7fa; font-size: 11px; font-weight: 600; line-height: 1.6; color: #4b5a70; white-space: nowrap; }
+/* The requested fuel: plain words in the fuel colour (FuelText), no box. */
+.ds-fuel { display: inline-block; font-size: 13px; line-height: 1.6; white-space: nowrap; }
 .ds-fuel[data-unknown='true'] { font-weight: 500; color: #8793a5; }
 /* The one compact line of secondary booking facts, and the reason a booking waits in To publish. */
 .ds-route-cell .ds-route-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; }

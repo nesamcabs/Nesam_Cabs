@@ -6,6 +6,7 @@ import { onSelfieNeeded } from '../services/callables';
 import { runningDuty, switchDutyOff, switchDutyOn } from '../services/dutySwitch';
 import { dutyQueue, dutyReason, setAskedOffDuty, setDutyState } from '../services/dutyState';
 import { selfieValid } from '../utils/selfieDue';
+import { SETTLE_MS } from './useDutyKeeper';
 import { openDutySelfie } from '../navigation/openDutySelfie';
 import type { DriverStatus } from '../types/driver';
 import { describeError } from '../utils/retry';
@@ -22,8 +23,8 @@ export function usePresence(onMessage: (kind: 'ok' | 'error', text: string) => v
   const status: DriverStatus = account.driver.presenceStatus;
   const online = status === 'Online' || status === 'On Trip';
 
-  // More than one selfie a day (Admin → Driver verification): when the duty's selfie runs out while the driver is on duty
-  // with no trip in hand, the selfie screen opens once for that due time. A trip in hand is never interrupted.
+  // The duty's selfie can run out while the driver is on duty (Admin → Driver verification: "every duty" means after each
+  // ride). With no trip in hand, the selfie screen opens once for that due time. A trip in hand is never interrupted.
   const running = runningDuty(shifts, now);
   const dueMs = running?.selfieDueAt?.getTime() ?? null;
   const askedFor = useRef(0);
@@ -39,9 +40,8 @@ export function usePresence(onMessage: (kind: 'ok' | 'error', text: string) => v
       askedFor.current = dueMs;
       openDutySelfie(running.id);
     };
-    const wait = dueMs - Date.now();
-    if (wait <= 0) { ask(); return undefined; }
-    const t = setTimeout(ask, Math.min(wait + 1000, 2 ** 31 - 1));
+    // A moment for the trip list to catch up: the duty can say its selfie is used before the new ride has arrived.
+    const t = setTimeout(ask, Math.min(Math.max(dueMs - Date.now(), 0) + SETTLE_MS, 2 ** 31 - 1));
     return () => clearTimeout(t);
   }, [running?.id, dueMs, status, activeTrip]); // eslint-disable-line react-hooks/exhaustive-deps
 

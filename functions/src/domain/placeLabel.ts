@@ -9,6 +9,18 @@ const PLUS_CODE = /\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b/
 
 export const isPinOnly = (name: string): boolean => PIN_ONLY.test(name);
 
+/**
+ * A looked-up address without its plus codes. When only the state and country are left, `name` (the area, street or town)
+ * goes in front, so a pin never reads as just "Tamil Nadu". '' when nothing readable is left.
+ */
+export function readableAddress(address: string, name = ''): string {
+  const clean = (v: string) => v.split(',').map((p) => p.replace(PLUS_CODE, '').trim()).filter(Boolean);
+  const parts = clean(address || '');
+  const vague = parts.every((p) => /^india$/i.test(p) || STATE_ONLY.test(p.replace(/\b\d{6}\b/g, '').trim()));
+  const front = vague ? clean(name).filter((n) => !parts.includes(n)) : [];
+  return [...front, ...parts].join(', ');
+}
+
 /** "Koduvilarpatty, Theni, Tamil Nadu" from a full address; '' when the address names no area. */
 export function areaOf(address: string): string {
   const parts = (address || '').split(',').map((p) => p.replace(/\b\d{6}\b/g, '').replace(PLUS_CODE, '').trim()).filter(Boolean);

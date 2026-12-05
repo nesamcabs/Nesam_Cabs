@@ -129,7 +129,10 @@ export const autoPublishApplies = (rule: AutoPublishRule, b: Doc): boolean => ru
 
 // ── Standard bidding and duty terms (the Publish duty drawer starts from the same values) ───────
 
-export const BID_CEILING_FACTOR = 1.2;
+/** Bidding by default: the maximum is the driver payout itself, and the offer starts this percent below it. */
+export const DEFAULT_BID_START_BELOW_PERCENT = 10;
+export const MAX_BID_START_BELOW_PERCENT = 50;
+export const bidStartOf = (payout: number, belowPercent: number): number => Math.round((payout * (100 - belowPercent)) / 100);
 export const BID_CLOSE_BEFORE_PICKUP_MINUTES = 120;
 export const BID_STEP_PERCENT = 5;
 export const BID_INTERVAL_MINUTES = 60;

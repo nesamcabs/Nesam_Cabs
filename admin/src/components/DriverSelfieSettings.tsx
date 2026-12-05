@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { subscribeToDocument } from "../services/adminFirestoreService";
 import { ActionError } from "../services/callables";
-import { MAX_SELFIES_PER_DAY, saveSelfieRules, type SelfieMode, type SelfieService, type TripSelfieRule, type TripService } from "../services/selfieRulesService";
+import { saveSelfieRules, type SelfieMode, type SelfieService, type TripSelfieRule, type TripService } from "../services/selfieRulesService";
 import { useCan, useCanDo } from "./AccessContext";
 import { Notice, inputCls, primaryBtn } from "./FormKit";
 import InfoTip from "./ui/InfoTip";
@@ -22,20 +22,20 @@ const TRIPS: { id: TripService; label: string; hint: string }[] = [
 ];
 
 type TripRules = Record<TripService, TripSelfieRule>;
-interface Stored { driverSelfie?: { enabled?: boolean; perDay?: Partial<Record<SelfieService, number>>; trip?: Partial<TripRules>; version?: number; updatedByName?: string } }
-interface Form { enabled: boolean; perDay: Record<SelfieService, number>; trip: TripRules }
+type LocalRules = Record<SelfieService, TripSelfieRule>;
+interface Stored { driverSelfie?: { enabled?: boolean; local?: Partial<LocalRules>; trip?: Partial<TripRules>; version?: number; updatedByName?: string } }
+interface Form { enabled: boolean; local: LocalRules; trip: TripRules }
 
-const tripRule = (v?: Partial<TripSelfieRule>): TripSelfieRule => ({ on: v?.on !== false, mode: v?.mode === "day" ? "day" : "duty" });
-const tripRules = (t?: Partial<TripRules>): TripRules => ({ one_way: tripRule(t?.one_way), round_trip: tripRule(t?.round_trip), multicity: tripRule(t?.multicity), airport: tripRule(t?.airport) });
+// Until saved: Local and Rental once a day, the other duties every duty (the server's rule).
+const ruleOf = (usual: SelfieMode, v?: Partial<TripSelfieRule>): TripSelfieRule => ({ on: v?.on !== false, mode: v?.mode === "day" || v?.mode === "duty" ? v.mode : usual });
+const localRules = (l?: Partial<LocalRules>): LocalRules => ({ pickup_drop: ruleOf("day", l?.pickup_drop), rental: ruleOf("day", l?.rental) });
+const tripRules = (t?: Partial<TripRules>): TripRules => ({ one_way: ruleOf("duty", t?.one_way), round_trip: ruleOf("duty", t?.round_trip), multicity: ruleOf("duty", t?.multicity), airport: ruleOf("duty", t?.airport) });
 
-const DEFAULTS: Form = { enabled: true, perDay: { pickup_drop: 1, rental: 1 }, trip: tripRules() };
-const count = (v: unknown) => (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAX_SELFIES_PER_DAY ? (v as number) : 1);
+const DEFAULTS: Form = { enabled: true, local: localRules(), trip: tripRules() };
 const fromStored = (d: Stored | null | undefined): Form => {
   const r = d?.driverSelfie;
-  return r ? { enabled: r.enabled !== false, perDay: { pickup_drop: count(r.perDay?.pickup_drop), rental: count(r.perDay?.rental) }, trip: tripRules(r.trip) } : DEFAULTS;
+  return r ? { enabled: r.enabled !== false, local: localRules(r.local), trip: tripRules(r.trip) } : DEFAULTS;
 };
-/** What one selfie covers, as the server works it out: 24/N hours, and never past midnight. */
-const lasts = (n: number) => (n === 1 ? "Once a day: the first On Duty of the day" : `One selfie lasts up to ${Number.isInteger(24 / n) ? 24 / n : (24 / n).toFixed(1)} hours (resets at midnight)`);
 
 export function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
   return (
@@ -46,10 +46,35 @@ export function Switch({ on, onChange, disabled, label }: { on: boolean; onChang
   );
 }
 
+/** One service's row: its name, how often, and its on / off switch. */
+function RuleRow({ label, hint, rule, disabled, onChange }: { label: string; hint: string; rule: TripSelfieRule; disabled: boolean; onChange: (next: Partial<TripSelfieRule>) => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-ink">{label}</p>
+        <p className="text-xs text-muted">{hint}</p>
+      </div>
+      <div className="flex items-center gap-3">
+        <select
+          aria-label={`${label}: how often`}
+          value={rule.mode}
+          disabled={disabled || !rule.on}
+          onChange={(e) => onChange({ mode: e.target.value as SelfieMode })}
+          className={`${inputCls} w-auto`}
+        >
+          <option value="duty">Every duty</option>
+          <option value="day">Once a day</option>
+        </select>
+        <Switch on={rule.on} onChange={(v) => onChange({ on: v })} disabled={disabled} label={`${label}: selfie`} />
+      </div>
+    </div>
+  );
+}
+
 /**
- * Driver verification: whether a driver going On Duty for Local and Rental orders takes a live selfie, and how many times a
- * day for each service. A selfie is never asked per order; a new one is asked when the last has run out for the service of
- * the order, and the server refuses orders until it is taken.
+ * Driver verification: for each service, whether the driver takes a live selfie, and on every duty or once a day. For Local
+ * and Rental the selfie is taken going On Duty; "every duty" asks a new one after each ride, before the next, and the server
+ * refuses orders until it is taken.
  */
 export default function DriverSelfieSettings() {
   const holdsPricing = useCan("pricing");
@@ -84,7 +109,7 @@ export default function DriverSelfieSettings() {
     setBusy(true);
     setMsg(null);
     try {
-      await saveSelfieRules({ enabled: form.enabled, perDay: form.perDay, trip: form.trip, expectedVersion: stored?.driverSelfie?.version ?? 0 });
+      await saveSelfieRules({ enabled: form.enabled, local: form.local, trip: form.trip, expectedVersion: stored?.driverSelfie?.version ?? 0 });
       setDirty(false);
       setMsg({ tone: "ok", text: "Saved. It applies from the next On Duty, order and ring; a selfie already taken keeps counting by the new rule." });
     } catch (e) {
@@ -94,6 +119,7 @@ export default function DriverSelfieSettings() {
     }
   };
 
+  const changeLocal = (id: SelfieService, next: Partial<TripSelfieRule>) => change({ local: { ...form.local, [id]: { ...form.local[id], ...next } } });
   const changeTrip = (id: TripService, next: Partial<TripSelfieRule>) => change({ trip: { ...form.trip, [id]: { ...form.trip[id], ...next } } });
 
   const by = stored?.driverSelfie?.updatedByName;
@@ -117,26 +143,11 @@ export default function DriverSelfieSettings() {
       </div>
 
       <div className={`rounded-xl border border-line divide-y divide-line ${form.enabled ? "" : "opacity-50"}`}>
-        <p className="px-4 py-2 text-xs font-bold uppercase tracking-wide text-muted">Selfies a day, by service</p>
+        <div className="px-4 py-2">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted">Local &amp; Rental: selfie<InfoTip title="Local & Rental: selfie" how={<>Taken going On Duty. Every duty: a new selfie after each ride, before the next. Once a day: the first On Duty of the day.</>} /></p>
+        </div>
         {SERVICES.map((s) => (
-          <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-ink">{s.label}</p>
-              <p className="text-xs text-muted">{s.hint} · {lasts(form.perDay[s.id])}</p>
-            </div>
-            <label className="flex items-center gap-2 text-sm">
-              <select
-                aria-label={`${s.label}: selfies a day`}
-                value={form.perDay[s.id]}
-                disabled={!canEdit || busy || !form.enabled}
-                onChange={(e) => change({ perDay: { ...form.perDay, [s.id]: Number(e.target.value) } })}
-                className={`${inputCls} w-20`}
-              >
-                {Array.from({ length: MAX_SELFIES_PER_DAY }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-              <span className="text-muted whitespace-nowrap">{form.perDay[s.id] === 1 ? "time a day" : "times a day"}</span>
-            </label>
-          </div>
+          <RuleRow key={s.id} label={s.label} hint={s.hint} rule={form.local[s.id]} disabled={!canEdit || busy || !form.enabled} onChange={(next) => changeLocal(s.id, next)} />
         ))}
       </div>
 
@@ -144,30 +155,9 @@ export default function DriverSelfieSettings() {
         <div className="px-4 py-2">
           <p className="text-xs font-bold uppercase tracking-wide text-muted">Other duties: selfie<InfoTip title="Other duties: selfie" how={<>Order: selfie, vehicle front photo, odometer. Off skips only the selfie.</>} /></p>
         </div>
-        {TRIPS.map((s) => {
-          const rule = form.trip[s.id];
-          return (
-            <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-ink">{s.label}</p>
-                <p className="text-xs text-muted">{s.hint}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <select
-                  aria-label={`${s.label}: how often`}
-                  value={rule.mode}
-                  disabled={!canEdit || busy || !rule.on}
-                  onChange={(e) => changeTrip(s.id, { mode: e.target.value as SelfieMode })}
-                  className={`${inputCls} w-auto`}
-                >
-                  <option value="duty">Every duty</option>
-                  <option value="day">Once a day</option>
-                </select>
-                <Switch on={rule.on} onChange={(v) => changeTrip(s.id, { on: v })} disabled={!canEdit || busy} label={`${s.label}: selfie`} />
-              </div>
-            </div>
-          );
-        })}
+        {TRIPS.map((s) => (
+          <RuleRow key={s.id} label={s.label} hint={s.hint} rule={form.trip[s.id]} disabled={!canEdit || busy} onChange={(next) => changeTrip(s.id, next)} />
+        ))}
       </div>
       <Notice tone="info">
         Face matching with the KYC selfie, liveness (fake photo) checks, new-device checks and random checks are not set up yet.

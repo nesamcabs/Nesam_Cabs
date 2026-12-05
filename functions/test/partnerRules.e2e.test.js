@@ -411,7 +411,7 @@ test('autoReleaseMinutes: when a waiting Local booking is released', async () =>
   await usual();
 });
 
-test('bidCeilingTimes, bidStepPercent, bidStepMinutes and bidCloseMinutes: automatically published bidding duties', async () => {
+test('bidStartBelowPercent, bidStepPercent, bidStepMinutes and bidCloseMinutes: automatically published bidding duties', async () => {
   await db.doc('vehicle_categories/sedan').set({ name: 'Sedan', tariffClass: 'sedan', seatingCapacity: 4, status: 'Active' });
   // Auto Publish has to be switched on (Booking Rules) for the server to publish anything itself.
   await db.doc(OPS).set({ bookingRules: { autoPublish: { enabled: true, tripTypes: ['all'], mode: 'bid', audience: 'drivers' } } }, { merge: true });
@@ -431,15 +431,16 @@ test('bidCeilingTimes, bidStepPercent, bidStepMinutes and bidCloseMinutes: autom
     return { state, offer: m && { start: m.startOffer, ceiling: m.ceiling, step: m.escalation?.stepPercent, every: m.escalation?.intervalMinutes, closes: Math.round((pickupAt - m.cutoffAt.toMillis()) / MIN) } };
   };
   await usual();
-  assert.deepEqual((await queue('prBidUsual', 8)).offer, { start: 2000, ceiling: 2400, step: 5, every: 60, closes: 120 });
-  await set({ bidCeilingTimes: 1.35, bidStepPercent: 10, bidStepMinutes: 30, bidCloseMinutes: 300 });
-  assert.deepEqual((await queue('prBidChanged', 8)).offer, { start: 2000, ceiling: 2700, step: 10, every: 30, closes: 300 });
+  assert.deepEqual((await queue('prBidUsual', 8)).offer, { start: 1800, ceiling: 2000, step: 5, every: 60, closes: 120 });
+  await db.doc(OPS).set({ bookingRules: { bidStartBelowPercent: 20 } }, { merge: true });
+  await set({ bidStepPercent: 10, bidStepMinutes: 30, bidCloseMinutes: 300 });
+  assert.deepEqual((await queue('prBidChanged', 8)).offer, { start: 1600, ceiling: 2000, step: 10, every: 30, closes: 300 });
   const late = await queue('prBidLate', 4);
   assert.deepEqual([late.state.state, late.state.reason, late.offer], ['review', 'Bidding setup required', undefined]);
   assert.match(late.state.detail, /Bidding closes 5 hours before pickup/);
-  await set({ bidCeilingTimes: 2, bidCloseMinutes: 90 });
+  await set({ bidCloseMinutes: 90 });
   const capped = await queue('prBidCapped', 8);
-  assert.deepEqual([capped.offer.ceiling, capped.offer.closes], [3000, 90], 'never above the customer fare');
+  assert.deepEqual([capped.offer.ceiling, capped.offer.closes], [2000, 90], 'never above the driver payout');
   await usual();
 });
 

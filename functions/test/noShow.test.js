@@ -42,7 +42,16 @@ test('an outstation trip is never closed by itself: the office is told after the
   assert.deepEqual(R.lifecycleActionOf(reached(), rules, pickup + 45 * MIN), { kind: 'attention', reason: 'customer_not_boarded' });
 });
 
-test('Local and Rental still close as before', () => {
+test('a Local ride waits 5 minutes for the driver to cancel and is never closed by itself', () => {
+  const rules = R.bookingRulesOf(ops());
+  const local = reached({ tripType: 'Local Pickup & Drop' });
+  assert.equal(R.customerWaitEndsMs(local, rules), pickup + 5 * MIN);
+  assert.equal(R.customerWaitEndsMs(local, R.bookingRulesOf({})), pickup + 5 * MIN);
+  assert.equal(R.lifecycleActionOf(local, rules, pickup + 20 * MIN), null);
+  assert.deepEqual(R.lifecycleActionOf(local, rules, pickup + 35 * MIN), { kind: 'attention', reason: 'customer_not_boarded' });
+});
+
+test('Rental still closes as before', () => {
   const rules = R.bookingRulesOf(ops());
   assert.deepEqual(R.lifecycleActionOf(reached({ tripType: 'Local Rental' }), rules, pickup + 15 * MIN), { kind: 'customer_no_show' });
 });

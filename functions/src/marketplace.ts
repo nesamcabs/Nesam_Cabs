@@ -44,8 +44,7 @@ import { commitmentFields, cutoffFields } from './bookingLifecycle';
 import {
   DEFAULT_DUTY_TERMS, OFFER_AUDIENCES, OfferAudience,
   audienceAllows, audienceBlocker, offerAudienceOf,
-  DRIVER_GROUPS, DriverGroup, driverGroupBlocker, driverGroupOf,
-} from './domain/publishing';
+  DRIVER_GROUPS, DriverGroup, driverGroupBlocker, driverGroupOf, bidStartOf } from './domain/publishing';
 import { DISPATCHING, afterPriorityPublish, bookingPriorityOf, endPriorityDispatch, marketPriorityOf, planPriorityDispatch, priorityStartOf, writePriorityPublish, type PriorityPlan, type PriorityStart } from './priorityDispatch';
 import { asOffered, driverReportText } from './domain/driverReporting';
 
@@ -686,6 +685,10 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
       }
     }
     if (auto && (!(payout.amount > 0) || payout.amount > money(b.fare))) throw held('Payout review required', 'The saved partner payout is missing or higher than the customer fare.');
+    // Bidding: the driver payout is the most it can reach, and the offer starts a set percent below it (Rules & penalties),
+    // unless the office typed the starting amount itself.
+    const driverPayout = payout.amount;
+    if (mode === 'bid_review' && !(req.keepPayout && current > 0) && (auto || req.manual == null)) payout = { ...payout, amount: bidStartOf(driverPayout, rules.bidStartBelowPercent) };
 
     const pickupAt = pickupInstant(b);
     let esc = req.escalation && typeof req.escalation === 'object' ? (req.escalation as Record<string, unknown>) : null;
@@ -697,7 +700,7 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
       termsInput = { items: { ...DEFAULT_DUTY_TERMS, ...saved.items }, receiptRequired: saved.receiptRequired !== false };
       if (mode === 'bid_review') {
         const terms = partnerRulesOf(ops.data());
-        const ceiling = Math.min(Math.ceil(payout.amount * terms.bidCeilingTimes), Math.floor(money(b.fare)));
+        const ceiling = Math.min(driverPayout, Math.floor(money(b.fare)));
         if (!(ceiling > payout.amount)) throw held('Bidding setup required', 'There is no room for a maximum payout between the starting payout and the customer fare.');
         const lead = terms.bidCloseMinutes % 60 ? `${terms.bidCloseMinutes} minutes` : `${terms.bidCloseMinutes / 60} ${terms.bidCloseMinutes === 60 ? 'hour' : 'hours'}`;
         if (pickupAt!.getTime() - terms.bidCloseMinutes * 60000 <= Date.now()) throw held('Bidding setup required', `Bidding closes ${lead} before pickup, and that time has passed.`);

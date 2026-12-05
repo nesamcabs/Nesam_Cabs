@@ -1,5 +1,5 @@
 // The compact trip card, kept short so many duties fit on one screen: the time with where it stands, the route, the trip
-// facts with the booking code, then a tinted foot with the payout and the one action. The edge takes the status colour.
+// facts with the booking code, then a tinted foot with the one action. The edge takes the status colour.
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
@@ -26,9 +26,6 @@ export function TripTicket(p: {
   meta?: string;
   status: string;
   code?: string;
-  /** What the amount is: "Agreed payout". */
-  caption: string;
-  amount: string;
   action: string;
   onPress: () => void;
 }) {
@@ -56,10 +53,6 @@ export function TripTicket(p: {
         {p.code ? <Text style={styles.code} numberOfLines={1}>{p.code}</Text> : null}
       </View>
       <View style={styles.foot}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>{p.amount}</Text>
-          <Text style={styles.caption} numberOfLines={2}>{p.caption}</Text>
-        </View>
         <NxButton title={p.action} trailingIcon="arrow" compact onPress={p.onPress} style={styles.button} />
       </View>
     </Pressable>
@@ -85,8 +78,6 @@ const styles = StyleSheet.create({
   facts: { flexDirection: 'row', alignItems: 'center', marginTop: 1 },
   status: { fontSize: 10.5, fontWeight: '700', lineHeight: 15, textAlign: 'center' },
   code: { fontSize: 10, fontWeight: '600', color: nx.faint, lineHeight: 16, paddingRight: 11 },
-  foot: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, paddingVertical: 7, paddingHorizontal: 11, backgroundColor: '#FAFAFB', borderTopWidth: 1, borderTopColor: '#EEF0F3' },
-  amount: { fontSize: 15.5, fontWeight: '700', color: nx.redDark, letterSpacing: -0.4, lineHeight: 20 },
-  caption: { fontSize: 10, color: nx.muted, lineHeight: 14 },
+  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 8, paddingVertical: 7, paddingHorizontal: 11, backgroundColor: '#FAFAFB', borderTopWidth: 1, borderTopColor: '#EEF0F3' },
   button: { minHeight: 32, paddingVertical: 4, paddingHorizontal: 14, borderRadius: 8 },
 });

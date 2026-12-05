@@ -1,0 +1,37 @@
+/* Service & Fare Settings → Rules & Limits → Hill stations: one white sheet, a switch for every place. */
+html body .hs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-bottom: 1px solid #eaecf0; }
+html body .hs-count { color: #8f0e1c; font-size: 12.5px; }
+html body .rb-seg.hs-per { width: 320px; max-width: 100%; min-height: 40px; }
+html body .hs-all { display: inline-flex; gap: 8px; }
+html body .hs-all button { height: 32px; padding: 0 14px; border: 1px solid #f3c5ca; border-radius: 8px; background: #fff; color: #b30f20; font-size: 12px; font-weight: 600; cursor: pointer; }
+html body .hs-all button:hover:not(:disabled) { background: #fff6f6; }
+html body .hs-all button:disabled { opacity: .45; cursor: default; }
+
+html body .hs-state { padding: 12px 18px 14px; }
+html body .hs-state + .hs-state { border-top: 1px solid #eaecf0; }
+html body .hs-state h4 { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; color: #101828; font-size: 12.5px; font-weight: 700; }
+html body .hs-state h4 span { padding: 1px 8px; border-radius: 999px; background: #fff6f6; color: #8f0e1c; font-size: 11px; }
+html body .hs-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+html body .hs-grid .rb-switch.is-on { border-color: #f3c5ca; background: #fff6f6; }
+html body .hs-grid .rb-switch label small { display: block; color: #667085; font-size: 11px; font-weight: 500; }
+html body .hs-grid .rb-switch label em { display: block; color: #b54708; font-size: 10.5px; font-style: normal; font-weight: 600; }
+
+/* Adding a place of the office's own, and taking it out again. */
+html body .hs-all button.hs-new, html body .hs-add-foot button.hs-new { border-color: #d6162a; background: #d6162a; color: #fff; }
+html body .hs-all button.hs-new:hover:not(:disabled), html body .hs-add-foot button.hs-new:hover:not(:disabled) { background: #b81123; }
+html body .hs-add { padding: 12px 18px 14px; border-bottom: 1px solid #eaecf0; background: #fffafa; }
+html body .hs-add h4 { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; color: #101828; font-size: 12.5px; font-weight: 700; }
+html body .hs-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+html body .hs-fields label { display: flex; flex-direction: column; gap: 5px; margin: 0; color: #475467; font-size: 11.5px; font-weight: 600; text-align: left; }
+html body .hs-fields input, html body .hs-fields select { width: 100%; height: 38px; margin: 0; padding: 0 10px; border: 1px solid #e4e7ec; border-radius: 9px; background: #fff; color: #101828; font-size: 13px; font-weight: 500; }
+html body .hs-fields input:focus, html body .hs-fields select:focus { border-color: #d6162a; box-shadow: 0 0 0 3px rgba(214, 22, 42, .12); outline: none; }
+html body .hs-add .rb-error { margin-top: 10px; border: 0; border-radius: 8px; padding: 8px 12px; }
+html body .hs-shared { margin: 8px 0 0; color: #b54708; font-size: 11.5px; font-weight: 600; text-align: center; }
+html body .hs-add-foot { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+html body .hs-add-foot button { height: 34px; min-width: 110px; padding: 0 16px; border: 1px solid #f3c5ca; border-radius: 9px; background: #fff; color: #b30f20; font-size: 12px; font-weight: 600; cursor: pointer; }
+html body .hs-add-foot button:disabled { opacity: .5; cursor: default; }
+html body .hs-grid button.hs-remove { flex: none; height: auto; min-height: 0; padding: 2px 6px; border: 0; background: transparent; color: #b30f20; font-size: 11px; font-weight: 600; cursor: pointer; }
+@media (max-width: 460px) { html body .hs-fields { grid-template-columns: minmax(0, 1fr); } }
+
+@media (max-width: 820px) { html body .hs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 460px) { html body .hs-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -224,44 +224,6 @@
   html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) .ds-dialog-foot { justify-content: center; border-top: 1px solid var(--op-line); background: #fff; }
   html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) :is(.ds-dialog-foot, .ds-dialog-body) .ds-btn { border-radius: var(--op-r-ctl); box-shadow: none; }
 
-  /* ── Publish duty / Edit published payout: same fields and buttons, in white with red only where it is chosen ── */
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head { padding: 16px 58px 14px; border-bottom: 1px solid var(--op-line); background: #fff; }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head::after { content: none; }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head h2 { color: var(--op-ink); font-size: 17px; font-weight: 700; }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head > .ds-btn { top: 12px; right: 12px; transform: none; border: 1px solid var(--op-line); border-radius: var(--op-r-ctl); background: #fff; color: var(--op-text); }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head > .ds-btn:hover:not(:disabled) { border-color: var(--op-red); background: var(--op-red); color: #fff; }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-body { background: #fff; }
-  html body .ds-overlay #publish-duty-form .ds-sheet-card { border: 1px solid var(--op-line); border-radius: var(--op-r); background: var(--op-soft); box-shadow: none; }
-  html body .ds-overlay #publish-duty-form .ds-sheet-card > span { background: #fff; border: 1px solid var(--op-line-strong); color: var(--op-ink); }
-  html body .ds-overlay #publish-duty-form .ds-sheet-card > .ds-sheet-trip { color: var(--op-text); }
-  html body .ds-overlay #publish-duty-form .ds-sheet-card > small { border-top: 1px dashed var(--op-line-strong); color: var(--op-muted); }
-  html body .ds-overlay #publish-duty-form .ds-seg-mode { border: 1px solid var(--op-line); border-radius: var(--op-r); background: #f3f4f6; }
-  html body .ds-overlay #publish-duty-form .ds-seg-mode > button { border-radius: 7px; color: var(--op-text); }
-  html body .ds-overlay #publish-duty-form .ds-seg-mode > button:hover { background: #fff; color: var(--op-ink); }
-  html body .ds-overlay #publish-duty-form .ds-seg-mode > button[aria-pressed='true'] { background: #fff; color: var(--op-red); box-shadow: 0 1px 3px rgb(15 23 42 / .16); }
-  html body .ds-overlay #publish-duty-form .ds-facts > div { border: 1px solid var(--op-line); border-radius: var(--op-r); }
-  html body .ds-overlay #publish-duty-form .ds-facts dd { color: var(--op-ink); }
-  html body .ds-overlay #publish-duty-form .ds-field > span { color: var(--op-text); }
-  html body .ds-overlay #publish-duty-form :is(.ds-input, .ds-select) { border: 1px solid var(--op-line-strong); border-radius: var(--op-r-ctl); }
-  html body .ds-overlay #publish-duty-form :is(.ds-input, .ds-select):focus-visible { border-color: var(--op-red); }
-  html body .ds-overlay #publish-duty-form > div.flex > .ds-link { border: 1px solid var(--op-line-strong); border-radius: var(--op-r-ctl); color: var(--op-ink); }
-  html body .ds-overlay #publish-duty-form > div.flex > .ds-link:hover { border-color: var(--op-red); background: var(--op-red); color: #fff; }
-  html body .ds-overlay #publish-duty-form .ds-note:has(> strong) { border: 1px solid var(--op-line); background: var(--op-soft); color: var(--op-text); }
-  html body .ds-overlay #publish-duty-form .ds-note > strong { color: var(--op-ink); }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-foot { border-top: 1px solid var(--op-line); }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-foot .ds-btn { border-radius: var(--op-r-ctl); box-shadow: none; }
-  /* The terms inside it. */
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx { border: 1px solid var(--op-line); border-radius: var(--op-r); box-shadow: none; }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx > summary { border-radius: 9px; }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-head { border-radius: 9px 9px 0 0; background: var(--op-soft); color: var(--op-ink); }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-badge { background: #fff; border: 1px solid var(--op-line); color: var(--op-red); }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-body { border-top: 1px dashed var(--op-line-strong); }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-body::before, html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-body::after { content: none; }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-line[data-tone='in'] i { background: var(--op-ink); color: #fff; }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-line[data-tone='extra'] i { border-color: var(--op-line-strong); background: #fff; color: var(--op-ink); }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-item > svg { background: var(--op-soft); color: var(--op-text); }
-  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-receipt { border: 1px solid var(--op-line); background: var(--op-soft); color: var(--op-ink); }
-
   /* ── Booking details: plain boxes, neutral labels, the same segmented tabs ── */
   html body .ds-workspace[data-route='booking-detail'] .ds-main .bkx > .ds-tabs { gap: 2px; padding: 3px; border: 1px solid var(--op-line); border-radius: var(--op-r); background: #f3f4f6; box-shadow: none; }
   html body .ds-workspace[data-route='booking-detail'] .ds-main .bkx > .ds-tabs .ds-tab { border-radius: 7px; color: var(--op-text); }
@@ -448,15 +410,3 @@
   html body .ds-overlay .ds-dialog[aria-label='Published duty'] ol > li { text-align: left; }
 }
 
-/* Fuel tag: a two-part label — a solid coloured block holding the picture, then the name on a light tint. */
-@media screen {
-  html body .ds-main table td .ds-fuel, html body .ds-main .ds-fuel { --fc: #6b7280; --ft: #f3f4f6; display: inline-flex; align-items: stretch; gap: 0; height: 26px; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--fc); border-radius: 7px; background: var(--ft); color: var(--fc); white-space: nowrap !important; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
-  html body .ds-main .ds-fuel .ds-fuel__dot { display: inline-grid; flex: none; place-items: center; width: 26px; background: var(--fc); color: #fff; }
-  html body .ds-main .ds-fuel .ds-fuel__name { display: inline-flex; align-items: center; padding: 0 10px 0 8px; }
-  html body .ds-main .ds-fuel[data-fuel='cng'] { --fc: #15803d; --ft: #f0fdf4; }
-  html body .ds-main .ds-fuel[data-fuel='diesel'] { --fc: #ea580c; --ft: #fff7ed; }
-  /* Nothing chosen: an outline only, with a dash where the picture would be. */
-  html body .ds-main .ds-fuel[data-unknown='true'] { --fc: #b6bdc9; --ft: #fff; border-style: dashed; font-weight: 500; color: #8a94a3; }
-  html body .ds-main .ds-fuel[data-unknown='true'] .ds-fuel__dot { width: 22px; background: transparent; }
-  html body .ds-main .ds-fuel[data-unknown='true'] .ds-fuel__dot::after { content: ""; width: 8px; height: 1.5px; border-radius: 2px; background: #b6bdc9; }
-}

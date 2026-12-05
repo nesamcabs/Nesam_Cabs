@@ -61,7 +61,6 @@ export const RULE_GROUPS: RuleGroup[] = [
       { key: "bidCloseMinutes", label: "Bidding closes", help: "Used when a duty is published automatically. When you publish by hand you set this on the publish form.", unit: "minutes before pickup", def: 120, min: 30, max: 1440 },
       { key: "bidStepPercent", label: "Payout rises by", help: "Each step while bidding is open.", unit: "percent", def: 5, min: 1, max: 25 },
       { key: "bidStepMinutes", label: "A step every", help: "The time between two rises.", unit: "minutes", def: 60, min: 10, max: 720 },
-      { key: "bidCeilingTimes", label: "Highest payout", help: "As a multiple of the starting payout. It never goes above the customer fare.", unit: "times", def: 1.2, min: 1, max: 2, whole: false },
     ],
   },
   {

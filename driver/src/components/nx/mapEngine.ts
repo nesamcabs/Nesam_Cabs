@@ -105,6 +105,8 @@ window.__nesamMapEngine = function (L, host, config, send) {
     var list = [];
     if (data.me) list.push([data.me.lat, data.me.lng]);
     data.markers.forEach(function (m) { list.push([m.lat, m.lng]); });
+    // A road may bend outside the box of its two ends.
+    (data.lines || []).forEach(function (l) { if (l.path) list = list.concat(l.path); });
     return list;
   }
   function fit() {
@@ -129,7 +131,16 @@ window.__nesamMapEngine = function (L, host, config, send) {
     pins.clearLayers();
     var area = data.area;
     if (area) L.circle([area.centre.lat, area.centre.lng], { radius: area.radiusKm * 1000, color: '#D82035', weight: 1.2, opacity: 0.45, dashArray: '6 6', fillColor: '#D82035', fillOpacity: 0.035, interactive: false }).addTo(pins);
-    (data.lines || []).forEach(function (l) { L.polyline([[l.from.lat, l.from.lng], [l.to.lat, l.to.lng]], { color: l.tone === 'red' ? '#D82035' : '#171B24', weight: 3, opacity: 0.7, dashArray: '7 7', interactive: false }).addTo(pins); });
+    (data.lines || []).forEach(function (l) {
+      var color = l.tone === 'red' ? '#D82035' : '#171B24', from = [l.from.lat, l.from.lng];
+      if (l.path && l.path.length > 1) {
+        // The road: solid on a white edge. Only the last steps off it to the pin stay dashed.
+        L.polyline(l.path, { color: '#fff', weight: 9, opacity: 0.95, interactive: false }).addTo(pins);
+        L.polyline(l.path, { color: color, weight: 5, opacity: 1, interactive: false }).addTo(pins);
+        from = l.path[l.path.length - 1];
+      }
+      L.polyline([from, [l.to.lat, l.to.lng]], { color: color, weight: 3, opacity: 0.7, dashArray: '7 7', interactive: false }).addTo(pins);
+    });
     data.markers.forEach(function (m) {
       var s = size(m);
       var icon = L.divIcon({ className: '', html: '<div class="nx-pin ' + esc(m.kind) + (m.selected ? ' sel' : '') + (m.approx ? ' approx' : '') + '">' + esc(m.label || '') + '</div>', iconSize: [s, s], iconAnchor: [s / 2, s / 2] });

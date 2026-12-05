@@ -11,6 +11,9 @@ export function pickupButtonsApply(b: { tripType?: unknown; serviceType?: unknow
   return !has(/rental|hour/i) && !has(/pickup\s*&|local/i);
 }
 
+/** A Local ride's wait before the driver may cancel (the server's LOCAL_RIDE_WAIT_MINUTES). */
+export const LOCAL_RIDE_WAIT_MINUTES = 5;
+
 /** The wait frozen when the duty was taken, else the one saved now. Null = the office has it switched off. */
 export function noShowWaitMinutes(commitment: unknown, current: number | null): number | null {
   const terms = (commitment as { terms?: { customerNoShowWaitMinutes?: unknown } } | null | undefined)?.terms;

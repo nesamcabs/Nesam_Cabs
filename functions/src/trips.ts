@@ -1,3 +1,4 @@
+import { finalBillOf } from './domain/finalBill';
 import { DEFAULT_GST_RATE } from './domain/gst';
 import { partnerRulesOf } from './domain/partnerRules';
 import { passThroughTax } from './domain/passThrough';
@@ -20,7 +21,7 @@ import { finalizeFare, finalizeLegacyFare, PricingSnapshot } from './domain/tari
 import { assertDriverEligible, assertVehicleEligible, loadScheduleConfig } from './eligibility';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
-import { derivedPaymentFields, recordTripEndCash, txnsRef } from './bookingPayments';
+import { autoRecordCashOn, derivedPaymentFields, recordTripEndCash, tripPaymentsRef, txnsRef } from './bookingPayments';
 import { assertDeviceTrusted, logSecurityEvent, requestIp } from './security';
 import { loadPrivatePricing, withPrivatePricing } from './pricingPrivate';
 import { sendCustomerMessage } from './customerComms';
@@ -138,12 +139,15 @@ export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | nul
   const driven = start > 0 && hasEnd ? end - start : null;
   const discrepancy = typeof totalKm === 'number' && driven !== null && Math.abs(driven - totalKm) > Math.max(5, totalKm * 0.1);
   let money: Record<string, unknown> = {};
+  // What the kilometres beyond the booking come to, before GST.
+  let extraKmAmount = 0;
   const endMs = auto?.endMs ?? Date.now();
   let extraTimePaise = 0;
   if (pricing && typeof totalKm === 'number') {
     if (pricing.source === 'tariff_v2' || pricing.gstInclusiveBase) {
       const f = finalizeFare({ pricing, totalKm, endMs, startMs: (b.tripStartedAt as Timestamp | undefined)?.toMillis?.() ?? null, extraHours: auto?.extraHours });
       extraTimePaise = f.extraTimePaise;
+      extraKmAmount = f.extraKmPaise / 100;
       money = {
         fare: f.fare.total, fareBreakdown: f.fare,
         finalFare: { schema: 1, totalKm, quotedKm: pricing.quotedKm, includedKm: pricing.includedKm, extraKm: f.extraKm, days: f.days, extraDays: f.extraDays, quotedFare: b.fare, finalFare: f.fare.total, at: Timestamp.now(), ...(f.timeBased ? { timeBased: f.timeBased } : {}) },
@@ -158,6 +162,7 @@ export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | nul
         total: Number(b.fare) || 0, taxable: Number(fb.taxableAmount) || 0, gstRate: typeof fb.gstRate === 'number' ? fb.gstRate : DEFAULT_GST_RATE, discount: Number(fb.discount) || 0,
         quotedKm: pricing.quotedKm, extraKmRate: pricing.extraKmRatePaise / 100, totalKm,
       });
+      extraKmAmount = f.extra;
       const record = { schema: 1, totalKm, quotedKm: pricing.quotedKm, includedKm: pricing.includedKm, extraKm: f.extraKm, days: 1, extraDays: 0, quotedFare: b.fare, at: Timestamp.now() };
       if (f.extra > 0) {
         const next = { ...fb, ...(pricing.gst ? { gstDetails: { ...pricing.gst, ...gstComponents(f.gst, pricing.gst.split) } } : {}), taxableAmount: f.taxable, gst: f.gst, total: f.total, subtotal: (Number(fb.subtotal) || 0) + f.extra, distanceFare: (Number(fb.distanceFare) || 0) + f.extra, distanceKm: f.distanceKm };
@@ -166,6 +171,14 @@ export function buildTripEnd(b: DocumentData, privatePricing: DocumentData | nul
         money = { finalFare: { ...record, finalFare: b.fare } };
       }
     }
+  }
+  // An outstation or airport trip keeps its bill line by line, for the driver who collects it.
+  const record = money.finalFare as { extraKm: number; includedKm: number; totalKm: number } | undefined;
+  if (record && !localModeOf(b)) {
+    const bill = finalBillOf(money.fareBreakdown ?? b.fareBreakdown, Number(money.fare ?? b.fare), { km: record.extraKm, amount: extraKmAmount });
+    // The kilometres the fare covered, so that "run − covered = extra" reads true.
+    const coveredKm = record.extraKm > 0 ? Math.round((record.totalKm - record.extraKm) * 10) / 10 : record.includedKm;
+    if (bill) money.finalFare = { ...record, coveredKm, bill };
   }
   // A district local fare says which receipts are billed on top: a toll the fare already includes is never billed twice.
   const local = pricing?.localFare;
@@ -259,7 +272,7 @@ async function previewTypedEnd(auth: { uid: string } | undefined, input: Record<
   if (b.assignedDriverId !== driver.uid) throw new HttpsError('permission-denied', 'This trip is not assigned to you.');
   if (b.status !== 'Ongoing' || tripSubStatusOf(b) !== 'Trip Started') throw new HttpsError('failed-precondition', 'This trip is not in progress.');
   if (localModeOf(b)) throw new HttpsError('failed-precondition', 'A Local or Rental ride is billed by the trip meter.');
-  const [privatePricing, payments] = await Promise.all([db.runTransaction((tx) => loadPrivatePricing(tx, bookingId)), txnsRef(bookingId).get()]);
+  const [privatePricing, payments, cashSwitch] = await Promise.all([db.runTransaction((tx) => loadPrivatePricing(tx, bookingId)), txnsRef(bookingId).get(), tripPaymentsRef().get()]);
   const totalKm = Number(input.totalKm);
   const update = buildTripEnd(b, privatePricing, { totalKm, ...(input.tolls != null ? { tolls: input.tolls } : {}) }, Timestamp.now(), null);
   const check = typedKmCheck(b, privatePricing, totalKm);
@@ -267,9 +280,11 @@ async function previewTypedEnd(auth: { uid: string } | undefined, input: Record<
   const after: DocumentData = { ...b, ...update, ...(check.level === 'confirm' ? { fareReview: { required: true } } : {}) };
   const txns = payments.docs.map((d) => ({ ...d.data(), id: d.id }) as DocumentData);
   const { summary } = derivedPaymentFields(after, txns);
-  const record = tripEndCash(after, txns.map((t) => ({ amount: Number(t.amount) || 0, method: String(t.method ?? ''), kind: t.kind, collectorType: t.collectorType, status: t.status, paymentDate: null })), true);
-  // The driver is told the totals only: how the fare is built up is for the customer.
+  const record = tripEndCash(after, txns.map((t) => ({ amount: Number(t.amount) || 0, method: String(t.method ?? ''), kind: t.kind, collectorType: t.collectorType, status: t.status, paymentDate: null })), true, autoRecordCashOn(cashSwitch.data()));
+  // The driver collects against the customer's own bill: kilometres, extra kilometres, each charge and GST.
+  const final = after.finalFare as { bill?: unknown; coveredKm?: number; extraKm?: number } | undefined;
   return {
+    ...(final?.bill ? { bill: final.bill, coveredKm: final.coveredKm, extraKm: final.extraKm, paid: summary.totalPaid } : {}),
     ok: true, km: totalKm, bookedKm: check.bookedKm, kmCheck: check.level, fare: Number(after.fare) || 0,
     tolls: Number(after.tollCharges) || 0, toCollect: summary.balanceDue, autoRecord: record.amount > 0,
     companyPays: record.skip === 'company-pays', method: b.paymentMethod === 'UPI' ? 'UPI' : 'Cash',
@@ -318,7 +333,7 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
     pushes.length = 0;
     violation = '';
     const metered = to === 'Trip Ended' && !!input.meter && typeof input.meter === 'object';
-    const [snap, verification, settingsSnap, myOngoing, driverDoc, privatePricing, payments, track] = await Promise.all([
+    const [snap, verification, settingsSnap, myOngoing, driverDoc, privatePricing, payments, track, cashSwitch] = await Promise.all([
       tx.get(ref), to === 'Reached Pickup' || to === 'Trip Started' ? tx.get(db.doc(`vehicle_verifications/${bookingId}`)) : Promise.resolve(null),
       tx.get(db.doc('settings/operations')),
       to === 'Reached Pickup' || to === 'Trip Started' ? tx.get(db.collection('bookings').where('assignedDriverId', '==', driver.uid).where('status', '==', 'Ongoing')) : Promise.resolve(null),
@@ -327,6 +342,7 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
       to === 'Trip Ended' ? loadPrivatePricing(tx, bookingId) : Promise.resolve(null),
       to === 'Trip Ended' ? tx.get(txnsRef(bookingId)) : Promise.resolve(null),
       metered ? tx.get(trackRef(bookingId)) : Promise.resolve(null),
+      to === 'Trip Ended' ? tx.get(tripPaymentsRef()) : Promise.resolve(null),
     ]);
     const limits = limitsOf(settingsSnap.data());
     if (!snap.exists) throw new HttpsError('not-found', 'This trip no longer exists.');
@@ -461,16 +477,16 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
           ...(meter.review && !b.fareReview ? { fareReview: { required: true, reason: meter.review, at: Timestamp.now() } } : {}),
         }
         : { ...base, ...buildTripEnd(b, privatePricing, input, stamp, geo) };
-      // Confirmed although it differs from the booking: the office checks it, and nothing is recorded as paid by itself.
+      // Confirmed although it differs from the booking: the fare is flagged for the office to check.
       if (kmFlag && !update.fareReview) update = { ...update, fareReview: { required: true, reason: kmReviewReason(Number(input.totalKm), kmFlag), at: Timestamp.now() } };
       if (meter && tail.length) tx.set(trackRef(bookingId).doc(String(tail[0]!.t)), { points: tail, at: Timestamp.now() });
       adminMsg = `Trip ${label} completed by ${driver.name}.`;
       if (meter?.review) adminMsg += ` Check the meter: ${meter.review}.`;
       if (kmFlag) adminMsg += ` Check the kilometres: ${kmReviewReason(Number(input.totalKm), kmFlag)}.`;
-      // A cash trip is paid to the driver at the drop: that cash is recorded now, so every app shows the trip as Paid. The
+      // A cash trip is paid to the driver at the drop: that cash is recorded now (unless the office switched this off), so every app shows the trip as Paid. The
       // newer closing screen also says how it was received, so a UPI payment to the driver is recorded the same way.
       const received = input.flow === 2 && (input.collectedBy === 'Cash' || input.collectedBy === 'UPI') ? input.collectedBy : undefined;
-      const cash = recordTripEndCash(tx, bookingId, { ...b, ...update }, payments!.docs.map((d) => ({ ...d.data(), id: d.id })), driver, received);
+      const cash = recordTripEndCash(tx, bookingId, { ...b, ...update }, payments!.docs.map((d) => ({ ...d.data(), id: d.id })), driver, received, autoRecordCashOn(cashSwitch?.data()));
       if (cash) {
         update = { ...update, ...cash.fields };
         adminMsg += ` ${inr(cash.amount)} ${received ?? 'Cash'} recorded as collected.`;

@@ -78,12 +78,24 @@ test('2. a trip cannot be closed without the ending odometer photo, and the phot
 test('3. 5000 km for a 500 km trip is refused; 700 asks first', async () => {
   await refused('previewTripEnd', { bookingId: 'oc1', totalKm: 5000, tolls: [] }, 'km-blocked');
   const asks = await ok('previewTripEnd', { bookingId: 'oc1', totalKm: 700, tolls: [] });
-  assert.deepEqual([asks.kmCheck, asks.bookedKm, asks.autoRecord], ['confirm', 500, false]);
+  assert.deepEqual([asks.kmCheck, asks.bookedKm, asks.autoRecord], ['confirm', 500, true]);
   const fine = await ok('previewTripEnd', { bookingId: 'oc1', totalKm: 500, tolls: [] });
   assert.deepEqual([fine.kmCheck, fine.fare, fine.toCollect, fine.autoRecord], ['ok', 1000, 1000, true]);
   await refused('advanceTrip', end('oc1', { totalKm: 5000 }), 'km-blocked');
   await refused('advanceTrip', end('oc1', { totalKm: 700 }), 'km-confirm');
   assert.equal((await get('bookings/oc1')).status, 'Ongoing');
+});
+
+test('3b. the bill the driver collects against: extra kilometres, their amount, GST and the total', async () => {
+  await db.doc('bookings/ocBill').set(booking({
+    bookingId: 'OC-BILL', fare: 1050, fareBreakdown: { distanceFare: 1000, taxableAmount: 1000, gstRate: 0.05, gst: 50, total: 1050, subtotal: 1000, perKmRate: 10, distanceKm: 500 },
+    pricing: { schema: 2, source: 'legacy_category', model: 'legacy_category', quotedKm: 500, includedKm: 500, extraKmRatePaise: 1000 },
+  }));
+  const p = await ok('previewTripEnd', { bookingId: 'ocBill', totalKm: 520, tolls: [] });
+  assert.deepEqual([p.fare, p.coveredKm, p.extraKm, p.paid, p.toCollect], [1260, 500, 20, 0, 1260]);
+  assert.deepEqual(p.bill.lines.map((l) => [l.key, l.amount]), [['distance', 1000], ['extraKm', 200]]);
+  assert.deepEqual([p.bill.tax, p.bill.total], [[{ label: 'GST (5%)', amount: 60 }], 1260]);
+  await db.doc('bookings/ocBill').delete();
 });
 
 test('4. closing records the cash by itself: the wallet owes 200, so nothing is held', async () => {
@@ -95,7 +107,7 @@ test('4. closing records the cash by itself: the wallet owes 200, so nothing is 
   assert.equal(wallet.available, -200);
 });
 
-test('5. a confirmed unusual distance closes the trip but waits for the office: nothing is recorded as paid', async () => {
+test('5. a confirmed unusual distance closes the trip, flags the fare for the office and still records the money', async () => {
   await db.doc('bookings/oc2').set(booking({ bookingId: 'OC-2' }));
   await endPhoto('oc2');
   await ok('advanceTrip', end('oc2', { totalKm: 700, kmConfirmed: true, collectedBy: 'Cash' }));
@@ -103,8 +115,7 @@ test('5. a confirmed unusual distance closes the trip but waits for the office: 
   assert.equal(b.status, 'Completed');
   assert.equal(b.fareReview.required, true);
   assert.match(b.fareReview.reason, /700 km against 500 km/);
-  assert.notEqual(b.paymentStatus, 'Paid');
-  assert.equal(b.cashAutoRecorded, undefined);
+  assert.deepEqual([b.paymentStatus, b.cashAutoRecorded.method], ['Paid', 'Cash']);
 });
 
 test('6. a UPI payment to the driver is recorded too', async () => {

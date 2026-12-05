@@ -10,7 +10,18 @@ import InfoTip from "./ui/InfoTip";
 import { OPS_HELP } from "../domain/helpContent";
 
 interface Ops { unassignedAlertHours?: number; unassignedCriticalHours?: number }
-interface Sec { enforceIntegrity?: boolean; allowWebDriverTrips?: boolean; integrityTtlHours?: number }
+interface Sec {
+  enforceIntegrity?: boolean; allowWebDriverTrips?: boolean; integrityTtlHours?: number;
+  // Phone checks the Driver app applies itself (driver/src/utils/deviceGate.ts).
+  requireLocation?: boolean; locationCheck?: "always" | "duty"; blockDeveloperOptions?: boolean; developerOptionsAction?: "block" | "logout";
+}
+
+const phoneForm = (sec: Sec | null | undefined) => ({
+  needGps: sec?.requireLocation === true,
+  gpsWhen: sec?.locationCheck === "duty" ? ("duty" as const) : ("always" as const),
+  noDev: sec?.blockDeveloperOptions === true,
+  devAction: sec?.developerOptionsAction === "logout" ? ("logout" as const) : ("block" as const),
+});
 
 /**
  * Operations & security settings (settings/operations, settings/security).
@@ -23,7 +34,7 @@ export default function OperationsSettingsCard({ onDirtyChange }: { onDirtyChang
   const [ops, setOps] = useState<Ops | null | undefined>(undefined);
   const [sec, setSec] = useState<Sec | null | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [form, setForm] = useState({ warn: String(DEFAULT_UNASSIGNED_THRESHOLDS.warningHours), crit: String(DEFAULT_UNASSIGNED_THRESHOLDS.criticalHours), enforce: false, allowWeb: true, ttl: "24" });
+  const [form, setForm] = useState({ warn: String(DEFAULT_UNASSIGNED_THRESHOLDS.warningHours), crit: String(DEFAULT_UNASSIGNED_THRESHOLDS.criticalHours), enforce: false, allowWeb: true, ttl: "24", ...phoneForm(null) });
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -40,6 +51,7 @@ export default function OperationsSettingsCard({ onDirtyChange }: { onDirtyChang
       warn: String(ops?.unassignedAlertHours ?? DEFAULT_UNASSIGNED_THRESHOLDS.warningHours),
       crit: String(ops?.unassignedCriticalHours ?? DEFAULT_UNASSIGNED_THRESHOLDS.criticalHours),
       enforce: sec?.enforceIntegrity === true, allowWeb: sec?.allowWebDriverTrips !== false, ttl: String(sec?.integrityTtlHours ?? 24),
+      ...phoneForm(sec),
     });
   }, [ops, sec, dirty]);
 
@@ -52,6 +64,10 @@ export default function OperationsSettingsCard({ onDirtyChange }: { onDirtyChang
     enforce: sec?.enforceIntegrity === true ? "On" : "Off",
     allowWeb: sec?.allowWebDriverTrips !== false ? "On" : "Off",
     ttl: String(sec?.integrityTtlHours ?? 24),
+    needGps: sec?.requireLocation === true ? "On" : "Off",
+    gpsWhen: sec?.locationCheck === "duty" ? "Only on duty" : "Whole app",
+    noDev: sec?.blockDeveloperOptions === true ? "On" : "Off",
+    devAction: sec?.developerOptionsAction === "logout" ? "Log out" : "Block screen",
   };
   const info = (k: keyof typeof now) => <InfoTip {...OPS_HELP[k]} current={ops === undefined || sec === undefined ? undefined : now[k]} />;
   const problem =
@@ -66,7 +82,7 @@ export default function OperationsSettingsCard({ onDirtyChange }: { onDirtyChang
     setMsg(null);
     try {
       await setDoc(doc(db, "settings", "operations"), { unassignedAlertHours: warn, unassignedCriticalHours: crit, updatedAt: serverTimestamp() }, { merge: true });
-      await setDoc(doc(db, "settings", "security"), { enforceIntegrity: form.enforce, allowWebDriverTrips: form.allowWeb, integrityTtlHours: ttl, updatedAt: serverTimestamp() }, { merge: true });
+      await setDoc(doc(db, "settings", "security"), { enforceIntegrity: form.enforce, allowWebDriverTrips: form.allowWeb, integrityTtlHours: ttl, requireLocation: form.needGps, locationCheck: form.gpsWhen, blockDeveloperOptions: form.noDev, developerOptionsAction: form.devAction, updatedAt: serverTimestamp() }, { merge: true });
       setDirty(false);
       setMsg({ tone: "ok", text: "Settings saved." });
     } catch (e) {
@@ -76,7 +92,18 @@ export default function OperationsSettingsCard({ onDirtyChange }: { onDirtyChang
     }
   };
 
-  const toggle = (k: "enforce" | "allowWeb", label: string) => (
+  const choice = <K extends "gpsWhen" | "devAction">(k: K, label: string, options: [(typeof form)[K], string][]) => (
+    <div className="rb-tile">
+      <div className="rb-name"><label id={`ops-${k}-name`}>{label}</label>{info(k)}</div>
+      <div className="rb-seg" role="radiogroup" aria-labelledby={`ops-${k}-name`}>
+        {options.map(([value, text]) => (
+          <button key={value} type="button" role="radio" aria-checked={form[k] === value} disabled={!canEdit} onClick={() => { if (form[k] !== value) set(k, value); }}>{text}</button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const toggle = (k: "enforce" | "allowWeb" | "needGps" | "noDev", label: string) => (
     <div className="rb-switch">
       <label htmlFor={`ops-${k}`}>{label}</label>
       {info(k)}
@@ -91,6 +118,12 @@ export default function OperationsSettingsCard({ onDirtyChange }: { onDirtyChang
       <Lane icon="bell-ring" title="Unassigned booking alerts">
         <Tile label="Warning before pickup" unit="hours" info={info("warn")} value={form.warn} disabled={!canEdit} onChange={(v) => set("warn", v.replace(/[^\d.]/g, ""))} />
         <Tile label="Urgent before pickup" unit="hours" info={info("crit")} value={form.crit} disabled={!canEdit} onChange={(v) => set("crit", v.replace(/[^\d.]/g, ""))} />
+      </Lane>
+      <Lane icon="smartphone" title="Driver phone checks" fieldsClass="rb-security">
+        {toggle("needGps", "Location (GPS) must be on")}
+        {choice("gpsWhen", "When location is needed", [["always", "Whole app"], ["duty", "Only on duty"]])}
+        {toggle("noDev", "Do not allow Developer options")}
+        {choice("devAction", "If Developer options are on", [["block", "Block screen"], ["logout", "Log out"]])}
       </Lane>
       <Lane icon="smartphone" title="Driver device security" fieldsClass="rb-security">
         <div className="rb-switches">

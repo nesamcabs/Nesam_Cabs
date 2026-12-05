@@ -11,12 +11,14 @@ import { requireAction, requirePermission } from './shared';
 
 const OPERATIONS_DOC = 'settings/operations';
 const KEYS = Object.keys(PARTNER_RULE_LIMITS) as PartnerRuleKey[];
+/** Rules that no longer exist: an admin page loaded before the update may still send them. */
+const RETIRED = ['bidCeilingTimes'];
 
 /** The complete set of rules from a save request. Anything missing, unknown or outside its limits refuses the whole save. */
 export function requestedRules(input: unknown): { rules: PartnerRules } | { problem: string } {
   const sent = (input && typeof input === 'object' && !Array.isArray(input) ? input : null) as Record<string, unknown> | null;
   if (!sent) return { problem: 'No rules were sent.' };
-  const unknown = Object.keys(sent).filter((k) => !(KEYS as string[]).includes(k));
+  const unknown = Object.keys(sent).filter((k) => !(KEYS as string[]).includes(k) && !RETIRED.includes(k));
   if (unknown.length) return { problem: `Unknown rule: ${unknown.slice(0, 3).join(', ')}.` };
   for (const key of KEYS) {
     const limit: { min: number; max: number; whole?: boolean } = PARTNER_RULE_LIMITS[key];

@@ -27,7 +27,10 @@ export function useDutyKeeper({ status, city, shifts, shiftsLoaded, busyWithTrip
   const now = useNow(30_000);
   const retries = useDutyRetries();
   const online = status !== 'Offline';
-  const needed = online && shiftsLoaded && !busyWithTrip && !runningDuty(shifts, now);
+  const running = runningDuty(shifts, now);
+  // A running duty whose selfie has run out (a ride used it) gets no orders either: the Drive page offers the selfie.
+  const selfieOver = !!running?.selfieDueAt && running.selfieDueAt.getTime() <= now;
+  const needed = online && shiftsLoaded && !busyWithTrip && (!running || selfieOver);
   const latest = useRef({ shifts, city });
   useEffect(() => {
     latest.current = { shifts, city };

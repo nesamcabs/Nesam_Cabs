@@ -30,7 +30,7 @@ const LOOK: Record<Slot, { short: string; title: string; about: string; icon: Nx
   odometer: { short: 'Odometer', title: 'Starting Odometer', about: '', icon: 'camera', button: 'Tap to Take Odometer Photo' },
 };
 
-export function TripPhotoCheck({ tripId, submitLabel = 'Proceed to Pickup', onPhotoStep }: { tripId: string; submitLabel?: string; /** Given by a page that lets the selfie or vehicle photo fill the height left on screen. */ onPhotoStep?: (on: boolean) => void }) {
+export function TripPhotoCheck({ tripId, submitLabel = 'Go to Pickup', onPhotoStep }: { tripId: string; submitLabel?: string; /** Given by a page that lets the selfie or vehicle photo fill the height left on screen. */ onPhotoStep?: (on: boolean) => void }) {
   const { notify } = useShell();
   const { account } = useDriverData();
   const testAccount = account.driver.photoCheckTest === true;

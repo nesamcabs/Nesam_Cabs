@@ -77,6 +77,7 @@ export const vendorAssignDriver = onCall({ timeoutSeconds: 60 }, async (request)
     // Evidence submitted by a previous driver does not carry over; an order joining a local duty uses the duty's photo check.
     if (duty?.verification) tx.set(verification.ref, duty.verification);
     else if (verification.exists && verification.data()!.driverId !== driverId) tx.update(verification.ref, { status: 'Superseded', supersededAt: stamp });
+    if (duty?.shiftId && duty.spent) tx.update(db.doc(`local_shifts/${duty.shiftId}`), duty.spent);
     tx.create(ref.collection('assignments').doc(), { action, oldDriver: oldDriver.id ? oldDriver : null, newDriver, changedBy: uid, changedByName: text(vendorSnap.data()!.companyName || vendorSnap.data()!.name), reason: '', at: stamp });
     tx.create(ref.collection('events').doc(), { type: action === 'assign' ? 'driver_assigned' : 'driver_reassigned', actorId: uid, actorRole: 'vendor', driverId, oldDriverId: oldDriver.id, at: stamp });
     auditInTx(tx, { action: action === 'assign' ? 'driver_assigned' : 'driver_reassigned', entity: 'booking', entityId: bookingId, performedBy: uid, performedByName: text(vendorSnap.data()!.companyName || vendorSnap.data()!.name), role: 'vendor', bookingId, previous: oldDriver.id ? oldDriver : null, next: newDriver });

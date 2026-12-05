@@ -19,6 +19,7 @@ const THRESHOLD = 0.96;
 const GRAB_ZONE = 60;
 /** The width of the light that runs across the words of a hinting slider. */
 const SHINE = 36;
+const ORANGE = '#F26A00';
 
 interface Props {
   label: string;
@@ -27,16 +28,18 @@ interface Props {
   disabled?: boolean;
   /** Another action is already running on the screen. */
   busy?: boolean;
-  /** Green for starting a trip; red otherwise. */
-  tone?: 'red' | 'green';
+  /** Green for starting a trip; red otherwise. Orange (with `finish`) is always the `solid` look. */
+  tone?: 'red' | 'green' | 'orange';
   /** A white, thin-edged capsule with a round knob (the Drive page's start slider), in either tone. */
   pill?: boolean;
   /** No gap above: the slider is the first thing in its card. */
   flush?: boolean;
   /** "Slide me": the knob pulses and a light runs over the words until it is touched. Use with the pill. */
   hint?: boolean;
-  /** "Start to finish": a red-edged capsule with a flag in a dashed circle at the far end, where the knob is dragged to. */
+  /** "Start to finish": the edged capsule of the Local / Rental ride. No flag at the far end. */
   finish?: boolean;
+  /** With `finish`, in green: a solid bar, white knob and running chevrons. A locked slider stays grey. */
+  solid?: boolean;
   /** With `finish`: what the greyed slider says (under a lock) while it is disabled. Screen readers keep `label`. */
   lockedText?: string;
 }
@@ -45,15 +48,20 @@ interface Props {
  * The reference's slide-to-confirm control, built from PanResponder + Animated. TalkBack / VoiceOver users get an
  * "activate" action on the same element, so the gesture is never the only way in.
  */
-export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone = 'red', pill: asPill = false, flush = false, hint = false, finish = false, lockedText }: Props) {
+export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone = 'red', pill: asPill = false, flush = false, hint = false, finish = false, solid: asSolid = false, lockedText }: Props) {
   const pill = asPill || finish;
   const green = tone === 'green';
+  const orange = tone === 'orange';
   const [x] = useState(() => new Animated.Value(0));
   const [trackWidth, setTrackWidth] = useState(0);
   const [complete, setComplete] = useState(false);
   const [touched, setTouched] = useState(false);
   const [pulse] = useState(() => new Animated.Value(0));
   const [shine] = useState(() => new Animated.Value(0));
+  const [run3] = useState(() => new Animated.Value(0));
+  const locked = finish && !!lockedText && disabled && !complete;
+  const solid = (orange || (green && asSolid)) && !locked;
+  const solidColor = orange ? ORANGE : nx.green;
   const inset = pill ? PILL_INSET : INSET;
   // The width measured includes the capsule's edge line.
   const travel = Math.max(0, trackWidth - KNOB - inset * 2 - (pill ? PILL_EDGE * 2 : 0));
@@ -78,6 +86,15 @@ export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone 
     loops.forEach((l) => l.start());
     return () => loops.forEach((l) => l.stop());
   }, [hinting, pulse, shine]);
+
+  const chevroning = solid && !disabled && !busy && !complete && !touched;
+  useEffect(() => {
+    if (!chevroning) return undefined;
+    run3.setValue(0);
+    const loop = Animated.loop(Animated.timing(run3, { toValue: 1, duration: 1200, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [chevroning, run3]);
 
   const back = () => {
     live.current.pos = 0;
@@ -142,7 +159,6 @@ export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone 
   const inner = Math.max(0, trackWidth - (pill ? PILL_EDGE * 2 : 0));
   const shineX = shine.interpolate({ inputRange: [0, 1], outputRange: [-SHINE, inner] });
   const inactive = disabled || busy;
-  const locked = finish && !!lockedText && disabled && !complete;
   const onAction = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'activate') void run();
   };
@@ -150,7 +166,7 @@ export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone 
   return (
     <View
       onLayout={onLayout}
-      style={[styles.track, green && styles.trackDone, complete && styles.trackDone, pill && styles.trackPill, pill && !green && styles.trackPillRed, finish && styles.trackFinish, finish && green && styles.trackFinishGreen, inactive && !complete && styles.trackOff, locked && styles.trackLocked, flush && { marginTop: 0 }]}
+      style={[styles.track, green && styles.trackDone, complete && styles.trackDone, pill && styles.trackPill, pill && !green && styles.trackPillRed, finish && styles.trackFinish, finish && green && styles.trackFinishGreen, inactive && !complete && styles.trackOff, locked && styles.trackLocked, solid && [styles.trackSolid, { backgroundColor: solidColor, borderColor: solidColor, shadowColor: solidColor }], solid && inactive && !complete && styles.trackSolidOff, flush && { marginTop: 0 }]}
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
@@ -161,10 +177,25 @@ export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone 
       {...responder.panHandlers}
     >
       {/* The fill is a full-width bar slid in from the left with the knob (translateX only — width cannot use the native driver). */}
-      <Animated.View style={[styles.fill, green && styles.fillDone, complete && styles.fillDone, pill && styles.round, { width: trackWidth, left: KNOB + inset * 2 - trackWidth, transform: [{ translateX: x }] }, pill && { opacity: x.interpolate({ inputRange: [0, 12], outputRange: [0, 1], extrapolate: 'clamp' }) }]} pointerEvents="none" />
-      <Text style={[styles.label, pill && styles.labelPill, finish && styles.labelFinish, green && { color: nx.green }, complete && { color: nx.green }, inactive && !complete && { color: green ? '#8FC3A9' : '#E6A1A9' }, locked && styles.labelLocked]} pointerEvents="none">
-        {complete ? 'Working…' : locked ? lockedText : label}
-      </Text>
+      <Animated.View style={[styles.fill, green && styles.fillDone, complete && styles.fillDone, pill && styles.round, solid && { backgroundColor: orange ? '#D95A00' : '#126A41' }, { width: trackWidth, left: KNOB + inset * 2 - trackWidth, transform: [{ translateX: x }] }, pill && { opacity: x.interpolate({ inputRange: [0, 12], outputRange: [0, 1], extrapolate: 'clamp' }) }]} pointerEvents="none" />
+      {solid ? (
+        <View style={styles.solidRow} pointerEvents="none">
+          <Text style={styles.solidText}>{complete ? 'Working…' : label}</Text>
+          {complete ? null : (
+            <View style={styles.chevrons} importantForAccessibility="no-hide-descendants" aria-hidden>
+              {[0, 0.15, 0.3].map((from) => (
+                <Animated.View key={from} style={{ opacity: run3.interpolate({ inputRange: [from, from + 0.3, from + 0.6], outputRange: [0.25, 1, 0.25], extrapolate: 'clamp' }) }}>
+                  <Ionicons name="chevron-forward" size={14} color={nx.white} style={styles.chevron} />
+                </Animated.View>
+              ))}
+            </View>
+          )}
+        </View>
+      ) : (
+        <Text style={[styles.label, pill && styles.labelPill, finish && styles.labelFinish, green && { color: nx.green }, complete && { color: nx.green }, inactive && !complete && { color: green ? '#8FC3A9' : '#E6A1A9' }, locked && styles.labelLocked]} pointerEvents="none">
+          {complete ? 'Working…' : locked ? lockedText : label}
+        </Text>
+      )}
       {hinting ? (
         <>
           {/* A narrow window moves across; the light copy inside moves the other way, so it stays over the words. */}
@@ -176,14 +207,8 @@ export function NxSwipe({ label, onCommit, disabled = false, busy = false, tone 
           <Animated.View style={[styles.pulse, !green && styles.pulseRed, { left: inset, top: inset, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) }] }]} pointerEvents="none" />
         </>
       ) : null}
-      {/* Under the knob, so the knob covers it on arrival. */}
-      {finish && !complete ? (
-        <View style={[styles.flag, green && styles.flagGreen, locked && styles.flagLocked]} pointerEvents="none">
-          <Ionicons name="flag-outline" size={19} color={locked ? '#8A909B' : green ? nx.green : nx.tripRed} />
-        </View>
-      ) : null}
-      <Animated.View style={[styles.knob, green && styles.knobGreen, complete && styles.knobDone, inactive && !complete && (green ? styles.knobGreenOff : styles.knobOff), pill && styles.knobPill, locked && styles.knobLocked, { transform: [{ translateX: x }] }]} pointerEvents="none">
-        {locked ? <Ionicons name="lock-closed-outline" size={21} color={nx.white} /> : <NxIcon name={complete ? 'check' : pill ? 'arrow' : 'chevron'} size={22} color={nx.white} />}
+      <Animated.View style={[styles.knob, green && styles.knobGreen, complete && styles.knobDone, inactive && !complete && (green ? styles.knobGreenOff : styles.knobOff), pill && styles.knobPill, locked && styles.knobLocked, solid && styles.knobSolid, { transform: [{ translateX: x }] }]} pointerEvents="none">
+        {locked ? <Ionicons name="lock-closed-outline" size={21} color={nx.white} /> : <NxIcon name={complete ? 'check' : pill ? 'arrow' : 'chevron'} size={22} color={solid ? solidColor : nx.white} />}
       </Animated.View>
     </View>
   );
@@ -210,11 +235,8 @@ const styles = StyleSheet.create({
   trackFinishGreen: { borderColor: nx.green },
   trackLocked: { borderColor: '#D5D9E0', backgroundColor: nx.white, opacity: 1 },
   labelLocked: { color: '#747C89' },
-  flagGreen: { borderColor: nx.green },
-  flagLocked: { borderColor: '#D5D9E0' },
   knobLocked: { backgroundColor: '#C3C8D1', shadowOpacity: 0, elevation: 0 },
   labelFinish: { paddingRight: KNOB },
-  flag: { position: 'absolute', right: PILL_INSET, top: PILL_INSET, width: KNOB, height: KNOB, borderRadius: KNOB / 2, borderWidth: 2, borderStyle: 'dashed', borderColor: nx.tripRed, alignItems: 'center', justifyContent: 'center' },
   round: { borderRadius: 29 },
   labelPill: { fontSize: 14, fontWeight: '600' },
   knobPill: { left: PILL_INSET, top: PILL_INSET, borderRadius: KNOB / 2 },
@@ -224,4 +246,11 @@ const styles = StyleSheet.create({
   shineTextRed: { color: '#FFB3B6' },
   pulse: { position: 'absolute', width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: nx.green },
   pulseRed: { backgroundColor: nx.tripRed },
+  trackSolid: { shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
+  trackSolidOff: { opacity: 0.55, shadowOpacity: 0, elevation: 0 },
+  solidRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: KNOB },
+  solidText: { flexShrink: 1, textAlign: 'center', fontSize: 14, fontWeight: '600', color: nx.white },
+  chevrons: { flexDirection: 'row', marginLeft: 6 },
+  chevron: { marginRight: -5 },
+  knobSolid: { backgroundColor: nx.white, shadowColor: '#1F2937' },
 });

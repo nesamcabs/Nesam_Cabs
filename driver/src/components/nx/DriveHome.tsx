@@ -36,7 +36,7 @@ import { useNow } from '../../hooks/useNow';
 import { usePresence } from '../../hooks/usePresence';
 import { useRiderVisibility } from '../../services/riderVisibility';
 import { getCurrentPosition, getLocationPermission, watchPosition, type DevicePosition, type LocationErrorKind } from '../../services/locationService';
-import type { DocumentStatus, TripDetails } from '../../types/driver';
+import type { TripDetails } from '../../types/driver';
 import { formatTime12 } from '../../utils/time';
 import { shownAt } from '../../utils/reporting';
 import { nx } from '../../theme/nx';
@@ -76,12 +76,6 @@ export function dutyLine(t: TripDetails): string {
   const to = t.localMode === 'rental' || !t.drop.address ? '' : placeName(t.drop.address);
   return [time, to ? `${from} → ${to}` : from].filter(Boolean).join(' · ');
 }
-
-const DOC: Record<DocumentStatus, { label: string; color: string; bg: string; icon: 'shield' | 'clock' | 'alert' }> = {
-  Approved: { label: 'Verified', color: nx.green, bg: nx.greenSoft, icon: 'shield' },
-  Pending: { label: 'In review', color: nx.amber, bg: nx.amberSoft, icon: 'clock' },
-  Rejected: { label: 'Action needed', color: nx.red, bg: nx.redSoft, icon: 'alert' },
-};
 
 export function DriveHome() {
   const navigation = useNavigation();
@@ -209,7 +203,8 @@ export function DriveHome() {
     }
   };
 
-  const doc = driver.docStatus === 'Approved' ? null : DOC[driver.docStatus] ?? null;
+  // Only rejected documents are flagged here: nothing is said while they are in review.
+  const doc = driver.docStatus === 'Rejected';
   // A duty in progress is named in the bottom panel; the card on top is only for a different duty.
   const held = activeTrip && requestsPaused !== false ? activeTrip : null;
   // The start slider comes as soon as the start window opens (3 hours before), which is earlier than the duty begins to
@@ -280,9 +275,9 @@ export function DriveHome() {
         </View>
       ) : null}
       {doc ? (
-        <View style={[styles.card, styles.note, { backgroundColor: doc.bg }]}>
-          <NxIcon name={doc.icon} size={13} color={doc.color} />
-          <Text style={[styles.noteText, { color: doc.color }]}>Documents: {doc.label}</Text>
+        <View style={[styles.card, styles.note, { backgroundColor: nx.redSoft }]}>
+          <NxIcon name="alert" size={13} color={nx.red} />
+          <Text style={[styles.noteText, { color: nx.red }]}>Documents: Action needed</Text>
         </View>
       ) : null}
       {problem ? (
@@ -492,6 +487,6 @@ const styles = StyleSheet.create({
   goToText: { fontSize: 13, fontWeight: '800', color: nx.ink },
   note: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
   noteText: { flexShrink: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' },
-  readyNote: { fontSize: 12.5, lineHeight: 18, color: nx.muted, marginTop: 6 },
+  readyNote: { fontSize: 12.5, lineHeight: 18, color: nx.muted, marginTop: 6, textAlign: 'center' },
   centred: { textAlign: 'center' },
 });

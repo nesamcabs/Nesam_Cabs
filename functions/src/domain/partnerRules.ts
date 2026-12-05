@@ -42,8 +42,6 @@ export const PARTNER_RULE_LIMITS = {
   bidStepPercent: { def: 5, min: 1, max: 25, whole: true },
   /** …every this many minutes… */
   bidStepMinutes: { def: 60, min: 10, max: 720, whole: true },
-  /** …up to this many times the starting payout (never above the customer fare). */
-  bidCeilingTimes: { def: 1.2, min: 1, max: 2 },
   /** The customer's number opens to the assigned driver this long before pickup, hours. */
   phoneRevealHours: { def: 8, min: 1, max: 48, whole: true },
   /** Wrong boarding OTPs before it locks, and for how long. */

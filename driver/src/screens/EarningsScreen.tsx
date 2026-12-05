@@ -152,25 +152,6 @@ function WalletOverview() {
       </View>
       <View style={styles.balance}>
         <View style={styles.balanceStrip} pointerEvents="none"><NxStrip height={3} /></View>
-        <View style={styles.balanceHeader}>
-          <View style={styles.walletTag}>
-            <View style={styles.walletTagDot} />
-            <Text style={styles.walletTagText}>WORKING WALLET</Text>
-          </View>
-          {negative ? (
-            <View style={[styles.statusChip, styles.statusChipRed]}>
-              <Text style={[styles.statusChipText, { color: nx.redDark }]}>Dues pending</Text>
-            </View>
-          ) : wallet.reserved ? (
-            <View style={[styles.statusChip, styles.statusChipAmber]}>
-              <Text style={[styles.statusChipText, { color: nx.amber }]}>Payout held</Text>
-            </View>
-          ) : withdrawOn() ? (
-            <View style={styles.statusChip}>
-              <Text style={styles.statusChipText}>Min {formatINR(minPayout())}</Text>
-            </View>
-          ) : null}
-        </View>
         <Text style={[styles.balanceValue, negative && { color: nx.red }]} numberOfLines={1} adjustsFontSizeToFit>
           {formatINR(wallet.available)}
         </Text>
@@ -645,16 +626,8 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   balanceStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
-  balanceHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
-  walletTag: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, paddingVertical: 3.5, borderRadius: 999, backgroundColor: '#FFF1F3', borderWidth: 1, borderColor: '#FAD0D7' },
-  walletTagDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: nx.red },
-  walletTagText: { fontSize: 10, lineHeight: 13, fontWeight: '700', letterSpacing: 0.8, color: nx.redDark },
-  statusChip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 7, backgroundColor: nx.page, borderWidth: 1, borderColor: '#E4E7EC' },
-  statusChipRed: { backgroundColor: '#FFF1F3', borderColor: '#FAD0D7' },
-  statusChipAmber: { backgroundColor: nx.amberSoft, borderColor: '#F3DFAE' },
-  statusChipText: { fontSize: 10, lineHeight: 14, fontWeight: '700', color: nx.text },
-  balanceValue: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.9, color: nx.ink, marginTop: 11 },
-  balanceHint: { fontSize: 11.5, lineHeight: 17, color: nx.muted, marginTop: 3 },
+  balanceValue: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.9, color: nx.ink, textAlign: 'center', marginTop: 2 },
+  balanceHint: { fontSize: 11.5, lineHeight: 17, color: nx.muted, textAlign: 'center', marginTop: 3 },
   heldBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: nx.amberSoft, borderWidth: 1, borderColor: '#F3DFAE' },
   reserved: { flex: 1, fontSize: 11, lineHeight: 15, fontWeight: '600', color: nx.amber },
   figures: {

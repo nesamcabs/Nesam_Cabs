@@ -2,7 +2,7 @@
 // documents), vehicle (with its documents), the owner-driver's wallet (with the payout account; a fleet driver has that on
 // personal details), penalties or the NESAM Score (opened from the identity card).
 import React, { useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Text } from '../components/nx/Text';
 import { useDriverData } from '../context/DriverData';
@@ -15,10 +15,11 @@ import { NesamScorePage } from '../components/nx/NesamScore';
 import { WalletSections } from './EarningsScreen';
 import { shownDriverId } from '../components/nx/DriverBadge';
 import { NxButton, NxField, NxFormError, NxIconTile, NxInfo, NxSheet, NxTextButton } from '../components/nx/primitives';
-import { updateDriverContactDetails, type ContactFields } from '../services/driverService';
+import { NxIcon } from '../components/nx/Icon';
+import { replaceDriverDocument, updateDriverContactDetails, type ContactFields } from '../services/driverService';
 import { namesOf, readAadhaarDetails } from '../services/aadhaarScan';
 import { canReadScans } from '../services/docScan';
-import { pickImage } from '../services/storageService';
+import { describeUploadError, pickImage, uploadDriverImage } from '../services/storageService';
 import { DateField, displayDate } from '../components/forms';
 import { IFSC_RE, MOBILE_RE, UPI_RE, localDateISO } from '../validation/kyc';
 import { describeError } from '../utils/retry';
@@ -53,6 +54,48 @@ function Cell({ label, value, wide }: { label: string; value: string; wide?: boo
     <View style={[styles.cell, wide && styles.cellWide]}>
       <Text style={styles.rowLabel}>{label}</Text>
       <Text style={[styles.rowValue, !value && styles.rowMissing]}>{value || 'Not added'}</Text>
+    </View>
+  );
+}
+
+/**
+ * The driver's photo with its camera button. The photo is the filed selfie, so a new one is taken with the camera and
+ * goes to NESAM for review, the same way as any other replaced document.
+ */
+function ProfilePhoto({ driverId, url }: { driverId: string; url: string }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const take = async () => {
+    setAsking(false);
+    setError('');
+    try {
+      const asset = await pickImage('camera');
+      if (!asset) return;
+      setBusy(true);
+      const next = await uploadDriverImage(asset, 'kyc', 'selfie');
+      await replaceDriverDocument(driverId, { field: 'photoUrl' }, next);
+    } catch (e) {
+      setError(describeError(e, describeUploadError(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.photoColumn}>
+      <Pressable onPress={() => setAsking(true)} disabled={busy} accessibilityRole="button" accessibilityLabel={url ? 'Change profile photo' : 'Add profile photo'}>
+        {url ? <Image source={{ uri: url }} style={styles.photo} /> : <NxIconTile icon="user" tone="red" size={64} />}
+        {busy ? <View style={styles.photoBusy}><ActivityIndicator size="small" color={nx.red} /></View> : null}
+        <View style={styles.photoBadge}><NxIcon name="camera" size={12} color={nx.red} /></View>
+      </Pressable>
+      {error ? <Text style={styles.photoError} accessibilityLiveRegion="polite">{error}</Text> : null}
+      {asking ? (
+        <NxDialog visible compact onClose={() => setAsking(false)} title="Profile photo" footer={<NxButton title="Take new photo" icon="camera" onPress={() => void take()} />}>
+          <Text style={styles.rowLabel}>The new photo goes to NESAM for review.</Text>
+        </NxDialog>
+      ) : null}
     </View>
   );
 }
@@ -123,7 +166,7 @@ export function ProfileSectionScreen({ route }: Props) {
       <>
         <NxSheet>
           <View style={styles.identity}>
-            {driver.photoUrl ? <Image source={{ uri: driver.photoUrl }} style={styles.photo} accessibilityLabel="Your photo" /> : <NxIconTile icon="user" tone="red" size={64} />}
+            <ProfilePhoto driverId={driver.id} url={driver.photoUrl} />
             <View style={styles.identityText}>
               <Text style={[styles.carName, styles.driverName]} numberOfLines={2}>{driver.name || '—'}</Text>
               <View style={styles.idPill}>
@@ -379,6 +422,10 @@ const styles = StyleSheet.create({
   identityStats: { marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: nx.line },
   headTitle: { fontSize: 13.5, lineHeight: 20, fontWeight: '700', color: nx.red, textAlign: 'center' },
   photo: { width: 64, height: 64, borderRadius: 32, backgroundColor: nx.redSoft },
+  photoColumn: { alignItems: 'center', gap: 4, maxWidth: 110 },
+  photoBusy: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.7)' },
+  photoBadge: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.white, borderWidth: 1, borderColor: '#FAD0D7' },
+  photoError: { fontSize: 10.5, lineHeight: 15, color: nx.red, textAlign: 'center' },
   driverName: { textTransform: 'capitalize' },
   plate: { flexShrink: 1, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: '#FAD0D7', backgroundColor: nx.redSoft },
   plateNumber: { fontSize: 14, lineHeight: 21, fontWeight: '700', letterSpacing: 1, color: nx.tripInk },

@@ -34,7 +34,12 @@ test('Auto Publish starts off; the admin and the server read every saved value t
     assert.deepEqual(P.autoPublishRuleOf(raw), server.autoPublishRuleOf(raw), JSON.stringify(raw));
   }
   assert.deepEqual([...P.AUTO_PUBLISH_TRIP_TYPES], [...server.AUTO_PUBLISH_TRIP_TYPES]);
-  for (const k of ['BID_CEILING_FACTOR', 'BID_CLOSE_BEFORE_PICKUP_MINUTES', 'BID_STEP_PERCENT', 'BID_INTERVAL_MINUTES']) assert.equal(P[k], server[k], k);
+  for (const k of ['DEFAULT_BID_START_BELOW_PERCENT', 'MAX_BID_START_BELOW_PERCENT', 'BID_CLOSE_BEFORE_PICKUP_MINUTES', 'BID_STEP_PERCENT', 'BID_INTERVAL_MINUTES']) assert.equal(P[k], server[k], k);
+  for (const [payout, below] of [[2394.3, 10], [2000, 10], [1999.5, 15]]) assert.equal(P.bidStartOf(payout, below), server.bidStartOf(payout, below));
+  assert.equal(server.bidStartOf(2394.3, 10), 2155);
+  for (const raw of [undefined, {}, { bidStartBelowPercent: 15 }, { bidStartBelowPercent: 0 }, { bidStartBelowPercent: 12.5 }, { bidStartBelowPercent: 90 }]) {
+    assert.equal(R.bookingRulesOf({ bookingRules: raw }).bidStartBelowPercent, require('../functions/lib/domain/bookingRules').bookingRulesOf({ bookingRules: raw }).bidStartBelowPercent, JSON.stringify(raw));
+  }
   assert.deepEqual(P.DEFAULT_DUTY_TERMS, server.DEFAULT_DUTY_TERMS);
 });
 

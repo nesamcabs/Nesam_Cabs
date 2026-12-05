@@ -9,7 +9,7 @@ import { db } from './admin';
 import { auditInTx } from './audit';
 import { BookingRules, MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, PENALTY_KEYS, autoApproveOffOf, bookingRulesOf, customerNoShowChargeRuleOf, photoMismatchRuleOf, reachedDistanceRulesOf, startAlertRuleOf, preAlertRuleOf, MIN_REACHED_KM, MAX_REACHED_KM, LOCAL_CHARGE_KEYS } from './domain/bookingRules';
 import { cancellationPolicyOf } from './partnerOps';
-import { autoPublishRuleOf, AUTO_PUBLISH_TRIP_TYPES, DRIVER_GROUPS, OFFER_AUDIENCES } from './domain/publishing';
+import { autoPublishRuleOf, AUTO_PUBLISH_TRIP_TYPES, DRIVER_GROUPS, OFFER_AUDIENCES, MAX_BID_START_BELOW_PERCENT } from './domain/publishing';
 import { requireAction, requirePermission } from './shared';
 
 export const OPERATIONS_DOC = 'settings/operations';
@@ -173,6 +173,9 @@ export const saveBookingRules = onCall(async (request) => {
       bad('Partner cancellation charges: enter hours from 0 to 72 and whole rupees.');
     }
   }
+  // Bidding start below the driver payout: a client that does not send it (an older admin build) keeps what is saved.
+  const below = input.bidStartBelowPercent;
+  if (below !== undefined && !(Number.isInteger(below) && below >= 1 && below <= MAX_BID_START_BELOW_PERCENT)) bad(`Bidding start: enter a whole percent from 1 to ${MAX_BID_START_BELOW_PERCENT}.`);
   // Auto Publish: a client that does not send it (an older admin build) keeps what is saved.
   const ap = input.autoPublish;
   if (ap !== undefined) {
@@ -252,6 +255,7 @@ export const saveBookingRules = onCall(async (request) => {
       driverCancelOff: input.driverCancelOff === undefined ? before.driverCancelOff : autoApproveOffOf(input.driverCancelOff),
       ...(lc !== undefined ? { localCancellation: { before: customerNoShowChargeRuleOf(lc.before), after: customerNoShowChargeRuleOf(lc.after), noShow: customerNoShowChargeRuleOf(lc.noShow) } }
         : before.localCancellation.saved ? { localCancellation: { before: before.localCancellation.before, after: before.localCancellation.after, noShow: before.localCancellation.noShow } } : {}),
+      bidStartBelowPercent: below === undefined ? before.bidStartBelowPercent : below,
       updatedBy: actor.uid, updatedByName: actor.name, updatedAt: FieldValue.serverTimestamp(),
       autoPublish: ap === undefined ? before.autoPublish
         : autoPublishRuleOf(ap.services !== undefined ? ap : { ...ap, tripTypes: ap.tripTypes.length ? ap.tripTypes : ['all'] }),

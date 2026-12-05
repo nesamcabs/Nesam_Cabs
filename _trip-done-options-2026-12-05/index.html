@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NESAM Trip Completed - 4 designs</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Roboto,Arial,sans-serif;background:#E9EBEF;color:#1C1D24;padding:14px}
+h1{font-size:18px;text-align:center;margin-bottom:12px}
+.row{display:flex;gap:16px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.col{width:340px}
+.name{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:800;font-size:15px}
+.name button{border:0;background:#E31E24;color:#fff;font-weight:700;border-radius:20px;padding:5px 14px;cursor:pointer}
+.phone{background:#F6F7F9;border-radius:26px;border:6px solid #fff;box-shadow:0 8px 30px #0002;padding:9px;min-height:690px;overflow:hidden}
+.card{background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 2px 10px #0000000d}
+.btn{width:100%;border:0;background:#E31E24;color:#fff;font-weight:800;font-size:14px;border-radius:11px;padding:12px}
+.note{font-size:11px;line-height:15px;color:#747C89;text-align:center;margin:9px 0}
+.lbl{font-size:10px;letter-spacing:1.6px;font-weight:800;color:#747C89;text-transform:uppercase}
+.kv{display:flex;justify-content:space-between;font-size:12.5px;padding:8px 0;border-bottom:1px solid #EEF0F3}
+.kv b{font-weight:800}
+.pay{display:flex;justify-content:space-between;align-items:center;background:#EDF9F3;color:#188557;border-radius:12px;padding:9px 13px;margin-top:9px;font-weight:700;font-size:12.5px}
+.pay b{font-size:16px}
+.pad{padding:12px 14px}
+.in{opacity:0;animation:up .45s ease-out forwards}
+@keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+/* 1 Road */
+.sky{background:#E31E24;color:#fff;padding:14px 14px 0;text-align:center}
+.sky h2{font-size:17px}.sky small{font-size:11px;opacity:.85}
+.scene{position:relative;height:96px;margin-top:6px}
+.road{position:absolute;left:-14px;right:-14px;bottom:0;height:26px;background:#7d1115}
+.road i{position:absolute;left:0;right:0;top:12px;border-top:2px dashed #ffffffaa}
+.pin{position:absolute;bottom:22px;width:14px;height:14px;border-radius:50%;border:4px solid #fff;background:#E31E24}
+.flag{position:absolute;right:8px;bottom:22px;width:3px;height:44px;background:#fff}
+.flag:after{content:'';position:absolute;left:3px;top:0;width:24px;height:17px;background:conic-gradient(#fff 25%,#1C1D24 0 50%,#fff 0 75%,#1C1D24 0) 0 0/12px 12px;transform-origin:left;animation:wave .7s ease-in-out infinite alternate}
+@keyframes wave{to{transform:skewY(10deg)}}
+.cab{position:absolute;bottom:10px;left:0;width:76px;animation:drive 1.8s cubic-bezier(.45,0,.25,1) .2s both}
+@keyframes drive{from{left:-4px}to{left:calc(100% - 100px)}}
+.wheel{animation:spin .35s linear 6;transform-box:fill-box;transform-origin:center}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cashbox{margin:12px 14px 0;border:2px dashed #E31E24;border-radius:14px;text-align:center;padding:8px;animation:pop .5s cubic-bezier(.3,1.8,.5,1) 2s both}
+.amt{font-size:40px;font-weight:800;color:#E31E24;line-height:46px}
+@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+.tl{position:relative;padding-left:22px}
+.tl:before{content:'';position:absolute;left:5px;top:9px;bottom:14px;width:2px;background:#E31E24;transform-origin:top;animation:grow 1.2s ease 2.3s both}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.tl div{position:relative;display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0}
+.tl div:before{content:'';position:absolute;left:-21px;top:9px;width:10px;height:10px;border-radius:50%;background:#fff;border:3px solid #E31E24}
+
+/* 2 Stamp */
+.sheet{position:relative;background:#fff;border-radius:14px;border-top:8px solid #E31E24;padding:12px 15px;animation:drop .5s ease-out both}
+@keyframes drop{from{transform:translateY(-40px);opacity:0}to{transform:none;opacity:1}}
+.sheet.shake{animation:drop .5s ease-out both,shake .3s 1.35s}
+@keyframes shake{25%{transform:translate(-3px,2px)}50%{transform:translate(3px,-1px)}75%{transform:translate(-2px,0)}}
+.stamp{position:absolute;right:12px;top:42px;width:104px;height:104px;border-radius:50%;border:4px double #188557;color:#188557;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:13px;letter-spacing:1px;background:#ffffffd9;animation:slam .45s cubic-bezier(.5,0,1,.6) .95s both}
+.stamp span{font-size:9px;letter-spacing:2px}
+@keyframes slam{from{opacity:0;transform:scale(2.8) rotate(10deg)}to{opacity:.92;transform:scale(1) rotate(-14deg)}}
+.grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid #E6E8EC;border-radius:12px;margin-top:10px}
+.grid div{padding:8px 11px;border-bottom:1px solid #E6E8EC;border-right:1px solid #E6E8EC}
+.grid div:nth-child(2n){border-right:0}.grid div:nth-last-child(-n+2){border-bottom:0}
+.grid b{display:block;font-size:14px;margin-top:2px}
+.hl{margin-top:11px;display:flex;justify-content:space-between;align-items:center;border-radius:12px;padding:10px 13px;background:linear-gradient(90deg,#FFE1E2 50%,#FFF6F6 50%);background-size:200% 100%;animation:sweep .8s ease 1.9s both}
+@keyframes sweep{from{background-position:100% 0}to{background-position:0 0}}
+.hl .amt{font-size:30px}
+
+/* 3 Meter */
+.dash{background:#fff;border-radius:18px;padding:14px;text-align:center}
+.gauge{width:190px;height:108px;margin:0 auto;display:block}
+.arc{stroke-dasharray:252;stroke-dashoffset:252;animation:arc 1.6s ease-out .2s forwards}
+@keyframes arc{to{stroke-dashoffset:0}}
+.needle{transform-origin:95px 95px;animation:needle 1.6s cubic-bezier(.3,1.3,.5,1) .2s both}
+@keyframes needle{from{transform:rotate(-90deg)}to{transform:rotate(90deg)}}
+.reels{display:flex;justify-content:center;align-items:center;gap:4px;margin-top:8px}
+.reels .s{font-size:30px;font-weight:800;color:#E31E24}
+.reel{width:38px;height:52px;overflow:hidden;background:#E31E24;border-radius:8px;box-shadow:inset 0 8px 10px #0003,inset 0 -8px 10px #0003}
+.reel ul{list-style:none;transition:transform 1.5s cubic-bezier(.2,.8,.2,1)}
+.reel li{height:52px;line-height:52px;font-size:30px;font-weight:800;color:#fff}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
+.chip{background:#fff;border-radius:13px;padding:9px 4px;text-align:center}
+.chip b{display:block;font-size:13.5px;margin-top:3px}
+
+/* 4 Ticket */
+.tk{filter:drop-shadow(0 3px 8px #0000001a)}
+.top{background:#fff;border-radius:18px 18px 0 0;padding:0 0 12px}
+.band{background:#E31E24;color:#fff;border-radius:18px 18px 0 0;padding:10px 14px;display:flex;justify-content:space-between;font-size:11.5px;font-weight:800}
+.fly{position:relative;display:flex;justify-content:space-between;align-items:center;padding:14px 16px 4px}
+.fly b{display:block;font-size:17px}.fly em{font-style:normal;font-size:11px;color:#747C89}
+.path{flex:1;margin:0 8px;position:relative;border-top:2px dashed #E31E24}
+.dot{position:absolute;top:-13px;left:0;width:26px;height:26px;border-radius:50%;background:#E31E24;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;animation:go 1.4s ease-in-out .3s both}
+@keyframes go{from{left:0}to{left:calc(100% - 26px)}}
+.perf{height:18px;background:radial-gradient(circle at 0 9px,transparent 9px,#fff 9.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 9px,transparent 9px,#fff 9.5px) right/51% 100% no-repeat;position:relative}
+.perf:after{content:'';position:absolute;left:14px;right:14px;top:8px;border-top:2px dashed #D7DAE0}
+.stub{background:#fff;border-radius:0 0 18px 18px;padding:6px 14px 14px;text-align:center;transform-origin:top left;animation:tear .8s cubic-bezier(.3,1.5,.5,1) 1.8s both}
+@keyframes tear{0%{transform:none}45%{transform:translateY(16px) rotate(3deg)}100%{transform:translateY(10px) rotate(0)}}
+</style>
+</head>
+<body>
+<h1>Trip completed - 4 designs (number சொல்லுங்கள்)</h1>
+<div class="row" id="row"></div>
+<script>
+const btn='<button class="btn">Done &#10003;</button>';
+const note='<p class="note">Collect from the customer. The NESAM office will check and record it.</p>';
+const pay='<div class="pay"><span>Your payout</span><b>&#8377;2,394.30</b></div>';
+const cabSvg='<svg class="cab" viewBox="0 0 76 40"><rect x="29" y="1" width="16" height="7" rx="2" fill="#FFD24A"/><path d="M14 20 L22 8 H50 L62 20 H70 Q74 21 74 25 V31 H2 V25 Q2 21 6 20 Z" fill="#fff"/><path d="M24 11 H35 V19 H18 Z M39 11 H48 L56 19 H39 Z" fill="#E31E24"/><g class="wheel"><circle cx="19" cy="31" r="7" fill="#1C1D24"/><path d="M19 26v10M14 31h10" stroke="#aaa"/></g><g class="wheel"><circle cx="57" cy="31" r="7" fill="#1C1D24"/><path d="M57 26v10M52 31h10" stroke="#aaa"/></g></svg>';
+const at=(s,html)=>`<div class="in" style="animation-delay:${s}s">${html}</div>`;
+
+const designs=[
+['1. Road Journey',()=>`<div class="card">
+<div class="sky"><h2>Trip completed</h2><small>NTT-2026-000277 &middot; One Way &middot; 05 Dec 2026</small>
+<div class="scene"><div class="road"><i></i></div><div class="pin" style="left:6px"></div><div class="flag"></div>${cabSvg}</div></div>
+<div class="cashbox"><div class="lbl">Cash to collect</div><div class="amt" data-count="2727">&#8377;0</div></div>
+<div class="pad">
+${at(2.3,`<div class="tl"><div><span>Reached pickup<br><b>East Street</b></span><b>01:53 PM</b></div><div><span>Trip started</span><b>02:52 PM</b></div><div><span>Dropped<br><b>Tiruchirappalli</b></span><b>06:40 PM</b></div></div>`)}
+${at(2.6,`<div class="kv" style="border-top:1px solid #EEF0F3;margin-top:5px"><span>Booked route</span><b>179 km</b></div>${pay}`)}
+${at(2.8,note+btn)}</div></div>`],
+
+['2. Trip Sheet + Seal',()=>`<div class="sheet shake">
+<div class="lbl">NESAM trip sheet</div><b style="font-size:14px">NTT-2026-000277</b>
+<div class="stamp">COMPLETED<span>06:40 PM</span></div>
+<div style="margin-top:14px;min-height:92px;padding-right:100px"><div class="lbl">From</div><b style="font-size:16px">East Street</b><div class="lbl" style="margin-top:8px">To</div><b style="font-size:16px">Tiruchirappalli</b></div>
+${at(1.4,`<div class="grid">
+<div><span class="lbl">Date</span><b>05 Dec 2026</b></div><div><span class="lbl">Trip</span><b>One Way</b></div>
+<div><span class="lbl">Reached</span><b>01:53 PM</b></div><div><span class="lbl">Started</span><b>02:52 PM</b></div>
+<div><span class="lbl">Distance</span><b>179 km</b></div><div><span class="lbl">Payment</span><b>Cash</b></div></div>`)}
+${at(1.7,`<div class="hl"><span style="font-weight:800;font-size:13px">Cash to collect</span><span class="amt" data-count="2727">&#8377;0</span></div>`)}
+${at(2.1,pay)}${at(2.3,note+btn)}</div>`],
+
+['3. Speedo + Rolling Meter',()=>`<div class="dash">
+<svg class="gauge" viewBox="0 0 190 108"><path d="M15 95 A80 80 0 0 1 175 95" fill="none" stroke="#FFE1E2" stroke-width="13" stroke-linecap="round"/><path class="arc" d="M15 95 A80 80 0 0 1 175 95" fill="none" stroke="#E31E24" stroke-width="13" stroke-linecap="round"/><path class="needle" d="M92 95 L95 30 L98 95 Z" fill="#1C1D24"/><circle cx="95" cy="95" r="9" fill="#E31E24" stroke="#fff" stroke-width="3"/></svg>
+<b style="font-size:17px;display:block;margin-top:6px">Trip completed</b><span style="font-size:11px;color:#747C89">NTT-2026-000277 &middot; One Way</span>
+<div class="lbl" style="margin-top:10px">Cash to collect</div>
+<div class="reels"><span class="s">&#8377;</span>${[2,7,2,7].map((d,i)=>`<div class="reel"><ul data-d="${d}" style="transition-delay:${i*.18}s">${'01234567890123456789'.split('').map(n=>`<li>${n}</li>`).join('')}</ul></div>`+(i===0?'<span class="s">,</span>':'')).join('')}</div></div>
+${at(1.9,`<div class="chips"><div class="chip"><span class="lbl">Distance</span><b>179 km</b></div><div class="chip"><span class="lbl">Reached</span><b>01:53 PM</b></div><div class="chip"><span class="lbl">Dropped</span><b>06:40 PM</b></div></div>`)}
+${at(2.15,`<div class="card pad" style="margin-top:8px"><div class="kv"><span>Pickup</span><b>East Street</b></div><div class="kv"><span>Drop</span><b>Tiruchirappalli</b></div><div class="kv" style="border:0"><span>Date</span><b>05 Dec 2026</b></div>${pay}</div>`)}
+${at(2.4,note+btn)}`],
+
+['4. Journey Ticket Tear',()=>`<div class="tk">
+<div class="top"><div class="band"><span>NTT-2026-000277</span><span>ONE WAY</span></div>
+<div class="fly"><div><b>East Street</b><em>02:52 PM</em></div></div>
+<div class="fly" style="padding:2px 16px"><div class="path" style="margin:12px 0"><div class="dot">&#10148;</div></div></div>
+<div class="fly" style="justify-content:flex-end;padding-top:0"><div style="text-align:right"><b>Tiruchirappalli</b><em>06:40 PM</em></div></div>
+<div style="padding:4px 14px 0">
+${at(1.5,'<div class="kv"><span>Date</span><b>05 Dec 2026</b></div>')}
+${at(1.6,'<div class="kv"><span>Reached pickup</span><b>01:53 PM</b></div>')}
+${at(1.7,'<div class="kv" style="border:0"><span>Booked route</span><b>179 km</b></div>')}</div></div>
+<div class="perf"></div>
+<div class="stub"><div style="color:#188557;font-weight:900;font-size:13px">&#10003; Trip completed</div><div class="lbl" style="margin-top:6px">Cash to collect</div><div class="amt" data-count="2727">&#8377;0</div>${pay}</div></div>
+<div style="height:10px"></div>${at(2.6,note+btn)}`]
+];
+
+function play(body,fn){
+  body.innerHTML='';void body.offsetWidth;body.innerHTML=fn();
+  body.querySelectorAll('[data-count]').forEach(el=>{
+    const to=+el.dataset.count,start=performance.now()+1900;
+    (function tick(now){const p=Math.min(1,Math.max(0,(now-start)/900));el.textContent='₹'+Math.round(to*(1-(1-p)**3)).toLocaleString('en-IN');if(p<1&&el.isConnected)requestAnimationFrame(tick)})(performance.now());
+  });
+  setTimeout(()=>body.querySelectorAll('ul[data-d]').forEach(u=>u.style.transform=`translateY(${-(10+ +u.dataset.d)*52}px)`),350);
+}
+designs.forEach(([name,fn])=>{
+  const c=document.createElement('div');c.className='col';
+  c.innerHTML=`<div class="name"><span>${name}</span><button>Replay</button></div><div class="phone"></div>`;
+  document.getElementById('row').appendChild(c);
+  const body=c.querySelector('.phone');
+  c.querySelector('button').onclick=()=>play(body,fn);
+  play(body,fn);
+});
+</script>
+</body>
+</html>

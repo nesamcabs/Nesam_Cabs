@@ -169,15 +169,18 @@ function summaryLine(autoApprove: boolean, rule: AutoPublishRule): string {
   return `${who} ${parts.join("; ")}. Bookings already in To publish are not touched.`;
 }
 
-/** How an automatically published bidding duty behaves, with the terms in force (Rules & Limits: bid…). */
-export function biddingTermsText(terms: Record<string, number>): string {
+/** How an automatically published bidding duty behaves, with the terms in force (Rules & penalties and Rules & Limits). */
+export function biddingTermsText(terms: Record<string, number>, belowPercent: number): string {
   const closes = terms.bidCloseMinutes % 60 ? `${terms.bidCloseMinutes} minutes` : `${terms.bidCloseMinutes / 60} ${terms.bidCloseMinutes === 60 ? "hour" : "hours"}`;
-  return `Bidding starts from the saved payout. Bids can be up to ${Math.round((terms.bidCeilingTimes - 1) * 100)}% higher, but never above the customer fare. Bidding closes ${closes} before pickup. Select the winning bid from View dispatch or Nesam Partner bids.`;
+  return `Bidding starts ${belowPercent}% below the driver payout and can rise up to the driver payout. Bidding closes ${closes} before pickup. Select the winning bid from View dispatch or Nesam Partner bids.`;
 }
 
 // ── Standard bidding and duty terms: what the publish-by-hand form starts with (Auto Publish uses Rules & Limits) ───────
 
-export const BID_CEILING_FACTOR = 1.2;
+/** Bidding by default: the maximum is the driver payout itself, and the offer starts this percent below it. */
+export const DEFAULT_BID_START_BELOW_PERCENT = 10;
+export const MAX_BID_START_BELOW_PERCENT = 50;
+export const bidStartOf = (payout: number, belowPercent: number): number => Math.round((payout * (100 - belowPercent)) / 100);
 export const BID_CLOSE_BEFORE_PICKUP_MINUTES = 120;
 export const BID_STEP_PERCENT = 5;
 export const BID_INTERVAL_MINUTES = 60;

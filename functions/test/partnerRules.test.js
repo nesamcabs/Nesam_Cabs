@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { PARTNER_RULE_LIMITS, partnerRulesOf } = require('../lib/domain/partnerRules');
 const L = require('../lib/domain/localShift');
 const { reliabilityOf } = require('../lib/domain/vendorReliability');
-const { BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT } = require('../lib/domain/publishing');
+const { BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_INTERVAL_MINUTES, BID_STEP_PERCENT } = require('../lib/domain/publishing');
 const { RECHARGE_MIN, RECHARGE_MAX, DEPOSIT_TOPUP_MIN, DEPOSIT_TOPUP_MAX } = require('../lib/partnerOps');
 const { REVEAL_WINDOW_MS } = require('../lib/contacts');
 
@@ -13,7 +13,7 @@ test('with nothing saved every rule is the number the code used before', () => {
   assert.equal(r.maxHeldOrders, L.MAX_HELD_ORDERS);
   assert.equal(r.maxHandBacks, L.MAX_RELEASES_PER_SHIFT);
   assert.equal(r.shiftMaxHours * 3600000, L.SHIFT_MAX_MS);
-  assert.deepEqual([r.bidCeilingTimes, r.bidCloseMinutes, r.bidStepPercent, r.bidStepMinutes], [BID_CEILING_FACTOR, BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_STEP_PERCENT, BID_INTERVAL_MINUTES]);
+  assert.deepEqual([r.bidCloseMinutes, r.bidStepPercent, r.bidStepMinutes], [BID_CLOSE_BEFORE_PICKUP_MINUTES, BID_STEP_PERCENT, BID_INTERVAL_MINUTES]);
   assert.deepEqual([r.topupMin, r.topupMax], [RECHARGE_MIN, RECHARGE_MAX]);
   assert.deepEqual([r.topupMin, r.topupMax], [DEPOSIT_TOPUP_MIN, DEPOSIT_TOPUP_MAX]);
   assert.equal(r.phoneRevealHours * 3600000, REVEAL_WINDOW_MS);
@@ -26,7 +26,7 @@ test('a saved value is used only inside its limits', () => {
   const saved = (partnerRules) => partnerRulesOf({ partnerRules });
   assert.equal(saved({ minPayout: 1000 }).minPayout, 1000);
   assert.equal(saved({ maxHandBacks: 0 }).maxHandBacks, 0);
-  assert.equal(saved({ bidCeilingTimes: 1.35 }).bidCeilingTimes, 1.35);
+  assert.equal(saved({ bidStepPercent: 8 }).bidStepPercent, 8);
   for (const bad of [{ minPayout: 5 }, { minPayout: '900' }, { minPayout: 600.5 }, { minPayout: NaN }, { minPayout: null }]) assert.equal(saved(bad).minPayout, 500, JSON.stringify(bad));
   assert.equal(saved({ shiftMaxHours: 24 }).shiftMaxHours, 16, 'a duty can never be allowed past 16 hours');
   assert.equal(saved({ maxHeldOrders: 5 }).maxHeldOrders, 2);

@@ -278,6 +278,10 @@ export interface TripDetails {
   cashAtTripEndMethod?: 'Cash' | 'UPI';
   /** The ending odometer photo, once taken (its storage path). */
   endOdometerPhoto?: string;
+  /** A finished One Way, Round Trip, Multicity or Airport trip: its kilometres and bill, line by line. */
+  finalBill?: { totalKm: number; coveredKm: number; extraKm: number; bill: import('../services/tripService').CustomerBill };
+  /** The server's GST split of the fare, shown on the Local / Rental trip bill. `rate` is a fraction (0.05). */
+  fareTax?: { gst: number; rate: number | null; total: number };
   /** The customer fare as the booking stored it: what is included and what is payable separately. */
   fareLines?: { key: string; label: string; detail?: string; amount: number | null; treatment: 'included' | 'extra' | 'not_applicable' }[];
   reachedPickupAt?: Date | null;

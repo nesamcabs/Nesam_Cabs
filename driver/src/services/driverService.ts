@@ -1012,6 +1012,12 @@ export function mapBooking(id: string, data: DocumentData): TripDetails {
     cashAtTripEnd: typeof data.cashAutoRecorded?.amount === "number" ? data.cashAutoRecorded.amount : undefined,
     cashAtTripEndMethod: data.cashAutoRecorded?.method === "UPI" ? "UPI" : undefined,
     endOdometerPhoto: str(data.endOdometerPhoto) || undefined,
+    finalBill: Array.isArray(data.finalFare?.bill?.lines) && Array.isArray(data.finalFare.bill.tax)
+      ? { totalKm: Number(data.finalFare.totalKm) || 0, coveredKm: Number(data.finalFare.coveredKm) || 0, extraKm: Number(data.finalFare.extraKm) || 0, bill: data.finalFare.bill }
+      : undefined,
+    fareTax: typeof data.fareBreakdown?.gst === 'number' && typeof data.fareBreakdown?.total === 'number'
+      ? { gst: data.fareBreakdown.gst, rate: typeof data.fareBreakdown.gstRate === 'number' ? data.fareBreakdown.gstRate : null, total: data.fareBreakdown.total }
+      : undefined,
     fareLines: Array.isArray(data.fareBreakup?.lines) ? data.fareBreakup.lines : undefined,
     reachedPickupAt: toDateTime(data.reachedPickupAt),
     pickupButtons: pickupButtonsApply(data),

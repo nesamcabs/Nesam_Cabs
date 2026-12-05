@@ -3,6 +3,9 @@
 // This file only draws: every step is still the trip page's own server call (screens/TripFlowScreen.tsx), and the closing,
 // completed and cancelled screens stay there. Outstation duties never come here.
 import React, { useEffect, useState } from 'react';
+import { useNow } from '../../hooks/useNow';
+import { useRoadRoute } from '../../hooks/useRoadRoute';
+import { LOCAL_RIDE_WAIT_MINUTES, noShowOpensAt, waitText } from '../../utils/noShow';
 import { Animated, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { KeyboardAvoid } from '../KeyboardAvoid';
@@ -11,6 +14,7 @@ import { NxIcon, type NxIconName } from './Icon';
 import { NxMapScreen } from './Shell';
 import { LiveMap, type MapData, type MapLine, type MapMarker } from './LiveMap';
 import { NxSwipe } from './Swipe';
+import { NxDialog } from './Dialog';
 import { NxButton, NxFormError, placeName } from './primitives';
 import { TripPhotoCheck } from './TripPhotoCheck';
 import { watchPosition, type DevicePosition } from '../../services/locationService';
@@ -60,6 +64,8 @@ interface Props {
   onHelp: () => void;
   onSos: () => void;
   onReached: () => Promise<boolean>;
+  /** Local ride only: cancels it because the customer did not come, once the wait is over. */
+  onNoShow?: () => Promise<boolean>;
   /** Checks the OTP (when still needed) and starts the trip. */
   onStart: () => Promise<boolean>;
   /** Works out the bill; the trip ends only when the driver confirms it. */
@@ -92,9 +98,11 @@ export function LocalRideView(p: Props) {
   const away = fix && target ? `about ${Math.max(0.1, haversineKm(fix, target) * ROAD_FACTOR).toFixed(1)} km` : '';
 
   const markers: MapMarker[] = [];
-  if (pickup) markers.push({ id: 'pickup', kind: 'pickup', label: 'P', title: trip.pickup.address, ...pickup });
+  // Once the customer is on board the pickup is behind: the map frames only the car and the drop.
+  if (pickup && !(stage === 'trip' && drop)) markers.push({ id: 'pickup', kind: 'pickup', label: 'P', title: trip.pickup.address, ...pickup });
   if (drop) markers.push({ id: 'drop', kind: 'drop', label: 'D', title: trip.drop.address, ...drop });
-  const lines: MapLine[] = fix && target ? [{ from: fix, to: target, tone: 'red' }] : [];
+  const road = useRoadRoute(`${trip.id}|${stage}`, fix, target);
+  const lines: MapLine[] = fix && target ? [{ from: fix, to: target, tone: 'red', path: road ?? undefined }] : [];
   const map: MapData = {
     me: fix ? { lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy } : null,
     markers,
@@ -102,7 +110,7 @@ export function LocalRideView(p: Props) {
     area: null,
     meStyle: 'car',
     view: pickup ? { ...pickup, zoom: 14 } : REGION,
-    fitKey: `${trip.id}|${stage}|${fix ? 'gps' : 'none'}|${recentre}`,
+    fitKey: `${trip.id}|${stage}|${fix ? 'gps' : 'none'}|${road ? 'road' : 'line'}|${recentre}`,
   };
 
   // The bill takes the trip's place: nothing about the road is shown over it.
@@ -140,7 +148,8 @@ export function LocalRideView(p: Props) {
     <KeyboardAvoid style={{ flex: 1 }}>
       <NxMapScreen
         title={rental ? 'Rental trip' : 'Local trip'}
-        map={({ inset }) => <LiveMap data={map} inset={inset} fill label="Trip map" />}
+        // The sheet's height is known only after it is drawn: frame again then, so nothing stays hidden behind it.
+        map={({ inset }) => <LiveMap data={{ ...map, fitKey: `${map.fitKey}|${inset.top}|${inset.bottom}` }} inset={inset} fill label="Trip map" />}
         overlay={overlay}
         floating={floating}
         // The bill shows its own amount, and a pending cancellation takes the step's place.
@@ -184,7 +193,7 @@ function ToPickup(p: RideProps) {
       ) : (
         <>
           <NxFormError message={p.error} />
-          <NxSwipe key="mark-reached" label="Slide to Mark Reached" finish disabled={!p.arrivalOpen} busy={p.busy} onCommit={p.onReached} />
+          <NxSwipe key="mark-reached" label="Slide to Mark Reached" tone="orange" finish disabled={!p.arrivalOpen} busy={p.busy} onCommit={p.onReached} />
         </>
       )}
       {p.arrivalNote ? <Text style={styles.hint}>{p.arrivalNote}</Text> : null}
@@ -219,7 +228,43 @@ function AtPickup(p: Props) {
       <NxFormError message={p.error} />
       {/* With only the OTP left, the boxes above already say so. */}
       {!trip.verificationSubmitted ? <Text style={styles.hint}>Still needed: {blockers.join(' and ')}.</Text> : null}
-      <NxSwipe key="start-trip" label="Slide to Start Trip" tone="green" finish lockedText={trip.verificationSubmitted ? 'Enter OTP to start' : 'Take photos to start'} disabled={!ready} busy={p.busy} onCommit={p.onStart} />
+      <NxSwipe key="start-trip" label="Slide to Start Trip" tone="green" finish solid lockedText={trip.verificationSubmitted ? 'Enter OTP to start' : 'Take photos to start'} disabled={!ready} busy={p.busy} onCommit={p.onStart} />
+      {/* With the OTP verified the customer is here, so there is nothing to cancel. */}
+      {p.onNoShow && !trip.boardingVerified ? <WaitCancel reachedAt={trip.reachedPickupAt} pickupAt={trip.pickupAt} busy={p.busy} onConfirm={p.onNoShow} /> : null}
+    </>
+  );
+}
+
+/** The 5-minute wait after "Reached": the time left, then "Cancel ride". The server checks the time again. */
+function WaitCancel({ reachedAt, pickupAt, busy, onConfirm }: { reachedAt: Date | null | undefined; pickupAt: Date | null | undefined; busy: boolean; onConfirm: () => Promise<boolean> }) {
+  const [asking, setAsking] = useState(false);
+  const now = useNow(1000);
+  const opensAt = noShowOpensAt(reachedAt, pickupAt, LOCAL_RIDE_WAIT_MINUTES);
+  if (opensAt === null) return null;
+  const left = opensAt - now;
+  return (
+    <>
+      {left > 0 ? (
+        <NxButton compact variant="soft" icon="clock" title={`Cancel ride in ${waitText(left)}`} disabled onPress={() => undefined} style={styles.waitButton} />
+      ) : (
+        <NxButton compact variant="secondary" title="Cancel ride" disabled={busy} onPress={() => setAsking(true)} style={styles.waitButton} />
+      )}
+      <NxDialog
+        visible={asking}
+        onClose={() => setAsking(false)}
+        title="Cancel this ride?"
+        centred
+        compact
+        locked={busy}
+        footer={
+          <>
+            <NxButton compact title={busy ? 'Cancelling…' : 'Yes, customer did not come'} loading={busy} onPress={() => void onConfirm().then(() => setAsking(false))} />
+            <NxButton compact variant="ghost" title="No, keep waiting" disabled={busy} onPress={() => setAsking(false)} style={styles.waitButton} />
+          </>
+        }
+      >
+        <Text style={styles.hint}>The ride is cancelled as customer no-show. No penalty applies to you.</Text>
+      </NxDialog>
     </>
   );
 }
@@ -427,7 +472,7 @@ const styles = StyleSheet.create({
   customerSub: { fontSize: 11, color: nx.muted, marginTop: 1 },
   callButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#0E8540', alignItems: 'center', justifyContent: 'center' },
   callOff: { backgroundColor: nx.page, borderWidth: 1, borderColor: nx.line },
-  navButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: nx.red, alignItems: 'center', justifyContent: 'center' },
+  navButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#1A73E8', alignItems: 'center', justifyContent: 'center' },
   cashHead: { alignItems: 'center', paddingTop: 9, paddingBottom: 8, paddingHorizontal: 12, borderTopLeftRadius: 21, borderTopRightRadius: 21, backgroundColor: nx.red, marginBottom: 6 },
   cashLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 2, color: nx.white, textAlign: 'center' },
   cashValue: { alignSelf: 'stretch', fontSize: 26, lineHeight: 33, fontWeight: '800', color: nx.white, textAlign: 'center' },
@@ -452,6 +497,7 @@ const styles = StyleSheet.create({
   otpWrong: { borderColor: nx.red },
   otpDigit: { fontSize: 22, fontWeight: '800', color: nx.ink },
   otpInput: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: 0, textAlign: 'center' },
+  waitButton: { marginTop: 8 },
   hint: { fontSize: 10.5, lineHeight: 15, color: nx.muted, textAlign: 'center', marginTop: 8 },
 
   billTitle: { fontSize: 14, fontWeight: '800', color: nx.ink, textAlign: 'center' },

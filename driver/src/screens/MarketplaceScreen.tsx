@@ -2,7 +2,7 @@
 // as a ticket, earliest pickup first. Advance bookings are listed online or offline; on-demand local duties join them
 // only while the driver can take one. A vendor driver sees the same duties and accepts them for their fleet.
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/nx/Text';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
 import { nx } from '../theme/nx';
@@ -56,7 +56,7 @@ export default function MarketplaceScreen() {
   const openTrip = () => { if (activeTrip) navigation.navigate('TripFlow', { bookingId: activeTrip.id }); };
 
   // Why on-demand duties are missing from the list, with the way to get them.
-  const localDutyStrip = <Strip icon="car" text="Local and Rental orders ring while you are on duty." action="Open" onPress={() => goTab('Local')} />;
+  const localDutyStrip = <Strip icon="car" text="Local & Rental orders ring on duty" action="Open" onPress={() => goTab('Local')} />;
   const tripPauses = !!activeTrip && requestsPaused !== false;
   const gate = vendorDriver && presence.online ? (
     localDutyStrip
@@ -153,9 +153,12 @@ function ToolSelect({ label, on, onPress, accessibilityLabel }: { label: string;
 function Strip({ icon, text, action, onPress, busy }: { icon: NxIconName; text: string; action: string; onPress: () => void; busy?: boolean }) {
   return (
     <View style={styles.strip}>
-      <NxIcon name={icon} size={15} color={nx.red} />
+      <View style={styles.stripIcon}><NxIcon name={icon} size={15} color={nx.red} /></View>
       <Text style={styles.stripText}>{text}</Text>
-      <NxButton title={action} variant="secondary" compact loading={busy} onPress={onPress} />
+      <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityLabel={action} accessibilityState={{ busy: !!busy }} hitSlop={8}
+        style={(s) => [styles.stripAction, s.pressed && { opacity: 0.75 }]}>
+        {busy ? <ActivityIndicator size="small" color={nx.red} /> : <Text style={styles.stripActionText} numberOfLines={1}>{action}</Text>}
+      </Pressable>
     </View>
   );
 }
@@ -195,8 +198,11 @@ const styles = StyleSheet.create({
   count: { minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.white },
   countText: { fontSize: 9.5, lineHeight: 13, fontWeight: '700', color: nx.red, textAlign: 'center', includeFontPadding: false },
   link: { alignItems: 'flex-end', marginTop: -4, marginBottom: 8 },
-  strip: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 6, paddingLeft: 11, paddingRight: 6, marginBottom: 10, borderRadius: 10, borderWidth: 1, borderColor: nx.line, backgroundColor: nx.white },
-  stripText: { flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: 17, color: nx.muted },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingVertical: 7, paddingHorizontal: 8, marginBottom: 10, borderRadius: 12, borderWidth: 1, borderColor: nx.line, backgroundColor: nx.white },
+  stripIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.redSoft },
+  stripText: { flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: 16, fontWeight: '600', color: nx.ink },
+  stripAction: { minWidth: 58, height: 28, paddingHorizontal: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.red },
+  stripActionText: { fontSize: 11, lineHeight: 15, fontWeight: '700', color: nx.white, textAlign: 'center', includeFontPadding: false },
   none: { alignItems: 'center', paddingVertical: 36, paddingHorizontal: 24 },
   noneRing: { width: 76, height: 76, borderRadius: 38, borderWidth: 1, borderColor: nx.redBar, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   noneCore: { width: 56, height: 56, borderRadius: 28, backgroundColor: nx.redSoft, alignItems: 'center', justifyContent: 'center' },

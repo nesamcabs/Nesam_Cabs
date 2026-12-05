@@ -1,22 +1,32 @@
 /* Payments: one white sheet — gateway line, figures, week chart beside methods, then the tabbed list. Look only. */
 .ds-main .pay-sheet { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
 
-/* Razorpay on one line: name, four facts, switch, setup steps. */
+/* Three switches side by side, then the Razorpay facts and setup steps. */
+.ds-main .pay-sw { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; border: 1px solid #eaecf0; border-radius: 12px; }
+.ds-main .pay-sw__tile { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 13px 10px 11px; text-align: center; }
+.ds-main .pay-sw__tile + .pay-sw__tile { border-left: 1px solid #eaecf0; }
+.ds-main .pay-sw__tile h2 { margin: 0; color: #101828; font-size: 14px; font-weight: 700; }
+.ds-main .pay-sw__tile p { margin: 0; color: #667085; font-size: 12px; }
+.ds-main .pay-sw__row { display: flex; align-items: center; gap: 9px; }
+.ds-main .pay-sw__row b { min-width: 26px; color: #667085; font-size: 13px; font-weight: 700; text-align: left; }
+.ds-main .pay-sw__row b[data-on="true"] { color: #067647; }
+.ds-main .pay-sw__knob { position: relative; width: 48px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: #d0d5dd; cursor: pointer; transition: background .2s; }
+.ds-main .pay-sw__knob span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(16, 24, 40, .25); transition: transform .2s; }
+.ds-main .pay-sw__knob[aria-checked="true"] { background: #12a15c; }
+.ds-main .pay-sw__knob[aria-checked="true"] span { transform: translateX(22px); }
+.ds-main .pay-sw__knob:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 720px) {
+  .ds-main .pay-sw { grid-template-columns: 1fr; }
+  .ds-main .pay-sw__tile + .pay-sw__tile { border-left: 0; border-top: 1px solid #eaecf0; }
+}
 .ds-main .pay-gw { padding: 12px 16px; border-bottom: 1px solid #eaecf0; }
 .ds-main .pay-gw__line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; }
-.ds-main .pay-gw h2 { margin: 0; color: #101828; font-size: 14px; font-weight: 700; }
 .ds-main .pay-gw__facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; margin: 0; padding: 0; list-style: none; }
 .ds-main .pay-gw__facts li { display: inline-flex; align-items: center; gap: 6px; color: #475467; font-size: 12px; font-weight: 600; }
 .ds-main .pay-gw__facts li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #12b76a; }
 .ds-main .pay-gw__facts li[data-ok="false"] { color: #a15c07; }
 .ds-main .pay-gw__facts li[data-ok="false"]::before { background: #f79009; }
-.ds-main .pay-gw__switch { padding: 6px 13px; border: 1px solid #d0d5dd; border-radius: 999px; background: #fff; color: #344054; font-size: 12px; font-weight: 600; cursor: pointer; }
-.ds-main .pay-gw__switch:hover:not(:disabled) { background: #fff7f8; }
-.ds-main .pay-gw__switch--on { border-color: var(--color-brand); background: var(--color-brand); color: #fff; }
-.ds-main .pay-gw__switch--on:hover:not(:disabled) { background: var(--color-brand); opacity: .92; }
-.ds-main .pay-gw__switch:disabled { opacity: .5; cursor: not-allowed; }
 .ds-main .pay-gw__help { color: var(--color-brand); font-size: 12px; font-weight: 600; cursor: pointer; }
-.ds-main .pay-gw__by { margin: 6px 0 0; color: #98a2b3; font-size: 11px; }
 
 /* Figures strip. */
 .ds-main .pay-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid #eaecf0; }

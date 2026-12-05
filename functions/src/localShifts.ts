@@ -34,7 +34,7 @@ import {
 import { vendorAssignmentMet } from './vendorReliability';
 import { commitmentFields } from './bookingLifecycle';
 import { formatDateTime12, formatTime12, isoDateIST, pickupInstant } from './domain/time';
-import { selfieDueAt, selfieFresh, selfieNeededText, selfieRulesOf, selfieTakenMs } from './domain/selfieRules';
+import { type SelfieRules, selfieDueAt, selfieFresh, selfieNeededText, selfieRulesOf, selfieTakenMs, selfieUsedMs } from './domain/selfieRules';
 import { DUTY_VISIBILITY_PATH, bookingKindOf, dutyKindOf, panelOfDriver, panelShows, visibilityBlocker } from './domain/dutyVisibility';
 import { sendCustomerMessage } from './customerComms';
 import { assertDriverCategory, assertDriverEligible, assertScheduleFree, bookingDutyClass, driverAccessTo, loadHeldDuties, loadScheduleConfig } from './eligibility';
@@ -196,11 +196,13 @@ export const createLocalShift = onCall({ timeoutSeconds: 60 }, async (request) =
       const short = shiftWindowProblem(startMs, endMs, now, true, shiftMaxMs);
       if (short) throw refused('A local duty already planned for you starts within the hour. It appears here when it is time.');
     }
-    // The last selfie is carried onto the new duty while it still counts for the duty's services: once a day by default, or as
-    // often as the Admin's Driver verification settings ask; with the selfie switched off none is needed.
+    // The last selfie is carried onto the new duty while it still counts for the duty's services (Admin → Driver
+    // verification: once a day, or until a ride uses it); with the selfie switched off none is needed.
     const lastSelfie = recent?.docs.map((x) => x.data().verification).filter((v) => selfieTakenMs(v) !== null).sort((a, b) => (selfieTakenMs(b) ?? 0) - (selfieTakenMs(a) ?? 0))[0] ?? null;
-    const selfie = lastSelfie && selfieFresh(selfieTakenMs(lastSelfie), services, selfieRules, now) ? lastSelfie : null;
-    const due = selfieDueAt(selfieTakenMs(selfie), services, selfieRules);
+    // The same selfie may have been carried over several duties: any of them may have used it on a ride.
+    const used = lastSelfie ? Math.max(0, ...recent!.docs.filter((x) => selfieTakenMs(x.data().verification) === selfieTakenMs(lastSelfie)).map((x) => selfieUsedMs(x.data()) ?? 0)) || null : null;
+    const selfie = lastSelfie && selfieFresh(selfieTakenMs(lastSelfie), services, selfieRules, now, used) ? lastSelfie : null;
+    const due = selfieDueAt(selfieTakenMs(selfie), services, selfieRules, used);
     verified = !!selfie || due === null;
     const d = driverSnap.data();
     if (!driverSnap.exists || !d || (d.vendorId || '') !== vendor.uid) throw refused('Choose a driver from your own fleet.');
@@ -232,6 +234,7 @@ export const createLocalShift = onCall({ timeoutSeconds: 60 }, async (request) =
       status: 'Scheduled', paused: false, pausedAt: null, breakMs: 0, verification: selfie, releases: 0, orderIds: [], auto,
       // When the next selfie is due (the Driver app's prompt); null when the selfie is switched off. The server always re-checks.
       selfieDueAt: due === null ? null : Timestamp.fromMillis(due),
+      ...(selfie && used ? { selfieUsedAt: Timestamp.fromMillis(used) } : {}),
       stats: shiftTotals([]), note, createdBy: driverId, createdByRole: 'driver', createdAt: stamp, updatedAt: stamp,
     };
     for (const old of retired.values()) tx.update(old, { status: 'Cancelled', endedAt: stamp, endedBy: 'system', endReason: 'Drivers now run their own local duty.', updatedAt: stamp });
@@ -302,7 +305,7 @@ export const localShiftAction = onCall(async (request) => {
     const now = Date.now();
     const stamp = FieldValue.serverTimestamp();
     const taken = selfieTakenMs(s.verification);
-    const selfieOk = selfieFresh(taken, servicesOf(s.services), selfieRulesOf(opsSnap.data()), now);
+    const selfieOk = selfieFresh(taken, servicesOf(s.services), selfieRulesOf(opsSnap.data()), now, selfieUsedMs(s));
     const startMs = tsMs(s.startsAt) ?? now;
     const endMs = tsMs(s.endsAt) ?? now;
     if (action === 'start') {
@@ -510,6 +513,15 @@ function inheritedVerification(s: DocumentData, shiftId: string, bookingId: stri
   };
 }
 
+/**
+ * What a ride joining the duty writes on it: its selfie is now used, and when the next one is due. Only "every duty"
+ * services care; the Driver app asks for the new selfie once the ride is over.
+ */
+function selfieSpent(s: DocumentData, rules: SelfieRules, nowMs: number) {
+  const due = selfieDueAt(selfieTakenMs(s.verification), servicesOf(s.services), rules, nowMs);
+  return { selfieUsedAt: Timestamp.fromMillis(nowMs), selfieDueAt: due === null ? null : Timestamp.fromMillis(due) };
+}
+
 /** Booking fields that put an order on a duty. */
 function dutyFields(s: DocumentData, shiftId: string, mode: LocalMode, source: string) {
   const v = s.verification ?? {};
@@ -543,7 +555,7 @@ export async function localDutyForAccept(
   const s = found?.data();
   const selfieRules = selfieRulesOf(opsSnap.data());
   const taken = selfieTakenMs(s?.verification);
-  if (found && s && s.status === 'Active' && !selfieFresh(taken, [need.mode], selfieRules, nowMs)) throw refused(selfieNeededText(taken), { code: 'verification-required', shiftId: found.id });
+  if (found && s && s.status === 'Active' && !selfieFresh(taken, [need.mode], selfieRules, nowMs, selfieUsedMs(s))) throw refused(selfieNeededText(taken), { code: 'verification-required', shiftId: found.id });
   const problem = localDutyProblem(s, { ...need, pickup: { lat: Number(b.pickupLat), lng: Number(b.pickupLng) }, pickupMs: pickupInstant(b)?.getTime() ?? null }, nowMs, selfieRules);
   if (!found || !s || problem) throw refused(problem || 'Go on duty to take immediate Local and Rental orders.', { code: 'local-duty-required' });
   const shiftId = found.id;
@@ -553,6 +565,8 @@ export async function localDutyForAccept(
   return {
     shiftId,
     shiftRef: db.doc(`${SHIFTS}/${shiftId}`),
+    /** Written on the duty with the order: this ride has used the duty's selfie. */
+    spent: selfieSpent(s, selfieRules, nowMs),
     vehicleId: String(s.vehicleId),
     /** Orders already on this duty do not clash with the next one. */
     outside: (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => docs.filter((x) => x.data().localShiftId !== shiftId),
@@ -598,7 +612,7 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
       : bookingKindOf(b, b.pickupChoice === 'now' ? true : b.pickupChoice === 'scheduled' ? false : undefined, null, dueMs, now));
     if (hidden) throw refused(hidden, { code: 'duty-type-off' });
     const taken = selfieTakenMs(s.verification);
-    if (!selfieFresh(taken, [mode], selfieRulesOf(opsSnap.data()), now)) throw refused(selfieNeededText(taken), { code: 'verification-required', shiftId });
+    if (!selfieFresh(taken, [mode], selfieRulesOf(opsSnap.data()), now, selfieUsedMs(s))) throw refused(selfieNeededText(taken), { code: 'verification-required', shiftId });
     const centre = isPoint(s.centre) ? s.centre : null;
     const pick = { lat: Number(b.pickupLat), lng: Number(b.pickupLng) };
     if (centre && isPoint(pick) && kmBetween(pick, centre) > radiusOf(s.radiusKm) + APPROX_TOLERANCE_KM) throw refused('This pickup is outside your duty area.');
@@ -699,7 +713,7 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
       tx.update(market, { status: 'Assigned', ...(owner ? {} : { assignedVendorId: vendorId, assignedVendorName: vendorName }), assignedDriverId: driver.uid, assignedDriverName: driver.name, acceptedAt: stamp, updatedAt: stamp });
       for (const bid of bids.docs) if (bid.data().status === 'Pending Review') tx.update(bid.ref, { status: 'Rejected', reviewedAt: stamp });
     }
-    tx.update(shiftRef, { lastOrderAt: stamp, orderIds: FieldValue.arrayUnion(bookingId), updatedAt: stamp });
+    tx.update(shiftRef, { lastOrderAt: stamp, orderIds: FieldValue.arrayUnion(bookingId), ...selfieSpent(s, selfieRulesOf(opsSnap.data()), now), updatedAt: stamp });
     const newDriver = { id: driver.uid, name: driver.name, vehicleId: vehicle.id, vehicleNumber: vehicle.number, vendorId };
     tx.create(ref.collection('assignments').doc(), { action: 'assign', oldDriver: null, newDriver, changedBy: driver.uid, changedByName: driver.name, reason: 'Taken on local duty', shiftId, at: stamp });
     tx.create(ref.collection('events').doc(), { type: 'local_duty_taken', actorId: driver.uid, actorRole: 'driver', shiftId, source: fleetOrder ? 'fleet' : 'marketplace', ...(marketOrder ? { payout } : {}), at: stamp });
@@ -874,7 +888,7 @@ export const officeLocalDuty = onCall(async (request) => {
       } else {
         if (!s.paused) throw refused('This duty is not paused.');
         const taken = selfieTakenMs(s.verification);
-        if (!selfieFresh(taken, servicesOf(s.services), selfieRulesOf(opsSnap.data()), now)) {
+        if (!selfieFresh(taken, servicesOf(s.services), selfieRulesOf(opsSnap.data()), now, selfieUsedMs(s))) {
           // The office lock is lifted so the driver can take the photo and resume from the app.
           tx.update(ref, { pausedBy: FieldValue.delete(), pauseReason: FieldValue.delete(), updatedAt: stamp });
           status = 'Unlocked';
@@ -937,15 +951,26 @@ export async function refreshShiftSummary(shiftId: string): Promise<void> {
  * transaction's first write. Returns the booking fields to write and the verification record to store (or null).
  */
 export async function dutyAttachment(tx: Transaction, driverId: string, vehicleId: string, b: DocumentData, bookingId: string) {
-  const active = await tx.get(db.collection(SHIFTS).where('driverId', '==', driverId).where('status', '==', 'Active').limit(1));
+  const [active, opsSnap] = await Promise.all([
+    tx.get(db.collection(SHIFTS).where('driverId', '==', driverId).where('status', '==', 'Active').limit(1)),
+    tx.get(db.doc('settings/operations')),
+  ]);
   const doc = active.docs[0];
   const s = doc?.data();
   const mode = localModeOf(b);
   if (!doc || !s || s.vehicleId !== vehicleId || s.endRequestedAt || s.verification?.status !== 'Submitted' || !mode || !servicesOf(s.services).includes(mode)) {
     // A reassignment away from a duty takes the order off it.
-    return b.localShiftId ? { fields: { localShiftId: FieldValue.delete(), localShift: FieldValue.delete() } as Record<string, unknown>, verification: null, shiftId: null } : null;
+    return b.localShiftId ? { fields: { localShiftId: FieldValue.delete(), localShift: FieldValue.delete() } as Record<string, unknown>, verification: null, shiftId: null, spent: null } : null;
   }
-  return { fields: dutyFields(s, doc.id, mode, 'vendor') as Record<string, unknown>, verification: inheritedVerification(s, doc.id, bookingId, driverId), shiftId: doc.id };
+  const rules = selfieRulesOf(opsSnap.data());
+  const now = Date.now();
+  const fields = dutyFields(s, doc.id, mode, 'vendor') as Record<string, unknown>;
+  const spent = selfieSpent(s, rules, now);
+  // "Every duty" and an earlier ride has used the selfie: the order joins the duty, but takes its own photo check on the trip.
+  if (rules.enabled && rules.local[mode].on && rules.local[mode].mode === 'duty' && !selfieFresh(selfieTakenMs(s.verification), [mode], rules, now, selfieUsedMs(s))) {
+    return { fields: { ...fields, vehicleVerification: FieldValue.delete() }, verification: null, shiftId: doc.id, spent };
+  }
+  return { fields, verification: inheritedVerification(s, doc.id, bookingId, driverId), shiftId: doc.id, spent };
 }
 
 /**

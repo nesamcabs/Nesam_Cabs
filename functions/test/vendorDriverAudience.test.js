@@ -303,22 +303,39 @@ test('OFFICE another category is assigned only with the customer’s approval on
 const selfieRules = (driverSelfie) => fs.doc('settings/operations').set({ driverSelfie }, { merge: true });
 const selfieAgo = (uid, ms) => fs.doc(`local_shifts/s_${uid}`).update({ 'verification.submittedAt': Timestamp.fromMillis(Date.now() - ms) });
 
-test('SELFIE a Rental order is refused once the duty selfie has run out for Rental, and taken after a new one', async (t) => {
+const rule = (mode, on = true) => ({ on, mode });
+const localRules = (pickup_drop, rental) => selfieRules({ enabled: true, local: { pickup_drop, rental }, version: 1 });
+
+test('SELFIE a Rental order is refused once a ride has used the duty selfie, and taken after a new one', async (t) => {
   const db = world(t, NOW_RENTAL); await publish({ audience: 'drivers' });
-  // Rental asks 3 selfies a day: one lasts 8 hours at most.
-  await selfieRules({ enabled: true, perDay: { pickup_drop: 1, rental: 3 }, version: 1 });
-  await selfieAgo('dF', 9 * HOUR);
+  await localRules(rule('day'), rule('duty'));
+  await selfieAgo('dF', 2 * HOUR);
+  await fs.doc('local_shifts/s_dF').update({ selfieUsedAt: Timestamp.fromMillis(Date.now() - HOUR) });
   // Still listed on the board, so the driver sees it; taking it asks for the new selfie first.
   assert.deepEqual(await ids('dF'), ['bk1']);
   await assert.rejects(take('dF'), fails('verification-required'));
   await selfieAgo('dF', 60000);
   await take('dF');
   assert.deepEqual(payee(db), ['dF', 'v1', 2000, undefined]);
+  // That ride has used it: the next one is due from the moment this selfie was taken.
+  const s = db.get('local_shifts/s_dF');
+  assert.ok(s.selfieUsedAt.toMillis() > s.verification.submittedAt.toMillis());
+  assert.equal(s.selfieDueAt.toMillis(), s.verification.submittedAt.toMillis());
+  await assert.rejects(L.localShiftAction.run(request('dF', { shiftId: 's_dF', action: 'pause' })).then(() => L.localShiftAction.run(request('dF', { shiftId: 's_dF', action: 'resume' }))), fails('verification-required'));
+});
+
+test('SELFIE once a day: a ride does not use it up', async (t) => {
+  const db = world(t, NOW_RENTAL); await publish({ audience: 'drivers' });
+  await localRules(rule('day'), rule('day'));
+  await selfieAgo('dF', 60000);
+  await fs.doc('local_shifts/s_dF').update({ selfieUsedAt: Timestamp.now() });
+  await take('dF');
+  assert.ok(db.get('local_shifts/s_dF').selfieDueAt.toMillis() > Date.now());
 });
 
 test('SELFIE switched off: no selfie is needed to go on duty or to take an order', async (t) => {
   const db = world(t, NOW_RENTAL); await publish({ audience: 'drivers' });
-  await selfieRules({ enabled: false, perDay: { pickup_drop: 1, rental: 1 }, version: 1 });
+  await selfieRules({ enabled: false, version: 1 });
   await fs.doc('local_shifts/s_dA').update({ status: 'Ended' });
   const made = await L.createLocalShift.run(request('dA', { auto: true, cityName: 'Theni', services: ['pickup_drop', 'rental'] }));
   assert.equal(made.verified, true);
@@ -328,32 +345,32 @@ test('SELFIE switched off: no selfie is needed to go on duty or to take an order
   assert.deepEqual(payee(db), ['dF', 'v1', 2000, undefined]);
 });
 
-test('SELFIE a new duty carries a selfie only while it still counts, and says when the next one is due', async (t) => {
+test('SELFIE a new duty carries a selfie only while no ride has used it, when every duty is asked', async (t) => {
   const db = world(t, NOW_RENTAL);
-  await selfieRules({ enabled: true, perDay: { pickup_drop: 4, rental: 1 }, version: 1 });
+  await localRules(rule('duty'), rule('day'));
   await fs.doc('local_shifts/s_dA').update({ status: 'Ended', startsAt: Timestamp.fromMillis(Date.now() - HOUR) });
-  // Local asks 4 a day (6 hours each): a selfie 7 hours old does not carry onto a duty that serves Local.
-  await selfieAgo('dA', 7 * HOUR);
+  await selfieAgo('dA', 60000);
+  await fs.doc('local_shifts/s_dA').update({ selfieUsedAt: Timestamp.now() });
   const both = await L.createLocalShift.run(request('dA', { auto: true, cityName: 'Theni', services: ['pickup_drop', 'rental'] }));
   assert.equal(both.verified, false);
   await assert.rejects(L.localShiftAction.run(request('dA', { shiftId: both.shiftId, action: 'start' })), fails('verification-required'));
   await fs.doc(`local_shifts/${both.shiftId}`).update({ status: 'Cancelled' });
-  // One taken 10 minutes ago carries, and the next is due 6 hours after it (or at midnight, whichever is first).
-  await selfieAgo('dA', 10 * 60000);
+  // Not used by a ride: it carries.
+  await fs.doc('local_shifts/s_dA').update({ selfieUsedAt: null });
   const fresh = await L.createLocalShift.run(request('dA', { auto: true, cityName: 'Theni', services: ['pickup_drop'] }));
   assert.equal(fresh.verified, true);
-  const due = db.get(`local_shifts/${fresh.shiftId}`).selfieDueAt.toMillis();
-  const taken = Date.now() - 10 * 60000;
-  assert.ok(due <= taken + 6 * HOUR + 1000 && due > taken, `due ${new Date(due).toISOString()}`);
+  assert.ok(db.get(`local_shifts/${fresh.shiftId}`).selfieDueAt.toMillis() > Date.now());
 });
 
-test('SELFIE resuming a duty after its selfie has run out asks for a new one', async (t) => {
+test('SELFIE resuming a duty after a ride used its selfie asks for a new one', async (t) => {
   world(t, NOW_RENTAL);
-  await selfieRules({ enabled: true, perDay: { pickup_drop: 1, rental: 2 }, version: 1 });
-  await fs.doc('local_shifts/s_dA').update({ paused: true, pausedAt: Timestamp.now() });
-  await selfieAgo('dA', 13 * HOUR);
+  await localRules(rule('duty'), rule('duty'));
+  await selfieAgo('dA', HOUR);
+  await fs.doc('local_shifts/s_dA').update({ paused: true, pausedAt: Timestamp.now(), selfieUsedAt: Timestamp.now() });
   await assert.rejects(L.localShiftAction.run(request('dA', { shiftId: 's_dA', action: 'resume' })), fails('verification-required'));
-  await selfieAgo('dA', 60000);
+  await selfieAgo('dA', 0);
+  await new Promise((r) => setTimeout(r, 5));
+  await fs.doc('local_shifts/s_dA').update({ selfieUsedAt: Timestamp.fromMillis(Date.now() - HOUR) });
   await L.localShiftAction.run(request('dA', { shiftId: 's_dA', action: 'resume' }));
 });
 

@@ -5,7 +5,7 @@ import type { TripDetails } from '../../types/driver';
 import { useDriverData } from '../../context/DriverData';
 import { placeName } from './primitives';
 import { TripTicket } from './TripTicket';
-import { arrivalWindow, dayLabel, kmText, payoutCaption, payoutLabel, pickupTimeText, shortDate, tripIsActive, tripStageLabel, tripWhen } from './tripFormat';
+import { arrivalWindow, dayLabel, kmText, pickupTimeText, shortDate, tripIsActive, tripStageLabel, tripWhen } from './tripFormat';
 import { shownAt } from '../../utils/reporting';
 
 export function TripCard({ trip, now, onOpen }: { trip: TripDetails; now: number; onOpen: () => void }) {
@@ -30,8 +30,6 @@ export function TripCard({ trip, now, onOpen }: { trip: TripDetails; now: number
       meta={[trip.vehicleType || 'Cab', km, trip.serviceType].filter(Boolean).join(' · ')}
       status={badge}
       code={trip.bookingId}
-      caption={trip.fleetTrip ? payoutCaption(trip) : `Driver payout · ${payoutCaption(trip)}`}
-      amount={payoutLabel(trip)}
       action={cta}
       onPress={onOpen}
     />

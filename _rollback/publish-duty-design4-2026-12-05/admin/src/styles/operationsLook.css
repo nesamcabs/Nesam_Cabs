@@ -1,0 +1,462 @@
+/*
+ * One look for the Operations section (2 Dec): Dashboard, Bookings, Trips, Local Duties, Open Marketplace,
+ * Nesam Partner Bids, Partner Requests, Support, and what opens from them.
+ *
+ * White surfaces, one grey line, near-black writing, 10px / 8px corners, no tints, gradients or heavy shadows.
+ * Nesam red is for the main button and the chosen thing; other colours only say what a status means.
+ *
+ * Look only: nothing is hidden, moved between places or renamed. Every rule is tied to these pages by [data-route],
+ * so the header, the menu and the other admin pages are untouched. To undo, remove its one import in main.tsx.
+ *
+ * `.op` below stands for the page area, `.opo` for a popup (popups are drawn on the page body).
+ */
+:root {
+  --op-ink: #111827;
+  --op-text: #374151;
+  --op-muted: #6b7280;
+  --op-line: #e5e7eb;
+  --op-line-strong: #d1d5db;
+  --op-soft: #f9fafb;
+  --op-red: #d6162a;
+  --op-red-deep: #b30f20;
+  --op-red-soft: #fdf2f3;
+  --op-r: 10px;
+  --op-r-ctl: 8px;
+}
+
+@media screen {
+  /* ═══ Cards and panels ═══════════════════════════════════════════════════════════════════════════════════════ */
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main :is(.ds-panel, .ds-table-host, .ds-card-row, .dsh-card, .dsh-pipeline, .ds-queue, .sup-desk, .bg-white.border.rounded-xl, .bg-white.border.rounded-2xl) {
+    border: 1px solid var(--op-line); border-radius: var(--op-r); background: #fff; box-shadow: none;
+  }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main :is(.ds-card-row) { border-top-width: 1px; }
+
+  /* ═══ Tables ═════════════════════════════════════════════════════════════════════════════════════════════════ */
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main table:not(#printable-invoice table) thead :is(th, th button, th span) {
+    color: var(--op-text); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; line-height: 1.35;
+  }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main table:not(#printable-invoice table) thead th {
+    height: 40px; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--op-line-strong); background: var(--op-soft); box-shadow: none; text-align: center; vertical-align: middle;
+  }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main table:not(#printable-invoice table) tbody td {
+    height: 60px; padding: 10px 12px; border-bottom: 1px solid var(--op-line); background: #fff; color: var(--op-ink); font-size: 13px; line-height: 1.45; text-align: center; vertical-align: middle; font-variant-numeric: tabular-nums;
+  }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main table:not(#printable-invoice table) tbody tr:hover > td { background: var(--op-soft); }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main table:not(#printable-invoice table) tbody tr:last-child > td { border-bottom: 0; }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main table tbody td small { color: var(--op-muted); font-size: 11.5px; }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main table tbody td small.ds-report { color: var(--op-red-deep); }
+
+  /* ═══ Buttons ════════════════════════════════════════════════════════════════════════════════════════════════ */
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main :is(.ds-btn, .sup-desk__actions > *) { border-radius: var(--op-r-ctl); box-shadow: none; }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main table tbody :is(button, a.ds-btn) { border-radius: var(--op-r-ctl); box-shadow: none; white-space: nowrap; }
+
+  /* ═══ Fields, search, filter bars ════════════════════════════════════════════════════════════════════════════ */
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main :is(input:not([type='checkbox'], [type='radio']), select, textarea) { border-radius: var(--op-r-ctl); }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])
+  .ds-main .ds-filterbar:not(.ds-filterbar .ds-filterbar) { border: 1px solid var(--op-line); border-radius: var(--op-r); background: #fff; box-shadow: none; }
+  html body .ds-workspace:is([data-route='bookings'], [data-route='trips']) .ds-main .ds-toolbar-count > strong { border: 1px solid var(--op-line); border-radius: var(--op-r-ctl); background: var(--op-soft); box-shadow: none; color: var(--op-text); }
+  html body .ds-workspace:is([data-route='bookings'], [data-route='trips']) .ds-main .ds-toolbar-count > strong::before { background: var(--op-red); box-shadow: none; }
+
+  /* Pagination. */
+  html body .ds-workspace:is([data-route='bookings'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'])
+  .ds-main .ds-table-foot { color: var(--op-muted); font-size: 12px; }
+
+  /* ═══ Plain tabs (round pills on these pages become one segmented row) ═══════════════════════════════════════ */
+  html body .ds-workspace:is([data-route='local-duties'], [data-route='booking-detail'], [data-route='bookings'])
+  .ds-main .ds-stage-bar:not(.ds-stage-bar--stages, .ds-stage-bar--chips) > .ds-stage-tabs { gap: 2px; padding: 3px; border: 1px solid var(--op-line); border-radius: var(--op-r); background: #f3f4f6; box-shadow: none; }
+  html body .ds-workspace:is([data-route='local-duties'], [data-route='booking-detail'], [data-route='bookings'])
+  .ds-main .ds-stage-bar:not(.ds-stage-bar--stages, .ds-stage-bar--chips) > .ds-stage-tabs > .ds-tab { border-radius: 7px; background: transparent; color: var(--op-text); box-shadow: none; }
+  html body .ds-workspace:is([data-route='local-duties'], [data-route='booking-detail'], [data-route='bookings'])
+  .ds-main .ds-stage-bar:not(.ds-stage-bar--stages, .ds-stage-bar--chips) > .ds-stage-tabs > .ds-tab[aria-selected='true'] { background: #fff; color: var(--op-red); box-shadow: 0 1px 3px rgb(15 23 42 / .14); }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-stage-tabs > .ds-tab[aria-selected='true'] :is(.ds-tab-label, .ds-tab-icon) { color: var(--op-red); }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-stage-tabs > .ds-tab[aria-selected='true'] .ds-tab-count { background: var(--op-red); color: #fff; }
+
+  /* Marketplace, Partner Bids, Partner Requests: their own tab buttons, same segmented row. */
+  html body .ds-workspace:is([data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests']) .ds-main [role='tablist'] { flex-wrap: wrap; justify-content: center; gap: 2px; width: fit-content; max-width: 100%; margin-inline: auto; padding: 3px; border: 1px solid var(--op-line); border-radius: var(--op-r); background: #f3f4f6; }
+  html body .ds-workspace:is([data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests']) .ds-main [role='tablist'] > [role='tab'] { min-height: 34px; padding: 6px 13px; border: 0; border-radius: 7px; background: transparent; color: var(--op-text); font-size: 13px; font-weight: 600; box-shadow: none; }
+  html body .ds-workspace:is([data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests']) .ds-main [role='tablist'] > [role='tab']:hover { background: #fff; }
+  html body .ds-workspace:is([data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests']) .ds-main [role='tablist'] > [role='tab'][aria-selected='true'] { background: #fff; color: var(--op-red); font-weight: 700; box-shadow: 0 1px 3px rgb(15 23 42 / .14); }
+  html body .ds-workspace:is([data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests']) .ds-main [role='tablist'] > [role='tab'][aria-selected='true'] > span { background: var(--op-red); color: #fff; }
+
+  /* ═══ Figure cards (Local Duties, Partner Requests) ══════════════════════════════════════════════════════════ */
+  html body .ds-workspace:is([data-route='local-duties'], [data-route='partner-requests']) .ds-main :is(.ds-kpi, .tidy-kpis > *) { align-items: center; min-height: 86px; padding: 14px; border: 1px solid var(--op-line); border-radius: var(--op-r); background: #fff; box-shadow: none; }
+  html body .ds-workspace:is([data-route='local-duties'], [data-route='partner-requests']) .ds-main :is(.ds-kpi, .tidy-kpis > *)::before { content: none; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi-value { font-size: 24px; }
+  html body .ds-workspace[data-route='partner-requests'] .ds-main .tidy-kpis > * > div:first-child { font-size: 24px; }
+
+  /* ═══ Status boards ══════════════════════════════════════════════════════════════════════════════════════════
+     One tile everywhere: a 32px round icon tinted with the status colour, the name, the count at 22px. The chosen one
+     has a red line around it and a red foot. --c is the meaning of the status. */
+
+  /* ── Bookings: stages ── */
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages { margin: 0 0 12px; padding: 0; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 8px; width: 100%; padding: 0; border: 0; background: transparent; overflow: visible; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab { --c: #475569; position: relative; display: grid; grid-template-areas: "icon name count"; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; min-height: 60px; margin: 0; padding: 10px 12px; border: 1px solid var(--op-line); border-radius: var(--op-r); background: #fff; box-shadow: none; text-align: left; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab::after { content: none; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab:hover { border-color: var(--op-line-strong); background: var(--op-soft); }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[data-tone='orange'] { --c: #b45309; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[data-tone='amber'] { --c: #1d4ed8; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[data-tone='sky'] { --c: #4f46e5; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[data-tone='indigo'] { --c: #0f766e; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[data-tone='violet'] { --c: #7c3aed; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[data-tone='green'] { --c: #15803d; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[data-tone='red'] { --c: #c81e32; }
+  /* "Cancelled" is the second red-toned stage: it is finished business, so grey. */
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[data-tone='red']:nth-last-of-type(2) { --c: #6b7280; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab .ds-tab-icon { grid-area: icon; box-sizing: border-box; width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--c) 10%, #fff); color: var(--c); opacity: 1; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab .ds-tab-label { grid-area: name; color: var(--op-text); font-size: 12px; font-weight: 600; letter-spacing: 0; line-height: 1.3; text-transform: none; white-space: normal; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab .ds-tab-count { position: static; grid-area: count; min-width: 0; padding: 0; border-radius: 0; background: transparent; color: var(--op-ink); font: 700 22px/1 var(--font-display); }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[data-zero='true'] .ds-tab-count { color: #9ca3af; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[aria-selected='true'] { border-color: var(--op-red); background: #fff; box-shadow: inset 0 -3px 0 var(--op-red); color: var(--op-ink); }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[aria-selected='true'] .ds-tab-label { color: var(--op-ink); font-weight: 700; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[aria-selected='true'] .ds-tab-icon { background: color-mix(in srgb, var(--c) 14%, #fff); color: var(--c); }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab[aria-selected='true'] .ds-tab-count { background: transparent; color: var(--op-ink); }
+
+  /* ── Bookings: trip types and Export ── */
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--chips { border: 1px solid var(--op-line); border-radius: var(--op-r); background: #fff; box-shadow: none; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--chips .ds-tabs > .ds-tab[aria-selected='true'] { background: #fff; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--chips .ds-tabs > .ds-tab::after { height: 3px; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--chips .ds-tab .ds-tab-icon { color: var(--op-muted); }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--chips .ds-tab[aria-selected='true'] .ds-tab-icon { color: var(--op-red); }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--chips .bkx-export { border-left: 1px solid var(--op-line); background: #fff; color: var(--op-ink); }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--chips .bkx-export svg { color: var(--op-red); }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--chips .bkx-export:hover:not(:disabled) { background: var(--op-red); color: #fff; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--chips .bkx-export:hover:not(:disabled) svg { color: #fff; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--chips .bkx-export:disabled, html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--chips .bkx-export:disabled svg { background: #fff; color: #9ca3af; }
+
+  /* ── Trips board ── */
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs { gap: 8px; padding: 0; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab { --c: #b45309; min-height: 64px; padding: 10px 12px; border: 1px solid var(--op-line); border-radius: var(--op-r); background: #fff; box-shadow: none; transform: none; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab:nth-child(2) { --c: #0f766e; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab:nth-child(3) { --c: #1d4ed8; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab:nth-child(4) { --c: #15803d; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab:nth-child(5) { --c: #6b7280; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab:nth-child(6) { --c: #c81e32; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab:hover { border-color: var(--op-line-strong); background: var(--op-soft); transform: none; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab .ds-tab-icon { width: 32px; height: 32px; padding: 8px; background: color-mix(in srgb, var(--c) 10%, #fff); color: var(--c); }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab .ds-tab-count { color: var(--op-ink); font-size: 22px; font-weight: 700; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab .ds-tab-label { color: var(--op-text); }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab[data-zero='true'] .ds-tab-count { color: #9ca3af; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab[aria-selected='true'] { border-color: var(--op-red); background: #fff; box-shadow: inset 0 -3px 0 var(--op-red); }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab[aria-selected='true']::after { content: none; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab[aria-selected='true'] .ds-tab-icon { background: color-mix(in srgb, var(--c) 14%, #fff); color: var(--c); }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab[aria-selected='true'] .ds-tab-count { color: var(--op-ink); }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab[aria-selected='true'] .ds-tab-label { color: var(--op-ink); font-weight: 700; }
+  /* A missed deadline still stands out while its tile is closed. */
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs > .ds-tab:last-child:not([data-zero='true']):not([aria-selected='true']) { border-color: var(--op-red); background: var(--op-red-soft); }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .ds-filterbar.trx-bar { border-radius: var(--op-r); }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-dates { border-radius: var(--op-r-ctl); background: #f3f4f6; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-dates > span { color: var(--op-text); }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-dates > button { border-radius: 6px; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-dates > button[aria-pressed='true'] { background: #fff; color: var(--op-red); box-shadow: 0 1px 3px rgb(15 23 42 / .14); }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-bar .ds-toolbar-count .ds-btn { border: 1px solid var(--op-line-strong); border-radius: var(--op-r-ctl); color: var(--op-ink); }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-bar .ds-toolbar-count .ds-btn:hover:not(:disabled) { border-color: var(--op-red); background: var(--op-red); color: #fff; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .ds-table-host { border-radius: var(--op-r); }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .ds-panel.trx-empty { border: 1px dashed var(--op-line-strong); border-radius: var(--op-r); background: #fff; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-empty .ds-empty > svg { width: 56px; height: 56px; padding: 15px; background: var(--op-soft); color: var(--op-muted); box-shadow: none; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-empty::after { content: none; }
+
+  /* ── Dashboard: pipeline strip ── */
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-stage::after { content: none; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-pipeline { gap: 8px; overflow: visible; border: 0; border-radius: 0; background: transparent; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-pipeline > .dsh-stage { min-height: 60px; padding: 10px 12px; border: 1px solid var(--op-line); border-radius: var(--op-r); background: #fff; box-shadow: none; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-pipeline > .dsh-stage:hover { border-color: var(--s); background: #fff; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-stage > div > span:first-child { color: var(--op-text); font-size: 12px; font-weight: 600; letter-spacing: 0; text-align: left; text-transform: none; white-space: normal; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-stage > p:nth-of-type(1) { font-weight: 700; }
+
+  /* ── Dashboard: cards and headings ── */
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-head { gap: 6px; padding: 12px 16px; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-head :is(h2, h3) { letter-spacing: .02em; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-head :is(h2, h3)::after { content: none; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-head > button { border: 1px solid var(--op-line-strong); border-radius: var(--op-r-ctl); background: #fff; color: var(--op-ink); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-head > button:hover { border-color: var(--op-red); background: var(--op-red); color: #fff; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh :is(.dsh-row, .dsh-ticker, .dsh-metric, .ds-queue) { border: 1px solid var(--op-line); border-radius: var(--op-r-ctl); background: #fff; box-shadow: none; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-ticker::before { content: none; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh :is(.dsh-schedule, .dsh-card) [class*='rounded-full']:is(span, p) { border-radius: 6px; }
+
+  /* Dashboard: no pink behind chips and icons; red stays on the buttons and the status that needs action. */
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-src { border: 1px solid var(--op-line); border-radius: var(--op-r-ctl); background: #fff; color: var(--op-ink); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule [class*='bg-crimson'], html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .dsh-head span[class*='rounded'] { background-color: #f3f4f6; border-color: var(--op-line); color: var(--op-text); box-shadow: none; }
+
+  /* ═══ Nothing cut off: long places wrap, status words stay on one line ═══════════════════════════════════════ */
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'])
+  .ds-main table tbody td :is(.truncate, .ds-cell-clip, [class*='max-w-'], strong, span, div):not(.ds-badge):not([class*='rounded']) { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'])
+  .ds-main table tbody td :is(.ds-badge, span[class*='rounded']) { white-space: nowrap; }
+
+  /* Marketplace and Partner Bids draw their lists as grid rows, not tables: same head, row height and wrapping. */
+  html body .ds-workspace:is([data-route='marketplace'], [data-route='vendor-bids']) .ds-main .bg-surface-2.border-b { min-height: 40px; align-items: center; background: var(--op-soft); border-bottom: 1px solid var(--op-line-strong); color: var(--op-text); font-size: 11px; font-weight: 700; letter-spacing: .05em; }
+  html body .ds-workspace:is([data-route='marketplace'], [data-route='vendor-bids']) .ds-main :is(article, li) .truncate { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
+  html body .ds-workspace:is([data-route='marketplace'], [data-route='vendor-bids']) .ds-main :is(article, ul > li) > div:first-child { min-height: 60px; align-items: center; font-variant-numeric: tabular-nums; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main article.bg-red-50\/30 { background: var(--op-soft); }
+
+  /* ═══ Booking details cards and popups ═══════════════════════════════════════════════════════════════════════ */
+  html body .ds-workspace[data-route='booking-detail'] .ds-main :is(section, article).rounded-2xl { border-radius: var(--op-r); box-shadow: none; }
+
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) { border-radius: 12px; }
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog.ds-drawer:not(:has(.ds-gsearch-form)) { border-radius: 12px 0 0 12px; }
+
+  /* One popup head: white, near-black title, one line under it, a plain close button in the corner. */
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) > .ds-dialog-head { position: relative; justify-content: center; padding: 16px 58px 14px; border-bottom: 1px solid var(--op-line); background: #fff; text-align: center; }
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) > .ds-dialog-head h2 { color: var(--op-ink); font-size: 17px; font-weight: 700; }
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) > .ds-dialog-head :is(p, small, small.ds-report) { color: var(--op-muted); }
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) > .ds-dialog-head .ds-dialog-eyebrow { color: var(--op-red-deep); }
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) > .ds-dialog-head > .ds-btn { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; transform: none; border: 1px solid var(--op-line); border-radius: var(--op-r-ctl); background: #fff; color: var(--op-text); }
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) > .ds-dialog-head > .ds-btn:hover:not(:disabled) { border-color: var(--op-red); background: var(--op-red); color: #fff; }
+
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) .ds-dialog-body { background: #fff; }
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) .ds-dialog-body :is(input:not([type='checkbox'], [type='radio']), select, textarea) { border-radius: var(--op-r-ctl); }
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) :is(.ds-sheet-card, .ds-facts > div, .ds-note) { border: 1px solid var(--op-line); border-radius: var(--op-r-ctl); background: var(--op-soft); box-shadow: none; }
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) .ds-facts dt { color: var(--op-muted); }
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) .ds-table th { background: var(--op-soft); color: var(--op-text); box-shadow: inset 0 -1px 0 var(--op-line-strong); }
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) .ds-dialog-foot { justify-content: center; border-top: 1px solid var(--op-line); background: #fff; }
+  html body:has(.ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='booking-detail'], [data-route='trips'], [data-route='local-duties'], [data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'])) .ds-overlay .ds-dialog:not(:has(.ds-gsearch-form)) :is(.ds-dialog-foot, .ds-dialog-body) .ds-btn { border-radius: var(--op-r-ctl); box-shadow: none; }
+
+  /* ── Publish duty / Edit published payout: same fields and buttons, in white with red only where it is chosen ── */
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head { padding: 16px 58px 14px; border-bottom: 1px solid var(--op-line); background: #fff; }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head::after { content: none; }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head h2 { color: var(--op-ink); font-size: 17px; font-weight: 700; }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head > .ds-btn { top: 12px; right: 12px; transform: none; border: 1px solid var(--op-line); border-radius: var(--op-r-ctl); background: #fff; color: var(--op-text); }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head > .ds-btn:hover:not(:disabled) { border-color: var(--op-red); background: var(--op-red); color: #fff; }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-body { background: #fff; }
+  html body .ds-overlay #publish-duty-form .ds-sheet-card { border: 1px solid var(--op-line); border-radius: var(--op-r); background: var(--op-soft); box-shadow: none; }
+  html body .ds-overlay #publish-duty-form .ds-sheet-card > span { background: #fff; border: 1px solid var(--op-line-strong); color: var(--op-ink); }
+  html body .ds-overlay #publish-duty-form .ds-sheet-card > .ds-sheet-trip { color: var(--op-text); }
+  html body .ds-overlay #publish-duty-form .ds-sheet-card > small { border-top: 1px dashed var(--op-line-strong); color: var(--op-muted); }
+  html body .ds-overlay #publish-duty-form .ds-seg-mode { border: 1px solid var(--op-line); border-radius: var(--op-r); background: #f3f4f6; }
+  html body .ds-overlay #publish-duty-form .ds-seg-mode > button { border-radius: 7px; color: var(--op-text); }
+  html body .ds-overlay #publish-duty-form .ds-seg-mode > button:hover { background: #fff; color: var(--op-ink); }
+  html body .ds-overlay #publish-duty-form .ds-seg-mode > button[aria-pressed='true'] { background: #fff; color: var(--op-red); box-shadow: 0 1px 3px rgb(15 23 42 / .16); }
+  html body .ds-overlay #publish-duty-form .ds-facts > div { border: 1px solid var(--op-line); border-radius: var(--op-r); }
+  html body .ds-overlay #publish-duty-form .ds-facts dd { color: var(--op-ink); }
+  html body .ds-overlay #publish-duty-form .ds-field > span { color: var(--op-text); }
+  html body .ds-overlay #publish-duty-form :is(.ds-input, .ds-select) { border: 1px solid var(--op-line-strong); border-radius: var(--op-r-ctl); }
+  html body .ds-overlay #publish-duty-form :is(.ds-input, .ds-select):focus-visible { border-color: var(--op-red); }
+  html body .ds-overlay #publish-duty-form > div.flex > .ds-link { border: 1px solid var(--op-line-strong); border-radius: var(--op-r-ctl); color: var(--op-ink); }
+  html body .ds-overlay #publish-duty-form > div.flex > .ds-link:hover { border-color: var(--op-red); background: var(--op-red); color: #fff; }
+  html body .ds-overlay #publish-duty-form .ds-note:has(> strong) { border: 1px solid var(--op-line); background: var(--op-soft); color: var(--op-text); }
+  html body .ds-overlay #publish-duty-form .ds-note > strong { color: var(--op-ink); }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-foot { border-top: 1px solid var(--op-line); }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-foot .ds-btn { border-radius: var(--op-r-ctl); box-shadow: none; }
+  /* The terms inside it. */
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx { border: 1px solid var(--op-line); border-radius: var(--op-r); box-shadow: none; }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx > summary { border-radius: 9px; }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-head { border-radius: 9px 9px 0 0; background: var(--op-soft); color: var(--op-ink); }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-badge { background: #fff; border: 1px solid var(--op-line); color: var(--op-red); }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-body { border-top: 1px dashed var(--op-line-strong); }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-body::before, html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-body::after { content: none; }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-line[data-tone='in'] i { background: var(--op-ink); color: #fff; }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-line[data-tone='extra'] i { border-color: var(--op-line-strong); background: #fff; color: var(--op-ink); }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-item > svg { background: var(--op-soft); color: var(--op-text); }
+  html body .ds-overlay .ds-dialog:has(#publish-duty-form) .dtx-receipt { border: 1px solid var(--op-line); background: var(--op-soft); color: var(--op-ink); }
+
+  /* ── Booking details: plain boxes, neutral labels, the same segmented tabs ── */
+  html body .ds-workspace[data-route='booking-detail'] .ds-main .bkx > .ds-tabs { gap: 2px; padding: 3px; border: 1px solid var(--op-line); border-radius: var(--op-r); background: #f3f4f6; box-shadow: none; }
+  html body .ds-workspace[data-route='booking-detail'] .ds-main .bkx > .ds-tabs .ds-tab { border-radius: 7px; color: var(--op-text); }
+  html body .ds-workspace[data-route='booking-detail'] .ds-main .bkx > .ds-tabs .ds-tab[aria-selected='true'] { background: #fff; color: var(--op-red); box-shadow: 0 1px 3px rgb(15 23 42 / .14); }
+  html body .ds-workspace[data-route='booking-detail'] .ds-main .bkx > .ds-tabs .ds-tab[aria-selected='true'] :is(.ds-tab-label, .ds-tab-icon) { color: var(--op-red); }
+  html body .ds-workspace[data-route='booking-detail'] .ds-main .bkx :is(.bkx-head h2, h2, h3)::after { content: none; }
+  html body .ds-workspace[data-route='booking-detail'] .ds-main .bkx .ds-facts > div { border: 1px solid var(--op-line); border-radius: var(--op-r-ctl); background: #fff; }
+  html body .ds-workspace[data-route='booking-detail'] .ds-main .bkx .ds-facts dt { color: var(--op-muted); font-weight: 700; }
+
+  /* Popups the pages draw themselves (marketplace posting form and the like). */
+  html body .ds-workspace:is([data-route='marketplace'], [data-route='vendor-bids'], [data-route='partner-requests'], [data-route='support'], [data-route='local-duties']) .ds-main .fixed.inset-0 > div { border-radius: 12px; }
+}
+
+@media screen {
+  html body .ds-workspace[data-route='vendor-bids'] .ds-main input[type='search'] { min-width: min(23rem, 80vw); }
+}
+
+/* ═══ Laptops and tablets: the wide tables fit instead of sliding sideways ═════════════════════════════════════ */
+@media screen and (min-width: 768px) and (max-width: 1500px) {
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='trips'], [data-route='local-duties'], [data-route='partner-requests']) .ds-main table:not(#printable-invoice table) { min-width: 0; table-layout: auto; }
+  html body .ds-workspace:is([data-route='bookings'], [data-route='trips']) .ds-main table col { width: auto !important; }
+  html body .ds-workspace:is([data-route='bookings'], [data-route='trips']) .ds-main table tbody td :is(.ds-btn, button) { padding-inline: 9px; }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='trips'], [data-route='local-duties'], [data-route='partner-requests']) .ds-main table:not(#printable-invoice table) :is(thead th, tbody td) { padding-inline: 6px; }
+}
+@media screen and (min-width: 768px) and (max-width: 1100px) {
+  /* Nine columns on a tablet: smaller writing and tighter cells, so words are not broken in half. */
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='trips'], [data-route='local-duties']) .ds-main table:not(#printable-invoice table) tbody :is(td, td span, td div, td strong) { font-size: 11px; overflow-wrap: normal; word-break: normal; }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='trips'], [data-route='local-duties']) .ds-main table:not(#printable-invoice table) :is(thead th, tbody td) { padding-inline: 3px; }
+  html body .ds-workspace:is([data-route='dashboard'], [data-route='bookings'], [data-route='trips'], [data-route='local-duties']) .ds-main table:not(#printable-invoice table) thead :is(th, th span) { font-size: 10px; letter-spacing: 0; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main table tbody td :is(button, .ds-badge, span[class*='rounded']) { padding-inline: 6px; font-size: 11px; }
+}
+
+/* ═══ Smaller screens ══════════════════════════════════════════════════════════════════════════════════════════ */
+@media screen and (max-width: 640px) {
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  html body .ds-workspace[data-route='bookings'] .ds-main .bkx .ds-stage-bar--stages .ds-tabs > .ds-tab { min-height: 54px; padding: 8px; column-gap: 7px; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-pipeline > .dsh-stage { min-height: 54px; padding: 8px; column-gap: 7px; }
+  html body .ds-workspace[data-route='trips'] .ds-main .trx .trx-board .ds-stage-tabs { gap: 6px; }
+}
+
+/* ── Open Marketplace: the Post booking button and the filter row read as one tidy top bar ── */
+@media screen {
+  html body .ds-workspace[data-route='marketplace'] .ds-main .space-y-4 > .flex.justify-end:has(> h1.sr-only) { margin-bottom: -6px; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .space-y-4 > .flex.justify-end > button { min-height: 38px; padding: 0 16px; border-radius: var(--op-r-ctl); font-size: 13px; font-weight: 600; box-shadow: none; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .space-y-4 > .tidy-tabrow { justify-content: space-between; align-items: center; gap: 12px; padding: 0; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .space-y-4 > .tidy-tabrow > [role='tablist'] { margin-inline: 0; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .space-y-4 > .tidy-tabrow > [role='tablist'] > [role='tab'] { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main [role='tablist'] > [role='tab'] > span { display: inline-grid; place-items: center; min-width: 24px; height: 20px; margin: 0; padding: 0 7px; border-radius: 6px; background: #e5e7eb; color: var(--op-text); font-size: 11.5px; font-weight: 700; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main [role='tablist'] > [role='tab'][aria-selected='true'] > span { background: var(--op-red); color: #fff; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .space-y-4 > .tidy-tabrow > input[type='search'] { height: 38px; min-height: 38px; margin-left: auto; }
+  /* Nesam Partner Bids: tabs and search on one line */
+  html body .ds-workspace[data-route='vendor-bids'] .ds-main .space-y-4 > .tidy-tabrow { flex-wrap: nowrap; justify-content: center; align-items: center; gap: 12px; padding: 0; }
+  html body .ds-workspace[data-route='vendor-bids'] .ds-main .space-y-4 > .tidy-tabrow > [role='tablist'] { margin-inline: 0; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  html body .ds-workspace[data-route='vendor-bids'] .ds-main .space-y-4 > .tidy-tabrow > [role='tablist'] > [role='tab'] { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  html body .ds-workspace[data-route='vendor-bids'] .ds-main .space-y-4 > .tidy-tabrow > input[type='search'] { height: 38px; min-height: 38px; flex: 0 1 288px; }
+}
+@media screen and (max-width: 640px) {
+  html body .ds-workspace[data-route='marketplace'] .ds-main .space-y-4 > .tidy-tabrow { justify-content: center; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .space-y-4 > .tidy-tabrow > input[type='search'] { margin-left: 0; width: 100%; }
+}
+@media screen and (max-width: 640px) {
+  html body .ds-workspace[data-route='marketplace'] .ds-main .space-y-4 > .tidy-tabrow > [role='tablist'] { flex-wrap: wrap; justify-content: center; overflow: visible; width: 100%; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .space-y-4 > .flex.justify-end > button { width: 100%; }
+}
+
+/* ── Open Marketplace (2 Dec, neat): search + Post booking share one row; even chips and rows; light arrow ── */
+@media screen {
+  html body .ds-workspace[data-route='marketplace'] .ds-main .tidy-tabrow > .mk-tools { margin-left: auto; flex-wrap: nowrap; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .mk-tools > input[type='search'] { height: 38px; min-height: 38px; margin: 0; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .mk-tools > .mk-post { height: 38px; min-height: 38px; padding: 0 16px; border-radius: var(--op-r-ctl); box-shadow: none; white-space: nowrap; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .mk-row { min-height: 68px; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .mk-row span.inline-flex.rounded-full { justify-content: center; min-width: 104px; padding: 3px 12px; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .mk-row button[aria-expanded] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 132px; height: 34px; padding: 0 12px; border-radius: var(--op-r-ctl); box-shadow: none; white-space: nowrap; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .mk-chev { flex: none; transition: transform .15s ease; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .mk-chev--up { transform: rotate(180deg); }
+}
+@media screen and (max-width: 900px) {
+  html body .ds-workspace[data-route='marketplace'] .ds-main .tidy-tabrow > .mk-tools { margin-left: 0; width: 100%; }
+  html body .ds-workspace[data-route='marketplace'] .ds-main .mk-tools > input[type='search'] { flex: 1 1 auto; width: auto !important; min-width: 0; }
+}
+@media screen and (max-width: 640px) {
+  html body .ds-workspace[data-route='marketplace'] .ds-main .mk-tools > .mk-post { width: auto; }
+}
+@media screen and (max-width: 640px) {
+  html body .ds-workspace[data-route='marketplace'] .ds-main .space-y-4 > .flex.justify-end:has(> h1.sr-only) { margin-bottom: 0; }
+}
+
+/* ── Local Duties: compact figures, one left-aligned filter strip, tidy rows ── */
+@media screen {
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi-grid { gap: 10px; margin-bottom: 14px; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi { min-height: 0; padding: 12px 14px; gap: 2px; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi-label { font-size: 12px; color: var(--op-muted); }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi-value { font-size: 22px; line-height: 1.2; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi-note { font-size: 11.5px; }
+
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-stage-bar:not(.ds-stage-bar--stages, .ds-stage-bar--chips) { justify-content: flex-start; margin-bottom: 10px; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-stage-bar > .ds-stage-tabs { margin-inline: 0; flex: 0 1 auto; width: fit-content; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-stage-tabs > .ds-tab { display: inline-flex; align-items: center; gap: 8px; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-stage-tabs > .ds-tab .ds-tab-count { display: inline-grid; place-items: center; min-width: 24px; height: 20px; padding: 0 7px; border-radius: 6px; background: #e5e7eb; color: var(--op-text); font-size: 11.5px; font-weight: 700; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-stage-tabs > .ds-tab[aria-selected='true'] .ds-tab-count { background: var(--op-red); color: #fff; }
+
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-filterbar { justify-content: flex-start; margin: 0 0 6px; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-filterbar .ds-field { min-width: 0 !important; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-filterbar select { min-width: 180px; text-align: left; text-align-last: left; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-toolbar-count { justify-content: flex-start; margin: 0 0 10px; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-toolbar-count > strong { color: var(--op-muted); font-size: 12px; font-weight: 600; }
+
+  html body .ds-workspace[data-route='local-duties'] .ds-main table tbody td { padding-block: 12px; font-size: 12px; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main table tbody td > :is(strong, b):first-child { font-size: 13px; font-weight: 700; color: var(--op-ink); }
+  html body .ds-workspace[data-route='local-duties'] .ds-main table tbody td small { display: block; margin-top: 2px; line-height: 1.4; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main table tbody tr[data-tone='green'] > td:first-child { box-shadow: inset 3px 0 0 #15803d; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main table tbody tr[data-tone='amber'] > td:first-child { box-shadow: inset 3px 0 0 #b45309; }
+}
+
+/* Local Duties: the City filter sits on the tab row, at the right. */
+@media screen and (min-width: 700px) {
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-page-body { display: grid; grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); column-gap: 14px; align-items: center; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-page-body > * { grid-column: 1 / -1; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-page-body > .ds-stage-bar { grid-column: 2; margin-bottom: 10px; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-page-body > .ds-filterbar { grid-column: 3; margin: 0 0 10px; justify-content: center; padding: 0; border: 0; background: transparent; }
+}
+
+/* Local Duties: the count and the table are centred under that row. */
+@media screen { html body .ds-workspace[data-route='local-duties'] .ds-main .ds-toolbar-count { justify-content: center; } }
+
+/* Local Duties figures: small, each on one line (name, number, note). */
+@media screen {
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi-grid { gap: 8px; margin-bottom: 10px; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi { flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 8px; min-height: 0; height: 56px; padding: 0 14px; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi-label { white-space: nowrap; font-size: 13px; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi-value { font-size: 22px; line-height: 1; }
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi-note { display: inline-flex; align-items: center; }
+}
+@media screen and (max-width: 640px) {
+  html body .ds-workspace[data-route='local-duties'] .ds-main .ds-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Dashboard: Today's / Tomorrow's schedule — left-aligned rows that line up (the head is in dashboardLeaf.css) ── */
+@media screen {
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-row { display: grid; grid-template-columns: 64px minmax(0, max-content) 148px minmax(96px, 1fr); column-gap: 18px; align-items: stretch; padding: 14px 16px; text-align: left; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-time { min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px solid var(--op-line); border-radius: var(--op-r-ctl); background: var(--op-soft); text-align: center; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-time p { margin: 0; text-align: center; line-height: 1.2; font-size: 10.5px; font-weight: 700; color: var(--op-muted); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-time p:first-child { font-size: 15px; font-weight: 800; color: var(--op-ink); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-body { min-width: 0; display: grid; grid-template-rows: repeat(3, minmax(28px, auto)); row-gap: 6px; align-content: start; align-items: center; justify-items: start; text-align: left; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-route { margin: 0; text-align: left; font-size: 13.5px; font-weight: 700; line-height: 1.35; color: var(--op-ink); overflow-wrap: anywhere; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule :is(.sch-ids, .sch-facts) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; text-align: left; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-ids { justify-content: flex-start; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-facts { justify-content: flex-start; font-size: 11.5px; color: var(--op-text); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-facts small.ds-report { display: inline-block; margin: 0; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule :is(.sch-fact, .sch-flag) { display: inline-flex; align-items: center; gap: 5px; min-width: 0; min-height: 26px; padding: 2px 9px; border: 1px solid var(--op-line); border-radius: 6px; background: #fff; line-height: 1.3; font-size: 12px; font-weight: 800; color: var(--op-ink); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-flag { border-color: #fde68a; background: #fffbeb; color: #92400e; font-weight: 700; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-side { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 8px; min-width: 96px; text-align: right; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-extra { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; font-size: 11.5px; color: var(--op-text); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-extra .sch-fact { justify-content: center; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule :is(.sch-fare, .sch-nofare) { line-height: 28px; text-align: right; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-nofare { font-size: 11px; color: var(--op-muted); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-fare { font-size: 14px; font-weight: 800; color: var(--op-ink); }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-side button { min-width: 88px; height: 32px; padding: 0 14px; border-radius: var(--op-r-ctl); font-size: 11.5px; font-weight: 700; }
+}
+
+/* Phones: fare and Manage drop below the trip details. */
+@media screen and (max-width: 520px) {
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule .sch-row { grid-template-columns: 58px minmax(0, 1fr); row-gap: 10px; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-schedule :is(.sch-extra, .sch-side) { grid-column: 2; width: 100%; max-width: 200px; }
+}
+
+/* ── Published duty drawer: facts, tags and actions in tidy rows ── */
+@media screen {
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-dialog-body { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 24px; }
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-dialog-body > * { margin: 0; }
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-facts { gap: 8px; }
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-facts > div { padding: 10px 8px; background: #fff; }
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-facts dd { font-size: 14px; }
+  /* Mode and audience tags on one line, the two actions under them, side by side. */
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-dialog-body > div.flex { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border: 1px solid var(--op-line); border-radius: var(--op-r); background: #fff; }
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-dialog-body > div.flex > .ds-badge { grid-column: 1 / -1; justify-self: center; max-width: 100%; white-space: normal; text-align: center; }
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-dialog-body > div.flex > .ds-badge[data-tone='blue'], html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-dialog-body > div.flex > .ds-badge[data-tone='amber'] { grid-column: 1 / -1; }
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-dialog-body > div.flex > .ds-btn { justify-content: center; min-height: 36px; width: 100%; }
+  /* Bids and the payout steps. */
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-dialog-body > p.ds-note { padding: 14px; background: var(--op-soft); }
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-dialog-body > p.text-\[11px\] { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--op-line); color: var(--op-muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-align: center; text-transform: uppercase; }
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] .ds-dialog-body > p.text-\[12px\]:last-child { margin-top: -8px; padding: 10px 12px; border: 1px solid var(--op-line); border-radius: var(--op-r-ctl); background: #fff; color: var(--op-ink); font-variant-numeric: tabular-nums; text-align: center; }
+  html body .ds-overlay .ds-dialog[aria-label='Published duty'] ol > li { text-align: left; }
+}
+
+/* Fuel tag: a two-part label — a solid coloured block holding the picture, then the name on a light tint. */
+@media screen {
+  html body .ds-main table td .ds-fuel, html body .ds-main .ds-fuel { --fc: #6b7280; --ft: #f3f4f6; display: inline-flex; align-items: stretch; gap: 0; height: 26px; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--fc); border-radius: 7px; background: var(--ft); color: var(--fc); white-space: nowrap !important; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+  html body .ds-main .ds-fuel .ds-fuel__dot { display: inline-grid; flex: none; place-items: center; width: 26px; background: var(--fc); color: #fff; }
+  html body .ds-main .ds-fuel .ds-fuel__name { display: inline-flex; align-items: center; padding: 0 10px 0 8px; }
+  html body .ds-main .ds-fuel[data-fuel='cng'] { --fc: #15803d; --ft: #f0fdf4; }
+  html body .ds-main .ds-fuel[data-fuel='diesel'] { --fc: #ea580c; --ft: #fff7ed; }
+  /* Nothing chosen: an outline only, with a dash where the picture would be. */
+  html body .ds-main .ds-fuel[data-unknown='true'] { --fc: #b6bdc9; --ft: #fff; border-style: dashed; font-weight: 500; color: #8a94a3; }
+  html body .ds-main .ds-fuel[data-unknown='true'] .ds-fuel__dot { width: 22px; background: transparent; }
+  html body .ds-main .ds-fuel[data-unknown='true'] .ds-fuel__dot::after { content: ""; width: 8px; height: 1.5px; border-radius: 2px; background: #b6bdc9; }
+}

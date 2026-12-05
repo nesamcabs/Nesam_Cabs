@@ -53,11 +53,23 @@ test('after the wait: cancelled, the vehicle’s charge kept from what was paid,
   assert.equal((await close('ns2')).ok, true);
 });
 
-test('Local is not closed from the app', async () => {
+test('a Local ride may be cancelled by the driver only after 5 minutes', async () => {
+  const local = { service: 'Local', tripType: 'Local Pickup & Drop' };
+  await atPickup('ns6', 3, local);
+  assert.match((await close('ns6')).message, /Wait for the customer until/);
+  await atPickup('ns7', 6, local);
+  const r = await close('ns7');
+  assert.equal(r.ok, true, r.message);
+  const b = await get('ns7');
+  assert.equal(b.status, 'Cancelled');
+  assert.equal(b.cancellation.charge, 0, 'no Local no-show charge saved');
+});
+
+test('Rental is not closed from the app', async () => {
   await atPickup('ns3', 20, { service: 'Local', tripType: 'Local Rental' });
   const r = await close('ns3');
   assert.equal(r.ok, false);
-  assert.match(r.message, /Local and Rental/);
+  assert.match(r.message, /Rental trips/);
 });
 
 test("the customer's report stops the driver closing the trip", async () => {

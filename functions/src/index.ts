@@ -13,7 +13,7 @@ export { createAdminBooking, overrideBookingFare } from './adminBookings';
 export { approveBooking, rejectBooking, cancelBooking, updateRefund, assignDriver, acknowledgeUnassignedAlert, migrateMarketplaceVisibility, backfillFulfilmentRoute, onBookingCancelled } from './bookingOps';
 export { runBookingAutoCancel } from './autoCancel';
 export { previewUnallocation, saveUnallocationReasons } from './unallocation';
-export { recordPayment, voidPayment, onBookingMoneyChange } from './bookingPayments';
+export { recordPayment, voidPayment, setAutoRecordCash, onBookingMoneyChange } from './bookingPayments';
 export { saveFareAdjustment } from './fareConfig';
 export { savePlatformFee } from './platformFeeConfig';
 export { saveBookingRules } from './bookingRulesConfig';

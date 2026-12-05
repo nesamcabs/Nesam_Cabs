@@ -1,60 +1,79 @@
 /*
- * The look of the Publish duty / Edit published payout panel, in the same duty-slip style as its terms card
- * (dutyTerms.css), with everything set in the middle. Look only. Every rule is scoped to the popup that holds
- * #publish-duty-form; the id inside :has() also gives these rules more weight than the shared popup rules.
+ * The Publish duty / Edit published payout panel: a red trip header with the payout card resting over its lower edge,
+ * then who can take the duty (one switch each) and the terms. Every rule is scoped to the popup that holds
+ * #publish-duty-form; "html body" and that id give these rules more weight than the shared popup rules.
  */
 
-/* ── Heading ──────────────────────────────────────────────────────────── */
-.ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head { position: relative; justify-content: center; padding: 18px 60px; border: 0; background: linear-gradient(135deg, var(--color-brand), #8a1523); text-align: center; }
-.ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head::after { content: ""; position: absolute; left: 18px; right: 18px; bottom: 7px; border-bottom: 2px dashed rgb(255 255 255 / .35); }
-.ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head h2 { color: #fff; font-size: 18px; font-weight: 800; letter-spacing: .02em; }
-.ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head > .ds-btn { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); border: 1px solid rgb(255 255 255 / .3); border-radius: 999px; background: rgb(255 255 255 / .14); color: #fff; }
-.ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head > .ds-btn:hover:not(:disabled) { background: #fff; color: var(--color-brand); }
-.ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-body { background: #fbfcfe; text-align: center; }
+/* ── Red header, running on into the trip ─────────────────────────────── */
+html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head { position: relative; justify-content: center; padding: 14px 58px 8px; border: 0; background: #d6162a; text-align: center; }
+html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head::after { content: none; }
+html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head h2 { color: #fff; font-size: 16px; font-weight: 800; }
+html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head > .ds-btn { position: absolute; top: 10px; right: 12px; transform: none; border: 1px solid rgb(255 255 255 / .4); border-radius: 999px; background: transparent; color: #fff; }
+html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-head > .ds-btn:hover:not(:disabled) { background: #fff; color: #d6162a; }
+html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-body { padding: 0; background: #fff; color: #111827; text-align: center; }
 
-/* ── The trip: a ticket with a torn line above the booking number ─────── */
-.ds-overlay #publish-duty-form .ds-sheet-card { margin-bottom: 12px; padding: 8px 12px 7px; border: 1px solid #f0d3d6; border-radius: 13px; background: linear-gradient(180deg, var(--color-brand-soft), #fff 70%); text-align: center; box-shadow: 0 10px 22px -20px rgb(138 21 35 / .6); }
-.ds-overlay #publish-duty-form .ds-sheet-card > span { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--color-brand); color: #fff; font-size: 10px; font-weight: 700; }
-.ds-overlay #publish-duty-form .ds-sheet-card > strong { margin: 4px 0 1px; color: var(--color-ink); font-size: 14px; font-weight: 800; line-height: 1.35; }
-.ds-overlay #publish-duty-form .ds-sheet-card > .ds-sheet-trip { color: #8a1523; font-size: 11px; font-weight: 700; line-height: 1.4; }
-.ds-overlay #publish-duty-form .ds-sheet-card > small { margin-top: 5px; padding-top: 4px; border-top: 2px dashed #efc3c7; color: #64748b; font-size: 10px; line-height: 1.4; }
+html body .ds-overlay #publish-duty-form .pd-hero { padding: 6px 20px 50px; background: #d6162a; color: #fff; }
+html body .ds-overlay #publish-duty-form .pd-hero :is(strong, small, p) { color: #fff; }
+html body .ds-overlay #publish-duty-form .pd-route { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
+html body .ds-overlay #publish-duty-form .pd-route > span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff; color: #d6162a; }
+html body .ds-overlay #publish-duty-form .pd-route strong,
+html body .ds-overlay #publish-duty-form .pd-hero__tour { display: block; font-size: 17px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+html body .ds-overlay #publish-duty-form .pd-hero small { display: block; margin-top: 2px; font-size: 11px; }
+html body .ds-overlay #publish-duty-form .pd-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+html body .ds-overlay #publish-duty-form .pd-hero .pd-pills > * { margin: 0; padding: 2px 11px; border-radius: 999px; background: #fff; color: #111827; font-size: 11px; font-weight: 700; }
+html body .ds-overlay #publish-duty-form .pd-hero > p { margin-top: 7px; font-size: 11px; }
 
-/* ── Fixed payout / Bidding: one track, the open one in red ───────────── */
-.ds-overlay #publish-duty-form .ds-seg-mode { gap: 4px; padding: 4px; border: 1px solid #f0d3d6; border-radius: 999px; background: #fff; }
-.ds-overlay #publish-duty-form .ds-seg-mode > button { min-height: 40px; border: 0; border-radius: 999px; background: transparent; color: #64748b; font-size: 12px; font-weight: 800; box-shadow: none; }
-.ds-overlay #publish-duty-form .ds-seg-mode > button:hover { background: var(--color-brand-soft); color: #8a1523; }
-.ds-overlay #publish-duty-form .ds-seg-mode > button[aria-pressed='true'] { background: var(--color-brand); color: #fff; box-shadow: 0 8px 14px -9px var(--color-brand); }
+/* ── The payout card, over the header's lower edge ────────────────────── */
+html body .ds-overlay #publish-duty-form .pd-body { padding: 0 20px 18px; }
+html body .ds-overlay #publish-duty-form .pd-card { position: relative; margin-top: -36px; margin-bottom: 14px; padding: 6px 16px 14px; border-radius: 16px; background: #fff; box-shadow: 0 12px 28px -14px rgb(15 23 42 / .38); }
+html body .ds-overlay #publish-duty-form .pd-modes { display: flex; justify-content: center; gap: 28px; margin-bottom: 8px; }
+html body .ds-overlay #publish-duty-form .pd-modes > button { padding: 8px 4px 6px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: #111827; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+html body .ds-overlay #publish-duty-form .pd-modes > button[aria-pressed='true'] { border-bottom-color: #d6162a; color: #d6162a; }
+html body .ds-overlay #publish-duty-form .pd-amount { display: block; }
+html body .ds-overlay #publish-duty-form .pd-amount > span:first-child { display: block; font-size: 11px; font-weight: 700; }
+html body .ds-overlay #publish-duty-form .pd-amount__box { display: inline-flex; align-items: center; gap: 4px; border-bottom: 2px dashed #efc3c7; }
+html body .ds-overlay #publish-duty-form .pd-amount__box:focus-within { border-bottom: 2px solid #d6162a; }
+html body .ds-overlay #publish-duty-form .pd-amount__box > i { font-size: 21px; font-style: normal; font-weight: 800; }
+html body .ds-overlay #publish-duty-form .pd-amount__box > input { width: 190px; min-height: 0; padding: 2px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: 0; color: #111827; font-size: 33px; font-weight: 800; line-height: 1.25; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+html body .ds-overlay #publish-duty-form .pd-amount__box > input::-webkit-inner-spin-button { appearance: none; -webkit-appearance: none; }
+html body .ds-overlay #publish-duty-form .pd-amount__box > input:disabled { color: #4b5563; }
+html body .ds-overlay #publish-duty-form .pd-hint { margin-top: 6px; color: #15803d; font-size: 11px; font-weight: 700; }
+html body .ds-overlay #publish-duty-form .pd-hint[data-changed='true'] { color: #b45309; }
 
-/* ── Suggested payout: the amount is the largest thing in its box ─────── */
-.ds-overlay #publish-duty-form .ds-facts { margin-bottom: 12px; }
-.ds-overlay #publish-duty-form .ds-facts > div { padding: 6px 10px 7px; border: 1.5px dashed #e8aeb4; border-radius: 12px; background: #fff; text-align: center; }
-.ds-overlay #publish-duty-form .ds-facts dt { color: #64748b; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.ds-overlay #publish-duty-form .ds-facts dd { margin-top: 1px; color: var(--color-brand); font-size: 15px; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; }
+/* Bidding: the maximum, the closing time and the hourly raise. */
+html body .ds-overlay #publish-duty-form .pd-bid { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #efc3c7; }
+html body .ds-overlay #publish-duty-form .pd-field { display: grid; gap: 5px; text-align: center; }
+html body .ds-overlay #publish-duty-form .pd-field > span { color: #111827; font-size: 11px; font-weight: 700; }
+html body .ds-overlay #publish-duty-form .pd-field .ds-input { min-height: 40px; border: 1px solid #e5e7eb; border-radius: 10px; color: #111827; font-weight: 700; text-align: center; }
+html body .ds-overlay #publish-duty-form .pd-field .ds-input:focus-visible { border-color: #d6162a; }
+html body .ds-overlay #publish-duty-form .pd-field .ds-dt12 { justify-content: center; }
+html body .ds-overlay #publish-duty-form .pd-field .ds-dt12 > .ds-input { justify-content: center; }
+html body .ds-overlay #publish-duty-form .pd-days { display: flex; justify-content: center; gap: 8px; }
+html body .ds-overlay #publish-duty-form .pd-days > button { padding: 4px 18px; border: 1px solid #efc3c7; border-radius: 999px; background: #fff; color: #111827; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+html body .ds-overlay #publish-duty-form .pd-days > button:hover { border-color: #d6162a; background: #d6162a; color: #fff; }
+html body .ds-overlay #publish-duty-form .pd-raise { font-size: 11px; line-height: 1.5; }
+html body .ds-overlay #publish-duty-form .pd-raise > strong { display: block; }
 
-/* ── Fields: a small heading over a rounded box, both in the middle ───── */
-.ds-overlay #publish-duty-form .ds-field { align-items: stretch; gap: 6px; text-align: center; }
-.ds-overlay #publish-duty-form .ds-field > span { color: #8a1523; font-size: 11px; font-weight: 800; letter-spacing: .09em; text-align: center; text-transform: uppercase; }
-.ds-overlay #publish-duty-form :is(.ds-input, .ds-select) { min-height: 44px; border: 1px solid #e6d3d6; border-radius: 14px; background-color: #fff; color: var(--color-ink); font-weight: 700; text-align: center; text-align-last: center; }
-.ds-overlay #publish-duty-form :is(.ds-input, .ds-select):hover:not(:disabled) { border-color: #e8aeb4; }
-.ds-overlay #publish-duty-form :is(.ds-input, .ds-select):focus-visible { border-color: var(--color-brand); outline: 3px solid rgb(193 35 44 / .18); outline-offset: 0; }
-.ds-overlay #publish-duty-form :is(.ds-input, .ds-select):disabled { background-color: #f6f7f9; color: #64748b; }
-.ds-overlay #publish-duty-form input[type='number'] { font-size: 17px; font-variant-numeric: tabular-nums; }
-.ds-overlay #publish-duty-form .ds-dt12 { justify-content: center; }
-.ds-overlay #publish-duty-form .ds-dt12 > .ds-input { justify-content: center; }
+/* ── Who can take it: one line and one switch each ────────────────────── */
+html body .ds-overlay #publish-duty-form .pd-head { margin-bottom: 8px; font-size: 12.5px; font-weight: 800; }
+html body .ds-overlay #publish-duty-form .pd-who { display: grid; gap: 7px; margin-bottom: 14px; }
+html body .ds-overlay #publish-duty-form .pd-who > button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 12px; border: 1px solid #eceef2; border-radius: 13px; background: #fff; color: #111827; cursor: pointer; }
+html body .ds-overlay #publish-duty-form .pd-who > button:hover:not(:disabled) { border-color: #efc3c7; }
+html body .ds-overlay #publish-duty-form .pd-who > button:disabled { cursor: default; opacity: .65; }
+html body .ds-overlay #publish-duty-form .pd-who__badge { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #fdecee; color: #d6162a; font-size: 10.5px; font-weight: 800; }
+html body .ds-overlay #publish-duty-form .pd-who__name { flex: 1; font-size: 12.5px; font-weight: 700; text-align: left; }
+html body .ds-overlay #publish-duty-form .pd-who__switch { position: relative; flex: none; width: 36px; height: 20px; border-radius: 999px; background: #cbd5e1; transition: background-color .15s; }
+html body .ds-overlay #publish-duty-form .pd-who__switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+html body .ds-overlay #publish-duty-form .pd-who > button[aria-pressed='true'] .pd-who__switch { background: #d6162a; }
+html body .ds-overlay #publish-duty-form .pd-who > button[aria-pressed='true'] .pd-who__switch::after { transform: translateX(16px); }
 
-/* Today / Tomorrow: two small pills under the date. */
-.ds-overlay #publish-duty-form > div.flex { justify-content: center; gap: 8px; margin-top: 4px; }
-.ds-overlay #publish-duty-form > div.flex > .ds-link { padding: 5px 18px; border: 1px solid #efc3c7; border-radius: 999px; background: #fff; color: #8a1523; font-size: 11.5px; font-weight: 800; text-decoration: none; }
-.ds-overlay #publish-duty-form > div.flex > .ds-link:hover { border-color: var(--color-brand); background: var(--color-brand); color: #fff; }
+/* ── Terms: a dashed line that opens ──────────────────────────────────── */
+html body .ds-overlay #publish-duty-form .dtx { margin-top: 0; border: 1.5px dashed #efc3c7; border-radius: 13px; box-shadow: none; }
+html body .ds-overlay #publish-duty-form .dtx-body { border-top: 1px dashed #efc3c7; }
+html body .ds-overlay #publish-duty-form .dtx-body::before,
+html body .ds-overlay #publish-duty-form .dtx-body::after { content: none; }
 
-/* ── Notes ────────────────────────────────────────────────────────────── */
-.ds-overlay #publish-duty-form .ds-note { border: 1px dashed #d8dee8; border-radius: 16px; background: #fff; color: #64748b; text-align: center; }
-/* The hourly raise: its rule as a red pill over the amount. */
-.ds-overlay #publish-duty-form .ds-note:has(> strong) { padding: 6px 10px; border: 1px solid #f0d3d6; border-radius: 12px; background: var(--color-brand-soft); color: #5b6474; font-size: 11px; line-height: 1.45; }
-.ds-overlay #publish-duty-form .ds-note > strong { display: inline-block; margin-bottom: 2px; padding: 1px 10px; border-radius: 999px; background: #fff; color: #8a1523; font-size: 10px; font-weight: 800; box-shadow: 0 1px 3px rgb(138 21 35 / .14); }
-.ds-overlay #publish-duty-form .ds-note > br { display: block; }
-
-/* ── Foot: the reassurance in the middle, over one wide button ────────── */
-.ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-foot { flex-direction: column; align-items: center; gap: 8px; padding: 12px 20px 14px; border-top: 2px dashed #efc3c7; background: #fff; }
-.ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-footnote { flex-basis: auto; margin: 0; color: #64748b; font-weight: 700; text-align: center; }
-.ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-foot .ds-btn { width: min(320px, 100%); min-height: 44px; justify-content: center; border-radius: 999px; font-size: 13px; font-weight: 800; box-shadow: 0 12px 20px -12px var(--color-brand); }
+/* ── Foot ─────────────────────────────────────────────────────────────── */
+html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-foot { flex-direction: column; align-items: center; gap: 8px; padding: 11px 20px 14px; border-top: 1px solid #eef0f3; background: #fff; }
+html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-footnote { flex-basis: auto; margin: 0; color: #4b5563; font-weight: 700; text-align: center; }
+html body .ds-overlay .ds-dialog:has(#publish-duty-form) .ds-dialog-foot .ds-btn { width: 100%; min-height: 44px; justify-content: center; border-radius: 10px; background: #d6162a; font-size: 13px; font-weight: 800; box-shadow: none; }

@@ -55,6 +55,24 @@ function summaryFields(b: DocumentData, s: PaymentSummary) {
   };
 }
 
+/** The office's switch for recording trip cash by itself. Its own document, so no other settings save can drop it. */
+export const tripPaymentsRef = () => db.doc('settings/trip_payments');
+export const autoRecordCashOn = (d: DocumentData | undefined) => d?.autoRecordCash !== false;
+
+export const setAutoRecordCash = onCall(async (request) => {
+  const admin = await requireAdmin(request.auth);
+  if (!admin.permissions.includes('finance')) throw new HttpsError('permission-denied', 'This switch needs finance access.');
+  requireAction(admin, 'Accounts', 'approve');
+  const on = (request.data ?? {}).enabled;
+  if (typeof on !== 'boolean') throw new HttpsError('invalid-argument', 'enabled must be true or false.');
+  await db.runTransaction(async (tx) => {
+    const before = autoRecordCashOn((await tx.get(tripPaymentsRef())).data());
+    tx.set(tripPaymentsRef(), { autoRecordCash: on, updatedBy: admin.uid, updatedByName: admin.name, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    auditInTx(tx, { action: on ? 'auto_record_cash_enabled' : 'auto_record_cash_disabled', entity: 'settings', entityId: 'trip_payments', performedBy: admin.uid, performedByName: admin.name, role: 'admin', previous: { autoRecordCash: before }, next: { autoRecordCash: on } });
+  });
+  return { autoRecordCash: on };
+});
+
 /** One id per booking: a repeated or retried Trip End can never record the cash twice. */
 export const TRIP_END_CASH_ID = 'trip_end_cash';
 
@@ -66,11 +84,13 @@ export const TRIP_END_CASH_ID = 'trip_end_cash';
  */
 export function recordTripEndCash(tx: Transaction, bookingId: string, b: DocumentData, txns: DocumentData[], driver: { uid: string; name: string },
   // How the driver said the balance was received on the closing screen; absent from an older app (cash trips only then).
-  received?: 'Cash' | 'UPI'):
+  received?: 'Cash' | 'UPI',
+  // The office's switch (autoRecordCashOn).
+  auto = true):
   { amount: number; fields: Record<string, unknown> } | null {
   if (txns.some((t) => t.id === TRIP_END_CASH_ID)) return null;
   const prior = txns.map(toPaymentTxn);
-  const { amount } = tripEndCash(b, prior, !!received);
+  const { amount } = tripEndCash(b, prior, !!received, auto);
   const method = received ?? 'Cash';
   if (!(amount > 0)) return null;
   const ref = db.doc(`bookings/${bookingId}`);

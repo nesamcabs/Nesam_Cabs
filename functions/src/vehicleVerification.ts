@@ -26,7 +26,7 @@ import {
 } from './domain/verification';
 import { findUploadedPhoto, logPhotoEvent, storageErrorInfo } from './photoStorage';
 import { approved, inIndia, text } from './shared';
-import { selfieDueAt, selfieFresh, selfieRulesOf, selfieTakenMs, tripSelfieNeeded, tripServiceOf } from './domain/selfieRules';
+import { selfieDueAt, selfieFresh, selfieRuleFor, selfieRulesOf, selfieTakenMs, selfieUsedMs, tripSelfieNeeded, tripServiceOf } from './domain/selfieRules';
 import { localModeOf, servicesOf } from './domain/localShift';
 
 const docId = (v: unknown, what: string): string => {
@@ -68,13 +68,13 @@ const lastSelfieRef = (uid: string) => db.doc(`driver_selfies/${uid}`);
 function tripCheckPlan(b: FirebaseFirestore.DocumentData, ops: FirebaseFirestore.DocumentData | undefined, last: FirebaseFirestore.DocumentData | undefined, nowMs: number, withOdometer: boolean) {
   const takenMs: number | null = (last?.takenAt as Timestamp | undefined)?.toMillis?.() ?? null;
   const rules = selfieRulesOf(ops);
-  const service = tripServiceOf(b, localModeOf(b) !== null);
+  const service = localModeOf(b) ?? tripServiceOf(b, false);
   const selfie = tripSelfieNeeded(service, rules, takenMs, nowMs);
   const required: VehicleSlot[] = TRIP_SLOTS.filter((slot) => slot !== 'selfie' || selfie);
   // The odometer photo is for typed-kilometre trips, and only from an app that can take it.
   if (withOdometer && !localModeOf(b)) required.push('odometer');
   // Already taken today ("once a day"): the trip carries that selfie. Switched off: it carries none.
-  const reused = !selfie && service && rules.trip[service].on ? text(last?.path, 600) : '';
+  const reused = !selfie && service && selfieRuleFor(service, rules).on ? text(last?.path, 600) : '';
   return { required, reused };
 }
 
@@ -95,7 +95,7 @@ async function createShiftSession(driver: { uid: string; name: string }, shiftId
     if (!['Scheduled', 'Active'].includes(s.status)) throw new HttpsError('failed-precondition', 'This local duty is closed.');
     // Already submitted, and still counting (Admin → Driver verification decides for how long).
     const taken = selfieTakenMs(s.verification) ?? (done.exists && done.data()!.status === 'Submitted' && done.data()!.driverId === driver.uid ? selfieTakenMs(done.data()) : null);
-    if (taken !== null && selfieFresh(taken, servicesOf(s.services), selfieRulesOf(opsSnap.data()), Date.now())) {
+    if (taken !== null && selfieFresh(taken, servicesOf(s.services), selfieRulesOf(opsSnap.data()), Date.now(), selfieUsedMs(s))) {
       throw new HttpsError('failed-precondition', 'The photo check for this duty is already submitted.');
     }
     for (const x of open.docs) tx.update(x.ref, { status: 'superseded' });

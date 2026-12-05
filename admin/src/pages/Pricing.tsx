@@ -308,7 +308,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       { key: "paymentOptions", label: "Payment options", hint: "Pay later, pay part now, pay in full: show, hide, dates and districts", icon: "indian-rupee", on: !inlineKind && tab === "Payment options", go: () => changeTab("Payment options") },
       { key: "bookingLifecycle", label: "Rules & penalties", hint: "Auto approve, 30-minute auto-cancel, republish, deadlines, no-show waits and partner penalties", icon: "alarm-clock", on: !inlineKind && tab === "Rules & penalties", go: () => changeTab("Rules & penalties") },
       { key: "driverPriority", label: "Driver priority", hint: "Who gets a duty first: first group, seconds, score weights, preview ranking and release waves", icon: "user-round-check", on: !inlineKind && tab === "Driver priority", go: () => changeTab("Driver priority") },
-      { key: "driverVerification", label: "Driver verification", hint: "Live selfie to go On Duty: on or off, and how many times a day for Local and Rental", icon: "shield-check", on: !inlineKind && tab === "Driver verification", go: () => changeTab("Driver verification") },
+      { key: "driverVerification", label: "Driver verification", hint: "Live driver selfie for each service: on or off, every duty or once a day", icon: "shield-check", on: !inlineKind && tab === "Driver verification", go: () => changeTab("Driver verification") },
       ...(canSeeRules ? [{ key: "limits", label: "Rules & Limits", hint: "Who sees which duty, and the driver and Nesam partner limits", icon: "list-checks" as IconName, on: !inlineKind && tab === "Rules & Limits", go: () => changeTab("Rules & Limits") }] : []),
     ] },
     { title: "Vehicles", items: [

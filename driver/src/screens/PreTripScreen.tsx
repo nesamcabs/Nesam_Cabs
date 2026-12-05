@@ -75,7 +75,7 @@ export function PreTripScreen({ route, navigation }: Props) {
       return (
         <NxScreen maxWidth={600} phoneHeading={false}>
           <NxBackLink label="Local Taxi" onPress={toTrip} />
-          <NxEmpty icon="check" title="Duty photo check submitted" message="Slide On Duty on the Drive page. No photos are needed per order." action={<NxButton title="Go to Drive" onPress={toLocal} />} />
+          <NxEmpty icon="check" title="Duty photo check submitted" message="Slide On Duty on the Drive page." action={<NxButton title="Go to Drive" onPress={toLocal} />} />
         </NxScreen>
       );
     }

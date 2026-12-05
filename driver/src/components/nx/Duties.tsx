@@ -19,7 +19,7 @@ import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
 import { formatINR } from '../../utils/format';
 import { describeError } from '../../utils/retry';
 import { nx } from '../../theme/nx';
-import { PolicyDialog } from './Cancellation';
+import { Checkbox } from '../Checkbox';
 import { NxDialog } from './Dialog';
 import { NxIcon } from './Icon';
 import { NxBadge, NxButton, NxFormError, NxInfo, NxRow, isHovered, placeDetail, placeName } from './primitives';
@@ -334,6 +334,8 @@ export function MyBidsDialog({ visible, onClose, bids, loaded }: { visible: bool
 
 // ── Accept / bid dialog ─────────────────────────────────────────────────────
 
+const ACCEPT_TERMS = 'I have read and accept the duty rules and cancellation charges.';
+
 /** Why the duty could not be taken, in the server's words. It sits inside the popup: a toast would be hidden behind it. */
 export function RefusalBox({ title, message }: { title: string; message: string }) {
   if (!message) return null;
@@ -364,7 +366,8 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
   const [error, setError] = useState('');
   const [refused, setRefused] = useState('');
   const [busy, setBusy] = useState(false);
-  const [policyOpen, setPolicyOpen] = useState(false);
+  // The tick that has to be given before Accept.
+  const [agreed, setAgreed] = useState(false);
   const [forId, setForId] = useState<string | null>(null);
   // A new offer resets the form (state is derived during render, the React-recommended pattern).
   if (offer && offer.id !== forId) {
@@ -374,6 +377,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
   }
   // A closed popup forgets the last refusal, so opening it again starts clean.
   if (!offer && refused) setRefused('');
+  if (!offer && agreed) { setAgreed(false); setForId(null); }
   // A bidding duty opens its bid form, unless "Accept duty" was chosen: then it is taken at the current offer.
   // Owner drivers bid; a fleet driver bids while their partner has it switched on, and an accepted bid is paid to the fleet.
   const viewOnly = offer?.viewOnly === true;
@@ -458,7 +462,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
   return (
     <>
       <NxDialog
-        visible={offer !== null && !policyOpen}
+        visible={offer !== null}
         onClose={onClose}
         eyebrow={offer?.bookingId || 'Duty details'}
         title={viewOnly ? 'View only duty' : requestOnly ? 'Round Trip request' : bid ? 'Duty bidding' : 'Available duty'}
@@ -486,7 +490,8 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
           ) : (
             <>
               <RefusalBox title="You can't accept this duty" message={refused} />
-              <NxButton title={accepting ? 'Accepting…' : blocked || 'Accept duty'} trailingIcon="check" loading={accepting} disabled={!!blocked} onPress={() => void accept()} />
+              {blocked ? null : <Checkbox small checked={agreed} onChange={setAgreed} label={ACCEPT_TERMS} tone={nx.red} />}
+              <NxButton title={accepting ? 'Accepting…' : blocked || 'Accept duty'} trailingIcon="check" loading={accepting} disabled={!!blocked || !agreed} onPress={() => void accept()} />
             </>
           )
         }
@@ -519,11 +524,6 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
             <View style={styles.rules}>
               <View style={styles.rulesHead}>
                 <Text style={styles.rulesTitle} accessibilityRole="header">Duty rules</Text>
-                {charged ? (
-                  <Text style={styles.policyLink} onPress={() => setPolicyOpen(true)} accessibilityRole="link">
-                    View policy
-                  </Text>
-                ) : null}
               </View>
               <View style={styles.rule}>
                 <View style={styles.ruleBody}>
@@ -541,7 +541,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
                         <Text style={[styles.tierAmount, t.free && styles.tierFree]}>{t.amount}</Text>
                       </View>
                     ))}
-                    <Text style={styles.ruleNote}>Valid reasons may be waived.</Text>
+                    <Text style={styles.ruleNote}>{`Pickup within ${p.lastMinuteHours} h: charged even if just accepted. Valid reasons may be waived.`}</Text>
                   </View>
                 </View>
               ) : null}
@@ -550,7 +550,6 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
           </>
         ) : null}
       </NxDialog>
-      <PolicyDialog visible={offer !== null && policyOpen} onClose={() => setPolicyOpen(false)} policy={cancelPolicy} />
     </>
   );
 }
@@ -577,7 +576,6 @@ const styles = StyleSheet.create({
   ruleBody: { flex: 1, minWidth: 0 },
   ruleName: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: nx.ink, textAlign: 'center' },
   ruleNote: { fontSize: 10.5, lineHeight: 15, color: nx.muted, marginTop: 3, textAlign: 'center' },
-  policyLink: { fontSize: 11.5, color: nx.red, fontWeight: '600' },
   tier: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 5 },
   tierWhen: { flexShrink: 1, fontSize: 11.5, color: nx.muted },
   tierAmount: { fontSize: 12.5, fontWeight: '700', color: nx.red },

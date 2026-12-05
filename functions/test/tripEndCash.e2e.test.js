@@ -111,3 +111,15 @@ test('charges added later become a balance; once the driver records them the wal
   const wallet = await until(async () => { const w = await get(`wallets/driver_${DRIVER}`); return w && w.cashCollected === 1900 ? w : null; }, { what: 'wallet cash 1150 + 750' });
   assert.equal(wallet.cashCollected, 1900);
 });
+
+test('with the office switch off a cash trip stays unpaid, and back on it records again', async () => {
+  const set = db.doc('settings/trip_payments');
+  await set.set({ autoRecordCash: false });
+  await onTheRoad('tcOff');
+  const off = await ended('tcOff');
+  assert.notEqual(off.paymentStatus, 'Paid');
+  assert.equal((await txns('tcOff')).length, 0);
+  await set.set({ autoRecordCash: true });
+  await onTheRoad('tcOn', { fareReview: { required: true } });
+  assert.equal((await ended('tcOn')).cashAutoRecorded.amount, 1000);
+});

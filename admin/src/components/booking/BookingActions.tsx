@@ -469,7 +469,8 @@ export function RecordPaymentModal({ booking, onClose, onDone }: { booking: Book
   const pay = paymentOf(booking);
   const [amount, setAmount] = useState(pay.balanceDue > 0 ? String(pay.balanceDue) : "");
   const [method, setMethod] = useState<PaymentMethodName>("Cash");
-  const [collector, setCollector] = useState<CollectorType>("admin");
+  // After a finished trip the money is normally with the driver; recording it as the office's would credit their wallet wrongly.
+  const [collector, setCollector] = useState<CollectorType>(booking.status === "Completed" && booking.assignedDriverId ? "driver" : "admin");
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);

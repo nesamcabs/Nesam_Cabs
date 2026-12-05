@@ -5,6 +5,7 @@ import { EDITABLE_RULES, FIXED_RULES, RULE_GROUPS, SET_ELSEWHERE, ruleProblem, r
 import { useAccess, useCan, useCanDo } from "../components/AccessContext";
 import IdentityRecordsCard from "../components/IdentityRecordsCard";
 import DutyVisibility from "../components/DutyVisibility";
+import HillStationRulesCard from "../components/HillStationRulesCard";
 import DispatchRulesCard from "../components/DispatchRulesCard";
 import OperationsSettingsCard from "../components/OperationsSettingsCard";
 import { Notice, inputCls, primaryBtn } from "../components/FormKit";
@@ -64,7 +65,7 @@ function RuleRow({ rule, value, saved, disabled, onChange, toggle }: { rule: Edi
   );
 }
 
-const TABS = [{ id: "duties", label: "Who sees which duty", icon: "eye" }, { id: "limits", label: "Limits & other rules", icon: "sliders-horizontal" }, { id: "dispatch", label: "Dispatch & security", icon: "route" }] as const satisfies readonly { id: string; label: string; icon: IconName }[];
+const TABS = [{ id: "duties", label: "Who sees which duty", icon: "eye" }, { id: "limits", label: "Limits & other rules", icon: "sliders-horizontal" }, { id: "dispatch", label: "Dispatch & security", icon: "route" }, { id: "hills", label: "Hill stations", icon: "map-pinned" }] as const satisfies readonly { id: string; label: string; icon: IconName }[];
 
 /** Service & Fare Settings → Rules & Limits: every driver and vendor rule that has no other page, in one place.
  *  `embedded` inside that page: centred, with the page's help beside the two views. */
@@ -87,7 +88,8 @@ export default function PartnerRules({ onNavigate, embedded, onDirtyChange }: { 
   // The same for the two sheets on the "Dispatch & security" view.
   const [dispatchDirty, setDispatchDirty] = useState(false);
   const [opsDirty, setOpsDirty] = useState(false);
-  useEffect(() => { onDirtyChange?.(dirty || dutyDirty || dispatchDirty || opsDirty); }, [dirty, dutyDirty, dispatchDirty, opsDirty, onDirtyChange]);
+  const [hillDirty, setHillDirty] = useState(false);
+  useEffect(() => { onDirtyChange?.(dirty || dutyDirty || dispatchDirty || opsDirty || hillDirty); }, [dirty, dutyDirty, dispatchDirty, opsDirty, hillDirty, onDirtyChange]);
 
   useEffect(
     () => subscribeToDocument<Stored>("settings/operations", (d) => { setStored(d); setLoadError(null); }, setLoadError),
@@ -142,6 +144,7 @@ export default function PartnerRules({ onNavigate, embedded, onDirtyChange }: { 
         <DispatchRulesCard onDirtyChange={setDispatchDirty} />
         <OperationsSettingsCard onDirtyChange={setOpsDirty} />
       </div>
+      <div className={tab === "hills" ? "" : "hidden"}><HillStationRulesCard onDirtyChange={setHillDirty} /></div>
       <div className={tab === "limits" ? "flex flex-col gap-4" : "hidden"}>
       {loadError ? <Notice tone="error">The rules could not be read: {loadError}</Notice> : null}
       {!canEdit ? <Notice tone="info">You can see these rules. Changing them needs the Settings permission.</Notice> : null}
