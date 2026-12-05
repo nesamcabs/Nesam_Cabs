@@ -601,11 +601,12 @@ export function lateArrivalChargeOf(b: Doc, reachedMs: number): { commitment: Pa
 
 // ── What has to happen to an accepted / assigned booking ────────────────────
 
-export type FailureKind = 'vendor_assignment_missed' | 'driver_no_show' | 'partner_cancelled';
+export type FailureKind = 'vendor_assignment_missed' | 'driver_no_show' | 'partner_cancelled' | 'payment_missed';
 export const FAILURE_LABEL: Record<FailureKind, string> = {
   vendor_assignment_missed: 'Vendor Missed Assignment Deadline',
   driver_no_show: 'Driver No-Show',
   partner_cancelled: 'Partner Cancelled',
+  payment_missed: 'Duty Payment Not Made',
 };
 
 export type AttentionReason =

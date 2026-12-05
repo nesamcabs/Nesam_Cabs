@@ -72,6 +72,19 @@ export function watchDepositPayments(uid: string, onChange: (list: DepositPaymen
   );
 }
 
+/** "Pay to confirm" a cash duty (functions/src/dutyPayments.ts): the server decides the amount; `covered` means the wallet is enough. */
+export const createDutyPayment = (bookingId: string) => callFunction<{ bookingId: string }, { covered: true } | (PartnerOrder & { covered: false })>('createDutyPayment', { bookingId });
+export const verifyWalletRecharge = (orderId: string, paymentId: string, signature: string) =>
+  callFunction<Record<string, string>, { status: string; message?: string }>('verifyWalletRecharge', { razorpayOrderId: orderId, razorpayPaymentId: paymentId, razorpaySignature: signature });
+
+/** Whether the office has opened the ledger statement for this app (settings/updates.ledgerAccess.driver). */
+export function watchLedgerAccess(onChange: (open: boolean) => void): () => void {
+  return onSnapshot(doc(db, 'settings', 'updates'), (s) => onChange(s.data()?.ledgerAccess?.driver === true), () => onChange(false));
+}
+/** A fresh link to this driver's ledger statement for the period (empty days are open-ended). */
+export const ledgerFile = async (from: string, to: string): Promise<string> =>
+  (await callFunction<{ from: string; to: string; file: boolean }, { url: string }>('partnerLedgerReport', { from, to, file: true }, 120000)).url;
+
 export const requestDepositRefund =() => callFunction<Record<string, never>, { ok: boolean }>('requestDepositRefund', {});
 
 /** A payment error in words a driver can act on. */

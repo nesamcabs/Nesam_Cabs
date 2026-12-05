@@ -11,7 +11,7 @@ import { Badge, Button, Chip, Disclosure, EmptyState, Notice, Segmented, TextFie
 import { ScrollView } from '../components/layout';
 import { AppHeader, SupportBanner } from '../components/brand';
 import { SUPPORT_CATEGORIES, submitSupportTicket, subscribeToSupportTickets } from '../services/userService';
-import { SUPPORT_WHATSAPP } from '../config/constants';
+import { SUPPORT } from '../config/constants';
 import type { SupportTicket } from '../types';
 import { describeError } from '../utils/retry';
 import { colors, fonts, space } from '../theme';
@@ -74,7 +74,7 @@ export function SupportScreen({ route, navigation }: Props) {
           title="WhatsApp NESAM"
           icon="message-circle"
           variant="secondary"
-          onPress={() => void Linking.openURL(`https://wa.me/${SUPPORT_WHATSAPP}`)}
+          onPress={() => void Linking.openURL(`https://wa.me/${SUPPORT.whatsapp}`)}
           style={{ marginBottom: space.lg }}
         />
 

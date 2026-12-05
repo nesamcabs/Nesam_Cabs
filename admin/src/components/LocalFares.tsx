@@ -1,3 +1,4 @@
+import SearchSelect from "./ui/SearchSelect";
 import { serviceLabel } from "../domain/serviceNames";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { MasterLocation } from "../types";
@@ -198,23 +199,23 @@ export default function LocalFares({ initialTab = "Rental packages", initialCity
             <CardBody>
               <div className="fm-place-picker">
                 <label className="fm-mini"><span>State</span>
-                  <select className="ds-select" value={stateSel} onChange={(e) => { setStateSel(e.target.value); setDistrictSel(""); setCityId(""); setZoneId(""); }}>
+                  <SearchSelect className="ds-select" value={stateSel} onChange={(e) => { setStateSel(e.target.value); setDistrictSel(""); setCityId(""); setZoneId(""); }}>
                     <option value="">All states</option>
                     {states.map((st) => <option key={st} value={st}>{st}</option>)}
-                  </select>
+                  </SearchSelect>
                 </label>
                 <label className="fm-mini"><span>District</span>
-                  <select className="ds-select" value={districtSel} disabled={!districts.length} onChange={(e) => { setDistrictSel(e.target.value); setCityId(""); setZoneId(""); }}>
+                  <SearchSelect className="ds-select" value={districtSel} disabled={!districts.length} onChange={(e) => { setDistrictSel(e.target.value); setCityId(""); setZoneId(""); }}>
                     <option value="">{districts.length ? "All districts" : "No districts saved"}</option>
                     {districts.map((d) => <option key={d} value={d}>{d}</option>)}
-                  </select>
+                  </SearchSelect>
                 </label>
                 <label className="fm-mini"><span>City</span>
-                  <select className="ds-select" value={cityId} disabled={adding} onChange={(e) => { setZoneId(""); void pickCity(e.target.value); }}>
+                  <SearchSelect className="ds-select" value={cityId} disabled={adding} onChange={(e) => { setZoneId(""); void pickCity(e.target.value); }}>
                     <option value="">{adding ? "Adding..." : cityChoices.length || builtInChoices.length ? "Choose a city" : "No cities here"}</option>
                     {cityChoices.length > 0 && <optgroup label="In locations">{cityChoices.map((c) => <option key={c.id} value={c.id}>{displayName(c.name) || displayName(c.city)}{!stateSel && c.state ? ` · ${c.state}` : ""}</option>)}</optgroup>}
                     {builtInChoices.length > 0 && <optgroup label="Add from the built-in list">{builtInChoices.map((b) => <option key={b.key} value={b.key}>{displayName(b.name)}{!stateSel ? ` · ${b.state}` : ""}</option>)}</optgroup>}
-                  </select>
+                  </SearchSelect>
                 </label>
               </div>
               {addError && <p className="ds-error mt-2" role="alert">{addError}</p>}

@@ -75,13 +75,17 @@ export function BookingSourceBadge({
   showNesam = false,
   className = "",
 }: {
-  booking?: { source?: string; bookingSource?: string; brand?: string; website?: string; notes?: string } | null;
+  booking?: { source?: string; bookingSource?: string; brand?: string; website?: string; notes?: string; agentCode?: string } | null;
   source?: BookingSourceType;
   size?: "sm" | "md" | "lg";
   showNesam?: boolean;
   className?: string;
 }) {
   const s = source ?? getBookingSource(booking);
+  // A booking an agent made (Updates → Agent Booking) is marked wherever its source is shown.
+  if (!source && booking?.agentCode) {
+    return <span title="Booked by an agent" className={`inline-flex items-center font-bold rounded-full bg-rose-50 text-rose-800 border border-rose-400 px-2 py-0.5 text-[11px] ${className}`}>Agent {booking.agentCode}</span>;
+  }
   if (s === "nesam" && !showNesam) return null;
 
   // Each source shows its current logo and name (domain/brandLook.ts), in its own colour.

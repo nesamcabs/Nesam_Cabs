@@ -1,3 +1,4 @@
+import SearchSelect from "../components/ui/SearchSelect";
 import { BookingLink } from "../components/peek/BookingLink";
 import { categoryTitle } from "../domain/categoryLabel";
 import GstinVerify from "../components/GstinVerify";
@@ -390,8 +391,8 @@ function RateForm({ a, onClose, onSaved }: { a: BusinessAccount; onClose: () => 
     <Modal title="Add B2B contract rate" onClose={onClose} busy={busy} footer={<Button variant="primary" type="submit" form="rate-form" loading={busy}>Save contract rate</Button>}>
       <form id="rate-form" onSubmit={save} className="ds-form-grid" noValidate>
         {error && <div className="ds-error" role="alert" data-span="2">{error}</div>}
-        <label className="ds-field"><span>Pickup zone</span><select className="ds-select" value={r.pickupZone} onChange={(e) => set({ pickupZone: e.target.value })}><option value="">Choose zone</option>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
-        <label className="ds-field"><span>Drop zone</span><select className="ds-select" value={r.dropZone} onChange={(e) => set({ dropZone: e.target.value })}><option value="">Choose zone</option>{zones.map((z) => <option key={z}>{z}</option>)}</select></label>
+        <label className="ds-field"><span>Pickup zone</span><SearchSelect className="ds-select" value={r.pickupZone} onChange={(e) => set({ pickupZone: e.target.value })}><option value="">Choose zone</option>{zones.map((z) => <option key={z}>{z}</option>)}</SearchSelect></label>
+        <label className="ds-field"><span>Drop zone</span><SearchSelect className="ds-select" value={r.dropZone} onChange={(e) => set({ dropZone: e.target.value })}><option value="">Choose zone</option>{zones.map((z) => <option key={z}>{z}</option>)}</SearchSelect></label>
         <label className="ds-field"><span>Service</span><select className="ds-select" value={r.service} onChange={(e) => set({ service: e.target.value, ...(!isLocalService(e.target.value) && localOnlyClassOf(r.category) ? { category: "" } : {}) })}>{["Local Pickup & Drop", "Local Rental", "One Way", "Round Trip", "Multicity", "Airport", ...services.map((s) => s.name)].filter((v, i, x) => v === r.service || (serviceLabel(v) !== serviceLabel(r.service) && x.findIndex((y) => serviceLabel(y) === serviceLabel(v)) === i)).filter((v, i, x) => x.indexOf(v) === i).sort(byServiceOrder).map((s) => <option key={s} value={s}>{serviceLabel(s)}</option>)}</select></label>
         <label className="ds-field"><span>Car category</span><select className="ds-select" value={r.category} onChange={(e) => set({ category: e.target.value })}><option value="">Choose category</option>{rateCats.map((c) => <option key={c.id} value={c.name}>{categoryTitle(c)}</option>)}</select></label>
         <label className="ds-field"><span>Contract type</span><select className="ds-select" value={r.contractType} onChange={(e) => set({ contractType: e.target.value as ContractRate["contractType"] })}><option>Fixed fare</option><option>Per km</option></select></label>

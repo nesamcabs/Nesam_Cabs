@@ -2,7 +2,7 @@ import React from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Button, EmptyState, Notice, Screen } from '../../components/ui';
 import { AppHeader } from '../../components/brand';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 import { colors, fonts, space } from '../../theme';
 
 export function AccountHoldScreen({ status, onSignOut }: { status: string; onSignOut: () => void }) {
@@ -12,10 +12,10 @@ export function AccountHoldScreen({ status, onSignOut }: { status: string; onSig
         <EmptyState
           icon="lock-keyhole"
           title="Account on hold"
-          message={`${status ? `Your account is currently ${status.toLowerCase()}.` : 'Your account is not active yet.'} Please call ${SUPPORT_PHONE_DISPLAY} for help.`}
+          message={`${status ? `Your account is currently ${status.toLowerCase()}.` : 'Your account is not active yet.'} Please call ${SUPPORT.display} for help.`}
           action={
             <View style={{ gap: space.md }}>
-              <Button title={`Call ${SUPPORT_PHONE_DISPLAY}`} icon="phone" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
+              <Button title={`Call ${SUPPORT.display}`} icon="phone" onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
               <Button title="Sign out" variant="secondary" onPress={onSignOut} />
             </View>
           }

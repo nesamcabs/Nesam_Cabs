@@ -1,0 +1,50 @@
+/* The information icon and its popover / bottom sheet. Nesam theme: white, one thin line, red accent, near-black writing. */
+.inf-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; margin: 0 0 0 5px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #d6162a; vertical-align: middle; line-height: 1; cursor: pointer; transition: color .15s, background-color .15s; }
+.inf-btn:hover, .inf-btn[aria-expanded='true'] { background: #fdecee; color: #d6162a; }
+/* Red and a size up, so it is easy to see. The page header keeps its own look (shellHeader.css). */
+.inf-btn:not(.inf-btn--page) svg { width: 17px; height: 17px; stroke-width: 2.3; }
+.inf-btn:focus-visible { outline: 2px solid #d6162a; outline-offset: 1px; }
+/* A larger touch area without a larger icon. */
+@media (pointer: coarse) { .inf-btn { position: relative; } .inf-btn::after { content: ""; position: absolute; inset: -9px; } }
+
+.inf-layer { position: static; }
+.inf-pop { position: fixed; z-index: 1200; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e6e8ee; border-top: 2px solid #d6162a; border-radius: 12px; background: #fff; box-shadow: 0 18px 44px -18px rgb(15 23 42 / .35); color: #111827; font-family: Poppins, 'Mukta Malar', system-ui, sans-serif; text-align: left; text-transform: none; letter-spacing: normal; white-space: normal; }
+.inf-head { display: flex; flex: none; align-items: flex-start; gap: 10px; padding: 11px 12px 9px 14px; border-bottom: 1px solid #eef0f4; }
+.inf-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 13px; font-weight: 700; line-height: 1.45; color: #111827; overflow-wrap: anywhere; }
+.inf-close { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; margin: -3px -2px 0 0; border: 0; border-radius: 8px; background: transparent; color: #66758a; cursor: pointer; }
+.inf-close:hover { background: #f3f4f7; color: #111827; }
+.inf-close:focus-visible { outline: 2px solid #d6162a; }
+.inf-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 14px 12px; font-size: 12px; line-height: 1.65; }
+.inf-part { margin-top: 9px; }
+.inf-part h4 { margin: 0 0 1px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #7a8597; }
+.inf-part > div { color: #1f2937; font-weight: 400; }
+.inf-part > div p { margin: 0 0 4px; }
+.inf-part--example > div { padding-left: 9px; border-left: 2px solid #f3c3c8; }
+.inf-part--caution { padding: 7px 10px 8px; border-radius: 8px; background: #fff8e8; }
+.inf-part--caution h4 { color: #92600a; }
+.inf-facts { display: grid; gap: 0; margin: 11px 0 2px; border: 1px solid #eef0f4; border-radius: 9px; }
+.inf-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 10px; border-top: 1px solid #eef0f4; }
+.inf-facts > div:first-child { border-top: 0; }
+.inf-facts dt { flex: none; color: #66758a; font-size: 11.5px; font-weight: 500; }
+.inf-facts dd { margin: 0; min-width: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+
+/* Phone and small tablet: a bottom sheet. */
+.inf-scrim { position: fixed; z-index: 1199; inset: 0; background: rgb(15 23 42 / .42); }
+.inf-layer--sheet .inf-pop { right: 0; bottom: 0; left: 0; max-height: 82vh; border-width: 2px 0 0; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+.inf-layer--sheet .inf-body { font-size: 13px; }
+.inf-layer--sheet .inf-close { width: 34px; height: 34px; }
+
+html[lang='ta'] .inf-part h4 { letter-spacing: 0; text-transform: none; font-size: 11.5px; }
+
+/* ── Placing the icon ───────────────────────────────────────────────── */
+/* A form field with an explanation: the icon sits in the field's top corner, outside its label. */
+.inf-field { position: relative; }
+.inf-field > .inf-btn { position: absolute; top: -3px; right: 0; margin: 0; }
+.inf-field > label > span:first-child { padding-inline: 24px; }
+/* A line of its own: a note that was moved behind the icon. */
+.inf-line { display: flex; align-items: center; justify-content: center; gap: 2px; flex-wrap: wrap; }
+/* A note that had no heading of its own: a quiet label beside the icon. */
+.inf-line--note { font-size: 11.5px; font-weight: 600; color: #66758a; }
+/* In the fare table the icon sits close to the row name. */
+.fm-field__row > .inf-btn { margin: 0 -4px 0 -2px; }
+@media print { .inf-btn, .inf-layer { display: none !important; } }

@@ -47,6 +47,8 @@ import {
 } from "../../domain/staffAccess";
 import { parseIndianMobile } from "../../utils/phone";
 import { presetPolicy } from "./rolePresets";
+import { STAFF_FLAGS } from "../../config/permissions";
+import { RIGHT_TEXT } from "../../domain/leadSettingsHelp";
 import { newId } from "../../services/callables";
 import { ConfirmDialog } from "../Feedback";
 import Icon from "../ui/Icon";
@@ -451,8 +453,8 @@ export default function StaffAccessEditor({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex justify-end" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-        <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="staff-editor-title" className="sfe w-full sm:max-w-2xl min-w-0 bg-white h-full shadow-2xl flex flex-col drawer-slide-in">
+      <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+        <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="staff-editor-title" className="sfe w-full sm:max-w-3xl min-w-0 bg-white h-[min(760px,calc(100dvh-2rem))] rounded-2xl overflow-hidden shadow-2xl flex flex-col fade-slide-in">
           {/* Drawer Header */}
           <div className="sfe-head">
             <span className="sfe-icon"><Icon name="user-round-plus" size={17} /></span>
@@ -837,6 +839,22 @@ export default function StaffAccessEditor({
                       <span><label htmlFor="sfe-limit">Settlement approval limit (₹)</label></span>
                       <input id="sfe-limit" type="number" min={0} value={d.matrix.bankLimit} onChange={(e) => setLimit(e.target.value)} className="sfe-input sfe-limit" />
                     </div>
+                  </div>
+                </section>
+
+                {/* Customer Leads: separate rights. View / Edit / Export / Send are on the module row above. */}
+                <section className="sfe-block">
+                  <div className="sfe-blockhead">
+                    <h3>Customer Leads rights</h3>
+                    <span className="sfe-tag">Audit logged</span>
+                  </div>
+                  <div className="sfe-rows">
+                    {STAFF_FLAGS.leads.map((k) => (
+                      <div key={k}>
+                        <span><label htmlFor={`sfe-lead-${k}`}>{RIGHT_TEXT[k]}</label></span>
+                        <input id={`sfe-lead-${k}`} type="checkbox" checked={d.matrix.leads[k] === true} onChange={(e) => toggleFlag("leads", k, e.target.checked)} className="rounded border-slate-300 text-[#d6162a]" />
+                      </div>
+                    ))}
                   </div>
                 </section>
 

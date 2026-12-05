@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { RideCategory } from '@core/types';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 import { breakupFromFare } from '@core/utils/fareBreakup';
 import { gstViewOfFare } from '@core/utils/gst';
 import { formatDate, formatDistance, formatDuration, formatINR, formatTime } from '@core/utils/format';
@@ -256,7 +256,7 @@ export function ChooseStep() {
 
               {tooFar ? (
                 <Notice variant="warning" icon="warning">
-                  {richText(t('Journeys over {km} km require a custom multi-day itinerary. {call} to plan with dispatch.'), { km: TOO_FAR_KM, call: <a key="call" href={`tel:${SUPPORT_PHONE}`}>{t('Call {phone}', { phone: SUPPORT_PHONE_DISPLAY })}</a> })}
+                  {richText(t('Journeys over {km} km require a custom multi-day itinerary. {call} to plan with dispatch.'), { km: TOO_FAR_KM, call: <a key="call" href={`tel:${SUPPORT.phone}`}>{t('Call {phone}', { phone: SUPPORT.display })}</a> })}
                 </Notice>
               ) : null}
 
@@ -266,7 +266,7 @@ export function ChooseStep() {
                 </Notice>
               ) : categoryStatus === 'unavailable' ? (
                 <Notice variant="warning" icon="warning">
-                  {richText(t('No vehicles are configured for online booking right now. Please call {phone}.'), { phone: <a key="call" href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE_DISPLAY}</a> })}
+                  {richText(t('No vehicles are configured for online booking right now. Please call {phone}.'), { phone: <a key="call" href={`tel:${SUPPORT.phone}`}>{SUPPORT.display}</a> })}
                 </Notice>
               ) : null}
 
@@ -284,7 +284,7 @@ export function ChooseStep() {
 
             {q.customQuote ? (
               <Notice variant="warning" icon="info">
-                {richText(t('Round trips of {n} days are quoted individually, so the fare is not shown here. Please {call} for a custom quote, or choose fewer days.'), { n: draft.tripDays, call: <a key="call" href={`tel:${SUPPORT_PHONE}`}>{t('call {phone}', { phone: SUPPORT_PHONE_DISPLAY })}</a> })}
+                {richText(t('Round trips of {n} days are quoted individually, so the fare is not shown here. Please {call} for a custom quote, or choose fewer days.'), { n: draft.tripDays, call: <a key="call" href={`tel:${SUPPORT.phone}`}>{t('call {phone}', { phone: SUPPORT.display })}</a> })}
               </Notice>
             ) : null}
 

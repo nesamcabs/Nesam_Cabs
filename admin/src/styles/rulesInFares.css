@@ -1,6 +1,5 @@
-/* Service & Fare Settings → Rules & Limits: compact and centred, names on one straight left edge. */
-html body .ds-page-body.fare-reference .rl-embed { max-width: 860px; }
-html body .ds-page-body.fare-reference .rl-embed.rl-wide { max-width: 1040px; }
+/* Service & Fare Settings → Rules & Limits: as wide as the tabs above, names on one straight left edge. */
+html body .ds-page-body.fare-reference .rl-embed { max-width: none; }
 html body .ds-page-body.fare-reference .rl-embed :is(tbody th[scope="row"], thead th:first-child) { text-align: left; padding-left: 20px; }
 html body .ds-page-body.fare-reference .rl-embed :is(tbody th[scope="row"] > span, ul > li > div:first-child, ul > li > div:first-child *) { text-align: left; }
 html body .ds-page-body.fare-reference .rl-embed section[aria-label="Fixed rules"] li p,
@@ -10,4 +9,28 @@ html body .ds-page-body.fare-reference .rl-embed section[aria-label="Rules set o
   html body .ds-page-body.fare-reference .rl-embed li > div:last-child:has(input) { width: 320px; flex: none; }
   html body .ds-page-body.fare-reference .rl-embed li > div:last-child:has(input) :is(span, p) { text-align: left; }
   html body .ds-page-body.fare-reference .rl-embed li { align-items: center; padding-block: 8px; padding-inline: 20px; }
+}
+
+/* Cards sit side by side when the screen has room, so no view ends in blank space. */
+
+/* Who sees which duty: duty types and cab categories. */
+html body .rl-duty { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); gap: 16px; }
+html body .rl-duty > section { min-width: 0; }
+
+/* Limits & other rules: the groups flow into two columns of their own heights. */
+html body .rl-groups { columns: 2 560px; column-gap: 16px; margin-bottom: -16px; }
+html body .rl-groups > section { break-inside: avoid; margin-bottom: 16px; }
+html body .rl-embed ul.rl-fixed, html body .rl-embed ul.rl-elsewhere { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+html body .rl-embed ul.rl-fixed > li, html body .rl-embed ul.rl-elsewhere > li { border-width: 0 1px 1px 0; border-style: solid; border-color: #eaecf0; }
+
+/* Dispatch & security: two lanes to a row inside each sheet, parted by 1px lines. */
+@media (min-width: 1600px) {
+  html body .rl-embed .rb-sheet:not(.hs-sheet) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: #eaecf0; }
+  html body .rl-embed .rb-sheet:not(.hs-sheet) > * { grid-column: 1 / -1; }
+  html body .rl-embed .rb-sheet:not(.hs-sheet) > :is(.rb-head, .rb-lane, .rb-note) { border: 0; background-color: #fff; }
+  html body .rl-embed .rb-sheet:not(.hs-sheet) > .rb-lane { grid-column: auto; grid-template-columns: 150px minmax(0, 1fr); }
+  /* A short lane beside a taller one sits in the middle, not at the foot. */
+  html body .rl-embed .rb-sheet:not(.hs-sheet) .rb-fields { align-content: center; }
+  /* The third lane of Operations & Security has no partner, so it takes the whole row. */
+  html body .rl-embed .rb-sheet.rb-ops > .rb-lane ~ .rb-lane ~ .rb-lane { grid-column: 1 / -1; }
 }

@@ -134,7 +134,7 @@ export default function DispatchRulesCard({ part = "rest", onDirtyChange }: { pa
   );
 
   if (release) return (
-    <div className="space-y-6 max-w-3xl mx-auto mt-4 ds-panel ds-panel-pad">
+    <div className="space-y-6 w-full mt-4 ds-panel ds-panel-pad">
       <section className="space-y-3">
         {heading("Release in waves")}
         <div className="inf-line"><label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={form.waves} onChange={(e) => set("waves", e.target.checked)} disabled={!canEdit} className="w-4 h-4 accent-brand" />Release a published duty in waves (top-rated Nesam drivers, then others, then Nesam partners)</label>{info("waves")}</div>

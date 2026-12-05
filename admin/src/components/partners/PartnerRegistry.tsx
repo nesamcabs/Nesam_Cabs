@@ -32,6 +32,8 @@ import VehicleDocumentTable from "./VehicleDocumentTable";
 import { approvalBlockers, availabilityOf, mapVehicle, vehicleDocuments, type Availability } from "../../services/vehicleService";
 import VehicleControls from "./VehicleControls";
 import PartnerOfficeControls from "./PartnerOfficeControls";
+import DeleteDriverId from "./DeleteDriverId";
+import LoginDevices from "./LoginDevices";
 import { VendorDriverDutiesButton, VendorDriverDutiesControl } from "./VendorDriverDuties";
 import WalletAdjustments from "./WalletAdjustments";
 import { InviteReviewDialog, inviteState, last10, useVendorInvites, type VendorInvite } from "./VendorAddedDrivers";
@@ -287,10 +289,10 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
         ) : (
           <>
             <Badge tone="red">Not linked · no duties</Badge>
-            {r.approval === "Approved" && <Button size="sm" variant="primary" loading={linking === r.id} disabled={!!linking} onClick={() => void linkVehicle(r)}>Link vehicle</Button>}
+            {r.approval === "Approved" && <Button size="sm" variant="primary" icon="link" loading={linking === r.id} disabled={!!linking} onClick={() => void linkVehicle(r)}>Link vehicle</Button>}
           </>
         );
-      return [person, contact, <><strong>{plate || "Not attached"}</strong><small>{displayName(v?.model || d.vehicleType)}</small>{status && <div className="flex flex-wrap items-center gap-1 mt-1">{status}</div>}</>, ...statusCells];
+      return [person, contact, <><strong>{plate || "Not attached"}</strong><small>{displayName(v?.model || d.vehicleType)}</small>{status && <div className={`prg-own prg-own--${taken ? "stack" : state === "approved" ? "plain" : "joined"}`} data-tone={state === "pending" ? "amber" : "red"}>{status}</div>}</>, ...statusCells];
     }
     return [person, contact, <span className={`prg-linked${r.linked ? "" : " prg-linked--none"}`}><Icon name="building-2" size={13} />{displayName(r.linked) || "Not linked"}</span>, ...statusCells];
   };
@@ -420,7 +422,8 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
   const d = row.raw as unknown as Driver & Vehicle & Vendor & Raw;
   const phone = row.phone;
   const control = (a: AccountAction) => { setAction(a); setSheet("account"); };
-  const accountButtons = (
+  // A deleted ID has no sign-in left: reactivating it would only leave a record nobody can use.
+  const accountButtons = row.raw.deletedAt ? <span className="text-[12px] text-muted">This ID was deleted{row.raw.deletedByName ? ` by ${displayName(String(row.raw.deletedByName))}` : ""}. Its records are kept.</span> : (
     <>
       <Button icon="shield-x" onClick={() => control(isHold(row.account) ? "Reactivate ID" : "Suspend ID")}>{isHold(row.account) ? "Reactivate ID" : "Suspend ID"}</Button>
       <Button icon="flag" onClick={() => control(row.dispute === "Open" ? "Resolve dispute" : "Open dispute")}>{row.dispute === "Open" ? "Resolve dispute" : "Open dispute"}</Button>
@@ -487,6 +490,8 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
         {accountButtons}
         <Button variant="ghost" icon="pencil" onClick={() => setSheet("edit")}>Edit profile</Button>
         {row.kind !== "vehicle" && <Button variant="ghost" icon="file-check-2" onClick={() => setSheet("ff")}>Full &amp; Final</Button>}
+        {row.kind !== "vehicle" && !row.raw.__invite && <LoginDevices role={row.kind === "vendor" ? "vendor" : "driver"} accountId={String(row.raw.id)} name={row.name} code={row.code} />}
+        {(row.kind === "driver" || row.kind === "vendor-driver") && !row.raw.__invite && <DeleteDriverId driverId={String(row.raw.id)} name={row.name} code={row.code} onDeleted={(t) => { onClose(); onToast(t); }} />}
       </div>
       {row.kind !== "vehicle" && (
         <div className="flex flex-wrap gap-2 mt-2">

@@ -6,6 +6,7 @@ import { fuelRuleOf, type FuelRule } from '../utils/fuelRule';
 import { collection, doc, onSnapshot, query, where, type DocumentData, type Timestamp } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { callFunction } from './callables';
+import { SUPPORT } from '../config/constants';
 
 export interface OperationsConfig {
   assignmentWindowHours: number;
@@ -177,7 +178,8 @@ export function mapOperations(d: DocumentData | undefined): OperationsConfig {
     penaltyOff: Array.isArray(d?.unallocationPenaltyOff) ? d.unallocationPenaltyOff : [],
     ...dutyRulesOf(d?.bookingRules),
     fuelRule: fuelRuleOf(d),
-    supportPhone: s(d?.supportPhone) || '+919025033330',
+    // Read when it is shown, so it follows the number set under Updates → Support Numbers.
+    get supportPhone() { return s(d?.supportPhone) || SUPPORT.phone; },
     // Same reading as functions/src/release.ts releaseConfigOf: waves are off unless enabled.
     vendorReleaseSeconds: (() => {
       const r = (d?.dutyRelease ?? {}) as Record<string, unknown>;
@@ -353,6 +355,17 @@ export interface RechargeOrder { orderId: string; amount: number; currency: stri
 export const createWalletRecharge = (amount: number) => callFunction<{ amount: number }, RechargeOrder>('createWalletRecharge', { amount });
 export const verifyWalletRecharge = (orderId: string, paymentId: string, signature: string) =>
   callFunction<unknown, { status: string; message?: string }>('verifyWalletRecharge', { razorpayOrderId: orderId, razorpayPaymentId: paymentId, razorpaySignature: signature });
+
+/** "Pay to confirm" a cash duty (functions/src/dutyPayments.ts): the server decides the amount; `covered` means the wallet is enough. */
+export const createDutyPayment = (bookingId: string) => callFunction<{ bookingId: string }, { covered: true } | (RechargeOrder & { covered: false })>('createDutyPayment', { bookingId });
+
+/** Whether the office has opened the ledger statement for this app (settings/updates.ledgerAccess.vendor). */
+export function watchLedgerAccess(onChange: (open: boolean) => void): () => void {
+  return onSnapshot(doc(db, 'settings', 'updates'), (s) => onChange(s.data()?.ledgerAccess?.vendor === true), () => onChange(false));
+}
+/** A fresh link to this partner's ledger statement for the period (empty days are open-ended). */
+export const ledgerFile = async (from: string, to: string): Promise<string> =>
+  (await callFunction<{ from: string; to: string; file: boolean }, { url: string }>('partnerLedgerReport', { from, to, file: true })).url;
 
 /** Security deposit top-up: the amount is a whole-rupee choice; the deposit changes only after the server verifies the payment. */
 export const createDepositPayment = (amount: number) => callFunction<{ amount: number }, RechargeOrder>('createDepositPayment', { amount });

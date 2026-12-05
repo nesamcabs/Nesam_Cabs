@@ -29,6 +29,8 @@ const FLAG_TEXT: Record<string, string> = {
   requestApproval: "Request reveal approval", copyAfterReveal: "Copy after reveal", driver: "Driver swap", vehicle: "Vehicle swap",
   viewCoupons: "View coupons", applyCoupon: "Apply coupon", createVehicle: "Create / update vehicle", createDriver: "Create / update driver",
   approveVehicleDocs: "Approve vehicle documents", approveDriverDocs: "Approve driver documents",
+  viewActivity: "View customer activity", revealContact: "Reveal lead contact number", assign: "Assign leads",
+  createBooking: "Create booking from a lead", manageSettings: "Manage lead settings", viewAudit: "View lead change history",
 };
 const when = (d: Date | null) => (d ? formatDateTime12(d) : "—");
 const errText = (e: unknown) => (e instanceof StaffActionError ? e.message : "The change was not saved. Check your connection and try again.");
@@ -141,7 +143,7 @@ export default function StaffProfilePanel({ account, onClose, onEdit, onInvite, 
   const sessionStatus = (s: StaffSessionRecord) =>
     s.status === "Online" && s.lastActiveAt && Date.now() - s.lastActiveAt.getTime() > EXPIRE_MS ? "Expired" : s.status || "—";
   const modules = STAFF_MODULES.filter((m) => (p.matrix.modules[m] ?? []).length);
-  const flags = (["sensitive", "privacy", "fleetSwap", "partnerRights"] as const).flatMap((g) => Object.entries(p.matrix[g]).filter(([, v]) => v).map(([k]) => FLAG_TEXT[k] ?? k));
+  const flags = (["sensitive", "privacy", "fleetSwap", "partnerRights", "leads"] as const).flatMap((g) => Object.entries(p.matrix[g]).filter(([, v]) => v).map(([k]) => FLAG_TEXT[k] ?? k));
 
   return (
     <>

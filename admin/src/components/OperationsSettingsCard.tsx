@@ -112,7 +112,7 @@ export default function OperationsSettingsCard({ onDirtyChange }: { onDirtyChang
   );
 
   return (
-    <div className="rb-sheet">
+    <div className="rb-sheet rb-ops">
       <div className="rb-head"><h3>Operations & Security</h3></div>
       {loadError && <div className="rb-note"><Notice tone="error">{loadError}</Notice></div>}
       <Lane icon="bell-ring" title="Unassigned booking alerts">

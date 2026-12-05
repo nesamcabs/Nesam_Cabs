@@ -2,7 +2,7 @@
 // passes its own brand text (see its AiChatbot.tsx) and icon set. English and Tamil.
 import { useEffect, useId, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
 import { callFunction } from '@core/services/callables';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 import {
   buildAiLeadSubmission,
   compactTripContext,
@@ -63,7 +63,7 @@ const UI: Record<ChatLang, Record<string, string>> = {
     language: 'Language',
     callLabel: 'Call support',
     offline: "You're offline. Check your connection or leave your details once back online.",
-    fail: `I couldn't reach the assistant just now. Leave your phone number below for a quick callback, or call **${SUPPORT_PHONE_DISPLAY}**.`,
+    get fail() { return `I couldn't reach the assistant just now. Leave your phone number below for a quick callback, or call **${SUPPORT.display}**.`; },
     busy: 'You are sending messages too quickly. Please wait a moment.',
     leadTitle: 'Get a quick callback from our travel desk',
     leadSub: 'Share your contact details so our team can assist you directly.',
@@ -93,7 +93,7 @@ const UI: Record<ChatLang, Record<string, string>> = {
     language: 'மொழி',
     callLabel: 'ஆதரவை அழைக்க',
     offline: 'இணைய இணைப்பு இல்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.',
-    fail: `உதவியாளரை இப்போது அடைய முடியவில்லை. கீழே உங்கள் எண்ணைப் பகிரவும் அல்லது **${SUPPORT_PHONE_DISPLAY}** ஐ அழைக்கவும்.`,
+    get fail() { return `உதவியாளரை இப்போது அடைய முடியவில்லை. கீழே உங்கள் எண்ணைப் பகிரவும் அல்லது **${SUPPORT.display}** ஐ அழைக்கவும்.`; },
     busy: 'மிக வேகமாகச் செய்திகளை அனுப்புகிறீர்கள். சிறிது நேரம் காத்திருக்கவும்.',
     leadTitle: 'எங்கள் பயணக் குழுவிடமிருந்து உடனடி அழைப்பைப் பெறுங்கள்',
     leadSub: 'உங்கள் விவரங்களைப் பகிர்ந்தால் எங்கள் குழு நேரடியாக உதவும்.',
@@ -489,7 +489,7 @@ export function AiChatWidget({
                 <button type="button" aria-pressed={lang === 'en'} onClick={() => chooseLang('en')}>EN</button>
                 <button type="button" aria-pressed={lang === 'ta'} onClick={() => chooseLang('ta')} lang="ta">தமிழ்</button>
               </div>
-              <a href={`tel:${SUPPORT_PHONE}`} className="ai-chat-call" title={`${t.callLabel}: ${SUPPORT_PHONE_DISPLAY}`} aria-label={`${t.callLabel}: ${SUPPORT_PHONE_DISPLAY}`}>
+              <a href={`tel:${SUPPORT.phone}`} className="ai-chat-call" title={`${t.callLabel}: ${SUPPORT.display}`} aria-label={`${t.callLabel}: ${SUPPORT.display}`}>
                 <Icon name="phone" size={16} />
               </a>
               <button type="button" className="ai-chat-close" onClick={() => setOpen(false)} aria-label={t.closeChat}>

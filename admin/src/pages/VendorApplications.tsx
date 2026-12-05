@@ -494,9 +494,9 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50" onClick={() => !busy && onClose()} />
-      <aside className="relative w-full max-w-2xl h-full bg-[#F7F7F7] shadow-2xl flex flex-col">
+      <aside className="relative w-full max-w-3xl max-h-[calc(100dvh-2rem)] rounded-2xl overflow-hidden bg-[#F7F7F7] shadow-2xl flex flex-col">
         {/* Header */}
         <div className="bg-white border-b border-line px-6 py-4 flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -514,7 +514,7 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-4">
           {vendor.review?.note && (
             <div className="rounded-xl border border-line bg-white p-3 text-[12px]">
               <div className="font-bold text-ink mb-1">

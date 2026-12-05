@@ -234,6 +234,8 @@ export interface TollReceipt {
 
 export interface TripDetails {
   id: string;
+  /** "Pay to confirm" on a cash duty (server-written): what is owed and by when. */
+  payToConfirm?: { status: string; party: 'driver' | 'vendor'; amount: number; share: number; penalty: number; payByMs: number };
   bookingId: string;
   customerName: string;
   /** Empty: the number is revealed on demand by the server (T-8h, assigned driver only). */
@@ -474,6 +476,8 @@ export interface PayoutRequest {
   /** Bank / UPI reference once paid (when the finance team records one). */
   utr: string;
   processedAt: string;
+  /** TDS taken from this payout; the rest of `amount` is what is transferred. */
+  tdsAmount?: number;
 }
 
 export type NotificationCategory = 'bookings' | 'approvals' | 'trips' | 'payments' | 'penalties' | 'general';

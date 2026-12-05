@@ -11,6 +11,7 @@ import { useInbox } from '../../context/Inbox';
 import { Segmented, Sheet, TextField } from '../../components/ui';
 import { DuesPaymentSheet } from '../../components/DuesPaymentSheet';
 import { DepositSheet } from '../../components/DepositSheet';
+import { LedgerDownload } from '../../components/LedgerDownload';
 import { Badge, Btn, Empty, Eyebrow, Feedback, Grid, Notice, Panel, Small, Tabs, TextLink, type IconName, type Tone } from '../../components/kit/core';
 import { dayTime, rupees } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
@@ -26,6 +27,7 @@ import { penaltyTone } from './PenaltyScreen';
 import { NesamStrip } from '../../components/kit/NesamStrip';
 import { colors, fontFamily } from '../../theme';
 import { useLayout } from '../../theme/responsive';
+import { TdsNote } from '../../components/TdsNote';
 
 const ENTRY: Record<string, { label: string; tab: WalletTab; icon: IconName }> = {
   trip_earning: { label: 'Trip earning', tab: 'Trips', icon: 'swap-horizontal' },
@@ -38,6 +40,7 @@ const ENTRY: Record<string, { label: string; tab: WalletTab; icon: IconName }> =
   due_payment: { label: 'Dues payment', tab: 'Payments', icon: 'add-circle-outline' },
   due_payment_held: { label: 'Dues payment · held for review', tab: 'Payments', icon: 'add-circle-outline' },
   office_adjustment: { label: 'NESAM office adjustment', tab: 'Payments', icon: 'swap-horizontal' },
+  duty_refund: { label: 'Duty payment refunded', tab: 'Payments', icon: 'swap-horizontal' },
 };
 const STATUS: Record<string, string> = {
   pending: 'Awaiting customer payment', available: 'Available', reserved: 'Held for payout', completed: 'Completed', cancelled: 'Released', held: 'Held by NESAM for review',
@@ -83,7 +86,9 @@ export function WalletOverview() {
     return () => clearInterval(timer);
   }, []);
   const waiting = heldTripMoney(d.ledger, now, partnerRules().withdrawHoldHours);
-  const withdrawable = Math.max(0, Math.floor(w.available - waiting.held));
+  // Money paid for cash duties still to be driven stays until they are over (the server holds it too).
+  const forDuties = (d.bookings ?? []).reduce((sum, b) => sum + (b.payToConfirm && (b.payToConfirm.status === 'paid' || b.payToConfirm.status === 'covered') && b.status !== 'Completed' && b.status !== 'Cancelled' ? b.payToConfirm.share : 0), 0);
+  const withdrawable = Math.max(0, Math.floor(w.available - waiting.held - forDuties));
   const negative = w.available < 0;
   const dep = d.deposit;
   // Once a refund is requested or the deposit is settled, only the office changes it.
@@ -123,6 +128,12 @@ export function WalletOverview() {
               <View style={styles.heldBanner}>
                 <Ionicons name="time-outline" size={13} color={colors.warning} />
                 <Text style={styles.heldText}>{rupees(Math.min(waiting.held, w.available))} can be withdrawn after {new Date(waiting.releaseAtMs).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true })}</Text>
+              </View>
+            ) : null}
+            {forDuties > 0 && w.available > 0 ? (
+              <View style={styles.heldBanner}>
+                <Ionicons name="time-outline" size={13} color={colors.warning} />
+                <Text style={styles.heldText}>{rupees(Math.min(forDuties, w.available))} is kept for your cash duties until they are over</Text>
               </View>
             ) : null}
             {w.reserved ? (
@@ -191,6 +202,7 @@ export function WalletActivity({ asked }: { asked?: WalletTab }) {
 
   return (
     <View>
+      <LedgerDownload />
       <View style={{ alignItems: 'center' }}><Eyebrow>TRANSACTION HISTORY</Eyebrow></View>
       <Tabs value={tab} onChange={setTab} style={{ marginTop: 10, marginBottom: 12 }} items={(['All', 'Trips', 'Payments', 'Penalties', 'Payouts'] as WalletTab[]).map((id) => ({ id, label: id, count: id === 'Penalties' ? penalties.length || undefined : undefined }))} />
 
@@ -225,7 +237,7 @@ export function WalletActivity({ asked }: { asked?: WalletTab }) {
               <View key={p.id} style={styles.payRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.payTitle}>{rupees(p.amount)} · {p.method}</Text>
-                  <Small>{p.utr ? `UTR ${p.utr} · ` : ''}{p.createdMs ? dayTime(new Date(p.createdMs)) : p.requestedAt}</Small>
+                  <Small>{p.tdsAmount ? `TDS ${rupees(p.tdsAmount)} · Sent ${rupees(p.amount - p.tdsAmount)} · ` : ''}{p.utr ? `UTR ${p.utr} · ` : ''}{p.createdMs ? dayTime(new Date(p.createdMs)) : p.requestedAt}</Small>
                 </View>
                 <Badge label={p.status} tone={p.status === 'Paid' ? 'green' : p.status === 'Pending' ? 'amber' : p.status === 'Rejected' ? 'red' : 'neutral'} />
               </View>
@@ -340,6 +352,7 @@ function PayoutSheet({ withdrawable, onClose }: { withdrawable: number; onClose:
           ? <Text style={styles.payTitle}>{profile.upiId || 'No UPI ID on file'}</Text>
           : <><Text style={[styles.payTitle, { marginTop: 6 }]}>{profile.bankAccountName || 'No account on file'}</Text><Small>{[profile.bankAccountNumber, profile.ifscCode].filter(Boolean).join(' · ')}</Small></>}
       </Panel>
+      <TdsNote amount={Number(amount) || 0} />
       <Feedback tone="error" message={error} />
       <Btn title="Confirm request" icon="checkmark" busy={busy} full onPress={() => void submit()} style={{ marginTop: 14 }} />
     </Sheet>

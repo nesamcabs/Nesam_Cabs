@@ -26,7 +26,7 @@ import { subscribeToBoardingOtp, subscribeToBooking } from '../services/rideServ
 import { playConfirmationSound, isConfirmationSoundOn, setConfirmationSound } from '../services/confirmationSound';
 import { customerStatus, milestones, tripStatusChip } from '../utils/tripView';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, SUPPORT_WHATSAPP } from '../config/constants';
+import { SUPPORT } from '../config/constants';
 import type { TripRecord } from '../types';
 import { formatDateTime, formatDistance, formatINR, formatPhone, formatTime } from '../utils/format';
 import { describeError } from '../utils/retry';
@@ -141,10 +141,10 @@ export function ActiveRideScreen({ route, navigation }: Props) {
     : payTone === 'success' ? 'Paid' : paidTotal > 0 ? 'Part paid' : trip.paymentMethod === 'UPI' ? 'Pay by UPI' : 'Pay at drop';
 
   const callDriver = () => driverPhone && void Linking.openURL(`tel:${driverPhone}`);
-  const callOffice = () => void Linking.openURL(`tel:${SUPPORT_PHONE}`);
+  const callOffice = () => void Linking.openURL(`tel:${SUPPORT.phone}`);
   const whatsApp = () => {
     const text = encodeURIComponent(`Hi NESAM Cabs, I am enquiring about my booking reference #${ref}`);
-    void Linking.openURL(`https://wa.me/${SUPPORT_WHATSAPP}?text=${text}`);
+    void Linking.openURL(`https://wa.me/${SUPPORT.whatsapp}?text=${text}`);
   };
 
   return (
@@ -309,7 +309,7 @@ export function ActiveRideScreen({ route, navigation }: Props) {
         {/* Help & actions */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Need help with this trip?</Text>
-          <Action icon="phone" label={`Call NESAM · ${SUPPORT_PHONE_DISPLAY}`} accent onPress={callOffice} />
+          <Action icon="phone" label={`Call NESAM · ${SUPPORT.display}`} accent onPress={callOffice} />
           <Action icon="message-circle" label="WhatsApp NESAM" onPress={whatsApp} />
           <Action icon="share-2" label="Share trip details" onPress={() => void shareTrip(trip, null)} />
           {!isCompleted && !isCancelled ? <Action icon="calendar-clock" label="Request a change" onPress={() => navigation.navigate('Support', { bookingId: trip.id })} /> : null}

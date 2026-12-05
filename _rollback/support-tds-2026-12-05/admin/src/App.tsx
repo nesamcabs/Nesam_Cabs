@@ -1,0 +1,594 @@
+import { RecordPeekProvider } from "./components/peek/RecordPeek";
+import { useState, useEffect, useRef } from "react";
+import { mountDomTranslator } from "./i18n/domTranslator";
+import Sidebar from "./components/Sidebar";
+import Header from "./components/Header";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import {
+  subscribeToAdminSession,
+  signOutAdmin,
+  type AdminSession,
+} from "./services/authService";
+
+// Pages — Existing
+import Dashboard from "./pages/Dashboard";
+import Bookings from "./pages/Bookings";
+import BookingDetails from "./pages/BookingDetails";
+import Customers from "./pages/Customers";
+import Drivers from "./pages/Drivers";
+import Vehicles from "./pages/Vehicles";
+import Payments from "./pages/Payments";
+import Invoices from "./pages/Invoices";
+import Services from "./pages/Services";
+import TourPackages from "./pages/TourPackages";
+import Locations from "./pages/Locations";
+import LocalDuties from "./pages/LocalDuties";
+import Pricing, { CATEGORIES_VIEW, type PricingView } from "./pages/Pricing";
+import Support from "./pages/Support";
+import Offers from "./pages/Offers";
+import Reviews from "./pages/Reviews";
+import DriverRatings from "./pages/DriverRatings";
+import Settings from "./pages/Settings";
+
+// Page — New (Enterprise Multi-Vendor)
+import Vendors from "./pages/Vendors";
+import PartnerLinks from "./pages/PartnerLinks";
+import PartnerRequests from "./pages/PartnerRequests";
+import Marketplace from "./pages/Marketplace";
+import Trips from "./pages/Trips";
+import Penalties from "./pages/Penalties";
+import DriverEarnings from "./pages/DriverEarnings";
+import VendorFinance from "./pages/VendorFinance";
+import SecurityDeposit from "./pages/SecurityDeposit";
+import PartnerRules from "./pages/PartnerRules";
+import Updates from "./pages/Updates";
+import VendorBids from "./pages/VendorBids";
+import ReportsGst from "./pages/ReportsGst";
+import Communication from "./pages/Communication";
+import StaffRoles from "./pages/StaffRoles";
+import SecurityEvents from "./pages/SecurityEvents";
+import TripPhotoReview from "./pages/TripPhotoReview";
+import TripTracking from "./pages/TripTracking";
+import LegalDocuments from "./pages/LegalDocuments";
+import LegalGate from "./components/LegalGate";
+import B2BIntegrations from "./pages/B2BIntegrations";
+import QuickFare from "./pages/QuickFare";
+import BusinessAccounts from "./pages/BusinessAccounts";
+import VendorDrivers from "./pages/VendorDrivers";
+import Verification from "./pages/Verification";
+import Accounts from "./pages/Accounts";
+import FullFinal from "./pages/FullFinal";
+import { AccessProvider } from "./components/AccessContext";
+import { useAutoCancelSweep } from "./hooks/useAutoCancelSweep";
+import { endStaffSession, logActivity, startStaffSession } from "./services/staffSessionService";
+import { NotificationProvider } from "./components/NotificationHost";
+import { PagePopups, Toast, useToast } from "./components/Feedback";
+import { canAccessPage, canDo, canExportFrom, landingPage, needsRedactedBookings } from "./config/permissions";
+import { setRedactedBookingReads, setRedactedCustomerReads } from "./services/adminFirestoreService";
+import { setExportGuard } from "./utils/exportData";
+import { useNavBadges } from "./hooks/useNavBadges";
+import { DeskProvider, hasCommandDesk, loadDeskPrefs, saveDeskPrefs, type DeskId, type DeskState } from "./components/shell/DeskContext";
+import type { SourceScope } from "./domain/commandDesk";
+import { NAV_GROUPS, groupOfPage } from "./components/shell/navConfig";
+import { resolveAdminDestination } from "./config/adminNavigation";
+import { canLeaveFareWorkspace } from "./services/fareWorkspaceGuard";
+import { PermissionDenied } from "./components/ui";
+
+const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
+  dashboard: { title: "Dashboard", breadcrumb: ["Operations"] },
+  bookings: { title: "All Bookings", breadcrumb: ["Operations", "Bookings"] },
+  "quick-fare": { title: "Quick fare", breadcrumb: ["Operations", "Quick fare"] },
+  business: { title: "Business Accounts", breadcrumb: ["People & Fleet", ""] },
+  "vendor-drivers": { title: "Fleet Drivers", breadcrumb: ["People & Fleet", ""] },
+  verification: { title: "Verification", breadcrumb: ["People & Fleet", ""] },
+  accounts: { title: "Accounts", breadcrumb: ["Finance", ""] },
+  "full-final": { title: "Full & Final", breadcrumb: ["Finance", ""] },
+  "booking-detail": { title: "Bookings", breadcrumb: ["Operations", "Bookings", "Details"] },
+  trips: { title: "Live Trips", breadcrumb: ["Operations", "Trips"] },
+  marketplace: { title: "Open Trip Marketplace", breadcrumb: ["Operations", "Open Marketplace"] },
+  "vendor-bids": { title: "Nesam Partner Bids", breadcrumb: ["Operations", "Nesam Partner Bids"] },
+  customers: { title: "Customers", breadcrumb: ["People & Fleet", ""] },
+  vendors: { title: "Nesam Partner Management", breadcrumb: ["People & Fleet", ""] },
+  drivers: { title: "Drivers", breadcrumb: ["People & Fleet", "Nesam Drivers"] },
+  "partner-links": { title: "Partner Links", breadcrumb: ["People & Fleet", ""] },
+  "partner-requests": { title: "Partner Requests", breadcrumb: ["Operations", ""] },
+  vehicles: { title: "Fleet", breadcrumb: ["People & Fleet", ""] },
+  // Older entry point: opens Service & Fare Settings → Cab types → Vehicle categories.
+  categories: { title: "Vehicle Categories", breadcrumb: ["Office", "Service & Fare Settings", "Cab types"] },
+  services: { title: "Services", breadcrumb: ["Office", ""] },
+  packages: { title: "Tour Packages", breadcrumb: ["Office", ""] },
+  locations: { title: "Locations", breadcrumb: ["Office", ""] },
+  pricing: { title: "Pricing & Fare Management", breadcrumb: ["Office", "Pricing & Fare"] },
+  "local-duties": { title: "Local Duties", breadcrumb: ["Operations", "Local Duties"] },
+  "trip-photos": { title: "Snap Check", breadcrumb: ["Operations", "Snap Check"] },
+  "trip-tracking": { title: "Live Tracking", breadcrumb: ["Operations", "Live Tracking"] },
+  "fare-rules": { title: "Service & Fare Settings", breadcrumb: ["Office", "Service & Fare Settings"] },
+  "extra-charges": { title: "Service & Fare Settings", breadcrumb: ["Office", "Service & Fare Settings", "Extra charges"] },
+  offers: { title: "Offers & Coupons", breadcrumb: ["Office", ""] },
+  payments: { title: "Payments", breadcrumb: ["Finance", ""] },
+  invoices: { title: "Invoices", breadcrumb: ["Finance", ""] },
+  earnings: { title: "Driver Earnings & TDS", breadcrumb: ["Finance", ""] },
+  "vendor-finance": { title: "Nesam Partner Finance & GST", breadcrumb: ["Finance", ""] },
+  "security-deposit": { title: "Security Deposit", breadcrumb: ["Finance", ""] },
+  "partner-rules": { title: "Rules & Limits", breadcrumb: ["Administration", ""] },
+  "updates-sos": { title: "SOS", breadcrumb: ["Updates", "SOS"] },
+  "updates-app": { title: "App Update", breadcrumb: ["Updates", "App Update"] },
+  "updates-rating": { title: "Low Rating Action", breadcrumb: ["Updates", "Low Rating Action"] },
+  penalties: { title: "Penalties & Disputes", breadcrumb: ["Finance", ""] },
+  reports: { title: "Reports & Analytics", breadcrumb: ["Finance", "Reports & Analytics"] },
+  b2b: { title: "Corporate & B2B Integrations", breadcrumb: ["Office", ""] },
+  notifications: { title: "Notifications", breadcrumb: ["Office", "Communication"] },
+  reviews: { title: "Reviews & Ratings", breadcrumb: ["Office", ""] },
+  "driver-ratings": { title: "Driver Ratings", breadcrumb: ["Office", ""] },
+  staff: { title: "Staff & Access", breadcrumb: ["Office", "Staff & Access"] },
+  settings: { title: "Settings", breadcrumb: ["Office", ""] },
+  security: { title: "Security & Audit", breadcrumb: ["Office", "Security & Audit"] },
+  legal: { title: "Terms, Privacy & Consent", breadcrumb: ["Office", "Terms & Privacy"] },
+  support: { title: "Help & support", breadcrumb: ["Office", "Support"] },
+};
+
+/** Every page in sidebar order — the landing page is the first one the signed-in admin may open. */
+const NAV_ORDER = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
+
+/** A "profile:<id>" tab opens that record's profile on the Driver Partners / Vehicles registry. */
+const profileOf = (tab?: string) => (tab?.startsWith("profile:") ? tab.slice("profile:".length) : undefined);
+
+function AdminShell({ session }: { session: AdminSession }) {
+  const home = landingPage(session.access, NAV_ORDER) ?? "dashboard";
+  const [activePage, setActivePage] = useState(home);
+  const [collapsed, setCollapsed] = useState(false);
+  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(
+    null,
+  );
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [profileVisit, setProfileVisit] = useState(0);
+  const badges = useNavBadges(session.access);
+  useAutoCancelSweep(session.access.permissions.includes("operations"));
+  const [bookingsTab, setBookingsTab] = useState<string | undefined>(undefined);
+  const { toast, show: showToast } = useToast(9000);
+  // Creating a booking needs the Bookings → Create right; Quick Fare hides its Book buttons without it.
+  const canCreateBooking = canDo(session.access, "Bookings", "create");
+  const canQuickFare = canAccessPage(session.access, "quick-fare");
+  // Dashboard desk and booking source: chosen in the header on any page, kept while navigating.
+  const [desk, setDesk] = useState<DeskId>(() => loadDeskPrefs().desk);
+  const [deskRequest, setDeskRequest] = useState(0);
+  const [source, setSource] = useState<SourceScope>(() => loadDeskPrefs().source);
+  useEffect(() => saveDeskPrefs({ desk, source }), [desk, source]);
+
+  const currentPage = selectedBookingId ? "booking-detail" : activePage;
+  const baseMeta = pageMeta[currentPage] || pageMeta["dashboard"];
+  // The top bar names the page the way the sidebar does; detail screens keep their own title.
+  const navLabel = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === currentPage)?.label;
+  // The breadcrumb names the same group the sidebar shows the page in.
+  const group = groupOfPage(currentPage);
+  const meta = { ...baseMeta, title: navLabel ?? baseMeta.title, breadcrumb: group ? [group, ...baseMeta.breadcrumb.slice(1)] : baseMeta.breadcrumb };
+
+  // Access reduced while signed in (the Master changed this Staff ID): leave a page that is no
+  // longer allowed. Direct opens of a forbidden page still show the no-access screen below.
+  const accessKey = JSON.stringify([session.access.permissions, session.access.matrix, session.access.duty, session.access.accessVersion ?? 0]);
+  const lastAccessKey = useRef(accessKey);
+  useEffect(() => {
+    if (lastAccessKey.current === accessKey) return;
+    lastAccessKey.current = accessKey;
+    if (!canAccessPage(session.access, currentPage)) {
+      setSelectedBookingId(null);
+      setActivePage(home);
+      showToast("Your access was changed by the Master account. This page is no longer available to you.", "error");
+    }
+  }, [accessKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Exports and prints follow the Export right of the page that is open.
+  useEffect(() => {
+    setExportGuard(() => (canExportFrom(session.access, currentPage) ? null : "Your Staff ID does not include Export for this page. Ask the Master account."));
+  }, [session.access, currentPage]);
+
+  // Staff activity: this tab's session (heartbeat, revocation) and a page-view log.
+  useEffect(() => startStaffSession(session.access.staffCode ?? ""), [session.user.uid, session.access.staffCode]);
+  useEffect(() => { logActivity("View page", meta.title, currentPage === "booking-detail" ? selectedBookingId ?? "" : meta.title); }, [currentPage, selectedBookingId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // What Service & Fare Settings restores on mount (pricingView).
+  const pricingView = useRef<PricingView | null>(null);
+
+  /** Opens a page; false when the open Fare Settings workspace kept the admin on it (unsaved changes). */
+  const navigate = (page: string, tab?: string): boolean => {
+    if (!canLeaveFareWorkspace()) return false;
+    ({ page, tab } = resolveAdminDestination(page, tab));
+    setBookingsTab(tab);
+    setActivePage(page);
+    setSelectedBookingId(null);
+    setMobileNavOpen(false);
+    return true;
+  };
+
+  /** Command Desk / Dispatch Desk from the header: the Dashboard on that desk, from any page; the source stays as chosen. */
+  const selectDesk = (d: DeskId) => {
+    if (currentPage !== "dashboard" && !navigate("dashboard")) return;
+    setDesk(d);
+    setDeskRequest((n) => n + 1);
+  };
+  const deskState: DeskState = { available: hasCommandDesk(session.access), desk, request: deskRequest, source, selectDesk, setSource };
+
+  /** Notification / shortcut targets: a booking opens its details, anything else is a page. */
+  const openTarget = (page: string, bookingId?: string) => {
+    if (page === "booking-detail" && bookingId) {
+      if (!canLeaveFareWorkspace()) return;
+      setActivePage("bookings");
+      setSelectedBookingId(bookingId);
+      setMobileNavOpen(false);
+      return;
+    }
+    // Aliases (older or server-side names) resolve before the existence check, so they never fall back to the home page.
+    const dest = resolveAdminDestination(page);
+    navigate(pageMeta[dest.page] ? dest.page : home, dest.tab);
+  };
+
+  /**
+   * "Full details" / "Full profile" on the side panel. A booking opens its page, with Back returning to the page the
+   * admin was on; a driver or car opens its profile on its own register.
+   */
+  const openFull = (page: string, id: string): boolean => {
+    if (page !== "booking-detail") {
+      if (!navigate(page, `profile:${id}`)) return false;
+      // The same profile asked for again has to open again.
+      setProfileVisit((n) => n + 1);
+      return true;
+    }
+    if (!canLeaveFareWorkspace()) return false;
+    setSelectedBookingId(id);
+    setMobileNavOpen(false);
+    return true;
+  };
+
+  const dashboard = (
+    <Dashboard
+      onNavigate={navigate}
+      onSelectBooking={(id) => setSelectedBookingId(id)}
+      onQuickFare={() => navigate("quick-fare")}
+      badges={badges}
+    />
+  );
+
+  const renderPage = () => {
+    if (!canAccessPage(session.access, currentPage)) {
+      return <PermissionDenied area={meta.title} roleName={session.access.roleName} />;
+    }
+    if (selectedBookingId) {
+      return (
+        <BookingDetails
+          bookingId={selectedBookingId}
+          onBack={() => setSelectedBookingId(null)}
+          onNavigate={navigate}
+        />
+      );
+    }
+
+    switch (activePage) {
+      // Overview
+      case "dashboard":
+        return dashboard;
+      case "trips":
+        return <Trips key={bookingsTab ?? "trips"} initialTab={bookingsTab} onOpenBooking={(id) => openTarget("booking-detail", id)} />;
+
+      // Bookings
+      case "bookings":
+        return (
+          <Bookings
+            key={bookingsTab ?? "default"}
+            initialTab={bookingsTab}
+            onSelectBooking={(id) => setSelectedBookingId(id)}
+            onQuickFare={() => navigate("quick-fare")}
+          />
+        );
+      case "quick-fare":
+        return (
+          <QuickFare
+            canBook={canCreateBooking}
+            onNavigate={(page, tab) => navigate(page, tab)}
+            onSelectBooking={(id) => {
+              setActivePage("bookings");
+              setSelectedBookingId(id);
+            }}
+            onEnquirySaved={() => showToast("Enquiry saved. The fare and terms are retained.")}
+          />
+        );
+      case "marketplace":
+        return <Marketplace onSelectBooking={(id) => setSelectedBookingId(id)} />;
+      case "vendor-bids":
+        return <VendorBids onOpenBooking={(id) => setSelectedBookingId(id)} />;
+
+      // People
+      case "customers":
+        return (
+          <Customers
+            onNavigate={navigate}
+            onBookCustomer={canCreateBooking ? () => navigate("quick-fare") : undefined}
+          />
+        );
+      case "business":
+        return <BusinessAccounts onQuote={() => navigate("quick-fare")} />;
+      case "vendor-drivers":
+        return <VendorDrivers key={bookingsTab ?? "vendor-drivers"} initialProfile={profileOf(bookingsTab)} onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
+      case "verification":
+        return <Verification onBack={() => navigate("dashboard")} />;
+      case "accounts":
+        return <Accounts key={bookingsTab ?? "accounts"} initialTab={bookingsTab} onNavigate={navigate} />;
+      case "full-final":
+        return <FullFinal key={bookingsTab ?? "ff"} initialTab={bookingsTab} onOpenBooking={(id) => openTarget("booking-detail", id)} />;
+      case "vendors":
+        return <Vendors onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
+      case "drivers":
+        return <Drivers key={bookingsTab ?? "drivers"} initialProfile={profileOf(bookingsTab)} onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
+      case "partner-links":
+        return <PartnerLinks />;
+      case "partner-requests":
+        return <PartnerRequests onOpenBooking={(id) => openTarget("booking-detail", id)} />;
+
+      // Fleet
+      case "vehicles":
+        return <Vehicles key={bookingsTab ?? "vehicles"} initialProfile={profileOf(bookingsTab)} onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
+      case "categories":
+        // Vehicle Categories now lives under Service & Fare Settings → Cab types; this keeps older links and the sidebar shortcut working
+        // (same pricing access). Re-keyed so arriving from the Pricing page itself still opens the right section.
+        return (
+          <Pricing
+            key="categories-alias"
+            onNavigate={navigate}
+            restore={pricingView.current ?? CATEGORIES_VIEW}
+            onRestored={() => { pricingView.current = null; }}
+          />
+        );
+
+      // Finance
+      case "payments":
+        return <Payments onSelectBooking={(id) => setSelectedBookingId(id)} />;
+      case "invoices":
+        return <Invoices />;
+      case "earnings":
+        return <DriverEarnings />;
+      case "vendor-finance":
+        return <VendorFinance />;
+      case "security-deposit":
+        return <SecurityDeposit />;
+
+      // Compliance
+      case "penalties":
+        return <Penalties onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
+      case "reports":
+        return <ReportsGst key={bookingsTab ?? "reports"} initialTab={bookingsTab} onNavigate={navigate} />;
+
+      // System
+      case "b2b":
+        return <B2BIntegrations />;
+      case "notifications":
+        return <Communication onNavigate={setActivePage} initialTab={bookingsTab} />;
+      case "staff":
+        return <StaffRoles />;
+      case "services":
+        return <Services />;
+      case "packages":
+        return <TourPackages />;
+      case "locations":
+        return <Locations />;
+      case "fare-rules":
+      case "extra-charges":
+      case "pricing":
+        return (
+          <Pricing
+            onNavigate={navigate}
+            restore={pricingView.current}
+            onRestored={() => { pricingView.current = null; }}
+          />
+        );
+      case "local-duties":
+        return <LocalDuties />;
+      case "trip-tracking":
+        return <TripTracking onOpenBooking={(id) => openTarget("booking-detail", id)} />;
+      case "trip-photos":
+        return <TripPhotoReview onOpenBooking={(id) => openTarget("booking-detail", id)} onOpenRules={() => {
+          pricingView.current = { tab: "Rules & penalties", sel: { state: "", city: "", area: "" }, filter: "All", scrollY: 0 };
+          navigate("pricing");
+        }} />;
+      case "offers":
+        return <Offers />;
+      case "reviews":
+        return <Reviews />;
+      case "driver-ratings":
+        return <DriverRatings onOpenBooking={(id) => openTarget("booking-detail", id)} />;
+      case "partner-rules":
+        return <PartnerRules onNavigate={navigate} />;
+      case "updates-sos":
+        return <Updates key="sos" section="sos" />;
+      case "updates-app":
+        return <Updates key="app" section="app" />;
+      case "updates-rating":
+        return <Updates key="rating" section="rating" />;
+      case "settings":
+        return <Settings />;
+      case "security":
+        return <SecurityEvents onOpenBooking={(id) => openTarget("booking-detail", id)} />;
+      case "legal":
+        return <LegalDocuments />;
+      case "support":
+        return <Support onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
+
+      default:
+        return canAccessPage(session.access, "dashboard") ? dashboard : <PermissionDenied area={meta.title} roleName={session.access.roleName} />;
+    }
+  };
+
+  // Escape closes the mobile navigation drawer.
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileNavOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileNavOpen]);
+
+  return (
+    <AccessProvider value={session.access}>
+    <NotificationProvider onOpen={openTarget}>
+    <DeskProvider value={deskState}>
+    <RecordPeekProvider can={(page) => canAccessPage(session.access, page)} onFull={openFull}>
+    <div className="ds-workspace" data-collapsed={collapsed} data-route={currentPage}>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:bg-white focus:px-3 focus:py-2 focus:rounded-md focus:shadow-md">
+        Skip to content
+      </a>
+      <Sidebar
+        activePage={activePage}
+        onNavigate={navigate}
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed(!collapsed)}
+        mobileOpen={mobileNavOpen}
+        onCloseMobile={() => setMobileNavOpen(false)}
+        userName={session.user.displayName}
+        userEmail={session.user.email}
+        access={session.access}
+        badges={badges}
+        homePage={home}
+      />
+
+      <div className="ds-main-wrap">
+        <Header
+          pageId={currentPage}
+          title={meta.title}
+          breadcrumb={meta.breadcrumb}
+          onNavigate={navigate}
+          onOpen={openTarget}
+          onQuickFare={canQuickFare ? () => navigate("quick-fare") : undefined}
+          onOpenMenu={() => setMobileNavOpen(true)}
+          userName={session.user.displayName}
+          userEmail={session.user.email}
+          userRole={session.access.roleName}
+          onSignOut={endStaffSession}
+        />
+
+        <main id="main" tabIndex={-1} className="ds-main">
+          <div className="ds-page" key={profileVisit}><PagePopups value={currentPage}>{renderPage()}</PagePopups></div>
+        </main>
+        <footer className="ds-footer">
+          <span>NESAM CABS · {session.access.isSuper ? "Master Admin" : session.access.roleName}</span>
+          <span>Signed in as {session.user.email}</span>
+        </footer>
+      </div>
+      <Toast toast={toast} />
+    </div>
+    </RecordPeekProvider>
+    </DeskProvider>
+    </NotificationProvider>
+    </AccessProvider>
+  );
+}
+
+export default function App() {
+  const [session, setSession] = useState<AdminSession | null | undefined>(
+    undefined,
+  );
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+
+  useEffect(() => {
+    mountDomTranslator();
+    return subscribeToAdminSession(setSession);
+  }, []);
+
+  if (session === undefined) {
+    return (
+      <div
+        className="h-screen w-screen flex items-center justify-center"
+        style={{ background: "#F5F5F5" }}
+      >
+        <div className="text-[13px] text-faint">Loading…</div>
+      </div>
+    );
+  }
+
+  if (session === null) {
+    if (authMode === "signup") {
+      return <Signup onBackToLogin={() => setAuthMode("signin")} />;
+    }
+    return <Login onSignUp={() => setAuthMode("signup")} />;
+  }
+
+  const isActiveAdmin = session.role === "admin" && session.status === "active" && (session.access.accountStatus ?? "Active") === "Active";
+
+  if (!isActiveAdmin) {
+    const [title, message] =
+      session.role === "pending" && session.status === "rejected"
+        ? ["Request declined", `Your request for staff access was declined${session.rejectionReason ? `: ${session.rejectionReason}` : "."}`]
+        : session.role === "pending"
+          ? ["Awaiting approval", "Your staff access request has been received. A super admin will assign your role from Staff & Access."]
+          : session.role === "admin" && session.access.accountStatus === "Invited"
+            ? ["Awaiting activation", "Your Staff ID has been created. The Master account will activate it before you can open the workspace."]
+          : session.role === "admin" && session.access.accountStatus === "Suspended"
+            ? ["Account suspended", "Your Staff ID is suspended. Contact the Master account (super admin) for details."]
+          : session.role === "admin"
+            ? ["Account deactivated", "Your staff account is deactivated. Contact a super admin if you need access again."]
+            : ["Access not authorized", "This account is not a staff account. Contact the platform team if you believe this is a mistake."];
+    return (
+      <div
+        className="h-screen w-screen flex items-center justify-center px-4"
+        style={{ background: "#F5F5F5" }}
+      >
+        <div className="max-w-sm text-center bg-white rounded-2xl border border-line p-8 shadow-sm">
+          <h1 className="text-[16px] font-bold text-ink mb-2">
+            {title}
+          </h1>
+          <p className="text-[13px] text-muted mb-6">
+            {message} ({session.user.email})
+          </p>
+          <button
+            onClick={() => signOutAdmin()}
+            className="px-4 py-2 text-[13px] font-semibold text-white rounded-lg hover:opacity-90 transition-all"
+            style={{ background: "#d6162a" }}
+          >
+            Sign out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!landingPage(session.access, NAV_ORDER)) {
+    return (
+      <StatusScreen
+        title="Access unavailable"
+        message={session.access.kind === "none"
+          ? "Your admin record has no recognised access. Ask the Master account (super admin) to set it up in Staff & Access."
+          : "Your account is active but has no workspace modules yet. Ask the Master account (super admin) to grant access in Staff & Access."}
+        email={session.user.email}
+      />
+    );
+  }
+
+  // Set before any screen subscribes; the shell remounts (fresh listeners) when the right changes.
+  const redacted = needsRedactedBookings(session.access);
+  setRedactedBookingReads(redacted);
+  // A Staff ID reads the masked customer projection; the Master and role-based staff keep the direct read.
+  const maskedCustomers = session.access.kind === "staff";
+  setRedactedCustomerReads(maskedCustomers);
+  return (
+    <LegalGate>
+      <AdminShell key={`${redacted ? "redacted" : "full"}-${maskedCustomers ? "masked" : "open"}`} session={session} />
+    </LegalGate>
+  );
+}
+
+function StatusScreen({ title, message, email }: { title: string; message: string; email: string | null }) {
+  return (
+    <div className="h-screen w-screen flex items-center justify-center px-4" style={{ background: "#F5F5F5" }}>
+      <div className="max-w-sm text-center bg-white rounded-2xl border border-line p-8 shadow-sm">
+        <h1 className="text-[16px] font-bold text-ink mb-2">{title}</h1>
+        <p className="text-[13px] text-muted mb-6">
+          {message} ({email})
+        </p>
+        <button
+          onClick={() => void endStaffSession()}
+          className="px-4 py-2 text-[13px] font-semibold text-white rounded-lg hover:opacity-90 transition-all"
+          style={{ background: "#d6162a" }}
+        >
+          Sign out
+        </button>
+      </div>
+    </div>
+  );
+}

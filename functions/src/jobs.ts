@@ -7,6 +7,7 @@
 // Every job is idempotent, paginated and bounded by a time budget, so a missed run, a retry or two
 // overlapping runs only repeat harmless work.
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { runDutyPaymentJobs } from './dutyPayments';
 import { DocumentData, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { releaseConfigOf } from './release';
@@ -237,9 +238,10 @@ export async function runPeriodicJobs(): Promise<Record<string, unknown>> {
   await step('localDuty', () => runLocalShiftSweep());
   await step('timePackages', () => runTimePackageUpgrades());
   await step('gstDocuments', () => sweepGstReview());
+  await step('dutyPayments', () => runDutyPaymentJobs());
   return report;
 }
 
-export const periodicJobs = onSchedule({ schedule: 'every 5 minutes', timeZone: 'Asia/Kolkata', timeoutSeconds: 300, memory: '512MiB' }, async () => {
+export const periodicJobs = onSchedule({ schedule: 'every 5 minutes', timeZone: 'Asia/Kolkata', timeoutSeconds: 300, memory: '512MiB', secrets: ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET'] }, async () => {
   console.log('periodic jobs', JSON.stringify(await runPeriodicJobs()));
 });

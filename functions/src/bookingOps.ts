@@ -32,6 +32,7 @@ import { endPriorityDispatch } from './priorityDispatch';
 import { approved, requireAdmin, requirePermission, requireSuperAdmin, text, requireDuty, requireAction, requireStaffFlag } from './shared';
 import { asOffered, driverReportText } from './domain/driverReporting';
 import { recomputeWallet } from './ledger';
+import { assertAgentCashCover } from './agentMoney';
 import { Holder, holderOfDuty, planUnallocation, writeUnallocation } from './unallocation';
 
 const code = (b: DocumentData, id: string) => text(b.bookingId) || id;
@@ -73,7 +74,7 @@ async function approveCore(bookingId: string, actor: Approver, note: string, aut
     const stamp = FieldValue.serverTimestamp();
     const byName = actor.role === 'system' ? 'Auto approval' : actor.name;
     // Auto Publish applies only to a booking approved while it is on: this stamp is what queues it (autoPublish.ts).
-    const autoPublish = autoPublishApplies(rules.autoPublish, b) && !b.assignedVendorId && !b.assignedDriverId
+    const autoPublish = autoPublishApplies(rules.autoPublish, b) && b.agentBooking !== true && !b.assignedVendorId && !b.assignedDriverId
       // The method and recipients are those of this booking's own trip type.
       ? (({ mode, audience, driverGroup }) => ({ state: 'queued', mode, audience, driverGroup, attempts: 0, queuedAt: stamp }))(rules.autoPublish.services[autoTripTypeOf(b)])
       : null;
@@ -93,6 +94,13 @@ async function approveCore(bookingId: string, actor: Approver, note: string, aut
   });
   if (booking) await pushAfterCommit(pushes);
   return booking;
+}
+
+/** An agent booking goes straight to partners: approved like any other booking, then published by the agent step. */
+export async function approveAgentBooking(bookingId: string, actor: { uid: string; name: string }): Promise<void> {
+  if ((await db.doc(`bookings/${bookingId}`).get()).data()?.status !== 'Pending') return;
+  const booking = (await approveCore(bookingId, { ...actor, role: 'system' }, 'Agent booking', false))!;
+  await approvalMessage(bookingId, booking);
 }
 
 async function approvalMessage(bookingId: string, booking: DocumentData) {
@@ -535,6 +543,8 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
       commission = p.commission;
     }
     const vehicleNumber = vehicle?.number ?? text(driver.assignedVehicleNumber || driver.vehicleNumber, 20);
+    // A vendor already holding the duty accepted it; anyone new must be able to cover a cash agent duty.
+    if ((vendorId || newDriverId) !== (b.assignedVendorId || b.assignedDriverId)) await assertAgentCashCover(tx, b, agreed, vendorId ? 'vendor' : 'driver', vendorId || newDriverId, 'office');
     // Taken from whoever answers for it now. Another driver of the same Nesam partner is not a removal: nothing is charged.
     const holder = action === 'reassign' || b.assignedVendorId ? await holderOfDuty(tx, b) : null;
     const moved = !!holder && holder.id !== (vendorId || newDriverId);

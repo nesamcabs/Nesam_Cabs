@@ -3,7 +3,7 @@
 import React from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { COPYRIGHT_HOLDER, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/constants';
+import { COPYRIGHT_HOLDER, SUPPORT } from '../config/constants';
 import { ROUTE_CORRIDORS } from '../data/routeCorridors';
 import { useBookingDraft, type HomeService } from '../context/BookingDraft';
 import { NESAM } from '../assets/images';
@@ -56,7 +56,7 @@ export function SiteFooter({ breakout }: { breakout?: boolean }) {
       links: [
         { label: 'Help & Support', run: () => navigation.navigate('Support') },
         { label: 'Special Offers', run: () => navigation.navigate('Offers') },
-        { label: `Call ${SUPPORT_PHONE_DISPLAY}`, run: () => void Linking.openURL(`tel:${SUPPORT_PHONE}`) },
+        { label: `Call ${SUPPORT.display}`, run: () => void Linking.openURL(`tel:${SUPPORT.phone}`) },
       ],
     },
     {

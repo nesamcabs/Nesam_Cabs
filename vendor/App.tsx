@@ -16,11 +16,16 @@ import { AccountStatusScreen, LoadErrorScreen } from './src/screens/auth/Account
 import { OnboardingWizard } from './src/screens/onboarding/OnboardingWizard';
 import { RegistrationGate } from './src/screens/onboarding/RegistrationGate';
 import { MainNavigator } from './src/navigation/MainNavigator';
+import { UpdateGate } from './src/components/UpdateGate';
 import { navigationRef } from './src/navigation/navigationRef';
 import { VendorDataProvider } from './src/context/VendorData';
 import { InboxProvider } from './src/context/Inbox';
 import { LegalGate } from './src/components/LegalGate';
 import { signOutUser, subscribeToAuthUser } from './src/services/authService';
+import { useDeviceSession } from './src/services/deviceSession';
+import { restoreSupportNumbers, watchSupportNumbers } from './src/services/supportNumbers';
+import { agentLinkToken, isAgentMode, leaveAgentMode, restoreAgentMode } from './src/services/agentService';
+import { AgentArea } from './src/screens/agent/AgentScreens';
 import { needsDocuments, subscribeToVendor, type VendorSnapshot } from './src/services/onboardingService';
 import { DocumentsRequiredScreen } from './src/screens/auth/DocumentsRequiredScreen';
 import { describeDataError } from './src/utils/retry';
@@ -28,6 +33,7 @@ import { colors } from './src/theme';
 import { POPPINS_FILES, setPoppinsReady } from './src/theme/fonts';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+void restoreSupportNumbers();
 
 const navTheme = {
   ...DefaultTheme,
@@ -60,8 +66,12 @@ function Root() {
   const [reapplying, setReapplying] = useState(false);
 
   useEffect(() => subscribeToAuthUser(setAuthUser), []);
+  const [agentRestored, setAgentRestored] = useState(false);
+  useEffect(() => void restoreAgentMode().finally(() => setAgentRestored(true)), []);
+  const agent = isAgentMode();
 
   const uid = authUser?.uid;
+  useEffect(() => (uid ? watchSupportNumbers() : undefined), [uid]);
   const key = uid ? `${uid}#${attempt}` : '';
   useEffect(() => {
     if (!uid) return undefined;
@@ -77,6 +87,7 @@ function Root() {
   const vendor = current?.vendor;
   const vendorError = current?.error ?? '';
   const status = vendor?.record.status;
+  useDeviceSession(vendor && !agent ? uid : undefined, 'vendor', () => void signOutUser());
 
   const resolved = authUser !== undefined && (!authUser || vendor !== undefined || !!vendorError);
   const ready = resolved && fontsSettled;
@@ -90,8 +101,10 @@ function Root() {
   };
 
   if (!fontsSettled) return null;
-  if (authUser === undefined) return <FullScreenLoader />;
-  if (!authUser) return <AuthScreen />;
+  if (authUser === undefined || !agentRestored) return <FullScreenLoader />;
+  if (!authUser) return <AuthScreen agentLink={!!agentLinkToken()} />;
+  // Agents are a separate account: none of the fleet screens below.
+  if (agent) return <AgentArea key={authUser.uid} user={authUser} onSignOut={() => { leaveAgentMode(); signOut(); }} />;
   if (vendor === undefined && vendorError) return <LoadErrorScreen message={vendorError} onRetry={() => setAttempt((a) => a + 1)} onSignOut={signOut} />;
   if (vendor === undefined) return <FullScreenLoader label="Loading your account…" />;
 
@@ -114,6 +127,7 @@ function Root() {
         <VendorDataProvider profile={vendor.profile} record={vendor.record}>
           {/* Approved but documents missing: the panel is shown view-only until they are uploaded and verified. */}
           <MainNavigator onSignOut={signOut} locked={needsDocuments(vendor.record) ? vendor.record : null} />
+          <UpdateGate />
         </VendorDataProvider>
       </InboxProvider>
     </LegalGate>

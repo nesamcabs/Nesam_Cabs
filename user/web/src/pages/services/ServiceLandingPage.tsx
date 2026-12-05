@@ -5,7 +5,7 @@ import { serviceSeo } from '@/seo/pages';
 import { Icon } from '@/components/Icon';
 import { ALL_SERVICES, findServiceBySlug } from './servicesData';
 import { ALL_ROUTES } from '../routes/routesData';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 
 export function ServiceLandingPage() {
   const { serviceId } = useParams<{ serviceId: string }>();
@@ -62,8 +62,8 @@ export function ServiceLandingPage() {
             <button type="button" className="btn btn--sun btn--lg" onClick={handleBookNow}>
               Plan &amp; Book {service.tripType} <Icon name="arrow-right" size={18} />
             </button>
-            <a href={`tel:${SUPPORT_PHONE}`} className="btn btn--ghost-light btn--lg">
-              <Icon name="phone" size={18} /> Call {SUPPORT_PHONE_DISPLAY}
+            <a href={`tel:${SUPPORT.phone}`} className="btn btn--ghost-light btn--lg">
+              <Icon name="phone" size={18} /> Call {SUPPORT.display}
             </a>
           </div>
         </div>

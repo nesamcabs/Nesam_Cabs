@@ -10,7 +10,7 @@ import { useVendorData } from '../../context/VendorData';
 import { Btn, Feedback, Notice } from '../kit/core';
 import { requestVehicleLink, type LinkRequestResult, type VehicleLookup } from '../../services/partnerLinks';
 import { CodePanel } from '../../screens/fleet/sheets';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 import { plate as spaced } from '../kit/format';
 import { colors } from '../../theme';
 
@@ -67,7 +67,7 @@ export function VehicleSwap({ found: f, reg, onSent }: { found: VehicleLookup; r
 
       <Option icon="call-outline" title="Call NESAM to swap"
         text={otp ? 'Use this if the last driver cannot be reached.' : 'No driver can confirm this vehicle by code, so the office verifies it with you.'}>
-        <Btn kind={otp ? 'secondary' : 'primary'} icon="call-outline" title={`Call NESAM ${SUPPORT_PHONE_DISPLAY}`} full onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
+        <Btn kind={otp ? 'secondary' : 'primary'} icon="call-outline" title={`Call NESAM ${SUPPORT.display}`} full onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
         <Text style={styles.ready}>Keep the registration number ready: {spaced(f.plate ?? reg)}</Text>
       </Option>
     </View>

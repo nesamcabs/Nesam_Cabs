@@ -313,6 +313,11 @@ export const createBookingPaymentLink = onCall({ secrets: [RAZORPAY_KEY_ID, RAZO
   const input = (request.data ?? {}) as { bookingId?: string; amount?: number; type?: 'advance' | 'full'; description?: string };
   const bookingId = (await import('./shared')).text(input.bookingId, 128);
   if (!bookingId || !/^[A-Za-z0-9_-]{1,128}$/.test(bookingId)) throw new HttpsError('invalid-argument', 'Valid bookingId is required.');
+  return makePaymentLink(bookingId, input, admin);
+});
+
+/** Sends the customer a Razorpay link for what is still due. The caller has checked who may ask. */
+export async function makePaymentLink(bookingId: string, input: { amount?: number; type?: 'advance' | 'full'; description?: string }, admin: { uid: string; name: string }) {
   const ref = db.doc(`bookings/${bookingId}`);
   const snap = await ref.get();
   if (!snap.exists) throw new HttpsError('not-found', 'Booking not found.');
@@ -416,6 +421,6 @@ export const createBookingPaymentLink = onCall({ secrets: [RAZORPAY_KEY_ID, RAZO
     status: 'created',
     delivered: true,
   };
-});
+}
 
 void summarizePayments;

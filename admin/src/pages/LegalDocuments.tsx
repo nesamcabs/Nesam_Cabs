@@ -124,6 +124,8 @@ function Editor({ doc, canEdit, onClose, onDone }: { doc: LegalDoc; canEdit: boo
   const [reviewed, setReviewed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const changed = title !== doc.title || body !== doc.body || checkbox !== doc.checkboxText || required !== doc.requiresAcceptance;
+  // The text shipped with this version of the system; a saved document does not change by itself.
+  const latest = LEGAL_DEFAULTS.find((d) => d.key === doc.id)?.body ?? "";
 
   useEffect(() => { setReviewed(false); }, [title, body, checkbox, required]);
   const save = async (mode: 'draft' | 'publish') => {
@@ -163,6 +165,9 @@ function Editor({ doc, canEdit, onClose, onDone }: { doc: LegalDoc; canEdit: boo
         {error && <Notice tone="error">{error}</Notice>}
         {doc.status === 'Template' && <Notice tone="info">This is an unsaved starter template. Saving a draft keeps it private to staff. Publishing makes this version available to users.</Notice>}
         <Field label="Title"><input value={title} onChange={(e) => setTitle(e.target.value)} disabled={!canEdit || !!busy} maxLength={140} className={inputCls} /></Field>
+        {canEdit && latest && latest !== body ? (
+          <button type="button" className={secondaryBtn} disabled={!!busy} onClick={() => setBody(latest)}>Use the latest text (nothing is saved until you press Save or Publish)</button>
+        ) : null}
         <Field label="Text" hint="Plain text. Blank lines separate paragraphs."><textarea value={body} onChange={(e) => setBody(e.target.value)} disabled={!canEdit || !!busy} maxLength={60000} rows={16} className={`${inputCls} font-mono`} /></Field>
         <Field label="Checkbox text" hint="Exactly what the user ticks. Keep it honest: it should say only that they have read / agree to this document."><input value={checkbox} onChange={(e) => setCheckbox(e.target.value)} disabled={!canEdit || !!busy} maxLength={300} className={inputCls} /></Field>
         <label className="flex items-center gap-2 text-sm font-semibold text-body"><input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} disabled={!canEdit || !!busy} className="w-4 h-4 accent-brand" />Users must accept this before continuing</label>

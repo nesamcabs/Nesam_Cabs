@@ -6,13 +6,14 @@ import { Linking, PanResponder, Platform, Pressable, RefreshControlProps, Scroll
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { KeyboardAvoid, useKeyboardHeight } from '../KeyboardAvoid';
-import { COPYRIGHT_HOLDER, EMERGENCY_NUMBER, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
+import { COPYRIGHT_HOLDER, EMERGENCY_NUMBER, SUPPORT_EMAIL, SUPPORT } from '../../config/constants';
 import { PAGE_TITLES, useCurrentRoute } from '../../navigation/navItems';
 import { nx, nxRadius, nxShadow } from '../../theme/nx';
 import { NxDialog } from './Dialog';
 import { NxIcon } from './Icon';
 import { useLayout } from './layout';
 import { NxButton, isHovered } from './primitives';
+import { SosChoice } from './SosChoice';
 
 // ── Frame state ─────────────────────────────────────────────────────────────
 
@@ -90,11 +91,11 @@ function SupportDialog({ visible, onClose, context }: { visible: boolean; onClos
       compact
       eyebrow={context.tripCode ?? 'NESAM driver support'}
       title={context.tripCode ? (context.started ? 'Trip started · Office help' : 'Help & office') : 'Help & support'}
-      footer={<NxButton title="Call NESAM office" icon="phone" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityLabel={`Call NESAM office on ${SUPPORT_PHONE_DISPLAY}`} />}
+      footer={<NxButton title="Call NESAM office" icon="phone" onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityLabel={`Call NESAM office on ${SUPPORT.display}`} />}
     >
       <View style={styles.helpNumber}>
         <Text style={styles.helpCaps}>NESAM OFFICE</Text>
-        <Text style={styles.supportPhone} numberOfLines={1} adjustsFontSizeToFit>{SUPPORT_PHONE_DISPLAY}</Text>
+        <Text style={styles.supportPhone} numberOfLines={1} adjustsFontSizeToFit>{SUPPORT.display}</Text>
         <Text style={styles.helpIntro}>
           {context.tripCode
             ? context.started
@@ -103,6 +104,7 @@ function SupportDialog({ visible, onClose, context }: { visible: boolean; onClos
             : 'Duty changes, documents and settlements. Keep your trip ID ready.'}
         </Text>
       </View>
+      {visible ? <SosChoice tripCode={context.tripCode} /> : null}
       <View style={styles.helpList}>
         <HelpChoice icon="alert" title={`Emergency: police (${EMERGENCY_NUMBER})`} sub={`In danger or an accident, call ${EMERGENCY_NUMBER} first.`} danger onPress={() => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`)} />
         <HelpChoice icon="document" title="Email NESAM" sub={SUPPORT_EMAIL} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} last />

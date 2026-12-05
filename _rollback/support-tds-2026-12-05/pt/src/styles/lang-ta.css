@@ -1,0 +1,95 @@
+/* App language: the Language / மொழி picker (Account › Settings) and the Tamil text adjustments.
+   Loaded last. Tamil words run longer than English and its vowel signs sit above and below the line, so in Tamil
+   one-line labels may wrap instead of being cut with "…", and letter-spacing is left at normal (spacing out Tamil
+   letters breaks the joined vowel signs). */
+
+/* ── Language picker ──────────────────────────────────────────────────────────────────────────────────────────── */
+.lang-options { display: grid; gap: 8px; padding: 6px 14px 14px; border-top: 1px solid var(--line, #e6ebf2); }
+.lang-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 50px; padding: 10px 14px;
+  border: 1.5px solid var(--line, #e6ebf2); border-radius: 14px; background: #fff; color: var(--ink, #0f1f3d);
+  font: inherit; font-size: 0.98rem; font-weight: 700; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: border-color 160ms, background 160ms;
+}
+.lang-option:hover { border-color: color-mix(in srgb, var(--brand, #1665e8) 45%, #fff); }
+.lang-option.is-on { border-color: var(--brand, #1665e8); background: color-mix(in srgb, var(--brand, #1665e8) 7%, #fff); }
+.lang-option:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand, #1665e8) 40%, transparent); outline-offset: 2px; }
+.lang-option__label { flex: 1 1 auto; min-width: 0; }
+.lang-option__check {
+  display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  border: 1.5px solid var(--line, #d7dee9); color: #fff; font-size: 15px; font-weight: 900; line-height: 1;
+}
+.lang-option.is-on .lang-option__check { border-color: var(--brand, #1665e8); background: var(--brand, #1665e8); }
+/* The settings row that opens it: its chevron turns down while the choices show (the drawer already does this). */
+.setting--button[aria-expanded='true'] > .icon:last-child { transform: rotate(90deg); }
+/* "Language / மொழி" is how a rider who cannot read the current language finds the switch: never cut it, in any language. */
+html body .setting--lang .setting__text .setting__label { white-space: normal; overflow: visible; text-overflow: clip; }
+html body .setting--lang .setting__value { flex: none; max-width: none; overflow: visible; }
+
+/* ── Tamil ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* Tamil letters in Mukta Malar: a neat, narrow Tamil face that travels with the app, so every phone shows the same
+   letters. Only Tamil letters use it (unicode-range): English words, numbers and fares stay in Nunito. */
+@font-face { font-family: 'PT Tamil'; font-style: normal; font-weight: 100 400; font-display: swap; size-adjust: 95%; unicode-range: U+0B80-0BFF, U+200C-200D; src: url('../../node_modules/@fontsource/mukta-malar/files/mukta-malar-tamil-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'PT Tamil'; font-style: normal; font-weight: 500; font-display: swap; size-adjust: 95%; unicode-range: U+0B80-0BFF, U+200C-200D; src: url('../../node_modules/@fontsource/mukta-malar/files/mukta-malar-tamil-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'PT Tamil'; font-style: normal; font-weight: 600; font-display: swap; size-adjust: 95%; unicode-range: U+0B80-0BFF, U+200C-200D; src: url('../../node_modules/@fontsource/mukta-malar/files/mukta-malar-tamil-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'PT Tamil'; font-style: normal; font-weight: 700; font-display: swap; size-adjust: 95%; unicode-range: U+0B80-0BFF, U+200C-200D; src: url('../../node_modules/@fontsource/mukta-malar/files/mukta-malar-tamil-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'PT Tamil'; font-style: normal; font-weight: 800 900; font-display: swap; size-adjust: 95%; unicode-range: U+0B80-0BFF, U+200C-200D; src: url('../../node_modules/@fontsource/mukta-malar/files/mukta-malar-tamil-800-normal.woff2') format('woff2'); }
+/* All over the app: nearly every size is in rem, so a smaller root brings every screen down a step in Tamil. */
+html[lang='ta'] { font-size: 93.75%; }
+
+html[lang='ta'] {
+  --font: 'Nunito', 'PT Tamil', 'Noto Sans Tamil', 'Nirmala UI', 'Latha', 'Tamil Sangam MN', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+html[lang='ta'] body,
+html[lang='ta'] body * { letter-spacing: normal !important; }
+
+/* Settings and drawer rows: labels and hints wrap instead of ending in "…"; the language name keeps its width. */
+html[lang='ta'] .setting__text .setting__label,
+html[lang='ta'] .setting__hint { white-space: normal; overflow: visible; text-overflow: clip; }
+html[lang='ta'] .setting { height: auto; }
+html[lang='ta'] .setting__value { flex: none; max-width: none; overflow: visible; }
+
+/* Home: the two-line slogan wraps on narrow phones instead of running off the screen. */
+html[lang='ta'] body .home .hero-copy h1,
+html[lang='ta'] body .home .hero-copy h1 .hero-accent { white-space: normal !important; text-wrap: balance; overflow-wrap: break-word; }
+@media (max-width: 899.98px) {
+  html[lang='ta'] body .home .hero-copy h1,
+  html[lang='ta'] body .home .hero-copy h1.journey-slogan,
+  html[lang='ta'] body .home .hero-copy h1.multicity-slogan { font-size: clamp(0.8rem, 4vw, 1.4rem); line-height: 1.35; }
+}
+
+/* Phone bottom bar: five Tamil labels share a 320px screen. */
+html[lang='ta'] body .tabbar .tabbar__label,
+html[lang='ta'] body .tabbar .tabbar__link--wide .tabbar__label { font-size: clamp(8.5px, 2.5vw, 11.5px); font-weight: 700; }
+
+/* Local / Rental sheet: the location note's button and the "Confirm pickup" button move under the text when the Tamil
+   words need the room, so the note and the address are never squeezed or cut. */
+html[lang='ta'] .lr-perm { flex-wrap: wrap; }
+html[lang='ta'] .lr-perm p { flex: 1 1 100%; }
+html[lang='ta'] .lr-row { flex-wrap: wrap; }
+html[lang='ta'] .lr-row > .lr-addr { flex: 1 1 100%; }
+html[lang='ta'] .lr-row > .lr-cta { flex: 1 1 100%; margin-top: 0; }
+html[lang='ta'] .lr-addr .is-empty { white-space: normal; overflow: visible; }
+
+/* The bottom bar: no side padding round each label, so the fifth word is not cut at the edge. */
+html[lang='ta'] body .tabbar .tabbar__link { min-width: 0; padding-inline: 0; }
+html[lang='ta'] body .tabbar .tabbar__label, html[lang='ta'] body .tabbar .tabbar__link--wide .tabbar__label { overflow: visible; max-width: none; padding-inline: 0; font-size: clamp(8.8px, 2.45vw, 11.5px); }
+
+/* The last word sits a little inward, clear of the bar's rounded end. */
+html[lang='ta'] body .tabbar .tabbar__link:last-of-type .tabbar__label { translate: -5px 0; }
+
+/* ── Long Tamil words that were cut or ran into each other ────────────────────────────────────────────────────── */
+/* My bookings: three tabs in equal parts, a word may take two lines. */
+html[lang='ta'] body .page--bookings .tabs--trips .tab { min-width: 0; padding: 0 3px; font-size: .66rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+html[lang='ta'] body .page--bookings .search input { font-size: .76rem; text-overflow: ellipsis; }
+/* A booking card: the cab keeps its room; the payment words wrap under the fare. */
+html[lang='ta'] body .page--bookings .bk__cab { flex: 1 1 0; }
+html[lang='ta'] body .page--bookings .bk__cab strong { font-size: .72rem; overflow-wrap: normal; }
+html[lang='ta'] body .page--bookings .bk__fare { flex: 0 1 auto; max-width: 44%; text-align: right; }
+html[lang='ta'] body .page--bookings .bk__fare strong { font-size: .96rem; }
+html[lang='ta'] body .page--bookings .bk__fare small { line-height: 1.35; text-wrap: balance; }
+html[lang='ta'] body .page--bookings .bk__otp strong { font-size: .6rem; }
+html[lang='ta'] body .page--bookings .bk .bk__otp small { font-size: .56rem; }
+html[lang='ta'] body .page--bookings .bk__act { font-size: .66rem; }
+/* The smallest tags stay readable: they do not shrink with the rest. */
+html[lang='ta'] body :is(.bk__route small, .cb-pass__route small, .cb-pass__stub dt, .dn-card small, .dn-card__stub dt) { font-size: .61rem; }

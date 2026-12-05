@@ -21,6 +21,7 @@ import { recomputeWallet, walletId } from './ledger';
 import { docId } from './marketplace';
 import { approvedPartnerExtraPaise, loadPrivatePricing } from './pricingPrivate';
 import { requirePermission, text, requireAction, requireWithinBankLimit } from './shared';
+import { tdsFields } from './domain/updates';
 
 export const SETTLEMENT_PAYOUT_HOURS = 5;
 export const SETTLEMENT_STATES = ['Due', 'Processing', 'Paid', 'Failed', 'On Hold', 'Wallet'] as const;
@@ -152,9 +153,10 @@ export const updateSettlement = onCall({ timeoutSeconds: 60 }, async (request) =
       const bankOk = /^\d{8,20}$/.test(String(bank?.accountNumber || '')) && /^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(bank?.ifsc || ''));
       if (!(method === 'UPI' ? upiOk : bankOk)) throw new HttpsError('failed-precondition', 'The partner has no valid payout details for that method. Ask them to update their profile first.');
       const reqRef = db.collection('payout_requests').doc(`settle_${bookingId}`);
+      const tds = tdsFields((await tx.get(db.doc('settings/updates'))).data(), type, money(d.amount));
       tx.create(reqRef, {
         id: reqRef.id, [`${type}Id`]: d.partnerId, [`${type}Name`]: text(d.partnerName), amount: d.amount, method, details: method === 'UPI' ? text(bank.upiId) : `Account ending ${String(bank.accountNumber).slice(-4)}`,
-        status: 'Paid', reference, source: 'settlement_due', bookingId, createdAt: stamp, paidAt: stamp, processedBy: admin.uid, requestedAt: new Date().toISOString(),
+        status: 'Paid', reference, source: 'settlement_due', bookingId, ...tds, createdAt: stamp, paidAt: stamp, processedBy: admin.uid, requestedAt: new Date().toISOString(),
       });
       // Debit in the same transaction, sharing the withdrawal lock: the trigger is only a reconciliation.
       tx.create(db.doc(`wallet_ledger/payout_${reqRef.id}`), {
@@ -163,7 +165,7 @@ export const updateSettlement = onCall({ timeoutSeconds: 60 }, async (request) =
         status: 'completed', bookingId, bookingCode: text(d.bookingCode), payoutRequestId: reqRef.id, source: 'payout_request', createdAt: stamp, finalizedAt: stamp,
       });
       tx.set(db.doc(`payout_locks/${type}_${d.partnerId}`), { updatedAt: stamp });
-      tx.update(dueRef, { status: 'Paid', reference, method, paidAt: stamp, paidBy: admin.uid, payoutRequestId: reqRef.id, updatedAt: stamp });
+      tx.update(dueRef, { status: 'Paid', reference, method, ...tds, paidAt: stamp, paidBy: admin.uid, payoutRequestId: reqRef.id, updatedAt: stamp });
     }
     auditInTx(tx, {
       action: `settlement_${action}`, entity: 'settlement', entityId: bookingId, performedBy: admin.uid, performedByName: admin.name, role: 'admin', bookingId,

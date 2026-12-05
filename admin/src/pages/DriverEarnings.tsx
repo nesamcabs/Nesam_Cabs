@@ -26,6 +26,7 @@ import PayoutActionModal from "../components/PayoutActionModal";
 import { DateField } from "../components/DateTimePicker";
 import { money } from "../utils/displayFormat";
 import { displayName } from "../utils/displayFormat";
+import TdsLine from "../components/TdsLine";
 
 type Preset = "this-month" | "last-month" | "last-30" | "all" | "custom";
 
@@ -347,6 +348,7 @@ export default function DriverEarnings() {
                 <div className="flex items-center gap-3">
                   <div className="text-right">
                     <div className="text-[16px] font-bold text-ink">{rupees(parseAmount(p.amount))}</div>
+                    <TdsLine payout={p} />
                     <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${payoutStyle[status] || payoutStyle.Cancelled}`}>{status}</span>
                   </div>
                   {open && (
@@ -371,13 +373,13 @@ export default function DriverEarnings() {
       {activeTab === "monthly" && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-line bg-surface-2">
-            <div className="text-[13px] font-bold text-ink">Independent driver earnings by month<InfoTip title="Independent driver earnings by month" how={<>TDS is not deducted by the platform. The 1% column is a reference for Section 194C compliance on amounts actually paid out.</>} /></div>
+            <div className="text-[13px] font-bold text-ink">Independent driver earnings by month<InfoTip title="Independent driver earnings by month" how={<>TDS is deducted only while it is switched on under Updates → TDS. The column adds up what was taken from payouts marked paid.</>} /></div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[650px]">
               <thead>
                 <tr className="bg-surface-2 border-b border-line">
-                  {["Month", "Completed Trips", "Earned (incl. tolls)", "Paid Out", "1% TDS on Paid Out (reference)"].map((h) => (
+                  {["Month", "Completed Trips", "Earned (incl. tolls)", "Paid Out", "TDS deducted"].map((h) => (
                     <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold text-faint uppercase tracking-wide">{h}</th>
                   ))}
                 </tr>
@@ -389,7 +391,7 @@ export default function DriverEarnings() {
                     <td className="px-4 py-3 text-[12px]">{m.trips}</td>
                     <td className="px-4 py-3 text-[12px] font-semibold">{rupees(m.earnings)}</td>
                     <td className="px-4 py-3 text-[12px]">{rupees(m.paid)}</td>
-                    <td className="px-4 py-3 text-[12px] text-muted">{rupees(m.paid * 0.01)}</td>
+                    <td className="px-4 py-3 text-[12px] text-muted">{rupees(m.tds)}</td>
                   </tr>
                 ))}
               </tbody>

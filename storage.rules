@@ -131,6 +131,15 @@ service firebase.storage {
       allow delete: if changesVendorFiles() || (isSignedIn() && uid() == vendorId && vendorEditable(vendorId));
     }
 
+    // An agent applicant's ID photo and selfie: agents/{uid}/{file}. Added by the owner, never overwritten.
+    match /agents/{agentId}/{file} {
+      allow read: if isAdmin() || (isSignedIn() && uid() == agentId);
+      allow create: if isSignedIn() && uid() == agentId && newObject()
+                       && request.resource.size > 0 && request.resource.size < 10 * 1024 * 1024
+                       && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow update, delete: if false;
+    }
+
     // Documents of NESAM-owned (non-vendor) vehicles, managed from the admin
     // panel: fleet/{vehicleId}/{kind}-{ts}.{ext}.
     match /fleet/{vehicleId}/{allPaths=**} {

@@ -574,7 +574,8 @@ export async function fetchDriverPhotos(bookingId: string): Promise<DriverPhotos
 
 export async function raiseSos(trip: TripRecord, profile: UserProfile, location: LatLng | null): Promise<void> {
   const batch = writeBatch(db);
-  batch.set(doc(collection(db, SOS)), {
+  const alert = doc(collection(db, SOS));
+  batch.set(alert, {
     bookingId: trip.id,
     bookingCode: trip.bookingId,
     customerId: profile.uid,
@@ -593,4 +594,6 @@ export async function raiseSos(trip: TripRecord, profile: UserProfile, location:
     createdAt: serverTimestamp(),
   });
   await withTimeout(batch.commit(), 10000);
+  // The office is messaged at once when it has that switched on. The alert is already saved, so a failure here changes nothing for the rider.
+  void Promise.resolve(callFunction('notifySos', { alertId: alert.id }, 45000)).catch(() => undefined);
 }

@@ -754,7 +754,8 @@ export const sendActivityPing = () => callFunction('driverActivityPing', {}, 150
 export async function acceptMarketplaceTrip(driver: DriverProfile, _registeredVehicleNumber: string, offer: MarketplaceOffer): Promise<void> {
   if (!takesDirectly(driver, offer)) throw new DriverActionError('taken', 'Fleet drivers receive trips from their vendor, not the marketplace.');
   try {
-    await callFunction('claimMarketplaceDuty', { bookingId: offer.id }, 30000);
+    // payToConfirm: this app can show the payment a low wallet owes on a cash duty (components/nx/DutyPay).
+    await callFunction('claimMarketplaceDuty', { bookingId: offer.id, payToConfirm: true }, 30000);
   } catch (err) {
     if (err instanceof ActionError) throw scheduleConflictError(err) ?? new DriverActionError('taken', err.message);
     throw err;
@@ -802,7 +803,7 @@ function scheduleConflictError(err: ActionError): DriverActionError | null {
 /** Sends a driver's counter amount for a duty NESAM reviews bids on (owner or fleet driver). */
 export async function submitDutyBid(offer: MarketplaceOffer, rate: number, note: string): Promise<void> {
   try {
-    await callFunction('submitMarketplaceBid', { tripId: offer.id, rate, note: note.trim().slice(0, 300) }, 30000);
+    await callFunction('submitMarketplaceBid', { tripId: offer.id, rate, note: note.trim().slice(0, 300), payToConfirm: true }, 30000);
   } catch (err) {
     if (err instanceof ActionError) throw new DriverActionError('closed', err.message);
     throw err;
@@ -963,6 +964,13 @@ const STAGES: TripStage[] = ['Assigned', 'En Route Pickup', 'Reached Pickup', 'I
 const STATUSES: BookingStatus[] = ['Pending', 'Approved', 'Confirmed', 'Assigned', 'Ongoing', 'Completed', 'Cancelled', 'Rejected'];
 const LEGACY_STAGE: Record<string, TripStage> = { 'Not Started': 'Assigned', 'Reached Pickup': 'Reached Pickup', 'Trip Started': 'In Progress', 'Trip Ended': 'Completed' };
 
+/** The cash-duty payment of whoever holds the booking now; an earlier holder's is not shown. */
+function payHold(data: DocumentData): TripDetails['payToConfirm'] {
+  const h = data.payToConfirm;
+  if (!h || (h.party !== 'driver' && h.party !== 'vendor') || (h.party === 'vendor' ? data.assignedVendorId : data.assignedDriverId) !== h.partyId) return undefined;
+  return { status: str(h.status), party: h.party, amount: parseAmount(h.amount), share: parseAmount(h.share), penalty: parseAmount(h.penalty), payByMs: toDateTime(h.payBy)?.getTime() ?? 0 };
+}
+
 export function mapBooking(id: string, data: DocumentData): TripDetails {
   const fare = parseAmount(data.fare);
   const raw = str(data.status);
@@ -1039,6 +1047,7 @@ export function mapBooking(id: string, data: DocumentData): TripDetails {
     scheduledDate: str(data.date),
     scheduledTime: str(data.time),
     paymentMode: str(data.paymentMethod) || 'Cash',
+    payToConfirm: payHold(data),
     notes: str(data.notes),
     startOdometer: typeof data.startOdometer === 'number' ? data.startOdometer : undefined,
     endOdometer: typeof data.endOdometer === 'number' ? data.endOdometer : undefined,
@@ -1199,6 +1208,7 @@ export function subscribeToPayoutRequests(driverId: string, callback: (requests:
           status: str(data.status) || 'Pending',
           utr: str(data.utr || data.transactionRef || data.referenceId),
           processedAt: str(data.processedAt),
+          ...(Number(data.tdsAmount) > 0 ? { tdsAmount: Number(data.tdsAmount) } : {}),
           t: created?.getTime() ?? 0,
         };
       });

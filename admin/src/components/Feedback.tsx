@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Button from "./ui/Button";
+import "../styles/popupSheet.css";
 import Icon from "./ui/Icon";
 
 export type ToastType = "success" | "error";
@@ -47,8 +48,8 @@ interface ModalProps {
   busy?: boolean;
   size?: "md" | "lg" | "xl";
   /**
-   * Every reference control sheet opens from the right; `centered` keeps a small centred dialog
-   * (confirmations). `drawer` is accepted for older call sites and means the default.
+   * Every popup opens in the middle of the screen. `centered` marks a small dialog (confirmations);
+   * the others are the work sheets, a little wider. `drawer` is accepted for older call sites and ignored.
    */
   centered?: boolean;
   drawer?: boolean;
@@ -61,10 +62,12 @@ interface ModalProps {
 }
 
 const MAX_WIDTH = { md: 480, lg: 672, xl: 896 };
+/** The work sheets: forms and records that need more room than a confirmation. */
+const SHEET_WIDTH = { md: 540, lg: 760, xl: 1100 };
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-/** Dialog with focus trap, Escape-to-close and focus restore. Used for modals and drawers alike. */
-/** Inside this provider, wide tool views (the ones opened from a settings menu) render in the page itself, not as a side drawer. */
+/** Dialog with focus trap, Escape-to-close and focus restore. */
+/** Inside this provider, wide tool views (the ones opened from a settings menu) render in the page itself, not as a popup. */
 const InlineModalContext = createContext(false);
 export const InlineModals = InlineModalContext.Provider;
 
@@ -75,7 +78,7 @@ export const PagePopups = PagePopupContext.Provider;
 export function Modal({ title, subtitle, eyebrow, onClose, busy, size = "md", centered, wide, children, footer, footNote }: ModalProps) {
   const inline = useContext(InlineModalContext) && !!wide;
   const pagePopup = useContext(PagePopupContext);
-  const drawer = !centered;
+  const maxWidth = wide ? SHEET_WIDTH.xl : (centered ? MAX_WIDTH : SHEET_WIDTH)[size];
   const dialog = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -144,7 +147,7 @@ export function Modal({ title, subtitle, eyebrow, onClose, busy, size = "md", ce
 
   return createPortal(
     <div
-      className={`ds-overlay ${drawer ? "ds-drawer-overlay" : ""}`}
+      className="ds-overlay"
       data-page-popup={pagePopup}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
@@ -157,10 +160,10 @@ export function Modal({ title, subtitle, eyebrow, onClose, busy, size = "md", ce
         aria-label={title}
         tabIndex={-1}
         onKeyDown={trap}
-        className={`ds-dialog ${drawer ? "ds-drawer" : ""}`}
+        className={centered ? "ds-dialog" : "ds-dialog ds-sheet-pop"}
         data-wide={wide || size === "xl" ? "true" : undefined}
         data-size={size}
-        style={drawer ? undefined : { maxWidth: MAX_WIDTH[size] }}
+        style={{ maxWidth }}
       >
         <div className="ds-dialog-head">
           <div className="min-w-0">

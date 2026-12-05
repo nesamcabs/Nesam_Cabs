@@ -9,6 +9,8 @@ import { ActionError } from "../../services/callables";
 import { money } from "../../utils/displayFormat";
 import { displayName } from "../../utils/displayFormat";
 import { bookingRef } from "../../utils/recordCode";
+import TdsLine from "../TdsLine";
+import { tdsOn } from "../../domain/updates";
 
 const rupees = (n: number) => money(n);
 const when = (v: any): string => {
@@ -150,6 +152,8 @@ interface Settlement {
 /** The partner settlement for a completed trip: due 4 hours after completion, with its progress. */
 export function SettlementPanel({ booking, canFinance }: { booking: Booking; canFinance: boolean }) {
   const [s, setS] = useState<Settlement | null | undefined>(undefined);
+  const [updates, setUpdates] = useState<unknown>(null);
+  useEffect(() => subscribeToDocument<Record<string, unknown>>("settings/updates", setUpdates, () => setUpdates(null)), []);
   const [action, setAction] = useState<"" | "paid" | "failed" | "hold">("");
   const [ref, setRef] = useState("");
   const [method, setMethod] = useState<"UPI" | "Bank Transfer">("UPI");
@@ -194,7 +198,14 @@ export function SettlementPanel({ booking, canFinance }: { booking: Booking; can
         </span>
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-        <div><dt className="text-xs font-semibold text-muted uppercase">Pay {s.partnerType}</dt><dd className="font-bold text-ink">{rupees(s.amount)}</dd></div>
+        <div><dt className="text-xs font-semibold text-muted uppercase">Pay {s.partnerType}</dt><dd className="font-bold text-ink">{rupees(s.amount)}</dd>
+          {(() => {
+            // Before payment: at today's rate. After it: what the server recorded.
+            const done = s as { tdsPercent?: number; tdsAmount?: number; payableAmount?: number };
+            const due = s.status === "Paid" ? null : tdsOn(updates, s.partnerType === "vendor" ? "vendor" : "driver", Number(s.amount));
+            return <TdsLine payout={s.status === "Paid" ? done : due ? { tdsPercent: due.percent, tdsAmount: due.tds, payableAmount: due.payable } : {}} />;
+          })()}
+        </div>
         <div><dt className="text-xs font-semibold text-muted uppercase">Due</dt><dd className="font-semibold text-ink">{when(s.dueAt)}</dd></div>
         <div><dt className="text-xs font-semibold text-muted uppercase">Entitlement</dt><dd>{rupees(s.entitlement)}</dd></div>
         <div><dt className="text-xs font-semibold text-muted uppercase">Collected by partner</dt><dd>− {rupees(s.collectedByPartner)}</dd></div>

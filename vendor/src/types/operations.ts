@@ -75,6 +75,8 @@ export interface VendorBid {
 }
 
 export interface VendorBooking {
+  /** "Pay to confirm" on a cash duty (server-written): what is owed and by when. */
+  payToConfirm?: { status: string; amount: number; share: number; penalty: number; payByMs: number };
   /** What the office's fuel rule reads (utils/fuelRule.ts): which cars may take this duty. */
   fuel?: import('../utils/fuelRule').FuelFacts;
   addOns?: { roofCarrier: boolean; pets: boolean; carrierCharge: number; petCharge: number };
@@ -256,6 +258,8 @@ export interface VendorPayoutRequest {
   utr: string;
   processedAt: string;
   createdMs: number;
+  /** TDS taken from this payout; the rest of `amount` is what is transferred. */
+  tdsAmount?: number;
 }
 
 /** wallets/vendor_{uid}, written only by the server (functions/src/ledger.ts). */

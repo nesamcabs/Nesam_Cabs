@@ -422,6 +422,32 @@ service cloud.firestore {
       allow read: if isOwner(uid) || can('people');
       allow write: if false;
     }
+    // Agent accounts and their 12-hour invite links (functions/src/agents.ts): written only by the server.
+    match /agents/{uid} {
+      allow read: if isOwner(uid) || can('system');
+      allow write: if false;
+    }
+    match /agent_bookings/{id} {
+      allow read: if can('system') || can('finance');
+      allow write: if false;
+    }
+    match /agent_wallets/{uid} {
+      allow read: if can('system');
+      allow write: if false;
+    }
+    match /agent_ledger/{id} {
+      allow read: if can('system');
+      allow write: if false;
+    }
+    match /agent_payouts/{id} {
+      allow read: if can('system');
+      allow write: if false;
+    }
+    match /agent_invites/{id} {
+      allow read: if can('system');
+      allow write: if false;
+    }
+
     match /vendor_invitations/{id} {
       allow read: if can('people');
       allow write: if false;
@@ -1353,6 +1379,13 @@ service cloud.firestore {
       allow write: if false;
     }
     // Working-wallet recharge orders (createWalletRecharge / verifyWalletRecharge).
+    // Money paid to keep a cash duty, and its refund (functions/src/dutyPayments.ts). Server-written only.
+    match /duty_payments/{orderId} {
+      allow read: if canReadFinance()
+                  || (isVendor() && resource.data.get('vendorId', '') == uid())
+                  || (isDriver() && resource.data.get('driverId', '') == uid());
+      allow write: if false;
+    }
     match /wallet_recharges/{orderId} {
       allow read: if canReadFinance()
                   || (isVendor() && resource.data.get('vendorId', '') == uid())

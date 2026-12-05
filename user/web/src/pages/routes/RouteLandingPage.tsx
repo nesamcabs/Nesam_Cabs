@@ -5,7 +5,7 @@ import { routeSeo } from '@/seo/pages';
 import { Icon } from '@/components/Icon';
 import { ALL_ROUTES, findRouteBySlug } from './routesData';
 import { formatINR } from '@core/utils/format';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 
 export function RouteLandingPage() {
   const { routeId } = useParams<{ routeId: string }>();
@@ -95,8 +95,8 @@ export function RouteLandingPage() {
             <button type="button" className="btn btn--ghost-light btn--lg" onClick={() => handleBookNow('Round Trip')}>
               Book Round Trip Cab
             </button>
-            <a href={`tel:${SUPPORT_PHONE}`} className="btn btn--ghost-light btn--lg">
-              <Icon name="phone" size={18} /> Call {SUPPORT_PHONE_DISPLAY}
+            <a href={`tel:${SUPPORT.phone}`} className="btn btn--ghost-light btn--lg">
+              <Icon name="phone" size={18} /> Call {SUPPORT.display}
             </a>
           </div>
         </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { LatLng, TripRecord, UserProfile } from '@core/types';
 import { cancelRide, cancellationQuote, raiseSos } from '@core/services/rideService';
 import { getCurrentPosition } from '@core/services/geoService';
-import { CANCEL_REASONS, EMERGENCY_NUMBER, SEARCHING_CANCEL_REASONS, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { CANCEL_REASONS, EMERGENCY_NUMBER, SEARCHING_CANCEL_REASONS, SUPPORT } from '@core/config/constants';
 import { formatPhone, localMobile } from '@core/utils/format';
 import { describeError } from '@core/utils/retry';
 import { Button, Dialog, Notice, TextArea } from '@/components/ui';
@@ -156,8 +156,8 @@ export function SafetyDialog({ trip, profile, location, onClose }: { trip: TripR
         <a className="btn btn--primary btn--lg btn--block" href={`tel:${EMERGENCY_NUMBER}`}>
           <Icon name="emergency" /> {t('Call emergency ({number})', { number: EMERGENCY_NUMBER })}
         </a>
-        <a className="btn btn--secondary btn--block" href={`tel:${SUPPORT_PHONE}`}>
-          <Icon name="phone" /> {t('Call NESAM Cabs support ({number})', { number: SUPPORT_PHONE_DISPLAY })}
+        <a className="btn btn--secondary btn--block" href={`tel:${SUPPORT.phone}`}>
+          <Icon name="phone" /> {t('Call NESAM Cabs support ({number})', { number: SUPPORT.display })}
         </a>
         {emergencyLocal ? (
           <a className="btn btn--secondary btn--block" href={sms}>

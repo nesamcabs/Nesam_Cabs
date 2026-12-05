@@ -13,7 +13,7 @@ import { Text } from '../../components/kit/Text';
 import { dayText, dayTime, firstPart, rupees } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
 import { goBack, goSection } from '../../navigation/navigationRef';
-import { SUPPORT_PHONE } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 import type { RootStackParamList } from '../../navigation/types';
 import type { PenaltyStatus } from '../../types/notifications';
 import { reasonLines } from '../../utils/penaltyText';
@@ -116,7 +116,7 @@ export function PenaltyScreen() {
       ) : null}
       <View style={styles.actions}>
         {b ? <Btn small kind="secondary" icon="ticket-outline" title="Open booking" onPress={() => navigation.navigate('Booking', { id: b.id })} style={{ flex: 1 }} /> : null}
-        <Btn small kind="secondary" icon="call-outline" title="Call office" label="Questions? Call NESAM office" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} style={{ flex: 1 }} />
+        <Btn small kind="secondary" icon="call-outline" title="Call office" label="Questions? Call NESAM office" onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} style={{ flex: 1 }} />
       </View>
     </PlainSheet>
   );

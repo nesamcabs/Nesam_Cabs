@@ -1,3 +1,4 @@
+import SearchSelect from "./ui/SearchSelect";
 import "../styles/fareGst.css";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
@@ -177,7 +178,7 @@ export default function FareGstSettings({ scope, onDirtyChange, onBusyChange, on
         {scheduled.map((s) => <span key={s.rule.effectiveFrom} className="block">Scheduled from {s.rule.effectiveFrom}: {describe(s.rule)}</span>)}</span></p>
       <fieldset disabled={busy || !canEdit || tariff === undefined || !!loadError}>
         <label className="ds-field gst-state"><span>Rate applies to pickup state / union territory</span>
-          <select className={selectClass} value={state} onChange={event => changeState(event.target.value)}><option value="">All pickup states — default</option><GstStateOptions suffix={code => (policy?.states?.[code] ? ' · Own rate' : '')} /></select>
+          <SearchSelect className={selectClass} value={state} onChange={event => changeState(event.target.value)}><option value="">All pickup states — default</option><GstStateOptions suffix={code => (policy?.states?.[code] ? ' · Own rate' : '')} /></SearchSelect>
         </label>
         <h3 className="gst-group">Rate</h3>
         <div className="gst-grid" data-cols="4">

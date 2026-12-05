@@ -140,7 +140,7 @@ export default function FareAdjustmentCard({ names = {}, onStatus }: { names?: V
         <OnSwitch label={form.enabled ? "On" : "Off"} checked={form.enabled} onChange={(on) => set("enabled", on)} disabled={!canEdit} />
         </div>
       </div>
-      <VehicleCards names={names} off={offClasses} disabled={!canEdit || busy} onChange={(v) => { setOffClasses(v); touch(); }}>
+      <VehicleCards oneLine names={names} off={offClasses} disabled={!canEdit || busy}onChange={(v) => { setOffClasses(v); touch(); }}>
         {(c, carOn) => <ServiceDropdown services={servicesOf(c)} vehicle={vehicleName(names, c)} off={offBy[c] ?? []} disabled={!canEdit || busy || !carOn} onChange={(v) => { setOffBy((a) => ({ ...a, [c]: v })); touch(); }} />}
       </VehicleCards>
       <div className="xc-card__body fm-adjust">

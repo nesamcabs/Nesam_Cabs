@@ -6,7 +6,7 @@ import { Animated, Image, type ImageSourcePropType, Linking, Modal, Pressable, S
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardHeight } from './KeyboardAvoid';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/constants';
+import { SUPPORT } from '../config/constants';
 import { colors, fonts, radius, space } from '../theme';
 import { BRAND, NESAM, VEHICLES, getVehicleImage } from '../assets/images';
 import { Icon, type IconName } from './Icon';
@@ -98,7 +98,7 @@ export function SupportMenuAction({ active, glass }: { active?: boolean; glass?:
         <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={[styles.menuPanel, { top: insets.top + 64 }]}>
           {item('sparkles', colors.primarySoft, colors.primary, 'Ask NESAM', 'Instant travel help', () => { setOpen(false); setChat(true); })}
-          {item('phone', colors.successSoft, colors.success, 'Call us', `24/7 booking · ${SUPPORT_PHONE_DISPLAY}`, () => { setOpen(false); void Linking.openURL(`tel:${SUPPORT_PHONE}`); })}
+          {item('phone', colors.successSoft, colors.success, 'Call us', `24/7 booking · ${SUPPORT.display}`, () => { setOpen(false); void Linking.openURL(`tel:${SUPPORT.phone}`); })}
         </View>
       </Modal>
       <AiChatSheet visible={chat} onClose={() => setChat(false)} />
@@ -206,9 +206,9 @@ export function DesktopTopBar() {
             <Text style={styles.deskLinkText}>Help</Text>
           </Pressable>
           {showPhone ? (
-            <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityRole="link" accessibilityLabel={`Call NESAM Cabs support ${SUPPORT_PHONE_DISPLAY}`} style={({ hovered }: { hovered?: boolean }) => [styles.helpLink, hovered && styles.deskLinkOn]}>
+            <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="link" accessibilityLabel={`Call NESAM Cabs support ${SUPPORT.display}`} style={({ hovered }: { hovered?: boolean }) => [styles.helpLink, hovered && styles.deskLinkOn]}>
               <Icon name="phone" size={18} color={colors.success} strokeWidth={1.9} />
-              <Text style={styles.deskLinkText}>{SUPPORT_PHONE_DISPLAY}</Text>
+              <Text style={styles.deskLinkText}>{SUPPORT.display}</Text>
             </Pressable>
           ) : null}
           <SupportMenuAction />
@@ -455,14 +455,14 @@ export function SupportBanner() {
         </View>
       </View>
       <PressableScale
-        onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)}
+        onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)}
         activeScale={0.96}
         style={styles.supportCall}
         accessibilityRole="button"
-        accessibilityLabel={`Call our office on ${SUPPORT_PHONE_DISPLAY}`}
+        accessibilityLabel={`Call our office on ${SUPPORT.display}`}
       >
         <Icon name="phone" size={18} color={colors.white} />
-        <Text style={styles.supportCallText}>Call our office · {SUPPORT_PHONE_DISPLAY}</Text>
+        <Text style={styles.supportCallText}>Call our office · {SUPPORT.display}</Text>
       </PressableScale>
     </View>
   );

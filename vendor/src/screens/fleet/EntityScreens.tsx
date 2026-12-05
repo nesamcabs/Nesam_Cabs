@@ -19,6 +19,7 @@ import { goBack, goSection } from '../../navigation/navigationRef';
 import type { RootStackParamList } from '../../navigation/types';
 import { partnerRules } from '../../utils/partnerRules';
 import { PairSheet, RenewSheet } from './sheets';
+import { LoginDevicesSheet } from '../../components/LoginDevicesSheet';
 import { docTone, driverDocState, titleCaseName, vehicleDocsFor, vehicleDocState } from './logic';
 import { colors, fontFamily } from '../../theme';
 
@@ -140,6 +141,7 @@ export function DriverScreen() {
   const { params } = useRoute<RouteProp<RootStackParamList, 'Driver'>>();
   const d = useVendorData();
   const [pair, setPair] = useState(false);
+  const [phones, setPhones] = useState(false);
   const x = d.drivers.find((y) => y.id === params.id);
   if (!x) {
     return <Page title="Driver details"><Empty icon="person-outline" title="Driver not found" text="The driver may have moved to another partner." action={<Btn kind="secondary" icon="arrow-back" title="Fleet" onPress={() => goSection('Fleet', { tab: 'Drivers' })} />} /></Page>;
@@ -196,6 +198,11 @@ export function DriverScreen() {
         <Text style={styles.pairAction}>{paired ? 'Change' : 'Pair vehicle'}</Text>
         <Ionicons name="chevron-forward" size={15} color={colors.primary} />
       </Pressable>
+      <Pressable onPress={() => setPhones(true)} accessibilityRole="button" accessibilityLabel="Login devices of this driver" style={({ pressed }) => [styles.pairRow, { marginTop: 12 }, pressed && { opacity: 0.6 }]}>
+        <Text style={[styles.pairName, { flex: 1 }]}>Login devices</Text>
+        <Text style={styles.pairAction}>View</Text>
+        <Ionicons name="chevron-forward" size={15} color={colors.primary} />
+      </Pressable>
     </View>
   );
 
@@ -203,6 +210,7 @@ export function DriverScreen() {
     <Page title="Driver details" subtitle={name} controls={false} maxWidth={700}>
       {main}
       {pair ? <PairSheet driver={x} onClose={() => setPair(false)} /> : null}
+      {phones ? <LoginDevicesSheet role="driver" accountId={x.id} name={name} onClose={() => setPhones(false)} /> : null}
     </Page>
   );
 }

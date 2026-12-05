@@ -8,7 +8,7 @@ import { NxDialog } from './Dialog';
 import { NxIcon } from './Icon';
 import { NxBadge, NxButton, NxCardHeading, NxField, NxFormError, NxRow, NxSheet, nxText, placeName } from './primitives';
 import { nx, nxRadius } from '../../theme/nx';
-import { EMERGENCY_NUMBER, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
+import { EMERGENCY_NUMBER, SUPPORT } from '../../config/constants';
 import type { TripDetails } from '../../types/driver';
 import { DEFAULT_CANCEL_REASONS, quote, requestDutyCancellation,type CancellationPolicy, type DriverCancellation } from '../../services/partnerRequests';
 import { useDriverData } from '../../context/DriverData';
@@ -96,10 +96,10 @@ export function HelpCancellationDialog({ visible, onClose, trip, request, policy
           : 'Before trip start, you can send a cancellation request here.';
   return (
     <NxDialog visible={visible} onClose={close} compact eyebrow={trip.bookingId} title={started ? 'Trip started · Office help' : 'Help & Cancellation'}
-      footer={<NxButton title="Call NESAM Office" icon="phone" onPress={() => call(SUPPORT_PHONE)} accessibilityLabel={`Call NESAM office on ${SUPPORT_PHONE_DISPLAY}`} />}>
+      footer={<NxButton title="Call NESAM Office" icon="phone" onPress={() => call(SUPPORT.phone)} accessibilityLabel={`Call NESAM office on ${SUPPORT.display}`} />}>
       <View style={styles.office}>
         <Text style={styles.officeCaps}>NESAM OFFICE</Text>
-        <Text style={styles.officeNumber} numberOfLines={1} adjustsFontSizeToFit>{SUPPORT_PHONE_DISPLAY}</Text>
+        <Text style={styles.officeNumber} numberOfLines={1} adjustsFontSizeToFit>{SUPPORT.display}</Text>
         <Text style={styles.intro}>{intro}</Text>
       </View>
       <View style={styles.list}>
@@ -150,8 +150,8 @@ function RequestDialog({ visible, onClose, trip, policy, onDone }: { visible: bo
       footer={
         <>
           <NxButton title="Send Request" trailingIcon="arrow" loading={busy} onPress={() => void submit()} />
-          <NxButton title="Call NESAM Office" icon="phone" variant="secondary" onPress={() => call(SUPPORT_PHONE)} style={{ marginTop: 10 }} />
-          <Text style={styles.officeNote}>Immediate or urgent issue? Call {SUPPORT_PHONE_DISPLAY}.</Text>
+          <NxButton title="Call NESAM Office" icon="phone" variant="secondary" onPress={() => call(SUPPORT.phone)} style={{ marginTop: 10 }} />
+          <Text style={styles.officeNote}>Immediate or urgent issue? Call {SUPPORT.display}.</Text>
         </>
       }>
       <View style={styles.card}>
@@ -200,7 +200,7 @@ export function CancellationStatus({ request: c }: { request: DriverCancellation
       <NxRow label="Requested" value={`${when(c.requestedAt)} IST`} />
       <NxRow label={declined ? 'Cancellation charge' : 'Potential penalty'} value={inr(declined ? 0 : c.quotedPenalty)} />
       <Text style={[nxText.small, { marginTop: 8 }]}>{declined ? c.adminReason : 'No wallet deduction during review. Valid reasons may be waived.'}</Text>
-      <NxButton title="Call NESAM support" icon="phone" variant="secondary" compact onPress={() => call(SUPPORT_PHONE)} style={{ marginTop: 12 }} />
+      <NxButton title="Call NESAM support" icon="phone" variant="secondary" compact onPress={() => call(SUPPORT.phone)} style={{ marginTop: 12 }} />
     </NxSheet>
   );
 }

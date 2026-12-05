@@ -1,3 +1,4 @@
+import SearchSelect from "../components/ui/SearchSelect";
 import { BookingLink } from "../components/peek/BookingLink";
 import { useEffect, useMemo, useState } from "react";
 import { serviceLabel } from "../services/tariffService";
@@ -462,7 +463,7 @@ function CreateInvoiceModal({ bookings, invoices, draft, companyReady, company, 
         {enteredGstin && <label className="ds-check" data-span="2"><input type="checkbox" checked={gstinConfirmed} onChange={(e) => setGstinConfirmed(e.target.checked)} />I verified this GSTIN (for example on the GST portal's search)</label>}
         {!enteredGstin && <label className="ds-check" data-span="2"><input type="checkbox" checked={withoutGstin} onChange={(e) => setWithoutGstin(e.target.checked)} />If the saved GSTIN is not verified, bill as an unregistered customer</label>}
         {needsPlace && <>
-          <label className="ds-field"><span>Place of supply · the booking saved none</span><select className="ds-select" value={place} onChange={(e) => setPlace(e.target.value)}><option value="">Let the server check (master location / Google)</option><GstStateOptions /></select></label>
+          <label className="ds-field"><span>Place of supply · the booking saved none</span><SearchSelect className="ds-select" value={place} onChange={(e) => setPlace(e.target.value)}><option value="">Let the server check (master location / Google)</option><GstStateOptions /></SearchSelect></label>
           <label className="ds-field"><span>How was it checked?{place ? " *" : ""}</span><input className="ds-input" value={placeReason} maxLength={300} onChange={(e) => setPlaceReason(e.target.value)} /></label>
         </>}
         <section className="ds-panel ds-panel-pad" data-span="2">
@@ -562,7 +563,7 @@ export function TaxPolicyDialog({ policy, onClose, onSaved }: { policy: TaxPolic
   return (
       <Modal title="Tax automation · Approved policy" onClose={onClose} busy={busy} size="lg" footer={<Button variant="primary" loading={busy} disabledReason={canFinance || canSystem ? undefined : "Saving tax policy needs finance or system access."} onClick={save}>Save approved policy</Button>}>
       <div className="inf-line inf-line--note mb-3"><span>How this works</span><InfoTip title="Tax automation" how={<>Classify passenger transportation and vehicle rental separately. The engine uses the approved classification, supplier location, recipient GST status and boarding / return locations.</>} /></div>
-      <label className="ds-field mb-3"><span>Policy scope · Supplier registration state</span><select className="ds-select" value={scope} disabled={busy} onChange={e => changeScope(e.target.value)}><option value="">Common default · All states without an override</option><GstStateOptions suffix={(code) => (policy.stateOverrides?.[code] ? " · Configured" : "")} /></select></label>
+      <label className="ds-field mb-3"><span>Policy scope · Supplier registration state</span><SearchSelect className="ds-select" value={scope} disabled={busy} onChange={e => changeScope(e.target.value)}><option value="">Common default · All states without an override</option><GstStateOptions suffix={(code) => (policy.stateOverrides?.[code] ? " · Configured" : "")} /></SearchSelect></label>
       <p className="text-[12px] text-muted mb-3">{scope ? `Editing ${GST_STATES.find(([code]) => code === scope)?.[1]}. ${savedEntry ? "This state's saved policy is loaded." : "Common classifications are copied as a starting point; this state needs its own approval before saving."}` : "Editing the shared fallback. Existing state overrides remain unchanged."} New invoices select this policy using the supplier GSTIN state. Issued invoices keep their saved details.</p>
       {error && <div className="ds-error" role="alert">{error}</div>}
       <DataTable label="Service classification" minWidth={600} hideTools>

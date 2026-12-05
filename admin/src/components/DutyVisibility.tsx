@@ -72,6 +72,7 @@ export default function DutyVisibility({ onDirtyChange }: { onDirtyChange?: (dir
     <div className="flex flex-col gap-4">
       {loadError ? <Notice tone="error">These switches could not be read: {loadError}</Notice> : null}
 
+      <div className="rl-duty">
       <section className={card} aria-label="Who sees which duty">
         <div className="flex items-center gap-1 border-b border-line px-4 py-3">
           <h2 className="text-[14px] font-bold">Duty types</h2>
@@ -163,6 +164,7 @@ export default function DutyVisibility({ onDirtyChange }: { onDirtyChange?: (dir
           </div>
         ) : null}
       </section>
+      </div>
 
       <div className={`${card} sticky bottom-2 flex flex-wrap items-center gap-3 px-4 py-3 shadow-md`}>
         <span className="min-w-[180px] flex-1 text-[12px] text-muted">

@@ -458,3 +458,11 @@
 @media (prefers-reduced-motion: reduce) {
   .ps-page, .ps-loading i { animation: none; }
 }
+
+/* ── While typing: a plain list, a pin before each place ─────────────────── */
+.ps-list--results { margin-top: 4px; }
+.ps-list--results .ps-row__main { gap: 13px; min-height: 52px; padding: 0 2px; }
+.ps-list--results .ps-row .ps-ico { width: 20px; height: 20px; border-radius: 0; background: none; color: var(--brand); }
+.ps-list--results .ps-row__text { align-content: center; align-self: stretch; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ps-list--results .ps-row__text strong { font-weight: 500; }
+.ps-list--results .ps-row__text strong mark { font-weight: 700; }

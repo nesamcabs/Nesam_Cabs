@@ -23,6 +23,9 @@ import { offerAudienceOf } from './domain/publishing';
 import { releaseBlocker, releaseConfigOf } from './release';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { approved, text } from './shared';
+import { assertAgentCashCover } from './agentMoney';
+import { payNotice, planPayToConfirmInTx } from './dutyPayments';
+import { cashShareOf, payToConfirmOf } from './domain/payToConfirm';
 import { assertDutyWallet, assertPenaltiesAcknowledged, assignByFor } from './partnerOps';
 import { scheduledOffer } from './domain/offerSchedule';
 import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
@@ -113,7 +116,14 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
     await assertPenaltiesAcknowledged(tx, party.kind, party.uid);
     // On a duty open to vendors too, a vendor with an unread penalty notice cannot take it through its driver either.
     if (fleetVendorId && offerAudienceOf(offer) === 'all') await assertPenaltiesAcknowledged(tx, 'vendor', fleetVendorId, 'fleet');
-    await assertDutyWallet(tx, settings.data(), fleetVendorId ? 'vendor' : party.kind, fleetVendorId || party.uid, fleetVendorId ? 'fleet' : 'self');
+    // A cash duty the wallet does not cover may still be taken and paid for after (Updates → Pay to Confirm). Not an
+    // immediate ride, which starts now, and only from an app that can show the payment.
+    const holder = fleetVendorId ? 'vendor' : party.kind;
+    const holderId = fleetVendorId || party.uid;
+    const holderName = fleetVendorId ? text((await tx.get(db.doc(`vendors/${fleetVendorId}`))).data()?.companyName) : text(party.data.companyName || party.data.name);
+    const rideNow = party.kind === 'driver' && !!immediateLocalModeOf(offerDutyFacts(offer), offer.rideNow, (offer.publishedAt as Timestamp | undefined)?.toMillis?.() ?? null, pickupInstant(b)?.getTime() ?? null, Date.now());
+    const pay = await planPayToConfirmInTx(tx, { bookingId, booking: b, payout: money(offer.offeredPayout), party: holder, partyId: holderId, partyName: holderName, supported: request.data?.payToConfirm === true, immediate: rideNow });
+    await assertDutyWallet(tx, settings.data(), holder, holderId, fleetVendorId ? 'fleet' : 'self', !!pay);
     const mode = POSTING_MODES.includes(offer.mode) ? (offer.mode as PostingMode) : null;
     // A bidding duty can also be taken outright at its current payout (the same as a bid equal to it); the lowest amount a
     // vendor will accept is still entered as a bid.
@@ -135,6 +145,7 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
     if (wave) throw new HttpsError('failed-precondition', wave, { code: 'not-released' });
     const payout = money(offer.offeredPayout);
     if (!(payout > 0)) throw new HttpsError('failed-precondition', 'This trip has no valid offer.');
+    if (!pay) await assertAgentCashCover(tx, b, payout, fleetVendorId ? 'vendor' : party.kind, fleetVendorId || party.uid, fleetVendorId ? 'fleet' : 'self');
     const stamp = FieldValue.serverTimestamp();
     const cfg = await loadScheduleConfig(tx);
     const partnerName = text(party.data.companyName || party.data.name);
@@ -203,6 +214,13 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
       priorityClaimWrites(tx, gate, bookingId, party.uid, party.kind === 'driver' ? text(party.data.name) : partnerName, Date.now(), party.kind);
       tx.update(ref, { 'priorityDispatch.state': 'assigned', 'priorityDispatch.acceptedStage': gate.stage });
     }
+    if (pay) {
+      tx.update(ref, pay.fields);
+      if (pay.pending) {
+        const toPay = payNotice(pay, holder, holderId, bookingId, mine);
+        pushes.push({ id: notifyInTx(tx, toPay), input: toPay });
+      }
+    }
     // Bids on a duty that has just been taken can never win.
     for (const bid of bids.docs) if (bid.data().status === 'Pending Review') tx.update(bid.ref, { status: 'Rejected', reviewedAt: stamp });
     tx.create(ref.collection('events').doc(), { type: 'marketplace_accepted', actorId: party.uid, actorRole: party.kind, payout, at: stamp });
@@ -213,15 +231,17 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
       cta: { label: 'Open booking', page: 'booking-detail', bookingId }, push: false,
     };
     pushes.push({ id: notifyInTx(tx, admin), input: admin });
-    return { booking: { ...b, ...(party.kind === 'driver' ? { assignedDriverName: text(party.data.name) } : { assignedVendorName: partnerName }) }, payout, kind: party.kind, when: at, already: false, priorityCycle: gate?.cycle ?? 0 };
+    return { booking: { ...b, ...(party.kind === 'driver' ? { assignedDriverName: text(party.data.name) } : { assignedVendorName: partnerName }) }, payout, kind: party.kind, when: at, already: false, priorityCycle: gate?.cycle ?? 0, payToConfirm: pay?.pending ? { amount: pay.amount, payByMs: pay.payByMs } : null };
   });
   if (out.already) return { ok: true, payout: out.payout, kind: out.kind, already: true };
   await pushAfterCommit(pushes);
   // The other partners' offers now read "Duty already taken".
   if (out.priorityCycle) await afterPriorityClaim(bookingId, out.priorityCycle);
   if (dutyShiftId) await refreshShiftSummary(dutyShiftId).catch((err) => console.warn('local duty summary failed', err));
-  await sendCustomerMessage(bookingId, out.booking, out.kind === 'driver' ? 'driver_assigned' : 'vendor_assigned').catch((err) => console.warn('customer message failed', err));
-  return { ok: true, payout: out.payout, kind: out.kind };
+  // With money still to pay, the customer is told once it is paid (confirmDutyPayment).
+  const toPay = 'payToConfirm' in out ? out.payToConfirm : null;
+  if (!toPay) await sendCustomerMessage(bookingId, out.booking, out.kind === 'driver' ? 'driver_assigned' : 'vendor_assigned').catch((err) => console.warn('customer message failed', err));
+  return { ok: true, payout: out.payout, kind: out.kind, ...(toPay ? { payToConfirm: toPay } : {}) };
 });
 
 // ── Bids (Admin-reviewed) ───────────────────────────────────────────────────
@@ -276,7 +296,10 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
       if (!fleetBiddingOn(fleet)) throw new HttpsError('failed-precondition', FLEET_BIDDING_OFF, { code: 'fleet-bidding-off' });
       if (!text(party.data.assignedVehicleId)) throw new HttpsError('failed-precondition', 'Attach an approved vehicle to your profile before taking duties.', { code: 'no-vehicle' });
     }
-    await assertDutyWallet(tx, settings.data(), fleetVendorId ? 'vendor' : party.kind, fleetVendorId || party.uid, fleetVendorId ? 'fleet' : 'self');
+    // A cash duty on "pay to confirm" is paid for after the bid wins, so neither wallet check stops the bid.
+    const paysAfter = request.data?.payToConfirm === true && payToConfirmOf((await tx.get(db.doc('settings/updates'))).data()).on && cashShareOf(b, rate) > 0;
+    await assertDutyWallet(tx, settings.data(), fleetVendorId ? 'vendor' : party.kind, fleetVendorId || party.uid, fleetVendorId ? 'fleet' : 'self', paysAfter);
+    if (!paysAfter) await assertAgentCashCover(tx, b, rate, fleetVendorId ? 'vendor' : party.kind, fleetVendorId || party.uid, fleetVendorId ? 'fleet' : 'self');
     // A driver bids only on a category they may take (their linked vehicle, when there is one).
     const bidVehicleId = party.kind === 'driver' ? text(party.data.assignedVehicleId) : '';
     if (bidVehicleId) {
@@ -296,6 +319,8 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
       tripId, bookingId: label(b, tripId), bidderType: party.kind, bidderId: party.uid, vendorId: party.kind === 'vendor' ? party.uid : '', driverId: party.kind === 'driver' ? party.uid : '',
       vendorName: name, vendorPhone: text(party.data.phone), offeredPayout: money(offer.offeredPayout), vendorCounterRate: rate, biddingNote: note,
       autoAcceptConsent, consentAt: autoAcceptConsent ? stamp : null,
+      // The bidder's app can show a payment if the bid wins.
+      payToConfirm: request.data?.payToConfirm === true,
       // A fleet driver's vendor is kept apart from vendorId: the bid stays the driver's own to see and withdraw.
       ...(fleetVendorId ? { fleetVendorId, fleetVendorName } : {}),
       status: 'Pending Review', source: `${party.kind}-app`, submittedAt: existing.exists ? existing.data()!.submittedAt ?? stamp : stamp, updatedAt: stamp,

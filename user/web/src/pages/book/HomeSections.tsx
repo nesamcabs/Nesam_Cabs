@@ -3,7 +3,7 @@
 // Layout language: centred headings, pastel cards, a bento of routes, round destination avatars and a fleet carousel.
 // Phones get the plainer gallery look in HomeGallery.tsx.
 import { Link } from 'react-router-dom';
-import { SCHEDULED_CANCELLATION_FEE, SCHEDULED_FREE_CANCEL_BEFORE_MS, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { SCHEDULED_CANCELLATION_FEE, SCHEDULED_FREE_CANCEL_BEFORE_MS, SUPPORT } from '@core/config/constants';
 import { formatINR } from '@core/utils/format';
 import { Icon } from '@/components/Icon';
 import { useBooking } from '@/state/Booking';
@@ -99,14 +99,14 @@ export function ServicesSection({ onPick }: { onPick: (s: Service) => void }) {
             );
           })}
           <li className="services__call">
-            <a className="service service--call" href={`tel:${SUPPORT_PHONE}`}>
+            <a className="service service--call" href={`tel:${SUPPORT.phone}`}>
               <span className="service__body">
                 <strong>{t('Multi-day tours, weddings, corporate fleets')}</strong>
                 <span>{t('Tell our team what you need and we’ll arrange it.')}</span>
               </span>
               <span className="service__phone">
                 <Icon name="phone" size={22} />
-                <span className="num">{SUPPORT_PHONE_DISPLAY}</span>
+                <span className="num">{SUPPORT.display}</span>
               </span>
             </a>
           </li>
@@ -341,10 +341,10 @@ export function Banners() {
             {t('View offers')} <Icon name="arrow-right" size={18} />
           </span>
         </Link>
-        <a className="banner banner--call" href={`tel:${SUPPORT_PHONE}`} style={{ backgroundImage: `url(${IMG('backgrounds/app-promotion-background')})` }}>
+        <a className="banner banner--call" href={`tel:${SUPPORT.phone}`} style={{ backgroundImage: `url(${IMG('backgrounds/app-promotion-background')})` }}>
           <strong>{t('Family trip, pilgrimage or group tour?')}</strong>
           <span>
-            {t('Call us on {phone}. Cancel free until {n} hour before pickup, then a {fee} fee applies.', { phone: SUPPORT_PHONE_DISPLAY, n: freeHours, fee: formatINR(SCHEDULED_CANCELLATION_FEE) })}
+            {t('Call us on {phone}. Cancel free until {n} hour before pickup, then a {fee} fee applies.', { phone: SUPPORT.display, n: freeHours, fee: formatINR(SCHEDULED_CANCELLATION_FEE) })}
           </span>
           <span className="banner__cta">
             <Icon name="phone" size={18} /> {t('Call NESAM Cabs')}

@@ -1,0 +1,78 @@
+/*
+ * Nesam red + white for the pages after Bookings: Trips, Customers, Fare settings, Staff, Reviews, Quick Fare, Invoices and
+ * the rest. Replaces the leftover navy / black fills (buttons, table heads, figure cards, toasts) with the brand red and
+ * white. Colour only, no behaviour. Writing stays near-black. Pop-up backdrops (the dim behind a dialog) are left alone.
+ * To undo, remove its one import in main.tsx. Uses the --th-* colours of adminTheme.css.
+ */
+@media screen {
+  /* ── Dark buttons and chips written with utility classes → brand red ───── */
+  html body :is(.ds-main, .ds-overlay, .qfd-root, .qfd-layer, .lfx, .lf-root) :is(.bg-slate-900, .bg-gray-900, .bg-slate-800, .bg-gray-800, .bg-ink):not(.fixed) { background-color: var(--th-red); color: #fff; }
+  html body :is(.ds-main, .ds-overlay, .qfd-root, .qfd-layer, .lfx, .lf-root) :is(button, a):is(.bg-slate-900, .bg-gray-900, .bg-slate-800, .bg-gray-800, .bg-ink):hover:not(:disabled) { background-color: var(--th-red-deep); }
+  html body :is(.ds-main, .ds-overlay) .bg-black\/75 { background-color: var(--th-red-deep); }
+
+  /* ── Confirmation toasts: a white card with a red edge, not a dark bar ── */
+  html body :is(.fixed.z-50.bg-slate-900, .fixed.z-50.bg-gray-900, .cd-toast) { border: 1px solid var(--th-line); border-left: 4px solid var(--th-red); background: #fff; color: var(--th-ink); box-shadow: 0 16px 34px -18px rgb(15 23 42 / .45); }
+
+  /* ── Customers ──────────────────────────────────────────────────────── */
+  /* Figure cards: white with the red line on top, like every other page. */
+  html body .cd-kpi { padding-top: 19px; border: 1px solid var(--th-line); border-radius: 14px; background: linear-gradient(180deg, var(--th-tint), #fff 62%); color: var(--th-ink); box-shadow: 0 10px 26px -24px rgb(15 23 42 / .5); }
+  html body .cd-kpi::before { inset: 0 0 auto 0; z-index: auto; width: auto; height: 3px; border-radius: 0; background: var(--th-red); }
+  html body .cd-kpi::after { display: none; }
+  html body :is(.cd-kpi--total, .cd-kpi--vip, .cd-kpi--corporate, .cd-kpi--due) { background: linear-gradient(180deg, var(--th-tint), #fff 62%); box-shadow: 0 10px 26px -24px rgb(15 23 42 / .5); }
+  html body .cd-kpi__label { color: var(--th-text); }
+  html body .cd-kpi__sub { color: var(--th-muted); }
+  html body .cd-kpi__icon { border-color: #f5c6c9; background: #fff; color: var(--th-red); }
+  /* Group filter: the chosen chip is red. */
+  html body .cd-seg { --seg: var(--th-red); }
+  /* List: light red heading with the red line, same as the other tables. */
+  html body .cd-thead { background: var(--th-tint); color: var(--th-red-deep); box-shadow: inset 0 -2px 0 var(--th-red); }
+  html body .cd-thead :is(th, button, span) { color: var(--th-red-deep); }
+  html body .cd-act--view { border-color: var(--th-red); color: var(--th-red-deep); }
+  html body .cd-act--view:hover { background: var(--th-red); color: #fff; }
+  /* "Mandatory reason" popup: red head with white writing. */
+  html body .cd-reveal__head { background: var(--th-red); border-bottom-color: var(--th-red-deep); }
+  html body .cd-reveal__close button { color: #fff; }
+  html body .cd-reveal__close button:hover:not(:disabled) { background: var(--th-red-deep); }
+  html body .cd-reveal__eye { background: #fff; color: var(--th-red); box-shadow: 0 0 0 6px rgb(255 255 255 / .22), 0 0 0 12px rgb(255 255 255 / .1); }
+  html body .cd-reveal__who { background: rgb(255 255 255 / .18); }
+  html body .cd-reveal__by { color: #ffe4e6; }
+
+  /* ── Brand logos: a brand's current logo on a white tile (Brand filters on Customers and Fare settings) ── */
+  html body .fs-pick__badge.fs-pick__badge--logo { border: 1px solid #f0d4d7; background: #fff; box-shadow: none; }
+  html body .fs-pick__opt .fs-pick__icon.fs-pick__icon--logo, html body .fs-pick__opt[aria-selected] .fs-pick__icon.fs-pick__icon--logo { border: 1px solid var(--th-line); background: #fff; }
+  html body .fs-pick__opt[aria-selected='true'] .fs-pick__icon.fs-pick__icon--logo { border-color: var(--th-red); }
+
+  /* ── Service & Fare Settings: table head, switches ──────────────────── */
+  html body .fs-main .fm-table thead th { background: var(--th-tint); color: var(--th-red-deep); border-bottom: 0; box-shadow: inset 0 -2px 0 var(--th-red); }
+  html body .fs-main .fm-table thead th.fm-linked { background: #ffe1e4; }
+  html body .fs-main .fm-table thead tr.fm-colgroups th { background: var(--th-tint); box-shadow: none; }
+  html body .fs-main .fm-table .fm-colgroups th > span { border-bottom-color: #f5c6c9; color: var(--th-red-deep); }
+  html body .fs-main .fm-table .fm-corner { color: var(--th-muted); }
+  html body .fs-main .fm-table .fm-vehicle__name { color: var(--th-ink); }
+  html body .fs-main :is(.fm-seg, .fm-two) > button.is-on, html body .ds-seg-mode > button[aria-pressed='true'] { border-color: var(--th-red); background: var(--th-red); color: #fff; }
+
+  /* ── Bookings stage strip (New bookings … All bookings): the Dashboard board look ──────────────────────────────
+     One white strip, a thin line between stages, a round red icon, the name, the figure on the right. All red. */
+  html body:has(.bkx) .bkx .ds-stage-bar--stages { gap: 0; margin: 0 0 12px; padding: 0; overflow: hidden; border: 1px solid var(--th-line); border-radius: 14px; background: #fff; box-shadow: 0 10px 24px -22px rgb(15 23 42 / .5); }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tabs { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; width: 100%; margin: 0; padding: 0; overflow: visible; white-space: normal; border: 0; border-radius: 0; background: transparent; }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab { --s: var(--th-red); position: relative; display: grid; flex: 1 1 172px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icon name count"; align-content: center; align-items: center; justify-content: stretch; column-gap: 9px; min-width: 0; min-height: 58px; margin: 0; padding: 8px 14px 8px 12px; border: 0; border-radius: 0; background: #fff; box-shadow: 1px 0 0 var(--th-line), 0 1px 0 var(--th-line); color: var(--th-ink); text-align: left; transition: background-color .16s; }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab:not(:last-child)::after { content: ""; position: absolute; top: 50%; right: -6px; z-index: 2; width: 11px; height: 11px; border-top: 1px solid var(--th-line); border-right: 1px solid var(--th-line); background: inherit; transform: translateY(-50%) rotate(45deg); }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab:hover { border: 0; background: color-mix(in srgb, var(--s) 6%, #fff); }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab:focus-visible { outline: 2px solid var(--s); outline-offset: -3px; }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab .ds-tab-icon { grid-area: icon; box-sizing: border-box; width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--s) 12%, #fff); color: var(--s); opacity: 1; transition: background-color .16s, color .16s; }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab:hover .ds-tab-icon { background: var(--s); color: #fff; }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab .ds-tab-label { grid-area: name; color: var(--th-red-deep); font-size: 11px; font-weight: 700; letter-spacing: .03em; line-height: 1.3; text-transform: uppercase; white-space: normal; overflow-wrap: anywhere; }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab .ds-tab-count { position: static; grid-area: count; min-width: 0; padding: 0; border-radius: 0; background: transparent; color: var(--th-ink); font: 800 22px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab[data-zero='true'] .ds-tab-count { color: #b6bfcc; }
+  /* The open stage: light red, a red line underneath, the icon filled. */
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab[aria-selected='true'] { background: var(--th-tint); box-shadow: 1px 0 0 var(--th-line), 0 1px 0 var(--th-line), inset 0 -3px 0 var(--th-red); color: var(--th-ink); }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab[aria-selected='true'] .ds-tab-icon { background: var(--th-red); color: #fff; }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab[aria-selected='true'] .ds-tab-label { color: var(--th-red-deep); }
+  html body:has(.bkx) .bkx .ds-stage-bar--stages .ds-tab[aria-selected='true'] .ds-tab-count { background: transparent; color: var(--th-red); }
+}
+
+/* Dashboard "Sources" chips carry each source's logo instead of the small dot. */
+@media screen {
+  html body .ds-main .dsh .dsh-src:has(> img)::before { display: none; }
+  html body .ds-main .dsh .dsh-src > img { margin-left: -4px; }
+}

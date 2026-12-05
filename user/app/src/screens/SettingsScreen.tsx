@@ -10,7 +10,7 @@ import { Card, MenuGroup, MenuRow, Notice, Row, TextButton } from '../components
 import { ScrollView } from '../components/layout';
 import { AppHeader } from '../components/brand';
 import { isConfirmationSoundOn, playConfirmationSound, setConfirmationSound } from '../services/confirmationSound';
-import { COMPANY_LEGAL_NAME, COPYRIGHT_HOLDER, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/constants';
+import { COMPANY_LEGAL_NAME, COPYRIGHT_HOLDER, SUPPORT_EMAIL, SUPPORT } from '../config/constants';
 import { callFunction } from '../services/callables';
 import { colors, fonts, space } from '../theme';
 
@@ -78,14 +78,14 @@ export function SettingsScreen() {
           <Text style={styles.head}>About NESAM</Text>
           <Text style={styles.text}>{COMPANY_LEGAL_NAME}. Cabs & car rentals for outstation, airport and local rental journeys across Tamil Nadu.</Text>
           <View style={{ height: space.md }} />
-          <Row label="Office phone" value={SUPPORT_PHONE_DISPLAY} />
+          <Row label="Office phone" value={SUPPORT.display} />
           <Row label="Email" value={SUPPORT_EMAIL} />
           <Row label="App version" value={Constants.expoConfig?.version ?? '1.0.0'} />
           <View style={{ height: space.sm }} />
           <Text style={styles.text}>© {new Date().getFullYear()} {COPYRIGHT_HOLDER}. All rights reserved.</Text>
         </Card>
         <MenuGroup>
-          <MenuRow icon="phone" title="Call NESAM" subtitle={SUPPORT_PHONE_DISPLAY} onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
+          <MenuRow icon="phone" title="Call NESAM" subtitle={SUPPORT.display} onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
           <MenuRow icon="headphones" title="Help & Support" subtitle="Get help with your journey" onPress={() => navigation.navigate('Support')} />
           <MenuRow icon="mail" title="Email NESAM" subtitle={SUPPORT_EMAIL} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
           <MenuRow icon="file-text" title="Terms, privacy & cancellation" subtitle="Agreements and policies" onPress={() => navigation.navigate('LegalDocuments')} />

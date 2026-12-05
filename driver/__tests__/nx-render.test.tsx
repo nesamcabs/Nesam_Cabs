@@ -192,14 +192,25 @@ describe('tab screens render', () => {
   it('Earnings, Wallet, Profile and Notifications render their sections', () => {
     // Money is split in two: Earnings (credited, activity) and the Wallet page (balance, recharge), opened from Profile.
     const money = textOf(mount(<EarningsScreen />));
-    expect(money).toContain('CREDITED · LAST 7 DAYS');
+    expect(money).toContain("TODAY'S TRIPS");
+    expect(money).toContain("TODAY'S CREDIT");
+    expect(money).toContain('Last 7 days');
     expect(money).not.toContain('Under review');
     expect(money).toContain('Trips ');
     expect(money).toContain('Payouts ');
     expect(money).toContain('Open wallet');
+    // The ledger is on the Wallet page, not here.
+    expect(money).not.toContain('Ledger');
     expect(money).not.toContain('WORKING WALLET');
-    const wallet = textOf(mount(<ProfileSectionScreen {...({ route: { params: { section: 'wallet' } } } as unknown as React.ComponentProps<typeof ProfileSectionScreen>)} />));
-    expect(wallet).toContain('WORKING WALLET');
+    const walletPage = mount(<ProfileSectionScreen {...({ route: { params: { section: 'wallet' } } } as unknown as React.ComponentProps<typeof ProfileSectionScreen>)} />);
+    const wallet = textOf(walletPage);
+    // The ledger is a drop-down: closed at first, its lines show once tapped.
+    expect(wallet).toContain('Ledger');
+    expect(wallet).not.toContain('NT-0990');
+    act(() => {
+      walletPage.root.findAll((n) => n.props.accessibilityLabel === 'Ledger' && typeof n.props.onPress === 'function')[0].props.onPress();
+    });
+    expect(textOf(walletPage)).toContain('NT-0990');
     // The recharge is the office's fixed amount: there is no box to type one.
     for (const t of ['SECURITY RECHARGE', 'Withdraw', 'Recharge']) expect(wallet).toContain(t);
     expect(wallet).not.toContain('Add to deposit');

@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
+import { DutyPayBar } from '../../components/DutyPay';
 import { Page } from '../../components/shell/Page';
 import { Btn, Dropdown, Feedback, Grid, Strip } from '../../components/kit/core';
 import { dayTime, fullStop, numericDate, placeTitle, plate, rupees, stateRoute, timeText, tripTypeLabel } from '../../components/kit/format';
@@ -58,6 +59,7 @@ export function BookingsScreen() {
 
   return (
     <Page>
+      <DutyPayBar />
       <StageRoad value={tab} counts={counts} onChange={setTab} />
       {d.openTripRequests.length ? (
         <View style={{ marginBottom: 14 }}>

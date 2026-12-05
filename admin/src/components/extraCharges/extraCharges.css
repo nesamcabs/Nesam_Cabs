@@ -187,5 +187,25 @@
 .fs-main .xc-card .fm-foot__note:empty { display: none; }
 .fs-main .xc-card .fm-reason { width: 320px; text-align: center; }
 
+/* Global adjustment: small vehicle cards, all eight on one line. */
+.xc-cars.xc-cars--line { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; padding: 10px 12px; }
+.xc-cars--line .xc-car { border-radius: 10px; }
+html body .ds-page-body.fare-reference .xc-cars.xc-cars--line .xc-car .xc-car__head { align-content: start; gap: 4px; min-height: 0; padding: 7px 4px 6px; }
+.xc-cars--line .xc-car__name strong { font-size: 12px; }
+.xc-cars--line .xc-car__name small { font-size: 10px; }
+.xc-cars--line .xc-car__body { padding: 5px; }
+.xc-cars--line .xc-drop { border-radius: 8px; }
+.xc-cars--line .xc-drop__btn { flex-wrap: wrap; justify-content: center; gap: 0 4px; min-height: 28px; padding: 2px 4px; font-size: 11px; }
+.xc-cars--line .xc-drop__btn em { margin-left: 0; font-size: 10.5px; }
+.xc-cars--line .xc-drop__btn svg { width: 12px; height: 12px; }
+.xc-cars--line .xc-drop__row { gap: 4px; min-height: 30px; padding: 4px 6px; font-size: 10.5px; }
+/* Too narrow for eight names side by side. */
+@media (max-width: 1180px) {
+  .xc-cars.xc-cars--line { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .xc-cars.xc-cars--line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* The page-wide card style was making the slim strike-out cab headers tall again. */
 html body .ds-page-body.fare-reference .xc-card--strike .xc-car.xc-car .xc-car__head { min-height: 50px; align-items: center; }

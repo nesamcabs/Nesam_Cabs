@@ -1,0 +1,15 @@
+/* Service & Fare Settings → Rules & Limits: compact and centred, names on one straight left edge. */
+html body .ds-page-body.fare-reference .rl-embed { max-width: 860px; }
+html body .ds-page-body.fare-reference .rl-embed.rl-wide { max-width: 1040px; }
+/* Hill stations is a board of switches: it takes the same width as the tabs above it. */
+html body .ds-page-body.fare-reference .rl-embed.rl-full { max-width: none; }
+html body .ds-page-body.fare-reference .rl-embed :is(tbody th[scope="row"], thead th:first-child) { text-align: left; padding-left: 20px; }
+html body .ds-page-body.fare-reference .rl-embed :is(tbody th[scope="row"] > span, ul > li > div:first-child, ul > li > div:first-child *) { text-align: left; }
+html body .ds-page-body.fare-reference .rl-embed section[aria-label="Fixed rules"] li p,
+html body .ds-page-body.fare-reference .rl-embed section[aria-label="Rules set on other pages"] li > span { text-align: left; }
+/* Number, unit and an on / off switch stay inside the card, on one line. */
+@media (min-width: 640px) {
+  html body .ds-page-body.fare-reference .rl-embed li > div:last-child:has(input) { width: 320px; flex: none; }
+  html body .ds-page-body.fare-reference .rl-embed li > div:last-child:has(input) :is(span, p) { text-align: left; }
+  html body .ds-page-body.fare-reference .rl-embed li { align-items: center; padding-block: 8px; padding-inline: 20px; }
+}

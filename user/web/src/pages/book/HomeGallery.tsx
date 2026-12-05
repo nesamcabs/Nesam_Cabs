@@ -3,7 +3,7 @@
 // card does: fill the booking form, or open a real page.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 import { Icon } from '@/components/Icon';
 import { msg, useT, type Translate } from '@/i18n';
 import { CORRIDORS, DESTINATIONS, FAQS, IMG, MORE_CORRIDORS, SERVICES, STEPS, type Corridor, type Destination, type Service } from './content';
@@ -57,10 +57,10 @@ export function ServicesGallery({ onPick, pages }: { onPick: (s: Service) => voi
         ))}
       </ul>
       {all ? (
-        <a className="hg-call" href={`tel:${SUPPORT_PHONE}`}>
+        <a className="hg-call" href={`tel:${SUPPORT.phone}`}>
           <span>
             <strong>{t('Multi-day tours, weddings, corporate fleets')}</strong>
-            <small className="num">{SUPPORT_PHONE_DISPLAY}</small>
+            <small className="num">{SUPPORT.display}</small>
           </span>
           <Icon name="phone" size={20} />
         </a>

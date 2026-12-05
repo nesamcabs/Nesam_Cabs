@@ -6,7 +6,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([typ
 const stack: symbol[] = [];
 
 /**
- * The reference's backdrop with a right-hand drawer or a centred dialog. Focus moves in, Tab stays inside,
+ * The reference's backdrop with a centred popup: "drawer" is the tall profile sheet, "dialog" the small one. Focus moves in, Tab stays inside,
  * Escape closes only the top layer, and focus returns to the control that opened it.
  */
 export function Layer({ kind, title, onClose, busy, children, labelledBy, size }: {

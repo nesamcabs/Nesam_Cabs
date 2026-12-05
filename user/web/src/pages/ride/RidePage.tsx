@@ -9,7 +9,7 @@ import { useCustomerData } from '@core/context/CustomerData';
 import { cancellationQuote, subscribeToBoardingOtp, subscribeToBooking } from '@core/services/rideService';
 import { isLocalBooking } from '@core/utils/localTrip';
 import { getRoute } from '@core/services/geoService';
-import { PRESENCE_STALE_MS, SUPPORT_PHONE } from '@core/config/constants';
+import { PRESENCE_STALE_MS, SUPPORT } from '@core/config/constants';
 import { formatDate, formatDateTime, formatDistance, formatDuration, formatINR, formatTime, timeAgo } from '@core/utils/format';
 import { haversineKm, isValidLatLng } from '@core/utils/geo';
 import { describeError } from '@core/utils/retry';
@@ -610,7 +610,7 @@ export function RidePage() {
             <Link to={`/support?booking=${encodeURIComponent(trip.bookingId)}`}>
               <Icon name="support" size={18} /> <span>{t('Support')}</span>
             </Link>
-            <a href={`tel:${SUPPORT_PHONE}`}>
+            <a href={`tel:${SUPPORT.phone}`}>
               <Icon name="phone" size={18} /> <span>{t('Call us')}</span>
             </a>
             {tracking ? (

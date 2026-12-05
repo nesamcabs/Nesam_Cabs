@@ -15,11 +15,12 @@ import { NesamStrip } from '../../components/kit/NesamStrip';
 import { ApprovalNote, CurrentAccount, LiveCheque } from './BankCheque';
 import { DriverBiddingCard } from './DriverBiddingCard';
 import { NesamStarCard } from './NesamStarCard';
+import { LoginDevicesSheet } from '../../components/LoginDevicesSheet';
 import { WalletActivity, WalletOverview } from '../money/WalletScreen';
 import type { RootStackParamList } from '../../navigation/types';
 import { flash } from '../../components/kit/flash';
 import { requestAccountDeletion, requestBankChange } from '../../services/partnerOps';
-import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../../config/constants';
+import { SUPPORT_EMAIL, SUPPORT } from '../../config/constants';
 import { colors, fontFamily } from '../../theme';
 import { useLayout } from '../../theme/responsive';
 
@@ -182,6 +183,7 @@ export function AccountScreen() {
   const { unreadCount, unacknowledged } = useInbox();
   const { sideBySide } = useLayout();
   const [bank, setBank] = useState(false);
+  const [phones, setPhones] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const alerts = Math.max(unreadCount, unacknowledged.length);
   const name = profile.companyName || 'Fleet partner';
@@ -238,7 +240,7 @@ export function AccountScreen() {
         </View>
         <View style={styles.quick}>
           <HeaderButton icon="notifications" label="Notifications" count={alerts || undefined} onPress={() => navigation.navigate('Alerts')} />
-          <HeaderButton icon="call" label="Call support" ringing accent onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
+          <HeaderButton icon="call" label="Call support" ringing accent onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
         </View>
       </View>
     </View>
@@ -309,6 +311,13 @@ export function AccountScreen() {
             onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}
           />
           <ProfileMenuRow
+            icon="phone-portrait-outline"
+            title="Login devices"
+            iconBg="#EEF3FF"
+            iconColor={colors.info}
+            onPress={() => setPhones(true)}
+          />
+          <ProfileMenuRow
             icon="trash-outline"
             title={deleting ? 'Sending request…' : 'Delete account'}
             iconBg="#FFF1F3"
@@ -342,6 +351,7 @@ export function AccountScreen() {
           <View style={styles.column}>{account}</View>
         </View>
       ) : <View style={{ gap: 16 }}>{identity}{money}{account}</View>}
+      {phones ? <LoginDevicesSheet role="vendor" accountId={profile.id} onClose={() => setPhones(false)} /> : null}
       {bank ? <BankSheet onClose={() => setBank(false)} pending={bankPending?.accountLast4 ?? ''} summary={record.payoutSummary} /> : null}
     </Page>
   );

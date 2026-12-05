@@ -18,6 +18,8 @@ export interface NavBadges {
   drivers: number;
   notifications: number;
   support: number;
+  /** Unread lead alerts, when the office kept the badge on (Customer Leads settings). */
+  leads: number;
 }
 
 type BookingLike = { status?: string; assignedVendorId?: string; assignedDriverId?: string };
@@ -27,7 +29,7 @@ export const countNewBookings = (rows: readonly BookingLike[]) => rows.filter((b
 export const countAwaitingAssignment = (rows: readonly BookingLike[]) =>
   rows.filter((b) => b.assignedVendorId && !b.assignedDriverId && ["Approved", "Confirmed"].includes(b.status ?? "")).length;
 
-const EMPTY: NavBadges = { newBookings: 0, awaitingAssignment: 0, trips: 0, marketplace: 0, vendorBids: 0, vendors: 0, drivers: 0, notifications: 0, support: 0 };
+const EMPTY: NavBadges = { newBookings: 0, awaitingAssignment: 0, trips: 0, marketplace: 0, vendorBids: 0, vendors: 0, drivers: 0, notifications: 0, support: 0, leads: 0 };
 
 /**
  * Live counts for the sidebar badges and the live strip. Subscribes only to the areas the signed-in
@@ -77,6 +79,9 @@ export function useNavBadges(access: AdminAccess): NavBadges {
     }
     if (allowed("notifications")) {
       unsubs.push(subscribeAdminNotifications((data) => set({ notifications: data.filter((n) => !n.read).length })));
+    }
+    if (allowed("customer-leads")) {
+      unsubs.push(subscribeAdminNotifications((data) => set({ leads: data.filter((n) => !n.read && (n as { leadBadge?: boolean }).leadBadge === true).length })));
     }
     if (allowed("support")) {
       unsubs.push(subscribeToCollection("support_tickets", (data: any[]) => set({ support: data.filter((t) => t.status === "Open" || !t.status).length })));

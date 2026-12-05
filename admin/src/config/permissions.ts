@@ -43,6 +43,8 @@ export const PAGE_ACCESS: Record<string, Permission | null | "super"> = {
   bookings: "operations",
   "booking-detail": "operations",
   "quick-fare": "operations",
+  // No broad permission key: only the Customer Leads module opens it (the server checks the same).
+  "customer-leads": null,
   marketplace: "operations",
   "local-duties": "operations",
   "trip-photos": "operations",
@@ -80,6 +82,17 @@ export const PAGE_ACCESS: Record<string, Permission | null | "super"> = {
   support: "engagement",
   b2b: "system",
   "partner-rules": "system",
+  "updates-sos": "system",
+  "updates-app": "system",
+  "updates-rating": "system",
+  "updates-support": "system",
+  "updates-tds": "system",
+  "updates-deposit": "system",
+  "updates-share": "system",
+  "updates-photos": "system",
+  "updates-agent": "system",
+  "updates-pay": "system",
+  "updates-ledger": "system",
   settings: "system",
   security: "system",
   legal: "system",
@@ -95,6 +108,7 @@ export const PAGE_MODULE: Record<string, StaffModule | StaffModule[]> = {
   bookings: "Bookings",
   "booking-detail": "Bookings",
   "quick-fare": "Bookings",
+  "customer-leads": "Customer Leads",
   trips: "Bookings",
   "trip-tracking": "Bookings",
   marketplace: "Bookings",
@@ -137,6 +151,17 @@ export const PAGE_MODULE: Record<string, StaffModule | StaffModule[]> = {
   legal: "Settings",
   staff: "Staff & Access",
   "partner-rules": "Settings",
+  "updates-sos": "Settings",
+  "updates-app": "Settings",
+  "updates-rating": "Settings",
+  "updates-support": "Settings",
+  "updates-tds": "Settings",
+  "updates-deposit": "Settings",
+  "updates-share": "Settings",
+  "updates-photos": "Settings",
+  "updates-agent": "Settings",
+  "updates-pay": "Settings",
+  "updates-ledger": "Settings",
 };
 
 /** Page-level action a Staff ID needs beyond View (none now: booking creation is checked on Quick Fare with Bookings → Create). */
@@ -166,7 +191,7 @@ export interface AdminAccess {
   accessVersion?: number;
 }
 
-const NO_MATRIX: StaffMatrix = { modules: {}, accountControls: {}, bankLimit: 0, sensitive: {}, privacy: {}, fleetSwap: {}, partnerRights: {} };
+const NO_MATRIX: StaffMatrix = { modules: {}, accountControls: {}, bankLimit: 0, sensitive: {}, privacy: {}, fleetSwap: {}, partnerRights: {}, leads: {} };
 export const NO_ACCESS: AdminAccess = { kind: "none", isSuper: false, staffRole: "", roleName: "", permissions: [], duty: [], matrix: NO_MATRIX };
 
 export const isPermission = (v: unknown): v is Permission =>
@@ -260,7 +285,7 @@ export function landingPage(access: AdminAccess, order: readonly string[]): stri
 export const STAFF_ROLE = "individual";
 export const STAFF_MODULES = [
   "Dashboard", "Bookings", "Customers", "Partners & Fleet", "Accounts", "Invoices", "Reports & GST", "Communication", "Support",
-  "Staff & Access", "Settings", "Driver Partners", "Vendors", "Vendor Drivers", "Vehicles", "Business accounts", "Penalties",
+  "Staff & Access", "Settings", "Driver Partners", "Vendors", "Vendor Drivers", "Vehicles", "Business accounts", "Penalties", "Customer Leads",
 ] as const;
 export type StaffModule = (typeof STAFF_MODULES)[number];
 export const MODULE_ACTIONS = ["view", "create", "edit", "approve", "export", "send"] as const;
@@ -284,11 +309,13 @@ export const STAFF_FLAGS = {
   privacy: ["temporaryReveal", "requestApproval", "copyAfterReveal"],
   fleetSwap: ["driver", "vehicle"],
   partnerRights: ["viewCoupons", "applyCoupon", "createVehicle", "createDriver", "approveVehicleDocs", "approveDriverDocs"],
+  // Customer Leads (6 Dec): never given to role-based staff by their old role; the Master grants them one by one.
+  leads: ["viewActivity", "revealContact", "assign", "createBooking", "manageSettings", "viewAudit"],
 } as const;
 export type FlagGroup = keyof typeof STAFF_FLAGS;
 /** Modules a Staff ID can never hold, and modules limited to the listed actions: Master-only work. */
 export const MASTER_ONLY_MODULES: readonly StaffModule[] = ["Staff & Access"];
-export const LIMITED_MODULES: Partial<Record<StaffModule, readonly ModuleAction[]>> = { Settings: ["view", "export"] };
+export const LIMITED_MODULES: Partial<Record<StaffModule, readonly ModuleAction[]>> = { Settings: ["view", "export"], "Customer Leads": ["view", "edit", "export", "send"] };
 /** Modules whose records include partner payouts / company margin. */
 export const PAYOUT_MODULES: readonly StaffModule[] = ["Accounts", "Invoices", "Reports & GST"];
 
@@ -296,7 +323,7 @@ export const PAYOUT_MODULES: readonly StaffModule[] = ["Accounts", "Invoices", "
 export const MODULE_PERMISSION: Record<StaffModule, Permission[]> = {
   Dashboard: [], Bookings: ["operations"], Customers: ["people"], "Partners & Fleet": ["people", "fleet"], Accounts: ["finance"], Invoices: ["finance"],
   "Reports & GST": ["reports"], Communication: ["engagement"], Support: ["engagement"], "Staff & Access": [], Settings: ["system", "pricing", "content"],
-  "Driver Partners": ["people"], Vendors: ["people"], "Vendor Drivers": ["people"], Vehicles: ["fleet"], "Business accounts": ["people"], Penalties: ["compliance"],
+  "Driver Partners": ["people"], Vendors: ["people"], "Vendor Drivers": ["people"], Vehicles: ["fleet"], "Business accounts": ["people"], Penalties: ["compliance"], "Customer Leads": [],
 };
 
 export interface StaffMatrix {
@@ -308,6 +335,7 @@ export interface StaffMatrix {
   privacy: Record<string, boolean>;
   fleetSwap: Record<string, boolean>;
   partnerRights: Record<string, boolean>;
+  leads: Record<string, boolean>;
 }
 
 const pickList = <T extends string>(v: unknown, allowed: readonly T[]): T[] => (Array.isArray(v) ? allowed.filter((a) => v.includes(a)) : []);
@@ -325,7 +353,7 @@ export function normalizeMatrix(v: unknown): StaffMatrix {
     accountControls: Object.fromEntries(ACCOUNT_TYPES.map((t) => [t, pickList(rawControls[t], ACCOUNT_ACTIONS)]).filter(([, a]) => (a as string[]).length)),
     bankLimit: Number.isFinite(limit) && limit > 0 ? Math.round(limit) : 0,
     sensitive: flagMap(o.sensitive, STAFF_FLAGS.sensitive), privacy: flagMap(o.privacy, STAFF_FLAGS.privacy),
-    fleetSwap: flagMap(o.fleetSwap, STAFF_FLAGS.fleetSwap), partnerRights: flagMap(o.partnerRights, STAFF_FLAGS.partnerRights),
+    fleetSwap: flagMap(o.fleetSwap, STAFF_FLAGS.fleetSwap), partnerRights: flagMap(o.partnerRights, STAFF_FLAGS.partnerRights), leads: flagMap(o.leads, STAFF_FLAGS.leads),
   };
 }
 
@@ -408,7 +436,7 @@ export function presetAccess(preset: StaffPreset): { matrix: StaffMatrix; duty: 
     m.partnerRights.applyCoupon = true;
   }
   if (preset === "Manager") {
-    for (const mod of STAFF_MODULES) if (mod !== "Dashboard" && !MASTER_ONLY_MODULES.includes(mod) && !LIMITED_MODULES[mod]) give(mod, "view create edit approve export");
+    for (const mod of STAFF_MODULES) if (mod !== "Dashboard" && mod !== "Customer Leads" && !MASTER_ONLY_MODULES.includes(mod) && !LIMITED_MODULES[mod]) give(mod, "view create edit approve export");
     duty = ["approve"];
     m.sensitive.vendorPayout = true;
   }
@@ -452,6 +480,8 @@ export function missingRequirements(m: StaffMatrix, duty: readonly DutyAction[])
   }
   for (const k of STAFF_FLAGS.partnerRights) if (m.partnerRights[k]) needModule(RIGHT_NEEDS[k][0], RIGHT_NEEDS[k][1], k);
   if (m.partnerRights.applyCoupon) needFlag("partnerRights", "viewCoupons", "Apply coupon");
+  for (const k of STAFF_FLAGS.leads) if (m.leads[k]) needModule("Customer Leads", "view", k);
+  if (m.leads.createBooking) needModule("Bookings", "create", "Create booking from a lead");
   if (STAFF_FLAGS.privacy.some((k) => m.privacy[k])) needModule("Bookings", "view", "Customer privacy access");
   if (m.privacy.copyAfterReveal && !m.privacy.temporaryReveal && !m.privacy.requestApproval) needFlag("privacy", "requestApproval", "Copy after reveal");
   return out;
@@ -526,6 +556,7 @@ export const LEGACY_FLAG_NEEDS: Record<FlagGroup, Record<string, Permission[]>> 
     viewCoupons: ["operations", "pricing", "finance"], applyCoupon: ["pricing", "finance"], createVehicle: ["fleet"],
     approveVehicleDocs: ["fleet"], createDriver: ["people"], approveDriverDocs: ["people"],
   },
+  leads: {},
 };
 const LEGACY_CONTROL_NEEDS: Record<AccountType, Permission> = { "Driver Partners": "people", Vendors: "people", "Vendor Drivers": "people", Vehicles: "fleet" };
 

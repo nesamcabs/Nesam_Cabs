@@ -13,6 +13,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { randomInt } from 'crypto';
 import { db } from './admin';
 import { auditInTx } from './audit';
+import type { AdminAccess } from './permissions';
 import { adminDiscountOf, optionalEmail, pinPlace, indianPhone, whatsappContact } from './bookingBuild';
 import { DEFAULT_ADMIN_MAX_ADVANCE_DAYS, bookingWindowFrom, parsePickupInstant, pickupWindowProblem } from './domain/advanceBooking';
 import { AWAITING_APPROVAL } from './bookingBuild';
@@ -97,6 +98,21 @@ export const createAdminBooking = onCall({ timeoutSeconds: 60 }, async (request)
     requireStaffFlag(admin, 'partnerRights', 'applyCoupon', 'Apply coupon to booking');
     if (input.discount != null) throw new HttpsError('invalid-argument', 'A booking takes either a coupon or a manual discount, not both.');
   }
+  return bookTrip(request, input, admin);
+});
+
+/** What an agent booking adds to the office booking: fields on the booking and its own records in the same transaction. */
+export interface BookingExtra {
+  fields: Record<string, unknown>;
+  inTx: (tx: FirebaseFirestore.Transaction, made: { id: string; bookingCode: string; fare: FareBreakdown; calculated: FareBreakdown }) => void;
+}
+
+/**
+ * Prices and writes a booking taken on a customer's behalf (the office, or an approved agent). The caller has already
+ * checked who may do this and, for a fare override or a discount, that they may change the price.
+ */
+export async function bookTrip(request: Parameters<typeof resolveAndValidateBrand>[1], input: any, admin: AdminAccess, extra?: BookingExtra): Promise<any> {
+  const couponCode = normalizeCode(text(input.couponCode, 50));
   const requestId = requestIdOf(input.requestId);
   const ref = db.doc(`bookings/${requestId}`);
   const existing = await ref.get();
@@ -394,7 +410,9 @@ export const createAdminBooking = onCall({ timeoutSeconds: 60 }, async (request)
       ...(bookedFuelOf(input.fuelType, category.name) ? { fuelType: bookedFuelOf(input.fuelType, category.name) } : {}),
       rideTiming: 'scheduled', bookingType: 'advance', scheduledAt: Timestamp.fromDate(when), pickupAt: Timestamp.fromDate(when),
       date, time, status: 'Pending', tripSubStatus: 'Not Started', source: bookingChannel === 'nesam' ? 'admin' : bookingChannel, bookingSource: bookingChannel, brand: bookingChannel, ...availabilityFields(rules), createdBy: admin.uid, createdByName: admin.name, createdAt: stamp, updatedAt: stamp,
+      ...extra?.fields,
     });
+    extra?.inTx(tx, { id: requestId, bookingCode, fare, calculated });
     const otp = String(randomInt(1000, 10000));
     tx.create(db.doc(`booking_secrets/${requestId}`), { customerId, otp, createdAt: stamp });
     createContactInTx(tx, requestId, { customerId, name, phone, whatsapp: whatsapp!, email: email || (customer ? text(customer.data()!.email) : '') });
@@ -433,7 +451,8 @@ export const createAdminBooking = onCall({ timeoutSeconds: 60 }, async (request)
       message: `${bookingCode}${fuel ? ' · CNG' : ''} · ${name} · ${pickup.name} → ${drop.name} · ${formatDateTime12(when)} · ${inr(fare.total)}`,
       bookingId: requestId, bookingCode, cta: { label: 'Review booking', page: 'booking-detail', bookingId: requestId }, push: true, sentBy: admin.uid,
     };
-    pushes.push({ id: notifyInTx(tx, n), input: n });
+    // An agent booking is approved at once and sends its own office notice (agentBookings.ts).
+    if (!extra) pushes.push({ id: notifyInTx(tx, n), input: n });
     return { id: requestId, bookingId: bookingCode, fare: fare.total, calculatedFare: calculated.total, otp };
   });
   await pushAfterCommit(pushes);
@@ -445,7 +464,7 @@ export const createAdminBooking = onCall({ timeoutSeconds: 60 }, async (request)
     await autoApproveIfEnabled(String(result.id));
   }
   return result;
-});
+}
 
 /**
  * Office booking details from the Master Admin New booking flow: who travels when it is booked for

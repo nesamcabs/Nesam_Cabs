@@ -16,7 +16,7 @@ import { initials } from '../kit/format';
 import { Text } from '../kit/Text';
 import { PartnerBanner } from './PartnerBanner';
 import type { IconName } from '../kit/core';
-import { SUPPORT_PHONE } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 
 /** Each section's name and its line icon (black artwork in assets/nav, tinted where it is drawn). */
 const NAV: Record<Section, { icon: ImageSourcePropType; label: string }> = {
@@ -132,14 +132,14 @@ function Sidebar({ current, width, rail }: { current: string; width: number; rai
       <View style={{ flex: 1, minHeight: 24 }} />
       {rail ? (
         <View style={{ alignItems: 'center' }}>
-          <IconButton icon="call-outline" label="Call Nesam support" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} color={colors.primary} size={44} />
+          <IconButton icon="call-outline" label="Call Nesam support" onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} color={colors.primary} size={44} />
         </View>
       ) : (
         <View style={styles.supportBox}>
           <Ionicons name="call-outline" size={20} color={colors.primary} />
           <Text style={styles.supportTitle}>We’re here for you.</Text>
           <Text style={styles.supportText}>Get help with your duties or payments.</Text>
-          <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityRole="button" accessibilityLabel="Call Nesam support" style={({ hovered }: Hover) => [styles.supportLink, hovered && { opacity: 0.75 }]}>
+          <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel="Call Nesam support" style={({ hovered }: Hover) => [styles.supportLink, hovered && { opacity: 0.75 }]}>
             <Text style={styles.supportLinkText}>Call Nesam</Text>
             <Ionicons name="arrow-forward" size={14} color={colors.primary} />
           </Pressable>

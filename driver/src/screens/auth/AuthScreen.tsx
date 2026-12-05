@@ -12,7 +12,7 @@ import { confirmOtpCode, describePhoneAuthError, sendOtpToPhone } from '../../se
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { formatPhone, isValidIndianMobile } from '../../utils/format';
 import { nx } from '../../theme/nx';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 import { setAuthIntent, type AuthIntent } from './authIntent';
 
 const RESEND_COOLDOWN_S = 30;
@@ -127,9 +127,9 @@ export function AuthScreen() {
             <Choice title="Register as a Driver" onPress={() => start('signup')} />
           </View>
           {!online ? <NxInfo tone="amber">You’re offline. Connect to the internet to log in.</NxInfo> : null}
-          <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityRole="button" accessibilityLabel={`Call partner support on ${SUPPORT_PHONE_DISPLAY}`} style={styles.support}>
+          <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call partner support on ${SUPPORT.display}`} style={styles.support}>
             <NxIcon name="phone" size={15} color={nx.red} />
-            <Text style={styles.supportNumber}>{SUPPORT_PHONE_DISPLAY}</Text>
+            <Text style={styles.supportNumber}>{SUPPORT.display}</Text>
           </Pressable>
           <LegalLinks />
         </AuthCard>

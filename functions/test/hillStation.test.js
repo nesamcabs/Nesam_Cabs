@@ -41,12 +41,12 @@ const price = (o = {}) => priceBooking({
 });
 
 test('detection is by pincode only: every hill station of the guide is found by each of its pincodes; plain cities are not', () => {
-  assert.equal(H.HILL_STATIONS.length, 29);
+  assert.equal(H.HILL_STATIONS.length, 56);
   for (const st of H.HILL_STATIONS) {
     assert.ok(st.pincodes.length > 0, st.name);
     for (const pin of st.pincodes) {
       assert.match(pin, /^[1-9]\d{5}$/, `${st.name} ${pin}`);
-      const found = H.detectHillStations([{ role: 'drop', name: 'Somewhere', address: `Somewhere, India ${pin}` }]);
+      const found = H.detectHillStations([{ role: 'drop', name: 'Somewhere', address: `Somewhere, India ${pin}`, lat: st.near?.lat, lng: st.near?.lng }]);
       assert.equal(found.length, 1, `${st.name} ${pin}`);
       assert.equal(found[0].pincode, pin);
     }
@@ -56,7 +56,54 @@ test('detection is by pincode only: every hill station of the guide is found by 
   }
 });
 
-test('there is no radius: coordinates and place names do not make a hill station, a pincode does', () => {
+test('a hill that shares its pincode with a town is charged only when the map point is on the hill', () => {
+  const find = (pin, lat, lng) => H.detectHillStations([{ role: 'drop', address: `Somewhere, India ${pin}`, lat, lng }]).map((m) => m.id);
+  // [station, pincode, a point on the hill, a town or village below with the same pincode]
+  const cases = [
+    ['sirumalai', '624003', [10.2423, 78.0035], [10.3656, 77.9693]], // Dindigul city
+    ['pachamalai', '621011', [11.3106, 78.5875], [11.2643, 78.5141]], // Uppiliapuram
+    ['pachamalai', '621011', [11.3189, 78.5626], [11.2841, 78.5224]], // Sobanapuram
+    ['sitheri-hills', '636903', [11.8902, 78.5103], [12.0546, 78.4786]], // Harur
+    ['vathalmalai', '636804', [12.0432, 78.22], [12.1348, 78.159]], // Dharmapuri side
+    ['bargur-hills', '638501', [11.8107, 77.545], [11.5753, 77.5886]], // Anthiyur
+    ['thamaraikarai', '638501', [11.7664, 77.5616], [11.6265, 77.586]], // Moolakadai, the foot of the road
+    ['kadambur-hills', '638503', [11.6256, 77.3276], [11.4606, 77.3074]], // Kodiveri
+    ['bodimettu', '625582', [10.0199, 77.2646], [10.0324, 77.3505]], // Bodinayakanur
+    ['kurangani', '625582', [10.0842, 77.2486], [9.9926, 77.3575]], // Melachokkanathapuram
+    ['hasanur', '638401', [11.647, 77.127], [11.504, 77.238]], // Sathyamangalam town
+    ['germalam', '638401', [11.612, 77.294], [11.504, 77.238]],
+    ['kongadai', '638501', [11.696, 77.462], [11.5753, 77.5886]], // Anthiyur
+    ['kavalur', '635701', [12.576, 78.827], [12.58, 78.75]], // Alangayam town
+  ];
+  for (const [id, pin, hill, town] of cases) {
+    assert.deepEqual(find(pin, ...hill), [id], `${id} on the hill`);
+    assert.deepEqual(find(pin, ...town), [], `${id}: the town below`);
+    // No map point: nothing is guessed.
+    assert.deepEqual(find(pin), [], `${id} without a point`);
+  }
+  // The quote passes the map point through.
+  const sirumalai = at('Sirumalai', 10.2423, 78.0035, 'Tamil Nadu', '624003');
+  const dindigul = at('Dindigul', 10.3656, 77.9693, 'Tamil Nadu', '624003');
+  assert.deepEqual(price({ drop: sirumalai, pkg: 'same:full', km: 90, min: 120 }).pricing.hillStation.stations.map((s) => s.name), ['Sirumalai']);
+  assert.equal(price({ drop: dindigul, pkg: 'same:full', km: 90, min: 120 }).pricing.hillStation, undefined);
+});
+
+test('audit additions: merged same-plateau pincodes and the Nilgiris plateau are charged once per hill', () => {
+  const one = (pin) => H.detectHillStations([{ role: 'drop', address: `Somewhere, India ${pin}` }]).map((m) => m.id);
+  // Valparai plateau: Chinnakallar, Iyerpadi, Nallamudi and the estates are all the Valparai record now.
+  for (const pin of ['642125', '642127', '642105', '642106', '642108', '642117']) assert.deepEqual(one(pin), ['valparai'], pin);
+  assert.deepEqual(one('627427'), ['manjolai']);
+  assert.deepEqual(one('637415'), ['kolli-hills']);
+  assert.deepEqual(one('643242'), ['kotagiri']);
+  assert.deepEqual(one('624216'), ['thandikudi']);
+  assert.deepEqual(one('643223'), ['masinagudi']);
+  for (const pin of ['643203', '643207', '643221', '643225', '643239', '643253']) assert.deepEqual(one(pin), ['nilgiris-hill-villages'], pin);
+  // Valparai to Chinnakallar is one hill, so "for each hill station" charges once.
+  const perStation = H.detectHillStations([{ role: 'pickup', address: 'a 642125' }, { role: 'drop', address: 'b 642106' }]);
+  assert.equal(H.distinctHillStations(perStation).length, 1);
+});
+
+test('coordinates and place names alone do not make a hill station: a pincode is always needed', () => {
   // Exactly at the Ooty centre, but the address carries a plains pincode: not a hill station.
   assert.deepEqual(H.detectHillStations([{ role: 'drop', name: 'Ooty', address: 'Ooty Road, Coimbatore, Tamil Nadu 641001, India', lat: 11.4102, lng: 76.695 }]), []);
   // No pincode at all: nothing is guessed from the name or the position.
@@ -82,7 +129,7 @@ test('the plains towns at the foot of the hills are not hill stations (Cumbum, U
 
 test('Tamil Nadu, Kerala and Karnataka (Bangalore side) hill stations are all covered', () => {
   const byState = (state) => H.HILL_STATIONS.filter((x) => x.state === state).map((x) => x.id);
-  assert.equal(byState('Tamil Nadu').length, 14);
+  assert.equal(byState('Tamil Nadu').length, 41);
   assert.equal(byState('Kerala').length, 7);
   assert.equal(byState('Karnataka').length, 8);
   const cases = [['Munnar', '685612', 'munnar'], ['Thekkady', '685509', 'thekkady'], ['Vagamon', '685503', 'vagamon'], ['Vythiri', '673576', 'wayanad'], ['Ponmudi', '695551', 'ponmudi'],
@@ -226,6 +273,13 @@ test('hill station settings parse: malformed slabs, unknown classes and bad stat
   assert.ok(list.some((x) => x.id === 'my-hill'));
   assert.ok(!list.some((x) => x.id === 'topslip'));
   assert.equal(H.detectHillStations([{ role: 'drop', address: 'Somewhere 685999' }], c)[0].id, 'my-hill');
+  assert.deepEqual(H.detectHillStations([{ role: 'drop', address: 'Topslip 642133' }], c), []);
+});
+
+test('a removed built-in station is kept as removed and never charged', () => {
+  const c = H.parseHillStationConfig({ enabled: true, removedStations: ['topslip', 5] }, T.TARIFF_CLASSES);
+  assert.deepEqual(c.removedStations, ['topslip']);
+  assert.ok(!H.hillStationsOf(c).some((x) => x.id === 'topslip'));
   assert.deepEqual(H.detectHillStations([{ role: 'drop', address: 'Topslip 642133' }], c), []);
 });
 

@@ -4,7 +4,7 @@ import type { ConfirmationResult } from 'firebase/auth';
 import { isValidIndianMobile, formatPhone, isValidEmail, isValidName } from '@core/utils/format';
 import { registerCustomerProfile } from '@core/services/userService';
 import { describeError } from '@core/utils/retry';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 import { Button, Dialog, Notice, TextField } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { confirmOtpCode, describePhoneAuthError, sendOtpToPhone } from '@/lib/authService';
@@ -209,8 +209,8 @@ export function LoginModal() {
             {t('Your account is currently on hold. Please call customer support for assistance.')}
           </Notice>
           <div className="login-modal__actions" style={{ marginTop: '16px' }}>
-            <a className="btn btn--primary btn--lg btn--block" href={`tel:${SUPPORT_PHONE}`}>
-              <Icon name="phone" /> {t('Call {phone}', { phone: SUPPORT_PHONE_DISPLAY })}
+            <a className="btn btn--primary btn--lg btn--block" href={`tel:${SUPPORT.phone}`}>
+              <Icon name="phone" /> {t('Call {phone}', { phone: SUPPORT.display })}
             </a>
           </div>
         </div>

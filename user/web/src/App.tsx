@@ -14,6 +14,7 @@ import { useSeo } from '@/lib/seo';
 import { AccountHold, AuthFlow, LoadError, ProfileSetup } from '@/pages/auth/AuthFlow';
 import { LegalGate } from '@/pages/auth/LegalGate';
 import { LoginModal } from '@/components/LoginModal';
+import { LeadAssist } from '@/components/LeadAssist';
 
 // Page load on demand: the booking map (Leaflet) and the other screens stay out of the first download.
 const page = <K extends string>(load: () => Promise<Record<K, React.ComponentType<never>>>, name: K) =>
@@ -88,6 +89,7 @@ function AppShellProvider({ children }: { children: ReactNode }) {
             {profile ? <PendingReturn /> : null}
             {children}
             <LoginModal />
+            <LeadAssist />
           </BookingProvider>
         </CustomerDataProvider>
       </InboxProvider>

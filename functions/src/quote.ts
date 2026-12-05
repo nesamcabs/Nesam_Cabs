@@ -326,7 +326,8 @@ export function hillStationsOfTrip(i: Pick<PriceInput, 'tariff' | 'brand' | 'cat
   if (!i.multicity && i.tripType !== 'One Way' && i.tripType !== 'Round Trip') return [];
   if (!scopedHillRates(i.tariff, i.brand || 'nesam', i.multicity ? 'Multicity' : i.tripType, tariffClassOf(i.category), i.category.id)) return [];
   // Hill stations are found by pincode: the place's own, or the one written in its address (placePincode.ts fills a bare pin in).
-  const at = (p: GeoPlace, role: 'pickup' | 'stop' | 'drop') => ({ role, name: p.name, address: p.address, pincode: p.pincode });
+  // The map point goes too, for the hills whose pincode also serves a town below.
+  const at = (p: GeoPlace, role: 'pickup' | 'stop' | 'drop') => ({ role, name: p.name, address: p.address, pincode: p.pincode, lat: p.lat, lng: p.lng });
   return detectHillStations([at(i.pickup, 'pickup'), ...(i.stops ?? []).map((p) => at(p, 'stop')), at(i.drop, 'drop')], i.tariff?.hillStation);
 }
 

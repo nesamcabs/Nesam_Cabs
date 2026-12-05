@@ -7,11 +7,13 @@ import IdentityRecordsCard from "../components/IdentityRecordsCard";
 import DutyVisibility from "../components/DutyVisibility";
 import HillStationRulesCard from "../components/HillStationRulesCard";
 import DispatchRulesCard from "../components/DispatchRulesCard";
+import DeviceRulesCard from "../components/DeviceRulesCard";
 import OperationsSettingsCard from "../components/OperationsSettingsCard";
 import { Notice, inputCls, primaryBtn } from "../components/FormKit";
 import { Button, InfoTip, PageHeader } from "../components/ui";
 import { PAGE_HELP, RULE_APP_NOTE, RULE_HELP } from "../domain/helpContent";
 import "../styles/rulesInFares.css";
+import "../styles/rulesTabs.css";
 import Icon, { type IconName } from "../components/ui/Icon";
 
 interface Stored { partnerRules?: Record<string, unknown>; partnerRulesVersion?: number; partnerRulesUpdatedByName?: string }
@@ -20,12 +22,12 @@ const asText = (values: Record<string, number>) => Object.fromEntries(Object.ent
 const card = "rounded-xl border border-line bg-white";
 const heading = "px-4 py-3 border-b border-line text-[14px] font-bold";
 
-interface Toggle { label: string; on: boolean; saved: boolean; onChange: (on: boolean) => void }
+interface Toggle { label: string; on: boolean; saved: boolean; onChange: (on: boolean) => void; /** The row already names it. */ bare?: boolean }
 
 function OnOff({ toggle, disabled }: { toggle: Toggle; disabled: boolean }) {
   return (
     <span className="ml-auto inline-flex shrink-0 items-center gap-2">
-      <span aria-hidden="true" className={`text-[12px] font-semibold ${toggle.on ? "text-green-700" : "text-muted"}`}>{toggle.label} {toggle.on ? "on" : "off"}</span>
+      <span aria-hidden="true" className={`text-[12px] font-semibold ${toggle.on ? "text-green-700" : "text-muted"}`}>{toggle.bare ? (toggle.on ? "On" : "Off") : `${toggle.label} ${toggle.on ? "on" : "off"}`}</span>
       <button type="button" role="switch" aria-checked={toggle.on} aria-label={toggle.label} disabled={disabled} onClick={() => toggle.onChange(!toggle.on)}
         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 ${toggle.on ? "bg-green-600 border-green-600" : "bg-gray-300 border-gray-300"}`}>
         <span aria-hidden="true" className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${toggle.on ? "translate-x-[21px]" : "translate-x-[1px]"}`} />
@@ -39,26 +41,31 @@ function RuleRow({ rule, value, saved, disabled, onChange, toggle }: { rule: Edi
   const changed = !problem && Number(value) !== saved;
   const id = `rule-${rule.key}`;
   const help = RULE_HELP[rule.key] ?? {};
-  const withUnit = (n: number) => `${n} ${rule.unit}`.trim();
+  // A switch-only rule has no number: it reads On / Off.
+  const withUnit = (n: number) => (rule.onOff ? (n === 1 ? "On" : "Off") : `${n} ${rule.unit}`.trim());
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-4">
       <div className="flex-1 min-w-0">
         <div className="text-[13px] font-semibold">
-          <label htmlFor={id}>{rule.label}</label>
-          <InfoTip title={rule.label} what={rule.help} current={withUnit(saved)} usual={withUnit(rule.def)} allowed={`${rule.min} – ${rule.max} ${rule.unit}`.trim()}
+          {rule.onOff ? <span>{rule.label}</span> : <label htmlFor={id}>{rule.label}</label>}
+          <InfoTip title={rule.label} what={rule.help} current={withUnit(saved)} usual={withUnit(rule.def)} allowed={rule.onOff ? "On or Off" : `${rule.min} – ${rule.max} ${rule.unit}`.trim()}
             example={help.example} affects={help.affects ?? rule.app} caution={help.caution ?? (rule.app ? RULE_APP_NOTE : undefined)} />
           {rule.app ? <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-[10px] font-bold text-muted">{rule.app}</span> : null}
         </div>
-        {!disabled && value !== String(rule.def) ? <button type="button" className="text-[11px] font-semibold text-brand hover:underline" onClick={() => onChange(String(rule.def))}>Use usual value</button> : null}
+        {!disabled && !rule.onOff && value !== String(rule.def) ? <button type="button" className="text-[11px] font-semibold text-brand hover:underline" onClick={() => onChange(String(rule.def))}>Use usual value</button> : null}
       </div>
       <div className="sm:w-[230px]">
-        <div className="flex items-center gap-2">
+        {rule.onOff ? (
+          <div className="flex items-center">
+            <OnOff toggle={{ label: rule.label, on: value === "1", saved: saved === 1, onChange: (on) => onChange(on ? "1" : "0"), bare: true }} disabled={disabled} />
+          </div>
+        ) : <div className="flex items-center gap-2">
           <input id={id} inputMode="decimal" className={`${inputCls} !w-[96px] ${changed ? "!border-brand" : ""}`} value={value} disabled={disabled}
             aria-invalid={!!problem} onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ""))} />
           <span className="text-[12px] text-muted">{rule.unit}</span>
           {toggle ? <OnOff toggle={toggle} disabled={disabled} /> : null}
-        </div>
-        {problem ? <p className="text-[11px] text-brand mt-1" role="alert">{problem}</p> : changed ? <p className="text-[11px] text-brand mt-1">Was {saved}. Not saved yet.</p> : null}
+        </div>}
+        {problem ? <p className="text-[11px] text-brand mt-1" role="alert">{problem}</p> : changed ? <p className={`text-[11px] text-brand mt-1 ${rule.onOff ? "text-right" : ""}`}>Was {withUnit(saved)}. Not saved yet.</p> : null}
         {toggle && toggle.on !== toggle.saved ? <p className="text-[11px] text-brand mt-1">{toggle.label} was {toggle.saved ? "on" : "off"}. Not saved yet.</p> : null}
       </div>
     </li>
@@ -89,7 +96,8 @@ export default function PartnerRules({ onNavigate, embedded, onDirtyChange }: { 
   const [dispatchDirty, setDispatchDirty] = useState(false);
   const [opsDirty, setOpsDirty] = useState(false);
   const [hillDirty, setHillDirty] = useState(false);
-  useEffect(() => { onDirtyChange?.(dirty || dutyDirty || dispatchDirty || opsDirty || hillDirty); }, [dirty, dutyDirty, dispatchDirty, opsDirty, hillDirty, onDirtyChange]);
+  const [deviceDirty, setDeviceDirty] = useState(false);
+  useEffect(() => { onDirtyChange?.(dirty || dutyDirty || dispatchDirty || opsDirty || hillDirty || deviceDirty); }, [dirty, dutyDirty, dispatchDirty, opsDirty, hillDirty, deviceDirty, onDirtyChange]);
 
   useEffect(
     () => subscribeToDocument<Stored>("settings/operations", (d) => { setStored(d); setLoadError(null); }, setLoadError),
@@ -127,13 +135,14 @@ export default function PartnerRules({ onNavigate, embedded, onDirtyChange }: { 
   };
 
   return (
-    <div className={`flex flex-col gap-4 ${embedded ? `rl-embed mx-auto w-full ${tab === "dispatch" ? "rl-wide" : ""}` : ""}`}>
+    <div className={`flex flex-col gap-4 ${embedded ? "rl-embed mx-auto w-full" : ""}`}>
       {embedded ? null : <PageHeader title="Rules & Limits" />}
-      <div className={`flex items-center gap-2 ${embedded ? "justify-center" : ""}`}>
-        <div className="inline-flex flex-wrap justify-center rounded-full border border-line bg-white p-1" role="tablist" aria-label="Rules">
+      <div className="rlt">
+        <div className="rlt__tabs" role="tablist" aria-label="Rules">
           {TABS.map((t) => (
-            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-bold ${tab === t.id ? "bg-brand text-white" : "text-muted"}`}><Icon name={t.icon} size={14} />{t.label}</button>
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className="rlt__tab">
+              <span className="rlt__icon" aria-hidden="true"><Icon name={t.icon} size={17} /></span><span>{t.label}</span>
+            </button>
           ))}
         </div>
         {embedded && PAGE_HELP["partner-rules"] ? <InfoTip {...PAGE_HELP["partner-rules"]} /> : null}
@@ -143,12 +152,14 @@ export default function PartnerRules({ onNavigate, embedded, onDirtyChange }: { 
       <div className={tab === "dispatch" ? "flex flex-col gap-4" : "hidden"}>
         <DispatchRulesCard onDirtyChange={setDispatchDirty} />
         <OperationsSettingsCard onDirtyChange={setOpsDirty} />
+        <DeviceRulesCard onDirtyChange={setDeviceDirty} />
       </div>
       <div className={tab === "hills" ? "" : "hidden"}><HillStationRulesCard onDirtyChange={setHillDirty} /></div>
       <div className={tab === "limits" ? "flex flex-col gap-4" : "hidden"}>
       {loadError ? <Notice tone="error">The rules could not be read: {loadError}</Notice> : null}
       {!canEdit ? <Notice tone="info">You can see these rules. Changing them needs the Settings permission.</Notice> : null}
 
+      <div className="rl-groups">
       {RULE_GROUPS.map((g) => (
         <section key={g.title} className={card} aria-label={g.title}>
           <h2 className={heading}>{g.title}</h2>
@@ -163,6 +174,7 @@ export default function PartnerRules({ onNavigate, embedded, onDirtyChange }: { 
           </ul>
         </section>
       ))}
+      </div>
 
       <div className={`${card} sticky bottom-2 flex flex-wrap items-center gap-3 px-4 py-3 shadow-md`}>
         <span className="flex-1 min-w-[180px] text-[12px] text-muted">
@@ -178,7 +190,7 @@ export default function PartnerRules({ onNavigate, embedded, onDirtyChange }: { 
 
       <section className={card} aria-label="Fixed rules">
         <h2 className={heading}>Fixed rules <span className="font-medium text-muted text-[12px]">· shown for reference, not changed here</span></h2>
-        <ul className="divide-y divide-line">
+        <ul className="rl-fixed">
           {FIXED_RULES.map((r) => (
             <li key={r.title} className="px-4 py-3">
               <p className="text-[13px] font-semibold">{r.title}</p>
@@ -191,7 +203,7 @@ export default function PartnerRules({ onNavigate, embedded, onDirtyChange }: { 
 
       <section className={card} aria-label="Rules set on other pages">
         <h2 className={heading}>Set on other pages</h2>
-        <ul className="divide-y divide-line">
+        <ul className="rl-elsewhere">
           {SET_ELSEWHERE.map((r) => (
             <li key={r.what} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
               <span className="flex-1 min-w-[200px] text-[12.5px]">{r.what}</span>

@@ -1,3 +1,4 @@
+import { paymentOutstanding } from './dutyPayments';
 import { finalBillOf } from './domain/finalBill';
 import { DEFAULT_GST_RATE } from './domain/gst';
 import { partnerRulesOf } from './domain/partnerRules';
@@ -349,6 +350,7 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
     const b = snap.data()!;
     if (b.assignedDriverId !== driver.uid) throw new HttpsError('permission-denied', 'This trip is not assigned to you.');
     if (['Cancelled', 'Rejected', 'Completed'].includes(b.status)) throw new HttpsError('failed-precondition', `This trip is ${String(b.status).toLowerCase()}.`);
+    if (paymentOutstanding(b)) throw new HttpsError('failed-precondition', b.payToConfirm.party === 'vendor' ? 'Your fleet partner has not paid for this duty yet. Ask them to pay it, then try again.' : 'Pay for this duty first. It is not confirmed until the payment is made.', { code: 'payment-pending' });
     const current = tripSubStatusOf(b);
     // A repeated tap or retry of the same request changes nothing.
     if (current === to && requestId && b.lastTripRequestId === requestId) return { ok: true, duplicate: true, stage: to };

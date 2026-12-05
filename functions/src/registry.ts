@@ -157,6 +157,9 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   acknowledgeAssignment: fns.acknowledgeAssignment,
   setVehicleAvailability: fns.setVehicleAvailability,
   createWalletRecharge: fns.createWalletRecharge,
+  createDutyPayment: fns.createDutyPayment,
+  retryDutyRefund: fns.retryDutyRefund,
+  partnerLedgerReport: fns.partnerLedgerReport,
   verifyWalletRecharge: fns.verifyWalletRecharge,
   getDuesSummary: fns.getDuesSummary,
   recordExtraUsage: fns.recordExtraUsage,
@@ -174,6 +177,30 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   getPaymentGatewayStatus: fns.getPaymentGatewayStatus,
   setOnlinePayments: fns.setOnlinePayments,
   refundGatewayPayment: fns.refundGatewayPayment,
+  // the admin "Updates" folder: SOS
+  notifySos: fns.notifySos,
+  raiseDriverSos: fns.raiseDriverSos,
+  getSosContacts: fns.getSosContacts,
+  saveSosContacts: fns.saveSosContacts,
+  testSosAlert: fns.testSosAlert,
+  getSupportNumbers: fns.getSupportNumbers,
+  getAgentGate: fns.getAgentGate,
+  createAgentInvite: fns.createAgentInvite,
+  revokeAgentInvite: fns.revokeAgentInvite,
+  submitAgentApplication: fns.submitAgentApplication,
+  decideAgent: fns.decideAgent,
+  agentQuote: fns.agentQuote,
+  agentBook: fns.agentBook,
+  agentHome: fns.agentHome,
+  agentAwardBid: fns.agentAwardBid,
+  agentCancel: fns.agentCancel,
+  agentPaymentLink: fns.agentPaymentLink,
+  requestAgentPayout: fns.requestAgentPayout,
+  decideAgentPayout: fns.decideAgentPayout,
+  setAgentDeposit: fns.setAgentDeposit,
+  adjustAgentWallet: fns.adjustAgentWallet,
+  previewPhotoCleanup: fns.previewPhotoCleanup,
+  runPhotoCleanup: fns.runPhotoCleanup,
   // identity, legal, security
   reportSecurityEvent: fns.reportSecurityEvent,
   getIntegrityNonce: fns.getIntegrityNonce,
@@ -209,6 +236,10 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   checkDriverLicence: fns.checkDriverLicence,
   revokeDriverInvite: fns.revokeDriverInvite,
   officeCreateDriver: fns.officeCreateDriver,
+  officeDeleteDriver: fns.officeDeleteDriver,
+  // login devices (deviceControl.ts)
+  registerDevice: fns.registerDevice, listDevices: fns.listDevices, logoutDevices: fns.logoutDevices,
+  getDeviceRules: fns.getDeviceRules, saveDeviceRules: fns.saveDeviceRules, setAccountDeviceRule: fns.setAccountDeviceRule,
   changeDriverLicence: fns.changeDriverLicence,
   changeDriverCab: fns.changeDriverCab,
   registerVehicle: fns.registerVehicle,
@@ -226,6 +257,11 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   getCustomerEnquiries: fns.getCustomerEnquiries,
   priceMulticityEnquiry: fns.priceMulticityEnquiry,
   convertMulticityEnquiry: fns.convertMulticityEnquiry,
+  // customer leads
+  getLeadClientConfig: fns.getLeadClientConfig, recordLeadActivity: fns.recordLeadActivity, requestLeadCallback: fns.requestLeadCallback,
+  getLeadBoard: fns.getLeadBoard, getLeadDetail: fns.getLeadDetail, updateLead: fns.updateLead, contactLead: fns.contactLead,
+  getLeadAnalytics: fns.getLeadAnalytics, exportLeadReport: fns.exportLeadReport, getLeadSettings: fns.getLeadSettings,
+  saveLeadSettings: fns.saveLeadSettings, getLeadSettingsHistory: fns.getLeadSettingsHistory, restoreLeadSettings: fns.restoreLeadSettings,
   // support & AI chatbot
   submitSupportRequest: fns.submitSupportRequest,
   updateSupportRequest: fns.updateSupportRequest,
@@ -252,4 +288,4 @@ export const RECONCILES_BOOKING = new Set([
 export const RECONCILES_PAYOUT = new Set(['requestPartnerPayout']);
 
 /** Callables a signed-out visitor may use: read-only fare quotes, support requests, and AI chatbot. */
-export const PUBLIC_CALLABLES: ReadonlySet<string> = new Set(['quoteBooking', 'chatWithBot', 'submitSupportRequest', 'searchGooglePlaces', 'reverseGoogleGeocode', 'getGoogleRoute', 'nearbyLocalDrivers', 'getPublicLegalDocument']);
+export const PUBLIC_CALLABLES: ReadonlySet<string> = new Set(['quoteBooking', 'chatWithBot', 'submitSupportRequest', 'searchGooglePlaces', 'reverseGoogleGeocode', 'getGoogleRoute', 'nearbyLocalDrivers', 'getPublicLegalDocument', 'getSupportNumbers', 'getAgentGate', 'getLeadClientConfig', 'recordLeadActivity', 'requestLeadCallback']);

@@ -46,6 +46,7 @@ export const RULE_APP_NOTE = NEW_APP;
 
 /** Rules & Limits: examples and notes per rule key (name, meaning, usual value and range come from domain/partnerRules). */
 export const RULE_HELP: Record<string, { example?: string; affects?: string; caution?: string }> = {
+  showNearbyDrivers: { example: t("Off: a customer choosing a pickup sees no card and no cars on the map.", "ஆஃப்: pickup தேர்வு செய்யும் வாடிக்கையாளருக்கு card-உம் map-இல் வண்டிகளும் தெரியாது."), affects: t("Customer websites.", "வாடிக்கையாளர் இணையதளங்கள்.") },
   dutyRadiusKm: { example: t("At 15 km, a driver who goes On Duty takes Local and Rental orders from about 15 km around.", "15 கி.மீ என்றால், On Duty செல்லும் டிரைவர் சுமார் 15 கி.மீ சுற்றளவில் உள்ள Local, Rental ஆர்டர்களைப் பெறுவார்."), affects: t("Drivers doing Local and Rental duty.", "Local, Rental டூட்டி செய்யும் டிரைவர்கள்.") },
   ringNearKm: { example: t("At 5 km, a pickup 3 km away rings at once.", "5 கி.மீ என்றால், 3 கி.மீ தொலைவில் உள்ள pickup உடனே ஒலிக்கும்."), affects: t("Driver app.", "டிரைவர் செயலி.") },
   ringOthersAfterSeconds: { example: t("At 120 seconds, a farther driver hears the same request two minutes later.", "120 வினாடி என்றால், தொலைவில் உள்ள டிரைவருக்கு அதே கோரிக்கை 2 நிமிடம் கழித்து ஒலிக்கும்."), affects: t("Driver app.", "டிரைவர் செயலி.") },

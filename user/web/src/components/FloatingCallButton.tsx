@@ -1,14 +1,14 @@
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 import { Icon } from './Icon';
 
 /** Floating direct calling button in the bottom right corner for instant booking and customer support. */
 export function FloatingCallButton() {
   return (
     <a
-      href={`tel:${SUPPORT_PHONE}`}
+      href={`tel:${SUPPORT.phone}`}
       className="floating-call-btn"
-      aria-label={`Direct call NESAM Cabs support at ${SUPPORT_PHONE_DISPLAY}`}
-      title={`Call NESAM Cabs: ${SUPPORT_PHONE_DISPLAY}`}
+      aria-label={`Direct call NESAM Cabs support at ${SUPPORT.display}`}
+      title={`Call NESAM Cabs: ${SUPPORT.display}`}
     >
       <span className="floating-call-btn__icon" aria-hidden="true">
         <Icon name="phone" size={18} />

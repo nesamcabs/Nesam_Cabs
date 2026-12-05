@@ -32,6 +32,7 @@ function badgeFor(id: string, b: NavBadges): number {
     case "drivers": return b.drivers;
     case "notifications": return b.notifications;
     case "support": return b.support;
+    case "customer-leads": return b.leads;
     default: return 0;
   }
 }

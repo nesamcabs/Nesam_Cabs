@@ -1,0 +1,9 @@
+/* Invoice design popup: a small picture of each design to pick from. */
+.ds-dialog .ivd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.ds-dialog button.ivd-card { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid #e4e7ec; border-radius: 10px; background: #fff; cursor: pointer; }
+.ds-dialog button.ivd-card:hover { background: #fff7f8; }
+.ds-dialog button.ivd-card[aria-checked="true"] { border-color: #d6162a; box-shadow: 0 0 0 2px #d6162a; }
+.ds-dialog .ivd-sheet { display: block; aspect-ratio: 210 / 297; overflow: hidden; border: 1px solid #eaecf0; border-radius: 4px; background: #fff; }
+.ds-dialog .ivd-sheet img { display: block; width: 100%; height: auto; }
+.ds-dialog .ivd-name { color: #344054; font-size: 11.5px; font-weight: 600; text-align: center; }
+.ds-dialog button.ivd-card[aria-checked="true"] .ivd-name { color: #d6162a; }

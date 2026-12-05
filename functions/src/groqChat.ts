@@ -9,6 +9,8 @@ import { requestIp } from './security';
 import { rateLimited } from './http/util';
 import { text } from './shared';
 import { PUBLIC_CALLABLE_ORIGINS } from './corsOrigins';
+import { refreshSupportNumbers, withSupportNumber } from './supportNumbers';
+import { brandOf } from './mailer';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -365,6 +367,8 @@ export const chatWithBot = onCall(
   async (request) => {
   const input = (request.data ?? {}) as ChatRequestInput;
   const brand = text(input.brand, 40) || 'nesam';
+  // The office's own number for this brand (Updates → Support Numbers) replaces the built-in one in whatever is answered.
+  const supportNumber = (await refreshSupportNumbers())[brandOf(brand).id];
   const rawMessages = Array.isArray(input.messages) ? input.messages : [];
 
   const uid = request.auth?.uid ?? '';
@@ -391,7 +395,7 @@ export const chatWithBot = onCall(
   const offline = (provider: string, reason: string) => {
     const out = offlineAnswer(brand, lastUserMessage, lang, validMessages);
     const resolved = resolveBotConfusion({ rawAnswer: out.message, userQuery: lastUserMessage, lang, provider, intent: out.intent });
-    return { ...resolved, provider, reason, language: lang };
+    return withSupportNumber({ ...resolved, provider, reason, language: lang }, supportNumber);
   };
 
   // No Groq key: answer from the built-in knowledge instead.
@@ -409,7 +413,7 @@ export const chatWithBot = onCall(
     const result = await askGroq(apiKey, model, system, validMessages);
     if (result.answer) {
       const resolved = resolveBotConfusion({ rawAnswer: result.answer, userQuery: lastUserMessage, lang, provider: 'groq' });
-      return { ...resolved, provider: 'groq', model, language: lang };
+      return withSupportNumber({ ...resolved, provider: 'groq', model, language: lang }, supportNumber);
     }
     reason = result.reason || reason;
     if (reason === 'authentication') break;

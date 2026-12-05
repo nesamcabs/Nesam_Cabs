@@ -1,0 +1,24 @@
+/* Sidebar → Updates: white sheets across the page, red switches. */
+html body .up-page { display: flex; flex-direction: column; gap: 16px; }
+html body .up-switches { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px; padding: 14px 18px; }
+html body .up-sheet .rb-switch label { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 10px; }
+html body .up-sheet .rb-switch.is-on { border-color: #f3c5ca; background: #fff6f6; }
+html body .up-services, html body .up-choice { padding: 12px 18px 14px; border-top: 1px solid #eaecf0; }
+html body .up-services h4, html body .up-choice h4 { margin: 0 0 10px; color: #101828; font-size: 12.5px; font-weight: 700; text-align: center; }
+html body .up-services > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+html body .up-choice .rb-seg { max-width: 420px; margin: 0 auto; }
+html body .up-app { padding: 12px 18px 14px; }
+html body .up-app + .up-app { border-top: 1px solid #eaecf0; }
+html body .up-app .up-fields { padding: 10px 0 0; }
+html body .up-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 14px 18px; }
+html body .up-fields label { display: flex; flex-direction: column; gap: 5px; margin: 0; color: #475467; font-size: 11.5px; font-weight: 600; text-align: left; }
+html body .up-fields input { width: 100%; height: 38px; margin: 0; padding: 0 10px; border: 1px solid #e4e7ec; border-radius: 9px; background: #fff; color: #101828; font-size: 13px; font-weight: 500; }
+html body .up-fields input:focus { border-color: #d6162a; box-shadow: 0 0 0 3px rgba(214, 22, 42, .12); outline: none; }
+html body .up-fields input:disabled { background: #f9fafb; }
+html body .up-test { display: flex; justify-content: center; padding: 10px 18px; border-top: 1px solid #eaecf0; }
+html body .up-test button { height: 34px; min-width: 150px; padding: 0 18px; border: 1px solid #f3c5ca; border-radius: 9px; background: #fff; color: #b30f20; font-size: 12px; font-weight: 600; cursor: pointer; }
+html body .up-test button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 720px) {
+  html body .up-services > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html body .up-fields { grid-template-columns: minmax(0, 1fr); }
+}

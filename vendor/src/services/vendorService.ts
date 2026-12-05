@@ -244,7 +244,8 @@ export const tickPriorityDispatch = (bookingId: string) => callFunction('priorit
  */
 export async function acceptOfferedRate(_vendor: VendorIdentity, trip: MarketTrip): Promise<void> {
   try {
-    await callFunction('claimMarketplaceDuty', { bookingId: trip.id }, 30000);
+    // payToConfirm: this app can show the payment a low wallet owes on a cash duty (components/DutyPay).
+    await callFunction('claimMarketplaceDuty', { bookingId: trip.id, payToConfirm: true }, 30000);
   } catch (err) {
     if (err instanceof ActionError) throw new VendorActionError('taken', err.message);
     throw err;
@@ -264,7 +265,7 @@ export async function submitCounterBid(_vendor: VendorIdentity, trip: MarketTrip
   const invalid = validateCounterRate(rate, trip.offeredPayout);
   if (invalid) throw new VendorActionError('invalid-rate', invalid);
   try {
-    await callFunction('submitMarketplaceBid', { tripId: trip.id, rate, note: note.trim().slice(0, 300), autoAcceptConsent }, 30000);
+    await callFunction('submitMarketplaceBid', { tripId: trip.id, rate, note: note.trim().slice(0, 300), autoAcceptConsent, payToConfirm: true }, 30000);
   } catch (err) {
     if (err instanceof ActionError) throw new VendorActionError('closed', err.message);
     throw err;
@@ -378,6 +379,10 @@ export function mapVendorBooking(id: string, d: DocumentData): VendorBooking {
     ...vendorPayoutOf(d),
     tollCharges: num(d.tollCharges),
     paymentMethod: str(d.paymentMethod),
+    // Only the current holder's payment: an earlier partner's is not this one's.
+    payToConfirm: d.payToConfirm && d.payToConfirm.party === 'vendor' && d.payToConfirm.partyId === d.assignedVendorId
+      ? { status: str(d.payToConfirm.status), amount: num(d.payToConfirm.amount), share: num(d.payToConfirm.share), penalty: num(d.payToConfirm.penalty), payByMs: toDate(d.payToConfirm.payBy)?.getTime() ?? 0 }
+      : undefined,
     confirmedAt: toDate(d.confirmedAt),
     completedAt: toDate(d.completedAt),
     pickupAt: toDate(d.pickupAt) ?? toDate(d.scheduledAt),
@@ -891,6 +896,7 @@ export function subscribeToVendorPayouts(vendorId: string, cb: (p: VendorPayoutR
           requestedAt: str(x.requestedAt) || (created ? created.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : ''),
           utr: str(x.utr || x.transactionRef || x.referenceId),
           processedAt: str(x.processedAt),
+          ...(num(x.tdsAmount) > 0 ? { tdsAmount: num(x.tdsAmount) } : {}),
           createdMs: created?.getTime() ?? 0,
         };
       });

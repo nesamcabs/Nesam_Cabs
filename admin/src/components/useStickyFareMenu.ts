@@ -15,6 +15,8 @@ export function useStickyFareMenu(view: string) {
     const apply = () => {
       root.style.setProperty("--fs-head", `${header.offsetHeight}px`);
       const pinned = getComputedStyle(menu).position === "sticky" ? menu.offsetHeight : 0;
+      // For a second row pinned under the menu (Rules & Limits views).
+      root.style.setProperty("--fs-menu", `${pinned}px`);
       root.style.scrollPaddingTop = pinned ? `${header.offsetHeight + pinned + 12}px` : "";
     };
     const watch = new ResizeObserver(apply);
@@ -26,6 +28,7 @@ export function useStickyFareMenu(view: string) {
       watch.disconnect();
       window.removeEventListener("resize", apply);
       root.style.removeProperty("--fs-head");
+      root.style.removeProperty("--fs-menu");
       root.style.scrollPaddingTop = "";
     };
   }, []);

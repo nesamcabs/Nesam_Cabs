@@ -7,7 +7,7 @@ import { isValidIndianMobile, formatPhone } from '@core/utils/format';
 import { registerCustomerProfile } from '@core/services/userService';
 import { isValidEmail, isValidName } from '@core/utils/format';
 import { describeError } from '@core/utils/retry';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 import { Button, Notice, TextField } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { confirmOtpCode, describePhoneAuthError, sendOtpToPhone, signOutUser } from '@/lib/authService';
@@ -63,7 +63,7 @@ function AuthLayout({ art, title, subtitle, children }: { art: string; title: st
           <p className="auth__sub">{subtitle}</p>
           {children}
           <p className="auth__legal">
-            {richText(t('Need help? Call {phone}.'), { phone: <a key="phone" href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE_DISPLAY}</a> })}{' '}
+            {richText(t('Need help? Call {phone}.'), { phone: <a key="phone" href={`tel:${SUPPORT.phone}`}>{SUPPORT.display}</a> })}{' '}
             {richText(t('By continuing you agree to NESAM Cabs’s {terms} and {privacy}.'), {
               terms: <Link key="terms" to="/legal#terms" target="_blank" rel="noopener">{t('Terms & Conditions')}<span className="sr-only"> {t('(opens in a new tab)')}</span></Link>,
               privacy: <Link key="privacy" to="/legal#privacy" target="_blank" rel="noopener">{t('Privacy & Location Policy')}<span className="sr-only"> {t('(opens in a new tab)')}</span></Link>,
@@ -261,8 +261,8 @@ export function AccountHold({ status, onSignOut }: { status: string; onSignOut: 
   return (
     <AuthLayout art="account-review" title={t('Your account is on hold')} subtitle={`${status ? t('Your account is currently {status}.', { status: t(status.toLowerCase()) }) : t('Your account is not active yet.')} ${t('Please call us and we’ll help.')}`}>
       <div className="auth__form">
-        <a className="btn btn--primary btn--lg btn--block" href={`tel:${SUPPORT_PHONE}`}>
-          <Icon name="phone" /> {t('Call {phone}', { phone: SUPPORT_PHONE_DISPLAY })}
+        <a className="btn btn--primary btn--lg btn--block" href={`tel:${SUPPORT.phone}`}>
+          <Icon name="phone" /> {t('Call {phone}', { phone: SUPPORT.display })}
         </a>
         <Button variant="secondary" size="lg" block onClick={onSignOut}>
           {t('Sign out')}

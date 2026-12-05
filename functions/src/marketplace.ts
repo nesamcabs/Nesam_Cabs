@@ -33,6 +33,8 @@ import { loadPrivatePricing, withPrivatePricing } from './pricingPrivate';
 import { approved, requirePermission, text, requireDuty, requireAction } from './shared';
 import { rankPendingBids } from './domain/offerSchedule';
 import { assignByFor } from './partnerOps';
+import { assertAgentCashCover } from './agentMoney';
+import { payNotice, planPayToConfirmInTx } from './dutyPayments';
 import { bookingRulesOf, cutoffBlocker, millisOf } from './domain/bookingRules';
 import { isPinOnly, partnerPlace } from './domain/placeLabel';
 import { IMMEDIATE_IS_FOR_DRIVERS, bookingDutyFacts, immediateLocalModeOf, localDutyProblem, offerDutyFacts, rideNowOf } from './domain/localShift';
@@ -843,6 +845,7 @@ export const assignVendor = onCall({ timeoutSeconds: 60 }, async (request) => {
     if (!v.exists || !vendor || !approved(vendor.status)) throw new HttpsError('failed-precondition', 'Choose an approved vendor.');
     const vendorName = text(vendor.companyName || vendor.name);
     const payout = resolvePayout(withPrivatePricing(b, privatePricing), policy, manual, admin);
+    await assertAgentCashCover(tx, b, payout.amount, 'vendor', vendorId, 'office');
     const stamp = FieldValue.serverTimestamp();
     tx.update(ref, {
       status: 'Confirmed', assignedVendorId: vendorId, assignedVendorName: vendorName, vendorPayout: payout.amount, payoutSource: payout.source,
@@ -899,6 +902,11 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
   requireDuty(admin, 'assign');
   const tripId = docId(request.data?.tripId, 'trip');
   const bidId = docId(request.data?.bidId, 'bid');
+  return awardBid(tripId, bidId, { uid: admin.uid, name: admin.name, role: 'admin' }, request.data?.requireLowest === true);
+});
+
+/** Gives a bidding duty to one bid. The caller has checked who may choose: the office, or the agent whose booking it is. */
+export async function awardBid(tripId: string, bidId: string, by: { uid: string; name: string; role: 'admin' | 'system' }, requireLowest = false): Promise<{ ok: true }> {
   const market = db.doc(`marketplace_trips/${tripId}`);
   const booking = db.doc(`bookings/${tripId}`);
   const pushes: { id: string; input: NotifyInput }[] = [];
@@ -911,7 +919,7 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
     if (m.data()!.mode === 'accept_offer') throw new HttpsError('failed-precondition', 'This trip is posted for acceptance of the current offer, not for reviewed bids.');
     if (!winner.exists || winner.data()!.status !== 'Pending Review') throw new HttpsError('failed-precondition', 'This bid is no longer pending.');
     // "Assign lowest bid": the chosen bid must still be the lowest one under review (ties: placed first, then lower id), so a lower bid that arrived meanwhile is never skipped.
-    if (request.data?.requireLowest === true) {
+    if (requireLowest) {
       const ranked = rankPendingBids(bids.docs.map((x) => ({ id: x.id, status: x.data().status, amount: Number(x.data().vendorCounterRate), submittedAtMs: (x.data().submittedAt as Timestamp | undefined)?.toMillis?.() ?? 0 })));
       if (!ranked.length || ranked[0].id !== bidId) throw new HttpsError('failed-precondition', 'A lower bid is now available. Review the list again before assigning.', { code: 'not-lowest' });
     }
@@ -921,6 +929,10 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
     const bk = b.data()!;
     const payout = Number(bid.vendorCounterRate);
     if (!Number.isFinite(payout) || payout <= 0 || payout > money(bk.fare)) throw new HttpsError('failed-precondition', 'The counter payout must be positive and within the customer fare. Reprice the booking first if needed.');
+    const holder = bid.bidderType === 'driver' && !fleetVendorId ? 'driver' : 'vendor';
+    const holderId = String(bid.bidderType === 'driver' ? fleetVendorId || bid.driverId : bid.vendorId);
+    const pay = await planPayToConfirmInTx(tx, { bookingId: tripId, booking: bk, payout, party: holder, partyId: holderId, partyName: text(fleetVendorId ? bid.fleetVendorName : bid.vendorName), supported: bid.payToConfirm === true, immediate: false });
+    if (!pay) await assertAgentCashCover(tx, bk, payout, holder, holderId, 'office');
     const stamp = FieldValue.serverTimestamp();
     const label2 = code(bk, tripId);
     if (bid.bidderType === 'driver') {
@@ -966,28 +978,35 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
       });
       tx.update(market, { status: 'Assigned', assignedVendorId: bid.vendorId, assignedVendorName: text(bid.vendorName), acceptedBidId: bidId, updatedAt: stamp });
     }
+    if (pay) {
+      tx.update(booking, pay.fields);
+      if (pay.pending) {
+        const toPay = payNotice(pay, holder, holderId, tripId, label2);
+        pushes.push({ id: notifyInTx(tx, toPay), input: toPay });
+      }
+    }
     for (const other of bids.docs) tx.update(other.ref, { status: other.id === bidId ? 'Accepted' : 'Rejected', reviewedAt: stamp });
-    tx.create(booking.collection('events').doc(), { type: 'bid_awarded', actorId: admin.uid, actorRole: 'admin', bidId, bidderType: bid.bidderType ?? 'vendor', payout, at: stamp });
-    auditInTx(tx, { action: 'bid_awarded', entity: 'booking', entityId: tripId, performedBy: admin.uid, performedByName: admin.name, role: 'admin', bookingId: tripId, next: { bidId, payout, bidder: bid.bidderId ?? bid.vendorId } });
+    tx.create(booking.collection('events').doc(), { type: 'bid_awarded', actorId: by.uid, actorRole: by.role, bidId, bidderType: bid.bidderType ?? 'vendor', payout, at: stamp });
+    auditInTx(tx, { action: 'bid_awarded', entity: 'booking', entityId: tripId, performedBy: by.uid, performedByName: by.name, role: by.role, bookingId: tripId, next: { bidId, payout, bidder: bid.bidderId ?? bid.vendorId } });
     const to: NotifyInput = {
       recipientType: bid.bidderType === 'driver' ? 'driver' : 'vendor', recipientId: String(bid.bidderId ?? bid.vendorId), category: 'bookings', severity: 'success', sound: 'approval', event: 'bid_selected', push: true,
-      title: 'Your bid was accepted', message: bid.bidderType === 'driver' && fleetVendorId ? label2 : `${label2} · ${inr(payout)}`, bookingId: tripId, bookingCode: label2, cta: { label: 'Open trip', page: 'trip', bookingId: tripId }, sentBy: admin.uid,
+      title: 'Your bid was accepted', message: bid.bidderType === 'driver' && fleetVendorId ? label2 : `${label2} · ${inr(payout)}`, bookingId: tripId, bookingCode: label2, cta: { label: 'Open trip', page: 'trip', bookingId: tripId }, sentBy: by.uid,
     };
     pushes.push({ id: notifyInTx(tx, to), input: to });
     // The vendor is told: the trip, its amount and its responsibility are theirs.
     if (fleetVendorId) {
       const v: NotifyInput = {
-        recipientType: 'vendor', recipientId: fleetVendorId, category: 'bookings', severity: 'info', sound: 'general', push: true, sentBy: admin.uid,
+        recipientType: 'vendor', recipientId: fleetVendorId, category: 'bookings', severity: 'info', sound: 'general', push: true, sentBy: by.uid,
         title: 'Your driver’s bid was accepted', message: `${text(bid.vendorName) || 'Your driver'} · ${label2} · ${inr(payout)}`, bookingId: tripId, bookingCode: label2, cta: { label: 'Open booking', page: 'trips', bookingId: tripId },
       };
       pushes.push({ id: notifyInTx(tx, v), input: v });
     }
-    return { booking: { ...bk }, kind: bid.bidderType === 'driver' ? 'driver_assigned' : 'vendor_assigned' };
+    return { booking: { ...bk }, kind: bid.bidderType === 'driver' ? 'driver_assigned' : 'vendor_assigned', waitsForPayment: !!pay?.pending };
   });
   await pushAfterCommit(pushes);
-  await sendCustomerMessage(tripId, out.booking, out.kind as 'driver_assigned' | 'vendor_assigned').catch((err) => console.warn('customer message failed', err));
+  if (!out.waitsForPayment) await sendCustomerMessage(tripId, out.booking, out.kind as 'driver_assigned' | 'vendor_assigned').catch((err) => console.warn('customer message failed', err));
   return { ok: true };
-});
+}
 
 /** Admin declines a bid. Server-side so every bid decision is audited. */
 export const rejectMarketplaceBid = onCall(async (request) => {
@@ -1029,6 +1048,7 @@ export const assignIndependentDriver = onCall(async (request) => {
     assertAudience(m.data(), 'driver', false);
     const payout = Number(m.data()!.offeredPayout);
     if (!Number.isFinite(payout) || payout <= 0) throw new HttpsError('failed-precondition', 'This trip has no valid offer. Re-post it first.');
+    await assertAgentCashCover(tx, b.data()!, payout, 'driver', driverId, 'office');
     // The driver's registered vehicle record, when there is one.
     const cfg = await loadScheduleConfig(tx);
     assertDriverEligible(driver, b.data()!, cfg);

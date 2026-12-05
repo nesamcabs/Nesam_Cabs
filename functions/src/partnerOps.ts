@@ -38,6 +38,7 @@ import { paidOf, releaseAfterFailureInTx, type FailureOutcome } from './bookingL
 import { txnsRef } from './bookingPayments';
 import { sendCustomerMessage } from './customerComms';
 import { AUTO_CANCEL_CUSTOMER_REASON } from './domain/autoCancel';
+import { assertDutyDeposit } from './partnerMoneyRules';
 
 const RAZORPAY_KEY_ID = defineSecret('RAZORPAY_KEY_ID');
 const RAZORPAY_KEY_SECRET = defineSecret('RAZORPAY_KEY_SECRET');
@@ -576,6 +577,8 @@ export async function creditRecharge(orderId: string, paymentId: string, type: P
     auditInTx(tx, { action: 'wallet_recharged', entity: 'wallet', entityId: walletId(type, id), performedBy: id, performedByName: text(o.data()!.partyName), role: type, next: { amount, paymentId } });
   });
   await recomputeWallet(type, id);
+  // A payment made to keep a cash duty (Updates → Pay to Confirm) confirms it; any other recharge is left alone.
+  await (await import('./dutyPayments')).confirmDutyPayment(orderId, paymentId);
 }
 
 // ── Outstanding dues payment ────────────────────────────────────────────────
@@ -963,8 +966,11 @@ export async function assertPenaltiesAcknowledged(tx: Transaction, kind: PartyTy
  * A partner taking a new duty needs the office's smallest wallet balance (Rules & Limits; 0 means no limit). A vendor
  * driver is covered by the vendor's wallet. `reader` is who sees the refusal. Duties already taken are not affected.
  */
-export async function assertDutyWallet(tx: Transaction, ops: unknown, kind: PartyType, uid: string, reader: 'self' | 'fleet' | 'office' = 'self'): Promise<void> {
-  const minimum = partnerRulesOf(ops).minDutyWallet;
+export async function assertDutyWallet(tx: Transaction, ops: unknown, kind: PartyType, uid: string, reader: 'self' | 'fleet' | 'office' = 'self', paysAfter = false): Promise<void> {
+  // The mandatory deposit first (Updates → Deposit Rule); it is off unless the office switched it on.
+  await assertDutyDeposit(tx, kind, uid, reader);
+  // A cash duty taken on "pay to confirm" is paid for after acceptance, so the wallet minimum does not stop it.
+  const minimum = paysAfter ? 0 : partnerRulesOf(ops).minDutyWallet;
   if (!minimum) return;
   const available = Number((await tx.get(db.doc(`wallets/${kind}_${uid}`))).data()?.available) || 0;
   if (available >= minimum) return;

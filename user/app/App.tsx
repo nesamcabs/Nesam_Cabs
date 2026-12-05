@@ -10,6 +10,7 @@ import { FullScreenLoader } from './src/components/ui';
 import { ProfileSetupScreen } from './src/screens/auth/ProfileSetupScreen';
 import { AccountHoldScreen, LoadErrorScreen } from './src/screens/auth/AccountStateScreens';
 import { MainNavigator } from './src/navigation/MainNavigator';
+import { UpdateGate } from './src/components/UpdateGate';
 import { navigationRef } from './src/navigation/navigationRef';
 import { CustomerDataProvider } from './src/context/CustomerData';
 import { BookingDraftProvider } from './src/context/BookingDraft';
@@ -19,12 +20,17 @@ import { LegalGate } from './src/components/LegalGate';
 import { signOutUser, subscribeToAuthUser } from './src/services/authService';
 import { subscribeToCustomerProfile } from './src/services/userService';
 import { enableLocalCancellationRule } from './src/services/rideService';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loadSupportNumbers } from './src/services/supportNumbers';
 import type { UserProfile } from './src/types';
 import { describeError } from './src/utils/retry';
 import { Text, TextInput } from 'react-native';
 import { colors, fonts } from './src/theme';
 import { useFonts } from 'expo-font';
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold } from '@expo-google-fonts/poppins';
+
+// The office's support number, if it set one.
+void loadSupportNumbers(AsyncStorage);
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // Local / Rental cancellation shows the office's saved charges, as the websites and the server do.
@@ -147,6 +153,7 @@ function Root() {
         <InboxProvider userId={profile.uid} role="customer">
           <CustomerDataProvider profile={profile}>
             <MainNavigator />
+            <UpdateGate />
           </CustomerDataProvider>
         </InboxProvider>
       </LegalGate>

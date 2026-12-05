@@ -32,14 +32,16 @@ const ADDRESS = 'Theni, Tamil Nadu 625531, India';
 const PHONE = '+91 90250 99990';
 const EMAIL = 'support@nesamcabs.com';
 const UPDATED = 'Last updated: 7 November 2026';
+/** Driver and Nesam partner documents (photos, location, deposit, TDS, SOS). */
+const PARTNER_UPDATED = 'Last updated: 5 December 2026';
 
 const contact = `CONTACT US
 ${CO}, ${ADDRESS}
 Phone: ${PHONE}
 Email: ${EMAIL}`;
 
-const privacy = (who: string, collects: string[], uses: string[], shares: string[], keeps: string) => `PRIVACY POLICY — ${who}
-${UPDATED}
+const privacy = (who: string, collects: string[], uses: string[], shares: string[], keeps: string, updated = UPDATED) => `PRIVACY POLICY — ${who}
+${updated}
 
 IN SHORT
 • We collect only what we need to run the service with you.
@@ -301,7 +303,7 @@ ${contact}`;
 // ── Drivers ─────────────────────────────────────────────────────────────────────
 
 const driverTerms = `DRIVER PARTNER TERMS & CONDITIONS
-${UPDATED}
+${PARTNER_UPDATED}
 
 IN SHORT
 • You work with us as an independent driver partner, not as an employee.
@@ -326,8 +328,10 @@ You provide transport services as an independent driver partner, or as a driver 
 • Follow the normal road route. Make detours or stops only when the customer asks.
 • Record extra usage honestly in the app: waiting time at each stop, hill travel and roof carrier use. Our office checks it before the customer is billed.
 
-4. VEHICLE PHOTO VERIFICATION
-Before a trip you capture photos of the vehicle (front, rear and interior) with the in-app camera. Gallery photos are not accepted. Submitting a reused, edited or misleading photo is a serious breach and can lead to suspension.
+4. PHOTO CHECKS AND YOUR PHONE
+• Before a trip you take a selfie and a photo of the front of the vehicle with the in-app camera. We may ask for a selfie when you go on duty, and for odometer photos on trips such as outstation and airport trips.
+• Gallery photos are not accepted. Submitting a reused, edited or misleading photo is a serious breach and can lead to suspension.
+• We may require your phone's location (GPS) to stay on, and may stop the app being used while Android Developer options are on or while the app is out of date.
 
 5. CONDUCT AND SAFETY
 • Drive safely and within speed limits. Follow all traffic laws.
@@ -337,6 +341,7 @@ Before a trip you capture photos of the vehicle (front, rear and interior) with 
 • Do not ask the customer for extra money, a different route or an off-app trip. Do not ask the customer to cancel a booking.
 • You may refuse or stop a trip in a safe place if a passenger is drunk, abusive or violent, carries prohibited items or puts safety at risk. Report it to us at once.
 • In an accident, make sure everyone is safe, call 112 if anyone is hurt, and then inform us.
+• The app may offer an SOS button that sends your trip and location to our office. It does not replace calling 112.
 • Hand over any item a customer leaves behind to our team or return it as we direct.
 
 6. CUSTOMER DATA
@@ -348,19 +353,22 @@ Use a customer's name, number and address only to complete their trip. Do not sa
 • Cash you collect is adjusted against what we owe you.
 • Our commission is set by our commission policy and shown in your statement. Fixed partner payouts on some fares are shown before you accept the trip.
 • Payouts become due a set number of hours after a trip is completed, as shown in your wallet. A payout may be held while a payment, complaint or dispute about the trip is checked.
+• Where tax has to be deducted at source (TDS), we take it from your payout at the rate shown before you withdraw, and the payout record shows it.
+• We may set a security deposit. While it is mandatory and not fully paid, you can see duties but cannot take a new one.
+• Where we have set a share, you receive part of a customer's no-show charge that the customer has actually paid.
 • You are responsible for your own income tax and any other taxes on your earnings.
 
 8. PENALTIES
 We may issue a penalty for a breach, such as cancelling after accepting, not turning up, late arrival, starting a trip without the OTP, collecting extra money, false information or misconduct. You will see the amount, reason and booking, and be asked to acknowledge it. Acknowledging only confirms you have read it. You can dispute a penalty through the app or support, and we will review it.
 
 9. ACCOUNT STATUS
-Your account may be Active, Suspended, Inactive, on Dispute hold or Permanently blocked. We may suspend an account for document problems, safety complaints, fraud or repeated breaches, and we will tell you why. Serious breaches (for example violence, fraud or driving under the influence) may lead to a permanent block.
+Your account may be Active, Suspended, Inactive, on Dispute hold or Permanently blocked. We may suspend an account for document problems, safety complaints, repeated low ratings, fraud or repeated breaches, and we will tell you why. Serious breaches (for example violence, fraud or driving under the influence) may lead to a permanent block.
 
 10. LEAVING THE PLATFORM
 You can stop working with us at any time. When an account is closed, we prepare a Full & Final statement of earnings, cash collected, penalties and payouts, and settle the balance.
 
 11. LOCATION
-The app uses your location while you are on a trip, as explained in the Location permission notice.
+The app uses your location while you are on duty and during trips, as explained in the Location permission notice.
 
 12. CHANGES
 We may update these terms. If a change is important, you will be asked to accept the new version.
@@ -371,9 +379,13 @@ These terms are governed by the laws of India. The courts at Theni, Tamil Nadu h
 ${contact}`;
 
 const driverVerification = `VEHICLE PHOTO VERIFICATION
-${UPDATED}
+${PARTNER_UPDATED}
 
-Before a trip, you capture photos of the vehicle — front, rear and dashboard/interior — using the camera inside the app. Photos from your gallery are not accepted.
+Using the camera inside the app, you take:
+• a selfie and a photo of the front of the vehicle before a trip;
+• a selfie when you go on duty, as often as the app asks;
+• odometer photos at the start and end of trips such as outstation and airport trips.
+Photos from your gallery are not accepted.
 
 For each photo we store:
 • the image;
@@ -382,31 +394,32 @@ For each photo we store:
 
 We compare each photo with earlier submissions and check it for signs of copying or editing. Suspicious photos are flagged for review by our team, and you may be asked to capture them again. Submitting a reused, edited or misleading photo is a serious breach of the Driver Partner Terms.
 
-Photos are visible only to authorised NESAM staff. We keep them for as long as needed to check trips, resolve complaints and disputes, and meet our legal duties, and then delete them.
+Photos are visible only to authorised NESAM staff. We keep them for at least 90 days, and afterwards for as long as needed to check trips, resolve complaints and disputes, and meet our legal duties; then we delete them.
 
 ${contact}`;
 
 const driverLocation = `LOCATION PERMISSION
-${UPDATED}
+${PARTNER_UPDATED}
 
 Why we use your location
+• To show customers nearby that a cab is available, and to offer you trips near you.
 • To confirm you have reached the pickup point.
 • To show the customer where you are while you come to them and during the trip.
 • To record where each trip step (Reached Pickup, Trip Started, Trip End) happened.
 • To send help quickly if there is an SOS alert.
 
 When we use it
-Only while you use trip features: going to a pickup, and during a trip. We do not track you when you are offline or not on a trip.
+While you are on duty (online), about once a minute while the app is open, and while you go to a pickup and during a trip. We stop when you go offline and have no trip.
 
 Your choice
-You can deny or turn off location permission in your phone settings. Some trip steps will then not be available, because we cannot confirm where they happened.
+You can deny or turn off location permission in your phone settings. Some trip steps will then not be available, because we cannot confirm where they happened, and the app may ask you to turn location on before you can continue.
 
 ${contact}`;
 
 // ── Vendors ─────────────────────────────────────────────────────────────────────
 
 const vendorTerms = `VENDOR (FLEET OPERATOR) TERMS & CONDITIONS
-${UPDATED}
+${PARTNER_UPDATED}
 
 IN SHORT
 • You run your own fleet of vehicles and drivers and take trips through our platform.
@@ -436,6 +449,9 @@ You operate a fleet of vehicles and drivers as an independent business and accep
 • Your earnings follow our commission policy, or the fixed partner payout shown on the trip before you accept it.
 • Cash your drivers collect from customers is adjusted against what we owe you.
 • Payouts become due a set number of hours after a trip is completed, as shown in your wallet. A payout may be held while a payment, complaint or dispute is checked.
+• Where tax has to be deducted at source (TDS), we take it from your payout at the rate shown before you withdraw, and the payout record shows it.
+• We may set a security deposit. While it is mandatory and not fully paid, you can see duties but cannot take a new one.
+• Where we have set a share, you receive part of a customer's no-show charge that the customer has actually paid.
 • You are responsible for your own income tax and GST, and for issuing GST invoices where your registration requires it.
 
 6. PENALTIES
@@ -445,7 +461,7 @@ We may issue a penalty for fleet breaches, such as not assigning a driver, cance
 Customer details are shared with you only after a booking is confirmed to you, and only to complete that trip. Do not store, share or use them for anything else, and make sure your drivers do the same.
 
 8. ACCOUNT STATUS AND LEAVING
-Your account may be Active, Suspended, Inactive, on Dispute hold or Permanently blocked. We will tell you the reason for any suspension. When an account is closed, we prepare a Full & Final statement and settle the balance.
+Your account may be Active, Suspended, Inactive, on Dispute hold or Permanently blocked. Repeated low ratings may lead to a review or suspension of a driver. We will tell you the reason for any suspension. When an account is closed, we prepare a Full & Final statement and settle the balance.
 
 9. CHANGES AND LAW
 We may update these terms; if a change is important you will be asked to accept the new version. These terms are governed by the laws of India, and the courts at Theni, Tamil Nadu have jurisdiction.
@@ -537,7 +553,8 @@ export const LEGAL_DEFAULTS: LegalDefault[] = [
         'Driving and vehicle: driving licence (your Driver ID), vehicle documents and vehicle photos.',
         'Payments: bank or UPI details, earnings, cash collected, payouts, commission and penalties.',
         'Trips: trips offered, accepted and completed, trip steps, extra usage recorded, ratings and complaints.',
-        'Location: while you use trip features, as explained in the Location permission notice.',
+        'Location: while you are on duty and during trips, as explained in the Location permission notice.',
+        'Safety: SOS alerts you send, with your trip and location.',
         'Technical details: device information and sign-in records, for security checks.',
       ],
       [
@@ -552,7 +569,8 @@ export const LEGAL_DEFAULTS: LegalDefault[] = [
         'Your fleet operator (vendor), if you drive for one: your trips, earnings and documents.',
         'Our operations, verification and finance staff who need it for their work.',
       ],
-      'We keep your profile while your account is open, and documents for as long as you take trips with us.'),
+      'We keep your profile while your account is open, and documents for as long as you take trips with us. Trip and duty photos are kept for at least 90 days.',
+      PARTNER_UPDATED),
   },
   {
     key: legalKey('vehicle_verification_consent', 'driver'), type: 'vehicle_verification_consent', role: 'driver', title: 'Vehicle photo verification consent', requiresAcceptance: true,
@@ -590,7 +608,8 @@ export const LEGAL_DEFAULTS: LegalDefault[] = [
         'Customers on your trips: your driver and vehicle details, only for that trip.',
         'Our operations, verification and finance staff who need it for their work.',
       ],
-      'We keep your business profile while your account is open.'),
+      'We keep your business profile while your account is open.',
+      PARTNER_UPDATED),
   },
   {
     key: legalKey('terms', 'admin'), type: 'terms', role: 'admin', title: 'Staff acceptable use', requiresAcceptance: true,

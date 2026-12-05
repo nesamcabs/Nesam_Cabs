@@ -15,25 +15,35 @@ import { ErrorBanner } from "../Feedback";
 import { MonthField } from "../DateTimePicker";
 import { displayName } from "../../utils/displayFormat";
 import InfoTip from "../ui/InfoTip";
+import AccountSummary from "./AccountSummary";
+import FullLedger from "./FullLedger";
 import "../../styles/statementSheet.css";
 
-export interface StatementLine { date: string; entry: string; sub?: string; ref: string; source: string; debit: number; credit: number; bookingId?: string }
+/** Where a line sits in the account summary's A–E working. */
+export type StatementGroup = "opening" | "earnings" | "paid" | "adjustments" | "collections";
+export interface StatementLine { date: string; entry: string; sub?: string; ref: string; source: string; debit: number; credit: number; bookingId?: string; group?: StatementGroup }
+
+const ledgerGroup = (type: string): StatementGroup =>
+  type === "trip_earning" || type === "toll_reimbursement" || type === "extra_charge" ? "earnings"
+    : type === "payout" || type === "duty_refund" ? "paid"
+    : type === "cash_collected" || type === "wallet_recharge" || type === "due_payment" || type === "due_payment_held" ? "collections"
+    : "adjustments";
 
 /** Every dated entry of an account. Positive balance = owed to NESAM. */
 export function statementLines(account: AccountRef, ledger: LedgerEntry[], register: RegisterEntry[], bookings: Booking[]): { lines: StatementLine[]; deposit: number } {
   const lines: StatementLine[] = [];
   const mine = register.filter((r) => r.accountType === account.type && r.accountId === account.id);
   for (const r of mine) {
-    if (r.kind === "opening") lines.push({ date: r.date, entry: "Opening balance", sub: "Recorded opening", ref: r.reference ?? "", source: "Office", debit: r.amount > 0 ? r.amount : 0, credit: r.amount < 0 ? -r.amount : 0 });
-    if (r.kind === "adjustment") lines.push({ date: r.date, entry: "Account adjustment", sub: r.description, ref: r.reference ?? "", source: "Office", debit: r.direction === "Debit" ? r.amount : 0, credit: r.direction === "Credit" ? r.amount : 0 });
-    if (r.kind === "settlement") lines.push({ date: r.date, entry: r.description || "Settlement", sub: "Verified bank entry", ref: r.reference ?? "", source: "Bank", debit: r.direction === "Debit" ? r.amount : 0, credit: r.direction === "Credit" ? r.amount : 0 });
+    if (r.kind === "opening") lines.push({ group: "opening", date: r.date, entry: "Opening balance", sub: "Recorded opening", ref: r.reference ?? "", source: "Office", debit: r.amount > 0 ? r.amount : 0, credit: r.amount < 0 ? -r.amount : 0 });
+    if (r.kind === "adjustment") lines.push({ group: "adjustments", date: r.date, entry: "Account adjustment", sub: r.description, ref: r.reference ?? "", source: "Office", debit: r.direction === "Debit" ? r.amount : 0, credit: r.direction === "Credit" ? r.amount : 0 });
+    if (r.kind === "settlement") lines.push({ group: r.direction === "Debit" ? "paid" : "collections", date: r.date, entry: r.description || "Settlement", sub: "Verified bank entry", ref: r.reference ?? "", source: "Bank", debit: r.direction === "Debit" ? r.amount : 0, credit: r.direction === "Credit" ? r.amount : 0 });
   }
   if (account.type === "vendor" || account.type === "driver") {
     for (const e of ledger) {
       if (e.actorType !== account.type || e.actorId !== account.id || e.status === "cancelled") continue;
-      const label = e.type === "cash_collected" ? "Fare collected by driver" : e.type === "trip_earning" ? "Agreed trip payout" : e.type === "toll_reimbursement" ? "Toll reimbursement" : e.type === "payout" ? "Payout paid" : e.type === "office_adjustment" ? "Office adjustment" : e.type.replace(/_/g, " ");
+      const label = e.type === "cash_collected" ? "Fare collected by driver" : e.type === "trip_earning" ? "Agreed trip payout" : e.type === "toll_reimbursement" ? "Toll reimbursement" : e.type === "payout" ? (e.status === "reserved" ? "Payout requested (not paid yet)" : "Payout paid") : e.type === "office_adjustment" ? "Office adjustment" : e.type === "extra_charge" ? "Approved extra charge" : e.type === "penalty_deduction" ? "Penalty deduction" : e.type === "wallet_recharge" ? "Wallet recharge" : e.type === "due_payment" ? "Dues paid" : e.type === "due_payment_held" ? "Payment held for review" : e.type === "duty_refund" ? "Duty payment refunded" : e.type.replace(/_/g, " ");
       const sub = e.type === "cash_collected" ? "Verified fare collection" : e.type === "trip_earning" ? "Verified closed bill" : e.type === "office_adjustment" && e.note ? e.note : e.status;
-      lines.push({ date: e.createdAt ? isoDateIST(e.createdAt) : "", entry: label, sub, ref: e.bookingCode || e.payoutRequestId || "", source: "Ledger", debit: e.direction === "debit" ? e.netAmount : 0, credit: e.direction === "credit" ? e.netAmount : 0 });
+      lines.push({ group: ledgerGroup(e.type), date: e.createdAt ? isoDateIST(e.createdAt) : "", entry: label, sub, ref: e.bookingCode || e.payoutRequestId || "", source: "Ledger", debit: e.direction === "debit" ? e.netAmount : 0, credit: e.direction === "credit" ? e.netAmount : 0 });
     }
   } else {
     for (const b of bookings) {
@@ -60,7 +70,10 @@ const shortDate = (d: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateStri
  * Monthly statement with opening / closing, exports and the recording actions.
  * With `picker` (Accounts > Statements) it is laid out as one sheet; without it (partner popup, F&F) as a plain block.
  */
-export default function Statement({ account, code, picker }: { account: AccountRef; code: string; picker?: ReactNode }) {
+export default function Statement({ account, code, picker, summary = false }: { account: AccountRef; code: string; picker?: ReactNode; summary?: boolean }) {
+  const [view, setView] = useState<"summary" | "monthly" | "ledger">("summary");
+  const showSummary = summary && view === "summary";
+  const fullLedger = summary && view === "ledger" && (account.type === "vendor" || account.type === "driver");
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [register, setRegister] = useState<RegisterEntry[]>([]);
   const [registerLoaded, setRegisterLoaded] = useState(false);
@@ -134,33 +147,40 @@ export default function Statement({ account, code, picker }: { account: AccountR
       <>
         <div className="stm-bar">
           {picker}
-          <label className="ds-field stm-month"><span>Month</span><MonthField label="Month" clearable={false} value={month} onChange={setMonth} /></label>
-          {ready && <div className="stm-exports">{exportButtons}</div>}
+          {summary && (
+            <div className="stm-views" role="group" aria-label="View">
+              <button type="button" aria-pressed={view === "summary"} onClick={() => setView("summary")}>Account summary</button>
+              <button type="button" aria-pressed={view === "monthly"} onClick={() => setView("monthly")}>Monthly entries</button>
+              <button type="button" aria-pressed={view === "ledger"} onClick={() => setView("ledger")}>Full ledger</button>
+            </div>
+          )}
+          {!showSummary && !fullLedger && <label className="ds-field stm-month"><span>Month</span><MonthField label="Month" clearable={false} value={month} onChange={setMonth} /></label>}
+          {ready && !showSummary && !fullLedger && <div className="stm-exports">{exportButtons}</div>}
         </div>
-        {failed ?? (!ready ? waiting : (
+        {fullLedger ? <FullLedger key={`${account.type}:${account.id}`} role={account.type as "vendor" | "driver"} partnerId={account.id} /> : failed ?? (!ready ? waiting : (
           <>
-            <dl className="stm-figures">
+            {!showSummary && <dl className="stm-figures">
               {figure("Opening balance", opening, true)}
               {figure(partner ? "Debits" : "Charges / debits", debits)}
               {figure(partner ? "Credits" : "Receipts / credits", credits)}
               {figure("Closing balance", closing, true)}
-            </dl>
+            </dl>}
             {message}
             <div className="stm-status">
               {hasOpening
                 ? <span className="stm-state stm-state--ok">{verifiedLine}</span>
                 : <span className="stm-state" role="status">{openingTitle}<InfoTip title={openingTitle} how={<><p>{openingProblem}</p><p>{openingHint}</p></>} /></span>}
-              {partner && <span className="stm-deposit">Security deposit <b>{deposit ? rupee(deposit) : "Not recorded"}</b>{depositTip}</span>}
+              {partner && !showSummary && <span className="stm-deposit">Security deposit <b>{deposit ? rupee(deposit) : "Not recorded"}</b>{depositTip}</span>}
               {canFinance && <span className="stm-actions">{openingButton}{adjustmentButton}{settlementButton}{partner && <Button size="sm" variant="ghost" onClick={() => setSheet("deposit")}>Record deposit</Button>}</span>}
             </div>
-            <DataTable label="Statement" minWidth={760} hideTools>
+            {showSummary ? <AccountSummary account={account} lines={lines} ledger={ledger} registerDeposit={deposit} /> : <DataTable label="Statement" minWidth={760} hideTools>
               <thead><tr><th>DATE</th><th>ENTRY</th><th>{partner ? "TRIP / REFERENCE" : "REFERENCE"}</th>{!partner && <th>SOURCE</th>}<th className="ds-num">DEBIT</th><th className="ds-num">CREDIT</th><th className="ds-num">BALANCE</th></tr></thead>
               <tbody>
                 <tr className="stm-edge"><td>{shortDate(`${month}-01`)}</td><td><strong>Opening balance</strong></td><td>—</td>{!partner && <td />}<td className="ds-num">—</td><td className="ds-num">—</td><td className="ds-num">{balance(opening)}</td></tr>
                 {shown.map((l, i) => <tr key={i}><td>{shortDate(l.date)}</td><td><strong>{l.entry}</strong>{l.sub && <small>{l.sub}</small>}</td><td>{l.bookingId ? <BookingLink id={l.bookingId}>{l.ref}</BookingLink> : l.ref || "—"}</td>{!partner && <td>{l.source}</td>}<td className="ds-num">{l.debit ? rupee(l.debit) : "—"}</td><td className="ds-num">{l.credit ? rupee(l.credit) : "—"}</td><td className="ds-num">{balance(l.bal)}</td></tr>)}
                 <tr className="stm-edge"><td>{shortDate(`${month}-${last}`)}</td><td><strong>Closing balance</strong></td><td>—</td>{!partner && <td />}<td className="ds-num">{rupee(debits)}</td><td className="ds-num">{rupee(credits)}</td><td className="ds-num">{balance(closing)}</td></tr>
               </tbody>
-            </DataTable>
+            </DataTable>}
           </>
         ))}
         {forms}

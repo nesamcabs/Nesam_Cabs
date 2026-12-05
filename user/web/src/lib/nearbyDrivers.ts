@@ -18,15 +18,17 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : n
  */
 let serverLacksIt = false;
 
-export async function fetchNearbyDrivers(at: { lat: number; lng: number }, mode: NearbyMode): Promise<NearbyDrivers> {
-  const r = await callFunction<{ lat: number; lng: number; mode: NearbyMode }, Partial<NearbyDrivers>>('nearbyLocalDrivers', { lat: at.lat, lng: at.lng, mode }, 15000);
+export async function fetchNearbyDrivers(at: { lat: number; lng: number }, mode: NearbyMode): Promise<NearbyDrivers | null> {
+  const r = await callFunction<{ lat: number; lng: number; mode: NearbyMode }, Partial<NearbyDrivers> & { off?: boolean }>('nearbyLocalDrivers', { lat: at.lat, lng: at.lng, mode }, 15000);
+  // The office has switched it off (Rules & Limits): no card and no cars.
+  if (r?.off === true) return null;
   const drivers = (Array.isArray(r?.drivers) ? r.drivers : [])
     .filter((d): d is NearbyDot => !!d && num(d.lat) !== null && num(d.lng) !== null)
     .map((d) => ({ lat: d.lat, lng: d.lng, kind: d.kind === 'bike' || d.kind === 'auto' ? d.kind : 'cab' }) as NearbyDot);
   return { count: Math.max(drivers.length, num(r?.count) ?? 0), nearestKm: num(r?.nearestKm), drivers };
 }
 
-/** `null` until the first answer, and while it is switched off. */
+/** `null` until the first answer, and while it is switched off here or by the office. */
 export function useNearbyDrivers(at: { lat: number; lng: number } | null, mode: NearbyMode, enabled: boolean): NearbyDrivers | null {
   // About 400 m steps, so dragging the pin a little does not ask again.
   const lat = at ? Math.round(at.lat * 250) / 250 : null;
@@ -43,7 +45,7 @@ export function useNearbyDrivers(at: { lat: number; lng: number } | null, mode: 
     const ask = () => {
       if (serverLacksIt || (typeof document !== 'undefined' && document.hidden)) return;
       fetchNearbyDrivers({ lat, lng }, mode)
-        .then((data) => live && setGot({ mode, data }))
+        .then((data) => live && setGot(data ? { mode, data } : null))
         .catch((e: unknown) => {
           if ((e as { code?: string })?.code !== 'functions/not-found') return;
           serverLacksIt = true;

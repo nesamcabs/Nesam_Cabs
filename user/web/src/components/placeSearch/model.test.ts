@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GeoPlace } from '@core/types';
-import { directory, flattenTree, groupByRegion, regionOf, searchDirectory, selectable, stateNear, withoutListed, type PlaceNode } from './model';
+import { directory, flattenTree, groupByRegion, regionOf, searchDirectory, selectable, stateNear, suggestDirectory, withoutListed, type PlaceNode } from './model';
 
 const live = (id: string, name: string, address: string, lat: number, lng: number): GeoPlace => ({ id, name, address, lat, lng, type: 'other' });
 const titles = (nodes: PlaceNode[] = []) => nodes.map((n) => n.title);
@@ -87,6 +87,21 @@ describe('searching the directory', () => {
   it('stays quiet for one letter or nonsense', () => {
     expect(searchDirectory('t').nodes).toEqual([]);
     expect(searchDirectory('qqqqzz').nodes).toEqual([]);
+  });
+});
+
+describe('typing dropdown', () => {
+  it('lists places only, best name first, each with its district and state', () => {
+    const list = suggestDirectory('trichy');
+    expect(list[0]!.title).toBe('Trichy');
+    expect(list[0]!.subtitle).toBe('Tiruchirappalli, Tamil Nadu');
+    expect(list.every((n) => n.place && !n.children && n.kind !== 'state' && n.kind !== 'district')).toBe(true);
+  });
+
+  it('puts the kind asked for first, and still lists towns for a state', () => {
+    expect(suggestDirectory('trichy bus')[0]!.kind).toBe('bus');
+    expect(suggestDirectory('kerala').length).toBeGreaterThan(0);
+    expect(suggestDirectory('qqqqzz')).toEqual([]);
   });
 });
 

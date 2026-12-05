@@ -1,3 +1,4 @@
+import SearchSelect from "../components/ui/SearchSelect";
 import { serviceLabel, byServiceOrder } from "../domain/serviceNames";
 import { useState, useEffect, useMemo } from "react";
 import { MasterLocation, LocationType, TravelService, TourPackage } from "../types";
@@ -343,14 +344,14 @@ export default function Locations() {
                   </option>
                 ))}
               </select>
-              <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
+              <SearchSelect value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
                 <option value="All">All states</option>
                 {STATES_LIST.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
               <select value={sortBy} onChange={(e) => setSortBy(e.target.value as any)}>
                 <option value="displayOrder">Sort: Order</option>
                 <option value="name">Sort: Name</option>

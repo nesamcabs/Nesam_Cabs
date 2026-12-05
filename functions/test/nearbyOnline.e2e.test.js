@@ -87,6 +87,16 @@ test('a driver on a running local duty appears once, follows the duty, and is hi
   assert.equal((await riders()).count, 0);
 });
 
+test('with the office switch off the rider is told so and sees nobody; on again shows them', async () => {
+  await db.doc('local_shifts/nbShift').update({ paused: false });
+  await db.doc('settings/operations').set({ partnerRules: { showNearbyDrivers: 0 } }, { merge: true });
+  assert.deepEqual(await riders(), { off: true, count: 0, nearestKm: null, drivers: [] });
+  await db.doc('settings/operations').set({ partnerRules: { showNearbyDrivers: 1 } }, { merge: true });
+  const seen = await riders();
+  assert.equal(seen.off, undefined);
+  assert.equal(seen.count, 1, JSON.stringify(seen));
+});
+
 test('no client can read or write the stored positions', async () => {
   for (const uid of ['nbAhead', 'nbRider']) {
     assert.equal((await rest(uid, 'driver_presence/nbAhead')).status, 403);

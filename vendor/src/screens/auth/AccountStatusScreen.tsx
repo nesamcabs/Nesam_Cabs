@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { VendorRecord } from '../../types/vendor';
 import { SECTION_LABELS } from '../../config/onboarding';
 import { Button, Card, Notice, Screen } from '../../components/ui';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 import { colors, space, type } from '../../theme';
 
 export function AccountStatusScreen({
@@ -218,7 +218,7 @@ function SuspendedView({ ta, onLang }: { ta: boolean; onLang: (lang: 'ta' | 'en'
             </View>
           </View>
         </View>
-        <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityRole="button" accessibilityLabel={`Call NESAM support ${SUPPORT_PHONE_DISPLAY}`}
+        <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call NESAM support ${SUPPORT.display}`}
           style={({ pressed }) => [held.round, pressed && { opacity: 0.85 }]}>
           <Animated.View style={shake}><Ionicons name="call" size={26} color={colors.white} /></Animated.View>
         </Pressable>
@@ -231,9 +231,9 @@ function Footer({ onSignOut }: { onSignOut: () => void }) {
   return (
     <View style={styles.footer}>
       <Button
-        title={`Call NESAM support (${SUPPORT_PHONE_DISPLAY})`}
+        title={`Call NESAM support (${SUPPORT.display})`}
         variant="primary"
-        onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)}
+        onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)}
       />
       <Button title="Sign out" variant="ghost" onPress={onSignOut} style={{ marginTop: space.sm }} />
     </View>

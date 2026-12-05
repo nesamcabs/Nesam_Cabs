@@ -1,0 +1,29 @@
+/* A vehicle's documents table and edit form (VehicleDocumentTable, VehicleEditForm). ':is(.vdx, #_)' only outranks the shared popup styles. */
+@media screen {
+
+  :is(.vdx, #_) .vdx-table { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 10px; }
+  :is(.vdx, #_) .vdx-table table { width: 100%; border-collapse: collapse; }
+  :is(.vdx, #_) .vdx-table :is(th, td) { padding: 9px 10px; border-bottom: 1px solid #eceef2; text-align: center; vertical-align: middle; font-size: 12px; }
+  :is(.vdx, #_) .vdx-table th { background: #f9fafb; color: #374151; font-size: 11px; font-weight: 700; }
+  :is(.vdx, #_) .vdx-table :is(th, td):first-child { padding-left: 14px; text-align: left; }
+  :is(.vdx, #_) .vdx-table tbody tr:last-child td { border-bottom: 0; }
+  :is(.vdx, #_) .vdx-table td strong { display: block; color: #111827; font-weight: 700; }
+  :is(.vdx, #_) .vdx-table td small { display: block; color: #6b7280; font-size: 11px; }
+  :is(.vdx, #_) .vdx-table .vdx-open { padding: 2px 6px; border: 0; background: transparent; color: #b30f20; font-size: 12px; font-weight: 700; cursor: pointer; }
+  :is(.vdx, #_) .vdx-table .vdx-open:hover { text-decoration: underline; }
+  :is(.vdx, #_) .vdx-none { color: #9ca3af; }
+
+  :is(.vdx, #_) .vdx-docs { overflow: hidden; border: 1px solid #e5e7eb; border-radius: 10px; }
+  :is(.vdx, #_) .vdx-docs h4 { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 8px 12px; border-bottom: 1px solid #eceef2; background: #f9fafb; color: #111827; font-size: 12px; font-weight: 700; }
+  :is(.vdx, #_) .vdx-doc { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #eceef2; }
+  :is(.vdx, #_) .vdx-doc:last-child { border-bottom: 0; }
+  :is(.vdx, #_) .vdx-doc > label { margin: 0; text-align: left; }
+  :is(.vdx, #_) .vdx-doc > label strong { display: block; color: #111827; font-size: 12px; font-weight: 700; }
+  :is(.vdx, #_) .vdx-doc > label small { display: block; color: #6b7280; font-size: 11px; font-weight: 500; }
+  /* The name is already at the start of the row. */
+  :is(.vdx, #_) .vdx-doc > div:last-child > span:first-child { display: none; }
+}
+
+@media screen and (max-width: 640px) {
+  :is(.vdx, #_) .vdx-doc { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}

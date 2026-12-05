@@ -4,7 +4,10 @@
  * Nesam red and white, black writing. Look only.
  */
 @media screen {
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 14px; padding: 12px 16px; border-bottom: 1px solid #e6e8ee; text-align: left; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-head { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; column-gap: 14px; padding: 12px 16px; border-bottom: 1px solid #e6e8ee; text-align: left; }
+  /* The two sides take equal room, so the name sits in the middle of the card whatever is on either side. */
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-head > .dcl-leaf { justify-self: start; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-head > :is(.dcl-btn, .dcl-num) { justify-self: end; }
 
   html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-leaf { width: 54px; overflow: hidden; border: 1px solid #f6c9ce; border-radius: 11px; background: #fff; text-align: center; }
   html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-leaf--count { width: 68px; }
@@ -12,9 +15,9 @@
   html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-leaf > b { display: block; color: #111827; font-size: 21px; font-weight: 800; line-height: 1.55; text-align: center; }
   html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-leaf--count > b { color: #d6162a; }
 
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-title { min-width: 0; text-align: left; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-title :is(h2, h3) { margin: 0; color: #111827; font-size: 13px; font-weight: 800; letter-spacing: .04em; line-height: 1.35; text-align: left; text-transform: uppercase; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-title p { margin: 2px 0 0; color: #5b6475; font-size: 11.5px; font-weight: 500; text-align: left; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-title { min-width: 0; text-align: center; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-title :is(h2, h3) { margin: 0; color: #111827; font-size: 13px; font-weight: 800; letter-spacing: .04em; line-height: 1.35; text-align: center; text-transform: uppercase; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-title p { margin: 2px 0 0; color: #5b6475; font-size: 11.5px; font-weight: 500; text-align: center; }
 
   html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-btn { min-height: 32px; padding: 0 16px; border: 1px solid #f6c9ce; border-radius: 999px; background: #fff; color: #b30f20; font-size: 11.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
   html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-btn:hover { border-color: #d6162a; background: #d6162a; color: #fff; }
@@ -30,7 +33,7 @@
 }
 @media screen and (max-width: 480px) {
   html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-head { column-gap: 10px; padding: 12px; }
-  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-head > .dcl-btn { grid-column: 1 / -1; margin-top: 10px; }
+  html body .ds-workspace[data-route='dashboard'] .ds-main .dsh .dsh-card .dcl-head > .dcl-btn { grid-column: 1 / -1; justify-self: stretch; margin-top: 10px; }
 }
 
 /* Revenue by booking source: calendar-leaf head, one row per source. */

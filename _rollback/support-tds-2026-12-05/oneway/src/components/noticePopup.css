@@ -1,0 +1,85 @@
+/* Screen popups chosen by the office: 10 styles. Same file in the admin and the three websites. */
+.nsp { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgb(35 8 14 / .55); animation: nsp-fade .2s ease-out both; }
+.nsp .nsp__card { position: relative; display: flex; flex-direction: column; width: min(360px, 100%); max-height: 100%; overflow: auto; background: #fff; color: #111827; border-radius: 22px; box-shadow: 0 28px 60px -24px rgb(0 0 0 / .55); text-align: center; animation: nsp-pop .32s cubic-bezier(.2, .9, .3, 1.2) both; }
+.nsp .nsp__head { flex: none; padding: 12px 44px; background: #d6162a; color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.nsp .nsp__x { position: absolute; z-index: 2; top: 7px; right: 8px; width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / .92); color: #b30f20; font-size: 19px; line-height: 1; cursor: pointer; }
+.nsp .nsp__pic { display: block; width: 100%; height: auto; flex: none; }
+.nsp .nsp__text { display: grid; gap: 7px; padding: 14px 18px 6px; }
+.nsp .nsp__text strong { font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.nsp .nsp__text p { margin: 0; color: #4b5563; font-size: 13px; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
+.nsp .nsp__ok { align-self: center; flex: none; margin: 10px 18px 16px; padding: 10px 38px; border: 0; border-radius: 999px; background: #d6162a; color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; }
+
+.nsp.nsp--sheet { align-items: flex-end; padding: 0; }
+.nsp--sheet .nsp__card { width: min(480px, 100%); border-radius: 26px 26px 0 0; animation-name: nsp-up; }
+.nsp--sheet .nsp__head { background: #fff; color: #d6162a; padding-top: 22px; }
+.nsp--sheet .nsp__head::before { content: ""; position: absolute; top: 9px; left: 50%; width: 46px; height: 5px; margin-left: -23px; border-radius: 9px; background: #e5e7eb; }
+.nsp--sheet .nsp__x { background: #fff1f2; }
+.nsp--sheet .nsp__ok { align-self: stretch; border-radius: 14px; }
+
+.nsp.nsp--top { align-items: flex-start; padding: 10px; background: rgb(35 8 14 / .25); }
+.nsp--top .nsp__card { width: min(460px, 100%); border-top: 6px solid #d6162a; border-radius: 16px; text-align: left; animation-name: nsp-down; }
+.nsp--top .nsp__head { background: #fff; color: #d6162a; padding: 11px 16px 0; }
+.nsp--top .nsp__x { background: #fff1f2; }
+.nsp--top .nsp__pic { margin: 10px 16px 0; width: calc(100% - 32px); border-radius: 10px; }
+.nsp--top .nsp__text { padding: 10px 16px 0; }
+.nsp--top .nsp__ok { align-self: flex-end; margin: 8px 16px 12px; padding: 8px 24px; }
+
+.nsp.nsp--full { padding: 0; background: #fff; }
+.nsp--full .nsp__card { width: 100%; max-width: 560px; height: 100%; border-radius: 0; box-shadow: none; animation-name: nsp-fade; }
+.nsp--full .nsp__head { padding-top: 20px; padding-bottom: 20px; }
+.nsp--full .nsp__x { top: 14px; }
+.nsp--full .nsp__text { flex: 1; align-content: center; }
+.nsp--full .nsp__text strong { font-size: 21px; }
+.nsp--full .nsp__ok { align-self: stretch; border-radius: 14px; margin-bottom: 22px; }
+
+.nsp.nsp--corner { align-items: flex-end; justify-content: flex-end; padding: 14px; background: transparent; pointer-events: none; }
+.nsp--corner .nsp__card { width: min(290px, 100%); border: 1px solid #f3c9ce; border-radius: 18px; pointer-events: auto; animation-name: nsp-side; }
+.nsp--corner .nsp__head { padding-top: 8px; padding-bottom: 8px; font-size: 11px; }
+.nsp--corner .nsp__x { top: 2px; width: 26px; height: 26px; }
+.nsp--corner .nsp__text strong { font-size: 14px; }
+.nsp--corner .nsp__text p { font-size: 12px; }
+.nsp--corner .nsp__ok { padding: 7px 26px; font-size: 13px; }
+
+.nsp--ticket .nsp__card { border-radius: 18px; }
+.nsp--ticket .nsp__head { border-bottom: 4px dashed #fff; }
+.nsp--ticket .nsp__text { padding-bottom: 12px; }
+.nsp--ticket .nsp__ok { align-self: stretch; margin: 0; padding: 15px; border-top: 2px dashed #f0a8b0; border-radius: 0; background: #fff1f2; color: #b30f20; letter-spacing: .14em; }
+
+.nsp--poster .nsp__card { background: #8f0f1e; color: #fff; }
+.nsp--poster .nsp__head { order: 2; background: transparent; padding: 12px 18px 0; color: #ffd666; }
+.nsp--poster .nsp__pic { order: 1; }
+.nsp--poster .nsp__text { order: 3; padding-top: 6px; }
+.nsp--poster .nsp__text strong { font-size: 18px; }
+.nsp--poster .nsp__text p { color: #ffe3e6; }
+.nsp--poster .nsp__ok { order: 4; background: #ffd666; color: #6b0d22; }
+
+.nsp--ribbon .nsp__card { border: 3px solid #d6162a; border-radius: 14px; }
+.nsp--ribbon .nsp__head { align-self: center; margin-top: 16px; padding: 7px 30px; clip-path: polygon(0 0, 100% 0, 93% 50%, 100% 100%, 0 100%, 7% 50%); }
+.nsp--ribbon .nsp__x { background: #fff1f2; }
+.nsp--ribbon .nsp__pic { margin: 12px 14px 0; width: calc(100% - 28px); border-radius: 8px; }
+
+.nsp.nsp--bubble { align-items: flex-end; padding: 18px 18px 74px; }
+.nsp--bubble .nsp__card { overflow: visible; max-height: none; border-radius: 24px 24px 24px 6px; text-align: left; }
+.nsp--bubble .nsp__card::after { content: "🚖"; position: absolute; left: 0; bottom: -56px; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #d6162a; font-size: 22px; }
+.nsp--bubble .nsp__head { border-radius: 24px 24px 0 0; background: #fff1f2; color: #b30f20; text-align: left; padding-left: 18px; }
+.nsp--bubble .nsp__x { background: #fff; }
+.nsp--bubble .nsp__pic { margin: 10px 14px 0; width: calc(100% - 28px); border-radius: 14px; }
+.nsp--bubble .nsp__ok { align-self: flex-end; padding: 8px 26px; }
+
+.nsp--badge .nsp__card { overflow: visible; max-height: none; margin-top: 34px; border-radius: 26px; }
+.nsp--badge .nsp__badge { position: absolute; z-index: 1; top: -34px; left: 50%; display: grid; place-items: center; width: 68px; height: 68px; margin-left: -34px; border: 5px solid #fff; border-radius: 50%; background: #d6162a; font-size: 28px; }
+.nsp--badge .nsp__head { padding-top: 42px; border-radius: 26px 26px 0 0; background: #fff; color: #d6162a; }
+.nsp--badge .nsp__x { background: #fff1f2; }
+.nsp--badge .nsp__pic { margin: 0 14px; width: calc(100% - 28px); border-radius: 14px; }
+
+/* Inside the console's small phones: same popup, held within the phone. */
+.nsp.nsp--preview { position: absolute; z-index: 1; animation: none; }
+.nsp--preview .nsp__card { animation: none; }
+.nsp--preview button { pointer-events: none; }
+
+@keyframes nsp-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nsp-pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes nsp-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes nsp-down { from { transform: translateY(-110%); } to { transform: none; } }
+@keyframes nsp-side { from { transform: translateX(115%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nsp, .nsp .nsp__card { animation: none !important; } }

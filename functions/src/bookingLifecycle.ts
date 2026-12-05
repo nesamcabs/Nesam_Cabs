@@ -26,6 +26,7 @@ import { cancellationPolicyOf } from './partnerOps';
 import { reconcileBooking } from './reconcile';
 import { text } from './shared';
 import { offerAudienceOf } from './domain/publishing';
+import { creditNoShowShare } from './partnerMoneyRules';
 
 const code = (b: DocumentData, id: string) => text(b.bookingId) || id;
 type Pushes = { id: string; input: NotifyInput }[];
@@ -256,6 +257,8 @@ export async function settleOverdueBooking(bookingId: string, nowMs = Date.now()
   if (cb) {
     await sendCustomerMessage(bookingId, cb, 'booking_cancelled', { reason: closedReason }).catch((err) => console.warn('customer message failed', err));
     await reconcileBooking(bookingId).catch((err) => console.warn('lifecycle reconcile failed', err));
+    // Only a booking closed as the customer's no-show gets anything.
+    await creditNoShowShare(bookingId).catch((err) => console.warn('no-show share failed', err));
   }
   return result;
 }

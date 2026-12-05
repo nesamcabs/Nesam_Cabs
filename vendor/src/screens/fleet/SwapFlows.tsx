@@ -14,7 +14,7 @@ import { useVendorData } from '../../context/VendorData';
 import { FlowCard, PhoneInput, PlateInput, PlateTag } from '../../components/fleet/FlowKit';
 import { Avatar, Btn, Feedback, Notice, Small } from '../../components/kit/core';
 import { plate as spaced } from '../../components/kit/format';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 import { findDriver, findVehicle, requestDriverLink, requestVehicleLink, type DriverLookup, type LinkRequestResult, type VehicleLookup } from '../../services/partnerLinks';
 import { ActionError } from '../../services/callables';
 import { isPlate, normalizePlate } from '../../utils/fleet';
@@ -126,7 +126,7 @@ function SwapByCode({ found: f, reg, onSent }: { found: VehicleLookup; reg: stri
     try { const r = await requestVehicleLink(reg, false); setResult(r); onSent(r.linkId); }
     catch (e) { setError(e instanceof Error ? e.message : 'The request could not be sent.'); } finally { setBusy(false); }
   };
-  const callOffice = () => void Linking.openURL(`tel:${SUPPORT_PHONE}`);
+  const callOffice = () => void Linking.openURL(`tel:${SUPPORT.phone}`);
 
   return (
     <SwapAnswer plateText={f.plate ?? reg} car={carOf(f)} icon="swap-horizontal" title={holderTitle(f)}>
@@ -149,7 +149,7 @@ function SwapByCode({ found: f, reg, onSent }: { found: VehicleLookup; reg: stri
             ) : (
               <>
                 <Small style={{ textAlign: 'center' }}>{f.onHold ? 'This vehicle is on hold. Only the NESAM office can move it.' : 'No last driver to send a code to. The NESAM office will swap it.'}</Small>
-                <Btn title={`Call NESAM ${SUPPORT_PHONE_DISPLAY}`} icon="call-outline" full onPress={callOffice} />
+                <Btn title={`Call NESAM ${SUPPORT.display}`} icon="call-outline" full onPress={callOffice} />
               </>
             )}
           </View>

@@ -22,7 +22,7 @@ import { NesamScoreStrip } from '../components/nx/NesamScore';
 import { isHovered } from '../components/nx/primitives';
 import { requestAccountDeletion } from '../services/partnerRequests';
 import { formatINR } from '../utils/format';
-import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../config/constants';
+import { SUPPORT_EMAIL, SUPPORT } from '../config/constants';
 import { nx } from '../theme/nx';
 import { goTab } from '../navigation/navItems';
 
@@ -194,7 +194,7 @@ export function ProfileScreen() {
           <NesamScoreStrip onPress={() => open('score')} />
           <View style={styles.quick}>
             <HeaderButton icon="bell" label="Notifications" count={unreadCount || undefined} onPress={() => navigation.navigate('Notifications')} />
-            <HeaderButton icon="phone" label="Support" ringing accent onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
+            <HeaderButton icon="phone" label="Support" ringing accent onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
           </View>
         </View>
       </View>

@@ -9,6 +9,8 @@ import { getAuth } from 'firebase-admin/auth';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { CALLABLES, PUBLIC_CALLABLES, RECONCILES_BOOKING, RECONCILES_PAYOUT } from '../registry';
 import { reconcileBooking, reconcilePayout } from '../reconcile';
+import { runLeadHook } from '../leadHooks';
+import { sessionEnded } from '../deviceControl';
 import { ApiRequest, ApiResponse, apiHeaders, applyCors, header, rateLimited, sendError, sendJson } from './util';
 
 const MAX_BODY_BYTES = 1_000_000;
@@ -105,6 +107,13 @@ export async function handler(req: ApiRequest, res: ApiResponse): Promise<void> 
     return sendError(res, 401, 'unauthenticated', 'Sign in required.');
   }
 
+  // A partner phone that was logged out (Admin, its vendor, or a newer sign-in) may do nothing more. registerDevice
+  // answers for itself, so the app can say why. A failed look-up never locks anyone out.
+  const signedInAt = (decoded as { auth_time?: number } | undefined)?.auth_time;
+  if (decoded?.phone_number && typeof signedInAt === 'number' && name !== 'registerDevice' && await sessionEnded(decoded.uid, signedInAt).catch(() => false)) {
+    return sendError(res, 401, 'unauthenticated', 'You were signed out of this phone. Please sign in again.', { reason: 'device-signed-out' });
+  }
+
   const body = req.body;
   if (body !== undefined && body !== null && (typeof body !== 'object' || Array.isArray(body))) {
     return sendError(res, 400, 'invalid-argument', 'Body must be a JSON object.');
@@ -133,8 +142,12 @@ export async function handler(req: ApiRequest, res: ApiResponse): Promise<void> 
       console.warn(`[api] reconcile after ${name} failed`, err);
     }
 
+    // Customer Leads notes the server's own fare or booking. Time limited and silent: it never changes this answer.
+    await runLeadHook(name, { data, uid: decoded?.uid, rawRequest: req }, result);
+
     sendJson(res, 200, { data: result ?? null });
   } catch (err) {
+    if (name === 'quoteBooking') await runLeadHook(name, { data, uid: decoded?.uid, rawRequest: req }, null, true);
     if (err instanceof HttpsError) {
       if (name === 'chatWithBot') console.warn('[api/chat] callable error', { requestId, durationMs: Date.now() - startedAt, code: err.code, message: err.message });
       sendError(res, statusOf(err.code), err.code, err.message, err.details);

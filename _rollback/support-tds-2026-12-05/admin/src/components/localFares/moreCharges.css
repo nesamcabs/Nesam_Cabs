@@ -1,0 +1,23 @@
+/* Additional charges, night allowance and GST in one box: tolls on the left, night and GST on the right. Every row has its
+   name on one straight left edge and its box on the right. */
+.lfx .lfx-more { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 860px; margin: 0 auto; }
+.lfx .lfx-more__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.lfx .lfx-more__stack { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-width: 0; }
+.lfx .lfx-more__panel { min-width: 0; border: 1px solid var(--lfx-line); border-radius: 12px; background: #fff; overflow: hidden; }
+.lfx.lf-root .lfx-more__panel h4 { display: flex; align-items: center; gap: 7px; margin: 0; padding: 9px 14px; border-bottom: 1px solid var(--lfx-accent-line); background: var(--lfx-accent-soft); font-size: 10px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; text-align: left; color: var(--lfx-ink); }
+.lfx .lfx-more__panel h4 svg { width: 13px; height: 13px; color: var(--lfx-accent); }
+.lfx .lfx-more__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-height: 46px; margin: 0; padding: 6px 14px; font-size: 12px; font-weight: 600; color: var(--lfx-text); }
+.lfx .lfx-more__row + .lfx-more__row { border-top: 1px solid var(--lfx-line); }
+.lfx .lfx-more__row--sub { padding-left: 37px; font-weight: 500; color: var(--lfx-muted); }
+.lfx .lfx-more__check { display: inline-flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; }
+.lfx .lfx-more__value { display: inline-flex; align-items: center; gap: 6px; color: var(--lfx-muted); }
+.lfx.lf-root .lfx-more__row--sub select.lf-select { max-width: 100%; width: 256px; }
+.lfx.lf-root .lfx-more__value select.lf-select { width: 196px; }
+.lfx.lf-root .lfx-more__panel p.lfx-more__note { margin: 0; padding: 9px 14px; border-top: 1px solid var(--lfx-line); font-size: 11px; font-weight: 500; line-height: 1.5; text-align: left; color: var(--lfx-muted); }
+.lfx .lfx-more__routes { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-bottom: 12px; }
+.lfx .lfx-more__routes h4 { align-self: stretch; }
+.lfx .lfx-more__route { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; }
+
+@container (max-width: 760px) {
+  .lfx .lfx-more__grid { grid-template-columns: minmax(0, 1fr); }
+}

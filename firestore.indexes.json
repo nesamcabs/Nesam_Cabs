@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "customer_leads",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "open", "order": "ASCENDING" },
+        { "fieldPath": "lastActivityMs", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "customer_number_views",
       "queryScope": "COLLECTION",
       "fields": [

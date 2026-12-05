@@ -38,7 +38,7 @@ import {
 type Success = { orderId: string; paymentId: string; signature: string };
 
 /** Full-screen Razorpay Checkout for one server order. */
-function CheckoutModal({ order, description, onSuccess, onClose }: { order: PartnerOrder | null; description: string; onSuccess: (r: Success) => void; onClose: () => void }) {
+export function CheckoutModal({ order, description, onSuccess, onClose }: { order: PartnerOrder | null; description: string; onSuccess: (r: Success) => void; onClose: () => void }) {
   const [warningState, setWarningState] = useState<{ orderId: string; text: string } | null>(null);
   const orderId = order?.orderId ?? '';
   const warning = orderId && warningState?.orderId === orderId ? warningState.text : '';

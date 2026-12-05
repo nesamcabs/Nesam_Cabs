@@ -1,3 +1,4 @@
+import SearchSelect from "../ui/SearchSelect";
 import { BookingLink } from "../peek/BookingLink";
 import { categoryTitle } from "../../domain/categoryLabel";
 import { byServiceOrder } from '../../domain/serviceNames';
@@ -240,8 +241,8 @@ function CouponSheet({ editing, coupons, cats, cities, onClose, onDone }: { edit
           <fieldset className="cpf-set"><legend>Vehicle categories</legend><div className="cpf-chips">{cats.map((c) => chip(categoryTitle(c), d.categories.includes(c.id), () => toggle("categories", c.id), c.id))}</div>{!cats.length && <small className="text-[11px] text-muted">No active vehicle categories. The coupon applies to every category.</small>}</fieldset>
           <div className="cpf-row">
             <label className="ds-field"><span>Location scope</span><select className="ds-select" value={d.scope} onChange={(e) => set({ scope: e.target.value as CouponDraft["scope"] })}><option>Any</option><option>Pickup city</option><option>Exact route</option></select></label>
-            {d.scope !== "Any" && <label id="cp-city" className="ds-field"><span>Pickup city</span><select className="ds-select" value={d.city} onChange={(e) => set({ city: e.target.value })}><option value="">Select city</option>{cities.map((c) => <option key={c}>{c}</option>)}</select></label>}
-            {d.scope === "Exact route" && <label className="ds-field"><span>Drop city</span><select className="ds-select" value={d.dropCity} onChange={(e) => set({ dropCity: e.target.value })}><option value="">Select city</option>{cities.map((c) => <option key={c}>{c}</option>)}</select></label>}
+            {d.scope !== "Any" && <label id="cp-city" className="ds-field"><span>Pickup city</span><SearchSelect className="ds-select" value={d.city} onChange={(e) => set({ city: e.target.value })}><option value="">Select city</option>{cities.map((c) => <option key={c}>{c}</option>)}</SearchSelect></label>}
+            {d.scope === "Exact route" && <label className="ds-field"><span>Drop city</span><SearchSelect className="ds-select" value={d.dropCity} onChange={(e) => set({ dropCity: e.target.value })}><option value="">Select city</option>{cities.map((c) => <option key={c}>{c}</option>)}</SearchSelect></label>}
           </div>
           <div className="cpf-chips">
             {chip("Allow fixed route fares", d.allowFixed, (allowFixed) => set({ allowFixed }))}

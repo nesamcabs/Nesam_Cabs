@@ -8,14 +8,14 @@ import { NxIcon, type NxIconName } from '../../components/nx/Icon';
 import { AuthCard, AuthFrame } from '../../components/AuthFrame';
 import { NxBadge, NxButton, NxInfo } from '../../components/nx/primitives';
 import type { DriverAccount } from '../../types/driver';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 import { nx } from '../../theme/nx';
 
 function Actions({ onSignOut, children }: { onSignOut: () => void; children?: React.ReactNode }) {
   return (
     <View style={styles.actions}>
       {children}
-      <NxButton title={`Call support · ${SUPPORT_PHONE_DISPLAY}`} icon="phone" variant="secondary" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
+      <NxButton title={`Call support · ${SUPPORT.display}`} icon="phone" variant="secondary" onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
       <NxButton title="Sign out" icon="logout" variant="ghost" onPress={onSignOut} />
     </View>
   );
@@ -157,11 +157,11 @@ function HeldView({ driver, onSignOut }: { driver: DriverAccount['driver']; onSi
             </View>
           </View>
         </View>
-        <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityRole="button" accessibilityLabel={`Call NESAM support ${SUPPORT_PHONE_DISPLAY}`}
+        <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call NESAM support ${SUPPORT.display}`}
           style={({ pressed }) => [held.round, pressed && { opacity: 0.85 }]}>
           <Animated.View style={shake}><NxIcon name="phone" size={26} color={nx.white} strokeWidth={2} /></Animated.View>
         </Pressable>
-        <Text style={held.number}>Call support · {SUPPORT_PHONE_DISPLAY}</Text>
+        <Text style={held.number}>Call support · {SUPPORT.display}</Text>
         <NxButton title="Sign out" icon="logout" variant="ghost" onPress={onSignOut} style={held.signOut} />
       </ScrollView>
     </SafeAreaView>

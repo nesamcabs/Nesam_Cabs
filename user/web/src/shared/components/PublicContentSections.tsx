@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { subscribePublicContent, type PublicContent } from '@core/services/catalogService';
-import { SUPPORT_PHONE } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 import { formatINR } from '@core/utils/format';
 import './reviewBubble.css';
 
@@ -152,7 +152,7 @@ export function CatalogSection({ brand }: PublicContentProps = {}) {
                       Check availability →
                     </a>
                   ) : (
-                    <a className="btn btn--secondary btn--sm" href={`tel:${SUPPORT_PHONE}`}>
+                    <a className="btn btn--secondary btn--sm" href={`tel:${SUPPORT.phone}`}>
                       Enquire with {brandName}
                     </a>
                   )}
@@ -173,7 +173,7 @@ export function CatalogSection({ brand }: PublicContentProps = {}) {
                   {p.basePrice != null ? (
                     <p className="catalog-price">Starting from {formatINR(p.basePrice)} · final price confirmed by {brandName}</p>
                   ) : null}
-                  <a className="btn btn--secondary btn--sm" href={`tel:${SUPPORT_PHONE}`}>
+                  <a className="btn btn--secondary btn--sm" href={`tel:${SUPPORT.phone}`}>
                     Enquire about this package
                   </a>
                 </li>

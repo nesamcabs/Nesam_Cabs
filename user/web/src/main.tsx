@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import './styles/tokens.css';
+import './components/leadAssist.css';
 import './styles/base.css';
 import './styles/ui.css';
 import './styles/shell.css';
@@ -52,6 +53,10 @@ import { installStaleVersionReload, installVersionCheck } from '@/shared/compone
 import { prefetchWhenIdle, registerDeviceCache } from '@/lib/deviceCache';
 import { App } from './App';
 import { enableLocalCancellationRule } from '@core/services/rideService';
+import { loadSupportNumbers } from '@core/services/supportNumbers';
+
+// The office's support number, if it set one.
+void loadSupportNumbers({ getItem: (k) => window.localStorage.getItem(k), setItem: (k, v) => window.localStorage.setItem(k, v) });
 
 enableLocalCancellationRule();
 keepHomeBehindEveryScreen();

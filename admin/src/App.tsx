@@ -42,6 +42,8 @@ import DriverEarnings from "./pages/DriverEarnings";
 import VendorFinance from "./pages/VendorFinance";
 import SecurityDeposit from "./pages/SecurityDeposit";
 import PartnerRules from "./pages/PartnerRules";
+import Updates from "./pages/Updates";
+import AgentBooking from "./pages/AgentBooking";
 import VendorBids from "./pages/VendorBids";
 import ReportsGst from "./pages/ReportsGst";
 import Communication from "./pages/Communication";
@@ -53,6 +55,7 @@ import LegalDocuments from "./pages/LegalDocuments";
 import LegalGate from "./components/LegalGate";
 import B2BIntegrations from "./pages/B2BIntegrations";
 import QuickFare from "./pages/QuickFare";
+import CustomerLeads from "./pages/CustomerLeads";
 import BusinessAccounts from "./pages/BusinessAccounts";
 import VendorDrivers from "./pages/VendorDrivers";
 import Verification from "./pages/Verification";
@@ -78,6 +81,7 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   dashboard: { title: "Dashboard", breadcrumb: ["Operations"] },
   bookings: { title: "All Bookings", breadcrumb: ["Operations", "Bookings"] },
   "quick-fare": { title: "Quick fare", breadcrumb: ["Operations", "Quick fare"] },
+  "customer-leads": { title: "Customer Leads", breadcrumb: ["Operations", ""] },
   business: { title: "Business Accounts", breadcrumb: ["People & Fleet", ""] },
   "vendor-drivers": { title: "Fleet Drivers", breadcrumb: ["People & Fleet", ""] },
   verification: { title: "Verification", breadcrumb: ["People & Fleet", ""] },
@@ -111,6 +115,17 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   "vendor-finance": { title: "Nesam Partner Finance & GST", breadcrumb: ["Finance", ""] },
   "security-deposit": { title: "Security Deposit", breadcrumb: ["Finance", ""] },
   "partner-rules": { title: "Rules & Limits", breadcrumb: ["Administration", ""] },
+  "updates-sos": { title: "SOS", breadcrumb: ["Updates", "SOS"] },
+  "updates-app": { title: "App Update", breadcrumb: ["Updates", "App Update"] },
+  "updates-rating": { title: "Low Rating Action", breadcrumb: ["Updates", "Low Rating Action"] },
+  "updates-support": { title: "Support Numbers", breadcrumb: ["Updates", "Support Numbers"] },
+  "updates-tds": { title: "TDS", breadcrumb: ["Updates", "TDS"] },
+  "updates-deposit": { title: "Deposit Rule", breadcrumb: ["Updates", "Deposit Rule"] },
+  "updates-share": { title: "No-show Share", breadcrumb: ["Updates", "No-show Share"] },
+  "updates-photos": { title: "Old Photos", breadcrumb: ["Updates", "Old Photos"] },
+  "updates-agent": { title: "Agent Booking", breadcrumb: ["Updates", "Agent Booking"] },
+  "updates-pay": { title: "Pay to Confirm", breadcrumb: ["Updates", "Pay to Confirm"] },
+  "updates-ledger": { title: "Ledger in Apps", breadcrumb: ["Updates", "Ledger in Apps"] },
   penalties: { title: "Penalties & Disputes", breadcrumb: ["Finance", ""] },
   reports: { title: "Reports & Analytics", breadcrumb: ["Finance", "Reports & Analytics"] },
   b2b: { title: "Corporate & B2B Integrations", breadcrumb: ["Office", ""] },
@@ -393,6 +408,28 @@ function AdminShell({ session }: { session: AdminSession }) {
         return <DriverRatings onOpenBooking={(id) => openTarget("booking-detail", id)} />;
       case "partner-rules":
         return <PartnerRules onNavigate={navigate} />;
+      case "updates-sos":
+        return <Updates key="sos" section="sos" />;
+      case "updates-app":
+        return <Updates key="app" section="app" />;
+      case "updates-rating":
+        return <Updates key="rating" section="rating" />;
+      case "updates-support":
+        return <Updates key="support" section="support" />;
+      case "updates-tds":
+        return <Updates key="tds" section="tds" />;
+      case "updates-deposit":
+        return <Updates key="deposit" section="deposit" />;
+      case "updates-share":
+        return <Updates key="share" section="share" />;
+      case "updates-agent":
+        return <AgentBooking onOpenBooking={(id) => openTarget("booking-detail", id)} />;
+      case "updates-pay":
+        return <Updates key="pay" section="pay" />;
+      case "updates-ledger":
+        return <Updates key="ledger" section="ledger" />;
+      case "updates-photos":
+        return <Updates key="photos" section="photos" />;
       case "settings":
         return <Settings />;
       case "security":
@@ -401,6 +438,8 @@ function AdminShell({ session }: { session: AdminSession }) {
         return <LegalDocuments />;
       case "support":
         return <Support onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
+      case "customer-leads":
+        return <CustomerLeads onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={(page, tab) => navigate(page, tab)} />;
 
       default:
         return canAccessPage(session.access, "dashboard") ? dashboard : <PermissionDenied area={meta.title} roleName={session.access.roleName} />;

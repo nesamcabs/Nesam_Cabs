@@ -6,10 +6,10 @@ import { searchPlaces } from '@core/services/geoService';
 import { isOnline } from '@core/utils/network';
 import { msg } from '@/i18n';
 import type { PickerConfig } from '../LocationPicker';
-import { directory, flattenTree, groupByRegion, norm, placeNode, searchDirectory, stateNear, withoutListed, type NodeKind, type PlaceNode, type TreeRow } from './model';
+import { directory, flattenTree, groupByRegion, norm, placeNode, stateNear, suggestDirectory, withoutListed, type NodeKind, type PlaceNode, type TreeRow } from './model';
 
 export interface Section {
-  id: 'saved' | 'recent' | 'popular' | 'browse' | 'directory' | 'live' | 'airports';
+  id: 'saved' | 'recent' | 'popular' | 'browse' | 'results' | 'airports';
   title: string;
   layout: 'list' | 'chips' | 'tree';
   rows: TreeRow[];
@@ -64,20 +64,23 @@ export function usePlaceSuggestions({ config, query, saved, recent, enabled }: {
     if (airportOnly) {
       const own = q ? config.popular.filter(textHit) : config.popular;
       const extra = live.filter((p) => !config.popular.some((c) => norm(c.name) === norm(p.name)));
-      const tree = groupByRegion([...own, ...extra], 'air', 'airport');
-      // Airports sit directly under their state: a district level above a single airport adds nothing.
-      const states = tree.nodes.map((s) => ({ ...s, children: s.children?.flatMap((c) => (c.kind === 'district' ? c.children ?? [] : [c])) }));
-      add('airports', config.popularLabel ?? msg('Airports'), 'tree', states, tree.open);
+      if (q) {
+        add('results', '', 'list', [...own, ...extra].map((p) => placeNode(p, 'airport', 'air')));
+      } else {
+        const tree = groupByRegion([...own, ...extra], 'air', 'airport');
+        // Airports sit directly under their state: a district level above a single airport adds nothing.
+        const states = tree.nodes.map((s) => ({ ...s, children: s.children?.flatMap((c) => (c.kind === 'district' ? c.children ?? [] : [c])) }));
+        add('airports', config.popularLabel ?? msg('Airports'), 'tree', states, tree.open);
+      }
     } else if (!q) {
       add('saved', msg('Saved places'), 'list', saved.map((p) => placeNode(p, SAVED_KIND[p.type] ?? 'favorite', 'saved')));
       add('recent', msg('Recent'), 'list', recent.map((p) => placeNode(p, 'recent', 'recent')));
       add('popular', config.popularLabel ?? msg('Popular cities'), 'chips', config.popular.map((p) => placeNode(p, p.type === 'airport' ? 'airport' : 'main', 'pop')));
       add('browse', msg('Browse by district'), 'tree', directory().find((s) => s.id === stateTab)?.children ?? []);
     } else {
-      const found = searchDirectory(q);
-      add('directory', msg('Cities and areas'), 'tree', found.nodes, found.open);
-      const tree = groupByRegion(withoutListed(live, found.places));
-      add('live', found.nodes.length ? msg('More places') : msg('Search results'), 'tree', tree.nodes, tree.open);
+      // Typing gives one plain list: directory places first, then whatever else the live search found.
+      const listed = suggestDirectory(q);
+      add('results', '', 'list', [...listed, ...withoutListed(live, listed).map((p) => placeNode(p, undefined, 'live'))]);
     }
     return out;
   }, [enabled, airportOnly, q, results, config.popular, config.popularLabel, saved, recent, stateTab]);

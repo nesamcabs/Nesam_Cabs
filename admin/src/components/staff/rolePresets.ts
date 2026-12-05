@@ -88,7 +88,7 @@ export const ROLE_PRESETS_META: RolePresetMeta[] = [
 export const MODULE_GROUPS: { title: string; items: StaffModule[] }[] = [
   {
     title: "Core Operations",
-    items: ["Dashboard", "Bookings", "Customers", "Communication", "Support"],
+    items: ["Dashboard", "Bookings", "Customers", "Customer Leads", "Communication", "Support"],
   },
   {
     title: "Fleet & Partners",

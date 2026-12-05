@@ -7,6 +7,7 @@ import { formatTimeAgo } from "../services/adminNotificationService";
 import { useAccess } from "./AccessContext";
 import { canAccessPage } from "../config/permissions";
 import Button from "./ui/Button";
+import { Modal } from "./Feedback";
 import { AlertsDialog, useBookingAlerts } from "./shell/AlertDialogs";
 import { useStartAlertCheck } from "../hooks/useStartAlertCheck";
 import { LockScreen, PrivacyDialog, ProfileDialog, SearchDialog, SoundSettingsDialog } from "./shell/HeaderDialogs";
@@ -375,16 +376,11 @@ function NotificationsDrawer({ onClose, onNavigate, onSounds }: { onClose: () =>
   else if (!notifications.length) body = <p className="text-[12px] text-muted">All caught up · No notifications.</p>;
   else body = <RecentNotifications notifications={notifications} unread={unread} markAllRead={markAllRead} open={(n) => { onClose(); open(n); }} onNavigate={(x) => { onClose(); onNavigate(x); }} />;
   return (
-    <div className="ds-overlay ds-drawer-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="ds-dialog ds-drawer" role="dialog" aria-modal="true" aria-label="Alerts">
-        <div className="ds-dialog-head"><div><span className="ds-dialog-eyebrow">NESAM MASTER CONTROL</span><h2>Alerts</h2></div><Button variant="ghost" iconOnly icon="x" aria-label="Close" onClick={onClose} /></div>
-        <div className="ds-dialog-body">
-          {body}
-          <button type="button" onClick={onSounds} className="mt-4 inline-flex items-center gap-2 text-[12px] font-semibold text-[var(--color-brand)] hover:underline">
-            <Settings2 className="w-4 h-4" strokeWidth={STROKE} aria-hidden="true" />Notification sounds
-          </button>
-        </div>
-      </div>
-    </div>
+    <Modal title="Alerts" eyebrow="NESAM MASTER CONTROL" onClose={onClose}>
+      {body}
+      <button type="button" onClick={onSounds} className="mt-4 inline-flex items-center gap-2 text-[12px] font-semibold text-[var(--color-brand)] hover:underline">
+        <Settings2 className="w-4 h-4" strokeWidth={STROKE} aria-hidden="true" />Notification sounds
+      </button>
+    </Modal>
   );
 }

@@ -92,7 +92,9 @@ export function ServiceDropdown({ off, onChange, disabled, vehicle, services = C
 }
 
 /** One card per vehicle: its name with its own on / off switch on top, and that vehicle's amounts underneath. */
-export function VehicleCards({ names, off, onChange, disabled, children }: {
+export function VehicleCards({ names, off, onChange, disabled, children, oneLine }: {
+  /** Small cards, every vehicle on one line. */
+  oneLine?: boolean;
   names: VehicleNames;
   off: string[];
   onChange: (off: string[]) => void;
@@ -100,7 +102,7 @@ export function VehicleCards({ names, off, onChange, disabled, children }: {
   children?: (cls: ChargeClass, on: boolean) => ReactNode;
 }) {
   return (
-    <div className="xc-cars" role="group" aria-label="Vehicles">
+    <div className={`xc-cars ${oneLine ? "xc-cars--line" : ""}`} role="group" aria-label="Vehicles">
       {CHARGE_CLASSES.map((c) => {
         const on = !off.includes(c);
         const { title, car } = vehicleParts(names, c);

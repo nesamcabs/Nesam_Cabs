@@ -4,6 +4,13 @@ import type { HillState, HillStation } from "./hillStations";
 
 export interface NewHillStation { name: string; tamil: string; state: HillState; pincodes: string }
 
+/** A place chosen from the lists as a new station. A different place with a name already used gets its pincode added. */
+export function placeAsHillStation(place: { name: string; tamil: string; state: HillState; pincodes: string[] }, existing: readonly HillStation[]): NewHillStation {
+  const same = existing.find((s) => s.name.toLowerCase() === place.name.toLowerCase());
+  const other = same && place.pincodes.some((p) => !same.pincodes.includes(p));
+  return { name: other ? `${place.name} · ${place.pincodes[0]}` : place.name, tamil: place.tamil, state: place.state, pincodes: place.pincodes.join(", ") };
+}
+
 /** The station to save, or why it cannot be saved. */
 export function newHillStation(input: NewHillStation, existing: readonly HillStation[]): { station: HillStation } | { problem: string } {
   const name = input.name.trim().replace(/\s+/g, " ").slice(0, 80);

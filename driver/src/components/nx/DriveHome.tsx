@@ -31,6 +31,7 @@ import { runningDuty } from '../../services/dutySwitch';
 import { retryDuty, useDutyState } from '../../services/dutyState';
 import { openDutySelfie } from '../../navigation/openDutySelfie';
 import { pingDuty } from '../../services/localDutyService';
+import { DutyPayBar } from './DutyPay';
 import { useDriverData } from '../../context/DriverData';
 import { useNow } from '../../hooks/useNow';
 import { usePresence } from '../../hooks/usePresence';
@@ -261,6 +262,7 @@ export function DriveHome() {
           </Pressable>
         </View>
       </View>
+      <DutyPayBar />
       {heading ? (
         <GoToHeadingCard
           name={heading.name}

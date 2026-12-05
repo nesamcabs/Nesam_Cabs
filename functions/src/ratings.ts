@@ -19,6 +19,8 @@ import { FOLLOW_UP_STATUSES, CleanRating, RatingProblem, cleanRating, isLowRatin
 import { docId } from './marketplace';
 import { fileExtraMoneyComplaint } from './extraMoney';
 import { requireAction, requirePermission, text } from './shared';
+import { autoTripTypeOf } from './domain/publishing';
+import { applyLowRatingRule } from './updates';
 
 export const DRIVER_RATINGS = 'driverRatings';
 
@@ -134,6 +136,7 @@ function ratingOfBooking(b: DocumentData): CleanRating {
 export async function syncRating(bookingId: string): Promise<boolean> {
   const ref = db.doc(`bookings/${bookingId}`);
   let alert: Parameters<typeof alertLowRating>[0] | null = null;
+  let lowDriverId = '';
   const counted = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const b = snap.data();
@@ -153,24 +156,31 @@ export async function syncRating(bookingId: string): Promise<boolean> {
     const c = ratingOfBooking(b);
     const code = text(b.bookingId) || bookingId;
     const driverName = text(b.assignedDriverName || b.driver || driver?.data()?.name, 80);
-    tx.set(db.doc(`${DRIVER_RATINGS}/${bookingId}`), ratingRecord({
-      source: 'booking',
-      refId: bookingId,
-      code,
-      driverId: text(b.assignedDriverId, 128),
-      driverName,
-      vendorId: text(b.assignedVendorId, 128),
-      vehicleNumber: text(b.assignedVehicleNumber, 20),
-      customerId: text(b.customerId, 128),
-      customerName: text(customer?.data()?.name, 80),
-      customerPhone: text(customer?.data()?.phone, 20),
-      serviceName: text(b.serviceName || b.service || b.tripType, 80),
-      rating: c,
-    }));
+    tx.set(db.doc(`${DRIVER_RATINGS}/${bookingId}`), {
+      ...ratingRecord({
+        source: 'booking',
+        refId: bookingId,
+        code,
+        driverId: text(b.assignedDriverId, 128),
+        driverName,
+        vendorId: text(b.assignedVendorId, 128),
+        vehicleNumber: text(b.assignedVehicleNumber, 20),
+        customerId: text(b.customerId, 128),
+        customerName: text(customer?.data()?.name, 80),
+        customerPhone: text(customer?.data()?.phone, 20),
+        serviceName: text(b.serviceName || b.service || b.tripType, 80),
+        rating: c,
+      }),
+      // Which service the low-rating rule counts it under (domain/updates.ts).
+      tripType: autoTripTypeOf(b),
+    });
     tx.update(ref, { ratingCounted: true, ratingCountedAt: FieldValue.serverTimestamp() });
     if (c.low) alert = { id: bookingId, stars: c.stars, driverName, tripCode: code, reason: c.reason, bookingId };
+    if (c.low) lowDriverId = text(b.assignedDriverId, 128);
     return true;
   });
+  // The office's automatic low rating rule ("Updates" folder); it never fails the rating.
+  if (counted && lowDriverId) await applyLowRatingRule(lowDriverId).catch((err) => console.warn('low rating rule failed', bookingId, err));
   // An extra money complaint has its own notices, so the office is not told twice about the same trip.
   const complaint = counted && (await fileExtraMoneyComplaint(bookingId).catch((err) => { console.warn('extra money complaint failed', bookingId, err); return false; }));
   if (counted && alert && !complaint) await alertLowRating(alert);

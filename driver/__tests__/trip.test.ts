@@ -8,7 +8,7 @@ import {
   validatePayoutAmount,
 } from '../src/services/driverService';
 import { payoutText } from '../src/utils/earnings';
-import { last7Days, mapLedgerEntry, mapWallet, summarizeEarnings } from '../src/utils/ledger';
+import { last7Days, mapLedgerEntry, mapWallet, summarizeEarnings, walletLines } from '../src/utils/ledger';
 import type { DriverProfile, LedgerEntry } from '../src/types/driver';
 
 const driver = mapDriverDoc('drv1', { name: 'Murugan', phone: '+91 98765 43210', status: 'Approved' }).driver as DriverProfile;
@@ -146,5 +146,28 @@ describe('payout requests', () => {
 
   it('adds tolls precisely', () => {
     expect(tollTotal([{ id: 'a', name: '', amount: 10.1, receiptPhotoUrl: '', uploadedAt: '' }, { id: 'b', name: '', amount: 20.2, receiptPhotoUrl: '', uploadedAt: '' }])).toBe(30.3);
+  });
+});
+
+describe('wallet ledger lines', () => {
+  const at = new Date(2026, 8, 28, 10);
+  const cash = (id: string, bookingId: string, amount: number) => entry(id, 'cash_collected', amount, at, { direction: 'debit', status: 'completed', bookingId });
+  const shown = (list: LedgerEntry[]) => walletLines(list).map((l) => [l.entry.id, l.amount, l.cashTrip]);
+
+  it('shows a cash trip as the one amount the wallet moved by', () => {
+    expect(shown([cash('c', 'b1', 5257.3), entry('x', 'extra_charge', 100.1, at, { bookingId: 'b1' }), entry('t', 'trip_earning', 4636.57, at, { bookingId: 'b1' })])).toEqual([['c', -520.63, 5257.3]]);
+    // Part cash, the rest paid online: the wallet gains.
+    expect(shown([cash('c', 'b2', 500), entry('t', 'trip_earning', 1800, at, { bookingId: 'b2' })])).toEqual([['c', 1300, 500]]);
+  });
+
+  it('keeps separate lines until both sides are on record', () => {
+    expect(shown([entry('t', 'trip_earning', 900, at, { bookingId: 'b3' })])).toEqual([['t', 900, 0]]);
+    expect(shown([cash('c', 'b4', 700)])).toEqual([['c', -700, 0]]);
+    expect(shown([cash('c', 'b5', 700), entry('t', 'trip_earning', 600, at, { bookingId: 'b5', status: 'pending' })])).toEqual([['c', -700, 0], ['t', 600, 0]]);
+  });
+
+  it('leaves entries that are not the trip money on their own lines', () => {
+    const penalty = entry('p', 'penalty_deduction', 50, at, { bookingId: 'b6', direction: 'debit', status: 'completed' });
+    expect(shown([penalty, cash('c', 'b6', 1000), entry('t', 'trip_earning', 800, at, { bookingId: 'b6' })])).toEqual([['p', -50, 0], ['c', -200, 1000]]);
   });
 });

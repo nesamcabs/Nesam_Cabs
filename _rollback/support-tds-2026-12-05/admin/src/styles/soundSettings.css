@@ -1,0 +1,14 @@
+/* Notification sounds · the app tabs: one short line for each event, so the whole list shows at once. */
+.snd-list { max-width: 640px; margin: 0 auto; border: 1px solid var(--color-line); border-radius: 12px; overflow: hidden; }
+.snd-row { display: grid; grid-template-columns: minmax(0, 1fr) 220px 76px; align-items: center; gap: 12px; padding: 6px 14px; border-bottom: 1px solid var(--color-line); }
+.snd-row:last-child { border-bottom: 0; }
+.snd-row__name { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--color-ink); }
+.snd-row__tone { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.snd-row__tone select.ds-select { height: 32px; min-height: 32px; width: 100%; padding-top: 0; padding-bottom: 0; font-size: 12.5px; }
+.snd-row__tone select.is-changed { border-color: #f59e0b; background-color: #fffbeb; }
+.snd-row__test { display: flex; justify-content: flex-end; }
+
+@media (max-width: 560px) {
+  .snd-row { grid-template-columns: minmax(0, 1fr) 76px; row-gap: 6px; }
+  .snd-row__tone { grid-column: 1 / -1; grid-row: 2; }
+}

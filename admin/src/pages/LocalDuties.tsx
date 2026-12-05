@@ -1,3 +1,4 @@
+import SearchSelect from "../components/ui/SearchSelect";
 import { DriverLink, VehicleLink } from "../components/peek/BookingLink";
 import { byServiceOrder } from "../domain/serviceNames";
 import { useEffect, useMemo, useState } from "react";
@@ -129,12 +130,12 @@ export default function LocalDuties() {
       <div className="ds-filterbar">
         <label className="ds-field" style={{ minWidth: 240 }}>
           <span>City</span>
-          <select className="ds-select" value={city} onChange={(e) => setCity(e.target.value)}>
+          <SearchSelect className="ds-select" value={city} onChange={(e) => setCity(e.target.value)}>
             <option value="All">All</option>
             {cities.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
       </div>
       <div className="ds-toolbar-count"><strong>{rows.length} duties</strong></div>

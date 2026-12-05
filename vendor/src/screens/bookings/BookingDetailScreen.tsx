@@ -5,13 +5,14 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
+import { DutyPayBar } from '../../components/DutyPay';
 import { useInbox } from '../../context/Inbox';
 import { DetailGrid, Page } from '../../components/shell/Page';
 import { Btn, Empty, KV, MenuItem, Small, TextLink } from '../../components/kit/core';
 import { Text } from '../../components/kit/Text';
 import { dayTime, fullStop, placeTitle, plate, rupees, tripTypeLabel } from '../../components/kit/format';
 import { goBack, goSection } from '../../navigation/navigationRef';
-import { SUPPORT_PHONE } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 import { assignDeadline, opsFor, serviceKindOf, type PartnerRequestRecord } from '../../services/partnerOps';
 import type { RootStackParamList } from '../../navigation/types';
 import { CancellationSheet } from './CancellationSheet';
@@ -138,7 +139,7 @@ export function BookingDetailScreen() {
       {canChange(b) && !(req && req.status === 'Pending') ? (
         <PlainSheet title="Need office assistance?" style={styles.sheet}>
           <View style={styles.help}>
-            <Btn small kind="secondary" icon="call-outline" title="Call office" label="Call NESAM office" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} style={{ flex: 1 }} />
+            <Btn small kind="secondary" icon="call-outline" title="Call office" label="Call NESAM office" onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} style={{ flex: 1 }} />
             <Btn small kind="danger" icon="close-circle-outline" title="Request cancellation" onPress={() => setSheet('cancel')} style={{ flex: 1.5 }} />
           </View>
           <Small style={styles.helpNote}>The duty stays active until the office approves a cancellation.</Small>
@@ -200,6 +201,7 @@ export function BookingDetailScreen() {
 
   return (
     <Page title="Booking details" subtitle={b.bookingId} controls={false}>
+      {b.payToConfirm?.status === 'pending' ? <DutyPayBar /> : null}
       <DetailGrid main={main} side={side} gap={10} />
       {sheet === 'cancel' ? <CancellationSheet booking={b} onClose={() => setSheet('')} /> : null}
       {sheet === 'terms' ? <DutyTermsSheet booking={b} onClose={() => setSheet('')} /> : null}

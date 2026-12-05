@@ -16,6 +16,7 @@ import { mailOfficeSupport } from './officeMail';
 import { notify } from './notify';
 import { sendEmail } from './providers';
 import { requestIp } from './security';
+import { refreshSupportNumbers } from './supportNumbers';
 import { rateLimited } from './http/util';
 import { requireAction, requirePermission, text } from './shared';
 
@@ -68,6 +69,8 @@ export function parseAiLead(input: Record<string, unknown>): AiLeadRecord | unde
 }
 
 export const submitSupportRequest = onCall({ timeoutSeconds: 30, cors: PUBLIC_CALLABLE_ORIGINS }, async (request) => {
+  // So the acknowledgement email carries the brand's current support number.
+  await refreshSupportNumbers();
   const input = (request.data ?? {}) as Record<string, unknown>;
   // Honeypot: real people never see or fill this field. Pretend success so bots learn nothing.
   if (text(input.website, 200)) return { id: 'received' };
@@ -152,6 +155,8 @@ export const submitSupportRequest = onCall({ timeoutSeconds: 30, cors: PUBLIC_CA
 const STATUSES = ['In Progress', 'Resolved', 'Closed'] as const;
 
 export const updateSupportRequest = onCall({ timeoutSeconds: 30 }, async (request) => {
+  // So the acknowledgement email carries the brand's current support number.
+  await refreshSupportNumbers();
   const admin = await requirePermission(request.auth, 'engagement');
   requireAction(admin, 'Support', 'edit');
   const input = (request.data ?? {}) as Record<string, unknown>;
@@ -205,6 +210,8 @@ export const updateSupportRequest = onCall({ timeoutSeconds: 30 }, async (reques
 const DELETION_ROLES = ['customer', 'driver', 'vendor'] as const;
 
 export const requestAccountDeletion = onCall({ timeoutSeconds: 30 }, async (request) => {
+  // So the acknowledgement email carries the brand's current support number.
+  await refreshSupportNumbers();
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to request deletion of your account.');
   if (rateLimited(`acctdel:${uid}`, 5, 60 * 60 * 1000)) throw new HttpsError('resource-exhausted', 'Too many requests. Please try again later.');

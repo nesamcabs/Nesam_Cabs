@@ -5,17 +5,7 @@ import { Fragment, useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useT } from '@/i18n';
 import { Icon } from '@/components/Icon';
-import {
-  COMPANY_LEGAL_NAME,
-  FREE_CANCEL_AFTER_ASSIGN_MS,
-  INSTANT_CANCELLATION_FEE,
-  SCHEDULED_CANCELLATION_FEE,
-  SCHEDULED_FREE_CANCEL_BEFORE_MS,
-  SCHEDULE_MIN_LEAD_MIN,
-  SUPPORT_EMAIL,
-  SUPPORT_PHONE,
-  SUPPORT_PHONE_DISPLAY,
-} from '@core/config/constants';
+import { COMPANY_LEGAL_NAME, FREE_CANCEL_AFTER_ASSIGN_MS, INSTANT_CANCELLATION_FEE, SCHEDULED_CANCELLATION_FEE, SCHEDULED_FREE_CANCEL_BEFORE_MS, SCHEDULE_MIN_LEAD_MIN, SUPPORT_EMAIL, SUPPORT } from '@core/config/constants';
 
 const BRAND = 'NESAM Cabs';
 const UPDATED = '7 November 2026';
@@ -570,7 +560,7 @@ const POLICIES: Policy[] = [
       { p: 'Check the vehicle before you leave. If you left something behind, contact support as soon as possible with your booking ID and a description. We will contact the driver and help you get it back. Return delivery costs, if any, are paid by you.' },
 
       { h: 'Getting help' },
-      { p: `Call ${SUPPORT_PHONE_DISPLAY}, email ${SUPPORT_EMAIL} or open Support in the app. Keep your booking ID ready.` },
+      { get p() { return `Call ${SUPPORT.display}, email ${SUPPORT_EMAIL} or open Support in the app. Keep your booking ID ready.`; } },
     ],
   },
 
@@ -645,7 +635,7 @@ const POLICIES: Policy[] = [
           'Name a person to use these rights for you if you die or cannot use them yourself.',
         ],
       },
-      { p: `To use any of these rights, email ${SUPPORT_EMAIL} or call ${SUPPORT_PHONE_DISPLAY}. We may ask you to confirm your identity first.` },
+      { get p() { return `To use any of these rights, email ${SUPPORT_EMAIL} or call ${SUPPORT.display}. We may ask you to confirm your identity first.`; } },
 
       { h: 'Security' },
       { p: 'Your data is sent over encrypted connections. Access is limited to people who need it for their work, and important actions are logged. No system is perfectly secure; if a data breach affects you, we will tell you and the authorities as the law requires.' },
@@ -665,11 +655,11 @@ const POLICIES: Policy[] = [
     blocks: [
       { h: 'How to ask' },
       {
-        ul: [
+        get ul() { return [
           'Signed in on the website: open Account and choose Delete my account.',
           'In the mobile app: Account, then Settings, then Delete my account.',
-          `Cannot sign in: email ${SUPPORT_EMAIL} or call ${SUPPORT_PHONE_DISPLAY} from the mobile number on your account, and tell us that number.`,
-        ],
+          `Cannot sign in: email ${SUPPORT_EMAIL} or call ${SUPPORT.display} from the mobile number on your account, and tell us that number.`,
+        ]; },
       },
 
       { h: 'What happens next' },
@@ -699,11 +689,11 @@ const POLICIES: Policy[] = [
     blocks: [
       { h: 'How to complain' },
       {
-        ol: [
-          `Call ${SUPPORT_PHONE_DISPLAY}, email ${SUPPORT_EMAIL} or open Support in the app.`,
+        get ol() { return [
+          `Call ${SUPPORT.display}, email ${SUPPORT_EMAIL} or open Support in the app.`,
           'Give your booking ID, the date, what went wrong, and any receipts or photos.',
           'Ask for your complaint reference number.',
-        ],
+        ]; },
       },
 
       { h: 'Our promise' },
@@ -716,7 +706,7 @@ const POLICIES: Policy[] = [
       },
 
       { h: 'Grievance Officer' },
-      { p: `Grievance Officer, ${COMPANY_LEGAL_NAME}, ${ADDRESS}. Email: ${SUPPORT_EMAIL} (subject: "Grievance"). Phone: ${SUPPORT_PHONE_DISPLAY}.` },
+      { get p() { return `Grievance Officer, ${COMPANY_LEGAL_NAME}, ${ADDRESS}. Email: ${SUPPORT_EMAIL} (subject: "Grievance"). Phone: ${SUPPORT.display}.`; } },
 
       { h: 'If you are still not satisfied' },
       { p: 'You can contact the National Consumer Helpline on 1915 or at consumerhelpline.gov.in, or file a complaint with a consumer commission at edaakhil.nic.in. For privacy complaints, you can approach the Data Protection Board of India.' },
@@ -752,7 +742,7 @@ export function PolicySections() {
         <h2>{BRAND} customer policies</h2>
         <p>
           Last updated {UPDATED}. These policies explain how booking, fares, payments, cancellations, refunds, safety and your data work with {BRAND}. We have written them in plain language. If anything is unclear, call us on{' '}
-          <a href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE_DISPLAY}</a> and we will explain.
+          <a href={`tel:${SUPPORT.phone}`}>{SUPPORT.display}</a> and we will explain.
         </p>
       </div>
       {/* One numbered line per policy: tap to read it. A link to a section (/legal#refund) opens that one. */}
@@ -782,7 +772,7 @@ export function PolicySections() {
         <h2>Contact us</h2>
         <p>{COMPANY_LEGAL_NAME}, {ADDRESS}</p>
         <p>
-          Call <a href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE_DISPLAY}</a>, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> or <Link to="/support">open support</Link> for help with bookings, payments, refunds, privacy and account deletion.
+          Call <a href={`tel:${SUPPORT.phone}`}>{SUPPORT.display}</a>, email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> or <Link to="/support">open support</Link> for help with bookings, payments, refunds, privacy and account deletion.
         </p>
       </div>
     </section>

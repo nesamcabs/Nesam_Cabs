@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/platform/firebase';
 import { callFunction } from '@core/services/callables';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 import { Badge, Button, Notice, PageHead, PageLoader } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { useSeo } from '@/lib/seo';
@@ -102,8 +102,8 @@ export function LegalPage() {
             <img src="/art/support.webp" alt="" width={220} height={220} />
             <h2>Questions about these terms?</h2>
             <p className="muted">Our team can walk you through cancellation, payment and privacy terms.</p>
-            <a className="btn btn--secondary btn--block" href={`tel:${SUPPORT_PHONE}`}>
-              <Icon name="phone" /> Call {SUPPORT_PHONE_DISPLAY}
+            <a className="btn btn--secondary btn--block" href={`tel:${SUPPORT.phone}`}>
+              <Icon name="phone" /> Call {SUPPORT.display}
             </a>
           </div>
         </aside>

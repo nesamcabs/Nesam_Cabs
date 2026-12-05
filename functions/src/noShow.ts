@@ -21,6 +21,7 @@ import { sendCustomerMessage } from './customerComms';
 import { reconcileBooking } from './reconcile';
 import { endPriorityDispatch } from './priorityDispatch';
 import { inIndia, text } from './shared';
+import { creditNoShowShare } from './partnerMoneyRules';
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const bookingIdOf = (v: unknown): string => {
@@ -111,6 +112,7 @@ export const driverCustomerNoShow = onCall(async (request) => {
     await endPriorityDispatch(bookingId, {}).catch((err) => console.warn('priority close failed', err));
     await sendCustomerMessage(bookingId, result.booking, 'booking_cancelled', { reason: 'Customer did not board within the waiting time.' }).catch((err) => console.warn('customer message failed', err));
     await reconcileBooking(bookingId).catch((err) => console.warn('no-show reconcile failed', err));
+    await creditNoShowShare(bookingId).catch((err) => console.warn('no-show share failed', err));
   }
   return { ok: true, duplicate: result.duplicate, charge: result.charge };
 });

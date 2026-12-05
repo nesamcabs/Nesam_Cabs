@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import type { Invoice } from "../types";
-import { subscribeInvoices, subscribeSettings } from "../services/adminFirestoreService";
+import { subscribeToCollection, subscribeInvoices, subscribeSettings } from "../services/adminFirestoreService";
 import { companyFromSettings } from "../services/invoiceService";
 import { documentCounts, documentKind, gstTotals, isSalesDocument, signOf } from "../domain/gstLedger";
 import { isValidGstin } from "../domain/gstin";
@@ -35,6 +35,10 @@ const monthText = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(
 
 /** Master Admin Reports & GST: GST working reports, verified tax payments and Income Tax preparation. */
 export default function ReportsGst({ initialTab, onNavigate }: { initialTab?: string; onNavigate: (p: string, tab?: string) => void }) {
+  // Agent shares by booking, for the partner payouts workbook.
+  const [agentRows, setAgentRows] = useState<{ id: string; split?: { agent?: number } }[]>([]);
+  useEffect(() => subscribeToCollection<{ id: string; split?: { agent?: number } }>("agent_bookings", setAgentRows, () => setAgentRows([])), []);
+  const agentShareOf = new Map(agentRows.map((r) => [r.id, Number(r.split?.agent) || 0]));
   const [top, setTop] = useState<Top>(["GST Reports", "GST Payment History", "Income Tax Reports", "Business analytics"].includes(initialTab ?? "") ? (initialTab as Top) : "GST Reports");
   const [inner, setInner] = useState<Inner>("Sales register");
   const [it, setIt] = useState<ItTab>("Overview");
@@ -105,7 +109,7 @@ export default function ReportsGst({ initialTab, onNavigate }: { initialTab?: st
   const itSpec: Record<Exclude<ItTab, "Overview" | "Documents & reconciliation">, { headers: string[]; rows: Cell[][] }> = {
     Revenue: { headers: ["Invoice", "Date", "Customer", "Taxable", "Tax", "Total"], rows: fyInvoices.map((i) => [i.invoiceNumber, i.invoiceDate, i.customerSnapshot?.name ?? "", signed(i, i.taxableAmount), signed(i, i.totalTax), signed(i, i.grandTotal)]) },
     Expenses: { headers: ["Date", "Payee", "Category", "Bill reference", "Taxable", "Tax recorded", "Total", "ITC review"], rows: fyExpenses.map((r) => [r.date, r.payee ?? "", r.category ?? "", r.reference ?? "", r.taxable ?? r.amount, r.tax ?? 0, r.amount, r.itcStatus ?? ""]) },
-    "Partner payouts": { headers: ["Booking", "Bill date", "Partner ID", "Partner", "Agreed payout", "Driver collected", "NESAM advance"], rows: fyPayouts.map((b) => [b.bookingId || b.id, isoDateIST(bookingPickupDate(b) ?? new Date()), bookingPartnerCode(b, vendorById, driverById), b.assignedVendorName || b.assignedDriverName || "", payoutOf(b), paymentOf(b).partnerCashHeld, paymentOf(b).advancePaid]) },
+    "Partner payouts": { headers: ["Booking", "Bill date", "Partner ID", "Partner", "Agreed payout", "Agent share", "Driver collected", "NESAM advance"], rows: fyPayouts.map((b) => [b.bookingId || b.id, isoDateIST(bookingPickupDate(b) ?? new Date()), bookingPartnerCode(b, vendorById, driverById), b.assignedVendorName || b.assignedDriverName || "", payoutOf(b), agentShareOf.get(b.id) ?? 0, paymentOf(b).partnerCashHeld, paymentOf(b).advancePaid]) },
     "Tax payments": { headers: ["Tax / period", "Payment date", "Amount", "Liability settled", "Reference"], rows: fyTax.map((r) => [`${r.taxType} ${r.period}`, r.date, r.amount, r.liabilitySettled ?? 0, r.reference ?? ""]) },
   };
   const exportIt = (fmt: "xlsx" | "csv" | "print") => {

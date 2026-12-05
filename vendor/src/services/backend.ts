@@ -41,6 +41,14 @@ const client = createApiClient({
   log: (event, info) => console.warn('[NESAM API]', event, info),
 });
 
+/** The few read-only server functions a signed-out visitor may call (PUBLIC_CALLABLES): no sign-in token is sent. */
+const publicClient = createApiClient({ bases: BASES, pageOrigin, getToken: async () => '', log: () => undefined });
+
+export async function callPublic<Res>(name: string, data: unknown, timeoutMs = 20000): Promise<Res> {
+  if (!usesHttpApi) return (await httpsCallable<unknown, Res>(getFunctions(app, 'asia-south1'), name, { timeout: timeoutMs })(data)).data;
+  return publicClient.call<Res>(name, data, timeoutMs);
+}
+
 export async function callBackend<Req, Res>(name: string, data: Req, timeoutMs = 60000): Promise<Res> {
   if (!usesHttpApi) {
     return (await httpsCallable<Req, Res>(getFunctions(app, 'asia-south1'), name, { timeout: timeoutMs })(data)).data;

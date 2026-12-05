@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { TripRecord } from '@core/types';
 import { canReportDriverMissing, reportDriverMissing } from '@core/services/rideService';
-import { SUPPORT_PHONE } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 import { describeError } from '@core/utils/retry';
 import { Button, Dialog, Notice } from '@/components/ui';
 import { Icon } from '@/components/Icon';
@@ -38,7 +38,7 @@ export function DriverMissing({ trip, now }: { trip: TripRecord; now: number }) 
     <section className="rd-missing" aria-label={t('Driver not at the pickup')}>
       {reported ? (
         <p className="rd-missing__done" role="status">
-          <Icon name="check-circle" size={16} /> {t('Reported. We’ll call you now.')} <a href={`tel:${SUPPORT_PHONE}`}>{t('Call support')}</a>
+          <Icon name="check-circle" size={16} /> {t('Reported. We’ll call you now.')} <a href={`tel:${SUPPORT.phone}`}>{t('Call support')}</a>
         </p>
       ) : (
         <button type="button" className="rd-missing__btn" onClick={() => setAsking(true)}>

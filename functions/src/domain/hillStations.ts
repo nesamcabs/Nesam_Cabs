@@ -7,21 +7,24 @@
 //   Round Trip : package fare + extra km + hill charge (Round-Trip slab) + toll / permit
 // Hill station trips never use the 5-hour / 8-hour short packages: they go straight to the Full Day or the multi-day slab.
 //
-// Detection is by POSTAL PINCODE only — there is no distance or radius calculation. Each hill station lists the India Post
-// pincodes that cover the hill and the country around it (about 10 km of the hill station, taken from the post offices that
-// deliver there). A trip place is "in" a hill station when its pincode is one of them. The place's pincode is the one the map
+// Detection is by POSTAL PINCODE. Each hill station lists the India Post pincodes that cover the hill and the country around
+// it (about 10 km of the hill station, taken from the post offices that deliver there). A trip place is "in" a hill station
+// when its pincode is one of them. A few hills share their pincode with a town below: those also carry a circle on the hill
+// (`near`), and the place's map point must be inside it too, so the town is never charged. The place's pincode is the one the map
 // search wrote in its address (Google's formatted addresses carry it), the one the app sent, or — for a bare map pin — the one
 // the server reverse-geocodes (placePincode.ts). A place with no pincode is not a hill-station place; nothing is guessed.
 //
 // A pincode is the smallest area India Post publishes, so a few pincodes also deliver to a plains town beside the hill (the
-// Nelliyampathy pincode also covers Nemmara). Where a pincode mostly delivers to a plains town (Sirumalai with Dindigul city,
-// B R Hills with Yelandur) the hill is left out rather than flagging that town. Admin can add pincodes to a station, add a station
+// Nelliyampathy pincode also covers Nemmara). Where a pincode mostly delivers to a plains town (Sirumalai with Dindigul city)
+// the station needs a `near` circle; without one it is left out (B R Hills with Yelandur). Admin can add pincodes to a station, add a station
 // or switch one off (business_config/tariff_v2 → hillStation.stations / disabledStations).
 //
 // Pure helpers only (no Firestore, no map calls) so the quote, the booking snapshot, the final fare and the tests share one rule.
+import { STATE_NAMES } from './pincodeLookup';
 import type { TariffClass } from './tariff';
 
-export type HillState = 'Tamil Nadu' | 'Karnataka' | 'Kerala';
+/** A state or union territory by name. */
+export type HillState = string;
 
 export interface HillStation {
   id: string;
@@ -31,9 +34,13 @@ export interface HillStation {
   state: HillState;
   /** India Post pincodes (six digits) that cover the hill station and about 10 km around it. */
   pincodes: string[];
+  /** Set when a pincode also serves a town below: the place's map point must be within `km` of this point on the hill. */
+  near?: HillCircle;
 }
+export interface HillCircle { lat: number; lng: number; km: number }
 
-const st = (id: string, name: string, tamil: string, state: HillState, pincodes: string[]): HillStation => ({ id, name, tamil, state, pincodes });
+const st = (id: string, name: string, tamil: string, state: HillState, pincodes: string[], near?: HillCircle): HillStation => ({ id, name, tamil, state, pincodes, ...(near ? { near } : {}) });
+const on = (lat: number, lng: number, km: number): HillCircle => ({ lat, lng, km });
 
 /**
  * The hill stations of the developer guide, with the pincodes of the post offices on and around each hill (India Post office list;
@@ -43,18 +50,49 @@ export const HILL_STATIONS: readonly HillStation[] = [
   // ── Tamil Nadu ──
   st('ooty', 'Ooty', 'ஊட்டி', 'Tamil Nadu', ['643001', '643002', '643003', '643004', '643005', '643006', '643007', '643202', '643215', '643243']),
   st('coonoor', 'Coonoor', 'குன்னூர்', 'Tamil Nadu', ['643101', '643102', '643103', '643105', '643201', '643202', '643213', '643214', '643215', '643218', '643231', '643243']),
-  st('kotagiri', 'Kotagiri', 'கோத்தகிரி', 'Tamil Nadu', ['643201', '643206', '643214', '643216', '643217']),
+  st('kotagiri', 'Kotagiri', 'கோத்தகிரி', 'Tamil Nadu', ['643201', '643206', '643214', '643216', '643217', '643242']),
   st('kodaikanal', 'Kodaikanal', 'கொடைக்கானல்', 'Tamil Nadu', ['624101', '624103']),
   st('yercaud', 'Yercaud', 'ஏற்காடு', 'Tamil Nadu', ['636601', '636602']),
-  st('valparai', 'Valparai', 'வால்பாறை', 'Tamil Nadu', ['642125', '642127']),
+  st('valparai', 'Valparai', 'வால்பாறை', 'Tamil Nadu', ['642125', '642127', '642105', '642106', '642108', '642117']),
   st('topslip', 'Topslip', 'டாப்ஸ்லிப்', 'Tamil Nadu', ['642133']),
   st('megamalai', 'Megamalai', 'மேகமலை', 'Tamil Nadu', ['625519']),
-  st('kolli-hills', 'Kolli Hills', 'கொல்லிமலை', 'Tamil Nadu', ['637411']),
+  st('kolli-hills', 'Kolli Hills', 'கொல்லிமலை', 'Tamil Nadu', ['637411', '637415']),
   st('yelagiri', 'Yelagiri', 'ஏலகிரி', 'Tamil Nadu', ['635853']),
   st('jawadhu-hills', 'Jawadhu Hills', 'ஜவ்வாது மலை', 'Tamil Nadu', ['635703']),
   st('kalvarayan-hills', 'Kalvarayan Hills', 'கல்வராயன் மலை', 'Tamil Nadu', ['606209']),
-  st('manjolai', 'Manjolai', 'மாஞ்சோலை', 'Tamil Nadu', ['627420']),
+  st('manjolai', 'Manjolai', 'மாஞ்சோலை', 'Tamil Nadu', ['627420', '627427']),
   st('kolukkumalai', 'Kolukkumalai', 'கொழுக்குமலை', 'Tamil Nadu', ['685618']),
+  st('pandrimalai', 'Pandrimalai', 'பன்றிமலை', 'Tamil Nadu', ['624212']),
+  st('thalavadi-hills', 'Thalavadi Hills', 'தாளவாடி மலை', 'Tamil Nadu', ['638461']),
+  // The pincodes below also serve a town or plains villages: charged only when the map point is on the hill.
+  st('sirumalai', 'Sirumalai', 'சிறுமலை', 'Tamil Nadu', ['624003'], on(10.215, 78.0, 6)),
+  st('pachamalai', 'Pachamalai', 'பச்சமலை', 'Tamil Nadu', ['621011'], on(11.325, 78.588, 4)),
+  st('sitheri-hills', 'Sitheri Hills', 'சித்தேரி மலை', 'Tamil Nadu', ['636903'], on(11.89, 78.51, 6)),
+  st('vathalmalai', 'Vathalmalai', 'வத்தல்மலை', 'Tamil Nadu', ['636804'], on(12.036, 78.214, 3)),
+  st('bargur-hills', 'Bargur Hills', 'பர்கூர் மலை', 'Tamil Nadu', ['638501'], on(11.811, 77.545, 6)),
+  st('thamaraikarai', 'Thamaraikarai', 'தாமரைக்கரை', 'Tamil Nadu', ['638501'], on(11.766, 77.562, 5)),
+  st('kadambur-hills', 'Kadambur Hills', 'கடம்பூர் மலை', 'Tamil Nadu', ['638503'], on(11.626, 77.328, 5)),
+  st('bodimettu', 'Bodimettu', 'போடிமெட்டு', 'Tamil Nadu', ['625582'], on(10.02, 77.265, 3)),
+  st('kurangani', 'Kurangani', 'குரங்கணி', 'Tamil Nadu', ['625582'], on(10.083, 77.252, 4)),
+  // Nilgiris: the whole district is hills, so the pincode alone decides.
+  st('gudalur', 'Gudalur (Nilgiris)', 'கூடலூர்', 'Tamil Nadu', ['643211', '643212']),
+  st('pandalur', 'Pandalur', 'பந்தலூர்', 'Tamil Nadu', ['643233']),
+  st('kundah', 'Kundah · Manjoor', 'குந்தா · மஞ்சூர்', 'Tamil Nadu', ['643219']),
+  st('pykara', 'Pykara · Glenmorgan', 'பைக்காரா', 'Tamil Nadu', ['643237']),
+  st('naduvattam', 'Naduvattam', 'நடுவட்டம்', 'Tamil Nadu', ['643224']),
+  st('emerald-avalanche', 'Emerald · Avalanche', 'எமரால்டு · அவலாஞ்சி', 'Tamil Nadu', ['643209']),
+  st('devala', 'Devala', 'தேவாலா', 'Tamil Nadu', ['643270']),
+  st('cherambadi', 'Cherambadi', 'சேரம்பாடி', 'Tamil Nadu', ['643205', '643220']),
+  // Hill-only pincodes of the Palani, Anamalai and Manjolai hills.
+  st('thandikudi', 'Thandikudi', 'தாண்டிக்குடி', 'Tamil Nadu', ['624216']),
+  st('masinagudi', 'Masinagudi · Mudumalai', 'மசினகுடி', 'Tamil Nadu', ['643223']),
+  st('nilgiris-hill-villages', 'Nilgiris · other hill villages', 'நீலகிரி மலைக் கிராமங்கள்', 'Tamil Nadu', ['643203', '643204', '643207', '643221', '643225', '643226', '643236', '643238', '643239', '643240', '643241', '643253']),
+  st('pannaikadu', 'Pannaikadu', 'பன்னைக்காடு', 'Tamil Nadu', ['624210']),
+  // Pincodes shared with a town: the map point must be on the hill.
+  st('hasanur', 'Hasanur', 'ஹாசனூர்', 'Tamil Nadu', ['638401'], on(11.647, 77.127, 5)),
+  st('germalam', 'Germalam', 'கெர்மாளம்', 'Tamil Nadu', ['638401'], on(11.612, 77.294, 5)),
+  st('kongadai', 'Kongadai', 'கொங்காடை', 'Tamil Nadu', ['638501'], on(11.696, 77.462, 5)),
+  st('kavalur', 'Kavalur · Javadi Hills', 'காவலூர்', 'Tamil Nadu', ['635701'], on(12.576, 78.827, 4)),
   // ── Kerala ──
   st('munnar', 'Munnar', 'மூணாறு', 'Kerala', ['685565', '685612', '685613', '685614', '685616']),
   st('thekkady', 'Thekkady', 'தேக்கடி', 'Kerala', ['685509']),
@@ -107,6 +145,8 @@ export interface HillStationConfig {
   stations?: HillStation[];
   /** Built-in station ids that must not be treated as hill stations. */
   disabledStations?: string[];
+  /** Station ids the office removed from its list; they are never charged and can be brought back. */
+  removedStations?: string[];
 }
 
 const isAmount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1_000_000;
@@ -115,7 +155,7 @@ const slabOf = (v: unknown): HillSlab | undefined => {
   const o = v as Record<string, unknown>;
   return isAmount(o.customer) && isAmount(o.partner) ? { customer: o.customer, partner: o.partner } : undefined;
 };
-const STATES: readonly HillState[] = ['Tamil Nadu', 'Karnataka', 'Kerala'];
+const STATES: readonly HillState[] = Object.values(STATE_NAMES);
 const stationOf = (v: unknown): HillStation | null => {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
@@ -143,15 +183,17 @@ export function parseHillStationConfig(raw: unknown, classKeys: readonly string[
   }
   const stations = (Array.isArray(o.stations) ? o.stations : []).map(stationOf).filter((s): s is HillStation => s !== null).slice(0, 80);
   const disabled = (Array.isArray(o.disabledStations) ? o.disabledStations : []).filter((x): x is string => typeof x === 'string').slice(0, 80);
+  const removed = (Array.isArray(o.removedStations) ? o.removedStations : []).filter((x): x is string => typeof x === 'string').slice(0, 80);
   return {
     enabled: o.enabled === true, chargePer: o.chargePer === 'station' ? 'station' : 'trip', classes,
     ...(stations.length ? { stations } : {}), ...(disabled.length ? { disabledStations: disabled } : {}),
+    ...(removed.length ? { removedStations: removed } : {}),
   };
 }
 
 /** The built-in stations with the configured corrections / additions applied. */
 export function hillStationsOf(cfg?: HillStationConfig | null): HillStation[] {
-  const off = new Set(cfg?.disabledStations ?? []);
+  const off = new Set([...(cfg?.disabledStations ?? []), ...(cfg?.removedStations ?? [])]);
   const byId = new Map<string, HillStation>(HILL_STATIONS.filter((s) => !off.has(s.id)).map((s) => [s.id, s]));
   for (const s of cfg?.stations ?? []) if (!off.has(s.id)) byId.set(s.id, s);
   return [...byId.values()];
@@ -160,8 +202,9 @@ export function hillStationsOf(cfg?: HillStationConfig | null): HillStation[] {
 // ── Detection ────────────────────────────────────────────────────────────────
 
 export type HillRole = 'pickup' | 'stop' | 'drop';
-/** A trip place: its pincode, or the address / name the pincode is read from. */
-export interface HillPlaceInput { role: HillRole; name?: string; address?: string; pincode?: string }
+/** A trip place: its pincode, or the address / name the pincode is read from, and its map point. */
+export interface HillPlaceInput { role: HillRole; name?: string; address?: string; pincode?: string; lat?: number; lng?: number }
+type HillPlace = Omit<HillPlaceInput, 'role'>;
 export interface HillMatch {
   id: string;
   name: string;
@@ -178,11 +221,23 @@ export function placePincode(p: Pick<HillPlaceInput, 'name' | 'address' | 'pinco
   return validPincode(p.pincode) || pincodeIn(p.address) || pincodeIn(p.name);
 }
 
-/** The hill station whose pincodes include the place's pincode, or null. */
-export function hillStationOf(p: Pick<HillPlaceInput, 'name' | 'address' | 'pincode'>, stations: readonly HillStation[] = HILL_STATIONS): { station: HillStation; pincode: string } | null {
+/** Kilometres from the circle's centre to the place's map point; Infinity for a place without one. */
+function kmFrom(p: HillPlace, near: HillCircle): number {
+  const { lat, lng } = p;
+  if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)) return Infinity;
+  const rad = Math.PI / 180;
+  const h = Math.sin(((lat - near.lat) * rad) / 2) ** 2 + Math.cos(near.lat * rad) * Math.cos(lat * rad) * Math.sin(((lng - near.lng) * rad) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** The hill station whose pincodes include the place's pincode (and whose circle, if it has one, holds the place), or null. */
+export function hillStationOf(p: HillPlace, stations: readonly HillStation[] = HILL_STATIONS): { station: HillStation; pincode: string } | null {
   const pincode = placePincode(p);
   if (!pincode) return null;
-  const station = stations.find((s) => s.pincodes.includes(pincode));
+  // A station without a circle needs no map point; one with a circle needs the point inside it.
+  const hits = stations.filter((s) => s.pincodes.includes(pincode) && (!s.near || kmFrom(p, s.near) <= s.near.km));
+  // Where two circles overlap, the nearer hill names the place.
+  const station = hits[0]?.near ? hits.filter((s) => s.near).sort((a, b) => kmFrom(p, a.near!) - kmFrom(p, b.near!))[0] : hits[0];
   return station ? { station, pincode } : null;
 }
 

@@ -27,6 +27,7 @@ import PayoutActionModal from "../components/PayoutActionModal";
 import { DateField } from "../components/DateTimePicker";
 import { money } from "../utils/displayFormat";
 import { displayName } from "../utils/displayFormat";
+import TdsLine from "../components/TdsLine";
 
 type Preset = "this-month" | "last-month" | "last-30" | "all" | "custom";
 type VendorDoc = Vendor & {
@@ -340,6 +341,7 @@ export default function VendorFinance() {
                 <div className="flex items-center gap-3">
                   <div className="text-right">
                     <div className="text-[16px] font-bold text-ink">{rupees(parseAmount(p.amount))}</div>
+                    <TdsLine payout={p} />
                     <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${payoutStyle[status] || payoutStyle.Cancelled}`}>{status}</span>
                   </div>
                   {open && (
@@ -377,7 +379,7 @@ export default function VendorFinance() {
             <table className="w-full min-w-[650px]">
               <thead>
                 <tr className="bg-surface-2 border-b border-line">
-                  {["Month", "Completed Trips", "Gross Fares", "Nesam Partner Earnings (incl. tolls)", "Paid Out"].map((h) => (
+                  {["Month", "Completed Trips", "Gross Fares", "Nesam Partner Earnings (incl. tolls)", "Paid Out", "TDS deducted"].map((h) => (
                     <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold text-faint uppercase tracking-wide">{h}</th>
                   ))}
                 </tr>
@@ -390,6 +392,7 @@ export default function VendorFinance() {
                     <td className="px-4 py-3 text-[12px]">{rupees(m.gross)}</td>
                     <td className="px-4 py-3 text-[12px] font-bold">{rupees(m.earnings)}</td>
                     <td className="px-4 py-3 text-[12px]">{rupees(m.paid)}</td>
+                    <td className="px-4 py-3 text-[12px] text-muted">{rupees(m.tds)}</td>
                   </tr>
                 ))}
               </tbody>

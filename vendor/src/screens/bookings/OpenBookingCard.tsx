@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { Text } from '../../components/kit/Text';
 import { Btn, TextLink } from '../../components/kit/core';
-import { SUPPORT_PHONE } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 import { useInbox } from '../../context/Inbox';
 import { colors } from '../../theme';
 import { CancellationSheet } from './CancellationSheet';
@@ -102,7 +102,7 @@ export function OpenBookingCard({
 
       <View style={s.links}>
         <TextLink title="Duty terms" onPress={() => setSheet('terms')} />
-        <TextLink title="Call office" icon="call-outline" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
+        <TextLink title="Call office" icon="call-outline" onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
         {changeable && !cancelPending ? <TextLink title="Request cancellation" icon="close-circle-outline" onPress={() => setSheet('cancel')} /> : null}
         {fine ? <TextLink title="Penalty notice" onPress={() => navigation.navigate('Penalty', { id: fine.id })} /> : null}
       </View>

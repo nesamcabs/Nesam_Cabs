@@ -5,7 +5,7 @@ import { Linking, Share, StyleSheet, Text, View } from 'react-native';
 import type { LatLng, TripRecord, UserProfile } from '../types';
 import { raiseSos } from '../services/rideService';
 import { getCurrentPosition } from '../services/geoService';
-import { EMERGENCY_NUMBER, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/constants';
+import { EMERGENCY_NUMBER, SUPPORT } from '../config/constants';
 import { googleMapsLink, isValidLatLng } from '../utils/geo';
 import { formatPhone, localMobile } from '../utils/format';
 import { describeError } from '../utils/retry';
@@ -68,7 +68,7 @@ export function SafetySheet({
   return (
     <Sheet visible={visible} onClose={onClose} title="Safety centre">
       <Button title={`Call emergency (${EMERGENCY_NUMBER})`} variant="danger" onPress={() => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`)} />
-      <Button title={`Call NESAM support (${SUPPORT_PHONE_DISPLAY})`} variant="secondary" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} style={styles.gap} />
+      <Button title={`Call NESAM support (${SUPPORT.display})`} variant="secondary" onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} style={styles.gap} />
       {emergencyLocal ? (
         <Button title={`Text emergency contact (${formatPhone(emergencyLocal)})`} variant="secondary" onPress={sms} style={styles.gap} />
       ) : null}

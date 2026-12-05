@@ -14,6 +14,7 @@ import { acknowledgeAssignment } from '../services/partnerRequests';
 import { useNow } from '../hooks/useNow';
 import type { RootStackParamList } from '../navigation/types';
 import { goTab } from '../navigation/navItems';
+import { DutyPayBar } from '../components/nx/DutyPay';
 import { useDriverData } from '../context/DriverData';
 import { NxScreen, useShell } from '../components/nx/Shell';
 import { NxDialog } from '../components/nx/Dialog';
@@ -814,6 +815,7 @@ function TripFlow({ trip, detailsOnly = false, onClose }: { trip: TripDetails; d
         </View>
       )}
       {pendingCancel ? statusCard : null}
+      {trip.payToConfirm?.status === 'pending' ? <DutyPayBar /> : null}
       {trip.customerCannotFindMe && !finished && !cancelled && sub !== 'Trip Started' ? <NxInfo tone="red" style={{ marginTop: 0, marginBottom: 12 }}>The customer says you are not at the pickup. Go there and call them now.</NxInfo> : null}
       {/* Top of the page: the steps as folder tabs, then who the customer is, then the trip. */}
       {!cancelled && !detailsOnly && !notYet ? (

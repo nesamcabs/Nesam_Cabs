@@ -10,9 +10,11 @@ import { TA_FINANCE } from "./ta.finance";
 import { TA_OFFICE } from "./ta.office";
 import { addRecased } from "./ta.case";
 import { TA_AUDIT } from "./ta.audit";
+import { TA_LEADS } from "./ta.leads";
 
 export const TA: Record<string, string> = {
   // Lines that had no Tamil before; anything below with the same English wins.
+  ...TA_LEADS,
   ...TA_AUDIT,
   // Text of the ⓘ popovers. First, so a line the screens already translate keeps its own wording.
   ...HELP_TA,

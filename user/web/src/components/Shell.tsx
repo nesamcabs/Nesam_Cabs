@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useCustomerData } from '@core/context/CustomerData';
 import { formatPhone } from '@core/utils/format';
-import { COMPANY_LEGAL_NAME, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { COMPANY_LEGAL_NAME, SUPPORT } from '@core/config/constants';
 import { useInbox } from '@/state/Inbox';
 import { useAuth } from '@/state/Auth';
 import { useBooking } from '@/state/Booking';
@@ -262,13 +262,13 @@ function SupportMenu({ onAsk, phone = false }: { onAsk: () => void; phone?: bool
                 <small>{t('Virtual assistant for instant answers')}</small>
               </span>
             </button>
-            <a role="menuitem" className="support-menu__item support-menu__item--call" href={`tel:${SUPPORT_PHONE}`} onClick={() => setOpen(false)}>
+            <a role="menuitem" className="support-menu__item support-menu__item--call" href={`tel:${SUPPORT.phone}`} onClick={() => setOpen(false)}>
               <span className="support-menu__icon" aria-hidden="true">
                 <Icon name="phone" size={21} />
               </span>
               <span className="support-menu__text">
                 <strong>{t('Call the support desk')}</strong>
-                <small className="num">{SUPPORT_PHONE_DISPLAY}</small>
+                <small className="num">{SUPPORT.display}</small>
               </span>
             </a>
           </div>
@@ -397,8 +397,8 @@ function Footer() {
             <Link to="/" className="btn btn--sun btn--lg" onClick={scrollToConsole}>
               {t('Book a Ride Now')} <Icon name="arrow-right" size={18} />
             </Link>
-            <a href={`tel:${SUPPORT_PHONE}`} className="btn btn--ghost-light btn--lg">
-              <Icon name="phone" size={18} /> {SUPPORT_PHONE_DISPLAY}
+            <a href={`tel:${SUPPORT.phone}`} className="btn btn--ghost-light btn--lg">
+              <Icon name="phone" size={18} /> {SUPPORT.display}
             </a>
           </div>
         </div>
@@ -454,7 +454,7 @@ function Footer() {
                 <Link to="/offers">{t('Special Offers')}</Link>
               </li>
               <li>
-                <a href={`tel:${SUPPORT_PHONE}`}>{t('Call {phone}', { phone: SUPPORT_PHONE_DISPLAY })}</a>
+                <a href={`tel:${SUPPORT.phone}`}>{t('Call {phone}', { phone: SUPPORT.display })}</a>
               </li>
             </ul>
           </nav>

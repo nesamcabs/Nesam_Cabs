@@ -1,3 +1,4 @@
+import SearchSelect from "../ui/SearchSelect";
 import { useMemo, useState, type ReactNode } from "react";
 import { MapPin, Search } from "lucide-react";
 import { GST_STATES } from "../../domain/gstStates";
@@ -76,32 +77,32 @@ export default function LocationBar({ state, district, zoneId, areaKey, pin, geo
 
       <div className="lf-five lfx-path">
         <label className="block lfx-step"><span className="lf-label">State</span>
-          <select className={selectClass} value={state} onChange={(e) => onState(e.target.value)}>
+          <SearchSelect className={selectClass} value={state} onChange={(e) => onState(e.target.value)}>
             {GST_STATES.filter(([code]) => DISTRICTS_BY_STATE[code]?.length).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-          </select>
+          </SearchSelect>
         </label>
         <label className="block lfx-step"><span className="lf-label">District</span>
-          <select className={selectClass} value={district} onChange={(e) => onDistrict(e.target.value)}>
+          <SearchSelect className={selectClass} value={district} onChange={(e) => onDistrict(e.target.value)}>
             {(DISTRICTS_BY_STATE[state] ?? []).map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+          </SearchSelect>
         </label>
         <label className="block lfx-step"><span className="lf-label">Service zone</span>
-          <select className={selectClass} value={zoneId} onChange={(e) => onZone(e.target.value)}>
+          <SearchSelect className={selectClass} value={zoneId} onChange={(e) => onZone(e.target.value)}>
             <option value="">All zones ({geo.zones.length})</option>
             {geo.zones.map((z) => <option key={z.id} value={z.id}>{displayName(z.name)}</option>)}
-          </select>
+          </SearchSelect>
         </label>
         <label className="block lfx-step"><span className="lf-label">Area / village</span>
-          <select className={selectClass} value={areaKey} disabled={loading} onChange={(e) => onArea(e.target.value)}>
+          <SearchSelect className={selectClass} value={areaKey} disabled={loading} onChange={(e) => onArea(e.target.value)}>
             <option value="">{loading ? "Loading areas…" : `All mapped areas (${listed.length})`}</option>
             {listed.map((a) => <option key={a.key} value={a.key}>{areaLabel(a)}</option>)}
-          </select>
+          </SearchSelect>
         </label>
         <label className="block lfx-step"><span className="lf-label">PIN code</span>
-          <select className={`${selectClass} font-mono`} value={pin} disabled={loading} onChange={(e) => onPin(e.target.value)}>
+          <SearchSelect className={`${selectClass} font-mono`} value={pin} disabled={loading} onChange={(e) => onPin(e.target.value)}>
             <option value="">All PIN codes ({pins.length})</option>
             {pins.map((p) => <option key={p.pin} value={p.pin}>{p.label}</option>)}
-          </select>
+          </SearchSelect>
         </label>
       </div>
 

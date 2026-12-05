@@ -14,7 +14,7 @@ import { reopenForDocuments, vehicleDocsMissing } from '../../services/onboardin
 import type { VendorRecord } from '../../types/vendor';
 import { displayPlate } from '../../utils/fleet';
 import { describeDataError } from '../../utils/retry';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 import { colors, fontFamily } from '../../theme';
 import { useLayout } from '../../theme/responsive';
 
@@ -60,9 +60,9 @@ function useReopen(record: VendorRecord) {
 function Links({ onSignOut, short }: { onSignOut: () => void; short?: boolean }) {
   return (
     <View style={short ? styles.lockLinks : styles.links}>
-      <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityRole="button" accessibilityLabel={`Call NESAM ${SUPPORT_PHONE_DISPLAY}`} hitSlop={8} style={styles.link}>
+      <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call NESAM ${SUPPORT.display}`} hitSlop={8} style={styles.link}>
         <Ionicons name="call-outline" size={15} color={colors.primary} />
-        <Text style={[styles.linkText, { color: colors.primary }]}>{short ? 'Help' : `Help · ${SUPPORT_PHONE_DISPLAY}`}</Text>
+        <Text style={[styles.linkText, { color: colors.primary }]}>{short ? 'Help' : `Help · ${SUPPORT.display}`}</Text>
       </Pressable>
       <Pressable onPress={onSignOut} accessibilityRole="button" hitSlop={8} style={styles.link}>
         <Ionicons name="log-out-outline" size={15} color={AUTH.muted} />

@@ -15,7 +15,7 @@ import { useOwnPosition } from '../../hooks/useOwnPosition';
 import { formatTime12 } from '../../utils/time';
 import { kmBetween, placeParts, stateRoute, townOf } from '../../utils/places';
 import { DutyTicket, type TicketAction } from './DutyTicket';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 import { formatINR } from '../../utils/format';
 import { describeError } from '../../utils/retry';
 import { nx } from '../../theme/nx';
@@ -130,7 +130,7 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
   // A view-only duty has no Accept: the driver calls the office, which assigns it if the customer agrees to their vehicle.
   // A bidding duty can also be taken at its offer: Place bid, then Accept carrying the pay.
   const actions: TicketAction[] = offer.viewOnly
-    ? [{ label: 'Call office', icon: 'call-outline', tone: 'quiet', onPress: () => void Linking.openURL(`tel:${SUPPORT_PHONE}`) }]
+    ? [{ label: 'Call office', icon: 'call-outline', tone: 'quiet', onPress: () => void Linking.openURL(`tel:${SUPPORT.phone}`) }]
     : pending
     ? [{ label: 'View request', icon: 'time-outline', tone: 'quiet', onPress: () => onOpen() }]
     : requestOnly ? [{ label: 'Request trip', icon: 'checkmark-done', tone: 'accept', onPress: () => onOpen('accept') }]
@@ -472,8 +472,8 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
         footer={
           viewOnly ? (
             <>
-              <NxButton title="Call NESAM office" icon="phone" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
-              <Text style={styles.footnote}>{`You cannot accept this duty. If the booked car is not available and the customer agrees to yours, the office (${SUPPORT_PHONE_DISPLAY}) assigns it to you.`}</Text>
+              <NxButton title="Call NESAM office" icon="phone" onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
+              <Text style={styles.footnote}>{`You cannot accept this duty. If the booked car is not available and the customer agrees to yours, the office (${SUPPORT.display}) assigns it to you.`}</Text>
             </>
           ) : bid ? (
             <>

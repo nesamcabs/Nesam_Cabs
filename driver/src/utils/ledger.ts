@@ -80,6 +80,42 @@ export function summarizeEarnings(ledger: LedgerEntry[], now = new Date()): Driv
   return s;
 }
 
+/** One line of the Wallet page's ledger: a single entry, or a cash trip's entries shown as one. */
+export interface WalletLine {
+  entry: LedgerEntry;
+  /** What the line moved the wallet by: negative is money out. */
+  amount: number;
+  /** The cash the driver collected, on a cash trip shown as one line; 0 on every other line. */
+  cashTrip: number;
+}
+
+const paise = (e: LedgerEntry) => Math.round(e.amount * 100) * (e.direction === 'debit' ? -1 : 1);
+
+/**
+ * A cash trip's fare stays with the driver, so its cash entry and its credited entries read as one line: what the
+ * wallet really moved by. For display only: the entries and the balance are the server's. A trip whose cash or
+ * earning is not on record yet keeps its own lines.
+ */
+export function walletLines(entries: LedgerEntry[]): WalletLine[] {
+  const credited = (e: LedgerEntry) => EARNING_TYPES.includes(e.type) && e.direction === 'credit' && (e.status === 'available' || e.status === 'completed');
+  const isCash = (e: LedgerEntry) => e.type === 'cash_collected' && e.direction === 'debit' && e.status === 'completed';
+  const earned = new Set(entries.filter((e) => e.bookingId && e.type === 'trip_earning' && credited(e)).map((e) => e.bookingId));
+  const cash = new Map(entries.filter((e) => isCash(e) && earned.has(e.bookingId)).map((e) => [e.bookingId, e]));
+  const shown = new Set<string>();
+  const lines: WalletLine[] = [];
+  // The entries arrive newest first, so a trip's line sits where its latest entry was.
+  for (const e of entries) {
+    if (!cash.has(e.bookingId) || !(isCash(e) || credited(e))) {
+      lines.push({ entry: e, amount: paise(e) / 100, cashTrip: 0 });
+    } else if (!shown.has(e.bookingId)) {
+      shown.add(e.bookingId);
+      const trip = entries.filter((x) => x.bookingId === e.bookingId && (isCash(x) || credited(x)));
+      lines.push({ entry: e, amount: trip.reduce((sum, x) => sum + paise(x), 0) / 100, cashTrip: cash.get(e.bookingId)!.amount });
+    }
+  }
+  return lines;
+}
+
 /** Status of a trip's earning in the ledger ("" = not credited yet). */
 export const tripEarningStatus = (ledger: LedgerEntry[], bookingId: string) =>
   ledger.find((e) => e.type === 'trip_earning' && e.bookingId === bookingId)?.status ?? '';

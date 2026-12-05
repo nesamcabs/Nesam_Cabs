@@ -22,7 +22,10 @@ import { navigationRef } from './src/navigation/navigationRef';
 import { DriverDataProvider } from './src/context/DriverData';
 import { LegalGate } from './src/components/LegalGate';
 import { DeviceGate } from './src/components/DeviceGate';
+import { UpdateGate } from './src/components/UpdateGate';
 import { signOutUser, subscribeToAuthUser } from './src/services/authService';
+import { useDeviceSession } from './src/services/deviceSession';
+import { restoreSupportNumbers, watchSupportNumbers } from './src/services/supportNumbers';
 import { claimDriverInvite, emptyRegistration, formatPhone, getDriverInvite, subscribeToDriverAccount, type DriverInvite } from './src/services/driverService';
 import type { DriverAccount } from './src/types/driver';
 import { describeError } from './src/utils/retry';
@@ -30,6 +33,7 @@ import { colors } from './src/theme';
 import { POPPINS, POPPINS_FILES, setPoppinsReady } from './src/theme/fonts';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+void restoreSupportNumbers();
 
 // React Navigation reads its header and tab fonts from the theme.
 const navFonts = {
@@ -76,6 +80,7 @@ function Root() {
   useEffect(() => subscribeToAuthUser(setAuthUser), []);
 
   const uid = authUser?.uid;
+  useEffect(() => (uid ? watchSupportNumbers() : undefined), [uid]);
   const key = uid ? `${uid}#${attempt}` : '';
   useEffect(() => {
     if (!uid) return undefined;
@@ -90,6 +95,7 @@ function Root() {
   const current = accountState.key === key ? accountState : null;
   const account = current?.account;
   const accountError = current?.error ?? '';
+  useDeviceSession(account ? uid : undefined, 'driver', () => void signOutUser());
 
   // An admin/vendor invite for this phone pre-fills or auto-provisions the registration.
   const phoneE164 = authUser?.phoneNumber ?? '';
@@ -176,6 +182,7 @@ function Root() {
       <DriverDataProvider account={account}>
         <MainNavigator onSignOut={signOut} />
         <DeviceGate onSignOut={signOut} />
+        <UpdateGate />
       </DriverDataProvider>
     </LegalGate>
   );

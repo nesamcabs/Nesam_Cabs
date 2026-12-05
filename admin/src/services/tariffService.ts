@@ -32,7 +32,7 @@ export interface PackageNames { five?: string; eight?: string; full?: string; mo
 export interface TimeBasedSettings { enabled: boolean; cutoffMinutes: number; morningCutoffMinutes: number; nextDayEightFromMinutes: number; nextDayFiveFromMinutes: number; shortKmLimit: number; fiveKmLimit?: number; lateNightEndMinutes?: number; fiveHours: number; eightHours: number; extraSlabs?: { hours: number; kmLimit: number; name?: string }[]; names?: PackageNames }
 /** Hill Station Allowance / Charge (Customer UX v8): one One-Way and one Round-Trip slab per vehicle class, rupees. */
 export interface HillSlab { customer: number; partner: number }
-export interface HillStationSettings { enabled: boolean; chargePer: 'trip' | 'station'; classes?: Partial<Record<TariffClass, { oneWay?: HillSlab; roundTrip?: HillSlab }>>; stations?: import('../domain/hillStations').HillStation[]; disabledStations?: string[] }
+export interface HillStationSettings { enabled: boolean; chargePer: 'trip' | 'station'; classes?: Partial<Record<TariffClass, { oneWay?: HillSlab; roundTrip?: HillSlab }>>; stations?: import('../domain/hillStations').HillStation[]; disabledStations?: string[]; removedStations?: string[] }
 export interface RoundTripRates extends OneWayRates { minKmPerDay: number; timeBased?: TimeBasedClassRates }
 
 /**

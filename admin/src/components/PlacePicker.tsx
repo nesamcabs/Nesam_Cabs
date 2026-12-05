@@ -1,3 +1,4 @@
+import SearchSelect from "./ui/SearchSelect";
 import { useEffect, useMemo, useState } from "react";
 import { DISTRICTS_BY_STATE } from "../domain/pincodeDistricts";
 import { areasOf, pincodesOf, type AreaEntry, type PincodeList, type StateAreas } from "../domain/pincodes";
@@ -146,37 +147,37 @@ export default function PlacePicker({ value, onChange, scope, stateOptions, citi
 
       <div className="lf-five">
         <label className="block"><span className="lf-label">State</span>
-          <select className={selectClass} value={state} disabled={disabled} onChange={(e) => onChange({ ...emptyChoice, state: e.target.value })}>
+          <SearchSelect className={selectClass} value={state} disabled={disabled} onChange={(e) => onChange({ ...emptyChoice, state: e.target.value })}>
             <option value="">{statePlaceholder}</option>
             {stateOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          </SearchSelect>
         </label>
         <label className="block"><span className="lf-label">District</span>
-          <select className={selectClass} value={city} disabled={disabled || !state} onChange={(e) => onChange({ ...emptyChoice, state, city: e.target.value })}>
+          <SearchSelect className={selectClass} value={city} disabled={disabled || !state} onChange={(e) => onChange({ ...emptyChoice, state, city: e.target.value })}>
             <option value="">Whole state</option>
             {city && !districts.includes(city) ? <option value={city}>{displayName(city)}</option> : null}
             {districts.map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+          </SearchSelect>
         </label>
         <label className="block"><span className="lf-label">Service zone</span>
-          <select className={selectClass} value={zone} disabled={disabled || !city} onChange={(e) => onChange({ ...value, zone: e.target.value, areaKey: "", pin: "" })}>
+          <SearchSelect className={selectClass} value={zone} disabled={disabled || !city} onChange={(e) => onChange({ ...value, zone: e.target.value, areaKey: "", pin: "" })}>
             <option value="">All zones ({zones.length})</option>
             {zones.map((z) => <option key={z.id} value={z.id}>{displayName(z.name)}</option>)}
-          </select>
+          </SearchSelect>
         </label>
         <label className="block"><span className="lf-label">Area / village</span>
-          <select className={selectClass} value={areaKey} disabled={disabled || !city || loading} onChange={(e) => onChange({ ...value, areaKey: e.target.value, pin: "" })}>
+          <SearchSelect className={selectClass} value={areaKey} disabled={disabled || !city || loading} onChange={(e) => onChange({ ...value, areaKey: e.target.value, pin: "" })}>
             <option value="">{loading ? "Loading areas…" : `All mapped areas (${listed.length})`}</option>
             {areaKey && !listed.some((a) => a.key === areaKey) ? <option value={areaKey}>{chosenArea ? areaLabel(chosenArea) : areaKey}</option> : null}
             {listed.map((a) => <option key={a.key} value={a.key}>{areaLabel(a)}</option>)}
-          </select>
+          </SearchSelect>
         </label>
         <label className="block"><span className="lf-label">PIN code</span>
-          <select className={`${selectClass} font-mono`} value={shownPin} disabled={disabled || !city || loading} onChange={(e) => onChange({ ...value, pin: e.target.value, areaKey: "" })}>
+          <SearchSelect className={`${selectClass} font-mono`} value={shownPin} disabled={disabled || !city || loading} onChange={(e) => onChange({ ...value, pin: e.target.value, areaKey: "" })}>
             <option value="">All PIN codes ({pins.length})</option>
             {shownPin && !pins.some((p) => p.pin === shownPin) ? <option value={shownPin}>{shownPin}</option> : null}
             {pins.map((p) => <option key={p.pin} value={p.pin}>{p.label}</option>)}
-          </select>
+          </SearchSelect>
         </label>
       </div>
     </div>

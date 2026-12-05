@@ -32,6 +32,10 @@ export interface PayoutRequest {
   processedAt?: string;
   utr?: string;
   adminNote?: string;
+  /** Set by the server when TDS applies: `amount` leaves the wallet, `payableAmount` is transferred. */
+  tdsPercent?: number;
+  tdsAmount?: number;
+  payableAmount?: number;
 }
 
 export interface LedgerEntry {
@@ -226,6 +230,8 @@ export interface MonthRow {
   gross: number;
   earnings: number;
   paid: number;
+  /** TDS taken from those payouts. */
+  tds: number;
 }
 
 /** Credits by month (trip earnings incl. tolls) and payouts paid, for one partner role. */
@@ -233,7 +239,7 @@ export function monthlyFromLedger(role: PartnerRole, ledger: LedgerEntry[], payo
   const m = new Map<string, MonthRow>();
   const slot = (d: Date) => {
     const key = `${d.getFullYear()}-${d.getMonth()}`;
-    if (!m.has(key)) m.set(key, { label: d.toLocaleString("en-IN", { month: "short", year: "numeric" }), sort: d.getFullYear() * 12 + d.getMonth(), trips: 0, gross: 0, earnings: 0, paid: 0 });
+    if (!m.has(key)) m.set(key, { label: d.toLocaleString("en-IN", { month: "short", year: "numeric" }), sort: d.getFullYear() * 12 + d.getMonth(), trips: 0, gross: 0, earnings: 0, paid: 0, tds: 0 });
     return m.get(key)!;
   };
   for (const e of ledger) {
@@ -252,7 +258,9 @@ export function monthlyFromLedger(role: PartnerRole, ledger: LedgerEntry[], payo
     if (!p[idKey] || p.status !== "Paid") continue;
     const d = p.processedAt ? new Date(p.processedAt) : null;
     if (!d || Number.isNaN(d.getTime())) continue;
-    slot(d).paid += Number(p.amount) || 0;
+    const row = slot(d);
+    row.paid += Number(p.amount) || 0;
+    row.tds += Number(p.tdsAmount) || 0;
   }
   return [...m.values()].sort((a, b) => b.sort - a.sort);
 }

@@ -20,6 +20,8 @@ export interface EditableRule {
   app?: "Driver app" | "Nesam Partner app" | "Driver + Partner apps";
   /** An on/off switch (1 or 0), shown on the row of the rule with this key. */
   beside?: string;
+  /** An on/off switch (1 or 0) with a row of its own and no number to type. */
+  onOff?: true;
 }
 
 export interface RuleGroup { title: string; rules: EditableRule[] }
@@ -36,6 +38,12 @@ export const RULE_GROUPS: RuleGroup[] = [
       { key: "maxHeldOrders", label: "Orders a driver may hold", help: "2 means the current order and one next order. 1 means one at a time.", unit: "orders", def: 2, min: 1, max: 2 },
       { key: "maxHandBacks", label: "Hand-backs allowed in one duty", help: "How many orders a driver may give back before reaching the pickup. 0 stops hand-backs. The office can always take an order back.", unit: "orders", def: 3, min: 0, max: 10 },
       { key: "shiftMaxHours", label: "Longest local duty", help: "A duty cannot run longer than this. 16 hours is the most that can be allowed.", unit: "hours", def: 16, min: 4, max: 16 },
+    ],
+  },
+  {
+    title: "Customer website",
+    rules: [
+      { key: "showNearbyDrivers", label: "Show nearby drivers", help: "The “drivers nearby” card and the cars on the Local and Rental map of the customer websites. Off hides both. Bookings and who gets a duty are not affected.", unit: "", def: 1, min: 0, max: 1, onOff: true },
     ],
   },
   {

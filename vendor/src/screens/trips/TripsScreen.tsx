@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { useNavigation } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
+import { DutyPayBar } from '../../components/DutyPay';
 import { useInbox } from '../../context/Inbox';
 import { Page } from '../../components/shell/Page';
 import { Btn, Dropdown, Empty, Feedback, Notice, TextLink } from '../../components/kit/core';
@@ -58,6 +59,7 @@ export function TripsScreen() {
 
   return (
     <Page controls={false}>
+      <DutyPayBar />
       {gate ? (
         <Notice tone="amber" icon="alert-circle-outline" title="New duty acceptance needs attention" text={`Acknowledge the ${rupees(gate.amount)} penalty notice before accepting a new duty.`} style={{ marginBottom: 12 }}
           action={<Btn kind="secondary" small icon="checkmark-done" title="Acknowledge" onPress={() => navigation.navigate('Penalty', { id: gate.id })} />} />

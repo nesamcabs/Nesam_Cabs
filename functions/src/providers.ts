@@ -22,6 +22,7 @@ export interface SendResult {
 
 import { channelEnabled } from './channelPolicy';
 import { BRANDS, type BrandProfile, mailConfigured, renderEmail, sendMail } from './mailer';
+import { refreshSupportNumbers } from './supportNumbers';
 const env = (k: string) => (process.env[k] ?? '').trim();
 const disabled=(channel:Channel):SendResult=>({ok:false,channel,status:'not_configured',provider:'settings',error:`${channel} delivery is disabled in Settings.`});
 
@@ -158,6 +159,7 @@ export function emailConfigured(): boolean {
 export async function sendEmail(to: string, m: EmailMessage): Promise<SendResult> {
   if (!await channelEnabled('email')) return disabled('email');
   if (!emailConfigured()) return notConfigured('email', 'smtp', 'Email (SMTP)');
+  await refreshSupportNumbers();
   const brand = m.brand ?? BRANDS.nesam;
   // Plain messages from older callers still go out as a branded HTML email, with the text as the fallback part.
   const body = m.html ? { html: m.html, text: m.text } : renderEmail(brand, { title: m.subject, paragraphs: m.text.split(/[\r\n]{2,}/).map((x) => x.trim()).filter(Boolean) });

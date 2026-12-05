@@ -19,6 +19,7 @@ import { syncBookingFinance, syncPayoutLedger, recomputeWallet } from './ledger'
 import { syncRating } from './ratings';
 import { fileExtraMoneyComplaint } from './extraMoney';
 import { syncSettlementDue } from './settlement';
+import { settleDutyPayments } from './dutyPayments';
 import { syncGstDocuments } from './gstDocuments';
 import { requireAdmin } from './shared';
 
@@ -31,6 +32,7 @@ export async function reconcileBooking(bookingId: string): Promise<void> {
   const actor = await syncBookingFinance(bookingId);
   if (actor) await recomputeWallet(actor.type, actor.id);
   await syncSettlementDue(bookingId);
+  await settleDutyPayments(bookingId);
   await syncRating(bookingId);
   // A rated or a customer-cancelled booking may carry an extra money complaint.
   await fileExtraMoneyComplaint(bookingId);

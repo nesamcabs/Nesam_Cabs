@@ -10,6 +10,7 @@ import { Channel, SendResult, sendEmail, sendSms, sendWhatsApp, toDigits } from 
 import { brandOf, renderEmail, type EmailContent } from './mailer';
 import { formatDateTime12, formatTime12, pickupInstant } from './domain/time';
 import { loadContact } from './contacts';
+import { refreshSupportNumbers } from './supportNumbers';
 
 export type CustomerMessageKind = 'booking_received' | 'booking_approved' | 'vendor_assigned' | 'driver_assigned' | 'booking_cancelled' | 'trip_completed' | 'refund_update';
 
@@ -185,6 +186,7 @@ export async function sendCustomerMessage(
   if (use('sms') && toDigits(c.phone).length >= 10) jobs.push(sendSms(c.phone, { text: m.line, variables: { message: m.line, var1: m.line } }));
   if (use('email') && c.email) {
     const brand = brandOf(b);
+    await refreshSupportNumbers();
     const mail = renderEmail(brand, m.email);
     jobs.push(sendEmail(c.email, { subject: m.subject, text: mail.text, html: mail.html, brand }));
   }

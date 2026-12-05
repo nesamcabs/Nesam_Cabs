@@ -467,6 +467,7 @@ function applyHillStation(base: TariffConfig, d: Record<string, unknown>): Tarif
     enabled, chargePer: d.chargePer === 'station' ? 'station' : 'trip', classes,
     stations: d.stations === undefined ? base.hillStation?.stations : d.stations,
     disabledStations: d.disabledStations === undefined ? base.hillStation?.disabledStations : d.disabledStations,
+    removedStations: d.removedStations === undefined ? base.hillStation?.removedStations : d.removedStations,
   }, TARIFF_CLASSES);
   if (!parsed) throw bad('The hill station setting is invalid.');
   return { ...base, hillStation: parsed };

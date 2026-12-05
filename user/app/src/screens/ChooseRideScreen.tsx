@@ -20,7 +20,7 @@ import { breakupFromFare } from '../utils/fareBreakup';
 import { gstViewOfFare } from '../utils/gst';
 import { earliestSlot, scheduleProblem } from '../utils/bookingRules';
 import { categoryLabel } from '../utils/categoryLabel';
-import { GST_RATE, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/constants';
+import { GST_RATE, SUPPORT } from '../config/constants';
 import type { FareBreakdown, RideCategory } from '../types';
 import { formatDistance, formatINR, formatTime } from '../utils/format';
 import { colors, fonts, space } from '../theme';
@@ -137,7 +137,7 @@ export function ChooseRideScreen() {
     : timeProblem
       ? `${timeProblem} Fares are confirmed only for a pickup that can still be booked.`
       : tooFar
-      ? `This trip is too long to book online. Please call us on ${SUPPORT_PHONE_DISPLAY} to arrange it.`
+      ? `This trip is too long to book online. Please call us on ${SUPPORT.display} to arrange it.`
       : !scheduledAt
         ? 'Choose a pickup date and time to see confirmed fares.'
         : serverQuote.status === 'error'
@@ -179,10 +179,10 @@ export function ChooseRideScreen() {
         </View>
 
         <Notice message={routeError} />
-        {categoryStatus === 'error' ? <Notice message="We couldn’t load the available vehicles. Please check your connection and try again." style={{ marginTop: space.md }} /> : categoryStatus === 'unavailable' ? <Notice tone="warning" message={`No vehicles are configured for online booking right now. Please call ${SUPPORT_PHONE_DISPLAY}.`} style={{ marginTop: space.md }} /> : null}
+        {categoryStatus === 'error' ? <Notice message="We couldn’t load the available vehicles. Please check your connection and try again." style={{ marginTop: space.md }} /> : categoryStatus === 'unavailable' ? <Notice tone="warning" message={`No vehicles are configured for online booking right now. Please call ${SUPPORT.display}.`} style={{ marginTop: space.md }} /> : null}
 
         {customQuote ? (
-          <Notice tone="warning" message={`Round trips of ${draft.tripDays} days are quoted individually. Please call ${SUPPORT_PHONE_DISPLAY} for a custom quote, or choose fewer days.`} style={{ marginTop: space.md }} />
+          <Notice tone="warning" message={`Round trips of ${draft.tripDays} days are quoted individually. Please call ${SUPPORT.display} for a custom quote, or choose fewer days.`} style={{ marginTop: space.md }} />
         ) : null}
 
         {hillStations.length ? (
@@ -329,7 +329,7 @@ export function ChooseRideScreen() {
         {timeProblem && scheduledAt && scheduledAt.getTime() < clock + 31 * 60000 ? (
           <Button title={`Use the earliest pickup · ${dayText(earliestSlot(clock))}, ${formatTime(earliestSlot(clock)).replace(/^0/, '')}`} icon="clock" variant="secondary" onPress={useEarliestPickup} style={{ marginBottom: 12 }} />
         ) : null}
-        {tooFar ? <Button title={`Call NESAM · ${SUPPORT_PHONE_DISPLAY}`} icon="phone" variant="secondary" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} style={{ marginBottom: 12 }} /> : null}
+        {tooFar ? <Button title={`Call NESAM · ${SUPPORT.display}`} icon="phone" variant="secondary" onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} style={{ marginBottom: 12 }} /> : null}
         {/* The cab list is the last content in this ScrollView, so the gap above Back / Home is set here. */}
         <View style={{ marginTop: space.md }}>
           <FlowFooter onBack={() => navigation.goBack()} onHome={goHome} />

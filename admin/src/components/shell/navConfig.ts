@@ -36,6 +36,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "vendor-bids", label: "Nesam Partner Bids", icon: "badge-indian-rupee" },
       { id: "partner-requests", label: "Partner Requests", icon: "inbox" },
       { id: "support", label: "Support", icon: "headset" },
+      // 6 Dec: leads, booking recovery and their settings (pages/CustomerLeads.tsx). Needs its own Staff & Access right.
+      { id: "customer-leads", label: "Customer Leads", icon: "contact-round" },
     ],
   },
   {
@@ -88,6 +90,23 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "legal", label: "Terms & Privacy", icon: "file-text" },
       // Hidden 2 Dec: it only reads b2b_partners and nothing in any app or server writes it. Business accounts is the working page.
       { id: "b2b", label: "B2B Integrations", icon: "globe", hidden: true },
+    ],
+  },
+  {
+    // The newer switches, each with its own page (pages/Updates.tsx). All are off until saved on.
+    label: "Updates",
+    items: [
+      { id: "updates-sos", label: "SOS", icon: "shield-alert" },
+      { id: "updates-app", label: "App Update", icon: "smartphone" },
+      { id: "updates-rating", label: "Low Rating Action", icon: "star" },
+      { id: "updates-support", label: "Support Numbers", icon: "headset" },
+      { id: "updates-tds", label: "TDS", icon: "badge-indian-rupee" },
+      { id: "updates-deposit", label: "Deposit Rule", icon: "shield-check" },
+      { id: "updates-share", label: "No-show Share", icon: "wallet" },
+      { id: "updates-photos", label: "Old Photos", icon: "files" },
+      { id: "updates-agent", label: "Agent Booking", icon: "user-round-check" },
+      { id: "updates-pay", label: "Pay to Confirm", icon: "receipt-indian-rupee" },
+      { id: "updates-ledger", label: "Ledger in Apps", icon: "files" },
     ],
   },
   {

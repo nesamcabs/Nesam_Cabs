@@ -66,7 +66,7 @@ export function SuggestionList({
 
   const press = (row: TreeRow) => (row.node.place ? onPick(row) : model.toggle(row));
 
-  const renderRow = (row: TreeRow, tree: boolean) => {
+  const renderRow = (row: TreeRow, tree: boolean, plain: boolean) => {
     index += 1;
     const i = index;
     const { node } = row;
@@ -102,7 +102,7 @@ export function SuggestionList({
           onClick={() => press(row)}
         >
           <span className="ps-ico">
-            <PlaceIcon kind={node.kind} />
+            <PlaceIcon kind={plain ? 'place' : node.kind} />
           </span>
           <span className="ps-row__text">
             <strong>
@@ -111,7 +111,7 @@ export function SuggestionList({
             </strong>
             {sub ? <small>{sub}</small> : null}
           </span>
-          {node.kind === 'state' || node.kind === 'district' || node.kind === 'main' ? <span className="ps-tag">{t(KIND_LABEL[node.kind] ?? '')}</span> : null}
+          {tree && (node.kind === 'state' || node.kind === 'district' || node.kind === 'main') ? <span className="ps-tag">{t(KIND_LABEL[node.kind] ?? '')}</span> : null}
           {branch && row.expandable ? (
             <span className={`ps-plus ${row.open ? 'is-open' : ''}`} aria-hidden="true" />
           ) : null}
@@ -152,9 +152,11 @@ export function SuggestionList({
 
       {model.sections.map((s) => (
         <Fragment key={s.id}>
-          <p className="ps-head" role="presentation">
-            {t(s.title)}
-          </p>
+          {s.title ? (
+            <p className="ps-head" role="presentation">
+              {t(s.title)}
+            </p>
+          ) : null}
           {s.id === 'browse' ? (
             <div className="ps-tabs" role="group" aria-label={t('State')}>
               {directory().map((st) => (
@@ -191,7 +193,7 @@ export function SuggestionList({
               })}
             </div>
           ) : (
-            <div className={`ps-list ${s.layout === 'tree' ? 'ps-list--tree' : ''}`}>{s.rows.map((row) => renderRow(row, s.layout === 'tree'))}</div>
+            <div className={`ps-list ${s.layout === 'tree' ? 'ps-list--tree' : ''} ${s.id === 'results' ? 'ps-list--results' : ''}`}>{s.rows.map((row) => renderRow(row, s.layout === 'tree', s.id === 'results'))}</div>
           )}
         </Fragment>
       ))}

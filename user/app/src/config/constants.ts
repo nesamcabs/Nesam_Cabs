@@ -26,10 +26,8 @@ export const INDIA_BBOX = '68.1,6.5,97.4,35.7';
 export const DEFAULT_CENTER = { lat: 10.0104, lng: 77.4768 };
 
 // ── Contacts ────────────────────────────────────────────────────────────────
-export const SUPPORT_PHONE = '+919025099990';
-export const SUPPORT_PHONE_DISPLAY = '+91 90250 99990';
-/** WhatsApp line the booking screen has always used for trip enquiries (international format, no +). */
-export const SUPPORT_WHATSAPP = '919025099990';
+/** The office's support number. services/supportNumbers.ts replaces it with the one set in the admin panel (Updates → Support Numbers). */
+export const SUPPORT = { phone: '+919025099990', display: '+91 90250 99990', whatsapp: '919025099990' };
 export const SUPPORT_EMAIL = 'support@nesamcabs.com';
 export const EMERGENCY_NUMBER = '112';
 

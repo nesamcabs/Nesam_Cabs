@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import type { TripRecord } from '../types';
 import { canReportDriverMissing, reportDriverMissing } from '../services/rideService';
-import { SUPPORT_PHONE } from '../config/constants';
+import { SUPPORT } from '../config/constants';
 import { describeError } from '../utils/retry';
 import { Button, Notice, Sheet } from './ui';
 import { space, type } from '../theme';
@@ -44,7 +44,7 @@ export function DriverMissing({ trip }: { trip: TripRecord }) {
       {reported ? (
         <>
           <Notice tone="info" message="Reported. We’ll call you now." />
-          <Button title="Call support" icon="phone" variant="secondary" onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} style={{ marginTop: space.sm }} />
+          <Button title="Call support" icon="phone" variant="secondary" onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} style={{ marginTop: space.sm }} />
         </>
       ) : (
         <Button title="Driver is not here" variant="secondary" onPress={() => setAsking(true)} />

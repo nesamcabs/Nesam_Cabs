@@ -53,6 +53,8 @@ export const PARTNER_RULE_LIMITS = {
   reliabilityStartScore: { def: 75, min: 0, max: 100, whole: true },
   /** A licence number entered on a driver invitation is held for that mobile number this many days. */
   inviteHoldDays: { def: 14, min: 1, max: 60, whole: true },
+  /** 1: the customer websites show the drivers near a pickup (the card and the cars on the map). 0: neither is shown. */
+  showNearbyDrivers: { def: 1, min: 0, max: 1, whole: true },
 } as const satisfies Record<string, Limit>;
 
 export type PartnerRuleKey = keyof typeof PARTNER_RULE_LIMITS;

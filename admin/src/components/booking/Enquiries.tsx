@@ -14,7 +14,8 @@ import {
   type Enquiry, type EnquiryStatus,
   isMulticityEnquiry, priceMulticityEnquiry, convertMulticityEnquiry, type MulticityQuoteResult,
 } from "../../services/enquiryService";
-import { subscribeLocations, subscribeVehicleCategories } from "../../services/adminFirestoreService";
+import { subscribeLocations, subscribeToDocument, subscribeVehicleCategories } from "../../services/adminFirestoreService";
+import { supportRowOf } from "../../domain/updates";
 import { ActionError } from "../../services/callables";
 import type { MasterLocation, VehicleCategory } from "../../types";
 import { useCanDo } from "../AccessContext";
@@ -25,8 +26,18 @@ import InfoTip from "../ui/InfoTip";
 
 const SUPPORT_LINE = "+91 9025099990";
 
+/** The NESAM customer number set under Updates → Support Numbers, else the built-in one. */
+function useSupportLine(): string {
+  const [line, setLine] = useState(SUPPORT_LINE);
+  useEffect(() => subscribeToDocument<Record<string, unknown>>("settings/updates", (saved) => {
+    const row = supportRowOf(saved, "nesam");
+    setLine(row.on && row.phone ? `+91 ${row.phone}` : SUPPORT_LINE);
+  }, () => setLine(SUPPORT_LINE)), []);
+  return line;
+}
+
 /** Copy-ready customer quote (no message is sent automatically). */
-export function quoteText(e: Enquiry): string {
+export function quoteText(e: Enquiry, supportLine: string = SUPPORT_LINE): string {
   const brandTitle = e.brand === "onewaycarrentals" ? "ONE WAY CAR RENTALS" : e.brand === "people_taxi" ? "PEOPLE TAXI" : "NESAM TOURS & TRAVELS";
   const stopsText = e.stops && e.stops.length > 0 ? `Via: ${e.stops.map((s) => s.name).join(" → ")}` : "";
   return [
@@ -40,7 +51,7 @@ export function quoteText(e: Enquiry): string {
     e.extraKmRate ? `Extra km: ${rupee(e.extraKmRate)}` : "",
     "Toll, parking and state tax: extra",
     e.validUntil ? `Valid until: ${refDateTime(e.validUntil)}` : "",
-    `Support: ${SUPPORT_LINE}`,
+    `Support: ${supportLine}`,
   ].filter(Boolean).join("\n");
 }
 
@@ -51,6 +62,7 @@ export default function Enquiries({ stageCounts, onStage, onBack, onQuickFare }:
   onQuickFare: () => void;
   /** Opens the Quick Fare desk (the quote's "Convert to booking" goes there too). */
 }) {
+  const supportLine = useSupportLine();
   const [rows, setRows] = useState<Enquiry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"All" | EnquiryStatus>("All");
@@ -80,7 +92,7 @@ export default function Enquiries({ stageCounts, onStage, onBack, onQuickFare }:
           onConvert={onQuickFare}
           onCopy={async () => {
             try {
-              await navigator.clipboard.writeText(quoteText(open));
+              await navigator.clipboard.writeText(quoteText(open, supportLine));
               show("Quote copied. Paste it into WhatsApp or SMS after checking the details.");
             } catch {
               show("Copy was blocked by the browser. Select the quote text and copy it manually.", "error");
@@ -166,6 +178,7 @@ export default function Enquiries({ stageCounts, onStage, onBack, onQuickFare }:
 function QuoteDetails({ e, onBack, onConvert, onCopy, onSent, onHandler }: { e: Enquiry; onBack: () => void; onConvert: () => void; onCopy: () => void; onSent: () => void; onHandler: () => void }) {
   const status = effectiveStatus(e);
   const [convertOpen, setConvertOpen] = useState(false);
+  const supportLine = useSupportLine();
   const canCreate = useCanDo('Bookings', 'create');
   const isMulticity = isMulticityEnquiry(e);
   const convertReason = !canCreate ? 'Booking creation permission is required.' : status === 'Converted' ? `Converted to ${e.convertedBookingId || 'a booking'}.`
@@ -219,7 +232,7 @@ function QuoteDetails({ e, onBack, onConvert, onCopy, onSent, onHandler }: { e: 
           {isMulticityEnquiry(e) && status !== "Converted" && status !== "Closed" ? <MulticityPricer e={e} /> : null}
           <section className="ds-panel ds-panel-pad">
             <h3 className="text-[15px] font-bold text-ink">Customer quote<InfoTip title="Customer quote" how={<>Copy this after confirming the details. No message is sent automatically.</>} /></h3>
-            <pre className="ds-note whitespace-pre-wrap" style={{ fontFamily: "inherit" }}>{quoteText(e)}</pre>
+            <pre className="ds-note whitespace-pre-wrap" style={{ fontFamily: "inherit" }}>{quoteText(e, supportLine)}</pre>
           </section>
         </div>
         <div className="grid gap-5 content-start">

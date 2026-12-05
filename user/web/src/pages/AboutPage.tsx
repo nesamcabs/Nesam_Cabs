@@ -1,7 +1,7 @@
 // About NESAM Cabs: what the brand offers, who runs it and how to reach it. Every fact here is already
 // published elsewhere on this site (service pages, structured data, footer and support page).
 import { Link } from 'react-router-dom';
-import { COMPANY_LEGAL_NAME, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { COMPANY_LEGAL_NAME, SUPPORT } from '@core/config/constants';
 import { PageHead } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { CONTACT } from '@/lib/contact';
@@ -97,7 +97,7 @@ export function AboutPage() {
         <section className="about-section" aria-labelledby="ab-contact">
           <h2 id="ab-contact" className="group__title">Contact us</h2>
           <div className="card card--list">
-            <Row icon="phone" label={`Call ${SUPPORT_PHONE_DISPLAY}`} sub="Bookings and trip support" href={`tel:${SUPPORT_PHONE}`} />
+            <Row icon="phone" label={`Call ${SUPPORT.display}`} sub="Bookings and trip support" href={`tel:${SUPPORT.phone}`} />
             <Row icon="email" label={CONTACT.email} sub="Write to us" href={`mailto:${CONTACT.email}`} />
             <Row icon="location-pin" label="Head office" sub={CONTACT.addressLine} href={CONTACT.mapsUrl} external />
             <Row icon="support" label="Help & support" sub="Raise a ticket or read the FAQs" to="/support" />

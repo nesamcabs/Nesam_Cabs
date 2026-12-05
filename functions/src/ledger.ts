@@ -18,6 +18,8 @@ import { db } from './admin';
 import { FinanceSnapshot, PartnerType, buildFinanceSnapshot, payoutLedgerStatus, walletTotals } from './domain/finance';
 import { approvedPartnerExtraPaise, loadPrivatePricing } from './pricingPrivate';
 import { approved, requestIdOf, requireSuperAdmin, text } from './shared';
+import { tdsFields } from './domain/updates';
+import { syncAgentShare } from './agentMoney';
 
 const ledgerRef = (id: string) => db.doc(`wallet_ledger/${id}`);
 export const walletId = (type: PartnerType, id: string) => `${type}_${id}`;
@@ -47,6 +49,7 @@ export async function recomputeWallet(type: PartnerType, id: string): Promise<vo
  */
 export async function syncBookingFinance(bookingId: string): Promise<{ type: PartnerType; id: string } | null> {
   const ref = db.doc(`bookings/${bookingId}`);
+  let agentBooking = false;
   const actor = await db.runTransaction(async (tx) => {
     const [snap, tripE, tollE, cashE, extraE, privatePricing] = await Promise.all([
       tx.get(ref), tx.get(ledgerRef(`trip_${bookingId}`)), tx.get(ledgerRef(`toll_${bookingId}`)), tx.get(ledgerRef(`cash_${bookingId}`)),
@@ -54,6 +57,7 @@ export async function syncBookingFinance(bookingId: string): Promise<{ type: Par
     ]);
     if (!snap.exists) return null;
     const b = snap.data()!;
+    agentBooking = b.agentBooking === true;
     const stamp = FieldValue.serverTimestamp();
     let finance: FinanceSnapshot | null = isSnapshot(b.finance) ? b.finance : null;
     if (!finance) {
@@ -125,6 +129,7 @@ export async function syncBookingFinance(bookingId: string): Promise<{ type: Par
     return { type: finance.partnerType, id: finance.partnerId };
   });
   if (actor) await recomputeWallet(actor.type, actor.id);
+  if (agentBooking) await syncAgentShare(bookingId);
   return actor;
 }
 
@@ -192,6 +197,7 @@ export const requestPartnerPayout = onCall(async (request) => {
   const key = `${role}Id`;
   const ref = db.doc(`payout_requests/${requestIdOf(input.requestId)}`);
   const lock = db.doc(`payout_locks/${role}_${uid}`);
+  const updates = (await db.doc('settings/updates').get()).data();
   const result = await db.runTransaction(async (tx) => {
     const [profile, existing, , entries, privateDoc] = await Promise.all([
       tx.get(db.doc(`${role}s/${uid}`)), tx.get(ref), tx.get(lock),
@@ -211,8 +217,14 @@ export const requestPartnerPayout = onCall(async (request) => {
     const balance = walletTotals(entries.docs.map((d) => d.data())).available;
     // A recent trip's money waits before it can be withdrawn.
     const waiting = heldTripMoney(entries.docs.map((d) => d.data()), Date.now(), withdrawHoldHours);
-    const available = Math.max(0, Math.floor(balance - waiting.held));
+    // Money paid (or set aside) for cash duties not yet finished stays until the trip is over (Updates → Pay to Confirm).
+    const { setAsideFor } = await import('./dutyPayments');
+    const forDuties = await setAsideFor(tx, `${role}_${uid}`, '', false);
+    const available = Math.max(0, Math.floor(balance - waiting.held - forDuties));
     if (input.amount > available) {
+      if (forDuties > 0 && input.amount <= Math.floor(balance - waiting.held)) {
+        throw new HttpsError('failed-precondition', `Available now ₹${available}. ₹${forDuties} is kept for the cash duties you hold until they are finished.`, { code: 'duty-money-held' });
+      }
       if (waiting.held > 0 && input.amount <= Math.floor(balance)) {
         throw new HttpsError('failed-precondition', `Available now ₹${available}. A trip's money can be withdrawn ${withdrawHoldHours} hours after the trip; more is released at ${formatDateTime12(new Date(waiting.releaseAtMs))}.`, { code: 'withdraw-hold' });
       }
@@ -226,7 +238,9 @@ export const requestPartnerPayout = onCall(async (request) => {
     const details = input.method === 'UPI' ? text(bank.upiId) : `Account ending ${String(bank.accountNumber).slice(-4)} · ${text(bank.ifsc)}`;
     const stamp = FieldValue.serverTimestamp();
     tx.create(ref, { id: ref.id, [key]: uid, [`${role}Name`]: text(profile.data()!.companyName || profile.data()!.name), amount: input.amount,
-      method: input.method, details, status: 'Pending', createdAt: stamp, requestedAt: new Date().toISOString() });
+      method: input.method, details, status: 'Pending', createdAt: stamp, requestedAt: new Date().toISOString(),
+      // TDS the office takes off the transfer (Updates → TDS); the wallet is still debited the whole amount.
+      ...tdsFields(updates, role, input.amount) });
     // Reserve the amount in the same transaction as the request.
     tx.create(ledgerRef(`payout_${ref.id}`), {
       schema: 2, ...ownerFields(role, uid), type: 'payout', direction: 'debit', netAmount: input.amount, grossAmount: input.amount,

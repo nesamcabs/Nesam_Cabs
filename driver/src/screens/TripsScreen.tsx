@@ -7,6 +7,7 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { Text } from '../components/nx/Text';
 import { CancelledRequestCard } from '../components/nx/Cancellation';
 import { useNow } from '../hooks/useNow';
+import { DutyPayBar } from '../components/nx/DutyPay';
 import { useDriverData } from '../context/DriverData';
 import { NxScreen } from '../components/nx/Shell';
 import { NxGrid } from '../components/nx/layout';
@@ -108,6 +109,7 @@ export function TripsScreen({ route }: Partial<BottomTabScreenProps<TabParamList
 
   return (
     <NxScreen>
+      <DutyPayBar />
       <View style={styles.hubCard}>
         <NxStrip height={3} />
         <View style={styles.hubInner}>

@@ -1,7 +1,7 @@
 import { BookingLink } from "../components/peek/BookingLink";
 import { useEffect, useMemo, useState } from "react";
 import type { Booking, PaymentTransaction } from "../types";
-import { subscribePayments, subscribePayoutRequests } from "../services/adminFirestoreService";
+import { subscribeToCollection, subscribePayments, subscribePayoutRequests } from "../services/adminFirestoreService";
 import { subscribeLedger, subscribeWallets, walletKey, type LedgerEntry, type PayoutRequest, type Wallet } from "../services/earningsService";
 import { markRegister, nextClosingRef, addRegisterEntry, subscribeRegister, today, type RegisterEntry } from "../services/accountsService";
 import { subscribeBusinessAccounts, type BusinessAccount } from "../services/businessService";
@@ -13,6 +13,8 @@ import { StageBar } from "../components/ui/ListKit";
 import { resolveAdminDestination } from "../config/adminNavigation";
 import { RefundModal } from "../components/booking/BookingActions";
 import Statement from "../components/accounts/Statement";
+import AccountPicker from "../components/accounts/AccountPicker";
+import type { IconName } from "../components/ui/Icon";
 import { BankEntryForm, ExpenseForm, RefundRequestForm, SupplierBillForm, TaxPaymentForm, type AccountRef } from "../components/accounts/RegisterForms";
 import { paymentOf } from "../domain/bookingFlow";
 import { refDateTime } from "../domain/officeStage";
@@ -48,6 +50,9 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
   const [wallets, setWallets] = useState<Map<string, Wallet>>(new Map());
   const [business, setBusiness] = useState<BusinessAccount[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // What agents earn on their bookings (Updates → Agent Booking) is owed out of the same fares.
+  const [agentRows, setAgentRows] = useState<{ id: string; split?: { agent?: number } }[]>([]);
+  useEffect(() => subscribeToCollection<{ id: string; split?: { agent?: number } }>("agent_bookings", setAgentRows, () => setAgentRows([])), []);
   const [refunding, setRefunding] = useState<Booking | null>(null);
   const bookings = useBookings().rows ?? [];
   const customers = useCustomers().rows ?? [];
@@ -68,9 +73,11 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
   const receipts = payments.filter((p) => String(p.status).toLowerCase() === "success" && inRange(dayOf((p as PaymentTransaction & { createdAt?: unknown }).createdAt ?? p.date), from, to));
   const closedBills = bookings.filter((b) => b.status === "Completed" && inRange(dayOf(bookingPickupDate(b)), from, to));
   const payoutOf = (b: Booking) => (typeof b.finance?.partnerPayout === "number" ? b.finance.partnerPayout : Number(b.vendorPayout || b.driverPayout) || 0);
+  const closedIds = new Set(closedBills.map((b) => b.id));
+  const agentShares = agentRows.reduce((s, r) => s + (closedIds.has(r.id) ? Number(r.split?.agent) || 0 : 0), 0);
   const kpi = {
     collections: receipts.reduce((s, p) => s + (Number(String(p.amount).replace(/[^\d.]/g, "")) || 0), 0),
-    payouts: closedBills.reduce((s, b) => s + payoutOf(b), 0),
+    payouts: closedBills.reduce((s, b) => s + payoutOf(b), 0) + agentShares,
     expenses: [...by("expense"), ...by("supplier_bill")].reduce((s, r) => s + r.amount, 0),
     tax: by("tax").reduce((s, r) => s + r.amount, 0),
   };
@@ -100,7 +107,7 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
       {tab === "Overview" && (
         <section className="ds-panel ds-panel-pad">
           <div className="ds-kpi-grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
-            {([["NESAM collections", kpi.collections, "Recorded receipts"], ["Partner payout working", kpi.payouts, "Verified closed trip bills"], ["Expenses & purchases", kpi.expenses, "Recorded bills · ITC unreviewed"], ["Tax payments", kpi.tax, "Verified references"]] as const).map(([l, v, n]) => (
+            {([["NESAM collections", kpi.collections, "Recorded receipts"], ["Partner payout working", kpi.payouts, agentShares ? `Closed bills · includes agent shares ${rupee(agentShares)}` : "Verified closed trip bills"], ["Expenses & purchases", kpi.expenses, "Recorded bills · ITC unreviewed"], ["Tax payments", kpi.tax, "Verified references"]] as const).map(([l, v, n]) => (
               <div key={l} className="ds-kpi"><span className="ds-kpi-label">{l}</span><span className="ds-kpi-value">{rupee(v)}</span><span className="ds-kpi-note">{n}</span></div>
             ))}
           </div>
@@ -212,7 +219,7 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
         </section>
       )}
 
-      {tab === "Statements" && <StatementPicker initial={rest.join(":")} customers={customers.map((c) => ({ type: "customer" as const, id: c.id, name: c.name, code: `NSM-CU-${c.id.slice(0, 6).toUpperCase()}` }))} business={business.map((b) => ({ type: "business" as const, id: b.id, name: b.name, code: b.code }))} vendors={data.vendors.map((v) => ({ type: "vendor" as const, id: v.id, name: v.companyName || v.name, code: `NSM-VN-${v.id.slice(0, 6).toUpperCase()}` }))} drivers={data.drivers.map((d) => ({ type: "driver" as const, id: d.id, name: d.name, code: d.licenseNumber || d.id.slice(0, 10) }))} />}
+      {tab === "Statements" && <StatementPicker initial={rest.join(":")} customers={customers.map((c) => ({ type: "customer" as const, id: c.id, name: c.name, code: `NSM-CU-${c.id.slice(0, 6).toUpperCase()}`, phone: c.phone }))} business={business.map((b) => ({ type: "business" as const, id: b.id, name: b.name, code: b.code, phone: b.phone }))} vendors={data.vendors.map((v) => ({ type: "vendor" as const, id: v.id, name: v.companyName || v.name, code: `NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, phone: v.phone }))} drivers={data.drivers.map((d) => ({ type: "driver" as const, id: d.id, name: d.name, code: d.licenseNumber || d.id.slice(0, 10), fleet: !!d.vendorId, phone: d.phone }))} />}
 
       {tab === "Reconciliation" && <Reconciliation entries={register.filter((r) => r.kind === "recon")} payments={payments} canFinance={canFinance} onNew={() => setSheet("recon")} onToast={show} />}
 
@@ -242,33 +249,50 @@ function TaxTable({ rows }: { rows: RegisterEntry[] }) {
   );
 }
 
-type Acc = AccountRef & { code: string };
+type Acc = AccountRef & { code: string; fleet?: boolean; phone?: string };
 
+/** Statements: one tab for each kind of account, as on the Fleet page. A fleet driver has no account of their own. */
 function StatementPicker({ initial, customers, business, vendors, drivers }: { initial: string; customers: Acc[]; business: Acc[]; vendors: Acc[]; drivers: Acc[] }) {
-  const all = [...customers, ...business, ...vendors, ...drivers];
-  const [key, setKey] = useState(initial && all.some((a) => `${a.type}:${a.id}` === initial) ? initial : all[0] ? `${all[0].type}:${all[0].id}` : "");
-  useEffect(() => { if (!key && all[0]) setKey(`${all[0].type}:${all[0].id}`); }, [all.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (initial && all.some((a) => `${a.type}:${a.id}` === initial)) setKey(initial); }, [initial, all.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const acc = all.find((a) => `${a.type}:${a.id}` === key);
-  const opt = (a: Acc) => <option key={`${a.type}:${a.id}`} value={`${a.type}:${a.id}`}>{displayName(a.name)} · {a.code}</option>;
+  const kinds: { type: Acc["type"]; label: string; icon: IconName; accounts: Acc[] }[] = [
+    { type: "customer", label: "Customers", icon: "users-round", accounts: customers },
+    { type: "vendor", label: "Nesam Partners", icon: "building-2", accounts: vendors },
+    { type: "driver", label: "Nesam Drivers", icon: "user-round-check", accounts: drivers.filter((d) => !d.fleet) },
+    ...(business.length ? [{ type: "business" as const, label: "Business accounts", icon: "briefcase" as const, accounts: business }] : []),
+  ];
+  const [type, setType] = useState<Acc["type"]>(() => kinds.find((k) => initial.startsWith(`${k.type}:`))?.type ?? (initial.startsWith("business:") ? "business" : "customer"));
+  // Each tab remembers the account last opened in it.
+  const [picked, setPicked] = useState<Record<string, string>>(() => (initial ? { [initial.split(":")[0]!]: initial } : {}));
+  useEffect(() => {
+    if (!initial) return;
+    const t = initial.split(":")[0] as Acc["type"];
+    setType(t);
+    setPicked((p) => ({ ...p, [t]: initial }));
+  }, [initial]);
+  const kind = kinds.find((k) => k.type === type) ?? kinds[0]!;
+  const keyOf = (a: Acc) => `${a.type}:${a.id}`;
+  const acc = kind.accounts.find((a) => keyOf(a) === picked[kind.type]) ?? kind.accounts[0];
   const picker = (
-    <label className="ds-field stm-account"><span>Account</span>
-      <select className="ds-select" value={key} onChange={(e) => setKey(e.target.value)}>
-        {customers.length > 0 && <optgroup label="Customers">{customers.map(opt)}</optgroup>}
-        {business.length > 0 && <optgroup label="Business accounts">{business.map(opt)}</optgroup>}
-        {vendors.length > 0 && <optgroup label="Nesam Partners">{vendors.map(opt)}</optgroup>}
-        {drivers.length > 0 && <optgroup label="Drivers">{drivers.map(opt)}</optgroup>}
-      </select>
-    </label>
+    <div className="ds-field stm-account"><span>Account</span>
+      <AccountPicker value={acc ? keyOf(acc) : ""} onChange={(key) => setPicked((p) => ({ ...p, [kind.type]: key }))} groups={[{ label: kind.label, accounts: kind.accounts }]} />
+    </div>
   );
   return (
-    <section className="ds-panel stm-sheet">
-      <header className="stm-head">
-        <h2>Full account statement</h2>
-        <InfoTip title="Full account statement" how={<><p>Debit increases the amount owed to NESAM; credit reduces it. Deposit stays separate. A balance is receivable unless it is marked Payable.</p><p>Amounts use verified ledger entries and the selected month. Bank settlements, reversals and charges retain their original partner / trip reference. PDF opens the desktop print dialog; select Save as PDF.</p></>} />
-      </header>
-      {acc ? <Statement account={acc} code={acc.code} picker={picker} /> : <><div className="stm-bar">{picker}</div><EmptyState /></>}
-    </section>
+    <>
+      <div className="stm-kinds" role="tablist" aria-label="Account type">
+        {kinds.map((k) => (
+          <button key={k.type} type="button" role="tab" aria-selected={k.type === kind.type} onClick={() => setType(k.type)}>
+            <i aria-hidden="true"><Icon name={k.icon} size={17} /></i><span>{k.label}</span><b>{k.accounts.length}</b>
+          </button>
+        ))}
+      </div>
+      <section className="ds-panel stm-sheet">
+        <header className="stm-head">
+          <h2>Full account statement</h2>
+          <InfoTip title="Full account statement" how={<><p>Debit increases the amount owed to NESAM; credit reduces it. Deposit stays separate. A balance is receivable unless it is marked Payable.</p><p>Amounts use verified ledger entries and the selected month. Bank settlements, reversals and charges retain their original partner / trip reference. PDF opens the desktop print dialog; select Save as PDF.</p></>} />
+        </header>
+        {acc ? <Statement account={acc} code={acc.code} picker={picker} summary={acc.type === "vendor" || acc.type === "driver"} /> : <><div className="stm-bar">{picker}</div><EmptyState /></>}
+      </section>
+    </>
   );
 }
 

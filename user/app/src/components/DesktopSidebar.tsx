@@ -7,7 +7,7 @@ import { useCustomerData } from '../context/CustomerData';
 import { useInbox } from '../context/Inbox';
 import { signOutUser } from '../services/authService';
 import { initials } from '../utils/format';
-import { SUPPORT_PHONE_DISPLAY } from '../config/constants';
+import { SUPPORT } from '../config/constants';
 
 const LOGO = require('../../assets/logo.png') as number;
 
@@ -95,7 +95,7 @@ export function UserDesktopSidebar({ state, navigation }: BottomTabBarProps) {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.supportTitle}>Need Help?</Text>
-          <Text style={styles.supportPhone}>{SUPPORT_PHONE_DISPLAY}</Text>
+          <Text style={styles.supportPhone}>{SUPPORT.display}</Text>
         </View>
       </View>
 

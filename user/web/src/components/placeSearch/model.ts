@@ -189,6 +189,25 @@ export function selectable(nodes: PlaceNode[]): PlaceNode[] {
   return nodes.flatMap((n) => [...(n.place ? [n] : []), ...selectable(n.children ?? [])]);
 }
 
+/** The directory's matches as one plain dropdown list: no state or district rows, the best name first. */
+export function suggestDirectory(query: string, limit = 10): PlaceNode[] {
+  const found = searchDirectory(query);
+  const shown = flattenTree(found.nodes, (id) => found.open.has(id))
+    .map((r) => r.node)
+    .filter((n) => n.place);
+  // A state typed on its own opens no town: offer the towns of its districts.
+  const places = shown.length ? shown : found.nodes.flatMap((s) => s.children ?? []).flatMap((d) => d.children ?? []);
+  const rank = (n: PlaceNode) => {
+    const score = matchScore(query, n.title, n.aka, words(n.place!.address ?? ''));
+    return score + (n.kind === 'main' ? 5 : 0);
+  };
+  return places
+    .map((node) => ({ node, score: rank(node) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map(({ node }) => ({ ...node, children: undefined, subtitle: node.place!.address?.replace(/\s*\b\d{6}\b/, '') }));
+}
+
 // ── Live results: which state and district is a place in? ────────────────
 
 const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {

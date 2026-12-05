@@ -59,11 +59,12 @@ const FUELS = [
   },
 ] as const;
 
-/** One bar: Diesel / CNG, what was quoted (`summary`) and the Pet Friendly / Luggage Carrier toggles. Every price comes from the server. */
+/** One line: Diesel / CNG on the left, the Pet Friendly / Luggage Carrier toggles on the right; what was quoted (`summary`) sits under them. Every price comes from the server. */
 function FuelBar({ extras, disabled, summary, onFuel, onAddOn }: { extras: FareExtras; disabled: boolean; summary?: ReactNode; onFuel: (f: "cng" | "diesel") => void; onAddOn: (k: "pets" | "carrier") => void }) {
   return (
-    <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center gap-3">
-      <div role="group" aria-label="Fuel Type" className="grid grid-cols-2 gap-1 w-[228px] shrink-0 p-[3px] rounded-[14px] bg-white border border-[#dbe2ee] shadow-[0_1px_3px_rgb(15_23_42/0.05)]">
+    <div className="@container px-4 py-3 bg-slate-50/80 border-b border-slate-200/80">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div role="group" aria-label="Fuel Type" className="grid grid-cols-2 gap-1 w-full @[700px]:w-[228px] shrink-0 p-[3px] rounded-[14px] bg-white border border-[#dbe2ee] shadow-[0_1px_3px_rgb(15_23_42/0.05)]">
         {FUELS.map((f) => {
           const on = (extras.fuel ?? "diesel") === f.id;
           const off = f.id === "cng" && !extras.cngOffered;
@@ -77,15 +78,14 @@ function FuelBar({ extras, disabled, summary, onFuel, onAddOn }: { extras: FareE
           );
         })}
       </div>
-      {summary}
-      {/* The two add-ons are stacked, equally wide, so the trip in the middle keeps room for its details. */}
-      <div className="grid gap-1.5 shrink-0 ml-auto">
+      {/* The two add-ons side by side, as tall as the fuel switch. On a narrow card they share their own full line. */}
+      <div className="grid grid-cols-2 gap-2 w-full @[700px]:w-auto">
         {ADDONS.map(({ key, label, Icon }) => {
           const on = extras.addOns[key];
           const rate = key === "pets" ? extras.petRate : extras.carrierRate;
           return (
             <button key={key} type="button" aria-pressed={on} disabled={disabled} onClick={() => onAddOn(key)}
-              className={`h-9 px-3 rounded-xl border transition-all flex items-center gap-1.5 text-[13px] whitespace-nowrap shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed ${
+              className={`h-12 @[700px]:min-w-[164px] justify-center px-3 rounded-[14px] border transition-all flex items-center gap-2 text-[13px] whitespace-nowrap shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed ${
                 on ? "border-[#d6162a] bg-crimson-50 text-[#d6162a] font-bold" : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold"
               }`}>
               <span className={`w-4 h-4 rounded-md border flex items-center justify-center text-white transition-colors ${on ? "border-[#d6162a] bg-[#d6162a]" : "border-slate-300 bg-white"}`} aria-hidden="true">
@@ -93,11 +93,13 @@ function FuelBar({ extras, disabled, summary, onFuel, onAddOn }: { extras: FareE
               </span>
               <Icon className={`w-4 h-4 ${on ? "text-[#d6162a]" : "text-slate-500"}`} aria-hidden="true" />
               <span>{label}</span>
-              {rate && <span className={`ml-auto text-[11px] font-bold px-1.5 py-0.5 rounded-md ${on ? "bg-[#d6162a] text-white" : "bg-slate-100 text-slate-600"}`}>{rate}</span>}
+              {rate && <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded-md ${on ? "bg-[#d6162a] text-white" : "bg-slate-100 text-slate-600"}`}>{rate}</span>}
             </button>
           );
         })}
       </div>
+      {summary}
+    </div>
     </div>
   );
 }
@@ -192,12 +194,11 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
     copyTimer.current = window.setTimeout(() => setCopyLabel(null), 2000);
   };
   const config = view.config;
-  // What was quoted, shown inside the fuel bar: the route, its date, time and distance (or hours), then the fare's slab.
-  // Each is its own line, centred between the fuel switch and the add-ons. A narrow bar wraps the text, so every detail
-  // stays readable.
+  // What was quoted, shown under the fuel switch and add-ons: the route, its date, time and distance (or hours), then the
+  // fare's slab. Each is its own centred line. A narrow card wraps the text, so every detail stays readable.
   const details = [view.date && `${view.date} • ${view.time}`, view.distance].filter(Boolean).join(" • ");
   const summary = showResults ? (
-    <div className="flex-1 min-w-[150px] self-stretch flex flex-col items-center justify-center text-center text-balance px-3 border-x border-slate-200">
+    <div className="basis-full flex flex-col items-center text-center text-balance pt-3 border-t border-slate-200">
       <p className="max-w-full text-sm font-bold text-slate-900 break-words">{view.route}</p>
       <p className="max-w-full mt-0.5 text-xs font-medium text-slate-500">{details}</p>
       {view.busy ? (
@@ -210,9 +211,9 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
 
   return (
     <section className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex flex-col min-w-0" aria-label="Fare results" aria-busy={view.busy || undefined}>
-      <div className="px-5 py-4 min-h-[72px] border-b border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
+      <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center gap-2.5">
         {actionable && (
-          <div className="flex items-center gap-2 flex-wrap mr-auto">
+          <div className="flex items-center gap-2 flex-wrap">
             <button type="button" onClick={copy} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors flex items-center gap-1.5">
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               <span aria-live="polite">{copyLabel ?? "Copy All for WhatsApp"}</span>
@@ -223,7 +224,7 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
             </button>
           </div>
         )}
-        {toolbar && <div className="flex items-center gap-2.5">{toolbar}</div>}
+        {toolbar && <div className={`flex flex-wrap items-center gap-2.5 ${actionable ? "ml-auto" : "w-full justify-between"}`}>{toolbar}</div>}
       </div>
 
       <FuelBar extras={extras} disabled={view.busy} summary={summary} onFuel={onFuel} onAddOn={onAddOn} />
@@ -238,7 +239,7 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
 
       {!view.busy && !showResults && (
         <div className="flex-1 p-8 sm:p-12 flex flex-col items-center justify-center text-center">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3" aria-hidden="true"><Calculator className="w-6 h-6" /></div>
+          <div className="w-14 h-14 rounded-2xl bg-crimson-50 text-[#d6162a] flex items-center justify-center mb-3" aria-hidden="true"><Calculator className="w-6 h-6" /></div>
           <p className="text-sm font-bold text-slate-800">No fare calculated yet</p>
           <p className="text-xs text-slate-500 mt-1 max-w-xs">Enter pickup, drop, and date on the left, then click <strong>Get fare</strong> to view the vehicle prices.</p>
         </div>

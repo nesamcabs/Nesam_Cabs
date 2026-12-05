@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { GeoPlace } from '@core/types';
 import { useCustomerData } from '@/state/customer';
 import { reverseGeocode } from '@core/services/geoService';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 import { scheduleProblem } from '@core/utils/bookingRules';
 import { haversineKm, isValidLatLng } from '@core/utils/geo';
 import { Button, Tabs } from '@/components/ui';

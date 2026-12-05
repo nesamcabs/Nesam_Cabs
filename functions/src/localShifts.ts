@@ -1030,11 +1030,16 @@ export const localShiftPing = onCall(async (request) => {
   return { ok: true };
 });
 
-let nearbyCache: { at: number; duties: DocumentData[]; online: OnlineDriver[] } | null = null;
-async function nearbySources(now: number): Promise<{ duties: DocumentData[]; online: OnlineDriver[] }> {
+interface NearbySources { shown: boolean; duties: DocumentData[]; online: OnlineDriver[] }
+let nearbyCache: (NearbySources & { at: number }) | null = null;
+async function nearbySources(now: number): Promise<NearbySources> {
   if (nearbyCache && now - nearbyCache.at < NEARBY_CACHE_MS) return nearbyCache;
-  const [snap, online] = await Promise.all([db.collection(SHIFTS).where('status', '==', 'Active').limit(1000).get(), onlineDrivers(now, NEARBY_FRESH_MS)]);
-  nearbyCache = { at: now, duties: snap.docs.map((d) => d.data()), online };
+  // Rules & Limits: with the switch off no driver is read at all.
+  const shown = partnerRulesOf((await db.doc('settings/operations').get()).data()).showNearbyDrivers === 1;
+  const [duties, online] = shown
+    ? await Promise.all([db.collection(SHIFTS).where('status', '==', 'Active').limit(1000).get().then((s) => s.docs.map((d) => d.data())), onlineDrivers(now, NEARBY_FRESH_MS)])
+    : [[], []];
+  nearbyCache = { at: now, shown, duties, online };
   return nearbyCache;
 }
 
@@ -1056,7 +1061,9 @@ export const nearbyLocalDrivers = onCall(async (request) => {
     const km = kmBetween(at, p);
     if (km <= NEARBY_KM) near.push({ lat: Math.round(p.lat * 1000) / 1000, lng: Math.round(p.lng * 1000) / 1000, kind, km });
   };
-  const { duties, online } = await nearbySources(now);
+  const { shown, duties, online } = await nearbySources(now);
+  // `off` tells the page to take the card and the cars away, which is not the same as "no drivers nearby".
+  if (!shown) return { off: true, count: 0, nearestKm: null, drivers: [] };
   const onlineById = new Map(online.map((o) => [o.driverId, o]));
   for (const s of duties) {
     if (s.paused || s.endRequestedAt || !servicesOf(s.services).includes(mode)) continue;

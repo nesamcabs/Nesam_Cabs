@@ -7,13 +7,15 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ConfirmationResult } from 'firebase/auth';
 import { AUTH, AuthCard, AuthFrame } from '../../components/shell/AuthFrame';
 import { Btn, Feedback, Notice, type IconName } from '../../components/kit/core';
+import { LegalLinks } from '../../components/LegalLinks';
 import { useRecaptchaVerifier } from '../../components/RecaptchaVerifier';
 import { confirmOtpCode, describePhoneAuthError, sendOtpToPhone } from '../../services/authService';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { formatPhone, isValidIndianMobile } from '../../utils/format';
 import { colors, fontFamily } from '../../theme';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../config/constants';
+import { SUPPORT } from '../../config/constants';
 import { setAuthIntent, type AuthIntent } from './authIntent';
+import { getAgentGate, leaveAgentMode, setAgentMode } from '../../services/agentService';
 
 const RESEND_COOLDOWN_S = 30;
 
@@ -31,7 +33,9 @@ function Choice({ title, onPress, primary }: { title: string; onPress: () => voi
       ]}
     >
       <Text style={[styles.choiceTitle, primary && { color: colors.white }]}>{title}</Text>
-      <Ionicons name="arrow-forward" size={18} color={primary ? colors.white : AUTH.ink} />
+      <View style={styles.choiceArrow}>
+        <Ionicons name="arrow-forward" size={18} color={primary ? colors.white : AUTH.ink} />
+      </View>
     </Pressable>
   );
 }
@@ -47,9 +51,17 @@ function LinkButton({ title, icon, onPress, muted, disabled }: { title: string; 
   );
 }
 
-export function AuthScreen() {
-  const [step, setStep] = useState<'welcome' | 'phone' | 'otp'>('welcome');
-  const [intent, setIntent] = useState<AuthIntent>('login');
+export function AuthScreen({ agentLink = false }: { agentLink?: boolean }) {
+  // An agent invite link opens straight on the mobile number.
+  const [step, setStep] = useState<'welcome' | 'phone' | 'otp'>(agentLink ? 'phone' : 'welcome');
+  const [intent, setIntent] = useState<AuthIntent>(agentLink ? 'agent' : 'login');
+  // "Agent Login" is offered only while the office has agent booking switched on.
+  const [agentOn, setAgentOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getAgentGate().then((g) => { if (live) setAgentOn(g.on); }, () => undefined);
+    return () => { live = false; };
+  }, []);
   const [mobile, setMobile] = useState('');
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
@@ -90,6 +102,8 @@ export function AuthScreen() {
   const start = (i: AuthIntent) => {
     setIntent(i);
     setAuthIntent(i);
+    if (i === 'agent') setAgentMode(true);
+    else leaveAgentMode();
     setError('');
     setStep('phone');
   };
@@ -136,25 +150,18 @@ export function AuthScreen() {
   if (step === 'welcome') {
     return (
       <AuthFrame footer={null}>
-        <AuthCard title="Welcome, Partner">
+        <AuthCard title="Welcome, Partner" centerTitle>
           <View style={{ gap: 12, marginTop: 22 }}>
             <Choice title="Sign In" onPress={() => start('login')} primary />
             <Choice title="Register Your Fleet" onPress={() => start('signup')} />
+            {agentOn ? <Choice title="Agent Login" onPress={() => start('agent')} /> : null}
           </View>
           {!online ? <Notice tone="amber" icon="cloud-offline-outline" title="You’re offline" text="Connect to the internet to sign in." style={{ marginTop: 16 }} /> : null}
-          <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)} accessibilityRole="button" accessibilityLabel={`Call partner support on ${SUPPORT_PHONE_DISPLAY}`} style={styles.support}>
+          <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call partner support on ${SUPPORT.display}`} style={styles.support}>
             <Ionicons name="call-outline" size={15} color={colors.primary} />
-            <Text style={styles.supportNumber}>{SUPPORT_PHONE_DISPLAY}</Text>
+            <Text style={styles.supportNumber}>{SUPPORT.display}</Text>
           </Pressable>
-          <View style={styles.agreement}>
-            <View style={styles.agreementIcon}><Ionicons name="shield-checkmark-outline" size={17} color={colors.primary} /></View>
-            <View style={styles.agreementBody}>
-              <Text style={styles.agreementTitle}>Partner agreement</Text>
-              <Text style={styles.agreementText}>
-                By continuing, you accept the NESAM Fleet Partner <Text style={styles.agreementDoc}>Terms & Conditions</Text> and acknowledge the <Text style={styles.agreementDoc}>Privacy Policy</Text>.
-              </Text>
-            </View>
-          </View>
+          <LegalLinks />
         </AuthCard>
       </AuthFrame>
     );
@@ -162,13 +169,12 @@ export function AuthScreen() {
 
   if (step === 'phone') {
     return (
-      <AuthFrame>
+      <AuthFrame footer={null}>
         <AuthCard
-          eyebrow={intent === 'signup' ? 'New fleet partner' : 'Partner sign-in'}
-          title={intent === 'signup' ? 'Create your account' : 'Sign in with your mobile'}
-          subtitle={intent === 'signup' ? 'This number becomes your fleet partner login. NESAM uses it for duty and settlement updates.' : 'We’ll send a 6-digit OTP to your registered number.'}
+          centerTitle
+          title={intent === 'agent' ? 'Agent login' : intent === 'signup' ? 'Create your account' : 'Sign in with your mobile'}
+          subtitle={intent === 'signup' ? 'This number becomes your login.' : 'We’ll send you an OTP.'}
         >
-          <Text style={styles.label}>{intent === 'signup' ? 'Mobile number' : 'Registered mobile number'}</Text>
           <View style={[styles.phoneField, focused && styles.fieldFocus, !!error && { borderColor: colors.primary }]}>
             <Text style={styles.prefix}>+91</Text>
             <View style={styles.prefixRule} />
@@ -194,7 +200,7 @@ export function AuthScreen() {
           <Feedback tone="error" message={error} />
           <Btn title={sending ? 'Sending OTP…' : 'Send OTP'} iconRight="arrow-forward" busy={sending} disabled={mobile.length !== 10 || !online} full onPress={() => void sendOtp()} style={styles.cta} />
           <View style={styles.linkRow}>
-            <LinkButton title="Back" icon="arrow-back" muted disabled={sending} onPress={() => setStep('welcome')} />
+            <LinkButton title="Back" icon="arrow-back" muted disabled={sending} onPress={() => { leaveAgentMode(); setIntent('login'); setStep('welcome'); }} />
           </View>
         </AuthCard>
       </AuthFrame>
@@ -202,9 +208,9 @@ export function AuthScreen() {
   }
 
   return (
-    <AuthFrame>
+    <AuthFrame footer={null}>
       <AuthCard
-        eyebrow="Verify your number"
+        centerTitle
         title="Enter the OTP"
         subtitle={<>Sent to <Text style={{ fontWeight: '700', color: AUTH.ink }}>+91 {formatPhone(mobile)}</Text></>}
       >
@@ -243,19 +249,13 @@ export function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  choice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 56, paddingHorizontal: 20, borderRadius: 12, borderWidth: 1.5, borderColor: AUTH.ink, backgroundColor: colors.white },
+  choice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 56, paddingHorizontal: 48, borderRadius: 12, borderWidth: 1.5, borderColor: AUTH.ink, backgroundColor: colors.white },
   choicePrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
-  choiceTitle: { fontFamily, fontSize: 15, fontWeight: '700', color: AUTH.ink },
+  choiceTitle: { fontFamily, fontSize: 15, fontWeight: '700', color: AUTH.ink, textAlign: 'center' },
+  choiceArrow: { position: 'absolute', right: 20, top: 0, bottom: 0, justifyContent: 'center' },
   support: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 40, marginTop: 14 },
   supportNumber: { fontFamily, fontSize: 13, fontWeight: '700', color: AUTH.ink },
-  agreement: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 14, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#F7F8FA', borderWidth: 1, borderColor: AUTH.fieldLine },
-  agreementIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
-  agreementBody: { flex: 1, minWidth: 0 },
-  agreementTitle: { fontFamily, fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 1.1, textTransform: 'uppercase', color: colors.primary },
-  agreementText: { fontFamily, fontSize: 11.5, lineHeight: 18, color: AUTH.muted, marginTop: 3 },
-  agreementDoc: { fontWeight: '700', color: AUTH.ink },
-  label: { fontFamily, fontSize: 12, fontWeight: '600', color: AUTH.ink, marginTop: 20 },
-  phoneField: { flexDirection: 'row', alignItems: 'center', minHeight: 54, marginTop: 8, marginBottom: 4, borderWidth: 1, borderColor: AUTH.fieldLine, borderRadius: 12, backgroundColor: colors.white, paddingHorizontal: 14 },
+  phoneField: { flexDirection: 'row', alignItems: 'center', minHeight: 54, marginTop: 18, marginBottom: 4, borderWidth: 1, borderColor: AUTH.fieldLine, borderRadius: 12, backgroundColor: colors.white, paddingHorizontal: 14 },
   fieldFocus: { borderColor: '#C3C8D0', shadowColor: colors.primary, shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } },
   prefix: { fontFamily, fontSize: 16, fontWeight: '700', color: colors.primary },
   prefixRule: { width: 1, height: 24, backgroundColor: AUTH.line, marginHorizontal: 12 },

@@ -5,6 +5,7 @@ import { getApp } from 'firebase-admin/app';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../admin';
 import { runUnassignedAlerts, clearResolvedFlags } from '../scheduler';
+import { runLeadSweep } from '../leadSweep';
 import { reconcileBacklog, runPeriodicJobs } from '../jobs';
 import { handleRazorpayEvent, razorpayWebhookValid } from '../payments';
 import { ApiRequest, ApiResponse, apiHeaders, applyCors, cronAuthorized, header, safeEqual, sendError, sendJson } from './util';
@@ -110,6 +111,18 @@ export async function cronAlerts(req: ApiRequest, res: ApiResponse): Promise<voi
     sendJson(res, 200, { ok: true, ...result });
   } catch (err) {
     console.error('[cron] alerts failed', err);
+    sendError(res, 500, 'internal', 'Job failed.');
+  }
+}
+
+/** Customer Leads only: stage alerts, follow-up reminders, closing quiet leads. Starts none of the booking jobs. */
+export async function cronLeads(req: ApiRequest, res: ApiResponse): Promise<void> {
+  apiHeaders(res);
+  if (!cronAuthorized(req)) return sendError(res, 401, 'unauthenticated', 'Unauthorized.');
+  try {
+    sendJson(res, 200, { ok: true, ...(await runLeadSweep()) });
+  } catch (err) {
+    console.error('[cron] leads failed', err);
     sendError(res, 500, 'internal', 'Job failed.');
   }
 }

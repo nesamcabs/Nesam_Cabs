@@ -13,7 +13,7 @@ import { Badge, Disclosure, Notice } from '../components/ui';
 import { AppHeader } from '../components/brand';
 import { useAuthGate } from '../context/AuthGate';
 import { useDockPad } from '../context/Dock';
-import { COMPANY_LEGAL_NAME, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/constants';
+import { COMPANY_LEGAL_NAME, SUPPORT_EMAIL, SUPPORT } from '../config/constants';
 import { ADDRESS, BRAND, POLICIES, UPDATED, type Block, type Policy } from '../data/policies';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, fonts, space } from '../theme';
@@ -108,8 +108,8 @@ export function LegalDocumentsScreen() {
             <Text style={styles.h2}>{BRAND} customer policies</Text>
             <Text style={styles.p}>
               Last updated {UPDATED}. These policies explain how booking, fares, payments, cancellations, refunds, safety and your data work with {BRAND}. We have written them in plain language. If anything is unclear, call us on{' '}
-              <Text style={styles.link} onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)}>
-                {SUPPORT_PHONE_DISPLAY}
+              <Text style={styles.link} onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)}>
+                {SUPPORT.display}
               </Text>{' '}
               and we will explain.
             </Text>
@@ -151,8 +151,8 @@ export function LegalDocumentsScreen() {
             </Text>
             <Text style={styles.p}>
               Call{' '}
-              <Text style={styles.link} onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE}`)}>
-                {SUPPORT_PHONE_DISPLAY}
+              <Text style={styles.link} onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)}>
+                {SUPPORT.display}
               </Text>
               , or email{' '}
               <Text style={styles.link} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}>

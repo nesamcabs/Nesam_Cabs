@@ -1,0 +1,84 @@
+/* Operations → Customer Leads. One white sheet, soft grey lines, NESAM red for the chosen tab and main actions,
+   green / grey for on and off. Every rule starts with .cl so no other page is touched. */
+html body .cl { color: #344054; }
+html body .cl-sheet { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
+html body .cl-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; padding: 0 10px; border-bottom: 1px solid #eaecf0; }
+html body .cl .cl-tabs button { padding: 15px 14px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: #667085; font-size: 15px; font-weight: 600; cursor: pointer; }
+html body .cl .cl-tabs button[aria-selected="true"] { border-bottom-color: #d71920; color: #101828; font-weight: 700; }
+html body .cl-pad { padding: 12px 16px 0; }
+html body .cl-note { margin: 0; padding: 8px 16px; color: #667085; font-size: 12px; text-align: left; }
+html body .cl-empty { margin: 0; padding: 18px 16px; color: #667085; font-size: 12.5px; text-align: center; }
+html body .cl-warn { color: #b42318 !important; font-weight: 600; }
+html body .cl-link { padding: 0; border: 0; background: none; color: #d71920; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+html body .cl-filters { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #eaecf0; }
+html body .cl-filters > * { max-width: 190px; }
+html body .cl-filter { display: flex; flex-direction: column; gap: 3px; margin: 0; }
+html body .cl-filter > span { color: #667085; font-size: 11px; font-weight: 600; }
+
+html body .cl-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border-bottom: 1px solid #eaecf0; }
+html body .cl-metric { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 11px 10px; border-right: 1px solid #eaecf0; border-top: 1px solid #eaecf0; background: #fff; }
+html body .cl-metric span { display: flex; align-items: center; gap: 4px; color: #667085; font-size: 11.5px; font-weight: 600; text-align: center; }
+html body .cl-metric b { color: #101828; font-size: 20px; }
+
+html body .cl-scroll { overflow-x: auto; }
+html body .cl-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+html body .cl-table th { padding: 8px 10px; border-bottom: 1px solid #eaecf0; background: #f8fafc; color: #475467; font-size: 11.5px; font-weight: 700; text-align: left; white-space: nowrap; }
+html body .cl-table td { padding: 8px 10px; border-bottom: 1px solid #f2f4f7; text-align: left; vertical-align: top; }
+html body .cl-table td small { display: block; color: #667085; font-size: 11px; }
+html body .cl-tag { display: inline-block; padding: 2px 9px; border: 1px solid #e4e7ec; border-radius: 999px; background: #f9fafb; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+html body .cl-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #12b76a; }
+
+html body .cl-section { padding: 12px 16px; border-top: 1px solid #eaecf0; }
+html body .cl-section h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: #101828; font-size: 13.5px; font-weight: 700; }
+html body .cl-section .cl-note { padding: 0 0 8px; }
+html body .cl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); column-gap: 28px; }
+html body .cl-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; border-bottom: 1px dashed #eaecf0; font-size: 12.5px; }
+html body .cl-name { display: flex; align-items: center; gap: 5px; font-weight: 600; }
+html body .cl-num { display: flex; align-items: center; gap: 6px; }
+html body .cl-num input { width: 78px; margin: 0; text-align: right; }
+html body .cl-num em { width: 56px; color: #667085; font-size: 11px; font-style: normal; }
+html body .cl-text { width: min(260px, 100%); margin: 0; padding: 6px 10px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; }
+html body .cl-table .cl-text { width: 170px; }
+html body .cl-pair { display: flex; align-items: center; gap: 10px; }
+html body .cl-people { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+html body .cl-people label { display: flex; align-items: center; gap: 5px; margin: 0; }
+html body input.cl-switch { appearance: none; flex: none; position: relative; width: 36px; height: 20px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 999px; background: #d0d5dd; cursor: pointer; transition: background .15s; }
+html body input.cl-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .3); transition: transform .15s; }
+html body input.cl-switch:checked { background: #12b76a; }
+html body input.cl-switch:checked::after { transform: translateX(16px); }
+html body input.cl-switch:disabled { cursor: default; opacity: .55; }
+html body .cl-savebar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 10px 16px; border-top: 1px solid #e4e7ec; background: #fff; }
+html body .cl-savebar > div:last-child { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+html body .cl-savebar > div:last-child .cl-text { flex: 1; width: auto; min-width: 200px; }
+
+html body .cl-funnel { display: grid; grid-template-columns: 150px minmax(0, 1fr) 150px; align-items: center; gap: 12px; padding: 4px 0; font-size: 12.5px; }
+html body .cl-track { height: 11px; border-radius: 999px; background: #f2f4f7; overflow: hidden; }
+html body .cl-track span { display: block; height: 100%; border-radius: 999px; background: #d71920; }
+
+/* The lead popup (rendered into the page body). */
+html body .cl-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 18px; color: #344054; font-size: 12.5px; }
+html body .cl-facts { margin: 0; }
+html body .cl-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed #eaecf0; }
+html body .cl-facts dt { color: #667085; }
+html body .cl-facts dd { margin: 0; font-weight: 600; text-align: right; }
+html body .cl-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+html body .cl-col h4 { margin: 0 0 6px; color: #101828; font-size: 13px; }
+html body .cl-line { max-height: 220px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+html body .cl-line li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0 5px 12px; border-left: 2px solid #e4e7ec; }
+html body .cl-line time { color: #667085; font-size: 11px; white-space: nowrap; }
+html body .cl-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eaecf0; }
+html body .cl-why { margin: 6px 0 0; color: #667085; font-size: 12px; text-align: center; }
+html body .cl-assign { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 10px 0 0; font-size: 12.5px; font-weight: 600; }
+html body .cl-form { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 12px; border: 1px solid #e4e7ec; border-radius: 10px; }
+html body .cl-form textarea { width: 100%; margin: 0; }
+html body .cl-when { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+html body .cl-formfoot { display: flex; justify-content: flex-end; gap: 8px; }
+
+@media (max-width: 640px) {
+  html body .cl-tabs { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; }
+  html body .cl-tabs button { white-space: nowrap; }
+  html body .cl-filters > * { flex: 1 1 45%; max-width: none; }
+  html body .cl-funnel { grid-template-columns: 1fr 90px; }
+  html body .cl-track { display: none; }
+}
