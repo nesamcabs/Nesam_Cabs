@@ -140,6 +140,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "updates-bulk", label: "Bulk Wallet", icon: "wallet" },
       { id: "updates-incentive", label: "Weekly Incentive", icon: "award" },
       { id: "updates-inbox", label: "Inbox", icon: "inbox" },
+    ],
+  },
+  {
+    // 7 Dec: the company's own salaried drivers, moved here from Updates (same pages, same ids, same rights).
+    label: "Master Control",
+    items: [
       { id: "updates-ownfleet", label: "NESAM Own Fleet", icon: "building-2" },
       { id: "updates-ownpay", label: "Own Payroll", icon: "badge-indian-rupee" },
       { id: "updates-ownatt", label: "Own Attendance", icon: "calendar-check-2" },

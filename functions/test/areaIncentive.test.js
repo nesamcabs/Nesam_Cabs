@@ -14,11 +14,25 @@ test('service area: off, empty or unknown state never refuses', () => {
 });
 
 test('incentive: off by default, limits kept, drivers on and vendors off unless chosen', () => {
-  assert.deepEqual(U.incentiveOf({}), { on: false, trips: 10, bonus: 500, drivers: true, vendors: false });
+  assert.deepEqual(U.incentiveOf({}), { on: false, trips: 10, bonus: 500, drivers: true, vendors: false, who: 'all', driverIds: [] });
   const r = U.incentiveOf({ incentive: { on: true, trips: 0, bonus: 999999999, vendors: true } });
   assert.equal(r.trips, 10); assert.equal(r.bonus, 500); assert.equal(r.vendors, true);
   assert.deepEqual(U.incentiveWinners({ ...r, on: false }, new Map([['a', 50]])), []);
   assert.deepEqual(U.incentiveWinners({ ...r, on: true, trips: 5 }, new Map([['b', 5], ['a', 4], ['c', 9]])), ['b', 'c']);
+});
+
+test('incentive: a chosen list limits who gets it, and a driver blocked for the week is skipped', () => {
+  const rule = U.incentiveOf({ incentive: { on: true, trips: 5, who: 'selected', driverIds: ['a', 'b', 'a', 7, 'bad id!'] } });
+  assert.equal(rule.who, 'selected'); assert.deepEqual(rule.driverIds, ['a', 'b']);
+  const counts = new Map([['a', 6], ['b', 9], ['c', 9], ['d', 1]]);
+  assert.deepEqual(U.incentiveWinners(rule, counts), ['a', 'b', 'c']);                          // no limit given: everyone who reached it
+  assert.deepEqual(U.incentiveWinners(rule, counts, { only: rule.driverIds }), ['a', 'b']);            // chosen list only
+  assert.deepEqual(U.incentiveWinners(rule, counts, { only: rule.driverIds, blocked: ['b'] }), ['a']); // b blocked this week
+  assert.deepEqual(U.incentiveBlocksOf({ incentiveBlocks: { '2026-12-07': ['b', 3] } }, '2026-12-07'), ['b']);
+  assert.deepEqual(U.incentiveBlocksOf({}, '2026-12-07'), []);
+  // the week running now, India time: Monday 7 Dec 00:10 IST starts 2026-12-07; Sunday 6 Dec 23:50 IST is still 2026-11-30
+  assert.equal(U.thisWeekIST(Date.UTC(2026, 11, 6, 18, 40)).key, '2026-12-07');
+  assert.equal(U.thisWeekIST(Date.UTC(2026, 11, 6, 18, 20)).key, '2026-11-30');
 });
 
 test('the incentive week is the Monday-to-Sunday week that just ended, India time', () => {
@@ -42,6 +56,14 @@ test('shared phones rule: off by default, limit 1 to 10, passed only when one mo
   assert.equal(U.sharedPhoneOver(r, 2), false); // the 3rd is still allowed
   assert.equal(U.sharedPhoneOver(r, 3), true);  // the 4th is over
   assert.equal(U.sharedPhoneOver({ ...r, on: false }, 50), false);
+  // one rule for each kind of ID; the old single rule applies to all until saved again
+  const split = { sharedPhones: { driver: { on: true, maxIds: 3 }, vendor: { on: false } } };
+  assert.deepEqual(U.sharedPhoneRuleOf(split, 'driver'), { on: true, maxIds: 3, action: 'alert' });
+  assert.equal(U.sharedPhoneRuleOf(split, 'fleet').on, false);
+  assert.equal(U.sharedPhoneRuleOf({ sharedPhones: { on: true, maxIds: 3 } }, 'vendor').maxIds, 3);
+  assert.equal(U.sharedPhoneWhoOf('driver', 'v1'), 'fleet');
+  assert.equal(U.sharedPhoneWhoOf('driver', ''), 'driver');
+  assert.equal(U.sharedPhoneWhoOf('vendor', undefined), 'vendor');
 });
 
 test('commission fallback: only switched-on services with a valid percentage, and always last in the order', () => {

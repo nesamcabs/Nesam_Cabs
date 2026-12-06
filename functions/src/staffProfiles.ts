@@ -287,7 +287,15 @@ export const resetStaffPassword = onCall({ timeoutSeconds: 60 }, async (request)
   if (!profile || profile.staffRole !== STAFF_ROLE || !profile.username) throw new HttpsError('failed-precondition', 'Choose a username-based Staff ID.');
   try {
     await getAuth().updateUser(uid, { password });
-  } catch {
+  } catch (e) {
+    // Say why: the sign-in service's own rule (for example a password policy asking for capitals, digits or symbols) or a missing sign-in account.
+    const code = String((e as { code?: unknown })?.code ?? '');
+    const why = String((e as { message?: unknown })?.message ?? '').replace(/^.*?:s*/, '').slice(0, 200);
+    console.warn('resetStaffPassword failed', uid, code, why);
+    if (code === 'auth/user-not-found') throw new HttpsError('failed-precondition', 'This staff member has no sign-in account. Create the Staff ID again.');
+    if (/password/i.test(code + ' ' + why)) {
+      throw new HttpsError('failed-precondition', `The password was not accepted: ${why || 'it does not meet the password rules'}. Use a longer password with capital letters, small letters, a number and a symbol.`);
+    }
     throw new HttpsError('failed-precondition', 'The password was not changed. Check the authentication service and password requirements, then retry.');
   }
   const warnings: string[] = [];

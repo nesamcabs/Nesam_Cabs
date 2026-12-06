@@ -9,7 +9,7 @@ import {
   DeviceEntry, DeviceRole, MAX_DEVICE_LIMIT, deviceRulesOf, deviceStateOf, limitApplies, limitOf, limitOnFor, planLogout, planRegister, validLimit,
 } from './domain/deviceControl';
 import { docId } from './marketplace';
-import { sharedPhoneOver, sharedPhoneRuleOf } from './domain/updates';
+import { sharedPhoneOver, sharedPhoneRuleOf, sharedPhoneWhoOf } from './domain/updates';
 import { notify } from './notify';
 import type { StaffModule } from './permissions';
 import { requireAction, requireAdmin, requireSuperAdmin, text } from './shared';
@@ -66,7 +66,7 @@ export const registerDevice = onCall(async (request) => {
     const plan = planRegister(state, incoming, { on: limitApplies(rules, role, state), limit: limitOf(rules, role, state), busy: !!running && !running.empty, now });
     const before = state.devices.find((d) => d.id === deviceId);
     // Updates → Shared Phones: a phone new to this ID that already serves too many other IDs.
-    const sharing = sharedPhoneRuleOf(updatesSnap.data());
+    const sharing = sharedPhoneRuleOf(updatesSnap.data(), sharedPhoneWhoOf(role, account.data()!.vendorId));
     let sharedBy = 0;
     if (sharing.on && !before && plan.result === 'ok') {
       const same = await tx.get(db.collection(DEVICES).where('deviceIds', 'array-contains', deviceId).limit(30));
@@ -263,7 +263,8 @@ export const sharedPhones = onCall({ timeoutSeconds: 120 }, async (request) => {
   // Names only for the IDs that are in a group.
   const wanted = new Map<string, { role: DeviceRole; id: string }>();
   for (const g of groups) for (const a of g.accounts) wanted.set(`${a.role}_${a.id}`, { role: a.role, id: a.id });
-  const profiles = await db.getAll(...[...wanted.values()].map((w) => db.doc(`${w.role}s/${w.id}`)));
+  // getAll() with no documents throws, so with no shared phone there is nothing to look up.
+  const profiles = wanted.size ? await db.getAll(...[...wanted.values()].map((w) => db.doc(`${w.role}s/${w.id}`))) : [];
   const label = new Map(profiles.map((p) => [`${p.ref.parent.id === 'vendors' ? 'vendor' : 'driver'}_${p.id}`, p.data()]));
   for (const g of groups) {
     for (const a of g.accounts) {

@@ -161,7 +161,8 @@ export function serviceAreaOf(settings: unknown): ServiceArea {
   return { on: r.on === true, states, message: typeof r.message === "string" ? r.message.trim().slice(0, PAUSE_MESSAGE_MAX) : "" };
 }
 
-export interface IncentiveRule { on: boolean; trips: number; bonus: number; drivers: boolean; vendors: boolean }
+export interface IncentiveRule { on: boolean; trips: number; bonus: number; drivers: boolean; vendors: boolean; who: "all" | "selected"; driverIds: string[] }
+export const INCENTIVE_CHOSEN_MAX = 500;
 export const INCENTIVE_LIMITS = { trips: { min: 1, max: 500 }, bonus: { min: 1, max: 100000 } } as const;
 export function incentiveOf(settings: unknown): IncentiveRule {
   const r = obj(obj(settings).incentive);
@@ -169,17 +170,44 @@ export function incentiveOf(settings: unknown): IncentiveRule {
   return {
     on: r.on === true, trips: whole(r.trips, 10, INCENTIVE_LIMITS.trips.min, INCENTIVE_LIMITS.trips.max), bonus: whole(r.bonus, 500, INCENTIVE_LIMITS.bonus.min, INCENTIVE_LIMITS.bonus.max),
     drivers: r.drivers !== false, vendors: r.vendors === true,
+    who: r.who === "selected" ? "selected" : "all",
+    driverIds: Array.isArray(r.driverIds) ? [...new Set(r.driverIds.filter((x): x is string => typeof x === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(x)))].slice(0, INCENTIVE_CHOSEN_MAX) : [],
   };
+}
+/** Drivers the office blocked from the incentive of one week (settings/updates.incentiveBlocks[week]). */
+export function incentiveBlocksOf(settings: unknown, week: string): string[] {
+  const list = obj(obj(settings).incentiveBlocks)[week];
+  return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** The Monday-to-Sunday week (India time) running now: key is the Monday as 2026-12-07, with its bounds in ms (copy of functions). */
+export function thisWeekIST(nowMs: number): { key: string; startMs: number; endMs: number } {
+  const IST = 19800000;
+  const local = new Date(nowMs + IST);
+  const day = (local.getUTCDay() + 6) % 7; // Monday = 0
+  const startMs = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - day) - IST;
+  const s = new Date(startMs + IST);
+  const key = `${s.getUTCFullYear()}-${String(s.getUTCMonth() + 1).padStart(2, "0")}-${String(s.getUTCDate()).padStart(2, "0")}`;
+  return { key, startMs, endMs: startMs + 7 * 86400000 };
 }
 
 // ── One phone, many IDs (copy of functions/src/domain/updates.ts) ──
 
 export interface SharedPhoneRule { on: boolean; maxIds: number; action: "alert" | "block" }
 export const SHARED_PHONE_LIMITS = { min: 1, max: 10 } as const;
-export function sharedPhoneRuleOf(settings: unknown): SharedPhoneRule {
-  const r = obj(obj(settings).sharedPhones);
+/** Who a phone rule is for: a NESAM Driver (owner driver), a Fleet Driver (a partner driver) or a NESAM Partner. */
+export type SharedPhoneWho = "driver" | "fleet" | "vendor";
+export const SHARED_PHONE_WHO: readonly SharedPhoneWho[] = ["driver", "fleet", "vendor"];
+export const sharedPhoneWhoOf = (role: "driver" | "vendor", vendorId: unknown): SharedPhoneWho => (role === "vendor" ? "vendor" : typeof vendorId === "string" && vendorId ? "fleet" : "driver");
+function oneSharedPhoneRule(r: Record<string, unknown>): SharedPhoneRule {
   const n = typeof r.maxIds === "number" && Number.isInteger(r.maxIds) && r.maxIds >= SHARED_PHONE_LIMITS.min && r.maxIds <= SHARED_PHONE_LIMITS.max ? r.maxIds : 2;
   return { on: r.on === true, maxIds: n, action: r.action === "block" ? "block" : "alert" };
+}
+/** One rule for each kind of ID. A rule saved before the split (on / maxIds / action at the top) applies to all three until saved again. */
+export function sharedPhoneRuleOf(settings: unknown, who: SharedPhoneWho = "driver"): SharedPhoneRule {
+  const r = obj(obj(settings).sharedPhones);
+  const own = obj(r[who]);
+  return oneSharedPhoneRule(Object.keys(own).length ? own : r);
 }
 
 // ── Commission for duties with no partner rate (copy of functions/src/domain/updates.ts) ──

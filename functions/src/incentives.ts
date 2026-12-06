@@ -3,12 +3,13 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { audit } from './audit';
-import { incentiveOf, incentiveWinners, lastWeekIST } from './domain/updates';
+import { incentiveBlocksOf, incentiveOf, incentiveWinners, lastWeekIST } from './domain/updates';
 import { recomputeWallet, walletId } from './ledger';
 import { notify, inr } from './notify';
 
 export async function runWeeklyIncentive(now = Date.now()): Promise<{ week: string; paid: number; skipped: string }> {
-  const rule = incentiveOf((await db.doc('settings/updates').get()).data());
+  const settings = (await db.doc('settings/updates').get()).data();
+  const rule = incentiveOf(settings);
   const week = lastWeekIST(now);
   if (!rule.on) return { week: week.key, paid: 0, skipped: 'off' };
   const marker = db.doc(`incentive_runs/${week.key}`);
@@ -24,9 +25,14 @@ export async function runWeeklyIncentive(now = Date.now()): Promise<{ week: stri
     m.set(f.partnerId, (m.get(f.partnerId) ?? 0) + 1);
   }
   let paid = 0;
+  let blockedCount = 0;
   for (const role of ['driver', 'vendor'] as const) {
     if (role === 'driver' ? !rule.drivers : !rule.vendors) continue;
-    for (const partnerId of incentiveWinners(rule, counts[role])) {
+    // Drivers: only the chosen ones when the office chose a list; anyone the office blocked for this week is skipped.
+    const blocked = role === 'driver' ? incentiveBlocksOf(settings, week.key) : [];
+    const only = role === 'driver' && rule.who === 'selected' ? rule.driverIds : null;
+    blockedCount += incentiveWinners(rule, counts[role], { only }).filter((id) => blocked.includes(id)).length;
+    for (const partnerId of incentiveWinners(rule, counts[role], { only, blocked })) {
       const ref = db.doc(`wallet_ledger/incentive_${week.key}_${role}_${partnerId}`);
       const note = `Weekly incentive: ${counts[role].get(partnerId)} trips in the week of ${week.key}`;
       const written = await db.runTransaction(async (tx) => {
@@ -49,7 +55,7 @@ export async function runWeeklyIncentive(now = Date.now()): Promise<{ week: stri
       }).catch(() => null);
     }
   }
-  await marker.set({ week: week.key, paid, bonus: rule.bonus, trips: rule.trips, at: FieldValue.serverTimestamp() });
-  await audit({ action: 'weekly_incentive_paid', entity: 'incentive', entityId: week.key, performedBy: 'system', role: 'system', next: { paid, bonus: rule.bonus, trips: rule.trips } }).catch(() => undefined);
+  await marker.set({ week: week.key, paid, blocked: blockedCount, bonus: rule.bonus, trips: rule.trips, at: FieldValue.serverTimestamp() });
+  await audit({ action: 'weekly_incentive_paid', entity: 'incentive', entityId: week.key, performedBy: 'system', role: 'system', next: { paid, blocked: blockedCount, bonus: rule.bonus, trips: rule.trips } }).catch(() => undefined);
   return { week: week.key, paid, skipped: '' };
 }

@@ -10,6 +10,7 @@ import { Modal } from "../Feedback";
 import { Badge, Button, Tabs } from "../ui";
 import { partnerLabel } from "../../domain/partnerLabels";
 import { displayName } from "../../utils/displayFormat";
+import { strongPassword } from "../../domain/staffAccess";
 import InfoTip from "../ui/InfoTip";
 import "../../styles/staffProfile.css";
 
@@ -67,9 +68,11 @@ export default function StaffProfilePanel({ account, onClose, onEdit, onInvite, 
   const [resetReason, setResetReason] = useState("");
   const [resetError, setResetError] = useState("");
 
+  const [showNew, setShowNew] = useState(false);
+  const makeNew = () => { const p = strongPassword(); setNewPassword(p); setConfirmPassword(p); setShowNew(true); setResetError(""); };
   const closeReset = () => {
     if (busy) return;
-    setResetOpen(false); setNewPassword(""); setConfirmPassword(""); setResetReason(""); setResetError("");
+    setResetOpen(false); setNewPassword(""); setConfirmPassword(""); setResetReason(""); setResetError(""); setShowNew(false);
   };
   const resetPassword = async () => {
     if (busy) return;
@@ -299,8 +302,9 @@ export default function StaffProfilePanel({ account, onClose, onEdit, onInvite, 
           footer={<><Button disabled={busy} onClick={closeReset}>Cancel</Button><Button variant="primary" loading={busy} onClick={() => void resetPassword()}>Set new password</Button></>}>
           <div className="space-y-3 text-xs">
             <p>Set a new password and share it privately. Existing staff sessions will be revoked; account status and permissions stay the same.</p>
-            <label className="ds-field"><span>New password *</span><input className="ds-input" type="password" autoComplete="new-password" value={newPassword} maxLength={128} onChange={(e) => setNewPassword(e.target.value)} /></label>
-            <label className="ds-field"><span>Confirm password *</span><input className="ds-input" type="password" autoComplete="new-password" value={confirmPassword} maxLength={128} onChange={(e) => setConfirmPassword(e.target.value)} /></label>
+            <div className="flex justify-end"><button type="button" className="text-[11px] font-semibold text-[#d6162a]" onClick={makeNew}>Make a strong password</button></div>
+            <label className="ds-field"><span>New password *</span><input className="ds-input" type={showNew ? "text" : "password"} autoComplete="new-password" value={newPassword} maxLength={128} onChange={(e) => setNewPassword(e.target.value)} /></label>
+            <label className="ds-field"><span>Confirm password *</span><input className="ds-input" type={showNew ? "text" : "password"} autoComplete="new-password" value={confirmPassword} maxLength={128} onChange={(e) => setConfirmPassword(e.target.value)} /></label>
             <label className="ds-field"><span>Reason *</span><input className="ds-input" value={resetReason} maxLength={300} onChange={(e) => setResetReason(e.target.value)} /></label>
             {resetError && <p role="alert" className="text-red-600">{resetError}</p>}
           </div>

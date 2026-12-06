@@ -14,11 +14,12 @@ import {
   CLEANUP_MIN_DAYS, depositGateOf, noShowShareOf, type DepositGate, type NoShowShareRule,
   PAY_MINUTES, PAY_PENALTY_MAX, payToConfirmOf, ledgerAccessOf, type LedgerAccess,
   commissionRowOf, COMMISSION_MAX, validCommissionPercent, type CommissionRow,
-  sharedPhoneRuleOf, SHARED_PHONE_LIMITS, type SharedPhoneRule,
+  sharedPhoneRuleOf, SHARED_PHONE_LIMITS, SHARED_PHONE_WHO, type SharedPhoneRule, type SharedPhoneWho,
   incentiveOf, INCENTIVE_LIMITS, serviceAreaOf, SERVICE_AREA_DEFAULT_MESSAGE, type IncentiveRule, type ServiceArea,
   expiryOfflineOn, PAUSE_DEFAULT_MESSAGE, PAUSE_MESSAGE_MAX, pauseRuleOf, type PauseKey, type PauseRule,
 } from "../domain/updates";
 import PayPayments from "../components/PayPayments";
+import { ChosenDrivers, WeekBoard } from "../components/IncentiveBoard";
 import { GST_STATES } from "../domain/gstStates";
 import { inboxProblem, inboxSettingsOf, TEMPLATE_LIMITS, TEMPLATE_WORDS, type InboxSettings, type InboxTemplate } from "../domain/inboxSettings";
 import "../styles/ruleBoard.css";
@@ -499,20 +500,28 @@ function AreaPage() {
 
 // ── One phone, many IDs ──────────────────────────────────────────────────
 
+type PhonesForm = Record<SharedPhoneWho, SharedPhoneRule>;
+const PHONE_WHO_LABEL: Record<SharedPhoneWho, string> = { driver: "NESAM Driver", fleet: "Fleet Driver", vendor: "NESAM Partner" };
+
 function PhonesPage() {
   const { saved, loadError, save, canEdit } = useUpdates();
-  const form = useForm<SharedPhoneRule>(saved === undefined ? undefined : sharedPhoneRuleOf(saved), (sharedPhones) => save({ sharedPhones }));
+  const read = (s: unknown): PhonesForm => Object.fromEntries(SHARED_PHONE_WHO.map((w) => [w, sharedPhoneRuleOf(s, w)])) as PhonesForm;
+  const form = useForm<PhonesForm>(saved === undefined ? undefined : read(saved), (sharedPhones) => save({ sharedPhones }));
   const v = form.value;
   const locked = !canEdit || !v || form.busy;
-  const problem = v && v.on && (v.maxIds < SHARED_PHONE_LIMITS.min || v.maxIds > SHARED_PHONE_LIMITS.max) ? "IDs per phone must be from 1 to 10." : "";
+  const bad = v ? SHARED_PHONE_WHO.find((w) => v[w].on && (v[w].maxIds < SHARED_PHONE_LIMITS.min || v[w].maxIds > SHARED_PHONE_LIMITS.max)) : undefined;
+  const problem = bad ? `${PHONE_WHO_LABEL[bad]}: IDs per phone must be from 1 to 10.` : "";
+  const set = (w: SharedPhoneWho, patch: Partial<SharedPhoneRule>) => v && form.change({ ...v, [w]: { ...v[w], ...patch } });
   return (
     <Sheet title="Shared phones" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
-      help={<InfoTip title="Shared phones" what="Watches for one phone being signed in under many driver or partner IDs." how="When an ID signs in on a phone that already serves too many other IDs, the office is told. If you choose to refuse, that sign-in is refused and the person sees that the office has blocked the phone. The list of shared phones is in Security & Audit → Shared phones." caution="A family phone or a handed-over phone is normal, so start with 'Tell the office' and a limit of 2 or 3. Only phones running a new app build report themselves." />}>
-      <Lane icon="smartphone" title="Rule" fieldsClass="up-three">
-        <OnOff label="Watch for shared phones" checked={v?.on === true} disabled={locked} onChange={(on) => v && form.change({ ...v, on })} />
-        <Tile label="IDs allowed on one phone" unit="IDs" info={null} value={v?.maxIds ? String(v.maxIds) : ""} disabled={locked || !v?.on} inputMode="numeric" onChange={(x) => v && form.change({ ...v, maxIds: Number(x.replace(/D/g, "")) || 0 })} />
-        <Choice label="When it is passed" value={v?.action} disabled={locked || !v?.on} options={[["alert", "Tell the office"], ["block", "Tell the office and refuse"]] as const} onChange={(action) => v && form.change({ ...v, action })} />
-      </Lane>
+      help={<InfoTip title="Shared phones" what="Watches for one phone being signed in under many IDs. Each kind of ID has its own switch, its own limit and its own action." how="When an ID signs in on a phone that already serves too many other IDs, the office is told. If you choose to refuse, that sign-in is refused and the person sees that the office has blocked the phone. The list of shared phones is in Security & Audit → Shared phones." caution="A family phone or a handed-over phone is normal, so start with 'Tell the office' and a limit of 2 or 3. Only phones running a new app build report themselves. A Fleet Driver is a driver who belongs to a NESAM Partner." />}>
+      {SHARED_PHONE_WHO.map((w) => (
+        <Lane key={w} icon="smartphone" title={PHONE_WHO_LABEL[w]} fieldsClass="up-three">
+          <OnOff label="Watch for shared phones" checked={v?.[w].on === true} disabled={locked} onChange={(on) => set(w, { on })} />
+          <Tile label="IDs allowed on one phone" unit="IDs" info={null} value={v?.[w].maxIds ? String(v[w].maxIds) : ""} disabled={locked || !v?.[w].on} inputMode="numeric" onChange={(x) => set(w, { maxIds: Number(x.replace(/D/g, "")) || 0 })} />
+          <Choice label="When it is passed" value={v?.[w].action} disabled={locked || !v?.[w].on} options={[["alert", "Tell the office"], ["block", "Tell the office and refuse"]] as const} onChange={(action) => set(w, { action })} />
+        </Lane>
+      ))}
     </Sheet>
   );
 }
@@ -578,7 +587,8 @@ function IncentivePage() {
   const num = (x: string) => Number(x.replace(/\D/g, "")) || 0;
   const problem = !v || !v.on ? "" : v.trips < INCENTIVE_LIMITS.trips.min || v.trips > INCENTIVE_LIMITS.trips.max ? "Trips must be from 1 to 500."
     : v.bonus < INCENTIVE_LIMITS.bonus.min || v.bonus > INCENTIVE_LIMITS.bonus.max ? "The bonus must be from ₹1 to ₹1,00,000."
-    : !v.drivers && !v.vendors ? "Choose who gets it." : "";
+    : !v.drivers && !v.vendors ? "Choose who gets it."
+    : v.drivers && v.who === "selected" && v.driverIds.length === 0 && !v.vendors ? "Choose at least one driver, or switch Only chosen drivers off." : "";
   return (
     <Sheet title="Weekly incentive" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
       help={<InfoTip title="Weekly incentive" what="A bonus that goes into the wallet of a partner who finishes enough trips in a week (Monday to Sunday, India time)." how="Checked once after each week ends. Each partner gets it once for a week; running the check again changes nothing. It shows in the wallet as a NESAM office adjustment and can be reversed by the Master account." caution="This pays real money. Fleet drivers have no wallet, so their trips count for their vendor. Start with a small bonus and watch the first week." />}>
@@ -590,6 +600,15 @@ function IncentivePage() {
       <Lane icon="users" title="Who gets it" fieldsClass="up-two">
         <OnOff label="Nesam Drivers (own trips)" checked={v?.drivers === true} disabled={locked || !v?.on} onChange={(drivers) => v && form.change({ ...v, drivers })} />
         <OnOff label="Nesam Partners (trips of their fleet)" checked={v?.vendors === true} disabled={locked || !v?.on} onChange={(vendors) => v && form.change({ ...v, vendors })} />
+      </Lane>
+      {v?.on && v.drivers ? (
+        <Lane icon="user-round-check" title="Chosen drivers" fieldsClass="up-one">
+          <OnOff label="Only chosen drivers get it (the others are not paid)" checked={v.who === "selected"} disabled={locked} onChange={(on) => form.change({ ...v, who: on ? "selected" : "all" })} />
+          {v.who === "selected" ? <ChosenDrivers rule={v} disabled={locked} onChange={(driverIds) => form.change({ ...v, driverIds })} /> : null}
+        </Lane>
+      ) : null}
+      <Lane icon="timer" title="This week" fieldsClass="up-one">
+        <WeekBoard saved={saved} canEdit={canEdit} />
       </Lane>
     </Sheet>
   );

@@ -204,7 +204,8 @@ export function pickupAllowed(rule: ServiceArea, stateCode: string): boolean {
 
 // ── Weekly incentive for partners (Updates → Incentive). Copy in admin/src/domain/updates.ts ──
 
-export interface IncentiveRule { on: boolean; trips: number; bonus: number; drivers: boolean; vendors: boolean }
+export interface IncentiveRule { on: boolean; trips: number; bonus: number; drivers: boolean; vendors: boolean; who: 'all' | 'selected'; driverIds: string[] }
+export const INCENTIVE_CHOSEN_MAX = 500;
 export const INCENTIVE_LIMITS = { trips: { min: 1, max: 500 }, bonus: { min: 1, max: 100000 } } as const;
 export function incentiveOf(settings: unknown): IncentiveRule {
   const r = obj(obj(settings).incentive);
@@ -212,7 +213,14 @@ export function incentiveOf(settings: unknown): IncentiveRule {
   return {
     on: r.on === true, trips: whole(r.trips, 10, INCENTIVE_LIMITS.trips.min, INCENTIVE_LIMITS.trips.max), bonus: whole(r.bonus, 500, INCENTIVE_LIMITS.bonus.min, INCENTIVE_LIMITS.bonus.max),
     drivers: r.drivers !== false, vendors: r.vendors === true,
+    who: r.who === 'selected' ? 'selected' : 'all',
+    driverIds: Array.isArray(r.driverIds) ? [...new Set(r.driverIds.filter((x): x is string => typeof x === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(x)))].slice(0, INCENTIVE_CHOSEN_MAX) : [],
   };
+}
+/** Drivers the office blocked from the incentive of one week (settings/updates.incentiveBlocks[week]). */
+export function incentiveBlocksOf(settings: unknown, week: string): string[] {
+  const list = obj(obj(settings).incentiveBlocks)[week];
+  return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
 }
 /** The Monday-to-Sunday week (India time) that ended last, as '2026-W49' style key plus its bounds in ms. */
 export function lastWeekIST(nowMs: number): { key: string; startMs: number; endMs: number } {
@@ -225,19 +233,38 @@ export function lastWeekIST(nowMs: number): { key: string; startMs: number; endM
   const key = `${s.getUTCFullYear()}-${String(s.getUTCMonth() + 1).padStart(2, '0')}-${String(s.getUTCDate()).padStart(2, '0')}`;
   return { key, startMs, endMs: thisMonday };
 }
-/** Partners who reached the trip count, from `counts` (partner id → completed trips). */
-export function incentiveWinners(rule: IncentiveRule, counts: Map<string, number>): string[] {
-  return rule.on ? [...counts].filter(([, n]) => n >= rule.trips).map(([id]) => id).sort() : [];
+/** The Monday-to-Sunday week (India time) that is running now: same key format as lastWeekIST. */
+export function thisWeekIST(nowMs: number): { key: string; startMs: number; endMs: number } {
+  return lastWeekIST(nowMs + 7 * 86400000);
+}
+/**
+ * Partners who reached the trip count, from `counts` (partner id → completed trips). `only` limits it to a chosen list
+ * (null = everyone); `blocked` are skipped for this week.
+ */
+export function incentiveWinners(rule: IncentiveRule, counts: Map<string, number>, opts: { only?: string[] | null; blocked?: string[] } = {}): string[] {
+  if (!rule.on) return [];
+  const only = opts.only ? new Set(opts.only) : null;
+  const blocked = new Set(opts.blocked ?? []);
+  return [...counts].filter(([id, n]) => n >= rule.trips && (!only || only.has(id)) && !blocked.has(id)).map(([id]) => id).sort();
 }
 
 // ── One phone, many IDs (Updates → Shared Phones). Copy in admin/src/domain/updates.ts ──
 
 export interface SharedPhoneRule { on: boolean; maxIds: number; action: 'alert' | 'block' }
 export const SHARED_PHONE_LIMITS = { min: 1, max: 10 } as const;
-export function sharedPhoneRuleOf(settings: unknown): SharedPhoneRule {
-  const r = obj(obj(settings).sharedPhones);
+/** Who a phone rule is for: a NESAM Driver (owner driver), a Fleet Driver (a partner driver) or a NESAM Partner. */
+export type SharedPhoneWho = 'driver' | 'fleet' | 'vendor';
+export const SHARED_PHONE_WHO: readonly SharedPhoneWho[] = ['driver', 'fleet', 'vendor'];
+export const sharedPhoneWhoOf = (role: 'driver' | 'vendor', vendorId: unknown): SharedPhoneWho => (role === 'vendor' ? 'vendor' : typeof vendorId === 'string' && vendorId ? 'fleet' : 'driver');
+function oneSharedPhoneRule(r: Record<string, unknown>): SharedPhoneRule {
   const n = typeof r.maxIds === 'number' && Number.isInteger(r.maxIds) && r.maxIds >= SHARED_PHONE_LIMITS.min && r.maxIds <= SHARED_PHONE_LIMITS.max ? r.maxIds : 2;
   return { on: r.on === true, maxIds: n, action: r.action === 'block' ? 'block' : 'alert' };
+}
+/** One rule for each kind of ID. A rule saved before the split (on / maxIds / action at the top) applies to all three until saved again. */
+export function sharedPhoneRuleOf(settings: unknown, who: SharedPhoneWho = 'driver'): SharedPhoneRule {
+  const r = obj(obj(settings).sharedPhones);
+  const own = obj(r[who]);
+  return oneSharedPhoneRule(Object.keys(own).length ? own : r);
 }
 /** `others` = how many other IDs already use this phone. True when adding one more passes the limit. */
 export function sharedPhoneOver(rule: SharedPhoneRule, others: number): boolean {
