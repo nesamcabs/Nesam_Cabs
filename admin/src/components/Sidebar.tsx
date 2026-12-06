@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { canAccessPage, type AdminAccess } from "../config/permissions";
 import type { NavBadges } from "../hooks/useNavBadges";
 import BrandBanner, { type BrandBannerHandle } from "./shell/BrandBanner";
@@ -32,15 +32,43 @@ function badgeFor(id: string, b: NavBadges): number {
     case "drivers": return b.drivers;
     case "notifications": return b.notifications;
     case "support": return b.support;
+    case "inbox": return b.support;
     case "customer-leads": return b.leads;
+    case "partner-requests": return b.partnerRequests;
     default: return 0;
   }
+}
+
+/** Which groups the admin folded (kept per browser). First visit: only the groups marked startsClosed. */
+const FOLD_KEY = "nesam.admin.nav.closed";
+function loadFolded(): Record<string, boolean> {
+  try {
+    const raw = window.localStorage.getItem(FOLD_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") return parsed as Record<string, boolean>;
+    }
+  } catch {
+    /* storage blocked or damaged: use the defaults */
+  }
+  return Object.fromEntries(NAV_GROUPS.filter((g) => g.startsClosed).map((g) => [g.label, true]));
 }
 
 export default function Sidebar({ activePage, onNavigate, collapsed, onToggleCollapse, mobileOpen, onCloseMobile, userName, userEmail, access, badges, homePage = "dashboard" }: SidebarProps) {
   const groups = NAV_GROUPS
     .map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden && canAccessPage(access, i.id) && !(i.unlessAccess && canAccessPage(access, i.unlessAccess))) }))
     .filter((g) => g.items.length > 0);
+  const [folded, setFolded] = useState<Record<string, boolean>>(loadFolded);
+  const toggleGroup = (label: string) =>
+    setFolded((prev) => {
+      const next = { ...prev, [label]: !prev[label] };
+      try {
+        window.localStorage.setItem(FOLD_KEY, JSON.stringify(next));
+      } catch {
+        /* the fold still works for this visit */
+      }
+      return next;
+    });
   const displayName = userName || userEmail?.split("@")[0] || "Admin";
   const brand = useRef<BrandBannerHandle>(null);
 
@@ -78,12 +106,32 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggleCol
         </button>
 
         <nav className="ds-nav sidebar-scroll" aria-label="Master workspace">
-          {groups.map((group) => (
-            <div key={group.label} role="group" aria-label={group.label}>
-              <div className="ds-nav-group" aria-hidden="true">
-                <span>{collapsed ? "·" : group.label}</span>
-              </div>
-              {group.items.map((item) => {
+          {groups.map((group) => {
+            // The page being viewed keeps its group open; the icon-only sidebar never folds.
+            const hasActive = group.items.some((i) => i.id === activePage);
+            const isFolded = !!group.label && !collapsed && !!folded[group.label] && !hasActive;
+            const foldedCount = isFolded ? group.items.reduce((n, i) => n + badgeFor(i.id, badges), 0) : 0;
+            return (
+            <div key={group.label || "top"} role="group" aria-label={group.label || "Dashboard"}>
+              {group.label && collapsed && (
+                <div className="ds-nav-group" aria-hidden="true">
+                  <span>·</span>
+                </div>
+              )}
+              {group.label && !collapsed && (
+                <button
+                  type="button"
+                  className="ds-nav-group ds-nav-group--fold"
+                  aria-expanded={!isFolded}
+                  onClick={() => toggleGroup(group.label)}
+                  title={isFolded ? `Open ${group.label}` : `Fold ${group.label}`}
+                >
+                  <span>{group.label}</span>
+                  {foldedCount > 0 && <span className="ds-nav-count">{foldedCount > 99 ? "99+" : foldedCount}</span>}
+                  <Icon name="chevron-down" size={14} className="ds-nav-group__chev" />
+                </button>
+              )}
+              {!isFolded && group.items.map((item) => {
                 const count = badgeFor(item.id, badges);
                 return (
                   <button
@@ -103,7 +151,8 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggleCol
                 );
               })}
             </div>
-          ))}
+            );
+          })}
         </nav>
 
         <div className="ds-master-tag">

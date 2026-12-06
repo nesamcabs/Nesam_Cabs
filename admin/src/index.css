@@ -244,6 +244,13 @@ div:first-child > .ds-nav-group { padding-top: 6px; }
 .ds-sidebar[data-collapsed='true'] .ds-nav-group { justify-content: center; padding-inline: 0; }
 .ds-sidebar[data-collapsed='true'] .ds-nav-group > span { padding: 0 8px; }
 .ds-sidebar[data-collapsed='true'] .ds-nav-group::after { display: none; }
+/* A heading you can press to fold or open its group (6 Dec). */
+button.ds-nav-group--fold { width: 100%; border: 0; background: transparent; cursor: pointer; font-family: inherit; text-align: left; color: var(--color-brand); }
+button.ds-nav-group--fold:hover > span:first-child { filter: brightness(.94); }
+button.ds-nav-group--fold:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: 6px; }
+.ds-nav-group--fold > .ds-nav-count { padding: 0 5px; margin-left: -2px; }
+.ds-nav-group--fold .ds-nav-group__chev { order: 3; flex: none; color: var(--color-brand); transition: transform 150ms ease; }
+.ds-nav-group--fold[aria-expanded='false'] .ds-nav-group__chev { transform: rotate(-90deg); }
 .ds-nav-item {
   position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 9px; margin: 1px 0;
   border: 0; border-radius: 7px; background: transparent; text-align: left; cursor: pointer;
@@ -260,7 +267,7 @@ div:first-child > .ds-nav-group { padding-top: 6px; }
 }
 .ds-sidebar[data-collapsed='true'] .ds-nav-item { justify-content: center; padding-inline: 0; }
 .ds-sidebar[data-collapsed='true'] .ds-nav-count { position: absolute; top: 2px; right: 6px; min-width: 16px; height: 16px; font-size: 10px; }
-.ds-master-tag { display: flex; gap: 9px; align-items: center; padding: 14px 10px 0; border-top: 1px solid #eff0f3; margin-top: 12px; }
+.ds-master-tag { display: flex; gap: 9px; align-items: center; padding: 9px 10px 0; border-top: 1px solid #eff0f3; margin-top: 6px; }
 .ds-master-tag svg { width: 20px; height: 20px; color: var(--color-brand-accent); flex: none; }
 .ds-master-tag strong { display: block; font-size: 13px; color: var(--color-ink); }
 .ds-master-tag small { display: block; font-size: 12px; color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 175px; }

@@ -5,7 +5,8 @@ import { getDownloadURL, ref as storageRef } from "firebase/storage";
 import { db, storage } from "../services/firebase";
 import { callFunction } from "../services/callables";
 import { subscribeVendors } from "../services/adminFirestoreService";
-import { useCan } from "../components/AccessContext";
+import { useAccess, useCan } from "../components/AccessContext";
+import { partnerRequestsQuery } from "../services/partnerRequestsQuery";
 import DriverTripRequests from "../components/priority/DriverTripRequests";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../components/FormKit";
@@ -101,13 +102,15 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
   const [selected, setSelected] = useState<string | null>(null);
   const { toast, show } = useToast(6000);
   const canFinance = useCan("finance");
+  const access = useAccess();
 
   useEffect(() => {
     setLoadError("");
     const fail = () => setLoadError("Partner requests could not be loaded. Check your access and connection.");
     const unsubs = [
-      onSnapshot(query(collection(db, "partner_requests"), orderBy("createdAt", "desc"), limit(400)), (snap) => {
-        setRequests(snap.docs.map((d) => toRequest(d.id, d.data())));
+      onSnapshot(partnerRequestsQuery(access), (snap) => {
+        // Newest first (a staff member without the bank-details right reads an unordered query).
+        setRequests(snap.docs.map((d) => toRequest(d.id, d.data())).sort((a, b) => (b.requestedAt?.getTime() ?? 0) - (a.requestedAt?.getTime() ?? 0)));
         setLoading(false);
       }, () => { fail(); setLoading(false); }),
       subscribeVendors(setVendors),
@@ -130,7 +133,7 @@ export default function PartnerRequests({ onOpenBooking }: { onOpenBooking?: (id
       })), () => undefined));
     }
     return () => unsubs.forEach((u) => u());
-  }, [retryKey, canFinance]);
+  }, [retryKey, canFinance, access]);
 
   const payments = useMemo(
     () => [...recharges, ...duePayments].sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0)),

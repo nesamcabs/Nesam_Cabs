@@ -4,6 +4,7 @@ import { db } from "../services/firebase";
 import { subscribeToCollection, subscribeAdminNotifications, COLLECTIONS } from "../services/adminFirestoreService";
 import { normalizeVendorStatus } from "../utils/vendorStatus";
 import { canAccessPage, type AdminAccess } from "../config/permissions";
+import { partnerRequestsQuery } from "../services/partnerRequestsQuery";
 
 export interface NavBadges {
   /** Bookings waiting for office approval (status Pending). */
@@ -20,6 +21,8 @@ export interface NavBadges {
   support: number;
   /** Unread lead alerts, when the office kept the badge on (Customer Leads settings). */
   leads: number;
+  /** Partner requests (cancellation, bank change, document renewal) waiting for a decision. */
+  partnerRequests: number;
 }
 
 type BookingLike = { status?: string; assignedVendorId?: string; assignedDriverId?: string };
@@ -29,7 +32,7 @@ export const countNewBookings = (rows: readonly BookingLike[]) => rows.filter((b
 export const countAwaitingAssignment = (rows: readonly BookingLike[]) =>
   rows.filter((b) => b.assignedVendorId && !b.assignedDriverId && ["Approved", "Confirmed"].includes(b.status ?? "")).length;
 
-const EMPTY: NavBadges = { newBookings: 0, awaitingAssignment: 0, trips: 0, marketplace: 0, vendorBids: 0, vendors: 0, drivers: 0, notifications: 0, support: 0, leads: 0 };
+const EMPTY: NavBadges = { newBookings: 0, awaitingAssignment: 0, trips: 0, marketplace: 0, vendorBids: 0, vendors: 0, drivers: 0, notifications: 0, support: 0, leads: 0, partnerRequests: 0 };
 
 /**
  * Live counts for the sidebar badges and the live strip. Subscribes only to the areas the signed-in
@@ -83,7 +86,11 @@ export function useNavBadges(access: AdminAccess): NavBadges {
     if (allowed("customer-leads")) {
       unsubs.push(subscribeAdminNotifications((data) => set({ leads: data.filter((n) => !n.read && (n as { leadBadge?: boolean }).leadBadge === true).length })));
     }
-    if (allowed("support")) {
+    if (allowed("partner-requests")) {
+      // The same query the page uses, so a role the rules limit (no bank-details right) never opens a refused listener.
+      unsubs.push(onSnapshot(partnerRequestsQuery(access), (snap) => set({ partnerRequests: snap.docs.filter((d) => d.data().status === "Pending").length }), () => undefined));
+    }
+    if (allowed("support") || allowed("inbox")) {
       unsubs.push(subscribeToCollection("support_tickets", (data: any[]) => set({ support: data.filter((t) => t.status === "Open" || !t.status).length })));
     }
     return () => unsubs.forEach((u) => u());

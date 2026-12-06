@@ -16,7 +16,7 @@ export const COMPANY_UPI_ID: string = process.env.EXPO_PUBLIC_COMPANY_UPI_ID || 
  */
 export const CUSTOMER_PAYMENTS_ENABLED: boolean = false;
 export const COMPANY_NAME = 'NESAM Tours & Travels';
-export const COMPANY_LEGAL_NAME = 'NESAM Tours and Travels Private Limited';
+export const COMPANY_LEGAL_NAME = 'Nesam Tours & Travels Private Limited';
 /** Name shown in copyright notices and footers. */
 export const COPYRIGHT_HOLDER = 'Nesam Tours & Travels Private Limited';
 

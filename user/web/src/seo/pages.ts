@@ -36,7 +36,7 @@ export const SUPPORT_SEO: SeoProps = {
 
 export const ABOUT_SEO: SeoProps = {
   title: 'About NESAM Cabs',
-  description: 'NESAM Tours and Travels Private Limited — outstation cabs, one-way drop taxis, round trips, airport transfers and local rentals across Tamil Nadu and South India.',
+  description: 'Nesam Tours & Travels Private Limited — outstation cabs, one-way drop taxis, round trips, airport transfers and local rentals across Tamil Nadu and South India.',
   canonical: '/about',
 };
 

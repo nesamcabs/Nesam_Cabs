@@ -1,7 +1,8 @@
 // An approved agent's home: wallet and security deposit, New booking, and their bookings with driver details, bids,
 // payment link and cancel.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, RefreshControl, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/kit/Text';
 import { Btn, Feedback } from '../../components/kit/core';
@@ -16,13 +17,13 @@ import { formatName } from '../../utils/names';
 import { colors } from '../../theme';
 import { AgentBookingForm } from './AgentBookingForm';
 import { AGENT_BOOKING_DRAFT, AGENT_BOOKING_OPEN, tabMemory } from '../../utils/tabMemory';
-import { Field, Line, money, ui } from './agentUi';
+import { Field, money, ui } from './agentUi';
 
 const message = (e: unknown) => (e instanceof ActionError ? e.message : 'Something went wrong. Try again.');
 const share = (text: string) => void Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`);
 const ENTRY = { share: 'Booking share', cancel_charge: 'Cancel charge', payout: 'Withdrawal', adjustment: 'NESAM adjustment' } as const;
 
-function BookingCard({ card, onChanged }: { card: AgentBookingCard; onChanged: (text: string) => void }) {
+function BookingCard({ card, brand, onChanged }: { card: AgentBookingCard; brand: string; onChanged: (text: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [cancelling, setCancelling] = useState(false);
@@ -40,13 +41,28 @@ function BookingCard({ card, onChanged }: { card: AgentBookingCard; onChanged: (
     }
     setBusy(false);
   };
+  // The customer's message carries only the agent's own travels name, never NESAM's name or booking number.
   const details = () => share([
-    `NESAM booking ${card.code}`, `${card.pickup} → ${card.drop}`, `${card.date}, ${card.time} · ${card.vehicle}`, `Fare: ${money(card.fare)}`,
-    card.driver ? `Driver: ${card.driver.name} ${card.driver.phone}` : '', card.driver?.vehicle ? `Vehicle: ${card.driver.vehicle}` : '', card.otp ? `Trip OTP: ${card.otp}` : '',
-  ].filter(Boolean).join('\n'));
+    `*${brand}*`,
+    card.driver ? 'Your cab booking is confirmed' : 'Your cab booking is received',
+    '',
+    `*${card.pickup} → ${card.drop}*`,
+    `${card.date}, ${card.time}`,
+    `${card.tripType} · ${card.vehicle}`,
+    `Fare: ${money(card.fare)} (${card.payment})`,
+    ...(card.driver ? [
+      '',
+      `*Driver:* ${formatName(card.driver.name)}`,
+      ...(card.driver.phone ? [`*Phone:* ${card.driver.phone}`] : []),
+      ...(card.driver.vehicle ? [`*Vehicle:* ${card.driver.vehicle}`] : []),
+      ...(card.otp ? [`*Trip OTP:* ${card.otp}`] : []),
+    ] : []),
+    '',
+    `Thank you for choosing ${brand}.`,
+  ].join('\n'));
   const payLink = () => run(async () => {
     const link = card.paymentLink || (await agentPaymentLink(card.id)).url;
-    share(`Pay for NESAM booking ${card.code}: ${link}`);
+    share(`*${brand}*\nPlease pay ${money(card.fare)} for your ${card.pickup} → ${card.drop} booking:\n${link}`);
     return '';
   });
   const closed = ['Completed', 'Cancelled', 'Rejected'].includes(card.status);
@@ -57,15 +73,48 @@ function BookingCard({ card, onChanged }: { card: AgentBookingCard; onChanged: (
         <Text style={ui.value}>{card.code}</Text>
         <Text style={styles.status}>{card.status}</Text>
       </View>
-      <Text style={ui.small}>{card.pickup} → {card.drop}</Text>
-      <Text style={ui.small}>{card.date}, {card.time} · {card.tripType} · {card.vehicle}</Text>
-      <Text style={ui.small}>{card.customer} · {money(card.fare)} · {card.payment}{card.paid ? ' · Paid' : ''}</Text>
-      {card.status !== 'Cancelled' ? <Text style={styles.share}>{card.shareFinal ? 'Your share' : 'Your share (expected)'}: {money(card.share)}</Text> : null}
-      {card.driver ? <Text style={ui.small}>{card.driver.name} · {card.driver.phone} · {card.driver.vehicle}{card.otp ? ` · OTP ${card.otp}` : ''}</Text> : null}
+      <View style={styles.body}>
+        <Text style={styles.route}>{card.pickup} → {card.drop}</Text>
+        <Text style={styles.sub}>{card.date}, {card.time} · {card.tripType} · {card.vehicle}</Text>
+        <Text style={styles.sub}>{card.customer}{card.paid ? ' · Paid' : ''}</Text>
+      </View>
+      <View style={styles.cells}>
+        <View style={styles.cell}>
+          <Text style={styles.cellLabel}>Fare · {card.payment}</Text>
+          <Text style={styles.cellValue}>{money(card.fare)}</Text>
+        </View>
+        {card.status !== 'Cancelled' ? (
+          <View style={styles.cell}>
+            <Text style={styles.cellLabel}>{card.shareFinal ? 'Your share' : 'Your share (expected)'}</Text>
+            <Text style={[styles.cellValue, { color: colors.success }]}>{money(card.share)}</Text>
+          </View>
+        ) : null}
+      </View>
+      {card.driver ? (
+        <View style={styles.driver}>
+          <Text style={styles.driverName}>{formatName(card.driver.name)}</Text>
+          {card.driver.vehicle ? <Text style={styles.driverCar}>{card.driver.vehicle}</Text> : null}
+          <View style={styles.driverRow}>
+            {card.driver.phone ? (
+              <Pressable onPress={() => void Linking.openURL(`tel:${card.driver?.phone}`)} accessibilityRole="button" accessibilityLabel={`Call ${card.driver.name}`}
+                style={({ pressed }) => [styles.call, pressed && { opacity: 0.7 }]}>
+                <Ionicons name="call-outline" size={14} color={colors.primary} />
+                <Text style={styles.callText}>{card.driver.phone}</Text>
+              </Pressable>
+            ) : null}
+            {card.otp ? (
+              <View style={styles.otp}>
+                <Text style={styles.otpLabel}>OTP</Text>
+                <Text style={styles.otpValue}>{card.otp}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
 
       {card.bids.length ? (
-        <View style={{ gap: 6 }}>
-          <Text style={ui.value}>Bids</Text>
+        <View style={styles.bids}>
+          <Text style={styles.cellLabel}>Bids</Text>
           {card.bids.map((bid) => (
             <View key={bid.id} style={ui.line}>
               <Text style={ui.lineLabel}>{formatName(bid.name)} · {money(bid.amount)}</Text>
@@ -73,7 +122,9 @@ function BookingCard({ card, onChanged }: { card: AgentBookingCard; onChanged: (
             </View>
           ))}
         </View>
-      ) : card.mode === 'bid' && !card.driver && !closed ? <Text style={ui.small}>Waiting for bids.</Text> : null}
+      ) : card.mode === 'bid' && !card.driver && !closed ? (
+        <Text style={styles.waiting}>Waiting for bids{card.bidStart ? ` · ${money(card.bidStart)} to ${money(card.payout)}` : ''}</Text>
+      ) : null}
 
       {cancelling ? (
         <>
@@ -94,8 +145,37 @@ function BookingCard({ card, onChanged }: { card: AgentBookingCard; onChanged: (
   );
 }
 
+type AgentTab = 'profile' | 'booking' | 'history';
+const TABS: { key: AgentTab; label: string; icon: [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap] }[] = [
+  { key: 'profile', label: 'Profile', icon: ['person-outline', 'person'] },
+  { key: 'booking', label: 'New booking', icon: ['add-circle-outline', 'add-circle'] },
+  { key: 'history', label: 'History', icon: ['time-outline', 'time'] },
+];
+
+// Flat white bar like the partner app's: the open tab has a short red line above it and a filled red icon.
+function AgentTabs({ current, onSelect }: { current: AgentTab; onSelect: (tab: AgentTab) => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.tabs, { paddingBottom: 6 + insets.bottom }]} accessibilityRole="tablist">
+      {TABS.map((t) => {
+        const on = current === t.key;
+        const color = on ? colors.primary : colors.muted;
+        return (
+          <Pressable key={t.key} onPress={() => onSelect(t.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label}
+            style={({ pressed }) => [styles.tab, pressed && { opacity: 0.7 }]}>
+            {on ? <View style={styles.tabLine} /> : null}
+            <Ionicons name={t.icon[on ? 1 : 0]} size={24} color={color} />
+            <Text style={[styles.tabText, on && { fontWeight: '600' }, { color }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{t.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
   const [home, setHome] = useState<AgentHomeData | null>(null);
+  const [tab, setTab] = useState<'profile' | 'history'>('history');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
@@ -129,7 +209,14 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
   // After a refresh with New booking open the list effect above does not run, so the account is loaded once here.
   useEffect(() => { if (booking) void reload(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = () => { setLoading(true); void reload(); };
-  const done = (text: string) => { setNotice(text); setBooking(false); refresh(); };
+  // A booking that was just placed (or any change) lands on History, where the new booking and its bids are.
+  const done = (text: string) => { setNotice(text); setBooking(false); setTab('history'); refresh(); };
+  const choose = (next: AgentTab) => {
+    setNotice('');
+    if (next === 'booking') { setBooking(true); return; }
+    if (booking) setBooking(false);
+    setTab(next);
+  };
 
   const withdraw = async () => {
     if (withdrawing) return;
@@ -140,7 +227,9 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
       await requestAgentPayout(payoutId.current, Number(amount));
       payoutId.current = '';
       setAmount('');
-      done('Withdrawal requested. NESAM will pay to your UPI.');
+      // Stays on Profile, where the wallet and the withdrawal are.
+      setNotice('Withdrawal requested. NESAM will pay to your UPI.');
+      refresh();
     } catch (e) {
       setPayoutError(message(e));
     }
@@ -158,38 +247,48 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
     );
   }
 
-  if (booking) {
-    return (
-      <Screen>
-        <View style={styles.column}>
-          <AgentBookingForm home={home} onDone={done} onBack={() => setBooking(false)} />
-        </View>
-      </Screen>
-    );
-  }
-
   const { rules, wallet } = home;
   const short = Math.max(0, rules.deposit - home.depositHeld);
   const blocked = !rules.on ? 'Agent booking is switched off for now.'
     : !rules.ready ? 'NESAM has not set the agent rules yet.'
     : short ? `Pay the security deposit of ${money(short)} to NESAM to start booking.`
     : wallet.available < 0 ? 'Your wallet is in minus. Clear it with NESAM to book again.' : '';
+  const bar = <AgentTabs current={booking ? 'booking' : tab} onSelect={choose} />;
+  // What the customer sees on a shared message: the agent's own travels name.
+  const brand = formatName(home.agent.business || home.agent.name);
+  const credits = home.entries.filter((e) => e.status !== 'cancelled');
+  const blockedCard = blocked ? (
+    <View style={styles.notice} accessibilityRole="alert">
+      <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
+      <Text style={styles.noticeText}>{blocked}</Text>
+      {short || wallet.available < 0 ? <Btn title={`Call ${SUPPORT.display}`} icon="call-outline" kind="secondary" small onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} /> : null}
+    </View>
+  ) : null;
+
+  if (booking) {
+    return (
+      <Screen footer={bar} flushFooter>
+        <View style={styles.column}>
+          {blockedCard ?? <AgentBookingForm home={home} onDone={done} onBack={() => setBooking(false)} />}
+        </View>
+      </Screen>
+    );
+  }
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} />}>
+    <Screen refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} />} footer={bar} flushFooter>
       <View style={styles.column}>
+        <Feedback message={notice} />
+        <Feedback tone="error" message={error} />
+
+        {tab === 'profile' ? (
+        <>
         <View style={styles.head}>
-          <View style={styles.headSide} />
           <View style={styles.headMid}>
             <Text style={styles.name}>{formatName(home.agent.name)}</Text>
             <Text style={styles.centred}>{home.agent.code} · {home.agent.business}</Text>
           </View>
-          <View style={[styles.headSide, { alignItems: 'flex-end' }]}>
-            <Btn title="Sign out" kind="text" small onPress={signOut} />
-          </View>
         </View>
-        <Feedback message={notice} />
-        <Feedback tone="error" message={error} />
 
         <View style={styles.hero}>
           <Text style={styles.centred}>Wallet balance</Text>
@@ -222,31 +321,32 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
             <Text style={styles.depAmount}>{money(home.depositHeld)}</Text>
           </View>
           {short ? <Text style={styles.centred}>Pay by UPI or cash to NESAM. The office records it here.</Text> : null}
-          {short || wallet.available < 0 ? <Btn title={`Call ${SUPPORT.display}`} icon="call-outline" kind="secondary" small onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} /> : null}
         </View>
 
-        {blocked ? (
-          <View style={styles.notice} accessibilityRole="alert">
-            <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
-            <Text style={styles.noticeText}>{blocked}</Text>
+        <Text style={styles.section}>Credit details</Text>
+        {credits.length ? (
+          <View style={ui.card}>
+            {credits.map((e, i) => (
+              <View key={i} style={[styles.entry, i > 0 && styles.entryRule]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={ui.value}>{ENTRY[e.type as keyof typeof ENTRY] ?? e.type}</Text>
+                  {e.note || e.status === 'pending' ? <Text style={ui.small}>{[e.note, e.status === 'pending' ? 'waiting' : ''].filter(Boolean).join(' · ')}</Text> : null}
+                </View>
+                <Text style={[styles.entryAmount, { color: e.direction === 'credit' ? colors.success : colors.primary }]}>{e.direction === 'credit' ? '+' : '-'}{money(e.amount)}</Text>
+              </View>
+            ))}
           </View>
-        ) : null}
-        <Btn title="New booking" icon="add" full disabled={!!blocked} onPress={() => { setNotice(''); setBooking(true); }} />
+        ) : <View style={styles.empty}><Text style={styles.centred}>No credits yet. Your share of each booking appears here.</Text></View>}
 
+        {blockedCard}
+        <Btn title="Sign out" kind="text" full onPress={signOut} />
+        </>
+        ) : (
+        <>
         <Text style={styles.section}>My bookings</Text>
-        {home.bookings.length ? home.bookings.map((card) => <BookingCard key={card.id} card={card} onChanged={done} />) : <View style={styles.empty}><Text style={styles.centred}>No bookings yet.</Text></View>}
-
-        {home.entries.length ? (
-          <>
-            <Text style={styles.section}>Wallet history</Text>
-            <View style={ui.card}>
-              {home.entries.filter((e) => e.status !== 'cancelled').map((e, i) => (
-                <Line key={i} label={`${ENTRY[e.type as keyof typeof ENTRY] ?? e.type}${e.note ? ` · ${e.note}` : ''}${e.status === 'pending' ? ' · waiting' : ''}`}
-                  value={`${e.direction === 'credit' ? '+' : '-'}${money(e.amount)}`} />
-              ))}
-            </View>
-          </>
-        ) : null}
+        {home.bookings.length ? home.bookings.map((card) => <BookingCard key={card.id} card={card} brand={brand} onChanged={done} />) : <View style={styles.empty}><Text style={styles.centred}>No bookings yet.</Text></View>}
+        </>
+        )}
       </View>
     </Screen>
   );
@@ -255,7 +355,10 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
 const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: 520, alignSelf: 'center', gap: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 2 },
-  headSide: { width: 78 },
+  tabs: { flexDirection: 'row', backgroundColor: colors.white, paddingHorizontal: 4 },
+  tab: { flex: 1, minWidth: 0, minHeight: 62, alignItems: 'center', justifyContent: 'center', gap: 5, paddingTop: 4 },
+  tabLine: { position: 'absolute', top: -1, width: 34, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: colors.primary },
+  tabText: { fontSize: 11, lineHeight: 15, fontWeight: '500', textAlign: 'center' },
   headMid: { flex: 1, alignItems: 'center', gap: 2 },
   name: { fontSize: 18, fontWeight: '700', color: colors.ink, textAlign: 'center' },
   centred: { fontSize: 12, lineHeight: 18, color: colors.muted, textAlign: 'center' },
@@ -272,8 +375,28 @@ const styles = StyleSheet.create({
   noticeText: { fontSize: 12.5, lineHeight: 18, fontWeight: '600', color: colors.warning, textAlign: 'center' },
   empty: { paddingVertical: 18, borderRadius: 14, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', backgroundColor: colors.white },
   section: { fontSize: 15, fontWeight: '700', color: colors.ink, marginTop: 10, textAlign: 'center' },
-  ticket: { borderWidth: 1, borderColor: colors.border, borderLeftWidth: 5, borderLeftColor: colors.primary, borderRadius: 12, padding: 12, gap: 4, backgroundColor: colors.white },
-  status: { fontSize: 12, fontWeight: '700', color: colors.primary },
-  share: { fontSize: 13, fontWeight: '700', color: colors.success },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  ticket: { borderWidth: 1, borderColor: colors.border, borderTopWidth: 4, borderTopColor: colors.primary, borderRadius: 12, padding: 12, gap: 8, backgroundColor: colors.white },
+  status: { fontSize: 11.5, fontWeight: '700', color: colors.primary, backgroundColor: colors.primarySoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, overflow: 'hidden' },
+  body: { alignItems: 'center', gap: 2 },
+  route: { fontSize: 15, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  sub: { fontSize: 12, lineHeight: 18, color: colors.muted, textAlign: 'center' },
+  cells: { flexDirection: 'row', gap: 8 },
+  cell: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 12, backgroundColor: colors.primarySoft },
+  cellLabel: { fontSize: 11, fontWeight: '600', color: colors.muted, textAlign: 'center' },
+  cellValue: { fontSize: 16, fontWeight: '800', color: colors.ink, textAlign: 'center' },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 },
+  entryRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  entryAmount: { fontSize: 15, fontWeight: '800' },
+  driver: { alignItems: 'center', gap: 3, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  driverName: { fontSize: 14, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  driverCar: { fontSize: 12.5, fontWeight: '600', color: colors.muted, textAlign: 'center', letterSpacing: 0.3 },
+  driverRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', alignItems: 'center', marginTop: 4 },
+  call: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
+  callText: { fontSize: 12.5, fontWeight: '600', color: colors.ink },
+  otp: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.primarySoft },
+  otpLabel: { fontSize: 11, fontWeight: '600', color: colors.muted },
+  otpValue: { fontSize: 14, fontWeight: '800', color: colors.primary, letterSpacing: 1.5 },
+  bids: { gap: 6, paddingTop: 2 },
+  waiting: { fontSize: 12, fontWeight: '600', color: colors.muted, textAlign: 'center' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2, justifyContent: 'center', alignItems: 'center' },
 });

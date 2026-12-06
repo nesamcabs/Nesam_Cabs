@@ -168,3 +168,44 @@ html body .shell .footer .footer__legal {
     right: -14px;
   }
 }
+
+/* Company line (6 Dec, design C "Plain line"): who NESAM Cabs is, with the registered address and phone, above the copyright row. */
+html body .shell .footer .footer__company {
+  margin: 30px 0 0;
+  padding: 13px 10px;
+  border-top: 1px solid #e6e7ea;
+  border-bottom: 1px solid #e6e7ea;
+  color: #374151;
+  font-size: 0.86rem;
+  line-height: 1.75;
+  text-align: center;
+}
+html body .shell .footer .footer__company strong:first-child {
+  color: var(--brand);
+}
+html body .shell .footer .footer__company i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 10px;
+  border-radius: 50%;
+  background: var(--brand);
+  vertical-align: middle;
+}
+html body .shell .footer .footer__company a {
+  color: inherit;
+  font-weight: 600;
+}
+html body .shell .footer .footer__company + .footer__legal {
+  margin-top: 0;
+  border-top: 0;
+}
+@media (max-width: 640px) {
+  html body .shell .footer .footer__company i {
+    display: block;
+    width: 0;
+    height: 4px;
+    margin: 0;
+    background: transparent;
+  }
+}

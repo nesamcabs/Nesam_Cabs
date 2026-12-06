@@ -18,6 +18,7 @@ export function Screen({
   edges = ['top'],
   padded = true,
   footer,
+  flushFooter = false,
   refreshControl,
 }: {
   children: React.ReactNode;
@@ -25,6 +26,8 @@ export function Screen({
   edges?: Edge[];
   padded?: boolean;
   footer?: React.ReactNode;
+  /** The footer sits edge to edge with no padding (a tab bar). */
+  flushFooter?: boolean;
   refreshControl?: React.ComponentProps<typeof ScrollView>['refreshControl'];
 }) {
   const body = scroll ? (
@@ -42,7 +45,7 @@ export function Screen({
     <SafeAreaView style={styles.screen} edges={edges}>
       <KeyboardAvoid>
         {body}
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
+        {footer ? <View style={flushFooter ? styles.footerFlush : styles.footer}>{footer}</View> : null}
       </KeyboardAvoid>
     </SafeAreaView>
   );
@@ -488,6 +491,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
+  },
+  footerFlush: {
+    backgroundColor: colors.white,
+    borderTopWidth: 1,
+    borderTopColor: '#E7E9EE',
   },
   card: {
     backgroundColor: colors.card,

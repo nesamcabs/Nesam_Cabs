@@ -15,10 +15,12 @@ import {
   PAY_MINUTES, PAY_PENALTY_MAX, payToConfirmOf, ledgerAccessOf, type LedgerAccess,
 } from "../domain/updates";
 import PayPayments from "../components/PayPayments";
+import { inboxProblem, inboxSettingsOf, TEMPLATE_LIMITS, TEMPLATE_WORDS, type InboxSettings, type InboxTemplate } from "../domain/inboxSettings";
 import "../styles/ruleBoard.css";
 import "../styles/updates.css";
+import "../styles/inboxSettings.css";
 
-export type UpdatesSection = "sos" | "app" | "rating" | "support" | "tds" | "deposit" | "share" | "photos" | "pay" | "ledger";
+export type UpdatesSection = "sos" | "app" | "rating" | "support" | "tds" | "deposit" | "share" | "photos" | "pay" | "ledger" | "inbox";
 
 /** The saved settings/updates, and a save that writes only the part a page owns. */
 function useUpdates() {
@@ -482,7 +484,83 @@ function PhotosPage() {
   );
 }
 
-const PAGE = { sos: SosPage, app: AppPage, rating: RatingPage, support: SupportPage, tds: TdsPage, deposit: DepositPage, share: SharePage, photos: PhotosPage, pay: PayPage, ledger: LedgerAppsPage };
+// ── Inbox (Operations → Inbox) ───────────────────────────────────────────
+
+function InboxPage() {
+  const { saved, loadError, save, canEdit } = useUpdates();
+  const form = useForm<InboxSettings>(saved === undefined ? undefined : inboxSettingsOf(saved), (inbox) => save({ inbox }));
+  const v = form.value;
+  const locked = !canEdit || !v || form.busy;
+  const problem = v ? inboxProblem(v) ?? "" : "";
+  const set = (next: Partial<InboxSettings>) => v && form.change({ ...v, ...next });
+  const num = (x: string) => Number(x.replace(/\D/g, "")) || 0;
+  const shownNum = (n: number) => (n ? String(n) : "");
+  const setTemplate = (id: string, patch: Partial<InboxTemplate>) => v && set({ templates: v.templates.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+  const addTemplate = () => v && v.templates.length < TEMPLATE_LIMITS.count && set({ templates: [...v.templates, { id: `t${Date.now().toString(36)}`, label: "", text: "", on: true }] });
+  const move = (i: number, d: -1 | 1) => {
+    if (!v) return;
+    const to = i + d;
+    if (to < 0 || to >= v.templates.length) return;
+    const next = [...v.templates];
+    [next[i], next[to]] = [next[to]!, next[i]!];
+    set({ templates: next });
+  };
+  return (
+    <Sheet title="Inbox" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
+      help={<InfoTip title="Inbox" what="Every control of Operations → Inbox: reply time, alerts, who can give a message to whom, which reply buttons show, the three views and the quick-reply templates." how="Saved here, applied on the next open of the Inbox. Nothing here changes a customer's booking or money." caution="These are read by the admin panel only. WhatsApp and Email cannot be switched on from here until the accounts are connected." />}>
+      <Lane icon="clock" title="Reply time" fieldsClass="up-two">
+        <OnOff label="Show a reply timer on new messages" checked={v?.sla.on === true} disabled={locked} onChange={(on) => v && set({ sla: { ...v.sla, on } })} />
+        <Tile label="First reply within" unit="minutes" info={null} value={shownNum(v?.sla.minutes ?? 0)} disabled={locked || !v?.sla.on} inputMode="numeric" onChange={(x) => v && set({ sla: { ...v.sla, minutes: num(x) } })} />
+      </Lane>
+      <Lane icon="bell-ring" title="New message alerts" fieldsClass="up-three">
+        <OnOff label="Chime sound" checked={v?.alert.sound === true} disabled={locked} onChange={(sound) => v && set({ alert: { ...v.alert, sound } })} />
+        <OnOff label="Pop-up message" checked={v?.alert.popup === true} disabled={locked} onChange={(popup) => v && set({ alert: { ...v.alert, popup } })} />
+        <OnOff label="Count in the browser tab" checked={v?.alert.tabCount === true} disabled={locked} onChange={(tabCount) => v && set({ alert: { ...v.alert, tabCount } })} />
+      </Lane>
+      <Lane icon="user-round-check" title="Giving a message to staff" fieldsClass="up-three">
+        <OnOff label="Staff can give a message to a colleague" checked={v?.assign.allow === true} disabled={locked} onChange={(allow) => v && set({ assign: { ...v.assign, allow } })} />
+        <OnOff label="Whoever starts work gets it" checked={v?.assign.autoSelf === true} disabled={locked} onChange={(autoSelf) => v && set({ assign: { ...v.assign, autoSelf } })} />
+        <OnOff label="Staff can take over a colleague's message" checked={v?.assign.takeOver === true} disabled={locked} onChange={(takeOver) => v && set({ assign: { ...v.assign, takeOver } })} />
+      </Lane>
+      <Lane icon="send" title="Reply buttons" fieldsClass="up-three">
+        <OnOff label="Email" checked={v?.buttons.email === true} disabled={locked} onChange={(email) => v && set({ buttons: { ...v.buttons, email } })} />
+        <OnOff label="WhatsApp (opens WhatsApp)" checked={v?.buttons.whatsapp === true} disabled={locked} onChange={(whatsapp) => v && set({ buttons: { ...v.buttons, whatsapp } })} />
+        <OnOff label="Call" checked={v?.buttons.call === true} disabled={locked} onChange={(call) => v && set({ buttons: { ...v.buttons, call } })} />
+        <OnOff label="Internal note" checked={v?.buttons.note === true} disabled={locked} onChange={(note) => v && set({ buttons: { ...v.buttons, note } })} />
+      </Lane>
+      <Lane icon="layout-grid" title="Views" fieldsClass="up-three">
+        <OnOff label="Board view" checked={v?.views.board === true} disabled={locked} onChange={(board) => v && set({ views: { ...v.views, board } })} />
+        <OnOff label="Focus view" checked={v?.views.focus === true} disabled={locked} onChange={(focus) => v && set({ views: { ...v.views, focus } })} />
+        <Choice label="Opens with" value={v?.views.start} disabled={locked} options={[["chat", "Chat"], ["board", "Board"], ["focus", "Focus"]] as const} onChange={(start) => v && set({ views: { ...v.views, start } })} />
+        <OnOff label="Focus shows a suggested reply" checked={v?.focus.suggest === true} disabled={locked} onChange={(suggest) => v && set({ focus: { ...v.focus, suggest } })} />
+        <Tile label="Board keeps finished messages for" unit="days" info={null} value={shownNum(v?.focus.doneDays ?? 0)} disabled={locked} inputMode="numeric" onChange={(x) => v && set({ focus: { ...v.focus, doneDays: num(x) } })} />
+      </Lane>
+      <Lane icon="message-square" title="Quick-reply templates" fieldsClass="ibs-one">
+        <p className="ibs-help">Words you may use: {TEMPLATE_WORDS.map(([w, what]) => <span key={w} title={what}><code>{w}</code></span>)}. The first switched-on template is the Focus suggestion.</p>
+        {(v?.templates ?? []).map((t, i) => (
+          <div key={t.id} className={`ibs-tpl ${t.on ? "" : "is-off"}`}>
+            <OnOff label="On" checked={t.on} disabled={locked} onChange={(on) => setTemplate(t.id, { on })} />
+            <input className="ibs-name" aria-label="Template name" placeholder="Name" maxLength={TEMPLATE_LIMITS.label} value={t.label} disabled={locked} onChange={(e) => setTemplate(t.id, { label: e.target.value })} />
+            <textarea aria-label="Template message" placeholder="Message" rows={2} maxLength={TEMPLATE_LIMITS.text} value={t.text} disabled={locked} onChange={(e) => setTemplate(t.id, { text: e.target.value })} />
+            <span className="ibs-tools">
+              <button type="button" aria-label="Move up" disabled={locked || i === 0} onClick={() => move(i, -1)}>↑</button>
+              <button type="button" aria-label="Move down" disabled={locked || i === v!.templates.length - 1} onClick={() => move(i, 1)}>↓</button>
+              <button type="button" aria-label="Remove template" disabled={locked} onClick={() => set({ templates: v!.templates.filter((x) => x.id !== t.id) })}>Remove</button>
+            </span>
+          </div>
+        ))}
+        <button type="button" className="ibs-add" disabled={locked || (v?.templates.length ?? 0) >= TEMPLATE_LIMITS.count} onClick={addTemplate}>+ Add a template ({v?.templates.length ?? 0}/{TEMPLATE_LIMITS.count})</button>
+      </Lane>
+      <Lane icon="globe" title="Connections" fieldsClass="ibs-one">
+        <p className="ibs-help"><b>App, Website form, AI chat:</b> connected (customer requests already reach the office).</p>
+        <p className="ibs-help"><b>WhatsApp Business:</b> not connected. Needs the Meta business account and an approved number.</p>
+        <p className="ibs-help"><b>Email inbox:</b> not connected. Needs the support mailbox. Replies by Email already go out from the server.</p>
+      </Lane>
+    </Sheet>
+  );
+}
+
+const PAGE = { inbox: InboxPage, sos: SosPage, app: AppPage, rating: RatingPage, support: SupportPage, tds: TdsPage, deposit: DepositPage, share: SharePage, photos: PhotosPage, pay: PayPage, ledger: LedgerAppsPage };
 
 /** Sidebar → Updates. Every switch here is read by the server or the apps; all are off until saved on. */
 export default function Updates({ section }: { section: UpdatesSection }) {

@@ -26,6 +26,8 @@ import Locations from "./pages/Locations";
 import LocalDuties from "./pages/LocalDuties";
 import Pricing, { CATEGORIES_VIEW, type PricingView } from "./pages/Pricing";
 import Support from "./pages/Support";
+import Inbox from "./pages/Inbox";
+import Connections from "./pages/Connections";
 import Offers from "./pages/Offers";
 import Reviews from "./pages/Reviews";
 import DriverRatings from "./pages/DriverRatings";
@@ -82,6 +84,8 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   bookings: { title: "All Bookings", breadcrumb: ["Operations", "Bookings"] },
   "quick-fare": { title: "Quick fare", breadcrumb: ["Operations", "Quick fare"] },
   "customer-leads": { title: "Customer Leads", breadcrumb: ["Operations", ""] },
+  inbox: { title: "Inbox", breadcrumb: ["Operations", ""] },
+  connections: { title: "Connections", breadcrumb: ["Customers & Support", "Connections"] },
   business: { title: "Business Accounts", breadcrumb: ["People & Fleet", ""] },
   "vendor-drivers": { title: "Fleet Drivers", breadcrumb: ["People & Fleet", ""] },
   verification: { title: "Verification", breadcrumb: ["People & Fleet", ""] },
@@ -126,6 +130,7 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   "updates-agent": { title: "Agent Booking", breadcrumb: ["Updates", "Agent Booking"] },
   "updates-pay": { title: "Pay to Confirm", breadcrumb: ["Updates", "Pay to Confirm"] },
   "updates-ledger": { title: "Ledger in Apps", breadcrumb: ["Updates", "Ledger in Apps"] },
+  "updates-inbox": { title: "Inbox settings", breadcrumb: ["Updates", "Inbox"] },
   penalties: { title: "Penalties & Disputes", breadcrumb: ["Finance", ""] },
   reports: { title: "Reports & Analytics", breadcrumb: ["Finance", "Reports & Analytics"] },
   b2b: { title: "Corporate & B2B Integrations", breadcrumb: ["Office", ""] },
@@ -145,18 +150,47 @@ const NAV_ORDER = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id));
 /** A "profile:<id>" tab opens that record's profile on the Driver Partners / Vehicles registry. */
 const profileOf = (tab?: string) => (tab?.startsWith("profile:") ? tab.slice("profile:".length) : undefined);
 
+/**
+ * The open page lives in the address (#/inbox, #/drivers?tab=…, #/booking/<id>) so a browser refresh
+ * stays on the same page instead of going back to the home page.
+ */
+function readRoute(): { page?: string; tab?: string; bookingId?: string } {
+  try {
+    const raw = window.location.hash.replace(/^#\/?/, "");
+    if (!raw) return {};
+    const [path = "", query = ""] = raw.split("?");
+    const tab = new URLSearchParams(query).get("tab") ?? undefined;
+    if (path.startsWith("booking/")) return { bookingId: decodeURIComponent(path.slice("booking/".length)) || undefined };
+    return { page: decodeURIComponent(path), tab };
+  } catch { return {}; }
+}
+function writeRoute(page: string, tab: string | undefined, bookingId: string | null) {
+  const next = bookingId ? `#/booking/${encodeURIComponent(bookingId)}` : `#/${page}${tab ? `?tab=${encodeURIComponent(tab)}` : ""}`;
+  if (window.location.hash !== next) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${next}`);
+}
+
 function AdminShell({ session }: { session: AdminSession }) {
   const home = landingPage(session.access, NAV_ORDER) ?? "dashboard";
-  const [activePage, setActivePage] = useState(home);
+  // Where this refresh should land: the page in the address when it exists and this staff ID may open it.
+  const [start] = useState(() => {
+    const r = readRoute();
+    if (r.bookingId && canAccessPage(session.access, "bookings")) return { page: "bookings", tab: undefined, bookingId: r.bookingId };
+    if (r.page) {
+      const d = resolveAdminDestination(r.page, r.tab);
+      if (pageMeta[d.page] && canAccessPage(session.access, d.page)) return { page: d.page, tab: d.tab, bookingId: null };
+    }
+    return { page: home, tab: undefined, bookingId: null };
+  });
+  const [activePage, setActivePage] = useState(start.page);
   const [collapsed, setCollapsed] = useState(false);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(
-    null,
+    start.bookingId,
   );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [profileVisit, setProfileVisit] = useState(0);
   const badges = useNavBadges(session.access);
   useAutoCancelSweep(session.access.permissions.includes("operations"));
-  const [bookingsTab, setBookingsTab] = useState<string | undefined>(undefined);
+  const [bookingsTab, setBookingsTab] = useState<string | undefined>(start.tab);
   const { toast, show: showToast } = useToast(9000);
   // Creating a booking needs the Bookings → Create right; Quick Fare hides its Book buttons without it.
   const canCreateBooking = canDo(session.access, "Bookings", "create");
@@ -168,6 +202,7 @@ function AdminShell({ session }: { session: AdminSession }) {
   useEffect(() => saveDeskPrefs({ desk, source }), [desk, source]);
 
   const currentPage = selectedBookingId ? "booking-detail" : activePage;
+  useEffect(() => writeRoute(activePage, bookingsTab, selectedBookingId), [activePage, bookingsTab, selectedBookingId]);
   const baseMeta = pageMeta[currentPage] || pageMeta["dashboard"];
   // The top bar names the page the way the sidebar does; detail screens keep their own title.
   const navLabel = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === currentPage)?.label;
@@ -428,6 +463,8 @@ function AdminShell({ session }: { session: AdminSession }) {
         return <Updates key="pay" section="pay" />;
       case "updates-ledger":
         return <Updates key="ledger" section="ledger" />;
+      case "updates-inbox":
+        return <Updates key="inbox" section="inbox" />;
       case "updates-photos":
         return <Updates key="photos" section="photos" />;
       case "settings":
@@ -436,6 +473,10 @@ function AdminShell({ session }: { session: AdminSession }) {
         return <SecurityEvents onOpenBooking={(id) => openTarget("booking-detail", id)} />;
       case "legal":
         return <LegalDocuments />;
+      case "connections":
+        return <Connections />;
+      case "inbox":
+        return <Inbox onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
       case "support":
         return <Support onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
       case "customer-leads":

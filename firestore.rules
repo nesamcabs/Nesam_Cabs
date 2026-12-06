@@ -955,7 +955,9 @@ service cloud.firestore {
 
     // Collection-group reads of bids (admin review queue, vendor "my bids").
     match /{path=**}/bids/{bidId} {
-      allow read: if isAdmin()
+      // Bid amounts are partner payouts: staff need the payout right here too, as on the marketplace_trips/{id}/bids rule
+      // above (a collection-group read would otherwise let any active staff member list every bid).
+      allow read: if staffFlag('sensitive', 'vendorPayout')
                   || (isVendor() && resource.data.get('vendorId', '') == uid())
                   || (isDriver() && resource.data.get('driverId', '') == uid());
     }
@@ -1359,7 +1361,9 @@ service cloud.firestore {
     // Partner requests (duty cancellation, bank change, document renewal) — written only by
     // requestDutyCancellation / submitPartnerRequest / decidePartnerRequest (functions/src/partnerOps.ts).
     match /partner_requests/{requestId} {
-      allow read: if isAdmin()
+      // A bank change request holds the partner's full account number: only staff with the bank-details right read it
+      // (the admin list asks for the other two kinds only when the signed-in staff member lacks that right).
+      allow read: if (isAdmin() && (resource.data.type != 'bank_change' || staffFlag('sensitive', 'bankDetails')))
                   || (isVendor() && resource.data.get('vendorId', '') == uid())
                   || (isDriver() && resource.data.get('driverId', '') == uid());
       allow write: if false;
@@ -1476,7 +1480,9 @@ service cloud.firestore {
     // Written only by the local-duty functions (functions/src/localShifts.ts) and the photo check: no client, staff included,
     // may create, change or delete one, so a duty's status, photo check, position and totals are always the server's.
     match /local_shifts/{shiftId} {
-      allow read: if isAdmin()
+      // A duty carries the driver's position, the cash they hold and what each order billed, so staff need the payout
+      // right (as for bookings and the marketplace); every other staff member gets nothing from this collection.
+      allow read: if staffFlag('sensitive', 'vendorPayout')
                   || (isSignedIn() && (resource.data.driverId == uid() || resource.data.vendorId == uid()));
       allow write: if false;
     }

@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useCustomerData } from '@core/context/CustomerData';
 import { formatPhone } from '@core/utils/format';
-import { COMPANY_LEGAL_NAME, SUPPORT } from '@core/config/constants';
+import { SUPPORT } from '@core/config/constants';
 import { useInbox } from '@/state/Inbox';
 import { useAuth } from '@/state/Auth';
 import { useBooking } from '@/state/Booking';
@@ -379,6 +379,9 @@ function ProfileMenu() {
   );
 }
 
+/** The company as the registration papers (and the Meta business account) write it, with the street address, for the footer line. */
+const FOOTER_COMPANY = { name: "Nesam Tours & Travels Private Limited", address: "77/B, Goundar Street, Koduvilarpatti, Theni, Tamil Nadu 625534" } as const;
+
 function Footer() {
   const scrollToConsole = () => scrollToBookingForm();
   const t = useT();
@@ -485,8 +488,13 @@ function Footer() {
             </ul>
           </nav>
         </div>
+        <p className="footer__company">
+          <strong>Nesam Cabs</strong> is a brand of <strong>{FOOTER_COMPANY.name}</strong>
+          <i aria-hidden="true" />{FOOTER_COMPANY.address}
+          <i aria-hidden="true" />Phone: <a href={`tel:${SUPPORT.phone}`}>{SUPPORT.display}</a>
+        </p>
         <div className="footer__legal">
-          <span>© {new Date().getFullYear()} NESAM Cabs · {t('A Unit of {company}', { company: COMPANY_LEGAL_NAME })}</span>
+          <span>© {new Date().getFullYear()} NESAM Cabs · {t('A Unit of {company}', { company: FOOTER_COMPANY.name })}</span>
           <span>{t('Cash or UPI to your driver · nothing is charged when you book')}</span>
         </div>
       </div>

@@ -80,6 +80,8 @@ export const PAGE_ACCESS: Record<string, Permission | null | "super"> = {
   reviews: "engagement",
   "driver-ratings": "engagement",
   support: "engagement",
+  inbox: "engagement",
+  connections: "system",
   b2b: "system",
   "partner-rules": "system",
   "updates-sos": "system",
@@ -93,6 +95,7 @@ export const PAGE_ACCESS: Record<string, Permission | null | "super"> = {
   "updates-agent": "system",
   "updates-pay": "system",
   "updates-ledger": "system",
+  "updates-inbox": "system",
   settings: "system",
   security: "system",
   legal: "system",
@@ -136,6 +139,8 @@ export const PAGE_MODULE: Record<string, StaffModule | StaffModule[]> = {
   reports: "Reports & GST",
   notifications: "Communication",
   support: "Support",
+  inbox: "Support",
+  connections: "Settings",
   reviews: "Support",
   "driver-ratings": "Support",
   pricing: "Settings",
@@ -162,6 +167,7 @@ export const PAGE_MODULE: Record<string, StaffModule | StaffModule[]> = {
   "updates-agent": "Settings",
   "updates-pay": "Settings",
   "updates-ledger": "Settings",
+  "updates-inbox": "Settings",
 };
 
 /** Page-level action a Staff ID needs beyond View (none now: booking creation is checked on Quick Fare with Bookings → Create). */
@@ -239,6 +245,10 @@ export function hasFlag(access: AdminAccess, group: FlagGroup, key: string): boo
 /** Separate right a page's data needs on top of its module (the rules refuse the reads otherwise). */
 const PAGE_FLAG: Record<string, [FlagGroup, string]> = {
   marketplace: ["sensitive", "vendorPayout"],
+  // 6 Dec: partner bids are partner payout amounts, so they need the same right as the Marketplace.
+  "vendor-bids": ["sensitive", "vendorPayout"],
+  // Local duties show each fleet's cash in hand and order totals; the rules give local_shifts to the same right.
+  "local-duties": ["sensitive", "vendorPayout"],
   offers: ["partnerRights", "viewCoupons"],
 };
 
