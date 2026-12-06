@@ -1,6 +1,6 @@
 // Updates → Agent Booking: the switch and rules, 12-hour invite links, agents with their money, withdrawals and the
 // bookings agents made.
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { getDownloadURL, ref } from "firebase/storage";
 import { db, storage } from "../services/firebase";
@@ -8,6 +8,11 @@ import { describeDataError, subscribeToCollection, subscribeToDocument } from ".
 import { ActionError, callFunction, newId } from "../services/callables";
 import { useCan, useCanDo } from "../components/AccessContext";
 import { Notice } from "../components/FormKit";
+import { Modal } from "../components/Feedback";
+import { Badge, Button, Icon } from "../components/ui";
+import VerificationDocuments from "../components/partners/VerificationDocuments";
+import { isUploaded, markKey, readiness, type DocMark, type VerifyDoc } from "../domain/verificationDocs";
+import type { Raw } from "../domain/partners";
 import { Lane, Tile } from "../components/RuleBoard";
 import InfoTip from "../components/ui/InfoTip";
 import { formatName } from "../domain/names";
@@ -15,6 +20,7 @@ import { formatDateTime12 } from "../utils/time";
 import "../styles/ruleBoard.css";
 import "../styles/updates.css";
 import "../styles/agentBooking.css";
+import "../styles/verificationReview.css";
 
 type AgentStatus = "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
 type Action = "approve" | "reject" | "suspend" | "reactivate";
@@ -173,87 +179,177 @@ function RulesSheet({ saved, canEdit }: { saved: Saved; canEdit: boolean }) {
 
 // ── Agents ───────────────────────────────────────────────────────────────
 
-type Ask = { kind: "reject" | "suspend" | "deposit" | "adjust" };
-const ASK_LABEL = { reject: "Reject", suspend: "Suspend", deposit: "Save deposit", adjust: "Add / take" } as const;
+type Ask = { kind: "deposit" | "adjust" | "suspend" };
+const ASK_LABEL = { suspend: "Suspend", deposit: "Save deposit", adjust: "Add / take" } as const;
+const TONE = { PENDING: "amber", APPROVED: "green", REJECTED: "red", SUSPENDED: "red" } as const;
 
-function AgentRow({ agent, wallet, canEdit, canPay, onFail }: { agent: Agent; wallet?: Wallet; canEdit: boolean; canPay: boolean; onFail: (text: string) => void }) {
+/** The papers the office checks. Older applications (one ID photo) show only what they have. */
+function docsOf(a: Agent): VerifyDoc[] {
+  const legacy = !!a.idPhoto && !a.aadhaarFront && !a.aadhaarBack && !a.panPhoto;
+  const slot = (key: string, label: string, path?: string): VerifyDoc => ({ key: `Agent:${key}`, group: "Agent papers", label, path: path || undefined, required: !legacy });
+  const out = [slot("aadhaar-front", "Aadhaar front", a.aadhaarFront), slot("aadhaar-back", "Aadhaar back", a.aadhaarBack), slot("pan", "PAN card", a.panPhoto), slot("agent-selfie", "Selfie", a.selfie)];
+  if (a.idPhoto) out.push({ key: "Agent:id", group: "Agent papers", label: `${a.idKind ?? "ID"} photo`, path: a.idPhoto, required: false });
+  return legacy ? out.filter(isUploaded) : out;
+}
+
+/** One agent in the register, like the Account approvals list: who, business, papers, status, and a Review button. */
+function AgentRow({ agent, onReview }: { agent: Agent; onReview: () => void }) {
+  const status = agent.status ?? "PENDING";
+  const count = docsOf(agent).filter(isUploaded).length;
+  return (
+    <li className="vq-row">
+      <div className="vq-id">
+        <span className="vq-icon" aria-hidden="true"><Icon name="user-round" size={18} /></span>
+        <div className="vq-who">
+          <strong>{formatName(agent.name ?? "")}</strong>
+          <small>{[agent.code, agent.phone].filter(Boolean).join(" · ")}</small>
+        </div>
+      </div>
+      <div className="vq-who ag-meta">
+        <strong>{agent.business || "Business not recorded"}</strong>
+        <small>{[agent.upi && `UPI ${agent.upi}`, agent.panNumber && `PAN ${agent.panNumber}`].filter(Boolean).join(" · ") || "—"}</small>
+      </div>
+      <span className={count ? "vq-count" : "vq-count vq-count--none"}><Icon name="file-text" size={14} />{count ? `${count} document${count === 1 ? "" : "s"}` : "No documents"}</span>
+      <span className="vq-status"><Badge tone={TONE[status]}>{STATUS[status]}</Badge></span>
+      <Button size="sm" icon="eye" className="vq-open" onClick={onReview}>{status === "PENDING" ? "Review" : "Open"}</Button>
+    </li>
+  );
+}
+
+type Choices = Record<string, { mark: DocMark | null; why: string }>;
+
+/** The "Review application" popup, the same one used for Account approvals: details, document tiles, then Approve or Reject. */
+function AgentDialog({ agent, wallet, canEdit, canPay, onFail, onClose }: { agent: Agent; wallet?: Wallet; canEdit: boolean; canPay: boolean; onFail: (text: string) => void; onClose: () => void }) {
+  const status = agent.status ?? "PENDING";
+  const pending = status === "PENDING";
+  const live = status === "APPROVED" || status === "SUSPENDED";
+  const [choices, setChoices] = useState<Choices>({});
+  const [note, setNote] = useState("");
   const [asking, setAsking] = useState<Ask | null>(null);
   const [reason, setReason] = useState("");
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
-  const status = agent.status ?? "PENDING";
-  const money = asking?.kind === "deposit" || asking?.kind === "adjust";
-  const close = () => { setAsking(null); setReason(""); setAmount(""); };
+  const [error, setError] = useState<string | null>(null);
+
+  const docs = docsOf(agent);
+  const marks: Record<string, DocMark> = {};
+  const reasons: Record<string, string> = {};
+  for (const [key, c] of Object.entries(choices)) {
+    if (!c.mark) continue;
+    marks[key] = c.mark;
+    if (c.mark === "bad") reasons[key] = c.why;
+  }
+  const mark = (key: string, choice: DocMark | null, why?: string) => { setChoices((c) => ({ ...c, [key]: { mark: choice, why: why ?? "" } })); setError(null); };
+  const keysMarked = (m: DocMark) => new Set(docs.filter((d) => marks[markKey(d)] === m).map((d) => d.key));
+  const ready = readiness(docs, keysMarked("ok"), [], keysMarked("bad"));
+  const rejected = docs.filter((d) => marks[markKey(d)] === "bad").map((d) => `${d.label}: ${reasons[markKey(d)]}`);
+  const rejectText = [...rejected, note.trim()].filter(Boolean).join(" · ").slice(0, 200);
+
   const run = async (name: string, data: Record<string, unknown>) => {
-    setBusy(true); onFail("");
+    setBusy(true); setError(null);
     try {
       await callFunction(name, { agentId: agent.id, ...data });
-      close();
+      onClose();
     } catch (e) {
-      onFail(errorText(e));
-    } finally {
+      setError(errorText(e));
       setBusy(false);
     }
   };
-  const decide = (action: Action) => run("decideAgent", { action, reason });
+  const decide = (action: Action, why = "") => run("decideAgent", { action, reason: why });
+  const money = asking?.kind === "deposit" || asking?.kind === "adjust";
+  const askReady = reason.trim().length >= 3 && (!money || /^-?\d+$/.test(amount));
   const submit = () => {
     if (!asking) return;
     if (asking.kind === "deposit") void run("setAgentDeposit", { amount: Number(amount), note: reason });
     else if (asking.kind === "adjust") void run("adjustAgentWallet", { amount: Number(amount), note: reason, requestId: newId("adj") });
-    else void decide(asking.kind);
+    else void decide("suspend", reason);
   };
-  const papers: [string | undefined, string][] = [
-    [agent.aadhaarFront, "Aadhaar front"], [agent.aadhaarBack, "Aadhaar back"], [agent.panPhoto, "PAN card"], [agent.selfie, "Selfie"],
-    [agent.idPhoto, `${agent.idKind ?? "ID"} photo`],
+  const ask = (next: Ask) => { setAsking(next); setReason(""); setAmount(next.kind === "deposit" ? String(agent.deposit?.amount ?? 0) : ""); setError(null); };
+
+  const name = formatName(agent.name ?? "");
+  const facts: [string, string][] = [
+    ["Mobile", agent.phone ?? ""], ["Email", agent.email ?? ""], ["Business", agent.business ?? ""], ["Address", agent.address ?? ""],
+    ["UPI", agent.upi ?? ""], ["PAN no.", agent.panNumber ?? ""], ["Applied", agent.createdAt ? formatDateTime12(millis(agent.createdAt)) : ""],
   ];
-  const ready = reason.trim().length >= 3 && (!money || /^-?\d+$/.test(amount));
+  const shown = facts.filter(([, v]) => v);
+  const blocker = ready.blocker;
+  const footNote = asking ? undefined : pending ? (blocker || "All documents approved.") : undefined;
 
   return (
-    <li className="ag-agent">
-      <div className="ag-who">
-        <strong>{formatName(agent.name ?? "")}</strong>
-        <span>{agent.code ? `${agent.code} · ` : ""}{agent.phone}{agent.email ? ` · ${agent.email}` : ""}</span>
+    <Modal
+      title={pending ? "Review application" : "Agent"}
+      onClose={onClose}
+      busy={busy}
+      size="lg"
+      footNote={footNote}
+      footer={asking ? (
+        <>
+          <Button disabled={busy} onClick={() => { setAsking(null); setError(null); }}>Back</Button>
+          <Button variant={asking.kind === "suspend" ? "danger" : "primary"} loading={busy} disabled={busy || !askReady} onClick={submit}>{ASK_LABEL[asking.kind]}</Button>
+        </>
+      ) : pending ? (
+        canEdit ? (
+          <>
+            <Button variant="danger" loading={busy} disabled={busy || rejectText.length < 3} onClick={() => void decide("reject", rejectText)}>Reject</Button>
+            <Button variant="primary" icon="circle-check" loading={busy} disabled={busy || !!blocker} onClick={() => void decide("approve")}>Approve</Button>
+          </>
+        ) : <Button onClick={onClose}>Close</Button>
+      ) : (
+        <>
+          {canPay && live ? <><Button onClick={() => ask({ kind: "deposit" })}>Deposit</Button><Button onClick={() => ask({ kind: "adjust" })}>Wallet</Button></> : null}
+          {canEdit && status === "APPROVED" ? <Button variant="danger" onClick={() => ask({ kind: "suspend" })}>Suspend</Button> : null}
+          {canEdit && status === "SUSPENDED" ? <Button variant="primary" loading={busy} disabled={busy} onClick={() => void decide("reactivate")}>Reactivate</Button> : null}
+          <Button onClick={onClose}>Close</Button>
+        </>
+      )}
+    >
+      <div className="ds-profile-head vrf-head">
+        <span className="ds-initials">{(name.trim().slice(0, 2) || "AG").toUpperCase()}</span>
+        <div><strong>{name}</strong><small>Agent{agent.code ? ` · ${agent.code}` : ""}</small></div>
+        <Badge tone={TONE[status]}>{STATUS[status]}</Badge>
       </div>
-      <div className="ag-what">
-        <span>{agent.business} · {agent.address}</span>
-        <span>UPI {agent.upi}{agent.panNumber ? ` · PAN ${agent.panNumber}` : ""}</span>
-        <span>
-          {papers.filter(([path]) => path).map(([path, label], i) => (
-            <Fragment key={label}>
-              {i ? " · " : null}
-              <button type="button" className="ag-link" onClick={() => void openPhoto(path!, onFail)}>{label}</button>
-            </Fragment>
-          ))}
-        </span>
-        {status === "APPROVED" || status === "SUSPENDED" ? (
-          <span className="ag-money">Wallet {rupees(wallet?.available)} · Waiting {rupees(wallet?.pending)} · Earned {rupees(wallet?.earned)} · Deposit {rupees(agent.deposit?.amount)}</span>
-        ) : null}
-        {agent.reason ? <span className="ag-reason">Reason: {agent.reason}</span> : null}
-      </div>
-      <span className={`ag-status is-${status.toLowerCase()}`}>{STATUS[status]}</span>
-      <div className="ag-actions">
-        {canEdit && !asking && status === "PENDING" ? <>
-          <button type="button" disabled={busy} onClick={() => void decide("approve")}>{busy ? "Working…" : "Approve"}</button>
-          <button type="button" className="ag-second" disabled={busy} onClick={() => setAsking({ kind: "reject" })}>Reject</button>
-        </> : null}
-        {canPay && !asking && (status === "APPROVED" || status === "SUSPENDED") ? <>
-          <button type="button" className="ag-second" onClick={() => { setAsking({ kind: "deposit" }); setAmount(String(agent.deposit?.amount ?? 0)); }}>Deposit</button>
-          <button type="button" className="ag-second" onClick={() => setAsking({ kind: "adjust" })}>Wallet</button>
-        </> : null}
-        {canEdit && !asking && status === "APPROVED" ? <button type="button" className="ag-second" onClick={() => setAsking({ kind: "suspend" })}>Suspend</button> : null}
-        {canEdit && !asking && status === "SUSPENDED" ? <button type="button" disabled={busy} onClick={() => void decide("reactivate")}>Reactivate</button> : null}
-      </div>
-      {asking ? (
-        <div className="ag-ask">
-          {money ? <input value={amount} className="ag-amount" inputMode="numeric" aria-label="Amount in rupees"
-            placeholder={asking.kind === "deposit" ? "Deposit held ₹" : "+500 or -200"} onChange={(e) => setAmount(e.target.value.replace(/[^\d-]/g, ""))} /> : null}
-          <input value={reason} autoFocus maxLength={200} aria-label={money ? "Reference or note" : "Reason"}
-            placeholder={money ? "Reference / note" : "Reason (the agent sees this)"} onChange={(e) => setReason(e.target.value)} />
-          <button type="button" disabled={busy || !ready} onClick={submit}>{busy ? "Working…" : ASK_LABEL[asking.kind]}</button>
-          <button type="button" className="ag-second" disabled={busy} onClick={close}>Back</button>
-        </div>
+      {error ? <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div> : null}
+      <dl className="ds-facts vrf-facts">
+        {shown.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      {live ? (
+        <dl className="ds-facts vrf-facts mt-3">
+          <div><dt>Wallet</dt><dd>{rupees(wallet?.available)}</dd></div>
+          <div><dt>Waiting</dt><dd>{rupees(wallet?.pending)}</dd></div>
+          <div><dt>Earned</dt><dd>{rupees(wallet?.earned)}</dd></div>
+          <div><dt>Deposit</dt><dd>{rupees(agent.deposit?.amount)}</dd></div>
+        </dl>
       ) : null}
-    </li>
+      {agent.reason && !pending ? <p className="vrf-renew mt-3"><Icon name="circle-alert" size={15} />Reason: {agent.reason}</p> : null}
+
+      {asking ? (
+        <div className="ag-ask-box mt-4">
+          {money ? <label className="ds-field"><span>{asking.kind === "deposit" ? "Deposit held (₹)" : "Amount: +500 to add, -200 to take"}</span>
+            <input className="ds-input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d-]/g, ""))} /></label> : null}
+          <label className="ds-field mt-2"><span>{money ? "Reference / note" : "Reason (the agent sees this)"}</span>
+            <input className="ds-input" autoFocus maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        </div>
+      ) : pending ? (
+        <>
+          <VerificationDocuments docs={docs} marks={marks} reasons={reasons} again={{}} onMark={mark}
+            record={{ kind: "vendor", raw: {} as Raw, name, facts: shown.filter(([k]) => k === "Business" || k === "UPI" || k === "PAN no.") }} />
+          {rejected.length > 0 && (
+            <section className="vrf-sent mt-5">
+              <h4>The agent will be told</h4>
+              <ul>{rejected.map((line) => <li key={line}>{line}</li>)}</ul>
+            </section>
+          )}
+          <label className="ds-field vrf-note mt-5"><span>{rejected.length ? "Extra office note (optional)" : "Office note (needed only when no document is rejected)"}</span><textarea className="ds-input" rows={2} maxLength={150} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+        </>
+      ) : (
+        <section className="vrf-group mt-4">
+          <h4 className="mb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-muted">Agent papers</h4>
+          <div className="vrf-tiles">
+            {docs.filter(isUploaded).map((d) => <Button key={d.key} size="sm" icon="eye" onClick={() => void openPhoto(d.path!, onFail)}>{d.label}</Button>)}
+          </div>
+        </section>
+      )}
+    </Modal>
   );
 }
 
@@ -310,6 +406,7 @@ export default function AgentBooking({ onOpenBooking }: { onOpenBooking: (id: st
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [bookings, setBookings] = useState<AgentBookingRow[]>([]);
   const [error, setError] = useState("");
+  const [openAgent, setOpenAgent] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [note, setNote] = useState("");
   const [fresh, setFresh] = useState<{ id: string; link: string; token: string } | null>(null);
@@ -368,6 +465,7 @@ export default function AgentBooking({ onOpenBooking }: { onOpenBooking: (id: st
     <div className="up-page">
       {error ? <Notice tone="error">{error}</Notice> : null}
       <RulesSheet saved={saved} canEdit={canEdit} />
+      {openAgent && listed.find((a) => a.id === openAgent) ? <AgentDialog key={openAgent} agent={listed.find((a) => a.id === openAgent)!} wallet={wallets.find((w) => w.id === openAgent)} canEdit={canEdit} canPay={canPay} onFail={setError} onClose={() => setOpenAgent(null)} /> : null}
 
       <div className="rb-sheet up-sheet">
         <div className="rb-head">
@@ -411,8 +509,8 @@ export default function AgentBooking({ onOpenBooking }: { onOpenBooking: (id: st
           <h3>Applications and agents</h3>
           <InfoTip title="Agent money" what="Deposit records the security deposit you received. Wallet adds or takes money by hand." how="Collect the deposit by UPI or cash and record the total held here. Use a plus amount to add to the wallet and a minus amount to take from it. Both need finance access." />
         </div>
-        <div className="ag-body">
-          {listed.length ? <ul className="ag-list">{listed.map((a) => <AgentRow key={a.id} agent={a} wallet={wallets.find((w) => w.id === a.id)} canEdit={canEdit} canPay={canPay} onFail={setError} />)}</ul> : <p className="ag-empty">No applications yet.</p>}
+        <div className="ag-flush">
+          {listed.length ? <div className="vq"><div className="vq-cols" aria-hidden="true"><span>Agent</span><span>Business and payout</span><span>Documents</span><span>Status</span><span>Action</span></div><ul className="vq-list">{listed.map((a) => <AgentRow key={a.id} agent={a} onReview={() => setOpenAgent(a.id)} />)}</ul></div> : <p className="ag-empty" style={{ padding: 16 }}>No applications yet.</p>}
         </div>
       </div>
 

@@ -233,8 +233,8 @@ export function DriveHome() {
     <>
       {/* One size for all: two round buttons (trip types / fleet controls, notifications) and two equal pills (duty switch, Go-To). */}
       <View style={[styles.card, styles.topBar]}>
-        <Pressable onPress={() => setPanel('types')} style={({ pressed }) => [styles.card, styles.flat, styles.carButton, !fleet && styles.carButtonLight, !fleet && styles.outlined, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={carButtonLabel}>
-          {fleet ? <NxIcon name="fleetDrive" size={22} color={nx.white} strokeWidth={1.9} /> : <DriveCarIcon moving={focused} localOnly={autoOrBike} />}
+        <Pressable onPress={() => setPanel('types')} style={({ pressed }) => [styles.card, styles.flat, styles.carButton, styles.carButtonLight, styles.outlined, pressed && { opacity: 0.88 }]} accessibilityRole="button" accessibilityLabel={carButtonLabel}>
+          <DriveCarIcon moving={focused} localOnly={autoOrBike} />
           {offCount ? (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{activeTypesCount}</Text>
@@ -397,9 +397,21 @@ export function DriveHome() {
               </>
             ) : readiness.phase === 'blocked' ? (
               <>
-                <NxInfo tone="amber" icon="alert" style={{ marginTop: 0 }}>
-                  {`Orders cannot reach you yet. ${readiness.reason}`}
-                </NxInfo>
+                <View style={styles.blockedBox} accessibilityRole="alert">
+                  <NxIcon name="alert" size={18} color={nx.amber} />
+                  <Text style={styles.blockedTitle}>Orders can't reach you yet</Text>
+                  {(() => {
+                    const plate = /vehicle ([A-Z0-9 ]{6,14}) to your account/i.exec(readiness.reason || '')?.[1];
+                    return plate ? (
+                      <>
+                        <Text style={styles.blockedPlate}>{plate}</Text>
+                        <Text style={styles.blockedText}>is not linked to your account. Ask NESAM to link and approve it, then try again.</Text>
+                      </>
+                    ) : (
+                      <Text style={styles.blockedText}>{readiness.reason}</Text>
+                    );
+                  })()}
+                </View>
                 <NxButton title="Try again" trailingIcon="arrow" onPress={retryDuty} style={{ marginTop: 12 }} />
               </>
             ) : (
@@ -491,4 +503,8 @@ const styles = StyleSheet.create({
   noteText: { flexShrink: 1, fontSize: 11, fontWeight: '600', textAlign: 'center' },
   readyNote: { fontSize: 12.5, lineHeight: 18, color: nx.muted, marginTop: 6, textAlign: 'center' },
   centred: { textAlign: 'center' },
+  blockedBox: { backgroundColor: nx.amberSoft, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center', gap: 4 },
+  blockedTitle: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: nx.amber, textAlign: 'center' },
+  blockedPlate: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: nx.ink, letterSpacing: 0.6, textAlign: 'center' },
+  blockedText: { fontSize: 12.5, lineHeight: 18, color: nx.amber, textAlign: 'center' },
 });

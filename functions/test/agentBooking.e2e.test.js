@@ -17,6 +17,8 @@ const ok = (r) => { assert.equal(r.ok, true, JSON.stringify(r)); return r.data; 
 const get = async (path) => (await db.doc(path).get()).data();
 
 const RULES = { on: true, priceRule: 'extra', maxExtra: 300, companyPercent: 40, minPayoutPercent: 50, deposit: 500, cancelCharge: 200, fixed: true, bid: true };
+// The agent fixes the fare, the km limit, the rate beyond it and the bidding range; there is no fixed payout.
+const OFFER = { fare: 3000, kmLimit: 180, extraKmRate: 14, bidStart: 1900, bidClose: 2400 };
 const trip = (days = 3) => ({
   tripType: 'One Way', categoryId: 'ag-sedan', scheduledAt: istInstant(days, '10:00'),
   pickup: place('Theni', 10.0104, 77.4768), drop: place('Madurai', 9.9195, 78.1193), notes: '',
@@ -39,57 +41,69 @@ test.before(async () => {
 });
 test.after(async () => { if (routing) await new Promise((resolve) => routing.close(resolve)); });
 
-let first; // the fixed-payout cash booking
-let quote;
+let first; // the first cash booking, bid on and awarded
+let quote; // priced with the agent's own fare
 
-test('no booking before the security deposit is held', async () => {
+test('no booking before the security deposit is held; the NESAM fare is never sent to the agent', async () => {
   const r = await call(AGENT, 'agentQuote', { trip: trip() });
   assert.equal(r.ok, false);
   assert.match(r.message, /security deposit/i);
   ok(await call(OFFICE, 'setAgentDeposit', { agentId: AGENT, amount: 500, note: 'cash receipt 1' }));
-  quote = ok(await call(AGENT, 'agentQuote', { trip: trip(), extra: 200 }));
-  assert.equal(quote.total, quote.nesamFare + 200);
-  assert.ok(quote.payoutMin < quote.payoutMax && quote.payoutMax <= quote.taxable, JSON.stringify(quote));
+  const plain = ok(await call(AGENT, 'agentQuote', { trip: trip() }));
+  assert.equal(plain.nesamFare, undefined);
+  assert.equal(plain.total, undefined);
+  assert.ok(plain.roadKm > 0 && plain.bidOpen === true, JSON.stringify(plain));
+  quote = ok(await call(AGENT, 'agentQuote', { trip: trip(), fare: OFFER.fare }));
+  assert.equal(quote.total, OFFER.fare);
+  assert.equal(quote.maxBid, Math.floor(quote.taxable));
+  assert.equal(quote.nesamFare, undefined);
 });
 
-test('an agent cannot change the price rules from the request', async () => {
-  const base = { requestId: rid('agbad'), trip: trip(), ...customer, payment: 'Cash', mode: 'fixed', expectedFare: quote.nesamFare };
-  for (const bad of [{ extra: 900, payout: quote.payoutMin }, { extra: 200, payout: quote.payoutMin - 1 }, { extra: 200, payout: quote.payoutMax + 1 }, { extra: 200, payout: quote.payoutMin, customerPhone: '+919000000100' }]) {
+test('an agent cannot book outside the rules from the request', async () => {
+  const base = { requestId: rid('agbad'), trip: trip(), ...customer, payment: 'Cash', ...OFFER };
+  const bads = [
+    { bidClose: quote.maxBid + 1 }, { bidStart: OFFER.bidClose + 1 }, { fare: 0 }, { kmLimit: 0 }, { extraKmRate: 0 }, { bidStart: 0 },
+    { customerPhone: '+919000000100' },
+  ];
+  for (const bad of bads) {
     const r = await call(AGENT, 'agentBook', { ...base, ...bad });
     assert.equal(r.ok, false, JSON.stringify(bad));
   }
   assert.equal((await db.collection('bookings').get()).size, 0);
 });
 
-test('a booking is written, approved and published with the agent’s payout', async () => {
-  const payout = quote.payoutMin;
-  const requestId = rid('agfix');
-  const data = { requestId, trip: trip(), ...customer, payment: 'Cash', mode: 'fixed', extra: 200, payout, expectedFare: quote.nesamFare };
+test('a booking is written, approved and published as bidding between the agent’s start and closing bid', async () => {
+  const requestId = rid('agbid1');
+  const data = { requestId, trip: trip(), ...customer, payment: 'Cash', mode: 'fixed', payout: 1, ...OFFER };
   const made = ok(await call(AGENT, 'agentBook', data));
   assert.equal(made.published, true, JSON.stringify(made));
   // The same request again books nothing new.
   assert.equal(ok(await call(AGENT, 'agentBook', data)).bookingCode, made.bookingCode);
   assert.equal((await db.collection('bookings').get()).size, 1);
-  first = { id: requestId, payout };
+  first = { id: requestId };
   const b = await get(`bookings/${requestId}`);
   assert.equal(b.agentCode, 'NAG-0001');
-  assert.equal(b.fare, quote.total);
+  assert.equal(b.fare, OFFER.fare, 'the customer fare is the agent’s fare');
   assert.equal(b.paymentMethod, 'Cash');
+  assert.match(b.notes, /Collect ₹3000 cash from the customer\. Up to 180 km; beyond that ₹14 per km\./);
+  assert.deepEqual(b.agentTerms, { fare: OFFER.fare, kmLimit: OFFER.kmLimit, extraKmRate: OFFER.extraKmRate });
   assert.equal(b.companyPercent, undefined, 'the split is not on the booking partners and customers read');
   const offer = await get(`marketplace_trips/${requestId}`);
   assert.equal(offer.status, 'Open');
-  assert.equal(offer.offeredPayout, payout);
+  assert.equal(offer.mode, 'bid_review', 'an agent booking is never a fixed payout');
+  assert.equal(offer.offeredPayout, OFFER.bidStart);
+  assert.equal(offer.ceiling, OFFER.bidClose);
   const terms = await get(`agent_bookings/${requestId}`);
-  assert.deepEqual([terms.agentId, terms.companyPercent, terms.payout, terms.quotedTaxable], [AGENT, 40, payout, quote.taxable]);
+  assert.deepEqual([terms.agentId, terms.companyPercent, terms.mode, terms.payout, terms.bidStart, terms.quotedTaxable], [AGENT, 40, 'bid', OFFER.bidClose, OFFER.bidStart, quote.taxable]);
 });
 
-test('a cash duty needs a wallet that covers what is taken after the trip', async () => {
-  const refused = await call(DRIVER, 'claimMarketplaceDuty', { tripId: first.id, bookingId: first.id });
-  assert.equal(refused.ok, false);
-  assert.match(refused.message, /cash duty/i, refused.message);
+test('a cash duty needs a wallet that covers what is taken after the trip; the agent awards the driver’s bid', async () => {
   await db.doc(`wallet_ledger/adj_agdriver`).set({ schema: 2, actorType: 'driver', actorId: DRIVER, walletId: `driver_${DRIVER}`, driverId: DRIVER, type: 'office_adjustment', direction: 'credit', netAmount: 20000, grossAmount: 20000, status: 'available', bookingId: '', payoutRequestId: '' });
   await db.doc(`wallets/driver_${DRIVER}`).set({ driverId: DRIVER, available: 20000 });
-  ok(await call(DRIVER, 'claimMarketplaceDuty', { tripId: first.id, bookingId: first.id }));
+  assert.equal((await call(DRIVER, 'submitMarketplaceBid', { tripId: first.id, rate: OFFER.bidClose + 1 })).ok, false, 'above the closing bid');
+  const bid = ok(await call(DRIVER, 'submitMarketplaceBid', { tripId: first.id, rate: OFFER.bidClose - 100 }));
+  ok(await call(AGENT, 'agentAwardBid', { bookingId: first.id, bidId: bid.bidId }));
+  first.payout = OFFER.bidClose - 100;
   assert.equal((await get(`bookings/${first.id}`)).assignedDriverId, DRIVER);
 });
 
@@ -124,20 +138,20 @@ test('the agent withdraws, once, and the office marks it paid', async () => {
   assert.equal(w.reserved, 0);
 });
 
-test('bidding: the payout is the ceiling and the agent chooses the bid', async () => {
-  const q = ok(await call(AGENT, 'agentQuote', { trip: trip(5) }));
+test('bidding: the closing bid is the ceiling and the agent chooses the bid', async () => {
   const requestId = rid('agbid');
-  const made = ok(await call(AGENT, 'agentBook', { requestId, trip: trip(5), ...customer, payment: 'Cash', mode: 'bid', payout: q.payoutMin + 100, expectedFare: q.nesamFare }));
+  const made = ok(await call(AGENT, 'agentBook', { requestId, trip: trip(5), ...customer, payment: 'Cash', ...OFFER }));
   assert.equal(made.published, true);
   const offer = await get(`marketplace_trips/${requestId}`);
   assert.equal(offer.mode, 'bid_review');
-  assert.equal(offer.ceiling, q.payoutMin + 100);
-  assert.ok(offer.offeredPayout < offer.ceiling);
+  assert.equal(offer.ceiling, OFFER.bidClose);
+  assert.equal(offer.offeredPayout, OFFER.bidStart);
   assert.equal((await call(DRIVER, 'submitMarketplaceBid', { tripId: requestId, rate: offer.ceiling + 1 })).ok, false);
   const bid = ok(await call(DRIVER, 'submitMarketplaceBid', { tripId: requestId, rate: offer.ceiling - 20 }));
   const home = ok(await call(AGENT, 'agentHome', {}));
   const card = home.bookings.find((c) => c.id === requestId);
   assert.deepEqual(card.bids.map((x) => x.amount), [offer.ceiling - 20]);
+  assert.deepEqual([card.bidStart, card.kmLimit, card.extraKmRate], [OFFER.bidStart, OFFER.kmLimit, OFFER.extraKmRate]);
   assert.equal((await call(OTHER, 'agentAwardBid', { bookingId: requestId, bidId: bid.bidId })).ok, false, 'another agent’s booking');
   ok(await call(AGENT, 'agentAwardBid', { bookingId: requestId, bidId: bid.bidId }));
   const b = await get(`bookings/${requestId}`);
@@ -169,9 +183,8 @@ test('TDS comes off a withdrawal, and the office cannot hand a cash duty to a dr
   assert.deepEqual([p.tdsPercent, p.tdsAmount, p.payableAmount, p.amount], [5, 10, 190, 200]);
   ok(await call(OFFICE, 'decideAgentPayout', { requestId, action: 'reject', reference: 'test only' }));
 
-  const q = ok(await call(AGENT, 'agentQuote', { trip: trip(9) }));
   const duty = rid('agoff');
-  ok(await call(AGENT, 'agentBook', { requestId: duty, trip: trip(9), ...customer, payment: 'Cash', mode: 'fixed', payout: q.payoutMin, expectedFare: q.nesamFare }));
+  ok(await call(AGENT, 'agentBook', { requestId: duty, trip: trip(9), ...customer, payment: 'Cash', ...OFFER }));
   await db.doc(`wallets/driver_${DRIVER}`).set({ driverId: DRIVER, available: 0 });
   const refused = await call(OFFICE, 'assignDriver', { bookingId: duty, driverId: DRIVER });
   assert.equal(refused.ok, false);

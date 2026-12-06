@@ -32,3 +32,16 @@ html body .ag-money { color: #475467; font-size: 12px; }
 html body .ag-invite input { flex: 0 1 220px; }
 html body .ag-ask input.ag-amount { flex: 0 1 140px; }
 html body .ag-actions { flex-wrap: wrap; }
+
+/* Applications and agents use the Account approvals register (vq-*) and its Review popup (vrf-*). */
+html body .ds-main .vq-row .ag-meta { text-align: center; }
+html body .ds-main .vq-row .ag-meta small { overflow-wrap: anywhere; }
+html body .ds-overlay .ag-ask-box { padding: 10px 12px; border: 1px solid #E9ECF1; border-radius: 12px; background: #FAFBFC; }
+
+/* Invite link, withdrawals, bookings: plainer rows and a calmer empty state. */
+html body .ag-make { align-items: center; }
+html body .ag-make input { text-align: center; height: 38px; }
+html body .ag-make button { height: 38px; }
+html body .ag-invite { padding: 11px 0; }
+html body .ag-empty { padding: 6px 0 4px; color: #98a2b3; }
+html body .ag-flush { padding: 0; }

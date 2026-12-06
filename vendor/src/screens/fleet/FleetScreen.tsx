@@ -25,7 +25,6 @@ import { linkIsOpen } from '../../services/partnerLinks';
 import { partnerReason } from '../../components/fleet/RejectedDocs';
 import { colors, fontFamily } from '../../theme';
 import { useLayout } from '../../theme/responsive';
-import { NesamStrip } from '../../components/kit/NesamStrip';
 
 /** Background and text colour of a card's document line, by tone. */
 const DOC_COLORS: Record<Tone, [string, string]> = {
@@ -205,7 +204,6 @@ function VehicleCard({ v }: { v: FleetVehicle }) {
   const approved = state === 'Active' || state === 'Expiry soon';
   // The amber days already say a paper is expiring, so an approved vehicle just reads Approved.
   const tone = approved ? VEHICLE_LOOK.Active : look;
-  const sealIcon = approved ? 'checkmark-circle' : state === 'Waiting' ? 'time' : look.icon;
   const mark = approved ? 'Approved' : state === 'Waiting' ? 'In review' : state;
   // Why a held or rejected vehicle is so; the meter cannot say it. The other statuses need no line.
   const reason = state === 'Suspended' ? (v.status === 'Active' ? 'Suspended by NESAM' : 'Suspended by NESAM · no duties')
@@ -218,45 +216,28 @@ function VehicleCard({ v }: { v: FleetVehicle }) {
     // The whole card opens the details: a button inside it would be a <button> in a <button> on the web.
     <Pressable onPress={() => navigation.navigate('Vehicle', { id: v.id })} accessibilityRole="button"
       accessibilityLabel={[`Vehicle ${v.vehicleNumber}`, mark, reason, ...papers.map((p) => `${p.label} ${p.value}`)].filter(Boolean).join(', ')}
-      style={({ pressed }) => [styles.card, styles.vehicleCard, pressed && { opacity: 0.85 }]}>
-      <NesamStrip />
-      {/* The vehicle in a dashed seal, as on the profile; the small mark on it and the chip say where the vehicle stands. */}
+      style={({ pressed }) => [styles.card, styles.vehicleCard, { borderLeftWidth: 4, borderLeftColor: tone.fg }, pressed && { opacity: 0.85 }]}>
+      {/* Dense row: a status-coloured edge and car icon, the number, model and driver, three small bars for the papers, and the status at the right. */}
       <View style={styles.vehicleHead}>
-        <View style={styles.seal}>
-          <View style={styles.sealDisc}><Ionicons name={v.category === 'Bike' ? 'bicycle' : 'car-sport'} size={19} color={colors.white} /></View>
-          <View style={styles.sealMark}><Ionicons name={sealIcon} size={approved ? 19 : 16} color={tone.fg} /></View>
+        <View style={[styles.vehicleIcon, { backgroundColor: tone.soft }]}>
+          <Ionicons name={v.category === 'Bike' ? 'bicycle' : 'car-sport'} size={24} color={tone.fg} />
         </View>
         <View style={styles.cardInfo}>
           <Text style={styles.vehiclePlate} numberOfLines={1}>{plate(v.vehicleNumber)}</Text>
-          <Text style={styles.vehicleSub} numberOfLines={1}>{[[v.make, v.model].filter(Boolean).join(' ') || 'Model not recorded', v.category, v.seatingCapacity ? `${v.seatingCapacity} ${v.seatingCapacity === 1 ? 'seat' : 'seats'}` : ''].filter(Boolean).join(' · ')}</Text>
-          <View style={[styles.chip, { backgroundColor: tone.soft, borderColor: `${tone.fg}40` }]}>
+          <Text style={styles.vehicleSub} numberOfLines={1}>{[[v.make, v.model].filter(Boolean).join(' ') || 'Model not recorded', v.category].filter(Boolean).join(' · ')}</Text>
+          <Text style={[styles.vehicleDriver, !v.assignedDriverName && styles.footTextAlone]} numberOfLines={1}>{v.assignedDriverName ? titleCaseName(v.assignedDriverName) : '+ Pair a driver'}</Text>
+          <View style={styles.paperBars}>
+            {papers.map((p) => <View key={p.label} style={[styles.paperBar, { backgroundColor: METER_COLORS[p.tone] }]} />)}
+          </View>
+        </View>
+        <View style={styles.vehicleSide}>
+          <View style={[styles.statusPill, { backgroundColor: tone.soft }]}>
             <Text style={[styles.chipText, { color: tone.fg }]} numberOfLines={1}>{mark}</Text>
           </View>
+          <Text style={styles.footId}>{shortId(v.id, 'NSM-CAR').replace(/^NSM-CAR-/, '')}</Text>
         </View>
       </View>
       {reason ? <Text style={[styles.reason, { color: look.fg }]} numberOfLines={2}>{reason}</Text> : null}
-      {/* One soft box for the dated papers, parted by dashed lines. */}
-      <View style={styles.meter}>
-        {papers.map((p, i) => (
-          <React.Fragment key={p.label}>
-            {i ? <View style={styles.cut}>{Array.from({ length: 5 }, (_, n) => <View key={n} style={styles.cutDash} />)}</View> : null}
-            <View style={styles.cell}>
-              <Text style={styles.cellLabel} numberOfLines={1}>{p.label}</Text>
-              <Text style={[styles.cellValue, { color: METER_COLORS[p.tone] }]} numberOfLines={1}>{p.value}</Text>
-            </View>
-          </React.Fragment>
-        ))}
-      </View>
-      <View style={{ flex: 1 }} />
-      {/* With no driver the foot turns soft red and asks for one, so a car that still needs a driver stands out. */}
-      <View style={[styles.vehicleFoot, !v.assignedDriverName && styles.vehicleFootAlone]}>
-        {v.assignedDriverName
-          ? <Ionicons name="person-circle" size={22} color="#6F7785" />
-          : <View style={styles.addDriver}><Ionicons name="person-add" size={12} color={colors.white} /></View>}
-        <Text style={[styles.vehicleDriver, !v.assignedDriverName && styles.footTextAlone]} numberOfLines={1}>{v.assignedDriverName ? titleCaseName(v.assignedDriverName) : 'Pair a driver'}</Text>
-        <Text style={styles.footId}>{shortId(v.id, 'NSM-CAR')}</Text>
-        <Ionicons name="chevron-forward" size={14} color={v.assignedDriverName ? '#A3A9B4' : colors.primary} />
-      </View>
     </Pressable>
   );
 }
@@ -376,25 +357,17 @@ const styles = StyleSheet.create({
   // Vehicle card: the sealed vehicle with its number and status, one box for the dated papers, then the driver.
   vehicleCard: { borderRadius: 16, shadowColor: '#162033', shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   vehicleHead: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 11, paddingTop: 9, paddingBottom: 9 },
-  seal: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderStyle: 'dashed', borderColor: '#E58B97', alignItems: 'center', justifyContent: 'center' },
-  sealDisc: { width: 37, height: 37, borderRadius: 19, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  sealMark: { position: 'absolute', right: -4, bottom: -3, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  vehicleIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  vehicleSide: { alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'space-between', gap: 4 },
+  statusPill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99 },
+  paperBars: { flexDirection: 'row', gap: 5, marginTop: 5 },
+  paperBar: { width: 24, height: 5, borderRadius: 3 },
   vehiclePlate: { fontFamily, fontSize: 15, lineHeight: 21, fontWeight: '700', color: colors.ink, letterSpacing: 0.4 },
   vehicleSub: { fontFamily, fontSize: 10.5, lineHeight: 15, color: colors.muted },
   chip: { alignSelf: 'flex-start', marginTop: 3, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 7, borderWidth: 1 },
   chipText: { fontFamily, fontSize: 10, lineHeight: 14, fontWeight: '700' },
   reason: { fontFamily, fontSize: 10.5, lineHeight: 14, fontWeight: '600', paddingHorizontal: 11, paddingBottom: 6 },
-  meter: { flexDirection: 'row', marginHorizontal: 10, marginBottom: 9, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: '#FFF8F9' },
-  cell: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 3 },
-  // The dashed line between two papers, drawn as dashes so it looks the same on Android and the web.
-  cut: { width: 1.5, justifyContent: 'space-between', paddingVertical: 1 },
-  cutDash: { width: 1.5, height: 4, borderRadius: 1, backgroundColor: '#F2B8C1' },
-  cellLabel: { fontFamily, fontSize: 10, lineHeight: 14, color: colors.muted },
-  cellValue: { fontFamily, fontSize: 12, lineHeight: 17, fontWeight: '700' },
-  vehicleFoot: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 38, paddingLeft: 11, paddingRight: 9, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
-  vehicleFootAlone: { backgroundColor: colors.primarySoft, borderTopColor: colors.primaryBorder },
-  addDriver: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  vehicleDriver: { flex: 1, minWidth: 0, fontFamily, fontSize: 11.5, fontWeight: '600', color: colors.ink },
+  vehicleDriver: { fontFamily, fontSize: 11.5, lineHeight: 16, fontWeight: '600', color: colors.ink },
   cardFoot: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingHorizontal: 11, paddingVertical: 5, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
   footTextAlone: { color: colors.primary, fontWeight: '700' },
   footItem: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0 },

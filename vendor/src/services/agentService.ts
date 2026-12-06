@@ -88,7 +88,7 @@ export const AGENT_TERMS_VERSION = '2026-12-06';
 export interface AgentBid { id: string; name: string; amount: number }
 export interface AgentBookingCard {
   id: string; code: string; status: string; tripType: string; vehicle: string; pickup: string; drop: string; date: string; time: string;
-  customer: string; fare: number; mode: 'fixed' | 'bid'; payment: 'Cash' | 'Online'; payout: number; paid: boolean; paymentLink: string;
+  customer: string; fare: number; mode: 'fixed' | 'bid'; payment: 'Cash' | 'Online'; payout: number; bidStart: number; kmLimit: number; extraKmRate: number; paid: boolean; paymentLink: string;
   share: number; shareFinal: boolean; driver: { name: string; phone: string; vehicle: string } | null; otp: string; bids: AgentBid[];
   canCancel: boolean; cancelCharge: number;
 }
@@ -105,20 +105,24 @@ export interface AgentHomeData {
 }
 export interface AgentPlace { name: string; address: string; lat: number; lng: number; type: 'airport' | 'other' }
 export interface AgentTrip {
-  tripType: 'One Way' | 'Round Trip' | 'Local Rental' | 'Airport Taxi';
+  tripType: 'One Way' | 'Round Trip' | 'Local Rental' | 'Airport Taxi' | 'Multicity';
   categoryId: string; scheduledAt: string; pickup: AgentPlace; drop: AgentPlace; tripDays?: number; rentalHours?: number; notes: string;
+  /** Multicity only: the cities between the pickup and the final drop, in order. */
+  stops?: AgentPlace[];
 }
+/** The NESAM fare is never sent to an agent. `total`, `taxable` and `maxBid` come back only when the agent's own fare was sent. */
 export interface AgentQuote {
-  nesamFare: number; total: number; taxable: number; categoryName: string; roadKm: number;
-  payoutMin: number; payoutMax: number; companyPercent: number; bidBelowPercent: number; bidOpen: boolean;
+  categoryName: string; roadKm: number; companyPercent: number; bidOpen: boolean;
+  total?: number; taxable?: number; maxBid?: number;
 }
 
 export const loadAgentHome = () => callFunction<Record<string, never>, AgentHomeData>('agentHome', {});
 export const searchPlaces = (query: string) => callFunction<{ query: string }, { places: AgentPlace[] }>('searchGooglePlaces', { query }, 30000);
-export const quoteAgentTrip = (trip: AgentTrip, extra: number) => callFunction<{ trip: AgentTrip; extra: number }, AgentQuote>('agentQuote', { trip, extra }, 60000);
+export const quoteAgentTrip = (trip: AgentTrip, fare?: number) => callFunction<{ trip: AgentTrip; fare?: number }, AgentQuote>('agentQuote', { trip, ...(fare ? { fare } : {}) }, 60000);
+/** The agent fixes the fare, the km limit, the rate beyond it and the bidding range; there is no fixed payout. */
 export const bookAgentTrip = (data: {
-  requestId: string; trip: AgentTrip; customerName: string; customerPhone: string; payment: 'Cash' | 'Online'; mode: 'fixed' | 'bid';
-  extra: number; payout: number; expectedFare: number;
+  requestId: string; trip: AgentTrip; customerName: string; customerPhone: string; payment: 'Cash' | 'Online';
+  fare: number; kmLimit: number; extraKmRate: number; bidStart: number; bidClose: number;
 }) => callFunction<typeof data, { id: string; bookingCode: string; published: boolean }>('agentBook', data, 120000);
 export const awardAgentBid = (bookingId: string, bidId: string) => callFunction('agentAwardBid', { bookingId, bidId });
 export const cancelAgentBooking = (bookingId: string, reason: string) => callFunction<{ bookingId: string; reason: string }, { charge: number }>('agentCancel', { bookingId, reason });

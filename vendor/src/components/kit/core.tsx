@@ -398,7 +398,7 @@ export function SearchBox({ value, onChange, placeholder, style }: { value: stri
 export interface Option<T extends string> { value: T; label: string; hint?: string }
 
 /** A select box: tapping opens its option list right under the field (above it when there is no room below). */
-export function Dropdown<T extends string>({ value, options, onChange, label, icon, style, compact, bare, pill, active }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; icon?: IconName; style?: StyleProp<ViewStyle>; /** The slim field of a page toolbar. */ compact?: boolean; /** A borderless segment inside a toolbar capsule. */ bare?: boolean; /** A round filter button, as wide as its text. */ pill?: boolean; /** The pill's filter is narrowing the list. */ active?: boolean }) {
+export function Dropdown<T extends string>({ value, options, onChange, label, icon, style, compact, bare, pill, active, centered }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; icon?: IconName; style?: StyleProp<ViewStyle>; /** The slim field of a page toolbar. */ compact?: boolean; /** A borderless segment inside a toolbar capsule. */ bare?: boolean; /** A round filter button, as wide as its text. */ pill?: boolean; /** The pill's filter is narrowing the list. */ active?: boolean; /** The chosen text sits in the middle of the field. */ centered?: boolean }) {
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const trigger = useRef<View>(null);
@@ -432,7 +432,7 @@ export function Dropdown<T extends string>({ value, options, onChange, label, ic
       <Pressable ref={trigger} onPress={show} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}: ${current?.label ?? ''}`} style={({ pressed }) => [s.select, compact && s.selectCompact, pill && s.selectPill, pill && active && s.selectPillOn, !bare && open && s.selectOpen, bare && s.selectBare, pressed && { opacity: 0.85 }, style, bare && open && s.selectBareOpen]}>
         {icon && pill ? <View style={[s.pillTile, active && s.pillTileOn]}><Ionicons name={icon} size={13} color={active ? colors.white : colors.primary} /></View> : null}
         {icon && !pill ? <Ionicons name={icon} size={bare ? 13 : 16} color={bare ? colors.primary : '#4B5563'} /> : null}
-        <Text style={[s.selectText, compact && s.selectTextCompact, bare && s.selectTextBare, pill && s.selectTextPill, pill && active && { color: colors.primary }]} numberOfLines={1}>{current?.label ?? label}</Text>
+        <Text style={[s.selectText, centered && { textAlign: 'center' }, compact && s.selectTextCompact, bare && s.selectTextBare, pill && s.selectTextPill, pill && active && { color: colors.primary }]} numberOfLines={1}>{current?.label ?? label}</Text>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={bare ? 11 : compact || pill ? 13 : 15} color={bare ? colors.muted : active ? colors.primary : '#4B5563'} />
       </Pressable>
       {open && menu ? (

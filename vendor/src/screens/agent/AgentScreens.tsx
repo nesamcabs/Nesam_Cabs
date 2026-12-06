@@ -1,6 +1,6 @@
 // The agent side of the Partner app: registration from an invite link, the account's status, then the agent home.
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { User } from 'firebase/auth';
 import { Ionicons } from '@expo/vector-icons';
 import { Text, TextInput } from '../../components/kit/Text';
@@ -37,11 +37,94 @@ const AGENT_TERMS = [
   'Driver and customer details are only for the booking. You do not copy, sell or use them for anything else.',
 ];
 
-function Message({ eyebrow = 'NESAM Agent', title, text, onSignOut, onRetry }: { eyebrow?: string; title: string; text: string; onSignOut: () => void; onRetry?: () => void }) {
+/** Runs 0 to 1 over and over. It is null for people who have turned animations off, so nothing moves for them. */
+function useBeat(duration: number) {
+  const [beat] = useState(() => new Animated.Value(0));
+  const [moving, setMoving] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => { if (alive) setMoving(!reduce); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    if (!moving) return undefined;
+    const loop = Animated.loop(Animated.timing(beat, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }));
+    loop.start();
+    return () => { loop.stop(); beat.setValue(0); };
+  }, [moving, beat, duration]);
+  return moving ? beat : null;
+}
+
+const SCAN_H = 22;
+const DOC_H = 80;
+const CHECKS = ['Aadhaar', 'PAN', 'Selfie'];
+
+/**
+ * The waiting-for-approval picture: an ID card that a scan line keeps reading, and under it Aadhaar, PAN and Selfie
+ * lighting up with a tick one after the other. With animations off the scan stops and all three show ticked.
+ */
+function DocCheck() {
+  const scan = useBeat(2600);
+  const tick = useBeat(5200);
+  const sweep = scan && { transform: [{ translateY: scan.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, SCAN_H + DOC_H, SCAN_H + DOC_H] }) }] };
+  return (
+    <View style={{ alignItems: 'center', gap: 12 }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View style={styles.doc}>
+        <View style={styles.docPhoto} />
+        <View style={[styles.docLine, { left: 48, top: 16, width: 46 }]} />
+        <View style={[styles.docLine, { left: 48, top: 28, width: 32 }]} />
+        <View style={[styles.docLine, { left: 12, top: 52, width: 88 }]} />
+        <View style={[styles.docLine, { left: 12, top: 63, width: 62 }]} />
+        {sweep ? <Animated.View style={[styles.docScan, sweep]} /> : null}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 7 }}>
+        {CHECKS.map((label, i) => {
+          const s = 0.04 + i * 0.17;
+          const lit = tick ? { opacity: tick.interpolate({ inputRange: [0, s, s + 0.1, 0.8, 0.95, 1], outputRange: [0.25, 0.25, 1, 1, 0.25, 0.25] }) } : null;
+          return (
+            <Animated.View key={label} style={[styles.docCheck, lit]}>
+              <Ionicons name="checkmark" size={11} color="#C8171D" />
+              <Text style={styles.docCheckText}>{label}</Text>
+            </Animated.View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** The soft red disc of a status card with two faint rings spreading from it. */
+function StatusBadge({ icon }: { icon: React.ComponentProps<typeof Ionicons>['name'] }) {
+  const beat = useBeat(4800);
+  const near = beat && {
+    opacity: beat.interpolate({ inputRange: [0, 1], outputRange: [0.2, 0] }),
+    transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }],
+  };
+  const far = beat && {
+    opacity: beat.interpolate({ inputRange: [0, 0.499, 0.5, 1], outputRange: [0.1, 0, 0.2, 0.1] }),
+    transform: [{ scale: beat.interpolate({ inputRange: [0, 0.499, 0.5, 1], outputRange: [1.35, 1.7, 1, 1.35] }) }],
+  };
+  return (
+    <View style={styles.msgIcon} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      {beat ? <Animated.View style={[styles.msgHalo, near]} /> : null}
+      {beat ? <Animated.View style={[styles.msgHalo, far]} /> : null}
+      <Ionicons name={icon} size={30} color={colors.primary} />
+    </View>
+  );
+}
+
+// One centred status card: a soft red icon disc, small label, title, a line of text, then Call + Sign out.
+function Message({ eyebrow = 'NESAM Agent', title, text, icon = 'time-outline', onSignOut, onRetry }: { eyebrow?: string; title: string; text?: string; icon?: React.ComponentProps<typeof Ionicons>['name']; onSignOut: () => void; onRetry?: () => void }) {
   return (
     <AuthFrame>
-      <AuthCard eyebrow={eyebrow} title={title} subtitle={text}>
-        <View style={{ gap: 10, marginTop: 18 }}>
+      <AuthCard>
+        <View style={{ alignItems: 'center', paddingTop: 4 }}>
+          {icon === 'time-outline' ? <DocCheck /> : <StatusBadge icon={icon} />}
+          <Text style={styles.msgEyebrow}>{eyebrow}</Text>
+          <Text style={styles.msgTitle} accessibilityRole="header">{title}</Text>
+          {text ? <Text style={styles.msgText}>{text}</Text> : null}
+        </View>
+        <View style={{ gap: 8, marginTop: 20 }}>
           {onRetry ? <Btn title="Try again" full onPress={onRetry} /> : null}
           <Btn title={`Call ${SUPPORT.display}`} icon="call-outline" kind="secondary" full onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
           <Btn title="Sign out" kind="text" full onPress={onSignOut} />
@@ -200,25 +283,37 @@ export function AgentArea({ user, onSignOut }: { user: User; onSignOut: () => vo
   }, [token, attempt]);
 
   const retry = () => { setError(''); setGate(null); setAttempt((a) => a + 1); };
-  if (error) return <Message title="Could not load" text={error} onSignOut={onSignOut} onRetry={retry} />;
+  if (error) return <Message title="Could not load" icon="cloud-offline-outline" text={error} onSignOut={onSignOut} onRetry={retry} />;
   if (agent === undefined || !gate) return <FullScreenLoader label="Loading your agent account…" />;
   // An approved agent keeps the home (bookings, wallet) even while new booking is switched off.
   if (agent?.status === 'APPROVED') return <AgentHome onSignOut={onSignOut} />;
-  if (!gate.on) return <Message title="Agent booking is off" text="NESAM has switched agent booking off for now." onSignOut={onSignOut} />;
+  if (!gate.on) return <Message title="Agent booking is off" icon="power-outline" text="NESAM has switched agent booking off for now." onSignOut={onSignOut} />;
 
   // A new applicant, or a rejected one holding a fresh link, gets the form.
   if ((!agent || agent.status === 'REJECTED') && gate.invite === 'open') return <JoinForm onSignOut={onSignOut} />;
   if (!agent) {
     const problem = gate.invite ? LINK_PROBLEM[gate.invite as keyof typeof LINK_PROBLEM] : '';
-    return <Message title="No agent account" text={`${problem ? `${problem} ` : 'This mobile number has no agent account. '}Ask NESAM for a new link.`} onSignOut={onSignOut} />;
+    return <Message title="No agent account" icon="person-outline" text={`${problem ? `${problem} ` : 'This mobile number has no agent account. '}Ask NESAM for a new link.`} onSignOut={onSignOut} />;
   }
-  if (agent.status === 'PENDING') return <Message title="Waiting for approval" text="Your details reached NESAM. You can sign in again after approval." onSignOut={onSignOut} />;
-  if (agent.status === 'REJECTED') return <Message title="Not approved" text={`${agent.reason ? `Reason: ${agent.reason}. ` : ''}Ask NESAM for a new link to apply again.`} onSignOut={onSignOut} />;
-  if (agent.status === 'SUSPENDED') return <Message title="Account suspended" text={agent.reason ? `Reason: ${agent.reason}` : 'Please contact NESAM.'} onSignOut={onSignOut} />;
-  return <Message title="Please contact NESAM" text="Your agent account needs checking." onSignOut={onSignOut} />;
+  if (agent.status === 'PENDING') return <Message title="Waiting for approval" onSignOut={onSignOut} />;
+  if (agent.status === 'REJECTED') return <Message title="Not approved" icon="close-circle-outline" text={`${agent.reason ? `Reason: ${agent.reason}. ` : ''}Ask NESAM for a new link to apply again.`} onSignOut={onSignOut} />;
+  if (agent.status === 'SUSPENDED') return <Message title="Account suspended" icon="pause-circle-outline" text={agent.reason ? `Reason: ${agent.reason}` : 'Please contact NESAM.'} onSignOut={onSignOut} />;
+  return <Message title="Please contact NESAM" icon="help-circle-outline" text="Your agent account needs checking." onSignOut={onSignOut} />;
 }
 
 const styles = StyleSheet.create({
+  msgIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  msgHalo: { position: 'absolute', width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primary },
+  doc: { width: 118, height: DOC_H, borderWidth: 2, borderColor: colors.primary, borderRadius: 12, backgroundColor: colors.white, overflow: 'hidden' },
+  docPhoto: { position: 'absolute', left: 10, top: 12, width: 26, height: 26, borderRadius: 13, backgroundColor: colors.primarySoft, borderWidth: 2, borderColor: '#F3C6C8' },
+  docLine: { position: 'absolute', height: 5, borderRadius: 3, backgroundColor: '#F1D3D5' },
+  // The scan line starts just above the card and runs down past its foot.
+  docScan: { position: 'absolute', left: 0, right: 0, top: -SCAN_H, height: SCAN_H, backgroundColor: 'rgba(227,30,36,0.16)', borderBottomWidth: 2, borderBottomColor: colors.primary },
+  docCheck: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99, backgroundColor: colors.primarySoft },
+  docCheckText: { fontSize: 10, fontWeight: '600', color: '#C8171D' },
+  msgEyebrow: { marginTop: 14, fontSize: 10, fontWeight: '700', letterSpacing: 1.35, color: AUTH.muted, textTransform: 'uppercase' },
+  msgTitle: { marginTop: 6, fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.5, color: AUTH.ink, textAlign: 'center' },
+  msgText: { marginTop: 8, fontSize: 13, lineHeight: 21, color: AUTH.muted, textAlign: 'center', maxWidth: 300 },
   head: { alignItems: 'center', paddingTop: 6 },
   headIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   headTitle: { marginTop: 8, fontSize: 18, lineHeight: 23, fontWeight: '700', color: AUTH.ink, textAlign: 'center' },

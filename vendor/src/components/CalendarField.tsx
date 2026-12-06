@@ -1,8 +1,8 @@
 // A date field with its own calendar, the same on Android and the web. It opens inside the page (a popup's Modal would not let
 // a second window take focus): tap a year, step through the months, tap a day. Made for expiry dates, which are often a year
 // or more ahead, so the year is one tap away.
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './kit/Text';
 import { displayDate } from './fields';
@@ -18,7 +18,15 @@ const isoOf = (year: number, month: number, day: number) => `${year}-${pad(month
 /** A month as one number, so two months can be compared and stepped through. */
 const monthNo = (year: number, month: number) => year * 12 + month;
 
-export function CalendarField({ label, value, onChange, minimumDate, required, error, centeredLabel, inline, boxed, yearButtons = YEAR_BUTTONS }: {
+export function CalendarField({ label, value, onChange, minimumDate, required, error, centeredLabel, inline, boxed, style, onOpenChange, yearButtons = YEAR_BUTTONS, maximumDate, part, open: openProp, onToggle }: {
+  /** Split mode: "tile" draws only the box, "panel" only the calendar (mount it while open). The page owns the open state (open, onToggle), so the two can sit apart. */
+  part?: "tile" | "panel";
+  open?: boolean;
+  onToggle?: () => void;
+  /** Replaces the space under the field, so it can sit in a row beside others. */
+  style?: StyleProp<ViewStyle>;
+  /** Told when the calendar opens or closes, so a row can give it the full width while it is open. */
+  onOpenChange?: (open: boolean) => void;
   /** The label sits inside the box, above the date, like a boxed text field. */
   boxed?: boolean;
   /** For papers that run many years ahead, such as a licence: more years with their own button. */
@@ -34,12 +42,25 @@ export function CalendarField({ label, value, onChange, minimumDate, required, e
   onChange: (iso: string) => void;
   /** The earliest day that can be chosen. */
   minimumDate: Date;
+  /** The latest day that can be chosen (none when left out). */
+  maximumDate?: Date;
   required?: boolean;
 }) {
   const minIso = isoOf(minimumDate.getFullYear(), minimumDate.getMonth(), minimumDate.getDate());
+  const maxIso = maximumDate ? isoOf(maximumDate.getFullYear(), maximumDate.getMonth(), maximumDate.getDate()) : '';
+  const last = maximumDate ? monthNo(maximumDate.getFullYear(), maximumDate.getMonth()) : Infinity;
   const first = monthNo(minimumDate.getFullYear(), minimumDate.getMonth());
-  const [open, setOpen] = useState(false);
-  const [view, setView] = useState(first);
+  const split = part !== undefined;
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = split ? !!openProp : innerOpen;
+  const setOpen = (next: boolean | ((o: boolean) => boolean)) => {
+    if (!split) return setInnerOpen(next);
+    const v = typeof next === "function" ? next(open) : next;
+    if (v !== open) onToggle?.();
+    return undefined;
+  };
+  const [view, setView] = useState(() => (split && value ? Math.max(first, monthNo(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1)) : first));
+  useEffect(() => { if (!split) onOpenChange?.(open); }, [open, onOpenChange, split]);
   const year = Math.floor(view / 12);
   const month = view % 12;
 
@@ -56,8 +77,8 @@ export function CalendarField({ label, value, onChange, minimumDate, required, e
   const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
 
   return (
-    <View style={{ marginBottom: space.md }}>
-      {boxed ? (
+    <View style={style ?? { marginBottom: space.md }}>
+      {part === "panel" ? null : boxed ? (
         <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}: ${value ? displayDate(value) : 'not chosen'}`}
           style={({ pressed }) => [styles.boxed, (open || !!error) && styles.fieldOpen, pressed && { opacity: 0.85 }]}>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -83,9 +104,9 @@ export function CalendarField({ label, value, onChange, minimumDate, required, e
         </Pressable>
       </View>
       )}
-      {error ? <Text style={[styles.error, centeredLabel && styles.centred, inline && styles.inlineError]}>{error}</Text> : null}
+      {error && part !== "panel" ? <Text style={[styles.error, centeredLabel && styles.centred, inline && styles.inlineError]}>{error}</Text> : null}
 
-      {open ? (
+      {open && part !== "tile" ? (
         <View style={styles.panel}>
           {/* Five to a row. */}
           {Array.from({ length: Math.ceil(yearButtons / YEAR_BUTTONS) }, (_, r) => (
@@ -93,7 +114,7 @@ export function CalendarField({ label, value, onChange, minimumDate, required, e
               {Array.from({ length: YEAR_BUTTONS }, (_, i) => minimumDate.getFullYear() + r * YEAR_BUTTONS + i).map((y) => {
                 const on = y === year;
                 return (
-                  <Pressable key={y} onPress={() => setView(Math.max(first, monthNo(y, month)))} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Year ${y}`} style={[styles.year, on && styles.yearOn]}>
+                  <Pressable key={y} onPress={() => setView(Math.min(last, Math.max(first, monthNo(y, month))))} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Year ${y}`} style={[styles.year, on && styles.yearOn]}>
                     <Text style={[styles.yearText, on && styles.onText]}>{y}</Text>
                   </Pressable>
                 );
@@ -106,7 +127,7 @@ export function CalendarField({ label, value, onChange, minimumDate, required, e
               <Ionicons name="chevron-back" size={16} color={colors.primary} />
             </Pressable>
             <Text style={styles.monthName} accessibilityLiveRegion="polite">{MONTHS[month]} {year}</Text>
-            <Pressable onPress={() => setView(view + 1)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Next month" style={styles.arrow}>
+            <Pressable onPress={() => setView(view + 1)} disabled={view >= last} hitSlop={8} accessibilityRole="button" accessibilityLabel="Next month" style={[styles.arrow, view >= last && { opacity: 0.35 }]}>
               <Ionicons name="chevron-forward" size={16} color={colors.primary} />
             </Pressable>
           </View>
@@ -119,7 +140,7 @@ export function CalendarField({ label, value, onChange, minimumDate, required, e
               {week.map((day, c) => {
                 if (!day) return <View key={c} style={styles.cell} />;
                 const iso = isoOf(year, month, day);
-                const off = iso < minIso;
+                const off = iso < minIso || (!!maxIso && iso > maxIso);
                 const on = iso === value;
                 return (
                   <Pressable key={c} onPress={() => { onChange(iso); setOpen(false); }} disabled={off} accessibilityRole="button" accessibilityState={{ selected: on, disabled: off }} accessibilityLabel={displayDate(iso)} style={styles.cell}>

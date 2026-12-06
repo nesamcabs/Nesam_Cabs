@@ -19,11 +19,10 @@ import { agentLedgerRef, recomputeAgentWallet } from './agentMoney';
 import { applyFareOverride } from './domain/pricing';
 import { transitionBlocker, summarizePayments } from './domain/bookingFlow';
 import { parsePickupInstant } from './domain/advanceBooking';
-import { DEFAULT_DUTY_TERMS, bidStartOf } from './domain/publishing';
-import { bookingRulesOf } from './domain/bookingRules';
+import { DEFAULT_DUTY_TERMS } from './domain/publishing';
 import { partnerRulesOf } from './domain/partnerRules';
 import { FareBreakdown } from './domain/types';
-import { agentPayoutRange, agentRulesOf, agentSplit, agentTds, agentWalletTotals, AgentRules } from './domain/agent';
+import { agentOfferOf, agentRulesOf, agentSplit, agentTds, agentWalletTotals, AgentRules } from './domain/agent';
 import { AdminAccess, emptyMatrix } from './permissions';
 import { requestIdOf, requireAction, requirePermission, text } from './shared';
 
@@ -53,11 +52,15 @@ const actorOf = (agent: Agent, permissions: AdminAccess['permissions'] = []): Ad
 /** Only these parts of a request reach the booking engine: no discount, coupon, override or business account. */
 function tripOf(raw: unknown): Record<string, unknown> {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const tripType = ['One Way', 'Round Trip', 'Local Rental', 'Airport Taxi'].find((t) => t === r.tripType);
+  const tripType = ['One Way', 'Round Trip', 'Local Rental', 'Airport Taxi', 'Multicity'].find((t) => t === r.tripType);
   if (!tripType) throw new HttpsError('invalid-argument', 'Choose the trip type.');
+  // Multicity passes through the cities between pickup and the final drop; the booking engine checks each place.
+  const stops = tripType === 'Multicity' ? (Array.isArray(r.stops) ? r.stops.slice(0, 8) : []) : [];
+  if (tripType === 'Multicity' && !stops.length) throw new HttpsError('invalid-argument', 'Add at least one city between the pickup and the final drop.');
   return {
     tripType, categoryId: idOf(r.categoryId), scheduledAt: text(r.scheduledAt, 40), pickupPoint: r.pickup, dropPoint: r.drop,
-    ...(tripType === 'Round Trip' ? { tripDays: r.tripDays } : {}), ...(tripType === 'Local Rental' ? { rentalHours: r.rentalHours } : {}),
+    ...(tripType === 'Round Trip' || tripType === 'Multicity' ? { tripDays: r.tripDays } : {}), ...(tripType === 'Local Rental' ? { rentalHours: r.rentalHours } : {}),
+    ...(tripType === 'Multicity' ? { stops } : {}),
     notes: text(r.notes, 300), bookingSource: 'nesam',
   };
 }
@@ -67,25 +70,28 @@ async function quoteOf(request: Parameters<typeof bookTrip>[0], agent: Agent, tr
   return out as { quote: FareBreakdown; categoryName: string; roadKm: number; service: string };
 }
 
-function pricesOf(rules: AgentRules, calculated: FareBreakdown, extra: number) {
-  const charged = extra ? applyFareOverride(calculated, calculated.total + extra) : calculated;
-  return { charged, range: agentPayoutRange(rules, calculated.taxableAmount, charged.taxableAmount) };
+/** The agent's own fare (GST included) priced as the booking will carry it. The NESAM fare is never sent to the agent. */
+function chargedOf(calculated: FareBreakdown, fare: number): FareBreakdown {
+  return fare === calculated.total ? calculated : applyFareOverride(calculated, fare);
 }
 
-function extraOf(rules: AgentRules, v: unknown): number {
-  const extra = v == null || v === 0 ? 0 : v;
-  const max = rules.priceRule === 'extra' ? rules.maxExtra : 0;
-  if (typeof extra !== 'number' || !Number.isInteger(extra) || extra < 0 || extra > max) {
-    throw new HttpsError('invalid-argument', max ? `You can add from ₹0 to ₹${max}.` : 'An extra amount cannot be added.');
-  }
-  return extra;
+/**
+ * The deposit an agent must hold. Once the office has saved the Agent line on the Security deposit page
+ * (settings/security_deposit.agentRequired), that decides: the amount when mandatory, nothing when off.
+ * Until then the older figure in the Agent Booking rules still applies.
+ */
+async function requiredDepositOf(rules: AgentRules): Promise<number> {
+  const policy = (await db.doc('settings/security_deposit').get()).data();
+  if (policy && typeof policy.agentRequired === 'boolean') return policy.agentRequired ? Math.max(0, num(policy.agentAmount)) : 0;
+  return rules.deposit;
 }
 
 /** Everything that must hold before an agent takes a new booking. */
 async function assertMayBook(agent: Agent, rules: AgentRules): Promise<void> {
   if (!rules.on) throw new HttpsError('failed-precondition', 'Agent booking is switched off. Please contact NESAM.');
   if (rules.companyPercent === null) throw new HttpsError('failed-precondition', 'NESAM has not set the agent rules yet.');
-  if (agent.deposit < rules.deposit) throw new HttpsError('failed-precondition', `Pay the security deposit of ₹${rules.deposit - agent.deposit} to NESAM before booking.`, { code: 'deposit' });
+  const needed = await requiredDepositOf(rules);
+  if (agent.deposit < needed) throw new HttpsError('failed-precondition', `Pay the security deposit of ₹${needed - agent.deposit} to NESAM before booking.`, { code: 'deposit' });
   const wallet = (await db.doc(`agent_wallets/${agent.uid}`).get()).data();
   if (num(wallet?.available) < 0) throw new HttpsError('failed-precondition', 'Your wallet is in minus. Clear it with NESAM before booking.', { code: 'wallet-low' });
 }
@@ -96,14 +102,14 @@ export const agentQuote = onCall({ timeoutSeconds: 60 }, async (request) => {
   await assertMayBook(agent, rules);
   const trip = tripOf(request.data?.trip);
   const q = await quoteOf(request, agent, trip);
-  const extra = extraOf(rules, request.data?.extra);
-  const { charged, range } = pricesOf(rules, q.quote, extra);
   const ops = (await db.doc('settings/operations').get()).data();
   const when = parsePickupInstant(trip.scheduledAt as string);
+  // With the agent's own fare the answer also carries the fare without GST, the most a closing bid may be.
+  const fare = request.data?.fare;
+  const charged = typeof fare === 'number' && Number.isInteger(fare) && fare >= 1 && fare <= 1000000 ? chargedOf(q.quote, fare) : null;
   return {
-    nesamFare: q.quote.total, total: charged.total, taxable: charged.taxableAmount, categoryName: q.categoryName, roadKm: q.roadKm,
-    payoutMin: range.min, payoutMax: range.max, companyPercent: rules.companyPercent,
-    bidBelowPercent: bookingRulesOf(ops).bidStartBelowPercent,
+    categoryName: q.categoryName, roadKm: q.roadKm, companyPercent: rules.companyPercent,
+    ...(charged ? { total: charged.total, taxable: charged.taxableAmount, maxBid: Math.floor(charged.taxableAmount) } : {}),
     bidOpen: rules.bid && !!when && when.getTime() - partnerRulesOf(ops).bidCloseMinutes * 60000 > Date.now(),
   };
 });
@@ -129,31 +135,34 @@ export const agentBook = onCall({ timeoutSeconds: 120 }, async (request) => {
     const customerPhone = indianPhone(input.customerPhone);
     if (customerPhone === agent.phone) throw new HttpsError('invalid-argument', 'Enter the customer’s mobile number, not your own.');
     const payment = input.payment === 'Online' ? 'Online' as const : 'Cash' as const;
-    const mode = input.mode === 'bid' ? 'bid' as const : 'fixed' as const;
-    if (mode === 'bid' ? !rules.bid : !rules.fixed) throw new HttpsError('failed-precondition', `${mode === 'bid' ? 'Bidding' : 'Fixed payout'} is not available.`);
-    const extra = extraOf(rules, input.extra);
+    // An agent booking is always bidding: the agent fixes the fare and the starting and closing bid, never a payout.
+    if (!rules.bid) throw new HttpsError('failed-precondition', 'Bidding is not available.');
     const q = await quoteOf(request, agent, trip);
-    if (input.expectedFare !== q.quote.total) throw new HttpsError('failed-precondition', 'The fare changed. Check the price again.');
-    const { charged, range } = pricesOf(rules, q.quote, extra);
-    const payout = input.payout;
-    if (typeof payout !== 'number' || !Number.isInteger(payout) || payout < range.min || payout > range.max) {
-      throw new HttpsError('invalid-argument', `Driver payout must be from ₹${range.min} to ₹${range.max}.`);
-    }
+    const fare = input.fare;
+    if (typeof fare !== 'number' || !Number.isInteger(fare) || fare < 1 || fare > 1000000) throw new HttpsError('invalid-argument', 'Enter the fare the customer pays, in whole rupees.');
+    const charged = chargedOf(q.quote, fare);
+    const offer = agentOfferOf(input, Math.floor(charged.taxableAmount));
+    if ('problem' in offer) throw new HttpsError('invalid-argument', offer.problem);
+    const { kmLimit, extraKmRate, bidStart, bidClose } = offer.value;
     const when = parsePickupInstant(trip.scheduledAt as string);
-    if (mode === 'bid' && (!when || when.getTime() - partner.bidCloseMinutes * 60000 <= Date.now())) {
-      throw new HttpsError('failed-precondition', 'The pickup is too near for bidding. Use Fixed payout.');
+    if (!when || when.getTime() - partner.bidCloseMinutes * 60000 <= Date.now()) {
+      throw new HttpsError('failed-precondition', 'The pickup is too near for bidding. Choose a later pickup time.');
     }
     const record = {
       agentId: agent.uid, agentCode: agent.code, agentName: agent.name, companyPercent: rules.companyPercent!, cancelCharge: rules.cancelCharge,
-      quotedTaxable: charged.taxableAmount, extra, mode, payment, payout, customerName, createdAtMs: Date.now(),
+      quotedTaxable: charged.taxableAmount, mode: 'bid' as const, payment, payout: bidClose, bidStart, kmLimit, extraKmRate, customerName, createdAtMs: Date.now(),
     };
     const extraWrite: BookingExtra = {
-      fields: { agentBooking: true, agentId: agent.uid, agentCode: agent.code, agentName: agent.name },
+      fields: { agentBooking: true, agentId: agent.uid, agentCode: agent.code, agentName: agent.name, agentTerms: { fare, kmLimit, extraKmRate } },
       inTx: (tx, made) => tx.create(termsRef, { ...record, bookingId: made.id, bookingCode: made.bookingCode, fare: made.fare.total, createdAt: FieldValue.serverTimestamp() }),
     };
+    // The km limit and the extra km rate are the agent's word to the customer and the driver: they go in the booking's note,
+    // and the trip is still billed by the NESAM rules.
+    const agentNote = `${payment === 'Cash' ? `Collect ₹${fare} cash from the customer` : `Customer pays ₹${fare} online`}. Up to ${kmLimit} km; beyond that ₹${extraKmRate} per km.`;
     await bookTrip(request, {
-      ...trip, requestId, customerName, customerPhone, paymentMethod: payment === 'Cash' ? 'Cash' : 'UPI', expectedFare: q.quote.total,
-      ...(extra ? { override: { fare: q.quote.total + extra, reason: 'Agent added amount' } } : {}),
+      ...trip, notes: [text(trip.notes, 150), agentNote].filter(Boolean).join(' · '),
+      requestId, customerName, customerPhone, paymentMethod: payment === 'Cash' ? 'Cash' : 'UPI', expectedFare: q.quote.total,
+      ...(fare !== q.quote.total ? { override: { fare, reason: 'Fare fixed by the agent' } } : {}),
     }, actorOf(agent), extraWrite);
     terms = (await termsRef.get()).data()!;
   }
@@ -162,13 +171,11 @@ export const agentBook = onCall({ timeoutSeconds: 120 }, async (request) => {
   let published = false;
   try {
     await approveAgentBooking(requestId, { uid: agent.uid, name: agent.label });
-    const rulesBook = bookingRulesOf(opsData);
-    const bid = terms!.mode === 'bid';
+    // Bidding opens at the agent's starting bid and can reach the agent's closing bid, no further.
     const out = await publishDuty(requestId, { kind: 'admin', admin: actorOf(agent, ['finance']) }, {
-      mode: bid ? 'bid_review' : 'accept_offer',
-      manual: bid ? bidStartOf(terms!.payout, rulesBook.bidStartBelowPercent) : terms!.payout,
-      // In bidding the agent's payout is the most a bid can reach.
-      ...(bid ? { escalation: { enabled: false, ceiling: terms!.payout }, cutoffMinutes: partner.bidCloseMinutes } : {}),
+      mode: 'bid_review',
+      manual: terms!.bidStart ?? terms!.payout,
+      escalation: { enabled: false, ceiling: terms!.payout }, cutoffMinutes: partner.bidCloseMinutes,
       terms: { items: DEFAULT_DUTY_TERMS, receiptRequired: true }, onlyNew: true,
     });
     published = out.published;
@@ -211,7 +218,7 @@ async function bookingCard(t: DocumentData) {
   return {
     id, code: String(b.bookingId ?? id), status: String(b.status), tripType: String(b.tripType ?? ''), vehicle: String(b.vehicleCategory ?? ''),
     pickup: String(b.pickup ?? ''), drop: String(b.drop ?? ''), date: String(b.date ?? ''), time: String(b.time ?? ''),
-    customer: String(b.customer ?? t.customerName ?? ''), fare: num(b.fare), mode: t.mode, payment: t.payment, payout: num(t.payout),
+    customer: String(b.customer ?? t.customerName ?? ''), fare: num(b.fare), mode: t.mode, payment: t.payment, payout: num(t.payout), bidStart: num(t.bidStart), kmLimit: num(t.kmLimit), extraKmRate: num(t.extraKmRate),
     paid: b.payment === 'Paid' || b.paymentStatus === 'Paid', paymentLink: String(b.paymentLink?.shortUrl ?? ''),
     share: t.split ? num(t.split.agent) : estimate.agent, shareFinal: !!t.split,
     driver: driver?.data() ? { name: String(b.assignedDriverName ?? ''), phone: String(b.driverPhone ?? driver.data()!.phone ?? ''), vehicle: String(b.assignedVehicleNumber ?? '') } : null,
@@ -231,13 +238,14 @@ export const agentHome = onCall({ timeoutSeconds: 60 }, async (request) => {
     db.collection('vehicle_categories').where('status', '==', 'Active').get(),
   ]);
   const partner = partnerRulesOf(ops.data());
+  const depositNeeded = await requiredDepositOf(rules);
   const newest = <T extends DocumentData>(rows: T[]) => rows.sort((a, z) => ((z.createdAt as Timestamp | undefined)?.toMillis?.() ?? 0) - ((a.createdAt as Timestamp | undefined)?.toMillis?.() ?? 0));
   const w = wallet.data() ?? {};
   const cards = await Promise.all(newest(mine.docs.map((d) => d.data())).slice(0, 30).map(bookingCard));
   return {
     agent: { code: agent.code, name: agent.name, business: agent.business, upi: agent.upi },
     rules: {
-      on: rules.on, ready: rules.companyPercent !== null, priceRule: rules.priceRule, maxExtra: rules.maxExtra, deposit: rules.deposit,
+      on: rules.on, ready: rules.companyPercent !== null, priceRule: rules.priceRule, maxExtra: rules.maxExtra, deposit: depositNeeded,
       cancelCharge: rules.cancelCharge, fixed: rules.fixed, bid: rules.bid,
     },
     depositHeld: agent.deposit,

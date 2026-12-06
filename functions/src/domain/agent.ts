@@ -144,9 +144,25 @@ export function agentRulesOf(settings: unknown): AgentRules {
 
 const paise = (n: number): number => Math.round((Number.isFinite(n) ? n : 0) * 100);
 
-/** The whole-rupee driver payouts an agent may set. `max` below `min` means the fare leaves no room. */
-export function agentPayoutRange(rules: Pick<AgentRules, 'minPayoutPercent'>, nesamTaxable: number, chargedTaxable: number): { min: number; max: number } {
-  return { min: Math.max(1, Math.ceil((paise(nesamTaxable) * rules.minPayoutPercent) / 10000)), max: Math.floor(paise(chargedTaxable) / 100) };
+/** What the agent fixes for a booking: the cash the customer pays, the km it covers, the rate beyond it, and the bidding range. */
+export interface AgentOffer { fare: number; kmLimit: number; extraKmRate: number; bidStart: number; bidClose: number }
+
+const isWhole = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+
+/**
+ * The agent's own fare and bidding range. The fare has no floor (the agent never sees the NESAM fare); the highest bid must
+ * leave a margin, so it cannot pass the fare without GST (`maxBid`, known once the fare is priced).
+ */
+export function agentOfferOf(raw: unknown, maxBid: number): { value: AgentOffer } | { problem: string } {
+  const r = obj(raw);
+  if (!isWhole(r.fare, 1, 1000000)) return { problem: 'Enter the fare the customer pays, in whole rupees.' };
+  if (!isWhole(r.kmLimit, 1, 5000)) return { problem: 'Enter the km limit, in whole km.' };
+  if (!isWhole(r.extraKmRate, 1, 1000)) return { problem: 'Enter the extra km rate, in whole rupees per km.' };
+  if (!isWhole(r.bidStart, 1, 1000000)) return { problem: 'Enter the starting bid, in whole rupees.' };
+  if (!isWhole(r.bidClose, 1, 1000000)) return { problem: 'Enter the closing bid, in whole rupees.' };
+  if (r.bidStart > r.bidClose) return { problem: 'The starting bid cannot be more than the closing bid.' };
+  if (r.bidClose > maxBid) return { problem: `The closing bid can be at most ₹${Math.max(0, maxBid)}, the fare without GST.` };
+  return { value: { fare: r.fare, kmLimit: r.kmLimit, extraKmRate: r.extraKmRate, bidStart: r.bidStart, bidClose: r.bidClose } };
 }
 
 export function agentSplit(args: { quotedTaxable: number; finalTaxable: number; payout: number; companyPercent: number }): { margin: number; company: number; agent: number } {

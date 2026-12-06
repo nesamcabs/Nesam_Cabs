@@ -335,10 +335,11 @@ export function NxRow({ label, value, strong, valueStyle, last }: { label: strin
 export function NxInfo({ children, tone = 'neutral', style, icon = 'info' }: { children: React.ReactNode; tone?: 'neutral' | 'amber' | 'red' | 'green'; style?: StyleProp<ViewStyle>; icon?: NxIconName }) {
   const bg = tone === 'amber' ? nx.amberSoft : tone === 'red' ? nx.redSoft : tone === 'green' ? nx.greenSoft : nx.page;
   const fg = tone === 'amber' ? nx.amber : tone === 'red' ? nx.red : tone === 'green' ? nx.green : nx.muted;
+  const warn = tone === 'red' || tone === 'amber';
   return (
-    <View style={[styles.info, { backgroundColor: bg }, style]} accessibilityRole={tone === 'red' || tone === 'amber' ? 'alert' : undefined}>
-      <NxIcon name={icon} size={15} color={tone === 'neutral' ? '#828B98' : fg} />
-      <Text style={[styles.infoText, { color: fg }]}>{children}</Text>
+    <View style={[styles.info, warn && styles.infoWarn, { backgroundColor: bg }, style]} accessibilityRole={warn ? 'alert' : undefined}>
+      <NxIcon name={icon} size={warn ? 18 : 15} color={tone === 'neutral' ? '#828B98' : fg} />
+      <Text style={[styles.infoText, warn && styles.infoTextWarn, { color: fg }]}>{children}</Text>
     </View>
   );
 }
@@ -651,6 +652,9 @@ const styles = StyleSheet.create({
   rowValue: { flexShrink: 1, maxWidth: '62%', fontSize: 12.5, fontWeight: '600', color: nx.tripInk, textAlign: 'right' },
   info: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 13, marginTop: 14 },
   infoText: { flex: 1, fontSize: 11.5, lineHeight: 19 },
+  // Warnings (amber / red): icon on top, text centred, softer corners.
+  infoWarn: { flexDirection: 'column', alignItems: 'center', gap: 5, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 16 },
+  infoTextWarn: { flex: 0, alignSelf: 'stretch', textAlign: 'center', fontSize: 12.5, lineHeight: 18 },
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, marginTop: 12, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 11, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
   noteText: { flex: 1, fontSize: 11.5, lineHeight: 19, color: nx.muted },
   statusLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 11, borderWidth: 1, borderLeftWidth: 4, paddingVertical: 10, paddingHorizontal: 12 },

@@ -2,6 +2,7 @@
 // payment link and cancel.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, RefreshControl, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/kit/Text';
 import { Btn, Feedback } from '../../components/kit/core';
 import { FullScreenLoader, Screen } from '../../components/ui';
@@ -14,6 +15,7 @@ import {
 import { formatName } from '../../utils/names';
 import { colors } from '../../theme';
 import { AgentBookingForm } from './AgentBookingForm';
+import { AGENT_BOOKING_DRAFT, AGENT_BOOKING_OPEN, tabMemory } from '../../utils/tabMemory';
 import { Field, Line, money, ui } from './agentUi';
 
 const message = (e: unknown) => (e instanceof ActionError ? e.message : 'Something went wrong. Try again.');
@@ -97,7 +99,13 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
-  const [booking, setBooking] = useState(false);
+  // The open New booking page stays open over a browser refresh.
+  const [booking, setBookingState] = useState(() => tabMemory.get<boolean>(AGENT_BOOKING_OPEN) === true);
+  const setBooking = (open: boolean) => {
+    setBookingState(open);
+    if (open) tabMemory.set(AGENT_BOOKING_OPEN, true); else tabMemory.remove(AGENT_BOOKING_OPEN, AGENT_BOOKING_DRAFT);
+  };
+  const signOut = () => { tabMemory.remove(AGENT_BOOKING_OPEN, AGENT_BOOKING_DRAFT); onSignOut(); };
   const [amount, setAmount] = useState('');
   const [withdrawing, setWithdrawing] = useState(false);
   const [payoutError, setPayoutError] = useState('');
@@ -118,6 +126,8 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
     return () => clearInterval(timer);
   }, [booking, reload]);
 
+  // After a refresh with New booking open the list effect above does not run, so the account is loaded once here.
+  useEffect(() => { if (booking) void reload(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = () => { setLoading(true); void reload(); };
   const done = (text: string) => { setNotice(text); setBooking(false); refresh(); };
 
@@ -143,7 +153,7 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
       <Screen>
         <Feedback tone="error" message={error} />
         <Btn title="Try again" full onPress={refresh} />
-        <Btn title="Sign out" kind="text" full onPress={onSignOut} />
+        <Btn title="Sign out" kind="text" full onPress={signOut} />
       </Screen>
     );
   }
@@ -168,22 +178,30 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
   return (
     <Screen refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} />}>
       <View style={styles.column}>
-        <View style={ui.line}>
-          <View style={{ flex: 1 }}>
-            <Text style={ui.title}>{formatName(home.agent.name)}</Text>
-            <Text style={ui.small}>{home.agent.code} · {home.agent.business}</Text>
+        <View style={styles.head}>
+          <View style={styles.headSide} />
+          <View style={styles.headMid}>
+            <Text style={styles.name}>{formatName(home.agent.name)}</Text>
+            <Text style={styles.centred}>{home.agent.code} · {home.agent.business}</Text>
           </View>
-          <Btn title="Sign out" kind="text" small onPress={onSignOut} />
+          <View style={[styles.headSide, { alignItems: 'flex-end' }]}>
+            <Btn title="Sign out" kind="text" small onPress={signOut} />
+          </View>
         </View>
         <Feedback message={notice} />
         <Feedback tone="error" message={error} />
 
         <View style={styles.hero}>
-          <Text style={ui.small}>Wallet balance</Text>
+          <Text style={styles.centred}>Wallet balance</Text>
           <Text style={styles.balance}>{money(wallet.available)}</Text>
-          <Line label="Waiting for trip payment" value={money(wallet.pending)} />
-          <Line label="Withdrawal requested" value={money(wallet.reserved)} />
-          <Line label="Earned so far" value={money(wallet.earned)} />
+          <View style={styles.stats}>
+            {([['Waiting for trip payment', wallet.pending], ['Withdrawal requested', wallet.reserved], ['Earned so far', wallet.earned]] as const).map(([label, value]) => (
+              <View key={label} style={styles.stat}>
+                <Text style={styles.statValue}>{money(value)}</Text>
+                <Text style={styles.statLabel}>{label}</Text>
+              </View>
+            ))}
+          </View>
           {home.withdraw.on && wallet.available >= Math.max(1, home.withdraw.min) ? (
             <>
               <Field label={`Withdraw${home.agent.upi ? ` to ${home.agent.upi}` : ''} · at least ${money(home.withdraw.min)}`} value={amount} onChange={(v) => { setAmount(v.replace(/\D/g, '')); payoutId.current = ''; }} keyboard="number-pad" />
@@ -195,16 +213,28 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
         </View>
 
         <View style={ui.card}>
-          <Line label="Security deposit held" value={money(home.depositHeld)} bold />
-          {rules.deposit ? <Text style={ui.small}>{short ? `Required ${money(rules.deposit)}. Pay by UPI or cash to NESAM; the office records it here.` : 'Fully paid.'}</Text> : <Text style={ui.small}>No deposit is required.</Text>}
+          <View style={styles.depRow}>
+            <View style={styles.depIcon}><Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={ui.value}>Security deposit held</Text>
+              <Text style={ui.small}>{!rules.deposit ? 'Not required' : short ? `Required ${money(rules.deposit)}` : 'Fully paid'}</Text>
+            </View>
+            <Text style={styles.depAmount}>{money(home.depositHeld)}</Text>
+          </View>
+          {short ? <Text style={styles.centred}>Pay by UPI or cash to NESAM. The office records it here.</Text> : null}
           {short || wallet.available < 0 ? <Btn title={`Call ${SUPPORT.display}`} icon="call-outline" kind="secondary" small onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} /> : null}
         </View>
 
-        {blocked ? <Text style={styles.blocked}>{blocked}</Text> : null}
+        {blocked ? (
+          <View style={styles.notice} accessibilityRole="alert">
+            <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
+            <Text style={styles.noticeText}>{blocked}</Text>
+          </View>
+        ) : null}
         <Btn title="New booking" icon="add" full disabled={!!blocked} onPress={() => { setNotice(''); setBooking(true); }} />
 
         <Text style={styles.section}>My bookings</Text>
-        {home.bookings.length ? home.bookings.map((card) => <BookingCard key={card.id} card={card} onChanged={done} />) : <Text style={ui.small}>No bookings yet.</Text>}
+        {home.bookings.length ? home.bookings.map((card) => <BookingCard key={card.id} card={card} onChanged={done} />) : <View style={styles.empty}><Text style={styles.centred}>No bookings yet.</Text></View>}
 
         {home.entries.length ? (
           <>
@@ -224,10 +254,24 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
 
 const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: 520, alignSelf: 'center', gap: 10 },
-  hero: { borderWidth: 1.5, borderColor: colors.primary, borderRadius: 16, padding: 14, gap: 6, backgroundColor: colors.primarySoft },
-  balance: { fontSize: 28, fontWeight: '700', color: colors.ink },
-  blocked: { fontSize: 13, fontWeight: '600', color: colors.primary, textAlign: 'center' },
-  section: { fontSize: 15, fontWeight: '700', color: colors.ink, marginTop: 8 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 2 },
+  headSide: { width: 78 },
+  headMid: { flex: 1, alignItems: 'center', gap: 2 },
+  name: { fontSize: 18, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  centred: { fontSize: 12, lineHeight: 18, color: colors.muted, textAlign: 'center' },
+  hero: { borderWidth: 1, borderColor: colors.primaryBorder, borderRadius: 18, padding: 16, gap: 8, backgroundColor: colors.primarySoft },
+  balance: { fontSize: 32, lineHeight: 40, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  stats: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  stat: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 9, paddingHorizontal: 4, borderRadius: 12, backgroundColor: colors.white },
+  statValue: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  statLabel: { fontSize: 10.5, lineHeight: 14, color: colors.muted, textAlign: 'center' },
+  depRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  depIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
+  depAmount: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  notice: { alignItems: 'center', gap: 4, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.warningSoft, borderWidth: 1, borderColor: colors.warningBorder },
+  noticeText: { fontSize: 12.5, lineHeight: 18, fontWeight: '600', color: colors.warning, textAlign: 'center' },
+  empty: { paddingVertical: 18, borderRadius: 14, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', backgroundColor: colors.white },
+  section: { fontSize: 15, fontWeight: '700', color: colors.ink, marginTop: 10, textAlign: 'center' },
   ticket: { borderWidth: 1, borderColor: colors.border, borderLeftWidth: 5, borderLeftColor: colors.primary, borderRadius: 12, padding: 12, gap: 4, backgroundColor: colors.white },
   status: { fontSize: 12, fontWeight: '700', color: colors.primary },
   share: { fontSize: 13, fontWeight: '700', color: colors.success },

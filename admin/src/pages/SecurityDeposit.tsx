@@ -27,7 +27,9 @@ const DEPOSIT_STATUSES = ["Not paid", "Active", "Refund requested", "Refunded", 
 const MAX_AMOUNT = 1000000;
 
 interface Deposit { id: string; partyType: string; partyId: string; amount: number; status: string; reference: string; updatedAt: Date | null }
-interface Policy { vendorRequired: boolean; vendorAmount: number; driverRequired: boolean; driverAmount: number; message: string; updatedAt: Date | null }
+interface Policy { vendorRequired: boolean; vendorAmount: number; driverRequired: boolean; driverAmount: number; agentRequired: boolean; agentAmount: number; message: string; updatedAt: Date | null }
+// An agent's deposit is held on the agent's own record (agents/{id}.deposit, written by setAgentDeposit), not in partner_deposits.
+interface AgentRec { id: string; name: string; status: string; paid: number; reference: string; updatedAt: Date | null }
 
 const dateOf = (v: unknown): Date | null => (v && typeof (v as Timestamp).toDate === "function" ? (v as Timestamp).toDate() : null);
 const s = (v: unknown) => (typeof v === "string" ? v : "");
@@ -42,7 +44,7 @@ const PILL = {
   neutral: "bg-neutral-bg border-line text-muted",
 } as const;
 
-interface Row { key: string; deposit: Deposit | null; partyType: "vendor" | "driver"; partyId: string; name: string; paid: number; required: number; due: number; state: "Complete" | "Partly paid" | "Not paid" | "Refund requested" | "Refunded" | "Adjusted" | "Not required" }
+interface Row { key: string; deposit: Deposit | null; partyType: "vendor" | "driver" | "agent"; partyId: string; name: string; paid: number; required: number; due: number; state: "Complete" | "Partly paid" | "Not paid" | "Refund requested" | "Refunded" | "Adjusted" | "Not required" }
 
 export default function SecurityDeposit() {
   // Changing needs finance access and an Accounts right that changes records; viewing Accounts is not enough.
@@ -53,6 +55,7 @@ export default function SecurityDeposit() {
   const [policy, setPolicy] = useState<Policy | null | undefined>(undefined);
   const [deposits, setDeposits] = useState<Deposit[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [agents, setAgents] = useState<AgentRec[]>([]);
   const [loadError, setLoadError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
   const [search, setSearch] = useState("");
@@ -64,6 +67,8 @@ export default function SecurityDeposit() {
   const [amount, setAmount] = useState("");
   const [driverRequired, setDriverRequired] = useState(false);
   const [driverAmount, setDriverAmount] = useState("");
+  const [agentRequired, setAgentRequired] = useState(false);
+  const [agentAmount, setAgentAmount] = useState("");
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -75,13 +80,19 @@ export default function SecurityDeposit() {
     const unsubs = [
       onSnapshot(doc(db, "settings", "security_deposit"), (snap) => {
         const d = snap.data();
-        setPolicy(d ? { vendorRequired: d.vendorRequired === true, vendorAmount: n(d.vendorAmount), driverRequired: d.driverRequired === true, driverAmount: n(d.driverAmount), message: s(d.message), updatedAt: dateOf(d.updatedAt) } : null);
+        setPolicy(d ? { vendorRequired: d.vendorRequired === true, vendorAmount: n(d.vendorAmount), driverRequired: d.driverRequired === true, driverAmount: n(d.driverAmount), agentRequired: d.agentRequired === true, agentAmount: n(d.agentAmount), message: s(d.message), updatedAt: dateOf(d.updatedAt) } : null);
       }, () => { fail(); setPolicy(null); }),
       onSnapshot(collection(db, "partner_deposits"), (snap) => setDeposits(snap.docs.map((d) => {
         const x = d.data();
         return { id: d.id, partyType: s(x.partyType), partyId: s(x.partyId), amount: n(x.amount), status: s(x.status) || "Not paid", reference: s(x.reference), updatedAt: dateOf(x.updatedAt) };
       })), fail),
       subscribeVendors(setVendors, fail),
+      // Agents are readable by the system role only; a finance-only office simply sees no agent rows.
+      onSnapshot(collection(db, "agents"), (snap) => setAgents(snap.docs.map((d) => {
+        const x = d.data();
+        const dep = (x.deposit ?? {}) as Record<string, unknown>;
+        return { id: d.id, name: s(x.business) || s(x.name) || d.id, status: s(x.status), paid: n(dep.amount), reference: s(dep.note), updatedAt: dateOf(dep.at) };
+      })), () => setAgents([])),
     ];
     return () => unsubs.forEach((u) => u());
   }, [retryKey]);
@@ -93,11 +104,14 @@ export default function SecurityDeposit() {
     setAmount(policy ? String(policy.vendorAmount) : "");
     setDriverRequired(policy?.driverRequired ?? false);
     setDriverAmount(policy?.driverAmount ? String(policy.driverAmount) : "");
+    setAgentRequired(policy?.agentRequired ?? false);
+    setAgentAmount(policy?.agentAmount ? String(policy.agentAmount) : "");
     setMessage(policy?.message ?? "");
   }, [policy, dirty]);
 
   const requiredAmount = policy?.vendorRequired ? policy.vendorAmount : 0;
   const requiredDriverAmount = policy?.driverRequired ? policy.driverAmount : 0;
+  const requiredAgentAmount = policy?.agentRequired ? policy.agentAmount : 0;
 
   const rows = useMemo<Row[]>(() => {
     const byId = new Map(deposits.map((d) => [d.id, d]));
@@ -112,8 +126,12 @@ export default function SecurityDeposit() {
       const vendor = d.partyType === "vendor" ? vendors.find((v) => v.id === d.partyId) : undefined;
       out.push(rowOf(d.partyType === "vendor" ? "vendor" : "driver", d.partyId, d.partyType === "vendor" ? vendor?.companyName || d.partyId : d.partyId, d, d.partyType === "vendor" ? 0 : requiredDriverAmount));
     }
+    for (const a of agents.filter((x) => APPROVED.includes(x.status))) {
+      const held: Deposit | null = a.paid > 0 || a.reference ? { id: `agent_${a.id}`, partyType: "agent", partyId: a.id, amount: a.paid, status: a.paid > 0 ? "Active" : "Not paid", reference: a.reference, updatedAt: a.updatedAt } : null;
+      out.push(rowOf("agent", a.id, a.name, held, requiredAgentAmount));
+    }
     return out;
-  }, [deposits, vendors, requiredAmount, requiredDriverAmount]);
+  }, [deposits, vendors, agents, requiredAmount, requiredDriverAmount, requiredAgentAmount]);
 
   const shown = rows.filter((r) => {
     const q = search.trim().toLowerCase();
@@ -132,11 +150,13 @@ export default function SecurityDeposit() {
   const problem = required && (!amount || !Number.isSafeInteger(value) || value < 1 || value > MAX_AMOUNT) ? `Enter the required deposit in whole rupees (up to ${rupee(MAX_AMOUNT)}).` : null;
   const driverValue = Number(driverAmount);
   const driverProblem = driverRequired && (!driverAmount || !Number.isSafeInteger(driverValue) || driverValue < 1 || driverValue > MAX_AMOUNT) ? `Enter the Nesam driver recharge in whole rupees (up to ${rupee(MAX_AMOUNT)}).` : null;
-  const stored = policy ? { required: policy.vendorRequired, amount: policy.vendorAmount, driverRequired: policy.driverRequired, driverAmount: policy.driverAmount, message: policy.message } : { required: false, amount: 0, driverRequired: false, driverAmount: 0, message: "" };
-  const changed = dirty && (required !== stored.required || (required && value !== stored.amount) || driverRequired !== stored.driverRequired || (driverRequired && driverValue !== stored.driverAmount) || message.trim() !== stored.message);
+  const agentValue = Number(agentAmount);
+  const agentProblem = agentRequired && (!agentAmount || !Number.isSafeInteger(agentValue) || agentValue < 1 || agentValue > MAX_AMOUNT) ? `Enter the agent deposit in whole rupees (up to ${rupee(MAX_AMOUNT)}).` : null;
+  const stored = policy ? { required: policy.vendorRequired, amount: policy.vendorAmount, driverRequired: policy.driverRequired, driverAmount: policy.driverAmount, agentRequired: policy.agentRequired, agentAmount: policy.agentAmount, message: policy.message } : { required: false, amount: 0, driverRequired: false, driverAmount: 0, agentRequired: false, agentAmount: 0, message: "" };
+  const changed = dirty && (required !== stored.required || (required && value !== stored.amount) || driverRequired !== stored.driverRequired || (driverRequired && driverValue !== stored.driverAmount) || agentRequired !== stored.agentRequired || (agentRequired && agentValue !== stored.agentAmount) || message.trim() !== stored.message);
 
   const savePolicy = async () => {
-    if (problem || driverProblem || busy || !canFinance) return;
+    if (problem || driverProblem || agentProblem || busy || !canFinance) return;
     setBusy(true); setFormError("");
     try {
       await setDoc(doc(db, "settings", "security_deposit"), {
@@ -144,12 +164,14 @@ export default function SecurityDeposit() {
         vendorAmount: required ? value : (policy?.vendorAmount ?? 0),
         driverRequired,
         driverAmount: driverRequired ? driverValue : (policy?.driverAmount ?? 0),
+        agentRequired,
+        agentAmount: agentRequired ? agentValue : (policy?.agentAmount ?? 0),
         message: message.trim().slice(0, 240),
         updatedAt: serverTimestamp(),
         updatedBy: auth.currentUser?.uid ?? "",
       }, { merge: true });
       setDirty(false);
-      show(`Saved. Nesam Partners: ${required ? rupee(value) : "not mandatory"} · Nesam Drivers: ${driverRequired ? rupee(driverValue) : "not set"}.`);
+      show(`Saved. Nesam Partners: ${required ? rupee(value) : "not mandatory"} · Nesam Drivers: ${driverRequired ? rupee(driverValue) : "not set"} · Agents: ${agentRequired ? rupee(agentValue) : "not mandatory"}.`);
     } catch (e) {
       setFormError(describeDataError(e));
     } finally {
@@ -210,6 +232,18 @@ export default function SecurityDeposit() {
               </div>
               <p>{driverRequired ? "Fixed recharge. Paid once, in one payment." : "Off. Drivers cannot recharge."}</p>
             </div>
+            <div className="sd-party">
+              <div className="sd-party__top">
+                <h3>Agent</h3>
+                <PowerSwitch checked={agentRequired} label="Agent security deposit is mandatory" onChange={(on) => { setAgentRequired(on); setDirty(true); setFormError(""); }} />
+              </div>
+              <div className="sd-amount">
+                <span aria-hidden="true">₹</span>
+                <input inputMode="numeric" aria-label="Agent deposit (₹)" value={agentAmount} disabled={!agentRequired} placeholder="e.g. 5000"
+                  onChange={(e) => { setAgentAmount(e.target.value.replace(/\D/g, "").slice(0, 7)); setDirty(true); setFormError(""); }} />
+              </div>
+              <p>{agentRequired ? "Mandatory deposit. Recorded by the office." : "Off. No deposit is asked."}</p>
+            </div>
           </div>
 
           <label className="sd-note">
@@ -218,13 +252,13 @@ export default function SecurityDeposit() {
             <small>{message.length} / 240</small>
           </label>
         </fieldset>
-        {((problem || driverProblem) && dirty) && <div className="sd-notice !mb-3"><Notice tone="error">{problem || driverProblem}</Notice></div>}
+        {((problem || driverProblem || agentProblem) && dirty) && <div className="sd-notice !mb-3"><Notice tone="error">{problem || driverProblem || agentProblem}</Notice></div>}
         {formError && <div className="sd-notice !mb-3"><Notice tone="error">{formError}</Notice></div>}
 
         <div className="sd-foot">
           <span>{policy?.updatedAt ? `Last saved ${formatDateTime12(policy.updatedAt)}` : policy === null ? "No policy saved yet." : ""}</span>
           {dirty && <button className={secondaryBtn} disabled={busy} onClick={() => { setDirty(false); setFormError(""); }}>Reset</button>}
-          <button className={primaryBtn} disabled={!canFinance || !changed || !!problem || !!driverProblem || busy} onClick={savePolicy}>{busy ? "Saving…" : "Save policy"}</button>
+          <button className={primaryBtn} disabled={!canFinance || !changed || !!problem || !!driverProblem || !!agentProblem || busy} onClick={savePolicy}>{busy ? "Saving…" : "Save policy"}</button>
         </div>
       </section>
 
@@ -249,7 +283,7 @@ export default function SecurityDeposit() {
               <tbody className="divide-y divide-line">
                 {shown.map((r) => (
                   <tr key={r.key} className="hover:bg-surface-2">
-                    <td className="px-4 py-3"><div className="font-semibold text-ink">{displayName(r.name)}</div><div className="text-xs text-muted">{r.partyType === "vendor" ? "Nesam Partner" : "Nesam Driver"}</div></td>
+                    <td className="px-4 py-3"><div className="font-semibold text-ink">{displayName(r.name)}</div><div className="text-xs text-muted">{r.partyType === "vendor" ? "Nesam Partner" : r.partyType === "agent" ? "Agent" : "Nesam Driver"}</div></td>
                     <td className="px-4 py-3 text-body">{r.required ? rupee(r.required) : "—"}</td>
                     <td className="px-4 py-3 font-semibold">{rupee(r.paid)}</td>
                     <td className={`px-4 py-3 ${r.due > 0 ? "font-semibold text-amber-700" : "text-muted"}`}>{r.due > 0 ? rupee(r.due) : "—"}</td>
@@ -267,12 +301,12 @@ export default function SecurityDeposit() {
         )}
       </div>
 
-      {depositFor && <DepositSheet initial={depositFor} vendors={vendors} onClose={() => setDepositFor(null)} onDone={(m) => { show(m); setDepositFor(null); }} />}
+      {depositFor && <DepositSheet initial={depositFor} vendors={vendors} agents={agents} onClose={() => setDepositFor(null)} onDone={(m) => { show(m); setDepositFor(null); }} />}
     </div>
   );
 }
 
-function rowOf(partyType: "vendor" | "driver", partyId: string, name: string, deposit: Deposit | null, requiredAmount: number): Row {
+function rowOf(partyType: "vendor" | "driver" | "agent", partyId: string, name: string, deposit: Deposit | null, requiredAmount: number): Row {
   const paid = deposit && ["Active", "Refund requested"].includes(deposit.status) ? deposit.amount : 0;
   const required = requiredAmount;
   const status = deposit?.status ?? "Not paid";
@@ -290,8 +324,8 @@ function pillOf(state: Row["state"]): string {
   return PILL.neutral;
 }
 
-function DepositSheet({ initial, vendors, onClose, onDone }: { initial: Partial<Deposit>; vendors: Vendor[]; onClose: () => void; onDone: (m: string) => void }) {
-  const [partyType, setPartyType] = useState(initial.partyType === "driver" ? "driver" : "vendor");
+function DepositSheet({ initial, vendors, agents, onClose, onDone }: { initial: Partial<Deposit>; vendors: Vendor[]; agents: AgentRec[]; onClose: () => void; onDone: (m: string) => void }) {
+  const [partyType, setPartyType] = useState<"vendor" | "driver" | "agent">(initial.partyType === "driver" ? "driver" : initial.partyType === "agent" ? "agent" : "vendor");
   const [partyId, setPartyId] = useState(initial.partyId || "");
   const [amount, setAmount] = useState(String(initial.amount ?? ""));
   const [status, setStatus] = useState(initial.status && initial.status !== "Not paid" ? initial.status : "Active");
@@ -307,7 +341,13 @@ function DepositSheet({ initial, vendors, onClose, onDone }: { initial: Partial<
     if (!Number.isSafeInteger(value) || value < 0 || value > MAX_AMOUNT) { setError("Enter the deposit in whole rupees."); return; }
     setBusy(true);
     try {
-      await callFunction("setSecurityDeposit", { partyType, partyId, amount: value, status, reference: reference.trim() });
+      // An agent's deposit has its own server action (it needs a reference of at least 3 characters).
+      if (partyType === "agent") {
+        if (reference.trim().length < 3) { setError("Enter the receipt / reference."); setBusy(false); return; }
+        await callFunction("setAgentDeposit", { agentId: partyId, amount: value, note: reference.trim() });
+      } else {
+        await callFunction("setSecurityDeposit", { partyType, partyId, amount: value, status, reference: reference.trim() });
+      }
       onDone("Security deposit saved.");
     } catch (e) {
       setError((e as Error).message);
@@ -322,9 +362,10 @@ function DepositSheet({ initial, vendors, onClose, onDone }: { initial: Partial<
       <div className="space-y-3">
         {!editing && (
           <Field label="Partner type">
-            <select className={inputCls} value={partyType} onChange={(e) => { setPartyType(e.target.value as "vendor" | "driver"); setPartyId(""); }}>
+            <select className={inputCls} value={partyType} onChange={(e) => { setPartyType(e.target.value as "vendor" | "driver" | "agent"); setPartyId(""); }}>
               <option value="vendor">Nesam Partner</option>
               <option value="driver">Nesam Driver</option>
+              <option value="agent">Agent</option>
             </select>
           </Field>
         )}
@@ -335,15 +376,24 @@ function DepositSheet({ initial, vendors, onClose, onDone }: { initial: Partial<
               {vendors.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || displayName(v.name) || v.id}</option>)}
             </select>
           </Field>
+        ) : !editing && partyType === "agent" ? (
+          <Field label="Agent" required>
+            <select className={inputCls} value={partyId} onChange={(e) => setPartyId(e.target.value)}>
+              <option value="">Select an agent</option>
+              {agents.filter((a) => APPROVED.includes(a.status)).map((a) => <option key={a.id} value={a.id}>{displayName(a.name) || a.id}</option>)}
+            </select>
+          </Field>
         ) : !editing ? (
           <Field label="Driver ID" required hint="The driver's account ID (Nesam Drivers → driver → ID).">
             <input className={inputCls} value={partyId} onChange={(e) => setPartyId(e.target.value.trim())} />
           </Field>
         ) : null}
         <Field label="Amount held (₹)" required hint="The total deposit held for this partner, not the amount being added."><input className={inputCls} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} /></Field>
-        <Field label="Status">
-          <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>{DEPOSIT_STATUSES.map((x) => <option key={x}>{x}</option>)}</select>
-        </Field>
+        {partyType !== "agent" && (
+          <Field label="Status">
+            <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value)}>{DEPOSIT_STATUSES.map((x) => <option key={x}>{x}</option>)}</select>
+          </Field>
+        )}
         <Field label="Receipt / reference"><input className={inputCls} value={reference} maxLength={120} onChange={(e) => setReference(e.target.value)} /></Field>
         {error && <Notice tone="error">{error}</Notice>}
       </div>

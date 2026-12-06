@@ -87,8 +87,14 @@ test('extra kilometres at the end add nothing; a reduced fare reduces the share'
   assert.equal(A.agentSplit({ quotedTaxable: 2000, finalTaxable: 1800, payout: 1700, companyPercent: 0 }).agent, 100);
 });
 
-test('the driver payout stays between the office minimum and the fare charged', () => {
-  assert.deepEqual(A.agentPayoutRange({ minPayoutPercent: 80 }, 1904.76, 2095.23), { min: 1524, max: 2095 });
+test('the agent fixes the fare, km limit, extra km rate and the bidding range; the closing bid stays inside the fare without GST', () => {
+  const ok = { fare: 3000, kmLimit: 180, extraKmRate: 14, bidStart: 2200, bidClose: 2500 };
+  assert.deepEqual(A.agentOfferOf(ok, 2857), { value: ok });
+  assert.deepEqual(A.agentOfferOf({ ...ok, bidStart: 2500 }, 2857), { value: { ...ok, bidStart: 2500 } }, 'start may equal close');
+  for (const bad of [{ fare: 0 }, { fare: 99.5 }, { kmLimit: 0 }, { extraKmRate: '14' }, { bidStart: 0 }, { bidClose: 0 }, { bidStart: 2600 }, { bidClose: 2858 }]) {
+    assert.ok('problem' in A.agentOfferOf({ ...ok, ...bad }, 2857), JSON.stringify(bad));
+  }
+  assert.ok('problem' in A.agentOfferOf(undefined, 2857));
 });
 
 test('TDS comes off a withdrawal only when the office set a percent', () => {

@@ -1440,6 +1440,8 @@ service cloud.firestore {
                        && request.resource.data.vendorAmount is int && request.resource.data.vendorAmount >= 0 && request.resource.data.vendorAmount <= 1000000
                        && request.resource.data.get('driverRequired', false) is bool
                        && request.resource.data.get('driverAmount', 0) is int && request.resource.data.get('driverAmount', 0) >= 0 && request.resource.data.get('driverAmount', 0) <= 1000000
+                       && request.resource.data.get('agentRequired', false) is bool
+                       && request.resource.data.get('agentAmount', 0) is int && request.resource.data.get('agentAmount', 0) >= 0 && request.resource.data.get('agentAmount', 0) <= 1000000
                        && request.resource.data.get('message', '') is string && request.resource.data.get('message', '').size() <= 240);
     }
     // Explicitly approved public catalog and moderated testimonial fields only.
