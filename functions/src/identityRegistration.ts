@@ -13,6 +13,7 @@ import { CLAIMS, IdentityInvalid, IdentityTaken, identitySecret, planIdentity, t
 import { partnerRulesOf } from './domain/partnerRules';
 import { formatName } from './domain/names';
 import { isoDateIST } from './domain/time';
+import { formatTemporaryId, isTemporaryId, temporaryValidityProblem } from './domain/temporaryVehicle';
 import { claimId, compact, isLicenceNumber, isVehicleNumber, normalizeLicenceNumber, normalizeVehicleNumber, storedSpellings } from './domain/identityKeys';
 
 const OPTS = { timeoutSeconds: 60 } as const;
@@ -454,17 +455,30 @@ export const registerVehicle = onCall(OPTS, async (request) => {
   const secret = secretOrRefuse();
   const vehicleId = request.data?.vehicleId ? docId(request.data.vehicleId, 'vehicle') : db.collection('vehicles').doc().id;
   const sent = bag(plain(request.data?.vehicle));
-  const number = String(sent.vehicleNumber ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
-  if (!isVehicleNumber(number)) throw bad('Enter a valid registration number (e.g. TN 01 AB 1234).');
+  // A temporary ID is the office's own: a vehicle that has only its invoice and insurance yet. The server makes its number.
+  const temporary = !vendor && sent.temporary === true;
+  const tempUntil = temporary ? String(sent.tempValidUntil ?? '').trim() : '';
+  if (temporary) {
+    const problem = temporaryValidityProblem(tempUntil, isoDateIST(new Date()));
+    if (problem) throw bad(problem);
+  }
+  let number = String(sent.vehicleNumber ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
+  if (!temporary && !isVehicleNumber(number)) throw bad('Enter a valid registration number (e.g. TN 01 AB 1234).');
   const record: Record<string, unknown> = { ...sent };
   // Who added a record and its history are the server's to write, for the office too.
-  for (const key of ['id', 'createdAt', 'updatedAt', 'createdBy', 'createdByName', 'statusHistory', 'approvalHistory', ...(vendor ? [...VEHICLE_REVIEW_KEYS, 'source', 'docVerdicts'] : [])]) delete record[key];
+  for (const key of ['id', 'createdAt', 'updatedAt', 'createdBy', 'createdByName', 'statusHistory', 'approvalHistory', ...(vendor ? [...VEHICLE_REVIEW_KEYS, 'source', 'docVerdicts', 'temporary', 'tempValidUntil'] : [])]) delete record[key];
+  if (!temporary) { delete record.temporary; delete record.tempValidUntil; }
   if (staff) {
     Object.assign(record, { createdBy: staff.uid, createdByName: staff.name });
     if (request.data?.entry) record.statusHistory = [officeEntry('Audited office entry', staff, noteOf(request.data.entry))];
   }
-  record.vehicleNumber = number;
-  if (record.number !== undefined) record.number = number;
+  if (temporary) {
+    // The registration papers are not here yet: the RC number stays empty and the last valid day is the RC's end.
+    Object.assign(record, { temporary: true, tempValidUntil: tempUntil, rcExpiry: tempUntil, rcNumber: '' });
+  } else {
+    record.vehicleNumber = number;
+    if (record.number !== undefined) record.number = number;
+  }
   if (vendor) {
     Object.assign(record, { vendorId: vendor.id, vendorName: vendor.name, docStatus: 'Pending', assignedDriverId: '', assignedDriverName: '' });
     if (!['Active', 'Maintenance', 'Inactive'].includes(String(record.status))) record.status = 'Active';
@@ -480,16 +494,29 @@ export const registerVehicle = onCall(OPTS, async (request) => {
     const ref = db.doc(`vehicles/${vehicleId}`);
     const mine = (await tx.get(ref)).data();
     if (mine) {
-      if ((!vendor || mine.vendorId === vendor.id) && normalizeVehicleNumber(mine.vehicleNumber) === normalizeVehicleNumber(number)) return { vehicleId, existing: true };
+      // A retry of the same request (the answer was lost) finds its own record.
+      if (temporary && mine.temporary === true && mine.createdBy === staff!.uid) return { vehicleId, existing: true, vehicleNumber: text(mine.vehicleNumber, 30) };
+      if (!temporary && (!vendor || mine.vendorId === vendor.id) && normalizeVehicleNumber(mine.vehicleNumber) === normalizeVehicleNumber(number)) return { vehicleId, existing: true, vehicleNumber: number };
       throw refused('This Car ID is already in use.', 'vehicle-id-used');
+    }
+    // The counter is read before any write; it moves on only when this record is made.
+    const counter = db.doc('counters/temporary_vehicles');
+    let last = 0;
+    if (temporary) {
+      last = Number((await tx.get(counter)).data()?.last) || 0;
+      number = formatTemporaryId(last + 1);
+      record.vehicleNumber = number;
+      if (record.number !== undefined) record.number = number;
     }
     const write = await planIdentity(db, tx, {
       claim: [{ kind: 'plate', number, owner: { type: 'vehicle', id: vehicleId }, state: 'active' }],
       proofs: [{ recordId: vehicleId, kind: 'plate', stored: number }],
     }, secret);
     write();
+    if (temporary) tx.set(counter, { last: last + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     tx.create(ref, { ...record, id: vehicleId, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-    return { vehicleId, existing: false };
+    if (temporary) auditInTx(tx, { action: 'vehicle_temporary_id_created', entity: 'vehicle', entityId: vehicleId, performedBy: staff!.uid, performedByName: staff!.name, role: 'admin', next: { vehicleNumber: number, validUntil: tempUntil } });
+    return { vehicleId, existing: false, vehicleNumber: number };
   }));
 });
 
@@ -501,6 +528,7 @@ export const changeVehicleNumber = onCall(OPTS, async (request) => {
   const vehicleId = docId(request.data?.vehicleId, 'vehicle');
   const next = String(request.data?.vehicleNumber ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
   if (!isVehicleNumber(next)) throw bad('Enter a valid registration number (e.g. TN 01 AB 1234).');
+  if (isTemporaryId(next)) throw bad('That is a temporary ID. Enter the registration number from the RC.');
   const reason = text(request.data?.reason, 300);
   if (reason.length < 3) throw bad('Say why the registration number is changing.');
   const mode = request.data?.mode === 'reregistration' ? 'reregistration' : request.data?.mode === 'correction' ? 'correction' : null;
@@ -511,18 +539,26 @@ export const changeVehicleNumber = onCall(OPTS, async (request) => {
     const v = (await tx.get(ref)).data();
     if (!v) throw new HttpsError('not-found', 'Vehicle not found.');
     const earlier = String(v.vehicleNumber || v.number || '');
+    // The real registration replaces a temporary ID: that ID is never given again.
+    const wasTemporary = v.temporary === true;
     // Every driver paired with this vehicle shows its number.
     const paired = (await tx.get(db.collection('drivers').where('assignedVehicleId', '==', vehicleId))).docs;
     const owner: Owner = { type: 'vehicle', id: vehicleId };
     const write = await planIdentity(db, tx, {
       claim: [{ kind: 'plate', number: next, owner, state: 'active', ownRecords: [...paired.map((d) => d.id), ...(text(v.assignedDriverId, 128) ? [text(v.assignedDriverId, 128)] : [])] }],
-      drop: earlier ? [{ kind: 'plate', number: earlier, owner, how: mode === 'reregistration' ? 'lock' : 'release' }] : [],
+      drop: earlier ? [{ kind: 'plate', number: earlier, owner, how: mode === 'reregistration' || wasTemporary ? 'lock' : 'release' }] : [],
       proofs: [{ recordId: vehicleId, kind: 'plate', stored: next }],
     }, secret);
     write();
     tx.update(ref, {
       vehicleNumber: next, ...(v.number !== undefined ? { number: next } : {}), ...(v.rcNumber && compact(v.rcNumber) === compact(earlier) ? { rcNumber: compact(next) } : {}),
-      statusHistory: FieldValue.arrayUnion(officeEntry(mode === 'correction' ? 'Vehicle number corrected' : 'Vehicle re-registered', staff, { from: earlier, to: next, reason })),
+      ...(wasTemporary ? {
+        // The temporary validity ends with the ID. The RC is read again before the vehicle is approved for good.
+        temporary: false, tempValidUntil: FieldValue.delete(), rcNumber: compact(next),
+        ...(v.rcExpiry === v.tempValidUntil ? { rcExpiry: FieldValue.delete() } : {}),
+        ...(text(v.rcDocUrl, 2000) ? {} : { docStatus: 'Pending', approvalStatus: 'Unapproved' }),
+      } : {}),
+      statusHistory: FieldValue.arrayUnion(officeEntry(wasTemporary ? 'Temporary ID replaced by the registration number' : mode === 'correction' ? 'Vehicle number corrected' : 'Vehicle re-registered', staff, { from: earlier, to: next, reason })),
       updatedAt: FieldValue.serverTimestamp(),
     });
     for (const d of paired) tx.update(d.ref, { assignedVehicleNumber: next, updatedAt: FieldValue.serverTimestamp() });

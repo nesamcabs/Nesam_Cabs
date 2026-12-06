@@ -145,7 +145,7 @@ function RulesSheet({ saved, canEdit }: { saved: Saved; canEdit: boolean }) {
         <Tile label="Cancel after driver assigned" unit="₹" info={null} value={form.cancelCharge} disabled={off} inputMode="numeric" onChange={digits("cancelCharge")} />
       </Lane>
       <Lane icon="files" title="Withdrawal" fieldsClass="up-three">
-        <Tile label="TDS on agent withdrawal" unit="% · 0 for none" info={null} value={form.tdsPercent} disabled={off} onChange={(v) => set({ tdsPercent: v.replace(/[^d.]/g, "") })} />
+        <Tile label="TDS on agent withdrawal" unit="% · 0 for none" info={null} value={form.tdsPercent} disabled={off} onChange={(v) => set({ tdsPercent: v.replace(/[^\d.]/g, "") })} />
       </Lane>
       <Lane icon="wallet" title="Price and deposit" fieldsClass="up-three">
         <div className="rb-tile">
@@ -375,6 +375,7 @@ export default function AgentBooking({ onOpenBooking }: { onOpenBooking: (id: st
               <div>
                 <button type="button" onClick={() => void copy(shared)}>{copied ? "Copied" : "Copy"}</button>
                 {fresh.link ? <a href={`https://wa.me/?text=${encodeURIComponent(`NESAM Agent registration (valid for 12 hours): ${fresh.link}`)}`} target="_blank" rel="noreferrer">WhatsApp</a> : null}
+                <button type="button" className="ag-second" onClick={() => void cancel(fresh.id)}>Cancel</button>
               </div>
               {!fresh.link ? <span className="ag-reason">The Vendor portal address is not set on the server, so only the code is shown.</span> : null}
             </div>

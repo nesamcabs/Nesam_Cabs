@@ -343,6 +343,16 @@ export interface Vehicle {
   roofCarrierPhotoUrl?: string;
   /** A bike's back photo. */
   backPhotoUrl?: string;
+  /** A temporary ID (a new vehicle with only its invoice and insurance): the last day it may run, and the purchase invoice. */
+  temporary?: boolean;
+  tempValidUntil?: string;
+  invoiceDocUrl?: string;
+  /** A temporary vehicle's papers are typed by the office: no files are needed. */
+  invoiceNumber?: string;
+  invoiceDate?: string;
+  insurancePolicyNo?: string;
+  permitNumber?: string;
+  color?: string;
   createdAt?: any;
   updatedAt?: any;
   // Legacy prototype fields (read-only).

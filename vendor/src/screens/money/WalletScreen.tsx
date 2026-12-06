@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
   },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   penalty: { flexGrow: 1, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 9 },
-  penaltyAmount: { fontFamily, fontSize: 16, lineHeight: 21, fontWeight: '700', color: '#B81C2A' },
+  penaltyAmount: { fontFamily, fontSize: 16, lineHeight: 21, fontWeight: '700', color: '#C8171D' },
   penaltyReason: { flex: 1, minWidth: 0, fontFamily, fontSize: 12.5, lineHeight: 18, fontWeight: '700', color: colors.ink },
   penaltyMeta: { fontSize: 10.5, lineHeight: 15 },
   penaltyFoot: { marginTop: 7, paddingTop: 7, borderTopWidth: 1, borderTopColor: '#F1F2F5' },

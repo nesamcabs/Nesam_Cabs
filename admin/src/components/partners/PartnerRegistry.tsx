@@ -6,6 +6,7 @@ import DateTime12Input from "../DateTime12Input";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import AddDriverSheet from "./AddDriverSheet";
 import AddVehicleSheet from "./AddVehicleSheet";
+import AddTemporaryVehicleSheet from "./AddTemporaryVehicleSheet";
 import { auth } from "../../services/firebase";
 import type { Booking, Driver, Vehicle, Vendor } from "../../types";
 import { useOfficeData } from "../../hooks/useOfficeData";
@@ -132,7 +133,7 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);
   const [profile, setProfile] = useState<string | null>(initialProfile ?? null);
-  const [sheet, setSheet] = useState<{ kind: "review" | "add"; id?: string } | null>(null);
+  const [sheet, setSheet] = useState<{ kind: "review" | "add" | "addTemp"; id?: string } | null>(null);
   const sel = useSelection();
   /** The tick-box column shows only while the user is selecting (for Export data). */
   const [selecting, setSelecting] = useState(false);
@@ -245,14 +246,14 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
       const v = r.raw as unknown as Vehicle;
       // Only the papers that need attention are named; FC is "if applicable", so a missing one is not a problem.
       const docs = vehicleDocuments(mapVehicle(v)).filter((d) => d.state !== "Valid" && (d.required || d.state !== "Missing"));
-      const problems = (["Expired", "Expiring", "Missing"] as const).map((state) => [state, docs.filter((d) => d.state === state).map((d) => d.short).join(", ")] as const).filter(([, list]) => list);
+      const problems = (["Expired", "Expiring", "Missing"] as const).map((state) => [state, docs.filter((d) => d.state === state).map((d) => d.short)] as const).filter(([, list]) => list.length > 0);
       return [
-        <div className="ds-person"><span className="prg-avatar" aria-hidden="true"><Icon name="car-front" size={17} /></span><div><strong>{displayName(r.name)}</strong><small>{displayName(v.model || v.make) || "Model not recorded"}</small></div></div>,
+        <div className="ds-person"><span className="prg-avatar" aria-hidden="true"><Icon name="car-front" size={17} /></span><div><strong>{displayName(r.name)}</strong><small>{displayName(v.model || v.make) || "Model not recorded"}</small>{v.temporary === true && <small className="text-amber-700">Temporary ID · till {String(v.tempValidUntil || "").split("-").reverse().join("-") || "—"}</small>}</div></div>,
         <strong>{categoryOf(r) || "—"}</strong>,
         <strong><FuelText value={vehicleFuelOf(v)} /></strong>,
         <>{displayName(r.linked)}</>,
         problems.length === 0 ? <Badge tone="green">All valid</Badge>
-          : <div className="prg-docs">{problems.map(([state, list]) => <span key={state} data-state={state}><b>{state}</b> {list}</span>)}</div>,
+          : <div className="prg-docs">{problems.map(([state, list]) => <span key={state} data-state={state}><b>{state}</b><em>{list.map((n) => <i key={n}>{n}</i>)}</em></span>)}</div>,
         <Badge tone={approvalTone(r.approval)}>{r.approval}</Badge>,
         <><Badge tone={toneForStatus(r.account === "Active" ? "Active" : r.account)}>{r.account}</Badge>{r.raw.status === "Maintenance" && !isHold(r.account) && <small>Under repair</small>}{dutyOf(r) === "On Trip" && <small>On trip</small>}</>,
       ];
@@ -331,7 +332,7 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
             </>
           )}
         </div>
-        <div className="prg-actions">{aside}{kind === "vendor-driver" && <VendorDriverDutiesButton onDone={show} />}{!hideExport && <Button icon="download" onClick={() => setExporting(true)}>Export data</Button>}{kind !== "vendor" && <><Button icon="arrow-left-right" onClick={() => setQuickSwap(true)}>{kind === "vehicle" ? "Swap vehicle" : "Swap driver"}</Button><InfoTip {...PEOPLE_FLEET_HELP.swap} /></>}{cfg.add && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "add" })}>{cfg.add}</Button>}</div>
+        <div className="prg-actions">{aside}{kind === "vendor-driver" && <VendorDriverDutiesButton onDone={show} />}{!hideExport && <Button icon="download" onClick={() => setExporting(true)}>Export data</Button>}{kind !== "vendor" && <><Button icon="arrow-left-right" onClick={() => setQuickSwap(true)}>{kind === "vehicle" ? "Swap vehicle" : "Swap driver"}</Button><InfoTip {...PEOPLE_FLEET_HELP.swap} /></>}{kind === "vehicle" && <Button icon="clock" onClick={() => setSheet({ kind: "addTemp" })}>Add temporary vehicle</Button>}{cfg.add && <Button variant="primary" icon="plus" onClick={() => setSheet({ kind: "add" })}>{cfg.add}</Button>}</div>
       </div>
       <div className="ds-toolbar-count">
         <strong>{filtered.length} {filtered.length === 1 ? "record" : "records"}{selecting ? ` · ${sel.ids.size} selected` : ""}</strong>
@@ -365,6 +366,7 @@ export default function PartnerRegistry({ kind, onOpenBooking, onNavigate, aside
       {sheet?.kind === "review" && reviewing && <ReviewSheet row={reviewing} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); show(t); }} />}
       {inviteId && invites.some((i) => i.id === inviteId) ? <InviteReviewDialog invite={invites.find((i) => i.id === inviteId) as VendorInvite} onClose={() => setInviteId(null)} onDone={(t) => { setInviteId(null); show(t); }} /> : null}
       {quickSwap && kind !== "vendor" ? <QuickSwap kind={kind === "vehicle" ? "vehicle" : "vendor-driver"} onClose={() => setQuickSwap(false)} onDone={(t) => { setQuickSwap(false); show(t); }} /> : null}
+      {sheet?.kind === "addTemp" && kind === "vehicle" && <AddTemporaryVehicleSheet onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); show(t); }} />}
       {sheet?.kind === "add" && (kind === "vehicle"
         ? <AddVehicleSheet onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); show(t); }} />
         : <AddDriverSheet role={kind === "vendor-driver" ? "Fleet Driver" : "Nesam Driver"} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); show(t); }} />)}

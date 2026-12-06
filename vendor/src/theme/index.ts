@@ -3,10 +3,10 @@
 import { Platform } from 'react-native';
 
 export const colors = {
-  primary: '#D82035',
-  primaryDark: '#B81C2A',
-  primarySoft: '#FFF0F2',
-  primaryBorder: '#F7CDD3',
+  primary: '#E31E24',
+  primaryDark: '#C8171D',
+  primarySoft: '#FFF1F1',
+  primaryBorder: '#F9D7D8',
   ink: '#171B24',
   text: '#424B5A',
   muted: '#6F7785',
@@ -22,7 +22,7 @@ export const colors = {
   warning: '#946000',
   warningSoft: '#FFF5DE',
   warningBorder: '#F3DFAE',
-  danger: '#D82035',
+  danger: '#E31E24',
   info: '#2F5BD3',
   infoSoft: '#EEF3FF',
   infoBorder: '#C5D3F6',

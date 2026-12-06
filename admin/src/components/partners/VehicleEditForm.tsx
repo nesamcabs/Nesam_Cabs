@@ -173,6 +173,11 @@ export default function VehicleEditForm({ raw, onClose, onDone }: { raw: Raw; on
             <label className={label} htmlFor="v-number">Registration number *</label>
             <input id="v-number" value={input.vehicleNumber} onChange={(e) => set("vehicleNumber", e.target.value.toUpperCase())} disabled={!!trip} className={`${cls("vehicleNumber")} font-mono uppercase disabled:bg-gray-50`} />
             {problem("vehicleNumber")}
+            {existing.temporary ? (
+              <p className="text-[10px] text-amber-700 mt-1" role="note">
+                Temporary ID, valid until {(existing.tempValidUntil || "").split("-").reverse().join("-") || "—"}. When the RC arrives, type the registration number from it here, add the RC number and file below, and save. The vehicle then goes back for approval.
+              </p>
+            ) : null}
           </div>
           <div className="md:col-span-2">
             <label className={label} htmlFor="v-driver">Assigned driver<InfoTip title="Assigned driver" what={input.vendorId ? "Approved drivers of this Nesam partner's fleet." : "Approved independent drivers (not attached to a Nesam partner)."} /></label>

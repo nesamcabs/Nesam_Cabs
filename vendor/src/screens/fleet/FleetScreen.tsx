@@ -32,7 +32,7 @@ const DOC_COLORS: Record<Tone, [string, string]> = {
   neutral: ['#F6F7F9', '#6F7785'],
   green: ['#E9F7EF', '#167A50'],
   amber: ['#FFF5DE', '#946000'],
-  red: ['#FFF0F2', '#B81C2A'],
+  red: ['#FFF1F1', '#C8171D'],
   blue: ['#EEF3FF', '#2F5BD3'],
 };
 
@@ -168,15 +168,15 @@ const VEHICLE_LOOK: Record<VehicleState, { fg: string; soft: string; icon: React
   Suspended: { fg: '#B4460E', soft: '#FFF0E6', icon: 'ban-outline' },
   Inactive: { fg: '#5F6775', soft: '#F1F2F5', icon: 'pause-circle-outline' },
   Dispute: { fg: '#6D3FC4', soft: '#F3EEFC', icon: 'warning-outline' },
-  Rejected: { fg: '#B81C2A', soft: '#FFF0F2', icon: 'close-circle-outline' },
+  Rejected: { fg: '#C8171D', soft: '#FFF1F1', icon: 'close-circle-outline' },
   Waiting: { fg: '#2F5BD3', soft: '#EEF3FF', icon: 'hourglass-outline' },
-  Expired: { fg: '#B81C2A', soft: '#FFF0F2', icon: 'alert-circle-outline' },
+  Expired: { fg: '#C8171D', soft: '#FFF1F1', icon: 'alert-circle-outline' },
   'Expiry soon': { fg: '#946000', soft: '#FFF5DE', icon: 'time-outline' },
 };
 
 type MeterTone = 'green' | 'amber' | 'red' | 'blue' | 'grey';
 /** The value colour of one paper on the meter. */
-const METER_COLORS: Record<MeterTone, string> = { green: '#167A50', amber: '#946000', red: '#B81C2A', blue: '#2F5BD3', grey: '#6F7785' };
+const METER_COLORS: Record<MeterTone, string> = { green: '#167A50', amber: '#946000', red: '#C8171D', blue: '#2F5BD3', grey: '#6F7785' };
 const METER_URLS = { insuranceExpiry: 'insuranceDocUrl', permitExpiry: 'statePermitDocUrl', fitnessExpiry: 'fitnessDocUrl' } as const;
 const daysText = (days: number) => (days === 0 ? 'Today' : days === 1 ? '1 day' : `${days} days`);
 

@@ -323,7 +323,7 @@ const NOTICE: Record<Tone, { bg: string; border: string; fg: string; icon: IconN
   neutral: { bg: '#F6F7F9', border: '#F1F2F5', fg: '#6F7785', icon: 'information-circle-outline' },
   green: { bg: colors.successSoft, border: colors.successBorder, fg: '#167A50', icon: 'checkmark-circle-outline' },
   amber: { bg: colors.warningSoft, border: colors.warningBorder, fg: '#946000', icon: 'time-outline' },
-  red: { bg: '#FFF0F2', border: '#F7CDD3', fg: '#B81C2A', icon: 'alert-circle-outline' },
+  red: { bg: '#FFF1F1', border: '#F9D7D8', fg: '#C8171D', icon: 'alert-circle-outline' },
   blue: { bg: '#F6F7F9', border: '#D9E4F3', fg: '#3E5F88', icon: 'information-circle-outline' },
 };
 
@@ -348,7 +348,7 @@ export function Feedback({ message, tone = 'ok' }: { message: string; tone?: 'ok
   return (
     <View style={[s.feedback, ok ? { backgroundColor: colors.successSoft, borderColor: colors.successBorder } : { backgroundColor: '#FFF0F2', borderColor: '#F7CDD3' }]} accessibilityRole={ok ? undefined : 'alert'} accessibilityLiveRegion="polite">
       <Ionicons name={ok ? 'checkmark-circle-outline' : 'alert-circle-outline'} size={17} color={ok ? colors.success : colors.danger} />
-      <Text style={[s.feedbackText, { color: ok ? colors.success : '#B81C2A' }]}>{message}</Text>
+      <Text style={[s.feedbackText, { color: ok ? colors.success : '#C8171D' }]}>{message}</Text>
     </View>
   );
 }

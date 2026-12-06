@@ -164,21 +164,34 @@ function Sidebar({ current, width, rail }: { current: string; width: number; rai
 
 // ── Phone bottom bar ────────────────────────────────────────────────────────
 
+/** [not selected, selected] — the same outline / filled pairs as the NESAM Driver bottom bar. */
+const BOTTOM_ICONS: Record<Section, [IconName, IconName]> = {
+  Bookings: ['map-outline', 'map'],
+  Fleet: ['car-sport-outline', 'car-sport'],
+  Trips: ['calendar-outline', 'calendar'],
+  Earnings: ['wallet-outline', 'wallet'],
+  Account: ['person-outline', 'person'],
+};
+
+// Flat white with a hairline on top, like the NESAM Driver bar: the open tab gets a short red line above it and a filled
+// red icon; the others are grey outlines.
 function BottomBar({ current }: { current: string }) {
   const insets = useSafeAreaInsets();
   const badges = useBadges();
   return (
-    <View style={[styles.bottom, { marginBottom: 6 + insets.bottom, marginLeft: 6 + insets.left, marginRight: 6 + insets.right }]} accessibilityRole="tablist" accessibilityLabel="Mobile navigation">
+    <View style={[styles.bottom, { paddingBottom: 6 + insets.bottom, paddingLeft: 4 + insets.left, paddingRight: 4 + insets.right }]} accessibilityRole="tablist" accessibilityLabel="Mobile navigation">
       {SECTIONS.map((sec) => {
         const on = current === sec;
         const n = badges[sec] ?? 0;
+        const color = on ? colors.primary : colors.muted;
         return (
-          <Pressable key={sec} onPress={() => goSection(sec)} style={styles.bottomItem} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={n ? `${NAV[sec].label}, ${n}` : NAV[sec].label}>
-            <View style={styles.bottomIcon}>
-              <NavIcon section={sec} size={27} color={on ? colors.primary : colors.muted} />
+          <Pressable key={sec} onPress={() => goSection(sec)} style={({ pressed }) => [styles.bottomItem, pressed && { opacity: 0.7 }]} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={n ? `${NAV[sec].label}, ${n}` : NAV[sec].label}>
+            {on ? <View style={styles.bottomLine} /> : null}
+            <View>
+              <Ionicons name={BOTTOM_ICONS[sec][on ? 1 : 0]} size={24} color={color} />
               {n ? <View style={styles.bottomCount}><Text style={styles.bottomCountText}>{n > 9 ? '9+' : n}</Text></View> : null}
             </View>
-            <Text style={[styles.bottomText, { color: on ? colors.primary : colors.muted }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{NAV[sec].label}</Text>
+            <Text style={[styles.bottomText, on && { fontWeight: '600' }, { color }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{NAV[sec].label}</Text>
           </Pressable>
         );
       })}
@@ -219,11 +232,10 @@ const styles = StyleSheet.create({
   avatar: { backgroundColor: '#F6E9E6', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarText: { fontWeight: '700', color: '#824B3F' },
   // phone bottom bar
-  bottom: { flexDirection: 'row', backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.primary, borderRadius: 16, paddingTop: 8, paddingBottom: 6, paddingHorizontal: 4 },
-  bottomItem: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4, minHeight: 52 },
-  bottomIcon: { width: 42, height: 31, alignItems: 'center', justifyContent: 'center' },
-  bottomText: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
-  bottomCountText: { fontSize: 9.5, lineHeight: 13, fontWeight: '700', color: colors.white },
-  // A grey badge, like the closed sections, so it stays apart from the red icon of the open one.
-  bottomCount: { position: 'absolute', right: -8, top: -6, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.muted, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.white },
+  bottom: { flexDirection: 'row', backgroundColor: colors.white, borderTopWidth: 1, borderTopColor: '#E7E9EE' },
+  bottomItem: { flex: 1, minWidth: 0, minHeight: 62, alignItems: 'center', justifyContent: 'center', gap: 5, paddingTop: 4 },
+  bottomLine: { position: 'absolute', top: -1, width: 34, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: colors.primary },
+  bottomText: { fontSize: 11, lineHeight: 15, fontWeight: '500', textAlign: 'center' },
+  bottomCountText: { fontSize: 9, lineHeight: 12, fontWeight: '700', color: colors.white },
+  bottomCount: { position: 'absolute', top: -5, right: -10, minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.white },
 });

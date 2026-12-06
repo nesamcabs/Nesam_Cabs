@@ -152,7 +152,7 @@ export function AuthScreen({ agentLink = false }: { agentLink?: boolean }) {
       <AuthFrame footer={null}>
         <AuthCard title="Welcome, Partner" centerTitle>
           <View style={{ gap: 12, marginTop: 22 }}>
-            <Choice title="Sign In" onPress={() => start('login')} primary />
+            <Choice title="Log In" onPress={() => start('login')} primary />
             <Choice title="Register Your Fleet" onPress={() => start('signup')} />
             {agentOn ? <Choice title="Agent Login" onPress={() => start('agent')} /> : null}
           </View>
@@ -172,7 +172,7 @@ export function AuthScreen({ agentLink = false }: { agentLink?: boolean }) {
       <AuthFrame footer={null}>
         <AuthCard
           centerTitle
-          title={intent === 'agent' ? 'Agent login' : intent === 'signup' ? 'Create your account' : 'Sign in with your mobile'}
+          title={intent === 'agent' ? 'Agent login' : intent === 'signup' ? 'Create your account' : 'Log in with your mobile'}
           subtitle={intent === 'signup' ? 'This number becomes your login.' : 'We’ll send you an OTP.'}
         >
           <View style={[styles.phoneField, focused && styles.fieldFocus, !!error && { borderColor: colors.primary }]}>

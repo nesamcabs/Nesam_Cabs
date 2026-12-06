@@ -441,6 +441,35 @@ test('the office adds to a fleet invitation without wiping it, and its history i
   assert.equal((await db.doc('vehicles/histCar').get()).data().statusHistory.length, 2);
 });
 
+test('a temporary ID: made by the server, valid only to the fixed day, replaced by the real number', async () => {
+  const day = (n) => new Date(Date.now() + n * 86400000 + 330 * 60000).toISOString().slice(0, 10);
+  const temp = (extra = {}) => ({ temporary: true, tempValidUntil: day(30), category: 'Sedan', make: 'Test', model: 'Car', insuranceExpiry: day(300), ...extra });
+  // Only the office makes one; a fleet partner's request for one is made a normal record and needs a real plate.
+
+  await assert.rejects(reg.registerVehicle.run(as('master', '', { vehicleId: 'tmpPast', vehicle: temp({ tempValidUntil: day(-1) }) })), (e) => e.code === 'invalid-argument');
+  await assert.rejects(reg.registerVehicle.run(as('master', '', { vehicleId: 'tmpFar', vehicle: temp({ tempValidUntil: day(400) }) })), (e) => e.code === 'invalid-argument');
+  await assert.rejects(reg.registerVehicle.run(as('vendorA', '', { vehicleId: 'tmpVendor', vehicle: temp() })), (e) => e.code === 'invalid-argument');
+  assert.equal((await db.doc('vehicles/tmpVendor').get()).exists, false);
+
+  const one = await reg.registerVehicle.run(as('master', '', { vehicleId: 'tmpOne', vehicle: temp({ vehicleNumber: 'TN 01 AB 1234', rcNumber: 'TN01AB1234' }), entry: { reason: 'Invoice seen' } }));
+  const two = await reg.registerVehicle.run(as('master', '', { vehicleId: 'tmpTwo', vehicle: temp() }));
+  assert.match(one.vehicleNumber, /^TN 00 TR [0-9]{4}$/);
+  assert.match(two.vehicleNumber, /^TN 00 TR [0-9]{4}$/);
+  assert.notEqual(one.vehicleNumber, two.vehicleNumber);
+  const made = (await db.doc('vehicles/tmpOne').get()).data();
+  assert.deepEqual([made.vehicleNumber, made.temporary, made.tempValidUntil, made.rcExpiry, made.rcNumber], [one.vehicleNumber, true, day(30), day(30), '']);
+  // A retry of the same request finds the same record and makes no second ID.
+  const again = await reg.registerVehicle.run(as('master', '', { vehicleId: 'tmpOne', vehicle: temp() }));
+  assert.deepEqual([again.existing, again.vehicleNumber], [true, one.vehicleNumber]);
+
+  // The real number replaces it: the temporary ID is gone for good and the vehicle goes back for approval.
+  await db.doc('vehicles/tmpOne').update({ docStatus: 'Approved', approvalStatus: 'Approved' });
+  await assert.rejects(reg.changeVehicleNumber.run(as('master', '', { vehicleId: 'tmpOne', vehicleNumber: 'TN 00 TR 0099', mode: 'correction', reason: 'RC came' })), (e) => e.code === 'invalid-argument');
+  await reg.changeVehicleNumber.run(as('master', '', { vehicleId: 'tmpOne', vehicleNumber: 'TN 09 TT 4321', mode: 'correction', reason: 'RC came' }));
+  const real = (await db.doc('vehicles/tmpOne').get()).data();
+  assert.deepEqual([real.vehicleNumber, real.temporary, real.tempValidUntil, real.rcExpiry, real.docStatus, real.rcNumber], ['TN 09 TT 4321', false, undefined, undefined, 'Pending', 'TN09TT4321']);
+});
+
 test('without the server key nothing registers at all', async () => {
   const key = process.env.IDENTITY_HMAC_KEY;
   delete process.env.IDENTITY_HMAC_KEY;

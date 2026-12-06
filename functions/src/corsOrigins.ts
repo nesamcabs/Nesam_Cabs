@@ -76,4 +76,7 @@ export const APP_ORIGINS: string[] = [
   'https://nesamtravelsdriver.vercel.app',
   'https://nesamtravelsvendor.vercel.app',
   'https://nesamcabs.vercel.app',
+  // The Partner (Vendor) web app on its own domain (Vercel project nesam_cabs-vendor).
+  'https://vendor.nesamcabs.com',
+  'https://www.vendor.nesamcabs.com',
 ];

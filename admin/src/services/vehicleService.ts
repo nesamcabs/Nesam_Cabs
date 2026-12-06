@@ -87,6 +87,14 @@ export interface FleetVehicle {
   backPhotoUrl?: string;
   /** The back of the RC; its front is rcDocUrl. */
   rcBackDocUrl?: string;
+  /** A temporary ID: no RC yet. The office fixed the last day it may run; the purchase invoice stands in for the RC. */
+  temporary?: boolean;
+  tempValidUntil?: string;
+  invoiceDocUrl?: string;
+  invoiceNumber?: string;
+  invoiceDate?: string;
+  insurancePolicyNo?: string;
+  permitNumber?: string;
 }
 
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -131,6 +139,13 @@ export function mapVehicle(v: Vehicle): FleetVehicle {
     backPhotoUrl: text(v.backPhotoUrl),
     roofCarrier: v.roofCarrier === true,
     roofCarrierPhotoUrl: text(v.roofCarrierPhotoUrl),
+    temporary: v.temporary === true,
+    tempValidUntil: text(v.tempValidUntil),
+    invoiceDocUrl: text(v.invoiceDocUrl),
+    invoiceNumber: text(v.invoiceNumber),
+    invoiceDate: text(v.invoiceDate),
+    insurancePolicyNo: text(v.insurancePolicyNo),
+    permitNumber: text(v.permitNumber),
   };
 }
 
@@ -176,7 +191,7 @@ export function documentState(
 }
 
 export interface VehicleDocumentRow {
-  key: "rc" | "insurance" | "permit" | "fitness";
+  key: "rc" | "invoice" | "temp" | "insurance" | "permit" | "fitness";
   label: string;
   short: string;
   required: boolean;
@@ -186,7 +201,31 @@ export interface VehicleDocumentRow {
   state: ComplianceState;
 }
 
+/** The days before a temporary ID ends that it is shown as expiring. */
+export const TEMP_WARNING_DAYS = 7;
+
+/**
+ * A temporary vehicle has no RC yet: its purchase invoice and the last day the office fixed stand in for it. Insurance stays
+ * required; the permit and fitness certificate are kept if the office has them, but nothing waits for them.
+ */
+function temporaryDocuments(v: FleetVehicle, now: Date): VehicleDocumentRow[] {
+  const days = daysUntil(v.tempValidUntil ?? "", now);
+  const rows: VehicleDocumentRow[] = [
+    { key: "invoice", label: "Purchase invoice", short: "Invoice", required: true, number: v.invoiceNumber, url: v.invoiceDocUrl ?? "", state: v.invoiceNumber || v.invoiceDocUrl ? "Valid" : "Missing" },
+    {
+      key: "temp", label: "Temporary ID validity", short: "Temp ID", required: true, expiry: v.tempValidUntil, url: "",
+      state: days === null ? "Missing" : days <= 0 ? "Expired" : days <= TEMP_WARNING_DAYS ? "Expiring" : "Valid",
+    },
+    // The office types these papers' details, so a date alone counts: a file is not needed.
+    { key: "insurance", label: "Insurance policy", short: "Ins", required: true, number: v.insurancePolicyNo, expiry: v.insuranceExpiry, url: v.insuranceDocUrl, state: documentState(v.insuranceDocUrl || "typed", v.insuranceExpiry, now) },
+    { key: "permit", label: "Taxi / tourist permit", short: "Permit", required: false, number: v.permitNumber, expiry: v.permitExpiry, url: v.statePermitDocUrl, state: documentState(v.statePermitDocUrl || (v.permitExpiry ? "typed" : ""), v.permitExpiry || undefined, now) },
+    { key: "fitness", label: "Fitness certificate (FC)", short: "FC", required: false, expiry: v.fitnessExpiry, url: v.fitnessDocUrl, state: documentState(v.fitnessDocUrl || (v.fitnessExpiry ? "typed" : ""), v.fitnessExpiry || undefined, now) },
+  ];
+  return rows;
+}
+
 export function vehicleDocuments(v: FleetVehicle, now = new Date()): VehicleDocumentRow[] {
+  if (v.temporary) return temporaryDocuments(v, now);
   const rows: VehicleDocumentRow[] = [
     {
       key: "rc",
@@ -572,7 +611,7 @@ export type VehicleDocKind = "rc" | "insurance" | "permit" | "fitness";
 export async function uploadVehicleDocument(
   vehicleId: string,
   vendorId: string,
-  kind: VehicleDocKind | "rc-back" | "photo" | "back-photo" | "roof-carrier",
+  kind: VehicleDocKind | "rc-back" | "photo" | "back-photo" | "roof-carrier" | "invoice",
   file: File,
 ): Promise<string> {
   const okType = file.type.startsWith("image/") || file.type === "application/pdf";
