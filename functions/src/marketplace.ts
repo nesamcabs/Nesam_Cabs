@@ -46,7 +46,7 @@ import { commitmentFields, cutoffFields } from './bookingLifecycle';
 import {
   DEFAULT_DUTY_TERMS, OFFER_AUDIENCES, OfferAudience,
   audienceAllows, audienceBlocker, offerAudienceOf,
-  DRIVER_GROUPS, DriverGroup, driverGroupBlocker, driverGroupOf, bidStartOf } from './domain/publishing';
+  DRIVER_GROUPS, DriverGroup, autoTripTypeOf, driverGroupBlocker, driverGroupOf, bidStartOf } from './domain/publishing';
 import { DISPATCHING, afterPriorityPublish, bookingPriorityOf, endPriorityDispatch, marketPriorityOf, planPriorityDispatch, priorityStartOf, writePriorityPublish, type PriorityPlan, type PriorityStart } from './priorityDispatch';
 import { asOffered, driverReportText } from './domain/driverReporting';
 
@@ -119,7 +119,7 @@ export function resolvePayout(b: DocumentData, policy: CommissionPolicy | null, 
   const fb = b.fareBreakdown && typeof b.fareBreakdown === 'object' ? b.fareBreakdown : null;
   const taxableAmount = fb && Number.isFinite(fb.taxableAmount) ? fb.taxableAmount : Math.round((fareTotal / (1 + (typeof fb?.gstRate === 'number' ? fb.gstRate : DEFAULT_GST_RATE))) * 100) / 100;
   const stored = b.commission && typeof b.commission.rate === 'number' ? b.commission : null;
-  const commission = stored ?? resolveCommission(policy, { serviceId: text(b.serviceId), categoryId: text(b.vehicleCategoryId) });
+  const commission = stored ?? resolveCommission(policy, { serviceId: text(b.serviceId), categoryId: text(b.vehicleCategoryId), tripType: autoTripTypeOf(b) });
   if (!commission) throw new HttpsError('failed-precondition', PAYOUT_NOT_SET);
   return { amount: partnerPayoutFor({ taxableAmount, total: fareTotal }, commission), source: 'offered', commission: stored ? null : commission };
 }

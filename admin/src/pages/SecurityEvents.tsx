@@ -9,6 +9,7 @@ import { formatDate, formatDateTime12, formatShortDateTime12, formatTime12, toDa
 import "../styles/auditLog.css";
 import InfoTip from "../components/ui/InfoTip";
 import { partyRef } from "../utils/recordCode";
+import SharedPhones from "../components/SharedPhones";
 
 interface EventRow {
   id: string; type: string; severity: "low" | "medium" | "high"; userId: string; role: string; bookingId?: string; platform?: string;
@@ -29,7 +30,7 @@ const SEV: Record<string, string> = { high: "bg-red-50 text-red-800 border-red-3
 
 /** Security events (suspicious device / photo / code activity) and the audit trail of important actions. */
 export default function SecurityEvents({ onOpenBooking }: { onOpenBooking?: (id: string) => void }) {
-  const [tab, setTab] = useState<"security" | "audit">("security");
+  const [tab, setTab] = useState<"security" | "audit" | "phones">("security");
   const canAudit = useCan("reports") || useCan("compliance") || useCan("system");
   return (
     <div className="p-4 md:p-6 space-y-4">
@@ -37,11 +38,11 @@ export default function SecurityEvents({ onOpenBooking }: { onOpenBooking?: (id:
         <h1 className="text-xl font-bold text-ink">Security & Audit<InfoTip title="Security & Audit" how={<>Reports from devices are signals for review, not proof. The server’s own checks and every important action are recorded here.</>} /></h1>
       </div>
       <div role="tablist" className="flex gap-1 border-b border-line-strong">
-        {([["security", "Security events"], ["audit", "Audit log"]] as const).map(([k, l]) => (
+        {([["security", "Security events"], ["phones", "Shared phones"], ["audit", "Audit log"]] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px ${tab === k ? "border-brand text-brand" : "border-transparent text-muted"}`}>{l}</button>
         ))}
       </div>
-      {tab === "security" ? <Events onOpenBooking={onOpenBooking} /> : canAudit ? <Audit onOpenBooking={onOpenBooking} /> : <p className="text-sm text-muted">The audit log needs reports, compliance or system access.</p>}
+      {tab === "security" ? <Events onOpenBooking={onOpenBooking} /> : tab === "phones" ? (canAudit ? <SharedPhones /> : <p className="text-sm text-muted">Shared phones need reports, compliance or system access.</p>) : canAudit ? <Audit onOpenBooking={onOpenBooking} /> : <p className="text-sm text-muted">The audit log needs reports, compliance or system access.</p>}
     </div>
   );
 }

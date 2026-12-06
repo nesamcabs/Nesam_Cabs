@@ -156,3 +156,109 @@ export function cleanupPhotoOf(path: string): { kind: CleanupKind; refId: string
   const m = /^drivers\/[^/]+\/(trips|shifts)\/([^/]+)\/verification\/[^/]+\/[^/]+\.jpg$/.exec(path);
   return m ? { kind: m[1] === 'trips' ? 'trip' : 'duty', refId: m[2]! } : null;
 }
+
+// ── Pause new work (Updates → Pause New Work). A copy lives in admin/src/domain/updates.ts: keep them in step ──
+
+export type PauseKey = 'customer' | 'partner';
+export interface PauseRule { on: boolean; message: string }
+export const PAUSE_MESSAGE_MAX = 160;
+export const PAUSE_DEFAULT_MESSAGE: Record<PauseKey, string> = {
+  customer: 'New bookings are paused for a short while. Please try again later.',
+  partner: 'Taking new duties is paused for a short while. Your running trips are not affected.',
+};
+/** The functions that START new work; nothing a running trip needs is ever listed. */
+export const PAUSED_CALLABLES: Record<string, PauseKey> = {
+  createBooking: 'customer',
+  claimMarketplaceDuty: 'partner',
+  submitMarketplaceBid: 'partner',
+  createLocalShift: 'partner',
+};
+
+export function pauseRuleOf(settings: unknown, key: PauseKey): PauseRule {
+  const r = obj(obj(obj(settings).pause)[key]);
+  const text = typeof r.message === 'string' ? r.message.trim().slice(0, PAUSE_MESSAGE_MAX) : '';
+  return { on: r.on === true, message: text || PAUSE_DEFAULT_MESSAGE[key] };
+}
+
+// ── Expired papers take a driver offline (Updates → Expired Papers). A copy lives in admin/src/domain/updates.ts ──
+
+export function expiryOfflineOn(settings: unknown): boolean {
+  return obj(obj(settings).expiryOffline).on === true;
+}
+
+// ── Service area: the states customers may book a pickup from (Updates → Service Area). Copy in admin/src/domain/updates.ts ──
+
+export interface ServiceArea { on: boolean; states: string[]; message: string }
+export const SERVICE_AREA_DEFAULT_MESSAGE = 'We do not serve this pickup place yet. Please choose a pickup inside our service area.';
+export function serviceAreaOf(settings: unknown): ServiceArea {
+  const r = obj(obj(settings).serviceArea);
+  const states = Array.isArray(r.states) ? [...new Set(r.states.filter((s): s is string => typeof s === 'string' && /^\d{2}$/.test(s)))] : [];
+  const message = typeof r.message === 'string' ? r.message.trim().slice(0, PAUSE_MESSAGE_MAX) : '';
+  return { on: r.on === true, states, message: message || SERVICE_AREA_DEFAULT_MESSAGE };
+}
+/** Whether a pickup in GST state `stateCode` may be booked. A pickup whose state is unknown is never refused. */
+export function pickupAllowed(rule: ServiceArea, stateCode: string): boolean {
+  if (!rule.on || !rule.states.length || !/^\d{2}$/.test(stateCode)) return true;
+  return rule.states.includes(stateCode);
+}
+
+// ── Weekly incentive for partners (Updates → Incentive). Copy in admin/src/domain/updates.ts ──
+
+export interface IncentiveRule { on: boolean; trips: number; bonus: number; drivers: boolean; vendors: boolean }
+export const INCENTIVE_LIMITS = { trips: { min: 1, max: 500 }, bonus: { min: 1, max: 100000 } } as const;
+export function incentiveOf(settings: unknown): IncentiveRule {
+  const r = obj(obj(settings).incentive);
+  const whole = (v: unknown, def: number, min: number, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : def);
+  return {
+    on: r.on === true, trips: whole(r.trips, 10, INCENTIVE_LIMITS.trips.min, INCENTIVE_LIMITS.trips.max), bonus: whole(r.bonus, 500, INCENTIVE_LIMITS.bonus.min, INCENTIVE_LIMITS.bonus.max),
+    drivers: r.drivers !== false, vendors: r.vendors === true,
+  };
+}
+/** The Monday-to-Sunday week (India time) that ended last, as '2026-W49' style key plus its bounds in ms. */
+export function lastWeekIST(nowMs: number): { key: string; startMs: number; endMs: number } {
+  const IST = 19800000;
+  const local = new Date(nowMs + IST);
+  const day = (local.getUTCDay() + 6) % 7; // Monday = 0
+  const thisMonday = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - day) - IST;
+  const startMs = thisMonday - 7 * 86400000;
+  const s = new Date(startMs + IST);
+  const key = `${s.getUTCFullYear()}-${String(s.getUTCMonth() + 1).padStart(2, '0')}-${String(s.getUTCDate()).padStart(2, '0')}`;
+  return { key, startMs, endMs: thisMonday };
+}
+/** Partners who reached the trip count, from `counts` (partner id → completed trips). */
+export function incentiveWinners(rule: IncentiveRule, counts: Map<string, number>): string[] {
+  return rule.on ? [...counts].filter(([, n]) => n >= rule.trips).map(([id]) => id).sort() : [];
+}
+
+// ── One phone, many IDs (Updates → Shared Phones). Copy in admin/src/domain/updates.ts ──
+
+export interface SharedPhoneRule { on: boolean; maxIds: number; action: 'alert' | 'block' }
+export const SHARED_PHONE_LIMITS = { min: 1, max: 10 } as const;
+export function sharedPhoneRuleOf(settings: unknown): SharedPhoneRule {
+  const r = obj(obj(settings).sharedPhones);
+  const n = typeof r.maxIds === 'number' && Number.isInteger(r.maxIds) && r.maxIds >= SHARED_PHONE_LIMITS.min && r.maxIds <= SHARED_PHONE_LIMITS.max ? r.maxIds : 2;
+  return { on: r.on === true, maxIds: n, action: r.action === 'block' ? 'block' : 'alert' };
+}
+/** `others` = how many other IDs already use this phone. True when adding one more passes the limit. */
+export function sharedPhoneOver(rule: SharedPhoneRule, others: number): boolean {
+  return rule.on && others + 1 > rule.maxIds;
+}
+
+// ── Commission for duties with no partner rate (Updates → Commission). Copy in admin/src/domain/updates.ts ──
+
+export const COMMISSION_MAX = 50;
+export interface CommissionRow { on: boolean; percent: number }
+export const validCommissionPercent = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= COMMISSION_MAX && Math.abs(v * 10 - Math.round(v * 10)) < 1e-9;
+export function commissionRowOf(settings: unknown, type: AutoPublishTripType): CommissionRow {
+  const r = obj(obj(obj(settings).commission)[type]);
+  return { on: r.on === true && validCommissionPercent(r.percent), percent: validCommissionPercent(r.percent) ? r.percent : 0 };
+}
+/** The trip types whose duties, when they have no partner rate, are paid fare (without GST) minus this percentage. */
+export function commissionFallbackOf(settings: unknown): Record<string, { rate: number }> {
+  const out: Record<string, { rate: number }> = {};
+  for (const t of AUTO_PUBLISH_TRIP_TYPES) {
+    const row = commissionRowOf(settings, t);
+    if (row.on) out[t] = { rate: row.percent };
+  }
+  return out;
+}

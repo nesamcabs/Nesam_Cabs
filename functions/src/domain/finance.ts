@@ -23,6 +23,8 @@ export interface CommissionPolicy {
   services: Record<string, CommissionRule>;
   /** By vehicle category id. */
   categories: Record<string, CommissionRule>;
+  /** From Updates → Commission: by trip type (local, rental, …), used last, for a duty that has no partner rate. */
+  tripTypes?: Record<string, CommissionRule>;
   version: number;
 }
 
@@ -70,7 +72,7 @@ export function parseCommissionPolicy(d: Record<string, unknown> | undefined | n
 /** Most specific configured rule: service → vehicle category → global. null = not configured. */
 export function resolveCommission(
   policy: CommissionPolicy | null,
-  scope: { serviceId?: string; categoryId?: string },
+  scope: { serviceId?: string; categoryId?: string; tripType?: string },
 ): ResolvedCommission | null {
   if (!policy) return null;
   const pick = (rule: CommissionRule | null | undefined, source: string) =>
@@ -78,7 +80,8 @@ export function resolveCommission(
   return (
     (scope.serviceId ? pick(policy.services[scope.serviceId], `service:${scope.serviceId}`) : null) ??
     (scope.categoryId ? pick(policy.categories[scope.categoryId], `category:${scope.categoryId}`) : null) ??
-    pick(policy.global, 'global')
+    pick(policy.global, 'global') ??
+    (scope.tripType ? pick(policy.tripTypes?.[scope.tripType], `updates:${scope.tripType}`) : null)
   );
 }
 

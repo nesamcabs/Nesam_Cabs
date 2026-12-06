@@ -13,14 +13,20 @@ import {
   BUILT_IN_SUPPORT, SUPPORT_AUDIENCES, SUPPORT_NAMES, supportProblem, supportRowOf, TDS_NAMES, tdsRowOf, type SupportAudience, type SupportRow, type TdsRole,
   CLEANUP_MIN_DAYS, depositGateOf, noShowShareOf, type DepositGate, type NoShowShareRule,
   PAY_MINUTES, PAY_PENALTY_MAX, payToConfirmOf, ledgerAccessOf, type LedgerAccess,
+  commissionRowOf, COMMISSION_MAX, validCommissionPercent, type CommissionRow,
+  sharedPhoneRuleOf, SHARED_PHONE_LIMITS, type SharedPhoneRule,
+  incentiveOf, INCENTIVE_LIMITS, serviceAreaOf, SERVICE_AREA_DEFAULT_MESSAGE, type IncentiveRule, type ServiceArea,
+  expiryOfflineOn, PAUSE_DEFAULT_MESSAGE, PAUSE_MESSAGE_MAX, pauseRuleOf, type PauseKey, type PauseRule,
 } from "../domain/updates";
 import PayPayments from "../components/PayPayments";
+import { GST_STATES } from "../domain/gstStates";
 import { inboxProblem, inboxSettingsOf, TEMPLATE_LIMITS, TEMPLATE_WORDS, type InboxSettings, type InboxTemplate } from "../domain/inboxSettings";
 import "../styles/ruleBoard.css";
 import "../styles/updates.css";
+import "../styles/commission.css";
 import "../styles/inboxSettings.css";
 
-export type UpdatesSection = "sos" | "app" | "rating" | "support" | "tds" | "deposit" | "share" | "photos" | "pay" | "ledger" | "inbox";
+export type UpdatesSection = "sos" | "app" | "rating" | "support" | "tds" | "deposit" | "share" | "photos" | "pay" | "ledger" | "inbox" | "pause" | "expiry" | "area" | "incentive" | "phones" | "commission";
 
 /** The saved settings/updates, and a save that writes only the part a page owns. */
 function useUpdates() {
@@ -426,6 +432,169 @@ function LedgerAppsPage() {
   );
 }
 
+// ── Pause new work ───────────────────────────────────────────────────────
+
+type PauseForm = Record<PauseKey, PauseRule>;
+
+function PausePage() {
+  const { saved, loadError, save, canEdit } = useUpdates();
+  const form = useForm<PauseForm>(saved === undefined ? undefined : { customer: pauseRuleOf(saved, "customer"), partner: pauseRuleOf(saved, "partner") }, (pause) => save({ pause }));
+  const v = form.value;
+  const locked = !canEdit || !v || form.busy;
+  const set = (key: PauseKey, patch: Partial<PauseRule>) => v && form.change({ ...v, [key]: { ...v[key], ...patch } });
+  return (
+    <Sheet title="Pause new work" error={loadError} foot={<Foot form={form} canEdit={canEdit} />}
+      help={<InfoTip title="Pause new work" what="Stops customers starting a new booking, or partners taking a new duty, until you switch it back on." how="The server refuses the new request and shows your words. Running trips, wallets, payouts and every office screen keep working. Office staff can still make bookings." caution="Switch it off again when you are done; nothing switches it off by itself." />}>
+      <Lane icon="users" title="Customers" fieldsClass="up-two">
+        <OnOff label="Pause new bookings (all three websites)" checked={v?.customer.on === true} disabled={locked} onChange={(on) => set("customer", { on })} />
+        <Field label="Words shown to customers" value={v?.customer.message ?? ""} disabled={locked} placeholder={PAUSE_DEFAULT_MESSAGE.customer} onChange={(message) => set("customer", { message: message.slice(0, PAUSE_MESSAGE_MAX) })} />
+      </Lane>
+      <Lane icon="car" title="Partners" fieldsClass="up-two">
+        <OnOff label="Pause new duties (take, bid, start local duty)" checked={v?.partner.on === true} disabled={locked} onChange={(on) => set("partner", { on })} />
+        <Field label="Words shown to partners" value={v?.partner.message ?? ""} disabled={locked} placeholder={PAUSE_DEFAULT_MESSAGE.partner} onChange={(message) => set("partner", { message: message.slice(0, PAUSE_MESSAGE_MAX) })} />
+      </Lane>
+    </Sheet>
+  );
+}
+
+// ── Expired papers take a driver offline ─────────────────────────────────
+
+function ExpiryPage() {
+  const { saved, loadError, save, canEdit } = useUpdates();
+  const form = useForm<{ on: boolean }>(saved === undefined ? undefined : { on: expiryOfflineOn(saved) }, ({ on }) => save({ expiryOffline: { on } }));
+  const v = form.value;
+  const locked = !canEdit || !v || form.busy;
+  return (
+    <Sheet title="Expired papers" error={loadError} foot={<Foot form={form} canEdit={canEdit} />}
+      help={<InfoTip title="Expired papers" what="When a driver's licence, or a paper of the vehicle they drive (insurance, fitness, permit, PUC, registration), passes its end date, the driver is taken offline." how="The check runs every few minutes. The driver is told once and can go online again after the renewal is uploaded and approved. A driver on a trip is never touched." caution="Switched off, drivers get the 20 / 7 / 3 / 1 day reminders and a duty is refused only when a paper ends before the trip does." />}>
+      <Lane icon="timer" title="Offline on expiry" fieldsClass="up-two">
+        <OnOff label="Take a driver offline when a paper expires" checked={v?.on === true} disabled={locked} onChange={(on) => v && form.change({ on })} />
+      </Lane>
+    </Sheet>
+  );
+}
+
+// ── Service area ─────────────────────────────────────────────────────────
+
+function AreaPage() {
+  const { saved, loadError, save, canEdit } = useUpdates();
+  const form = useForm<ServiceArea>(saved === undefined ? undefined : serviceAreaOf(saved), (serviceArea) => save({ serviceArea }));
+  const v = form.value;
+  const locked = !canEdit || !v || form.busy;
+  const problem = v && v.on && v.states.length === 0 ? "Choose at least one state, or switch it off." : "";
+  const toggle = (code: string, on: boolean) => v && form.change({ ...v, states: on ? [...v.states, code] : v.states.filter((s) => s !== code) });
+  return (
+    <Sheet title="Service area" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
+      help={<InfoTip title="Service area" what="Customers can start a booking only from a pickup place inside the states you tick." how="The server checks the pickup state when the booking is made and shows your words. A place whose state cannot be found is never refused. Office staff can book from anywhere." caution="Bookings already made are not touched. Switched off, or with no state ticked, every place is allowed." />}>
+      <Lane icon="map" title="Pickup states" fieldsClass="up-two">
+        <OnOff label="Only serve the states ticked below" checked={v?.on === true} disabled={locked} onChange={(on) => v && form.change({ ...v, on })} />
+        <Field label="Words shown to customers" value={v?.message ?? ""} disabled={locked} placeholder={SERVICE_AREA_DEFAULT_MESSAGE} onChange={(message) => v && form.change({ ...v, message: message.slice(0, 160) })} />
+      </Lane>
+      <Lane icon="route" title="States" fieldsClass="up-three">
+        {GST_STATES.map(([code, name]) => <OnOff key={code} label={name} checked={v?.states.includes(code) === true} disabled={locked || !v?.on} onChange={(on) => toggle(code, on)} />)}
+      </Lane>
+    </Sheet>
+  );
+}
+
+// ── One phone, many IDs ──────────────────────────────────────────────────
+
+function PhonesPage() {
+  const { saved, loadError, save, canEdit } = useUpdates();
+  const form = useForm<SharedPhoneRule>(saved === undefined ? undefined : sharedPhoneRuleOf(saved), (sharedPhones) => save({ sharedPhones }));
+  const v = form.value;
+  const locked = !canEdit || !v || form.busy;
+  const problem = v && v.on && (v.maxIds < SHARED_PHONE_LIMITS.min || v.maxIds > SHARED_PHONE_LIMITS.max) ? "IDs per phone must be from 1 to 10." : "";
+  return (
+    <Sheet title="Shared phones" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
+      help={<InfoTip title="Shared phones" what="Watches for one phone being signed in under many driver or partner IDs." how="When an ID signs in on a phone that already serves too many other IDs, the office is told. If you choose to refuse, that sign-in is refused and the person sees that the office has blocked the phone. The list of shared phones is in Security & Audit → Shared phones." caution="A family phone or a handed-over phone is normal, so start with 'Tell the office' and a limit of 2 or 3. Only phones running a new app build report themselves." />}>
+      <Lane icon="smartphone" title="Rule" fieldsClass="up-three">
+        <OnOff label="Watch for shared phones" checked={v?.on === true} disabled={locked} onChange={(on) => v && form.change({ ...v, on })} />
+        <Tile label="IDs allowed on one phone" unit="IDs" info={null} value={v?.maxIds ? String(v.maxIds) : ""} disabled={locked || !v?.on} inputMode="numeric" onChange={(x) => v && form.change({ ...v, maxIds: Number(x.replace(/D/g, "")) || 0 })} />
+        <Choice label="When it is passed" value={v?.action} disabled={locked || !v?.on} options={[["alert", "Tell the office"], ["block", "Tell the office and refuse"]] as const} onChange={(action) => v && form.change({ ...v, action })} />
+      </Lane>
+    </Sheet>
+  );
+}
+
+// ── Commission for duties with no partner rate ───────────────────────────
+
+type CommissionForm = Record<AutoPublishTripType, CommissionRow>;
+const money0 = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+
+function CommissionPage() {
+  const { saved, loadError, save, canEdit } = useUpdates();
+  const read = (s: unknown): CommissionForm => Object.fromEntries(AUTO_PUBLISH_TRIP_TYPES.map((t) => [t, commissionRowOf(s, t)])) as CommissionForm;
+  const form = useForm<CommissionForm>(saved === undefined ? undefined : read(saved), (commission) => save({ commission }));
+  const [fare, setFare] = useState("10000");
+  const [service, setService] = useState<AutoPublishTripType>(AUTO_PUBLISH_TRIP_TYPES[0]!);
+  const [draft, setDraft] = useState<Partial<Record<AutoPublishTripType, string>>>({});
+  const v = form.value;
+  const locked = !canEdit || !v || form.busy;
+  const bad = v ? AUTO_PUBLISH_TRIP_TYPES.find((t) => v[t].on && !validCommissionPercent(v[t].percent)) : undefined;
+  const problem = bad ? `${AUTO_PUBLISH_TRIP_LABEL[bad]}: enter a percentage above 0 and up to ${COMMISSION_MAX} (one decimal at most).` : "";
+  const set = (t: AutoPublishTripType, patch: Partial<CommissionRow>) => v && form.change({ ...v, [t]: { ...v[t], ...patch } });
+  const amount = Number(fare.replace(/\D/g, "")) || 0;
+  const row = v?.[service];
+  const keep = row?.on && validCommissionPercent(row.percent) ? (amount * row.percent) / 100 : 0;
+  return (
+    <Sheet title="Commission" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
+      help={<InfoTip title="Commission" what="For a duty that has no partner rate, NESAM keeps a percentage of the fare (without GST) and the partner gets the rest." how="Switch a service on and give its percentage. It is used only when the duty has no partner rate in Service & Fare Settings and no older commission applies. A duty that already has a partner rate is never changed, and a duty already agreed keeps its payout." caution="Switched off, a duty with no partner rate still asks for a payout to be entered, exactly as today. The percentage is taken on the fare before GST." />}>
+      <div className="cm-grid">
+        <div>
+          {AUTO_PUBLISH_TRIP_TYPES.map((t) => (
+            <div className="cm-row" key={t}>
+              <div className="cm-ic" aria-hidden="true">{AUTO_PUBLISH_TRIP_LABEL[t][0]}</div>
+              <div className="cm-name"><b>{AUTO_PUBLISH_TRIP_LABEL[t]}</b><small>{v?.[t].on ? "Commission applies" : "Off"}</small></div>
+              <span className="cm-of">of the fare</span>
+              <div className="cm-pct">
+                <input aria-label={`${AUTO_PUBLISH_TRIP_LABEL[t]} percentage`} inputMode="decimal" value={draft[t] ?? (v?.[t].percent ? String(v[t].percent) : "")} disabled={locked || !v?.[t].on}
+                  onChange={(e) => { const text = e.target.value.replace(/[^\d.]/g, "").slice(0, 4); setDraft((d) => ({ ...d, [t]: text })); set(t, { percent: Number(text) || 0 }); }} /> %
+              </div>
+              <label className="cm-sw"><input type="checkbox" role="switch" aria-label={`${AUTO_PUBLISH_TRIP_LABEL[t]} commission`} checked={v?.[t].on === true} disabled={locked} onChange={(e) => set(t, { on: e.target.checked })} /><i /></label>
+            </div>
+          ))}
+        </div>
+        <div className="cm-calc">
+          <h4>Example</h4>
+          <div className="cm-r"><span>Fare before GST ₹</span><input aria-label="Example fare" inputMode="numeric" value={fare} onChange={(e) => setFare(e.target.value.replace(/\D/g, "").slice(0, 7))} /></div>
+          <div className="cm-r"><span>Service</span><select aria-label="Example service" value={service} onChange={(e) => setService(e.target.value as AutoPublishTripType)}>{AUTO_PUBLISH_TRIP_TYPES.map((t) => <option key={t} value={t}>{AUTO_PUBLISH_TRIP_LABEL[t]}</option>)}</select></div>
+          <div className="cm-r"><span>NESAM keeps</span><span>{row?.on && keep ? `${money0(keep)} (${row.percent}%)` : "Nothing (off)"}</span></div>
+          <div className="cm-r"><span>Partner gets</span><span>{row?.on && keep ? money0(amount - keep) : "The partner rate applies"}</span></div>
+        </div>
+      </div>
+      <p className="cm-note">Used only for duties that have <b>no partner rate</b>. A duty with a partner rate is never changed.</p>
+    </Sheet>
+  );
+}
+
+// ── Weekly incentive ─────────────────────────────────────────────────────
+
+function IncentivePage() {
+  const { saved, loadError, save, canEdit } = useUpdates();
+  const form = useForm<IncentiveRule>(saved === undefined ? undefined : incentiveOf(saved), (incentive) => save({ incentive }));
+  const v = form.value;
+  const locked = !canEdit || !v || form.busy;
+  const num = (x: string) => Number(x.replace(/\D/g, "")) || 0;
+  const problem = !v || !v.on ? "" : v.trips < INCENTIVE_LIMITS.trips.min || v.trips > INCENTIVE_LIMITS.trips.max ? "Trips must be from 1 to 500."
+    : v.bonus < INCENTIVE_LIMITS.bonus.min || v.bonus > INCENTIVE_LIMITS.bonus.max ? "The bonus must be from ₹1 to ₹1,00,000."
+    : !v.drivers && !v.vendors ? "Choose who gets it." : "";
+  return (
+    <Sheet title="Weekly incentive" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
+      help={<InfoTip title="Weekly incentive" what="A bonus that goes into the wallet of a partner who finishes enough trips in a week (Monday to Sunday, India time)." how="Checked once after each week ends. Each partner gets it once for a week; running the check again changes nothing. It shows in the wallet as a NESAM office adjustment and can be reversed by the Master account." caution="This pays real money. Fleet drivers have no wallet, so their trips count for their vendor. Start with a small bonus and watch the first week." />}>
+      <Lane icon="award" title="Rule" fieldsClass="up-three">
+        <OnOff label="Pay a weekly incentive" checked={v?.on === true} disabled={locked} onChange={(on) => v && form.change({ ...v, on })} />
+        <Tile label="Completed trips in the week" unit="trips" info={null} value={v?.trips ? String(v.trips) : ""} disabled={locked || !v?.on} inputMode="numeric" onChange={(x) => v && form.change({ ...v, trips: num(x) })} />
+        <Tile label="Bonus" unit="₹" info={null} value={v?.bonus ? String(v.bonus) : ""} disabled={locked || !v?.on} inputMode="numeric" onChange={(x) => v && form.change({ ...v, bonus: num(x) })} />
+      </Lane>
+      <Lane icon="users" title="Who gets it" fieldsClass="up-two">
+        <OnOff label="Nesam Drivers (own trips)" checked={v?.drivers === true} disabled={locked || !v?.on} onChange={(drivers) => v && form.change({ ...v, drivers })} />
+        <OnOff label="Nesam Partners (trips of their fleet)" checked={v?.vendors === true} disabled={locked || !v?.on} onChange={(vendors) => v && form.change({ ...v, vendors })} />
+      </Lane>
+    </Sheet>
+  );
+}
+
 // ── Old photos, deleted by hand ──────────────────────────────────────────
 
 interface Preview { count: number; megabytes: number; kept: number; complete: boolean; perRun: number }
@@ -560,7 +729,7 @@ function InboxPage() {
   );
 }
 
-const PAGE = { inbox: InboxPage, sos: SosPage, app: AppPage, rating: RatingPage, support: SupportPage, tds: TdsPage, deposit: DepositPage, share: SharePage, photos: PhotosPage, pay: PayPage, ledger: LedgerAppsPage };
+const PAGE = { inbox: InboxPage, sos: SosPage, app: AppPage, rating: RatingPage, support: SupportPage, tds: TdsPage, deposit: DepositPage, share: SharePage, photos: PhotosPage, pay: PayPage, ledger: LedgerAppsPage, pause: PausePage, expiry: ExpiryPage, area: AreaPage, incentive: IncentivePage, phones: PhonesPage, commission: CommissionPage };
 
 /** Sidebar → Updates. Every switch here is read by the server or the apps; all are off until saved on. */
 export default function Updates({ section }: { section: UpdatesSection }) {

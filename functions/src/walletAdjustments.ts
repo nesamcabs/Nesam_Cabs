@@ -6,7 +6,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from './admin';
-import { auditInTx } from './audit';
+import { audit, auditInTx } from './audit';
 import type { PartnerType } from './domain/finance';
 import { recomputeWallet, walletId } from './ledger';
 import { docId } from './marketplace';
@@ -34,6 +34,16 @@ export const officeWalletAdjustment = onCall(async (request) => {
     }
   }
   const entryId = reversesId ? `adjust_reversal_${reversesId}` : `adjust_${requestIdOf(input.requestId)}`;
+  const out = await applyAdjustment(admin, { role, partnerId, reason, reversesId, direction: input.direction, amount, entryId });
+  return { ok: true, duplicate: out.duplicate };
+});
+
+export interface AdjustmentParams { role: PartnerType; partnerId: string; reason: string; reversesId: string; direction: 'credit' | 'debit'; amount: number | undefined; entryId: string }
+
+/** One wallet entry, written once for its entry id. Shared by the single and the bulk adjustment. */
+export async function applyAdjustment(admin: Awaited<ReturnType<typeof requireAdmin>>, p: AdjustmentParams): Promise<{ duplicate: boolean }> {
+  const { role, partnerId, reason, reversesId, amount, entryId } = p;
+  const input = { direction: p.direction };
   const ref = db.doc(`wallet_ledger/${entryId}`);
   const pushes: { id: string; input: NotifyInput }[] = [];
 
@@ -79,5 +89,54 @@ export const officeWalletAdjustment = onCall(async (request) => {
   });
   await pushAfterCommit(pushes);
   await recomputeWallet(role, partnerId);
-  return { ok: true, duplicate: out.duplicate };
+  return { duplicate: out.duplicate };
+}
+
+
+export const MAX_BULK_PARTNERS = 100;
+
+/**
+ * The same credit or debit for many partners at once (Master account only). Each partner gets their own ordinary
+ * office-adjustment entry, so each can be reversed alone. A partner that fails (no wallet, not found) does not stop the rest;
+ * running the same request again writes nothing twice.
+ */
+export const officeBulkWalletAdjustment = onCall({ timeoutSeconds: 300 }, async (request) => {
+  const admin = await requireAdmin(request.auth);
+  if (!admin.isSuper) throw new HttpsError('permission-denied', 'Only the Master account can adjust partner wallets.');
+  const input = request.data ?? {};
+  const reason = text(input.reason, 300);
+  if (reason.length < 10) throw new HttpsError('invalid-argument', 'Give the reason (at least 10 characters). Each partner sees it.');
+  if (input.direction !== 'credit' && input.direction !== 'debit') throw new HttpsError('invalid-argument', 'Choose credit or debit.');
+  const amount = input.amount;
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 1 || amount > MAX_ADJUSTMENT_RUPEES || Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-6) {
+    throw new HttpsError('invalid-argument', `Enter an amount from ₹1 to ₹${MAX_ADJUSTMENT_RUPEES.toLocaleString('en-IN')}.`);
+  }
+  const requestId = requestIdOf(input.requestId);
+  const list: unknown[] = Array.isArray(input.partners) ? input.partners : [];
+  if (!list.length || list.length > MAX_BULK_PARTNERS) throw new HttpsError('invalid-argument', `Choose from 1 to ${MAX_BULK_PARTNERS} partners.`);
+  const seen = new Set<string>();
+  const partners: { role: PartnerType; partnerId: string }[] = [];
+  for (const p of list) {
+    const r = (p ?? {}) as { role?: unknown; partnerId?: unknown };
+    if (r.role !== 'driver' && r.role !== 'vendor') throw new HttpsError('invalid-argument', 'Every partner needs a role.');
+    const partnerId = docId(r.partnerId, 'partner');
+    if (seen.has(`${r.role}_${partnerId}`)) continue;
+    seen.add(`${r.role}_${partnerId}`);
+    partners.push({ role: r.role, partnerId });
+  }
+  const done: string[] = [];
+  const failed: { role: string; partnerId: string; why: string }[] = [];
+  for (const p of partners) {
+    try {
+      await applyAdjustment(admin, { ...p, reason, reversesId: '', direction: input.direction, amount, entryId: `adjust_${requestId}_${p.role}_${p.partnerId}` });
+      done.push(`${p.role}_${p.partnerId}`);
+    } catch (e) {
+      failed.push({ ...p, why: e instanceof HttpsError ? e.message : 'Not saved.' });
+    }
+  }
+  await audit({
+    action: 'wallet_bulk_adjusted', entity: 'wallet', entityId: requestId, performedBy: admin.uid, performedByName: admin.name, role: 'admin',
+    next: { direction: input.direction, amount, saved: done.length, failed: failed.length }, reason,
+  }).catch(() => undefined);
+  return { ok: true, saved: done.length, failed };
 });

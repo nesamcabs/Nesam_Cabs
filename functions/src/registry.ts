@@ -53,6 +53,9 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   requestPartnerPayout: fns.requestPartnerPayout,
   rebuildPartnerLedger: fns.rebuildPartnerLedger,
   officeWalletAdjustment: fns.officeWalletAdjustment,
+  officeBulkWalletAdjustment: fns.officeBulkWalletAdjustment,
+  setPayoutHold: fns.setPayoutHold,
+  setPartnerPayoutRules: fns.setPartnerPayoutRules,
   updateSettlement: fns.updateSettlement,
   createRazorpayOrder,
   verifyRazorpayPayment,
@@ -238,6 +241,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   officeCreateDriver: fns.officeCreateDriver,
   officeDeleteDriver: fns.officeDeleteDriver,
   // login devices (deviceControl.ts)
+  sharedPhones: fns.sharedPhones,
   registerDevice: fns.registerDevice, listDevices: fns.listDevices, logoutDevices: fns.logoutDevices,
   getDeviceRules: fns.getDeviceRules, saveDeviceRules: fns.saveDeviceRules, setAccountDeviceRule: fns.setAccountDeviceRule,
   changeDriverLicence: fns.changeDriverLicence,

@@ -5,6 +5,7 @@ import { gstSignature } from './domain/gst';
 import { fareServiceKey } from './fareScope';
 import { chargeServiceOf } from './domain/chargeScope';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { assertNotPaused, assertPickupInArea } from './maintenance';
 import { assertCatalogAvailable, matchAuthoritativeService, ServiceMasterDoc } from './onlineCatalog';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { randomInt } from 'crypto';
@@ -51,6 +52,7 @@ function place(v: any): GeoPlace {
 export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (request) => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in required.');
+  await assertNotPaused('createBooking', uid);
   const input = request.data ?? {};
   const requestId = id(input.requestId);
   if (!['Cash', 'UPI'].includes(input.paymentMethod)) throw new HttpsError('failed-precondition', 'Choose cash or UPI. Wallet and card checkout are not enabled.');
@@ -135,6 +137,7 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
   ({ pickup, drop, stops } = await withTripPincodes({ hillEnabled, tripType, multicity, pickup, drop, stops }));
   // The pickup's state is looked up (master location or Google) before the transaction: no network call runs inside it.
   const boardingState = await fareBoardingState(pickup, input.pickup?.id);
+  await assertPickupInArea(boardingState, uid);
   const pushes: { id: string; input: NotifyInput }[] = [];
   const serviceRules = await serviceRulesRead;
   // The coupon list and the customer's earlier bookings are only needed to check a coupon.

@@ -9,6 +9,7 @@ import {
   DeviceEntry, DeviceRole, MAX_DEVICE_LIMIT, deviceRulesOf, deviceStateOf, limitApplies, limitOf, limitOnFor, planLogout, planRegister, validLimit,
 } from './domain/deviceControl';
 import { docId } from './marketplace';
+import { sharedPhoneOver, sharedPhoneRuleOf } from './domain/updates';
 import { notify } from './notify';
 import type { StaffModule } from './permissions';
 import { requireAction, requireAdmin, requireSuperAdmin, text } from './shared';
@@ -54,8 +55,8 @@ export const registerDevice = onCall(async (request) => {
   const now = Date.now();
 
   const out = await db.runTransaction(async (tx) => {
-    const [account, snap, rulesSnap, running] = await Promise.all([
-      tx.get(db.doc(`${role}s/${uid}`)), tx.get(ref), tx.get(rulesRef()),
+    const [account, snap, rulesSnap, updatesSnap, running] = await Promise.all([
+      tx.get(db.doc(`${role}s/${uid}`)), tx.get(ref), tx.get(rulesRef()), tx.get(db.doc('settings/updates')),
       role === 'driver' ? tx.get(db.collection('bookings').where('assignedDriverId', '==', uid).where('status', '==', 'Ongoing').limit(1)) : Promise.resolve(null),
     ]);
     // Still registering: nothing to protect yet.
@@ -64,17 +65,36 @@ export const registerDevice = onCall(async (request) => {
     const state = deviceStateOf(snap.data());
     const plan = planRegister(state, incoming, { on: limitApplies(rules, role, state), limit: limitOf(rules, role, state), busy: !!running && !running.empty, now });
     const before = state.devices.find((d) => d.id === deviceId);
+    // Updates → Shared Phones: a phone new to this ID that already serves too many other IDs.
+    const sharing = sharedPhoneRuleOf(updatesSnap.data());
+    let sharedBy = 0;
+    if (sharing.on && !before && plan.result === 'ok') {
+      const same = await tx.get(db.collection(DEVICES).where('deviceIds', 'array-contains', deviceId).limit(30));
+      sharedBy = same.docs.filter((x) => x.id !== `${role}_${uid}`).length;
+    }
+    const sharedOver = sharedPhoneOver(sharing, sharedBy);
+    if (sharedOver && sharing.action === 'block') {
+      return { plan: { ...plan, result: 'blocked' as const, devices: state.devices, ended: state.ended, newDevice: false, loggedOut: [] }, limit: limitOf(rules, role, state), hadOthers: false, vendorId: '', name: text(account.data()!.companyName || account.data()!.name, 80), sharedOver, sharedBy, blocked: true };
+    }
     // The app asks every few minutes: an unchanged phone is rewritten only now and then.
     const stale = !before || before.authTime !== incoming.authTime || before.pushToken !== incoming.pushToken || before.appVersion !== incoming.appVersion || now - before.lastAt > 10 * 60 * 1000;
     if ((plan.result === 'ok' && stale) || plan.loggedOut.length || plan.ended !== state.ended) {
       tx.set(ref, { role, accountId: uid, devices: plan.devices, ended: plan.ended, deviceIds: plan.devices.map((d) => d.id), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     }
     const a = account.data()!;
-    return { plan, limit: limitOf(rules, role, state), hadOthers: state.devices.some((d) => d.id !== deviceId), vendorId: text(a.vendorId, 128), name: text(a.companyName || a.name, 80) };
+    return { plan, limit: limitOf(rules, role, state), hadOthers: state.devices.some((d) => d.id !== deviceId), vendorId: text(a.vendorId, 128), name: text(a.companyName || a.name, 80), sharedOver, sharedBy, blocked: false };
   });
 
   if (!out) return { result: 'ok' as const, tracked: false };
   const { plan } = out;
+  if (out.sharedOver) {
+    await notify({
+      recipientType: 'admin', recipientId: 'admin', category: 'general', severity: 'warning', sound: 'general', push: true,
+      title: out.blocked ? 'Sign-in refused: phone used by other IDs' : 'One phone on many IDs',
+      message: `${out.name || 'An ID'} signed in on ${incoming.name}, a phone already used by ${out.sharedBy} other ID${out.sharedBy === 1 ? '' : 's'}.${out.blocked ? ' The sign-in was refused.' : ''}`,
+      dedupeKey: `sharedphone_${deviceId}_${role}_${uid}`,
+    }).catch((e) => console.warn('shared phone notify failed', e));
+  }
   if (plan.loggedOut.length) await forgetPushTokens(uid, plan.loggedOut);
   if (plan.result === 'ok' && plan.newDevice && out.hadOthers) {
     const message = `Signed in on ${incoming.name}.${plan.loggedOut.length ? ` ${plan.loggedOut.map((d) => d.name).join(', ')} was signed out.` : ''}`;
@@ -208,4 +228,49 @@ export const setAccountDeviceRule = onCall(async (request) => {
   await stateRef(role, accountId).set({ role, accountId, limit: raw, off, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   await audit({ action: 'device_limit_saved', entity: role, entityId: accountId, performedBy: caller.uid, performedByName: caller.name, role: 'admin', next: { limit: raw, off } });
   return { ok: true };
+});
+
+// ── Phones used by more than one ID ────────────────────────────────────────
+
+export interface SharedPhone { deviceId: string; phone: string; accounts: { role: DeviceRole; id: string; name: string; mobile: string; lastAt: number }[] }
+
+/** Groups the registered phones by device id and keeps those signed in under two or more different IDs. Pure. */
+export function sharedPhonesOf(rows: { role: DeviceRole; id: string; name: string; mobile: string; devices: DeviceEntry[] }[]): SharedPhone[] {
+  const by = new Map<string, SharedPhone>();
+  for (const r of rows) {
+    for (const d of r.devices) {
+      const g = by.get(d.id) ?? { deviceId: d.id, phone: d.name, accounts: [] };
+      if (!g.accounts.some((a) => a.role === r.role && a.id === r.id)) g.accounts.push({ role: r.role, id: r.id, name: r.name, mobile: r.mobile, lastAt: d.lastAt });
+      by.set(d.id, g);
+    }
+  }
+  return [...by.values()].filter((g) => g.accounts.length >= 2).sort((a, b) => b.accounts.length - a.accounts.length || a.deviceId.localeCompare(b.deviceId));
+}
+
+/** Security → Shared phones: the same phone signed in under different driver or partner IDs. A signal for review, not proof. */
+export const sharedPhones = onCall({ timeoutSeconds: 120 }, async (request) => {
+  const admin = await requireAdmin(request.auth);
+  if (!admin.isSuper && !['system', 'reports', 'compliance'].some((p) => admin.permissions.includes(p as never))) {
+    throw new HttpsError('permission-denied', 'Shared phones need system, reports or compliance access.');
+  }
+  const snap = await db.collection(DEVICES).limit(5000).get();
+  const rows = snap.docs.flatMap((d) => {
+    const m = /^(driver|vendor)_(.+)$/.exec(d.id);
+    const devices = deviceStateOf(d.data()).devices;
+    return m && devices.length ? [{ role: m[1] as DeviceRole, id: m[2]!, devices }] : [];
+  });
+  const groups = sharedPhonesOf(rows.map((r) => ({ ...r, name: '', mobile: '' }))).slice(0, 200);
+  // Names only for the IDs that are in a group.
+  const wanted = new Map<string, { role: DeviceRole; id: string }>();
+  for (const g of groups) for (const a of g.accounts) wanted.set(`${a.role}_${a.id}`, { role: a.role, id: a.id });
+  const profiles = await db.getAll(...[...wanted.values()].map((w) => db.doc(`${w.role}s/${w.id}`)));
+  const label = new Map(profiles.map((p) => [`${p.ref.parent.id === 'vendors' ? 'vendor' : 'driver'}_${p.id}`, p.data()]));
+  for (const g of groups) {
+    for (const a of g.accounts) {
+      const p = label.get(`${a.role}_${a.id}`);
+      a.name = text(p?.companyName || p?.name, 120);
+      a.mobile = text(p?.phone, 20);
+    }
+  }
+  return { groups, scanned: snap.size, complete: snap.size < 5000 };
 });

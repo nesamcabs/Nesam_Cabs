@@ -21,6 +21,7 @@
 import { partnerRulesOf } from './domain/partnerRules';
 import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { assertNotPaused } from './maintenance';
 import { DocumentData, FieldValue, Timestamp, Transaction } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
@@ -119,6 +120,7 @@ export const localDutyOptions = onCall(async (request) => {
 export const createLocalShift = onCall({ timeoutSeconds: 60 }, async (request) => {
   const input = request.data ?? {};
   const uid = request.auth?.uid;
+  if (uid) await assertNotPaused('createLocalShift', uid);
   // A duty is the driver's own, in their paired vehicle: a fleet partner neither plans nor approves it.
   // A person with both records goes on duty as a driver; only a call made as the fleet partner is refused.
   const [vendorSnap, ownSnap] = uid ? await Promise.all([db.doc(`vendors/${uid}`).get(), db.doc(`drivers/${uid}`).get()]) : [null, null];

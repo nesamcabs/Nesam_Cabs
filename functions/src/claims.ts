@@ -9,6 +9,7 @@
 // trip, driver/vehicle schedule, single winner) is applied to every claimant.
 import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { assertNotPaused } from './maintenance';
 import { DocumentData, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
@@ -72,6 +73,7 @@ async function driverVehicle(tx: FirebaseFirestore.Transaction, uid: string, dri
 }
 
 export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (request) => {
+  if (request.auth?.uid) await assertNotPaused('claimMarketplaceDuty', request.auth.uid);
   const party = await partyOf(request.auth?.uid);
   const bookingId = docId(request.data?.bookingId, 'booking');
   const ref = db.doc(`bookings/${bookingId}`);
@@ -247,6 +249,7 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
 // ── Bids (Admin-reviewed) ───────────────────────────────────────────────────
 
 export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request) => {
+  if (request.auth?.uid) await assertNotPaused('submitMarketplaceBid', request.auth.uid);
   const party = await partyOf(request.auth?.uid);
   // A vendor (fleet) driver bids too; an awarded bid is paid to their vendor, who answers for the duty.
   const fleetVendorId = party.kind === 'driver' ? text(party.data.vendorId) : '';

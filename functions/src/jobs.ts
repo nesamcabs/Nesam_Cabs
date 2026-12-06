@@ -20,6 +20,7 @@ import { runOfferEscalation } from './claims';
 import { runSettlementOverdue } from './settlement';
 import { formatDate, pickupInstant } from './domain/time';
 import { expiryMs } from './domain/eligibility';
+import { expiryOfflineOn } from './domain/updates';
 import { text } from './shared';
 import { runScheduledNotices } from './noticeCampaigns';
 import { reconcilePublicContent } from './publicContent';
@@ -29,6 +30,7 @@ import { runAutoCancel } from './autoCancel';
 import { runAutoApprovals } from './bookingOps';
 import { runQueuedAutoPublishes } from './autoPublish';
 import { sweepGstReview } from './gstDocuments';
+import { runWeeklyIncentive } from './incentives';
 import { DISPATCHING, endPriorityDispatch, runPriorityDispatchSweep } from './priorityDispatch';
 
 const STATE_DOC = 'system/reconcile_state';
@@ -162,12 +164,29 @@ export function reminderBucket(daysLeft: number): number | null {
   return null;
 }
 
+/** Puts an online driver offline because a paper has expired, and tells them once. A driver on a trip is never touched. */
+export async function takeOfflineForExpiredPaper(driverId: string, what: string, on: string): Promise<boolean> {
+  const ref = db.doc(`drivers/${driverId}`);
+  const snap = await ref.get();
+  const presence = snap.data()?.presenceStatus;
+  if (!snap.exists || !presence || ['Offline', 'On Trip'].includes(presence)) return false;
+  await ref.update({ presenceStatus: 'Offline', updatedAt: FieldValue.serverTimestamp() });
+  await notify({
+    recipientType: 'driver', recipientId: driverId, category: 'general', severity: 'critical', sound: 'general', push: true,
+    title: `Taken offline: ${what} expired`, message: `Your ${what} expired on ${on}, so NESAM has taken you offline. Upload the renewal to go online again.`,
+    dedupeKey: `docexp_offline_${driverId}_${what}_${on}`,
+  }).catch(() => null);
+  return true;
+}
+
 /**
  * Reminds owners 20 / 7 / 3 / 1 days before a driver or vehicle document expires and tells staff
  * which future bookings the expiry would break. Each (document, expiry date, bucket) notifies once.
  */
 export async function runDocumentExpiryReminders(now = Date.now()): Promise<{ checked: number; reminded: number }> {
   let checked = 0, reminded = 0;
+  // Updates → Expired Papers: an expired licence or vehicle paper also takes the driver offline (off until switched on).
+  const offlineOnExpiry = expiryOfflineOn((await db.doc('settings/updates').get().catch(() => null))?.data());
   const [drivers, vehicles] = await Promise.all([
     db.collection('drivers').where('status', '==', 'Approved').get(),
     db.collection('vehicles').where('docStatus', '==', 'Approved').get(),
@@ -182,6 +201,10 @@ export async function runDocumentExpiryReminders(now = Date.now()): Promise<{ ch
       if (at === null) continue;
       checked++;
       const daysLeft = Math.floor((at - now) / 86400000);
+      if (offlineOnExpiry && at < now) {
+        const driverId = g.kind === 'driver' ? g.id : text(g.data.assignedDriverId);
+        if (driverId) await takeOfflineForExpiredPaper(driverId, what, formatDate(new Date(at))).catch((err) => console.warn('[jobs] expired paper offline failed', err));
+      }
       const bucket = reminderBucket(daysLeft);
       if (bucket === null) continue;
       const subject = g.kind === 'driver' ? text(g.data.name) || 'Your' : text(g.data.vehicleNumber) || 'A vehicle';
@@ -239,6 +262,7 @@ export async function runPeriodicJobs(): Promise<Record<string, unknown>> {
   await step('timePackages', () => runTimePackageUpgrades());
   await step('gstDocuments', () => sweepGstReview());
   await step('dutyPayments', () => runDutyPaymentJobs());
+  await step('weeklyIncentive', () => runWeeklyIncentive());
   return report;
 }
 

@@ -45,11 +45,15 @@ import VendorFinance from "./pages/VendorFinance";
 import SecurityDeposit from "./pages/SecurityDeposit";
 import PartnerRules from "./pages/PartnerRules";
 import Updates from "./pages/Updates";
+import OwnFleetPage from "./pages/OwnFleet";
+import BlockedList from "./pages/BlockedList";
+import BulkWallet from "./components/BulkWallet";
 import AgentBooking from "./pages/AgentBooking";
 import VendorBids from "./pages/VendorBids";
 import ReportsGst from "./pages/ReportsGst";
 import Communication from "./pages/Communication";
 import StaffRoles from "./pages/StaffRoles";
+import StaffLetters from "./pages/StaffLetters";
 import SecurityEvents from "./pages/SecurityEvents";
 import TripPhotoReview from "./pages/TripPhotoReview";
 import TripTracking from "./pages/TripTracking";
@@ -98,6 +102,7 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   customers: { title: "Customers", breadcrumb: ["People & Fleet", ""] },
   vendors: { title: "Nesam Partner Management", breadcrumb: ["People & Fleet", ""] },
   drivers: { title: "Drivers", breadcrumb: ["People & Fleet", "Nesam Drivers"] },
+  "blocked-list": { title: "Blocked List", breadcrumb: ["People & Fleet", ""] },
   "partner-links": { title: "Partner Links", breadcrumb: ["People & Fleet", ""] },
   "partner-requests": { title: "Partner Requests", breadcrumb: ["Operations", ""] },
   vehicles: { title: "Fleet", breadcrumb: ["People & Fleet", ""] },
@@ -130,7 +135,19 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   "updates-agent": { title: "Agent Booking", breadcrumb: ["Updates", "Agent Booking"] },
   "updates-pay": { title: "Pay to Confirm", breadcrumb: ["Updates", "Pay to Confirm"] },
   "updates-ledger": { title: "Ledger in Apps", breadcrumb: ["Updates", "Ledger in Apps"] },
+  "updates-pause": { title: "Pause New Work", breadcrumb: ["Updates", "Pause New Work"] },
+  "updates-expiry": { title: "Expired Papers", breadcrumb: ["Updates", "Expired Papers"] },
+  "updates-bulk": { title: "Bulk Wallet", breadcrumb: ["Updates", "Bulk Wallet"] },
+  "updates-phones": { title: "Shared Phones", breadcrumb: ["Updates", "Shared Phones"] },
+  "updates-commission": { title: "Commission", breadcrumb: ["Updates", "Commission"] },
+  "updates-area": { title: "Service Area", breadcrumb: ["Updates", "Service Area"] },
+  "updates-incentive": { title: "Weekly Incentive", breadcrumb: ["Updates", "Weekly Incentive"] },
   "updates-inbox": { title: "Inbox settings", breadcrumb: ["Updates", "Inbox"] },
+  "updates-ownfleet": { title: "NESAM Own Fleet", breadcrumb: ["Updates", "NESAM Own Fleet"] },
+  "updates-ownpay": { title: "Own Payroll", breadcrumb: ["Updates", "Own Payroll"] },
+  "updates-ownatt": { title: "Own Attendance", breadcrumb: ["Updates", "Own Attendance"] },
+  "updates-owncash": { title: "Cash Handover", breadcrumb: ["Updates", "Cash Handover"] },
+  "updates-owncost": { title: "Vehicle Cost", breadcrumb: ["Updates", "Vehicle Cost"] },
   penalties: { title: "Penalties & Disputes", breadcrumb: ["Finance", ""] },
   reports: { title: "Reports & Analytics", breadcrumb: ["Finance", "Reports & Analytics"] },
   b2b: { title: "Corporate & B2B Integrations", breadcrumb: ["Office", ""] },
@@ -138,6 +155,7 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   reviews: { title: "Reviews & Ratings", breadcrumb: ["Office", ""] },
   "driver-ratings": { title: "Driver Ratings", breadcrumb: ["Office", ""] },
   staff: { title: "Staff & Access", breadcrumb: ["Office", "Staff & Access"] },
+  "staff-letters": { title: "Staff Letters", breadcrumb: ["Office", "Staff Letters"] },
   settings: { title: "Settings", breadcrumb: ["Office", ""] },
   security: { title: "Security & Audit", breadcrumb: ["Office", "Security & Audit"] },
   legal: { title: "Terms, Privacy & Consent", breadcrumb: ["Office", "Terms & Privacy"] },
@@ -365,6 +383,8 @@ function AdminShell({ session }: { session: AdminSession }) {
         return <Vendors onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
       case "drivers":
         return <Drivers key={bookingsTab ?? "drivers"} initialProfile={profileOf(bookingsTab)} onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
+      case "blocked-list":
+        return <BlockedList />;
       case "partner-links":
         return <PartnerLinks />;
       case "partner-requests":
@@ -410,6 +430,8 @@ function AdminShell({ session }: { session: AdminSession }) {
         return <Communication onNavigate={setActivePage} initialTab={bookingsTab} />;
       case "staff":
         return <StaffRoles />;
+      case "staff-letters":
+        return <StaffLetters />;
       case "services":
         return <Services />;
       case "packages":
@@ -461,12 +483,36 @@ function AdminShell({ session }: { session: AdminSession }) {
         return <AgentBooking onOpenBooking={(id) => openTarget("booking-detail", id)} />;
       case "updates-pay":
         return <Updates key="pay" section="pay" />;
+      case "updates-bulk":
+        return <BulkWallet />;
+      case "updates-phones":
+        return <Updates key="phones" section="phones" />;
+      case "updates-commission":
+        return <Updates key="commission" section="commission" />;
+      case "updates-area":
+        return <Updates key="area" section="area" />;
+      case "updates-incentive":
+        return <Updates key="incentive" section="incentive" />;
+      case "updates-expiry":
+        return <Updates key="expiry" section="expiry" />;
+      case "updates-pause":
+        return <Updates key="pause" section="pause" />;
       case "updates-ledger":
         return <Updates key="ledger" section="ledger" />;
       case "updates-inbox":
         return <Updates key="inbox" section="inbox" />;
       case "updates-photos":
         return <Updates key="photos" section="photos" />;
+      case "updates-ownfleet":
+        return <OwnFleetPage key="roster" section="roster" />;
+      case "updates-ownpay":
+        return <OwnFleetPage key="payroll" section="payroll" />;
+      case "updates-ownatt":
+        return <OwnFleetPage key="attendance" section="attendance" />;
+      case "updates-owncash":
+        return <OwnFleetPage key="cash" section="cash" />;
+      case "updates-owncost":
+        return <OwnFleetPage key="cost" section="cost" />;
       case "settings":
         return <Settings />;
       case "security":

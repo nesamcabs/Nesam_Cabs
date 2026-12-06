@@ -130,3 +130,64 @@ export function ledgerAccessOf(settings: unknown): LedgerAccess {
   const r = obj(obj(settings).ledgerAccess);
   return { driver: r.driver === true, vendor: r.vendor === true };
 }
+
+// ── Pause new work (copy of functions/src/domain/updates.ts) ─────────────
+
+export type PauseKey = "customer" | "partner";
+export interface PauseRule { on: boolean; message: string }
+export const PAUSE_MESSAGE_MAX = 160;
+export const PAUSE_DEFAULT_MESSAGE: Record<PauseKey, string> = {
+  customer: "New bookings are paused for a short while. Please try again later.",
+  partner: "Taking new duties is paused for a short while. Your running trips are not affected.",
+};
+export function pauseRuleOf(settings: unknown, key: PauseKey): PauseRule {
+  const r = obj(obj(obj(settings).pause)[key]);
+  return { on: r.on === true, message: typeof r.message === "string" ? r.message.trim().slice(0, PAUSE_MESSAGE_MAX) : "" };
+}
+
+// ── Expired papers take a driver offline (copy of functions/src/domain/updates.ts) ──
+
+export function expiryOfflineOn(settings: unknown): boolean {
+  return obj(obj(settings).expiryOffline).on === true;
+}
+
+// ── Service area and incentive (copies of functions/src/domain/updates.ts) ──
+
+export interface ServiceArea { on: boolean; states: string[]; message: string }
+export const SERVICE_AREA_DEFAULT_MESSAGE = "We do not serve this pickup place yet. Please choose a pickup inside our service area.";
+export function serviceAreaOf(settings: unknown): ServiceArea {
+  const r = obj(obj(settings).serviceArea);
+  const states = Array.isArray(r.states) ? [...new Set(r.states.filter((s): s is string => typeof s === "string" && /^\d{2}$/.test(s)))] : [];
+  return { on: r.on === true, states, message: typeof r.message === "string" ? r.message.trim().slice(0, PAUSE_MESSAGE_MAX) : "" };
+}
+
+export interface IncentiveRule { on: boolean; trips: number; bonus: number; drivers: boolean; vendors: boolean }
+export const INCENTIVE_LIMITS = { trips: { min: 1, max: 500 }, bonus: { min: 1, max: 100000 } } as const;
+export function incentiveOf(settings: unknown): IncentiveRule {
+  const r = obj(obj(settings).incentive);
+  const whole = (v: unknown, def: number, min: number, max: number) => (typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : def);
+  return {
+    on: r.on === true, trips: whole(r.trips, 10, INCENTIVE_LIMITS.trips.min, INCENTIVE_LIMITS.trips.max), bonus: whole(r.bonus, 500, INCENTIVE_LIMITS.bonus.min, INCENTIVE_LIMITS.bonus.max),
+    drivers: r.drivers !== false, vendors: r.vendors === true,
+  };
+}
+
+// ── One phone, many IDs (copy of functions/src/domain/updates.ts) ──
+
+export interface SharedPhoneRule { on: boolean; maxIds: number; action: "alert" | "block" }
+export const SHARED_PHONE_LIMITS = { min: 1, max: 10 } as const;
+export function sharedPhoneRuleOf(settings: unknown): SharedPhoneRule {
+  const r = obj(obj(settings).sharedPhones);
+  const n = typeof r.maxIds === "number" && Number.isInteger(r.maxIds) && r.maxIds >= SHARED_PHONE_LIMITS.min && r.maxIds <= SHARED_PHONE_LIMITS.max ? r.maxIds : 2;
+  return { on: r.on === true, maxIds: n, action: r.action === "block" ? "block" : "alert" };
+}
+
+// ── Commission for duties with no partner rate (copy of functions/src/domain/updates.ts) ──
+
+export const COMMISSION_MAX = 50;
+export interface CommissionRow { on: boolean; percent: number }
+export const validCommissionPercent = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= COMMISSION_MAX && Math.abs(v * 10 - Math.round(v * 10)) < 1e-9;
+export function commissionRowOf(settings: unknown, type: AutoPublishTripType): CommissionRow {
+  const r = obj(obj(obj(settings).commission)[type]);
+  return { on: r.on === true, percent: typeof r.percent === "number" ? r.percent : 0 };
+}

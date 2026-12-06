@@ -9,6 +9,7 @@
 //   every app reads it and never calculates a balance of its own.
 // Clients can't write any of this (firestore.rules).
 import { heldTripMoney } from './domain/withdrawHold';
+import { payoutHoldReason, payoutOverridesOf } from './partnerControls';
 import { formatDateTime12 } from './domain/time';
 import { partnerRulesOf } from './domain/partnerRules';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
@@ -190,7 +191,12 @@ export const requestPartnerPayout = onCall(async (request) => {
   if (!['driver', 'vendor'].includes(input.role)) throw new HttpsError('invalid-argument', 'Choose a partner role.');
   if (!Number.isSafeInteger(input.amount) || input.amount < 100 || input.amount > 10000000) throw new HttpsError('invalid-argument', 'Enter a valid payout amount of at least ₹100.');
   // The office's minimum, for drivers and vendors alike.
-  const { minPayout, withdrawOn, withdrawHoldHours } = partnerRulesOf((await db.doc('settings/operations').get()).data());
+  const common = partnerRulesOf((await db.doc('settings/operations').get()).data());
+  const { withdrawOn } = common;
+  // Payout rules set for this one partner (Partners → Payout rules) replace the common numbers for them.
+  const own = payoutOverridesOf((await db.doc(`partner_controls/${input.role}_${uid}`).get()).data());
+  const minPayout = own.minPayout ?? common.minPayout;
+  const withdrawHoldHours = own.holdHours ?? common.withdrawHoldHours;
   if (input.amount < minPayout) throw new HttpsError('invalid-argument', `Minimum ${input.role === 'vendor' ? 'fleet ' : ''}payout is ₹${minPayout}.`);
   if (!['UPI', 'Bank Transfer'].includes(input.method)) throw new HttpsError('invalid-argument', 'Invalid payout method.');
   const role: PartnerType = input.role;
@@ -199,10 +205,11 @@ export const requestPartnerPayout = onCall(async (request) => {
   const lock = db.doc(`payout_locks/${role}_${uid}`);
   const updates = (await db.doc('settings/updates').get()).data();
   const result = await db.runTransaction(async (tx) => {
-    const [profile, existing, , entries, privateDoc] = await Promise.all([
+    const [profile, existing, , entries, privateDoc, controls] = await Promise.all([
       tx.get(db.doc(`${role}s/${uid}`)), tx.get(ref), tx.get(lock),
       tx.get(db.collection('wallet_ledger').where('walletId', '==', walletId(role, uid))),
       tx.get(db.doc(`${role === 'driver' ? 'driver_private' : 'vendor_kyc'}/${uid}`)),
+      tx.get(db.doc(`partner_controls/${role}_${uid}`)),
     ]);
     if (!profile.exists || !approved(profile.data()!.status)) throw new HttpsError('permission-denied', 'Partner account is not approved.');
     // A vendor's employee driver has no wallet or payout rights: the trip settles to the vendor only.
@@ -212,6 +219,9 @@ export const requestPartnerPayout = onCall(async (request) => {
       return { id: ref.id };
     }
     // The office's switch. A request already made is not affected.
+    // The office's hold on this one partner (Partners → Hold payouts). A request already made is not affected.
+    const held = payoutHoldReason(controls.data());
+    if (held) throw new HttpsError('failed-precondition', `Your payouts are on hold by NESAM: ${held}. Your balance stays safe in your wallet.`, { code: 'payout-hold' });
     if (!withdrawOn) throw new HttpsError('failed-precondition', 'Withdrawals are turned off by NESAM right now. Your balance stays in your wallet.', { code: 'withdraw-off' });
     // The ledger is the only source of the withdrawable balance.
     const balance = walletTotals(entries.docs.map((d) => d.data())).available;
