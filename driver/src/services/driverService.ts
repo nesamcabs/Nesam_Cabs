@@ -1288,12 +1288,20 @@ export function subscribeToDriverNotifications(recipientId: string, callback: (n
 const PENALTY_STATUSES: PenaltyStatus[] = ['Pending', 'Acknowledged', 'Paid', 'Deducted', 'Waived', 'Disputed'];
 const LEGACY_PENALTY: Record<string, PenaltyStatus> = { Applied: 'Pending', Recovered: 'Paid', Reversed: 'Waived' };
 
-/** Penalties issued to this driver (read-only here; acknowledging and disputing are server functions). */
+/**
+ * Penalties issued to this driver (read-only here; acknowledging and disputing are server functions), and the ones charged
+ * to their fleet partner for duties they were on (`dutyDriverId`), which they only read.
+ */
 export function subscribeToDriverPenalties(driverId: string, callback: (p: DriverPenalty[]) => void, onError?: (e: unknown) => void) {
-  return onSnapshot(
-    query(collection(db, 'penalties'), where('driverId', '==', driverId)),
-    (snap) => {
-      const rows = snap.docs.map((d): DriverPenalty => {
+  let own: DriverPenalty[] = [];
+  let fleet: DriverPenalty[] = [];
+  const publish = () => {
+    const rows = [...own, ...fleet];
+    rows.sort((a, b) => (b.issuedAt?.getTime() ?? 0) - (a.issuedAt?.getTime() ?? 0));
+    callback(rows);
+  };
+  const toRows = (snap: { docs: { id: string; data: () => Record<string, unknown> }[] }, fleetCharge: boolean): DriverPenalty[] =>
+    snap.docs.map((d): DriverPenalty => {
         const data = d.data();
         const raw = str(data.status);
         return {
@@ -1311,16 +1319,26 @@ export function subscribeToDriverPenalties(driverId: string, callback: (p: Drive
           disputeNote: str(data.disputeNote),
           issuedAt: toDateTime(data.issuedAt) ?? toDateTime(data.createdAt),
           issuedByName: str(data.issuedByName),
+          ...(fleetCharge ? { fleetCharge: true } : {}),
         };
-      });
-      rows.sort((a, b) => (b.issuedAt?.getTime() ?? 0) - (a.issuedAt?.getTime() ?? 0));
-      callback(rows);
-    },
+    });
+  const stopOwn = onSnapshot(
+    query(collection(db, 'penalties'), where('driverId', '==', driverId)),
+    (snap) => { own = toRows(snap, false); publish(); },
     (err) => {
-      callback([]);
+      own = [];
+      publish();
       onError?.(err);
     },
   );
+  // A fleet driver's duties are answered for by their partner; this second read only lets them see those charges.
+  // It is allowed to fail quietly (an older rules version, or an owner driver with none).
+  const stopFleet = onSnapshot(
+    query(collection(db, 'penalties'), where('dutyDriverId', '==', driverId)),
+    (snap) => { fleet = toRows(snap, true); publish(); },
+    () => { fleet = []; publish(); },
+  );
+  return () => { stopOwn(); stopFleet(); };
 }
 
 export async function markNotificationRead(id: string): Promise<void> {

@@ -196,7 +196,11 @@ test('one link registers one agent; the office approves and the agent number is 
   const invite = ok(await call(OFFICE, 'createAgentInvite', { note: 'Salem desk' }));
   assert.ok(Math.abs(invite.expiresAtMs - Date.now() - 12 * 3600000) < 120000);
   assert.equal(ok(await call('agNew', 'getAgentGate', { token: invite.token })).invite, 'open');
-  const form = (uid) => ({ name: 'New Agent', business: 'New Travels', address: '12 Cherry Road, Salem', idKind: 'PAN', upi: 'new@upi', idPhoto: `agents/${uid}/idproof-1.jpg`, selfie: `agents/${uid}/selfie-1.jpg`, termsVersion: '2026-12-05' });
+  const form = (uid) => ({
+    name: 'New Agent', business: 'New Travels', address: '12 Cherry Road, Salem', upi: 'new@upi', email: 'new@example.com', panNumber: 'NEWPN1234A',
+    aadhaarFront: `agents/${uid}/aadhaar-front-1.jpg`, aadhaarBack: `agents/${uid}/aadhaar-back-1.jpg`, panPhoto: `agents/${uid}/pan-1.jpg`,
+    selfie: `agents/${uid}/selfie-1.jpg`, termsVersion: '2026-12-06',
+  });
   ok(await call('agNew', 'submitAgentApplication', { token: invite.token, form: form('agNew') }));
   assert.match((await call('agLate', 'submitAgentApplication', { token: invite.token, form: form('agLate') })).message, /already used/i);
   assert.equal((await call('agNew', 'agentHome', {})).ok, false, 'waiting for approval');
@@ -204,6 +208,11 @@ test('one link registers one agent; the office approves and the agent number is 
   const done = ok(await call(OFFICE, 'decideAgent', { agentId: 'agNew', action: 'approve' }));
   assert.match(done.code, /^NAG-\d{4}$/);
   assert.equal(ok(await call('agNew', 'agentHome', {})).agent.code, done.code);
+
+  // One PAN, one agent account: a second applicant with the same PAN is refused, even with a fresh link.
+  const second = ok(await call(OFFICE, 'createAgentInvite', {}));
+  assert.match((await call('agLate', 'submitAgentApplication', { token: second.token, form: form('agLate') })).message, /PAN already belongs/i);
+  assert.equal((await db.doc('agents/agLate').get()).exists, false);
 
   const old = ok(await call(OFFICE, 'createAgentInvite', {}));
   await db.doc(`agent_invites/${old.invitationId}`).update({ expiresAt: TS.fromMillis(Date.now() - 1000) });

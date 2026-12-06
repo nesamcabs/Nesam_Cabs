@@ -8,6 +8,7 @@ import { ConfirmDialog, ErrorBanner, Modal, Toast, useToast } from "../component
 import { Field, Notice, inputCls, primaryBtn, secondaryBtn } from "../components/FormKit";
 import { formatDateTime12 } from "../utils/time";
 import InfoTip from "../components/ui/InfoTip";
+import { EmptyState } from "../components/ui";
 import { PEOPLE_FLEET_HELP } from "../domain/helpContent";
 import type { Vendor } from "../types";
 import { displayName } from "../utils/displayFormat";
@@ -187,7 +188,7 @@ export default function PartnerLinks() {
 
       {(tab === "review" || tab === "all") && (
         <div className="bg-white rounded-xl border border-line shadow-sm overflow-hidden">
-          <div className="px-4 py-3 border-b border-line bg-surface-2 flex flex-wrap items-center gap-2">
+          <div className="pl-bar px-4 py-3 border-b border-line bg-surface-2 flex flex-wrap items-center gap-2">
             <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search driver, plate or Nesam partner…" aria-label="Search requests" className={`${inputCls} min-w-[14rem] !w-auto`} />
             <select aria-label="Type" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as typeof kindFilter)} className={`${inputCls} !w-auto`}>
               <option value="All">Drivers & vehicles</option>
@@ -197,11 +198,11 @@ export default function PartnerLinks() {
           </div>
           {loading && <div className="py-12 text-center text-sm text-muted" role="status">Loading requests…</div>}
           {!loading && list.length === 0 && (
-            <div className="py-12 text-center text-sm text-muted">{tab === "review" ? "Nothing is waiting for the office." : "No requests match."}</div>
+            <div className="py-10 px-4"><EmptyState title={tab === "review" ? "Nothing is waiting for the office." : "No requests match."} hint={tab === "review" ? "Requests that need a decision appear here." : "Try another search or type."} /></div>
           )}
           {!loading && list.length > 0 && (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="pl-table w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-muted bg-surface-2">
                   <tr><th className="px-4 py-2.5">Request</th><th className="px-4 py-2.5">From</th><th className="px-4 py-2.5">To Nesam partner</th><th className="px-4 py-2.5">Status<InfoTip {...PEOPLE_FLEET_HELP.requestStatus} /></th><th className="px-4 py-2.5">Asked</th><th className="px-4 py-2.5" /></tr>
                 </thead>
@@ -239,7 +240,7 @@ export default function PartnerLinks() {
           <div className="inf-line inf-line--note"><span>How this works</span><InfoTip title="About agreements" how={<>Who accepted which version of the Nesam partner and driver agreements, and when. Texts are edited under Terms &amp; Privacy.</>} /></div>
           {acceptances.length === 0 ? <div className="py-12 text-center text-sm text-muted">No acceptances recorded yet.</div> : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="pl-table w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-muted bg-surface-2">
                   <tr><th className="px-4 py-2.5">Document</th><th className="px-4 py-2.5">Role</th><th className="px-4 py-2.5">Partner</th><th className="px-4 py-2.5">Version</th><th className="px-4 py-2.5">Accepted</th><th className="px-4 py-2.5">Source</th></tr>
                 </thead>

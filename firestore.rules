@@ -1404,7 +1404,9 @@ service cloud.firestore {
     match /penalties/{penaltyId} {
       allow read: if canReadFinance()
                   || (isVendor() && resource.data.vendorId == uid())
-                  || (isDriver() && resource.data.driverId == uid());
+                  || (isDriver() && resource.data.driverId == uid())
+                  // A fleet driver reads the charges their partner took for duties they were on.
+                  || (isDriver() && resource.data.get('dutyDriverId', '') == uid());
       allow write: if false;
     }
     // Mirror of the per-booking payment transactions, written only by recordPayment /

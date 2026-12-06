@@ -5,7 +5,7 @@
 // (functions/src/eligibility.ts, rcExpiry) keeps it off every trip. Once the RC arrives, "Edit vehicle details" replaces the
 // temporary ID with the real registration number.
 // It is its own form on purpose: the normal Add vehicle (AddVehicleSheet.tsx) starts from the RC and is unchanged.
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ActionError, callFunction } from "../../services/callables";
 import { FUEL_TYPES, VehicleActionError, approvalBlockers, eligibleDrivers, newVehicleId, type FleetVehicle } from "../../services/vehicleService";
 import {
@@ -102,7 +102,7 @@ export default function AddTemporaryVehicleSheet({ onClose, onDone }: { onClose:
   // ── The office rules ──
   const expired = !!f.insuranceExpiry && f.insuranceExpiry <= today;
   const insuranceShort = !!f.insuranceExpiry && !expired && !!f.validUntil && f.insuranceExpiry < f.validUntil;
-  const pending = checks.filter((c) => !c).length + (f.insuranceExpiry && !expired ? 0 : 1) + (f.reference ? 0 : 1) + (approve ? 0 : 1);
+  const pending = checks.filter((c) => !c).length + (f.insuranceExpiry && !expired ? 0 : 1) + (approve ? 0 : 1);
   const blockers = approvalBlockers({
     category: f.category, temporary: true, tempValidUntil: f.validUntil, invoiceNumber: f.invoiceNumber.trim(),
     insuranceExpiry: f.insuranceExpiry, permitExpiry: isBike ? "" : f.permitExpiry, fitnessExpiry: isBike ? "" : f.fitnessExpiry,
@@ -117,14 +117,9 @@ export default function AddTemporaryVehicleSheet({ onClose, onDone }: { onClose:
   const problem = () => {
     if (!f.validUntil) return "Choose the last day this temporary ID is valid.";
     if (f.validUntil < earliest || f.validUntil > latest) return `The validity must be after today and within ${MAX_DAYS} days.`;
-    if (f.invoiceNumber.trim().length < 2) return "Enter the purchase invoice number.";
-    if (!f.make.trim()) return "Choose the make.";
-    if (!f.model.trim()) return "Choose the model.";
-    if (!(ALL_CATEGORIES as readonly string[]).includes(f.category)) return "Choose the category.";
-    if (!isVehicleYear(f.year)) return vehicleYearMessage();
-    if (f.seats < (isBike ? 1 : 2)) return "Choose the passenger seats.";
+    // Only the validity is needed to make the ID; everything else is filled in when the office has it.
+    if (f.year && !isVehicleYear(f.year)) return vehicleYearMessage();
     if (f.role === "Nesam Partner" && !f.vendorId) return "Choose the Nesam partner this vehicle belongs to.";
-    if (f.reference.trim().length < 3) return "Write the verification / call reference.";
     if (approve && expired) return `The insurance expired on ${shownDate(f.insuranceExpiry)}. It cannot be approved.`;
     if (approve && !pending && blockers.length) return `Cannot approve yet — ${blockers.join("; ")}.`;
     return "";
@@ -174,21 +169,24 @@ export default function AddTemporaryVehicleSheet({ onClose, onDone }: { onClose:
       <form id="add-temp-form" onSubmit={save} className="avx" noValidate>
         {error ? <div ref={errorBox} className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div> : null}
 
+        {/* Same layout as Add vehicle; the temporary ID card stands where the RC is, and nothing is scanned or uploaded. */}
         <section className="avx-card">
           <strong className="avx-title">Temporary ID<InfoTip title="Temporary ID" what="For a new vehicle that has only its purchase invoice and insurance. The system makes the ID when you save, and every detail is typed here. The vehicle can take trips until the last valid day you choose; after that it is kept off every trip until the real registration number is entered in Edit vehicle details." /></strong>
-          <div className="avx-trio">
+          <div className="avx-pair">
             <label className="ds-field"><span>Valid until (last day)</span>
               <DateField label="Temporary ID valid until" value={f.validUntil} min={earliest} max={latest} clearable={false} onChange={(validUntil) => set({ validUntil })} />
             </label>
-            <label className="ds-field"><span>Purchase invoice number</span><input className="ds-input" value={f.invoiceNumber} onChange={(e) => set({ invoiceNumber: e.target.value.toUpperCase() })} /></label>
             <label className="ds-field"><span>Invoice date · optional</span>
               <DateField label="Invoice date" value={f.invoiceDate} max={today} onChange={(invoiceDate) => set({ invoiceDate })} />
             </label>
           </div>
+          <label className="ds-field avx-plate">
+            <span>Purchase invoice number · optional</span>
+            <input className="ds-input" value={f.invoiceNumber} placeholder="INV-0000" onChange={(e) => set({ invoiceNumber: e.target.value.toUpperCase() })} />
+          </label>
         </section>
 
         <section className="avx-card">
-          <strong className="avx-title">Vehicle</strong>
           <div className="avx-pair">
             <Select label="Make" value={makeChoice} onChange={pickMake} placeholder="Choose make" options={MAKES} />
             <Select label="Model" value={modelChoice} onChange={pickModel} placeholder={makeChoice ? "Choose model" : "Choose make first"} disabled={!makeChoice}
@@ -212,12 +210,7 @@ export default function AddTemporaryVehicleSheet({ onClose, onDone }: { onClose:
               </select>
             </label>
           </div>
-          <div className="avx-pair">
-            <label className="ds-field"><span>Colour · optional</span><input className="ds-input" value={f.color} onChange={(e) => set({ color: e.target.value })} /></label>
-            {roofOffered
-              ? <label className="avx-check avx-roof"><input type="checkbox" checked={roofOn} disabled={roofRequired} onChange={(e) => set({ roofCarrier: e.target.checked })} />{roofRequired ? "Roof carrier (CNG)" : "Roof carrier available"}</label>
-              : <span />}
-          </div>
+          <label className="ds-field"><span>Colour · optional</span><input className="ds-input" value={f.color} onChange={(e) => set({ color: e.target.value })} /></label>
           <div className="ds-field"><span>Fuel type</span>
             <div className="avx-fuels" role="radiogroup" aria-label="Fuel type">
               {FUEL_TYPES.filter((x) => !isBike || x !== "Diesel").map((x) => (
@@ -229,31 +222,29 @@ export default function AddTemporaryVehicleSheet({ onClose, onDone }: { onClose:
           </div>
         </section>
 
-        <section className="avx-card">
-          <strong className="avx-title">Papers<InfoTip title="Papers" what="Type the details as printed. Insurance is needed. The permit and fitness certificate are optional: add them if the office has them." /></strong>
-          <div className="avx-pair">
-            <label className="ds-field"><span>Insurance policy number · optional</span><input className="ds-input" value={f.insurancePolicyNo} onChange={(e) => set({ insurancePolicyNo: e.target.value.toUpperCase() })} /></label>
-            <label className="ds-field"><span>Insurance valid till</span>
-              <DateField label="Insurance valid until" value={f.insuranceExpiry} onChange={(insuranceExpiry) => set({ insuranceExpiry })} />
-            </label>
-          </div>
+        {/* The papers, one row each as in Add vehicle, but typed: a number and the date it runs to. Every one is optional. */}
+        <section className="avx-card avx-list">
+          <TypedRow icon="shield-check" title="Insurance" state={f.insuranceExpiry ? `Valid till ${shownDate(f.insuranceExpiry)}` : ""}>
+            <label className="ds-field"><span>Policy number</span><input className="ds-input" value={f.insurancePolicyNo} onChange={(e) => set({ insurancePolicyNo: e.target.value.toUpperCase() })} /></label>
+            <TillField label="Insurance valid until" value={f.insuranceExpiry} onChange={(insuranceExpiry) => set({ insuranceExpiry })} />
+          </TypedRow>
           {isBike ? null : (
-            <div className="avx-trio">
-              <label className="ds-field"><span>Permit number · optional</span><input className="ds-input" value={f.permitNumber} onChange={(e) => set({ permitNumber: e.target.value.toUpperCase() })} /></label>
-              <label className="ds-field"><span>Permit valid till · optional</span>
-                <DateField label="Permit valid until" value={f.permitExpiry} onChange={(permitExpiry) => set({ permitExpiry })} />
-              </label>
-              <label className="ds-field"><span>FC valid till · optional</span>
-                <DateField label="Fitness certificate valid until" value={f.fitnessExpiry} onChange={(fitnessExpiry) => set({ fitnessExpiry })} />
-              </label>
-            </div>
+            <>
+              <TypedRow icon="file-text" title="Permit" state={f.permitExpiry ? `Valid till ${shownDate(f.permitExpiry)}` : ""}>
+                <label className="ds-field"><span>Permit number</span><input className="ds-input" value={f.permitNumber} onChange={(e) => set({ permitNumber: e.target.value.toUpperCase() })} /></label>
+                <TillField label="Permit valid until" value={f.permitExpiry} onChange={(permitExpiry) => set({ permitExpiry })} />
+              </TypedRow>
+              <TypedRow icon="badge-check" title="Fitness certificate (FC)" state={f.fitnessExpiry ? `Valid till ${shownDate(f.fitnessExpiry)}` : ""}>
+                <TillField label="Fitness certificate valid until" value={f.fitnessExpiry} onChange={(fitnessExpiry) => set({ fitnessExpiry })} />
+              </TypedRow>
+            </>
           )}
+          {roofOffered ? <label className="avx-check avx-roof"><input type="checkbox" checked={roofOn} disabled={roofRequired} onChange={(e) => set({ roofCarrier: e.target.checked })} />{roofRequired ? "Roof carrier (CNG)" : "Roof carrier available"}</label> : null}
           {expired ? <p className="avx-warn" role="alert">The insurance expired on {shownDate(f.insuranceExpiry)}. It cannot be approved. Untick approval to save the record on hold, or enter the renewed validity.</p> : null}
           {insuranceShort ? <p className="avx-warn" role="status">The insurance ends before the temporary ID does ({shownDate(f.insuranceExpiry)}). The vehicle stays off trips that end after it.</p> : null}
         </section>
 
         <section className="avx-card">
-          <strong className="avx-title">Owner</strong>
           <div className="ds-field"><span>Vehicle for</span><div className="ds-seg">{(["Nesam Driver", "Nesam Partner"] as const).map((r) => <button key={r} type="button" aria-pressed={f.role === r} onClick={() => set({ role: r, vendorId: "", driverId: "" })}>{r}</button>)}</div></div>
           {f.role === "Nesam Partner" && <label className="ds-field"><span>Nesam Partner</span><select className="ds-select" value={f.vendorId} onChange={(e) => set({ vendorId: e.target.value, driverId: "" })}><option value="">Choose Nesam partner</option>{data.vendors.map((v) => <option key={v.id} value={v.id}>{v.companyName || v.name}</option>)}</select></label>}
           <label className="ds-field"><span>{f.role === "Nesam Driver" ? "Nesam Driver" : "Fleet Driver"} · optional<InfoTip title="Which drivers show" what="Approved drivers without a vehicle." /></span><select className="ds-select" value={f.driverId} onChange={(e) => set({ driverId: e.target.value })} disabled={f.role === "Nesam Partner" && !f.vendorId}><option value="">{f.role === "Nesam Driver" ? "No driver yet / NESAM own vehicle" : "No driver yet"}</option>{pairable.map((d) => <option key={d.id} value={d.id}>{[d.name, d.phone].filter(Boolean).join(" · ")}</option>)}</select></label>
@@ -262,7 +253,7 @@ export default function AddTemporaryVehicleSheet({ onClose, onDone }: { onClose:
         <section className="avx-card">
           <strong className="avx-title">Office verification<InfoTip title="Approval" what="Missing or expired papers stay Pending. The vehicle takes trips only once it is approved and only while the temporary ID is valid." /></strong>
           <div className="avx-pair">
-            <label className="ds-field"><span>Verification / call reference</span><input className="ds-input" value={f.reference} onChange={(e) => set({ reference: e.target.value })} /></label>
+            <label className="ds-field"><span>Verification / call reference · optional</span><input className="ds-input" value={f.reference} onChange={(e) => set({ reference: e.target.value })} /></label>
             <label className="ds-field"><span>Office note · optional</span><input className="ds-input" value={f.note} onChange={(e) => set({ note: e.target.value })} /></label>
           </div>
           <div className="avx-checks">
@@ -274,6 +265,23 @@ export default function AddTemporaryVehicleSheet({ onClose, onDone }: { onClose:
       </form>
     </Modal>
   );
+}
+
+/** One paper, as a row of the Add vehicle list but without a scan or upload: what it is, what is typed, and its date. */
+function TypedRow({ icon, title, state, children }: { icon: "shield-check" | "file-text" | "badge-check"; title: string; state: string; children: ReactNode }) {
+  return (
+    <div className="avx-row">
+      <div className="avx-row-head">
+        <Icon name={icon} size={16} />
+        <span className="avx-row-name"><strong>{title}</strong><small>{state || "Not added"}</small></span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function TillField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return <div className="ds-field avx-till"><span>Valid till</span><DateField label={label} value={value} onChange={onChange} /></div>;
 }
 
 function Select({ label, value, onChange, placeholder, options, disabled }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; options: readonly string[]; disabled?: boolean }) {

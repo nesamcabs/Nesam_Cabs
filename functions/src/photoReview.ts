@@ -193,6 +193,7 @@ export const decidePhotoMismatch = onCall(async (request) => {
       const detail = Object.entries(c.parts as Record<string, { note?: string }>).map(([p, m]) => `${PART_LABEL[p as Part]}: ${m.note ?? ''}`).join('; ');
       tx.create(penaltyRef, {
         id: penaltyRef.id, entityType: party, entityId: partyId, entityName: name, driverId: party === 'Driver' ? partyId : '', vendorId: party === 'Vendor' ? partyId : '',
+        dutyDriverId: party === 'Vendor' ? driverId : '',
         category: 'Driver / Vehicle Mismatch', reason: `${c.reason} (${detail})`.slice(0, 500), description: detail.slice(0, 1000), notes: callNote,
         amount, customerCompensation: 0, bookingDocumentId: bookingId, bookingCode: text(c.bookingCode), incidentDate: new Date(Date.now() + 19800000).toISOString().slice(0, 10),
         incidentId: penaltyRef.id, failure: 'photo_mismatch', auto: c.mode !== 'manual', liableParty: { type: party === 'Vendor' ? 'vendor' : 'driver', id: partyId, name }, appliedAt: stamp,

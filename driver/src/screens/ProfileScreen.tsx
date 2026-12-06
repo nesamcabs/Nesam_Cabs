@@ -177,12 +177,13 @@ export function ProfileScreen() {
       .finally(() => setDeleting(false));
   };
 
-  const owed = penalties.filter((p) => p.status === 'Pending' || p.status === 'Acknowledged' || p.status === 'Disputed').reduce((s, p) => s + p.amount, 0);
+  const owed = penalties.filter((p) => !p.fleetCharge && (p.status === 'Pending' || p.status === 'Acknowledged' || p.status === 'Disputed')).reduce((s, p) => s + p.amount, 0);
+  const fleetCharges = penalties.filter((p) => p.fleetCharge).length;
   const rejected = rejectedPapers(account);
   // The driver's own papers are on Personal details; its row says when they need attention.
   const detailsAlert = driver.docStatus === 'Rejected' && (rejected.profile || !rejected.vehicle);
   const inReview = driver.docStatus !== 'Approved' && driver.docStatus !== 'Rejected';
-  const detailsSub = detailsAlert ? 'Action needed: upload again' : inReview ? 'Documents under review by NESAM' : fleet ? 'Name, contact, bank and documents' : 'Name, contact and documents';
+  const detailsSub = detailsAlert ? 'Action needed: upload again' : inReview ? 'Documents under review by NESAM' : 'Name, contact and documents';
   const penaltyTone = owed > 0 ? { bg: '#FFF1F3', fg: nx.red } : { bg: nx.greenSoft, fg: nx.green };
 
   const left = (
@@ -217,7 +218,7 @@ export function ProfileScreen() {
           <ActionRow icon="user" title="Personal details" sub={detailsSub} iconBg={inReview ? nx.amberSoft : '#FFF1F3'} iconColor={inReview ? nx.amber : nx.red} onPress={() => open('details')} />
           <ActionRow icon="car" title="Vehicle" sub={rejected.vehicle ? 'Action needed: upload again' : fleet ? 'Model, registration, seats, fuel' : 'Car details and documents'} iconBg={rejected.vehicle ? '#FFF1F3' : '#EEF3FF'} iconColor={rejected.vehicle ? nx.red : '#2F5BD3'} onPress={() => open('vehicle')} />
           {fleet ? null : <WalletRow onPress={() => open('wallet')} />}
-          <ActionRow icon="alert" title="Penalties" sub={owed > 0 ? `${formatINR(owed)} open` : 'You have no open penalties'} iconBg={penaltyTone.bg} iconColor={penaltyTone.fg} onPress={() => open('penalties')} last />
+          <ActionRow icon="alert" title="Penalties" sub={owed > 0 ? `${formatINR(owed)} open` : fleetCharges ? `${fleetCharges} charged to your fleet operator` : 'You have no open penalties'} iconBg={penaltyTone.bg} iconColor={penaltyTone.fg} onPress={() => open('penalties')} last />
         </View>
       </View>
 

@@ -143,7 +143,7 @@ export function releaseAfterFailureInTx(tx: Transaction, c: FailureContext, push
  * Writes the automatic penalty for one incident, unless it already exists (`existing` is that document, read by the caller).
  * Returns the booking fields that record it (the caller writes them with its own booking update), or null when nothing was charged.
  */
-export function autoPenaltyInTx(tx: Transaction, existing: DocumentSnapshot, c: { bookingId: string; bookingCode: string; failure: FailureKind | 'late_arrival'; commitment: PartnerCommitment; amount: number; detail: string; nowMs: number }, pushes: Pushes): Record<string, unknown> | null {
+export function autoPenaltyInTx(tx: Transaction, existing: DocumentSnapshot, c: { bookingId: string; bookingCode: string; failure: FailureKind | 'late_arrival'; commitment: PartnerCommitment; amount: number; detail: string; nowMs: number; dutyDriverId?: string }, pushes: Pushes): Record<string, unknown> | null {
   if (existing.exists || !(c.amount > 0)) return null;
   const party = c.commitment.party;
   const stamp = FieldValue.serverTimestamp();
@@ -152,6 +152,8 @@ export function autoPenaltyInTx(tx: Transaction, existing: DocumentSnapshot, c: 
   tx.create(existing.ref, {
     id: existing.ref.id, entityType: party === 'vendor' ? 'Vendor' : 'Driver', entityId: c.commitment.partyId, entityName: text(c.commitment.partyName, 120),
     driverId: party === 'driver' ? c.commitment.partyId : '', vendorId: party === 'vendor' ? c.commitment.partyId : '',
+    // The fleet driver on the duty: the charge is the vendor's, but this driver may read it on their Penalties page.
+    dutyDriverId: party === 'vendor' ? text(c.dutyDriverId, 128) : '',
     category, reason: `${label} — automatic, from the terms ${c.failure === 'late_arrival' ? 'in force' : 'shown'} when the duty was accepted. ${c.detail}`.slice(0, 500), description: c.detail, notes: c.detail,
     amount: c.amount, customerCompensation: 0, bookingDocumentId: c.bookingId, bookingCode: c.bookingCode, incidentDate: new Date(c.nowMs + 19800000).toISOString().slice(0, 10),
     // Liable party, incident and commitment, so the same incident can never be charged twice (the document id is the incident).
@@ -241,7 +243,7 @@ export async function settleOverdueBooking(bookingId: string, nowMs = Date.now()
     const penaltyRef = db.doc(`penalties/auto_${c.id}_${action.failure}`.slice(0, 1400));
     const existing = await tx.get(penaltyRef);
     const detail = detailOf(action.failure, b, rules, c);
-    const extra = autoPenaltyInTx(tx, existing, { bookingId, bookingCode: label, failure: action.failure, commitment: c, amount: action.penalty, detail, nowMs }, pushes) ?? undefined;
+    const extra = autoPenaltyInTx(tx, existing, { bookingId, bookingCode: label, failure: action.failure, commitment: c, amount: action.penalty, detail, nowMs, dutyDriverId: text(b.assignedDriverId, 128) }, pushes) ?? undefined;
     const outcome = releaseAfterFailureInTx(tx, { bookingId, b, market: m, verification, rules, paid, nowMs, failure: action.failure, party: c.party, partyId: c.partyId, partyName: c.partyName, commitmentId: c.id, detail, actor: SYSTEM, extra }, pushes);
     if (outcome === 'republished') announce = { b, offer: m.data()! };
     if (outcome === 'cancelled') closed = b;

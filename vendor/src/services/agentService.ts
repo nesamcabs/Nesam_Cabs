@@ -12,7 +12,9 @@ import { PickerError, uriToBlob, type LocalFile } from './storageService';
 export type AgentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
 export interface AgentRecord { code?: string; name?: string; business?: string; status: AgentStatus; reason?: string }
 export interface AgentGate { on: boolean; invite?: 'open' | 'expired' | 'used' | 'cancelled' | 'invalid'; expiresAtMs?: number }
-export interface AgentForm { name: string; business: string; address: string; idKind: 'Aadhaar' | 'PAN'; upi: string; termsVersion?: string }
+export interface AgentForm { name: string; business: string; address: string; upi: string; email: string; panNumber: string; termsVersion?: string }
+/** The four photos of an application, all required. */
+export interface AgentPhotos { aadhaarFront: LocalFile; aadhaarBack: LocalFile; panPhoto: LocalFile; selfie: LocalFile }
 
 const KEY = 'nesam.agentMode';
 
@@ -58,7 +60,7 @@ export function subscribeToAgent(uid: string, onData: (agent: AgentRecord | null
 }
 
 /** One photo into the applicant's own folder (storage.rules agents/{uid}). Returns its path. */
-async function uploadPhoto(kind: 'idproof' | 'selfie', file: LocalFile): Promise<string> {
+async function uploadPhoto(kind: 'aadhaar-front' | 'aadhaar-back' | 'pan' | 'selfie', file: LocalFile): Promise<string> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new PickerError('Your session has expired. Please sign in again.');
   if (!/^image\/(jpeg|png|webp)$/.test(file.mimeType)) throw new PickerError('Take a photo (JPG or PNG).');
@@ -69,14 +71,19 @@ async function uploadPhoto(kind: 'idproof' | 'selfie', file: LocalFile): Promise
   return path;
 }
 
-export async function submitAgentApplication(token: string, form: AgentForm, idFile: LocalFile, selfieFile: LocalFile): Promise<void> {
-  const [idPhoto, selfie] = await Promise.all([uploadPhoto('idproof', idFile), uploadPhoto('selfie', selfieFile)]);
-  await callFunction('submitAgentApplication', { token, form: { ...form, idPhoto, selfie } });
+export async function submitAgentApplication(token: string, form: AgentForm, photos: AgentPhotos): Promise<void> {
+  const [aadhaarFront, aadhaarBack, panPhoto, selfie] = await Promise.all([
+    uploadPhoto('aadhaar-front', photos.aadhaarFront),
+    uploadPhoto('aadhaar-back', photos.aadhaarBack),
+    uploadPhoto('pan', photos.panPhoto),
+    uploadPhoto('selfie', photos.selfie),
+  ]);
+  await callFunction('submitAgentApplication', { token, form: { ...form, aadhaarFront, aadhaarBack, panPhoto, selfie } });
 }
 
 // ── An approved agent's account (functions/src/agentBookings.ts) ──────────
 
-export const AGENT_TERMS_VERSION = '2026-12-05';
+export const AGENT_TERMS_VERSION = '2026-12-06';
 
 export interface AgentBid { id: string; name: string; amount: number }
 export interface AgentBookingCard {

@@ -409,7 +409,7 @@ export const advanceTrip = onCall({ timeoutSeconds: 60 }, async (request) => {
       // The last read comes before the penalty is written.
       const latePenalty = latePenaltyRef ? await tx.get(latePenaltyRef) : null;
       const charged = late && latePenalty ? autoPenaltyInTx(tx, latePenalty, {
-        bookingId, bookingCode: label, failure: 'late_arrival', commitment: late.commitment, amount: late.amount, nowMs: arrivedMs,
+        bookingId, bookingCode: label, failure: 'late_arrival', commitment: late.commitment, amount: late.amount, nowMs: arrivedMs, dutyDriverId: String(b.assignedDriverId ?? ''),
         detail: `Reporting time was ${formatDateTime12(new Date(late.reportingMs))}. The driver marked Reached pickup ${late.lateMinutes} min after it.`,
       }, pushes) : null;
       // The position and its distance are recorded for the office to read.

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const A = require('../lib/domain/agent');
 
 const NOW = Date.UTC(2026, 11, 5);
-const form = { name: 'Suresh Kumar', business: 'SK Travels', address: '12 Cherry Road, Salem', idKind: 'PAN', upi: 'suresh@upi', idPhoto: 'agents/u1/id-1.jpg', selfie: 'agents/u1/selfie-1.jpg', termsVersion: A.AGENT_TERMS_VERSION };
+const form = { name: 'Suresh Kumar', business: 'SK Travels', address: '12 Cherry Road, Salem', upi: 'suresh@upi', email: 'suresh@example.com', panNumber: 'ABCDE1234F', aadhaarFront: 'agents/u1/aadhaar-front-1.jpg', aadhaarBack: 'agents/u1/aadhaar-back-1.jpg', panPhoto: 'agents/u1/pan-1.jpg', selfie: 'agents/u1/selfie-1.jpg', termsVersion: A.AGENT_TERMS_VERSION };
 
 test('agent booking is off until the office switches it on', () => {
   assert.equal(A.agentBookingOn(undefined), false);
@@ -33,8 +33,30 @@ test('photos must be in the applicant’s own folder', () => {
   assert.ok('problem' in A.agentApplicationOf(form, 'u2'));
   assert.ok('problem' in A.agentApplicationOf({ ...form, selfie: 'agents/u1/../u2/x.jpg' }, 'u1'));
   assert.ok('problem' in A.agentApplicationOf({ ...form, upi: '98765' }, 'u1'));
-  assert.ok('problem' in A.agentApplicationOf({ ...form, idKind: 'Passport' }, 'u1'));
   assert.ok('problem' in A.agentApplicationOf({ ...form, termsVersion: '' }, 'u1'));
+});
+
+test('the application needs both Aadhaar sides, the PAN card, a PAN number and a selfie', () => {
+  assert.ok('value' in A.agentApplicationOf(form, 'u1'));
+  for (const key of ['aadhaarFront', 'aadhaarBack', 'panPhoto', 'selfie']) {
+    assert.match(A.agentApplicationOf({ ...form, [key]: '' }, 'u1').problem, /Add /, key);
+  }
+});
+
+test('the e-mail is required and must look like an address', () => {
+  assert.match(A.agentApplicationOf({ ...form, email: '' }, 'u1').problem, /e-mail/);
+  assert.equal(A.agentApplicationOf({ ...form, email: ' Suresh@Example.COM ' }, 'u1').value.email, 'suresh@example.com');
+  assert.match(A.agentApplicationOf({ ...form, email: 'suresh@' }, 'u1').problem, /e-mail/);
+  assert.match(A.agentApplicationOf({ ...form, email: 'not an email' }, 'u1').problem, /e-mail/);
+});
+
+test('a PAN is ten characters and is stored in capitals', () => {
+  assert.equal(A.panNumberOf(' abcde 1234f '), 'ABCDE1234F');
+  assert.equal(A.panNumberOf('ABCDE12345'), '');
+  assert.equal(A.panNumberOf('ABCD1234F'), '');
+  assert.equal(A.panNumberOf(undefined), '');
+  assert.equal(A.agentApplicationOf({ ...form, panNumber: 'abcde1234f' }, 'u1').value.panNumber, 'ABCDE1234F');
+  assert.match(A.agentApplicationOf({ ...form, panNumber: '' }, 'u1').problem, /PAN number/);
 });
 
 test('only the allowed status changes exist', () => {

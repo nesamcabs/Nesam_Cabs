@@ -231,6 +231,7 @@ export async function expireDutyPayment(bookingId: string, nowMs = Date.now(), p
       tx.create(penaltyRef, {
         id: penaltyRef.id, entityType: party === 'vendor' ? 'Vendor' : 'Driver', entityId: h.partyId, entityName: text(h.partyName, 120),
         driverId: party === 'driver' ? h.partyId : '', vendorId: party === 'vendor' ? h.partyId : '',
+        dutyDriverId: party === 'vendor' ? text(b.assignedDriverId, 128) : '',
         category: 'Accepted duty not fulfilled', reason, description: detail, notes: detail, amount: penalty, customerCompensation: 0,
         bookingDocumentId: bookingId, bookingCode, incidentDate: new Date(nowMs + 19800000).toISOString().slice(0, 10),
         // Taken from the wallet at once, as the office set it (Updates → Pay to Confirm).

@@ -384,6 +384,7 @@ export const decidePartnerRequest = onCall({ timeoutSeconds: 60 }, async (reques
           tx.create(penaltyRef, {
             id: penaltyRef.id, entityType: partyType === 'vendor' ? 'Vendor' : 'Driver', entityId: partyId, entityName: text(r.partyName, 120),
             driverId: partyType === 'driver' ? partyId : '', vendorId: partyType === 'vendor' ? partyId : '',
+            dutyDriverId: partyType === 'vendor' ? text(b.assignedDriverId, 128) : '',
             category: 'Trip Cancellation', reason: `Duty cancellation approved — ${text(r.ruleLabel)}. ${adminReason}`.slice(0, 500), description: text(r.details, 1000), notes: text(r.details, 1000),
             amount: finalPenalty, customerCompensation: 0, bookingDocumentId: text(r.bookingId), bookingCode: text(r.bookingCode), incidentDate: new Date().toISOString().slice(0, 10),
             // The partner saw and accepted this charge when submitting; it is recorded as an approved debit.

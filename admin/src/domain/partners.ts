@@ -7,7 +7,7 @@
  * status fields when the new ones are absent. Writes keep the existing fields in step because the
  * server's eligibility checks (approved status, fleetStatus) read those.
  */
-import { arrayUnion, doc, serverTimestamp, Timestamp, updateDoc, addDoc, collection, getDoc, getDocs, writeBatch } from "firebase/firestore";
+import { arrayUnion, deleteField, doc, serverTimestamp, Timestamp, updateDoc, addDoc, collection, getDoc, getDocs, query, where, writeBatch } from "firebase/firestore";
 import { auth, db } from "../services/firebase";
 import { normalizeVendorStatus } from "../utils/vendorStatus";
 import { notifyPartner as sendPartnerNotice } from "../services/partnerNotices";
@@ -357,6 +357,56 @@ export async function transferAttachment(kind: "driver" | "vendor-driver" | "veh
     ...(pairedId ? (isVehicle ? { assignedDriverId: "", assignedDriverName: "" } : { assignedVehicleId: "", assignedVehicleNumber: "" }) : {}),
     vendorId: toVendor?.id ?? "", ...(kind === "vehicle" ? { vendorName: toVendor?.name ?? "" } : { vendor: toVendor?.name ?? null }),
     statusHistory: arrayUnion(entry), transfers: arrayUnion({ to: toVendor?.name ?? "Nesam Driver", toId: toVendor?.id ?? "", reason, reference, byName: who(), at: Timestamp.now() }),
+    updatedAt: serverTimestamp(),
+  });
+  await batch.commit();
+}
+
+/**
+ * Converts a driver between a Nesam Driver (own account, own wallet) and a Fleet Driver (employed by a Nesam partner). Office
+ * only. Same ID, sign-in and history; nothing is moved. It is refused while anything is still open, so no money or duty is
+ * left half-way: an assigned or running duty, an active local duty, an open penalty, or any wallet balance.
+ * `toVendor` null makes the driver a Nesam Driver.
+ */
+export async function convertDriverAccount(driverId: string, toVendor: { id: string; name: string } | null, reason: string) {
+  const ref = doc(db, "drivers", driverId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new ActionError("This driver no longer exists.");
+  const cur = snap.data();
+  const fromId = str(cur.vendorId);
+  if ((toVendor?.id ?? "") === fromId) throw new ActionError(toVendor ? "This driver is already in that fleet." : "This driver is already a Nesam Driver.");
+  const [duties, shifts, penalties, wallet] = await Promise.all([
+    getDocs(query(collection(db, "bookings"), where("assignedDriverId", "==", driverId), where("status", "in", ["Assigned", "Ongoing"]))),
+    getDocs(query(collection(db, "local_shifts"), where("driverId", "==", driverId), where("status", "==", "Active"))),
+    getDocs(query(collection(db, "penalties"), where("driverId", "==", driverId))),
+    getDoc(doc(db, "wallets", `driver_${driverId}`)),
+  ]);
+  const blockers: string[] = [];
+  if (!duties.empty) blockers.push(`${duties.size} assigned or running ${duties.size === 1 ? "duty" : "duties"}`);
+  if (!shifts.empty) blockers.push("a local duty that is still on");
+  const open = penalties.docs.filter((d) => ["Pending", "Acknowledged", "Disputed", "Applied"].includes(str(d.data().status))).length;
+  if (open) blockers.push(`${open} open ${open === 1 ? "penalty" : "penalties"}`);
+  const w = wallet.data() ?? {};
+  const held = ["available", "pending", "reserved"].some((k) => Math.abs(Number(w[k]) || 0) >= 0.5);
+  if (held) blockers.push("a wallet balance (settle it, or adjust it to zero, first)");
+  if (blockers.length) throw new ActionError(`Cannot convert yet: ${blockers.join(", ")}.`);
+
+  const label = toVendor ? `Fleet Driver of ${toVendor.name}` : "Nesam Driver";
+  const batch = writeBatch(db);
+  // A vehicle paired under the old arrangement is released on both records.
+  const pairedId = str(cur.assignedVehicleId);
+  if (pairedId) {
+    const paired = doc(db, "vehicles", pairedId);
+    if (str((await getDoc(paired)).data()?.assignedDriverId) === driverId) batch.update(paired, { assignedDriverId: "", assignedDriverName: "", updatedAt: serverTimestamp() });
+  }
+  batch.update(ref, {
+    assignedVehicleId: "", assignedVehicleNumber: "",
+    ...(toVendor
+      ? { vendorId: toVendor.id, vendorName: toVendor.name, vendor: toVendor.name, fleetStatus: "Active" }
+      : { vendorId: "", vendorName: "", vendor: null, fleetStatus: deleteField() }),
+    previousVendorId: fromId, previousAccountType: fromId ? "vendor_driver" : "owner_driver", linkedAt: serverTimestamp(),
+    statusHistory: arrayUnion({ action: `Converted to ${label}`, reason, remarks: "", byName: who(), at: Timestamp.now() }),
+    transfers: arrayUnion({ to: toVendor?.name ?? "Nesam Driver", toId: toVendor?.id ?? "", reason, reference: "Converted", byName: who(), at: Timestamp.now() }),
     updatedAt: serverTimestamp(),
   });
   await batch.commit();

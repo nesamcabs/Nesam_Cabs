@@ -53,7 +53,7 @@
 
 /* ── The waiting list: one white sheet. Title and filters on top, then one row for each application or renewal. ── */
 @media screen {
-  html body .ds-main .vq { container-type: inline-size; width: 100%; max-width: 1180px; margin-inline: auto; }
+  html body .ds-main .vq { container-type: inline-size; width: 100%; max-width: none; margin-inline: 0; }
   html body .ds-main .vq .vq-back { display: flex; width: fit-content; margin: 0 0 8px; }
 
   html body .ds-main .vq-sheet { overflow: hidden; border: 1px solid #E5E7EB; border-radius: 10px; background: #fff; }
@@ -69,24 +69,21 @@
 
   html body .ds-main :is(.vq-cols, .vq-row) { display: grid; grid-template-columns: minmax(0, 1fr) 396px 108px 140px 90px; align-items: center; column-gap: 14px; padding-inline: 16px; }
   html body .ds-main .vq-cols { padding-block: 7px; border-block: 1px solid #E5E7EB; background: #F9FAFB; color: #4B5563; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; text-align: center; }
-  html body .ds-main .vq-cols > span:first-child { padding-left: 42px; text-align: left; }
   html body .ds-main .vq-list { margin: 0; padding: 0; list-style: none; }
-  html body .ds-main .vq-row { min-height: 54px; padding-block: 7px; }
+  html body .ds-main .vq-row { min-height: 68px; padding-block: 7px; }
   html body .ds-main .vq-row + .vq-row { border-top: 1px solid #EEF0F3; }
   html body .ds-main .vq-row:hover { background: #F9FAFB; }
 
-  html body .ds-main .vq-id { display: flex; align-items: center; gap: 10px; min-width: 0; text-align: left; }
+  /* Icon stays in one straight line on the left; the name and details sit in the true centre of the column. */
+  html body .ds-main .vq-id { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; align-items: center; column-gap: 10px; min-width: 0; text-align: center; }
   html body .ds-main .vq-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: #FDF2F3; color: #B30F20; }
   html body .ds-main .vq-who { min-width: 0; }
   html body .ds-main .vq-who strong { display: block; color: #111827; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
   html body .ds-main .vq-who small { display: block; color: #6B7280; font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere; }
 
   /* Three fixed places: Insurance (a driver's licence), Fitness, Permit. */
-  html body .ds-main .vq-papers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 6px; margin: 0; padding: 0; list-style: none; }
-  html body .ds-main .vq-paper { display: grid; align-content: center; justify-items: center; min-width: 0; padding: 3px 4px; border: 1px solid #FDE68A; border-radius: 6px; background: #FFFBEB; line-height: 1.35; text-align: center; }
-  html body .ds-main .vq-paper[data-slot='1'] { grid-column: 1; }
-  html body .ds-main .vq-paper[data-slot='2'] { grid-column: 2; }
-  html body .ds-main .vq-paper[data-slot='3'] { grid-column: 3; }
+  html body .ds-main .vq-papers { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  html body .ds-main .vq-paper { flex: 0 0 calc((100% - 12px) / 3); display: grid; align-content: center; justify-items: center; min-width: 0; padding: 3px 4px; border: 1px solid #FDE68A; border-radius: 6px; background: #FFFBEB; line-height: 1.35; text-align: center; }
   html body .ds-main .vq-paper strong { color: #374151; font-size: 10.5px; font-weight: 600; }
   html body .ds-main .vq-paper span { color: #92400E; font-size: 11.5px; font-weight: 700; }
   html body .ds-main .vq-paper small { color: #6B7280; font-size: 10px; }
@@ -97,6 +94,7 @@
   html body .ds-main .vq-count { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: #374151; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
   html body .ds-main .vq-count--none { color: #B91C1C; }
   html body .ds-main .vq-status { display: flex; justify-content: center; text-align: center; }
+  html body .ds-main .vq-status > * { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 132px; max-width: 100%; white-space: nowrap; }
   html body .ds-main .vq-row .vq-open { justify-self: center; justify-content: center; min-width: 88px; min-height: 30px; }
 
   /* Narrow screens: no column names; name and status on top, papers in the middle, count and button below. */
@@ -104,7 +102,7 @@
     html body .ds-main .vq-cols { display: none; }
     html body .ds-main .vq-top { border-bottom: 1px solid #E5E7EB; }
     html body .ds-main .vq-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id status" "papers papers" "count open"; row-gap: 8px; padding-inline: 12px; }
-    html body .ds-main .vq-id { grid-area: id; }
+    html body .ds-main .vq-id { grid-area: id; grid-template-columns: 32px minmax(0, 1fr); text-align: left; }
     html body .ds-main .vq-status { grid-area: status; }
     html body .ds-main :is(.vq-papers, .vq-clear) { grid-area: papers; }
     html body .ds-main .vq-count { grid-area: count; justify-self: start; }

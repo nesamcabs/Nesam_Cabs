@@ -83,7 +83,9 @@ export const submitAgentApplication = onCall(async (request) => {
   const agentRef = db.doc(`agents/${uid}`);
 
   const created = await db.runTransaction(async (tx) => {
-    const [inv, agent] = await Promise.all([tx.get(inviteRef), tx.get(agentRef)]);
+    const [inv, agent, samePan] = await Promise.all([
+      tx.get(inviteRef), tx.get(agentRef), tx.get(db.collection('agents').where('panNumber', '==', checked.value.panNumber).limit(5)),
+    ]);
     const d = inv.data();
     // A retry of a submission that already went through is not an error.
     if (d?.status === 'Used' && d.usedBy === uid && agent.exists) return false;
@@ -91,6 +93,8 @@ export const submitAgentApplication = onCall(async (request) => {
     if (state !== 'open') throw new HttpsError('failed-precondition', STATE_MESSAGE[state]);
     // Only a rejected applicant may apply again.
     if (agent.exists && agent.data()!.status !== 'REJECTED') throw new HttpsError('already-exists', 'This mobile number already has an agent account.');
+    // One PAN, one agent account. A rejected application does not hold the PAN.
+    if (samePan.docs.some((d) => d.id !== uid && d.data().status !== 'REJECTED')) throw new HttpsError('already-exists', 'This PAN already belongs to another agent account. Call NESAM support.');
     tx.update(inviteRef, { status: 'Used', usedBy: uid, usedAt: FieldValue.serverTimestamp() });
     tx.set(agentRef, { uid, phone, ...checked.value, status: 'PENDING', reason: '', invitationId: id, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     return true;

@@ -100,6 +100,7 @@ export function writeUnallocation(tx: Transaction, plan: UnallocationPlan, c: {
   tx.create(ref, {
     id: ref.id, entityType: holder.type === 'vendor' ? 'Vendor' : 'Driver', entityId: holder.id, entityName: holder.name,
     driverId: holder.type === 'driver' ? holder.id : '', vendorId: holder.type === 'vendor' ? holder.id : '',
+    dutyDriverId: holder.type === 'vendor' ? String(c.b.assignedDriverId ?? '') : '',
     category: 'Accepted duty not fulfilled', reason: why, description: c.detail, notes: c.detail,
     amount: charged, customerCompensation: 0, bookingDocumentId: c.bookingId, bookingCode: c.bookingCode, incidentDate: new Date().toISOString().slice(0, 10),
     // Confirmed by the office when it took the duty back: recorded as an approved debit, like an approved cancellation charge.

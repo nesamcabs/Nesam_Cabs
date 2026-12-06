@@ -3,7 +3,6 @@
 
 /** An invite link works for this long. Only submitting the form has to happen inside it. */
 export const AGENT_INVITE_HOURS = 12;
-export const AGENT_ID_KINDS = ['Aadhaar', 'PAN'] as const;
 export type AgentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
 export type AgentAction = 'approve' | 'reject' | 'suspend' | 'reactivate';
 
@@ -34,11 +33,22 @@ export interface AgentApplication {
   name: string;
   business: string;
   address: string;
-  idKind: (typeof AGENT_ID_KINDS)[number];
   upi: string;
-  idPhoto: string;
+  /** Contact e-mail, lower case. */
+  email: string;
+  /** Ten characters, upper case. Used for TDS and to stop one person holding two agent accounts. */
+  panNumber: string;
+  aadhaarFront: string;
+  aadhaarBack: string;
+  panPhoto: string;
   selfie: string;
   termsVersion: string;
+}
+
+/** A PAN written with spaces or small letters, as the ten upper-case characters; '' when it is not a PAN. */
+export function panNumberOf(v: unknown): string {
+  const s = typeof v === 'string' ? v.replace(/\s+/g, '').toUpperCase() : '';
+  return /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(s) ? s : '';
 }
 
 /** The checked form, or the sentence to show. Photos must be files this account uploaded to its own folder. */
@@ -48,22 +58,33 @@ export function agentApplicationOf(raw: unknown, uid: string): { value: AgentApp
   const business = clean(r.business, 80);
   const address = clean(r.address, 200);
   const upi = clean(r.upi, 60);
-  const idKind = AGENT_ID_KINDS.find((k) => k === r.idKind);
   const own = (v: unknown): string => {
     const p = typeof v === 'string' ? v : '';
     return p.startsWith(`agents/${uid}/`) && /^agents\/[^/]+\/[A-Za-z0-9._-]{1,80}$/.test(p) ? p : '';
   };
   if (name.length < 3) return { problem: 'Enter your full name.' };
-  if (business.length < 2) return { problem: 'Enter your office or shop name.' };
+  if (business.length < 2) return { problem: 'Enter your travels name.' };
   if (address.length < 10) return { problem: 'Enter the full address.' };
-  if (!idKind) return { problem: 'Choose Aadhaar or PAN.' };
-  if (!/^[A-Za-z0-9._-]{2,}@[A-Za-z]{2,}$/.test(upi)) return { problem: 'Enter a valid UPI ID, like name@bank.' };
-  const idPhoto = own(r.idPhoto);
+  if (upi && !/^[A-Za-z0-9._-]{2,}@[A-Za-z]{2,}$/.test(upi)) return { problem: 'Enter a valid UPI ID, like name@bank.' };
+  const email = clean(r.email, 100).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { problem: 'Enter a valid e-mail address, like name@example.com.' };
+  const panNumber = panNumberOf(r.panNumber);
+  if (!panNumber) return { problem: 'Enter a valid PAN number, like ABCDE1234F.' };
+  const aadhaarFront = own(r.aadhaarFront);
+  const aadhaarBack = own(r.aadhaarBack);
+  const panPhoto = own(r.panPhoto);
   const selfie = own(r.selfie);
-  if (!idPhoto) return { problem: `Add the ${idKind} photo.` };
+  if (!aadhaarFront) return { problem: 'Add the front of your Aadhaar card.' };
+  if (!aadhaarBack) return { problem: 'Add the back of your Aadhaar card.' };
+  if (!panPhoto) return { problem: 'Add the front of your PAN card.' };
   if (!selfie) return { problem: 'Add your selfie.' };
   if (r.termsVersion !== AGENT_TERMS_VERSION) return { problem: 'Read and accept the agent terms.' };
-  return { value: { name, business, address, idKind, upi, idPhoto, selfie, termsVersion: AGENT_TERMS_VERSION } };
+  return {
+    value: {
+      name, business, address, upi, email, panNumber, aadhaarFront, aadhaarBack, panPhoto, selfie,
+      termsVersion: AGENT_TERMS_VERSION,
+    },
+  };
 }
 
 const MOVES: Record<AgentAction, { from: AgentStatus; to: AgentStatus; needsReason: boolean }> = {
@@ -171,4 +192,4 @@ export function agentTds(percent: number, amount: number): { tdsPercent: number;
 }
 
 /** The text an applicant accepts. Raise the version when it changes. */
-export const AGENT_TERMS_VERSION = '2026-12-05';
+export const AGENT_TERMS_VERSION = '2026-12-06';

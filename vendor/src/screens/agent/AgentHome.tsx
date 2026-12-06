@@ -186,7 +186,7 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
           <Line label="Earned so far" value={money(wallet.earned)} />
           {home.withdraw.on && wallet.available >= Math.max(1, home.withdraw.min) ? (
             <>
-              <Field label={`Withdraw to ${home.agent.upi} · at least ${money(home.withdraw.min)}`} value={amount} onChange={(v) => { setAmount(v.replace(/\D/g, '')); payoutId.current = ''; }} keyboard="number-pad" />
+              <Field label={`Withdraw${home.agent.upi ? ` to ${home.agent.upi}` : ''} · at least ${money(home.withdraw.min)}`} value={amount} onChange={(v) => { setAmount(v.replace(/\D/g, '')); payoutId.current = ''; }} keyboard="number-pad" />
               {home.withdraw.tdsPercent && amount ? <Text style={ui.small}>TDS {home.withdraw.tdsPercent}% is taken off: you receive {money(Number(amount) - Math.round((Number(amount) * home.withdraw.tdsPercent) / 100))}.</Text> : null}
               <Btn title={withdrawing ? 'Sending…' : 'Withdraw'} busy={withdrawing} disabled={!amount} full onPress={() => void withdraw()} />
             </>

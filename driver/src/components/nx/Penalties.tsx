@@ -23,7 +23,7 @@ const STATE: Record<PenaltyStatus, { label: string; tone: NxTone }> = {
   Waived: { label: 'Waived', tone: 'green' },
 };
 
-const canDispute = (p: DriverPenalty) => p.status === 'Pending' || p.status === 'Acknowledged';
+const canDispute = (p: DriverPenalty) => !p.fleetCharge && (p.status === 'Pending' || p.status === 'Acknowledged');
 
 /** An automatic penalty's reason repeats its category and description ("… — automatic, from the terms …"). */
 const isAuto = (p: DriverPenalty) => p.reason.includes(' — automatic, from ');
@@ -33,7 +33,7 @@ const details = (p: DriverPenalty) => Array.from(new Set([isAuto(p) ? '' : p.rea
 
 export function PenaltiesPanel({ penalties }: { penalties: DriverPenalty[] }) {
   const [open, setOpen] = useState<DriverPenalty | null>(null);
-  const outstanding = penalties.filter((p) => p.status === 'Pending' || p.status === 'Acknowledged' || p.status === 'Disputed');
+  const outstanding = penalties.filter((p) => !p.fleetCharge && (p.status === 'Pending' || p.status === 'Acknowledged' || p.status === 'Disputed'));
   const due = outstanding.reduce((s, p) => s + p.amount, 0);
 
   return (
@@ -58,6 +58,7 @@ export function PenaltiesPanel({ penalties }: { penalties: DriverPenalty[] }) {
               <NxBadge label={s.label} tone={s.tone} style={styles.state} />
             </View>
             {details(p).map((text) => <Text key={text} style={styles.desc}>{text}</Text>)}
+            {p.fleetCharge ? <Text style={styles.by}>Charged to your fleet operator for this duty. You have nothing to pay.</Text> : null}
             {isAuto(p) || p.issuedByName ? <Text style={styles.by}>{isAuto(p) ? 'Applied automatically' : `Issued by ${p.issuedByName}`}</Text> : null}
             {p.disputeNote ? <Text style={styles.desc}>Your dispute: {p.disputeNote}</Text> : null}
             {canDispute(p) ? <NxButton title="Dispute" variant="secondary" compact onPress={() => setOpen(p)} style={styles.dispute} /> : null}

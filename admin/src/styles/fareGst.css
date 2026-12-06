@@ -4,9 +4,14 @@
  */
 html body .ds-page-body.fare-reference .fs-scopebar { justify-content: center; }
 
-html body .ds-page-body.fare-reference #fare-gst-settings { max-width: 1080px; margin-inline: auto; background: #fff; border: 1px solid #e4e7ec; border-top: 3px solid var(--color-brand); border-radius: 14px; box-shadow: 0 18px 40px -34px rgb(15 23 42 / .45); text-align: center; }
-#fare-gst-settings .gst-sec { padding: 22px 32px 24px; }
+/* Full width, like the tab bar above. Setup check beside the supplier; the rate form across the whole sheet;
+   the GST split beside the history. */
+html body .ds-page-body.fare-reference #fare-gst-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; max-width: none; margin-inline: 0; background: #fff; border: 1px solid #e4e7ec; border-top: 3px solid var(--color-brand); border-radius: 14px; box-shadow: 0 18px 40px -34px rgb(15 23 42 / .45); text-align: center; }
+#fare-gst-settings .gst-sec { min-width: 0; padding: 22px 32px 24px; }
 #fare-gst-settings .gst-sec + .gst-sec { border-top: 1px solid #e9ecf1; }
+#fare-gst-settings .gst-sec:nth-child(3) { grid-column: 1 / -1; }
+#fare-gst-settings .gst-sec:nth-child(2) { border-top: 0; border-left: 1px solid #e9ecf1; }
+#fare-gst-settings .gst-sec:nth-child(5) { border-left: 1px solid #e9ecf1; }
 #fare-gst-settings fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 /* Section heading: number, title, status, ⓘ on one line. */
@@ -57,7 +62,7 @@ html body .ds-page-body.fare-reference #fare-gst-settings { max-width: 1080px; m
 #fare-gst-settings .gst-grid { display: grid; grid-template-columns: repeat(var(--gst-cols), minmax(0, 1fr)); gap: 14px 16px; align-items: start; }
 #fare-gst-settings .gst-grid[data-cols="4"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, .7fr) minmax(0, 1fr); }
 #fare-gst-settings .gst-grid[data-cols="3"] { --gst-cols: 3; }
-#fare-gst-settings .gst-grid[data-cols="2"] { --gst-cols: 2; max-width: 760px; margin-inline: auto; }
+#fare-gst-settings .gst-grid[data-cols="2"] { --gst-cols: 2; }
 #fare-gst-settings .gst-wide { grid-column: 1 / -1; }
 html body .ds-page-body.fare-reference #fare-gst-settings :is(.ds-field, .ds-field > span, .ds-field > small) { text-align: center; }
 html body .ds-page-body.fare-reference #fare-gst-settings .ds-field > small { font-size: 11px; color: var(--color-faint); }
@@ -69,6 +74,12 @@ html body .ds-page-body.fare-reference #fare-gst-settings :is(.ds-input, .ds-sel
 #fare-gst-settings .gst-log li + li { border-top: 1px solid #e9ecf1; }
 #fare-gst-settings .gst-log strong { font-weight: 600; color: #1f2a3d; }
 
+/* One column below a laptop width. */
+@media (max-width: 1100px) {
+  html body .ds-page-body.fare-reference #fare-gst-settings { grid-template-columns: minmax(0, 1fr); }
+  #fare-gst-settings .gst-sec:nth-child(n) { grid-column: auto; border-left: 0; border-top: 1px solid #e9ecf1; }
+  #fare-gst-settings .gst-sec:nth-child(1) { border-top: 0; }
+}
 @media (max-width: 900px) {
   #fare-gst-settings .gst-sec { padding: 18px 16px 20px; }
   #fare-gst-settings .gst-grid[data-cols] { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import type { User } from 'firebase/auth';
+import { Ionicons } from '@expo/vector-icons';
 import { Text, TextInput } from '../../components/kit/Text';
 import { Btn, Feedback } from '../../components/kit/core';
 import { AUTH, AuthCard, AuthFrame } from '../../components/shell/AuthFrame';
@@ -32,7 +33,7 @@ const AGENT_TERMS = [
   'Your share is the margin after NESAM’s percent, without GST. It reaches your wallet only after the trip is completed and paid. Charges added at the end of a trip are not shared.',
   'Cancelling after a driver is assigned can cost a charge from your wallet. False or repeated cancelled bookings can suspend your account.',
   'NESAM may hold your security deposit against amounts you owe, and returns the rest when the account is closed.',
-  'Your mobile number, ID photo, selfie and UPI ID are used to verify you and to pay you, and are kept only as long as the law and your account need them.',
+  'Your mobile number, Aadhaar and PAN photos, PAN number, selfie, e-mail and UPI ID are used to verify you, to deduct tax and to pay you, and are kept only as long as the law and your account need them.',
   'Driver and customer details are only for the booking. You do not copy, sell or use them for anything else.',
 ];
 
@@ -50,15 +51,28 @@ function Message({ eyebrow = 'NESAM Agent', title, text, onSignOut, onRetry }: {
   );
 }
 
-function Field({ label, value, onChange, placeholder, lines, capitalize = 'words' }: {
-  label: string; value: string; onChange: (v: string) => void; placeholder?: string; lines?: number; capitalize?: 'words' | 'none';
+function Field({ label, value, onChange, placeholder, lines, capitalize = 'words', email }: {
+  label: string; value: string; onChange: (v: string) => void; placeholder?: string; lines?: number; capitalize?: 'words' | 'none'; email?: boolean;
 }) {
+  const [focus, setFocus] = useState(false);
   return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={[styles.field, focus && styles.fieldOn]}>
+      <Text style={[styles.label, focus && { color: colors.primary }]}>{label}</Text>
       <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor="#A9AEB8" multiline={!!lines}
         autoCapitalize={capitalize} autoCorrect={false} accessibilityLabel={label}
-        style={[styles.input, !!lines && { minHeight: 22 * lines, textAlignVertical: 'top' }]} />
+        keyboardType={email ? 'email-address' : 'default'} autoComplete={email ? 'email' : 'off'}
+        onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
+        style={[styles.input, !!lines && { minHeight: 19 * lines, textAlignVertical: 'top' }]} />
+    </View>
+  );
+}
+
+function Section({ title }: { title: string }) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionLine} />
+      <Text style={styles.sectionText}>{title}</Text>
+      <View style={styles.sectionLine} />
     </View>
   );
 }
@@ -66,40 +80,51 @@ function Field({ label, value, onChange, placeholder, lines, capitalize = 'words
 function Photo({ label, file, onPick }: { label: string; file: LocalFile | null; onPick: () => void }) {
   return (
     <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={label} style={[styles.photo, !!file && styles.photoDone]}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.photoText}>{file ? 'Added ✓ · retake' : '+ Take photo'}</Text>
+      <Ionicons name={file ? 'checkmark-circle' : 'camera-outline'} size={26} color={file ? colors.success : colors.primary} />
+      <Text style={styles.photoLabel}>{label}</Text>
+      <Text style={[styles.photoText, !!file && { color: colors.success }]}>{file ? 'Added · tap to retake' : 'Tap to take photo'}</Text>
     </Pressable>
   );
 }
 
+type PhotoKey = 'aadhaarFront' | 'aadhaarBack' | 'panPhoto' | 'selfie';
+
 function JoinForm({ onSignOut }: { onSignOut: () => void }) {
-  const [form, setForm] = useState<AgentForm>({ name: '', business: '', address: '', idKind: 'Aadhaar', upi: '' });
-  const [idFile, setIdFile] = useState<LocalFile | null>(null);
-  const [selfie, setSelfie] = useState<LocalFile | null>(null);
+  const [form, setForm] = useState<AgentForm>({ name: '', business: '', address: '', upi: '', email: '', panNumber: '' });
+  const [files, setFiles] = useState<Record<PhotoKey, LocalFile | null>>({ aadhaarFront: null, aadhaarBack: null, panPhoto: null, selfie: null });
   const [agreed, setAgreed] = useState(false);
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (part: Partial<AgentForm>) => { setForm((f) => ({ ...f, ...part })); setError(''); };
 
-  const take = async (done: (f: LocalFile) => void) => {
+  const take = async (key: PhotoKey) => {
     setError('');
     try {
       const file = await pickScanFile();
-      if (file) done(file);
+      if (file) setFiles((f) => ({ ...f, [key]: file }));
     } catch (e) {
       setError(describePickerError(e));
     }
   };
+  const photo = (key: PhotoKey, label: string) => <Photo label={label} file={files[key]} onPick={() => void take(key)} />;
 
   const submit = async () => {
     if (busy) return;
-    if (!idFile || !selfie) return setError(!idFile ? `Add the ${form.idKind} photo.` : 'Add your selfie.');
+    const email = form.email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return setError('Enter a valid e-mail address, like name@example.com.');
+    const pan = form.panNumber.replace(/\s+/g, '').toUpperCase();
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) return setError('Enter a valid PAN number, like ABCDE1234F.');
+    const { aadhaarFront, aadhaarBack, panPhoto, selfie } = files;
+    if (!aadhaarFront) return setError('Add the front of your Aadhaar card.');
+    if (!aadhaarBack) return setError('Add the back of your Aadhaar card.');
+    if (!panPhoto) return setError('Add the front of your PAN card.');
+    if (!selfie) return setError('Add your selfie.');
     if (!agreed) return setError('Read and accept the agent terms.');
     setBusy(true);
     setError('');
     try {
-      await submitAgentApplication(agentLinkToken(), { ...form, name: formatName(form.name), termsVersion: AGENT_TERMS_VERSION }, idFile, selfie);
+      await submitAgentApplication(agentLinkToken(), { ...form, name: formatName(form.name), email, panNumber: pan, termsVersion: AGENT_TERMS_VERSION }, { aadhaarFront, aadhaarBack, panPhoto, selfie });
       // The account listener moves to the waiting screen.
     } catch (e) {
       setError(e instanceof ActionError ? e.message : describePickerError(e));
@@ -110,29 +135,41 @@ function JoinForm({ onSignOut }: { onSignOut: () => void }) {
 
   return (
     <AuthFrame>
-      <AuthCard eyebrow="NESAM Agent" title="Become an Agent" subtitle="Fill in your details. NESAM checks them and approves your account.">
+      <AuthCard>
+        <View style={styles.head}>
+          <View style={styles.headIcon}><Ionicons name="briefcase-outline" size={18} color={colors.primary} /></View>
+          <Text style={styles.headTitle} accessibilityRole="header">Become an Agent</Text>
+        </View>
+        <Section title="Your details" />
         <Field label="Full name" value={form.name} onChange={(name) => set({ name })} />
-        <Field label="Office / shop name" value={form.business} onChange={(business) => set({ business })} />
+        <Field label="Travels name" value={form.business} onChange={(business) => set({ business })} />
         <Field label="Address" value={form.address} onChange={(address) => set({ address })} lines={2} />
-        <Field label="UPI ID" value={form.upi} onChange={(upi) => set({ upi: upi.trim() })} placeholder="name@bank" capitalize="none" />
-        <View style={styles.kinds}>
-          {(['Aadhaar', 'PAN'] as const).map((kind) => (
-            <Pressable key={kind} onPress={() => set({ idKind: kind })} accessibilityRole="radio" accessibilityState={{ checked: form.idKind === kind }}
-              style={[styles.kind, form.idKind === kind && styles.kindOn]}>
-              <Text style={[styles.kindText, form.idKind === kind && { color: colors.white }]}>{kind}</Text>
-            </Pressable>
-          ))}
+        <Section title="Payout & contact" />
+        <Field label="E-mail ID" value={form.email} onChange={(email) => set({ email: email.trim() })} placeholder="name@example.com" capitalize="none" email />
+        <Section title="Verification" />
+        <Field label="PAN number" value={form.panNumber} onChange={(panNumber) => set({ panNumber: panNumber.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) })} placeholder="ABCDE1234F" capitalize="none" />
+        <View style={styles.photos}>
+          {photo('aadhaarFront', 'Aadhaar front')}
+          {photo('aadhaarBack', 'Aadhaar back')}
         </View>
         <View style={styles.photos}>
-          <Photo label={`${form.idKind} photo`} file={idFile} onPick={() => void take(setIdFile)} />
-          <Photo label="Selfie" file={selfie} onPick={() => void take(setSelfie)} />
+          {photo('panPhoto', 'PAN card')}
+          {photo('selfie', 'Selfie')}
         </View>
-        <Btn title={reading ? 'Hide agent terms' : 'Read agent terms'} kind="text" full onPress={() => setReading((r) => !r)} />
-        {reading ? AGENT_TERMS.map((line, i) => <Text key={line} style={styles.term}>{i + 1}. {line}</Text>) : null}
-        <Pressable onPress={() => { setAgreed((a) => !a); setError(''); }} accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} style={styles.agree}>
-          <View style={[styles.box, agreed && styles.boxOn]}><Text style={styles.tick}>{agreed ? '✓' : ''}</Text></View>
-          <Text style={styles.agreeText}>I accept the NESAM agent terms.</Text>
-        </Pressable>
+        <View style={styles.terms}>
+          <Pressable onPress={() => { setAgreed((a) => !a); setError(''); }} accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} style={styles.agree}>
+            <View style={[styles.box, agreed && styles.boxOn]}><Text style={styles.tick}>{agreed ? '✓' : ''}</Text></View>
+            <Text style={styles.agreeText} numberOfLines={1}>I accept the agent terms</Text>
+          </Pressable>
+          <Pressable onPress={() => setReading((r) => !r)} accessibilityRole="button" hitSlop={8}>
+            <Text style={styles.readLink}>{reading ? 'Hide terms' : 'Read terms'}</Text>
+          </Pressable>
+        </View>
+        {reading ? (
+          <View style={styles.termsBody}>
+            {AGENT_TERMS.map((line, i) => <Text key={line} style={styles.term}>{i + 1}. {line}</Text>)}
+          </View>
+        ) : null}
         <Feedback tone="error" message={error} />
         <Btn title={busy ? 'Sending…' : 'Submit for approval'} busy={busy} full onPress={() => void submit()} style={{ marginTop: 14 }} />
         <Btn title="Sign out" kind="text" full disabled={busy} onPress={onSignOut} />
@@ -182,21 +219,28 @@ export function AgentArea({ user, onSignOut }: { user: User; onSignOut: () => vo
 }
 
 const styles = StyleSheet.create({
-  term: { fontSize: 12, lineHeight: 18, color: AUTH.muted, marginTop: 6 },
-  agree: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40, marginTop: 6 },
-  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  head: { alignItems: 'center', paddingTop: 6 },
+  headIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  headTitle: { marginTop: 8, fontSize: 18, lineHeight: 23, fontWeight: '700', color: AUTH.ink, textAlign: 'center' },
+  section: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 22 },
+  sectionText: { fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', color: colors.primary },
+  sectionLine: { flex: 1, height: 1, backgroundColor: colors.primaryBorder },
+  terms: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 16, paddingHorizontal: 12, paddingVertical: 2, borderRadius: 10, backgroundColor: colors.primarySoft },
+  termsBody: { marginTop: 8, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: AUTH.fieldLine, gap: 4 },
+  readLink: { fontSize: 12, fontWeight: '700', color: colors.primary },
+  term: { fontSize: 12, lineHeight: 18, color: AUTH.muted, marginTop: 4 },
+  agree: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
+  box: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.primary },
   tick: { color: colors.white, fontSize: 13, fontWeight: '700' },
-  agreeText: { flex: 1, fontSize: 13, fontWeight: '600', color: AUTH.ink },
-  field: { marginTop: 12, borderWidth: 1, borderColor: AUTH.fieldLine, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 },
-  label: { fontSize: 11, fontWeight: '600', color: AUTH.muted },
-  input: { fontSize: 15, fontWeight: '600', color: AUTH.ink, paddingVertical: 4, minWidth: 0 },
-  kinds: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  kind: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 999, borderWidth: 1.5, borderColor: colors.primaryBorder },
-  kindOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  kindText: { fontSize: 13, fontWeight: '700', color: colors.primary },
-  photos: { flexDirection: 'row', gap: 10, marginTop: 10, marginBottom: 4 },
-  photo: { flex: 1, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.primaryBorder, borderRadius: 12, padding: 12, gap: 4 },
+  agreeText: { flex: 1, fontSize: 12.5, fontWeight: '600', color: AUTH.ink },
+  field: { marginTop: 8, borderWidth: 1, borderColor: AUTH.fieldLine, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: colors.white },
+  fieldOn: { borderColor: colors.primary },
+  label: { fontSize: 10.5, fontWeight: '600', color: AUTH.muted },
+  input: { fontSize: 14, fontWeight: '600', color: AUTH.ink, paddingVertical: 1, minWidth: 0, minHeight: 22 },
+  photos: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  photo: { flex: 1, minHeight: 112, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.primaryBorder, borderRadius: 14, paddingHorizontal: 8, paddingVertical: 12, gap: 4 },
   photoDone: { borderStyle: 'solid', borderColor: colors.successBorder, backgroundColor: colors.successSoft },
-  photoText: { fontSize: 13.5, fontWeight: '700', color: AUTH.ink },
+  photoLabel: { fontSize: 13, fontWeight: '700', color: AUTH.ink, textAlign: 'center' },
+  photoText: { fontSize: 11.5, fontWeight: '600', color: AUTH.muted, textAlign: 'center' },
 });

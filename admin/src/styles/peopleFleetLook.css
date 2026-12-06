@@ -367,3 +367,11 @@
   html body .ds-workspace:is([data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles']) .ds-main .prg .prg-desk .ds-filterbar .ds-field { flex: 1 1 100%; }
   html body:has(.ds-workspace:is([data-route='customers'], [data-route='business'], [data-route='drivers'], [data-route='vendors'], [data-route='vendor-drivers'], [data-route='vehicles'], [data-route='verification'], [data-route='partner-links'])) .ds-overlay[data-page-popup] .ds-tabs:where(:not(.ds-stage-tabs)) { width: 100%; }
 }
+
+/* ═══ Partner links: tabs, filter bar and registers sit in the centre like the title and the four counts ═══════ */
+@media screen {
+  html body .ds-workspace[data-route='partner-links'] .ds-main [role='tablist'] { justify-content: center; width: fit-content; margin-inline: auto; }
+  html body .ds-workspace[data-route='partner-links'] .ds-main .pl-bar { justify-content: center; }
+  html body .ds-workspace[data-route='partner-links'] .ds-main .pl-table :is(thead th, tbody td) { text-align: center; vertical-align: middle; }
+  html body .ds-workspace[data-route='partner-links'] .ds-main .pl-table tbody td > div { margin-inline: auto; }
+}

@@ -524,6 +524,8 @@ export interface DriverPenalty {
   disputeNote: string;
   issuedAt: Date | null;
   issuedByName: string;
+  /** Charged to the driver's fleet partner for a duty this driver was on: shown to the driver, not theirs to pay or dispute. */
+  fleetCharge?: boolean;
 }
 
 // ── Local duty ("continuous moving") ────────────────────────────────────────

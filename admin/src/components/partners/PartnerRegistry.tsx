@@ -14,7 +14,7 @@ import { subscribeWallets, walletKey, type Wallet } from "../../services/earning
 import Statement from "../accounts/Statement";
 import { subscribeStaffAccounts } from "../../services/staffService";
 import {
-  ACCOUNTS, APPROVALS, DURATIONS, accountOf, approvalOf, attachRegisteredVehicle, changeAccount, closeFullFinal, decideApproval, disputeOf, editPartnerProfile, isHold,
+  ACCOUNTS, APPROVALS, DURATIONS, accountOf, approvalOf, attachRegisteredVehicle, changeAccount, closeFullFinal, convertDriverAccount, decideApproval, disputeOf, editPartnerProfile, isHold,
   ownVehicleState, plateHolder, transferAttachment, type Account, type AccountAction, type Approval, type HistoryEntry, type PartnerKind, type Raw,
 } from "../../domain/partners";
 import { OTHER_REASON, accountReasons } from "../../domain/accountReasons";
@@ -417,7 +417,7 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
 }) {
   const data = useOfficeData();
   const [tab, setTab] = useState<PTab>("Overview");
-  const [sheet, setSheet] = useState<"account" | "edit" | "ff" | "panel" | "transfer" | null>(null);
+  const [sheet, setSheet] = useState<"account" | "edit" | "ff" | "panel" | "transfer" | "convert" | null>(null);
   const [action, setAction] = useState<AccountAction>("Suspend ID");
   const duties = useMemo(() => dutiesOf(row, data.bookings ?? []), [row, data.bookings]);
   const cfg = CONFIG[row.kind];
@@ -491,6 +491,7 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
       <div className="flex flex-wrap gap-2 mt-5">
         {accountButtons}
         <Button variant="ghost" icon="pencil" onClick={() => setSheet("edit")}>Edit profile</Button>
+        {(row.kind === "driver" || row.kind === "vendor-driver") && !row.raw.__invite && <Button icon="arrow-left-right" onClick={() => setSheet("convert")}>{row.kind === "driver" ? "Convert to Fleet Driver" : "Convert to Nesam Driver"}</Button>}
         {row.kind !== "vehicle" && <Button variant="ghost" icon="file-check-2" onClick={() => setSheet("ff")}>Full &amp; Final</Button>}
         {row.kind !== "vehicle" && !row.raw.__invite && <LoginDevices role={row.kind === "vendor" ? "vendor" : "driver"} accountId={String(row.raw.id)} name={row.name} code={row.code} />}
         {(row.kind === "driver" || row.kind === "vendor-driver") && !row.raw.__invite && <DeleteDriverId driverId={String(row.raw.id)} name={row.name} code={row.code} onDeleted={(t) => { onClose(); onToast(t); }} />}
@@ -539,6 +540,7 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
       {sheet === "edit" && row.kind !== "vehicle" && <EditSheet row={row} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); onToast(t); }} />}
       {sheet === "ff" && <FullFinalSheet row={row} duties={duties} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); onToast(t); }} />}
       {sheet === "panel" && <PartnerPanelSheet row={row} onClose={() => setSheet(null)} />}
+      {sheet === "convert" && (row.kind === "driver" || row.kind === "vendor-driver") && <ConvertSheet row={row} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); onClose(); onToast(t); }} />}
       {sheet === "transfer" && row.kind !== "vendor" && <TransferSheet row={row} duties={duties.filter((b) => ACTIVE.includes(b.status))} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); onToast(t); }} />}
     </Modal>
   );
@@ -921,6 +923,47 @@ function PartnerPanelSheet({ row, onClose }: { row: PartnerRow; onClose: () => v
       {tab === "Bids" && <EmptyState title="Bids are listed on each published duty" hint="Open Bookings → Published → Manage to see bids from this partner." />}
       {tab === "Bookings" && (mine.length === 0 ? <EmptyState /> : <ul className="ds-activity">{mine.map((b) => <li key={b.id}><strong><BookingLink id={b.id}>{b.bookingId || b.id}</BookingLink> · {displayName(b.pickup)} → {displayName(b.drop)}</strong><span>{b.status}</span><small>{refDateTime(bookingPickupDate(b))}</small><ReportingTime b={b} /></li>)}</ul>)}
       <p className="text-[11px] text-faint mt-3">Customer contact follows Master / eye-access rules.</p>
+    </Modal>
+  );
+}
+
+/** Nesam Driver ↔ Fleet Driver, by the office only. Refused while a duty, penalty or wallet balance is still open. */
+function ConvertSheet({ row, onClose, onDone }: { row: PartnerRow; onClose: () => void; onDone: (t: string) => void }) {
+  const data = useOfficeData();
+  const toFleet = row.kind === "driver";
+  const vendors = data.vendors.filter((v) => /approved|active/i.test(String(v.status)));
+  const [to, setTo] = useState("");
+  const [reason, setReason] = useState("");
+  const [ok, setOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const v = toFleet ? vendors.find((x) => x.id === to) : null;
+    if (toFleet && !v) return setError("Choose the Nesam partner whose Fleet Driver this will be.");
+    if (reason.trim().length < 5) return setError("Record the reason (at least 5 characters).");
+    if (!ok) return setError("Confirm the driver has agreed to this change.");
+    setBusy(true);
+    setError(null);
+    try {
+      await convertDriverAccount(row.id, v ? { id: v.id, name: v.companyName || v.name } : null, reason.trim());
+      onDone(`${displayName(row.name)} is now a ${toFleet ? "Fleet Driver" : "Nesam Driver"}.`);
+    } catch (err) { setError(err instanceof Error && err.message ? err.message : "The change was not saved."); setBusy(false); }
+  };
+  return (
+    <Modal title={toFleet ? "Convert to Fleet Driver" : "Convert to Nesam Driver"} onClose={onClose} busy={busy} footer={<Button variant="primary" type="submit" form="convert-form" loading={busy}>Convert</Button>}>
+      <form id="convert-form" onSubmit={save} className="grid gap-4" noValidate>
+        <ErrorLine text={error} />
+        <div className="ds-sheet-card" style={{ marginBottom: 0 }}><span>Driver</span><strong>{displayName(row.name)}</strong><small>{row.code}{row.phone ? ` · +91 ${row.phone.replace(/^\+?91/, "")}` : ""} · {toFleet ? "Nesam Driver" : `Fleet Driver · ${row.linked || "—"}`}</small></div>
+        {toFleet ? (
+          <label className="ds-field"><span>Nesam partner (the fleet)</span><select className="ds-select" value={to} onChange={(e) => setTo(e.target.value)}><option value="">Choose Nesam partner</option>{vendors.map((v) => <option key={v.id} value={v.id}>{displayName(v.companyName) || displayName(v.name)}</option>)}</select></label>
+        ) : (
+          <div className="ds-note">The driver leaves {row.linked || "the fleet"} and works on their own: own wallet, own vehicle. Link their vehicle afterwards from the Nesam Drivers list.</div>
+        )}
+        <div className="ds-note">Same ID and sign-in; trips and statements stay as they are. It is refused while a duty, a local duty, an open penalty or any wallet balance is still open. The paired vehicle is released.</div>
+        <label className="ds-field"><span>Reason</span><input className="ds-input" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <label className="ds-check"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />The driver has agreed to this change</label>
+      </form>
     </Modal>
   );
 }

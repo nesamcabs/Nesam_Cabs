@@ -144,9 +144,13 @@ function QueueRow({ it, onReview }: { it: Item; onReview: () => void }) {
           {again > 0 && <p className="vq-again"><Icon name="refresh-cw" size={12} />{again} re-uploaded · check only {again === 1 ? "this" : "these"}</p>}
         </div>
       </div>
-      {it.expiring.length > 0
-        ? <ul className="vq-papers" aria-label="Papers running out">{it.expiring.map((x) => <ExpiryTag key={x} text={x} />)}</ul>
-        : <p className="vq-clear"><Icon name="shield-check" size={15} />No paper expiring in 30 days</p>}
+      {it.status === "Rejected"
+        ? <p className="vq-clear"><Icon name="circle-x" size={15} />Application rejected</p>
+        : it.expiring.length > 0
+          ? <ul className="vq-papers" aria-label="Papers running out">{it.expiring.map((x) => <ExpiryTag key={x} text={x} />)}</ul>
+          : count === 0
+            ? <p className="vq-clear"><Icon name="file-text" size={15} />Documents not uploaded yet</p>
+            : <p className="vq-clear"><Icon name="shield-check" size={15} />No paper expiring in 30 days</p>}
       <span className={count ? "vq-count" : "vq-count vq-count--none"}><Icon name="file-text" size={14} />{count ? `${count} document${count === 1 ? "" : "s"}` : "No documents"}</span>
       <span className="vq-status"><Badge tone={toneForStatus(it.status === "Renewal" ? "expiring" : it.status === "Documents updated" || it.status === "Unapproved" || it.status === "Changes requested" ? "pending" : it.status)}>{it.status}</Badge></span>
       <Button size="sm" icon="eye" className="vq-open" onClick={onReview}>Review</Button>

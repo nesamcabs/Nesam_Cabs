@@ -1,6 +1,6 @@
 // Updates → Agent Booking: the switch and rules, 12-hour invite links, agents with their money, withdrawals and the
 // bookings agents made.
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { getDownloadURL, ref } from "firebase/storage";
 import { db, storage } from "../services/firebase";
@@ -21,8 +21,11 @@ type Action = "approve" | "reject" | "suspend" | "reactivate";
 interface Stamp { toMillis: () => number }
 interface Invite { id: string; note?: string; status?: string; expiresAt?: Stamp; createdAt?: Stamp }
 interface Agent {
-  id: string; code?: string; name?: string; business?: string; address?: string; phone?: string; upi?: string;
-  idKind?: string; idPhoto?: string; selfie?: string; status?: AgentStatus; reason?: string; createdAt?: Stamp;
+  id: string; code?: string; name?: string; business?: string; address?: string; phone?: string; email?: string; upi?: string;
+  panNumber?: string; aadhaarFront?: string; aadhaarBack?: string; panPhoto?: string; selfie?: string;
+  /** Applications made before the Aadhaar and PAN photos were asked separately. */
+  idKind?: string; idPhoto?: string;
+  status?: AgentStatus; reason?: string; createdAt?: Stamp;
   deposit?: { amount?: number; note?: string };
 }
 interface Wallet { id: string; available?: number; pending?: number; reserved?: number; earned?: number }
@@ -199,20 +202,29 @@ function AgentRow({ agent, wallet, canEdit, canPay, onFail }: { agent: Agent; wa
     else if (asking.kind === "adjust") void run("adjustAgentWallet", { amount: Number(amount), note: reason, requestId: newId("adj") });
     else void decide(asking.kind);
   };
-  const photo = (path: string | undefined, label: string) => path
-    ? <button type="button" className="ag-link" onClick={() => void openPhoto(path, onFail)}>{label}</button>
-    : null;
+  const papers: [string | undefined, string][] = [
+    [agent.aadhaarFront, "Aadhaar front"], [agent.aadhaarBack, "Aadhaar back"], [agent.panPhoto, "PAN card"], [agent.selfie, "Selfie"],
+    [agent.idPhoto, `${agent.idKind ?? "ID"} photo`],
+  ];
   const ready = reason.trim().length >= 3 && (!money || /^-?\d+$/.test(amount));
 
   return (
     <li className="ag-agent">
       <div className="ag-who">
         <strong>{formatName(agent.name ?? "")}</strong>
-        <span>{agent.code ? `${agent.code} · ` : ""}{agent.phone}</span>
+        <span>{agent.code ? `${agent.code} · ` : ""}{agent.phone}{agent.email ? ` · ${agent.email}` : ""}</span>
       </div>
       <div className="ag-what">
         <span>{agent.business} · {agent.address}</span>
-        <span>UPI {agent.upi} · {photo(agent.idPhoto, `${agent.idKind} photo`)} · {photo(agent.selfie, "Selfie")}</span>
+        <span>UPI {agent.upi}{agent.panNumber ? ` · PAN ${agent.panNumber}` : ""}</span>
+        <span>
+          {papers.filter(([path]) => path).map(([path, label], i) => (
+            <Fragment key={label}>
+              {i ? " · " : null}
+              <button type="button" className="ag-link" onClick={() => void openPhoto(path!, onFail)}>{label}</button>
+            </Fragment>
+          ))}
+        </span>
         {status === "APPROVED" || status === "SUSPENDED" ? (
           <span className="ag-money">Wallet {rupees(wallet?.available)} · Waiting {rupees(wallet?.pending)} · Earned {rupees(wallet?.earned)} · Deposit {rupees(agent.deposit?.amount)}</span>
         ) : null}

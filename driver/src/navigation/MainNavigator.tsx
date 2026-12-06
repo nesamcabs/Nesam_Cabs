@@ -67,7 +67,7 @@ function WorkspaceOverlays({ requests }: { requests: RideRequests }) {
   const { notifications, penalties, nextTrip, account } = useDriverData();
   const fleet = !!account.driver.vendorId;
   const [doneIds, setDoneIds] = useState<string[]>([]);
-  const pending = penalties.find((p) => p.status === 'Pending' && !p.acknowledged && !doneIds.includes(p.id));
+  const pending = penalties.find((p) => p.status === 'Pending' && !p.fleetCharge && !p.acknowledged && !doneIds.includes(p.id));
   // The push listener is registered once; it reads the trip to open (and the driver kind) from refs.
   const tripRef = useRef<string | undefined>(undefined);
   const fleetRef = useRef(fleet);

@@ -202,8 +202,7 @@ export function ProfileSectionScreen({ route }: Props) {
             <Cell label="Address" value={[driver.address, driver.city, driver.pincode].filter(Boolean).join(', ')} wide={!!(driver.address || driver.city || driver.pincode)} />
           </View>
         </NxSheet>
-        {/* A fleet driver has no Wallet page, so theirs stays here. */}
-        {fleet ? payoutAccount : null}
+        {/* A fleet driver has no payout account: the fleet partner is paid, not the driver. */}
         <NxSheet>
           <View style={styles.centerHead}>
             <Text style={styles.headTitle} accessibilityRole="header">Licence & ID</Text>
