@@ -17,17 +17,11 @@ test('incentive: off by default, limits kept, drivers on and vendors off unless 
   assert.deepEqual(U.incentiveOf({}), { on: false, trips: 10, bonus: 500, drivers: true, vendors: false, who: 'all', driverIds: [] });
   const r = U.incentiveOf({ incentive: { on: true, trips: 0, bonus: 999999999, vendors: true } });
   assert.equal(r.trips, 10); assert.equal(r.bonus, 500); assert.equal(r.vendors, true);
-  assert.deepEqual(U.incentiveWinners({ ...r, on: false }, new Map([['a', 50]])), []);
-  assert.deepEqual(U.incentiveWinners({ ...r, on: true, trips: 5 }, new Map([['b', 5], ['a', 4], ['c', 9]])), ['b', 'c']);
 });
 
-test('incentive: a chosen list limits who gets it, and a driver blocked for the week is skipped', () => {
+test('incentive: the chosen list and the blocks are read cleanly', () => {
   const rule = U.incentiveOf({ incentive: { on: true, trips: 5, who: 'selected', driverIds: ['a', 'b', 'a', 7, 'bad id!'] } });
   assert.equal(rule.who, 'selected'); assert.deepEqual(rule.driverIds, ['a', 'b']);
-  const counts = new Map([['a', 6], ['b', 9], ['c', 9], ['d', 1]]);
-  assert.deepEqual(U.incentiveWinners(rule, counts), ['a', 'b', 'c']);                          // no limit given: everyone who reached it
-  assert.deepEqual(U.incentiveWinners(rule, counts, { only: rule.driverIds }), ['a', 'b']);            // chosen list only
-  assert.deepEqual(U.incentiveWinners(rule, counts, { only: rule.driverIds, blocked: ['b'] }), ['a']); // b blocked this week
   assert.deepEqual(U.incentiveBlocksOf({ incentiveBlocks: { '2026-12-07': ['b', 3] } }, '2026-12-07'), ['b']);
   assert.deepEqual(U.incentiveBlocksOf({}, '2026-12-07'), []);
   // the week running now, India time: Monday 7 Dec 00:10 IST starts 2026-12-07; Sunday 6 Dec 23:50 IST is still 2026-11-30

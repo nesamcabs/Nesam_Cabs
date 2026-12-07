@@ -29,6 +29,7 @@ import { formatDate, formatDateTime12 } from '../utils/time';
 import { describeError } from '../utils/retry';
 import { nx } from '../theme/nx';
 import { TdsNote } from '../components/nx/TdsNote';
+import { IncentiveCard } from '../components/nx/IncentiveCard';
 
 const TRIP_STATUS: Record<string, string> = { pending: 'Awaiting payment', available: 'In wallet', reserved: 'Held for payout', completed: 'Paid out', cancelled: 'Reversed' };
 const ENTRY_LABEL: Record<string, string> = {
@@ -111,6 +112,7 @@ export function EarningsScreen() {
           />
         ) : null}
         <CreditedSection area={area} />
+        <IncentiveCard refresh={completedTrips.length} />
         <ActivitySection area={area} />
         <View style={styles.walletLink}>
           <NxButton title="Open wallet" icon="wallet" variant="ghost" trailingIcon="arrow" onPress={() => navigation.navigate('ProfileSection', { section: 'wallet' })} style={styles.walletLinkButton} />

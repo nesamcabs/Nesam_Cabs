@@ -15,11 +15,13 @@ import {
   PAY_MINUTES, PAY_PENALTY_MAX, payToConfirmOf, ledgerAccessOf, type LedgerAccess,
   commissionRowOf, COMMISSION_MAX, validCommissionPercent, type CommissionRow,
   sharedPhoneRuleOf, SHARED_PHONE_LIMITS, SHARED_PHONE_WHO, type SharedPhoneRule, type SharedPhoneWho,
-  incentiveOf, INCENTIVE_LIMITS, serviceAreaOf, SERVICE_AREA_DEFAULT_MESSAGE, type IncentiveRule, type ServiceArea,
+  serviceAreaOf, SERVICE_AREA_DEFAULT_MESSAGE, type ServiceArea,
   expiryOfflineOn, PAUSE_DEFAULT_MESSAGE, PAUSE_MESSAGE_MAX, pauseRuleOf, type PauseKey, type PauseRule,
 } from "../domain/updates";
 import PayPayments from "../components/PayPayments";
-import { ChosenDrivers, WeekBoard } from "../components/IncentiveBoard";
+import { WeekBoard } from "../components/IncentiveBoard";
+import IncentivePlans from "../components/IncentivePlans";
+import { incentiveProblem, incentiveSettingsOf, incentiveToSave, type IncentiveSettings } from "../domain/incentives";
 import { GST_STATES } from "../domain/gstStates";
 import { inboxProblem, inboxSettingsOf, TEMPLATE_LIMITS, TEMPLATE_WORDS, type InboxSettings, type InboxTemplate } from "../domain/inboxSettings";
 import "../styles/ruleBoard.css";
@@ -656,32 +658,13 @@ function CommissionPage() {
 
 function IncentivePage() {
   const { saved, loadError, save, canEdit } = useUpdates();
-  const form = useForm<IncentiveRule>(saved === undefined ? undefined : incentiveOf(saved), (incentive) => save({ incentive }));
+  const form = useForm<IncentiveSettings>(saved === undefined ? undefined : incentiveSettingsOf(saved), (v) => save({ incentive: incentiveToSave(v, saved) }));
   const v = form.value;
   const locked = !canEdit || !v || form.busy;
-  const num = (x: string) => Number(x.replace(/\D/g, "")) || 0;
-  const problem = !v || !v.on ? "" : v.trips < INCENTIVE_LIMITS.trips.min || v.trips > INCENTIVE_LIMITS.trips.max ? "Trips must be from 1 to 500."
-    : v.bonus < INCENTIVE_LIMITS.bonus.min || v.bonus > INCENTIVE_LIMITS.bonus.max ? "The bonus must be from ₹1 to ₹1,00,000."
-    : !v.drivers && !v.vendors ? "Choose who gets it."
-    : v.drivers && v.who === "selected" && v.driverIds.length === 0 && !v.vendors ? "Choose at least one driver, or switch Only chosen drivers off." : "";
   return (
-    <Sheet title="Weekly incentive" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
-      help={<InfoTip title="Weekly incentive" what="A bonus that goes into the wallet of a partner who finishes enough trips in a week (Monday to Sunday, India time)." how="Checked once after each week ends. Each partner gets it once for a week; running the check again changes nothing. It shows in the wallet as a NESAM office adjustment and can be reversed by the Master account." caution="This pays real money. Fleet drivers have no wallet, so their trips count for their vendor. Start with a small bonus and watch the first week." />}>
-      <Lane icon="award" title="Rule" fieldsClass="up-three">
-        <OnOff label="Pay a weekly incentive" checked={v?.on === true} disabled={locked} onChange={(on) => v && form.change({ ...v, on })} />
-        <Tile label="Completed trips in the week" unit="trips" info={null} value={v?.trips ? String(v.trips) : ""} disabled={locked || !v?.on} inputMode="numeric" onChange={(x) => v && form.change({ ...v, trips: num(x) })} />
-        <Tile label="Bonus" unit="₹" info={null} value={v?.bonus ? String(v.bonus) : ""} disabled={locked || !v?.on} inputMode="numeric" onChange={(x) => v && form.change({ ...v, bonus: num(x) })} />
-      </Lane>
-      <Lane icon="users" title="Who gets it" fieldsClass="up-two">
-        <OnOff label="Nesam Drivers (own trips)" checked={v?.drivers === true} disabled={locked || !v?.on} onChange={(drivers) => v && form.change({ ...v, drivers })} />
-        <OnOff label="Nesam Partners (trips of their fleet)" checked={v?.vendors === true} disabled={locked || !v?.on} onChange={(vendors) => v && form.change({ ...v, vendors })} />
-      </Lane>
-      {v?.on && v.drivers ? (
-        <Lane icon="user-round-check" title="Chosen drivers" fieldsClass="up-one">
-          <OnOff label="Only chosen drivers get it (the others are not paid)" checked={v.who === "selected"} disabled={locked} onChange={(on) => form.change({ ...v, who: on ? "selected" : "all" })} />
-          {v.who === "selected" ? <ChosenDrivers rule={v} disabled={locked} onChange={(driverIds) => form.change({ ...v, driverIds })} /> : null}
-        </Lane>
-      ) : null}
+    <Sheet title="Incentives" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={v ? incentiveProblem(v) : ""} />}
+      help={<InfoTip title="Incentives" what="Bonuses paid into the wallet of a Nesam Driver or Nesam Partner. Weekly ones are for Monday to Sunday, India time; the score bonus is for a calendar month." how="Checked once after the week or month ends, with the ratings and records saved by then. Each partner gets each bonus once. One switched on today is paid for the running week or month, never for one already over. On time counts only arrivals the app recorded. Services choose which trips count; the NESAM Score itself covers all trips." caution="This pays real money. Fleet drivers have no wallet, so their trips count for their partner. Start with small amounts and watch the first week." />}>
+      {v ? <IncentivePlans value={v} disabled={locked} onChange={form.change} /> : null}
       <Lane icon="timer" title="This week" fieldsClass="up-one">
         <WeekBoard saved={saved} canEdit={canEdit} />
       </Lane>

@@ -24,8 +24,8 @@ export interface BookingDraft {
   categoryId: string;
   /** The booking server records Cash or UPI. */
   payment: PaymentMethod;
-  /** 'cng' when the rider picked the CNG option of the chosen vehicle. */
-  fuelType: '' | 'cng';
+  /** The booking's fuel. '' until one is chosen: the cab list then takes CNG wherever a CNG fare is offered. */
+  fuelType: '' | 'cng' | 'diesel';
   /** A code the rider has applied (re-validated against every fare). */
   promoCode: string;
   notes: string;
@@ -134,7 +134,7 @@ export function loadDraft(): BookingDraft {
       tripEndAt: scheduled && endAt && !Number.isNaN(endAt.getTime()) && endAt.getTime() >= scheduled.getTime() ? endAt : null,
       categoryId: typeof d.categoryId === 'string' ? d.categoryId : '',
       payment: d.payment === 'UPI' ? 'UPI' : 'Cash',
-      fuelType: d.fuelType === 'cng' ? 'cng' : '',
+      fuelType: d.fuelType === 'cng' || d.fuelType === 'diesel' ? d.fuelType : '',
       promoCode: typeof d.promoCode === 'string' ? d.promoCode : '',
       notes: typeof d.notes === 'string' ? d.notes.slice(0, 300) : '',
       roofCarrier: d.roofCarrier === true,

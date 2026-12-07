@@ -36,6 +36,12 @@ export interface QuotationInput {
   design?: string;
   /** "09 Dec 2026": printed as "Valid until" when set. */
   validUntil?: string;
+  /** Which sections are printed; a missing key keeps the design's usual. */
+  show?: Partial<QuotationShow>;
+  /** The rule lists the office has rewritten; a missing list prints the standard one. */
+  rules?: QuotationRules;
+  /** The closing line; "" prints none, missing prints the standard one. A draft keeps its own warning. */
+  footer?: string;
 }
 
 // ── The designs ──
@@ -49,9 +55,53 @@ export type QuotationDesignId = (typeof QUOTATION_DESIGNS)[number]["id"];
 export const DEFAULT_QUOTATION_DESIGN: QuotationDesignId = "q1";
 export const quotationDesignOf = (v: unknown): QuotationDesignId => QUOTATION_DESIGNS.find((d) => d.id === v)?.id ?? DEFAULT_QUOTATION_DESIGN;
 
+// ── What the office can change (Settings → Nesam Cabs → Quotation), kept in settings/config ──
+export const RULE_GROUPS = ["general", "One Way", "Round Trip", "Airport", "Rental", "Local", "Multicity"] as const;
+export type RuleGroup = (typeof RULE_GROUPS)[number];
+export type QuotationRules = Partial<Record<RuleGroup, string[]>>;
+export const SHOW_KEYS = ["customer", "covers", "note", "rules", "sign", "accepted"] as const;
+export type ShowKey = (typeof SHOW_KEYS)[number];
+export type QuotationShow = Record<ShowKey, boolean>;
+export const RULE_MAX = 400;
+export const RULES_PER_GROUP = 25;
+export const FOOTER_MAX = 220;
+export const STANDARD_FOOTER = "This quotation is for the trip described above. Fares are as shown for the date and details given.";
+
+/** Everything is printed unless switched off; only the Two pages design carries the customer's Accepted-by line by itself. */
+export const showOf = (show: Partial<QuotationShow> | undefined, design: unknown): QuotationShow => ({
+  customer: true, covers: true, note: true, rules: true, sign: true, accepted: quotationDesignOf(design) === "q4", ...show,
+});
+
+export interface QuotationOptions { design: QuotationDesignId; validDays: number; show: Partial<QuotationShow>; rules: QuotationRules; footer: string }
+
+/** The saved choices, read safely: anything missing or of the wrong kind falls back to the standard. */
+export function quotationOptionsOf(d: Record<string, unknown> | null | undefined): QuotationOptions {
+  const days = Number(d?.quotationValidDays ?? 2);
+  const savedShow = (d?.quotationShow ?? {}) as Record<string, unknown>;
+  const show: Partial<QuotationShow> = {};
+  for (const k of SHOW_KEYS) if (typeof savedShow[k] === "boolean") show[k] = savedShow[k] as boolean;
+  const savedRules = (d?.quotationRules ?? {}) as Record<string, unknown>;
+  const rules: QuotationRules = {};
+  for (const g of RULE_GROUPS) { const list = savedRules[g]; if (Array.isArray(list)) rules[g] = list.filter((t): t is string => typeof t === "string"); }
+  return {
+    design: quotationDesignOf(d?.quotationDesign),
+    validDays: Number.isFinite(days) && days >= 0 && days <= 365 ? Math.round(days) : 2,
+    show, rules,
+    footer: typeof d?.quotationFooter === "string" ? d.quotationFooter : STANDARD_FOOTER,
+  };
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "09 Dec 2026": today in India, or so many days after it. */
+export function indiaDateText(afterDays = 0): string {
+  const d = new Date(Date.now() + 5.5 * 3600_000 + afterDays * 86_400_000);
+  return `${String(d.getUTCDate()).padStart(2, "0")} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
 /**
- * Rules and regulations printed on every quotation: the ones for every trip, then the ones for the service quoted. They follow the
- * customer website's "Trip Rules & Charges" (user/web PolicySections.tsx), without its app-only wording. Keep the two in step.
+ * Rules and regulations printed on every quotation: the ones for the service quoted, then the ones for every trip. The standard text
+ * follows the customer website's "Trip Rules & Charges" (user/web PolicySections.tsx), without its app-only wording. The office may
+ * rewrite any list in admin; that changes the quotation only, not the website.
  */
 const GENERAL_RULES = [
   "Tolls, parking, state entry taxes and permits are not included in the fare. They are paid at actual cost, directly or against the receipt.",
@@ -98,6 +148,12 @@ const SERVICE_RULES: Record<string, string[]> = {
   ],
 };
 
+export const STANDARD_RULES: Record<RuleGroup, string[]> = {
+  general: GENERAL_RULES,
+  "One Way": SERVICE_RULES["One Way"], "Round Trip": SERVICE_RULES["Round Trip"], Airport: SERVICE_RULES.Airport,
+  Rental: SERVICE_RULES.Rental, Local: SERVICE_RULES.Local, Multicity: SERVICE_RULES.Multicity,
+};
+
 type RGB = [number, number, number];
 const W = 210, H = 297, M = 18, RIGHT = W - M, CW = RIGHT - M;
 const RED: RGB = [214, 22, 42];
@@ -110,6 +166,7 @@ interface Ctx {
   doc: jsPDF;
   w: ReturnType<typeof writer>;
   q: QuotationInput;
+  show: QuotationShow;
   y: number;
   x0: number;
   cw: number;
@@ -162,12 +219,14 @@ function note(c: Ctx) {
   for (const para of c.q.note.split("\n")) for (const r of c.w.wrap(para.trim() || " ", c.cw, 9.5)) { c.ensure(5); c.w.put(r, c.x0, c.y, { size: 9.5 }); c.y += 4.8; }
 }
 
-const rulesOf = (q: QuotationInput) => [...(SERVICE_RULES[q.service] ?? []), ...GENERAL_RULES];
-const rulesHeading = (q: QuotationInput) => `Rules and regulations${SERVICE_RULES[q.service] ? ` · ${q.service}` : ""}`;
+const serviceRulesOf = (q: QuotationInput) => (RULE_GROUPS as readonly string[]).includes(q.service) ? q.rules?.[q.service as RuleGroup] ?? STANDARD_RULES[q.service as RuleGroup] : [];
+const rulesOf = (q: QuotationInput) => [...serviceRulesOf(q), ...(q.rules?.general ?? STANDARD_RULES.general)].map((t) => t.trim()).filter(Boolean);
+const rulesHeading = (q: QuotationInput) => `Rules and regulations${serviceRulesOf(q).some((t) => t.trim()) ? ` · ${q.service}` : ""}`;
 
 /** The rules, numbered. `columns: 2` sets them in two even columns (falls back to one when they do not fit on the page). */
 function rules(c: Ctx, o: { columns?: 1 | 2; size?: number; heading?: boolean } = {}) {
   const size = o.size ?? 8.8, step = size * 0.49, list = rulesOf(c.q);
+  if (!c.show.rules || !list.length) return;
   c.y += 5;
   c.ensure(16);
   if (o.heading !== false) { c.ink(RED); c.w.put(rulesHeading(c.q), c.x0, c.y, { size: 9.5, bold: true }); c.y += 5.4; }
@@ -242,28 +301,38 @@ function fareTable(c: Ctx) {
   }
 }
 
-/** Valid-until on the left, the signature on the right. */
-function signRow(c: Ctx, o: { accepted?: boolean } = {}) {
-  c.ensure(o.accepted ? 36 : 24);
+/** Valid-until (or the customer's Accepted-by line) on the left, the company signature on the right. */
+function signRow(c: Ctx, o: { valid?: boolean } = {}) {
+  const { accepted, sign } = c.show;
+  const valid = o.valid !== false ? c.q.validUntil : undefined;
+  if (!accepted && !sign && !valid) return;
+  const { doc, w } = c;
+  c.ensure((accepted || sign ? 24 : 12) + (accepted && valid ? 6 : 0));
   c.y += 4;
-  const { doc, w } = c, right = c.x0 + c.cw;
-  if (o.accepted) {
+  const right = c.x0 + c.cw;
+  // With an Accepted-by line on the left, the validity moves to its own line above.
+  if (accepted && valid) { c.ink(GREY); w.put(`Valid until ${valid}`, c.x0, c.y, { size: 9 }); c.y += 7; }
+  if (accepted) {
     c.ink(GREY); w.put("Accepted by (customer)", c.x0, c.y, { size: 8.5 });
-    doc.setDrawColor(...GREY); doc.setLineWidth(0.25); doc.line(c.x0, c.y + 12, c.x0 + 70, c.y + 12);
+    doc.setDrawColor(...GREY); doc.setLineWidth(0.25); doc.line(c.x0, c.y + 12, c.x0 + Math.min(70, c.cw - 62), c.y + 12);
     c.ink(null); w.put("Name and signature", c.x0, c.y + 16.5, { size: 8.5, bold: true });
-  } else if (c.q.validUntil) {
+  } else if (valid) {
     c.ink(GREY); w.put("Valid until", c.x0, c.y, { size: 8.5 });
-    c.ink(null); w.put(c.q.validUntil, c.x0, c.y + 5, { size: 10.5, bold: true });
+    c.ink(null); w.put(valid, c.x0, c.y + 5, { size: 10.5, bold: true });
   }
-  c.ink(GREY); w.put(`For ${c.q.company.name || "Nesam Tours & Travels"}`, right, c.y, { size: 8.5, align: "right" });
-  c.ink(null); w.put("Authorised Signatory", right, c.y + 16.5, { size: 8.5, bold: true, align: "right" });
-  doc.setDrawColor(...GREY); doc.setLineWidth(0.25); doc.line(right - 56, c.y + 12, right, c.y + 12);
-  c.y += 20;
+  if (sign) {
+    c.ink(GREY); w.put(`For ${c.q.company.name || "Nesam Tours & Travels"}`, right, c.y, { size: 8.5, align: "right" });
+    c.ink(null); w.put("Authorised Signatory", right, c.y + 16.5, { size: 8.5, bold: true, align: "right" });
+    doc.setDrawColor(...GREY); doc.setLineWidth(0.25); doc.line(right - 56, c.y + 12, right, c.y + 12);
+  }
+  c.y += accepted || sign ? 20 : 8;
 }
 
 /** The one grey closing line sits just above the footer, so it never pushes a page break by itself. */
 function closing(c: Ctx) {
-  const rows = c.w.wrap(c.q.draft ? "This is a draft estimate and is not yet confirmed." : "This quotation is for the trip described above. Fares are as shown for the date and details given.", c.cw, 8.5);
+  const text = (c.q.draft ? "This is a draft estimate and is not yet confirmed." : c.q.footer ?? STANDARD_FOOTER).trim();
+  if (!text) return;
+  const rows = c.w.wrap(text, c.cw, 8.5);
   let y = H - 19 - (rows.length - 1) * 4.2;
   if (c.y + 2 > y) { c.newPage(); y = c.y; }
   c.ink(GREY);
@@ -489,10 +558,16 @@ function drawQ4(c: Ctx) {
   fareTable(c);
   covers(c, true);
   note(c);
-  c.y += 4;
-  c.ink(GREY);
-  w.put(`Rules and regulations are on page 2.${c.q.validUntil ? `  Valid until ${c.q.validUntil}.` : ""}`, c.x0, c.y, { size: 9 });
-  c.y += 8;
+  const hasRules = c.show.rules && rulesOf(c.q).length > 0;
+  const pointer = [hasRules ? "Rules and regulations are on page 2." : "", c.q.validUntil ? `Valid until ${c.q.validUntil}.` : ""].filter(Boolean).join("  ");
+  if (pointer) {
+    c.y += 4;
+    c.ink(GREY);
+    w.put(pointer, c.x0, c.y, { size: 9 });
+    c.y += 8;
+  }
+  // Without rules there is no second page: the signature closes the first.
+  if (!hasRules) { signRow(c, { valid: false }); closing(c); return; }
   closing(c);
   // Page 2
   c.newPage();
@@ -500,19 +575,27 @@ function drawQ4(c: Ctx) {
   c.ink(GREY); w.put(c.q.service, RIGHT, c.y - 3.5, { size: 9, align: "right" }); w.put(c.q.quoteNo, RIGHT, c.y + 1.5, { size: 9, align: "right" });
   c.y += 9;
   rules(c, { size: 9.6, heading: false });
-  signRow(c, { accepted: true });
+  signRow(c, { valid: false });
 }
 
 const DRAWERS: Record<QuotationDesignId, (c: Ctx) => void> = { q1: drawQ1, q2: drawQ2, q3: drawQ3, q4: drawQ4 };
 
-export function buildQuotationPdf(q: QuotationInput): jsPDF {
+export function buildQuotationPdf(input: QuotationInput): jsPDF {
+  // A section switched off is simply left empty, so no design has to know about it.
+  const show = showOf(input.show, input.design);
+  const q: QuotationInput = {
+    ...input,
+    ...(show.customer ? {} : { customerName: "", customerPhone: "" }),
+    ...(show.covers ? {} : { includes: [], excludes: [] }),
+    ...(show.note ? {} : { note: "" }),
+  };
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
   const w = writer(doc);
   const ink = (col: RGB | null) => (col ? doc.setTextColor(...col) : doc.setTextColor(0, 0, 0));
   const y0 = drawLetterhead(doc, w, q.company, { margin: M, brandName: q.brandName });
   drawLetterFooter(doc, w, q.company, M, q.brandName);
   const c: Ctx = {
-    doc, w, q, y: y0, x0: M, cw: CW, ink,
+    doc, w, q, show, y: y0, x0: M, cw: CW, ink,
     newPage: () => { doc.addPage(); drawLetterFooter(doc, w, q.company, M, q.brandName); c.y = 22; c.x0 = M; c.cw = CW; },
     ensure: (h) => { if (c.y + h > H - 24) c.newPage(); },
   };
@@ -520,16 +603,17 @@ export function buildQuotationPdf(q: QuotationInput): jsPDF {
   return doc;
 }
 
-/** Made-up details for the admin's preview of a design: no real customer, fare or company number. */
-export const sampleQuotation = (company: LetterheadCompany, design: string): QuotationInput => ({
-  company, quoteNo: "QT-20261207-1624", date: "07 Dec 2026", customerName: "Suresh", customerPhone: "+91 98765 43210",
-  service: "One Way", route: "Theni → Chennai", when: "08-12-2026 • 8:00 AM", distance: "Est. 505 km • ~8h 53m", fuel: "Diesel", addOns: [],
+/** Made-up details for the admin's preview of a design with the choices on screen: no real customer or fare. */
+export const sampleQuotation = (company: LetterheadCompany, o: QuotationOptions, service: string = "One Way"): QuotationInput => ({
+  company, quoteNo: "QT-SAMPLE-0000", date: indiaDateText(), customerName: "Suresh", customerPhone: "+91 98765 43210",
+  service, route: "Theni → Chennai", when: "08-12-2026 • 8:00 AM", distance: "Est. 505 km • ~8h 53m", fuel: "Diesel", addOns: [],
   lines: [
     { vehicle: "Wagon R Or Similar", seats: "4 Seats", extraKm: "Rs. 13/km", fare: "Rs. 7,664", note: "Includes 505.2 km" },
     { vehicle: "Dzire Or Similar", seats: "4 Seats", extraKm: "Rs. 14/km", fare: "Rs. 8,230", note: "Includes 505.2 km" },
     { vehicle: "Innova Or Similar", seats: "7 Seats", extraKm: "Rs. 20/km", fare: "Rs. 11,480", note: "Includes 505.2 km" },
   ],
-  includes: ["Driver Bata"], excludes: ["Toll", "Parking", "State Permit Tax"], note: "", draft: false, design, validUntil: "09 Dec 2026",
+  includes: ["Driver Bata"], excludes: ["Toll", "Parking", "State Permit Tax"], note: "", draft: false,
+  design: o.design, show: o.show, rules: o.rules, footer: o.footer, validUntil: o.validDays > 0 ? indiaDateText(o.validDays) : undefined,
 });
 
 export const quotationFileName = (q: QuotationInput) => `${q.quoteNo.replace(/[\\/:*?"<>|]+/g, "-")}.pdf`;

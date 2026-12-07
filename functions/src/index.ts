@@ -27,6 +27,7 @@ export { saveNightAllowance } from './nightAllowanceConfig';
 export { saveNotificationSounds } from './notificationSounds';
 export { getVendorReliability } from './vendorReliability';
 export { getNesamStar, getNesamStarBoard, getNesamStarSettings, saveNesamStarSettings } from './nesamStar';
+export { getMyIncentives } from './incentives';
 export { listExtraMoneyComplaints, reviewExtraMoneyComplaint } from './extraMoney';
 export { saveServiceRule, setServiceRuleStatus } from './serviceRules';
 export { issuePenalty, transitionPenalty, acknowledgePenalty, disputePenalty } from './penalties';

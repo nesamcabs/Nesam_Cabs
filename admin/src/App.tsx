@@ -146,7 +146,7 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   "updates-phones": { title: "Shared Phones", breadcrumb: ["Updates", "Shared Phones"] },
   "updates-commission": { title: "Commission", breadcrumb: ["Updates", "Commission"] },
   "updates-area": { title: "Service Area", breadcrumb: ["Updates", "Service Area"] },
-  "updates-incentive": { title: "Weekly Incentive", breadcrumb: ["Updates", "Weekly Incentive"] },
+  "updates-incentive": { title: "Incentives", breadcrumb: ["Updates", "Incentives"] },
   "updates-inbox": { title: "Inbox settings", breadcrumb: ["Updates", "Inbox"] },
   "updates-ownfleet": { title: "NESAM Own Fleet", breadcrumb: ["Master Control", "NESAM Own Fleet"] },
   "updates-ownpay": { title: "Own Payroll", breadcrumb: ["Master Control", "Own Payroll"] },

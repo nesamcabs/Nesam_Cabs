@@ -51,7 +51,7 @@ export const HUBS: HubDef[] = [
       { id: "updates-app", label: "App", icon: "smartphone" },
       { id: "updates-commission", label: "Commission", icon: "percent" },
       { id: "updates-bulk", label: "Bulk Wallet", icon: "wallet-cards" },
-      { id: "updates-incentive", label: "Weekly Incentive", icon: "gift" },
+      { id: "updates-incentive", label: "Incentives", icon: "gift" },
       { id: "legal", label: "Legal", icon: "lock-keyhole" },
     ],
   },

@@ -237,17 +237,6 @@ export function lastWeekIST(nowMs: number): { key: string; startMs: number; endM
 export function thisWeekIST(nowMs: number): { key: string; startMs: number; endMs: number } {
   return lastWeekIST(nowMs + 7 * 86400000);
 }
-/**
- * Partners who reached the trip count, from `counts` (partner id → completed trips). `only` limits it to a chosen list
- * (null = everyone); `blocked` are skipped for this week.
- */
-export function incentiveWinners(rule: IncentiveRule, counts: Map<string, number>, opts: { only?: string[] | null; blocked?: string[] } = {}): string[] {
-  if (!rule.on) return [];
-  const only = opts.only ? new Set(opts.only) : null;
-  const blocked = new Set(opts.blocked ?? []);
-  return [...counts].filter(([id, n]) => n >= rule.trips && (!only || only.has(id)) && !blocked.has(id)).map(([id]) => id).sort();
-}
-
 // ── One phone, many IDs (Updates → Shared Phones). Copy in admin/src/domain/updates.ts ──
 
 export interface SharedPhoneRule { on: boolean; maxIds: number; action: 'alert' | 'block' }

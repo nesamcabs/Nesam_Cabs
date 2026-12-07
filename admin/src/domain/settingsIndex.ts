@@ -86,7 +86,7 @@ const PAGE_WORDS: Record<string, [string, string]> = {
   "updates-commission": ["Percentage NESAM keeps on a duty that has no partner rate.", "commission percent partner rate"],
   "updates-phones": ["Shared phones: how many IDs one phone may serve, for NESAM Driver, Fleet Driver and NESAM Partner separately, and what to do when it is passed.", "one phone many ids shared phone refuse alert"],
   "updates-bulk": ["Add or remove money in many wallets at once.", "bulk wallet credit debit"],
-  "updates-incentive": ["Weekly incentive for drivers who finish enough trips.", "incentive bonus trips week"],
+  "updates-incentive": ["Bonuses for trips, stars, on-time arrival, no cancellation and the monthly score.", "incentive bonus trips week star score"],
   "updates-inbox": ["Settings of the customer inbox.", "inbox chat whatsapp"],
   "updates-ownfleet": ["The company's own salaried drivers.", "own fleet salaried employee driver"],
   "updates-ownpay": ["Payroll of the company's own drivers.", "salary payroll pay"],

@@ -145,6 +145,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   getDriverActivity: fns.getDriverActivity,
   getVendorReliability: fns.getVendorReliability,
   getNesamStar: fns.getNesamStar,
+  getMyIncentives: fns.getMyIncentives,
   getNesamStarBoard: fns.getNesamStarBoard,
   getNesamStarSettings: fns.getNesamStarSettings,
   saveNesamStarSettings: fns.saveNesamStarSettings,

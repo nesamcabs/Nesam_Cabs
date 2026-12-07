@@ -8,8 +8,7 @@ import type { FareBreakup } from '@core/utils/fareBreakup';
 
 export type Fuel = 'diesel' | 'cng';
 
-export const fuelOfDraft = (fuelType: '' | 'cng' | undefined): Fuel => (fuelType === 'cng' ? 'cng' : 'diesel');
-export const draftFuelOf = (fuel: Fuel): '' | 'cng' => (fuel === 'cng' ? 'cng' : '');
+export const fuelOfDraft = (fuelType: '' | Fuel | undefined): Fuel => (fuelType === 'cng' ? 'cng' : 'diesel');
 
 export interface FuelQuote {
   fare: FareBreakdown;

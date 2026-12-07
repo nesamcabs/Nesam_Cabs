@@ -26,3 +26,19 @@ html body .ib-rows button.is-danger { border-color: #b30f20; background: #b30f20
 html body .ib-rows button:disabled { opacity: .55; cursor: default; }
 html body .ib-ask:not(.ib-sheet *) { display: inline-flex; gap: 6px; }
 @media (max-width: 760px) { html body .ib-rows li { grid-template-columns: minmax(0, 1fr) auto; } html body .ib-bar, html body .ib-state { display: none; } }
+
+/* The five incentives and their safety rules. */
+html body .ip-plan { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+html body .ip-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+html body .ip-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; align-items: end; }
+html body .ip-slabs { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+html body .ip-slab { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 30px; gap: 12px; align-items: end; width: 100%; }
+html body .ip-remove { height: 30px; margin-bottom: 8px; border: 1px solid #f3c5ca; border-radius: 8px; background: #fff; color: #b30f20; font-size: 15px; cursor: pointer; }
+html body .ip-add { min-height: 30px; padding: 0 14px; border: 1px dashed #e5a3ab; border-radius: 8px; background: #fff; color: #b30f20; font-size: 12px; font-weight: 700; cursor: pointer; }
+html body .ip-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+html body .ip-chips span { min-width: 62px; color: #667085; font-size: 11.5px; font-weight: 600; }
+html body .ip-chips button { min-height: 28px; padding: 0 12px; border: 1px solid #e4e7ec; border-radius: 999px; background: #fff; color: #98a2b3; font-size: 12px; font-weight: 600; cursor: pointer; }
+html body .ip-chips button[aria-pressed="true"] { border-color: #d6162a; background: #fff6f6; color: #b30f20; }
+html body .ip-chips button:disabled, html body .ip-add:disabled, html body .ip-remove:disabled { opacity: .45; cursor: default; }
+@media (max-width: 760px) { html body .ip-values, html body .ip-pair { grid-template-columns: minmax(0, 1fr); } }
+html body .ip-plan .rb-box input { width: 9ch; }

@@ -31,7 +31,7 @@ import { runAutoApprovals } from './bookingOps';
 import { runQueuedAutoPublishes } from './autoPublish';
 import { sweepGstReview } from './gstDocuments';
 import { sweepCommissionInvoices } from './gstCommission';
-import { runWeeklyIncentive } from './incentives';
+import { runIncentives } from './incentives';
 import { DISPATCHING, endPriorityDispatch, runPriorityDispatchSweep } from './priorityDispatch';
 
 const STATE_DOC = 'system/reconcile_state';
@@ -264,7 +264,7 @@ export async function runPeriodicJobs(): Promise<Record<string, unknown>> {
   await step('gstDocuments', () => sweepGstReview());
   await step('commissionInvoices', () => sweepCommissionInvoices());
   await step('dutyPayments', () => runDutyPaymentJobs());
-  await step('weeklyIncentive', () => runWeeklyIncentive());
+  await step('weeklyIncentive', () => runIncentives());
   return report;
 }
 

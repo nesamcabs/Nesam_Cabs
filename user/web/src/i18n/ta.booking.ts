@@ -281,6 +281,8 @@ export const TA_BOOKING: Record<string, string> = {
   'Choose your vehicle': 'உங்கள் வாகனத்தைத் தேர்ந்தெடுங்கள்',
   Fuel: 'எரிபொருள்',
   Diesel: 'டீசல்',
+  'Smaller boot space': 'பூட் இடம் குறைவு',
+  'Full boot space': 'பூட் இடம் முழுவதும் உண்டு',
   'Diesel / Petrol': 'டீசல் / பெட்ரோல்',
   'Fuel type': 'எரிபொருள் வகை',
   'Select fuel type': 'எரிபொருள் வகையைத் தேர்ந்தெடுங்கள்',
