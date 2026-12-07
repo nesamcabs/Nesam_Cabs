@@ -9,7 +9,7 @@
 .ds-main .ib-views { display: inline-flex; padding: 3px; border: 1px solid var(--ib-line); border-radius: 999px; background: var(--ib-rose2); }
 .ds-main .ib-views button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 15px; border: 0; border-radius: 999px; background: transparent; color: var(--ib-mut); font-size: 13px; font-weight: 600; cursor: pointer; }
 .ds-main .ib-views button[aria-pressed="true"] { background: var(--ib-red); color: #fff; }
-.ds-main .ib-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ds-main .ib-chans { display: flex; flex-wrap: wrap; gap: 6px; }
 .ds-main .ib-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 13px; border: 1px solid var(--ib-line); border-radius: 999px; background: #fff; color: var(--ib-ink); font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .ds-main .ib-chip em { color: var(--ib-red); font-size: 11px; font-style: normal; font-weight: 700; }
 .ds-main .ib-chip[aria-pressed="true"] { border-color: var(--ib-red); background: var(--ib-rose); }
@@ -203,7 +203,7 @@ html body .ds-main .ib :is(.ib-kv b) { text-align: right; }
 
 /* Channel line: underline tabs, search on the right */
 .ds-main .ib-top { gap: 8px 20px; padding: 0 16px; background: #fff; }
-.ds-main .ib-chips { gap: 2px; }
+.ds-main .ib-chans { gap: 2px; }
 .ds-main .ib-chip { position: relative; padding: 11px 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ib-mut); font-size: 13px; }
 .ds-main .ib-chip:hover { color: var(--ib-ink); }
 .ds-main .ib-chip[aria-pressed="true"] { border-bottom-color: var(--ib-red); background: transparent; color: var(--ib-ink); }
@@ -295,3 +295,9 @@ html body .ds-main .ib :is(.ib-kv b) { text-align: right; }
 .ds-main .ib-rowwrap { display: flex; align-items: stretch; }
 .ds-main .ib-rowwrap .ib-row { flex: 1; width: auto; min-width: 0; }
 .ds-main .ib-tick { flex: none; align-self: center; margin: 0 0 0 12px; accent-color: #d6162a; width: 16px; height: 16px; }
+
+/* 7 Dec: channel tabs were squashed by the Incentive Board .ib-chips rule (renamed to ib-chans); list must never scroll sideways; empty pane fills the space beside the list. */
+.ds-main .ib-list { overflow-x: hidden; }
+.ds-main .ib-tabs { flex-wrap: wrap; }
+.ds-main .ib-tabs button { min-width: 0; }
+.ds-main .ib-chat > .ib-blank { grid-column: 2 / -1; grid-row: 1; align-self: stretch; }

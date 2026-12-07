@@ -1,0 +1,37 @@
+/* Penalties → "Penalty notice & history" popup. Look only. */
+.pvx { display: grid; gap: 12px; text-align: center; }
+.pvx h3, .pvx p, .pvx dl, .pvx dd { margin: 0; }
+
+.pvx-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid #f1d5d8; border-radius: 14px; background: #fff7f7; }
+.pvx-top > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px; min-width: 0; }
+.pvx-top > div + div { border-left: 1px solid #f1d5d8; }
+.pvx-top > div > span:not(.ds-badge), .pvx dt { font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #718096; }
+.pvx-top strong { font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--color-ink); overflow-wrap: anywhere; }
+.pvx-top strong.pvx-amount { font-size: 22px; color: #b4232c; font-variant-numeric: tabular-nums; }
+
+/* What happened: the reason as a heading, the explanation under it. */
+.pvx-why { padding: 2px 10px; }
+.pvx-why h3 { font-size: 15px; font-weight: 700; color: var(--color-ink); }
+.pvx-why p { max-width: 58ch; margin: 4px auto 0; font-size: 12px; line-height: 1.6; color: var(--color-body); overflow-wrap: anywhere; }
+.pvx-why p.pvx-dispute { width: fit-content; margin-top: 10px; padding: 6px 14px; border-radius: 10px; background: #fff7e6; color: #8a5a06; }
+
+/* 1px gaps over a line-coloured ground draw the cell rules. */
+.pvx-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; border: 1px solid #e6e9ef; border-radius: 14px; overflow: hidden; background: #e6e9ef; }
+.pvx-facts > div { padding: 9px 10px; background: #fff; min-width: 0; }
+.pvx dd { margin-top: 3px; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--color-ink); }
+
+.pvx-card { border: 1px solid #e6e9ef; border-radius: 14px; overflow: hidden; background: #fff; min-width: 0; }
+.pvx-card > h3 { padding: 8px 14px; border-bottom: 1px solid #e6e9ef; background: #fafbfc; font-size: 12px; font-weight: 700; color: var(--color-ink); }
+
+/* The history table sits flush inside its card. */
+.ds-overlay .pvx .ds-table-host { border: 0; border-radius: 0; }
+/* The popup lands focus here on open; a short history needs no ring. */
+.ds-overlay .pvx .ds-table-host:focus-visible { outline: 0; }
+.ds-overlay .pvx .ds-table th { height: auto; padding: 8px 10px; font-size: 10px; }
+.ds-overlay .pvx .ds-table td { padding: 7px 10px; font-size: 12px; }
+.ds-overlay .pvx .ds-table td small { display: block; }
+
+@media (max-width: 600px) {
+  .pvx-top, .pvx-facts { grid-template-columns: 1fr; }
+  .pvx-top > div + div { border-left: 0; border-top: 1px solid #f1d5d8; }
+}

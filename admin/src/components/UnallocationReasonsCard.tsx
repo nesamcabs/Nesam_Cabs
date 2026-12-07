@@ -23,7 +23,7 @@ function problemOf(rows: UnallocationReason[]): string | null {
   return null;
 }
 
-/** Service & Fare Settings → Rules & penalties: why a duty is taken back, and which reasons are charged. */
+/** Fare Settings → Rules & penalties: why a duty is taken back, and which reasons are charged. */
 export default function UnallocationReasonsCard() {
   const saved = useUnallocationReasons();
   const pricingAccess = useCan("pricing");

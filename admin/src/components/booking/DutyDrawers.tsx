@@ -149,7 +149,7 @@ export function PublishDutyDrawer({ booking, market, edit, canSetPayout, onClose
         ...(cutoffMinutes !== undefined ? { cutoffMinutes } : {}),
         // A first Publish never overwrites a publication that landed meanwhile (Auto Publish, another staff member).
         ...(edit ? (request.kind === "keep" ? { keepPayout: true } : {}) : { ...sendTo, republish: false }),
-        // The extra-km rates are not asked for: the server takes them from the booking's saved tariff (Service & Fare Settings).
+        // The extra-km rates are not asked for: the server takes them from the booking's saved tariff (Fare Settings).
         terms: { items, receiptRequired: receipt },
         note: note.trim(),
       });

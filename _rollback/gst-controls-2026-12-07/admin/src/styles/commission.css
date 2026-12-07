@@ -1,0 +1,25 @@
+/* Updates → Commission (design A: clean rows + a live example). Red and white; writing stays near-black. */
+html body .cm-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(240px, 1fr); gap: 20px; padding: 4px 4px 8px; }
+@media (max-width: 900px) { html body .cm-grid { grid-template-columns: 1fr; } }
+html body .cm-row { display: grid; grid-template-columns: 34px minmax(0, 1.2fr) minmax(0, .8fr) 92px 52px; gap: 12px; align-items: center; padding: 11px 6px; border-top: 1px solid #f3e6e8; }
+html body .cm-row:first-child { border-top: 0; }
+html body .cm-ic { width: 30px; height: 30px; border-radius: 9px; background: #fde8ea; color: #d6162a; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+html body .cm-name b { color: #111827; font-size: 13px; }
+html body .cm-name small, html body .cm-of { display: block; color: #6b7280; font-size: 12px; }
+html body .cm-pct { display: flex; align-items: center; gap: 4px; color: #111827; font-size: 13px; }
+html body .cm-pct input { width: 64px; border: 1px solid #ecd9db; border-radius: 9px; padding: 6px 8px; font: inherit; text-align: center; background: #fff; color: #111827; }
+html body .cm-pct input:disabled { background: #f6f1f1; color: #b4a9aa; }
+html body .cm-pct input:focus-visible { outline: 2px solid #d6162a; outline-offset: 1px; }
+html body .cm-sw { position: relative; display: inline-block; width: 46px; height: 26px; }
+html body .cm-sw input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; width: 100%; height: 100%; }
+html body .cm-sw i { position: absolute; inset: 0; border-radius: 26px; background: #d9cfd0; transition: background .15s; pointer-events: none; }
+html body .cm-sw i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: left .15s; }
+html body .cm-sw input:checked + i { background: #d6162a; }
+html body .cm-sw input:checked + i::after { left: 23px; }
+html body .cm-sw input:focus-visible + i { outline: 2px solid #d6162a; outline-offset: 2px; }
+html body .cm-calc { border: 1px dashed #d6162a; border-radius: 12px; padding: 14px 16px; background: #fff; align-self: start; }
+html body .cm-calc h4 { margin: 0 0 8px; color: #b81222; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; }
+html body .cm-calc .cm-r { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid #f4e6e8; font-size: 13px; color: #111827; }
+html body .cm-calc .cm-r:last-child { border: 0; font-weight: 700; }
+html body .cm-calc input, html body .cm-calc select { max-width: 130px; border: 1px solid #ecd9db; border-radius: 8px; padding: 4px 8px; font: inherit; background: #fff; color: #111827; }
+html body .cm-note { padding: 0 6px 8px; color: #6b7280; font-size: 12.5px; }

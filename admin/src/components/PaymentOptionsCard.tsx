@@ -14,7 +14,7 @@ import { MORE_HELP } from "../domain/helpContent";
 import "../styles/paymentOptions.css";
 
 /**
- * Service & Fare Settings › Payment options. The three choices a customer sees when booking — "Book now, pay later", "Pay part now"
+ * Fare Settings › Payment options. The three choices a customer sees when booking — "Book now, pay later", "Pay part now"
  * (for example 25%) and "Pay 100% now" — and, for each one: a master show / hide switch, a date window, and the pickup districts it is
  * shown in. Customers get the evaluated list from the server; the booking server checks the same rules again, so a hidden option
  * cannot be booked.

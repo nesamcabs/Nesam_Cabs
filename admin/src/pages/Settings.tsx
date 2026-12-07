@@ -1,5 +1,7 @@
 import { gstinProblem } from "../domain/gstin";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import Icon from "../components/ui/Icon";
+import { resetLetterheadLogo } from "../services/pdfLetterhead";
 import InfoTip from "../components/ui/InfoTip";
 import { MORE_HELP } from "../domain/helpContent";
 import "../styles/settingsPage.css";
@@ -17,6 +19,7 @@ const EMPTY_SETTINGS: Record<string, string | boolean> = {
   email: "",
   website: "",
   address: "",
+  companyLogo: "",
   cancelWindow: "",
   cancelCharge: "",
   allowCod: false,
@@ -31,6 +34,62 @@ const EMPTY_SETTINGS: Record<string, string | boolean> = {
   upi: "",
 };
 
+/** The picture is shrunk to at most 800 px wide and kept small enough to sit in the settings document. */
+const MAX_LOGO_CHARS = 220000;
+function shrinkLogo(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      for (const width of [800, 600, 400]) {
+        const scale = Math.min(1, width / img.naturalWidth);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const g = canvas.getContext("2d");
+        if (!g) return reject(new Error("This browser cannot read the picture."));
+        g.drawImage(img, 0, 0, canvas.width, canvas.height);
+        let out = canvas.toDataURL("image/png");
+        if (out.length > MAX_LOGO_CHARS) {
+          g.globalCompositeOperation = "destination-over";
+          g.fillStyle = "#ffffff";
+          g.fillRect(0, 0, canvas.width, canvas.height);
+          out = canvas.toDataURL("image/jpeg", 0.88);
+        }
+        if (out.length <= MAX_LOGO_CHARS) return resolve(out);
+      }
+      reject(new Error("This picture is too detailed. Use a simpler logo image."));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("This file is not a picture. Use a PNG, JPG or PDF logo.")); };
+    img.src = url;
+  });
+}
+
+/** A PDF logo: the first page is drawn as a picture, then shrunk like any other logo. */
+async function pdfFirstPage(file: File): Promise<Blob> {
+  const pdfjs = await import("pdfjs-dist");
+  const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+  pdfjs.GlobalWorkerOptions.workerSrc = worker;
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const page = await doc.getPage(1);
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: Math.min(3, 1600 / base.width) });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  await page.render({ canvas, viewport }).promise;
+  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
+  if (!blob) throw new Error("The PDF could not be read.");
+  return blob;
+}
+
+const FIXED_GENERAL: Record<string, string> = {
+  currency: "INR (₹)",
+  timezone: "Asia/Kolkata (IST)",
+  language: "English",
+};
+
 /** An address without stray spaces at the ends of its lines or empty lines between them. */
 const tidyAddress = (value: unknown) => String(value || "").split("\n").map((line) => line.trim()).filter(Boolean).join("\n");
 
@@ -40,10 +99,21 @@ export default function Settings() {
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<any>(EMPTY_SETTINGS);
   const [formData, setFormData] = useState<any>(EMPTY_SETTINGS);
+  const logoInput = useRef<HTMLInputElement>(null);
+  const pickLogo = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+    if (!isPdf && !file.type.startsWith("image/")) { setError("Choose a PNG, JPG or PDF file for the logo."); return; }
+    try { const logo = await shrinkLogo(isPdf ? await pdfFirstPage(file) : file); setFormData((f: any) => ({ ...f, companyLogo: logo })); }
+    catch (e) { setError(e instanceof Error ? e.message : "The logo could not be read."); }
+  };
 
   useEffect(() => {
     const unsub = subscribeSettings((data) => {
       const next = { ...EMPTY_SETTINGS, ...data };
+      // Fixed for an India-only business: show these even when nothing was saved yet.
+      for (const [key, value] of Object.entries(FIXED_GENERAL)) if (!next[key]) next[key] = value;
       setLoaded(next);
       setFormData(next);
     });
@@ -68,6 +138,7 @@ export default function Settings() {
     const { rzpKey: _k, rzpSecret: _s, updatedAt: _u, advanceBookingLimit: _a, minBookingNotice: _m, ...safeData } = formData;
     const ok = await saveSettings({ ...safeData, gst, address: tidyAddress(safeData.address) });
     setSaving(false);
+    if (ok) resetLetterheadLogo();
     if (!ok) {
       setError("Settings could not be saved. Check your connection and admin access, then try again.");
       return;
@@ -102,6 +173,18 @@ export default function Settings() {
           <section>
               {heading("Company information", MORE_HELP.company)}
               <div className="set-body set-grid">
+                <div className="set-field set-wide set-logo">
+                  <span>Company logo</span>
+                  <div className="set-logo-box">
+                    {formData.companyLogo ? <img src={formData.companyLogo} alt="Company logo" /> : <em>No logo yet. The NESAM CABS logo is used on letters.</em>}
+                  </div>
+                  <div className="set-logo-actions">
+                    <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp,application/pdf,.pdf" hidden onChange={(e) => { void pickLogo(e.target.files?.[0]); e.target.value = ""; }} />
+                    <button type="button" onClick={() => logoInput.current?.click()}><Icon name="upload" size={14} />{formData.companyLogo ? "Change logo" : "Upload logo"}</button>
+                    {formData.companyLogo ? <button type="button" className="is-quiet" onClick={() => setFormData((f: any) => ({ ...f, companyLogo: "" }))}><Icon name="trash-2" size={14} />Remove</button> : null}
+                  </div>
+                  <small>Shown on letters, pay slips and quotations. Press Save to keep it.</small>
+                </div>
                 {field("Company name", "companyName", { wide: true })}
                 {field("GST number", "gst")}
                 {field("Phone", "phone")}

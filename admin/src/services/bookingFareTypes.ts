@@ -1,4 +1,4 @@
-/** The fare breakdown the server returns for a booking quote. The server (functions/src/quote.ts) is the only place a fare is calculated; prices come from Service & Fare Settings. */
+/** The fare breakdown the server returns for a booking quote. The server (functions/src/quote.ts) is the only place a fare is calculated; prices come from Fare Settings. */
 export interface BookingFareBreakdown {
   addOns?: { roofCarrier: boolean; pets: boolean; carrierCharge: number; petCharge: number };
   subtotalBeforeAdjustment: number;

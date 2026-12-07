@@ -11,9 +11,9 @@ import { MORE_HELP } from "../domain/helpContent";
 import { useCan, useCanDo } from "../components/AccessContext";
 
 /**
- * The services customers can book, one row each — the same six as in Service & Fare Settings. Two switches per service: whether customers can
+ * The services customers can book, one row each — the same six as in Fare Settings. Two switches per service: whether customers can
  * book it online (on every brand), and whether the office can book it. The booking server reads exactly these records on every quote and booking.
- * Which vehicles a service offers, and per-brand or per-place limits, are set in Service & Fare Settings → Booking rules.
+ * Which vehicles a service offers, and per-brand or per-place limits, are set in Fare Settings → Booking rules.
  */
 type Channel = "online" | "admin";
 interface Row { key: string; label: string; hint: string; type: string; icon: IconName }
@@ -41,7 +41,7 @@ function Switch({ on, disabled, label, onChange }: { on: boolean; disabled?: boo
   );
 }
 
-/** `embedded`: shown at the top of Service & Fare Settings → Booking rules, which is the one place these switches are listed. */
+/** `embedded`: shown at the top of Fare Settings → Booking rules, which is the one place these switches are listed. */
 export default function Services({ embedded = false }: { embedded?: boolean }) {
   const [services, setServices] = useState<TravelService[]>([]);
   const [categories, setCategories] = useState<VehicleCategory[]>([]);

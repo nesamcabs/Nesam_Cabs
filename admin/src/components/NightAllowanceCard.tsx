@@ -16,7 +16,7 @@ type Amounts = Partial<Record<ChargeClass, string>>;
 const MAX_RUPEES = 100000;
 
 /**
- * Night allowance (Service & Fare Settings → Extra charges): a fixed amount added automatically to a booking whose pickup is between
+ * Night allowance (Fare Settings → Extra charges): a fixed amount added automatically to a booking whose pickup is between
  * 11:00 PM and 6:00 AM (India time), for every brand. Each vehicle has what the customer pays and what the partner gets (0 = none);
  * a vehicle, or any service of a vehicle, can be switched off.
  */

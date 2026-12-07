@@ -1,0 +1,126 @@
+/* Accounts > Statements: one white sheet — title, account / month / exports, figures, opening state, entries. Look only. */
+.ds-main .stm-sheet { overflow: hidden; padding: 0; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
+.ds-main .stm-head { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 13px 16px; border-bottom: 1px solid #eaecf0; }
+.ds-main .stm-head h2 { margin: 0; color: #101828; font-family: var(--font-display); font-size: 16px; font-weight: 700; }
+
+.ds-main .stm-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 18px; padding: 12px 16px; border-bottom: 1px solid #eaecf0; }
+.ds-main .stm-bar .ds-field { flex-direction: row; align-items: center; gap: 8px; margin: 0; }
+.ds-main .stm-bar .stm-account { flex: 0 1 380px; }
+.ds-main .stm-bar .stm-account .ds-select { flex: 1; min-width: 0; }
+.ds-main .stm-exports { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+.ds-main .stm-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid #eaecf0; }
+.ds-main .stm-figures > div { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 12px 10px; text-align: center; }
+.ds-main .stm-figures > div + div { border-left: 1px solid #eaecf0; }
+.ds-main .stm-figures > div:last-child { background: #fff7f8; }
+.ds-main .stm-figures dt { color: #667085; font-size: 12px; font-weight: 600; }
+.ds-main .stm-figures dd { margin: 0; color: #101828; font-size: 21px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.ds-main .stm-figures small { color: #98a2b3; font-size: 11px; font-weight: 600; }
+
+.ds-main .stm-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 18px; padding: 10px 16px; border-bottom: 1px solid #eaecf0; }
+.ds-main .stm-state { display: inline-flex; align-items: center; gap: 6px; color: #a15c07; font-size: 12px; font-weight: 600; }
+.ds-main .stm-state::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #f79009; }
+.ds-main .stm-state--ok { color: #475467; }
+.ds-main .stm-state--ok::before { background: #12b76a; }
+.ds-main .stm-deposit { display: inline-flex; align-items: center; gap: 5px; color: #475467; font-size: 12px; font-weight: 600; }
+.ds-main .stm-deposit b { color: #101828; }
+.ds-main .stm-actions { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+.ds-main .stm-sheet .ds-table-host { border: 0; border-radius: 0; box-shadow: none; }
+.ds-main .stm-sheet .ds-table td { padding-block: 9px; font-variant-numeric: tabular-nums; }
+.ds-main .stm-sheet .ds-table td small { display: block; }
+.ds-main .stm-sheet .ds-table tr.stm-edge td { background: #fafbfc; font-weight: 600; }
+.ds-main .stm-sheet .ds-table tbody tr:last-child td { border-bottom: 0; }
+
+.ds-main .stm-sheet > :is(.ds-notice, .ds-error, .ds-alert) { margin: 12px 16px; }
+.ds-main .stm-sheet > .stm-wait { margin: 0; padding: 24px; text-align: center; }
+
+@media (max-width: 640px) {
+  .ds-main .stm-bar .stm-account { flex-basis: 100%; }
+  .ds-main .stm-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ds-main .stm-figures > div:nth-child(3) { border-left: 0; }
+  .ds-main .stm-figures > div:nth-child(n + 3) { border-top: 1px solid #eaecf0; }
+}
+
+/* Account summary (NESAM Partner / NESAM Driver): balance, bookings, A–F working, pending. */
+.ds-main .stm-views { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid #e4e7ec; border-radius: 10px; background: #fff; }
+.ds-main .stm-views button { padding: 6px 12px; border: 0; border-radius: 7px; background: transparent; color: #475467; font-size: 12px; font-weight: 700; cursor: pointer; }
+.ds-main .stm-views button[aria-pressed="true"] { background: #d7142a; color: #fff; }
+
+.ds-main .sum { font-variant-numeric: tabular-nums; }
+.ds-main .sum-hero { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 18px 16px 14px; border-bottom: 1px solid #eaecf0; background: #fff7f8; text-align: center; }
+.ds-main .sum-hero > span { color: #667085; font-size: 12px; font-weight: 600; }
+.ds-main .sum-hero > strong { color: #101828; font-size: 30px; font-weight: 700; line-height: 1.2; }
+.ds-main .sum-hero[data-side="due"] > strong { color: #d7142a; }
+.ds-main .sum-hero > em { color: #344054; font-size: 13px; font-style: normal; font-weight: 700; }
+.ds-main .sum-hero > small { color: #667085; font-size: 12px; }
+.ds-main .sum-exports { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+
+.ds-main .sum-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ds-main .sum-table :is(th, td) { padding: 9px 16px; border-bottom: 1px solid #eaecf0; text-align: center; }
+.ds-main .sum-table thead th { background: #fafbfc; color: #667085; font-size: 12px; font-weight: 700; }
+.ds-main .sum-table tr > :first-child { width: 40%; text-align: left; }
+.ds-main .sum-table tbody th { color: #344054; font-weight: 600; }
+.ds-main .sum-table td { color: #101828; font-weight: 700; }
+
+.ds-main .sum-rows, .ds-main .sum-open { max-width: 760px; margin: 14px auto; border: 1px solid #eaecf0; border-radius: 12px; overflow: hidden; }
+.ds-main .sum-rows > * + * { border-top: 1px solid #eaecf0; }
+.ds-main .sum-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; color: #344054; font-size: 13px; font-weight: 600; list-style: none; }
+.ds-main summary.sum-row { cursor: pointer; }
+.ds-main summary.sum-row::-webkit-details-marker { display: none; }
+.ds-main .sum-row > b { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #fdecee; color: #d7142a; font-size: 12px; }
+.ds-main .sum-row > strong { margin-left: auto; color: #101828; font-size: 14px; white-space: nowrap; }
+.ds-main summary.sum-row::after { content: "▾"; flex: none; width: 12px; color: #98a2b3; }
+.ds-main details[open] > summary.sum-row::after { content: "▴"; }
+.ds-main div.sum-row::after { content: ""; flex: none; width: 12px; }
+.ds-main .sum-rows dl { margin: 0; padding: 4px 36px 8px 46px; background: #fafbfc; }
+.ds-main .sum-rows dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; color: #475467; font-size: 12px; }
+.ds-main .sum-rows dd { margin: 0; color: #101828; font-weight: 600; white-space: nowrap; }
+.ds-main .sum-row--total { background: #fff7f8; }
+.ds-main .sum-row--total small { margin-left: 6px; color: #98a2b3; font-size: 11px; font-weight: 600; }
+
+.ds-main .sum-title { margin: 4px 0 0; color: #101828; font-size: 14px; font-weight: 700; text-align: center; }
+.ds-main .sum-open > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; font-size: 13px; }
+.ds-main .sum-open > div + div { border-top: 1px solid #eaecf0; }
+.ds-main .sum-open dt { color: #475467; font-weight: 600; }
+.ds-main .sum-open dd { margin: 0; color: #101828; font-weight: 700; text-align: right; }
+
+@media (max-width: 800px) {
+  .ds-main .sum-rows, .ds-main .sum-open { margin-inline: 12px; }
+  .ds-main .sum-table :is(th, td) { padding-inline: 8px; }
+}
+
+/* Account chooser with search. The list sits on the page body, so these rules are not scoped to .ds-main. */
+.ds-main .stm-bar .stm-account .stm-pick { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; background-image: none; padding-right: 12px; cursor: pointer; }
+.ds-main .stm-pick > span { flex: 1; min-width: 0; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.stm-pick__panel { position: fixed; z-index: 300; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e4e7ec; border-radius: 12px; background: #fff; box-shadow: 0 14px 34px rgba(16, 24, 40, 0.16); }
+.stm-pick__search { display: flex; flex: none; align-items: center; gap: 8px; margin: 8px; padding: 0 10px; border: 1px solid #d0d5dd; border-radius: 9px; color: #98a2b3; }
+.stm-pick__search:focus-within { border-color: #d7142a; box-shadow: 0 0 0 3px rgba(215, 20, 42, 0.12); }
+.stm-pick__search input { flex: 1; min-width: 0; height: 36px; border: 0; outline: 0; background: transparent; box-shadow: none; color: #101828; font-size: 13px; }
+.stm-pick__list { overflow-y: auto; padding-bottom: 6px; border-top: 1px solid #eaecf0; }
+.stm-pick__list h4 { position: sticky; top: 0; margin: 0; padding: 7px 12px; background: #fff7f8; color: #d7142a; font-size: 12px; font-weight: 700; text-align: center; }
+.stm-pick__list button { display: block; width: 100%; padding: 8px 12px; border: 0; background: transparent; color: #344054; font-size: 13px; text-align: center; cursor: pointer; scroll-margin-top: 30px; }
+.stm-pick__list button[data-active="true"] { background: #f2f4f7; color: #101828; }
+.stm-pick__list button[aria-selected="true"] { background: #fdecee; color: #9f1212; font-weight: 700; }
+.stm-pick__none { margin: 0; padding: 16px 12px; color: #667085; font-size: 13px; text-align: center; }
+
+/* Statements: the account-type bar above the sheet, the same look as the Fleet bar. */
+html body .ds-main .stm-kinds { display: flex; width: min(860px, 100%); margin: 0 auto 12px; overflow: hidden; border: 1px solid #e4e7ec; border-radius: 10px; background: #fff; box-shadow: 0 1px 2px rgb(16 24 40 / .06); }
+html body .ds-main .stm-kinds > button { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 54px; margin: 0; padding: 9px 14px; border: 0; border-radius: 0; background: #fff; color: #344054; font-size: 13px; font-weight: 600; line-height: 1.3; box-shadow: none; cursor: pointer; }
+html body .ds-main .stm-kinds > button + button { border-left: 1px solid #e4e7ec; }
+html body .ds-main .stm-kinds > button:hover { background: #fafbfc; }
+html body .ds-main .stm-kinds > button:focus-visible { outline: 2px solid #d6162a; outline-offset: -3px; }
+html body .ds-main .stm-kinds > button i { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #f2f4f7; color: #667085; font-style: normal; }
+html body .ds-main .stm-kinds > button b { color: #101828; font-size: 20px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+html body .ds-main .stm-kinds > button[aria-selected="true"] { background: #fff7f8; color: #b30f20; box-shadow: inset 0 -3px 0 #d6162a; }
+html body .ds-main .stm-kinds > button[aria-selected="true"] i { background: #d6162a; color: #fff; }
+html body .ds-main .stm-kinds > button[aria-selected="true"] b { color: #b30f20; }
+@media (max-width: 640px) {
+  html body .ds-main .stm-kinds > button { flex-direction: column; gap: 3px; padding: 8px 4px; font-size: 11px; text-align: center; }
+  html body .ds-main .stm-kinds > button i { display: none; }
+  html body .ds-main .stm-kinds > button b { order: -1; font-size: 17px; }
+}
+
+/* Full ledger: two figures, and the trip details under each other in one cell. */
+.ds-main .stm-figures.stm-figures--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ds-main .stm-sheet .ds-table td small { color: #667085; }

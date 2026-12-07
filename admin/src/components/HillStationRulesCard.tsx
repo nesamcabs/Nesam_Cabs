@@ -40,7 +40,7 @@ function hasAmount(tariff: Tariff | null | undefined): boolean {
 
 const savedOff = (tariff: Tariff | null | undefined) => [...(tariff?.hillStation?.disabledStations ?? [])].sort();
 
-/** Service & Fare Settings → Rules & Limits → Hill stations: which places add the hill station charge by itself. */
+/** Fare Settings → Rules & Limits → Hill stations: which places add the hill station charge by itself. */
 export default function HillStationRulesCard({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
   const { tariff, error } = useTariff();
   // The same two rights the server asks for (saveTariffSection).

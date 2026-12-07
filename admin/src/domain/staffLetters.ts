@@ -28,7 +28,7 @@ export type Block =
   | { t: "list"; items: string[] }
   | { t: "space"; mm: number };
 
-export interface Company { name: string; address: string; phone: string; email: string }
+export interface Company { name: string; address: string; phone: string; email: string; gstin?: string; website?: string }
 
 export interface BuildContext { company: Company; ownerName: string }
 

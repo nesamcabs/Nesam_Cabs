@@ -6,7 +6,7 @@ import { subscribeToDocument } from "../../services/adminFirestoreService";
 
 /**
  * A duty's reporting time (when the driver has to be at the pickup), for every place the admin shows a pickup time. The
- * minutes come from Service & Fare Settings → Booking rules & penalties; a duty already taken keeps the ones it was taken with.
+ * minutes come from Fare Settings → Booking rules & penalties; a duty already taken keeps the ones it was taken with.
  */
 
 // Tables show one of these per row, so they all share a single listener on the settings document.

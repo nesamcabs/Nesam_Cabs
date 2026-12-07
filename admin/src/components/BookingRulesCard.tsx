@@ -35,7 +35,7 @@ const inUnit = (d: DistanceInput, unit: DistanceUnit): Partial<DistanceInput> =>
 const rangeText = (unit: DistanceUnit) => (unit === "m" ? `${MIN_REACHED_KM * 1000} to ${MAX_REACHED_KM * 1000} m` : `${MIN_REACHED_KM} to ${MAX_REACHED_KM} km`);
 
 /**
- * Service & Fare Settings → Rules & penalties. What the server does with a booking from New Bookings to Completed:
+ * Fare Settings → Rules & penalties. What the server does with a booking from New Bookings to Completed:
  * approval, the claim cutoff and auto-cancel, republishing after a partner failure, the vendor assignment deadline, the
  * no-show waits and the partner penalties. Saved through saveBookingRules (settings permission, audited, versioned).
  */

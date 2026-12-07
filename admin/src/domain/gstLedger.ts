@@ -69,3 +69,20 @@ export function monthlyGst(invoices: Invoice[]): GstMonth[] {
     ...gstTotals(invoices, (i) => (i.invoiceDate || "").startsWith(key)),
   }));
 }
+
+/** A document to a customer with a GSTIN is business-to-business; the rest are to consumers. */
+export const supplyOf = (inv: Pick<Invoice, "customerSnapshot">): "B2B" | "B2C" => (inv.customerSnapshot?.gstin ? "B2B" : "B2C");
+
+export interface PlaceRow extends GstTotals { supply: "B2B" | "B2C"; place: string }
+/** Totals by B2B / B2C and place of supply, as GSTR-1 asks for them. */
+export function placeSummary(invoices: Invoice[]): PlaceRow[] {
+  const groups = new Map<string, Invoice[]>();
+  for (const inv of invoices.filter(isSalesDocument)) {
+    const key = `${supplyOf(inv)}|${inv.placeOfSupply || "Not recorded"}`;
+    groups.set(key, [...(groups.get(key) ?? []), inv]);
+  }
+  return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([key, list]) => {
+    const [supply, place] = key.split("|") as ["B2B" | "B2C", string];
+    return { supply, place, ...gstTotals(list) };
+  });
+}

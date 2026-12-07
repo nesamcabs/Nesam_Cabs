@@ -76,7 +76,7 @@ export const RULE_HELP: Record<string, { example?: string; affects?: string; cau
 
 const SERVER_READS = t("The server reads the saved value on every action.", "ஒவ்வொரு செயலிலும் சர்வர் சேமித்த மதிப்பைப் படிக்கிறது.");
 
-/** Service & Fare Settings → Rules & Limits → Dispatch & security. */
+/** Fare Settings → Rules & Limits → Dispatch & security. */
 export const OPS_HELP = {
   defaults: {
     title: t("Dispatch rules", "டிஸ்பாட்ச் விதிகள்"),
@@ -265,7 +265,7 @@ export const OPS_HELP = {
   },
 } satisfies Record<string, HelpText>;
 
-/** Service & Fare Settings → Driver priority (defaults and limits: functions/src/domain/priorityScore.ts). */
+/** Fare Settings → Driver priority (defaults and limits: functions/src/domain/priorityScore.ts). */
 const priority = (en: string, ta: string, what: string, usual: string, allowed: string, extra: Partial<HelpText> = {}): HelpText => ({ title: t(en, ta), what, usual, allowed, ...extra });
 // Short words of the page itself, so the Tamil switch covers them.
 t("Duty published", "டூட்டி வெளியிடப்பட்டது");
@@ -387,7 +387,7 @@ export const MORE_HELP = {
   general: {
     title: t("General Settings", "பொது அமைப்புகள்"),
     what: t("Fixed for the NESAM platform; shown for reference.", "NESAM தளத்திற்கு நிலையானவை; தகவலுக்காக."),
-    how: t("GST on fares is set in Service & Fare Settings; invoice tax rules are under Invoices → Tax automation.", "கட்டண GST Service & Fare Settings-ல்; இன்வாய்ஸ் வரி விதிகள் Invoices → Tax automation-ல்."),
+    how: t("GST on fares is set in Fare Settings; invoice tax rules are under Invoices → Tax automation.", "கட்டண GST Fare Settings-ல்; இன்வாய்ஸ் வரி விதிகள் Invoices → Tax automation-ல்."),
   },
   earnings: {
     title: t("Driver earnings figures", "டிரைவர் வருமானக் கணக்குகள்"),
@@ -527,7 +527,7 @@ export const PAGE_HELP: Record<string, HelpText> = {
   "full-final": page("Full & Final", "Full & Final", t("Final settlement records and the bills waiting for review.", "இறுதிச் செட்டில்மென்ட் பதிவுகளும் ஆய்வுக்குக் காத்திருக்கும் பில்களும்.")),
   "security-deposit": page("Security Deposit", "பாதுகாப்பு டெபாசிட்", t("The deposit policy, and each partner's required, paid and due amounts.", "டெபாசிட் விதியும் ஒவ்வொரு பார்ட்னரின் தேவை, செலுத்தியது, நிலுவை."), { caution: t("The deposit is kept apart from the working wallet and refunded at full and final settlement.", "டெபாசிட் வேலை வாலட்டிலிருந்து தனி; Full & Final-ல் திரும்பும்.") }),
   reports: page("Reports & GST", "அறிக்கைகள் & GST", t("GST reports, GST payment history, income tax reports and business analytics.", "GST அறிக்கை, GST செலுத்திய வரலாறு, வருமான வரி அறிக்கை, வணிகப் பகுப்பாய்வு."), { caution: t("Filing and tax payment are done outside; uploaded receipts and acknowledgements record the outcome.", "தாக்கலும் வரி செலுத்துதலும் வெளியே; பதிவேற்றும் ரசீதுகள் முடிவைப் பதியும்.") }),
-  pricing: page("Service & Fare Settings", "சேவை & கட்டண அமைப்புகள்", t("What customers pay and partners get, by brand, service and vehicle, with GST, platform fee, payment options, booking rules and penalties.", "பிராண்ட், சேவை, வாகன வாரியாக வாடிக்கையாளர் செலுத்துவதும் பார்ட்னர் பெறுவதும்; GST, platform fee, payment, விதிகள், அபராதம்."), { caution: t("A fare with a required box empty is not quoted to customers.", "அவசியப் பெட்டி காலியான கட்டணம் வாடிக்கையாளருக்குக் காட்டப்படாது.") }),
+  pricing: page("Fare Settings", "கட்டண அமைப்புகள்", t("What customers pay and partners get, by brand, service and vehicle, with GST, platform fee, payment options, booking rules and penalties.", "பிராண்ட், சேவை, வாகன வாரியாக வாடிக்கையாளர் செலுத்துவதும் பார்ட்னர் பெறுவதும்; GST, platform fee, payment, விதிகள், அபராதம்."), { caution: t("A fare with a required box empty is not quoted to customers.", "அவசியப் பெட்டி காலியான கட்டணம் வாடிக்கையாளருக்குக் காட்டப்படாது.") }),
   offers: page("Offers & Coupons", "சலுகைகள் & கூப்பன்கள்", t("Discount coupons and their usage.", "தள்ளுபடிக் கூப்பன்களும் பயன்பாடும்."), { caution: t("Discounts are funded by NESAM; the partner payout stays unchanged. One coupon per booking.", "தள்ளுபடி NESAM ஏற்கும்; payout மாறாது. ஒரு புக்கிங்கிற்கு ஒரு கூப்பன்.") }),
   services: page("Services", "சேவைகள்", t("Switch each service on or off for customers and the office.", "ஒவ்வொரு சேவையையும் வாடிக்கையாளருக்கும் அலுவலகத்திற்கும் ஆன்/ஆஃப் செய்யவும்."), { caution: t("Bookings already made are not affected.", "ஏற்கனவே செய்த புக்கிங்குகள் பாதிக்கப்படாது.") }),
   packages: page("Tour Packages", "சுற்றுலாத் தொகுப்புகள்", t("Tour packages with itineraries, pricing, departures and vehicle options.", "பயணத் திட்டம், விலை, புறப்பாடு, வாகனத் தேர்வுடன் தொகுப்புகள்.")),

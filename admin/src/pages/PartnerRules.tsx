@@ -74,7 +74,7 @@ function RuleRow({ rule, value, saved, disabled, onChange, toggle }: { rule: Edi
 
 const TABS = [{ id: "duties", label: "Who sees which duty", icon: "eye" }, { id: "limits", label: "Limits & other rules", icon: "sliders-horizontal" }, { id: "dispatch", label: "Dispatch & security", icon: "route" }, { id: "hills", label: "Hill stations", icon: "map-pinned" }] as const satisfies readonly { id: string; label: string; icon: IconName }[];
 
-/** Service & Fare Settings → Rules & Limits: every driver and vendor rule that has no other page, in one place.
+/** Fare Settings → Rules & Limits: every driver and vendor rule that has no other page, in one place.
  *  `embedded` inside that page: centred, with the page's help beside the two views. */
 export default function PartnerRules({ onNavigate, embedded, onDirtyChange }: { onNavigate?: (page: string, tab?: string) => void; embedded?: boolean; onDirtyChange?: (dirty: boolean) => void }) {
   const isMaster = useAccess().isSuper;

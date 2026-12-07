@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import "../styles/fareStickyMenu.css";
 
 /**
- * Keeps the pinned Service & Fare Settings menu placed right: tells the CSS how tall the top bar is,
+ * Keeps the pinned Fare Settings menu placed right: tells the CSS how tall the top bar is,
  * keeps in-page jumps clear of the pinned rows, and starts a newly chosen page from its top.
  * `view` names the open page; it changes only when another menu item is chosen.
  */

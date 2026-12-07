@@ -1,0 +1,92 @@
+/* Staff & Access → Create / Edit staff login drawer: one white sheet, hairlines between parts, no boxed cards. */
+.sfe-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; text-align: left; }
+.sfe-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: #fdecee; color: #d6162a; }
+.sfe-title { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
+.sfe-title h2 { margin: 0; overflow-wrap: anywhere; color: #101828; font-size: 15px; font-weight: 700; }
+.sfe-title p { margin: 0; color: #667085; font-size: 11.5px; white-space: nowrap; }
+.sfe-close { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: #98a2b3; cursor: pointer; }
+.sfe-close:hover { background: #f2f4f7; color: #101828; }
+
+.sfe-tabs { display: flex; flex: none; justify-content: center; gap: 4px; border-bottom: 1px solid #eaecf0; }
+.sfe-tabs button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 7px; margin-bottom: -1px; padding: 9px 6px; border-bottom: 2px solid transparent; color: #475467; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.sfe-tabs i { display: grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%; background: #f2f4f7; color: #475467; font-size: 10px; font-style: normal; font-weight: 700; }
+.sfe-tabs button[aria-current] { border-bottom-color: #d6162a; color: #d6162a; font-weight: 700; }
+.sfe-tabs button[aria-current] i { background: #d6162a; color: #fff; }
+
+.sfe-body { flex: 1; min-height: 0; overflow-y: auto; }
+.sfe-block { padding: 14px 20px; }
+.sfe-block + .sfe-block { border-top: 1px solid #eaecf0; }
+.sfe-blockhead { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; color: #101828; font-size: 13px; }
+.sfe-blockhead:last-child { margin-bottom: 0; }
+.sfe-blockhead h3 { margin: 0; color: #101828; font-size: 13px; font-weight: 700; }
+.sfe-blockhead--split { justify-content: space-between; }
+
+.sfe-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.sfe-wide { grid-column: 1 / -1; }
+.sfe-field { min-width: 0; }
+.sfe-field > label { display: block; margin-bottom: 4px; color: #475467; font-size: 12px; font-weight: 600; }
+.sfe-input, .sfe-box { width: 100%; height: 36px; border: 1px solid #d9dee6; border-radius: 9px; background: #fff; color: #101828; font-size: 13px; }
+.sfe-input { padding: 0 10px; outline: none; }
+.sfe-input:focus, .sfe-box:focus-within { border-color: #d6162a; }
+.sfe-notes { height: auto; padding-block: 8px; resize: vertical; }
+.sfe-box { display: flex; align-items: center; overflow: hidden; }
+.sfe-box > span { display: flex; align-items: center; flex: none; align-self: stretch; padding: 0 10px; border-right: 1px solid #eaecf0; color: #667085; font-size: 12px; font-weight: 600; }
+.sfe-box input { flex: 1; width: 100%; min-width: 0; height: 100%; padding: 0 8px; border: 0; outline: none; background: transparent; font-size: 13px; }
+.sfe-eye, .sfe-new { flex: none; align-self: stretch; padding: 0 9px; cursor: pointer; }
+.sfe-eye { color: #98a2b3; }
+.sfe-new { border-left: 1px solid #eaecf0; color: #d6162a; font-size: 11.5px; font-weight: 700; }
+.sfe-new:hover { background: #fff5f6; }
+.sfe-error { margin: 4px 0 0; color: #dc2626; font-size: 11px; }
+.sfe-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; color: #d6162a; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.sfe-link:hover { text-decoration: underline; }
+
+/* Roles: one list, one line of detail each, the chosen one ticked red. */
+.sfe-roles { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 12px; }
+.sfe-role { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 12px; text-align: left; cursor: pointer; }
+.sfe-role + .sfe-role { border-top: 1px solid #f0f1f4; }
+.sfe-role:hover { background: #fafbfc; }
+.sfe-role[aria-checked='true'] { background: #fff5f6; }
+.sfe-dot { flex: none; width: 15px; height: 15px; border: 1.5px solid #c3c9d4; border-radius: 50%; background: #fff; }
+.sfe-role[aria-checked='true'] .sfe-dot { border: 5px solid #d6162a; }
+.sfe-role-text { flex: 1; min-width: 0; }
+.sfe-role-text strong { display: block; overflow-wrap: anywhere; color: #101828; font-size: 12.5px; font-weight: 600; }
+.sfe-role-text small { display: block; color: #667085; font-size: 11.5px; line-height: 1.45; }
+.sfe-role-note { flex: none; color: #98a2b3; font-size: 10.5px; line-height: 1.55; text-align: right; }
+.sfe-role-note span { display: block; }
+
+/* Step 2 and 3 */
+.sfe-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; color: #475467; font-size: 12.5px; }
+.sfe-bar > span, .sfe-bar label { display: inline-flex; align-items: center; gap: 6px; }
+.sfe-bar label { font-weight: 600; cursor: pointer; }
+.sfe-band { margin: 0; padding: 7px 16px; border-block: 1px solid #eaecf0; background: #fff7f8; color: #101828; font-size: 12.5px; font-weight: 700; text-align: center; }
+.sfe-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 16px; text-align: left; }
+.sfe-checks label { display: flex; align-items: center; gap: 8px; color: #1d2939; font-size: 12.5px; cursor: pointer; }
+.sfe-checks input, .sfe-rows input[type='checkbox'] { flex: none; width: 15px; height: 15px; accent-color: #d6162a; }
+.sfe-rows > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 38px; padding: 4px 0; color: #1d2939; font-size: 12.5px; text-align: left; }
+.sfe-rows > div + div { border-top: 1px solid #f0f1f4; }
+.sfe-rows > div > span:first-child { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.sfe-rows label { cursor: pointer; }
+.sfe-rows .sfe-limit { flex: none; width: 130px; height: 32px; }
+.sfe-tag { flex: none; padding: 2px 9px; border-radius: 999px; background: #f2f4f7; color: #475467; font-size: 11px; font-weight: 600; }
+
+/* The editor sits inside the Staff page, whose list-table sizes must not reach these narrow tables. */
+.ds-main .sfe.sfe table { width: 100%; min-width: 520px; table-layout: fixed; border-collapse: collapse; }
+.ds-main .sfe.sfe table thead th:first-child { width: 24%; }
+.ds-main .sfe.sfe table thead th:nth-last-child(7) { width: 17%; }
+.ds-main .sfe.sfe table thead th { padding: 7px 6px; background: #fff; }
+.ds-main .sfe.sfe table tbody td { padding: 7px 6px; }
+
+.sfe-foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 20px; border-top: 1px solid #eaecf0; }
+.sfe-foot p { flex: 1; min-width: 200px; margin: 0; color: #667085; font-size: 11.5px; text-align: left; }
+.sfe-foot p strong { color: #101828; font-weight: 600; }
+.sfe-foot > div { display: flex; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.sfe-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 16px; border: 1px solid #d9dee6; border-radius: 9px; background: #fff; color: #344054; font-size: 12px; font-weight: 600; cursor: pointer; }
+.sfe-btn--red { border-color: #d6162a; background: #d6162a; color: #fff; }
+.sfe-btn--red:hover:not(:disabled) { background: #b30f20; }
+.sfe-btn:disabled { opacity: 0.5; cursor: default; }
+
+@media (max-width: 560px) {
+  .sfe-grid, .sfe-checks { grid-template-columns: minmax(0, 1fr); }
+  .sfe-block { padding-inline: 14px; }
+  .sfe-role-note { display: none; }
+}

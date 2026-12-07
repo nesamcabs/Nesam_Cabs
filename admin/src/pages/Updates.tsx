@@ -226,7 +226,12 @@ function AppPage() {
         const set = (next: Partial<AppUpdateRule>) => all && rule && form.change({ ...all, [a]: { ...rule, ...next } });
         return (
           <Lane key={a} icon={APP_ICON[a]} title={APP_NAMES[a]} fieldsClass="up-app-row">
-            <OnOff label="Force update" checked={rule?.on === true} disabled={locked} onChange={(on) => set({ on })} />
+            <div className="rb-tile">
+              <div className="rb-name"><span className="up-name">Force update</span></div>
+              <div className={`rb-switch up-state ${rule?.on === true ? "is-on" : ""}`}>
+                <label>{rule?.on === true ? "On" : "Off"}<input type="checkbox" role="switch" aria-label={`Force update: ${APP_NAMES[a]}`} checked={rule?.on === true} disabled={locked} onChange={(e) => set({ on: e.target.checked })} /></label>
+              </div>
+            </div>
             <Field label="Oldest version allowed" value={rule?.minVersion ?? ""} disabled={locked} placeholder="1.0.1" inputMode="decimal" onChange={(v) => set({ minVersion: v.replace(/[^\d.]/g, "") })} />
             <Field label="Store link" value={rule?.url ?? ""} disabled={locked} inputMode="url" onChange={(url) => set({ url })} />
           </Lane>
@@ -548,7 +553,7 @@ function CommissionPage() {
   const keep = row?.on && validCommissionPercent(row.percent) ? (amount * row.percent) / 100 : 0;
   return (
     <Sheet title="Commission" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
-      help={<InfoTip title="Commission" what="For a duty that has no partner rate, NESAM keeps a percentage of the fare (without GST) and the partner gets the rest." how="Switch a service on and give its percentage. It is used only when the duty has no partner rate in Service & Fare Settings and no older commission applies. A duty that already has a partner rate is never changed, and a duty already agreed keeps its payout." caution="Switched off, a duty with no partner rate still asks for a payout to be entered, exactly as today. The percentage is taken on the fare before GST." />}>
+      help={<InfoTip title="Commission" what="For a duty that has no partner rate, NESAM keeps a percentage of the fare (without GST) and the partner gets the rest." how="Switch a service on and give its percentage. It is used only when the duty has no partner rate in Fare Settings and no older commission applies. A duty that already has a partner rate is never changed, and a duty already agreed keeps its payout." caution="Switched off, a duty with no partner rate still asks for a payout to be entered, exactly as today. The percentage is taken on the fare before GST." />}>
       <div className="cm-grid">
         <div>
           {AUTO_PUBLISH_TRIP_TYPES.map((t) => (

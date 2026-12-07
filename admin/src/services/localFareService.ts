@@ -1,4 +1,4 @@
-// District local fares (Service & Fare Settings → Hourly Rental / Pickup & Drop): live reads of the saved documents and the
+// District local fares (Fare Settings → Hourly Rental / Pickup & Drop): live reads of the saved documents and the
 // one callable that saves them. The pricing rules are in domain/localPricing.ts (the same file the booking server uses).
 import { useEffect, useState } from "react";
 import { subscribeToDocument } from "./adminFirestoreService";

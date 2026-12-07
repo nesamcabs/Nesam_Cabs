@@ -1,0 +1,28 @@
+/*
+ * The "Review approval" popup of the partner lists (components/partners/PartnerRegistry.tsx, ReviewSheet). Look only.
+ * ':is(.rvx, #_)' only outranks the shared popup styles.
+ */
+@media screen {
+  :is(.rvx, #_) { display: grid; gap: 14px; text-align: center; }
+  :is(.rvx, #_) .ds-profile-head { margin: 0; padding: 0 0 12px; border-bottom: 1px solid #e5e7eb; }
+  :is(.rvx, #_) .ds-profile-head > div { text-align: left; }
+
+  :is(.rvx, #_) .rvx-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
+  :is(.rvx, #_) .rvx-choices legend { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 0 0 8px; padding: 0; color: #111827; font-size: 12px; font-weight: 700; }
+  :is(.rvx, #_) .rvx-choices > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  :is(.rvx, #_) .rvx-choices label { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: 0; padding: 0 14px; border: 1px solid #d1d5db; border-radius: 999px; background: #fff; color: #374151; font-size: 12px; font-weight: 600; cursor: pointer; }
+  :is(.rvx, #_) .rvx-choices label:hover { border-color: #d6162a; color: #b30f20; }
+  :is(.rvx, #_) .rvx-choices label:has(input:checked) { border-color: #d6162a; background: #d6162a; color: #fff; font-weight: 700; }
+  :is(.rvx, #_) .rvx-choices label:has(input:focus-visible) { outline: 2px solid #d6162a; outline-offset: 2px; }
+  :is(.rvx, #_) .rvx-choices input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+  :is(.rvx, #_) .rvx-choices small { padding: 0 6px; border-radius: 999px; background: #f3f4f6; color: #6b7280; font-size: 10px; font-weight: 700; }
+
+  :is(.rvx, #_) .ds-field { margin: 0; }
+  :is(.rvx, #_) .ds-field > span { text-align: center; }
+  :is(.rvx, #_) textarea.ds-input { min-height: 64px; text-align: left; resize: vertical; }
+  :is(.rvx, #_) .ds-check { justify-content: center; margin: 0; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 10px; background: #f9fafb; }
+  :is(.rvx, #_) .ds-disclosure { margin: 0; }
+  :is(.rvx, #_) .ds-activity { margin-top: 8px; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 10px; }
+  :is(.rvx, #_) .ds-activity > li { padding: 8px 12px; text-align: left; }
+  :is(.rvx, #_) .ds-activity > li:last-child { border-bottom: 0; }
+}

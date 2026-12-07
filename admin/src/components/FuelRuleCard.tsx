@@ -21,7 +21,7 @@ const WHO = [
 ] as const;
 
 /**
- * Service & Fare Settings → Rules & penalties: whether a CNG vehicle may be given a Diesel / Petrol duty, for which brand
+ * Fare Settings → Rules & penalties: whether a CNG vehicle may be given a Diesel / Petrol duty, for which brand
  * and which service. Saved to settings/operations.fuelRule; the server enforces it (functions/src/domain/fuelRule.ts).
  */
 export default function FuelRuleCard() {

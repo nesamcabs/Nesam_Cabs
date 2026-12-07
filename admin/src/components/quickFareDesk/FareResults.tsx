@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { BellPlus, Calculator, Check, CircleAlert, Copy, Info, LoaderCircle, Luggage, PawPrint, Pencil } from "lucide-react";
+import { BellPlus, Calculator, Check, CircleAlert, Copy, FileText, Info, LoaderCircle, Luggage, PawPrint, Pencil } from "lucide-react";
 import { DESK_ADDON_LABELS, formatINR, type DeskQuoteLine } from "../../domain/quickFareDesk";
 import { bagsOf, seatsOf, vehicleLabelsOf } from "./deskTrip";
 import type { VehicleCategory } from "../../types";
@@ -167,7 +167,7 @@ function ManualQuote({ categories, onUse }: { categories: VehicleCategory[]; onU
   );
 }
 
-export default function FareResults({ toolbar, view, extras, categories, canBook, onFuel, onAddOn, onFollowUp, onBook, onCopy, onManual }: {
+export default function FareResults({ toolbar, view, extras, categories, canBook, onFuel, onAddOn, onFollowUp, onBook, onCopy, onQuotation, onManual }: {
   /** The desk's own controls (alerts, booking source), shown at the top right of this card. */
   toolbar?: ReactNode;
   view: FareView;
@@ -179,6 +179,8 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
   onFollowUp: (line: DeskQuoteLine) => void;
   onBook: (line: DeskQuoteLine) => void;
   onCopy: () => Promise<boolean>;
+  /** Opens the quotation dialog for the fares on screen. */
+  onQuotation: () => void;
   onManual: (line: DeskQuoteLine, km: number | null) => void;
 }) {
   const [copyLabel, setCopyLabel] = useState<string | null>(null);
@@ -217,6 +219,10 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
             <button type="button" onClick={copy} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors flex items-center gap-1.5">
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               <span aria-live="polite">{copyLabel ?? "Copy All for WhatsApp"}</span>
+            </button>
+            <button type="button" onClick={onQuotation} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-[#d6162a] border border-[#fda29b] hover:bg-[#fef3f2] transition-colors flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Make quotation</span>
             </button>
             <button type="button" onClick={() => onFollowUp(lines[0])} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors flex items-center gap-1.5">
               <BellPlus className="w-3.5 h-3.5" aria-hidden="true" />

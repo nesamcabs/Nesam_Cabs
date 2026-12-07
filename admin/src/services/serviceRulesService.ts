@@ -1,5 +1,5 @@
 /**
- * Service & Fare Settings rules (service_rules): booking availability, cab types, pricing
+ * Fare Settings rules (service_rules): booking availability, cab types, pricing
  * adjustments and fare limits scoped to a state / city / area and a pickup schedule. The booking
  * server (functions/src/serviceRules.ts) applies the enabled rules to every quote and booking.
  */

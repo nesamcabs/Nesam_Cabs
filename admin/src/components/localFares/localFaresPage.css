@@ -1,4 +1,4 @@
-/* The look of Service & Fare Settings → Local / Rental. Everything is scoped to .lfx so the shared localFares.css (also used by
+/* The look of Fare Settings → Local / Rental. Everything is scoped to .lfx so the shared localFares.css (also used by
    the Booking rules place picker) is left as it is. Layout and behaviour live there. */
 /* Nesam theme: brand red and white, near-black writing, no navy or black fills. The chosen levels are read as stops on a red
    route line, and the Test quote is a fare ticket. Every theme colour of these two screens is set here. */

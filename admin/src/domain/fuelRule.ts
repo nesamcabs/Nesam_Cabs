@@ -1,5 +1,5 @@
 /**
- * Which fuel of vehicle may serve a duty (settings/operations.fuelRule), set on Service & Fare Settings → Rules & penalties:
+ * Which fuel of vehicle may serve a duty (settings/operations.fuelRule), set on Fare Settings → Rules & penalties:
  * a Diesel / Petrol duty never takes a CNG vehicle; a CNG duty takes CNG, Diesel or Petrol. The server holds to it
  * (functions/src/domain/fuelRule.ts); the driver and Nesam Partner apps mirror it (their utils/fuelRule.ts). Change the
  * four together. Pure.

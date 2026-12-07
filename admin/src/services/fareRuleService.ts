@@ -7,7 +7,7 @@ export class FareRuleActionError extends Error {}
 
 function assertLegacyEditable(rule: FareRule) {
   if ((rule as FareRule & { managed?: boolean }).managed === true) {
-    throw new FareRuleActionError('Use Service & Fare Settings → Fixed route fares to change this fare. That tool preserves its partner payout, tax settings and version history.');
+    throw new FareRuleActionError('Use Fare Settings → Fixed route fares to change this fare. That tool preserves its partner payout, tax settings and version history.');
   }
 }
 

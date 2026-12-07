@@ -27,9 +27,9 @@ export function financialYear(isoDate: string): string {
   return `${String(start % 100).padStart(2, '0')}-${String((start + 1) % 100).padStart(2, '0')}`;
 }
 
-export type Series = 'invoice' | 'debit' | 'receipt' | 'payment' | 'refund' | 'credit' | 'bill' | 'proforma';
-const PREFIX: Record<Series, string> = { invoice: 'NES', debit: 'NDN', receipt: 'NRV', payment: 'NPR', refund: 'NRF', credit: 'NCN', bill: 'NBS', proforma: 'NPF' };
-const LETTER: Record<Series, string> = { invoice: 'I', debit: 'D', receipt: 'R', payment: 'P', refund: 'F', credit: 'C', bill: 'B', proforma: 'Q' };
+export type Series = 'invoice' | 'debit' | 'receipt' | 'payment' | 'refund' | 'credit' | 'bill' | 'proforma' | 'commission';
+const PREFIX: Record<Series, string> = { invoice: 'NES', debit: 'NDN', receipt: 'NRV', payment: 'NPR', refund: 'NRF', credit: 'NCN', bill: 'NBS', proforma: 'NPF', commission: 'NCM' };
+const LETTER: Record<Series, string> = { invoice: 'I', debit: 'D', receipt: 'R', payment: 'P', refund: 'F', credit: 'C', bill: 'B', proforma: 'Q', commission: 'M' };
 /** Every GST registration numbers its own documents: the company one keeps its prefixes, others use their two-letter code. */
 const prefixOf = (series: Series, code?: string) => (code && code !== 'NE' ? `${code}${LETTER[series]}` : PREFIX[series]);
 /** The field of settings/invoice_sequence that counts one series in one financial year. */

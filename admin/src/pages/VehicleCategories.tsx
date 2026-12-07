@@ -59,7 +59,7 @@ const FIELD_LABELS: Partial<Record<CategoryField, string>> = {
   displayOrder: "Display order",
 };
 
-// A category has no prices: every rate is set in Service & Fare Settings.
+// A category has no prices: every rate is set in Fare Settings.
 const defaultFormState = {
   id: "",
   name: "",

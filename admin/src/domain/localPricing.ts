@@ -1,4 +1,4 @@
-// Local fares by district: Local Pickup & Drop and Hourly Rental (Service & Fare Settings → Hourly Rental / Pickup & Drop).
+// Local fares by district: Local Pickup & Drop and Hourly Rental (Fare Settings → Hourly Rental / Pickup & Drop).
 //
 // This file is the ONE pricing rule for both sides: the booking server prices trips with it and the admin Test quote previews
 // with it. admin/src/domain/localPricing.ts is an exact copy (functions/test/localPricing.test.js fails when they differ), so

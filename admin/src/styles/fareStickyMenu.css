@@ -1,4 +1,4 @@
-/* Service & Fare Settings: the menu row stays under the top bar however far the page is scrolled.
+/* Fare Settings: the menu row stays under the top bar however far the page is scrolled.
    Desktop only: on narrow screens the tiles wrap to several rows and would cover the page.
    .fs-top gives up its own box so the row can stick for the whole page; the row and the Brand / Service
    strip draw the two halves of the same card. --fs-head is the top bar's height (useStickyFareMenu). */

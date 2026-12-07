@@ -4,7 +4,7 @@ import InfoTip, { type InfoContent } from "./ui/InfoTip";
 import type { TariffClass } from "../services/tariffService";
 import { displayName } from "../utils/displayFormat";
 
-// One look for every fare setting on Service & Fare Settings: a card with a title, a table with the rates down the side and the
+// One look for every fare setting on Fare Settings: a card with a title, a table with the rates down the side and the
 // vehicles across the top, and a footer with the reason and Save. Styles: the "fm-" rules in index.css.
 
 export type Tone = "ok" | "warn" | "off";

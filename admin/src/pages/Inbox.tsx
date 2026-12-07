@@ -428,7 +428,7 @@ export default function Inbox({ onOpenBooking, onNavigate }: { onOpenBooking: (i
           </div>
         </div>
         <div className="ib-top">
-          <div className="ib-chips" role="group" aria-label="Channel">
+          <div className="ib-chans" role="group" aria-label="Channel">
             {CHANNELS.map((c) => <button key={c.id} type="button" className="ib-chip" aria-pressed={chan === c.id} onClick={() => setChan(c.id)}>{c.label}<em>{chanCount(c.id)}</em></button>)}
             {Soon()}
           </div>

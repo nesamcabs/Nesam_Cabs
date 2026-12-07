@@ -48,7 +48,7 @@ export const TA_SHELL: Record<string, string> = {
   "Security Deposit": "பாதுகாப்பு வைப்பு",
   "Reports & GST": "அறிக்கைகள் & GST",
   "Reports & Analytics": "அறிக்கைகள் & பகுப்பாய்வு",
-  "Service & Fare Settings": "சேவை & கட்டண அமைப்புகள்",
+  "Fare Settings": "கட்டண அமைப்புகள்",
   "Pricing & Fare Management": "விலை & கட்டண நிர்வாகம்",
   "Pricing & Fare": "விலை & கட்டணம்",
   "Offers & Coupons": "சலுகைகள் & கூப்பன்கள்",

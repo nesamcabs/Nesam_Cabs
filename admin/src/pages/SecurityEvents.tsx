@@ -3,7 +3,7 @@ import { collection, doc, limit, onSnapshot, orderBy, query, serverTimestamp, up
 import { auth, db } from "../services/firebase";
 import { describeDataError } from "../services/adminFirestoreService";
 import { ErrorBanner, Toast, useToast } from "../components/Feedback";
-import { inputCls, secondaryBtn } from "../components/FormKit";
+import { inputCls } from "../components/FormKit";
 import { useCan, useCanDo } from "../components/AccessContext";
 import { formatDate, formatDateTime12, formatShortDateTime12, formatTime12, toDate } from "../utils/time";
 import "../styles/auditLog.css";
@@ -26,7 +26,6 @@ const LABEL: Record<string, string> = {
   integrity_failed: "Device integrity failed", integrity_nonce_invalid: "Invalid integrity check", invalid_capture_session: "Invalid photo capture", reused_vehicle_photo: "Reused vehicle photo",
   otp_attempts_exceeded: "Too many wrong codes", otp_rate_limited: "Code requests rate-limited", trip_state_violation: "Trip steps out of order", screen_capture_detected: "Screen capture",
 };
-const SEV: Record<string, string> = { high: "bg-red-50 text-red-800 border-red-300", medium: "bg-amber-50 text-amber-900 border-amber-300", low: "bg-gray-100 text-gray-800 border-gray-300" };
 
 /** Security events (suspicious device / photo / code activity) and the audit trail of important actions. */
 export default function SecurityEvents({ onOpenBooking }: { onOpenBooking?: (id: string) => void }) {
@@ -37,7 +36,7 @@ export default function SecurityEvents({ onOpenBooking }: { onOpenBooking?: (id:
       <div>
         <h1 className="text-xl font-bold text-ink">Security & Audit<InfoTip title="Security & Audit" how={<>Reports from devices are signals for review, not proof. The server’s own checks and every important action are recorded here.</>} /></h1>
       </div>
-      <div role="tablist" className="flex gap-1 border-b border-line-strong">
+      <div role="tablist" className="sev-tabs border-b border-line-strong">
         {([["security", "Security events"], ["phones", "Shared phones"], ["audit", "Audit log"]] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px ${tab === k ? "border-brand text-brand" : "border-transparent text-muted"}`}>{l}</button>
         ))}
@@ -78,34 +77,41 @@ function Events({ onOpenBooking }: { onOpenBooking?: (id: string) => void }) {
     }
   };
   return (
-    <div className="space-y-3">
+    <div className="adl">
       <Toast toast={toast} />
       {error && <ErrorBanner message={error} onRetry={retry} />}
-      <div className="flex flex-wrap gap-2 bg-white rounded-xl border border-line p-3">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search type, user or booking…" aria-label="Search" className={`${inputCls} !w-auto min-w-[14rem]`} />
-        <select value={sev} onChange={(e) => setSev(e.target.value)} aria-label="Severity" className={`${inputCls} !w-auto`}><option value="">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
-        <select value={open} onChange={(e) => setOpen(e.target.value as typeof open)} aria-label="State" className={`${inputCls} !w-auto`}><option value="open">Needs review</option><option value="resolved">Reviewed</option><option value="all">All</option></select>
-      </div>
-      <div className="bg-white rounded-xl border border-line overflow-hidden">
+      <div className="adl-sheet">
+        <div className="adl-bar">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search type, user or booking…" aria-label="Search" className={`${inputCls} adl-search`} />
+          <select value={sev} onChange={(e) => setSev(e.target.value)} aria-label="Severity" className={`${inputCls} adl-select`}><option value="">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+          <select value={open} onChange={(e) => setOpen(e.target.value as typeof open)} aria-label="State" className={`${inputCls} adl-select`}><option value="open">Needs review</option><option value="resolved">Reviewed</option><option value="all">All</option></select>
+        </div>
         {rows === null && !error && <div className="py-12 text-center text-sm text-muted" role="status">Loading security events…</div>}
         {rows !== null && shown.length === 0 && <div className="py-12 text-center text-sm text-muted">{rows.length === 0 ? "No security events recorded." : "Nothing matches these filters."}</div>}
-        <ul className="divide-y divide-line-soft">
-          {shown.map((r) => (
-            <li key={r.id} className="p-4 flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-0.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`text-xs font-bold px-2 py-0.5 rounded border uppercase ${SEV[r.severity]}`}>{r.severity}</span>
-                  <span className="text-sm font-bold text-ink">{LABEL[r.type] ?? r.type.replace(/_/g, " ")}</span>
-                  {r.resolved && <span className="text-xs font-semibold text-green-700">✓ reviewed</span>}
+        {shown.length > 0 && <ul className="sev-list">
+          {shown.map((r) => {
+            const details = Object.entries(r.details ?? {});
+            return (
+              <li key={r.id} className="sev-row">
+                <span className={`sev-pill sev-${r.severity}`}>{r.severity}</span>
+                <div className="adl-what">
+                  <b>{LABEL[r.type] ?? sentence(r.type)}{r.resolved && <span className="sev-done"> ✓ Reviewed</span>}</b>
+                  <small>{sentence(r.role)} {partyRef(r.role, r.userId)} · {r.source === "server" ? "Detected by the server" : "Reported by the device"}{r.platform ? ` · ${r.platform}` : ""}</small>
                 </div>
-                <div className="text-xs text-muted">{r.role} {partyRef(r.role, r.userId)} · {r.source === "server" ? "detected by the server" : "reported by the device"}{r.platform ? ` · ${r.platform}` : ""} · {formatDateTime12(toDate(r.at as never))}</div>
-                {r.details && Object.keys(r.details).length > 0 && <div className="text-xs text-body">{Object.entries(r.details).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : String(v)}`).join(" · ")}</div>}
-                {r.bookingId && onOpenBooking && <button onClick={() => onOpenBooking(r.bookingId!)} className="text-xs font-semibold text-brand hover:underline">Open booking</button>}
-              </div>
-              {canResolve && !r.resolved && <button onClick={() => resolve(r)} className={secondaryBtn}>Mark reviewed</button>}
-            </li>
-          ))}
-        </ul>
+                <time className="adl-time sev-time">{formatDateTime12(toDate(r.at as never))}</time>
+                <p className="adl-changes sev-details">
+                  {details.length === 0 ? <span><i>No more details</i></span> : details.map(([k, v]) => (
+                    <span key={k}><i>{sentence(k)}</i> <em>{Array.isArray(v) ? v.join(", ") : String(v)}</em></span>
+                  ))}
+                </p>
+                <div className="adl-actions">
+                  {r.bookingId && onOpenBooking && <button onClick={() => onOpenBooking(r.bookingId!)} className="adl-link">Open booking</button>}
+                  {canResolve && !r.resolved && <button onClick={() => resolve(r)}>Mark reviewed</button>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>}
       </div>
     </div>
   );

@@ -59,9 +59,13 @@ export const NAV_GROUPS: NavGroup[] = [
       // 6 Dec: one inbox for customer messages (pages/Inbox.tsx): Chat + trip journey, Board, Focus. Same Support rights.
       { id: "inbox", label: "Inbox", icon: "inbox" },
       // 6 Dec: Facebook, Instagram and Google links + switches (pages/Connections.tsx). System access.
-      { id: "connections", label: "Connections", icon: "link" },
+      // 7 Dec: now a tab of Nesam Cabs (config/hubs.ts); the menu row is hidden.
+      { id: "connections", label: "Connections", icon: "link", hidden: true },
       { id: "support", label: "Support", icon: "headset" },
       { id: "reviews", label: "Reviews", icon: "star" },
+      { id: "updates-support", label: "Support Numbers", icon: "headset" },
+      // 7 Dec: now a tab of Nesam Cabs (config/hubs.ts); the menu row is hidden.
+      { id: "updates-inbox", label: "Inbox Settings", icon: "inbox", hidden: true },
     ],
   },
   {
@@ -77,6 +81,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "blocked-list", label: "Blocked List", icon: "shield-check" },
       { id: "verification", label: "Verification", icon: "file-check-2" },
       { id: "driver-ratings", label: "Driver Ratings", icon: "award" },
+      { id: "hub-own-fleet", label: "NESAM Own Fleet", icon: "building-2" },
     ],
   },
   {
@@ -90,7 +95,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "vendor-finance", label: "Nesam Partner Finance", icon: "landmark" },
       { id: "penalties", label: "Penalties", icon: "shield-alert" },
       { id: "full-final", label: "Full & Final", icon: "clipboard-check" },
-      { id: "security-deposit", label: "Security Deposit", icon: "shield-check" },
+      // 7 Dec: now a tab of Nesam Cabs (config/hubs.ts); the menu row is hidden.
+      { id: "security-deposit", label: "Security Deposit", icon: "shield-check", hidden: true },
       { id: "reports", label: "Reports & GST", icon: "chart-no-axes-combined" },
     ],
   },
@@ -98,70 +104,32 @@ export const NAV_GROUPS: NavGroup[] = [
     // What customers can book and what it costs.
     label: "Pricing & Catalogue",
     items: [
-      { id: "pricing", label: "Service & Fare Settings", icon: "sliders-horizontal" },
-      { id: "offers", label: "Offers & Coupons", icon: "ticket-percent" },
-      // Hidden 3 Dec: the same switches are at the top of Service & Fare Settings → Booking rules.
+      // 7 Dec: Offers & Coupons and Tour Packages are now tabs of Nesam Cabs (config/hubs.ts), so this group shows no row.
+      // Hidden 3 Dec: the same switches are at the top of Fare Settings → Booking rules.
       { id: "services", label: "Services", icon: "briefcase", hidden: true },
-      { id: "packages", label: "Tour Packages", icon: "map" },
-      { id: "locations", label: "Locations", icon: "map-pin" },
     ],
   },
   {
     // Was "Customers & Content": the customer pages moved to Customers & Support, so this keeps messages and legal text.
-    label: "Communication & Legal",
+    label: "Communication",
     items: [
       { id: "notifications", label: "Communication", icon: "megaphone" },
-      { id: "legal", label: "Terms & Privacy", icon: "file-text" },
       // Hidden 2 Dec: it only reads b2b_partners and nothing in any app or server writes it. Business accounts is the working page.
       { id: "b2b", label: "B2B Integrations", icon: "globe", hidden: true },
     ],
   },
   {
-    // The newer switches, each with its own page (pages/Updates.tsx). All are off until saved on.
-    label: "Updates",
-    startsClosed: true,
-    items: [
-      { id: "updates-sos", label: "SOS", icon: "shield-alert" },
-      { id: "updates-app", label: "App Update", icon: "smartphone" },
-      { id: "updates-rating", label: "Low Rating Action", icon: "star" },
-      { id: "updates-support", label: "Support Numbers", icon: "headset" },
-      { id: "updates-tds", label: "TDS", icon: "badge-indian-rupee" },
-      { id: "updates-deposit", label: "Deposit Rule", icon: "shield-check" },
-      { id: "updates-share", label: "No-show Share", icon: "wallet" },
-      { id: "updates-photos", label: "Old Photos", icon: "files" },
-      { id: "updates-agent", label: "Agent Booking", icon: "user-round-check" },
-      { id: "updates-pay", label: "Pay to Confirm", icon: "receipt-indian-rupee" },
-      { id: "updates-ledger", label: "Ledger in Apps", icon: "files" },
-      { id: "updates-pause", label: "Pause New Work", icon: "timer" },
-      { id: "updates-expiry", label: "Expired Papers", icon: "file-text" },
-      { id: "updates-area", label: "Service Area", icon: "map" },
-      { id: "updates-commission", label: "Commission", icon: "wallet" },
-      { id: "updates-phones", label: "Shared Phones", icon: "smartphone" },
-      { id: "updates-bulk", label: "Bulk Wallet", icon: "wallet" },
-      { id: "updates-incentive", label: "Weekly Incentive", icon: "award" },
-      { id: "updates-inbox", label: "Inbox", icon: "inbox" },
-    ],
-  },
-  {
-    // 7 Dec: the company's own salaried drivers, moved here from Updates (same pages, same ids, same rights).
-    label: "Master Control",
-    items: [
-      { id: "updates-ownfleet", label: "NESAM Own Fleet", icon: "building-2" },
-      { id: "updates-ownpay", label: "Own Payroll", icon: "badge-indian-rupee" },
-      { id: "updates-ownatt", label: "Own Attendance", icon: "calendar-check-2" },
-      { id: "updates-owncash", label: "Cash Handover", icon: "wallet" },
-      { id: "updates-owncost", label: "Vehicle Cost", icon: "car" },
-    ],
-  },
-  {
     label: "Administration",
     items: [
-      { id: "staff", label: "Staff & Access", icon: "shield-user" },
-      { id: "staff-letters", label: "Staff Letters", icon: "file-text" },
-      { id: "security", label: "Security & Audit", icon: "history" },
-      // 3 Dec: now a tab of Service & Fare Settings; the menu row stays only for an admin without that page.
+      // 7 Dec: search every rule and switch (pages/SettingsFinder.tsx). Master only.
+      { id: "settings-finder", label: "Find a Setting", icon: "search" },
+      // 7 Dec: Fare Settings, with every tab inside it (fares, booking rules, GST, platform fee, payment options, penalties, driver priority, driver verification, Rules & Limits), sits here.
+      // 7 Dec: now a tab of Nesam Cabs (config/hubs.ts); the menu row is hidden.
+      { id: "pricing", label: "Fare Settings", icon: "sliders-horizontal", hidden: true },
+      // 3 Dec: now a tab of Fare Settings; the menu row stays only for an admin without that page.
       { id: "partner-rules", label: "Rules & Limits", icon: "shield-check", unlessAccess: "pricing" },
-      { id: "settings", label: "Settings", icon: "settings" },
+      // 7 Dec: App Update, Staff & Access and Security & Audit are now tabs of Nesam Cabs.
+      { id: "hub-nesam-cabs", label: "Nesam Cabs", icon: "building-2" },
     ],
   },
 ];

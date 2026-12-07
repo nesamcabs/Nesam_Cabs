@@ -1,7 +1,8 @@
 // Draws an office letter or form as one A4 PDF from the saved values only, so a download always
-// matches what was approved. Plain red and white; no logo, no black fills.
+// matches what was approved. Red and white. The first page carries the company letterhead (logo, address, phone, email).
 import { jsPDF } from "jspdf";
 import { writer } from "./gstPdf";
+import { drawLetterhead, loadLetterheadLogo } from "./pdfLetterhead";
 import { fmtDate, type Block, type Built, type Company, type LetterDef, type Values } from "../domain/staffLetters";
 
 export interface LetterPdfInput {
@@ -31,16 +32,15 @@ export function buildLetterPdf(i: LetterPdfInput): jsPDF {
   let y = 0;
 
   const head = (first: boolean) => {
-    text(RED);
-    w.put((i.company.name || "NESAM CABS").toUpperCase(), M, 20, { size: first ? 16 : 11, bold: true });
-    y = first ? 25.5 : 25;
     if (first) {
-      text(GREY);
-      const lines = [i.company.address.split("\n").map((s) => s.trim()).filter(Boolean).join(", "), [i.company.phone && `Phone: ${i.company.phone}`, i.company.email].filter(Boolean).join("   ")].filter(Boolean);
-      for (const l of lines) for (const row of w.wrap(l, CW, 8.5)) { w.put(row, M, y, { size: 8.5 }); y += 4; }
+      y = drawLetterhead(doc, w, i.company, { margin: M });
+    } else {
+      text(RED);
+      w.put((i.company.name || "NESAM CABS").toUpperCase(), M, 20, { size: 11, bold: true });
+      y = 25;
+      doc.setDrawColor(...RED); doc.setLineWidth(0.6); doc.line(M, y + 1, RIGHT, y + 1);
+      y += 8;
     }
-    doc.setDrawColor(...RED); doc.setLineWidth(0.6); doc.line(M, y + 1, RIGHT, y + 1);
-    y += 8;
     text([0]);
   };
   const ensure = (h: number) => { if (y + h > H - 24) { doc.addPage(); head(false); } };
@@ -208,9 +208,10 @@ function drawCard(doc: jsPDF, w: ReturnType<typeof writer>, c: NonNullable<Built
 }
 
 export const letterFileName = (refNo: string) => `${refNo.replace(/[\\/:*?"<>|]+/g, "-")}.pdf`;
-export const downloadLetterPdf = (i: LetterPdfInput) => buildLetterPdf(i).save(letterFileName(i.refNo));
+export const downloadLetterPdf = async (i: LetterPdfInput) => { await loadLetterheadLogo(); buildLetterPdf(i).save(letterFileName(i.refNo)); };
 /** Opens the PDF in a new browser tab without saving it. */
-export function previewLetterPdf(i: LetterPdfInput) {
+export async function previewLetterPdf(i: LetterPdfInput) {
+  await loadLetterheadLogo();
   const url = URL.createObjectURL(buildLetterPdf(i).output("blob"));
   window.open(url, "_blank", "noopener");
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);

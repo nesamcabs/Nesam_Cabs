@@ -290,7 +290,7 @@ export interface VehicleCategory {
   acSupported?: "AC" | "Non-AC" | "Both" | boolean;
   recommendedPassengers?: number;
   displayOrder?: number;
-  /** Customers can choose CNG for this category (needs its CNG rate card in Service & Fare Settings → Fares). */
+  /** Customers can choose CNG for this category (needs its CNG rate card in Fare Settings → Fares). */
   cngEnabled?: boolean;
   /** Optional saved rate class / duty class; when absent the class is read from the name and seats (see tariffClassOfCategory). */
   tariffClass?: string;
@@ -591,6 +591,8 @@ export interface Invoice {
   documentType?: string;
   sourceType?: "trip" | "cancellation" | "debit_note" | "local_taxi" | "advance" | "payment" | "refund";
   placeOfSupply?: string;
+  /** A partner ride the company pays GST on as e-commerce operator (CGST s.9(5)). */
+  eco95?: boolean;
   originalInvoiceNumber?: string;
   originalInvoiceDate?: string;
   payment?: { method?: string; reference?: string; date?: string; collectedBy?: string };

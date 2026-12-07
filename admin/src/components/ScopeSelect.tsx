@@ -15,7 +15,7 @@ export interface ScopeOption {
 }
 
 /**
- * The Brand / Service choice of Service & Fare Settings: a card showing the choice, opening a white list in the Quick Fare
+ * The Brand / Service choice of Fare Settings: a card showing the choice, opening a white list in the Quick Fare
  * style (an icon, a name and a short line for every choice). Like a select, it reports only a changed choice.
  * Keys: Up / Down / Home / End move, Enter or Space picks, Escape closes.
  */

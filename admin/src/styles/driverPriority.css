@@ -1,4 +1,4 @@
-/* Service & Fare Settings → Driver priority. Nesam theme: white cards, one red accent, near-black writing, no dark fills. */
+/* Fare Settings → Driver priority. Nesam theme: white cards, one red accent, near-black writing, no dark fills. */
 .dp { --dp-red: #d6162a; --dp-tint: #fdecee; --dp-rose: #f6cdd1; --dp-line: #eaecf1; --dp-ink: #111827; --dp-soft: #5f6b7d; display: grid; gap: 14px; width: 100%; color: var(--dp-ink); }
 .dp-form { display: grid; gap: 14px; }
 .dp-card { min-width: 0; padding: 16px 18px 18px; border: 1px solid var(--dp-line); border-radius: 16px; background: #fff; box-shadow: 0 10px 26px -24px rgb(15 23 42 / .5); }

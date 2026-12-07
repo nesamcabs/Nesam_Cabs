@@ -1,0 +1,23 @@
+/* Header → Super Admin drawer: one white sheet, read from the left, actions in the footer. */
+html body .ds-overlay.ds-overlay .ds-dialog:has(.sad):has(.sad):has(.sad) .ds-dialog-head { position: relative; justify-content: flex-start; padding: 14px 56px 12px 20px; border: 0; border-bottom: 1px solid #eaecf0; background: #fff; text-align: left; }
+html body .ds-overlay.ds-overlay .ds-dialog:has(.sad):has(.sad):has(.sad) .ds-dialog-head h2 { color: #101828; font-size: 16px; font-weight: 700; }
+html body .ds-overlay.ds-overlay .ds-dialog:has(.sad):has(.sad):has(.sad) .ds-dialog-body { padding: 0; background: #fff; text-align: left; }
+html body .ds-overlay.ds-overlay .ds-dialog:has(.sad):has(.sad):has(.sad) .ds-dialog-foot { flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 11px 20px; border-top: 1px solid #eaecf0; background: #fff; }
+html body .ds-overlay.ds-overlay .ds-dialog:has(.sad):has(.sad):has(.sad) .sad-out { margin-right: auto; }
+
+.sad { color: #1d2939; font-size: 12.5px; }
+
+.sad-who { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #eaecf0; }
+.sad-mark { display: inline-grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #fff1f2; color: #d6162a; }
+.sad-who strong { flex: 1; min-width: 0; color: #101828; font-size: 15px; font-weight: 700; }
+
+.sad-facts { margin: 0; padding: 2px 20px; border-bottom: 1px solid #eaecf0; }
+.sad-facts > div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 10px 0; }
+.sad-facts > div + div { border-top: 1px solid #f0f1f4; }
+.sad-facts dt { color: #667085; font-size: 12px; }
+.sad-facts dd { margin: 0; overflow-wrap: anywhere; color: #101828; font-size: 13px; font-weight: 600; text-align: right; }
+
+.sad-part { padding: 14px 20px 18px; }
+.sad-part h3 { margin: 0 0 8px; color: #101828; font-size: 13px; font-weight: 700; }
+.sad-part ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sad-part li { padding: 4px 10px; border: 1px solid #eaecf0; border-radius: 999px; color: #344054; font-size: 12px; font-weight: 600; }

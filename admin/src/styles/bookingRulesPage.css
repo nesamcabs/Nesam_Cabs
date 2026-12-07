@@ -1,5 +1,5 @@
 /*
- * Service & Fare Settings → Booking rules, tidied: the page reads from the left (unlike styles/centerText.css),
+ * Fare Settings → Booking rules, tidied: the page reads from the left (unlike styles/centerText.css),
  * the six service switches are small tiles, and each card has a one-line heading. Look only.
  */
 .ds-main .fm-rules-page { text-align: left; }

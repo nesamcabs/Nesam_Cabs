@@ -1,5 +1,5 @@
 /*
- * Service & Fare Settings → Rules & penalties, laid out as the road a booking travels: each stop under a centred heading. Red and white only; nothing is filled black.
+ * Fare Settings → Rules & penalties, laid out as the road a booking travels: each stop under a centred heading. Red and white only; nothing is filled black.
  * This page reads from the left (labels, then their control), unlike the rest of the panel (styles/centerText.css).
  */
 .brx { --brx-tint: #fdf3f4; --brx-line: #f0d5d8; --brx-soft: #fafbfc; display: grid; gap: 18px; width: 100%; }

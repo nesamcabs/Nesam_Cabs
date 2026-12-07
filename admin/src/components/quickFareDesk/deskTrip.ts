@@ -6,6 +6,7 @@ import { cabCategoryBadge, cabDisplayName } from "../../domain/categoryLabel";
 import {
   deskFuelLabel,
   deskFuelOf,
+  extraKmRateOfPricing,
   istDateOf,
   istTimeOf,
   rateNoteOf,
@@ -119,6 +120,7 @@ export function lineOfEstimate(e: CategoryEstimate): DeskQuoteLine | null {
     fare: e.quote.quote.total,
     rateNote: rateNoteOf(pricingOf(e.quote), deskFuelLabel(e.quote.fuelType === "cng" ? "cng" : null)),
     includedKm: km || null,
+    extraKmRate: extraKmRateOfPricing(pricingOf(e.quote)),
     manual: false,
   };
 }

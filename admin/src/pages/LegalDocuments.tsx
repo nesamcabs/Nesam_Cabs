@@ -68,7 +68,7 @@ export default function LegalDocuments() {
     <div className="lgd p-4 md:p-6 space-y-4">
       <Toast toast={toast} />
       {error && <ErrorBanner message={error} onRetry={() => setRetry((n) => n + 1)} />}
-      <div className="flex flex-wrap items-center justify-center gap-3">
+      <div className="lgd-head">
         <div>
           <h1 className="text-xl font-bold text-ink">Terms, privacy & consent<InfoTip title="Terms, privacy & consent"
             how={<>Role-specific documents. Users must accept the published version before they continue; a new version asks them again. Each acceptance records the user, version, time and device.</>}

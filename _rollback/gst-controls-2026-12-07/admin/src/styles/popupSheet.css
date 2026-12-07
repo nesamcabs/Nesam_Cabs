@@ -1,0 +1,18 @@
+/* Panels that used to slide in from the right now open as a popup in the middle (5 Dec 2026).
+   Only the shape and the footer are set here; each popup keeps its own page's head and body design. */
+html body .ds-overlay .ds-sheet-pop { border-radius: 20px; }
+html body .ds-overlay .ds-sheet-pop .ds-dialog-foot { gap: 8px; }
+html body .ds-overlay .ds-sheet-pop .ds-dialog-foot .ds-btn { min-height: 40px; padding-inline: 26px; border-radius: 999px; }
+/* The action first, its note under it. */
+html body .ds-overlay .ds-sheet-pop .ds-dialog-footnote { order: 2; }
+
+/* Customer profile */
+html body .cd-layer[data-kind='drawer'] { align-items: center; justify-content: center; padding: 24px; }
+html body .cd-layer[data-kind='drawer'] > .cd-drawer { max-width: 42rem; height: auto; max-height: calc(100dvh - 48px); overflow: hidden; border-radius: 20px; animation: ds-pop 180ms var(--ease-ui); }
+html body .cd-layer[data-kind='drawer'] > .cd-drawer > .cdp { min-height: 0; }
+
+@media (max-width: 640px) {
+  html body .ds-overlay .ds-sheet-pop { border-radius: 18px 18px 0 0; }
+  html body .cd-layer[data-kind='drawer'] { align-items: flex-end; padding: 0; }
+  html body .cd-layer[data-kind='drawer'] > .cd-drawer { max-height: 92dvh; border-radius: 18px 18px 0 0; }
+}

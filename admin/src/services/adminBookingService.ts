@@ -127,7 +127,7 @@ export function pointFromLocation(l: MasterLocation): PickedPoint {
   return { lat: l.lat as number, lng: l.lng as number, name: l.name, address: [l.name, l.address || l.city].filter(Boolean).join(", "), type: l.type === "Airport" ? "airport" : "other", confirmed: true };
 }
 
-/** Categories the server lists for booking (active, named) — same test as the server's mapCategory. Their fares come from Service & Fare Settings. */
+/** Categories the server lists for booking (active, named) — same test as the server's mapCategory. Their fares come from Fare Settings. */
 export const bookableCategories = (categories: VehicleCategory[]) => categories.filter((c) => c.status === "Active" && !!c.name?.trim());
 
 export const normalizePhone = (v: string) => {

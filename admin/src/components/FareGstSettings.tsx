@@ -12,6 +12,7 @@ import { db } from '../services/firebase';
 import { companyFromSettings } from '../services/invoiceService';
 import GstStateOptions from './GstStateOptions';
 import GstRegistrations, { type GstRegistrationRow } from './GstRegistrations';
+import GstControls from './GstControls';
 import { Badge, Button } from './ui';
 import { useCan, useCanDo } from './AccessContext';
 import { DateField } from "./DateTimePicker";
@@ -54,6 +55,7 @@ export default function FareGstSettings({ scope, onDirtyChange, onBusyChange, on
   const [company, setCompany] = useState<ReturnType<typeof companyFromSettings> | null>(null);
   const [status, setStatus] = useState<GstStatus | null>(null), [statusError, setStatusError] = useState(''), [statusRound, setStatusRound] = useState(0);
   const [history, setHistory] = useState<HistoryRow[]>([]);
+  const [controlsDirty, setControlsDirty] = useState(false);
   const loaded = useRef('');
   const pricing = useCan('pricing');
   const settings = useCanDo('Settings', 'edit');
@@ -87,7 +89,7 @@ export default function FareGstSettings({ scope, onDirtyChange, onBusyChange, on
         (s) => setHistory(s.docs.map((d) => ({ ...(d.data() as Omit<HistoryRow, 'id'>), id: d.id }))), () => setHistory([]));
     } catch { return undefined; }
   }, []);
-  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
+  useEffect(() => { onDirtyChange(dirty || controlsDirty); }, [dirty, controlsDirty, onDirtyChange]);
   useEffect(() => { onBusyChange(busy); }, [busy, onBusyChange]);
   useEffect(() => {
     const unload = (event: BeforeUnloadEvent) => { if (dirty || busy) { event.preventDefault(); event.returnValue = ''; } };
@@ -136,7 +138,7 @@ export default function FareGstSettings({ scope, onDirtyChange, onBusyChange, on
     ...(status.missingRules.length ? [`${status.missingRules.length} brand / service combinations have no saved rule and use the built-in ${defaultRate} included.`] : []),
     ...status.registrations.filter((r) => r.active && r.id !== 'primary' && r.problem).map((r) => `${r.gstin}: ${r.problem}`),
   ] : [];
-  const rows = history.filter((h) => h.kind === 'registrations' || (h.brand === scope.brand && h.service === scope.service)).slice(0, 10);
+  const rows = history.filter((h) => h.kind === 'registrations' || h.kind === 'controls' || (h.brand === scope.brand && h.service === scope.service)).slice(0, 10);
   const selectClass = 'ds-select';
   const splitRule = (active ?? rule).classification;
 
@@ -233,10 +235,12 @@ export default function FareGstSettings({ scope, onDirtyChange, onBusyChange, on
         {rows.map((h) => <li key={h.id}>
           <span>{h.at?.toDate?.().toLocaleString('en-IN') ?? ''}</span>
           <span>{displayName(h.byName) || 'Staff'}</span>
-          <strong>{h.kind === 'registrations' ? 'Registrations changed' : `${h.state && h.state !== 'all' ? gstStateLabel(h.state) : 'All states'}: ${h.clear || !h.next ? 'removed' : describe(h.next as FareGstRule)}${h.next?.effectiveFrom ? ` from ${h.next.effectiveFrom}` : ''}`}</strong>
+          <strong>{h.kind === 'controls' ? 'Company-wide controls changed' : h.kind === 'registrations' ? 'Registrations changed' : `${h.state && h.state !== 'all' ? gstStateLabel(h.state) : 'All states'}: ${h.clear || !h.next ? 'removed' : describe(h.next as FareGstRule)}${h.next?.effectiveFrom ? ` from ${h.next.effectiveFrom}` : ''}`}</strong>
           <span>{h.reason}</span>
         </li>)}
       </ul>}
     </section>
+
+    <GstControls onDirtyChange={setControlsDirty} />
   </div>;
 }

@@ -1,0 +1,33 @@
+/* Terms, privacy & consent: one white sheet, a count strip, a heading per role, each document on one line. */
+.ds-main .lgd { box-sizing: border-box; width: 100%; max-width: 1180px; margin-inline: auto; padding: 0; }
+.ds-main .lgd-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; text-align: center; }
+.ds-main .lgd-head h1 { display: flex; align-items: center; gap: 6px; margin: 0; }
+.ds-main .lgd-sheet { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
+.ds-main .lgd-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; text-align: center; }
+.ds-main .lgd-figures div { padding: 14px 10px; }
+.ds-main .lgd-figures div + div { border-left: 1px solid #f0f1f4; }
+.ds-main .lgd-figures dt { color: #667085; font-size: 12px; }
+.ds-main .lgd-figures dd { margin: 0; color: #101828; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ds-main .lgd-role { margin: 0; padding: 8px 20px; border-block: 1px solid #eaecf0; background: #f9fafb; color: #b30f20; font-size: 12px; font-weight: 700; text-align: center; }
+.ds-main .lgd-sheet ul { margin: 0; padding: 0; list-style: none; }
+.ds-main .lgd-row + .lgd-row { border-top: 1px solid #f0f1f4; }
+.ds-main .lgd-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px 120px 140px; align-items: center; gap: 16px; padding: 12px 20px; }
+.ds-main .lgd-name { min-width: 0; overflow-wrap: anywhere; text-align: center; }
+.ds-main .lgd-name :is(b, small) { display: block; }
+.ds-main .lgd-name b { color: #101828; font-size: 13px; font-weight: 600; }
+.ds-main .lgd-name small { color: #98a2b3; font-size: 11.5px; }
+.ds-main .lgd-need { color: #667085; font-size: 12px; text-align: center; }
+.ds-main .lgd-state { justify-self: center; padding: 3px 12px; border: 1px solid #e4e7ec; border-radius: 999px; background: #f9fafb; color: #475467; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.ds-main .lgd-state--draft { border-color: #fedf89; background: #fffaeb; color: #93370d; }
+.ds-main .lgd-state--published { border-color: #abefc6; background: #ecfdf3; color: #067647; }
+.ds-main .lgd-open { justify-self: center; min-width: 112px; padding: 6px 14px; border: 1px solid #f3c2c7; border-radius: 999px; background: #fff; color: #b30f20; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ds-main .lgd-open:hover { background: #fff7f8; }
+.ds-main .lgd-open:disabled { opacity: .5; cursor: default; }
+
+@media (max-width: 640px) {
+  .ds-main .lgd-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
+  .ds-main .lgd-name { grid-column: 1 / -1; }
+  .ds-main .lgd-need { text-align: left; }
+  .ds-main .lgd-state { justify-self: end; }
+  .ds-main .lgd-open { grid-column: 1 / -1; justify-self: stretch; }
+}

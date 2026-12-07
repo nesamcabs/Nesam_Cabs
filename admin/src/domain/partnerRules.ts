@@ -103,17 +103,17 @@ export const FIXED_RULES: FixedRule[] = [
   { title: "What counts as a Local trip", value: "A One Way trip of up to 40 km inside a city.", why: "The server, both partner apps and bookings all sort trips by it, so changing it needs all of them updated together." },
   { title: "When a scheduled Pickup & Drop starts ringing", value: "15 minutes before pickup. A booking made within 40 minutes of pickup counts as Ride now.", why: "Used by the server and both partner apps together." },
   { title: "Documents that are required", value: "Cars and autos: RC, insurance, permit; FC when a Nesam partner applies. Bikes: RC, insurance, front and back photo. Drivers: selfie and driving licence.", why: "Each document has its own upload step in the apps, so adding or removing one needs new app screens." },
-  { title: "Trip-start photos", value: "Selfie and vehicle front. A local duty asks for the selfie only (set under Service & Fare Settings → Driver verification).", why: "The camera steps in the driver app are built for these photos." },
+  { title: "Trip-start photos", value: "Selfie and vehicle front. A local duty asks for the selfie only (set under Fare Settings → Driver verification).", why: "The camera steps in the driver app are built for these photos." },
   { title: "Safety limits on money", value: "One penalty or one wallet adjustment: at most ₹1,00,000. Total security deposit: at most ₹10,00,000.", why: "A guard against typing mistakes." },
-  { title: "Night hours", value: "Night Bata (night allowance): 11 PM to 6 AM. Local night fare: 10 PM to 5 AM. The amounts are editable in Service & Fare Settings.", why: "Two separate business rules. Their hours are part of the fares customers pay, so they are not changed here." },
+  { title: "Night hours", value: "Night Bata (night allowance): 11 PM to 6 AM. Local night fare: 10 PM to 5 AM. The amounts are editable in Fare Settings.", why: "Two separate business rules. Their hours are part of the fares customers pay, so they are not changed here." },
   { title: "Nesam Driver's own switches", value: "A Nesam driver chooses their duty types and Go-To places in their app, except the types the office has switched off for them.", why: "Their own choices are saved only on their phone, so the office cannot see them. The office switches a type off in the driver's profile under Fleet → Nesam Drivers." },
 ];
 
 /** Where the other driver and vendor rules are already set. */
 export const SET_ELSEWHERE: { what: string; page: string; tab?: string; where: string }[] = [
-  { what: "Cancellation, no-show, late arrival, auto approve, auto cancel, deadlines", page: "pricing", tab: "Rules & penalties", where: "Service & Fare Settings → Rules & penalties" },
-  { what: "Who gets a duty first: priority and release waves", page: "pricing", tab: "Driver priority", where: "Service & Fare Settings → Driver priority" },
-  { what: "Selfie to go On Duty", page: "pricing", tab: "Driver verification", where: "Service & Fare Settings → Driver verification" },
+  { what: "Cancellation, no-show, late arrival, auto approve, auto cancel, deadlines", page: "pricing", tab: "Rules & penalties", where: "Fare Settings → Rules & penalties" },
+  { what: "Who gets a duty first: priority and release waves", page: "pricing", tab: "Driver priority", where: "Fare Settings → Driver priority" },
+  { what: "Selfie to go On Duty", page: "pricing", tab: "Driver verification", where: "Fare Settings → Driver verification" },
   { what: "Nesam Partner security deposit", page: "security-deposit", where: "Security Deposit" },
   { what: "Duty types a fleet driver gets", page: "vendor-drivers", where: "Fleet → Fleet Drivers → Duty types" },
 ];

@@ -1,6 +1,6 @@
 // A copy of functions/src/domain/paymentChoices.ts: the admin screen uses it to preview, with the same rules, what a customer would be offered. Keep both in sync.
 // The payment choices a customer sees when booking: "Book now, pay later", "Pay 25% now" and "Pay 100% now".
-// The office decides, in Service & Fare Settings › Payment options, which of them are offered, for which pickup districts and between
+// The office decides, in Fare Settings › Payment options, which of them are offered, for which pickup districts and between
 // which dates. This file is pure (no database), so the same rules answer the checkout screen (getPaymentOptions) and are checked again by
 // the booking server (createBooking) — a hidden option can never be booked by calling the server directly.
 import { childNames } from './placeZones';

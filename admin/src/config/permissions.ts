@@ -1,3 +1,4 @@
+import { hubById } from "./hubs";
 /**
  * Staff permissions. These keys are enforced by firestore.rules / storage.rules
  * (can('…')) and by the server functions (functions/src/permissions.ts);
@@ -114,6 +115,7 @@ export const PAGE_ACCESS: Record<string, Permission | null | "super"> = {
   legal: "system",
   staff: "super",
   "staff-letters": "super",
+  "settings-finder": "super",
 };
 
 /**
@@ -280,6 +282,9 @@ const PAGE_FLAG: Record<string, [FlagGroup, string]> = {
 };
 
 export function canAccessPage(access: AdminAccess, page: string): boolean {
+  // A hub (Nesam Cabs, the switch pages…) opens when any page that is one of its tabs may be opened.
+  const hub = hubById(page);
+  if (hub) return hub.tabs.some((t) => canAccessPage(access, t.id));
   const need = PAGE_ACCESS[page];
   if (need === "super") return access.isSuper;
   if (access.isSuper) return true;

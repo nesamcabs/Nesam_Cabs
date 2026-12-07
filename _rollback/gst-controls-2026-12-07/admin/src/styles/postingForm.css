@@ -1,0 +1,31 @@
+/*
+ * "Post booking to Open Marketplace": one centred column in reading order (booking, how it is taken, extras, send).
+ * .pbf is the form on the Marketplace page; .pbo is the options block, which the Publish popup shares.
+ * Look only. To undo, remove its one import in main.tsx and the pbf / pbo class names.
+ */
+@media screen {
+  html body .pbf { width: 100%; max-width: 780px; margin-inline: auto; padding: 18px 22px 22px; }
+  html body .pbf .pbf-head { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid #eceff3; }
+  html body .pbf .pbf-head h2 { margin: 0; }
+  html body .pbf .pbf-tag { padding: 2px 10px; border: 1px solid #fecaca; border-radius: 999px; background: #fef2f2; color: var(--color-brand); font-size: 11px; font-weight: 600; }
+  html body .pbf form { display: flex; flex-direction: column; gap: 16px; margin: 0; }
+  html body .pbf form > * { margin: 0; }
+  html body .pbf .pbf-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; align-items: start; }
+  html body .pbf .pbf-send { display: flex; justify-content: center; padding-top: 14px; border-top: 1px solid #eceff3; }
+  html body .pbf .pbf-send > button { min-width: 260px; height: 42px; justify-content: center; }
+
+  html body .pbo { display: flex; flex-direction: column; gap: 14px; }
+  html body .pbo > * { margin: 0; }
+  html body .pbo fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  html body .pbo legend { width: 100%; margin-bottom: 8px; padding: 0; text-align: center; font-size: 13px; }
+  html body .pbo .pbo-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+  html body .pbo .pbo-card { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 10px; align-items: start; margin: 0; padding: 11px 13px; border: 1px solid #d9dfe7; border-radius: 10px; background: #fff; text-align: left; cursor: pointer; }
+  html body .pbo .pbo-card:hover { border-color: #f1a9b0; }
+  html body .pbo .pbo-card:has(input:checked) { border-color: var(--color-brand); background: #fef5f5; box-shadow: 0 0 0 1px var(--color-brand); }
+  html body .pbo .pbo-card input { width: 16px; height: 16px; margin: 1px 0 0; }
+  html body .pbo .pbo-card strong { display: block; color: #111827; font-size: 13px; font-weight: 700; }
+  html body .pbo .pbo-card small { display: block; margin-top: 3px; color: #4b5563; font-size: 12px; line-height: 1.45; }
+  html body .pbo .pbo-check { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 40px; padding: 8px 13px; border: 1px dashed #d9dfe7; border-radius: 10px; font-size: 13px; cursor: pointer; }
+  html body .pbo .pbo-check:has(input:checked) { border-style: solid; border-color: var(--color-brand); background: #fef5f5; }
+  html body .pbo .pbo-extra { width: 100%; max-width: 360px; margin-inline: auto; text-align: center; }
+}

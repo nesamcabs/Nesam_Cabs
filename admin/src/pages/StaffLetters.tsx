@@ -12,6 +12,7 @@ import {
 import { ConfirmDialog, ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import { Button, Icon, InfoTip } from "../components/ui";
 import { DateField } from "../components/DateTimePicker";
+import LetterheadDialog from "../components/LetterheadDialog";
 import { displayName } from "../utils/displayFormat";
 import { formatDateTime12 } from "../utils/time";
 import "../styles/staffPage.css";
@@ -37,6 +38,7 @@ export default function StaffLetters() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [pickOpen, setPickOpen] = useState(false);
+  const [headOpen, setHeadOpen] = useState(false);
   const [editing, setEditing] = useState<{ def: LetterDef; letter: StaffLetter | null } | null>(null);
   const [approving, setApproving] = useState<StaffLetter | null>(null);
   const [removing, setRemoving] = useState<StaffLetter | null>(null);
@@ -47,7 +49,7 @@ export default function StaffLetters() {
     const unsubs = [
       subscribeStaffLetters(setLetters, setLoadError),
       subscribeStaffAccounts(setAccounts, () => undefined),
-      subscribeSettings((d) => { const c = companyFromSettings(d ?? {}); setCompany({ name: c.name, address: c.address, phone: c.phone, email: c.email }); }),
+      subscribeSettings((d) => { const c = companyFromSettings(d ?? {}); setCompany({ name: c.name, address: c.address, phone: c.phone, email: c.email, gstin: c.gstin, website: typeof d?.website === "string" ? d.website.trim() : "" }); }),
     ];
     return () => unsubs.forEach((u) => u());
   }, [retry]);
@@ -110,7 +112,8 @@ export default function StaffLetters() {
             <InfoTip title="Staff Letters" how={<>Offer letters, pay slips and other office papers. Only the owner account can open this page. A letter is a draft until you approve it; approving locks it and stamps your name, and only then does the PDF lose its DRAFT mark.</>} />
           </div>
           <div className="stf-buttons">
-            <Button variant="primary" icon="plus" onClick={() => setPickOpen(true)}>New letter</Button>
+            <Button icon="file-text" onClick={() => setHeadOpen(true)}>Company Header</Button>
+            <Button variant="primary" icon="plus" onClick={() => setPickOpen(true)}>Write a Letter</Button>
           </div>
         </div>
 
@@ -127,7 +130,7 @@ export default function StaffLetters() {
           <div className="stf-search">
             <Icon name="search" size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input type="search" aria-label="Search letters" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, reference, Staff ID…"
-              className="w-full h-10 pl-9 pr-3 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#d6162a] focus:outline-none" />
+              className="w-full h-9 pl-9 pr-3 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#d6162a] focus:outline-none" />
           </div>
         </div>
 
@@ -142,9 +145,9 @@ export default function StaffLetters() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="text-xs">
+            <table className="text-xs sl-table">
               <thead><tr>
-                <th className="sl-th stf-who">Letter</th><th className="sl-th">For</th><th className="sl-th">Made</th><th className="sl-th">Status</th><th className="sl-th">Actions</th>
+                <th className="sl-th stf-who">Letter</th><th className="sl-th">For</th><th className="sl-th">Made</th><th className="sl-th">Status</th><th className="sl-th sl-actions">Actions</th>
               </tr></thead>
               <tbody>
                 {shown.map((l) => {
@@ -155,12 +158,12 @@ export default function StaffLetters() {
                     <tr key={l.id} className="hover:bg-slate-50/60">
                       <td className="stf-who"><strong>{def?.title ?? l.type}</strong><small>{l.refNo}</small></td>
                       <td><strong>{displayName(l.name) || "—"}</strong><small>{l.values.staffCode || def?.group || ""}</small></td>
-                      <td><strong>{l.createdAt ? formatDateTime12(l.createdAt) : "—"}</strong></td>
+                      <td>{(() => { const [d, t] = l.createdAt ? formatDateTime12(l.createdAt).split(", ") : []; return d ? <><strong>{d}</strong>{t && <small>{t}</small>}</> : <strong>—</strong>; })()}</td>
                       <td>
                         <span className={`stf-status${done ? " is-online" : ""}`}>{done ? "Approved" : "Draft"}</span>
                         {done && l.approvedAt && <small>{formatDateTime12(l.approvedAt)}</small>}
                       </td>
-                      <td>
+                      <td className="sl-actions">
                         <div className="stf-rowbuttons">
                           {!done && def && <Button size="sm" icon="pencil" onClick={() => setEditing({ def, letter: l })}>Edit</Button>}
                           {input && <Button size="sm" icon="eye" onClick={() => previewLetterPdf(input)}>View</Button>}
@@ -178,6 +181,7 @@ export default function StaffLetters() {
         )}
       </section>
 
+      {headOpen && <LetterheadDialog company={company} signatory={ownerName} onClose={() => setHeadOpen(false)} />}
       {pickOpen && (
         <Modal title="New letter" subtitle="Choose what to make" size="lg" onClose={() => setPickOpen(false)}>
           <div className="sl-catalog">

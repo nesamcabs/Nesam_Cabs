@@ -46,9 +46,9 @@ const fromOps = (o: Ops | null): Form => ({
 const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
 
 /**
- * Booking window, pickup gate, scheduling buffers and the settlement policy (Service & Fare Settings → Rules & Limits),
+ * Booking window, pickup gate, scheduling buffers and the settlement policy (Fare Settings → Rules & Limits),
  * or the duty release waves alone
- * (part="release", Service & Fare Settings → Driver priority). Each part saves only its own fields. Every
+ * (part="release", Fare Settings → Driver priority). Each part saves only its own fields. Every
  * value here is a working default awaiting business sign-off (decisions D09, D11, D14); the server reads
  * them from settings/operations and falls back to the same defaults when a field is absent.
  */

@@ -1,4 +1,4 @@
-/* Service & Fare Settings → Rules & Limits: as wide as the tabs above, names on one straight left edge. */
+/* Fare Settings → Rules & Limits: as wide as the tabs above, names on one straight left edge. */
 html body .ds-page-body.fare-reference .rl-embed { max-width: none; }
 html body .ds-page-body.fare-reference .rl-embed :is(tbody th[scope="row"], thead th:first-child) { text-align: left; padding-left: 20px; }
 html body .ds-page-body.fare-reference .rl-embed :is(tbody th[scope="row"] > span, ul > li > div:first-child, ul > li > div:first-child *) { text-align: left; }

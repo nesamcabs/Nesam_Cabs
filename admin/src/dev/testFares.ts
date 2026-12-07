@@ -1,4 +1,4 @@
-// Test fares (this computer only): fills Service & Fare Settings with sample prices so the customer apps can be tried, and
+// Test fares (this computer only): fills Fare Settings with sample prices so the customer apps can be tried, and
 // takes them out again. Opened at http://localhost:8443/test-fares.html while the admin runs with `npm run dev`. It is not
 // part of the admin website: nothing imports it and the production build does not include its page. It saves through the
 // same server functions as the fare pages, with the signed-in staff member's own permission, so the server checks, versions

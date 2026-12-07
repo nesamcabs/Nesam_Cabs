@@ -83,7 +83,7 @@ const STATUS_FILTERS = ["All", "Active", "Scheduled", "Ended", "Disabled", "Remo
 /** Inside Cab types: the customer-visibility rules, or the master Vehicle Categories management. */
 export type CabSection = "Customer cab rules" | "Vehicle categories";
 export type PricingView = { tab: Tab; sel: Sel; filter: (typeof STATUS_FILTERS)[number]; scrollY: number; fareScope?: FareWorkspaceScope; cabSection?: CabSection; pickupDrop?: boolean };
-/** Where the older Vehicle Categories entry points land: Service & Fare Settings → Vehicles → Vehicle categories. */
+/** Where the older Vehicle Categories entry points land: Fare Settings → Vehicles → Vehicle categories. */
 export const CATEGORIES_VIEW: PricingView = { tab: "Cab types", sel: { state: "", city: "", area: "" }, filter: "All", scrollY: 0, cabSection: "Vehicle categories", fareScope: { brand: "common", service: "One Way" } };
 
 /** The icon and short line of each choice in the Service list. */
@@ -111,7 +111,7 @@ function FuelGlyph({ kind }: { kind: "petrol" | "cng" }) {
   );
 }
 
-/** Master Admin "Service & Fare Settings": fares, GST, booking rules and vehicles for every brand and service. */
+/** Master Admin "Fare Settings": fares, GST, booking rules and vehicles for every brand and service. */
 export default function Pricing({ onNavigate, restore, onRestored }: {
   onNavigate: (page: string, tab?: string) => void;
   restore: PricingView | null;
@@ -463,7 +463,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
     <div className="ds-page-body fare-reference u27-settings-page u11-settings-page">
       <Toast toast={toast} />
       {loadError && <div className="ds-error mb-4" role="alert"><Icon name="circle-alert" />Saved settings could not be loaded: {loadError}. Check your pricing access and reload.</div>}
-      <PageHeader title="Service & Fare Settings" />
+      <PageHeader title="Fare Settings" />
 
       <div className="fs-shell">
         <div className="fs-top">

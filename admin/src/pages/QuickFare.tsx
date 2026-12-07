@@ -54,6 +54,7 @@ import FollowUpDialog, { type FollowUpSubmit } from "../components/quickFareDesk
 import ConfirmBookingDialog, { type BookTarget, type BookedResult } from "../components/quickFareDesk/ConfirmBookingDialog";
 import { LostDialog, RentalDialog, RevealDialog } from "../components/quickFareDesk/SmallDialogs";
 import MapPickerDialog from "../components/quickFareDesk/MapPickerDialog";
+import QuotationDialog, { type QuotationBase } from "../components/quickFareDesk/QuotationDialog";
 
 interface QuickFareProps {
   /** The signed-in account may create bookings (Bookings → Create); without it the Book buttons are hidden. */
@@ -113,6 +114,7 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
   const [rentalOpen, setRentalOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
+  const [quotationOpen, setQuotationOpen] = useState(false);
   const currentKey = quoteKeyOf(trip, brand);
   const stale = !!quote && quote.key !== currentKey;
 
@@ -289,6 +291,20 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
     }));
   };
 
+  /** The fares on screen as a client quotation: the same lines, add-ons and coverage the WhatsApp copy uses. */
+  const quotationBase = (): QuotationBase | null => {
+    if (!quote?.lines.length) return null;
+    const fuel = quote.trip.fuel === "cng" ? "CNG" : quote.trip.fuel === "diesel" ? "Diesel" : "";
+    return {
+      brandName: quote.brand === "nesam" ? undefined : DESK_BRANDS[quote.brand].name,
+      service: qTab, route: routeOf(quote.trip), when: `${ddmmyyyy(quote.trip.date)} • ${clock12(quote.trip.time)}`, distance: fareView.distance,
+      fuel: manual ? "" : fuel || "Diesel",
+      addOns: manual ? [] : deskAddOnLabels({ pets: quote.trip.pets === true, carrier: quote.trip.carrier === true }),
+      lines: quote.lines.map((l) => ({ vehicle: l.vehicle, seats: l.seats, extraKm: l.extraKmRate ? `₹${l.extraKmRate}/km` : "", fare: formatINR(l.fare), note: l.includedKm ? `Includes ${l.includedKm} km` : "" })),
+      includes: manual ? [] : coverage.includes, excludes: manual ? [] : coverage.excludes, draft: manual,
+    };
+  };
+
   // ── Follow-ups ──
   const fuSnapshot = fuTarget ? snapshotOf(fuTarget.quote.trip, fuTarget.quote.brand, fuTarget.quote.roadKm) : null;
   const saveFollowUp = async (v: FollowUpSubmit) => {
@@ -392,6 +408,7 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
               setBookTarget({ trip: quote.trip, snapshot: s, line, estimates: quote.estimates, enquiry: null });
             }}
             onCopy={copyQuote}
+            onQuotation={() => setQuotationOpen(true)}
             onManual={(line, km) => quote && setQuote({ ...quote, lines: [line], unpriced: [], roadKm: km, roadMinutes: null })} />
         </div>
 
@@ -407,6 +424,8 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
           saved={pinFor === "pickup" ? data.pickups : data.drops}
           onChange={(p) => pickPoint(pinFor, p, p?.name || p?.address || "")} onClose={() => setPinFor(null)} />
       )}
+
+      {quotationOpen && quotationBase() ? <QuotationDialog base={quotationBase()!} onClose={() => setQuotationOpen(false)} /> : null}
 
       {rentalOpen && <RentalDialog hours={trip.rentalHours ?? 1} onPick={(h) => { set({ rentalHours: h }); setRentalOpen(false); }} onClose={() => setRentalOpen(false)} />}
 

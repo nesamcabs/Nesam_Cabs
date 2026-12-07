@@ -17,7 +17,7 @@ import { displayName } from "../../utils/displayFormat";
 import { BookingCode } from "../peek/BookingCode";
 
 /**
- * Service & Fare Settings → Driver priority. Which services use Priority Dispatch (Fixed payout, Drivers only or All eligible partners), the
+ * Fare Settings → Driver priority. Which services use Priority Dispatch (Fixed payout, Drivers only or All eligible partners), the
  * first group and its time, the score weights, look-back periods and targets. Saved with savePriorityDispatchSettings (validated,
  * versioned, the reason kept in the history and the audit log). Preview Ranking shows who would get a booking first; it never
  * publishes anything. The explanations sit behind the ⓘ icons (domain/helpContent PRIORITY_HELP).

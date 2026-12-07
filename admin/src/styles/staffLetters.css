@@ -5,6 +5,44 @@
 .sl-type { height: 32px; width: auto; min-width: 150px; padding-block: 0; font-size: 12px; }
 .sl-th { padding: 8px 16px; text-align: left; color: #667085; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
 
+/* Neat list: one left edge for every column, actions pinned right, same 36px height for chips, kind box and search. */
+.ds-main .stf .stf-top { padding: 14px 20px; }
+.ds-main .stf .stf-figures { justify-content: flex-start; gap: 6px 28px; }
+.ds-main .stf .stf-figures > span:not(:last-child) { display: inline-flex; align-items: baseline; }
+.ds-main .stf .stf-figures > span:nth-child(2) { padding-left: 28px; border-left: 1px solid #eaecf0; }
+.ds-main .stf .stf-filter { padding: 12px 20px; }
+.ds-main .stf .stf-chips { justify-content: flex-start; align-items: center; }
+.ds-main .stf .sl-chip, .ds-main .stf .sl-type { height: 36px; }
+.ds-main .stf .sl-type { min-width: 160px; }
+.ds-main .stf .stf-search { flex: 0 1 320px; }
+
+/* Tidy top strip: figures on one centred line, one divider, info icon sits close; chips, kind box and search share one look. */
+.ds-main .stf .stf-figures { align-items: center; gap: 6px 24px; }
+.ds-main .stf .stf-figures > span:not(:last-child) { display: inline-flex; align-items: center; gap: 8px; }
+.ds-main .stf .stf-figures > span:nth-child(2) { padding-left: 24px; }
+.ds-main .stf .stf-figures b { margin-right: 0; font-size: 18px; line-height: 1; }
+.ds-main .stf .stf-figures > span > span { font-size: 12.5px; line-height: 1; white-space: nowrap; }
+.ds-main .stf .stf-chips { gap: 8px; }
+.ds-main .stf .sl-chip { min-width: 78px; padding: 0 16px; border-radius: 10px; line-height: 1; }
+.ds-main .stf .sl-chip:not(.is-on) { color: #344054; }
+.ds-main .stf .sl-type { appearance: none; -webkit-appearance: none; margin-left: 4px; padding: 0 34px 0 14px; border: 1px solid #e4e7ec; border-radius: 10px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; color: #344054; font-size: 12px; font-weight: 600; cursor: pointer; }
+.ds-main .stf .sl-type:focus { border-color: #d6162a; outline: none; }
+.ds-main .stf .stf-search input { height: 36px; padding-left: 38px; border-radius: 10px; border-color: #e4e7ec; background: #fff; }
+.ds-main .stf .stf-search input::placeholder { color: #98a2b3; font-weight: 500; }
+.ds-main .stf .stf-search input:focus { border-color: #d6162a; box-shadow: 0 0 0 3px rgba(214, 22, 42, 0.08); }
+.ds-main .stf .stf-buttons button { border-radius: 10px; }
+.ds-main .stf table.sl-table { table-layout: fixed; min-width: 860px; }
+.ds-main .stf table.sl-table thead th { padding: 10px 20px; text-align: left; border-bottom: 1px solid #eaecf0; }
+.ds-main .stf table.sl-table tbody td { padding: 14px 20px; text-align: left; }
+.ds-main .stf table.sl-table :is(th, td):nth-child(1) { width: 27%; }
+.ds-main .stf table.sl-table :is(th, td):nth-child(2) { width: 19%; }
+.ds-main .stf table.sl-table :is(th, td):nth-child(3) { width: 15%; }
+.ds-main .stf table.sl-table :is(th, td):nth-child(4) { width: 15%; }
+.ds-main .stf table.sl-table :is(th, td).sl-actions { width: 24%; text-align: right; }
+.ds-main .stf table.sl-table td.sl-actions .stf-rowbuttons { justify-content: flex-end; }
+.ds-main .stf table.sl-table td small { margin-top: 2px; }
+.ds-main .stf table.sl-table td .stf-status + small { margin-top: 4px; }
+
 .sl-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
 .sl-form .sl-wide { grid-column: 1 / -1; }
 .sl-form textarea.ds-input { height: auto; min-height: 76px; padding-block: 8px; resize: vertical; }

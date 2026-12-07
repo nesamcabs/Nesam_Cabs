@@ -15,9 +15,9 @@ export interface OperationsSettings extends UnassignedThresholds {
   rules: BookingRules;
   /** The partner cancellation charges (settings/operations.partnerCancellation, same fallbacks as the server). */
   partnerCancellation: PartnerCancellationPolicy;
-  /** Rules & Limits in force (Service & Fare Settings → Rules & Limits). */
+  /** Rules & Limits in force (Fare Settings → Rules & Limits). */
   partnerRules: Record<string, number>;
-  /** Which fuel may serve a duty (Service & Fare Settings → Rules & penalties → Vehicle fuel rule). */
+  /** Which fuel may serve a duty (Fare Settings → Rules & penalties → Vehicle fuel rule). */
   fuelRule: FuelRuleForm;
 }
 

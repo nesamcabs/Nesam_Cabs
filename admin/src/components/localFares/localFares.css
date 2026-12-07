@@ -1,4 +1,4 @@
-/* District local fares (Service & Fare Settings → Hourly Rental / Pickup & Drop). The page is laid out by its own width, not
+/* District local fares (Fare Settings → Hourly Rental / Pickup & Drop). The page is laid out by its own width, not
    the window's: it sits beside the admin side bar and the settings menu. */
 .lf-root { container-type: inline-size; min-width: 0; }
 .lf-root h2, .lf-root h3, .lf-root p, .lf-root dl, .lf-root dd { margin: 0; }

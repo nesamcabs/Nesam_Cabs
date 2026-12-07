@@ -75,7 +75,7 @@ function viewOf(c: Check): View | null {
 
 export default function TripPhotoReview({ onOpenBooking, onOpenRules }: { onOpenBooking: (id: string) => void; onOpenRules: () => void }) {
   const data = useOfficeData();
-  // The penalty itself is set in Service & Fare Settings → Rules & penalties; shown here, changed there.
+  // The penalty itself is set in Fare Settings → Rules & penalties; shown here, changed there.
   const rule = useOperationsSettings().rules.photoMismatch;
   const mayEdit = useCanDo("Bookings", "edit");
   const mayPenalise = useCanDo("Penalties", "create");

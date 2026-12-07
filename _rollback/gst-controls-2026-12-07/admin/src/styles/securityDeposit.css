@@ -1,0 +1,52 @@
+/*
+ * Security deposit: one white sheet (figures strip, Partner and Driver side by side, note, save)
+ * and a second one for the partner list. Look only.
+ */
+#secdep, #secdep-list { max-width: 1080px; margin-inline: auto; overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; box-shadow: 0 18px 40px -34px rgb(15 23 42 / .45); text-align: center; }
+#secdep { border-top: 3px solid var(--color-brand); }
+
+/* Figures strip. */
+#secdep .sd-band { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; background: #fafbfc; border-bottom: 1px solid #e9ecf1; }
+#secdep .sd-band > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; padding: 14px 12px 12px; }
+#secdep .sd-band > div + div { border-left: 1px solid #e9ecf1; }
+#secdep .sd-band dt { margin-top: 3px; font-size: 10px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--color-muted); }
+#secdep .sd-band dd { margin: 0; font-size: 21px; font-weight: 700; color: #1f2a3d; font-variant-numeric: tabular-nums; }
+
+#secdep .sd-head { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 18px 16px 0; }
+#secdep .sd-head h2, #secdep-list h2 { margin: 0; font-size: 15px; font-weight: 700; color: #1f2a3d; }
+#secdep .sd-notice { max-width: 640px; margin: 12px auto 0; }
+#secdep fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* Partner | Driver. */
+#secdep .sd-parties { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 16px 0 18px; }
+#secdep .sd-party { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px 24px; }
+#secdep .sd-party + .sd-party { border-left: 1px solid #e9ecf1; }
+#secdep .sd-party__top { display: flex; align-items: center; justify-content: center; gap: 12px; }
+#secdep .sd-party h3 { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--color-brand); }
+#secdep .sd-amount { display: flex; align-items: center; width: 100%; max-width: 250px; height: 46px; border: 1px solid #d9dfe7; border-radius: 10px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+#secdep .sd-amount:focus-within { border-color: var(--color-brand); box-shadow: 0 0 0 3px rgb(215 25 45 / .12); }
+#secdep .sd-amount > span { flex: none; align-self: stretch; display: grid; place-items: center; width: 42px; border-right: 1px solid #e9ecf1; font-size: 15px; font-weight: 600; color: var(--color-muted); }
+html body #secdep .sd-amount > input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0 42px 0 0; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; text-align: center; font-size: 19px; font-weight: 700; color: #1f2a3d; }
+html body #secdep .sd-amount > input::placeholder { font-size: 13px; font-weight: 500; color: var(--color-faint); }
+#secdep .sd-amount:has(input:disabled) { background: #f6f7f9; border-style: dashed; }
+#secdep .sd-party p { margin: 0; font-size: 11.5px; color: var(--color-muted); }
+
+/* Note. */
+#secdep .sd-note { display: block; padding: 16px 24px 14px; border-top: 1px solid #e9ecf1; }
+#secdep .sd-note > span { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 600; color: #344054; }
+html body #secdep .sd-note textarea { display: block; width: 100%; max-width: 640px; margin-inline: auto; resize: vertical; text-align: center; }
+#secdep .sd-note small { display: block; margin-top: 5px; font-size: 11px; color: var(--color-faint); }
+
+#secdep .sd-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px; border-top: 1px solid #e9ecf1; background: #fafbfc; font-size: 11.5px; color: var(--color-muted); }
+
+/* Partner list. */
+#secdep-list .sd-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #e9ecf1; }
+#secdep-list h2 { margin-right: 6px; }
+
+@media (max-width: 760px) {
+  #secdep .sd-band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #secdep .sd-band > div:nth-child(3) { border-left: 0; }
+  #secdep .sd-band > div:nth-child(n + 3) { border-top: 1px solid #e9ecf1; }
+  #secdep .sd-parties { grid-template-columns: 1fr; gap: 16px; }
+  #secdep .sd-party + .sd-party { border-left: 0; border-top: 1px solid #e9ecf1; padding-top: 18px; }
+}

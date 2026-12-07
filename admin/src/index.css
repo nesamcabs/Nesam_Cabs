@@ -258,7 +258,7 @@ button.ds-nav-group--fold:focus-visible { outline: 2px solid var(--color-brand);
   transition: background-color var(--duration-ui) ease, color var(--duration-ui) ease;
 }
 .ds-nav-item:hover { background: #f4f6f9; color: var(--color-ink-2); }
-.ds-nav-item[aria-current='page'] { background: var(--color-brand-tint); color: var(--color-brand-ink); font-weight: 700; box-shadow: inset 3px 0 0 var(--color-brand-accent); }
+.ds-nav-item[aria-current='page'] { background: #f4f6f9; color: var(--color-ink); font-weight: 700; }
 .ds-nav-item svg { width: 19px; height: 19px; flex: none; }
 .ds-nav-item > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-nav-count {
@@ -966,7 +966,7 @@ details.ds-disclosure > summary { cursor: pointer; font-size: 12px; font-weight:
 .ds-fare-group__body > p { grid-column: 1 / -1; margin: 0; }
 .ds-fare-group__body .ds-form-grid { grid-column: 1 / -1; }
 
-/* ── Service & Fare Settings: one row of equal menu tiles, the Brand / Service strip under it, then the work ────── */
+/* ── Fare Settings: one row of equal menu tiles, the Brand / Service strip under it, then the work ────── */
 .fs-shell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .fs-top { border: 1px solid #d9dee7; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / .05); }
 .fs-tiles { display: flex; flex-wrap: wrap; align-items: stretch; padding: 0 6px; }
@@ -1751,7 +1751,7 @@ html { scroll-padding-top: 150px; }
 /* Above the other sticky headers (z-index 5). */
 .ds-bookings-table .ds-table th.ds-actions { z-index: 6; background: var(--color-surface-2); }
 
-/* ── Service & Fare Settings: the look of every fare card and table ───────────────────────────────────────────────────
+/* ── Fare Settings: the look of every fare card and table ───────────────────────────────────────────────────
    A red mark beside each card name, a dark vehicle header, one colour for each section (red: customer, green: partner,
    amber: extras), and while a box is being typed in, its row and its vehicle name light up. Look only. */
 .fs-main .fm-card { border-color: #dfe4ec; border-radius: 14px; box-shadow: 0 1px 3px rgb(15 23 42 / .05); }
@@ -1796,7 +1796,7 @@ html { scroll-padding-top: 150px; }
 .fs-main .fm-foot { background: #f8fafc; }
 .fs-main .fm-seg > button.is-on { background: var(--color-ink); color: #fff; }
 
-/* Card names on Service & Fare Settings sit in the centre, over a short red-and-black mark (the Nesam colours). */
+/* Card names on Fare Settings sit in the centre, over a short red-and-black mark (the Nesam colours). */
 .fs-main .fm-head { position: relative; flex-direction: column; align-items: center; text-align: center; }
 .fs-main .fm-head > div:first-child { flex: none !important; padding-left: 0; }
 .fs-main .fm-head > div:first-child::before { content: none; }

@@ -1,4 +1,4 @@
-/* Service & Fare Settings layout adapted from Master Admin Ux.html (final 11.x overrides).
+/* Fare Settings layout adapted from Master Admin Ux.html (final 11.x overrides).
    Scoped to this page and its dialogs; prototype scripts and fixture data are not imported. */
 .fare-reference .u27-location-bar { display:grid;grid-template-columns:1.15fr 1fr 1fr 1.05fr;gap:20px;padding:21px 23px;border:1px solid #e0e6ee;border-radius:10px;background:#fff;margin:0 0 12px }
 .fare-reference .u27-location-bar>div>h2 { font:700 14px var(--font-display);margin:7px 0;color:#2d3b50 }

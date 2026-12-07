@@ -1,0 +1,24 @@
+/* Hub pages (Nesam Cabs and the switch pages): the tabs are icon cards in even rows, like the Rules & Limits views.
+   The open card has a red border and a red icon square. On desktop the rows stay under the top bar however far the page
+   is scrolled, as the Fare Settings menu does. Red + white only. */
+html body .hubbar { position: relative; z-index: 20; }
+html body .hubbar .ds-tabs.ds-tabs-hub { display: grid; grid-template-columns: repeat(var(--hub-cols, 4), minmax(0, 1fr)); gap: 10px; width: 100%; max-width: none; margin: 0; padding: 10px; overflow: visible; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; box-shadow: 0 8px 16px -12px rgb(15 23 42 / .28); }
+html body .hubbar .ds-tabs-hub > .ds-tab { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; min-height: 52px; margin: 0; padding: 8px 12px; border: 1.5px solid #e4e7ec; border-radius: 12px; background: #fff; color: #111827; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: left; white-space: normal; }
+html body .hubbar .ds-tabs-hub > .ds-tab:hover { border-color: #f3b4bb; background: #fff; color: #111827; }
+html body .hubbar .ds-tabs-hub > .ds-tab[aria-selected="true"] { border-color: #d6162a; background: #fff; color: #111827; box-shadow: 0 8px 18px -12px rgb(214 22 42 / .8); }
+html body .hubbar .ds-tabs-hub > .ds-tab:focus-visible { outline: 2px solid #d6162a; outline-offset: 2px; }
+html body .hubbar .ds-tabs-hub > .ds-tab .ds-tab-icon { box-sizing: border-box; flex: none; width: 34px; height: 34px; padding: 8px; border-radius: 10px; background: #fff0f1; color: #d6162a; opacity: 1; }
+html body .hubbar .ds-tabs-hub > .ds-tab[aria-selected="true"] .ds-tab-icon { background: #d6162a; color: #fff; }
+html body .hubbar .ds-tabs-hub > .ds-tab[aria-selected="true"] .ds-tab-label { color: #111827; }
+html body .hubbar .ds-tabs-hub > .ds-tab:not(:has(.ds-tab-icon)) { justify-content: center; text-align: center; }
+@media (max-width: 1023px) { html body .hubbar .ds-tabs.ds-tabs-hub { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 700px) { html body .hubbar .ds-tabs.ds-tabs-hub { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) and (min-height: 560px) {
+  /* The page colour behind the rows hides what scrolls under them. */
+  html body .hubbar { position: sticky; top: var(--hub-head, var(--size-header)); margin-block: -8px; padding-block: 8px; background: var(--color-page); }
+}
+/* A hub with many tabs (Nesam Cabs): one drop-down with a search box, the pages grouped under headings. */
+html body .hubpick-box { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 460px; padding: 8px 10px 8px 16px; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; box-shadow: 0 8px 16px -12px rgb(15 23 42 / .28); }
+html body .hubpick-name { flex: none; color: #d6162a; font-size: 13px; font-weight: 800; white-space: nowrap; }
+html body .hubpick-box select { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px; border: 1.5px solid #e4e7ec; border-radius: 10px; background-color: #fff; color: #111827; font-size: 14px; font-weight: 700; cursor: pointer; }
+html body .hubpick-box select:hover, html body .hubpick-box select:focus { border-color: #d6162a; outline: none; }

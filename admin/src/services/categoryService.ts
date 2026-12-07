@@ -42,7 +42,7 @@ export const categoryStatusForBrand = (cat: Pick<VehicleCategory, "status" | "br
 export const carImageForBrand = (cat: Pick<VehicleCategory, "brandImages" | "imageUrl">, brand: BrandImageKey) =>
   cat.brandImages?.[brand] || cat.imageUrl || "";
 
-/** A category carries no fares: every price is set in Service & Fare Settings. */
+/** A category carries no fares: every price is set in Fare Settings. */
 export type CategoryForm = Omit<VehicleCategory, "id" | "vehicleCount" | "createdAt" | "updatedAt" | "createdBy">;
 
 export type CategoryField =
@@ -341,7 +341,7 @@ export async function setCategoryBrandStatus(cat: VehicleCategory, brand: BrandI
 }
 
 export async function setCategoryStatus(cat: VehicleCategory, status: "Active" | "Inactive"): Promise<void> {
-  // Fares come from Service & Fare Settings → Fares (by rate class), so a category no longer needs its own per-km rate to be active.
+  // Fares come from Fare Settings → Fares (by rate class), so a category no longer needs its own per-km rate to be active.
   try {
     await updateDoc(doc(db, COLLECTIONS.VEHICLE_CATEGORIES, cat.id), { status, updatedAt: serverTimestamp() });
   } catch (err) {

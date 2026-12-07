@@ -13,7 +13,7 @@ const text = (v: number | undefined) => (v !== undefined ? String(v) : "");
 const bad = (v: string) => v.trim() !== "" && !(Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 90);
 
 /**
- * Strike-through price (Service & Fare Settings → Extra charges): the real fare is shown as this % off a crossed-out price
+ * Strike-through price (Fare Settings → Extra charges): the real fare is shown as this % off a crossed-out price
  * (15% → ₹1,000 under ₹1,176, "15% OFF"). It is display only: the fare, GST and partner payout never change. Saved for the
  * selected brand (or all brands), for every vehicle or each on its own, with services and vehicles that can be switched off.
  */

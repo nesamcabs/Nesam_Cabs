@@ -42,7 +42,7 @@
   html body .fs-pick__opt .fs-pick__icon.fs-pick__icon--logo, html body .fs-pick__opt[aria-selected] .fs-pick__icon.fs-pick__icon--logo { border: 1px solid var(--th-line); background: #fff; }
   html body .fs-pick__opt[aria-selected='true'] .fs-pick__icon.fs-pick__icon--logo { border-color: var(--th-red); }
 
-  /* ── Service & Fare Settings: table head, switches ──────────────────── */
+  /* ── Fare Settings: table head, switches ──────────────────── */
   html body .fs-main .fm-table thead th { background: var(--th-tint); color: var(--th-red-deep); border-bottom: 0; box-shadow: inset 0 -2px 0 var(--th-red); }
   html body .fs-main .fm-table thead th.fm-linked { background: #ffe1e4; }
   html body .fs-main .fm-table thead tr.fm-colgroups th { background: var(--th-tint); box-shadow: none; }

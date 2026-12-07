@@ -1,0 +1,218 @@
+/* The look of Communication: the section switch, Messages & notices, and the staff inbox and outbox. Look only. */
+
+.com { --c-red: #d6162a; --c-deep: #b30f20; --c-tint: #fff1f2; --c-line: #e3e7ee; --c-ink: #111827; --c-text: #374151; --c-muted: #5b6675; text-align: center; }
+
+/* ── The two sections: one small pill switch ──────────────────────────── */
+.com .com-switch { display: flex; gap: 4px; width: fit-content; max-width: 100%; margin-inline: auto; padding: 4px; border: 1px solid var(--c-line); border-radius: 999px; background: #fff; }
+.com .com-switch__card { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 18px; border: 0; border-radius: 999px; background: transparent; color: var(--c-text); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.com .com-switch__card:hover { background: var(--c-tint); color: var(--c-deep); }
+.com .com-switch__card[aria-selected='true'] { background: var(--c-red); color: #fff; }
+
+/* ── Messages & notices: one white sheet ──────────────────────────────── */
+.com .com-sheet { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
+
+.com .com-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #eaecf0; }
+.com .com-head h2 { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--c-ink); font-size: 15px; font-weight: 700; line-height: 1.35; }
+.com .com-head__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+.com .com-status { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid #eaecf0; background: #f9fafb; }
+.com .com-status__pill { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 3px 6px 3px 13px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--c-text); font-size: 12px; font-weight: 600; cursor: pointer; }
+.com .com-status__pill em { min-width: 21px; padding: 0 6px; border-radius: 999px; background: #eef0f4; color: var(--c-muted); font-size: 11px; font-style: normal; font-weight: 700; }
+.com .com-status__pill:hover { background: #fff; }
+.com .com-status__pill[aria-pressed='true'] { border-color: #f0a8b0; background: var(--c-tint); color: var(--c-deep); }
+.com .com-status__pill[aria-pressed='true'] em { background: var(--c-red); color: #fff; }
+
+.com .com-message { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 12px 16px; }
+.com .com-message + .com-message { border-top: 1px solid #f0f1f4; }
+.com .com-message:hover { background: #fcfcfd; }
+.com .com-message__text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; text-align: left; }
+.com .com-message__text :is(h3, p) { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.com .com-message__text h3 { color: var(--c-ink); font-size: 13.5px; font-weight: 700; line-height: 1.5; }
+.com .com-message__text p { color: var(--c-text); font-size: 12px; line-height: 1.6; }
+.com .com-message__text small { color: #98a2b3; font-size: 11px; text-align: left; }
+
+.com .com-account { border-top: 8px solid #f2f4f7; }
+.com .com-account__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 10px; padding: 12px 16px; border-bottom: 1px solid #eaecf0; }
+.com .com-account__head h2 { margin: 0; color: var(--c-ink); font-size: 14px; font-weight: 700; }
+.com .com-account__head p { margin: 0; color: var(--c-muted); font-size: 11.5px; }
+.com .com-account .ds-table-host { border: 0; border-radius: 0; box-shadow: none; }
+
+/* ── Staff inbox, outbox, compose ─────────────────────────────────────── */
+/* One white sheet: the four tabs on top, one thin bar of filters, then one line per item. */
+.com .ntf { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
+.com .ntf-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; padding: 0 12px; border-bottom: 1px solid #eaecf0; }
+.com .ntf-tabs > button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; margin-bottom: -1px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--c-text); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.com .ntf-tabs > button:hover { color: var(--c-deep); }
+.com .ntf-tabs > button[aria-pressed='true'] { border-bottom-color: var(--c-red); color: var(--c-deep); font-weight: 700; }
+.com .ntf-tabs em, .com .ntf-chip em { min-width: 21px; padding: 0 6px; border-radius: 999px; background: #eef0f4; color: var(--c-muted); font-size: 11px; font-style: normal; font-weight: 700; }
+.com .ntf-tabs > button[aria-pressed='true'] em, .com .ntf-chip[aria-pressed='true'] em { background: var(--c-red); color: #fff; }
+
+.com .ntf-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 8px 12px; border-bottom: 1px solid #eaecf0; background: #f9fafb; }
+.com .ntf-bar > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
+.com .ntf-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 3px 11px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--c-text); font-size: 12px; font-weight: 600; text-transform: capitalize; cursor: pointer; }
+.com .ntf-chip:hover { background: #fff; }
+.com .ntf-chip[aria-pressed='true'] { border-color: #f0a8b0; background: var(--c-tint); color: var(--c-deep); }
+.com .ntf-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 3px 12px; border: 1px solid #dde2ea; border-radius: 999px; background: #fff; color: var(--c-text); font-size: 11.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.com .ntf-btn:hover { border-color: #f0a8b0; color: var(--c-deep); }
+.com .ntf-btn[aria-pressed='true'] { border-color: #f0a8b0; background: var(--c-tint); color: var(--c-deep); }
+.com .ntf-btn--red, .com .ntf-btn--red:hover { border-color: var(--c-red); background: var(--c-red); color: #fff; }
+.com .ntf-search { width: 220px; max-width: 100%; min-height: 30px; padding: 3px 14px; border: 1px solid #dde2ea; border-radius: 999px; background: #fff; color: var(--c-ink); font-size: 12px; }
+.com .ntf-search:focus { border-color: var(--c-red); outline: none; }
+
+.com .ntf-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 10px 16px; }
+.com .ntf-row--sent { grid-template-columns: minmax(0, 1fr) auto auto; }
+.com .ntf-row + .ntf-row { border-top: 1px solid #f0f1f4; }
+.com .ntf-row:hover { background: #fcfcfd; }
+.com .ntf-row--new, .com .ntf-row--new:hover { background: #fff7f8; }
+.com .ntf-dot { width: 8px; height: 8px; border-radius: 50%; background: #d5d9e0; }
+.com .ntf-row--new .ntf-dot { background: var(--c-red); }
+.com .ntf-text { min-width: 0; text-align: left; }
+.com .ntf-text :is(h3, p, small) { display: block; margin: 0; text-align: left; overflow-wrap: anywhere; }
+.com .ntf-text h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--c-ink); font-size: 13px; font-weight: 700; line-height: 1.5; }
+.com .ntf-text p { color: var(--c-text); font-size: 12px; line-height: 1.6; }
+.com .ntf-text small { color: #98a2b3; font-size: 11px; }
+.com .ntf-tag { padding: 1px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.6; }
+.com .ntf-tag--urgent { background: var(--c-red); color: #fff; }
+.com .ntf-time { color: var(--c-muted); font-size: 11px; white-space: nowrap; text-align: right; }
+.com .ntf-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.com .ntf-acts .ntf-mark { min-width: 92px; }
+.com .ntf-x { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: #98a2b3; cursor: pointer; }
+.com .ntf-x:hover { background: var(--c-tint); color: var(--c-red); }
+.com .ntf-state { justify-self: end; padding: 2px 11px; border-radius: 999px; background: #eef0f4; color: var(--c-muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.com .ntf-state--read { background: #e8f6ee; color: #15803d; }
+.com .ntf-empty { padding: 44px 16px; color: var(--c-muted); font-size: 12.5px; text-align: center; }
+
+/* Delivery log, flattened into the same sheet. */
+.com .ntf .dlv { margin: 0; }
+.com .ntf .dlv > * { margin: 0; }
+.com .ntf .dlv-bar { justify-content: center; padding: 8px 12px; border: 0; border-bottom: 1px solid #eaecf0; border-radius: 0; background: #f9fafb; }
+.com .ntf .dlv-bar :is(input, select) { min-height: 30px; padding-block: 3px; border-radius: 999px; font-size: 12px; }
+.com .ntf .dlv-list { border: 0; border-radius: 0; }
+.com .ntf .dlv-row { grid-template-columns: 128px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 16px; }
+.com .ntf .dlv-row > div:first-child { flex-direction: column; align-items: center; gap: 4px; }
+.com .ntf .dlv-row > div:nth-child(2), .com .ntf .dlv-row > div:nth-child(2) > div { text-align: left; }
+
+.com .ntf .dlv-row > div:nth-child(2) > div { font-size: 12px; line-height: 1.6; }
+.com .ntf .dlv-row > div:nth-child(2) > div:first-child { font-size: 13px; font-weight: 700; }
+.com .ntf .dlv-row > div:nth-child(2) > div:nth-child(n+3), .com .ntf .dlv-row > div:last-child { font-size: 11px; }
+
+/* Compose: the notice is written on a phone in the middle, the choices sit either side of it. */
+.com .ntf-compose { display: grid; grid-template-columns: minmax(0, 1fr) 330px minmax(0, 1fr); align-items: center; gap: 22px; padding: 18px 20px; background: radial-gradient(circle at 50% 50%, #ffe3e6, #fff 58%); }
+.com .ntf-col { display: grid; gap: 14px; min-width: 0; }
+.com .ntf-box { display: grid; gap: 10px; min-width: 0; padding: 12px; border: 1px solid #e5e8ee; border-radius: 16px; background: #fff; }
+.com .ntf-label { display: block; margin: 0; color: var(--c-muted); font-size: 11.5px; font-weight: 700; text-align: center; }
+.com .ntf-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.com .ntf-compose .ntf-choices .ntf-btn[aria-pressed='true'] { border-color: var(--c-red); background: var(--c-red); color: #fff; }
+.com .ntf-compose .ntf-input { width: 100%; min-width: 0; min-height: 34px; padding: 6px 12px; border: 1px solid #dde2ea; border-radius: 10px; background: #fff; color: var(--c-ink); font-size: 12px; text-align: center; text-align-last: center; }
+
+.com .ntf-phone { display: flex; flex-direction: column; gap: 12px; width: 100%; min-width: 0; min-height: 450px; padding: 11px 12px 12px; border: 9px solid var(--c-red); border-radius: 40px; background: #fff7f8; box-shadow: 0 26px 40px -28px rgb(168 14 31 / .55); }
+.com .ntf-phone__ear { width: 86px; height: 7px; margin-inline: auto; border-radius: 999px; background: #f3b4bb; }
+.com .ntf-phone__clock { display: grid; text-align: center; }
+.com .ntf-phone__clock strong { color: var(--c-deep); font-size: 36px; font-weight: 700; line-height: 1.15; }
+.com .ntf-phone__clock span { color: var(--c-muted); font-size: 11.5px; }
+.com .ntf-toast { display: grid; gap: 4px; padding: 9px 12px; border: 1px solid transparent; border-radius: 16px; background: #fff; box-shadow: 0 8px 18px -10px rgb(15 23 42 / .35); }
+.com .ntf-toast:focus-within { border-color: #f0a8b0; }
+.com .ntf-toast__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--c-red); font-size: 10.5px; font-weight: 700; }
+.com .ntf-toast :is(input, textarea) { width: 100%; min-width: 0; min-height: 0; padding: 2px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; color: var(--c-text); font-size: 12px; line-height: 1.6; text-align: left; resize: none; }
+.com .ntf-toast input.ntf-toast__title { color: var(--c-ink); font-size: 13.5px !important; font-weight: 700; }
+.com .ntf-count { color: #98a2b3; font-size: 10.5px; text-align: right; }
+.com .ntf-phone__foot { display: grid; gap: 8px; margin-top: auto; }
+.com .ntf-send { width: 100%; min-height: 40px; font-size: 12.5px; font-weight: 700; }
+.com .ntf-send:disabled { cursor: not-allowed; opacity: .5; }
+.com .ntf-ok { padding: 8px 12px; border: 1px solid #bbe5ca; border-radius: 10px; background: #f0faf3; color: #166534; font-size: 11.5px; font-weight: 600; text-align: center; }
+
+@media (max-width: 1000px) {
+  .com .ntf-compose { grid-template-columns: minmax(0, 1fr); }
+  .com .ntf-phone { max-width: 330px; justify-self: center; }
+}
+
+@media (max-width: 640px) {
+  .com .com-switch { flex-direction: column; width: 100%; border-radius: 18px; }
+  .com .com-head { justify-content: center; }
+  .com .com-message { grid-template-columns: minmax(0, 1fr) auto; }
+  .com .com-message__text { grid-column: 1 / -1; }
+  .com .com-message > :not(.com-message__text) { justify-self: start; }
+  .com .com-message > button { justify-self: end; }
+  .com .ntf-tabs { gap: 0 16px; }
+  .com .ntf-bar { justify-content: center; }
+  .com .ntf-row, .com .ntf-row--sent { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
+  .com .ntf-dot { display: none; }
+  .com .ntf-text { grid-column: 1 / -1; }
+  .com .ntf-time { text-align: left; }
+  .com .ntf .dlv-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .com .ntf .dlv-row > div:first-child { flex-direction: row; justify-content: flex-start; }
+}
+
+/* ── "Create notification" popup: three numbered steps and a phone-style preview ─────────────────────────────────
+   Under the dialog that holds the notice form, with enough weight to win over the shared popup and centring rules. */
+html body .ds-overlay .ds-dialog:has(#notice-form) .ds-dialog-body { background: #f6f8fb; padding: 14px 16px 18px; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-step { display: grid; gap: 12px; min-width: 0; padding: 0 14px 16px; border: 1px solid #e3e7ee; border-radius: 16px; background: #fff; box-shadow: 0 10px 24px -22px rgb(15 23 42 / .5); text-align: center; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-step__title { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 0 -14px 2px; padding: 11px 14px; border-bottom: 1px solid #f6d3d7; border-radius: 15px 15px 0 0; background: #fff1f2; color: #111827; font-size: 13px; font-weight: 700; line-height: 1.3; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-step__title b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #d6162a; color: #fff; font-size: 12px; font-weight: 800; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-block { display: grid; justify-items: center; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-label { display: block; color: #374151; font-size: 11.5px; font-weight: 700; line-height: 1.4; text-align: center; }
+html body .ds-overlay .ds-dialog:has(#notice-form) legend.cn-label { margin: 0 auto 6px; padding: 0; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-two .ds-select { width: 100%; min-width: 0; font-weight: 600; }
+
+/* One of several: a pill track with the choice filled red. */
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-segment { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; padding: 4px; border: 1px solid #e3e7ee; border-radius: 999px; background: #f6f8fb; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-segment--two { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(280px, 100%); }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-segment--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-segment button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 34px; border: 0; border-radius: 999px; background: transparent; color: #374151; font-size: 12px; font-weight: 700; cursor: pointer; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-segment button:hover:not(:disabled) { background: #fff; color: #b30f20; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-segment button[aria-pressed='true'] { background: #d6162a; color: #fff; box-shadow: 0 6px 12px -8px #d6162a; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-segment button:disabled { cursor: not-allowed; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-segment button:disabled:not([aria-pressed='true']) { opacity: .45; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-segment button:focus-visible { outline: 3px solid rgb(214 22 42 / .35); outline-offset: 0; }
+
+/* Any number of choices: chips with the real tick box laid invisibly over them. */
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-chip { position: relative; cursor: pointer; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-chip input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-chip span { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 6px 15px; border: 1.5px solid #dde2ea; border-radius: 999px; background: #fff; color: #374151; font-size: 12px; font-weight: 700; transition: background-color .15s, border-color .15s, color .15s; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-chip:hover span { border-color: #f0a8b0; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-chip input:checked + span { border-color: #d6162a; background: #d6162a; color: #fff; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-chip input:checked + span::before { content: "✓"; font-size: 12px; font-weight: 800; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-chip input:focus-visible + span { outline: 2px solid #111827; outline-offset: 2px; }
+
+/* Picking people one by one: each person is a row that turns red-tinted when ticked. */
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-people { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid #e3e7ee; border-radius: 14px; background: #f9fafc; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-people__list { gap: 6px; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-person { display: grid; grid-template-columns: 18px minmax(0, 1fr) 18px; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid #e3e7ee; border-radius: 12px; background: #fff; cursor: pointer; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-person:hover { border-color: #f0a8b0; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-person:has(input:checked) { border-color: #d6162a; background: #fff1f2; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-person input { width: 16px; height: 16px; margin: 0; accent-color: #d6162a; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-person span { display: grid; min-width: 0; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-person strong { color: #111827; font-size: 12px; font-weight: 700; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-person small { color: #5b6675; font-size: 11px; overflow-wrap: anywhere; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-people__count { justify-self: center; padding: 2px 12px; border-radius: 999px; background: #ffe4e7; color: #b30f20; font-size: 11px; font-weight: 700; }
+
+/* On / off: the words, then a switch. */
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-switch { display: inline-flex; align-items: center; justify-self: center; gap: 12px; padding: 7px 9px 7px 16px; border: 1px solid #e3e7ee; border-radius: 999px; background: #fff; color: #111827; font-size: 12px; font-weight: 600; cursor: pointer; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-switch input { appearance: none; position: relative; flex: none; width: 36px; height: 20px; margin: 0; border: 0; border-radius: 999px; background: #cbd2dc; cursor: pointer; transition: background-color .16s; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / .3); transition: transform .16s; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-switch input:checked { background: #15803d; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-switch input:checked::after { transform: translateX(16px); }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-switch input:focus-visible { outline: 2px solid #111827; outline-offset: 2px; }
+
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-form .ds-field :is(.ds-input, .ds-select) { border-radius: 12px; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-count { justify-self: center; align-self: center; color: #7b8798; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-upload { display: grid; justify-items: center; gap: 6px; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-upload__drop { display: flex; align-items: center; justify-content: center; gap: 11px; width: 100%; min-width: 0; padding: 11px 14px; border: 1.5px dashed #f0a8b0; border-radius: 14px; background: #fffafb; cursor: pointer; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-upload__drop:hover, html body .ds-overlay .ds-dialog:has(#notice-form) .cn-upload__drop:focus-within { border-color: #d6162a; background: #fff1f2; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-upload__drop > svg { box-sizing: content-box; flex: none; padding: 8px; border-radius: 50%; background: #ffe4e7; color: #d6162a; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-upload__drop > span { display: grid; gap: 1px; min-width: 0; text-align: left; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-upload__drop strong { color: #111827; font-size: 12px; font-weight: 700; text-align: left; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-upload__drop small { overflow: hidden; color: #5b6675; font-size: 11px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The preview looks like the notice on a phone. */
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-preview { width: min(340px, 100%); margin-inline: auto; padding: 0 14px 12px; overflow: hidden; border: 1px solid #dde2ea; border-radius: 22px; background: #fff; box-shadow: 0 18px 34px -24px rgb(15 23 42 / .55); text-align: center; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-preview .cn-preview__app { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 7px; margin: 0 -14px; padding: 9px 12px; background: #d6162a; color: #fff; letter-spacing: .08em; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-preview > strong { color: #111827; font-size: 14px; overflow-wrap: anywhere; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-preview > p { color: #374151; overflow-wrap: anywhere; }
+html body .ds-overlay .ds-dialog:has(#notice-form) .cn-preview > small { display: block; margin-top: 9px; padding-top: 8px; border-top: 1px dashed #e3e7ee; color: #7b8798; font-size: 11px; }
+
+html body .ds-overlay .ds-dialog:has(#notice-form) .ds-dialog-foot .ds-btn { width: 100%; min-height: 42px; justify-content: center; font-size: 13px; font-weight: 700; }
+@media (max-width: 480px) { html body .ds-overlay .ds-dialog:has(#notice-form) .cn-two { grid-template-columns: minmax(0, 1fr); } }

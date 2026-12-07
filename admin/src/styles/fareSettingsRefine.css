@@ -1,5 +1,5 @@
 /* ============================================================================
- * NESAM CABS ADMIN — Service & Fare Settings Visual Refinement (All 12 Tabs)
+ * NESAM CABS ADMIN — Fare Settings Visual Refinement (All 12 Tabs)
  * Strictly scoped to .ds-page-body.fare-reference (and Pricing/Categories popups)
  * so no other Admin page, Header, Sidebar, or sibling application is modified.
  * ============================================================================ */
@@ -86,7 +86,7 @@
   border-color: var(--fs-border);
 }
 
-/* ── 1. Neutralize global centerText.css ambiguity inside Service & Fare Settings ── */
+/* ── 1. Neutralize global centerText.css ambiguity inside Fare Settings ── */
 .ds-page-body.fare-reference .ds-panel,
 .ds-page-body.fare-reference .ds-panel-pad,
 .ds-page-body.fare-reference .xc-card,

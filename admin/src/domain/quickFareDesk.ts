@@ -257,6 +257,8 @@ export interface DeskQuoteLine {
   /** Rate explanation from the server's pricing ("₹14/km (Diesel) + ₹400 Bata"); empty when not provided. */
   rateNote: string;
   includedKm: number | null;
+  /** What each km beyond the fare costs, in rupees; absent on lines saved before it was kept and on typed (draft) fares. */
+  extraKmRate?: number | null;
   /** True when staff typed the fare (pricing unavailable): a draft quote, not a server price. */
   manual: boolean;
 }
@@ -333,6 +335,12 @@ export function slabLabelOf(tab: DeskTab, p: PricingLike | null | undefined, day
     default:
       return km ? `${tab} • ${km} km` : `${tab} • Standard Rate`;
   }
+}
+
+/** The rupees charged for each extra km, exactly as the server priced it from Fare Settings (the CNG rate for a CNG fare). null when the pricing carries none. */
+export function extraKmRateOfPricing(p: PricingLike | null | undefined): number | null {
+  const extra = p ? rateOf(p, "extraKmRatePaise") : undefined;
+  return typeof extra === "number" && extra > 0 ? Math.round(extra) / 100 : null;
 }
 
 /** "₹14/km (Diesel) + ₹400 Bata" from the pricing the server used; "" when it carries no rate. */

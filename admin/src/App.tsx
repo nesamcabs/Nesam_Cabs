@@ -1,5 +1,5 @@
 import { RecordPeekProvider } from "./components/peek/RecordPeek";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { mountDomTranslator } from "./i18n/domTranslator";
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
@@ -32,6 +32,8 @@ import Offers from "./pages/Offers";
 import Reviews from "./pages/Reviews";
 import DriverRatings from "./pages/DriverRatings";
 import Settings from "./pages/Settings";
+import SettingsFinder from "./pages/SettingsFinder";
+import type { SettingEntry } from "./domain/settingsIndex";
 
 // Page — New (Enterprise Multi-Vendor)
 import Vendors from "./pages/Vendors";
@@ -79,6 +81,8 @@ import { useNavBadges } from "./hooks/useNavBadges";
 import { DeskProvider, hasCommandDesk, loadDeskPrefs, saveDeskPrefs, type DeskId, type DeskState } from "./components/shell/DeskContext";
 import type { SourceScope } from "./domain/commandDesk";
 import { NAV_GROUPS, groupOfPage } from "./components/shell/navConfig";
+import { HUBS, hubById } from "./config/hubs";
+import SettingsHub from "./pages/SettingsHub";
 import { resolveAdminDestination } from "./config/adminNavigation";
 import { canLeaveFareWorkspace } from "./services/fareWorkspaceGuard";
 import { PermissionDenied } from "./components/ui";
@@ -106,8 +110,8 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   "partner-links": { title: "Partner Links", breadcrumb: ["People & Fleet", ""] },
   "partner-requests": { title: "Partner Requests", breadcrumb: ["Operations", ""] },
   vehicles: { title: "Fleet", breadcrumb: ["People & Fleet", ""] },
-  // Older entry point: opens Service & Fare Settings → Cab types → Vehicle categories.
-  categories: { title: "Vehicle Categories", breadcrumb: ["Office", "Service & Fare Settings", "Cab types"] },
+  // Older entry point: opens Fare Settings → Cab types → Vehicle categories.
+  categories: { title: "Vehicle Categories", breadcrumb: ["Office", "Fare Settings", "Cab types"] },
   services: { title: "Services", breadcrumb: ["Office", ""] },
   packages: { title: "Tour Packages", breadcrumb: ["Office", ""] },
   locations: { title: "Locations", breadcrumb: ["Office", ""] },
@@ -115,8 +119,8 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   "local-duties": { title: "Local Duties", breadcrumb: ["Operations", "Local Duties"] },
   "trip-photos": { title: "Snap Check", breadcrumb: ["Operations", "Snap Check"] },
   "trip-tracking": { title: "Live Tracking", breadcrumb: ["Operations", "Live Tracking"] },
-  "fare-rules": { title: "Service & Fare Settings", breadcrumb: ["Office", "Service & Fare Settings"] },
-  "extra-charges": { title: "Service & Fare Settings", breadcrumb: ["Office", "Service & Fare Settings", "Extra charges"] },
+  "fare-rules": { title: "Fare Settings", breadcrumb: ["Office", "Fare Settings"] },
+  "extra-charges": { title: "Fare Settings", breadcrumb: ["Office", "Fare Settings", "Extra charges"] },
   offers: { title: "Offers & Coupons", breadcrumb: ["Office", ""] },
   payments: { title: "Payments", breadcrumb: ["Finance", ""] },
   invoices: { title: "Invoices", breadcrumb: ["Finance", ""] },
@@ -156,6 +160,8 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   "driver-ratings": { title: "Driver Ratings", breadcrumb: ["Office", ""] },
   staff: { title: "Staff & Access", breadcrumb: ["Office", "Staff & Access"] },
   "staff-letters": { title: "Staff Letters", breadcrumb: ["Office", "Staff Letters"] },
+  "settings-finder": { title: "Find a Setting", breadcrumb: ["Administration", "Find a Setting"] },
+  ...Object.fromEntries(HUBS.map((h) => [h.id, { title: h.label, breadcrumb: [h.section, h.label] }])),
   settings: { title: "Settings", breadcrumb: ["Office", ""] },
   security: { title: "Security & Audit", breadcrumb: ["Office", "Security & Audit"] },
   legal: { title: "Terms, Privacy & Consent", breadcrumb: ["Office", "Terms & Privacy"] },
@@ -251,7 +257,7 @@ function AdminShell({ session }: { session: AdminSession }) {
   useEffect(() => startStaffSession(session.access.staffCode ?? ""), [session.user.uid, session.access.staffCode]);
   useEffect(() => { logActivity("View page", meta.title, currentPage === "booking-detail" ? selectedBookingId ?? "" : meta.title); }, [currentPage, selectedBookingId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // What Service & Fare Settings restores on mount (pricingView).
+  // What Fare Settings restores on mount (pricingView).
   const pricingView = useRef<PricingView | null>(null);
 
   /** Opens a page; false when the open Fare Settings workspace kept the admin on it (unsaved changes). */
@@ -263,6 +269,12 @@ function AdminShell({ session }: { session: AdminSession }) {
     setSelectedBookingId(null);
     setMobileNavOpen(false);
     return true;
+  };
+
+  /** Find a Setting: the page of the setting, on the Fare Settings tab when it sits on one. */
+  const openSetting = (e: SettingEntry) => {
+    if (e.pricingTab) pricingView.current = { tab: e.pricingTab, sel: { state: "", city: "", area: "" }, filter: "All", scrollY: 0 } as PricingView;
+    navigate(e.page);
   };
 
   /** Command Desk / Dispatch Desk from the header: the Dashboard on that desk, from any page; the source stays as chosen. */
@@ -313,8 +325,8 @@ function AdminShell({ session }: { session: AdminSession }) {
     />
   );
 
-  const renderPage = () => {
-    if (!canAccessPage(session.access, currentPage)) {
+  const renderPage = (pageId: string = activePage): ReactNode => {
+    if (pageId === activePage && !canAccessPage(session.access, currentPage)) {
       return <PermissionDenied area={meta.title} roleName={session.access.roleName} />;
     }
     if (selectedBookingId) {
@@ -327,7 +339,12 @@ function AdminShell({ session }: { session: AdminSession }) {
       );
     }
 
-    switch (activePage) {
+    const hub = hubById(pageId);
+    if (hub) {
+      return <SettingsHub hub={hub} tab={bookingsTab} access={session.access} onTab={(t) => navigate(hub.id, t)} render={(id) => renderPage(id)} />;
+    }
+
+    switch (pageId) {
       // Overview
       case "dashboard":
         return dashboard;
@@ -394,7 +411,7 @@ function AdminShell({ session }: { session: AdminSession }) {
       case "vehicles":
         return <Vehicles key={bookingsTab ?? "vehicles"} initialProfile={profileOf(bookingsTab)} onOpenBooking={(id) => openTarget("booking-detail", id)} onNavigate={navigate} />;
       case "categories":
-        // Vehicle Categories now lives under Service & Fare Settings → Cab types; this keeps older links and the sidebar shortcut working
+        // Vehicle Categories now lives under Fare Settings → Cab types; this keeps older links and the sidebar shortcut working
         // (same pricing access). Re-keyed so arriving from the Pricing page itself still opens the right section.
         return (
           <Pricing
@@ -432,6 +449,8 @@ function AdminShell({ session }: { session: AdminSession }) {
         return <StaffRoles />;
       case "staff-letters":
         return <StaffLetters />;
+      case "settings-finder":
+        return <SettingsFinder onOpen={openSetting} />;
       case "services":
         return <Services />;
       case "packages":

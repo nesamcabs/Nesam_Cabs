@@ -1,4 +1,4 @@
-/* Service & Fare Settings → Rules & penalties → Vehicle fuel rule. Red and white; green / red only say allowed / not. */
+/* Fare Settings → Rules & penalties → Vehicle fuel rule. Red and white; green / red only say allowed / not. */
 html body .ds-main .fr .brx-stop__head h3 { display: inline-flex; align-items: center; gap: 4px; }
 
 html body .ds-main .fr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 13px 18px; }

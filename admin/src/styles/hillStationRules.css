@@ -1,4 +1,4 @@
-/* Service & Fare Settings → Rules & Limits → Hill stations: one white sheet, a switch for every place. */
+/* Fare Settings → Rules & Limits → Hill stations: one white sheet, a switch for every place. */
 html body .hs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-bottom: 1px solid #eaecf0; }
 html body .hs-count { color: #8f0e1c; font-size: 12.5px; }
 html body .rb-seg.hs-per { width: 320px; max-width: 100%; min-height: 40px; }

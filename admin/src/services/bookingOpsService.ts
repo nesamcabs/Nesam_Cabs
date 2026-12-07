@@ -172,7 +172,7 @@ export const saveNightAllowance = (i: NightAllowanceInput) => callFunction<Night
 
 export const savePlatformFee = (i: PlatformFeeInput) => callFunction<PlatformFeeInput, { version: number }>("savePlatformFee", i);
 
-/** Booking Rules & Penalties (Service & Fare Settings). The server validates, audits and versions it (functions/src/bookingRulesConfig.ts). */
+/** Booking Rules & Penalties (Fare Settings). The server validates, audits and versions it (functions/src/bookingRulesConfig.ts). */
 export interface BookingRulesInput {
   autoApprove: boolean;
   /** Services Auto Approve leaves to the office. */
@@ -313,7 +313,7 @@ export const getTripPaymentOptions = (pickup: { name?: string; address?: string 
 export const setOnlinePayments = (enabled: boolean) => callFunction<{ enabled: boolean }, { onlineEnabled: boolean }>("setOnlinePayments", { enabled });
 /** The office's switch for recording trip cash by itself at Trip End. */
 export const setAutoRecordCash = (enabled: boolean) => callFunction<{ enabled: boolean }, { autoRecordCash: boolean }>("setAutoRecordCash", { enabled });
-/** The customer payment choices (Service & Fare Settings › Payment options). */
+/** The customer payment choices (Fare Settings › Payment options). */
 export type { PaymentChoices, OptionRule, PayOptionId } from "../domain/paymentChoices";
 export const getPaymentChoiceSettings = () => callFunction<Record<string, never>, import("../domain/paymentChoices").PaymentChoices & { updatedByName: string; updatedAt: string | null }>("getPaymentChoiceSettings", {});
 export const savePaymentChoiceSettings = (i: Omit<import("../domain/paymentChoices").PaymentChoices, "version"> & { expectedVersion?: number }) =>

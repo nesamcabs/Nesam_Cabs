@@ -327,7 +327,7 @@ function MulticityPricer({ e }: { e: Enquiry }) {
   };
   return (
     <section className="ds-panel ds-panel-pad">
-      <h3 className="text-[15px] font-bold text-ink">Price Multicity quote<InfoTip title="Price Multicity quote" how={<>Uses the {brandLookOf(e.brand)?.name ?? "Nesam Cabs"} Multicity rates in Service &amp; Fare Settings: road distance of every leg, daily minimum KM, daily driver bata and the brand GST setting.</>} /></h3>
+      <h3 className="text-[15px] font-bold text-ink">Price Multicity quote<InfoTip title="Price Multicity quote" how={<>Uses the {brandLookOf(e.brand)?.name ?? "Nesam Cabs"} Multicity rates in Fare Settings: road distance of every leg, daily minimum KM, daily driver bata and the brand GST setting.</>} /></h3>
       {error && <div className="ds-error" role="alert"><Icon name="circle-alert" />{error}</div>}
       <div className="flex flex-wrap items-end gap-3">
         <label className="ds-field"><span>Verified pickup master · GST state</span><select className="ds-select" value={matchingPickups.some(l => l.id === pickupLocationId) ? pickupLocationId : ''} onChange={event => { setPickupLocationId(event.target.value); setPreview(null); setSaved(false); }}><option value="">Use pickup's saved master reference</option>{matchingPickups.map(location => <option key={location.id} value={location.id}>{displayName(location.name)} · {location.state}</option>)}</select><small className="text-muted">Only master locations matching the pickup coordinates can verify its state. State-specific GST requires a verified pickup.</small></label>

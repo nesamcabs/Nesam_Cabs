@@ -60,7 +60,7 @@ export default function BookingRulesPanel({ booking, rules, nowMs }: { booking: 
   return (
     <section className="ds-panel ds-panel-pad">
       <div className="bkx-head flex mb-3">
-        <h2 className="text-[17px] font-bold text-ink" style={{ fontFamily: "var(--font-display)" }}>Booking rules &amp; outcome<InfoTip title="Booking rules & outcome" how={<>From Service &amp; Fare Settings → Rules &amp; penalties · times in IST</>} /></h2>
+        <h2 className="text-[17px] font-bold text-ink" style={{ fontFamily: "var(--font-display)" }}>Booking rules &amp; outcome<InfoTip title="Booking rules & outcome" how={<>From Fare Settings → Rules &amp; penalties · times in IST</>} /></h2>
       </div>
       <dl className="ds-facts" data-cols={2}>
         {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v === "" || v === null || v === undefined ? "—" : v}</dd></div>)}

@@ -1,0 +1,83 @@
+/* Sign-in / request-access: "Cab Drive" (chosen 6/12). Loaded by AuthShell.tsx.
+   Old two-panel look: _rollback/admin-login-cab-2026-12-06. Red + white only. */
+
+.ds-auth.ds-cab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100dvh;
+  padding: 40px 20px 190px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fff 0, #fff3f4 100%);
+}
+
+/* scene: skyline, road, cab ─────────────────────────────────────────────── */
+.ds-cab-scene { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.ds-cab-sky { position: absolute; left: 0; bottom: 95px; animation: ds-cab-scroll 40s linear infinite; }
+.ds-cab-sky-far { bottom: 100px; opacity: 0.7; animation-duration: 80s; }
+@keyframes ds-cab-scroll { to { transform: translateX(-1080px); } }
+
+.ds-cab-road { position: absolute; left: 0; right: 0; bottom: 0; height: 95px; background: #e8eaee; }
+.ds-cab-road::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: #fff; }
+.ds-cab-road::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50px;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, #fff 0 56px, transparent 56px 112px);
+  background-size: 112px 5px;
+  animation: ds-cab-dash 1.1s linear infinite;
+}
+@keyframes ds-cab-dash { to { background-position: -112px 0; } }
+
+.ds-cab-car { position: absolute; left: clamp(16px, 11vw, 150px); bottom: 62px; width: 250px; height: auto; animation: ds-cab-bob 0.55s ease-in-out infinite alternate; }
+@keyframes ds-cab-bob { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
+.ds-cab-wh { transform-box: fill-box; transform-origin: center; animation: ds-cab-spin 0.6s linear infinite; }
+@keyframes ds-cab-spin { to { transform: rotate(360deg); } }
+.ds-cab-spd { position: absolute; height: 3px; border-radius: 3px; background: #f2b6bd; animation: ds-cab-speed 0.9s linear infinite; }
+@keyframes ds-cab-speed {
+  from { transform: translateX(60px); opacity: 0; }
+  30% { opacity: 1; }
+  to { transform: translateX(-120px); opacity: 0; }
+}
+
+/* card ─────────────────────────────────────────────────────────────────── */
+.ds-cab-card {
+  position: relative;
+  z-index: 2;
+  width: min(420px, 100%);
+  margin: auto 0;
+  padding: 24px 32px 22px;
+  background: #fff;
+  border: 1px solid #f3e1e3;
+  border-radius: 20px;
+  box-shadow: 0 26px 64px rgb(179 15 32 / 0.14);
+  text-align: center;
+}
+.ds-cab-logo { display: block; width: 270px; max-width: 100%; height: auto; margin: 0 auto 10px; }
+.ds-cab-card h1 { margin: 0; font: 800 22px/1.3 var(--font-display); letter-spacing: -0.3px; color: var(--color-ink); }
+.ds-cab-sub { margin: 4px 0 18px; font-size: 12.5px; color: var(--color-muted); }
+.ds-cab-card .ds-auth-form { gap: 13px; }
+.ds-cab-card .ds-auth-form .ds-input { min-height: 44px; }
+.ds-cab-card .ds-auth-form .ds-btn { min-height: 46px; }
+.ds-cab-card .ds-auth-links { justify-content: center; gap: 8px; }
+.ds-cab-card .ds-auth-foot { margin-top: 16px; }
+
+/* language switch: red + white pill, top-right of the page */
+.ds-auth.ds-cab > .ds-auth-lang { position: absolute; top: 22px; right: 26px; z-index: 3; border-color: #f6dfe1; border-radius: 99px; background: #fff; }
+.ds-auth.ds-cab > .ds-auth-lang > button { border-radius: 99px; padding: 4px 12px; }
+
+@media (max-width: 720px) {
+  .ds-auth.ds-cab { padding: 64px 12px 150px; }
+  .ds-cab-card { padding: 20px 20px 18px; }
+  .ds-cab-car { width: 190px; bottom: 60px; }
+  .ds-auth.ds-cab > .ds-auth-lang { top: 14px; right: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-cab-sky, .ds-cab-road::after, .ds-cab-car, .ds-cab-wh, .ds-cab-spd { animation: none; }
+  .ds-cab-spd { display: none; }
+}

@@ -1,0 +1,124 @@
+/*
+ * One look for every admin page: the shared pieces (cards, tables, tabs, filters, buttons, popups) in white with the
+ * Nesam red. Colour and shape only, no behaviour. To undo, remove its one import in main.tsx.
+ *
+ * Weight: ancestors sit inside :where(), so each rule here weighs the same as the shared rule in index.css and wins by
+ * loading after it, while a page's own design file (Dashboard, Bookings, Publish duty, ...) still wins over this one.
+ */
+:root {
+  --th-red: #d6162a;
+  --th-red-deep: #b30f20;
+  --th-tint: #fff1f2;
+  --th-line: #e3e7ee;
+  --th-ink: #111827;
+  --th-text: #374151;
+  --th-muted: #5b6675;
+}
+
+@media screen {
+  /* ── Cards ───────────────────────────────────────────────────────────── */
+  :where(.ds-main) .ds-panel { border-color: var(--th-line); border-radius: 16px; box-shadow: 0 10px 26px -24px rgb(15 23 42 / .5); }
+  :where(.ds-main) .ds-card-row { border-color: var(--th-line); border-top: 3px solid var(--th-red); border-radius: 14px; }
+  :where(.ds-main) .ds-section-head h2 { color: var(--th-ink); }
+  :where(.ds-main) .ds-section-head h2::after { content: ""; display: block; width: 34px; height: 3px; margin: 6px auto 0; border-radius: 3px; background: var(--th-red); }
+  :where(.ds-main) .ds-section-head p { color: var(--th-muted); }
+  /* Cards written with utility classes. */
+  :where(.ds-main) :is(.bg-white.border.rounded-xl, .bg-white.border.rounded-2xl) { border-color: var(--th-line); box-shadow: 0 10px 26px -24px rgb(15 23 42 / .5); }
+
+  /* ── Figure cards: a red line on top ─────────────────────────────────── */
+  :where(.ds-main) .ds-kpi { position: relative; overflow: hidden; border-color: var(--th-line); border-radius: 14px; background: linear-gradient(180deg, var(--th-tint), #fff 62%); }
+  :where(.ds-main) .ds-kpi::before { content: ""; position: absolute; top: 0; right: 0; left: 0; height: 3px; background: var(--th-red); }
+  :where(.ds-main) button.ds-kpi:hover { border-color: var(--th-red); }
+  :where(.ds-main) .ds-kpi-label { color: var(--th-text); font-weight: 600; }
+  :where(.ds-main) .ds-kpi-value { color: var(--th-ink); }
+  :where(.ds-main) .ds-kpi-note { color: var(--th-muted); }
+
+  /* ── Tables: light red heading with a red line ───────────────────────── */
+  :where(.ds-main, .ds-overlay) .ds-table th { background: var(--th-tint); color: var(--th-red-deep); font-weight: 700; box-shadow: inset 0 -2px 0 var(--th-red); }
+  :where(.ds-main, .ds-overlay) .ds-table td { color: var(--th-text); }
+  :where(.ds-main, .ds-overlay) .ds-table tbody tr:hover > td { background: #fffafb; }
+  :where(.ds-main) .ds-table-host { border-radius: 14px; }
+  :where(.ds-main) .ds-table-foot { color: var(--th-muted); }
+
+  /* ── Tabs: round pills, the open one filled red ──────────────────────── */
+  :where(.ds-main, .ds-overlay) .ds-tabs:where(:not(.ds-stage-tabs)) { flex-wrap: wrap; justify-content: center; gap: 6px; width: fit-content; max-width: 100%; margin-inline: auto; padding: 5px; overflow: visible; border: 1px solid var(--th-line); border-radius: 22px; background: #fff; }
+  :where(.ds-main .ds-tabs:not(.ds-stage-tabs), .ds-overlay .ds-tabs:not(.ds-stage-tabs)) > .ds-tab { margin: 0; padding: 8px 16px; border: 0; border-radius: 999px; color: var(--th-text); font-weight: 600; }
+  :where(.ds-main .ds-tabs:not(.ds-stage-tabs), .ds-overlay .ds-tabs:not(.ds-stage-tabs)) > .ds-tab:hover { background: var(--th-tint); color: var(--th-red-deep); }
+  :where(.ds-main .ds-tabs:not(.ds-stage-tabs), .ds-overlay .ds-tabs:not(.ds-stage-tabs)) > .ds-tab[aria-selected='true'] { background: var(--th-red); color: #fff; box-shadow: 0 8px 16px -10px var(--th-red); }
+  :where(.ds-main .ds-tabs:not(.ds-stage-tabs), .ds-overlay .ds-tabs:not(.ds-stage-tabs)) > .ds-tab[aria-selected='true'] :is(.ds-tab-icon, .ds-tab-label) { color: #fff; }
+  :where(.ds-main .ds-tabs:not(.ds-stage-tabs), .ds-overlay .ds-tabs:not(.ds-stage-tabs)) > .ds-tab[aria-selected='true'] .ds-tab-count { background: #fff; color: var(--th-red-deep); }
+
+  /* ── Buttons and boxes ───────────────────────────────────────────────── */
+  :where(.ds-main, .ds-overlay) .ds-btn { border-radius: 999px; }
+  :where(.ds-main, .ds-overlay) .ds-btn-primary { background: var(--th-red); border-color: var(--th-red); }
+  :where(.ds-main, .ds-overlay) .ds-btn-secondary:hover:where(:not(:disabled)) { border-color: var(--th-red); color: var(--th-red-deep); }
+  :where(.ds-main, .ds-overlay) :is(.ds-input, .ds-select) { border-radius: 12px; }
+  :where(.ds-main, .ds-overlay) :is(.ds-input, .ds-select):focus { border-color: var(--th-red); box-shadow: 0 0 0 3px rgb(214 22 42 / .12); }
+  :where(.ds-main, .ds-overlay) .ds-field > :is(span, label) { color: var(--th-text); font-weight: 600; }
+  :where(.ds-main) .ds-search svg { color: var(--th-red); }
+  :where(.ds-main) .ds-filterbar:where(:not(.ds-filterbar .ds-filterbar)) { padding: 12px 14px; border: 1px solid var(--th-line); border-radius: 16px; background: #fff; }
+  :where(.ds-main) .ds-badge { border-radius: 999px; }
+  :where(.ds-main) .ds-toolbar-count > strong { color: var(--th-ink); font-weight: 600; }
+
+  /* ── Messages ────────────────────────────────────────────────────────── */
+  :where(.ds-main, .ds-overlay) .ds-empty > svg { box-sizing: border-box; width: 52px; height: 52px; padding: 14px; border-radius: 16px; background: var(--th-tint); color: var(--th-red); }
+  :where(.ds-main, .ds-overlay) .ds-empty > strong { color: var(--th-ink); font-size: 14px; font-weight: 700; }
+  :where(.ds-main, .ds-overlay) .ds-empty > span { color: var(--th-muted); }
+  :where(.ds-main, .ds-overlay) :is(.ds-alert, .ds-error, .ds-note) { border-radius: 14px; }
+
+  /* ── Detail boxes ────────────────────────────────────────────────────── */
+  :where(.ds-main, .ds-overlay) .ds-facts > div { padding-inline: 10px; }
+  :where(.ds-main, .ds-overlay) .ds-facts dt { color: var(--th-red-deep); font-weight: 700; }
+  :where(.ds-main, .ds-overlay) .ds-facts dd { color: var(--th-ink); font-weight: 600; }
+
+  /* ── Popups: red heading ─────────────────────────────────────────────── */
+  :where(.ds-overlay) .ds-dialog { border-radius: 18px; }
+  :where(.ds-overlay) .ds-drawer { border-radius: 20px 0 0 20px; }
+  :where(.ds-overlay) .ds-dialog-head { border-bottom: 0; background: linear-gradient(135deg, #e11d2e, #c81225); }
+  :where(.ds-overlay) .ds-dialog-head h2 { color: #fff; font-weight: 700; }
+  :where(.ds-overlay) .ds-dialog-head p { color: rgb(255 255 255 / .92); }
+  :where(.ds-overlay) .ds-dialog-eyebrow { color: rgb(255 255 255 / .85); }
+  :where(.ds-overlay) .ds-dialog-head > .ds-btn { border: 1px solid rgb(255 255 255 / .38); border-radius: 50%; background: rgb(255 255 255 / .14); color: #fff; }
+  :where(.ds-overlay) .ds-dialog-head > .ds-btn:hover:where(:not(:disabled)) { background: #fff; color: var(--th-red-deep); }
+
+  /* ── Earlier designs that used dark navy now follow the same red and white. ── */
+  html body:has(.bkx) .bkx .ds-table th, html body:has(.bkx) .ds-overlay .ds-table th, html body:has(.bkx) .bkx .ds-table th.ds-actions { background: var(--th-tint); color: var(--th-red-deep); }
+  html body:has(.bkx) .ds-overlay .ds-dialog-head { border-bottom: 0; background: linear-gradient(135deg, #e11d2e, #c81225); }
+  html body:has(.bkx) .ds-overlay .ds-dialog-head p { color: rgb(255 255 255 / .92); }
+  html body:has(.bkx) .ds-overlay .ds-dialog-eyebrow { color: rgb(255 255 255 / .85); }
+  html body:has(.bkx) .ds-overlay .ds-steps > span[data-on='true'] { border-color: var(--th-red); background: var(--th-red); }
+  html body:has(.bkx) .ds-overlay .ds-steps > span[data-on='true'] > b { background: #fff; color: var(--th-red-deep); }
+  html body:has(.bkx) .bkx > .ds-tabs .ds-tab[aria-selected='true'] { background: var(--th-red); box-shadow: 0 8px 14px -10px var(--th-red); }
+  html body:has(.bkx) .bkx .ds-toolbar-count > strong { background: var(--th-red); color: #fff; }
+  html body:has(.bkx) .bkx .ds-toolbar-count > strong::before { background: #fff; box-shadow: 0 0 0 3px rgb(255 255 255 / .3); }
+  html body:has(.bkx) .bkx .ds-filterbar > .ds-btn[aria-expanded='true'] { border-color: var(--th-red); background: var(--th-red); }
+
+  html body .ds-main .fm-card .fm-table thead th, html body .ds-main .fm-card .fm-table thead tr.fm-colgroups th { background: var(--th-tint); }
+  html body .ds-main .fm-card .fm-table .fm-vehicle__name { color: var(--th-ink); }
+  html body .ds-main .fm-card .fm-table .fm-corner, html body .ds-main .fm-card .fm-table.fm-rules thead th { color: var(--th-red-deep); }
+  html body .ds-main .fm-card .fm-table .fm-colgroups th > span { border-bottom-color: #f6c9ce; color: var(--th-red-deep); }
+  /* Room around each vehicle name for that card, so nothing moves when it appears. */
+  html body .ds-main .fm-card .fm-table thead tr:last-child > th.fm-vehicle { padding-block: 15px 19px; }
+  /* The vehicle whose box is being typed in: its name lifts onto a white card that points down at the column. */
+  html body .ds-main .fm-card .fm-table {
+    &:has(tbody td:nth-child(2):not(.fm-sharedcell):focus-within) thead tr:last-child > th:nth-child(2),
+    &:has(tbody td:nth-child(3):focus-within) thead tr:last-child > th:nth-child(3),
+    &:has(tbody td:nth-child(4):focus-within) thead tr:last-child > th:nth-child(4),
+    &:has(tbody td:nth-child(5):focus-within) thead tr:last-child > th:nth-child(5),
+    &:has(tbody td:nth-child(6):focus-within) thead tr:last-child > th:nth-child(6),
+    &:has(tbody td:nth-child(7):focus-within) thead tr:last-child > th:nth-child(7),
+    &:has(tbody td:nth-child(8):focus-within) thead tr:last-child > th:nth-child(8),
+    &:has(tbody td:nth-child(9):focus-within) thead tr:last-child > th:nth-child(9),
+    &:has(tbody td:nth-child(10):focus-within) thead tr:last-child > th:nth-child(10),
+    &:has(tbody td:nth-child(11):focus-within) thead tr:last-child > th:nth-child(11) {
+      position: relative;
+      &::before { content: ""; position: absolute; inset: 5px 6px 8px; border: 1px solid #f1c4c8; border-radius: 12px; background: #fff; box-shadow: 0 8px 18px rgb(215 23 42 / .14); }
+      &::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border: solid #f1c4c8; border-width: 0 1px 1px 0; background: #fff; transform: rotate(45deg); }
+      .fm-vehicle__name { position: relative; color: var(--th-red); }
+      .fm-chip { position: relative; }
+      .fm-chip--warn { background: var(--th-red); color: #fff; }
+    }
+  }
+
+  html body .cd-root .cd-thead { background: var(--th-tint); color: var(--th-red-deep); box-shadow: inset 0 -2px 0 var(--th-red); }
+}
