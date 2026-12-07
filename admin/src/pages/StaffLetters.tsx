@@ -183,16 +183,17 @@ export default function StaffLetters() {
 
       {headOpen && <LetterheadDialog company={company} signatory={ownerName} onClose={() => setHeadOpen(false)} />}
       {pickOpen && (
-        <Modal title="New letter" subtitle="Choose what to make" size="lg" onClose={() => setPickOpen(false)}>
+        <Modal title="New letter" size="lg" onClose={() => setPickOpen(false)}>
           <div className="sl-catalog">
             {LETTER_GROUPS.map((g) => (
               <section key={g}>
                 <h3>{g}</h3>
                 <div className="sl-cards">
                   {LETTERS.filter((d) => d.group === g).map((d) => (
-                    <button key={d.id} type="button" onClick={() => { setPickOpen(false); setEditing({ def: d, letter: null }); }}>
-                      <strong>{d.title}</strong><span>{d.about}</span>
-                    </button>
+                    <div key={d.id} className="sl-tile">
+                      <button type="button" className="sl-pick" onClick={() => { setPickOpen(false); setEditing({ def: d, letter: null }); }}>{d.title}</button>
+                      <InfoTip title={d.title} what={d.about} />
+                    </div>
                   ))}
                 </div>
               </section>

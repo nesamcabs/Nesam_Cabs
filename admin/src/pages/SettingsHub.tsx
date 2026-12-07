@@ -1,7 +1,7 @@
 import { Tabs } from "../components/ui";
 import Icon from "../components/ui/Icon";
 import { canAccessPage, type AdminAccess } from "../config/permissions";
-import { type HubDef } from "../config/hubs";
+import { pagesOfTab, type HubDef } from "../config/hubs";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import "../styles/hubTabs.css";
 
@@ -17,8 +17,12 @@ export default function SettingsHub({ hub, tab, access, onTab, render }: {
   /** A hub with many tabs keeps its cards folded away until they are asked for. */
   const [open, setOpen] = useState(false);
   // Only the tabs this admin may open.
-  const tabs = hub.tabs.filter((t) => canAccessPage(access, t.id));
-  const current = tabs.find((t) => t.id === tab)?.id ?? tabs[0]?.id;
+  const tabs = hub.tabs.filter((t) => pagesOfTab(t).some((id) => canAccessPage(access, id)));
+  const shown = tabs.find((t) => t.id === tab || pagesOfTab(t).includes(tab ?? "")) ?? tabs[0];
+  const current = shown?.id;
+  const parts = shown?.parts?.filter((p) => canAccessPage(access, p.id));
+  /** One page of a shared tab asked for by its own id (Find a Setting, an old shortcut). */
+  const asked = parts?.some((p) => p.id === tab) ? tab : undefined;
   // The card row stays under the top bar, like Fare Settings: tell the CSS how tall the top bar is, and how tall
   // the pinned row is so a page with its own pinned menu (Fare Settings) sits under it, not over it.
   const barRef = useRef<HTMLDivElement>(null);
@@ -38,6 +42,12 @@ export default function SettingsHub({ hub, tab, access, onTab, render }: {
     apply();
     return () => { watch.disconnect(); window.removeEventListener("resize", apply); root.style.removeProperty("--hub-head"); root.style.removeProperty("--hub-bar"); };
   }, [hub.id]);
+  // Bring the asked page into view, below the pinned rows (a frame later, once their height is known).
+  useEffect(() => {
+    if (!asked) return;
+    const frame = requestAnimationFrame(() => document.getElementById(`hubpart-${asked}`)?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [asked]);
   // The open drop-down lies over the page, so Escape or a press outside it closes it.
   useEffect(() => {
     if (!open) return;
@@ -95,7 +105,11 @@ export default function SettingsHub({ hub, tab, access, onTab, render }: {
           {open ? cards : null}
         </div>
       ) : tabs.length > 1 ? <div ref={barRef} className="hubbar" style={{ ["--hub-cols" as string]: cols }}>{cards}</div> : null}
-      <div key={current}>{render(current)}</div>
+      {parts ? (
+        <div key={current} className="hubparts">
+          {parts.map((p) => <section key={p.id} id={`hubpart-${p.id}`} aria-label={p.label}>{render(p.id)}</section>)}
+        </div>
+      ) : <div key={current}>{render(current)}</div>}
     </div>
   );
 }

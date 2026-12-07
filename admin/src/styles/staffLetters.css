@@ -51,12 +51,15 @@
 .sl-net { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fdecee; color: #101828; font-size: 13px; }
 .sl-alert { margin: 0; color: #b42318; font-size: 12px; font-weight: 600; }
 
-.sl-catalog { display: grid; gap: 18px; }
-.sl-catalog h3 { margin: 0 0 8px; color: #d6162a; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.sl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-.sl-cards button { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid #e4e7ec; border-radius: 12px; background: #fff; text-align: left; cursor: pointer; }
-.sl-cards button:hover, .sl-cards button:focus-visible { border-color: #d6162a; background: #fff7f8; outline: none; }
-.sl-cards strong { color: #101828; font-size: 13px; }
-.sl-cards span { color: #667085; font-size: 11.5px; line-height: 1.5; }
+/* New letter: the three groups side by side, names only; what each one is sits behind its ⓘ. */
+html body .ds-overlay .ds-dialog:has(.sl-catalog) { max-width: 880px !important; }
+.sl-catalog { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.sl-catalog h3 { margin: 0 0 10px; padding-bottom: 8px; border-bottom: 2px solid #d6162a; color: #d6162a; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-align: center; text-transform: uppercase; }
+.sl-cards { display: grid; gap: 8px; }
+.sl-tile { display: flex; align-items: center; min-height: 46px; padding-right: 8px; border: 1px solid #e4e7ec; border-radius: 12px; background: #fff; }
+.sl-tile:hover, .sl-tile:has(.sl-pick:focus-visible) { border-color: #d6162a; background: #fff7f8; }
+.sl-tile .sl-pick { flex: 1; align-self: stretch; min-width: 0; padding: 6px 8px 6px 12px; border: 0; border-radius: 12px; background: transparent; color: #101828; font-size: 12.5px; font-weight: 600; line-height: 1.35; text-align: left; cursor: pointer; }
+.sl-tile .sl-pick:focus-visible { outline: none; }
+@media (max-width: 720px) { .sl-catalog { grid-template-columns: 1fr; } }
 
 @media (max-width: 640px) { .sl-form { grid-template-columns: minmax(0, 1fr); } }

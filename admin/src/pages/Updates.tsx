@@ -326,16 +326,23 @@ function TdsPage() {
   return (
     <Sheet title="TDS on payouts" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
       help={<InfoTip title="TDS on payouts" what="TDS taken from what is transferred to a partner." how="The whole payout leaves the wallet; the office transfers the amount less TDS and deposits the TDS. It applies to payouts requested or paid after saving." caution="Ask your auditor for the percentage. Partner apps built before this do not show the TDS line." />}>
-      {TDS_ROLES.map((role) => {
-        const row = all?.[role];
-        const set = (next: Partial<{ on: boolean; percent: string }>) => all && row && form.change({ ...all, [role]: { ...row, ...next } });
-        return (
-          <Lane key={role} icon={role === "driver" ? "car-front" : "building"} title={TDS_NAMES[role]} fieldsClass="up-two">
-            <OnOff label="Deduct TDS" checked={row?.on === true} disabled={locked} onChange={(on) => set({ on })} />
-            <Tile label="TDS percentage" unit="%" info={null} value={row?.percent ?? ""} disabled={locked} onChange={(v) => set({ percent: v.replace(/[^\d.]/g, "") })} />
-          </Lane>
-        );
-      })}
+      <div className="up-pair">
+        {TDS_ROLES.map((role) => {
+          const row = all?.[role];
+          const set = (next: Partial<{ on: boolean; percent: string }>) => all && row && form.change({ ...all, [role]: { ...row, ...next } });
+          return (
+            <Lane key={role} icon={role === "driver" ? "car-front" : "building"} title={TDS_NAMES[role]} fieldsClass="up-two">
+              <div className="rb-tile">
+                <div className="rb-name"><span className="up-name">Deduct TDS</span></div>
+                <div className={`rb-switch up-state ${row?.on === true ? "is-on" : ""}`}>
+                  <label>{row?.on === true ? "On" : "Off"}<input type="checkbox" role="switch" aria-label={`Deduct TDS: ${TDS_NAMES[role]}`} checked={row?.on === true} disabled={locked} onChange={(e) => set({ on: e.target.checked })} /></label>
+                </div>
+              </div>
+              <Tile label="TDS percentage" unit="%" placeholder="0" info={null} value={row?.percent ?? ""} disabled={locked} onChange={(v) => set({ percent: v.replace(/[^\d.]/g, "") })} />
+            </Lane>
+          );
+        })}
+      </div>
     </Sheet>
   );
 }

@@ -16,15 +16,15 @@ export function Lane({ icon, title, fieldsClass = "", children }: { icon: IconNa
 }
 
 /** One number: its name and ⓘ above, the value large with its unit inside the same box. */
-export function Tile({ label, unit, info, value, disabled, inputMode = "decimal", onChange }: {
-  label: string; unit: string; info: ReactNode; value: string; disabled: boolean; inputMode?: "decimal" | "numeric"; onChange: (value: string) => void;
+export function Tile({ label, unit, info, value, disabled, placeholder, inputMode = "decimal", onChange }: {
+  label: string; unit: string; info: ReactNode; value: string; disabled: boolean; placeholder?: string; inputMode?: "decimal" | "numeric"; onChange: (value: string) => void;
 }) {
   const id = useId();
   return (
     <div className="rb-tile">
       <div className="rb-name"><label htmlFor={id}>{label}</label>{info}</div>
       <div className="rb-box">
-        <input id={id} value={value} disabled={disabled} inputMode={inputMode} aria-describedby={`${id}-unit`} onChange={(e) => onChange(e.target.value)} />
+        <input id={id} value={value} disabled={disabled} placeholder={placeholder} inputMode={inputMode} aria-describedby={`${id}-unit`} onChange={(e) => onChange(e.target.value)} />
         <span id={`${id}-unit`}>{unit}</span>
       </div>
     </div>

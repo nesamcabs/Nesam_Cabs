@@ -2,7 +2,7 @@
 // and the page to open. Pure data. The Rules & Limits rows come from RULE_GROUPS, so a rule added there appears here too.
 import { RULE_GROUPS } from "./partnerRules";
 import { NAV_GROUPS } from "../components/shell/navConfig";
-import { HUBS } from "../config/hubs";
+import { HUBS, type HubTab } from "../config/hubs";
 
 export interface SettingEntry {
   /** Name shown in the list. */
@@ -98,10 +98,12 @@ function build(): SettingEntry[] {
   const list: SettingEntry[] = [...ELSE];
   // Every page that is a tab of a hub, with the section and the hub it sits in. The switch pages (the old Updates pages) get their notes here.
   for (const h of HUBS) {
-    for (const t of h.tabs) {
+    // A page that shares a tab with others is listed under that tab's name.
+    const pages = h.tabs.flatMap((tab): { t: HubTab; trail: string[] }[] => (tab.parts ? tab.parts.map((p) => ({ t: p, trail: [tab.label, p.label] })) : [{ t: tab, trail: [tab.label] }]));
+    for (const { t, trail } of pages) {
       if (!t.id.startsWith("updates-")) continue;
       const w = PAGE_WORDS[t.id];
-      list.push({ title: t.label, path: [h.section, h.label, t.label], what: w?.[0] ?? `${t.label} settings.`, words: w?.[1] ?? "", page: t.id });
+      list.push({ title: t.label, path: [h.section, h.label, ...trail], what: w?.[0] ?? `${t.label} settings.`, words: w?.[1] ?? "", page: t.id });
     }
   }
   // Switch pages that are ordinary rows of their section.
