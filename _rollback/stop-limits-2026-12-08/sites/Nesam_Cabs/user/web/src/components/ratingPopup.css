@@ -1,0 +1,14 @@
+/* The rating popup: the "live mood face" card (pages/ride/rating.css) without its own frame, so its band runs right
+   across the sheet; one blue button and "Later" as a small text link. */
+html body .rate-pop .dialog__head { align-items: flex-start; padding: 10px 14px 10px 16px; border: 0; }
+html body .rate-pop .dialog__head h2 { margin: 0; font-size: 1.05rem; line-height: 1.35; }
+html body .rate-pop .dialog__sub { overflow: hidden; margin: 0; text-overflow: ellipsis; white-space: nowrap; max-width: 62vw; font-size: .76rem; }
+html body .rate-pop .dialog__head > button { flex: none; width: 32px; height: 32px; min-height: 0; border: 0; border-radius: 50%; background: var(--brand-soft); color: var(--ink); }
+html body .rate-pop .dialog__body { padding: 0; }
+
+html body .rate-pop .card.rating { margin: 0; padding: 0 0 4px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html body .rate-pop .card.rating.rating--done { padding: 0; }
+html body .rate-pop .card.rating > :not(.rating__mood, .sr-only) { margin-inline: 16px; }
+
+html body .rate-pop .dialog__foot { justify-content: center; gap: 0; padding: 4px 16px calc(10px + env(safe-area-inset-bottom, 0px)); border: 0; }
+html body .rate-pop .dialog__foot > .btn.rate-pop__later { flex: 0 0 auto; width: auto; min-height: 38px; padding: 0 22px; border: 0; background: none; box-shadow: none; color: var(--muted); font-size: .84rem; font-weight: 800; }

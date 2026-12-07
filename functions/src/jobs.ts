@@ -152,6 +152,30 @@ export async function runReleaseWaves(now = Date.now()): Promise<number> {
   return sent;
 }
 
+/** Tells the partners who waited for "Paid first" about one duty, once its time is up (depositWave.ts). */
+export async function sendDepositWave(bookingId: string, now = Date.now()): Promise<{ sent: number; early: boolean }> {
+  const ref = db.doc(`marketplace_trips/${bookingId}`);
+  const [m, booking] = await Promise.all([ref.get(), db.doc(`bookings/${bookingId}`).get()]);
+  const offer = m.data();
+  const wave = offer?.depositWave;
+  if (!offer || !wave || wave.sentAt || !booking.exists || !['Open', 'Bidding'].includes(String(offer.status))) return { sent: 0, early: false };
+  if (((wave.dueAt as Timestamp | undefined)?.toMillis?.() ?? 0) > now) return { sent: 0, early: true };
+  await ref.update({ 'depositWave.sentAt': FieldValue.serverTimestamp() });
+  const sent = await announceToPartners(bookingId, booking.data()!, offer, wave.audience, wave.topRatedMin, text(wave.tag, 200));
+  return { sent, early: false };
+}
+
+/** Any deposit wave the queue did not send. */
+export async function runDepositWaves(now = Date.now()): Promise<number> {
+  const open = await db.collection('marketplace_trips').where('status', 'in', ['Open', 'Bidding']).limit(300).get();
+  let sent = 0;
+  for (const m of open.docs) {
+    if (!m.data().depositWave || m.data().depositWave.sentAt) continue;
+    sent += (await sendDepositWave(m.id, now).catch(() => ({ sent: 0 }))).sent;
+  }
+  return sent;
+}
+
 // ── Document expiry reminders ───────────────────────────────────────────────
 
 export const REMINDER_DAYS = [20, 7, 3, 1] as const;
@@ -250,6 +274,7 @@ export async function runPeriodicJobs(): Promise<Record<string, unknown>> {
   await step('escalation', () => runOfferEscalation());
   await step('cutoff', () => expireMarketplaceOffers());
   await step('waves', () => runReleaseWaves());
+  await step('depositWaves', () => runDepositWaves());
   await step('priorityDispatch', () => runPriorityDispatchSweep());
   await step('localRelease', () => releaseDueLocalBookings());
   await step('roundTripDays', () => backfillRoundTripDays());

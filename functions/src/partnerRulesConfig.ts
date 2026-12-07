@@ -55,6 +55,11 @@ export const savePartnerRules = onCall(async (request) => {
       partnerRules: asked.rules, partnerRulesVersion: version + 1, partnerRulesUpdatedBy: actor.uid, partnerRulesUpdatedByName: actor.name,
       partnerRulesUpdatedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
+    // The customer websites show "Add stop" by these, to visitors who have not signed in too.
+    tx.set(db.doc('public_content/booking_stops'), {
+      kind: 'booking_stops', oneWay: asked.rules.stopsPerDayOneWay, roundTrip: asked.rules.stopsPerDayRoundTrip, multicity: asked.rules.stopsPerDayMulticity,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
     const pick = (from: PartnerRules) => Object.fromEntries(changed.map((k) => [k, from[k]]));
     auditInTx(tx, {
       action: 'partner_rules_saved', entity: 'settings', entityId: 'operations.partnerRules', performedBy: actor.uid, performedByName: actor.name, role: 'admin',

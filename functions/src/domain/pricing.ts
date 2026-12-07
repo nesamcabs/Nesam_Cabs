@@ -73,8 +73,10 @@ export interface FareAdjustmentInput {
   id: string;
   name: string;
   direction: 'increase' | 'decrease';
-  /** 0–100. */
+  /** 0–100; 0 when the adjustment is an amount per km. */
   percent: number;
+  /** Rupees for each km the fare covers, in place of the percentage. */
+  perKm?: number;
 }
 
 /** A discount an admin gives on a booking: one mode at a time, never stacked with a coupon. */

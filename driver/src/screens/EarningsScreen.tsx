@@ -12,9 +12,8 @@ import { useLayout } from '../components/nx/layout';
 import { NxDialog } from '../components/nx/Dialog';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
 import { NxBadge, NxButton, NxEmpty, NxField, NxFormError, NxInfo, NxPills, NxRow, isHovered, placeName } from '../components/nx/primitives';
-import { NxStrip } from '../components/nx/NxStrip';
 import { payoutLabel } from '../components/nx/tripFormat';
-import { DuesCard, useSecurityRecharge } from '../components/nx/PartnerPayments';
+import { DuesCard, useSecurityRecharge, useWalletRecharge, WalletHalf } from '../components/nx/PartnerPayments';
 import { LedgerDownload } from '../components/nx/LedgerDownload';
 import { DriverActionError, minPayout, requestPayout, validatePayoutAmount, withdrawOn } from '../services/driverService';
 import { last7Days, summarizeEarnings, tripEarningStatus, walletLines, type WalletLine } from '../utils/ledger';
@@ -45,6 +44,7 @@ const ENTRY_LABEL: Record<string, string> = {
   due_payment_held: 'Payment held for review',
   duty_refund: 'Duty payment refunded',
   office_adjustment: 'NESAM office adjustment',
+  deposit_transfer: 'Moved to security deposit',
 };
 const ENTRY_STATUS: Record<string, string> = {
   pending: 'Awaiting customer payment',
@@ -141,6 +141,8 @@ export function WalletSections() {
   );
 }
 
+const WALLET_BLUE = '#2F5BD3';
+
 // ── Balance ─────────────────────────────────────────────────────────────────
 
 /** The NESAM Partner wallet layout: Withdraw and Recharge tiles on top, then Working Wallet and Security Recharge. */
@@ -156,49 +158,50 @@ function WalletOverview() {
   const withdrawable = Math.max(0, Math.floor(wallet.available - waiting.held - forDuties));
   const canWithdraw = withdrawOn() && withdrawable >= minPayout();
   const negative = wallet.available < 0;
-  // One red button at a time: what is owed has its own button below, else the recharge, else withdraw.
-  const rechargeFirst = recharge.canRecharge && !negative;
+  const topUp = useWalletRecharge();
+  // One red button on top: Withdraw when there is money to take, else Recharge. Dues and the deposit have their own.
+  const rechargeFirst = !canWithdraw && !negative;
   return (
     <>
       <View style={styles.walletActions}>
-        <WalletAction icon="arrow" turn label="Withdraw" primary={canWithdraw && !rechargeFirst} disabled={!canWithdraw} onPress={() => setOpen(true)} />
-        <WalletAction icon="plus" label="Recharge" primary={rechargeFirst} disabled={!recharge.canRecharge} onPress={recharge.ask} />
+        <WalletAction icon="arrow" turn label="Withdraw" primary={canWithdraw} disabled={!canWithdraw} onPress={() => setOpen(true)} />
+        <WalletAction icon="plus" label="Recharge" primary={rechargeFirst} disabled={topUp.busy} onPress={topUp.ask} />
       </View>
-      <View style={styles.balance}>
-        <View style={styles.balanceStrip} pointerEvents="none"><NxStrip height={3} /></View>
-        <Text style={[styles.balanceValue, negative && { color: nx.red }]} numberOfLines={1} adjustsFontSizeToFit>
-          {formatINR(wallet.available)}
-        </Text>
-        <Text style={styles.balanceHint}>
-          {negative ? 'Cash fares you collected exceed your earnings. Upcoming earnings settle this first, or you can pay below.' : withdrawOn() ? `Available balance · Minimum withdrawal ${formatINR(minPayout())}` : 'Available balance · Withdrawals are turned off by NESAM right now'}
-        </Text>
-        {waiting.held > 0 && wallet.available > 0 ? (
-          <View style={styles.heldBanner}>
-            <NxIcon name="clock" size={13} color={nx.amber} />
-            <Text style={styles.reserved}>{formatINR(Math.min(waiting.held, wallet.available))} can be withdrawn after {formatTime12(new Date(waiting.releaseAtMs))}</Text>
-          </View>
-        ) : null}
-        {forDuties > 0 && wallet.available > 0 ? (
-          <View style={styles.heldBanner}>
-            <NxIcon name="clock" size={13} color={nx.amber} />
-            <Text style={styles.reserved}>{formatINR(Math.min(forDuties, wallet.available))} is kept for your cash duties until they are over</Text>
-          </View>
-        ) : null}
-        {wallet.reserved ? (
-          <View style={styles.heldBanner}>
-            <NxIcon name="clock" size={13} color={nx.amber} />
-            <Text style={styles.reserved}>{formatINR(wallet.reserved)} on hold for a pending bank payout</Text>
-          </View>
-        ) : null}
-        <View style={styles.figures}>
-          <Figure label="Pending" value={wallet.pending} dotColor={nx.amber} />
-          <View style={styles.figureDivider} />
-          <Figure label="Total paid out" value={wallet.paidOut} dotColor={nx.green} />
-          <View style={styles.figureDivider} />
-          <Figure label="Cash collected" value={wallet.cashCollected} dotColor="#2F5BD3" />
+      {/* Two cards side by side: the security deposit on the left, the wallet balance on the right. */}
+      <View style={styles.pair}>
+        {recharge.card}
+        <WalletHalf
+          title="WALLET BALANCE"
+          ring={{ share: 1, color: negative ? nx.red : WALLET_BLUE, celebrate: false, still: true, icon: 'wallet', label: 'Wallet balance' }}
+          value={formatINR(wallet.available)}
+          valueColor={negative ? nx.red : undefined}
+          state={negative ? 'Cash to be settled' : withdrawOn() ? `Min. withdraw ${formatINR(minPayout())}` : 'Withdrawals off'}
+          stateColor={negative ? nx.red : WALLET_BLUE}
+        />
+      </View>
+      {recharge.historyRow}
+      {/* Longer explanations sit under the pair, across the full width. */}
+      {negative ? <NxInfo tone="red" style={styles.walletNote}>Cash fares you collected exceed your earnings. Upcoming earnings settle this first, or you can pay below.</NxInfo> : null}
+      {waiting.held > 0 && wallet.available > 0 ? (
+        <View style={styles.heldBanner}>
+          <NxIcon name="clock" size={13} color={nx.amber} />
+          <Text style={styles.reserved}>{formatINR(Math.min(waiting.held, wallet.available))} can be withdrawn after {formatTime12(new Date(waiting.releaseAtMs))}</Text>
         </View>
-      </View>
-      {recharge.card}
+      ) : null}
+      {forDuties > 0 && wallet.available > 0 ? (
+        <View style={styles.heldBanner}>
+          <NxIcon name="clock" size={13} color={nx.amber} />
+          <Text style={styles.reserved}>{formatINR(Math.min(forDuties, wallet.available))} is kept for your cash duties until they are over</Text>
+        </View>
+      ) : null}
+      {wallet.reserved ? (
+        <View style={styles.heldBanner}>
+          <NxIcon name="clock" size={13} color={nx.amber} />
+          <Text style={styles.reserved}>{formatINR(wallet.reserved)} on hold for a pending bank payout</Text>
+        </View>
+      ) : null}
+      {topUp.message ? <NxInfo tone={topUp.message.tone} style={styles.walletNote}>{topUp.message.text}</NxInfo> : null}
+      {topUp.dialogs}
       {recharge.message ? <NxInfo tone={recharge.message.tone} style={styles.walletNote}>{recharge.message.text}</NxInfo> : null}
       {recharge.dialogs}
       {open ? <PayoutDialog key="payout" withdrawable={withdrawable} onClose={() => setOpen(false)} /> : null}
@@ -228,22 +231,6 @@ function WalletAction({ icon, turn, label, primary, disabled, onPress }: { icon:
       </View>
       <Text style={[styles.walletActionText, primary && !disabled && { color: nx.white }, disabled && { color: nx.faint }]} numberOfLines={1}>{label}</Text>
     </Pressable>
-  );
-}
-
-function Figure({ label, value, dotColor }: { label: string; value: number; dotColor?: string }) {
-  return (
-    <View style={styles.figure}>
-      <View style={styles.figureHead}>
-        {dotColor ? <View style={[styles.figureDot, { backgroundColor: dotColor }]} /> : null}
-        <Text style={styles.figureLabel} numberOfLines={1}>
-          {label}
-        </Text>
-      </View>
-      <Text style={styles.figureValue} numberOfLines={1} adjustsFontSizeToFit>
-        {formatINR(value)}
-      </Text>
-    </View>
   );
 }
 
@@ -699,42 +686,7 @@ const styles = StyleSheet.create({
   ledgerSheet: { overflow: 'hidden', backgroundColor: nx.white, borderWidth: 1, borderColor: '#E4E7EC', borderRadius: 16 },
   ledgerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#E8EBF0' },
   ledgerIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  balance: {
-    overflow: 'hidden',
-    backgroundColor: nx.white,
-    borderWidth: 1,
-    borderColor: '#E4E7EC',
-    borderRadius: 16,
-    paddingHorizontal: 15,
-    paddingTop: 15,
-    paddingBottom: 14,
-    marginBottom: 12,
-    shadowColor: '#162033',
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 1,
-  },
-  balanceStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
-  balanceValue: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.9, color: nx.ink, textAlign: 'center', marginTop: 2 },
-  balanceHint: { fontSize: 11.5, lineHeight: 17, color: nx.muted, textAlign: 'center', marginTop: 3 },
-  heldBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: nx.amberSoft, borderWidth: 1, borderColor: '#F3DFAE' },
+  pair: { flexDirection: 'row', alignItems: 'stretch', gap: 10, marginBottom: 10 },
+  heldBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: nx.amberSoft, borderWidth: 1, borderColor: '#F3DFAE' },
   reserved: { flex: 1, fontSize: 11, lineHeight: 15, fontWeight: '600', color: nx.amber },
-  figures: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: nx.page,
-    borderWidth: 1,
-    borderColor: '#E9ECF1',
-    borderRadius: 12,
-    marginTop: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-  },
-  figureDivider: { width: 1, height: 28, backgroundColor: '#E2E6EE', marginHorizontal: 6 },
-  figure: { flex: 1, minWidth: 0, gap: 2 },
-  figureHead: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  figureDot: { width: 5, height: 5, borderRadius: 2.5 },
-  figureLabel: { flexShrink: 1, fontSize: 10, lineHeight: 14, fontWeight: '500', color: nx.muted },
-  figureValue: { fontSize: 13, lineHeight: 18, fontWeight: '700', color: nx.ink },
 });

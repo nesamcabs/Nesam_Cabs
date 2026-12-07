@@ -1,0 +1,272 @@
+/* /book review step, "Itinerary Panels": white panels for the trip, the total and the
+   extra charges, in indigo. This colour is for the review step only. */
+.book-shell.book-shell--review {
+  --rv-accent: #3730a3;
+  --rv-ink: #1e1b4b;
+  --rv-rule: #e6e6f2;
+  --rv-paper: #f5f5fa;
+  --rv-muted: #6b6f80;
+  grid-template-columns: minmax(0, 440px);
+  justify-content: center;
+}
+.book-shell--review .summary-card {
+  display: none;
+}
+.book-page:has(.book-shell--review) {
+  padding-block: var(--s-3) var(--s-8);
+}
+.book-shell--review .book-card {
+  overflow: hidden;
+  padding: 0;
+  border-color: var(--rv-rule);
+  background: var(--rv-paper);
+}
+
+/* Header */
+.rv-top {
+  /* equal side columns keep the title in the true centre beside the back button */
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #fff;
+  border-bottom: 1px solid var(--rv-rule);
+}
+.rv-top button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--rv-ink);
+  cursor: pointer;
+}
+.book-card .rv-top h2 {
+  margin: 0;
+  color: var(--rv-ink);
+  font-size: var(--fs-md);
+  text-align: center;
+}
+
+.rv-panel {
+  margin: 12px 14px 0;
+  padding: 14px 16px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid var(--rv-rule);
+  border-radius: 10px;
+}
+.rv-panel small,
+.rv-facts dt,
+.book-card .rv-extra h3 {
+  display: block;
+  color: var(--rv-muted);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+/* From and To side by side */
+.rv-ends {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rv-ends > div {
+  min-width: 0;
+  padding-inline: 8px;
+}
+.rv-ends > div + div {
+  border-left: 1px solid var(--rv-rule);
+}
+.rv-ends strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 3px;
+  color: var(--rv-ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.rv-ends span {
+  display: block;
+  margin-top: 2px;
+  color: var(--rv-muted);
+  font-size: var(--fs-2xs);
+}
+.rv-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 13px 0 0;
+  padding-top: 11px;
+  border-top: 1px solid var(--rv-rule);
+}
+.rv-facts dd {
+  margin: 2px 0 0;
+  color: var(--rv-ink);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+/* Total */
+.rv-total {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.rv-total > span {
+  color: var(--rv-muted);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.rv-total strong {
+  color: var(--rv-accent);
+  font-family: var(--font-display);
+  font-size: var(--fs-2xl);
+  font-weight: 800;
+}
+
+.rv-body {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+/* Extra charges, centred columns */
+.rv-extra {
+  margin: 0 14px;
+  padding: 14px 16px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid var(--rv-rule);
+  border-radius: 10px;
+}
+.book-card .rv-extra h3 {
+  margin: 0 0 10px;
+}
+.rv-extra dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  row-gap: 10px;
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rv-rule);
+}
+.rv-extra dl > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding-inline: 4px;
+  font-size: var(--fs-xs);
+}
+.rv-extra dl > div + div {
+  border-left: 1px solid var(--rv-rule);
+}
+.rv-extra dt {
+  color: var(--rv-muted);
+}
+.rv-extra dd {
+  margin: 0;
+  color: var(--rv-ink);
+  font-weight: 700;
+}
+.rv-extra p {
+  margin-top: 8px;
+  color: var(--rv-muted);
+  font-size: var(--fs-2xs);
+}
+
+.rv-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  margin: 0 14px;
+  padding: 0 14px;
+  border: 1px solid var(--rv-rule);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--rv-accent);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.rv-note {
+  margin: 0 14px;
+}
+.book-card .rv-note input {
+  border-color: var(--rv-rule);
+  border-radius: 10px;
+  background: #fff;
+}
+.book-card .rv-note input:focus {
+  border-color: var(--rv-accent);
+  outline-color: var(--rv-accent);
+}
+
+/* Terms and Confirm */
+.rv-foot {
+  display: grid;
+  gap: 10px;
+  padding: 12px 18px 14px;
+  background: #fff;
+  border-top: 1px solid var(--rv-rule);
+}
+.rv-foot .terms-row {
+  justify-content: center;
+  margin: 0;
+  font-size: var(--fs-2xs);
+  text-align: center;
+}
+.rv-foot input[type='checkbox'] {
+  accent-color: var(--rv-accent);
+}
+.rv-foot .rv-go {
+  width: 100%;
+  border-color: var(--rv-accent);
+  border-radius: 6px;
+  background: var(--rv-accent);
+  color: #fff;
+}
+.rv-foot .rv-go:hover:not(:disabled) {
+  border-color: var(--rv-ink);
+  background: var(--rv-ink);
+}
+
+/* On a phone the review is the whole screen: no card inside the page, and the
+   terms and Confirm button sit at the bottom so no empty strip is left under them. */
+@media (max-width: 639.98px) {
+  .book-page:has(.book-shell--review) {
+    padding-block: 0;
+    background: var(--rv-paper, #f5f5fa);
+  }
+  .book-page:has(.book-shell--review) > .wrap {
+    padding-inline: 0;
+  }
+  .book-shell--review .book-card {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - var(--nav-h) - 1px);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .rv-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .rv-foot {
+    margin-top: auto;
+  }
+}

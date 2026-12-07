@@ -47,6 +47,8 @@ import { POSTING_MODES } from './claims';
 import { vendorDocsComplete } from './domain/vendorDocs';
 import { releaseBlocker, releaseConfigOf } from './release';
 import { assertDutyWallet, assertPenaltiesAcknowledged } from './partnerOps';
+import { assertDepositPriority } from './partnerMoneyRules';
+import { depositDueOf, depositOpensAt } from './domain/securityDeposit';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { onlineDrivers, riderKindOf, type OnlineDriver, type RiderKind } from './riderVisibility';
 import { approved, inIndia, requireAction, requireDuty, requirePermission, text } from './shared';
@@ -434,6 +436,10 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
   const marketOpen = owner ? true : !!vendor && approved(vendor.status) && vendorDocsComplete(vendor);
   if (marketOpen) {
     const release = releaseConfigOf(settings.data());
+    // Security Deposit → "Paid first": until the minutes pass, the list leaves out a new duty for a holder who has not paid.
+    const holder = owner ? `driver_${driver.uid}` : `vendor_${s.vendorId}`;
+    const [depositPolicy, depositRecord] = (await db.getAll(db.doc('settings/security_deposit'), db.doc(`partner_deposits/${holder}`))).map((d) => d.data());
+    const unpaid = depositDueOf(owner ? 'driver' : 'vendor', depositPolicy, depositRecord) > 0;
     const candidates: { id: string; o: DocumentData; mode: LocalMode; pick: { lat: number; lng: number }; at: number }[] = [];
     // A priority duty is not on the Open feed: the ones offered to this driver join the list.
     const offered: { id: string; data: () => DocumentData }[] = [];
@@ -469,6 +475,7 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
       if (!dutyCar || driverAccessTo(driver.data, dutyCar, o, visibility.data()) !== 'accept') continue;
       if (!(money(o.offeredPayout) > 0)) continue;
       if (!priority && releaseBlocker(release, 'driver', rating, tsMs(o.publishedAt) ?? 0, now)) continue;
+      if (!priority && unpaid && now < depositOpensAt(depositPolicy, tsMs(o.publishedAt) ?? 0)) continue;
       candidates.push({ id: d.id, o, mode, pick, at });
     }
     candidates.sort((a, b) => kmBetween(here, a.pick) - kmBetween(here, b.pick));
@@ -671,6 +678,7 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
       await assertPenaltiesAcknowledged(tx, 'driver', driver.uid);
       if (!owner && offerAudienceOf(offer) === 'all') await assertPenaltiesAcknowledged(tx, 'vendor', vendorId, 'fleet');
       await assertDutyWallet(tx, ops, owner ? 'driver' : 'vendor', owner ? driver.uid : vendorId, owner ? 'self' : 'fleet');
+      if (!priority) await assertDepositPriority(tx, owner ? 'driver' : 'vendor', owner ? driver.uid : vendorId, tsMs(offer!.publishedAt) ?? 0, now, owner ? 'self' : 'fleet');
     }
 
     // Orders outside this duty still keep the driver's and the vehicle's ordinary schedule.

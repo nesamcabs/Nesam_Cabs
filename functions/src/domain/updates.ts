@@ -1,5 +1,6 @@
 // The office switches of the admin "Updates" folder (settings/updates). Everything is off until the office turns it on.
 // Pure. The admin copy is admin/src/domain/updates.ts; the apps read only the parts they apply themselves.
+import { depositDueOf } from './securityDeposit';
 import { AUTO_PUBLISH_TRIP_TYPES, type AutoPublishTripType } from './publishing';
 
 export interface SosRule {
@@ -107,14 +108,7 @@ export function tdsFields(settings: unknown, role: 'driver' | 'vendor', amount: 
 /** How much of the mandatory deposit is still to pay when it stops a new duty; 0 when nothing stops it. */
 export function depositShortfall(settings: unknown, kind: 'driver' | 'vendor', policy: unknown, deposit: unknown): number {
   if (obj(obj(settings).depositGate)[kind] !== true) return 0;
-  const p = obj(policy);
-  // The same fields the Security Deposit page saves.
-  const amount = p[`${kind}Amount`];
-  const required = p[`${kind}Required`] === true && typeof amount === 'number' ? Math.max(0, amount) : 0;
-  if (!required) return 0;
-  const d = obj(deposit);
-  const held = d.status === 'Active' && typeof d.amount === 'number' ? d.amount : 0;
-  return Math.max(0, required - held);
+  return depositDueOf(kind, policy, deposit);
 }
 
 // ── The partner's share of a customer no-show charge ─────────────────────

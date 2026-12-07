@@ -787,6 +787,8 @@ export interface PricingSnapshot {
   /** Global percentage adjustment in force when quoted; re-applied once to the final package. */
   adjustmentPercent: number;
   adjustmentDirection: 'increase' | 'decrease';
+  /** Global ₹-per-km adjustment in force when quoted, in the same GST mode as the rates; the final bill applies it to the km billed. */
+  adjustmentPerKm?: number;
   partner: PartnerNormalRate | null;
   /** Waiting charge per hour in force when quoted (recorded for billing at actuals; not added to the quoted fare). */
   waitingPerHourPaise?: number;
@@ -890,6 +892,37 @@ function toBreakdown(args: {
     durationMin: Math.round(args.durationMin),
     perKmRate: rupeesOf(args.ratePaise),
     perMinuteRate: 0,
+  };
+}
+
+/** Signed rupees of a ₹-per-km adjustment. A decrease never takes more than the package itself. */
+function perKmAmount(perKm: number, direction: 'increase' | 'decrease', km: number, pre: number): number {
+  const amount = r2(Math.max(0, km) * perKm);
+  return direction === 'decrease' ? -Math.min(amount, pre) : amount;
+}
+
+/**
+ * Adds a ₹-per-km global adjustment to a freshly quoted fare: the rate × the km the fare covers (its included km), before
+ * the discount and GST. Customer side only, like the percentage: the partner payout is untouched.
+ * `requested` is the discount asked for, so it is capped against the new subtotal.
+ */
+export function withPerKmAdjustment(q: QuoteResult, perKm: number, direction: 'increase' | 'decrease', requested: number): QuoteResult {
+  if (!(perKm > 0)) return q;
+  const pre = q.fare.subtotalBeforeAdjustment ?? q.fare.subtotal;
+  const km = Math.round(q.pricing.includedKm * 10) / 10;
+  const amount = perKmAmount(perKm, direction, km, pre);
+  const subtotal = Math.max(0, r2(pre + amount + q.pricing.adminAdjustment));
+  const discount = Math.min(Math.max(0, r2(requested)), subtotal);
+  const taxable = r2(subtotal - discount);
+  const gst = gstOn(taxable, q.fare.gstRate);
+  return {
+    fare: {
+      ...q.fare,
+      globalAdjustment: { id: 'fare-adjustment', name: 'Fare adjustment', direction, percent: 0, perKm, km, amount },
+      discountDetail: discount > 0 ? { type: 'coupon', value: discount, amount: discount, source: 'coupon', reason: '' } : null,
+      subtotal, discount, taxableAmount: taxable, gst, total: r2(taxable + gst),
+    },
+    pricing: { ...q.pricing, adjustmentPercent: 0, adjustmentDirection: direction, adjustmentPerKm: perKm, discount },
   };
 }
 
@@ -1692,7 +1725,11 @@ function finalizeFareWithoutAddOns(i: FinalInput): FinalResult {
   const extraTimePaise = p.model === 'rental_package' && Number.isInteger(i.extraHours) && i.extraHours! > 0 ? i.extraHours! * (p.extraHourRatePaise ?? 0) : 0;
   const total = packagePaise + extraKmPaise + extraTimePaise;
   const pre = r2(total / 100);
-  const adjustmentAmount = p.adjustmentPercent > 0 ? (p.adjustmentDirection === 'decrease' ? -1 : 1) * r2((pre * p.adjustmentPercent) / 100) : 0;
+  // A ₹-per-km adjustment follows the km billed; an agreed route fare does not grow with the distance.
+  const perKm = p.adjustmentPerKm ?? 0;
+  const adjustedKm = Math.round((p.model === 'fixed_route' ? includedKm : Math.max(totalKm, includedKm)) * 10) / 10;
+  const adjustmentAmount = perKm > 0 ? perKmAmount(perKm, p.adjustmentDirection, adjustedKm, pre)
+    : p.adjustmentPercent > 0 ? (p.adjustmentDirection === 'decrease' ? -1 : 1) * r2((pre * p.adjustmentPercent) / 100) : 0;
   const subtotal = Math.max(0, r2(pre + adjustmentAmount + p.adminAdjustment));
   const discount = Math.min(p.discount, subtotal);
   const taxable = r2(subtotal - discount);
@@ -1730,7 +1767,8 @@ function finalizeFareWithoutAddOns(i: FinalInput): FinalResult {
   }
   const fare: FareBreakdown = {
     subtotalBeforeAdjustment: pre,
-    globalAdjustment: p.adjustmentPercent > 0 ? { id: 'fare-adjustment', name: 'Fare adjustment', direction: p.adjustmentDirection, percent: p.adjustmentPercent, amount: adjustmentAmount } : null,
+    globalAdjustment: perKm > 0 ? { id: 'fare-adjustment', name: 'Fare adjustment', direction: p.adjustmentDirection, percent: 0, perKm, km: adjustedKm, amount: adjustmentAmount }
+      : p.adjustmentPercent > 0 ? { id: 'fare-adjustment', name: 'Fare adjustment', direction: p.adjustmentDirection, percent: p.adjustmentPercent, amount: adjustmentAmount } : null,
     discountDetail: discount > 0 ? { type: 'coupon', value: discount, amount: discount, source: 'coupon', reason: '' } : null,
     baseFare: 0,
     distanceFare: r2(pre - extraTimePaise / 100 - (p.customerBataPaise * days) / 100 - Math.max(0, kmAmountPaise(Math.max(0, includedKm - totalKm), p.customerRatePaise)) / 100),

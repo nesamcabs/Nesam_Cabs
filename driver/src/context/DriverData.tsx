@@ -58,6 +58,8 @@ import { isTripInHand, onDutyFor } from '../utils/dispatch';
 import { DEFAULT_REPORTING_MINUTES, minutesForService, reportingMs, tripReportAt } from '../utils/reporting';
 import { useDutySince } from '../services/dutyClock';
 import { useNow } from '../hooks/useNow';
+import { watchDeposit, watchDepositPolicy, type DepositState } from '../services/partnerPayments';
+import { depositDue, NO_DEPOSIT_POLICY, waitsForDeposit } from '../utils/depositPriority';
 import { useDutyKeeper } from '../hooks/useDutyKeeper';
 import { offeredToDriver } from '../utils/driverRole';
 import { tripName } from '../utils/tripName';
@@ -297,6 +299,13 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     setOperations(ops);
     setRulesVersion((n) => n + 1);
   }), []);
+  // Security deposit "paid first": an owner driver who has not paid sees a new duty only after the office's minutes. A
+  // fleet driver's partner pays, so for them the server alone holds it back.
+  const [depositPolicy, setDepositPolicy] = useState(NO_DEPOSIT_POLICY);
+  const [myDeposit, setMyDeposit] = useState<DepositState | null>(null);
+  useEffect(() => watchDepositPolicy(setDepositPolicy), []);
+  useEffect(() => (fleetVendor ? undefined : watchDeposit(driverId, setMyDeposit)), [driverId, fleetVendor]);
+  const unpaid = !fleetVendor && !!myDeposit && depositDue(depositPolicy, myDeposit) > 0;
   const [fleetBidding, setFleetBidding] = useState(false);
   useEffect(() => (fleetVendor ? subscribeToFleetBidding(fleetVendor, setFleetBidding) : undefined), [fleetVendor]);
   const canBid = !fleetVendor || fleetBidding;
@@ -367,7 +376,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
     const priorityIds = new Set(livePriority.map((o) => o.id));
     const named = (o: MarketplaceOffer) => ({ ...o, reportMs: o.pickupMs ? reportingMs(o.pickupMs, minutesForService(reportingMinutes, rules?.reportingOff, o), clock) : undefined, carName: categoryNames.byId[o.vehicleCategoryId ?? ''] || categoryNames.byName[o.vehicleCategory.trim().toLowerCase()] || o.carName });
     // A duty the office sent to the other kind of driver only is not listed (the server refuses it too).
-    const namedOffers = rawOffers.filter((o) => !priorityIds.has(o.id) && offeredToDriver(account.driver, o)).map(named);
+    const namedOffers = rawOffers.filter((o) => !priorityIds.has(o.id) && offeredToDriver(account.driver, o) && !(unpaid && waitsForDeposit(depositPolicy, o.publishedMs, clock))).map(named);
     // A trip type the driver switched off (Drive page → car button) is not offered; a request already sent stays listed.
     const requested = new Set(myTripRequests.map((r) => r.bookingId));
     // The category rule (utils/cabTier.ts): a higher category is not listed at all (one step above an Ertiga, Carens or
@@ -433,7 +442,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       rulesVersion,
       autoOrBike: !!myVehicle && ['auto', 'bike'].includes(String(vehicleTierOf(myVehicle))),
     };
-  }, [visibility, operations, rulesVersion, account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, officeOff, drivePrefs.off, heading, here, offersError, dispatchOffersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id, reportingMinutes, canBid]);
+  }, [visibility, operations, rulesVersion, account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, officeOff, drivePrefs.off, heading, here, offersError, dispatchOffersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id, reportingMinutes, canBid, unpaid, depositPolicy]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

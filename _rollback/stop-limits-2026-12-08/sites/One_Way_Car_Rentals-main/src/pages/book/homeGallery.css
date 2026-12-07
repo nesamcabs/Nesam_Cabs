@@ -1,0 +1,92 @@
+/* The phone home under the booking form (HomeGallery.tsx): one white sheet, every section with the same heading line,
+   photos in even grids and lists in one framed card. Look only. "html body .hg" outranks the older button, list and
+   heading rules. */
+html body .hg { padding: 20px 14px 0; background: #fff; color: var(--ink); }
+html body .hg--last { padding-bottom: 24px; }
+html body .hg ul,
+html body .hg ol { margin: 0; padding: 0; list-style: none; }
+html body .hg li[hidden] { display: none; }
+html body .hg button { min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+html body .hg button:focus-visible,
+html body .hg a:focus-visible,
+html body .hg summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.hg img { display: block; max-width: none; object-fit: cover; }
+.hg strong { font-weight: 900; }
+.hg small { display: block; font-size: .7rem; font-weight: 700; line-height: 1.35; }
+
+/* Heading line: the title on the left, one blue action on the right. */
+.hg__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+html body .hg .hg__head h2 { margin: 0; color: var(--ink); font-size: 1.05rem; font-weight: 900; line-height: 1.3; letter-spacing: 0; text-align: left; }
+html body .hg .hg__act { flex: none; padding: 8px 0 8px 10px; color: var(--brand); font-size: .76rem; font-weight: 900; white-space: nowrap; }
+
+/* Ways to travel: a tall tile, two beside it, a wide one; the rest follow as even pairs. */
+html body .hg .hg-svc { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-auto-rows: 104px; gap: 8px; }
+.hg-svc li { position: relative; min-width: 0; overflow: hidden; border-radius: 14px; background: var(--brand-soft); }
+.hg-svc li.is-tall { grid-row: span 2; }
+.hg-svc li.is-wide { grid-column: 1 / -1; }
+html body .hg .hg-svc button { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.hg-svc img { width: 100%; height: 100%; }
+/* Only the name sits on a photo, on a short shade, so the picture stays in view. */
+.hg-svc__text { position: absolute; inset: auto 0 0 0; padding: 20px 9px 7px; background: linear-gradient(transparent, rgb(15 23 19 / .86)); color: #fff; }
+.hg-svc__text strong { display: block; font-size: .8rem; line-height: 1.25; text-shadow: 0 1px 3px rgb(15 23 19 / .65); }
+html body .hg .hg-svc__tariff { position: absolute; top: 6px; right: 6px; z-index: 1; padding: 2px 9px; border-radius: 999px; background: rgb(255 255 255 / .94); color: var(--brand); font-size: .62rem; font-weight: 900; line-height: 1.7; text-decoration: none; }
+html body .hg .hg-call { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 11px 14px; border-radius: 14px; background: var(--brand-soft); color: var(--ink); text-decoration: none; }
+.hg-call strong { display: block; font-size: .8rem; line-height: 1.35; }
+.hg-call small { color: var(--brand); }
+.hg-call .icon { flex: none; color: var(--brand); }
+
+/* Popular routes: one framed card, a row per route. The row plans the trip; the small link under it opens the guide. */
+html body .hg .hg-list { padding: 0 11px; border: 1.5px solid var(--brand-soft); border-radius: 16px; }
+.hg-list li { position: relative; }
+.hg-list li:not([hidden]) ~ li:not([hidden]) { border-top: 1px solid var(--brand-soft); }
+html body .hg .hg-list__plan { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 0; }
+.hg-list__plan img,
+.hg-list__mark { flex: none; width: 52px; height: 52px; border-radius: 12px; }
+.hg-list__mark { display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.hg-list__text { flex: 1; min-width: 0; align-self: flex-start; padding-top: 2px; }
+.hg-list__text strong { display: block; font-size: .82rem; line-height: 1.3; }
+.hg-list__text small { color: var(--muted); }
+.hg-list__go { flex: none; color: var(--brand); font-size: 1.3rem; font-weight: 900; line-height: 1; }
+html body .hg .hg-list__guide { position: absolute; left: 63px; bottom: 7px; padding: 2px 0; color: var(--brand); font-size: .66rem; font-weight: 800; line-height: 1.3; text-decoration: none; }
+
+/* Where next: six even photos, three to a row. */
+html body .hg .hg-places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+html body .hg .hg-places button { position: relative; display: block; width: 100%; height: 90px; overflow: hidden; border-radius: 12px; background: var(--brand-soft); }
+.hg-places img { width: 100%; height: 100%; }
+.hg-places strong { position: absolute; inset: auto 0 0 0; overflow: hidden; padding: 18px 4px 5px; background: linear-gradient(transparent, rgb(15 23 19 / .88)); color: #fff; font-size: .7rem; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Our fleet: two to a row, the car beside its name. */
+html body .hg .hg-fleet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hg-fleet li { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 62px; padding: 6px 7px; border: 1.5px solid var(--brand-soft); border-radius: 13px; }
+.hg-fleet img { flex: none; width: 68px; height: 46px; object-fit: contain; }
+.hg-fleet li > span { min-width: 0; }
+.hg-fleet strong { display: block; font-size: .74rem; line-height: 1.25; overflow-wrap: anywhere; }
+.hg-fleet small { color: var(--muted); font-size: .66rem; }
+
+/* How it works: three equal boxes. */
+html body .hg .hg-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hg-how li { padding: 10px 9px 11px; border-radius: 13px; background: var(--brand-soft); font-size: .72rem; font-weight: 900; line-height: 1.3; }
+.hg-how b { display: block; margin-bottom: 2px; color: var(--brand); font-size: 1.2rem; font-weight: 900; line-height: 1.3; }
+
+/* Questions: plain rows with a thin line between them. */
+.hg-faq details { border-bottom: 1px solid var(--brand-soft); }
+html body .hg .hg-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 8px 2px; list-style: none; font-size: .8rem; font-weight: 800; line-height: 1.35; cursor: pointer; }
+.hg-faq summary::-webkit-details-marker { display: none; }
+.hg-faq summary i { flex: none; color: var(--brand); font-size: 1.2rem; font-style: normal; font-weight: 900; line-height: 1; }
+.hg-faq summary i::before { content: '+'; }
+.hg-faq details[open] summary i::before { content: '−'; }
+html body .hg .hg-faq p { margin: 0; padding: 0 2px 12px; color: var(--muted); font-size: .76rem; font-weight: 600; line-height: 1.55; }
+html body .hg .hg-faq__help { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; min-height: 44px; border: 1.5px solid var(--brand-line); border-radius: 999px; color: var(--brand); font-size: .82rem; font-weight: 900; text-decoration: none; }
+
+/* Customer reviews (a shared section) sits between How it works and the questions: the same heading line on phones. */
+@media (max-width: 767.98px) {
+  html body .hero-after .band.reviews { padding: 20px 0 0; background: #fff; }
+  html body .hero-after .band.reviews .reviews__wrap { padding-inline: 14px; }
+  html body .hero-after .band.reviews .sec-head { display: block; justify-items: start; justify-self: stretch; align-self: stretch; width: 100%; max-width: none; margin: 0 0 10px; padding: 0; text-align: left; }
+  html body .hero-after .band.reviews .sec-head h2 { margin: 0; color: var(--ink); font-size: 1.05rem; font-weight: 900; line-height: 1.3; letter-spacing: 0; text-align: left; }
+  html body .hero-after .band.reviews .sec-head::before,
+  html body .hero-after .band.reviews .sec-head::after,
+  html body .hero-after .band.reviews .sec-head h2::before,
+  html body .hero-after .band.reviews .sec-head h2::after { content: none; }
+  html body .hero-after .band.reviews .sec-head__text { display: none; }
+}

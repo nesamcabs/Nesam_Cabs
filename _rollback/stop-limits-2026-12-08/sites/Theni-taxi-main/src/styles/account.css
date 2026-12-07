@@ -1,0 +1,34 @@
+/* My Bookings + Profile */
+.acc-page { max-width: 640px; padding-block: var(--s-5) var(--s-8, 48px); }
+.acc-title { font-size: var(--fs-xl, 24px); color: var(--ink); margin: 0 0 var(--s-4); text-align: center; }
+.acc-empty { text-align: center; color: var(--muted); padding: var(--s-6) 0; display: grid; gap: 14px; justify-items: center; }
+.acc-link { background: none; border: 0; color: var(--brand); font-weight: 700; cursor: pointer; padding: 0; }
+
+.acc-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); margin-bottom: var(--s-4); }
+.acc-tabs button { background: none; border: 0; padding: 12px 0; font-weight: 600; font-size: var(--fs-sm); color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.acc-tabs button.is-on { color: var(--ink); border-bottom-color: var(--brand); }
+
+.acc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.acc-booking { display: grid; gap: 10px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink); }
+.acc-booking:hover { border-color: var(--brand-line); }
+.acc-booking__top, .acc-booking__foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--muted); }
+.acc-booking__tag { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.acc-booking__route { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; font-size: var(--fs-sm); }
+.acc-booking__route b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-booking__route i { color: var(--brand); font-style: normal; }
+.acc-booking__foot strong { color: var(--ink); }
+
+.acc-who { display: flex; align-items: center; gap: 14px; justify-content: center; margin-bottom: var(--s-4); }
+.acc-who__avatar { width: 52px; height: 52px; border-radius: 50%; background: var(--champagne); color: var(--mocha); display: grid; place-items: center; font-weight: 800; }
+.acc-who strong { display: block; color: var(--ink); }
+.acc-who small { color: var(--muted); }
+.acc-form { display: grid; gap: 14px; }
+.acc-form label { display: grid; gap: 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
+.acc-form input { height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font: inherit; color: var(--ink); }
+.acc-form input[readonly] { background: var(--sunken); color: var(--muted); }
+.acc-msg { margin: 0; font-size: var(--fs-sm); text-align: center; }
+.acc-msg--ok { color: var(--teal); }
+.acc-msg--bad { color: var(--danger); }
+.acc-actions { display: flex; gap: 10px; margin-top: var(--s-4); }
+.acc-actions .btn { flex: 1; }
+.acc-logout { color: var(--danger); }

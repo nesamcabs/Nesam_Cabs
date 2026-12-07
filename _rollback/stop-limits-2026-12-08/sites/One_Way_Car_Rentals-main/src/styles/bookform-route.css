@@ -1,0 +1,158 @@
+/* Round Trip and Multicity only: no dotted line between the places; the green dot and the red pins sit inside
+   their own cards, before the text. One Way, Airport and Local keep their existing look (nothing here matches them).
+   Loaded last so it wins over the older route rules. */
+
+/* ── Round Trip ── */
+.bf .bf-form .bf-route.bf-route--round {
+  padding-left: 0;
+}
+.bf .bf-form .bf-route.bf-route--round::before {
+  display: none;
+  content: none;
+  border: 0;
+}
+.bf .bf-form .bf-route.bf-route--round:not(.bf-route--single) > .bf-route__cell:last-of-type {
+  margin-left: 0;
+}
+.bf .bf-form .bf-route.bf-route--round .bf-pin,
+.bf .bf-form .bf-route.bf-route--round .bf-pin.bf-pin--drop {
+  position: relative;
+  top: auto;
+  right: auto;
+  left: auto;
+  flex: none;
+  translate: none;
+  margin: 0 4px 0 0;
+}
+.bf .bf-form .bf-route.bf-route--round .bf-pin {
+  box-sizing: content-box;
+  width: 12px;
+  height: 12px;
+  border: 4px solid rgb(34 168 90 / 0.3);
+  border-radius: 50%;
+  background: #22a85a;
+  background-clip: padding-box;
+  box-shadow: none;
+}
+.bf .bf-form .bf-route.bf-route--round .bf-pin.bf-pin--drop {
+  box-sizing: border-box;
+  width: 17px;
+  height: 17px;
+  margin: 0 8px 0 3px;
+  border: 0;
+  border-radius: 50% 50% 50% 0;
+  background: #e8344c;
+  rotate: -45deg;
+}
+.bf .bf-form .bf-route.bf-route--round .bf-field {
+  padding-left: 14px;
+}
+
+/* Pickup, every stop and drop: each pin takes the same 24px, so all the labels and place names start on one line.
+   A stop's pin is a small blue circle with its number. */
+html body .bf .bf-form .bf-route.bf-route--round .bf-pin.bf-pin--drop {
+  margin: 0 4px 0 3px;
+}
+html body .bf .bf-form .bf-route.bf-route--round .bf-pin.bf-pin--stop {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  margin: 0 4px 0 0;
+  border: 0;
+  background: var(--bfx, var(--brand));
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 1;
+}
+/* The place name sits straight under its label. */
+html body .bf .bf-form .bf-route.bf-route--round .bf-field .bf-trigger {
+  padding-left: 0;
+}
+/* "Add stop": a small pill. The selector is long on purpose, to outrank the sizes in phone-fit.css. */
+html body .bf.bf.bf .bf-form .bf-route.bf-route--round .bf-route__tools .bf-round-stop-add.bf-round-stop-add {
+  position: relative;
+  min-height: 30px;
+  padding: 0 12px;
+  gap: 4px;
+  border-radius: 9px;
+  font-size: 0.8125rem;
+}
+html body .bf .bf-form .bf-route.bf-route--round .bf-route__tools .bf-round-stop-add svg {
+  width: 13px;
+  height: 13px;
+}
+/* The tap area stays finger-sized. */
+html body .bf .bf-form .bf-route.bf-route--round .bf-route__tools .bf-round-stop-add::before {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
+}
+/* A stop's delete button sits where pickup and drop have their location button. */
+html body .bf .bf-form .bf-route.bf-route--round > .bf-stop-field {
+  position: relative;
+}
+html body .bf .bf-form .bf-route.bf-route--round > .bf-stop-field .bf-stop-remove {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  translate: 0 -50%;
+}
+
+/* ── Multicity ── */
+.bf .bf-multicity .bf-section[aria-label='Route and stops'] {
+  padding-left: 0;
+}
+.bf .bf-multicity .bf-section[aria-label='Route and stops']::before {
+  display: none;
+  content: none;
+  border: 0;
+}
+.bf .bf-multicity .bf-pin,
+.bf .bf-multicity .bf-pin.bf-pin--stop,
+.bf .bf-multicity .bf-pin.bf-pin--drop {
+  position: relative;
+  top: auto;
+  right: auto;
+  left: auto;
+  flex: none;
+  translate: none;
+  margin: 0 4px 0 0;
+}
+.bf .bf-multicity .bf-pin {
+  box-sizing: content-box;
+  width: 12px;
+  height: 12px;
+  border: 4px solid rgb(34 168 90 / 0.3);
+  border-radius: 50%;
+  background: #22a85a;
+  background-clip: padding-box;
+  box-shadow: none;
+}
+.bf .bf-multicity .bf-pin.bf-pin--stop,
+.bf .bf-multicity .bf-pin.bf-pin--drop {
+  box-sizing: border-box;
+  width: 17px;
+  height: 17px;
+  margin: 0 8px 0 3px;
+  border: 0;
+  border-radius: 50% 50% 50% 0;
+  background: #e8344c;
+  rotate: -45deg;
+}
+.bf .bf-multicity .bf-field {
+  padding-left: 14px;
+}
+
+/* "Add stop" on Round Trip and Multicity: the same button, a size smaller. The selector is long on purpose, to outrank the
+   earlier sizes (theme.css, phone-fit.css and the rule above). */
+html body .bf.bf.bf.bf.bf.bf .bf-route__tools .bf-round-stop-add.bf-round-stop-add.bf-round-stop-add { position: relative; min-height: 26px; padding: 0 10px; gap: 3px; font-size: 0.72rem; }
+html body .bf.bf.bf.bf.bf.bf .bf-route__tools .bf-round-stop-add.bf-round-stop-add.bf-round-stop-add svg { width: 11px; height: 11px; }
+/* Light blue border, bold black words, blue plus. A missed stop (Multicity) keeps its red border. */
+html body .bf.bf.bf.bf.bf.bf .bf-route__tools .bf-round-stop-add.bf-round-stop-add.bf-round-stop-add { color: #000; font-weight: 800; }
+html body .bf.bf.bf.bf.bf.bf .bf-route__tools .bf-round-stop-add.bf-round-stop-add.bf-round-stop-add:not(.is-invalid) { border: 1.5px solid #b7d3ff; background: #fff; }
+html body .bf.bf.bf.bf.bf.bf .bf-route__tools .bf-round-stop-add.bf-round-stop-add.bf-round-stop-add svg { color: var(--brand); stroke-width: 3; }
+/* The tap area stays finger-sized. */
+html body .bf .bf-route__tools .bf-round-stop-add::before { content: ''; position: absolute; inset: -8px -6px; }

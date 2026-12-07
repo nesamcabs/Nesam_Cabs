@@ -1,0 +1,316 @@
+.floating-contact {
+  position: fixed;
+  right: var(--s-4);
+  bottom: var(--s-4);
+  z-index: 70;
+}
+/* Kept in the page while closed so it can animate; out of the flow so it never blocks taps */
+.floating-contact__panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  display: grid;
+  gap: 6px;
+  width: 220px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
+  transform-origin: bottom right;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px) scale(0.92);
+  transition:
+    opacity 0.22s,
+    transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2),
+    visibility 0.22s;
+}
+.floating-contact__panel a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px;
+  border-radius: var(--r-sm);
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  opacity: 0;
+  transform: translateX(12px);
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+.floating-contact__panel a:hover {
+  background: var(--sunken);
+}
+.floating-contact__badge {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.floating-contact__badge--whatsapp {
+  background: #e6f2ea;
+  color: #2f7d4f;
+}
+.floating-contact__badge--call {
+  background: var(--champagne);
+  color: var(--mocha);
+}
+.floating-contact.is-open .floating-contact__panel {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.floating-contact.is-open .floating-contact__panel a {
+  opacity: 1;
+  transform: none;
+}
+.floating-contact.is-open .floating-contact__panel a:nth-child(1) {
+  transition-delay: 0.06s;
+}
+.floating-contact.is-open .floating-contact__panel a:nth-child(2) {
+  transition-delay: 0.13s;
+}
+
+/* "Soft Ripple": two rings spread out and the handset rings now and then */
+.floating-contact__fab {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: none;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 8px 20px rgb(200 121 44 / 0.4);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.floating-contact__fab::before,
+.floating-contact__fab::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--brand);
+  pointer-events: none;
+  animation: contact-ripple 2.4s ease-out infinite;
+}
+.floating-contact__fab::after {
+  animation-delay: 1.2s;
+}
+/* phone and close sit on top of each other and swap with a turn */
+.floating-contact__fab svg {
+  grid-area: 1 / 1;
+  transition:
+    transform 0.3s,
+    opacity 0.2s;
+}
+.floating-contact__close {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+}
+.floating-contact__phone path {
+  transform-origin: 12px 12px;
+  animation: contact-ring 2.4s ease-in-out infinite;
+}
+.floating-contact.is-open .floating-contact__phone {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.5);
+}
+.floating-contact.is-open .floating-contact__close {
+  opacity: 1;
+  transform: none;
+}
+@keyframes contact-ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+@keyframes contact-ring {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  64%,
+  72%,
+  80% {
+    transform: rotate(-16deg);
+  }
+  68%,
+  76% {
+    transform: rotate(16deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating-contact__fab::before,
+  .floating-contact__fab::after {
+    display: none;
+  }
+  .floating-contact__phone path {
+    animation: none;
+  }
+  .floating-contact__fab svg,
+  .floating-contact__panel,
+  .floating-contact__panel a {
+    transition: none;
+  }
+}
+
+@media (max-width: 719.98px) {
+  .floating-contact {
+    right: var(--s-3);
+    bottom: var(--s-3);
+  }
+}
+
+/* Auth modal (phone OTP) */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgb(36 26 18 / 0.55);
+  display: grid;
+  place-items: center;
+  padding: var(--s-4);
+}
+.modal-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface);
+  border-radius: var(--r-md);
+  padding: var(--s-6) var(--s-5) var(--s-5);
+  text-align: center;
+  box-shadow: var(--shadow-4);
+  position: relative;
+}
+.modal-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.modal-close:hover {
+  background: var(--sunken);
+}
+.modal-mark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.modal-card h2 {
+  font-size: var(--fs-lg);
+  margin-bottom: 6px;
+}
+.modal-card p {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  margin-bottom: var(--s-4);
+}
+.modal-card .field {
+  text-align: left;
+}
+.modal-card .field label {
+  font-size: var(--fs-xs);
+}
+.otp-boxes {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: var(--s-4) 0;
+}
+.otp-boxes input {
+  flex: 0 1 44px;
+  width: 44px;
+  min-width: 0;
+  height: 52px;
+  text-align: center;
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  border: 1.5px solid var(--field-line);
+  border-radius: var(--r-sm);
+}
+@media (max-width: 479.98px) {
+  .modal-card {
+    padding: var(--s-5) var(--s-4);
+  }
+  .otp-boxes {
+    gap: 6px;
+  }
+  .otp-boxes input {
+    flex-basis: 38px;
+    width: 38px;
+    height: 48px;
+    font-size: var(--fs-lg);
+  }
+}
+@media (max-width: 359.98px) {
+  .otp-boxes {
+    gap: 5px;
+  }
+  .otp-boxes input {
+    flex-basis: 33px;
+    width: 33px;
+    height: 44px;
+    font-size: var(--fs-md);
+  }
+}
+.otp-boxes input:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: var(--ring);
+}
+.phone-field {
+  display: flex;
+  gap: 8px;
+}
+.phone-field input {
+  flex: 1;
+  min-width: 0;
+}
+.phone-field__prefix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border: 1.5px solid var(--field-line);
+  border-radius: var(--r-sm);
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--sunken);
+}
+.resend-row {
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  margin-top: var(--s-2);
+}
+.resend-row button {
+  border: 0;
+  background: none;
+  color: var(--brand-hover);
+  font-weight: 700;
+  cursor: pointer;
+}

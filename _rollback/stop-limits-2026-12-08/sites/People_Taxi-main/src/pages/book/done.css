@@ -1,0 +1,87 @@
+/* Booking confirmed page: a confirmation pass in the site's blue (brand and status, reference, route; a tear-off stub with the
+   trip facts) and a three-step "What happens next" card that shows the driver and cab as soon as they are assigned. */
+.flow-page--done .flow-page__wrap { padding: 10px 12px 16px; max-width: none; }
+/* The Home / View Booking bar is sticky: a full-height column keeps it at the bottom of the screen even on a short page. */
+@media (max-width: 899.98px) {
+  html body .flow-page--done { display: flex; flex-direction: column; min-height: calc(100svh - 72px); padding-bottom: 0; }
+  html body .flow-page--done .flow-page__wrap { flex: 1 0 auto; width: 100%; }
+}
+.dn { display: grid; gap: 12px; width: 100%; max-width: 560px; margin-inline: auto; color: #0f1f3d; }
+
+/* ── Pass ── */
+.dn-card { border-radius: 22px; filter: drop-shadow(0 14px 18px rgb(22 101 232 / .22)); }
+.dn-card__top {
+  padding: 14px 16px 16px; border-radius: 22px 22px 0 0; color: #fff; text-align: center;
+  background: radial-gradient(90% 90% at 100% 0, rgb(255 255 255 / .22), transparent 60%), linear-gradient(135deg, #2a7bff 0%, var(--brand, #1665e8) 50%, #0d3aa8 100%);
+}
+.dn-card--bad .dn-card__top { background: linear-gradient(135deg, #e11d48, #881337); }
+.dn-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dn-card__head img { width: auto; height: 30px; padding: 3px 10px; border-radius: 9px; background: #fff; object-fit: contain; }
+.dn-card__tag {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px 4px 9px; border-radius: 999px; background: #fff; color: #14713c;
+  font-size: .62rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
+}
+.dn-card--bad .dn-card__tag { color: #a81e35; }
+.dn-card h1 { margin: 14px 0 0; color: #fff; font-size: 1.4rem; font-weight: 900; line-height: 1.2; }
+.dn-card__text { margin: 6px auto 0; max-width: 34ch; color: rgb(255 255 255 / .85); font-size: .82rem; font-weight: 600; line-height: 1.45; }
+.dn-card__ref { margin: 12px 0 0; padding: 9px 12px; border: 1px dashed rgb(255 255 255 / .5); border-radius: 12px; background: rgb(255 255 255 / .1); }
+.dn-card small { display: block; color: rgb(255 255 255 / .75); font-size: .58rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.dn-card__ref strong { display: block; margin-top: 2px; font-size: 1.3rem; font-weight: 900; letter-spacing: .05em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dn-card__route { display: grid; grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr); align-items: end; gap: 6px; margin-top: 14px; text-align: left; }
+.dn-card__route p { margin: 0; min-width: 0; }
+.dn-card__route p:last-child { text-align: right; }
+.dn-card__route strong { display: block; font-size: clamp(.78rem, 4.1vw, 1.02rem); font-weight: 900; line-height: 1.25; overflow-wrap: break-word; }
+.dn-card__line { position: relative; display: grid; place-items: center; height: 28px; }
+.dn-card__line::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed rgb(255 255 255 / .6); }
+.dn-card__line > span { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: var(--brand, #1665e8); }
+
+.dn-card__stub {
+  display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 6px 6px 8px; border-radius: 0 0 22px 22px; border-top: 2px dashed #c5d4f0;
+  background: radial-gradient(circle at 0 0, transparent 8px, #fff 9px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 0, transparent 8px, #fff 9px) right / 51% 100% no-repeat;
+}
+.dn-card__stub > div { min-width: 0; padding: 8px 10px; text-align: center; }
+.dn-card__stub > div:nth-child(even) { border-left: 1px solid #e3eaf7; }
+.dn-card__stub > div:nth-child(n + 3) { border-top: 1px solid #e3eaf7; }
+.dn-card__stub dt { color: #7b879d; font-size: .56rem; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
+.dn-card__stub dd { margin: 3px 0 0; color: #0f1f3d; font-size: .82rem; font-weight: 900; line-height: 1.3; overflow-wrap: break-word; }
+
+/* The vehicle takes a whole row; the service and the payment sit side by side under it. */
+.dn-card__stub > div:nth-child(3) { grid-column: 1 / -1; }
+.dn-card__stub > div:nth-child(3) { border-left: 0; }
+.dn-card__stub > div:nth-child(4) { border-left: 0; border-top: 1px solid #e3eaf7; }
+.dn-card__stub > div:nth-child(5) { border-left: 1px solid #e3eaf7; border-top: 1px solid #e3eaf7; }
+.dn-card__stub dd { text-wrap: balance; }
+
+/* ── What happens next ── */
+.dn-next { padding: 14px 16px 6px; border: 1px solid #e3e8f1; border-radius: 20px; background: #fff; }
+.dn-next h2 { margin: 0 0 12px; font-size: .72rem; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; }
+.dn-next ol { margin: 0; padding: 0; list-style: none; counter-reset: dn-step; }
+.dn-next li { position: relative; min-height: 34px; padding: 3px 0 14px 42px; counter-increment: dn-step; }
+.dn-next li::before {
+  content: counter(dn-step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 28px; height: 28px; box-sizing: border-box;
+  border: 2px solid #d5deee; border-radius: 50%; background: #fff; color: #7b879d; font-size: .74rem; font-weight: 900;
+}
+.dn-next li:not(:last-child)::after { content: ''; position: absolute; left: 13px; top: 32px; bottom: 4px; border-left: 2px dashed #d5deee; }
+.dn-next li.is-done::before { content: '✓'; border-color: #16a34a; background: #16a34a; color: #fff; }
+.dn-next li.is-done::after { border-color: #86d3a2; }
+.dn-next li.is-now::before { border-color: var(--brand, #1665e8); background: var(--brand, #1665e8); color: #fff; box-shadow: 0 0 0 4px rgb(22 101 232 / .16); }
+.dn-next li > strong { display: block; font-size: .88rem; font-weight: 900; line-height: 1.35; }
+.dn-next li > p { margin: 2px 0 0; color: #55627a; font-size: .78rem; font-weight: 600; line-height: 1.45; }
+.dn-next li.is-now > p { color: #1b3a8a; font-weight: 700; }
+
+/* Assigned driver and cab: the shared driver card (components/driverCard.css). */
+.dn-driver { margin-top: 10px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dn-card, .dn-next { animation: dn-rise .45s cubic-bezier(.2, .8, .3, 1) both; }
+  .dn-next { animation-delay: .1s; }
+}
+@keyframes dn-rise { from { opacity: 0; transform: translateY(14px); } }
+
+/* Result of an online payment started at checkout (Razorpay), and the Pay online button under it. */
+.dn-pay { margin: 16px 0; display: grid; gap: 10px; }
+.payon__note { margin: 0; padding: 10px 12px; border-radius: var(--r-sm, 10px); font-size: .86rem; font-weight: 600; line-height: 1.4; }
+.payon__note--paid { background: #e8f8ee; color: #11773a; }
+.payon__note--pending { background: #eef3ff; color: #1b3a8a; }
+.payon__note--dismissed { background: #fff6e0; color: #7a4b00; }
+.payon__note--error { background: #fef1f0; color: #b42318; }

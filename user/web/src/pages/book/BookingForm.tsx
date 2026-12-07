@@ -16,6 +16,7 @@ import { PlaceField } from '@/components/PlaceField';
 import { TimePicker, formatTime12 } from '@/components/TimePicker';
 import { DatePicker, opensDatePicker } from '@/components/DatePicker';
 import { useBooking } from '@/state/Booking';
+import { stopLimit, useStopRules } from '@/lib/stopLimits';
 import { UNAVAILABLE_TEXT, useServiceAvailability, type ServiceKey } from '@/lib/serviceAvailability';
 import { useAuth } from '@/state/Auth';
 import { setPendingReturn } from '@/lib/pendingReturn';
@@ -269,6 +270,13 @@ export function BookingForm({
     navigate('/book?service=outstation&trip=one-way');
   };
 
+  // ── Stops ───────────────────────────────────────────────────────────────
+  // The office sets how many a day for One Way and Round Trip; a longer Round Trip gets that many for each day.
+  const stopRules = useStopRules();
+  const maxStops = service !== 'outstation' ? 0 : outstationTrip === 'Round Trip' ? stopLimit(stopRules.roundTrip, days) : stopLimit(stopRules.oneWay);
+  // Stops already chosen stay listed (to be removed) even when this trip takes fewer.
+  const showStops = service === 'outstation' && (maxStops > 0 || draft.stops.length > 0);
+
   // ── Validation ──────────────────────────────────────────────────────────
   const validate = (): Errors => {
     const e: Errors = {};
@@ -278,7 +286,7 @@ export function BookingForm({
     else if (!isValidLatLng(pickup)) e.pickup = msg('We couldn’t read this pickup’s position. Please choose it again.');
     if (service !== 'rental' && !drop) e.drop = service === 'airport' && airportField === 'drop' ? msg('Choose the airport.') : msg('Choose your drop location.');
     else if (service !== 'rental' && drop && !isValidLatLng(drop)) e.drop = msg('We couldn’t read this drop’s position. Please choose it again.');
-    if (isRound && draft.stops.some((st) => !isValidLatLng(st))) e.stops = msg('A stop’s position couldn’t be read. Please choose it again.');
+    if (service === 'outstation' && draft.stops.some((st) => !isValidLatLng(st))) e.stops = msg('A stop’s position couldn’t be read. Please choose it again.');
     // Distance rules only run on real coordinates.
     const pickupOk = !!pickup && isValidLatLng(pickup);
     const dropOk = !!drop && isValidLatLng(drop);
@@ -289,10 +297,11 @@ export function BookingForm({
       if (ap && !isAirportPlace(ap)) e[airportField] = msg('Choose an airport for this transfer.');
     }
     if (pickupOk && dropOk && service !== 'rental' && !(service === 'outstation' && tripType === 'Round Trip') && haversineKm(pickup, drop) < 0.2) e.drop = msg('Pickup and drop are too close together.');
-    if (tripType === 'Round Trip' && service === 'outstation') {
+    if (service === 'outstation' && (tripType === 'Round Trip' || draft.stops.length)) {
       const points = [pickup, ...draft.stops, drop].filter((p): p is GeoPlace => p !== null && isValidLatLng(p));
       if (points.some((p, index) => index > 0 && haversineKm(points[index - 1]!, p) < 0.2)) e.stops = msg('Consecutive itinerary locations cannot be the same.');
     }
+    if (service === 'outstation' && draft.stops.length > maxStops) e.stops = translate('This trip can have up to {n} stops. Please remove the extra ones.', { n: maxStops });
     if (isRound && (!days || days < 1 || days > RT_MAX_DAYS)) e.retDate = `Choose 1 to ${RT_MAX_DAYS} days.`;
     const at = combineDateTime(date, time);
     if (!date) e.date = msg('Choose a pickup date.');
@@ -479,12 +488,12 @@ export function BookingForm({
             search();
           }}
         >
-          <div className={`bf-route ${service === 'rental' ? 'bf-route--single' : ''} ${service === 'outstation' && outstationTrip === 'Round Trip' ? 'bf-route--round' : ''}`}>
+          <div className={`bf-route ${service === 'rental' ? 'bf-route--single' : ''} ${showStops ? 'bf-route--round' : ''}`}>
             <div className="bf-route__cell">
               {locationField('pickup', t(service === 'airport' && direction === 'from' ? 'Pickup airport' : 'Pickup location'))}
               {fieldErr('pickup')}
             </div>
-            {(service === 'outstation' && outstationTrip !== 'Round Trip') || service === 'local' || service === 'pickup' ? (
+            {(service === 'outstation' && !showStops) || service === 'local' || service === 'pickup' ? (
               <button
                 type="button"
                 className="bf-swap"
@@ -492,16 +501,16 @@ export function BookingForm({
                 title={t('Swap route')}
                 disabled={!pickup && !drop}
                 onClick={() => {
-                  update((d) => ({ pickup: d.drop, drop: d.pickup, stops: d.tripType === 'Round Trip' ? [...d.stops].reverse() : d.stops }));
+                  update((d) => ({ pickup: d.drop, drop: d.pickup, stops: [...d.stops].reverse() }));
                   setErrors((e) => ({ ...e, pickup: '', drop: '' }));
                 }}
               >
                 <SwapIcon size={22} />
               </button>
             ) : null}
-            {service === 'outstation' && outstationTrip === 'Round Trip' ? <>{draft.stops.map(stopField)}{addingStop ? stopRow(null, 'new') : null}
+            {showStops ? <>{draft.stops.map(stopField)}{addingStop ? stopRow(null, 'new') : null}
                 <div className="bf-route__tools">
-                  {draft.stops.length < 8 && !addingStop ? <button type="button" className="bf-round-stop-add" onClick={() => setAddingStop(true)}><Icon name="plus" size={16} /> {t('Add stop')}</button> : null}
+                  {draft.stops.length < maxStops && !addingStop ? <button type="button" className="bf-round-stop-add" onClick={() => setAddingStop(true)}><Icon name="plus" size={16} /> {t('Add stop')}</button> : null}
                   <button
                     type="button"
                     className="bf-swap"
@@ -509,7 +518,7 @@ export function BookingForm({
                     title={t('Swap route')}
                     disabled={!pickup && !drop}
                     onClick={() => {
-                      update((d) => ({ pickup: d.drop, drop: d.pickup, stops: d.tripType === 'Round Trip' ? [...d.stops].reverse() : d.stops }));
+                      update((d) => ({ pickup: d.drop, drop: d.pickup, stops: [...d.stops].reverse() }));
                       setErrors((e) => ({ ...e, pickup: '', drop: '' }));
                     }}
                   >

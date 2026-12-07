@@ -42,6 +42,10 @@ import { PAY_OPTION_IDS, isChoiceOffered, planFor, type PayOptionId } from './do
 import { hillRatesConfigured } from './domain/scopedExtraCharges';
 import { autoApproveIfEnabled } from './bookingOps';
 import { bookedFuelOf } from './domain/fuel';
+import { partnerRulesOf } from './domain/partnerRules';
+import { stopProblem } from './domain/stopLimits';
+import { calendarDays } from './domain/tariff';
+import { distanceKm } from './domain/verification';
 
 function place(v: any): GeoPlace {
   if (!v || !inIndia(v.lat, v.lng)) throw new HttpsError('invalid-argument', 'Choose valid pickup and drop locations in India.');
@@ -92,7 +96,6 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
   const when = rideNow && scheduled < now ? now : scheduled;
   const rawStops = Array.isArray(input.stops) ? input.stops : [];
   if (rawStops.length > 8) throw new HttpsError('invalid-argument', 'Add no more than 8 intermediate stops.');
-  if (rawStops.length && input.tripType !== 'Round Trip' && !multicity) throw new HttpsError('invalid-argument', 'Intermediate stops are available for round trips only.');
   if (multicity && !rawStops.length) throw new HttpsError('invalid-argument', 'Add at least one city between your pickup and your final drop.');
   let [pickup, drop, ...stops] = await Promise.all([
     trustedCustomerPlace(place(input.pickup), input.pickup?.id),
@@ -132,6 +135,11 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
     if (!tripEndAt && !tripDays) throw new HttpsError('invalid-argument', 'Choose the date and time your round trip ends.');
     if (tripEndAt && tripEndAt.getTime() < when.getTime()) throw new HttpsError('invalid-argument', 'The trip cannot end before it starts.');
   }
+  // The office's stops-a-day numbers (Rules & Limits), checked again as the quote checked them.
+  const stopDays = tripDays ?? (tripEndAt ? calendarDays(when.getTime(), tripEndAt.getTime()) : null) ?? 1;
+  const tooManyStops = stopProblem(partnerRulesOf((await operationsRead).data()), multicity ? 'Multicity' : tripType, stops.length, stopDays);
+  if (tooManyStops) throw new HttpsError('invalid-argument', tooManyStops);
+  if (tripType === 'One Way' && stops.length && distanceKm(pickup, drop) < 0.1) throw new HttpsError('invalid-argument', 'A One Way trip ends at another place. To come back to the pickup choose Round Trip.');
   // Hill stations are found by pincode: one written in the place's address costs nothing; a bare pin is looked up (only for One Way / Round Trip with hill stations on).
   const hillEnabled = !multicity && (tripType === 'One Way' || tripType === 'Round Trip') ? hillRatesConfigured(await loadTariffConfig()) : false;
   ({ pickup, drop, stops } = await withTripPincodes({ hillEnabled, tripType, multicity, pickup, drop, stops }));

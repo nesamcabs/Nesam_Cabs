@@ -1,0 +1,140 @@
+/*
+  Theni Taxi — design tokens.
+  Identity: a direct, no-frills local taxi service, not an app-store ride-hailing clone.
+  Mocha brown + champagne gold + burnt amber, warm cream paper, flat colours, modest
+  radii, Poppins for headings / Inter for body. Every colour, size and radius lives here.
+*/
+:root {
+  color-scheme: light;
+
+  /* The three theme colours */
+  --mocha: #5b4632;
+  --champagne: #f4d9a0;
+
+  /* Brand — burnt amber */
+  --brand: #c8792c;
+  --brand-hover: #a9621f;
+  --brand-press: #8c501a;
+  --brand-soft: #fbf0da;
+  --brand-tint: #f4d9a0;
+  --brand-line: #e4be7e;
+  --brand-ink: #5b4632;
+
+  /* Secondary — deep teal (trust, confirmations, secondary CTAs) */
+  --teal: #0f6e5c;
+  --teal-hover: #0b5747;
+  --teal-soft: #e6f3ef;
+  --teal-tint: #c9e7de;
+  --teal-line: #9bd2c0;
+  --teal-ink: #0b4537;
+
+  /* Backward-compatible aliases some shared components fall back to */
+  --red: var(--brand);
+  --red-hover: var(--brand-hover);
+  --red-soft: var(--brand-soft);
+  --red-tint: var(--brand-tint);
+  --red-line: var(--brand-line);
+  --red-ink: var(--brand-ink);
+
+  /* Danger (cancellations, errors only) */
+  --danger: #c0362c;
+  --danger-soft: #fdeeec;
+  --danger-tint: #f6cac4;
+  --danger-line: #e59a90;
+  --danger-ink: #7a1f17;
+
+  /* Warm ink + neutrals (no navy) */
+  --ink: #33261a;
+  --ink-2: #5b4632;
+  --text: #3b2d20;
+  --muted: #7a6753;
+  --faint: #ad9b84;
+  --on-dark: #fff8ea;
+  --on-dark-muted: #e9d8b6;
+
+  /* Surfaces */
+  --paper: #fcf7ec;
+  --surface: #ffffff;
+  --sunken: #f8ebcd;
+  --line: #ebdcbb;
+  --line-strong: #d9c294;
+  --inset: #f6eedd;
+
+  /* Semantic */
+  --green: #2f7d4f;
+  --green-soft: #e9f5ec;
+  --green-line: #b9ddc6;
+  --amber: #b9770e;
+  --amber-soft: #fff1da;
+  --amber-line: #ecc889;
+  --gold: #b9770e;
+  --gold-soft: #fff1da;
+
+  /* Type — Poppins for display, Inter for body (loaded in index.html) */
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Tamil', sans-serif;
+  --font-display: 'Poppins', var(--font);
+  --fs-2xs: 0.6875rem;
+  --fs-xs: 0.78125rem;
+  --fs-sm: 0.875rem;
+  --fs-body: 1rem;
+  --fs-md: 1.0625rem;
+  --fs-lg: 1.1875rem;
+  --fs-xl: 1.3125rem;
+  --fs-2xl: 1.625rem;
+  --fs-3xl: clamp(1.5rem, 1.15rem + 1vw, 2rem);
+  --fs-h1: clamp(1.9rem, 1.3rem + 2.2vw, 3.1rem);
+  --fs-h2: clamp(1.6rem, 1.25rem + 1.4vw, 2.3rem);
+  --fs-display: clamp(2.1rem, 1.3rem + 3vw, 3.6rem);
+  --lh-tight: 1.12;
+  --lh-snug: 1.3;
+  --lh-body: 1.6;
+
+  /* Space (4pt) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-16: 64px;
+  --s-20: 80px;
+  --section: clamp(36px, 2rem + 2.6vw, 76px);
+
+  /* Shape — modest, a little squared off, not bubbly */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+  --r-card: var(--r-md);
+  --r-btn: var(--r-sm);
+
+  /* Elevation — flat-ish, warm-tinted, no glow */
+  --shadow-1: 0 1px 2px rgb(36 26 18 / 0.08);
+  --shadow-2: 0 6px 18px rgb(36 26 18 / 0.1);
+  --shadow-3: 0 16px 40px rgb(36 26 18 / 0.16);
+  --shadow-4: 0 28px 70px rgb(24 16 10 / 0.3);
+
+  --gutter: clamp(16px, 2.6vw, 56px);
+  --max: 100%;
+  --measure: 720px;
+  --nav-h: 76px;
+  --tap: 48px;
+  --field-h: 50px;
+  --field-line: #d2bc92;
+
+  --ring: 0 0 0 4px rgb(200 121 44 / 0.26);
+  --ease: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 180ms;
+}
+
+@media (max-width: 719.98px) {
+  :root {
+    --nav-h: 64px;
+  }
+}

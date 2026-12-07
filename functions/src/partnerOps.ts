@@ -34,6 +34,7 @@ import { approved, requireAdmin, requirePermission, text, requireAction, require
 import { bookingRulesOf, commitmentOf, rulesFor } from './domain/bookingRules';
 import { penaltyOffFor, reasonsOf } from './domain/unallocationReasons';
 import { announceToPartners, prioritiseRepublished } from './marketplace';
+import { requiredDepositOf } from './domain/securityDeposit';
 import { paidOf, releaseAfterFailureInTx, type FailureOutcome } from './bookingLifecycle';
 import { txnsRef } from './bookingPayments';
 import { sendCustomerMessage } from './customerComms';
@@ -1022,11 +1023,11 @@ export const createDepositPayment = onCall({ secrets: [RAZORPAY_KEY_ID, RAZORPAY
   // An owner driver does not choose an amount: it is the office's fixed recharge, less what is already held, in one payment.
   if (party.type === 'driver') {
     const policy = (await db.doc('settings/security_deposit').get()).data();
-    const required = policy?.driverRequired === true && Number.isSafeInteger(policy.driverAmount) ? Number(policy.driverAmount) : 0;
-    if (required <= 0) throw new HttpsError('failed-precondition', 'NESAM has not set the security recharge amount yet.');
+    const required = requiredDepositOf('driver', policy, dep.data());
+    if (required <= 0) throw new HttpsError('failed-precondition', 'NESAM has not set the security deposit amount yet.');
     const remaining = required - (status === 'Active' ? Number(dep.data()!.amount) || 0 : 0);
-    if (remaining <= 0) throw new HttpsError('failed-precondition', 'Your security recharge is already paid.');
-    if (amount !== remaining) throw new HttpsError('invalid-argument', `Your security recharge is ₹${remaining.toLocaleString('en-IN')}. Open the wallet again and pay that amount.`);
+    if (remaining <= 0) throw new HttpsError('failed-precondition', 'Your security deposit is already paid.');
+    if (amount !== remaining) throw new HttpsError('invalid-argument', `Your security deposit is ₹${remaining.toLocaleString('en-IN')}. Open the wallet again and pay that amount.`);
   }
   if ((Number(dep.data()?.amount) || 0) + amount > DEPOSIT_TOTAL_MAX) throw new HttpsError('failed-precondition', `The deposit cannot go above ₹${DEPOSIT_TOTAL_MAX.toLocaleString('en-IN')}.`);
   const keyId = RAZORPAY_KEY_ID.value();

@@ -78,7 +78,7 @@ function WalletRow({ onPress }: { onPress: () => void }) {
   const alert = negative || due > 0;
   const sub = negative
     ? `Dues pending ${formatINR(-wallet.available)}`
-    : `Balance ${formatINR(wallet.available)}${due > 0 ? ` · Recharge ${formatINR(due)} due` : ''}`;
+    : `Balance ${formatINR(wallet.available)}${due > 0 ? ` · Deposit ${formatINR(due)} due` : ''}`;
   return <ActionRow icon="wallet" title="Wallet" sub={sub} iconBg={alert ? '#FFF1F3' : '#EEF3FF'} iconColor={alert ? nx.red : '#2F5BD3'} onPress={onPress} />;
 }
 

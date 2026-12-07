@@ -23,10 +23,8 @@ const EMPTY_SETTINGS: Record<string, string | boolean> = {
   cancelWindow: "",
   cancelCharge: "",
   allowCod: false,
-  smsEnabled: false,
-  emailEnabled: false,
-  whatsappEnabled: false,
-  pushEnabled: false,
+  // The four notification channel switches have no default here: the server sends on a channel unless it was saved
+  // as off (functions/src/channelPolicy.ts), and a default of false would switch all of them off on the first Save.
   currency: "",
   timezone: "",
   language: "",
@@ -227,7 +225,7 @@ export default function Settings() {
                     <span className="relative">
                       <input
                         type="checkbox"
-                        checked={!!formData[n.key]}
+                        checked={formData[n.key] !== false}
                         onChange={(e) => setFormData({ ...formData, [n.key]: e.target.checked })}
                         className="sr-only peer"
                       />

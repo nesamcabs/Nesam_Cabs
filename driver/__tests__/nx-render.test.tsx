@@ -212,7 +212,7 @@ describe('tab screens render', () => {
     });
     expect(textOf(walletPage)).toContain('NT-0990');
     // The recharge is the office's fixed amount: there is no box to type one.
-    for (const t of ['SECURITY RECHARGE', 'Withdraw', 'Recharge']) expect(wallet).toContain(t);
+    for (const t of ['SECURITY DEPOSIT', 'Withdraw', 'Deposit']) expect(wallet).toContain(t);
     expect(wallet).not.toContain('Add to deposit');
     expect(wallet).toContain('₹8,450');
     // The payout account is part of the Wallet page.
@@ -221,7 +221,7 @@ describe('tab screens render', () => {
     const profile = textOf(mount(<ProfileScreen />));
     for (const t of ['Wallet', 'Balance ₹8,450', 'Personal details', 'Notifications', 'Support', 'Delete my account']) expect(profile).toContain(t);
     expect(profile).not.toContain('WORKING WALLET');
-    expect(profile).not.toContain('SECURITY RECHARGE');
+    expect(profile).not.toContain('SECURITY DEPOSIT');
     // The duty switch is on the Drive page only.
     expect(profile).not.toContain('Duty status');
     // Booking and trip notices have their own pages, so the inbox lists neither them nor their filters.

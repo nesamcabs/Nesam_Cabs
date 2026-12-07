@@ -71,10 +71,10 @@ export interface PartnerRequestRecord {
   ifsc: string;
 }
 
-export interface SecurityDeposit { amount: number; status: string }
+export interface SecurityDeposit { amount: number; status: string; /** This partner's own amount, in place of the common one. */ requiredAmount?: number }
 
 /** The office's security-deposit policy (settings/security_deposit, set on the admin Security Deposit page). */
-export interface DepositPolicy { required: boolean; amount: number; message: string }
+export interface DepositPolicy { required: boolean; amount: number; message: string; /** "Paid first": the unpaid get a new duty after these minutes. */ priorityOn?: boolean; minutes?: number }
 export const NO_DEPOSIT_POLICY: DepositPolicy = { required: false, amount: 0, message: '' };
 
 export interface SettlementDue {
@@ -230,7 +230,7 @@ export const subscribeToPartnerRequests = (vendorId: string, cb: (r: PartnerRequ
   }).sort((a, b) => (b.requestedAt?.getTime() ?? 0) - (a.requestedAt?.getTime() ?? 0))), () => cb([]));
 
 export const subscribeToDeposit = (vendorId: string, cb: (d: SecurityDeposit | null) => void) =>
-  onSnapshot(doc(db, 'partner_deposits', `vendor_${vendorId}`), (snap) => cb(snap.exists() ? { amount: n(snap.data().amount), status: s(snap.data().status) || 'Not paid' } : null), () => cb(null));
+  onSnapshot(doc(db, 'partner_deposits', `vendor_${vendorId}`), (snap) => cb(snap.exists() ? { amount: n(snap.data().amount), status: s(snap.data().status) || 'Not paid', ...(n(snap.data().requiredAmount) > 0 ? { requiredAmount: n(snap.data().requiredAmount) } : {}) } : null), () => cb(null));
 
 /** One security-deposit payment: added to the deposit, or held for the office to review. */
 export interface DepositPaymentRecord { id: string; amount: number; status: 'Added' | 'Held for review'; at: Date | null; reference: string; note: string }
@@ -249,7 +249,8 @@ export const subscribeToDepositPayments = (vendorId: string, cb: (list: DepositP
 export const subscribeToDepositPolicy =(cb: (p: DepositPolicy) => void) =>
   onSnapshot(doc(db, 'settings', 'security_deposit'), (snap) => {
     const d = snap.data();
-    cb(d && d.vendorRequired === true && rupees(d.vendorAmount, 0) > 0 ? { required: true, amount: rupees(d.vendorAmount, 0), message: s(d.message) } : NO_DEPOSIT_POLICY);
+    const first = d?.priorityOn === true ? { priorityOn: true, minutes: rupees(d.priorityMinutes, 0) || 5 } : {};
+    cb({ ...(d && d.vendorRequired === true && rupees(d.vendorAmount, 0) > 0 ? { required: true, amount: rupees(d.vendorAmount, 0), message: s(d.message) } : NO_DEPOSIT_POLICY), ...first });
   }, () => cb(NO_DEPOSIT_POLICY));
 
 export const subscribeToSettlementDues = (vendorId: string, cb: (d: SettlementDue[]) => void) =>

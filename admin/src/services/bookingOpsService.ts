@@ -158,9 +158,13 @@ export interface FareAdjustmentInput {
   offByClass?: Record<string, string[]>;
   perVehicle?: boolean;
   rates?: Record<string, Record<string, number>>;
+  /** 'per_km': rupees for each km in place of the percentage (percent is then 0). */
+  unit?: "percent" | "per_km";
+  perKm?: number;
+  kmRates?: Record<string, Record<string, number>>;
 }
 /** `scoped` is answered by a server that knows the on / off and per-vehicle choices. */
-export const saveFareAdjustment = (i: FareAdjustmentInput) => callFunction<FareAdjustmentInput, { version: number; scoped?: boolean; byVehicle?: boolean }>("saveFareAdjustment", i);
+export const saveFareAdjustment = (i: FareAdjustmentInput) => callFunction<FareAdjustmentInput, { version: number; scoped?: boolean; byVehicle?: boolean; byKm?: boolean }>("saveFareAdjustment", i);
 
 export interface PlatformFeeInput {
   /** Per service: outstation, local, rental, airport, multicity. */

@@ -63,6 +63,8 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   createCustomerWalletTopup: fns.createCustomerWalletTopup,
   verifyCustomerWalletTopup: fns.verifyCustomerWalletTopup,
   payBookingFromWallet: fns.payBookingFromWallet,
+  setDepositRequirement: fns.setDepositRequirement,
+  moveWalletToDeposit: fns.moveWalletToDeposit,
   createBookingPaymentLink: fns.createBookingPaymentLink,
   reconcile,
   generateGstDocuments: fns.generateGstDocuments,

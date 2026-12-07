@@ -1,0 +1,138 @@
+/* The service note under the tabs, and its Details dialog: a neat card with a round icon, a title, a short line (wraps, never cut off) and a Details pill. */
+.svc-note { position: relative; display: flex; align-items: center; gap: 10px; margin: 8px 0 10px; padding: 9px 10px 9px 14px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--brand) 18%, #fff); border-radius: 14px; background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 9%, #fff) 0%, color-mix(in srgb, var(--brand) 2%, #fff) 100%); box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--brand) 55%, transparent), 0 1px 0 #fff inset; }
+.svc-note::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: linear-gradient(180deg, var(--brand), color-mix(in srgb, var(--brand) 55%, #fff)); }
+.svc-note__icon { flex: none; box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 12px; background: linear-gradient(145deg, color-mix(in srgb, var(--brand) 80%, #fff), var(--brand)); color: #fff; box-shadow: 0 4px 10px -3px color-mix(in srgb, var(--brand) 65%, transparent); }
+.svc-note__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.svc-note__text strong { color: var(--brand-ink, var(--ink, #14171c)); font-size: 0.84rem; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.svc-note__text span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted, #5b6472); font-size: 0.74rem; font-weight: 500; line-height: 1.35; }
+.svc-note__more { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 2px; min-height: 30px; padding: 0 9px 0 13px; border: 1px solid color-mix(in srgb, var(--brand) 35%, #fff); border-radius: 999px; background: #fff; color: var(--brand-ink, var(--brand)); font: inherit; font-size: 0.74rem; font-weight: 800; cursor: pointer; box-shadow: 0 3px 8px -4px color-mix(in srgb, var(--brand) 60%, transparent); transition: background 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms ease; }
+.svc-note__more svg { transition: transform 140ms ease; }
+.svc-note__more:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
+.svc-note__more:hover svg { transform: translateX(2px); }
+.svc-note__more:active { transform: scale(0.97); }
+.svc-note__more:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (max-width: 359.98px) { .svc-note { gap: 8px; padding-inline: 8px; } .svc-note__icon { display: none; } }
+
+/* Taxi lamp look: a white box with a blue frame and the service name on a yellow roof lamp. The points show one at a time,
+   each flipping up, with small bars showing which one is on. Tap anywhere on it for the full details. People who prefer
+   less motion see every point at once. The doubled .svc-note outranks the older sizes in phone-fit.css. */
+html body .bf .svc-note.svc-note.svc-note--lamp {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 46px;
+  gap: 8px;
+  margin-top: 9px;
+  padding: 8px 9px 6px 11px;
+  overflow: visible;
+  border: 1.5px solid var(--brand);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 6px 14px -10px rgb(var(--brand-rgb) / 0.7);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+html body .bf .svc-note.svc-note--lamp::before { display: none; }
+html body .bf .svc-note.svc-note--lamp:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.svc-lamp__tag {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 30px);
+  overflow: hidden;
+  /* Just the name: no yellow lamp. The white behind it only opens a gap in the frame line, so the text sits clear of it. */
+  padding: 0 10px;
+  border: 0;
+  background: #fff;
+  color: var(--brand);
+  font-size: 0.5625rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+/* The name stays fixed in the centre for every service and trip. */
+/* The text is centred in the whole box (the whole box opens the details when tapped). */
+.svc-lamp__view { flex: 1; min-width: 0; display: grid; overflow: hidden; padding-inline: 4px; }
+.svc-lamp__point {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 9px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 900;
+  line-height: 1.25;
+  visibility: hidden;
+}
+.svc-lamp__point.is-on { visibility: visible; animation: svc-lamp-up 0.45s ease; }
+.svc-lamp__mark { flex: none; width: 21px; height: 21px; }
+.svc-lamp__mark circle { fill: #e3edff; }
+.svc-lamp__mark path { stroke: var(--brand); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes svc-lamp-up {
+  from { transform: translateY(110%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .svc-lamp__view { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .svc-lamp__point { visibility: visible; }
+  .svc-lamp__point.is-on { animation: none; }
+  .svc-lamp__steps { display: none; }
+  .svc-lamp__tag { transition: none; }
+}
+
+.svc-dialog { max-width: 440px; }
+.svc-dialog__intro { margin: 0 0 14px; padding: 10px 12px; border-left: 4px solid var(--brand); border-radius: 10px; background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 9%, #fff), color-mix(in srgb, var(--brand) 2%, #fff)); color: var(--ink, #14171c); font-size: 0.875rem; font-weight: 600; line-height: 1.5; }
+.svc-dialog__list { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.svc-dialog__list li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line, var(--line)); border-radius: 12px; background: var(--surface, #fff); }
+.svc-dialog__list strong { display: block; color: var(--ink, #14171c); font-size: 0.875rem; font-weight: 800; }
+.svc-dialog__list p { margin: 2px 0 0; color: var(--muted, #5b6472); font-size: 0.8125rem; line-height: 1.5; }
+.svc-dialog__mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; background: #e7f5ec; color: #1a7a3f; }
+.svc-dialog__mark.is-no { background: var(--danger-soft, #fef1f0); color: var(--danger-ink, #b42318); }
+.svc-dialog__ok { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 85%, #fff), var(--brand)); box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--brand) 70%, transparent); color: #fff; font: inherit; font-size: 1rem; font-weight: 800; cursor: pointer; }
+.svc-dialog__ok:hover { background: var(--brand-hover, var(--brand-press)); }
+
+/* ── Details popup, in the theme ─────────────────────────────────────────────────────────────────────────────────
+   Centred title; the trip in one line on a soft blue panel; the terms as numbered stops along a dashed route, each with
+   a small status tag; the extra charges on a blue ticket with a taxi-yellow label; one blue button. */
+html body .dialog.svc-dialog { border-radius: 26px; }
+html body .dialog.svc-dialog .dialog__head { position: relative; justify-content: center; padding: 16px 52px 6px; border: 0; }
+html body .dialog.svc-dialog .dialog__head > div { flex: 1; min-width: 0; text-align: center; }
+html body .dialog.svc-dialog .dialog__head h2 { color: var(--ink); font-size: 1.1rem; font-weight: 900; }
+html body .dialog.svc-dialog .dialog__head > button { position: absolute; top: 11px; right: 12px; width: 32px; height: 32px; min-height: 0; border: 0; border-radius: 50%; background: var(--brand-soft); color: var(--ink); }
+
+html body .svc-dialog .svc-dialog__intro { margin: 0 0 10px; padding: 10px 14px; border: 0; border-radius: 16px; background: var(--brand-soft); text-align: center; }
+.svc-dialog__intro small { display: block; margin-bottom: 2px; color: var(--brand); font-size: .56rem; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
+.svc-dialog__intro p { margin: 0; color: var(--ink); font-size: .82rem; font-weight: 800; line-height: 1.45; }
+
+html body .svc-dialog .svc-dialog__list { position: relative; display: block; list-style: none; margin: 0; padding: 0; counter-reset: svc-clause; }
+html body .svc-dialog .svc-dialog__list li { position: relative; display: block; margin: 0; padding: 8px 2px 8px 44px; border: 0; border-radius: 0; background: none; counter-increment: svc-clause; }
+/* The dashed route from one stop to the next. */
+html body .svc-dialog .svc-dialog__list li:not(.is-band):has(+ li:not(.is-band))::after { content: ''; position: absolute; top: 40px; bottom: -8px; left: 17px; border-left: 2px dashed var(--brand-line); }
+html body .svc-dialog .svc-dialog__list li::before { content: counter(svc-clause); position: absolute; top: 8px; left: 2px; display: grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; border: 2px solid var(--brand); border-radius: 50%; background: #fff; color: var(--brand); font-size: .78rem; font-weight: 900; }
+.svc-dialog__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+html body .svc-dialog .svc-dialog__list strong { color: var(--ink); font-size: .82rem; font-weight: 900; }
+html body .svc-dialog .svc-dialog__list p { margin: 3px 0 0; color: var(--muted); font-size: .76rem; font-weight: 600; line-height: 1.5; }
+html body .svc-dialog .svc-dialog__mark { display: inline-block; flex: none; width: auto; height: auto; margin: 0; padding: 1px 9px; border: 1px solid transparent; border-radius: 999px; font-size: .58rem; font-weight: 900; line-height: 1.8; white-space: nowrap; }
+html body .svc-dialog .svc-dialog__mark.is-ok { background: var(--brand); color: #fff; }
+html body .svc-dialog .svc-dialog__mark.is-no { border-color: #c3cee3; background: #fff; color: var(--ink); }
+html body .svc-dialog .svc-dialog__mark.is-extra { border-color: var(--sun-line, #ffe08a); background: var(--sun-soft, #fff6d9); color: var(--sun-ink); }
+
+html body .svc-dialog .svc-dialog__list li.is-band { margin-top: 8px; padding: 10px 14px 11px; border-radius: 16px; background: var(--brand); text-align: center; }
+html body .svc-dialog .svc-dialog__list li.is-band::before { content: none; }
+html body .svc-dialog .svc-dialog__list li.is-band .svc-dialog__row { justify-content: center; }
+html body .svc-dialog .svc-dialog__list li.is-band strong { color: var(--sun); font-size: .58rem; letter-spacing: .16em; text-transform: uppercase; }
+html body .svc-dialog .svc-dialog__list li.is-band p { color: #fff; font-size: .88rem; font-weight: 900; }
+
+html body .svc-dialog .svc-dialog__ok,
+html body .svc-dialog .svc-dialog__ok:hover { min-height: 46px; border: 0; border-radius: 999px; background: var(--brand); box-shadow: 0 10px 18px -12px rgb(var(--brand-rgb) / .9); color: #fff; }
+html body .svc-dialog .svc-dialog__ok:hover { background: var(--brand-hover, var(--brand-press)); }

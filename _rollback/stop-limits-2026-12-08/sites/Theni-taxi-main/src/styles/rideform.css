@@ -1,0 +1,252 @@
+/* Booking form laid out as on People Taxi, in Theni's colours */
+
+/* Trip type: one rounded bar, the chosen one filled */
+.tabs.trip-tabs {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  margin-bottom: var(--s-3);
+  padding: 4px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-pill);
+}
+.trip-tabs .tabs__btn {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 4px;
+  font-size: var(--fs-xs);
+}
+
+.ride-fields {
+  display: grid;
+  gap: 12px;
+}
+.ride-places {
+  position: relative;
+  display: grid;
+  gap: 14px;
+}
+.ride-place {
+  position: relative;
+}
+/* the green dot of the pickup, the red pin of the drop */
+.ride-place::before {
+  content: '';
+  position: absolute;
+  left: 18px;
+  top: 25px;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #1f9d55;
+  box-shadow: 0 0 0 5px #dff3e7;
+  pointer-events: none;
+}
+.ride-place--to::before {
+  top: 23px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50% 50% 50% 0;
+  background: #e5364b;
+  box-shadow: none;
+  transform: rotate(-45deg);
+}
+.ride-place .place-field {
+  gap: 0;
+  min-height: 62px;
+  align-content: center;
+  padding: 8px 52px 8px 46px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.ride-place .place-field:focus-within {
+  border-color: var(--brand);
+}
+.ride-place .place-field label,
+.ride-cell span {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.ride-place .place-field input {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+}
+.ride-place .place-field .place-dropdown {
+  top: calc(100% + 6px);
+}
+.place-field__locate {
+  position: absolute;
+  right: 10px;
+  top: calc(50% - 17px);
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--brand-hover);
+  cursor: pointer;
+}
+.place-field__locate:disabled {
+  opacity: 0.45;
+}
+.ride-swap {
+  position: absolute;
+  right: 44px;
+  top: calc(50% - 18px);
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--brand-hover);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+}
+
+.ride-when {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ride-cell {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  column-gap: 6px;
+  align-content: center;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  cursor: pointer;
+}
+/* the full-width return cell: heading, then the value with its icon, in the middle */
+.ride-cell.ride-cell--center {
+  grid-template-columns: auto 20px;
+  justify-content: center;
+  column-gap: 8px;
+  row-gap: 3px;
+  text-align: center;
+}
+.ride-cell:focus-within {
+  border-color: var(--brand);
+}
+.ride-cell span {
+  grid-column: 1 / -1;
+}
+.ride-cell strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ride-cell strong.is-empty {
+  font-weight: 500;
+  color: var(--muted);
+}
+.ride-cell svg {
+  color: var(--brand-hover);
+}
+.ride-cell em {
+  position: absolute;
+  top: -9px;
+  right: 14px;
+  padding: 1px 10px;
+  border-radius: var(--r-pill);
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.625rem;
+  font-style: normal;
+  font-weight: 800;
+}
+/* the real picker sits unseen on top of the written date and time */
+.ride-cell input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.btn.find-cab {
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  border-radius: var(--r-md);
+}
+
+/* Back button at the top of each booking step */
+.book-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  margin-bottom: var(--s-3);
+  padding: 0 14px 0 10px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Round trip: trip days, stops on the way, and the Add stop button */
+.ride-cell.ride-days { cursor: default; grid-template-columns: auto; }
+.ride-days__step { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.ride-days__step strong { min-width: 74px; text-align: center; }
+.ride-days__step button { width: 32px; height: 32px; display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--brand-hover); font-size: 1.125rem; font-weight: 700; line-height: 1; cursor: pointer; }
+.ride-days__step button:disabled { opacity: 0.4; cursor: default; }
+.ride-stop { position: relative; }
+.ride-stop .place-field { min-height: 62px; align-content: center; gap: 0; padding: 8px 52px 8px 46px; border: 1.5px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.ride-stop .place-field:focus-within { border-color: var(--brand); }
+.ride-stop .place-field label { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink); }
+.ride-stop .place-field input { min-height: 24px; padding: 0; border: 0; border-radius: 0; box-shadow: none; font-size: var(--fs-sm); text-overflow: ellipsis; }
+.ride-stop .place-field .place-dropdown { top: calc(100% + 6px); }
+.ride-stop__pin { position: absolute; left: 14px; top: 20px; z-index: 1; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--brand); color: #fff; font-size: 0.75rem; font-weight: 800; pointer-events: none; }
+.ride-stop__remove { position: absolute; right: 10px; top: calc(50% - 17px); z-index: 1; width: 34px; height: 34px; display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--brand-hover); cursor: pointer; }
+.ride-add-stop { display: inline-flex; align-items: center; gap: 3px; justify-self: start; min-height: 26px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 9px; background: #fff; color: #000; font-size: 0.72rem; font-weight: 800; cursor: pointer; }
+.ride-add-stop svg { width: 11px; height: 11px; color: var(--brand); stroke-width: 3; }
+/* Round trip: the Add stop row, with the swap on its right (People Taxi's order: pickup, stops, this row, drop) */
+.ride-tools { display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; min-height: 36px; margin-block: -4px; }
+.ride-tools > .ride-add-stop, .ride-tools > span { grid-column: 2; justify-self: center; }
+.ride-tools > .ride-swap { grid-column: 3; }
+.ride-swap.ride-swap--inline { position: static; flex: none; width: 34px; height: 34px; }
+
+/* Rental duration: a card with a row of hour tiles in place of the browser drop-down (as on People Taxi) */
+.rent-dur { display: grid; gap: 6px; padding: 10px 0 10px; border: 1.5px solid var(--line); border-radius: var(--r-md); background: linear-gradient(180deg, var(--surface) 0%, #fff 80%); }
+.rent-dur__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px; }
+.rent-dur__label { position: relative; padding-left: 10px; color: var(--ink); font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.rent-dur__label::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 11px; margin-top: -5.5px; border-radius: 2px; background: var(--brand); }
+.rent-dur__pick { color: var(--brand-hover); font-size: 0.8125rem; font-weight: 800; }
+.rent-dur__pick.is-empty { color: var(--muted); font-weight: 600; }
+.rent-dur__strip { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; padding: 2px 14px 4px; scroll-padding: 0 14px; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent); }
+.rent-dur__strip::-webkit-scrollbar { display: none; }
+.rent-dur__opt { flex: none; width: 58px; scroll-snap-align: center; display: grid; place-items: center; align-content: center; height: 50px; padding: 0; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; transition: background 160ms ease, border-color 160ms ease; }
+.rent-dur__opt strong { font-size: 1.125rem; font-weight: 800; line-height: 1; }
+.rent-dur__opt small { margin-top: 3px; color: var(--muted); font-size: 0.625rem; font-weight: 800; letter-spacing: 0.08em; line-height: 1; text-transform: uppercase; }
+.rent-dur__opt:hover { border-color: var(--brand); }
+.rent-dur__opt:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.rent-dur__opt.is-on { border-color: var(--brand); background: var(--brand); color: #fff; }
+.rent-dur__opt.is-on small { color: rgb(255 255 255 / 0.85); }

@@ -274,9 +274,9 @@ test('security recharge: an owner driver pays only the amount the office fixed, 
   await usual();
   await policy.delete();
   await held.delete();
-  await refused(pay(2000), /has not set the security recharge amount/);
+  await refused(pay(2000), /has not set the security deposit amount/);
   await fix(2000);
-  for (const amount of [100, 1999, 2001, '2000']) await refused(pay(amount), /Your security recharge is ₹2,000/, `amount ${amount}`);
+  for (const amount of [100, 1999, 2001, '2000']) await refused(pay(amount), /Your security deposit is ₹2,000/, `amount ${amount}`);
   await refused(pay(2000), /PAYMENT_NOT_CONFIGURED/);
   // The per-payment limits are for amounts a partner chooses: the office's own amount is never split.
   for (const amount of [50, 150000]) {
@@ -285,7 +285,7 @@ test('security recharge: an owner driver pays only the amount the office fixed, 
   }
   await fix(2000);
   await held.set({ amount: 500, status: 'Active' });
-  await refused(pay(2000), /Your security recharge is ₹1,500/);
+  await refused(pay(2000), /Your security deposit is ₹1,500/);
   await refused(pay(1500), /PAYMENT_NOT_CONFIGURED/);
   await held.set({ amount: 2000, status: 'Active' });
   await refused(pay(2000), /already paid/);

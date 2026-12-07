@@ -242,7 +242,7 @@ export function ReviewStep() {
         profile,
         pickup,
         drop,
-        stops: tripType === 'Round Trip' ? draft.stops : [],
+        stops: tripType === 'Round Trip' || tripType === 'One Way' ? draft.stops : [],
         category,
         route: route ?? { distanceKm: q.trip?.distanceKm ?? 0, durationMin: q.trip?.durationMin ?? 0, path: [], estimated: false },
         fare: quote,

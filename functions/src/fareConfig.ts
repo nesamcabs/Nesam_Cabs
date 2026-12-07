@@ -30,18 +30,25 @@ export interface StoredAdjustment {
   /** true: `rates` holds a percentage per service and vehicle class; a pair without one uses `percent`. */
   perVehicle?: boolean;
   rates?: AdjustmentRates;
+  /** 'per_km': `perKm` rupees for each km replaces the percentage (`kmRates` per service and vehicle when perVehicle). */
+  unit?: 'per_km';
+  perKm?: number;
+  kmRates?: AdjustmentRates;
 }
+
+/** The most rupees per km an adjustment may add or take off. */
+export const MAX_ADJUSTMENT_PER_KM = 50;
 
 export type AdjustmentRates = Record<string, Record<string, number>>;
 
-function parseRates(raw: unknown): AdjustmentRates {
+function parseRates(raw: unknown, max = 100): AdjustmentRates {
   const out: AdjustmentRates = {};
   const all = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   for (const service of CHARGE_SERVICES) {
     const row = all[service] && typeof all[service] === 'object' ? (all[service] as Record<string, unknown>) : {};
     for (const cls of CHARGE_CLASSES) {
       const v = row[cls];
-      if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100) (out[service] ??= {})[cls] = v;
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max) (out[service] ??= {})[cls] = v;
     }
   }
   return out;
@@ -64,19 +71,25 @@ export function parseAdjustment(d: Record<string, unknown> | undefined | null): 
     version: typeof d.version === 'number' ? d.version : 0,
     ...parseOffScope(d),
     ...(d.perVehicle === true ? { perVehicle: true, rates: parseRates(d.rates) } : {}),
+    ...(d.unit === 'per_km' ? {
+      unit: 'per_km' as const,
+      perKm: typeof d.perKm === 'number' && Number.isFinite(d.perKm) && d.perKm >= 0 && d.perKm <= MAX_ADJUSTMENT_PER_KM ? d.perKm : 0,
+      ...(d.perVehicle === true ? { kmRates: parseRates(d.kmRates, MAX_ADJUSTMENT_PER_KM) } : {}),
+    } : {}),
   };
 }
 
 /** The adjustment that applies at `now` (India calendar dates), or null. */
 export function effectiveAdjustment(a: StoredAdjustment | null, now = new Date(), service?: string | null, vehicleClass?: string | null): FareAdjustmentInput | null {
   if (!a || !a.enabled || isSwitchedOff(a, service, vehicleClass)) return null;
-  const own = a.perVehicle && service && vehicleClass ? a.rates?.[service]?.[vehicleClass] : undefined;
-  const percent = own ?? a.percent;
-  if (!(percent > 0) || (a.direction === 'decrease' && percent >= 100)) return null;
   const today = isoDateIST(now);
   if (a.startDate && today < a.startDate) return null;
   if (a.endDate && today > a.endDate) return null;
-  return { id: `global_v${a.version}`, name: a.name || 'Fare adjustment', direction: a.direction, percent };
+  const byKm = a.unit === 'per_km';
+  const own = a.perVehicle && service && vehicleClass ? (byKm ? a.kmRates : a.rates)?.[service]?.[vehicleClass] : undefined;
+  const value = own ?? (byKm ? a.perKm ?? 0 : a.percent);
+  if (!(value > 0) || (!byKm && a.direction === 'decrease' && value >= 100)) return null;
+  return { id: `global_v${a.version}`, name: a.name || 'Fare adjustment', direction: a.direction, ...(byKm ? { percent: 0, perKm: value } : { percent: value }) };
 }
 
 export async function loadFareAdjustment(tx?: Transaction): Promise<StoredAdjustment | null> {
@@ -90,7 +103,11 @@ export const saveFareAdjustment = onCall(async (request) => {
   requireAction(actor, 'Settings', 'edit');
   const input = request.data ?? {};
   if (input.direction !== 'increase' && input.direction !== 'decrease') throw new HttpsError('invalid-argument', 'Choose Increase or Decrease.');
-  const percent = input.percent;
+  const byKm = input.unit === 'per_km';
+  const perKm = byKm ? input.perKm : 0;
+  if (byKm && (typeof perKm !== 'number' || !Number.isFinite(perKm) || perKm < 0 || perKm > MAX_ADJUSTMENT_PER_KM)) throw new HttpsError('invalid-argument', `Enter an amount from ₹0 to ₹${MAX_ADJUSTMENT_PER_KM} per km.`);
+  // A per-km adjustment carries no percentage, so nothing can be read as one by mistake.
+  const percent = byKm ? 0 : input.percent;
   if (typeof percent !== 'number' || !Number.isFinite(percent) || percent < 0 || percent > 100) throw new HttpsError('invalid-argument', 'Enter a percentage from 0 to 100.');
   if (input.direction === 'decrease' && percent >= 100) throw new HttpsError('invalid-argument', 'A decrease must be below 100%.');
   const name = text(input.name, 80);
@@ -113,9 +130,10 @@ export const saveFareAdjustment = onCall(async (request) => {
     // Sent values replace the saved ones; a caller that leaves them out keeps what is saved.
     const off = parseOffScope({ offServices: input.offServices ?? before?.offServices, offClasses: input.offClasses ?? before?.offClasses, offByClass: input.offByClass ?? before?.offByClass });
     const perVehicle = (input.perVehicle ?? before?.perVehicle) === true;
-    const rates = perVehicle ? parseRates(input.rates ?? before?.rates) : {};
+    const rates = perVehicle && !byKm ? parseRates(input.rates ?? before?.rates) : {};
+    const kmRates = perVehicle && byKm ? parseRates(input.kmRates ?? before?.kmRates, MAX_ADJUSTMENT_PER_KM) : {};
     if (input.direction === 'decrease' && Object.values(rates).some((row) => Object.values(row).some((v) => v >= 100))) throw new HttpsError('invalid-argument', 'A decrease must be below 100%.');
-    const next = { enabled: input.enabled === true, name, direction: input.direction, percent, startDate, endDate, reason, version, ...off, ...(perVehicle ? { perVehicle, rates } : {}) };
+    const next = { enabled: input.enabled === true, name, direction: input.direction, percent, startDate, endDate, reason, version, ...off, ...(perVehicle ? { perVehicle, rates } : {}), ...(byKm ? { unit: 'per_km' as const, perKm: perKm as number, ...(perVehicle ? { kmRates } : {}) } : {}) };
     tx.set(ref, { ...next, updatedBy: actor.uid, updatedByName: actor.name, updatedAt: FieldValue.serverTimestamp() });
     const { reason: _internalReason, ...publicFields } = next;
     tx.set(db.doc(FARE_ADJUSTMENT_PUBLIC), { ...publicFields, updatedAt: FieldValue.serverTimestamp() });
@@ -123,6 +141,6 @@ export const saveFareAdjustment = onCall(async (request) => {
       action: 'fare_adjustment_saved', entity: 'fare_adjustment', entityId: 'global', performedBy: actor.uid, performedByName: actor.name,
       role: 'admin', previous: before, next, reason,
     });
-    return { version, scoped: true, byVehicle: true };
+    return { version, scoped: true, byVehicle: true, byKm: true };
   });
 });

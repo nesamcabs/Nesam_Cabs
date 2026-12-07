@@ -116,7 +116,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   // A repeat booking always needs a fresh future pickup: the old schedule is never carried over.
   const startFrom = useCallback<BookingValue['startFrom']>((pickup, drop) => setDraft((d) => ({ ...d, pickup, drop, stops: [], scheduledAt: null, scheduleByRider: false, tripEndAt: null, tripDays: 1, daysAuto: false, timePackage: '', multicity: false, roofCarrier: false, pets: false, promoCode: '', pickupWhen: '' })), []);
 
-  const routeStops = draft.tripType === 'Round Trip' ? draft.stops : [];
+  const routeStops = draft.tripType === 'Round Trip' || draft.tripType === 'One Way' ? draft.stops : [];
   // Only a real Round Trip comes back to the pickup. A Multicity tour (stored as a Round Trip with a flag) ends at its own final drop.
   const isRoundTrip = draft.tripType === 'Round Trip' && !draft.multicity;
   const baseRouteKey = routeKeyOf(draft.pickup, draft.drop, routeStops);
@@ -178,7 +178,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     return {
       pickup: { id: pickup.id, name: pickup.name, address: pickup.address, lat: pickup.lat, lng: pickup.lng, type: pickup.type },
       drop: { id: drop.id, name: drop.name, address: drop.address, lat: drop.lat, lng: drop.lng, type: drop.type },
-      stops: tripType === 'Round Trip' ? draft.stops.map((p) => ({ id: p.id, name: p.name, address: p.address, lat: p.lat, lng: p.lng, type: p.type })) : [],
+      stops: tripType === 'Round Trip' || tripType === 'One Way' ? draft.stops.map((p) => ({ id: p.id, name: p.name, address: p.address, lat: p.lat, lng: p.lng, type: p.type })) : [],
       tripType: draft.multicity && tripType === 'Round Trip' ? ('Multicity' as const) : tripType,
       scheduledAt: scheduledAt.toISOString(),
       ...(draft.pickupWhen === 'now' ? { pickupChoice: 'now' as const } : {}),

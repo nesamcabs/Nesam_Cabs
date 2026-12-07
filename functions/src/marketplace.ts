@@ -26,6 +26,9 @@ import { assertDriverEligible, assertScheduleFree, assertVehicleEligible, bookin
 import { fuelBrandOf, fuelRuleBlocker, fuelRuleOf, fuelServiceOf } from './domain/fuelRule';
 import { CLASS_MATRIX, DutyClass, VEHICLE_CLASSES } from './domain/eligibility';
 import { releaseConfigOf } from './release';
+import { depositOpensAt } from './domain/securityDeposit';
+import { unpaidDepositHolders } from './partnerMoneyRules';
+import { scheduleDepositWave } from './depositWave';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { sendCustomerMessage } from './customerComms';
 import { AdminAccess } from './permissions';
@@ -517,6 +520,20 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
       .map((d) => ({ id: d.id, type: 'driver' as const }))),
     ...(panelShows(visibility.data(), 'partner', kind) && (audience === 'all' || audience === 'vendors') && audienceAllows(offer, 'vendor') ? vendors.docs.filter((v) => !excluded.has(v.id)).map((v) => ({ id: v.id, type: 'vendor' as const })) : []),
   ];
+  // Security Deposit → "Paid first": within the office's minutes only the partners who have paid are told; the rest are told
+  // by the deposit wave (jobs.ts) when the time is up. The per-partner dedupe key means nobody is told twice.
+  const depositPolicy = (await db.doc('settings/security_deposit').get()).data();
+  const opensAt = depositOpensAt(depositPolicy, millisOf(offer.publishedAt) ?? nowMs);
+  if (opensAt > nowMs) {
+    const vendorOf = new Map(drivers.docs.map((d) => [d.id, text(d.data().vendorId)]));
+    const holderOf = (t: { id: string; type: 'driver' | 'vendor' }) => (t.type === 'vendor' ? `vendor_${t.id}` : vendorOf.get(t.id) ? `vendor_${vendorOf.get(t.id)}` : `driver_${t.id}`);
+    const unpaid = await unpaidDepositHolders(depositPolicy, targets.map(holderOf));
+    const now = targets.filter((t) => !unpaid.has(holderOf(t)));
+    if (now.length < targets.length) {
+      targets.splice(0, targets.length, ...now);
+      await scheduleDepositWave(bookingId, { dueAt: opensAt, audience, topRatedMin, tag });
+    }
+  }
   let sent = 0, failed = 0;
   for (let i = 0; i < targets.length; i += 25) {
     await Promise.all(targets.slice(i, i + 25).map(async (t) => {

@@ -27,7 +27,7 @@ import { AdminDiscountInput, CATEGORY_GST_RATE, FareAdjustmentInput, isOutstatio
 import {
   FixedRouteFare, completeAirportCngRates, completeAirportRates, defaultRentalHours, quoteAirport, PricingSnapshot, QuoteResult, TARIFF_CLASSES, TariffClass, TariffConfig, TariffError, cityDropFare, classRates, istDate, localFareIdFor, matchFixedRoute, paise,
   parseFixedRouteFare, parseTariffConfig, gstOn, quoteFixedRoute, quoteLocalPickupDrop, quoteOneWay, quoteRentalPackage, quoteRoundTrip, quoteRoundTripMini, quoteRoundTripOvernightCombo, r2, withinCityZone, scopedTariffForBrand,
-  calendarDays, finalizeFare, multicityRatesFor, quoteMulticity, displayMarkupPercent, quoteRoundTripTimeBased, timeBasedContext, strikeTotalOf, quoteDistrictRide, quoteDistrictRental,
+  calendarDays, finalizeFare, multicityRatesFor, quoteMulticity, displayMarkupPercent, quoteRoundTripTimeBased, timeBasedContext, strikeTotalOf, quoteDistrictRide, quoteDistrictRental, withPerKmAdjustment,
 } from './domain/tariff';
 import { gstComponents, type GstSnapshot } from './domain/gst';
 import { loadLocalContext, type LocalFareContext } from './localFares';
@@ -418,13 +418,16 @@ function districtPlanOf(i: PriceInput): DistrictPlan | null {
 /** The enabled fixed route fare of exactly this trip (a map pin never matches one). */
 function fixedRouteOf(i: PriceInput) {
   const hasId = (id: string) => !!id && id !== 'pin';
-  return i.tripType === 'One Way' && i.fixedRoutes?.length && hasId(i.pickup.id) && hasId(i.drop.id)
+  return i.tripType === 'One Way' && !i.stops?.length && i.fixedRoutes?.length && hasId(i.pickup.id) && hasId(i.drop.id)
     ? matchFixedRoute(i.fixedRoutes, { originId: i.pickup.id, destinationId: i.drop.id, categoryId: i.category.id, serviceId: i.serviceId ?? '', brand: i.brand, fareService: fareServiceKey(i.tripType), date: istDate(i.pickupAt.getTime()) })
     : null;
 }
 
 /** A coupon or an admin discount, applied the same way on every confirmed-tariff path. */
-function withDiscounts(i: PriceInput, run: (discount: number) => QuoteResult): QuoteResult {
+function withDiscounts(i: PriceInput, quoteAt: (discount: number) => QuoteResult): QuoteResult {
+  const a = i.adjustment;
+  // A ₹-per-km global adjustment is added to the quoted package here, once, for every confirmed-tariff path.
+  const run = a?.perKm ? (discount: number) => withPerKmAdjustment(quoteAt(discount), a.perKm!, a.direction, discount) : quoteAt;
   let q = run(i.discount ?? 0);
   if (i.adminDiscount) {
     const v = Math.max(0, i.adminDiscount.value);
@@ -547,6 +550,7 @@ function priceMulticityTour(i: PriceInput): PriceResult {
     if (i.adjustment) {
       amounts.pricing.adjustmentPercent = i.adjustment.percent;
       amounts.pricing.adjustmentDirection = i.adjustment.direction;
+      if (i.adjustment.perKm) amounts.pricing.adjustmentPerKm = i.adjustment.perKm;
     }
     if (amounts.pricing.gstInclusiveBase) amounts.pricing.gstInclusiveBase = { ...amounts.pricing.gstInclusiveBase, discount: inclusiveDiscount };
     amounts.pricing.discount = discount;
@@ -575,12 +579,13 @@ function priceBookingCore(i: PriceInput): PriceResult {
   // An enabled fixed route fare replaces the distance-based base fare for exactly its route, direction, service,
   // category and dates. Anything that does not match keeps its normal pricing; a map pin never matches.
   const hasId = (id: string) => !!id && id !== 'pin';
-  const fixed = i.businessContract ? { rule: i.businessContract.rule, reversed: false } : i.tripType === 'One Way' && i.fixedRoutes?.length && hasId(i.pickup.id) && hasId(i.drop.id)
+  // A fixed fare is for the direct road between its two places: a trip with stops on the way is priced by distance.
+  const fixed = i.businessContract ? { rule: i.businessContract.rule, reversed: false } : i.tripType === 'One Way' && !i.stops?.length && i.fixedRoutes?.length && hasId(i.pickup.id) && hasId(i.drop.id)
     ? matchFixedRoute(i.fixedRoutes, { originId: i.pickup.id, destinationId: i.drop.id, categoryId: i.category.id, serviceId: i.serviceId ?? '', brand: i.brand, fareService: fareServiceKey(i.tripType), date: istDate(i.pickupAt.getTime()) })
     : null;
   if (fixed) {
     const tariff = effectiveTariff;
-    const q = withDiscounts(i, (discount) => quoteFixedRoute({
+    const q = withDiscounts(fixed.rule.peakAdjustment === 'apply' ? i : { ...i, adjustment: null }, (discount) => quoteFixedRoute({
       rule: fixed.rule, reversed: fixed.reversed, gstRate: tariff?.gstRate ?? CATEGORY_GST_RATE, tariffVersion: tariff?.version ?? 0, tariffClass: klass,
       routeKm: i.route.distanceKm*(i.businessContract&&i.tripType==='Round Trip'?2:1), durationMin: i.route.durationMin, pickupMs: i.pickupAt.getTime(), discount, adjustmentPercent: i.adjustment?.percent ?? 0, adjustmentDirection: i.adjustment?.direction,
     }));
@@ -763,6 +768,8 @@ import { effectiveAdjustment, loadFareAdjustment } from './fareConfig';
 import { adjustPartner, assertBookable, assertWithinLimits, evaluateRules, loadServiceRules, partnerPayoutRupees, ruleServiceText } from './serviceRules';
 import { approved, inIndia, roundTripPricingRoute, routeThrough } from './shared';
 import { requestIp } from './security';
+import { partnerRulesOf } from './domain/partnerRules';
+import { stopProblem } from './domain/stopLimits';
 import { rateLimited } from './http/util';
 
 function placeOf(v: any, role: string): GeoPlace {
@@ -822,7 +829,6 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
   assertServiceSupported(brand, multicity ? 'Multicity' : tripType);
   const rawStops = Array.isArray(input.stops) ? input.stops : [];
   if (rawStops.length > 8) throw new HttpsError('invalid-argument', 'Add no more than 8 intermediate stops.');
-  if (rawStops.length && tripType !== 'Round Trip') throw new HttpsError('invalid-argument', 'Intermediate stops are available for round trips only.');
   if (multicity && !rawStops.length) throw new HttpsError('invalid-argument', 'Add at least one city between your pickup and your final drop.');
   let [pickup, drop, ...stops] = await Promise.all([
     trustedCustomerPlace(placeOf(input.pickup, 'pickup'), input.pickup?.id),
@@ -867,6 +873,11 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
   if (problem || !when) throw new HttpsError('invalid-argument', problem || 'Choose the pickup date and time.');
   const tripEndAt = tripType === 'Round Trip' ? parsePickupInstant(input.tripEndAt) : null;
   const tripDays = tripType === 'Round Trip' && !multicity ? tripDaysOf(input.tripDays) : null;
+  // The office's stops-a-day numbers (Rules & Limits). One Way and Airport / Rental trips end on the day they start.
+  const stopDays = tripDays ?? (tripEndAt && when ? calendarDays(when.getTime(), tripEndAt.getTime()) : null) ?? 1;
+  const tooManyStops = stopProblem(partnerRulesOf((await operationsRead).data()), multicity ? 'Multicity' : tripType, rawStops.length, stopDays);
+  if (tooManyStops) throw new HttpsError('invalid-argument', tooManyStops);
+  if (tripType === 'One Way' && stops.length && straightKm(pickup, drop) < 0.1) throw new HttpsError('invalid-argument', 'A One Way trip ends at another place. To come back to the pickup choose Round Trip.');
   const route = await routeLookup;
   if (rideNow && tripType === 'One Way' && serviceName(pickup, drop, route.distanceKm, tripType) !== 'Local') {
     const tooSoon = pickupWindowProblem(when, now, window);

@@ -98,7 +98,7 @@ export function ChooseStep() {
   const sameAsPickup = !!pickup && !!drop && Math.abs(pickup.lat - drop.lat) < 0.0001 && Math.abs(pickup.lng - drop.lng) < 0.0001;
   // A Multicity tour does not return to the pickup: it ends at its own final drop.
   const returnsToPickup = tripType === 'Round Trip' && !draft.multicity;
-  const roundVia = draft.multicity ? draft.stops : returnsToPickup ? [...draft.stops, ...(sameAsPickup || !drop ? [] : [drop])] : [];
+  const roundVia = draft.multicity ? draft.stops : returnsToPickup ? [...draft.stops, ...(sameAsPickup || !drop ? [] : [drop])] : tripType === 'One Way' ? draft.stops : [];
 
   // A cab type the office turned off for this location is left out completely: no card, no tab.
   // Auto / Bike have no schedule: they appear only for a "ride now" Pickup & Drop trip from the Local sheet (it marks the

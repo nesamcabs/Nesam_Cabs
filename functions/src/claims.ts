@@ -28,6 +28,7 @@ import { assertAgentCashCover } from './agentMoney';
 import { payNotice, planPayToConfirmInTx } from './dutyPayments';
 import { cashShareOf, payToConfirmOf } from './domain/payToConfirm';
 import { assertDutyWallet, assertPenaltiesAcknowledged, assignByFor } from './partnerOps';
+import { assertDepositPriority } from './partnerMoneyRules';
 import { scheduledOffer } from './domain/offerSchedule';
 import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
 import { commitmentFields } from './bookingLifecycle';
@@ -126,6 +127,8 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
     const rideNow = party.kind === 'driver' && !!immediateLocalModeOf(offerDutyFacts(offer), offer.rideNow, (offer.publishedAt as Timestamp | undefined)?.toMillis?.() ?? null, pickupInstant(b)?.getTime() ?? null, Date.now());
     const pay = await planPayToConfirmInTx(tx, { bookingId, booking: b, payout: money(offer.offeredPayout), party: holder, partyId: holderId, partyName: holderName, supported: request.data?.payToConfirm === true, immediate: rideNow });
     await assertDutyWallet(tx, settings.data(), holder, holderId, fleetVendorId ? 'fleet' : 'self', !!pay);
+    // Priority Dispatch chooses its own order.
+    if (!priority) await assertDepositPriority(tx, holder, holderId, (offer.publishedAt as Timestamp | undefined)?.toMillis?.() ?? 0, Date.now(), fleetVendorId ? 'fleet' : 'self');
     const mode = POSTING_MODES.includes(offer.mode) ? (offer.mode as PostingMode) : null;
     // A bidding duty can also be taken outright at its current payout (the same as a bid equal to it); the lowest amount a
     // vendor will accept is still entered as a bid.
@@ -286,6 +289,7 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
     if (rate > fare) throw new HttpsError('failed-precondition', `A counter amount cannot exceed the customer fare (₹${fare.toLocaleString('en-IN')}).`);
     if (money(offer.ceiling) > 0 && rate > money(offer.ceiling)) throw new HttpsError('failed-precondition', `A counter amount cannot exceed the ceiling (₹${money(offer.ceiling).toLocaleString('en-IN')}).`);
     if (existing.exists && existing.data()!.status !== 'Pending Review') throw new HttpsError('failed-precondition', 'Your bid on this trip has already been decided.');
+    await assertDepositPriority(tx, fleetVendorId ? 'vendor' : party.kind, fleetVendorId || party.uid, publishedMs, Date.now(), fleetVendorId ? 'fleet' : 'self');
     await assertPenaltiesAcknowledged(tx, party.kind, party.uid);
     // The same gates as taking the duty: a fleet driver's vendor must be active, verified, up to date and funded.
     let fleetVendorName = '';

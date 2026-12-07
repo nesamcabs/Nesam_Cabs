@@ -325,7 +325,6 @@ html body .flow-page--cabs .fcab__foot { gap: 8px; padding-top: 6px; }
 html body .flow-page--cabs .fcab__price { row-gap: 0; }
 html body .flow-page--cabs .fcab__price .stk { gap: 6px; line-height: 1.1; }
 html body .flow-page--cabs .fcab__price .stk__was { font-size: .74rem; }
-html body .flow-page--cabs .fcab__price .stk__tag { padding: 1px 7px 1px 13px; font-size: .59rem; }
 html body .flow-page--cabs .fcab__price b,
 html body .flow-page--cabs .fcab.is-on .fcab__price b { font-size: 1.12rem; }
 html body .flow-page--cabs .fcab__price s { color: #6b7280; font-size: .68rem; font-weight: 700; }
@@ -499,7 +498,6 @@ html body .flow-page--cabs .cs-strip__sep { height: 12px; }
 html body .flow-page--cabs .cs-strip__km small { font-size: .63rem; }
 html body .flow-page--cabs .fcab__foot { gap: 6px; padding-top: 4px; }
 html body .flow-page--cabs .fcab__price .stk__was { font-size: .67rem; }
-html body .flow-page--cabs .fcab__price .stk__tag { font-size: .55rem; }
 html body .flow-page--cabs .fcab__price b,
 html body .flow-page--cabs .fcab.is-on .fcab__price b { font-size: .98rem; }
 html body .flow-page--cabs .fcab__price s, html body .flow-page--cabs .fcab__price small { font-size: .62rem; }

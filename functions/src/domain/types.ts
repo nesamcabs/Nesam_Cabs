@@ -109,6 +109,9 @@ export interface FareAdjustmentApplied {
   name: string;
   direction: 'increase' | 'decrease';
   percent: number;
+  /** Per-km adjustment only: the rupees per km and the km they were worked on (percent is then 0). */
+  perKm?: number;
+  km?: number;
   /** Signed rupees added to (or removed from) the package total. */
   amount: number;
 }

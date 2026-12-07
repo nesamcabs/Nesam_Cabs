@@ -4,28 +4,30 @@
 // Razorpay Checkout runs in a WebView (phone) or an iframe (web build). Nothing changes until the server verifies the captured
 // payment; the cards then show the server's own account of what happened.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from './Text';
 import { NxIcon } from './Icon';
-import { NxBadge, NxButton, NxCardHeading, NxFormError, NxInfo, NxRow, NxSheet, NxTextButton } from './primitives';
-import { NxStrip } from './NxStrip';
+import { NxButton, NxCardHeading, NxFormError, NxInfo, NxRow, NxSheet } from './primitives';
 import { NxDialog } from './Dialog';
+import { DepositRing } from './DepositRing';
+import { NxStrip } from './NxStrip';
 import { nx } from '../../theme/nx';
 import { formatDateTime, formatINR } from '../../utils/format';
 import { useDriverData } from '../../context/DriverData';
 import {
   createDepositPayment,
   createDuesPayment,
+  createWalletRecharge,
   duesOutcomeText,
   getDuesSummary,
   parseCheckoutMessage,
   partnerCheckoutHtml,
   partnerPaymentError,
-  requestDepositRefund,
   verifyDepositPayment,
   verifyDuesPayment,
+  verifyWalletRecharge,
   watchDeposit,
   watchDepositPayments,
   watchDepositPolicy,
@@ -34,6 +36,8 @@ import {
   type DuesSummary,
   type PartnerOrder,
 } from '../../services/partnerPayments';
+import { NO_DEPOSIT_POLICY, requiredDeposit } from '../../utils/depositPriority';
+import { partnerRules } from '../../utils/partnerRules';
 
 type Success = { orderId: string; paymentId: string; signature: string };
 
@@ -159,6 +163,28 @@ export function DuesCard() {
   );
 }
 
+/** One of the two equal cards on top of the Wallet page: a heading, a ring, the amount and one line under it. */
+export function WalletHalf({ title, ring, value, valueColor, state, stateColor, children }: {
+  title: string;
+  ring: React.ComponentProps<typeof DepositRing>;
+  value: string;
+  valueColor?: string;
+  state: string;
+  stateColor: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <View style={styles.half}>
+      <View style={styles.halfStrip} pointerEvents="none"><NxStrip height={3} /></View>
+      <Text style={styles.halfTitle} numberOfLines={1}>{title}</Text>
+      <DepositRing {...ring} />
+      <Text style={[styles.halfValue, valueColor ? { color: valueColor } : null]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={[styles.halfState, { color: stateColor }]} numberOfLines={1} adjustsFontSizeToFit>{state}</Text>
+      {children}
+    </View>
+  );
+}
+
 /**
  * The owner driver's security recharge, as in the vendor app: the office fixes the amount and the driver pays what is
  * still due in one payment. `card` shows what is held, `dialogs` must be rendered for `ask` to work.
@@ -167,14 +193,15 @@ export function useSecurityRecharge() {
   const { account } = useDriverData();
   const uid = account.driver.id;
   const [deposit, setDeposit] = useState<DepositState | null>(null);
-  const [required, setRequired] = useState(0);
+  const [policy, setPolicy] = useState(NO_DEPOSIT_POLICY);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState('');
   const [order, setOrder] = useState<PartnerOrder | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   useEffect(() => (uid ? watchDeposit(uid, setDeposit, () => setDeposit(null)) : undefined), [uid]);
-  useEffect(() => watchDepositPolicy(setRequired), []);
+  useEffect(() => watchDepositPolicy(setPolicy), []);
+  const required = requiredDeposit(policy, deposit);
   // Every recharge payment, listened to only while the history dialog is open.
   const [history, setHistory] = useState(false);
   const [payments, setPayments] = useState<DepositPayment[] | null>(null);
@@ -213,10 +240,10 @@ export function useSecurityRecharge() {
       const v = await verifyDepositPayment(r.orderId, r.paymentId, r.signature);
       setMsg(
         v.status === 'credited'
-          ? { tone: 'green', text: v.amount ? `${formatINR(v.amount)} added to your security recharge.` : 'Your security recharge is updated.' }
+          ? { tone: 'green', text: v.amount ? `${formatINR(v.amount)} added to your security deposit.` : 'Your security deposit is updated.' }
           : v.status === 'held'
             ? { tone: 'amber', text: v.message || 'Your payment was received and is held for NESAM to review.' }
-            : { tone: 'neutral', text: v.message || 'Your payment is being confirmed. The recharge updates shortly.' },
+            : { tone: 'neutral', text: v.message || 'Your payment is being confirmed. The deposit updates shortly.' },
       );
     } catch (e) {
       setMsg({ tone: 'red', text: partnerPaymentError(e) });
@@ -224,19 +251,6 @@ export function useSecurityRecharge() {
       setBusy(false);
     }
   };
-  const askRefund = () =>
-    Alert.alert('Request recharge refund?', 'The recharge is refunded at Full & Final settlement, after account closure, completed duties and clearance of outstanding accounts.', [
-      { text: 'Not now', style: 'cancel' },
-      {
-        text: 'Request refund',
-        onPress: () => {
-          requestDepositRefund().then(
-            () => setMsg({ tone: 'green', text: 'Refund request sent. The office settles it at full & final settlement.' }),
-            (e: unknown) => setMsg({ tone: 'red', text: partnerPaymentError(e) }),
-          );
-        },
-      },
-    ]);
 
   const badge = closed
     ? { label: deposit?.status ?? '', tone: 'amber' as const }
@@ -245,42 +259,50 @@ export function useSecurityRecharge() {
       : { label: deposit?.status ?? 'Not recorded', tone: deposit?.status === 'Active' ? ('green' as const) : ('neutral' as const) };
 
   const pct = required > 0 ? Math.min(100, Math.max(0, Math.round((held / required) * 100))) : 0;
+  const toneColor = { green: nx.green, red: nx.red, amber: nx.amber, neutral: nx.muted }[badge.tone];
 
   const card = (
-    <View style={styles.recharge}>
-      <View style={styles.rechargeStrip} pointerEvents="none"><NxStrip height={3} /></View>
-      <View style={styles.rechargeHead}>
-        <View style={styles.rechargeTag}>
-          <View style={styles.rechargeTagDot} />
-          <Text style={styles.rechargeTagText}>SECURITY RECHARGE</Text>
-        </View>
-        <NxBadge label={badge.label} tone={badge.tone} />
+    <WalletHalf
+      title="SECURITY DEPOSIT"
+      ring={{
+        share: required ? pct / 100 : held > 0 ? 1 : 0,
+        color: toneColor,
+        celebrate: !!deposit && !closed && required > 0 && remaining === 0,
+        label: required ? `Security deposit ${pct}% funded` : 'Security deposit',
+      }}
+      value={formatINR(held)}
+      state={badge.label}
+      stateColor={toneColor}
+    >
+      {/* Gone once the deposit is paid in full: only the card stays. */}
+      {canRecharge ? <NxButton compact title={`Pay ${formatINR(remaining)}`} accessibilityLabel={`Pay deposit ${formatINR(remaining)}`} onPress={ask} style={styles.rechargePay} /> : null}
+      {!required && !closed && !held ? <Text style={styles.rechargeHint}>NESAM has not set the deposit amount yet.</Text> : null}
+      {deposit?.status === 'Refund requested' ? <Text style={styles.rechargeHint}>The refund is processed after open duties and outstanding accounts are cleared.</Text> : null}
+    </WalletHalf>
+  );
+
+  // Its own line under the two cards, cut like a ticket: a stub, a row of perforations, then the words.
+  const historyRow = (
+    <Pressable accessibilityRole="button" accessibilityLabel="Deposit history" onPress={() => setHistory(true)} style={({ pressed }) => [styles.ticket, pressed && { opacity: 0.8 }]}>
+      <View style={styles.ticketStub}>
+        <NxIcon name="clock" size={17} color={nx.red} />
       </View>
-      <View style={styles.rechargeTop}>
-        <Text style={styles.rechargeValue} numberOfLines={1}>
-          {formatINR(held)}
-          {required ? <Text style={styles.rechargeOf}> of {formatINR(required)}</Text> : null}
-        </Text>
-        {required ? <Text style={[styles.rechargePct, remaining === 0 && { color: nx.green }]}>{pct}%</Text> : null}
+      <View style={styles.ticketTear} pointerEvents="none">
+        <View style={[styles.ticketNotch, styles.ticketNotchTop]} />
+        {[0, 1, 2, 3, 4].map((k) => <View key={k} style={styles.ticketDash} />)}
+        <View style={[styles.ticketNotch, styles.ticketNotchBottom]} />
       </View>
-      {required ? (
-        <View style={styles.progressTrack} accessibilityLabel={`Security recharge ${pct}% funded`}>
-          <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: remaining > 0 ? nx.red : nx.green }]} />
-        </View>
-      ) : null}
-      {!required && !closed && !held ? <Text style={styles.rechargeNote}>NESAM has not set the recharge amount yet.</Text> : null}
-      {deposit?.status === 'Refund requested' ? <Text style={styles.rechargeNote}>The refund is processed after open duties and outstanding accounts are cleared.</Text> : null}
-      <View style={styles.rechargeFooter}>
-        <NxTextButton title="Recharge history" onPress={() => setHistory(true)} />
-        {deposit?.status === 'Active' && deposit.amount > 0 ? <NxTextButton title="Request recharge refund" onPress={askRefund} /> : null}
+      <Text style={styles.ticketText} numberOfLines={1}>Deposit history</Text>
+      <View style={styles.ticketGo}>
+        <NxIcon name="chevron" size={13} color={nx.white} strokeWidth={2.4} />
       </View>
-    </View>
+    </Pressable>
   );
 
   const dialogs = (
     <>
       {asking ? (
-        <NxDialog visible compact onClose={() => setAsking(false)} title="Add to security recharge" locked={busy} footer={<NxButton title="Pay now" accessibilityLabel={`Pay ${formatINR(remaining)}`} loading={busy} disabled={remaining <= 0} onPress={() => void start()} />}>
+        <NxDialog visible compact onClose={() => setAsking(false)} title="Pay security deposit" locked={busy} footer={<NxButton title="Pay now" accessibilityLabel={`Pay ${formatINR(remaining)}`} loading={busy} disabled={remaining <= 0} onPress={() => void start()} />}>
           <View style={styles.fixed}>
             <View style={styles.fixedTop}>
               <Text style={styles.fixedLabel}>Amount to pay</Text>
@@ -293,14 +315,14 @@ export function useSecurityRecharge() {
         </NxDialog>
       ) : null}
       {history ? (
-        <NxDialog visible compact onClose={() => setHistory(false)} title="Recharge history">
+        <NxDialog visible compact onClose={() => setHistory(false)} title="Deposit history">
           {paymentsFailed ? <NxFormError message="The history could not be loaded. Please try again." /> : null}
           {!paymentsFailed && payments === null ? <Text style={styles.rechargeNote}>Loading…</Text> : null}
-          {payments && !payments.length ? <Text style={styles.rechargeNote}>No recharges yet. Your security recharge payments will appear here.</Text> : null}
+          {payments && !payments.length ? <Text style={styles.rechargeNote}>No payments yet. Your security deposit payments will appear here.</Text> : null}
           {payments?.map((p, i) => (
             <View key={p.id} style={[styles.payRow, i === payments.length - 1 && { borderBottomWidth: 0 }]}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.payTitle} numberOfLines={1}>{p.status === 'Added' ? 'Added to your recharge' : 'Held for NESAM review'}</Text>
+                <Text style={styles.payTitle} numberOfLines={1}>{p.status === 'Added' ? 'Added to your deposit' : 'Held for NESAM review'}</Text>
                 <Text style={styles.rechargeNote} numberOfLines={1}>{formatDateTime(p.at)}</Text>
               </View>
               <Text style={[styles.payAmount, p.status === 'Added' && { color: nx.green }]}>{p.status === 'Added' ? '+' : ''}{formatINR(p.amount)}</Text>
@@ -308,45 +330,159 @@ export function useSecurityRecharge() {
           ))}
         </NxDialog>
       ) : null}
-      <CheckoutModal order={order} description="Security recharge" onSuccess={(r) => void done(r)} onClose={() => setOrder(null)} />
+      <CheckoutModal order={order} description="Security deposit" onSuccess={(r) => void done(r)} onClose={() => setOrder(null)} />
     </>
   );
 
   // `due` stays 0 until the driver's own record has loaded.
-  return { card, dialogs, ask, canRecharge, due: deposit ? remaining : 0, message: msg };
+  return { card, historyRow, dialogs, ask, canRecharge, due: deposit ? remaining : 0, message: msg };
+}
+
+const QUICK_AMOUNTS = [200, 500, 1000, 2000];
+
+/** "Recharge" on the Wallet: the driver's own amount, added to the working wallet. `dialogs` must be rendered for `ask`. */
+export function useWalletRecharge() {
+  const [asking, setAsking] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [error, setError] = useState('');
+  const [order, setOrder] = useState<PartnerOrder | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<Msg>(null);
+  const { topupMin, topupMax } = partnerRules();
+
+  const ask = () => {
+    setAmount('');
+    setError('');
+    setMsg(null);
+    setAsking(true);
+  };
+  const start = async () => {
+    const value = Number(amount);
+    if (!Number.isSafeInteger(value) || value < topupMin || value > topupMax) {
+      setError(`Enter an amount from ${formatINR(topupMin)} to ${formatINR(topupMax)}.`);
+      return;
+    }
+    setError('');
+    setBusy(true);
+    try {
+      const next = await createWalletRecharge(value);
+      setAsking(false);
+      setOrder(next);
+    } catch (e) {
+      setError(partnerPaymentError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const done = async (r: Success) => {
+    setOrder(null);
+    setBusy(true);
+    setMsg({ tone: 'neutral', text: 'Confirming your payment…' });
+    try {
+      const v = await verifyWalletRecharge(r.orderId, r.paymentId, r.signature);
+      setMsg(
+        v.status === 'credited'
+          ? { tone: 'green', text: 'Money added to your wallet.' }
+          : { tone: 'neutral', text: v.message || 'Your payment is being confirmed. The wallet updates shortly.' },
+      );
+    } catch (e) {
+      setMsg({ tone: 'red', text: partnerPaymentError(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const dialogs = (
+    <>
+      {asking ? (
+        <NxDialog visible compact centred onClose={() => setAsking(false)} title="Recharge wallet" locked={busy} footer={<NxButton title={amount ? `Pay ${formatINR(Number(amount))}` : 'Pay'} loading={busy} disabled={!amount} onPress={() => void start()} />}>
+          <View style={styles.amountBox}>
+            <Text style={[styles.amountSign, !amount && styles.amountEmpty]}>₹</Text>
+            <TextInput
+              accessibilityLabel="Amount in rupees"
+              value={amount}
+              onChangeText={(t) => {
+                setAmount(t.replace(/\D/g, '').slice(0, 6));
+                setError('');
+              }}
+              keyboardType="number-pad"
+              placeholder="0"
+              placeholderTextColor="#C3C7CF"
+              style={[styles.amountInput, { width: Math.max(1, amount.length) * 22 + 6 }]}
+            />
+          </View>
+          <View style={styles.amountPicks}>
+            {QUICK_AMOUNTS.filter((v) => v >= topupMin && v <= topupMax).map((v) => (
+              <Pressable
+                key={v}
+                accessibilityRole="button"
+                accessibilityState={{ selected: amount === String(v) }}
+                onPress={() => {
+                  setAmount(String(v));
+                  setError('');
+                }}
+                style={[styles.amountPick, amount === String(v) && styles.amountPickOn]}
+              >
+                <Text style={[styles.amountPickText, amount === String(v) && { color: nx.red }]}>{formatINR(v)}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <NxFormError message={error} />
+          <Text style={styles.fine}>UPI, cards and net banking · Razorpay</Text>
+        </NxDialog>
+      ) : null}
+      <CheckoutModal order={order} description="Wallet recharge" onSuccess={(r) => void done(r)} onClose={() => setOrder(null)} />
+    </>
+  );
+
+  return { dialogs, ask, busy, message: msg };
 }
 
 const styles = StyleSheet.create({
   dues: { borderRadius: 16, borderColor: '#E4E7EC', paddingHorizontal: 15, paddingVertical: 14, marginBottom: 12 },
-  recharge: {
+  half: {
+    flex: 1,
+    minWidth: 0,
     overflow: 'hidden',
     backgroundColor: nx.white,
     borderWidth: 1,
     borderColor: '#E4E7EC',
-    borderRadius: 16,
-    paddingHorizontal: 15,
-    paddingTop: 15,
-    paddingBottom: 14,
-    marginBottom: 12,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingTop: 12,
+    paddingBottom: 12,
     shadowColor: '#162033',
     shadowOpacity: 0.06,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 5 },
     elevation: 1,
   },
-  rechargeStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
-  rechargeHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
-  rechargeTag: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, paddingVertical: 3.5, borderRadius: 999, backgroundColor: '#EEF3FF', borderWidth: 1, borderColor: '#C9D7FA' },
-  rechargeTagDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#2F5BD3' },
-  rechargeTagText: { fontSize: 10, lineHeight: 13, fontWeight: '700', letterSpacing: 0.8, color: '#2F5BD3' },
-  rechargeTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginTop: 12 },
-  rechargeValue: { fontSize: 22, lineHeight: 27, fontWeight: '700', letterSpacing: -0.5, color: nx.ink },
-  rechargeOf: { fontSize: 12.5, fontWeight: '500', color: nx.muted },
-  rechargePct: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: nx.redDark },
-  progressTrack: { height: 8, borderRadius: 999, backgroundColor: '#EEF1F6', overflow: 'hidden', marginTop: 10 },
-  progressFill: { height: '100%', borderRadius: 999 },
+  halfStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
+  halfTitle: { fontSize: 10, lineHeight: 13, fontWeight: '800', letterSpacing: 1, color: nx.muted, textAlign: 'center' },
+  halfValue: { fontSize: 18, lineHeight: 23, fontWeight: '700', letterSpacing: -0.4, color: nx.ink, textAlign: 'center' },
+  halfState: { fontSize: 11.5, lineHeight: 15, fontWeight: '800', textAlign: 'center' },
+  rechargePay: { alignSelf: 'stretch', marginTop: 8 },
+  rechargeHint: { fontSize: 11, lineHeight: 16, color: nx.muted, textAlign: 'center', marginTop: 8 },
   rechargeNote: { fontSize: 11, lineHeight: 16, color: nx.muted, marginTop: 10 },
-  rechargeFooter: { marginTop: 14, paddingTop: 10, borderTopWidth: 1, borderTopColor: nx.lineSoft, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  ticket: { flexDirection: 'row', alignItems: 'center', height: 50, marginBottom: 12, borderRadius: 14, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: nx.white, overflow: 'hidden', paddingRight: 12 },
+  ticketStub: { width: 52, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', backgroundColor: nx.redSoft },
+  ticketTear: { width: 12, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 3 },
+  ticketDash: { width: 1.5, height: 4, borderRadius: 1, backgroundColor: '#D5D9E0' },
+  // Half circles bitten out of the top and bottom edge, in the colour of the page behind.
+  ticketNotch: { position: 'absolute', left: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: nx.page },
+  ticketNotchTop: { top: -7 },
+  ticketNotchBottom: { bottom: -7 },
+  ticketText: { flex: 1, minWidth: 0, marginLeft: 6, fontSize: 13, fontWeight: '800', color: nx.ink },
+  ticketGo: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.red },
+  // The recharge popup: the amount large in the middle, ready amounts under it.
+  amountBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, height: 62, borderRadius: 14, backgroundColor: nx.page },
+  amountSign: { fontSize: 24, fontWeight: '700', color: nx.ink },
+  amountEmpty: { color: '#C3C7CF' },
+  amountInput: { padding: 0, fontSize: 34, fontWeight: '700', color: nx.ink, textAlign: 'center', ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) },
+  amountPicks: { flexDirection: 'row', gap: 7, marginTop: 10, marginBottom: 4 },
+  amountPick: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: nx.white },
+  amountPickOn: { borderColor: nx.red, backgroundColor: nx.redSoft },
+  amountPickText: { fontSize: 12.5, fontWeight: '700', color: nx.ink },
   payRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E7EAF0' },
   payTitle: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: nx.ink },
   payAmount: { fontSize: 14, fontWeight: '700', color: nx.text },

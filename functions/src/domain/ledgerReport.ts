@@ -25,6 +25,7 @@ const TRIP_TYPES = ['trip_earning', 'toll_reimbursement', 'extra_charge', 'cash_
 const LABEL: Record<string, string> = {
   penalty_deduction: 'Penalty', wallet_recharge: 'Wallet payment', due_payment: 'Dues paid', due_payment_held: 'Payment held for review',
   payout: 'Bank payout', duty_refund: 'Duty payment refunded', office_adjustment: 'NESAM office adjustment',
+  deposit_transfer: 'Moved to security deposit',
 };
 const EMPTY_TRIP: ReportTrip = { tripDate: '', tripType: '', customer: '', route: '', driver: '', vehicle: '', fare: 0 };
 const r2 = (n: number) => Math.round(n * 100) / 100;

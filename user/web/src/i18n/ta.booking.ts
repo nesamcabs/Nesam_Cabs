@@ -120,6 +120,7 @@ export const TA_BOOKING: Record<string, string> = {
   'Add an itinerary stop': 'பயண நிறுத்தத்தைச் சேர்',
   'Delete stop {n}': 'நிறுத்தம் {n}-ஐ நீக்கு',
   'Add stop': 'நிறுத்தம் சேர்',
+  'This trip can have up to {n} stops. Please remove the extra ones.': 'இந்தப் பயணத்தில் {n} நிறுத்தங்கள் வரை மட்டுமே சேர்க்கலாம். கூடுதலானவற்றை நீக்கவும்.',
   'Plan multi-stop itineraries with transparent upfront package quotes.': 'பல நிறுத்தங்கள் கொண்ட பயணத்தைத் திட்டமிடுங்கள் — முன்கூட்டியே தெளிவான பேக்கேஜ் கட்டணம்.',
   'Verified drivers. Upfront fares. Pay at drop.': 'சரிபார்க்கப்பட்ட ஓட்டுநர்கள். முன்கூட்டிய கட்டணம். இறங்கும்போது செலுத்துங்கள்.',
   'To airport': 'விமான நிலையத்துக்கு',

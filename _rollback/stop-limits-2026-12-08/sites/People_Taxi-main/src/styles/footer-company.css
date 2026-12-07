@@ -1,0 +1,42 @@
+/* Company line in the footer (6 Dec): who the brand is, with the registered address and phone, above the copyright row. */
+.footer__company {
+  position: relative;
+  margin: clamp(24px, 3vw, 40px) 0 0;
+  padding: 14px 8px;
+  border-top: 1px solid rgb(255 255 255 / 0.2);
+  color: var(--on-dark-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.75;
+  text-align: center;
+}
+.footer__company strong {
+  color: var(--on-dark);
+  font-weight: 700;
+}
+.footer__company i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 10px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+  opacity: 0.7;
+}
+.footer__company a {
+  color: var(--on-dark);
+  font-weight: 600;
+}
+.footer__company + .footer__legal {
+  margin-top: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.2);
+}
+@media (max-width: 640px) {
+  .footer__company i {
+    display: block;
+    width: 0;
+    height: 4px;
+    margin: 0;
+    opacity: 0;
+  }
+}

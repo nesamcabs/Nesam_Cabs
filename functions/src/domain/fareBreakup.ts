@@ -43,7 +43,7 @@ export function buildFareBreakup(fare: FareBreakdown, outstation: boolean): Fare
 
   if (fare.globalAdjustment) {
     const a = fare.globalAdjustment;
-    add({ key: 'adjustment', label: a.name || 'Fare adjustment', amount: a.amount, treatment: 'included', detail: `${a.direction === 'increase' ? '+' : '−'}${a.percent}% on the package total` });
+    add({ key: 'adjustment', label: a.name || 'Fare adjustment', amount: a.amount, treatment: 'included', detail: `${a.direction === 'increase' ? '+' : '−'}${a.perKm ? `₹${a.perKm} per km on ${a.km} km` : `${a.percent}% on the package total`}` });
   }
   if (fare.adminAdjustment) add({ key: 'agreed', label: 'Agreed fare adjustment', amount: fare.adminAdjustment, treatment: 'included', detail: 'Authorised by NESAM staff' });
   if (fare.discount > 0) {

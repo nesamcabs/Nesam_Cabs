@@ -5,6 +5,7 @@
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { ActionError, callFunction } from './callables';
+import { depositPolicyOf, NO_DEPOSIT_POLICY, type DepositPolicy } from '../utils/depositPriority';
 
 export interface PartnerOrder { orderId: string; amount: number; currency: string; keyId: string; name: string; phone: string }
 export interface DuesItem { label: string; amount: number }
@@ -12,7 +13,7 @@ export interface DuesSummary { payable: number; items: DuesItem[] }
 export interface DuesOrder extends PartnerOrder { payable: number; items: DuesItem[] }
 export interface DuesOutcome { status: 'applied' | 'partly_applied' | 'held' | 'pending'; captured?: number; applied?: number; held?: number; message?: string }
 export interface DepositOutcome { status: 'credited' | 'held' | 'pending'; amount?: number; message?: string }
-export interface DepositState { amount: number; status: string }
+export interface DepositState { amount: number; status: string; requiredAmount?: number }
 
 
 export const getDuesSummary = () => callFunction<Record<string, never>, DuesSummary>('getDuesSummary', {});
@@ -29,24 +30,23 @@ export function watchDeposit(uid: string, onChange: (d: DepositState) => void, o
     doc(db, 'partner_deposits', `driver_${uid}`),
     (s) => {
       const d = s.data();
-      onChange({ amount: typeof d?.amount === 'number' && Number.isFinite(d.amount) ? d.amount : 0, status: typeof d?.status === 'string' ? d.status : 'Not paid' });
+      onChange({ amount: typeof d?.amount === 'number' && Number.isFinite(d.amount) ? d.amount : 0, status: typeof d?.status === 'string' ? d.status : 'Not paid', requiredAmount: Number.isSafeInteger(d?.requiredAmount) && d!.requiredAmount > 0 ? d!.requiredAmount : 0 });
     },
     () => onError?.(),
   );
 }
 
-/** The recharge the office has fixed for owner drivers (settings/security_deposit); 0 means none is set. */
-export function watchDepositPolicy(onChange: (required: number) => void): () => void {
+/** The office's security deposit policy for owner drivers (settings/security_deposit). */
+export function watchDepositPolicy(onChange: (policy: DepositPolicy) => void): () => void {
   return onSnapshot(
     doc(db, 'settings', 'security_deposit'),
-    (s) => {
-      const d = s.data();
-      const amount = d?.driverRequired === true ? d.driverAmount : 0;
-      onChange(Number.isSafeInteger(amount) && amount > 0 ? amount : 0);
-    },
-    () => onChange(0),
+    (s) => onChange(depositPolicyOf(s.data(), 'driver')),
+    () => onChange(NO_DEPOSIT_POLICY),
   );
 }
+
+/** Money the driver adds to the working wallet (not the security deposit); the server checks the amount and the payment. */
+export const createWalletRecharge = (amount: number) => callFunction<{ amount: number }, PartnerOrder>('createWalletRecharge', { amount });
 
 /** One security-recharge payment: added to the recharge, or held for the office to review. */
 export interface DepositPayment { id: string; amount: number; status: 'Added' | 'Held for review'; at: Date | null }
@@ -84,8 +84,6 @@ export function watchLedgerAccess(onChange: (open: boolean) => void): () => void
 /** A fresh link to this driver's ledger statement for the period (empty days are open-ended). */
 export const ledgerFile = async (from: string, to: string): Promise<string> =>
   (await callFunction<{ from: string; to: string; file: boolean }, { url: string }>('partnerLedgerReport', { from, to, file: true }, 120000)).url;
-
-export const requestDepositRefund =() => callFunction<Record<string, never>, { ok: boolean }>('requestDepositRefund', {});
 
 /** A payment error in words a driver can act on. */
 export function partnerPaymentError(err: unknown): string {

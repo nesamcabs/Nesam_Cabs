@@ -3,9 +3,15 @@
 // and opens the duty to every eligible driver at the deadline. Delivery is at-least-once; advancePriorityDispatch is idempotent.
 const { QueueClient } = require('@vercel/queue');
 const { handlePriorityQueueMessage } = require('../../lib/priorityDispatch');
+const { sendDepositWave } = require('../../lib/jobs');
 
 module.exports = new QueueClient().handleNodeCallback(
   async (message) => {
+    // Security Deposit → "Paid first": the later notice for partners who have not paid (src/depositWave.ts).
+    if (message && message.kind === 'deposit-wave') {
+      if ((await sendDepositWave(String(message.bookingId))).early) throw new Error('deposit wave not due yet');
+      return;
+    }
     await handlePriorityQueueMessage(message);
   },
   {

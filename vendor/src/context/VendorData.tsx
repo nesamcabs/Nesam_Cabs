@@ -168,6 +168,15 @@ export function VendorDataProvider({ profile, record, children }: { profile: Ven
   useEffect(() => subscribeToPartnerRequests(vendorId, setRequests), [vendorId]);
   useEffect(() => subscribeToDeposit(vendorId, setDeposit), [vendorId]);
   useEffect(() => subscribeToDepositPolicy(setDepositPolicy), []);
+  // Security deposit "paid first": while some is due, a new duty is listed only after the office's minutes (the server
+  // refuses an earlier accept or bid). The clock runs only while that rule is on.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!depositPolicy.priorityOn) return undefined;
+    setClock(Date.now());
+    const timer = setInterval(() => setClock(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, [depositPolicy.priorityOn]);
   useEffect(() => subscribeToSettlementDues(vendorId, setDues), [vendorId]);
   useEffect(() => subscribeToOperations(setOps), []);
   const [dutyVisibility, setDutyVisibility] = useState<unknown>(null);
@@ -204,6 +213,10 @@ export function VendorDataProvider({ profile, record, children }: { profile: Ven
   );
 
   const value = useMemo<VendorDataValue>(() => {
+    // This partner's own amount, when the office set one, replaces the common one everywhere in the app.
+    const myPolicy = deposit?.requiredAmount ? { ...depositPolicy, required: true, amount: deposit.requiredAmount } : depositPolicy;
+    const unpaid = myPolicy.required && (deposit?.status === 'Active' ? deposit.amount : 0) < myPolicy.amount;
+    const waiting = (t: MarketTrip) => unpaid && !!myPolicy.priorityOn && !!t.publishedMs && clock < t.publishedMs + (myPolicy.minutes ?? 5) * 60000;
     const sorted = [...bookings].sort((a, b) => (b.confirmedAt?.getTime() ?? 0) - (a.confirmedAt?.getTime() ?? 0));
     const activeBookings = sorted.filter(isActiveBooking);
     return {
@@ -217,7 +230,7 @@ export function VendorDataProvider({ profile, record, children }: { profile: Ven
       awaitingDispatch: activeBookings.filter((b) => b.status === 'Confirmed' || (b.status === 'Assigned' && !b.driverId)),
       // Each duty carries the car name the admin gave its category ("Wagon R or Similar"), falling back to the class ("Hatchback").
       takenPriority: priority.taken.filter((t) => Date.now() - t.atMs < 10 * 60_000),
-      marketTrips: [...priority.offered, ...marketTrips.filter((t) => !priority.offered.some((o) => o.id === t.id))].map((t) => ({ ...t, carName: categoryNames.byId[t.vehicleCategoryId] || categoryNames.byName[t.vehicleCategory.trim().toLowerCase()] || t.carName || t.vehicleCategory })),
+      marketTrips: [...priority.offered, ...marketTrips.filter((t) => !priority.offered.some((o) => o.id === t.id) && !waiting(t))].map((t) => ({ ...t, carName: categoryNames.byId[t.vehicleCategoryId] || categoryNames.byName[t.vehicleCategory.trim().toLowerCase()] || t.carName || t.vehicleCategory })),
       bids,
       invites,
       links,
@@ -230,14 +243,14 @@ export function VendorDataProvider({ profile, record, children }: { profile: Ven
       errors,
       requests,
       deposit,
-      depositPolicy,
+      depositPolicy: myPolicy,
       dues,
       ops,
       dutyVisibility,
       tripRequests,
       openTripRequests: tripRequests.filter(requestIsOpen),
     };
-  }, [profile, record, vehicles, drivers, bookings, marketTrips, priority, categoryNames, bids, invites, links, vendorId, payouts, wallet, ledger, errors, requests, deposit, depositPolicy, dues, ops, dutyVisibility, tripRequests]);
+  }, [profile, record, vehicles, drivers, bookings, marketTrips, priority, categoryNames, bids, invites, links, vendorId, payouts, wallet, ledger, errors, requests, deposit, depositPolicy, clock, dues, ops, dutyVisibility, tripRequests]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

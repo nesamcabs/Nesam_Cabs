@@ -1,0 +1,220 @@
+/* Footer: a white sheet under a mocha rule, the booking call-out drawn as a road line from Theni */
+.site-footer {
+  padding-top: var(--s-10);
+  background: #fff;
+  border-top: 5px solid var(--mocha);
+  color: var(--muted);
+}
+
+.footer-road {
+  max-width: 720px;
+  margin-inline: auto;
+  text-align: center;
+}
+.footer-road__ends {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--s-4);
+  margin-bottom: 12px;
+}
+.footer-road__ends > div:first-child {
+  text-align: left;
+}
+.footer-road__ends > div:last-child {
+  text-align: right;
+}
+.footer-road__ends small {
+  display: block;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.footer-road__ends strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--mocha);
+}
+.footer-road__line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--brand);
+}
+/* start: an open ring; end: a filled dot */
+.footer-road__line i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--mocha);
+  border-radius: 50%;
+}
+.footer-road__line i:last-child {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+.footer-road__line span {
+  flex: 1;
+  border-top: 2px dashed var(--brand-line);
+}
+.footer-road__line svg {
+  flex: none;
+}
+.site-footer .footer-road__go {
+  display: inline-grid;
+  place-items: center;
+  min-width: 240px;
+  min-height: 48px;
+  margin-top: 20px;
+  padding-inline: 28px;
+  border-radius: 8px;
+  background: var(--mocha);
+  color: #fff;
+  font-weight: 600;
+}
+.site-footer .footer-road__go:hover {
+  background: var(--brand-hover);
+  color: #fff;
+}
+.footer-road p {
+  margin: 8px 0 0;
+  font-size: var(--fs-2xs);
+}
+
+.site-footer__top {
+  padding-block: var(--s-10) var(--s-8);
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  gap: var(--s-8);
+}
+.site-footer h4 {
+  color: var(--brand-hover);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  margin-bottom: var(--s-3);
+}
+.site-footer ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-footer a {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.site-footer a:hover {
+  color: var(--brand-hover);
+}
+.footer-brand {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.footer-brand p {
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  max-width: 300px;
+}
+.site-footer .footer-mark {
+  justify-self: start;
+  color: var(--mocha);
+}
+.footer-mark svg {
+  display: block;
+  width: 132px;
+  height: 68px;
+}
+
+.footer-company {
+  padding: 13px 10px;
+  border-block: 1px solid var(--line);
+  text-align: center;
+  font-size: var(--fs-xs);
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+.footer-company strong {
+  color: var(--ink);
+}
+.footer-company strong:first-child {
+  color: var(--brand-hover);
+}
+.footer-company i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 10px;
+  border-radius: 50%;
+  background: var(--brand);
+  vertical-align: middle;
+}
+.site-footer .footer-company a {
+  font-size: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.site-footer__bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px var(--s-4);
+  padding-block: var(--s-4);
+  text-align: center;
+  font-size: var(--fs-2xs);
+}
+
+@media (max-width: 899.98px) {
+  .site-footer {
+    padding-top: var(--s-6);
+  }
+  .site-footer__top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-5);
+    padding-block: var(--s-6) var(--s-5);
+  }
+  .footer-brand {
+    grid-column: 1 / -1;
+    justify-items: center;
+    text-align: center;
+  }
+  .site-footer .footer-mark {
+    justify-self: center;
+  }
+  /* the routes are already on the page: left out here to keep a phone short */
+  .footer-routes {
+    display: none;
+  }
+  .site-footer__top > div:not(.footer-brand) {
+    text-align: center;
+  }
+  .site-footer__bottom {
+    justify-content: center;
+    /* room for the floating call button */
+    padding-bottom: 84px;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .footer-road__ends strong {
+    font-size: 0.95rem;
+  }
+  .site-footer .footer-road__go {
+    width: 100%;
+  }
+  .footer-company i {
+    display: block;
+    width: 0;
+    height: 4px;
+    margin: 0;
+    background: transparent;
+  }
+}

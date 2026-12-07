@@ -414,6 +414,7 @@ export const priceMulticityEnquiry = onCall({ timeoutSeconds: 60 }, async (reque
   if (adjustment) {
     amounts.pricing.adjustmentPercent = adjustment.percent;
     amounts.pricing.adjustmentDirection = adjustment.direction;
+    if (adjustment.perKm) amounts.pricing.adjustmentPerKm = adjustment.perKm;
     amounts.fare = { ...finalizeFare({ pricing: amounts.pricing, totalKm, endMs }).fare, durationMin };
     if (amounts.fare.globalAdjustment) amounts.fare.globalAdjustment = { ...amounts.fare.globalAdjustment, id: adjustment.id, name: adjustment.name };
   }

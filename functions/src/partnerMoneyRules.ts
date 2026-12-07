@@ -9,6 +9,8 @@ import { inr, notify } from './notify';
 import { text } from './shared';
 import { autoTripTypeOf } from './domain/publishing';
 import { depositShortfall, noShowShareAmount, noShowShareOf } from './domain/updates';
+import { depositDueOf, depositOpensAt } from './domain/securityDeposit';
+import { formatDateTime12 } from './domain/time';
 
 /** Refuses a new duty while the mandatory deposit is short. Reads only; call before the transaction writes. */
 export async function assertDutyDeposit(tx: Transaction, kind: 'driver' | 'vendor', uid: string, reader: 'self' | 'fleet' | 'office'): Promise<void> {
@@ -23,6 +25,33 @@ export async function assertDutyDeposit(tx: Transaction, kind: 'driver' | 'vendo
     : reader === 'fleet' ? `Your fleet partner has ${amount} of security deposit to pay. Ask them to pay it, then try again.`
     : `This fleet partner has ${amount} of security deposit to pay, so it cannot take a new duty.`;
   throw new HttpsError('failed-precondition', message, { code: 'deposit-unpaid', short });
+}
+
+/**
+ * Security Deposit → "Paid first": a partner whose deposit is not fully paid gets a new duty only after the office's
+ * minutes from publication. Reads only; call before the transaction writes.
+ */
+export async function assertDepositPriority(tx: Transaction, kind: 'driver' | 'vendor', uid: string, publishedMs: number, nowMs: number, reader: 'self' | 'fleet' = 'self'): Promise<void> {
+  const policy = (await tx.get(db.doc('settings/security_deposit'))).data();
+  const opens = depositOpensAt(policy, publishedMs);
+  if (!opens || nowMs >= opens) return;
+  const deposit = (await tx.get(db.doc(`partner_deposits/${kind}_${uid}`))).data();
+  if (!depositDueOf(kind, policy, deposit)) return;
+  const at = formatDateTime12(new Date(opens));
+  const message = reader === 'fleet' ? `This duty is first for partners who paid the security deposit. It opens to you at ${at}.`
+    : `This duty is first for those who paid the security deposit. It opens to you at ${at}. Pay your deposit to get duties first.`;
+  throw new HttpsError('failed-precondition', message, { code: 'not-released', opensAtMs: opens });
+}
+
+/** Of these deposit holders (`driver_{uid}` / `vendor_{uid}`), the ones who still have security deposit to pay. */
+export async function unpaidDepositHolders(policy: unknown, holders: string[]): Promise<Set<string>> {
+  const ids = [...new Set(holders)];
+  const out = new Set<string>();
+  for (let i = 0; i < ids.length; i += 300) {
+    const snaps = await db.getAll(...ids.slice(i, i + 300).map((id) => db.doc(`partner_deposits/${id}`)));
+    for (const s of snaps) if (depositDueOf(s.id.startsWith('vendor_') ? 'vendor' : 'driver', policy, s.data())) out.add(s.id);
+  }
+  return out;
 }
 
 /**

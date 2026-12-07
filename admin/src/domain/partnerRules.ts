@@ -44,6 +44,9 @@ export const RULE_GROUPS: RuleGroup[] = [
     title: "Customer website",
     rules: [
       { key: "showNearbyDrivers", label: "Show nearby drivers", help: "The “drivers nearby” card and the cars on the Local and Rental map of the customer websites. Off hides both. Bookings and who gets a duty are not affected.", unit: "", def: 1, min: 0, max: 1, onOff: true },
+      { key: "stopsPerDayOneWay", label: "One Way stops", help: "Stops a customer may add on a One Way trip. 0 hides “Add stop”. A trip with stops is priced on the road through them, never on a fixed route fare. Office bookings are not limited by this.", unit: "stops a day", def: 3, min: 0, max: 8 },
+      { key: "stopsPerDayRoundTrip", label: "Round Trip stops", help: "Stops a customer may add for each day of a Round Trip: with 3, a 2-day trip takes 6. One booking never takes more than 8. 0 hides “Add stop”. Office bookings are not limited by this.", unit: "stops a day", def: 3, min: 0, max: 8 },
+      { key: "stopsPerDayMulticity", label: "Multicity stops", help: "Cities a customer may add between pickup and drop of a Multicity tour (booked for one date). At least 1. Office bookings are not limited by this.", unit: "stops a day", def: 3, min: 1, max: 8 },
     ],
   },
   {

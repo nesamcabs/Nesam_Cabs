@@ -1,0 +1,37 @@
+/* The optional "Need help booking?" card. Small, at the bottom left, never covering the whole screen. Uses the site's own brand colours. */
+.lead-assist { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40; width: min(320px, calc(100vw - 32px)); padding: 16px 16px 14px; border: 1px solid var(--brand-line, #dcdfe4); border-radius: 16px; background: #fff; box-shadow: 0 10px 30px rgba(16, 24, 40, .16); color: var(--ink, #14171c); font-size: 14px; }
+.lead-assist__title { margin: 0 24px 10px 0; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.lead-assist__x { position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: #667085; font-size: 20px; line-height: 1; cursor: pointer; }
+/* The ringing phone: a round button with rings, and a small speech label. */
+.lead-assist--fab { display: flex; align-items: center; gap: 14px; width: auto; padding: 0; border: 0; background: none; box-shadow: none; }
+.lead-assist__fab { position: relative; flex: none; display: grid; place-items: center; width: 64px; height: 64px; border: 0; border-radius: 50%; background: var(--brand, #c8181f); color: #fff; cursor: pointer; box-shadow: 0 8px 22px rgba(16, 24, 40, .28); }
+.lead-assist__fab svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lead-assist__say { position: relative; padding: 10px 34px 10px 14px; border-radius: 14px; background: #fff; box-shadow: 0 8px 22px rgba(16, 24, 40, .18); font-size: 14px; line-height: 1.3; }
+.lead-assist__say b { display: block; }
+.lead-assist__say span { color: #667085; font-size: 12px; }
+.lead-assist__say::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-left: 0; border-right-color: #fff; }
+.lead-assist__sayx { position: absolute; top: 4px; right: 6px; width: 24px; height: 24px; border: 0; background: none; color: #667085; font-size: 18px; line-height: 1; cursor: pointer; }
+.lead-assist__two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lead-assist__actions, .lead-assist__form { display: flex; flex-direction: column; gap: 8px; }
+.lead-assist__btn, .lead-assist__primary { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--brand-line, #dcdfe4); border-radius: 10px; background: #fff; color: var(--ink, #14171c); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.lead-assist__primary { border-color: var(--brand, #c8181f); background: var(--brand, #c8181f); color: #fff; }
+.lead-assist__primary:disabled { opacity: .6; cursor: default; }
+.lead-assist__link { align-self: center; padding: 4px 8px; border: 0; background: none; color: #667085; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.lead-assist__form input[type='text'], .lead-assist__form input[type='tel'] { min-height: 42px; padding: 0 12px; border: 1px solid var(--brand-line, #dcdfe4); border-radius: 10px; font: inherit; }
+.lead-assist__consent { display: flex; align-items: flex-start; gap: 8px; color: #475467; font-size: 12.5px; line-height: 1.4; }
+.lead-assist__consent input { margin-top: 2px; }
+.lead-assist__error { margin: 0; color: #b42318; font-size: 12.5px; }
+@media (max-width: 899px) {
+  /* above the bottom navigation and the call button */
+  .lead-assist { left: 12px; right: 12px; width: auto; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .lead-assist--fab { right: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lead-assist__fab::before, .lead-assist__fab::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--brand, #c8181f); animation: lead-ring 2s infinite; }
+  .lead-assist__fab::after { animation-delay: 1s; }
+  .lead-assist__fab svg { animation: lead-shake 2.4s infinite; }
+  @keyframes lead-ring { 0% { transform: scale(.85); opacity: .7; } 100% { transform: scale(1.9); opacity: 0; } }
+  @keyframes lead-shake { 0%, 60%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
+  .lead-assist { animation: lead-assist-in .18s ease-out; }
+  @keyframes lead-assist-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+}

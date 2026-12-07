@@ -7,6 +7,7 @@ export { onPublicReviewWritten,onPublicServiceWritten,onPublicPackageWritten,onP
 export { createRazorpayOrder, verifyRazorpayPayment, createBookingPaymentLink } from './payments';
 export { razorpayWebhook } from './paymentWebhook';
 export { getCustomerWallet, createCustomerWalletTopup, verifyCustomerWalletTopup, payBookingFromWallet } from './customerWallet';
+export { setDepositRequirement, moveWalletToDeposit } from './depositOffice';
 export { reconcile } from './reconcile';
 export { recordExtraUsage, reviewExtraUsage } from './extraUsage';
 export { createAdminBooking, overrideBookingFare } from './adminBookings';

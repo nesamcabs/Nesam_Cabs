@@ -41,6 +41,7 @@ const ENTRY: Record<string, { label: string; tab: WalletTab; icon: IconName }> =
   due_payment_held: { label: 'Dues payment · held for review', tab: 'Payments', icon: 'add-circle-outline' },
   office_adjustment: { label: 'NESAM office adjustment', tab: 'Payments', icon: 'swap-horizontal' },
   duty_refund: { label: 'Duty payment refunded', tab: 'Payments', icon: 'swap-horizontal' },
+  deposit_transfer: { label: 'Moved to security deposit', tab: 'Payments', icon: 'swap-horizontal' },
 };
 const STATUS: Record<string, string> = {
   pending: 'Awaiting customer payment', available: 'Available', reserved: 'Held for payout', completed: 'Completed', cancelled: 'Released', held: 'Held by NESAM for review',
