@@ -1,15 +1,15 @@
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 
 /**
- * The sidebar logo (public/brand/admin.png) with its one animation: a small cab drives up the road in the mark,
- * the pin hops when it arrives, and a light passes over "NESAM". It plays once when the admin opens and again on
+ * The sidebar logo (public/brand/admin-cabs.png, NESAM CABS with its Tamil line, 7 Dec) with its one animation: a small cab drives up the road in the mark,
+ * the pin hops when it arrives, and a light passes over the red parts. It plays once when the admin opens and again on
  * hover. At rest only the picture is drawn, so the logo itself looks exactly as before.
- * All numbers below are in the picture's own 2172 x 724 space.
+ * All numbers below are in a 1782 x 471 space (the file itself is two thirds of that size).
  */
-const IMG = "/brand/admin.png";
-const BG = "#eeeeee";
-const ROAD = "M175 497 C195 520 230 522 262 517 C330 508 400 485 460 450 C515 418 555 375 578 335 C600 295 610 260 609 225 C608 200 603 185 598 170";
-const PIN = "M596 170 C586 150 560 134 560 111 C560 91 576 76 596 76 C617 76 633 91 633 111 C633 134 606 150 596 170 Z";
+const IMG = "/brand/admin-cabs.png";
+const BG = "#fefefe";
+const ROAD = "M56 364 C79 369 104 367 129 364 C159 360 186 354 214 344 C242 334 266 322 290 306 C314 290 334 270 351 246 C369 222 380 196 387 170 C394 145 395 125 393 110 C392 102 390 97 387 92";
+const PIN = "M386 90 C380 80 368 70 368 58 C368 48 376 40 386 40 C396 40 404 48 404 58 C404 70 392 80 386 90 Z";
 const LENGTH = 4.2; // seconds
 
 const seg = (t: number, a: number, b: number) => Math.max(0, Math.min(1, (t - a) / (b - a)));
@@ -61,22 +61,22 @@ const BrandBanner = forwardRef<BrandBannerHandle>(function BrandBanner(_, ref) {
       const ahead = path.getPointAtLength(Math.min(length, p * length + 8));
       const behind = path.getPointAtLength(Math.max(0, p * length - 8));
       const angle = (Math.atan2(ahead.y - behind.y, ahead.x - behind.x) * 180) / Math.PI;
-      cab.current?.setAttribute("transform", `translate(${at.x} ${at.y}) rotate(${angle}) scale(${1.45 - 0.8 * p})`);
+      cab.current?.setAttribute("transform", `translate(${at.x} ${at.y}) rotate(${angle}) scale(${1.16 - 0.64 * p})`);
       cab.current?.setAttribute("opacity", String(seg(t, 0.1, 0.4) * (1 - seg(t, 2.25, 2.5))));
 
       // The pin is lifted off the picture only while it hops.
       const jump = seg(t, 2.35, 3.05);
       pinLayer.current?.setAttribute("opacity", jump > 0 && jump < 1 ? "1" : "0");
-      pin.current?.setAttribute("transform", `translate(0 ${-62 * hop(jump)})`);
+      pin.current?.setAttribute("transform", `translate(0 ${-34 * hop(jump)})`);
 
       ripples.current.forEach((ring, i) => {
         const r = seg(t, 2.4 + i * 0.35, 3.4 + i * 0.35);
-        ring?.setAttribute("rx", String(15 + r * 105));
-        ring?.setAttribute("ry", String(6 + r * 40));
+        ring?.setAttribute("rx", String(9 + r * 63));
+        ring?.setAttribute("ry", String(4 + r * 24));
         ring?.setAttribute("opacity", String(r > 0 && r < 1 ? 1 - r : 0));
       });
 
-      shine.current?.setAttribute("x", String(-300 + seg(t, 2.8, 4.1) * 2750));
+      shine.current?.setAttribute("x", String(-300 + seg(t, 2.8, 4.1) * 2250));
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
@@ -84,20 +84,20 @@ const BrandBanner = forwardRef<BrandBannerHandle>(function BrandBanner(_, ref) {
   }, [playing]);
 
   return (
-    <svg className="ds-brand__banner" viewBox="0 0 2172 724" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-      <image href={IMG} width="2172" height="724" />
+    <svg className="ds-brand__banner" viewBox="0 0 1782 471" aria-hidden="true" focusable="false">
+      <image href={IMG} width="1782" height="471" />
       {playing && (
         <g>
           <defs>
             <clipPath id={`${uid}pin`}>
-              <path d={PIN} transform="translate(596 123) scale(1.06) translate(-596 -123)" />
+              <path d={PIN} transform="translate(386 63) scale(1.06) translate(-386 -63)" />
             </clipPath>
             {/* White wherever the picture is red, so the light falls only on the red letters and ring. */}
             <filter id={`${uid}red`} colorInterpolationFilters="sRGB">
               <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  3 -3 0 0 -0.7" />
             </filter>
-            <mask id={`${uid}mask`} maskUnits="userSpaceOnUse" x="0" y="0" width="2172" height="724">
-              <image href={IMG} width="2172" height="724" filter={`url(#${uid}red)`} />
+            <mask id={`${uid}mask`} maskUnits="userSpaceOnUse" x="0" y="0" width="1782" height="471">
+              <image href={IMG} width="1782" height="471" filter={`url(#${uid}red)`} />
             </mask>
             <linearGradient id={`${uid}light`}>
               <stop offset="0" stopColor="#fff" stopOpacity="0" />
@@ -106,19 +106,19 @@ const BrandBanner = forwardRef<BrandBannerHandle>(function BrandBanner(_, ref) {
             </linearGradient>
           </defs>
           <path ref={road} d={ROAD} fill="none" />
-          {[9, 7].map((width, i) => (
-            <ellipse key={width} ref={(el) => { ripples.current[i] = el; }} cx="596" cy="170" fill="none" stroke="#e30613" strokeWidth={width} opacity="0" />
+          {[5, 4].map((width, i) => (
+            <ellipse key={width} ref={(el) => { ripples.current[i] = el; }} cx="386" cy="90" fill="none" stroke="#e30613" strokeWidth={width} opacity="0" />
           ))}
           <g ref={pinLayer} opacity="0">
-            <path d={PIN} fill={BG} stroke={BG} strokeWidth="9" />
+            <path d={PIN} fill={BG} stroke={BG} strokeWidth="5" />
             <g ref={pin}>
               <g clipPath={`url(#${uid}pin)`}>
-                <image href={IMG} width="2172" height="724" />
+                <image href={IMG} width="1782" height="471" />
               </g>
             </g>
           </g>
           <g mask={`url(#${uid}mask)`}>
-            <rect ref={shine} x="-300" y="-60" width="230" height="860" fill={`url(#${uid}light)`} transform="skewX(-18)" />
+            <rect ref={shine} x="-300" y="-60" width="190" height="600" fill={`url(#${uid}light)`} transform="skewX(-18)" />
           </g>
           <g ref={cab} opacity="0">
             <ellipse cx="0" cy="8" rx="74" ry="36" fill="#000" opacity=".28" />

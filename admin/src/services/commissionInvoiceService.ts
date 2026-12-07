@@ -15,7 +15,7 @@ export interface HeldPartner { type: "vendor" | "driver"; id: string; name: stri
 export interface GenerateReport { partners: number; issued: number; skipped: number; held: HeldPartner[]; done: boolean }
 
 export const listCommissionInvoices = (months: string[], by: "service" | "issued" = "service") =>
-  callFunction<{ months: string[]; by: string }, { invoices: CommissionInvoice[]; partners: PartnerGst[] }>("listCommissionInvoices", { months, by });
+  callFunction<{ months: string[]; by: string }, { invoices: CommissionInvoice[]; partners: PartnerGst[]; held?: HeldPartner[] }>("listCommissionInvoices", { months, by });
 export const generateCommissionInvoices = (month: string) => callFunction<{ month: string }, GenerateReport>("generateCommissionInvoices", { month });
 export const voidCommissionInvoice = (id: string, reason: string) => callFunction<{ id: string; reason: string }, { id: string }>("voidCommissionInvoice", { id, reason });
 export const savePartnerGst = (input: { type: "vendor" | "driver"; id: string; gstin: string; state: string }) => callFunction<typeof input, { gstin: string; state: string }>("savePartnerGst", input);

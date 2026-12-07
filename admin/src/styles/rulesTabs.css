@@ -15,5 +15,5 @@ html body .rlt button.rlt__tab:focus-visible { outline: 2px solid #d6162a; outli
 
 @media (min-width: 1024px) and (min-height: 560px) {
   /* The page colour behind the row hides what scrolls under it. */
-  html body .ds-page-body.fare-reference .rl-embed > .rlt { position: sticky; top: calc(var(--fs-head, var(--size-header)) + var(--fs-menu, 0px)); z-index: 20; margin-block: -8px; padding-block: 8px; background: var(--color-page); }
+  html body .ds-page-body.fare-reference .rl-embed > .rlt { position: sticky; top: calc(var(--fs-head, var(--size-header)) + var(--hub-bar, 0px) + var(--fs-menu, 0px)); z-index: 20; margin-block: -8px; padding-block: 8px; background: var(--color-page); }
 }

@@ -30,6 +30,7 @@ import { runAutoCancel } from './autoCancel';
 import { runAutoApprovals } from './bookingOps';
 import { runQueuedAutoPublishes } from './autoPublish';
 import { sweepGstReview } from './gstDocuments';
+import { sweepCommissionInvoices } from './gstCommission';
 import { runWeeklyIncentive } from './incentives';
 import { DISPATCHING, endPriorityDispatch, runPriorityDispatchSweep } from './priorityDispatch';
 
@@ -261,6 +262,7 @@ export async function runPeriodicJobs(): Promise<Record<string, unknown>> {
   await step('localDuty', () => runLocalShiftSweep());
   await step('timePackages', () => runTimePackageUpgrades());
   await step('gstDocuments', () => sweepGstReview());
+  await step('commissionInvoices', () => sweepCommissionInvoices());
   await step('dutyPayments', () => runDutyPaymentJobs());
   await step('weeklyIncentive', () => runWeeklyIncentive());
   return report;

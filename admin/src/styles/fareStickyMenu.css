@@ -7,7 +7,7 @@
   .ds-page-body.fare-reference .fs-top { display: contents; }
   .ds-page-body.fare-reference .fs-tiles {
     position: sticky;
-    top: var(--fs-head, var(--size-header));
+    top: calc(var(--fs-head, var(--size-header)) + var(--hub-bar, 0px)); /* --hub-bar: the pinned hub line above it */
     z-index: 25; /* above the page, below the top bar */
     border: 1px solid var(--fs-border);
     border-radius: 14px;

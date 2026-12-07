@@ -88,7 +88,7 @@ export default function Sidebar({ activePage, onNavigate, collapsed, onToggleCol
             onMouseEnter={() => brand.current?.play()}
           >
             <BrandBanner ref={brand} />
-            <img className="ds-brand__icon" src="/brand/nesam-cabs-emblem.webp" alt="" />
+            <img className="ds-brand__icon" src="/brand/admin-cabs-mark.png" alt="" />
           </a>
         </div>
         <button

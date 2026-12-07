@@ -225,7 +225,7 @@ input:not(:focus):not([aria-invalid="true"]):not([data-invalid="true"]):invalid 
 }
 .ds-sidebar[data-collapsed='true'] { width: var(--size-sidebar-collapsed); padding-inline: 10px; }
 .ds-brand { display: flex; align-items: center; width: 100%; padding: 0 0 12px; text-decoration: none; min-height: 68px; }
-.ds-brand__banner { display: block; width: 100%; height: auto; aspect-ratio: 3 / 1; object-fit: cover; border-radius: 9px; border: 1px solid #e6e9ef; box-shadow: var(--shadow-sm); }
+.ds-brand__banner { display: block; width: 100%; height: auto; aspect-ratio: 1782 / 471; border-radius: 9px; border: 1px solid #e6e9ef; box-shadow: var(--shadow-sm); }
 .ds-brand__icon { display: none; width: 42px; height: 42px; object-fit: contain; flex: none; }
 .ds-sidebar[data-collapsed='true'] .ds-brand { justify-content: center; }
 .ds-sidebar[data-collapsed='true'] .ds-brand__banner { display: none; }

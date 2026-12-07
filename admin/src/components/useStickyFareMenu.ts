@@ -17,7 +17,7 @@ export function useStickyFareMenu(view: string) {
       const pinned = getComputedStyle(menu).position === "sticky" ? menu.offsetHeight : 0;
       // For a second row pinned under the menu (Rules & Limits views).
       root.style.setProperty("--fs-menu", `${pinned}px`);
-      root.style.scrollPaddingTop = pinned ? `${header.offsetHeight + pinned + 12}px` : "";
+      root.style.scrollPaddingTop = pinned ? `calc(${header.offsetHeight + pinned + 12}px + var(--hub-bar, 0px))` : "";
     };
     const watch = new ResizeObserver(apply);
     watch.observe(header);

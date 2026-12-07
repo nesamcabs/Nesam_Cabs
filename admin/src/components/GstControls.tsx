@@ -69,10 +69,11 @@ export default function GstControls({ onDirtyChange }: { onDirtyChange: (value: 
       </header>
       <fieldset disabled={busy || !canEdit || !saved}>
         <h3 className="gst-group">Commission from partners</h3>
-        <div className="gst-grid" data-cols="3">
+        <div className="gst-grid" data-cols="2">
           <label className="ds-field"><span>GST on commission (CA)</span><select className="ds-select" value={draft.commission.on ? "on" : "off"} onChange={(e) => commission({ on: e.target.value === "on" })}><option value="off">Off — no commission invoice</option><option value="on">On — GST inside the commission</option></select></label>
           <label className="ds-field"><span>Commission GST rate (%)</span><input className="ds-input" type="number" min="0" max="40" step="0.01" disabled={!draft.commission.on} value={Number.isFinite(rate) ? rate : ""} onChange={(e) => commission({ rate: e.target.value === "" ? NaN : Number(e.target.value) / 100 })} /></label>
           <label className="ds-field"><span>Commission SAC</span><input className="ds-input" inputMode="numeric" maxLength={8} disabled={!draft.commission.on} value={draft.commission.sac} onChange={(e) => commission({ sac: e.target.value.replace(/\D/g, "") })} /><small>The code your accountant gives.</small></label>
+          <label className="ds-field"><span>Invoice making</span><select className="ds-select" disabled={!draft.commission.on} value={draft.commission.auto ? "auto" : "manual"} onChange={(e) => commission({ auto: e.target.value === "auto" })}><option value="auto">Automatic, after each month ends</option><option value="manual">Only when the button is pressed</option></select>{saved?.commission.on && saved.commission.auto && saved.commission.since && <small>Automatic from {monthText(saved.commission.since)} onwards.</small>}</label>
         </div>
         <h3 className="gst-group">Customer bills</h3>
         <div className="gst-grid" data-cols="2">
@@ -89,13 +90,13 @@ export default function GstControls({ onDirtyChange }: { onDirtyChange: (value: 
       </fieldset>
       {message && <p className="gst-line" role="status">{message}</p>}
     </section>
-    <CommissionInvoices on={on} />
+    <CommissionInvoices on={on} auto={on && saved?.commission.auto === true} />
   </>;
 }
 
 type PartnerKey = { type: "vendor" | "driver"; id: string };
 
-function CommissionInvoices({ on }: { on: boolean }) {
+function CommissionInvoices({ on, auto }: { on: boolean; auto: boolean }) {
   const finance = useCan("finance");
   const create = useCanDo("Invoices", "create");
   const approve = useCanDo("Invoices", "approve");
@@ -116,7 +117,7 @@ function CommissionInvoices({ on }: { on: boolean }) {
   const load = useCallback(async () => {
     try {
       const result = await listCommissionInvoices([month]);
-      setInvoices(result.invoices); setDetails(result.partners);
+      setInvoices(result.invoices); setDetails(result.partners); setHeld(result.held ?? []);
     } catch (e) { setInvoices([]); setMessage(errorText(e, "Commission invoices are not available yet.")); }
   }, [month]);
   useEffect(() => { setInvoices(null); setHeld([]); setMessage(""); void load(); }, [load]);
@@ -132,9 +133,9 @@ function CommissionInvoices({ on }: { on: boolean }) {
       let issued = 0, report = await generateCommissionInvoices(month);
       issued += report.issued;
       for (let round = 0; !report.done && round < 20; round++) { report = await generateCommissionInvoices(month); issued += report.issued; }
-      setHeld(report.held);
       await load();
-      setMessage(`${issued} issued · ${report.held.length} need details${report.partners ? "" : " · no commission recorded in this month"}.`);
+      setHeld(report.held);
+      setMessage(`${issued} issued · ${report.held.length} need details${report.partners ? "" : " · no commission recorded in this month"}${report.done ? "" : " · press again for the rest"}.`);
     } catch (e) { setMessage(errorText(e, "The invoices could not be made.")); }
     finally { setBusy(false); }
   };
@@ -166,11 +167,12 @@ function CommissionInvoices({ on }: { on: boolean }) {
     <header className="gst-head">
       <b className="gst-num" aria-hidden="true">6</b>
       <h2>Partner commission invoices</h2>
-      <Badge tone={on ? "green" : "amber"}>{on ? "On" : "Off"}</Badge>
+      <Badge tone={on ? "green" : "amber"}>{auto ? "Automatic" : on ? "By button" : "Off"}</Badge>
       <InfoTip title="Partner commission invoices" how={<>
         <p>One tax invoice per partner for a finished month, from the commission recorded on completed trips, billed by the company GSTIN.</p>
         <p>Place of supply: the partner's GSTIN state; without a GSTIN, the state of their address; with no address, the company's state.</p>
         <p>A GSTIN typed by a partner is used only after you save it here.</p>
+        <p>With <strong>Automatic</strong>, the server makes them after each month ends, starting with the month it was switched on; older months are made with the button. A partner listed as needing details is tried again after you save them. A voided invoice is not made again by itself.</p>
       </>} />
     </header>
     <div className="gst-grid" data-cols="2">

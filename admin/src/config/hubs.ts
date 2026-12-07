@@ -3,11 +3,11 @@
 import type { IconName } from "../components/ui/Icon";
 
 export interface HubTab { id: string; label: string; /** Shown beside the tab name. */ icon?: IconName }
-export interface HubDef { id: string; label: string; /** Written on the drop-down bar of a hub with many tabs, in place of the label. */ barTitle?: string; icon: IconName; /** The menu section the row sits in. */ section: string; tabs: HubTab[] }
+export interface HubDef { id: string; label: string; /** Written on the drop-down button of a hub with many tabs, in place of the label. */ barTitle?: string; icon: IconName; /** The menu section the row sits in. */ section: string; tabs: HubTab[] }
 
 export const HUBS: HubDef[] = [
   {
-    id: "hub-nesam-cabs", label: "Nesam Cabs", barTitle: "NESAM TOURS & TRAVELS PRIVATE LIMITED", icon: "building-2", section: "Administration",
+    id: "hub-nesam-cabs", label: "Nesam Cabs", barTitle: "NESAM TOURS & TRAVELS PVT LTD", icon: "building-2", section: "Administration",
     // 7 Dec: App Update, Staff & Access and Security & Audit moved in from their own menu rows; each tab has its own icon.
     // Ledger in Apps, Commission, Bulk Wallet and Weekly Incentive moved in from Money Switches.
     tabs: [

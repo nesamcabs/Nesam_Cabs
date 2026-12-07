@@ -8,7 +8,8 @@ export const GST_CONTROLS_DOC = 'business_config/gst_controls';
 
 export interface GstControls {
   /** GST on the platform's commission from partners (IGST Act 12(2)). The commission already held includes the GST. */
-  commission: { on: boolean; rate: number; sac: string };
+  /** `auto`: the server makes each finished month's invoices itself, from the month `since` (set by the server) onwards. */
+  commission: { on: boolean; rate: number; sac: string; auto: boolean; since: string };
   /** The company pays GST on partner rides as the e-commerce operator (CGST Act s.9(5)). */
   eco95: boolean;
   /** 'review': an automatic bill is held when an unregistered passenger's return journey starts in another state. */
@@ -16,7 +17,7 @@ export interface GstControls {
   reference: string;
 }
 
-export const DEFAULT_GST_CONTROLS: GstControls = { commission: { on: false, rate: 0.18, sac: '' }, eco95: false, returnLeg: 'pickup', reference: '' };
+export const DEFAULT_GST_CONTROLS: GstControls = { commission: { on: false, rate: 0.18, sac: '', auto: true, since: '' }, eco95: false, returnLeg: 'pickup', reference: '' };
 
 const str = (v: unknown, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const validRate = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 0.4;
@@ -26,7 +27,7 @@ export function gstControlsOf(data: Record<string, any> | undefined): GstControl
   const rate = validRate(c.rate) ? c.rate : DEFAULT_GST_CONTROLS.commission.rate;
   const sac = /^\d{6,8}$/.test(str(c.sac)) ? str(c.sac) : '';
   return {
-    commission: { on: c.on === true && validRate(c.rate) && !!sac, rate, sac },
+    commission: { on: c.on === true && validRate(c.rate) && !!sac, rate, sac, auto: c.auto !== false, since: /^\d{4}-(0[1-9]|1[0-2])$/.test(str(c.since)) ? str(c.since) : '' },
     eco95: data?.eco95 === true,
     returnLeg: data?.returnLeg === 'review' ? 'review' : 'pickup',
     reference: str(data?.reference),
@@ -41,6 +42,21 @@ export function gstControlsProblems(input: Record<string, any>): string[] {
   if (c.on === true && !/^\d{6,8}$/.test(str(c.sac))) out.push('Enter the SAC (6 to 8 digits) your accountant gave for the commission.');
   if ((c.on === true || input.eco95 === true || input.returnLeg === 'review') && str(input.reference).length < 5) out.push('Enter the approval reference your accountant gave (at least 5 characters).');
   return out;
+}
+
+/** The month automatic making started: kept while it stays on, restarted when it is switched on again. */
+export function autoSince(previous: GstControls, next: GstControls, thisMonth: string): string {
+  if (!next.commission.on || !next.commission.auto) return '';
+  return previous.commission.on && previous.commission.auto && previous.commission.since ? previous.commission.since : thisMonth;
+}
+
+/** The finished month the server should invoice by itself today ("YYYY-MM-DD", India); '' when none. */
+export function autoMonth(controls: GstControls, today: string): string {
+  const { on, auto, since } = controls.commission;
+  if (!on || !auto || !since) return '';
+  const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
+  const last = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+  return last >= since ? last : '';
 }
 
 /** A ride counted under s.9(5): passenger transport supplied by a partner. The company's own fleet is its own supply. */

@@ -9,11 +9,13 @@ import { requireAction, requireAdmin, requirePermission, requireSuperAdmin, text
 import { gstSplit, gstState } from './domain/gst';
 import { gstinProblem, normalizeGstin } from './domain/gstin';
 import { companyProblems, documentId, istIsoDate, splitInclusive, stateName } from './domain/gstInvoice';
-import { GST_CONTROLS_DOC, commissionByPartner, gstControlsOf, gstControlsProblems, partnerPlaceOfSupply } from './domain/gstControls';
+import { GST_CONTROLS_DOC, autoMonth, autoSince, commissionByPartner, gstControlsOf, gstControlsProblems, partnerPlaceOfSupply } from './domain/gstControls';
 import { loadContext, nextNumber } from './gstDocuments';
 
 export const PARTNER_GST = 'partner_gst';
 export const COMMISSION_INVOICES = 'commission_invoices';
+/** One record per month of the last making run: what was held and why. Server-only, like the invoices. */
+export const COMMISSION_RUNS = 'commission_invoice_runs';
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const bad = (m: string) => new HttpsError('invalid-argument', m);
@@ -44,6 +46,7 @@ export const saveGstControls = onCall(async (request) => {
   const ref = db.doc(GST_CONTROLS_DOC);
   await db.runTransaction(async (tx) => {
     const previous = gstControlsOf((await tx.get(ref)).data());
+    next.commission.since = autoSince(previous, next, istIsoDate(Date.now()).slice(0, 7));
     tx.set(ref, { ...next, updatedBy: admin.uid, updatedByName: admin.name, updatedAt: stamp() });
     tx.create(db.collection('gst_config_history').doc(), { kind: 'controls', previous, next, reason, byUid: admin.uid, byName: admin.name, at: stamp() });
     auditInTx(tx, { action: 'gst_controls_saved', entity: 'business_config', entityId: 'gst_controls', performedBy: admin.uid, performedByName: admin.name, role: 'admin', previous: { ...previous }, next: { ...next }, reason });
@@ -69,6 +72,9 @@ export const savePartnerGst = onCall(async (request) => {
     tx.set(ref, { type, partnerId: id, gstin, state, updatedBy: admin.uid, updatedByName: admin.name, updatedAt: stamp() });
     auditInTx(tx, { action: 'partner_gst_saved', entity: type, entityId: id, performedBy: admin.uid, performedByName: admin.name, role: 'admin', previous: { gstin: previous.gstin ?? '', state: previous.state ?? '' }, next: { gstin, state } });
   });
+  // A partner who was held is tried again at the next periodic run instead of tomorrow.
+  const lastMonth = db.collection(COMMISSION_RUNS).orderBy('month', 'desc').limit(1);
+  await Promise.all((await lastMonth.get()).docs.map((d) => d.ref.update({ day: '' })));
   return { gstin, state };
 });
 
@@ -81,11 +87,9 @@ const monthRange = (month: string) => {
 /**
  * One tax invoice per partner for a finished month, from the commission recorded in the ledger. Safe to repeat: a partner
  * who already has a live invoice for the month is skipped. A partner whose place of supply cannot be proved is listed.
+ * An automatic run also leaves alone a partner whose invoice the office voided: only the button makes it again.
  */
-export const generateCommissionInvoices = onCall({ timeoutSeconds: 60 }, async (request) => {
-  const admin = await financeStaff(request.auth, 'create');
-  const month = monthOf(request.data?.month);
-  if (month >= istIsoDate(Date.now()).slice(0, 7)) throw refuse('Commission invoices are made after the month has ended.');
+async function makeCommissionInvoices(month: string, admin: { uid: string; name: string }, options: { automatic: boolean; budgetMs: number }) {
   const [ctx, controlsSnap, ownSnap] = await Promise.all([loadContext(), db.doc(GST_CONTROLS_DOC).get(), db.doc('settings/own_fleet').get()]);
   const controls = gstControlsOf(controlsSnap.data());
   if (!controls.commission.on) throw refuse('Switch on commission GST in Fares → GST & tax first.');
@@ -98,11 +102,11 @@ export const generateCommissionInvoices = onCall({ timeoutSeconds: 60 }, async (
   const partners = commissionByPartner(ledger.docs.map((d) => d.data()), String(ownSnap.data()?.vendorId ?? ''));
   const started = Date.now();
   const report = { partners: partners.length, issued: 0, skipped: 0, held: [] as { type: string; id: string; name: string; reason: string }[], done: true };
-  const existing = new Set((await db.collection(COMMISSION_INVOICES).where('month', '==', month).get()).docs.map((d) => d.data()).filter((i) => i.invoiceStatus !== 'Cancelled').map((i) => i.walletId as string));
+  const existing = new Set((await db.collection(COMMISSION_INVOICES).where('month', '==', month).get()).docs.map((d) => d.data()).filter((i) => options.automatic || i.invoiceStatus !== 'Cancelled').map((i) => i.walletId as string));
   for (const p of partners) {
     if (existing.has(p.walletId)) { report.skipped++; continue; }
     // The caller runs it again for the rest: finished partners are skipped.
-    if (Date.now() - started > 40000) { report.done = false; break; }
+    if (Date.now() - started > options.budgetMs) { report.done = false; break; }
     const [profileSnap, savedSnap] = await Promise.all([db.doc(`${p.type === 'vendor' ? 'vendors' : 'drivers'}/${p.id}`).get(), db.doc(`${PARTNER_GST}/${p.walletId}`).get()]);
     const profile: DocumentData = profileSnap.data() ?? {};
     const name = text(p.type === 'vendor' ? profile.companyName || profile.contactPerson : profile.name, 200) || 'Partner';
@@ -123,7 +127,7 @@ export const generateCommissionInvoices = onCall({ timeoutSeconds: 60 }, async (
         partnerSnapshot: { name, phone: text(profile.phone, 20), address, gstin: found.gstin },
         companySnapshot: { ...ctx.company, sacCode: controls.commission.sac }, sac: controls.commission.sac,
         placeOfSupply: stateName(found.place), placeOfSupplyCode: found.place, placeBasis: found.basis, taxSplit: split,
-        ...money, trips: p.trips, reference: controls.reference, createdBy: admin.uid, createdByName: admin.name, createdAt: stamp(),
+        ...money, trips: p.trips, reference: controls.reference, autoGenerated: options.automatic, createdBy: admin.uid, createdByName: admin.name, createdAt: stamp(),
       });
       n.save();
       auditInTx(tx, { action: 'commission_invoice_issued', entity: 'invoice', entityId: id, performedBy: admin.uid, performedByName: admin.name, role: 'admin', next: { invoiceNumber: n.number, month, grandTotal: money.grandTotal, taxSplit: split, partner: p.walletId } });
@@ -131,8 +135,32 @@ export const generateCommissionInvoices = onCall({ timeoutSeconds: 60 }, async (
     });
     if (created) report.issued++; else report.skipped++;
   }
+  await db.doc(`${COMMISSION_RUNS}/${month}`).set({ month, day: istIsoDate(Date.now()), done: report.done, held: report.held, issued: report.issued, automatic: options.automatic, at: stamp() });
   return report;
+}
+
+export const generateCommissionInvoices = onCall({ timeoutSeconds: 60 }, async (request) => {
+  const admin = await financeStaff(request.auth, 'create');
+  const month = monthOf(request.data?.month);
+  if (month >= istIsoDate(Date.now()).slice(0, 7)) throw refuse('Commission invoices are made after the month has ended.');
+  return makeCommissionInvoices(month, admin, { automatic: false, budgetMs: 40000 });
 });
+
+/**
+ * Periodic job: after a month ends, makes its commission invoices without anyone pressing a button. Once everyone has
+ * theirs it does nothing more; partners still held are tried once a day.
+ */
+export async function sweepCommissionInvoices(now = Date.now()): Promise<{ month: string; issued: number; held: number }> {
+  const today = istIsoDate(now);
+  const month = autoMonth(gstControlsOf((await db.doc(GST_CONTROLS_DOC).get()).data()), today);
+  const nothing = { month, issued: 0, held: 0 };
+  if (!month) return nothing;
+  const last = (await db.doc(`${COMMISSION_RUNS}/${month}`).get()).data();
+  if (last?.done && (!last.held?.length || last.day === today)) return nothing;
+  // A short budget: this shares one periodic run with every other job, and continues at the next one.
+  const report = await makeCommissionInvoices(month, { uid: 'system', name: 'Automatic' }, { automatic: true, budgetMs: 15000 });
+  return { month, issued: report.issued, held: report.held.length };
+}
 
 /**
  * The commission invoices of up to 12 months, and the partner GST details saved so far. `by: 'issued'` picks by the month the
@@ -143,11 +171,13 @@ export const listCommissionInvoices = onCall(async (request) => {
   const months: unknown = request.data?.months;
   if (!Array.isArray(months) || !months.length || months.length > 12) throw bad('Choose up to 12 months.');
   const wanted = months.map(monthOf);
-  const [invoices, partners] = await Promise.all([
+  const [invoices, partners, runs] = await Promise.all([
     db.collection(COMMISSION_INVOICES).where(request.data?.by === 'issued' ? 'invoiceMonth' : 'month', 'in', wanted).get(),
     db.collection(PARTNER_GST).get(),
+    db.collection(COMMISSION_RUNS).where('month', 'in', wanted).get(),
   ]);
   return {
+    held: runs.docs.flatMap((d) => d.data().held ?? []),
     invoices: invoices.docs.map((d) => { const { createdAt: _c, voidedAt: _v, ...rest } = d.data(); return rest; })
       .sort((a, b) => String(a.invoiceNumber).localeCompare(String(b.invoiceNumber))),
     partners: partners.docs.map((d) => ({ type: d.data().type, partnerId: d.data().partnerId, gstin: d.data().gstin ?? '', state: d.data().state ?? '' })),
