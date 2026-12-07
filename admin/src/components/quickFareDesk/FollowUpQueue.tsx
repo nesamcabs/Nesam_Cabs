@@ -1,5 +1,5 @@
 import FuelText, { joinParts } from "../FuelText";
-import { CalendarClock, CircleCheck, ClockAlert, Eye, LoaderCircle, ShieldAlert } from "lucide-react";
+import { CalendarClock, CircleCheck, ClockAlert, Eye, LoaderCircle, MessageCircle, Phone, ShieldAlert } from "lucide-react";
 import {
   DESK_BRANDS,
   QUEUE_FILTERS,
@@ -11,6 +11,7 @@ import {
   istDateOf,
   istTimeOf,
   reminderLabel,
+  reminderPresetAt,
   scheduleLabel,
   spacedPhone,
   type DeskQueueRow,
@@ -40,8 +41,10 @@ function Badge({ row, nowMs }: { row: DeskQueueRow; nowMs: number }) {
   );
 }
 
-export function FollowUpQueue({ rows, filter, onFilter, nowMs, loading, error, revealed, canReveal, canBook, busy, onReveal, onSnooze, onLost, onBook }: {
+export function FollowUpQueue({ rows, counts, filter, onFilter, nowMs, loading, error, revealed, canReveal, canBook, busy, onReveal, onSnooze, onLost, onBook }: {
   rows: DeskQueueRow[];
+  /** Real rows per filter (buildQueue); Due Now shows its count while something is due. */
+  counts: Record<QueueFilter, number>;
   filter: QueueFilter;
   onFilter: (f: QueueFilter) => void;
   nowMs: number;
@@ -54,7 +57,7 @@ export function FollowUpQueue({ rows, filter, onFilter, nowMs, loading, error, r
   /** Enquiries with a save in flight. */
   busy: ReadonlySet<string>;
   onReveal: (r: DeskQueueRow) => void;
-  onSnooze: (r: DeskQueueRow) => void;
+  onSnooze: (r: DeskQueueRow, minutes?: number) => void;
   onLost: (r: DeskQueueRow) => void;
   onBook: (r: DeskQueueRow) => void;
 }) {
@@ -71,6 +74,7 @@ export function FollowUpQueue({ rows, filter, onFilter, nowMs, loading, error, r
             <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => onFilter(f.id)}
               className={`px-3 py-1 rounded-lg text-xs ${filter === f.id ? "font-semibold bg-white text-slate-900 shadow-xs" : "font-medium text-slate-600 hover:text-slate-900"}`}>
               {f.label}
+              {f.id === "due" && counts.due > 0 && <span className="ml-1.5 px-1.5 py-px rounded-full bg-[#d6162a] text-white text-[10px] font-bold">{counts.due}</span>}
             </button>
           ))}
         </div>
@@ -133,7 +137,22 @@ export function FollowUpQueue({ rows, filter, onFilter, nowMs, loading, error, r
                 {open ? (
                   <div className="dk-fu__buttons">
                     <button type="button" disabled={working} onClick={() => onLost(r)} className="dk-fu__btn">Lost</button>
+                    {phone ? (
+                      <>
+                        <a href={`tel:${phone}`} className="dk-fu__ic dk-fu__ic--call" aria-label={`Call ${r.name || "caller"}`} title="Call"><Phone className="w-3.5 h-3.5" aria-hidden="true" /></a>
+                        <a href={`https://wa.me/${phone.replace(/D/g, "")}`} target="_blank" rel="noreferrer" className="dk-fu__ic dk-fu__ic--wa" aria-label={`WhatsApp ${r.name || "caller"}`} title="WhatsApp"><MessageCircle className="w-3.5 h-3.5" aria-hidden="true" /></a>
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" disabled={!canReveal} onClick={() => onReveal(r)} className="dk-fu__ic dk-fu__ic--call" aria-label={`Call ${r.name || "caller"}: view the number first`}
+                          title={canReveal ? "Call (the number is shown first, with a reason)" : "Your Staff ID does not include viewing full customer numbers"}><Phone className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                        <button type="button" disabled={!canReveal} onClick={() => onReveal(r)} className="dk-fu__ic dk-fu__ic--wa" aria-label={`WhatsApp ${r.name || "caller"}: view the number first`}
+                          title={canReveal ? "WhatsApp (the number is shown first, with a reason)" : "Your Staff ID does not include viewing full customer numbers"}><MessageCircle className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                      </>
+                    )}
                     <button type="button" disabled={working} onClick={() => onSnooze(r)} className="dk-fu__btn">Snooze +15m</button>
+                    <button type="button" disabled={working} onClick={() => onSnooze(r, 60)} className="dk-fu__btn">+1h</button>
+                    <button type="button" disabled={working} onClick={() => onSnooze(r, Math.max(1, Math.ceil((reminderPresetAt("tmrw9", nowMs) - nowMs) / 60000)))} className="dk-fu__btn">Tomorrow 9 AM</button>
                     {canBook && (
                       <button type="button" disabled={working} onClick={() => onBook(r)} className="dk-fu__btn dk-fu__btn--book">
                         <CircleCheck className="w-3.5 h-3.5" aria-hidden="true" /><span>Fare OK • Book</span>

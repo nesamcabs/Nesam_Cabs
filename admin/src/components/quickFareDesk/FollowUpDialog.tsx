@@ -32,14 +32,16 @@ export interface FollowUpSubmit {
 
 const LABEL = "block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1";
 
-export default function FollowUpDialog({ summary, customers, onSave, onClose }: {
+export default function FollowUpDialog({ summary, customers, initialMobile = "", onSave, onClose }: {
   /** "Theni → Madurai • SUV (Diesel • Pet Friendly) • ₹4,365". */
   summary: string;
   customers: Customer[];
+  /** The number already typed on the calculator, so it is not typed twice. */
+  initialMobile?: string;
   onSave: (v: FollowUpSubmit) => Promise<void>;
   onClose: () => void;
 }) {
-  const [mobile, setMobile] = useState("");
+  const [mobile, setMobile] = useState(initialMobile);
   const [name, setName] = useState("");
   const nameAuto = useRef(false);
   // The schedule fields show the chosen reminder; a preset keeps its exact instant until a field is changed by hand.

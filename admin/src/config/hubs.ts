@@ -42,6 +42,8 @@ export const HUBS: HubDef[] = [
       },
       { id: "updates-agent", label: "Agent Booking", icon: "user-round-check" },
       { id: "staff-letters", label: "Letters", icon: "file-text" },
+      // 7 Dec: the look of the Quick Fare quotation is chosen here.
+      { id: "quotation-design", label: "Quotation", icon: "file-check" },
       { id: "staff", label: "Access", icon: "shield-user" },
       { id: "security", label: "Audit", icon: "history" },
       { id: "locations", label: "Places", icon: "map-pin" },

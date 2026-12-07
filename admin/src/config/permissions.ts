@@ -115,6 +115,7 @@ export const PAGE_ACCESS: Record<string, Permission | null | "super"> = {
   legal: "system",
   staff: "super",
   "staff-letters": "super",
+  "quotation-design": "system",
   "settings-finder": "super",
 };
 
@@ -182,6 +183,7 @@ export const PAGE_MODULE: Record<string, StaffModule | StaffModule[]> = {
   "updates-share": "Settings",
   "updates-photos": "Settings",
   "updates-agent": "Settings",
+  "quotation-design": "Settings",
   "updates-pay": "Settings",
   "updates-ledger": "Settings",
   "updates-pause": "Settings",

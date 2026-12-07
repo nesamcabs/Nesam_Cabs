@@ -105,11 +105,7 @@ export default function SettingsHub({ hub, tab, access, onTab, render }: {
           {open ? cards : null}
         </div>
       ) : tabs.length > 1 ? <div ref={barRef} className="hubbar" style={{ ["--hub-cols" as string]: cols }}>{cards}</div> : null}
-      {parts ? (
-        <div key={current} className="hubparts">
-          {parts.map((p) => <section key={p.id} id={`hubpart-${p.id}`} aria-label={p.label}>{render(p.id)}</section>)}
-        </div>
-      ) : <div key={current}>{render(current)}</div>}
+      <div key={current}>{render(current)}</div>
     </div>
   );
 }

@@ -2,9 +2,20 @@ import { useRef, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { ArrowLeftRight, ArrowRight, ArrowUpDown, Calculator, Clock, Info, LoaderCircle, LocateFixed, MapPin, Minus, Plane, Plus, RotateCcw, Route, X } from "lucide-react";
 import { PlaceField, airportSide, type QuickData, type QuickTrip } from "../booking/QuickFare";
 import type { PickedPoint } from "../MapLocationPicker";
-import { DESK_TABS, addDaysIst, clock12, ddmmyyyy, istDateOf, istDayOffset, type DeskTab } from "../../domain/quickFareDesk";
+import { DESK_TABS, addDaysIst, clock12, ddmmyyyy, istDateOf, istDayOffset, istTimeOf, mobileInputValue, type DeskTab } from "../../domain/quickFareDesk";
 import { DESK_MAX_DAYS, DESK_MAX_STOPS, deskTabOf } from "./deskTrip";
 import { DateField, DayChip, TimeField } from "../DateTimePicker";
+import { callerBadgeText, useCallerLookup } from "../../hooks/useCallerLookup";
+import type { Customer } from "../../types";
+
+/** A route the desk quoted before: one tap fills both places. */
+export interface QuickRoute { key: string; label: string; pickup: PickedPoint; pickupText: string; drop: PickedPoint; dropText: string }
+
+const TIME_CHIPS: { time: string; label: string }[] = [
+  { time: "06:00", label: "6 AM" }, { time: "08:00", label: "8 AM" }, { time: "10:00", label: "10 AM" }, { time: "14:00", label: "2 PM" }, { time: "18:00", label: "6 PM" },
+];
+const CHIP = "px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
+const chipTone = (on: boolean) => (on ? "border-[#d6162a] bg-crimson-50 text-[#d6162a]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900");
 
 const TAB_ICON: Record<DeskTab, ReactNode> = {
   "One Way": <ArrowRight className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />,
@@ -33,10 +44,16 @@ function MapButton({ label, onClick }: { label: string; onClick: () => void }) {
   );
 }
 
-export default function TripForm({ trip, set, data, tabs, notice, busy, swapping, nowMs, rentalKm, onTab, onPickPoint, onSwap, onPin, onRental, onClear, onSubmit }: {
+export default function TripForm({ trip, set, data, tabs, notice, busy, swapping, nowMs, rentalKm, mobile, customers, routes, onMobile, onTab, onPickPoint, onSwap, onPin, onRental, onClear, onSubmit }: {
   trip: QuickTrip;
   set: (p: Partial<QuickTrip>) => void;
   data: QuickData;
+  /** The caller's number typed here: it only looks the customer up and pre-fills the follow-up; nothing is saved from it. */
+  mobile: string;
+  customers: Customer[];
+  /** Routes this desk quoted recently (newest first). */
+  routes: QuickRoute[];
+  onMobile: (v: string) => void;
   /** Trip types offered (a type switched off on the Services page is not shown). */
   tabs: DeskTab[];
   notice: string | null;
@@ -61,6 +78,12 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
   const today = istDateOf(nowMs);
   const hours = trip.rentalHours ?? 1;
   const stopList = useRef<HTMLDivElement>(null);
+  const lookup = useCallerLookup(mobile, customers);
+  const badge = callerBadgeText(lookup);
+  const nowClock = istTimeOf(nowMs);
+  const quickRoutes = rental ? [] : routes;
+  const dateChips = [{ label: "Today", date: today }, { label: "Tomorrow", date: addDaysIst(today, 1) }, { label: "+2 days", date: addDaysIst(today, 2) }];
+  const applyRoute = (r: QuickRoute) => { onPickPoint("pickup", r.pickup, r.pickupText); onPickPoint("drop", r.drop, r.dropText); };
 
   const addStop = () => {
     if (stops.length >= DESK_MAX_STOPS) return;
@@ -77,7 +100,8 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
 
   return (
     <section className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm flex flex-col min-w-0" aria-label="Quick fare">
-      <form onSubmit={onSubmit} noValidate className="p-5 space-y-4 flex-1 flex flex-col">
+      <form onSubmit={onSubmit} noValidate className="p-5 space-y-4 flex-1 flex flex-col"
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !busy) { e.preventDefault(); e.currentTarget.requestSubmit(); } }}>
         <div role="group" aria-label="Trip Type" className="bg-[#F1F5F9] p-1.5 rounded-2xl grid grid-cols-3 gap-1.5">
           {DESK_TABS.filter((t) => tabs.includes(t)).map((t) => {
             const on = tab === t;
@@ -223,6 +247,46 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
           </div>
         )}
 
+        <div className="space-y-3" aria-label="Quick helpers">
+          <div>
+            <label htmlFor="qfCallerMobile" className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block mb-1">Customer phone</label>
+            <div className="flex items-center h-10 bg-white border border-slate-200 rounded-xl overflow-hidden focus-within:border-[#d6162a] focus-within:ring-2 focus-within:ring-[#d6162a]/15 transition-all">
+              <span className="px-2.5 text-xs font-semibold text-slate-500 bg-slate-50 h-full flex items-center border-r border-slate-200" aria-hidden="true">+91</span>
+              <input id="qfCallerMobile" type="tel" inputMode="tel" autoComplete="off" placeholder="10-digit mobile (optional)" value={mobile}
+                onChange={(e) => onMobile(mobileInputValue(e.target.value))}
+                className="w-full h-full px-2.5 text-sm font-medium text-slate-800 !border-0 !outline-none !shadow-none" />
+              {lookup.state === "looking" && <LoaderCircle className="w-3.5 h-3.5 mr-3 text-slate-400 animate-spin shrink-0" aria-label="Looking up the customer" />}
+            </div>
+            {badge && <p className="mt-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-3 py-1.5 rounded-lg" role="status">{badge}</p>}
+            {lookup.state === "none" && <p className="mt-1.5 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200/70 px-3 py-1.5 rounded-lg" role="status">New caller. The name is asked when you save the follow-up.</p>}
+          </div>
+
+          {quickRoutes.length > 0 && (
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Recent routes</p>
+              <div className="flex flex-wrap gap-1.5">
+                {quickRoutes.map((r) => {
+                  const on = trip.pickup?.placeId === r.pickup.placeId && trip.drop?.placeId === r.drop.placeId;
+                  return <button key={r.key} type="button" aria-pressed={on} onClick={() => applyRoute(r)} className={`${CHIP} ${chipTone(on)}`}>{r.label}</button>;
+                })}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Quick date &amp; time</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {dateChips.map((c) => <button key={c.label} type="button" aria-pressed={trip.date === c.date} onClick={() => set({ date: c.date })} className={`${CHIP} ${chipTone(trip.date === c.date)}`}>{c.label}</button>)}
+              <span className="w-2" aria-hidden="true" />
+              {TIME_CHIPS.map((c) => {
+                // A time that has already passed today cannot be chosen.
+                const past = trip.date === today && c.time <= nowClock;
+                return <button key={c.time} type="button" disabled={past} aria-pressed={trip.time === c.time} onClick={() => set({ time: c.time })} className={`${CHIP} ${chipTone(trip.time === c.time)}`}>{c.label}</button>;
+              })}
+            </div>
+          </div>
+        </div>
+
         <div className="pt-1 mt-auto flex items-stretch gap-2.5">
           <button type="button" onClick={onClear} className="px-4 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors flex items-center gap-1.5 shrink-0">
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
@@ -232,6 +296,7 @@ export default function TripForm({ trip, set, data, tabs, notice, busy, swapping
             className="flex-1 min-w-0 bg-[#d6162a] hover:bg-[#b30f20] active:scale-[0.99] text-white font-semibold text-sm py-3 rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-progress">
             {busy ? <LoaderCircle className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Calculator className="w-4 h-4" aria-hidden="true" />}
             <span>{busy ? "Getting fares…" : "Get fare"}</span>
+            {!busy && <kbd className="ml-1 px-1.5 py-px rounded border border-white/40 bg-white/15 text-[10px] font-semibold leading-4 font-sans" aria-hidden="true">Ctrl+Enter</kbd>}
           </button>
         </div>
       </form>

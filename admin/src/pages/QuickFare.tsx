@@ -12,6 +12,7 @@ import {
   ddmmyyyy,
   deskAddOnLabels,
   deskExtrasLabel,
+  istDateOf,
   deskFuelLabel,
   deskKeyOf,
   fareEstimateText,
@@ -46,9 +47,9 @@ import { useCanDo, useStaffFlag } from "../components/AccessContext";
 import { copyText } from "../services/customerDirectoryService";
 import type { PickedPoint } from "../components/MapLocationPicker";
 import { SERVICE_KEY, TAB_TRIP, activeTrip, deskTabOf, lineOfEstimate, pricingOf, quickTripOfRecord, quoteKeyOf, routeOf, snapshotOf, vehicleLabelsOf } from "../components/quickFareDesk/deskTrip";
-import TripForm from "../components/quickFareDesk/TripForm";
+import TripForm, { type QuickRoute } from "../components/quickFareDesk/TripForm";
 import FareResults, { type FareExtras, type FareView } from "../components/quickFareDesk/FareResults";
-import { AlertPill, DueBanner, SourceSwitcher } from "../components/quickFareDesk/DeskHeader";
+import { AlertPill, DueBanner, SourceSwitcher, TodayPill } from "../components/quickFareDesk/DeskHeader";
 import { FollowUpQueue, NumberViewLog } from "../components/quickFareDesk/FollowUpQueue";
 import FollowUpDialog, { type FollowUpSubmit } from "../components/quickFareDesk/FollowUpDialog";
 import ConfirmBookingDialog, { type BookTarget, type BookedResult } from "../components/quickFareDesk/ConfirmBookingDialog";
@@ -114,7 +115,8 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
   const [rentalOpen, setRentalOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
-  const [quotationOpen, setQuotationOpen] = useState(false);
+  // The quotation dialog: one cab's category id (its Quote button), or "all" (Quote all cabs); null while closed.
+  const [quotationFor, setQuotationFor] = useState<string | null>(null);
   const currentKey = quoteKeyOf(trip, brand);
   const stale = !!quote && quote.key !== currentKey;
 
@@ -143,6 +145,35 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
   // ── Follow-up queue: the office's enquiries, read on the India clock ──
   const queue = useMemo(() => buildQueue(desk.enquiries ?? [], nowMs), [desk.enquiries, nowMs]);
   const topDue = queue.rows.find((r) => r.status === "due") ?? null;
+  // Today's numbers and the routes quoted before, both from the real enquiries.
+  const todayIst = istDateOf(nowMs);
+  const todayStats = useMemo(() => {
+    let saved = 0;
+    let booked = 0;
+    for (const e of desk.enquiries ?? []) {
+      const created = e.createdAt?.toMillis?.();
+      if (created && istDateOf(created) === todayIst) saved += 1;
+      if (e.history?.some((h) => h.status === "Converted" && h.at?.toMillis && istDateOf(h.at.toMillis()) === todayIst)) booked += 1;
+    }
+    return { saved, booked };
+  }, [desk.enquiries, todayIst]);
+  const recentRoutes = useMemo<QuickRoute[]>(() => {
+    const out: QuickRoute[] = [];
+    const sorted = [...(desk.enquiries ?? [])].sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+    for (const e of sorted) {
+      const t = quickTripOfRecord(e.deskTrip);
+      if (!t || !t.pickup || !t.drop || t.tripType === "Local Rental") continue;
+      const key = `${t.pickup.placeId}>${t.drop.placeId}`;
+      if (out.some((r) => r.key === key)) continue;
+      const pickupText = t.pickupText || t.pickup.name || "";
+      const dropText = t.dropText || t.drop.name || "";
+      if (!pickupText || !dropText) continue;
+      out.push({ key, label: `${pickupText} → ${dropText}`, pickup: t.pickup, pickupText, drop: t.drop, dropText });
+      if (out.length >= 4) break;
+    }
+    return out;
+  }, [desk.enquiries]);
+  const [callerMobile, setCallerMobile] = useState("");
 
   // Follow-up reminders: a follow-up that becomes due alerts once (sound + toast), then repeats its sound at the
   // saved "Follow-up reminder" interval while it stays due. Snoozing moves the due time (it alerts again then);
@@ -293,14 +324,15 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
 
   /** The fares on screen as a client quotation: the same lines, add-ons and coverage the WhatsApp copy uses. */
   const quotationBase = (): QuotationBase | null => {
-    if (!quote?.lines.length) return null;
+    const chosen = quote?.lines.filter((l) => quotationFor === "all" || l.categoryId === quotationFor) ?? [];
+    if (!quote || !chosen.length) return null;
     const fuel = quote.trip.fuel === "cng" ? "CNG" : quote.trip.fuel === "diesel" ? "Diesel" : "";
     return {
       brandName: quote.brand === "nesam" ? undefined : DESK_BRANDS[quote.brand].name,
       service: qTab, route: routeOf(quote.trip), when: `${ddmmyyyy(quote.trip.date)} • ${clock12(quote.trip.time)}`, distance: fareView.distance,
       fuel: manual ? "" : fuel || "Diesel",
       addOns: manual ? [] : deskAddOnLabels({ pets: quote.trip.pets === true, carrier: quote.trip.carrier === true }),
-      lines: quote.lines.map((l) => ({ vehicle: l.vehicle, seats: l.seats, extraKm: l.extraKmRate ? `₹${l.extraKmRate}/km` : "", fare: formatINR(l.fare), note: l.includedKm ? `Includes ${l.includedKm} km` : "" })),
+      lines: chosen.map((l) => ({ vehicle: l.vehicle, seats: l.seats, extraKm: l.extraKmRate ? `₹${l.extraKmRate}/km` : "", fare: formatINR(l.fare), note: l.includedKm ? `Includes ${l.includedKm} km` : "" })),
       includes: manual ? [] : coverage.includes, excludes: manual ? [] : coverage.excludes, draft: manual,
     };
   };
@@ -325,12 +357,13 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
   };
 
   const busyFor = (id: string, on: boolean) => setWorking((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
-  const snooze = async (r: DeskQueueRow, from: "banner" | "queue") => {
+  const snooze = async (r: DeskQueueRow, from: "banner" | "queue", minutes = 15) => {
     if (working.has(r.id)) return;
     busyFor(r.id, true);
     try {
-      await desk.snooze(r.id);
-      showToast(from === "banner" ? `Alert snoozed for 15 mins (${r.name || "Enquiry Caller"})` : `Follow-up snoozed +15m for ${r.name || "Enquiry Caller"}`);
+      await desk.snooze(r.id, minutes);
+      const span = minutes === 15 ? "15 mins" : minutes === 60 ? "1 hour" : minutes > 60 * 4 ? "tomorrow morning" : `${minutes} mins`;
+      showToast(from === "banner" ? `Alert snoozed for ${span} (${r.name || "Enquiry Caller"})` : `Follow-up snoozed (${span}) for ${r.name || "Enquiry Caller"}`);
     } catch (e) {
       showToast(`Snooze failed: ${errText(e, "try again")}`, "error");
     } finally {
@@ -396,8 +429,9 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           <TripForm trip={trip} set={set} data={data} tabs={tabs} notice={notice} busy={busy} swapping={swapping} nowMs={nowMs}
             rentalKm={!stale ? rentalKm : null}
+            mobile={callerMobile} customers={customerRows} routes={recentRoutes} onMobile={setCallerMobile}
             onTab={pickTab} onPickPoint={pickPoint} onSwap={swap} onPin={setPinFor} onRental={() => setRentalOpen(true)} onClear={clear} onSubmit={getFare} />
-          <FareResults toolbar={<><AlertPill due={queue.counts.due} onClick={scrollToQueue} /><SourceSwitcher brand={brand} onChange={setBrand} /></>}
+          <FareResults toolbar={<><TodayPill saved={todayStats.saved} booked={todayStats.booked} /><AlertPill due={queue.counts.due} onClick={scrollToQueue} /><SourceSwitcher brand={brand} onChange={setBrand} /></>}
             view={fareView} extras={extras} categories={vehiclesForTrip(quote?.trip ?? activeTrip(trip), data.categories)} canBook={canBook}
             onFuel={(f) => set({ fuel: f })}
             onAddOn={(k) => set(k === "pets" ? { pets: !trip.pets } : { carrier: !trip.carrier })}
@@ -408,13 +442,13 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
               setBookTarget({ trip: quote.trip, snapshot: s, line, estimates: quote.estimates, enquiry: null });
             }}
             onCopy={copyQuote}
-            onQuotation={() => setQuotationOpen(true)}
+            onQuotation={(categoryId) => setQuotationFor(categoryId)}
             onManual={(line, km) => quote && setQuote({ ...quote, lines: [line], unpriced: [], roadKm: km, roadMinutes: null })} />
         </div>
 
-        <FollowUpQueue rows={queue.rows} filter={filter} onFilter={setFilter} nowMs={nowMs} loading={desk.enquiries === null} error={desk.loadError}
+        <FollowUpQueue rows={queue.rows} counts={queue.counts} filter={filter} onFilter={setFilter} nowMs={nowMs} loading={desk.enquiries === null} error={desk.loadError}
           revealed={revealed} canReveal={canReveal} canBook={canBook} busy={working}
-          onReveal={setRevealTarget} onSnooze={(r) => void snooze(r, "queue")} onLost={setLostTarget} onBook={bookFromRow} />
+          onReveal={setRevealTarget} onSnooze={(r, minutes) => void snooze(r, "queue", minutes)} onLost={setLostTarget} onBook={bookFromRow} />
 
         <NumberViewLog rows={desk.views.rows} scope={desk.views.scope} loading={desk.views.loading} error={desk.views.error} nowMs={nowMs} onRetry={() => void desk.reloadViews()} />
       </main>
@@ -425,12 +459,12 @@ export default function QuickFare({ canBook = false }: QuickFareProps) {
           onChange={(p) => pickPoint(pinFor, p, p?.name || p?.address || "")} onClose={() => setPinFor(null)} />
       )}
 
-      {quotationOpen && quotationBase() ? <QuotationDialog base={quotationBase()!} onClose={() => setQuotationOpen(false)} /> : null}
+      {quotationFor && quotationBase() ? <QuotationDialog base={quotationBase()!} onClose={() => setQuotationFor(null)} /> : null}
 
       {rentalOpen && <RentalDialog hours={trip.rentalHours ?? 1} onPick={(h) => { set({ rentalHours: h }); setRentalOpen(false); }} onClose={() => setRentalOpen(false)} />}
 
       {fuTarget && fuSnapshot && (
-        <FollowUpDialog customers={customerRows} onSave={saveFollowUp} onClose={() => setFuTarget(null)}
+        <FollowUpDialog customers={customerRows} initialMobile={callerMobile} onSave={saveFollowUp} onClose={() => setFuTarget(null)}
           summary={`${fuSnapshot.route} • ${fuTarget.line.vehicle} (${fuTarget.line.manual ? "Draft quote" : deskExtrasLabel(fuSnapshot)}) • ${formatINR(fuTarget.line.fare)}`} />
       )}
 

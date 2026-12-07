@@ -179,8 +179,8 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
   onFollowUp: (line: DeskQuoteLine) => void;
   onBook: (line: DeskQuoteLine) => void;
   onCopy: () => Promise<boolean>;
-  /** Opens the quotation dialog for the fares on screen. */
-  onQuotation: () => void;
+  /** Opens the quotation dialog: for one cab (its category id), or for every cab on screen ("all"). */
+  onQuotation: (categoryId: string) => void;
   onManual: (line: DeskQuoteLine, km: number | null) => void;
 }) {
   const [copyLabel, setCopyLabel] = useState<string | null>(null);
@@ -220,10 +220,13 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               <span aria-live="polite">{copyLabel ?? "Copy All for WhatsApp"}</span>
             </button>
-            <button type="button" onClick={onQuotation} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-[#d6162a] border border-[#fda29b] hover:bg-[#fef3f2] transition-colors flex items-center gap-1.5">
-              <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Make quotation</span>
-            </button>
+            {lines.length > 1 && (
+              <button type="button" onClick={() => onQuotation("all")} title="One quotation with every cab on screen"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-[#d6162a] border border-[#fda29b] hover:bg-[#fef3f2] transition-colors flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Quote all cabs</span>
+              </button>
+            )}
             <button type="button" onClick={() => onFollowUp(lines[0])} className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors flex items-center gap-1.5">
               <BellPlus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Save follow-up</span>
@@ -271,6 +274,10 @@ export default function FareResults({ toolbar, view, extras, categories, canBook
           <div className={`divide-y divide-slate-100 flex-1 transition-opacity ${view.stale || view.busy ? "opacity-60" : ""}`} role="list" aria-label="Vehicle fares">
             {lines.map((l) => (
               <div key={l.categoryId} role="listitem" className="px-5 py-3.5 hover:bg-slate-50/80 transition-colors flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+                <button type="button" disabled={!actionable} onClick={() => onQuotation(l.categoryId)} title="Make a quotation for this cab" aria-label={`Make a quotation for ${l.vehicle}`}
+                  className="h-9 shrink-0 px-2.5 rounded-[10px] text-[11px] font-bold text-[#d6162a] bg-white border border-[#fda29b] hover:bg-[#d6162a] hover:text-white hover:border-[#d6162a] transition-colors flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed">
+                  <FileText className="w-4 h-4" aria-hidden="true" /><span>Quote</span>
+                </button>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-bold text-slate-900">{l.vehicle}</span>

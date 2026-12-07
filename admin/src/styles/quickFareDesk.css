@@ -87,6 +87,12 @@
 .qfd-root .dk-fu__btn--book { border-color: #d6162a; background: #d6162a; color: #fff; }
 .qfd-root .dk-fu__btn--book:hover:not(:disabled) { background: #b30f20; color: #fff; }
 .qfd-root .dk-fu__btn:disabled { opacity: .5; }
+.qfd-root .dk-fu__ic { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #334155; }
+.qfd-root .dk-fu__ic--call { border-color: #d6162a; background: #d6162a; color: #fff; }
+.qfd-root .dk-fu__ic--call:hover:not(:disabled) { background: #b30f20; }
+.qfd-root .dk-fu__ic--wa { border-color: #a7e3c1; color: #128c4a; }
+.qfd-root .dk-fu__ic--wa:hover:not(:disabled) { background: #f0fbf4; }
+.qfd-root .dk-fu__ic:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 900px) {
   .qfd-root .dk-fu { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }

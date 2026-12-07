@@ -135,7 +135,7 @@ export function useQuickFareDesk() {
     return { kind: "created", code: saved.code };
   }, []);
 
-  const snooze = useCallback((id: string) => snoozeEnquiry(id, 15), []);
+  const snooze = useCallback((id: string, minutes = 15) => snoozeEnquiry(id, minutes), []);
   const markLost = useCallback((id: string, reason: string) => markEnquiryLost(id, reason), []);
   const markConverted = useCallback((id: string, bookingId: string) => markEnquiryConverted(id, bookingId), []);
 

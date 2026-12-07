@@ -20,6 +20,16 @@ export function AlertPill({ due, onClick }: { due: number; onClick: () => void }
   );
 }
 
+/** Today's desk activity, read from the real enquiries: quotes saved today and the ones converted today. */
+export function TodayPill({ saved, booked }: { saved: number; booked: number }) {
+  return (
+    <span className="h-9 px-3 rounded-xl flex items-center gap-2 bg-white border border-slate-200 text-slate-600 text-xs font-semibold" title="Follow-ups saved and bookings made from enquiries today">
+      <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
+      <span>Today: {saved} saved • {booked} booked</span>
+    </span>
+  );
+}
+
 /** Booking source for new quotes. A saved enquiry keeps the source it was quoted under. */
 export function SourceSwitcher({ brand, onChange }: { brand: DeskBrand; onChange: (b: DeskBrand) => void }) {
   const [open, setOpen] = useState(false);

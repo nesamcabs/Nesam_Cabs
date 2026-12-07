@@ -1,0 +1,75 @@
+/* Sidebar → Updates: the same lanes as Rules & Limits (ruleBoard.css), each setting in a box of one height. */
+html body .up-page { display: flex; flex-direction: column; gap: 16px; }
+html body .up-sheet .rb-lane { grid-template-columns: 170px minmax(0, 1fr); }
+html body .rb-fields.up-two, html body .rb-fields.up-three, html body .rb-fields.up-app-row { grid-auto-flow: row; align-items: end; }
+html body .rb-fields.up-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html body .rb-fields.up-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html body .rb-fields.up-app-row { grid-template-columns: minmax(0, .8fr) minmax(0, .8fr) minmax(0, 2.2fr); }
+
+/* A switch is as tall as the value boxes beside it, so every row sits on one line. */
+html body .up-sheet .rb-switch { min-height: 46px; padding-block: 0; }
+html body .up-sheet .rb-switch label { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; font-size: 12.5px; }
+html body .up-sheet .rb-switch.is-on { border-color: #f3c5ca; background: #fff6f6; }
+html body .up-sheet .up-name { color: #475467; font-size: 11.5px; font-weight: 600; }
+html body .up-sheet .rb-box.up-text { align-items: center; }
+html body .up-sheet .rb-box.up-text input { width: 100%; font-size: 14px; font-weight: 600; text-align: center; text-overflow: ellipsis; }
+html body .up-sheet .rb-box.up-text input::placeholder { color: #98a2b3; font-weight: 500; }
+
+/* Forced app update: name above every box, so switch, version and link sit on one line. */
+html body .up-sheet .rb-switch.up-state { width: 100%; height: 46px; min-height: 46px; padding: 0 14px; border: 1px solid #e4e7ec; border-bottom: 2px solid #d6162a; background: #fff; }
+html body .up-sheet .rb-switch.up-state.is-on { border-color: #f3c5ca; border-bottom-color: #d6162a; background: #fff6f6; }
+html body .up-sheet .rb-switch.up-state label { min-height: 0; color: #667085; font-size: 13px; font-weight: 700; }
+html body .up-sheet .rb-switch.up-state.is-on label { color: #b30f20; }
+html body .rb-fields.up-app-row { padding: 12px 20px 14px; gap: 14px; }
+html body .up-sheet .up-app-row .rb-box.up-text input { font-size: 13px; color: #101828; }
+html body .up-sheet .up-app-row .rb-box.up-text input:disabled { color: #344054; -webkit-text-fill-color: #344054; opacity: 1; }
+
+html body .up-foot { align-items: center; gap: 8px; }
+html body .rb-foot.up-foot button.up-second { border-color: #f3c5ca; background: #fff; color: #b30f20; }
+html body .rb-foot.up-foot button.up-second:hover:not(:disabled) { background: #fff6f6; }
+
+/* What a photo check found, and the typed confirmation. */
+html body .up-result { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 18px; border-top: 1px solid #eaecf0; background: #fffafa; text-align: center; }
+html body .up-result strong { color: #8f0e1c; font-size: 16px; }
+html body .up-result span { color: #667085; font-size: 11.5px; }
+html body .up-result div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+html body .up-result input { height: 36px; width: 150px; margin: 0; padding: 0 10px; border: 1px solid #e4e7ec; border-radius: 9px; background: #fff; font-size: 13px; text-align: center; }
+html body .up-result button { height: 36px; padding: 0 20px; border: 1px solid #d6162a; border-radius: 9px; background: #d6162a; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+html body .up-result button:disabled { opacity: .5; cursor: default; }
+
+@media (max-width: 820px) {
+  html body .up-sheet .rb-lane { grid-template-columns: minmax(0, 1fr); }
+  html body .rb-fields.up-three, html body .rb-fields.up-app-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  html body .rb-fields.up-two, html body .rb-fields.up-three, html body .rb-fields.up-app-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Pay to Confirm: the payments list under the switches. */
+html body .up-sheet .up-empty { margin: 0; padding: 22px; color: #667085; font-size: 12.5px; text-align: center; }
+html body .up-sheet .ds-table-host { border: 0; border-radius: 0; box-shadow: none; }
+html body .up-sheet .ds-table td small { display: block; color: #667085; }
+
+/* Updates lanes: a white name rail with a red edge, a soft red icon tile and the name beside it (not the pink block of Rules & Limits). */
+html body .up-sheet .rb-lane { grid-template-columns: 200px minmax(0, 1fr); }
+html body .up-sheet .rb-tag { position: relative; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 14px 16px 14px 20px; background: #fff; border-right: 1px solid #eaecf0; text-align: left; }
+html body .up-sheet .rb-tag::before { content: ""; position: absolute; top: 14px; bottom: 14px; left: 0; width: 4px; border-radius: 0 4px 4px 0; background: #d6162a; }
+html body .up-sheet .rb-ico { flex: none; width: 40px; height: 40px; border: 1px solid #f6d3d7; border-radius: 12px; background: #fdecee; color: #d6162a; }
+html body .up-sheet .rb-tag h4 { color: #101828; font-size: 13px; font-weight: 700; line-height: 1.3; }
+@media (max-width: 820px) {
+  html body .up-sheet .rb-lane { grid-template-columns: minmax(0, 1fr); }
+  html body .up-sheet .rb-tag { border-right: 0; border-bottom: 1px solid #eaecf0; }
+}
+
+/* Two equal halves side by side (TDS: drivers, partners): name on top, its two boxes under it. */
+html body .up-sheet .up-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html body .up-sheet .up-pair .rb-lane { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; border-top: 0; }
+html body .up-sheet .up-pair .rb-lane + .rb-lane { border-left: 1px solid #eaecf0; }
+html body .up-sheet .up-pair .rb-tag { justify-content: center; padding: 12px 16px; border-right: 0; border-bottom: 1px solid #eaecf0; }
+html body .up-sheet .up-pair .rb-tag::before { content: none; }
+html body .up-sheet .up-pair .rb-fields { gap: 14px; padding: 14px 20px 18px; }
+html body .up-sheet .up-pair .rb-box input::placeholder { color: #98a2b3; }
+@media (max-width: 820px) {
+  html body .up-sheet .up-pair { grid-template-columns: minmax(0, 1fr); }
+  html body .up-sheet .up-pair .rb-lane + .rb-lane { border-left: 0; border-top: 1px solid #eaecf0; }
+}

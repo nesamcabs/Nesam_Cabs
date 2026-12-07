@@ -73,3 +73,26 @@ html body .up-sheet .up-pair .rb-box input::placeholder { color: #98a2b3; }
   html body .up-sheet .up-pair { grid-template-columns: minmax(0, 1fr); }
   html body .up-sheet .up-pair .rb-lane + .rb-lane { border-left: 0; border-top: 1px solid #eaecf0; }
 }
+
+/* SOS contacts: one box for each contact, a remove cross, and an Add button below */
+html body .up-sheet .up-contacts { gap: 8px; }
+html body .up-sheet .rb-box.up-contact { position: relative; }
+html body .up-sheet .rb-box.up-contact input { padding-right: 28px !important; }
+html body .up-sheet .rb-box.up-contact button { position: absolute; right: 8px; top: 50%; width: 24px; height: 24px; margin-top: -12px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #98a2b3; font-size: 18px; line-height: 1; cursor: pointer; }
+html body .up-sheet .rb-box.up-contact button:hover:not(:disabled) { background: #fdecee; color: #d6162a; }
+html body .up-sheet .up-add { height: 32px; padding: 0 16px; border: 1px solid #f3c5ca; border-radius: 9px; background: #fff; color: #b30f20; font-size: 12px; font-weight: 600; cursor: pointer; }
+html body .up-sheet .up-add:hover:not(:disabled) { background: #fff6f6; }
+html body .up-sheet .up-add:disabled { opacity: .5; cursor: default; }
+html body .up-sheet .up-limit { color: #98a2b3; font-size: 11px; }
+html body .rb-fields.up-two:has(.up-contacts) { align-items: start; }
+
+/* Switches tab: one white sheet; each page is a section with its own centred title, and one Save bar sticks to the bottom. */
+html body .up-sheet.up-one { overflow: clip; }
+html body .up-one .up-section > .up-part + .up-part, html body .up-one .up-section + .up-section { border-top: 10px solid #f2f4f7; }
+html body .up-one .up-part > .rb-head { background: #fcfcfd; border-top: 0; }
+html body .up-one .up-extra { display: flex; justify-content: center; padding: 8px 20px; border-top: 1px solid #eaecf0; background: #f9fafb; }
+html body .up-one .up-all { position: sticky; bottom: 0; z-index: 5; border-top: 1px solid #eaecf0; box-shadow: 0 -8px 16px -12px rgb(15 23 42 / .25); }
+html body .up-one .up-all .rb-error { margin: 0 12px 0 0; }
+html body .up-one .up-extra button { height: 34px; min-width: 150px; padding: 0 18px; border: 1px solid #f3c5ca; border-radius: 9px; background: #fff; color: #b30f20; font-size: 12px; font-weight: 600; cursor: pointer; }
+html body .up-one .up-extra button:hover:not(:disabled) { background: #fff6f6; }
+html body .up-one .up-extra button:disabled { opacity: .5; cursor: default; }

@@ -30,12 +30,16 @@ export function RevealDialog({ caller, onReveal, onClose }: { caller: string; on
     <DeskDialog title="Mandatory reason to view number" subtitle={caller} icon={<Eye className="w-4 h-4" />} tone="amberStrong" header="amber" variant="center" size="md" busy={busy} onClose={onClose}>
       <form onSubmit={submit} className="p-5 space-y-3.5 text-xs" noValidate>
         <div>
-          <label htmlFor="qfRrPreset" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Reason category *</label>
-          <select id="qfRrPreset" data-autofocus required value={category} disabled={busy} onChange={(e) => { setCategory(e.target.value); setError(null); }}
-            className="w-full h-9 px-2.5 font-semibold border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#d6162a]">
-            <option value="">-- Select valid reason --</option>
-            {REVEAL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          <span id="qfRrPresetLabel" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Reason category *</span>
+          <div role="radiogroup" aria-labelledby="qfRrPresetLabel" className="flex flex-wrap gap-1.5">
+            {REVEAL_CATEGORIES.map((c, i) => (
+              <button key={c} type="button" role="radio" aria-checked={category === c} data-autofocus={i === 0 ? true : undefined} disabled={busy}
+                onClick={() => { setCategory(c); setError(null); }}
+                className={`px-3 py-1.5 rounded-full border text-[11px] font-semibold text-left transition-colors disabled:opacity-60 ${category === c ? "border-[#d6162a] bg-crimson-50 text-[#d6162a]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"}`}>
+                {c}
+              </button>
+            ))}
+          </div>
         </div>
         <div>
           <label htmlFor="qfRrDetail" className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Detailed note (min {REVEAL_NOTE_MIN} characters) *</label>

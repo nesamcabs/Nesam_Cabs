@@ -46,7 +46,7 @@ import DriverEarnings from "./pages/DriverEarnings";
 import VendorFinance from "./pages/VendorFinance";
 import SecurityDeposit from "./pages/SecurityDeposit";
 import PartnerRules from "./pages/PartnerRules";
-import Updates from "./pages/Updates";
+import Updates, { SwitchesPage } from "./pages/Updates";
 import OwnFleetPage from "./pages/OwnFleet";
 import BlockedList from "./pages/BlockedList";
 import BulkWallet from "./components/BulkWallet";
@@ -56,6 +56,7 @@ import ReportsGst from "./pages/ReportsGst";
 import Communication from "./pages/Communication";
 import StaffRoles from "./pages/StaffRoles";
 import StaffLetters from "./pages/StaffLetters";
+import QuotationDesign from "./pages/QuotationDesign";
 import SecurityEvents from "./pages/SecurityEvents";
 import TripPhotoReview from "./pages/TripPhotoReview";
 import TripTracking from "./pages/TripTracking";
@@ -160,6 +161,7 @@ const pageMeta: Record<string, { title: string; breadcrumb: string[] }> = {
   "driver-ratings": { title: "Driver Ratings", breadcrumb: ["Office", ""] },
   staff: { title: "Staff & Access", breadcrumb: ["Office", "Staff & Access"] },
   "staff-letters": { title: "Staff Letters", breadcrumb: ["Office", "Staff Letters"] },
+  "quotation-design": { title: "Quotation", breadcrumb: ["Administration", "Quotation"] },
   "settings-finder": { title: "Find a Setting", breadcrumb: ["Administration", "Find a Setting"] },
   ...Object.fromEntries(HUBS.map((h) => [h.id, { title: h.label, breadcrumb: [h.section, h.label] }])),
   settings: { title: "Settings", breadcrumb: ["Office", ""] },
@@ -449,6 +451,8 @@ function AdminShell({ session }: { session: AdminSession }) {
         return <StaffRoles />;
       case "staff-letters":
         return <StaffLetters />;
+      case "quotation-design":
+        return <QuotationDesign />;
       case "settings-finder":
         return <SettingsFinder onOpen={openSetting} />;
       case "services":
@@ -516,6 +520,8 @@ function AdminShell({ session }: { session: AdminSession }) {
         return <Updates key="expiry" section="expiry" />;
       case "updates-pause":
         return <Updates key="pause" section="pause" />;
+      case "switches":
+        return <SwitchesPage />;
       case "updates-ledger":
         return <Updates key="ledger" section="ledger" />;
       case "updates-inbox":

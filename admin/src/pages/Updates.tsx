@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { describeDataError, subscribeToDocument } from "../services/adminFirestoreService";
@@ -67,7 +67,21 @@ function useForm<T>(source: T | undefined, write: (value: T) => Promise<unknown>
   return { value, change, submit, dirty, busy, msg };
 }
 
+/** The Switches tab draws many pages inside one white sheet with one Save; each page reports its form here instead of drawing its own Save. */
+interface Part { dirty: boolean; busy: boolean; problem: string; canEdit: boolean; submit: () => Promise<unknown> }
+const OneSheet = createContext<{ set: (id: string, part: Part | null) => void } | null>(null);
+
 function Sheet({ title, help, error, children, foot }: { title: string; help: ReactNode; error?: string | null; children: ReactNode; foot: ReactNode }) {
+  if (useContext(OneSheet)) {
+    return (
+      <section className="up-part">
+        <div className="rb-head"><h3>{title}</h3>{help}</div>
+        {error ? <div className="rb-note"><Notice tone="error">{error}</Notice></div> : null}
+        {children}
+        {foot}
+      </section>
+    );
+  }
   return (
     <div className="rb-sheet up-sheet">
       <div className="rb-head"><h3>{title}</h3>{help}</div>
@@ -78,7 +92,25 @@ function Sheet({ title, help, error, children, foot }: { title: string; help: Re
   );
 }
 
-function Foot({ form, canEdit, problem = "", extra }: { form: { dirty: boolean; busy: boolean; submit: () => void; msg: { ok: boolean; text: string } | null }; canEdit: boolean; problem?: string; extra?: ReactNode }) {
+function Foot({ form, canEdit, problem = "", extra }: { form: { dirty: boolean; busy: boolean; submit: () => unknown; msg: { ok: boolean; text: string } | null }; canEdit: boolean; problem?: string; extra?: ReactNode }) {
+  const one = useContext(OneSheet);
+  const id = useId();
+  const latest = useRef(form.submit);
+  latest.current = form.submit;
+  useEffect(() => {
+    if (!one) return;
+    one.set(id, { dirty: form.dirty, busy: form.busy, problem, canEdit, submit: async () => latest.current() });
+    return () => one.set(id, null);
+  }, [one, id, form.dirty, form.busy, problem, canEdit]);
+  if (one) {
+    return (
+      <>
+        {problem && form.dirty ? <p className="rb-error" role="alert">{problem}</p> : null}
+        {form.msg ? <div className="rb-note"><Notice tone={form.msg.ok ? "ok" : "error"}>{form.msg.text}</Notice></div> : null}
+        {extra ? <div className="up-extra">{extra}</div> : null}
+      </>
+    );
+  }
   return (
     <>
       {problem && form.dirty ? <p className="rb-error" role="alert">{problem}</p> : null}
@@ -110,6 +142,37 @@ function Field({ label, value, disabled, placeholder, inputMode = "text", onChan
       <div className="rb-box up-text">
         <input id={id} value={value} disabled={disabled} placeholder={placeholder} inputMode={inputMode} onChange={(e) => onChange(e.target.value)} />
       </div>
+    </div>
+  );
+}
+
+/** Up to five contacts in one box: a row for each, a remove cross, and an Add button. The saved value stays one comma-separated text. */
+const MAX_CONTACTS = 5;
+function ContactList({ label, value, disabled, placeholder, inputMode, addText, onChange }: {
+  label: string; value: string; disabled: boolean; placeholder: string; inputMode: "text" | "tel"; addText: string; onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const items = value.split(",").map((s) => s.trim()).filter(Boolean);
+  // Rows opened with Add that are still empty; they are not part of the saved text.
+  const [blank, setBlank] = useState(0);
+  const rows = [...items, ...Array<string>(blank).fill("")].slice(0, MAX_CONTACTS);
+  const write = (next: string[]) => onChange(next.map((s) => s.trim()).filter(Boolean).join(", "));
+  const edit = (i: number, text: string) => {
+    if (i >= items.length) { if (text) { setBlank((b) => Math.max(0, b - 1)); write([...items, text]); } return; }
+    write(items.map((s, k) => (k === i ? text : s)));
+  };
+  const remove = (i: number) => { if (i >= items.length) setBlank((b) => Math.max(0, b - 1)); else write(items.filter((_, k) => k !== i)); };
+  const shown = rows.length ? rows : [""];
+  return (
+    <div className="rb-tile up-contacts">
+      <div className="rb-name"><span className="up-name">{label}</span></div>
+      {shown.map((text, i) => (
+        <div className="rb-box up-text up-contact" key={i}>
+          <input id={i === 0 ? id : undefined} aria-label={`${label} ${i + 1}`} value={text} disabled={disabled} placeholder={placeholder} inputMode={inputMode} onChange={(e) => edit(i, e.target.value)} />
+          {rows.length > 1 || text ? <button type="button" aria-label={`Remove ${label} ${i + 1}`} disabled={disabled} onClick={() => remove(i)}>×</button> : null}
+        </div>
+      ))}
+      {rows.length < MAX_CONTACTS ? <button type="button" className="up-add" disabled={disabled || (rows.length > 0 && rows[rows.length - 1] === "")} onClick={() => setBlank((b) => b + 1)}>+ {addText}</button> : <small className="up-limit">Up to {MAX_CONTACTS}</small>}
     </div>
   );
 }
@@ -196,8 +259,8 @@ function SosPage() {
             extra={<button type="button" className="up-second" disabled={!canEdit || testing || contacts.dirty || !stored} onClick={() => void sendTest()}>{testing ? "Sending…" : "Send test"}</button>} />
         </>}>
         <Lane icon="headset" title="Office contacts" fieldsClass="up-two">
-          <Field label="Email addresses" value={contacts.value?.emails ?? ""} disabled={!canEdit || !contacts.value} placeholder="office@example.com" onChange={(emails) => contacts.value && contacts.change({ ...contacts.value, emails })} />
-          <Field label="WhatsApp numbers" value={contacts.value?.phones ?? ""} disabled={!canEdit || !contacts.value} inputMode="tel" placeholder="9876543210" onChange={(phones) => contacts.value && contacts.change({ ...contacts.value, phones })} />
+          <ContactList label="Email addresses" value={contacts.value?.emails ?? ""} disabled={!canEdit || !contacts.value} placeholder="office@example.com" inputMode="text" addText="Add email" onChange={(emails) => contacts.value && contacts.change({ ...contacts.value, emails })} />
+          <ContactList label="WhatsApp numbers" value={contacts.value?.phones ?? ""} disabled={!canEdit || !contacts.value} placeholder="9876543210" inputMode="tel" addText="Add number" onChange={(phones) => contacts.value && contacts.change({ ...contacts.value, phones })} />
         </Lane>
       </Sheet>
     </>
@@ -422,7 +485,7 @@ function PayPage() {
           <Tile label="Penalty if not paid" unit="₹" info={null} value={v?.penalty ?? ""} disabled={locked} inputMode="numeric" onChange={(x) => set({ penalty: x.replace(/\D/g, "") })} />
         </Lane>
       </Sheet>
-      <PayPayments />
+      {useContext(OneSheet) ? null : <PayPayments />}
     </>
   );
 }
@@ -757,6 +820,47 @@ function InboxPage() {
         <p className="ibs-help"><b>Email inbox:</b> not connected. Needs the support mailbox. Replies by Email already go out from the server.</p>
       </Lane>
     </Sheet>
+  );
+}
+
+/** Switches tab: the small switch pages in one white sheet, one under another, with one Save at the bottom for every change. */
+const SWITCH_PAGES: readonly (readonly [string, () => ReactNode])[] = [
+  ["updates-tds", TdsPage], ["updates-deposit", DepositPage], ["updates-share", SharePage], ["updates-ledger", LedgerAppsPage], ["updates-pause", PausePage],
+  ["updates-sos", SosPage], ["updates-rating", RatingPage], ["updates-expiry", ExpiryPage], ["updates-phones", PhonesPage], ["updates-photos", PhotosPage], ["updates-pay", PayPage],
+];
+
+export function SwitchesPage() {
+  const [parts, setParts] = useState<Map<string, Part>>(new Map());
+  const [saving, setSaving] = useState(false);
+  const set = useCallback((id: string, part: Part | null) => setParts((prev) => {
+    const next = new Map(prev);
+    if (part) next.set(id, part); else next.delete(id);
+    return next;
+  }), []);
+  const ctx = useMemo(() => ({ set }), [set]);
+  const all = [...parts.values()];
+  const changed = all.filter((p) => p.dirty);
+  const problem = changed.find((p) => p.problem)?.problem ?? "";
+  const canEdit = all.some((p) => p.canEdit);
+  const saveAll = async () => {
+    setSaving(true);
+    try { for (const p of changed) await p.submit(); } finally { setSaving(false); }
+  };
+  return (
+    <div className="up-page up-switches">
+      <OneSheet.Provider value={ctx}>
+        <div className="rb-sheet up-sheet up-one">
+          {SWITCH_PAGES.map(([id, Page]) => <div key={id} id={`hubpart-${id}`} className="up-section"><Page /></div>)}
+          <div className="rb-foot up-foot up-all">
+            {problem ? <p className="rb-error" role="alert">{problem}</p> : null}
+            {canEdit
+              ? <button type="button" onClick={() => void saveAll()} disabled={!changed.length || !!problem || saving || all.some((p) => p.busy)}>{saving ? "Saving…" : changed.length ? `Save ${changed.length} change${changed.length === 1 ? "" : "s"}` : "Save"}</button>
+              : <p>Changing these needs system access.</p>}
+          </div>
+        </div>
+      </OneSheet.Provider>
+      <PayPayments />
+    </div>
   );
 }
 
