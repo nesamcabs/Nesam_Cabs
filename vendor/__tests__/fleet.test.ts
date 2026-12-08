@@ -100,7 +100,8 @@ describe('fleet: a vehicle needs only its registration number', () => {
 
   it('missing sections: business, account details, business documents and vehicle documents', () => {
     const base: VendorRecord = { uid: 'v1', phone: '+919800000001', status: 'INCOMPLETE', onboardingStep: 0, business: null, documents: null, fleet: null, payoutSummary: null, review: null, submittedAt: null };
-    expect(missingSections(base).sort()).toEqual(['business', 'documents', 'fleet', 'payout']);
+    // Bank details are added after approval, so they are never "missing" here.
+    expect(missingSections(base).sort()).toEqual(['business', 'documents', 'fleet']);
     const file = (path: string) => ({ path, name: path, contentType: 'application/pdf', size: 1 }) as never;
     const documented = { ...vehicle(), rcFiles: [file('rc')], insuranceFiles: [file('ins')], fitnessFiles: [file('fc')], permitFiles: [file('permit')], frontPhotoFiles: [file('photo')] };
     const done: VendorRecord = {
@@ -124,16 +125,18 @@ describe('fleet: a vehicle needs only its registration number', () => {
   });
 });
 
-describe('sign-up with a vehicle number', () => {
-  const record = buildVendorSignupRecord('uid1', '+919876543210', 'tn 01 ab 1234');
+describe('sign-up', () => {
+  const business = { vendorName: 'Suresh', businessName: 'Balaji', email: 'a@b.com', altPhone: '', operatingCity: 'Theni', estimatedFleetSize: 1 };
+  const record = buildVendorSignupRecord('uid1', '+919876543210', business);
 
-  it('creates a draft application with the one vehicle; documents are uploaded before review', () => {
-    expect(record).toMatchObject({ uid: 'uid1', role: 'vendor', phone: '+919876543210', status: 'INCOMPLETE', fleetSize: 1, totalFleetSize: 1 });
+  it('creates a draft from the business details, with a blank vehicle for the vehicle step to fill', () => {
+    expect(record).toMatchObject({ uid: 'uid1', role: 'vendor', phone: '+919876543210', status: 'INCOMPLETE', onboardingStep: 1, fleetSize: 1, totalFleetSize: 1, companyName: 'Balaji', contactPerson: 'Suresh' });
     expect('submittedAt' in record).toBe(false);
-    expect(record.fleet.plates).toEqual(['TN01AB1234']);
+    expect(record.business).toMatchObject(business);
+    // firestore.rules (vendorSelfCreateOk) wants a non-empty vehicle list.
     expect(record.fleet.vehicles).toHaveLength(1);
-    expect(record.fleet.vehicles[0]).toMatchObject({ registrationNumber: 'TN01AB1234', source: 'manual' });
-    expect(record.companyName).toBe('Partner TN 01 AB 1234');
+    expect(record.fleet.vehicles[0]!.registrationNumber).toBe('');
+    expect(fleetIsComplete(record.fleet)).toBe(false);
   });
 
   it('only writes keys the Firestore rules let a vendor own (vendorOwnerKeys)', () => {

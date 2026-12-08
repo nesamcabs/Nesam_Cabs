@@ -346,6 +346,14 @@ export const MORE_HELP = {
     affects: t("People Taxi customers.", "People Taxi வாடிக்கையாளர்கள்."),
     caution: t("Off: no popup; the customer can still rate from the trip page.", "ஆஃப் எனில் popup இல்லை; பயணப் பக்கத்திலிருந்து மதிப்பிடலாம்."),
   },
+  ratingPenalty: {
+    title: t("Rating penalty", "ரேட்டிங் அபராதம்"),
+    what: t("A fixed amount cut when a customer gives a completed trip 1, 2 or 3 stars. Each service has its own switch.", "முடிந்த பயணத்துக்கு வாடிக்கையாளர் 1, 2 அல்லது 3 நட்சத்திரம் கொடுத்தால் கழியும் நிலையான தொகை. ஒவ்வொரு சேவைக்கும் தனி ஸ்விட்ச்."),
+    how: t("Office confirms: nothing is cut until you press Confirm. Auto cut: cut from the wallet as soon as the customer rates. ₹0 means no penalty.", "Office confirms: நீங்கள் Confirm அழுத்தும் வரை எதுவும் கழியாது. Auto cut: மதிப்பீடு வந்தவுடன் வாலட்டில் கழியும். ₹0 என்றால் அபராதம் இல்லை."),
+    usual: t("Every service off", "எல்லா சேவையும் ஆஃப்"),
+    affects: t("Nesam drivers. For a Fleet Driver the amount comes from the Nesam partner wallet.", "Nesam drivers. Fleet Driver என்றால் Nesam partner வாலட்டில் கழியும்."),
+    caution: t("A cut amount cannot be undone from here. Ratings given before a service was switched on are not charged.", "கழித்த தொகையை இங்கிருந்து திரும்பப் பெற முடியாது. ஸ்விட்ச் ஆன் செய்வதற்கு முன் வந்த மதிப்பீடுகளுக்கு அபராதம் இல்லை."),
+  },
   deposit: {
     title: t("Deposit policy", "டெபாசிட் விதி"),
     what: t("The refundable deposit Nesam partners and Nesam drivers hold with NESAM, kept apart from the working wallet and refunded at full and final settlement.", "Nesam partners, Nesam drivers NESAM-இடம் வைக்கும் திரும்பப் பெறக்கூடிய டெபாசிட்; வேலை வாலட்டிலிருந்து தனியானது; Full & Final-ல் திருப்பித் தரப்படும்."),

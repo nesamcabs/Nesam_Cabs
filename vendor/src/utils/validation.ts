@@ -19,7 +19,7 @@ export function validatePersonName(value: string, label = 'Name'): string {
 
 export function validateBusinessName(value: string): string {
   const v = normalizeSpaces(value);
-  if (!v) return 'Business / agency name is required.';
+  if (!v) return 'Business name is required.';
   if (v.length < 2) return 'Business name is too short.';
   if (v.length > 100) return 'Business name must be under 100 characters.';
   if (!/[A-Za-z]/.test(v)) return 'Business name must contain letters.';

@@ -23,7 +23,7 @@ export function todayIso(): string {
 }
 
 /** Pick a file and upload it as one vehicle document; `onChange` receives its download URL. */
-export function useDocUpload({ label, vehicleId, kind, onChange, onBusyChange, folder, camera, onFile }: {
+export function useDocUpload({ label, vehicleId, kind, onChange, onBusyChange, folder, camera, onFile, save }: {
   label: string;
   vehicleId: string;
   kind: string;
@@ -34,6 +34,8 @@ export function useDocUpload({ label, vehicleId, kind, onChange, onBusyChange, f
   camera?: boolean;
   /** The picture just taken, to be read while it is saved. */
   onFile?: (file: LocalFile) => void;
+  /** Keeps the file somewhere else (onboarding papers) and returns what the row holds for it. */
+  save?: (file: LocalFile, onProgress: (pct: number) => void) => Promise<string>;
 }) {
   const [progress, setProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState('');
@@ -48,7 +50,7 @@ export function useDocUpload({ label, vehicleId, kind, onChange, onBusyChange, f
       setProgress(0);
       onBusyChange?.(true);
       onFile?.(file);
-      onChange(await uploadVehicleDocument(vehicleId, kind, file, setProgress, folder));
+      onChange(save ? await save(file, setProgress) : await uploadVehicleDocument(vehicleId, kind, file, setProgress, folder));
     } catch (e) {
       setUploadError(e instanceof PickerError ? e.message : (e as { code?: string })?.code ? describeDataError(e) : describePickerError(e));
     } finally {

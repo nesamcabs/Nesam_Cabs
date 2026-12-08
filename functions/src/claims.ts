@@ -25,8 +25,8 @@ import { releaseBlocker, releaseConfigOf } from './release';
 import { notify, notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { approved, text } from './shared';
 import { assertAgentCashCover } from './agentMoney';
-import { payNotice, planPayToConfirmInTx } from './dutyPayments';
-import { cashShareOf, payToConfirmOf } from './domain/payToConfirm';
+import { assertPayLimitInTx, payNotice, planPayToConfirmInTx } from './dutyPayments';
+import { cashShareOf, payToConfirmApplies, payToConfirmOf } from './domain/payToConfirm';
 import { assertDutyWallet, assertPenaltiesAcknowledged, assignByFor } from './partnerOps';
 import { assertDepositPriority } from './partnerMoneyRules';
 import { scheduledOffer } from './domain/offerSchedule';
@@ -307,7 +307,10 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
       if (!text(party.data.assignedVehicleId)) throw new HttpsError('failed-precondition', 'Attach an approved vehicle to your profile before taking duties.', { code: 'no-vehicle' });
     }
     // A cash duty on "pay to confirm" is paid for after the bid wins, so neither wallet check stops the bid.
-    const paysAfter = request.data?.payToConfirm === true && payToConfirmOf((await tx.get(db.doc('settings/updates'))).data()).on && cashShareOf(b, rate) > 0;
+    const payRule = payToConfirmOf((await tx.get(db.doc('settings/updates'))).data());
+    const paysAfter = request.data?.payToConfirm === true && payToConfirmApplies(payRule, b) && cashShareOf(b, rate) > 0;
+    // Admin: how many duties may be held unpaid at once. Checked when the bid is placed, not when it wins.
+    if (paysAfter) await assertPayLimitInTx(tx, payRule, fleetVendorId ? 'vendor' : party.kind, fleetVendorId || party.uid, tripId);
     await assertDutyWallet(tx, settings.data(), fleetVendorId ? 'vendor' : party.kind, fleetVendorId || party.uid, fleetVendorId ? 'fleet' : 'self', paysAfter);
     if (!paysAfter) await assertAgentCashCover(tx, b, rate, fleetVendorId ? 'vendor' : party.kind, fleetVendorId || party.uid, fleetVendorId ? 'fleet' : 'self');
     // A driver bids only on a category they may take (their linked vehicle, when there is one).

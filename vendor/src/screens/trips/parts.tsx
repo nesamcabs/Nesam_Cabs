@@ -7,6 +7,8 @@ import { useNavigation } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
 import { useInbox } from '../../context/Inbox';
 import { Sheet } from '../../components/ui';
+import { AlertPopup } from '../../components/AlertPopup';
+import { PenaltyAckModal } from '../../components/PenaltyAckModal';
 import { Btn, Feedback, KV, Notice, RouteTitle } from '../../components/kit/core';
 import { DutyTicket, type TicketAction } from '../../components/kit/DutyTicket';
 import { askForPosition, distanceAway, useOwnPosition } from '../../hooks/useOwnPosition';
@@ -205,21 +207,28 @@ export function DutyRow({ trip: t, bid, onAction, list }: { trip: MarketTrip; bi
 export function AcceptDialog({ trip, onClose, onDone }: { trip: MarketTrip; onClose: () => void; onDone: () => void }) {
   const d = useVendorData();
   const ops = opsFor(d.ops, serviceKindOf(trip.tripType, trip.service));
-  const navigation = useNavigation();
   const { unacknowledged } = useInbox();
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const by = assignByIfAcceptedNow(trip, ops.assignmentWindowHours, ops.assignBeforePickupHours);
   const gate = unacknowledged[0];
+  const [ack, setAck] = useState(false);
   const now = useNow(30000);
 
+  // A penalty notice not yet acknowledged: the warning popup, whose one button opens the acknowledgement itself.
   if (gate) {
+    if (ack) return <PenaltyAckModal key={gate.id} penalty={gate} onDone={() => setAck(false)} />;
     return (
-      <Sheet visible onClose={onClose} title="Before accepting this duty">
-        <Notice tone="amber" icon="alert-circle-outline" title="New duty acceptance needs attention" text="Acknowledge your penalty notice before accepting a new duty. Existing accepted and running duties continue." />
-        <Btn title="Open penalty notice" icon="checkmark-done" full style={{ marginTop: 16 }} onPress={() => { onClose(); navigation.navigate('Penalty', { id: gate.id }); }} />
-      </Sheet>
+      <AlertPopup
+        icon="warning-outline"
+        title="Penalty notice"
+        amount={rupees(gate.amount)}
+        text="Acknowledge it before accepting a new duty. Accepted and running duties continue."
+        button="Acknowledge"
+        onPress={() => setAck(true)}
+        onClose={onClose}
+      />
     );
   }
 

@@ -21,6 +21,7 @@ import { fileExtraMoneyComplaint } from './extraMoney';
 import { requireAction, requirePermission, text } from './shared';
 import { autoTripTypeOf } from './domain/publishing';
 import { applyLowRatingRule } from './updates';
+import { applyRatingPenalty } from './ratingPenalty';
 
 export const DRIVER_RATINGS = 'driverRatings';
 
@@ -181,6 +182,8 @@ export async function syncRating(bookingId: string): Promise<boolean> {
   });
   // The office's automatic low rating rule ("Updates" folder); it never fails the rating.
   if (counted && lowDriverId) await applyLowRatingRule(lowDriverId).catch((err) => console.warn('low rating rule failed', bookingId, err));
+  // The office's fixed rating penalty (off for every service until switched on); it never fails the rating either.
+  if (counted) await applyRatingPenalty(bookingId).catch((err) => console.warn('rating penalty failed', bookingId, err));
   // An extra money complaint has its own notices, so the office is not told twice about the same trip.
   const complaint = counted && (await fileExtraMoneyComplaint(bookingId).catch((err) => { console.warn('extra money complaint failed', bookingId, err); return false; }));
   if (counted && alert && !complaint) await alertLowRating(alert);

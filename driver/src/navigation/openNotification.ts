@@ -1,6 +1,6 @@
 // Where a notification's call-to-action leads — one place for the in-app popup, the Notifications page and a tapped push.
 // Page keys come from the server (functions notify `cta.page`) or utils/notificationModel ctaOf. A link to a page this
-// driver does not have (a vendor's employee has no Earnings) lands on Home instead of failing silently.
+// driver does not have (a vendor's employee has no wallet) lands on Home instead of failing silently.
 import { navigationRef } from './navigationRef';
 import { goTab } from './navItems';
 
@@ -30,7 +30,7 @@ export function openNotificationTarget(page: string, { tripId, fleet }: Notifica
       if (tripId) return navigationRef.navigate('TripFlow', { bookingId: tripId });
       return goTab('Trip');
     case 'earnings':
-      return goTab(fleet ? 'Home' : 'Earnings');
+      return goTab('Earnings');
     case 'wallet':
     case 'payouts':
       // The wallet is its own page under Profile.

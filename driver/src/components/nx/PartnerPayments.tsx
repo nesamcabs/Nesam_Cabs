@@ -400,6 +400,7 @@ export function useWalletRecharge() {
             <Text style={[styles.amountSign, !amount && styles.amountEmpty]}>₹</Text>
             <TextInput
               accessibilityLabel="Amount in rupees"
+              autoComplete="off"
               value={amount}
               onChangeText={(t) => {
                 setAmount(t.replace(/\D/g, '').slice(0, 6));

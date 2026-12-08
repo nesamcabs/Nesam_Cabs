@@ -20,6 +20,7 @@ export { savePlatformFee } from './platformFeeConfig';
 export { saveBookingRules } from './bookingRulesConfig';
 export { saveSelfieRules } from './selfieRulesConfig';
 export { saveRatingPopupRules } from './ratingPopupConfig';
+export { saveRatingPenaltyRules, decideRatingPenalty } from './ratingPenalty';
 export { savePartnerRules } from './partnerRulesConfig';
 // One driving licence, one Driver ID; one registration number, one Car ID.
 export { submitDriverRegistration, createDriverInvite, revokeDriverInvite, officeCreateDriver, changeDriverLicence, changeDriverCab, registerVehicle, changeVehicleNumber, attachDriverVehicle, checkDriverLicence } from './identityRegistration';

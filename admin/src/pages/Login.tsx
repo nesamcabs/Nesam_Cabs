@@ -31,7 +31,7 @@ export default function Login({ onSignUp }: { onSignUp?: () => void }) {
     <AuthShell
       title="Admin sign-in"
       subtitle="Sign in with your staff account."
-      footer="Official NESAM Tours & Travels admin portal"
+      footer="Official Nesam Tours & Travels admin portal"
     >
       <form onSubmit={handleSubmit} className="ds-auth-form" noValidate>
         {error && (

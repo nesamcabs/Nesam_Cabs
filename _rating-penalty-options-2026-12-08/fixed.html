@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rating penalty – fixed amount designs</title>
+<style>
+  :root{--red:#d6162a;--rose:#fde8ea;--rose2:#fff6f7;--line:#f3cdd2;--ink:#111827;--mute:#6b7280}
+  *{box-sizing:border-box}
+  body{margin:0;background:#fff;color:var(--ink);font:14px/1.45 "Segoe UI",Arial,"Nirmala UI",sans-serif}
+  .wrap{max-width:1120px;margin:0 auto;padding:24px 22px 60px}
+  h1{font-size:23px;margin:0;border-top:4px solid var(--red);padding-top:14px}
+  h2{font-size:18px;margin:34px 0 10px;display:flex;align-items:center;gap:10px}
+  .tag{background:var(--red);color:#fff;font-size:13px;border-radius:999px;padding:3px 13px}
+  .rec{background:#e8f6ec;color:#15803d;border:1px solid #bfe5cb;font-size:12px;border-radius:999px;padding:2px 10px}
+  .panel{border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 3px 14px rgba(214,22,42,.06)}
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 18px;border-top:3px solid var(--red);border-bottom:1px solid var(--line)}
+  .bar .t{font-size:16px;font-weight:700}
+  .i{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--red);color:#fff;font:700 11px Georgia,serif;margin-left:6px;cursor:help}
+  .right{display:flex;align-items:center;gap:14px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg span{padding:6px 13px;font-size:13px;font-weight:600;cursor:pointer;color:var(--mute)}
+  .seg span.on{background:var(--red);color:#fff}
+  .save{border:0;border-radius:10px;background:var(--red);color:#fff;font-weight:700;padding:8px 22px;cursor:pointer}
+  .sw{width:42px;height:23px;border-radius:999px;background:#d1d5db;border:0;position:relative;cursor:pointer;flex:none;padding:0}
+  .sw:after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+  .sw.on{background:var(--red)} .sw.on:after{left:21px}
+  .amt{display:inline-flex;align-items:center;border:1px solid #e5d3d6;border-radius:9px;background:#fff;overflow:hidden}
+  .amt b{padding:6px 8px;background:var(--rose2);color:var(--red);border-right:1px solid #e5d3d6}
+  .amt input{width:78px;border:0;outline:0;padding:6px 9px;font:700 15px "Segoe UI",sans-serif;color:var(--ink)}
+  .stars{color:var(--red);letter-spacing:1px;font-size:15px}
+  .stars em{font-style:normal;color:#e5c6ca}
+  .off .amt,.off .stars,.off .nm{opacity:.38}
+  /* A table */
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:10px 18px;border-bottom:2px solid var(--line);background:var(--rose2)}
+  td{padding:11px 18px;border-bottom:1px solid #f6e6e8}
+  tr:last-child td{border-bottom:0}
+  .nm{font-weight:700;font-size:15px}
+  /* B cards */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:16px}
+  .c{border:2px solid var(--red);border-radius:14px;padding:14px}
+  .c.off{border:1px solid #e5e7eb;background:#fafafa}
+  .c .h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .c .r{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
+  /* C side list */
+  .split{display:grid;grid-template-columns:260px 1fr;min-height:340px}
+  .side{border-right:1px solid var(--line);background:var(--rose2);padding:10px}
+  .s{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:11px;cursor:pointer;border:1px solid transparent}
+  .s.sel{background:#fff;border-color:var(--red)}
+  .s .nm{font-size:14px}
+  .main{padding:22px 28px}
+  .main h3{margin:0 0 14px;font-size:19px}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .tile{border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
+  .tile .stars{font-size:22px;display:block;margin-bottom:12px}
+  /* phone */
+  .phone{width:320px;border:1px solid var(--line);border-top:4px solid var(--red);border-radius:18px;padding:16px;box-shadow:0 8px 26px rgba(0,0,0,.07)}
+  .phone .big{text-align:center;color:var(--red);font-size:30px;font-weight:800}
+  .phone .r{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f6e6e8;font-size:13px}
+  .phone .save{width:100%;margin-top:12px}
+</style>
+</head>
+<body><div class="wrap">
+<h1>Rating penalty — Star base · Fixed amount · Service தனித்தனி On/Off</h1>
+
+<h2><span class="tag">A</span> One table <span class="rec">பரிந்துரை</span></h2>
+<div class="panel" id="A"></div>
+
+<h2><span class="tag">B</span> Service cards</h2>
+<div class="panel" id="B"></div>
+
+<h2><span class="tag">C</span> Service list + big boxes</h2>
+<div class="panel" id="C"></div>
+
+<h2>Driver app notice</h2>
+<div class="phone">
+  <div style="text-align:center;color:var(--mute);font-size:12px">Customer rating penalty</div>
+  <div class="big">₹100</div>
+  <div style="text-align:center;margin-bottom:8px"><span class="stars">★<em>★★★★</em></span></div>
+  <div class="r"><span>Booking</span><b>#NX4K21</b></div>
+  <div class="r"><span>Service</span><b>Local</b></div>
+  <div class="r"><span>Customer reason</span><b>Rude behaviour</b></div>
+  <button class="save">OK</button>
+</div>
+</div>
+
+<script>
+// Sample amounts only; the office types its own.
+const S=[
+ ['Local',true,100,50,0],
+ ['Rental',true,200,100,0],
+ ['One Way',true,300,150,0],
+ ['Round Trip',true,300,150,0],
+ ['Multicity',false,300,150,0],
+ ['Airport',false,200,100,0]];
+const stars=n=>`<span class="stars">${'★'.repeat(n)}<em>${'★'.repeat(5-n)}</em></span>`;
+const sw=i=>`<button class="sw ${S[i][1]?'on':''}" data-sw="${i}" title="On / Off"></button>`;
+const amt=(i,k)=>`<span class="amt"><b>₹</b><input value="${S[i][k]}" data-i="${i}" data-k="${k}" ${S[i][1]?'':'disabled'}></span>`;
+const bar=`<div class="bar"><div class="t">Rating penalty<span class="i" title="Fixed amount cut when a customer rates a completed trip this low. ₹0 = no penalty. One penalty for one booking.">i</span></div>
+ <div class="right"><span class="seg"><span class="on">Office confirms</span><span>Auto cut</span></span><button class="save">Save</button></div></div>`;
+let sel=0;
+function draw(){
+ A.innerHTML=bar+`<table><tr><th>Service</th><th>On / Off</th><th>${stars(1)} &nbsp;1 star</th><th>${stars(2)} &nbsp;2 star</th><th>${stars(3)} &nbsp;3 star</th></tr>`+
+  S.map((s,i)=>`<tr class="${s[1]?'':'off'}"><td><span class="nm">${s[0]}</span></td><td>${sw(i)}</td><td>${amt(i,2)}</td><td>${amt(i,3)}</td><td>${amt(i,4)}</td></tr>`).join('')+`</table>`;
+ B.innerHTML=bar+`<div class="cards">`+S.map((s,i)=>`<div class="c ${s[1]?'':'off'}"><div class="h"><span class="nm">${s[0]}</span>${sw(i)}</div>`+
+  [1,2,3].map(n=>`<div class="r">${stars(n)}${amt(i,n+1)}</div>`).join('')+`</div>`).join('')+`</div>`;
+ const s=S[sel];
+ C.innerHTML=bar+`<div class="split"><div class="side">`+S.map((x,i)=>`<div class="s ${i===sel?'sel':''}" data-sel="${i}"><span class="nm">${x[0]}</span>${sw(i)}</div>`).join('')+
+  `</div><div class="main ${s[1]?'':'off'}"><h3>${s[0]}</h3><div class="tiles">`+[1,2,3].map(n=>`<div class="tile">${stars(n)}${amt(sel,n+1)}</div>`).join('')+`</div></div></div>`;
+}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-sw]'), r=e.target.closest('[data-sel]'), g=e.target.closest('.seg span');
+ if(t){S[t.dataset.sw][1]=!S[t.dataset.sw][1];draw();}
+ else if(r){sel=+r.dataset.sel;draw();}
+ else if(g){[...g.parentNode.children].forEach(c=>c.classList.toggle('on',c===g));}
+});
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.i!==undefined){S[d.i][d.k]=+e.target.value||0;draw();}});
+draw();
+</script>
+</body></html>

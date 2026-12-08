@@ -2,16 +2,23 @@
 // not cover NESAM's share of a cash duty may still take it, and pays the missing amount within the office's time limit;
 // otherwise the duty goes back and the office's penalty is taken from the wallet. Off until the office turns it on. Pure.
 
+import { AUTO_PUBLISH_TRIP_TYPES, autoTripTypeOf, type AutoPublishTripType } from './publishing';
+
 export interface PayToConfirmRule {
   on: boolean;
   /** Minutes the partner has to pay after taking the duty. */
   minutes: number;
   /** Rupees taken from the wallet when the time runs out. 0: no penalty. */
   penalty: number;
+  /** How many duties a partner may hold unpaid at once (taken on a short wallet). 0: no limit. */
+  maxOpen: number;
+  /** Services the office left out: a cash duty of these needs the wallet minimum as before. */
+  skip: AutoPublishTripType[];
 }
 
 export const PAY_MINUTES = { def: 30, min: 5, max: 720 } as const;
 export const PAY_PENALTY_MAX = 100000;
+export const PAY_MAX_OPEN = 50;
 /** Never less than this to pay, however close the pickup is. */
 const LEAST_MINUTES = 5;
 
@@ -20,7 +27,23 @@ const within = (v: unknown, def: number, min: number, max: number): number => (t
 
 export function payToConfirmOf(settings: unknown): PayToConfirmRule {
   const r = obj(obj(settings).payToConfirm);
-  return { on: r.on === true, minutes: within(r.minutes, PAY_MINUTES.def, PAY_MINUTES.min, PAY_MINUTES.max), penalty: within(r.penalty, 0, 0, PAY_PENALTY_MAX) };
+  return {
+    on: r.on === true,
+    minutes: within(r.minutes, PAY_MINUTES.def, PAY_MINUTES.min, PAY_MINUTES.max),
+    penalty: within(r.penalty, 0, 0, PAY_PENALTY_MAX),
+    maxOpen: within(r.maxOpen, 0, 0, PAY_MAX_OPEN),
+    skip: AUTO_PUBLISH_TRIP_TYPES.filter((t) => Array.isArray(r.skip) && r.skip.includes(t)),
+  };
+}
+
+/** The rule is on and covers this booking's service. */
+export const payToConfirmApplies = (rule: PayToConfirmRule, booking: unknown): boolean =>
+  rule.on && !rule.skip.includes(autoTripTypeOf(obj(booking)));
+
+/** The refusal when the partner already holds as many unpaid duties as the office allows; '' when another may be taken. */
+export function payLimitBlocker(rule: PayToConfirmRule, unpaid: number): string {
+  if (!rule.maxOpen || unpaid < rule.maxOpen) return '';
+  return `You already have ${unpaid} cash ${unpaid === 1 ? 'duty' : 'duties'} waiting for payment. Pay for ${unpaid === 1 ? 'it' : 'them'} first, or recharge your wallet, to take another.`;
 }
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);

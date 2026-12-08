@@ -952,7 +952,7 @@ export async function awardBid(tripId: string, bidId: string, by: { uid: string;
     if (!Number.isFinite(payout) || payout <= 0 || payout > money(bk.fare)) throw new HttpsError('failed-precondition', 'The counter payout must be positive and within the customer fare. Reprice the booking first if needed.');
     const holder = bid.bidderType === 'driver' && !fleetVendorId ? 'driver' : 'vendor';
     const holderId = String(bid.bidderType === 'driver' ? fleetVendorId || bid.driverId : bid.vendorId);
-    const pay = await planPayToConfirmInTx(tx, { bookingId: tripId, booking: bk, payout, party: holder, partyId: holderId, partyName: text(fleetVendorId ? bid.fleetVendorName : bid.vendorName), supported: bid.payToConfirm === true, immediate: false });
+    const pay = await planPayToConfirmInTx(tx, { bookingId: tripId, booking: bk, payout, party: holder, partyId: holderId, partyName: text(fleetVendorId ? bid.fleetVendorName : bid.vendorName), supported: bid.payToConfirm === true, immediate: false, limit: false });
     if (!pay) await assertAgentCashCover(tx, bk, payout, holder, holderId, 'office');
     const stamp = FieldValue.serverTimestamp();
     const label2 = code(bk, tripId);

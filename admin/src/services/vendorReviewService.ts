@@ -45,6 +45,7 @@ export async function reviewVendor(
 
 export interface VendorKycView {
   identityNumber: string;
+  panNumber: string;
   payout: { accountHolderName: string; accountNumber: string; ifsc: string; upiId: string } | null;
 }
 
@@ -53,7 +54,7 @@ export async function getVendorKyc(vendorId: string): Promise<VendorKycView | nu
   const snap = await getDoc(doc(db, "vendor_kyc", vendorId));
   if (!snap.exists()) return null;
   const d = snap.data();
-  return { identityNumber: d.identityProof?.number ?? "", payout: d.payout ?? null };
+  return { identityNumber: d.identityProof?.number ?? "", panNumber: d.identityProof?.panNumber ?? "", payout: d.payout ?? null };
 }
 
 const urlCache = new Map<string, Promise<string>>();

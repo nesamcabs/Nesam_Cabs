@@ -30,7 +30,7 @@ export interface BrandProfile {
 
 const SUPPORT_PHONE = '+919025099990';
 const SUPPORT_PHONE_DISPLAY = '+91 90250 99990';
-export const COMPANY_LEGAL_NAME = 'NESAM Tours and Travels Private Limited';
+export const COMPANY_LEGAL_NAME = 'Nesam Tours & Travels Private Limited';
 /** Name shown in copyright notices and footers. */
 export const COPYRIGHT_HOLDER = 'Nesam Tours & Travels Private Limited';
 
@@ -111,7 +111,7 @@ export async function sendMail(m: MailInput): Promise<MailResult> {
   const to = (Array.isArray(m.to) ? m.to : [m.to]).map((s) => s.trim()).filter((s) => EMAIL_RE.test(s));
   if (!to.length) return { ok: false, status: 'failed', error: 'No valid email address.' };
   const fromAddress = env('EMAIL_FROM') || env('SMTP_USER');
-  const fromName = (m.brand?.name ?? env('EMAIL_FROM_NAME')) || 'NESAM Tours & Travels';
+  const fromName = (m.brand?.name ?? env('EMAIL_FROM_NAME')) || 'Nesam Tours & Travels';
   const replyTo = m.replyTo || env('EMAIL_REPLY_TO') || officeAddresses()[0] || undefined;
   try {
     const info = await getTransport().sendMail({

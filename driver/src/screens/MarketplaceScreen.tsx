@@ -7,7 +7,7 @@ import { Text } from '../components/nx/Text';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
 import { nx } from '../theme/nx';
 import { useNavigation } from '@react-navigation/native';
-import { DutyPayBar } from '../components/nx/DutyPay';
+import { AccountAlerts } from '../components/nx/AccountAlerts';
 import { useDriverData } from '../context/DriverData';
 import { NxScreen, useShell } from '../components/nx/Shell';
 import { NxGrid, useLayout } from '../components/nx/layout';
@@ -94,7 +94,8 @@ export default function MarketplaceScreen() {
 
   return (
     <NxScreen subtitle={`${feed.visible.length} open dut${feed.visible.length === 1 ? 'y' : 'ies'} for you.`}>
-      <DutyPayBar />
+      {/* A cash duty to pay for and the outstanding balance come up as popups. */}
+      <AccountAlerts />
       {/* Equal blocks on one track: trip type, pickup date and My bids, each label centred. A chosen filter is outlined. */}
       <View style={[styles.bar, phone ? styles.barPhone : styles.barWide]}>
         <ToolSelect on={typeFilter !== 'all'} label={typeFilter === 'all' ? 'All trips' : typeFilter} accessibilityLabel="Filter duties by trip type" onPress={() => setTypeOpen(true)} />

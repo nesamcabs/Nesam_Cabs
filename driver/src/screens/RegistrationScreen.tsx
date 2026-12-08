@@ -20,6 +20,7 @@ import { displayDate } from '../components/forms';
 import { BoxDate, BoxInput, DocRow, FrontBackRow, ScanLock, Section } from '../components/signup/kit';
 import { PickerField } from '../components/signup/PickerField';
 import { FuelTypeBoxes } from '../components/signup/FuelTypeBoxes';
+import { KindIcon } from '../components/signup/KindIcon';
 import { ScanResult, type ScanLine } from '../components/signup/ScanResult';
 import { colors } from '../components/signup/look';
 import {
@@ -35,6 +36,7 @@ import { callFunction } from '../services/callables';
 import type { DocumentType, FieldKey } from '../ocr';
 import { isPlate, localDateISO, maskAadhaar, normalizePlate, validateStep, type Errors } from '../validation/kyc';
 import { describeError } from '../utils/retry';
+import { isVehicleYear } from '../utils/vehicleYear';
 
 export type RegistrationMode = 'signup' | 'resubmit' | 'update';
 export type VehicleKind = 'bike' | 'auto' | 'cab';
@@ -42,13 +44,13 @@ type StepKey = 'driver' | 'vehicle' | 'agreement' | 'review';
 
 const STEP_NAMES: Record<StepKey, string> = { driver: 'Driver', vehicle: 'Vehicle', agreement: 'Agreement', review: 'Review' };
 const TITLES: Record<StepKey, string> = { driver: 'Add driver', vehicle: 'Register new vehicle', agreement: 'Driver agreement', review: 'Review & resubmit' };
-const KINDS: { key: VehicleKind; title: string; sub: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
-  { key: 'bike', title: 'Bike', sub: 'Local and Rental', icon: 'bicycle-outline' },
-  { key: 'auto', title: 'Auto', sub: 'Local and Rental', icon: 'car-outline' },
-  { key: 'cab', title: 'Cab', sub: 'All trip types', icon: 'car-sport-outline' },
+const KINDS: { key: VehicleKind; title: string; sub: string }[] = [
+  { key: 'bike', title: 'Bike', sub: 'Local and Rental' },
+  { key: 'auto', title: 'Auto', sub: 'Local and Rental' },
+  { key: 'cab', title: 'Cab', sub: 'All trip types' },
 ];
 const FUELS = ['Diesel', 'Petrol', 'CNG', 'Electric'];
-const DECLARATION = 'I have read and accept the agreement. The details and documents given are genuine, and I authorise NESAM Tours & Travels to verify them.';
+const DECLARATION = 'I have read and accept the agreement. The details and documents given are genuine, and I authorise Nesam Tours & Travels to verify them.';
 
 const draftKey = (uid: string) => `nesam-driver-signup-draft-${uid}`;
 const kindOf = (category: string): VehicleKind => (category === 'Bike' ? 'bike' : category === 'Auto' ? 'auto' : 'cab');
@@ -315,6 +317,8 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
   const [rcFuel, setRcFuel] = useState('');
   const savedFuel = !signup && initial.vehicle.vehicleNumber ? initial.vehicle.fuelType : '';
   const lockedFuel = savedFuel || rcFuel;
+  // The year too, once the application has been submitted. One the form would refuse stays open, so nobody is stuck.
+  const lockedYear = !signup && initial.vehicle.vehicleNumber && isVehicleYear(initial.vehicle.year) ? initial.vehicle.year : '';
 
   const readPaper = async (type: Exclude<DocumentType, 'licence'>, file: LocalFile) => {
     if (!canReadScans) return;
@@ -456,19 +460,23 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
 
   return (
     <ScanLock.Provider value={busy}>
-    <SafeAreaView style={styles.root} edges={mode === 'update' ? [] : ['top']}>
+    <SafeAreaView style={styles.root} edges={mode === 'update' ? [] : choosing ? ['top', 'bottom'] : ['top']}>
       <KeyboardAvoid>
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, choosing && styles.fill, choosing && styles.edgeToEdge]} keyboardShouldPersistTaps="handled">
         {mode !== 'update' ? (
-          <View style={styles.headerTop}>
+          // The first question has only the logo on top, in the middle; its Sign out is at the foot of the page.
+          <View style={[styles.headerTop, choosing && styles.headerMiddle]}>
             <NxBrand size="small" />
-            <View style={styles.headerActions}>
-              {onCancel ? <Button small variant="secondary" title="Back" onPress={confirmLeave} /> : null}
-              {onSignOut ? <Button small variant="ghost" title="Sign out" onPress={onSignOut} /> : null}
-            </View>
+            {choosing ? null : (
+              <View style={styles.headerActions}>
+                {onCancel ? <Button small variant="secondary" title="Back" onPress={confirmLeave} /> : null}
+                {onSignOut ? <Button small variant="ghost" title="Sign out" onPress={onSignOut} /> : null}
+              </View>
+            )}
           </View>
         ) : null}
 
+        <View style={choosing && styles.middle}>
         <Text style={styles.title} accessibilityRole="header">{choosing ? 'What do you drive?' : TITLES[current]}</Text>
         <View style={styles.titleBar} />
         <Text style={styles.phone}>Verified mobile {data.profile.phone}</Text>
@@ -481,12 +489,12 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
           <View style={styles.choices}>
             {KINDS.map((k) => (
               <Pressable key={k.key} onPress={() => choose(k.key)} accessibilityRole="button" accessibilityLabel={k.title} style={({ pressed }) => [styles.choice, pressed && { opacity: 0.85 }]}>
-                <View style={styles.choiceIcon}><Ionicons name={k.icon} size={28} color={colors.primary} /></View>
-                <View style={{ flex: 1 }}>
+                <View style={styles.choiceIcon}><KindIcon kind={k.key} color={colors.primary} /></View>
+                <View style={styles.choiceText}>
                   <Text style={styles.choiceTitle}>{k.title}</Text>
                   <Text style={styles.choiceSub}>{k.sub}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color={colors.primary} />
+                <Ionicons name="chevron-forward" size={20} color={colors.faint} />
               </Pressable>
             ))}
           </View>
@@ -500,6 +508,8 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
             ))}
           </View>
         )}
+        </View>
+        {choosing && onSignOut ? <Button small variant="ghost" title="Sign out" onPress={onSignOut} style={styles.footSignOut} /> : null}
 
         {!choosing && current === 'driver' ? (
           <>
@@ -564,7 +574,8 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
               )}
               <View style={styles.pair}>
                 <View style={styles.half}>
-                  <BoxInput label="Year" required value={v.year} onChangeText={(t) => setVehicle({ year: t.replace(/\D/g, '').slice(0, 4) })} keyboardType="number-pad" placeholder="e.g. 2022" error={errors.year} />
+                  <BoxInput label="Year" required value={v.year} onChangeText={(t) => setVehicle({ year: t.replace(/\D/g, '').slice(0, 4) })} keyboardType="number-pad" placeholder="e.g. 2022" error={errors.year}
+                    editable={!lockedYear} hint={lockedYear ? 'Locked' : undefined} />
                 </View>
                 <View style={styles.half}>
                   <PickerField boxed label="Seats (without driver)" required searchable={false} value={v.capacity ? String(v.capacity) : ''} placeholder="As per RC"
@@ -661,7 +672,7 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
               </Section>
             )}
             <View style={styles.consent}>
-              <Checkbox checked={consent} onChange={setConsent} label="I declare that the information and documents provided are genuine and belong to me / my vehicle, and I authorise NESAM Tours & Travels to verify them." />
+              <Checkbox checked={consent} onChange={setConsent} label="I declare that the information and documents provided are genuine and belong to me / my vehicle, and I authorise Nesam Tours & Travels to verify them." />
             </View>
           </>
         ) : null}
@@ -710,9 +721,16 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: '700', color: colors.ink, textAlign: 'center' },
   titleBar: { alignSelf: 'center', width: 28, height: 3, borderRadius: 2, backgroundColor: colors.primary, marginTop: 4 },
   phone: { fontSize: 11.5, color: colors.muted, textAlign: 'center', marginTop: 6, marginBottom: 10 },
+  fill: { flexGrow: 1 },
+  // The first question: logo close to the top, Sign out close to the foot.
+  edgeToEdge: { paddingTop: 4, paddingBottom: 2 },
+  headerMiddle: { justifyContent: 'center', marginBottom: 0 },
+  middle: { flexGrow: 1, justifyContent: 'center', paddingVertical: 18 },
+  footSignOut: { alignSelf: 'center' },
   choices: { gap: 12, marginTop: 10 },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 92, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1.5, borderColor: colors.primaryBorder, backgroundColor: colors.white },
-  choiceIcon: { width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 96, paddingHorizontal: 18, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
+  choiceIcon: { width: 52, alignItems: 'center' },
+  choiceText: { flex: 1, borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: 18 },
   choiceTitle: { fontSize: 18, fontWeight: '700', color: colors.ink },
   choiceSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   progress: { flexDirection: 'row', gap: 6 },

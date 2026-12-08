@@ -5,7 +5,7 @@ import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestor
 import { db } from "./firebase";
 import { callFunction, ActionError } from "./callables";
 import { describeDataError } from "./adminFirestoreService";
-import { FOLLOW_UPS, type DriverRating, type FollowUp } from "../domain/driverRatings";
+import { FOLLOW_UPS, type DriverRating, type FollowUp, type RatingCharge } from "../domain/driverRatings";
 
 export { ActionError as DriverRatingActionError };
 
@@ -14,6 +14,14 @@ export const DRIVER_RATINGS = "driverRatings";
 export const MAX_RECORDS = 2000;
 
 const str = (v: unknown, max = 1200) => (typeof v === "string" ? v.slice(0, max) : "");
+
+function chargeOf(v: unknown): RatingCharge | undefined {
+  const p = v as Record<string, unknown> | null | undefined;
+  const amount = Number(p?.amount);
+  if (!p || !(amount > 0)) return undefined;
+  const status = p.status === "Applied" || p.status === "Waived" ? p.status : "Waiting";
+  return { status, amount, party: p.party === "vendor" ? "vendor" : "driver", partyName: str(p.partyName, 120), service: str(p.service, 20) };
+}
 
 /** A stored record, tolerant of older or partial documents. */
 export function mapDriverRating(id: string, d: Record<string, unknown>): DriverRating {
@@ -45,6 +53,7 @@ export function mapDriverRating(id: string, d: Record<string, unknown>): DriverR
     handledByName: str(d.handledByName, 120) || undefined,
     handledAt: d.handledAt,
     createdAt: d.createdAt,
+    penalty: chargeOf(d.penalty),
   };
 }
 

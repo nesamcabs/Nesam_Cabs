@@ -4,9 +4,21 @@ const assert = require('node:assert/strict');
 const P = require('../lib/domain/payToConfirm');
 
 test('off until saved on; wrong values fall back', () => {
-  assert.deepEqual(P.payToConfirmOf(undefined), { on: false, minutes: 30, penalty: 0 });
-  assert.deepEqual(P.payToConfirmOf({ payToConfirm: { on: true, minutes: 45, penalty: 500 } }), { on: true, minutes: 45, penalty: 500 });
-  assert.deepEqual(P.payToConfirmOf({ payToConfirm: { on: 'yes', minutes: 1, penalty: -5 } }), { on: false, minutes: 30, penalty: 0 });
+  const none = { maxOpen: 0, skip: [] };
+  assert.deepEqual(P.payToConfirmOf(undefined), { on: false, minutes: 30, penalty: 0, ...none });
+  assert.deepEqual(P.payToConfirmOf({ payToConfirm: { on: true, minutes: 45, penalty: 500 } }), { on: true, minutes: 45, penalty: 500, ...none });
+  assert.deepEqual(P.payToConfirmOf({ payToConfirm: { on: 'yes', minutes: 1, penalty: -5, maxOpen: -1, skip: 'local' } }), { on: false, minutes: 30, penalty: 0, ...none });
+  assert.deepEqual(P.payToConfirmOf({ payToConfirm: { on: true, maxOpen: 3, skip: ['local', 'nope', 'airport'] } }), { on: true, minutes: 30, penalty: 0, maxOpen: 3, skip: ['local', 'airport'] });
+});
+
+test('services the office left out, and the limit on unpaid duties', () => {
+  const rule = P.payToConfirmOf({ payToConfirm: { on: true, maxOpen: 3, skip: ['airport'] } });
+  assert.equal(P.payToConfirmApplies(rule, { tripType: 'One Way' }), true);
+  assert.equal(P.payToConfirmApplies(rule, { tripType: 'Airport' }), false);
+  assert.equal(P.payToConfirmApplies({ ...rule, on: false }, { tripType: 'One Way' }), false);
+  assert.equal(P.payLimitBlocker(rule, 2), '');
+  assert.match(P.payLimitBlocker(rule, 3), /already have 3 cash duties waiting for payment/);
+  assert.equal(P.payLimitBlocker({ ...rule, maxOpen: 0 }, 40), '', '0 = no limit');
 });
 
 test('the share of a cash duty, and only what the wallet does not cover', () => {

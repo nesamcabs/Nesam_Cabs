@@ -8,6 +8,8 @@ import type { VendorRecord } from '../../types/vendor';
 import { SECTION_LABELS } from '../../config/onboarding';
 import { Button, Card, Notice, Screen } from '../../components/ui';
 import { SUPPORT } from '../../config/constants';
+import { PartnerLockup } from '../../components/shell/PartnerLockup';
+import { displayPlate } from '../../utils/fleet';
 import { colors, space, type } from '../../theme';
 
 export function AccountStatusScreen({
@@ -63,91 +65,71 @@ export function AccountStatusScreen({
     );
   }
 
-  // PENDING_REVIEW matching reference prototype
+  // Waiting for the office: who applied, how far it has got, and how to reach NESAM. All in the middle.
+  const owner = record.business?.vendorName ?? '';
+  const plate = record.fleet?.plates?.[0] ? displayPlate(record.fleet.plates[0]) : '';
+  const name = record.business?.businessName || owner || plate;
+  const about = [owner !== name ? owner : '', plate !== name ? plate : ''].filter(Boolean).join(' · ');
+  const steps = [
+    { done: true, text: ta ? 'ஒப்பந்தம் ஏற்கப்பட்டது' : 'Agreement accepted' },
+    { done: true, text: ta ? 'ஆவணங்கள் அனுப்பப்பட்டன' : 'Documents submitted' },
+    { done: false, text: ta ? 'அலுவலகச் சரிபார்ப்பு நடக்கிறது' : 'Office verification in progress' },
+  ];
+
   return (
-    <Screen>
-      <Card style={styles.card}>
-        {/* Language switch */}
-        <View style={styles.langRow}>
-          <Text style={styles.brandTag}>NESAM PARTNER</Text>
-          <LangPicker ta={ta} onLang={setLang} />
-        </View>
+    <SafeAreaView style={wait.screen} edges={['top', 'bottom']}>
+      <ScrollView contentContainerStyle={wait.content}>
+        <View style={wait.logo}><PartnerLockup maxWidth={250} /></View>
+        <View style={wait.lang}><LangPicker red ta={ta} onLang={setLang} /></View>
 
-        {/* Review header */}
-        <View style={{ alignItems: 'center', marginTop: space.md }}>
-          <View style={[styles.icon, { backgroundColor: colors.bg }]}>
-            <Ionicons name="time" size={32} color={colors.ink} />
+        {/* A ticket: who applied above the tear line, how far it has got below it. */}
+        <View style={wait.ticket}>
+          <View style={wait.head}>
+            <Text style={wait.title} accessibilityRole="header">{ta ? 'விண்ணப்பம் பெறப்பட்டது' : 'Application received'}</Text>
+            {name ? <Text style={wait.name}>{name}</Text> : null}
+            {about ? <Text style={wait.about}>{about}</Text> : null}
           </View>
-          <Text style={styles.eyebrow}>
-            {ta ? 'விண்ணப்பம் பெறப்பட்டது' : 'APPLICATION RECEIVED'}
-          </Text>
-          <Text style={[type.h1, { textAlign: 'center', marginTop: 4 }]}>
-            {ta ? 'நீங்கள் தயார்.\nநாங்கள் சரிபார்க்கிறோம்.' : 'You’re ready.\nWe’re verifying.'}
-          </Text>
-          <Text style={[type.small, { textAlign: 'center', marginTop: space.sm }]}>
-            {ta
-              ? 'உங்கள் விவரங்கள் verification-ல் உள்ளன. Admin approval முடிந்ததும் account activate ஆகும்.'
-              : 'Your details are under office verification. Admin approval is required before marketplace, drivers and wallet become operational.'}
-          </Text>
-        </View>
-
-        {/* Details box */}
-        <View style={styles.detailsBox}>
-          <Text style={styles.sectionLabel}>{ta ? 'விண்ணப்ப எண்' : 'APPLICATION ID'}</Text>
-          <Text style={styles.appId}>{record.fleet?.plates?.[0] || 'NSM-VN-PENDING'}</Text>
-
-          <View style={styles.detailRow}>
-            <Ionicons name="checkmark-circle" size={18} color={colors.success} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.detailTitle}>
-                {ta ? 'ஒப்பந்தம் ஏற்றுக்கொள்ளப்பட்டது' : 'Agreement accepted'}
-              </Text>
-              <Text style={styles.detailSub}>Fleet Vendor Partner Agreement · v1.0</Text>
-            </View>
+          <View style={wait.tear}>
+            <View style={[wait.notch, wait.notchLeft]} />
+            <View style={wait.dashes} />
+            <View style={[wait.notch, wait.notchRight]} />
           </View>
-
-          <View style={styles.detailRow}>
-            <Ionicons name="checkmark-circle" size={18} color={colors.success} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.detailTitle}>
-                {ta ? 'ஆவணங்கள் சமர்ப்பிக்கப்பட்டன' : 'Documents submitted'}
-              </Text>
-              <Text style={styles.detailSub}>Business, bank, vehicle and driver details</Text>
-            </View>
-          </View>
-
-          <View style={styles.detailRow}>
-            <Ionicons name="time" size={18} color={colors.warning} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.detailTitle}>
-                {ta ? 'அலுவலக சரிபார்ப்பு நிலுவையில் உள்ளது' : 'Office verification in progress'}
-              </Text>
-              <Text style={styles.detailSub}>Usually reviewed within 24–48 business hours</Text>
-            </View>
+          <View style={wait.list}>
+            {steps.map((s, i) => (
+              <View key={s.text} style={[wait.step, i > 0 && wait.stepNext]} accessible accessibilityLabel={`${s.text}: ${s.done ? 'done' : 'pending'}`}>
+                <Text style={wait.stepText}>{s.text}</Text>
+                <Ionicons name={s.done ? 'checkmark-circle' : 'time'} size={20} color={s.done ? colors.success : colors.warning} />
+              </View>
+            ))}
           </View>
         </View>
+        <Text style={wait.note}>{ta ? 'பொதுவாக 24–48 வேலை நேரங்களில் முடியும். அனுமதி கிடைத்ததும் app தானாகத் திறக்கும்.' : 'Usually done within 24–48 business hours. The app opens by itself once approved.'}</Text>
 
-        <Text style={[type.tiny, { textAlign: 'center', marginTop: space.lg, color: colors.success, fontWeight: '700' }]}>
-          ✓ {ta ? 'Approval முடிந்ததும் தானாகவே dashboard திறக்கும்' : 'This screen updates automatically as soon as admin approves'}
-        </Text>
-
-        <Footer onSignOut={onSignOut} />
-      </Card>
-    </Screen>
+        <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call NESAM support ${SUPPORT.display}`}
+          style={({ pressed }) => [wait.call, pressed && { opacity: 0.85 }]}>
+          <Ionicons name="call" size={16} color={colors.white} />
+          <Text style={wait.callText}>{SUPPORT.display}</Text>
+        </Pressable>
+        <Pressable onPress={onSignOut} accessibilityRole="button" hitSlop={8} style={wait.out}>
+          <Ionicons name="log-out-outline" size={15} color={colors.muted} />
+          <Text style={wait.outText}>Sign out</Text>
+        </Pressable>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 /** The Tamil / English switch. */
-function LangPicker({ ta, onLang }: { ta: boolean; onLang: (lang: 'ta' | 'en') => void }) {
+function LangPicker({ ta, onLang, red }: { ta: boolean; onLang: (lang: 'ta' | 'en') => void; /** The chosen one filled red, in a round pill. */ red?: boolean }) {
   return (
-    <View style={styles.langPicker}>
+    <View style={[styles.langPicker, red && wait.langPill]}>
       <Pressable onPress={() => onLang('ta')} hitSlop={6} accessibilityRole="button" accessibilityState={{ selected: ta }}
-        style={[styles.langBtn, ta && styles.langBtnActive]}>
-        <Text style={[styles.langText, ta && styles.langTextActive]}>தமிழ்</Text>
+        style={[styles.langBtn, red && wait.langBtn, ta && styles.langBtnActive, red && ta && wait.langOn]}>
+        <Text style={[styles.langText, ta && styles.langTextActive, red && ta && wait.langOnText]}>தமிழ்</Text>
       </Pressable>
       <Pressable onPress={() => onLang('en')} hitSlop={6} accessibilityRole="button" accessibilityState={{ selected: !ta }}
-        style={[styles.langBtn, !ta && styles.langBtnActive]}>
-        <Text style={[styles.langText, !ta && styles.langTextActive]}>EN</Text>
+        style={[styles.langBtn, red && wait.langBtn, !ta && styles.langBtnActive, red && !ta && wait.langOn]}>
+        <Text style={[styles.langText, !ta && styles.langTextActive, red && !ta && wait.langOnText]}>EN</Text>
       </Pressable>
     </View>
   );
@@ -263,18 +245,6 @@ export function LoadErrorScreen({
 
 const styles = StyleSheet.create({
   card: { marginTop: space.md },
-  langRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: space.sm,
-  },
-  brandTag: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: colors.muted,
-    letterSpacing: 1,
-  },
   langPicker: {
     flexDirection: 'row',
     borderRadius: 8,
@@ -306,52 +276,44 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: space.sm,
   },
-  eyebrow: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: colors.muted,
-    letterSpacing: 1.2,
-  },
-  detailsBox: {
-    marginTop: space.lg,
-    backgroundColor: colors.bg,
-    borderRadius: 14,
-    padding: space.md,
-    gap: space.md,
-  },
-  sectionLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: colors.muted,
-    letterSpacing: 0.8,
-  },
-  appId: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.ink,
-    marginTop: -4,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    gap: space.sm,
-    alignItems: 'center',
-  },
-  detailTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  detailSub: {
-    fontSize: 11,
-    color: colors.muted,
-    marginTop: 1,
-  },
   footer: {
     marginTop: space.lg,
     paddingTop: space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
+});
+
+const wait = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  content: { flexGrow: 1, justifyContent: 'center', width: '100%', maxWidth: 440, alignSelf: 'center', paddingHorizontal: space.lg, paddingVertical: space.xl },
+  logo: { alignItems: 'center' },
+  lang: { alignSelf: 'center', marginVertical: 14 },
+  langPill: { borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, padding: 3 },
+  langBtn: { borderRadius: 999, paddingHorizontal: 16 },
+  langOn: { backgroundColor: colors.primary },
+  langOnText: { color: colors.white },
+  ticket: { backgroundColor: colors.white, borderRadius: 20, shadowColor: '#162033', shadowOpacity: 0.1, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
+  head: { alignItems: 'center', paddingHorizontal: 16, paddingTop: 20, paddingBottom: 14 },
+  tear: { flexDirection: 'row', alignItems: 'center' },
+  // Half circles in the page's colour, bitten out of the two edges.
+  notch: { width: 11, height: 22, backgroundColor: colors.bg },
+  notchLeft: { borderTopRightRadius: 11, borderBottomRightRadius: 11 },
+  notchRight: { borderTopLeftRadius: 11, borderBottomLeftRadius: 11 },
+  dashes: { flex: 1, height: 0, marginHorizontal: 8, borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.primaryBorder },
+  list: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 12 },
+  // Tamil letters are tall, so these lines are given more height.
+  title: { fontSize: 17, lineHeight: 27, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  name: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: colors.primary, textAlign: 'center', marginTop: 10 },
+  about: { fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: 'center' },
+  step: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10 },
+  stepNext: { borderTopWidth: 1, borderTopColor: colors.border },
+  stepText: { flexShrink: 1, fontSize: 13, lineHeight: 21, fontWeight: '600', color: colors.ink },
+  note: { fontSize: 11.5, lineHeight: 19, color: colors.muted, textAlign: 'center', marginTop: 14, paddingHorizontal: 8 },
+  call: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minWidth: 220, minHeight: 46, paddingHorizontal: 24, borderRadius: 23, marginTop: 18, backgroundColor: colors.primary },
+  callText: { fontSize: 14.5, fontWeight: '700', color: colors.white },
+  out: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5, minHeight: 36, paddingHorizontal: 14, marginTop: 8 },
+  outText: { fontSize: 13, fontWeight: '600', color: colors.muted },
 });
 
 /** A soft drop shadow under the call button. */

@@ -1,6 +1,6 @@
 // Swap vehicle or driver (formerly Linking requests) and Documents & verification (reference wDocuments).
 import React, { useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -10,14 +10,11 @@ import { displayDate } from '../../components/fields';
 import { Avatar, Badge, Btn, Empty, H2, Notice, Panel, SectionLine, Small } from '../../components/kit/core';
 import { PlateTag, RecordCard, TransferLane } from '../../components/fleet/FlowKit';
 import { dayTime, plate } from '../../components/kit/format';
-import { flash } from '../../components/kit/flash';
 import { linkIsOpen } from '../../services/partnerLinks';
-import { resolveFileUrl } from '../../services/storageService';
 import { BUSINESS_REG_TYPES, IDENTITY_PROOF_TYPES } from '../../config/onboarding';
 import { partnerRules } from '../../utils/partnerRules';
 import type { StoredFile } from '../../types/vendor';
 import { daysUntil } from '../../utils/wallet';
-import { describeDataError } from '../../utils/retry';
 import { CodePanel, fromLabel, linkText, linkTone } from './sheets';
 import { SwapDriver, SwapVehicle } from './SwapFlows';
 import { vehicleDocsFor } from './logic';
@@ -81,18 +78,30 @@ export function SwapPanel({ kind, onClose }: { kind: 'vehicle' | 'driver'; onClo
   );
 }
 
-function FileRow({ file }: { file: StoredFile }) {
-  const [opening, setOpening] = useState(false);
-  const open = async () => {
-    setOpening(true);
-    try { await Linking.openURL(await resolveFileUrl(file.path)); } catch (e) { flash(describeDataError(e), 'error'); } finally { setOpening(false); }
-  };
+/**
+ * One business document as a status line. Files are uploaded once and are not opened again from here; only a document
+ * the NESAM office rejected shows its reason.
+ */
+function DocLine({ title, sub, files, verdicts, approved, last }: { title: string; sub?: string; files?: StoredFile[]; verdicts: Record<string, { ok: boolean; why: string }>; approved: boolean; last: boolean }) {
+  const list = files ?? [];
+  const bad = list.map((f) => verdicts[f.path]).find((v) => v && !v.ok);
+  const [label, tone]: [string, keyof typeof STATE] = !list.length ? ['Not uploaded', 'neutral']
+    : bad ? ['Rejected', 'red']
+    : approved || list.every((f) => verdicts[f.path]?.ok) ? ['Verified', 'green']
+    : ['Under review', 'amber'];
+  const count = list.length ? `${list.length} ${list.length === 1 ? 'file' : 'files'}` : '';
   return (
-    <Pressable style={styles.file} onPress={() => void open()} disabled={opening} accessibilityRole="button" accessibilityLabel={`Open ${file.name}`}>
-      <Ionicons name={file.contentType === 'application/pdf' ? 'document-text-outline' : 'image-outline'} size={18} color="#6F7785" />
-      <Text style={styles.fileName} numberOfLines={1}>{file.name}</Text>
-      <Text style={styles.open}>{opening ? 'Opening…' : 'Open'}</Text>
-    </Pressable>
+    <View style={[styles.docLine, last && { borderBottomWidth: 0 }]} accessible accessibilityLabel={`${title}: ${label}`}>
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <Text style={styles.docTitle} numberOfLines={1}>{title}</Text>
+        {sub || count ? <Text style={styles.docSub} numberOfLines={1}>{[sub, count].filter(Boolean).join(' · ')}</Text> : null}
+        {bad?.why ? <Text style={styles.docWhy}>{bad.why}</Text> : null}
+      </View>
+      <View style={[styles.pill, { backgroundColor: STATE[tone].bg }]}>
+        <Ionicons name={tone === 'green' ? 'checkmark-circle' : tone === 'red' ? 'close-circle' : tone === 'amber' ? 'time-outline' : 'remove-circle-outline'} size={13} color={STATE[tone].fg} />
+        <Text style={[styles.pillText, { color: STATE[tone].fg }]}>{label}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -116,13 +125,15 @@ export function DocumentsScreen() {
   const f = record.fleet;
   const groups: [string, StoredFile[] | undefined, string?][] = [
     ...(d?.businessRegistration.files.length ? [[BUSINESS_REG_TYPES.find((t) => t.value === d.businessRegistration.type)?.label ?? 'Business registration', d.businessRegistration.files, d.businessRegistration.number] as [string, StoredFile[], string]] : []),
-    ...(d ? [[IDENTITY_PROOF_TYPES.find((t) => t.value === d.identityProof.type)?.label ?? 'Identity proof', d.identityProof.files, d.identityProof.maskedNumber] as [string, StoredFile[], string]] : []),
-    ['Vehicle RCs (onboarding)', f?.rcFiles],
-    ['Insurance (onboarding)', f?.insuranceFiles],
-    ['Fitness certificates (onboarding)', f?.fcFiles],
-    ['Permits (onboarding)', f?.permitFiles],
-    ['Vehicle photos (onboarding)', f?.vehiclePhotos],
+    ...(d ? [[d.identityProof.panMaskedNumber ? 'Aadhaar & PAN' : IDENTITY_PROOF_TYPES.find((t) => t.value === d.identityProof.type)?.label ?? 'Identity proof', d.identityProof.files, d.identityProof.maskedNumber] as [string, StoredFile[], string]] : []),
+    ['Vehicle RC', f?.rcFiles],
+    ['Insurance', f?.insuranceFiles],
+    ['Fitness certificate (FC)', f?.fcFiles],
+    ['Permit', f?.permitFiles],
+    ['Vehicle photo', f?.vehiclePhotos],
   ];
+  const verdicts = record.docVerdicts ?? {};
+  const approved = record.status === 'APPROVED';
 
   // One card for each vehicle or driver, in the order of its most urgent paper.
   const owners: { id: string; title: string; onPress: () => void; docs: typeof rows }[] = [];
@@ -164,15 +175,11 @@ export function DocumentsScreen() {
         <Heading title="Business documents" />
         <View style={styles.locked}>
           <Ionicons name="lock-closed-outline" size={14} color={colors.muted} />
-          <Text style={styles.lockedText}>Locked after approval. To replace one, contact NESAM partner support. Vehicle documents are renewed from each vehicle.</Text>
+          <Text style={styles.lockedText}>Uploaded once at sign-up and locked. Vehicle documents are renewed from each vehicle.</Text>
         </View>
-        <Panel style={{ paddingVertical: 6 }}>
+        <Panel style={{ paddingVertical: 2, paddingHorizontal: 14 }}>
           {groups.map(([title, files, sub], i) => (
-            <View key={title} style={[styles.group, i === groups.length - 1 && { borderBottomWidth: 0 }]}>
-              <Text style={styles.docTitle}>{title}</Text>
-              {sub ? <Text style={styles.docSub}>{sub}</Text> : null}
-              {files?.length ? <View style={{ marginTop: 6, alignSelf: 'stretch' }}>{files.map((file) => <FileRow key={file.path} file={file} />)}</View> : <Text style={styles.docSub}>No files</Text>}
-            </View>
+            <DocLine key={title} title={title} sub={sub} files={files} verdicts={verdicts} approved={approved} last={i === groups.length - 1} />
           ))}
         </Panel>
       </View>
@@ -214,10 +221,10 @@ const styles = StyleSheet.create({
   tileState: { fontFamily, fontSize: 10.5, lineHeight: 14, fontWeight: '700', textAlign: 'center' },
   locked: { alignItems: 'center', gap: 4, paddingHorizontal: 14, marginBottom: 12 },
   lockedText: { fontFamily, fontSize: 11.5, lineHeight: 17, color: colors.muted, textAlign: 'center' },
-  file: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 11, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
-  fileName: { flexShrink: 1, fontFamily, fontSize: 13, color: colors.ink },
-  open: { fontFamily, fontSize: 12.5, color: colors.primary, fontWeight: '600' },
-  docTitle: { fontFamily, fontSize: 13.5, fontWeight: '600', color: colors.ink, textAlign: 'center' },
-  docSub: { fontFamily, fontSize: 12, color: colors.muted, textAlign: 'center' },
-  group: { alignItems: 'center', gap: 2, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F2F5' },
+  docLine: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F2F5' },
+  docTitle: { fontFamily, fontSize: 13.5, lineHeight: 18, fontWeight: '600', color: colors.ink },
+  docSub: { fontFamily, fontSize: 11.5, lineHeight: 16, color: colors.muted },
+  docWhy: { fontFamily, fontSize: 11.5, lineHeight: 16, color: '#C8171D', marginTop: 2 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
+  pillText: { fontFamily, fontSize: 11, lineHeight: 14, fontWeight: '700' },
 });

@@ -23,7 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'Local', label: 'Drive', icon: 'car', phone: true },
   { id: 'Marketplace', label: 'Bookings', icon: 'clipboard', phone: true },
   { id: 'Trip', label: 'My Trips', icon: 'routePins', phone: true },
-  { id: 'Earnings', label: 'Earnings', icon: 'wallet', phone: true, ownerOnly: true },
+  { id: 'Earnings', label: 'Earnings', icon: 'wallet', phone: true },
   { id: 'Home', label: 'Overview', icon: 'home', phone: false },
   { id: 'Profile', label: 'Profile', icon: 'userCircle', phone: true },
 ];

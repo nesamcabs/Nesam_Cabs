@@ -125,7 +125,8 @@ service firebase.storage {
       allow read: if isAdmin() || (isSignedIn() && uid() == vendorId);
       // Storage evaluates a content overwrite as 'create', so owners must
       // target a path that does not exist yet (resource == null).
-      allow create: if (changesVendorFiles() || (isSignedIn() && uid() == vendorId && newObject()))
+      // The owner is checked first, so a partner's own upload never waits on, or fails with, a Firestore lookup.
+      allow create: if ((isSignedIn() && uid() == vendorId && newObject()) || changesVendorFiles())
                        && validUpload();
       allow update: if changesVendorFiles() && validUpload();
       allow delete: if changesVendorFiles() || (isSignedIn() && uid() == vendorId && vendorEditable(vendorId));
@@ -190,11 +191,11 @@ service firebase.storage {
     // re-submitting documents uploads new files; approved evidence is never
     // replaced in place.
     match /drivers/{driverId}/kyc/{file=**} {
-      allow create: if (changesDriverFiles() || (isDriverOwner(driverId) && newObject())) && validUpload();
+      allow create: if ((isDriverOwner(driverId) && newObject()) || changesDriverFiles()) && validUpload();
       allow update, delete: if changesDriverFiles();
     }
     match /drivers/{driverId}/vehicle/{file=**} {
-      allow create: if (changesDriverFiles() || (isDriverOwner(driverId) && newObject())) && validUpload();
+      allow create: if ((isDriverOwner(driverId) && newObject()) || changesDriverFiles()) && validUpload();
       allow update, delete: if changesDriverFiles();
     }
 

@@ -114,13 +114,15 @@ export const CLEANUP_MIN_DAYS = 90;
 
 // ── Pay to confirm a cash duty (copy of functions/src/domain/payToConfirm.ts) ──
 
-export interface PayToConfirmRule { on: boolean; minutes: number; penalty: number }
+export interface PayToConfirmRule { on: boolean; minutes: number; penalty: number; maxOpen: number; skip: AutoPublishTripType[] }
 export const PAY_MINUTES = { def: 30, min: 5, max: 720 } as const;
 export const PAY_PENALTY_MAX = 100000;
+/** Duties a partner may hold unpaid at once; 0 = no limit. */
+export const PAY_MAX_OPEN = 50;
 export function payToConfirmOf(settings: unknown): PayToConfirmRule {
   const r = obj(obj(settings).payToConfirm);
   const whole = (v: unknown, def: number, min: number, max: number) => (typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : def);
-  return { on: r.on === true, minutes: whole(r.minutes, PAY_MINUTES.def, PAY_MINUTES.min, PAY_MINUTES.max), penalty: whole(r.penalty, 0, 0, PAY_PENALTY_MAX) };
+  return { on: r.on === true, minutes: whole(r.minutes, PAY_MINUTES.def, PAY_MINUTES.min, PAY_MINUTES.max), penalty: whole(r.penalty, 0, 0, PAY_PENALTY_MAX), maxOpen: whole(r.maxOpen, 0, 0, PAY_MAX_OPEN), skip: skipOf(r.skip) };
 }
 
 // ── Full ledger download in the partner apps (read by the server and the apps) ──

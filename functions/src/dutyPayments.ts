@@ -18,7 +18,7 @@ import { txnsRef } from './bookingPayments';
 import { sendCustomerMessage } from './customerComms';
 import { bookingRulesOf, commitmentOf } from './domain/bookingRules';
 import { walletTotals } from './domain/finance';
-import { PayHoldStatus, cashShareOf, payByOf, payToConfirmOf, paymentFate, setsAside, shortfallOf } from './domain/payToConfirm';
+import { PayHoldStatus, cashShareOf, payByOf, payLimitBlocker, payToConfirmApplies, payToConfirmOf, paymentFate, setsAside, shortfallOf, type PayToConfirmRule } from './domain/payToConfirm';
 import { formatDateTime12, pickupInstant } from './domain/time';
 import { recomputeWallet, walletId } from './ledger';
 import { announceToPartners, prioritiseRepublished } from './marketplace';
@@ -60,6 +60,22 @@ export async function setAsideFor(tx: Transaction, key: string, exceptBookingId:
   }, 0);
 }
 
+/** How many duties the partner holds that still wait for their payment, the time not yet over. */
+export async function unpaidDutiesOf(tx: Transaction, key: string, exceptBookingId: string, nowMs = Date.now()): Promise<number> {
+  const open = await tx.get(db.collection('bookings').where('payToConfirm.key', '==', key).where('payToConfirm.open', '==', true));
+  return open.docs.filter((d) => {
+    const b = d.data(), h = b.payToConfirm;
+    return d.id !== exceptBookingId && !ended(b) && h.status === 'pending' && holderOf(b, h.party) === h.partyId && millis(h.payBy) > nowMs;
+  }).length;
+}
+
+/** Refuses a duty taken on a short wallet when the partner already holds as many unpaid ones as the office allows. */
+export async function assertPayLimitInTx(tx: Transaction, rule: PayToConfirmRule, party: PartyType, partyId: string, exceptBookingId: string): Promise<void> {
+  if (!rule.maxOpen) return;
+  const refusal = payLimitBlocker(rule, await unpaidDutiesOf(tx, keyOf(party, partyId), exceptBookingId));
+  if (refusal) throw new HttpsError('failed-precondition', refusal, { code: 'pay-first' });
+}
+
 const availableIn = async (tx: Transaction, key: string): Promise<number> => Number((await tx.get(db.doc(`wallets/${key}`))).data()?.available) || 0;
 
 export interface PayPlan {
@@ -77,15 +93,20 @@ export interface PayPlan {
  */
 export async function planPayToConfirmInTx(tx: Transaction, c: {
   bookingId: string; booking: DocumentData; payout: number; party: PartyType; partyId: string; partyName: string; supported: boolean; immediate: boolean; nowMs?: number;
+  /** False at a bid award: the limit on unpaid duties was checked when the bid was placed. */
+  limit?: boolean;
 }): Promise<PayPlan | null> {
   if (!c.supported || c.immediate) return null;
   const rule = payToConfirmOf((await tx.get(db.doc('settings/updates'))).data());
-  const share = rule.on ? cashShareOf(c.booking, c.payout) : 0;
+  // A service the office left out keeps the wallet minimum.
+  const share = payToConfirmApplies(rule, c.booking) ? cashShareOf(c.booking, c.payout) : 0;
   if (!share) return null;
   const nowMs = c.nowMs ?? Date.now();
   const key = keyOf(c.party, c.partyId);
   const [available, setAside] = [await availableIn(tx, key), await setAsideFor(tx, key, c.bookingId, true)];
   const amount = shortfallOf(share, available, setAside);
+  // Admin: how many duties may be held unpaid at once.
+  if (amount > 0 && c.limit !== false) await assertPayLimitInTx(tx, rule, c.party, c.partyId, c.bookingId);
   const payByMs = payByOf(nowMs, rule.minutes, pickupInstant(c.booking)?.getTime() ?? null);
   const status: PayHoldStatus = amount > 0 ? 'pending' : 'covered';
   return {

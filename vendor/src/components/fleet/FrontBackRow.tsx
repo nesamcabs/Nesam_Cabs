@@ -19,6 +19,8 @@ export interface PaperSide {
   onChange: (url: string) => void;
   /** The picture just taken, to be read while it is saved. */
   onFile?: (file: LocalFile) => void;
+  /** See useDocUpload. */
+  save?: (file: LocalFile, onProgress: (pct: number) => void) => Promise<string>;
   /** What the office decided on this side. */
   review?: DocReview;
   /** What the form still needs from this side. */
@@ -30,11 +32,13 @@ interface Shared {
   vehicleId: string;
   folder?: 'vehicles' | 'drivers';
   onBusyChange: (busy: boolean) => void;
+  /** The values are not web addresses, so there is nothing to open. */
+  noView?: boolean;
 }
 
-function Side({ side, title, vehicleId, folder, onBusyChange }: Shared & { side: PaperSide }) {
+function Side({ side, title, vehicleId, folder, onBusyChange, noView }: Shared & { side: PaperSide }) {
   const name = `${title} ${side.label.toLowerCase()}`;
-  const { progress, uploadError, pick } = useDocUpload({ label: name, vehicleId, kind: side.kind, onChange: side.onChange, onBusyChange, folder, camera: true, onFile: side.onFile });
+  const { progress, uploadError, pick } = useDocUpload({ label: name, vehicleId, kind: side.kind, onChange: side.onChange, onBusyChange, folder, camera: true, onFile: side.onFile, save: side.save });
   const uploading = progress != null;
   const locked = useContext(ScanLock);
   const shown = uploadError || side.error;
@@ -49,7 +53,7 @@ function Side({ side, title, vehicleId, folder, onBusyChange }: Shared & { side:
     <View style={[styles.side, status && { backgroundColor: status.bg, borderColor: status.line }, !!shown && styles.sideError]}>
       <View style={styles.sideHead}>
         <Text style={styles.sideName} numberOfLines={1}>{side.label}</Text>
-        {side.value && !uploading ? (
+        {side.value && !uploading && !noView ? (
           <Text style={styles.view} onPress={() => void Linking.openURL(side.value)} accessibilityRole="link" accessibilityLabel={`View ${name}`}>View</Text>
         ) : null}
       </View>

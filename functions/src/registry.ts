@@ -41,6 +41,8 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   saveUnallocationReasons: fns.saveUnallocationReasons,
   saveSelfieRules: fns.saveSelfieRules,
   saveRatingPopupRules: fns.saveRatingPopupRules,
+  saveRatingPenaltyRules: fns.saveRatingPenaltyRules,
+  decideRatingPenalty: fns.decideRatingPenalty,
   savePartnerRules: fns.savePartnerRules,
   saveNightAllowance: fns.saveNightAllowance,
   saveTariffConfig: fns.saveTariffConfig,

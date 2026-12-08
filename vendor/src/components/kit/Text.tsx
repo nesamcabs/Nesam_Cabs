@@ -1,5 +1,5 @@
 import React, { createContext, forwardRef, useContext } from 'react';
-import { StyleSheet, Text as RNText, TextInput as RNTextInput, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
+import { Platform, StyleSheet, Text as RNText,TextInput as RNTextInput, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
 import { POPPINS, poppinsFor, poppinsReady } from '../../theme/fonts';
 
 /**
@@ -33,9 +33,19 @@ export const Text = forwardRef<RNText, TextProps>(function Text(props, ref) {
   );
 });
 
+/**
+ * Stops the browser's saved-details list from opening over our forms. On web, react-native-web marks every input
+ * autocomplete="on", and Chrome/Edge ignore "off" for name and address fields, so we send a value they do not know.
+ * The OTP box keeps its own value; the Android/iOS apps are unchanged.
+ */
+function autoCompleteFor(value: TextInputProps['autoComplete']): TextInputProps['autoComplete'] {
+  if (Platform.OS !== 'web' || value === 'sms-otp' || value === 'one-time-code') return value;
+  return 'nesam-off' as TextInputProps['autoComplete'];
+}
+
 export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextInput(props, ref) {
   const face = faceFor(props.style, false);
-  return <RNTextInput ref={ref} maxFontSizeMultiplier={MAX_FONT_SCALE} {...props} style={face ? [props.style, face] : props.style} />;
+  return <RNTextInput ref={ref} maxFontSizeMultiplier={MAX_FONT_SCALE} {...props} autoComplete={autoCompleteFor(props.autoComplete)} style={face ? [props.style, face] : props.style} />;
 });
 
 // Instance types, so `useRef<TextInput>()` keeps working where code imports these names.

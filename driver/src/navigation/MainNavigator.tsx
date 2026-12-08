@@ -39,23 +39,21 @@ export { useSignOut } from './signOut';
 
 /** The workspace pages. Their navigation is drawn by AppFrame, so the tab navigator's own bar is hidden. */
 function Pages() {
-  const { account, autoOrBike } = useDriverData();
+  const { autoOrBike } = useDriverData();
   useEffect(() => {
     setAutoOrBikeNav(autoOrBike);
     // The vehicle is read after sign-in: Bookings opened before it arrived is left for Drive.
     if (autoOrBike && navigationRef.isReady() && navigationRef.getCurrentRoute()?.name === 'Marketplace') goTab('Local');
     return () => setAutoOrBikeNav(false);
   }, [autoOrBike]);
-  // A vendor's employee drives assigned trips only: no commission, wallet or payout pages. It still
-  // gets Marketplace — its one direct request there is an Outstation Round Trip.
-  const fleet = !!account.driver.vendorId;
+  // A vendor's employee has no wallet or payout pages; its Earnings page shows the trips and km it drove.
   return (
     <Tab.Navigator initialRouteName="Local" backBehavior="history" screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: nx.page } }} tabBar={() => null}>
       {/* The map, or the whole of a trip once it is started (screens/DriveScreen). The old duty page (screens/LocalTaxiScreen) is not shown. */}
       <Tab.Screen name="Local" component={DriveScreen} />
       <Tab.Screen name="Marketplace" component={MarketplaceScreen} />
       <Tab.Screen name="Trip" component={TripsScreen} />
-      {fleet ? null : <Tab.Screen name="Earnings" component={EarningsScreen} />}
+      <Tab.Screen name="Earnings" component={EarningsScreen} />
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>

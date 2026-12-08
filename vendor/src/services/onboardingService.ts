@@ -20,13 +20,12 @@ import type {
   FleetVehicleDoc,
   OnboardingSection,
   PayoutDetails,
-  PayoutSummary,
   VendorProfile,
   VendorRecord,
   VendorStatus,
 } from '../types/vendor';
 import { withRetry, withTimeout } from '../utils/retry';
-import { buildFleetDetails, displayPlate, fleetIsComplete, isPlate, normalizePlate, vehicleFromPlate } from '../utils/fleet';
+import { buildFleetDetails, emptyVehicle, fleetIsComplete } from '../utils/fleet';
 import { callFunction } from './callables';
 
 const VENDORS = 'vendors';
@@ -102,7 +101,19 @@ export function mapVendorRecord(uid: string, data: DocumentData): VendorRecord {
     fleetDuties: data.fleetDuties !== false,
     review: mapReview(data.review),
     submittedAt: toMillis(data.submittedAt),
+    docVerdicts: fileVerdicts(data.approvalHistory),
   };
+}
+
+/** The office decides file by file on the Verification page; a later decision on the same file replaces an earlier one. */
+function fileVerdicts(history: unknown): Record<string, { ok: boolean; why: string }> {
+  const out: Record<string, { ok: boolean; why: string }> = {};
+  for (const entry of Array.isArray(history) ? history : []) {
+    for (const x of Array.isArray(entry?.documents) ? entry.documents : []) {
+      if (typeof x?.url === 'string' && x.url) out[x.url] = { ok: x.ok === true, why: typeof x.why === 'string' ? x.why : '' };
+    }
+  }
+  return out;
 }
 
 /** Shape consumed by the post-approval dashboard components. */
@@ -206,6 +217,8 @@ export async function getVendorInvite(phoneE164: string): Promise<VendorInvite |
 
 export interface VendorKyc {
   identityNumber: string;
+  /** A PAN given along with the Aadhaar. */
+  panNumber?: string;
   payout: PayoutDetails | null;
 }
 
@@ -216,6 +229,7 @@ export async function getVendorKyc(): Promise<VendorKyc> {
   const d = snap.exists() ? snap.data() : {};
   return {
     identityNumber: d.identityProof?.number || '',
+    panNumber: d.identityProof?.panNumber || '',
     payout: d.payout ?? null,
   };
 }
@@ -231,7 +245,7 @@ const EMPTY_ADDRESS = { line1: '', line2: '', city: '', state: '', pincode: '' }
  * (record may be null for a brief window before the listener fires) and
  * vendors resuming an existing application. Uses setDoc+merge so it works
  * whether or not the document already has all fields.
- * Full bank details go to vendor_kyc; the vendor document keeps a masked summary.
+ * Bank details are not asked here: an approved partner adds them under Profile → Bank details.
  */
 export async function saveBusinessAccountStep(
   record: VendorRecord | null,
@@ -242,19 +256,10 @@ export async function saveBusinessAccountStep(
     operatingAreas?: string[];
     estimatedFleetSize?: number;
   },
-  payout: PayoutDetails,
 ): Promise<void> {
   const uid = requireUid();
-  const summary: PayoutSummary = {
-    accountHolderName: payout.accountHolderName,
-    bankLast4: payout.accountNumber.slice(-4),
-    ifsc: payout.ifsc,
-    upiId: payout.upiId,
-  };
   const prev = record?.business;
-  const batch = writeBatch(db);
-  batch.set(doc(db, VENDOR_KYC_COLLECTION, uid), { payout, updatedAt: serverTimestamp() }, { merge: true });
-  batch.set(
+  await withTimeout(setDoc(
     doc(db, VENDORS, uid),
     {
       business: {
@@ -271,20 +276,18 @@ export async function saveBusinessAccountStep(
       name: business.businessName,
       contactPerson: business.vendorName,
       owner: business.vendorName,
-      payoutSummary: summary,
       onboardingStep: nextStep(record, 0),
       updatedAt: serverTimestamp(),
     },
     { merge: true },
-  );
-  await withTimeout(batch.commit());
+  ));
 }
 
 /** Step 2 (identity & business documents). Saves vendor_kyc identity number + public document metadata. */
-export async function saveDocumentsStep(record: VendorRecord, documents: import('../types/vendor').VendorDocuments, identityNumber: string): Promise<void> {
+export async function saveDocumentsStep(record: VendorRecord, documents: import('../types/vendor').VendorDocuments, identityNumber: string, panNumber = ''): Promise<void> {
   const uid = requireUid();
   const batch = writeBatch(db);
-  batch.set(doc(db, VENDOR_KYC_COLLECTION, uid), { identityProof: { type: documents.identityProof.type, number: identityNumber }, updatedAt: serverTimestamp() }, { merge: true });
+  batch.set(doc(db, VENDOR_KYC_COLLECTION, uid), { identityProof: { type: documents.identityProof.type, number: identityNumber, panNumber }, updatedAt: serverTimestamp() }, { merge: true });
   batch.set(
     doc(db, VENDORS, uid),
     {
@@ -357,7 +360,6 @@ export const needsDocuments = (record: VendorRecord) => (record.status === 'APPR
 export function missingSections(record: VendorRecord): OnboardingSection[] {
   const missing: OnboardingSection[] = [];
   if (!record.business?.businessName || !record.business?.vendorName) missing.push('business');
-  if (!record.payoutSummary?.bankLast4) missing.push('payout');
   if (!record.documents?.identityProof?.files?.length) missing.push('documents');
   if (!fleetIsComplete(record.fleet) || (record.fleet?.vehicles ?? []).some((v) => vehicleDocsMissing(v).length > 0)) missing.push('fleet');
   return missing;
@@ -376,36 +378,38 @@ export async function reopenForDocuments(record: VendorRecord): Promise<void> {
   }));
 }
 
-// ── Sign-up with a vehicle number ───────────────────────────────────────────
+// ── Sign-up ─────────────────────────────────────────────────────────────────
+
+export type SignupBusiness = Required<Pick<BusinessInfo, 'vendorName' | 'businessName'>> & {
+  email: string;
+  altPhone: string;
+  operatingCity: string;
+  estimatedFleetSize: number;
+};
 
 /**
- * Sign-up needs only a vehicle registration number. The vendors/{uid} document is created already
- * submitted (PENDING_APPROVAL) with that one vehicle: no register lookup, no documents. NESAM
- * verifies the vehicle and the partner during review, then approves the account. Business, bank
- * and document details are not asked for at sign-up; NESAM collects what it needs afterwards.
+ * The vendors/{uid} document a new partner signs up with (Firestore rules: vendorSelfCreateOk). It is created when
+ * Business details are saved, as a draft. The rules want a vehicle list, so it starts with one blank vehicle that
+ * the vehicle step fills in.
  */
-/** The vendors/{uid} document a new partner signs up with (Firestore rules: vendorSelfCreateOk). */
-export function buildVendorSignupRecord(uid: string, phone: string, registration: string) {
-  const plate = normalizePlate(registration);
-  const label = `Partner ${displayPlate(plate)}`;
+export function buildVendorSignupRecord(uid: string, phone: string, business: SignupBusiness) {
   return {
     uid,
     role: 'vendor' as const,
     phone,
-    // Starts as a draft: the partner uploads business and vehicle documents in the wizard, then submits for review.
+    // Starts as a draft: the partner uploads identity and vehicle documents in the wizard, then submits for review.
     status: 'INCOMPLETE' as VendorStatus,
-    onboardingStep: 0,
-    business: { vendorName: '', businessName: '', email: '', altPhone: '', address: EMPTY_ADDRESS, operatingCity: '', operatingAreas: [] as string[], estimatedFleetSize: 1 },
+    onboardingStep: 1,
+    business: { ...business, address: EMPTY_ADDRESS, operatingAreas: [] as string[] },
     documents: null,
-    fleet: buildFleetDetails([vehicleFromPlate(plate)]),
+    fleet: buildFleetDetails([emptyVehicle()]),
     fleetSize: 1,
     totalFleetSize: 1,
     payoutSummary: null,
-    // Lists and headers show this until NESAM records the partner's own name.
-    companyName: label,
-    name: label,
-    contactPerson: '',
-    owner: '',
+    companyName: business.businessName,
+    name: business.businessName,
+    contactPerson: business.vendorName,
+    owner: business.vendorName,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -434,19 +438,23 @@ const roleConflictMessage = (role: 'customer' | 'driver', phone: string) =>
     ? `${phone} is already registered as a NESAM driver. A fleet partner account needs a different mobile number — sign out and use your business number, or call the NESAM office to convert this account.`
     : `${phone} is already used for a NESAM customer account (booking app). A fleet partner account needs a different mobile number — sign out and use your business number, or call the NESAM office.`;
 
-export async function registerVendorWithVehicle(phone: string, registration: string): Promise<void> {
+/** The other kind of NESAM account this number already has, if any: sign-up cannot go on then. */
+export async function signupRoleConflict(): Promise<'customer' | 'driver' | null> {
+  return existingRole(requireUid());
+}
+
+export async function registerVendor(phone: string, business: SignupBusiness): Promise<void> {
   const uid = requireUid();
   const user = auth.currentUser!;
   await user.getIdToken(true);
   const verifiedPhone = user.phoneNumber;
   if (!verifiedPhone) throw Object.assign(new Error('Verify your mobile number again before creating your partner account.'), { code: 'failed-precondition' });
-  if (!isPlate(registration)) throw new Error('Enter a valid registration number (e.g. TN 01 AB 1234).');
   // firestore.rules (vendorSelfCreateOk) refuses a vendor sign-up for a number that already has a customer or driver
   // account; say so up front instead of letting the write fail.
   const before = await existingRole(uid);
   if (before) throw new RoleConflictError(before, roleConflictMessage(before, phone));
   try {
-    await withTimeout(setDoc(doc(db, VENDORS, uid), buildVendorSignupRecord(uid, verifiedPhone, registration)));
+    await withTimeout(setDoc(doc(db, VENDORS, uid), buildVendorSignupRecord(uid, verifiedPhone, business)));
   } catch (e) {
     if ((e as { code?: string })?.code === 'permission-denied') {
       const role = await existingRole(uid);
@@ -497,6 +505,8 @@ export async function submitForReview(record: VendorRecord): Promise<void> {
   await withTimeout(
     updateDoc(doc(db, VENDORS, uid), {
       status: 'PENDING_APPROVAL' as VendorStatus,
+      // firestore.rules (vendorSubmitOk) wants a map here; it stays empty until the bank account is added.
+      ...(record.payoutSummary ? {} : { payoutSummary: { accountHolderName: '', bankLast4: '', ifsc: '', upiId: '' } }),
       onboardingStep: 4,
       submittedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),

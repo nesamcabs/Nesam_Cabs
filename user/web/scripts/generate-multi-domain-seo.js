@@ -26,8 +26,8 @@ export const DOMAINS = [
   { domain: 'nesamcabs.in', name: 'NESAM Cabs India', tld: 'in' },
   { domain: 'nesamtravels.com', name: 'NESAM Travels', tld: 'com' },
   { domain: 'nesamtravels.in', name: 'NESAM Travels India', tld: 'in' },
-  { domain: 'nesamtoursandtravels.com', name: 'NESAM Tours and Travels', tld: 'com' },
-  { domain: 'nesamtoursandtravels.in', name: 'NESAM Tours and Travels India', tld: 'in' },
+  { domain: 'nesamtoursandtravels.com', name: 'Nesam Tours & Travels', tld: 'com' },
+  { domain: 'nesamtoursandtravels.in', name: 'Nesam Tours & Travels India', tld: 'in' },
 ];
 
 export const URL_ENTRIES = [

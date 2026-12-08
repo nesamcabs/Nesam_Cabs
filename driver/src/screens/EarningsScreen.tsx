@@ -11,7 +11,7 @@ import { NxScreen } from '../components/nx/Shell';
 import { useLayout } from '../components/nx/layout';
 import { NxDialog } from '../components/nx/Dialog';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
-import { NxBadge, NxButton, NxEmpty, NxField, NxFormError, NxInfo, NxPills, NxRow, isHovered, placeName } from '../components/nx/primitives';
+import { NxBadge, NxButton, NxField, NxFormError, NxInfo, NxPills, NxRow, isHovered, placeName } from '../components/nx/primitives';
 import { payoutLabel } from '../components/nx/tripFormat';
 import { DuesCard, useSecurityRecharge, useWalletRecharge, WalletHalf } from '../components/nx/PartnerPayments';
 import { LedgerDownload } from '../components/nx/LedgerDownload';
@@ -24,6 +24,7 @@ import { formatTime12 } from '../utils/time';
 import { AreaSwitch } from '../components/nx/AreaSwitch';
 import { type DutyArea, dutyAreaOf } from '../utils/dutyArea';
 import { formatINR } from '../utils/format';
+import type { TripDetails } from '../types/driver';
 import { formatDate, formatDateTime12 } from '../utils/time';
 import { describeError } from '../utils/retry';
 import { nx } from '../theme/nx';
@@ -83,10 +84,22 @@ export function EarningsScreen() {
   // An auto or a bike takes local rides only: no switch, everything is shown.
   const area = autoOrBike ? null : picked;
 
+  // A fleet driver is paid by the fleet partner: the page shows how much they drove (trips and km), never money owed to them.
   if (account.driver.vendorId) {
     return (
       <NxScreen>
-        <NxEmpty icon="wallet" title="Paid by your fleet" message={`${account.driver.vendorName || 'Your fleet operator'} receives the settlement for your trips and pays you directly, so NESAM keeps no wallet balance for you.`} />
+        <View style={[styles.sheet, dashboard && styles.sheetWide]}>
+          {area ? (
+            <AreaSwitch
+              value={area}
+              counts={{ Local: completedTrips.filter((t) => dutyAreaOf(t) === 'Local').length, Outstation: completedTrips.filter((t) => dutyAreaOf(t) === 'Outstation').length }}
+              onChange={setPicked}
+            />
+          ) : null}
+          <DrivenSection area={area} />
+          <DrivenTrips area={area} />
+        </View>
+        <Text style={styles.fleetNote}>{`${account.driver.vendorName || 'Your fleet partner'} pays you for these trips.`}</Text>
       </NxScreen>
     );
   }
@@ -330,6 +343,134 @@ function CreditedSection({ area }: { area: DutyArea | null }) {
           </View>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+// ── Fleet driver: how much was driven ───────────────────────────────────────
+
+/** The kilometres of a finished trip: the odometer, else the km entered at Trip End, else the bill, else the booked km. */
+function tripKm(t: TripDetails): number {
+  const odo = t.endOdometer != null && t.startOdometer != null ? t.endOdometer - t.startOdometer : 0;
+  if (odo > 0 && odo < 5000) return odo;
+  if (t.totalKm && t.totalKm > 0) return t.totalKm;
+  if (t.finalBill?.totalKm && t.finalBill.totalKm > 0) return t.finalBill.totalKm;
+  return t.distanceKm > 0 ? t.distanceKm : 0;
+}
+
+const kmText = (km: number) => `${Math.round(km).toLocaleString('en-IN')} km`;
+const sameDay = (a: Date | null | undefined, b: Date) => !!a && a.toDateString() === b.toDateString();
+
+/** Today's trips and km, the last 7 days, this month and lifetime, and a 7-day km chart: the fleet driver's driving record. */
+function DrivenSection({ area }: { area: DutyArea | null }) {
+  const { trips } = useAreaData(area);
+  const { phone } = useLayout();
+  const now = new Date(useNow());
+  const today = trips.filter((t) => sameDay(t.completedAt, now));
+  const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+  const week = trips.filter((t) => t.completedAt && t.completedAt >= weekStart);
+  const month = trips.filter((t) => t.completedAt && t.completedAt.getMonth() === now.getMonth() && t.completedAt.getFullYear() === now.getFullYear());
+  const sum = (list: TripDetails[]) => list.reduce((s, t) => s + tripKm(t), 0);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i);
+    const list = trips.filter((t) => sameDay(t.completedAt, d));
+    return { key: d.toDateString(), label: d.toLocaleDateString('en-IN', { weekday: 'short' }), km: sum(list), count: list.length };
+  });
+  const max = Math.max(0, ...days.map((d) => d.km));
+  const stats: [string, string][] = [
+    ['This month', `${month.length} trips`],
+    ['Month km', kmText(sum(month))],
+    ['Lifetime km', kmText(sum(trips))],
+  ];
+  return (
+    <View>
+      <View style={styles.today}>
+        <View style={styles.todayCell}>
+          <Text style={styles.caps} numberOfLines={1} adjustsFontSizeToFit>{"TODAY'S TRIPS"}</Text>
+          <Text style={[styles.todayValue, { color: nx.red }]} numberOfLines={1}>{today.length}</Text>
+        </View>
+        <View style={[styles.todayCell, styles.todayCellNext]}>
+          <Text style={styles.caps} numberOfLines={1} adjustsFontSizeToFit>{"TODAY'S KM"}</Text>
+          <Text style={styles.todayValue} numberOfLines={1} adjustsFontSizeToFit>{kmText(sum(today))}</Text>
+        </View>
+      </View>
+      <View style={styles.week}>
+        <Text style={styles.weekText} numberOfLines={2}>
+          Last 7 days <Text style={styles.weekValue}>{week.length} trips · {kmText(sum(week))}</Text> · {weekRange()}
+        </Text>
+      </View>
+      <View style={styles.stats}>
+        {stats.map(([label, value], i) => (
+          <View key={label} style={[styles.stat, i === stats.length - 1 && { borderRightWidth: 0 }]}>
+            <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
+            <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+          </View>
+        ))}
+      </View>
+      <View
+        style={[styles.chart, phone ? { height: 112, gap: 4 } : { height: 148, gap: 10 }]}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={`Km driven each day: ${days.map((d) => `${d.label} ${kmText(d.km)}`).join(', ')}`}
+      >
+        {days.map((d, i) => {
+          const isToday = i === days.length - 1;
+          return (
+            <View key={d.key} style={styles.col}>
+              <Text style={[styles.barValue, isToday && { color: nx.red }]} numberOfLines={1}>
+                {d.km > 0 ? Math.round(d.km) : ' '}
+              </Text>
+              <View style={styles.track}>
+                <View style={[styles.bar, isToday && styles.barNow, { height: `${max > 0 ? Math.max(3, (d.km / max) * 100) : 3}%` }]} />
+              </View>
+              <Text style={[styles.day, isToday && styles.dayNow]} numberOfLines={1}>
+                {isToday ? 'Today' : d.label}
+              </Text>
+            </View>
+          );
+        })}
+        {max === 0 ? (
+          <View style={styles.chartEmpty} pointerEvents="none">
+            <Text style={styles.chartEmptyText}>No trips in the last 7 days</Text>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** The fleet driver's finished trips: route and date on the left, km driven on the right. */
+function DrivenTrips({ area }: { area: DutyArea | null }) {
+  const { trips: areaTrips } = useAreaData(area);
+  const [all, setAll] = useState(false);
+  const trips = areaTrips.slice(0, MAX_ROWS);
+  const rows = trips.slice(0, all ? MAX_ROWS : PREVIEW);
+  return (
+    <View>
+      <View style={styles.activityHead}>
+        <Text style={styles.activityTitle} accessibilityRole="header">Trips driven</Text>
+        <Text style={styles.range} numberOfLines={1}>{`${areaTrips.length} finished`}</Text>
+      </View>
+      {trips.length ? (
+        <View style={styles.columnsRow}>
+          <Text style={styles.columnName}>TRIP</Text>
+          <Text style={styles.columnName}>KM</Text>
+        </View>
+      ) : null}
+      {trips.length ? (
+        rows.map((t) => (
+          <Row
+            key={t.id}
+            title={`${placeName(t.pickup.address)} → ${placeName(t.drop.address)}`}
+            caption={`${t.bookingId} · ${t.completedAt ? formatDate(t.completedAt) : t.scheduledDate}`}
+            value={kmText(tripKm(t))}
+            valueCaption={t.serviceType || t.tripType}
+          />
+        ))
+      ) : (
+        <Text style={styles.empty}>Finished trips appear here.</Text>
+      )}
+      {trips.length > PREVIEW ? <NxButton title={all ? 'Show less' : `Show all ${trips.length}`} variant="secondary" compact onPress={() => setAll((v) => !v)} style={{ marginVertical: 10, marginHorizontal: 14 }} /> : null}
     </View>
   );
 }
@@ -633,6 +774,7 @@ const styles = StyleSheet.create({
   rowValue: { fontSize: 12.5, lineHeight: 17, fontWeight: '700' },
   strike: { textDecorationLine: 'line-through' },
   empty: { fontSize: 12, lineHeight: 19, color: nx.muted, paddingVertical: 18, paddingHorizontal: 14, textAlign: 'center' },
+  fleetNote: { fontSize: 11, lineHeight: 16, color: nx.muted, textAlign: 'center', marginBottom: 12 },
   walletLink: { padding: 12 },
   walletLinkButton: { borderColor: '#F3C4CD' },
 

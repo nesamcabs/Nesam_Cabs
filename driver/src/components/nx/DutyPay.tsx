@@ -4,7 +4,8 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from './Text';
-import { NxButton, NxInfo } from './primitives';
+import { NxInfo } from './primitives';
+import { AlertPopup } from './AlertPopup';
 import { CheckoutModal } from './PartnerPayments';
 import { useDriverData } from '../../context/DriverData';
 import { createDutyPayment, partnerPaymentError, verifyWalletRecharge, type PartnerOrder } from '../../services/partnerPayments';
@@ -19,18 +20,28 @@ const left = (ms: number) => {
   return `${h ? `${h}:` : ''}${mm}:${String(s % 60).padStart(2, '0')}`;
 };
 
+const waitingPay = (b: TripDetails) => b.payToConfirm?.status === 'pending' && b.status !== 'Cancelled' && b.status !== 'Completed';
+
+/** A cash duty waiting for its payment, as a popup (one at a time). × hides it until the page is opened again. */
 export function DutyPayBar() {
-  const { bookings } = useDriverData();
-  const waiting = (bookings ?? []).filter((b) => b.payToConfirm?.status === 'pending' && b.status !== 'Cancelled' && b.status !== 'Completed');
-  if (!waiting.length) return null;
-  return (
-    <View>
-      {waiting.map((b) => <DutyPayCard key={b.id} trip={b} />)}
-    </View>
-  );
+  const [closed, setClosed] = useState<string[]>([]);
+  const next = useDutyPayWaiting(closed);
+  if (!next) return null;
+  return <DutyPayCard key={next.id} trip={next} onClose={() => setClosed((ids) => [...ids, next.id])} />;
 }
 
-function DutyPayCard({ trip }: { trip: TripDetails }) {
+/** The first cash duty waiting for its payment whose popup was not closed. */
+export function useDutyPayWaiting(closed: string[]): TripDetails | null {
+  const { bookings } = useDriverData();
+  return (bookings ?? []).find((b) => waitingPay(b) && !closed.includes(b.id)) ?? null;
+}
+
+/** One cash duty's pay popup, for a page that shows its warnings one at a time (AccountAlerts). */
+export function DutyPayPopup({ trip, onClose }: { trip: TripDetails; onClose: () => void }) {
+  return <DutyPayCard trip={trip} onClose={onClose} />;
+}
+
+function DutyPayCard({ trip, onClose }: { trip: TripDetails; onClose: () => void }) {
   const hold = trip.payToConfirm!;
   const [now, setNow] = useState(() => Date.now());
   const [order, setOrder] = useState<PartnerOrder | null>(null);
@@ -70,36 +81,39 @@ function DutyPayCard({ trip }: { trip: TripDetails }) {
     }
   };
 
+  // A fleet driver's duty is paid for by the fleet partner: the popup only says so.
   if (hold.party === 'vendor') {
     return (
-      <NxInfo tone="amber" icon="clock" style={styles.fleet}>
-        {trip.bookingId}: your fleet partner has to pay {formatINR(hold.amount)} for this duty before you can start it.
-      </NxInfo>
+      <AlertPopup
+        icon="time-outline"
+        title={`${trip.bookingId} waits for payment`}
+        amount={formatINR(hold.amount)}
+        text="Your fleet partner has to pay this for the cash duty before you can start it."
+        button="OK"
+        onPress={onClose}
+        onClose={onClose}
+      />
     );
   }
   return (
-    <View style={styles.card} accessibilityRole="alert">
-      <View style={styles.head}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.title} numberOfLines={2}>Pay {formatINR(hold.amount)} to keep {trip.bookingId}</Text>
-          <Text style={styles.note}>
-            {over ? 'The time is over. The duty is going back.' : `Not paid in time: the duty goes to others${hold.penalty ? ` and ${formatINR(hold.penalty)} penalty is taken` : ''}.`}
-          </Text>
-        </View>
-        {over ? null : <Text style={styles.timer} accessibilityLabel={`${left(remaining)} left`}>{left(remaining)}</Text>}
-      </View>
-      {msg ? <NxInfo tone={msg.tone} style={{ marginTop: 10 }}>{msg.text}</NxInfo> : null}
-      {over ? null : <NxButton title={`Pay ${formatINR(hold.amount)} now`} icon="wallet" loading={busy} onPress={() => void pay()} style={{ marginTop: 10 }} />}
+    <AlertPopup
+      icon="car-outline"
+      title={`Pay to keep ${trip.bookingId}`}
+      amount={formatINR(hold.amount)}
+      text={over ? 'The time is over. The duty is going back.' : `Cash duty: your wallet is short. Not paid in time, the duty goes to others${hold.penalty ? ` and ${formatINR(hold.penalty)} penalty is taken` : ''}.`}
+      button={over ? undefined : `Pay ${formatINR(hold.amount)} now`}
+      busy={busy}
+      onPress={() => void pay()}
+      onClose={onClose}
+    >
+      {over ? null : <Text style={styles.timer}>{`${left(remaining)} left`}</Text>}
+      {msg ? <View style={styles.msg}><NxInfo tone={msg.tone} style={{ marginTop: 0 }}>{msg.text}</NxInfo></View> : null}
       <CheckoutModal order={order} description={`Duty ${trip.bookingId}`} onSuccess={(r) => void done(r)} onClose={() => setOrder(null)} />
-    </View>
+    </AlertPopup>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: nx.white, borderWidth: 1.5, borderColor: '#F3C4CD', borderRadius: 16, padding: 12, marginBottom: 12 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  title: { fontSize: 13.5, lineHeight: 19, fontWeight: '700', color: nx.ink },
-  note: { fontSize: 11, lineHeight: 16, color: nx.muted, marginTop: 2 },
-  timer: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: nx.red, fontVariant: ['tabular-nums'] },
-  fleet: { marginTop: 0, marginBottom: 12 },
+  timer: { fontSize: 15, lineHeight: 22, fontWeight: '700', color: nx.red, fontVariant: ['tabular-nums'], marginTop: 8 },
+  msg: { alignSelf: 'stretch', marginTop: 10 },
 });

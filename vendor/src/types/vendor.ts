@@ -210,6 +210,8 @@ export interface VendorDocuments {
     type: IdentityProofType;
     /** Masked for display only; the full number lives in vendor_kyc. */
     maskedNumber: string;
+    /** A PAN given along with the Aadhaar; its scan is among `files`. */
+    panMaskedNumber?: string;
     files: StoredFile[];
   };
 }
@@ -304,4 +306,6 @@ export interface VendorRecord {
   payoutSummary: PayoutSummary | null;
   review: AdminReview | null;
   submittedAt: number | null;
+  /** The office's latest decision on each uploaded file, by its Storage path (approvalHistory). */
+  docVerdicts?: Record<string, { ok: boolean; why: string }>;
 }

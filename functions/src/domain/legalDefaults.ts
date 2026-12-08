@@ -26,21 +26,28 @@ export const LEGAL_TYPES: readonly LegalType[] = ['terms', 'privacy', 'driver_te
 
 export const legalKey = (type: string, role: string) => `${type}_${role}`;
 
-const CO = 'NESAM Tours and Travels Private Limited';
+const CO = 'Nesam Tours & Travels Private Limited';
 const BRANDS = 'NESAM Cabs, People Taxi and One Way Car Rentals';
-const ADDRESS = 'Theni, Tamil Nadu 625531, India';
+const ADDRESS = '77/B, Goundar Street, Koduvilarpatti, Theni, Tamil Nadu 625534, India';
 const PHONE = '+91 90250 99990';
+/** Driver and vendor documents carry the partner number, not the customer one. */
+const PARTNER_PHONE = '+91 90250 33330';
 const EMAIL = 'support@nesamcabs.com';
 const UPDATED = 'Last updated: 7 November 2026';
 /** Driver and Nesam partner documents (photos, location, deposit, TDS, SOS). */
 const PARTNER_UPDATED = 'Last updated: 5 December 2026';
 
-const contact = `CONTACT US
-${CO}, ${ADDRESS}
-Phone: ${PHONE}
+const contactWith = (phone: string) => `CONTACT US
+${CO}
+77/B, Goundar Street,
+Koduvilarpatti, Theni,
+Tamil Nadu 625534, India
+Phone: ${phone}
 Email: ${EMAIL}`;
+const contact = contactWith(PHONE);
+const partnerContact = contactWith(PARTNER_PHONE);
 
-const privacy = (who: string, collects: string[], uses: string[], shares: string[], keeps: string, updated = UPDATED) => `PRIVACY POLICY — ${who}
+const privacy = (who: string, collects: string[], uses: string[], shares: string[], keeps: string, updated = UPDATED, phone = PHONE) => `PRIVACY POLICY — ${who}
 ${updated}
 
 IN SHORT
@@ -74,7 +81,7 @@ You can:
 • withdraw consent for optional uses — withdrawing does not affect what was done before;
 • name a person to use these rights for you if you die or cannot use them yourself;
 • complain to us, and then to the Data Protection Board of India if you are not satisfied.
-To use these rights, email ${EMAIL} or call ${PHONE}. We may ask you to confirm your identity first.
+To use these rights, email ${EMAIL} or call ${phone}. We may ask you to confirm your identity first.
 
 7. SECURITY
 Data is sent over encrypted connections. Access is limited by role to people who need it, and important actions are logged with the name of the person who took them. If a data breach affects you, we will tell you and the authorities as the law requires.
@@ -82,7 +89,7 @@ Data is sent over encrypted connections. Access is limited by role to people who
 8. CHANGES
 If this policy changes in an important way, we will ask you to read and accept the new version.
 
-${contact}`;
+${contactWith(phone)}`;
 
 // ── Customers ───────────────────────────────────────────────────────────────────
 
@@ -376,7 +383,7 @@ We may update these terms. If a change is important, you will be asked to accept
 13. LAW
 These terms are governed by the laws of India. The courts at Theni, Tamil Nadu have jurisdiction.
 
-${contact}`;
+${partnerContact}`;
 
 const driverVerification = `VEHICLE PHOTO VERIFICATION
 ${PARTNER_UPDATED}
@@ -396,7 +403,7 @@ We compare each photo with earlier submissions and check it for signs of copying
 
 Photos are visible only to authorised NESAM staff. We keep them for at least 90 days, and afterwards for as long as needed to check trips, resolve complaints and disputes, and meet our legal duties; then we delete them.
 
-${contact}`;
+${partnerContact}`;
 
 const driverLocation = `LOCATION PERMISSION
 ${PARTNER_UPDATED}
@@ -414,7 +421,7 @@ While you are on duty (online), about once a minute while the app is open, and w
 Your choice
 You can deny or turn off location permission in your phone settings. Some trip steps will then not be available, because we cannot confirm where they happened, and the app may ask you to turn location on before you can continue.
 
-${contact}`;
+${partnerContact}`;
 
 // ── Vendors ─────────────────────────────────────────────────────────────────────
 
@@ -466,7 +473,7 @@ Your account may be Active, Suspended, Inactive, on Dispute hold or Permanently 
 9. CHANGES AND LAW
 We may update these terms; if a change is important you will be asked to accept the new version. These terms are governed by the laws of India, and the courts at Theni, Tamil Nadu have jurisdiction.
 
-${contact}`;
+${partnerContact}`;
 
 // ── Staff ───────────────────────────────────────────────────────────────────────
 
@@ -570,7 +577,7 @@ export const LEGAL_DEFAULTS: LegalDefault[] = [
         'Our operations, verification and finance staff who need it for their work.',
       ],
       'We keep your profile while your account is open, and documents for as long as you take trips with us. Trip and duty photos are kept for at least 90 days.',
-      PARTNER_UPDATED),
+      PARTNER_UPDATED, PARTNER_PHONE),
   },
   {
     key: legalKey('vehicle_verification_consent', 'driver'), type: 'vehicle_verification_consent', role: 'driver', title: 'Vehicle photo verification consent', requiresAcceptance: true,
@@ -609,7 +616,7 @@ export const LEGAL_DEFAULTS: LegalDefault[] = [
         'Our operations, verification and finance staff who need it for their work.',
       ],
       'We keep your business profile while your account is open.',
-      PARTNER_UPDATED),
+      PARTNER_UPDATED, PARTNER_PHONE),
   },
   {
     key: legalKey('terms', 'admin'), type: 'terms', role: 'admin', title: 'Staff acceptable use', requiresAcceptance: true,

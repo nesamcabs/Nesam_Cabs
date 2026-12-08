@@ -33,6 +33,16 @@ export interface DriverRating {
   handledByName?: string;
   handledAt?: unknown;
   createdAt?: unknown;
+  /** The rating penalty on this record, when its service charges for these stars (functions/src/ratingPenalty.ts). */
+  penalty?: RatingCharge;
+}
+
+export interface RatingCharge {
+  status: "Waiting" | "Applied" | "Waived";
+  amount: number;
+  party: "driver" | "vendor";
+  partyName: string;
+  service: string;
 }
 
 /** The driver fields the ratings page reads (a subset of the admin Driver type). */

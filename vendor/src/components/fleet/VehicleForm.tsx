@@ -123,6 +123,8 @@ export function VehicleForm({
   const [fuelRead, setFuelRead] = useState<{ fuel: string; plate: string }>({ fuel: '', plate: '' });
   const savedFuel = existing?.fuelType ?? '';
   const lockedFuel = savedFuel || (!fuelRead.plate || fuelRead.plate === normalizePlate(form.vehicleNumber) ? fuelRead.fuel : '');
+  // A saved year is not changed by hand either. One the form would refuse stays open, so nobody is stuck.
+  const lockedYear = existing?.year && isVehicleYear(existing.year) ? existing.year : '';
 
   // ── Is this registration already on NESAM? ──
   const plateKey = normalizePlate(form.vehicleNumber);
@@ -491,6 +493,8 @@ export function VehicleForm({
                 keyboardType="number-pad"
                 error={detailErr('year')}
                 placeholder="e.g. 2022"
+                editable={!lockedYear}
+                hint={lockedYear ? 'Locked' : undefined}
               />
               {/* "without driver" is in the label, so both boxes of this row end at the same height. */}
               <PickerField style={gap} boxed label="Seats (without driver)" required value={form.seatingCapacity ? String(form.seatingCapacity) : ''}

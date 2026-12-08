@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<title>Low rating penalty – idea + designs</title>
+<style>
+  :root{--red:#d6162a;--red2:#b5101f;--rose:#fde8ea;--rose2:#fff6f7;--line:#f3cdd2;--ink:#111827;--mute:#6b7280;--green:#15803d;--amber:#b45309}
+  *{box-sizing:border-box}
+  body{margin:0;background:#fff;color:var(--ink);font:14px/1.5 "Segoe UI",Arial,"Latha","Nirmala UI",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 24px 60px}
+  .top{border-top:4px solid var(--red);padding-top:18px;margin-bottom:8px}
+  h1{font-size:26px;margin:0 0 4px}
+  h1 b{color:var(--red)}
+  .sub{color:var(--mute);margin:0 0 20px}
+  h2{font-size:19px;margin:38px 0 6px;display:flex;align-items:center;gap:10px}
+  h2 .tag{background:var(--red);color:#fff;font-size:13px;border-radius:999px;padding:3px 12px}
+  h2 .rec{background:#e8f6ec;color:var(--green);font-size:12px;border-radius:999px;padding:3px 10px;border:1px solid #bfe5cb}
+  .note{color:var(--mute);margin:0 0 14px}
+  .card{border:1px solid var(--line);border-radius:14px;background:#fff;padding:18px 20px;box-shadow:0 2px 10px rgba(214,22,42,.05)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);text-align:left;padding:8px 10px;border-bottom:2px solid var(--line);font-weight:600}
+  td{padding:9px 10px;border-bottom:1px solid #f4e3e5;vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  .amt{font-weight:700}
+  .zero{color:var(--mute);font-weight:600}
+  .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--rose2)}
+  .p-auto{color:var(--green);background:#eef9f1;border-color:#c8ead3}
+  .p-office{color:var(--red);background:var(--rose2)}
+  .p-none{color:var(--mute);background:#f7f7f8;border-color:#e5e7eb}
+  ul.pts{margin:6px 0 0;padding-left:20px} ul.pts li{margin:5px 0}
+  .stars{color:var(--red);letter-spacing:1px}
+  .ladder{display:flex;gap:10px;margin-top:6px}
+  .step{flex:1;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--rose2)}
+  .step .n{font-size:12px;color:var(--mute)} .step .v{font-weight:700;margin-top:2px}
+  .step.hot{background:#fff;border:2px solid var(--red)}
+  /* admin mockup */
+  .admin{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff}
+  .abar{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);border-top:3px solid var(--red)}
+  .abar .t{font-weight:700;font-size:16px}
+  .abar .t small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+  .btn{border:0;border-radius:10px;padding:8px 16px;font-weight:600;font-size:13px;cursor:pointer}
+  .btn.red{background:var(--red);color:#fff}
+  .btn.ghost{background:#fff;color:var(--red);border:1px solid var(--line)}
+  .abody{padding:16px 18px}
+  .svc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+  .svc .lbl{font-weight:600;margin-right:4px}
+  .chk{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;background:#fff}
+  .chk i{width:15px;height:15px;border-radius:4px;border:2px solid var(--red);display:inline-block;position:relative}
+  .chk.on i{background:var(--red)}
+  .chk.on i:after{content:"";position:absolute;left:3px;top:0;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .chk.off{color:var(--mute)}
+  .sw{width:34px;height:19px;border-radius:999px;background:var(--red);display:inline-block;position:relative;vertical-align:middle}
+  .sw:after{content:"";position:absolute;right:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff}
+  .sw.off{background:#d1d5db}.sw.off:after{right:auto;left:2px}
+  .in{display:inline-block;min-width:70px;border:1px solid #e5d3d6;border-radius:8px;padding:4px 9px;font-weight:600;background:#fff}
+  .in.s{min-width:54px}
+  .sel{display:inline-block;border:1px solid #e5d3d6;border-radius:8px;padding:4px 26px 4px 9px;background:#fff;position:relative;font-size:13px}
+  .sel:after{content:"▾";position:absolute;right:8px;color:var(--red)}
+  .strip{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px}
+  .strip .box{flex:1;min-width:220px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;background:var(--rose2)}
+  .strip .box b{display:block;margin-bottom:4px}
+  .small{font-size:12px;color:var(--mute)}
+  .lvl{border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff}
+  .lvl h4{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between}
+  .lvl.l1 h4 span{color:var(--amber)} .lvl.l2 h4 span{color:#c2410c} .lvl.l3 h4 span{color:var(--red)}
+  .lvl .row{display:flex;justify-content:space-between;margin:5px 0;font-size:13px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chips span{font-size:12px;border-radius:999px;padding:3px 10px;background:var(--rose2);border:1px solid var(--line)}
+  /* phone */
+  .phone{width:330px;border:1px solid #e5e7eb;border-radius:30px;padding:14px;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.08)}
+  .pn{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .pn .h{border-top:4px solid var(--red);padding:14px 16px 8px;text-align:center}
+  .pn .h .big{font-size:26px;font-weight:800;color:var(--red)}
+  .pn .b{padding:6px 16px 14px;font-size:13px}
+  .pn .r{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f4e3e5}
+  .pn .q{background:var(--rose2);border-radius:10px;padding:8px 10px;margin-top:10px;font-style:italic}
+  .pn .bt{display:flex;gap:8px;margin-top:12px}.pn .bt .btn{flex:1}
+  .ask{counter-reset:q}
+  .ask li{margin:8px 0}
+  .flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+  .flow .f{flex:1;min-width:150px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+  .flow .f b{color:var(--red);display:block;font-size:12px}
+  .flow .ar{align-self:center;color:var(--red);font-weight:700}
+</style>
+</head>
+<body><div class="wrap">
+
+<div class="top">
+  <h1>குறைந்த <b>Star rating</b> → Penalty: Idea + Design</h1>
+  <p class="sub">Customer 1★ / 2★ கொடுத்து காரணம் சொன்னால் driver-க்கு penalty. எந்த service, எவ்வளவு amount, எந்த feedback-க்கு என்று கீழே. Design மட்டும் — இன்னும் எதுவும் build பண்ணவில்லை.</p>
+</div>
+
+<!-- ============ IDEA ============ -->
+<h2>1. Idea — எப்போது penalty?</h2>
+<div class="flow">
+  <div class="f"><b>STEP 1</b>Trip முடிந்து customer <span class="stars">★☆☆☆☆</span> அல்லது <span class="stars">★★☆☆☆</span> கொடுக்கிறார்</div>
+  <div class="ar">→</div>
+  <div class="f"><b>STEP 2</b>காரணம் தேர்வு கட்டாயம் (இப்போதே website-ல் உள்ளது) + என்ன நடந்தது என்று எழுதுகிறார்</div>
+  <div class="ar">→</div>
+  <div class="f"><b>STEP 3</b>காரணத்துக்கு ஏற்ற amount — <b style="display:inline;color:var(--green)">Auto</b> அல்லது <b style="display:inline">Office check</b></div>
+  <div class="ar">→</div>
+  <div class="f"><b>STEP 4</b>Driver app-ல் notice; 24 மணி நேரத்தில் விளக்கம் சொல்லலாம்</div>
+  <div class="ar">→</div>
+  <div class="f"><b>STEP 5</b>Wallet-ல் கழிப்பு — Owner driver தன் wallet, Fleet driver என்றால் Vendor wallet</div>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+  <div class="card">
+    <b>Star-க்கு ஏற்ற அளவு</b>
+    <ul class="pts">
+      <li><span class="stars">★</span> 1 star → <b>முழு amount</b></li>
+      <li><span class="stars">★★</span> 2 star → <b>பாதி amount</b></li>
+      <li><span class="stars">★★★</span> 3 star (Late pickup, Unclean car போன்ற tags) → <b>Penalty இல்லை</b>, எச்சரிக்கை count மட்டும்</li>
+      <li>4★, 5★ → எதுவும் இல்லை</li>
+    </ul>
+  </div>
+  <div class="card">
+    <b>மீண்டும் மீண்டும் வந்தால் (30 நாளில்)</b>
+    <div class="ladder">
+      <div class="step"><div class="n">1-வது முறை</div><div class="v">Warning மட்டும்</div></div>
+      <div class="step"><div class="n">2-வது</div><div class="v">Amount</div></div>
+      <div class="step"><div class="n">3-வது</div><div class="v">2× Amount</div></div>
+      <div class="step hot"><div class="n">4-வது</div><div class="v">Duty நிறுத்தம் + Office call</div></div>
+    </div>
+    <p class="small" style="margin:8px 0 0">"Asked for extra money", "Rash driving" — இவை 1-வது முறையிலேயே penalty (warning இல்லை).</p>
+  </div>
+</div>
+
+<h2>2. எந்த feedback-க்கு எவ்வளவு? <span class="rec">பரிந்துரை</span></h2>
+<p class="note">Customer website-ல் இப்போது இருக்கும் அதே 9 காரணங்கள். Amount 1★-க்கு; 2★ என்றால் பாதி.</p>
+<div class="card" style="padding:6px 10px">
+<table>
+  <tr><th>Customer feedback (காரணம்)</th><th>Local / Rental</th><th>One Way · Round Trip · Multicity · Airport</th><th>எப்படி</th><th>குறிப்பு</th></tr>
+  <tr><td><b>Asked for extra money</b></td><td class="amt">₹300</td><td class="amt">₹500</td><td><span class="pill p-office">Office call</span></td><td class="small">கேட்ட கூடுதல் பணம் customer-க்கு திருப்பி (driver wallet-ல் இருந்து)</td></tr>
+  <tr><td><b>Rash or unsafe driving</b></td><td class="amt">₹300</td><td class="amt">₹500</td><td><span class="pill p-office">Office call</span></td><td class="small">2-வது முறை → 3 நாள் duty நிறுத்தம்</td></tr>
+  <tr><td><b>Rude or unprofessional behaviour</b></td><td class="amt">₹200</td><td class="amt">₹300</td><td><span class="pill p-auto">Auto (24 hrs)</span></td><td class="small">24 மணியில் office waive பண்ணவில்லை என்றால் கழியும்</td></tr>
+  <tr><td><b>Vehicle was not clean</b></td><td class="amt">₹100</td><td class="amt">₹200</td><td><span class="pill p-auto">Auto (24 hrs)</span></td><td class="small">Trip photo இருந்தால் office பார்க்கலாம்</td></tr>
+  <tr><td><b>Did not follow the booking details</b></td><td class="amt">₹100</td><td class="amt">₹200</td><td><span class="pill p-office">Office check</span></td><td class="small">Vehicle type / AC / luggage மாறியது போன்றவை</td></tr>
+  <tr><td><b>Wrong or longer route taken</b></td><td class="amt">₹100</td><td class="amt">₹200</td><td><span class="pill p-office">Office check</span></td><td class="small">GPS route பார்த்து முடிவு</td></tr>
+  <tr><td><b>Vehicle condition or breakdown</b></td><td class="amt">₹100</td><td class="amt">₹200</td><td><span class="pill p-office">Office check</span></td><td class="small">Breakdown driver தவறு இல்லாமலும் இருக்கலாம்</td></tr>
+  <tr><td><b>Late pickup or late arrival</b></td><td class="zero">₹0</td><td class="zero">₹0</td><td><span class="pill p-none">No penalty</span></td><td class="small">ஏற்கனவே "Late arrival penalty" உள்ளது — இரண்டு முறை கழிக்க வேண்டாம்</td></tr>
+  <tr><td><b>Other</b></td><td class="zero">₹0</td><td class="zero">₹0</td><td><span class="pill p-none">Office reads</span></td><td class="small">Office படித்து தேவைப்பட்டால் கையால் penalty</td></tr>
+</table>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <b>போலி complaint-ல் இருந்து driver-ஐ காக்க (Safeguards)</b>
+  <ul class="pts">
+    <li>ஒரு booking-க்கு <b>ஒரு penalty</b> மட்டும்</li>
+    <li>Trip <b>Complete</b> ஆன booking-க்கு மட்டும்; trip முடிந்து <b>48 மணி நேரத்துக்குள்</b> கொடுத்த rating மட்டும்</li>
+    <li>30 நாளில் 3+ driver-களுக்கு 1-2★ கொடுத்த customer → auto இல்லை, <b>Office check</b></li>
+    <li>Driver-க்கு மாதம் அதிகபட்சம் <b>₹1,500</b> (rating penalty மட்டும்)</li>
+    <li>Driver app-ல் "Explain to office" — 24 மணி நேரம்; office <b>Confirm / Waive</b></li>
+    <li>Customer பெயர் / phone driver-க்கு காட்டாது; Booking ID + காரணம் மட்டும்</li>
+  </ul>
+</div>
+
+<!-- ============ DESIGNS ============ -->
+<h2>3. Admin design — 4 options</h2>
+<p class="note">இடம்: Admin → <b>Driver ratings</b> → புதிய tab <b>"Rating penalty"</b>. எல்லாம் சிவப்பு + வெள்ளை.</p>
+
+<!-- A -->
+<h2><span class="tag">A</span> Reason table — 2 amount columns <span class="rec">பரிந்துரை</span></h2>
+<p class="note">Service tick line ஒன்று (Duty removal penalty மாதிரி). ஒவ்வொரு காரணத்துக்கும் on/off, இரண்டு amount, Auto/Office.</p>
+<div class="admin">
+  <div class="abar"><div class="t">Rating penalty<small>Customer gives 1★ or 2★ with a reason</small></div><div><span class="sw"></span> &nbsp;<b>On</b> &nbsp; <button class="btn red">Save</button></div></div>
+  <div class="abody">
+    <div class="svc"><span class="lbl">Penalty for</span>
+      <span class="chk on"><i></i>Local</span><span class="chk on"><i></i>Rental</span><span class="chk on"><i></i>One Way</span><span class="chk on"><i></i>Round Trip</span><span class="chk on"><i></i>Multicity</span><span class="chk on"><i></i>Airport</span>
+    </div>
+    <table>
+      <tr><th>On</th><th>Customer feedback</th><th>Local / Rental</th><th>Outstation + Airport</th><th>2★ pays</th><th>Check</th></tr>
+      <tr><td><span class="sw"></span></td><td>Asked for extra money</td><td><span class="in">₹ 300</span></td><td><span class="in">₹ 500</span></td><td><span class="sel">Half</span></td><td><span class="sel">Office call</span></td></tr>
+      <tr><td><span class="sw"></span></td><td>Rash or unsafe driving</td><td><span class="in">₹ 300</span></td><td><span class="in">₹ 500</span></td><td><span class="sel">Half</span></td><td><span class="sel">Office call</span></td></tr>
+      <tr><td><span class="sw"></span></td><td>Rude or unprofessional behaviour</td><td><span class="in">₹ 200</span></td><td><span class="in">₹ 300</span></td><td><span class="sel">Half</span></td><td><span class="sel">Auto · 24 hrs</span></td></tr>
+      <tr><td><span class="sw"></span></td><td>Vehicle was not clean</td><td><span class="in">₹ 100</span></td><td><span class="in">₹ 200</span></td><td><span class="sel">Half</span></td><td><span class="sel">Auto · 24 hrs</span></td></tr>
+      <tr><td><span class="sw"></span></td><td>Did not follow the booking details</td><td><span class="in">₹ 100</span></td><td><span class="in">₹ 200</span></td><td><span class="sel">Half</span></td><td><span class="sel">Office check</span></td></tr>
+      <tr><td><span class="sw"></span></td><td>Wrong or longer route taken</td><td><span class="in">₹ 100</span></td><td><span class="in">₹ 200</span></td><td><span class="sel">Half</span></td><td><span class="sel">Office check</span></td></tr>
+      <tr><td><span class="sw"></span></td><td>Vehicle condition or breakdown</td><td><span class="in">₹ 100</span></td><td><span class="in">₹ 200</span></td><td><span class="sel">Half</span></td><td><span class="sel">Office check</span></td></tr>
+      <tr><td><span class="sw off"></span></td><td style="color:var(--mute)">Late pickup or late arrival</td><td><span class="in" style="color:var(--mute)">₹ 0</span></td><td><span class="in" style="color:var(--mute)">₹ 0</span></td><td class="small">—</td><td class="small">Late penalty covers it</td></tr>
+      <tr><td><span class="sw off"></span></td><td style="color:var(--mute)">Other</td><td><span class="in" style="color:var(--mute)">₹ 0</span></td><td><span class="in" style="color:var(--mute)">₹ 0</span></td><td class="small">—</td><td class="small">Office reads</td></tr>
+    </table>
+    <div class="strip">
+      <div class="box"><b>Repeat in 30 days</b>1st <span class="sel">Warning</span> · 2nd <span class="sel">Amount</span> · 3rd <span class="sel">2×</span> · 4th <span class="sel">Pause duties</span></div>
+      <div class="box"><b>Safeguards</b>Rating within <span class="in s">48</span> hrs · Max a month <span class="in">₹ 1,500</span> · Customer 1-2★ to <span class="in s">3</span>+ drivers → Office check</div>
+    </div>
+  </div>
+</div>
+
+<!-- B -->
+<h2><span class="tag">B</span> Service × reason grid</h2>
+<p class="note">6 service-க்கும் தனித்தனி amount. அதிக control, ஆனால் 54 கட்டங்கள் — கொஞ்சம் கூட்டமாக இருக்கும்.</p>
+<div class="admin">
+  <div class="abar"><div class="t">Rating penalty — amount for each service<small>1★ amount · 2★ pays half</small></div><div><button class="btn ghost">Copy Local to all</button> <button class="btn red">Save</button></div></div>
+  <div class="abody">
+    <table>
+      <tr><th>Customer feedback</th><th>Local</th><th>Rental</th><th>One Way</th><th>Round Trip</th><th>Multicity</th><th>Airport</th></tr>
+      <tr><td>Asked for extra money</td><td><span class="in s">300</span></td><td><span class="in s">300</span></td><td><span class="in s">500</span></td><td><span class="in s">500</span></td><td><span class="in s">500</span></td><td><span class="in s">400</span></td></tr>
+      <tr><td>Rash or unsafe driving</td><td><span class="in s">300</span></td><td><span class="in s">300</span></td><td><span class="in s">500</span></td><td><span class="in s">500</span></td><td><span class="in s">500</span></td><td><span class="in s">400</span></td></tr>
+      <tr><td>Rude or unprofessional</td><td><span class="in s">200</span></td><td><span class="in s">200</span></td><td><span class="in s">300</span></td><td><span class="in s">300</span></td><td><span class="in s">300</span></td><td><span class="in s">250</span></td></tr>
+      <tr><td>Vehicle was not clean</td><td><span class="in s">100</span></td><td><span class="in s">100</span></td><td><span class="in s">200</span></td><td><span class="in s">200</span></td><td><span class="in s">200</span></td><td><span class="in s">150</span></td></tr>
+      <tr><td>Did not follow booking</td><td><span class="in s">100</span></td><td><span class="in s">100</span></td><td><span class="in s">200</span></td><td><span class="in s">200</span></td><td><span class="in s">200</span></td><td><span class="in s">150</span></td></tr>
+      <tr><td>Wrong or longer route</td><td><span class="in s">100</span></td><td><span class="in s">100</span></td><td><span class="in s">200</span></td><td><span class="in s">200</span></td><td><span class="in s">200</span></td><td><span class="in s">150</span></td></tr>
+      <tr><td>Vehicle condition</td><td><span class="in s">100</span></td><td><span class="in s">100</span></td><td><span class="in s">200</span></td><td><span class="in s">200</span></td><td><span class="in s">200</span></td><td><span class="in s">150</span></td></tr>
+    </table>
+    <p class="small" style="margin:10px 0 0">₹0 = அந்த service-க்கு penalty இல்லை. Late pickup / Other இங்கே இல்லை.</p>
+  </div>
+</div>
+
+<!-- C -->
+<h2><span class="tag">C</span> 3 நிலைகள் (Light / Medium / Serious)</h2>
+<p class="note">Amount 3 இடத்தில் மட்டும் மாற்றினால் போதும். ஒவ்வொரு காரணமும் ஒரு நிலையில் — chip-ஐ இழுத்து மாற்றலாம். மிக எளிது.</p>
+<div class="admin">
+  <div class="abar"><div class="t">Rating penalty — levels<small>Drag a reason to another level</small></div><div><button class="btn red">Save</button></div></div>
+  <div class="abody">
+    <div class="grid3">
+      <div class="lvl l1"><h4>Light <span>●</span></h4>
+        <div class="row"><span>Local / Rental</span><span class="in s">₹100</span></div>
+        <div class="row"><span>Outstation + Airport</span><span class="in s">₹200</span></div>
+        <div class="row"><span>Check</span><span class="sel">Auto · 24 hrs</span></div>
+        <div class="chips"><span>Vehicle was not clean</span><span>Vehicle condition</span></div></div>
+      <div class="lvl l2"><h4>Medium <span>●●</span></h4>
+        <div class="row"><span>Local / Rental</span><span class="in s">₹200</span></div>
+        <div class="row"><span>Outstation + Airport</span><span class="in s">₹300</span></div>
+        <div class="row"><span>Check</span><span class="sel">Office check</span></div>
+        <div class="chips"><span>Rude behaviour</span><span>Wrong route</span><span>Did not follow booking</span></div></div>
+      <div class="lvl l3" style="border:2px solid var(--red)"><h4>Serious <span>●●●</span></h4>
+        <div class="row"><span>Local / Rental</span><span class="in s">₹300</span></div>
+        <div class="row"><span>Outstation + Airport</span><span class="in s">₹500</span></div>
+        <div class="row"><span>Check</span><span class="sel">Office call</span></div>
+        <div class="chips"><span>Asked for extra money</span><span>Rash driving</span></div></div>
+    </div>
+    <div class="svc" style="margin:14px 0 0"><span class="lbl">Penalty for</span>
+      <span class="chk on"><i></i>Local</span><span class="chk on"><i></i>Rental</span><span class="chk on"><i></i>One Way</span><span class="chk on"><i></i>Round Trip</span><span class="chk on"><i></i>Multicity</span><span class="chk on"><i></i>Airport</span>
+      <span class="small">&nbsp; No penalty: Late pickup, Other</span>
+    </div>
+  </div>
+</div>
+
+<!-- D -->
+<h2><span class="tag">D</span> Trip fare-ல் சதவீதம் (%)</h2>
+<p class="note">பெரிய trip-க்கு அதிகம், சின்ன trip-க்கு குறைவு. குறைந்தது / அதிகபட்சம் ₹ வைக்கலாம்.</p>
+<div class="admin">
+  <div class="abar"><div class="t">Rating penalty — % of trip fare<small>Example: ₹3,000 One Way trip, Rude → 10% = ₹300</small></div><div><button class="btn red">Save</button></div></div>
+  <div class="abody">
+    <table>
+      <tr><th>Customer feedback</th><th>% of fare</th><th>Minimum</th><th>Maximum</th><th>₹3,000 trip</th><th>₹400 Local</th></tr>
+      <tr><td>Asked for extra money</td><td><span class="in s">15%</span></td><td><span class="in">₹ 200</span></td><td><span class="in">₹ 1,000</span></td><td class="amt">₹450</td><td class="amt">₹200</td></tr>
+      <tr><td>Rash or unsafe driving</td><td><span class="in s">15%</span></td><td><span class="in">₹ 200</span></td><td><span class="in">₹ 1,000</span></td><td class="amt">₹450</td><td class="amt">₹200</td></tr>
+      <tr><td>Rude or unprofessional</td><td><span class="in s">10%</span></td><td><span class="in">₹ 100</span></td><td><span class="in">₹ 500</span></td><td class="amt">₹300</td><td class="amt">₹100</td></tr>
+      <tr><td>Vehicle was not clean</td><td><span class="in s">5%</span></td><td><span class="in">₹ 50</span></td><td><span class="in">₹ 300</span></td><td class="amt">₹150</td><td class="amt">₹50</td></tr>
+      <tr><td>Wrong route / booking / vehicle</td><td><span class="in s">5%</span></td><td><span class="in">₹ 50</span></td><td><span class="in">₹ 300</span></td><td class="amt">₹150</td><td class="amt">₹50</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- driver notice -->
+<h2>4. Driver app-ல் வரும் notice</h2>
+<p class="note">ஏற்கனவே உள்ள Penalty notice மாதிரியே. Fleet driver என்றால் Vendor app-லும் வரும் (vendor wallet-ல் கழியும்).</p>
+<div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start">
+  <div class="phone"><div class="pn">
+    <div class="h"><div class="small">Customer rating penalty</div><div class="big">₹300</div><div class="stars" style="font-size:18px">★☆☆☆☆</div></div>
+    <div class="b">
+      <div class="r"><span class="small">Booking</span><b>#NX4K21</b></div>
+      <div class="r"><span class="small">Trip</span><b>One Way · Theni → Madurai</b></div>
+      <div class="r"><span class="small">Reason</span><b>Rude or unprofessional</b></div>
+      <div class="r"><span class="small">Cut on</span><b>9 Dec, 6:30 PM</b></div>
+      <div class="q">"Driver spoke rudely when I asked to stop for water."</div>
+      <div class="bt"><button class="btn ghost">Explain to office</button><button class="btn red">OK</button></div>
+      <p class="small" style="text-align:center;margin:8px 0 0">24 மணியில் விளக்கம் சொன்னால் office பார்க்கும்</p>
+    </div>
+  </div></div>
+  <div class="card" style="flex:1;min-width:300px">
+    <b>Admin பக்கம் — Office check list</b>
+    <table style="margin-top:8px">
+      <tr><th>Booking</th><th>Driver</th><th>Reason</th><th>₹</th><th></th></tr>
+      <tr><td>#NX4K21</td><td>Suresh Kumar</td><td>Rash driving <span class="stars">★</span></td><td class="amt">500</td><td><button class="btn red">Confirm</button> <button class="btn ghost">Waive</button></td></tr>
+      <tr><td>#QR77B2</td><td>Arun Prakash</td><td>Extra money <span class="stars">★★</span></td><td class="amt">250</td><td><button class="btn red">Confirm</button> <button class="btn ghost">Waive</button></td></tr>
+      <tr><td>#TM90C4</td><td>Karthik Raja</td><td>Wrong route <span class="stars">★</span></td><td class="amt">200</td><td><button class="btn red">Confirm</button> <button class="btn ghost">Waive</button></td></tr>
+    </table>
+  </div>
+</div>
+
+<h2>5. நீங்கள் சொல்ல வேண்டியது</h2>
+<div class="card"><ol class="ask">
+  <li><b>Design:</b> A / B / C / D — எது?</li>
+  <li><b>Amount:</b> மேலே உள்ள பரிந்துரை சரியா, மாற்றமா?</li>
+  <li><b>Service:</b> 6 service-க்கும் வேண்டுமா, அல்லது சில மட்டும்?</li>
+  <li><b>2★:</b> பாதி amount சரியா, அல்லது 1★-க்கு மட்டும் penalty?</li>
+  <li><b>1-வது முறை warning மட்டும்</b> — வேண்டுமா?</li>
+  <li><b>Penalty பணம்:</b> NESAM-க்கு மட்டும், அல்லது ஒரு பகுதி customer wallet-க்கு?</li>
+</ol></div>
+
+</div></body></html>

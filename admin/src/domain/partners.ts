@@ -15,6 +15,7 @@ import { VehicleActionError, activeTripFor, formatRegNumber, mapVehicle, regKey,
 import { ActionError, callFunction } from "../services/callables";
 import { formatName } from "./names";
 import type { Booking, Vehicle } from "../types";
+import { addSignupVehicles, type SignupVehicle } from "../services/signupVehicles";
 
 export type PartnerKind = "driver" | "vendor-driver" | "vendor" | "vehicle";
 export const APPROVALS = ["Unapproved", "Changes requested", "Approved", "Rejected", "Incomplete"] as const;
@@ -217,7 +218,21 @@ export function ownVehicleState(driver: Raw, vehicles: ReadonlyMap<string, { doc
   return v.docStatus === "Approved" ? "approved" : v.docStatus === "Rejected" ? "rejected" : "pending";
 }
 
-/** Returns a line for the office when approving an owner-driver also added (or could not add) their vehicle. */
+/** On approval a partner's sign-up vehicles go into the fleet. Never throws: returns a line for the office, or null. */
+async function listSignupVehicles(r: Raw): Promise<string | null> {
+  const fleet = (r.fleet && typeof r.fleet === "object" ? r.fleet : {}) as { vehicles?: SignupVehicle[] };
+  if (!fleet.vehicles?.length) return null;
+  const business = (r.business && typeof r.business === "object" ? r.business : {}) as Record<string, unknown>;
+  try {
+    const { added, failed } = await addSignupVehicles(r.id, str(business.businessName) || str(r.companyName), fleet.vehicles);
+    if (failed.length) return `Not added to the fleet: ${failed.join("; ")}`;
+    return added.length ? `Vehicle ${added.join(", ")} added to the fleet. Set the category and approve it in Verification.` : null;
+  } catch {
+    return "The sign-up vehicles could not be added to the fleet. Add them in Vehicles.";
+  }
+}
+
+/** Returns a line for the office when approving a partner also added (or could not add) their vehicle. */
 export async function decideApproval(kind: PartnerKind, r: Raw, decision: Approval, reason: string, reupload?: Reupload, verdicts?: DocVerdict[]): Promise<string | null> {
   const again = decision !== "Approved" && reupload?.docs.length ? reupload : undefined;
   const from = approvalOf(kind, r);
@@ -245,7 +260,8 @@ export async function decideApproval(kind: PartnerKind, r: Raw, decision: Approv
   await updateDoc(doc(db, colOf(kind), r.id), base);
   const titles: Record<Approval, string> = { Approved: "Account approved", "Changes requested": "Application needs changes", Rejected: "Application rejected", Incomplete: "Application incomplete", Unapproved: "Application under review" };
   await notifyPartner(kind, r, titles[decision], reason || (decision === "Approved" ? "Your Nesam partner account is approved." : "Open the app to see what to update."), again);
-  return kind === "driver" && decision === "Approved" ? attachRegisteredVehicle(r) : null;
+  if (decision !== "Approved") return null;
+  return kind === "driver" ? attachRegisteredVehicle(r) : kind === "vendor" ? listSignupVehicles(r) : null;
 }
 
 export async function changeAccount(kind: PartnerKind, r: Raw, action: AccountAction, p: { reason: string; remarks: string; until?: Date | null; handler?: string; holdDuties?: boolean }) {

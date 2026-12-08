@@ -12,7 +12,7 @@ import {
   APP_NAMES, appUpdateProblem, appUpdateRuleOf, lowRatingRuleOf, sosRuleOf, type AppKey, type AppUpdateRule, type LowRatingRule, type SosRule,
   BUILT_IN_SUPPORT, SUPPORT_AUDIENCES, SUPPORT_NAMES, supportProblem, supportRowOf, TDS_NAMES, tdsRowOf, type SupportAudience, type SupportRow, type TdsRole,
   CLEANUP_MIN_DAYS, depositGateOf, noShowShareOf, type DepositGate, type NoShowShareRule,
-  PAY_MINUTES, PAY_PENALTY_MAX, payToConfirmOf, ledgerAccessOf, type LedgerAccess,
+  PAY_MAX_OPEN, PAY_MINUTES, PAY_PENALTY_MAX, payToConfirmOf, ledgerAccessOf, type LedgerAccess,
   commissionRowOf, COMMISSION_MAX, validCommissionPercent, type CommissionRow,
   sharedPhoneRuleOf, SHARED_PHONE_LIMITS, SHARED_PHONE_WHO, type SharedPhoneRule, type SharedPhoneWho,
   serviceAreaOf, SERVICE_AREA_DEFAULT_MESSAGE, type ServiceArea,
@@ -508,25 +508,29 @@ function SharePage() {
 
 // ── Pay to confirm a cash duty ───────────────────────────────────────────
 
-interface PayForm { on: boolean; minutes: string; penalty: string }
+interface PayForm { on: boolean; minutes: string; penalty: string; maxOpen: string; skip: AutoPublishTripType[] }
 
 function PayPage() {
   const { saved, loadError, save, canEdit } = useUpdates();
   const r = saved === undefined ? undefined : payToConfirmOf(saved);
-  const form = useForm<PayForm>(r && { on: r.on, minutes: String(r.minutes), penalty: String(r.penalty) }, (v) =>
-    save({ payToConfirm: { on: v.on, minutes: Number(v.minutes), penalty: Number(v.penalty) } }));
+  const form = useForm<PayForm>(r && { on: r.on, minutes: String(r.minutes), penalty: String(r.penalty), maxOpen: String(r.maxOpen), skip: r.skip }, (v) =>
+    save({ payToConfirm: { on: v.on, minutes: Number(v.minutes), penalty: Number(v.penalty), maxOpen: Number(v.maxOpen), skip: v.skip } }));
   const v = form.value;
   const locked = !canEdit || !v || form.busy;
   const problem = !v ? ""
     : !(Number(v.minutes) >= PAY_MINUTES.min && Number(v.minutes) <= PAY_MINUTES.max) ? `Time to pay: ${PAY_MINUTES.min} to ${PAY_MINUTES.max} minutes.`
-    : v.penalty === "" || Number(v.penalty) > PAY_PENALTY_MAX ? `Penalty: 0 to ${PAY_PENALTY_MAX} rupees.` : "";
+    : v.penalty === "" || Number(v.penalty) > PAY_PENALTY_MAX ? `Penalty: 0 to ${PAY_PENALTY_MAX} rupees.`
+    : v.maxOpen === "" || Number(v.maxOpen) > PAY_MAX_OPEN ? `Duties without wallet money: 0 (no limit) to ${PAY_MAX_OPEN}.` : "";
+  const maxOpen = Number(v?.maxOpen) || 0;
   const set = (next: Partial<PayForm>) => v && form.change({ ...v, ...next });
   return (
     <>
       <Sheet title="Pay to confirm" error={loadError} foot={<Foot form={form} canEdit={canEdit} problem={problem} />}
         now={v ? (v.on ? [
           { on: true, text: `Low wallet: a cash duty can still be taken, with ${v.minutes || "…"} minutes to pay` },
+          { on: true, text: maxOpen ? `Up to ${maxOpen} unpaid ${maxOpen === 1 ? "duty" : "duties"} at a time; then pay first to take another` : "No limit on unpaid duties at a time" },
           { on: true, text: `Not paid: the duty goes back to Open Duties${Number(v.penalty) ? ` and ₹${v.penalty} is taken from the wallet` : ", with no penalty"}` },
+          servicesLine(v.skip),
         ] : [{ on: false, text: "A cash duty needs the wallet minimum" }]) : []}
         help={<InfoTip title="Pay to confirm" what="A Nesam driver or partner with a low wallet may still take a cash duty, and pays NESAM's share right after." how="Only the amount their wallet does not cover is asked, by UPI or card. Not paid in time: the duty goes back to Open Duties and the penalty is taken from their wallet. If the customer or the office cancels, the payment is refunded to the same UPI or bank." caution="Online payment keys must be set up. Only apps updated for this can use it; older apps keep the wallet minimum. Immediate Local and Rental rides are not included. A deducted penalty is returned only by a wallet adjustment." />}>
         <Lane icon="wallet" title="Cash duties" fieldsClass="up-three">
@@ -534,6 +538,10 @@ function PayPage() {
           <Tile label="Time to pay" unit="minutes" info={null} value={v?.minutes ?? ""} disabled={locked} inputMode="numeric" onChange={(x) => set({ minutes: x.replace(/\D/g, "") })} />
           <Tile label="Penalty if not paid" unit="₹" info={null} value={v?.penalty ?? ""} disabled={locked} inputMode="numeric" onChange={(x) => set({ penalty: x.replace(/\D/g, "") })} />
         </Lane>
+        <Lane icon="car" title="Limit" fieldsClass="up-two">
+          <Tile label="Duties without wallet money" unit="at a time" info={<InfoTip title="Duties without wallet money" what="How many cash duties a Nesam driver or partner may hold while their payment is still waiting." how="When they reach it, the next cash duty is refused until they pay for one or recharge the wallet. 0 means no limit." caution="Duties already taken are not affected." />} value={v?.maxOpen ?? ""} disabled={locked} inputMode="numeric" onChange={(x) => set({ maxOpen: x.replace(/\D/g, "") })} />
+        </Lane>
+        <Services skip={v?.skip ?? []} disabled={locked} onChange={(skip) => set({ skip })} />
       </Sheet>
       {useContext(OneSheet) ? null : <PayPayments />}
     </>

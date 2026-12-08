@@ -451,7 +451,7 @@ export function SupportBanner() {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.supportTitle}>Booking support</Text>
-          <Text style={styles.supportSub}>NESAM Tours & Travels</Text>
+          <Text style={styles.supportSub}>Nesam Tours & Travels</Text>
         </View>
       </View>
       <PressableScale

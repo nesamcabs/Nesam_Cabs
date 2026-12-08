@@ -5,6 +5,7 @@ import { useDrivers } from "../hooks/useOfficeData";
 import { useCanDo } from "../components/AccessContext";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import RatingPopupSettings from "../components/RatingPopupSettings";
+import RatingPenaltySettings from "../components/RatingPenaltySettings";
 import { ExtraMoneyComplaints } from "../components/priority/ExtraMoneyComplaints";
 import { NesamStarBoard } from "../components/priority/NesamStarBoard";
 import { Badge, Button, DataTable, EmptyState, Icon, KpiCard, KpiGrid, PageHeader, Tabs } from "../components/ui";
@@ -18,7 +19,7 @@ import { formatDateTime12 } from "../utils/time";
 import { displayName } from "../utils/displayFormat";
 import InfoTip from "../components/ui/InfoTip";
 
-type Tab = "drivers" | "followup" | "all" | "star" | "money" | "popup";
+type Tab = "drivers" | "followup" | "all" | "star" | "money" | "popup" | "penalty";
 type Sort = "lowest" | "highest" | "most" | "low" | "recent";
 
 const STANDING_TONE: Record<Standing, BadgeTone> = { Excellent: "green", Good: "blue", Watch: "amber", "At risk": "red", "Not rated": "neutral" };
@@ -80,6 +81,8 @@ export default function DriverRatings({ onOpenBooking }: { onOpenBooking?: (id: 
   const reasons = useMemo(() => reasonCounts(list), [list]);
   const open = list.filter((r) => r.low && (r.followUp === "New" || r.followUp === "In review"));
 
+  const penaltyWaiting = list.filter((r) => r.penalty?.status === "Waiting").length;
+
   const q = query.trim().toLowerCase();
   const driverRows = useMemo(() => {
     const out = rows.filter((r) => (standing === "All" || r.standing === standing) && (!q || `${r.name} ${r.phone} ${r.vehicleNumber}`.toLowerCase().includes(q)));
@@ -118,7 +121,7 @@ export default function DriverRatings({ onOpenBooking }: { onOpenBooking?: (id: 
     <div className="ds-page-body">
       <Toast toast={toast} />
       {error && <ErrorBanner message={error} />}
-      <PageHeader title="Driver ratings" actions={tab !== "drivers" && tab !== "popup" && tab !== "money" && tab !== "star" ? <Button icon="download" onClick={exportCsv} disabled={ratingRows.length === 0}>Export CSV</Button> : undefined} />
+      <PageHeader title="Driver ratings" actions={tab !== "drivers" && tab !== "popup" && tab !== "money" && tab !== "star" && tab !== "penalty" ? <Button icon="download" onClick={exportCsv} disabled={ratingRows.length === 0}>Export CSV</Button> : undefined} />
 
       <KpiGrid>
         <KpiCard icon="star" label="Fleet average" value={avg(fleet.average)} note={`${fleet.ratings.toLocaleString("en-IN")} ratings · ${fleet.ratedDrivers} of ${fleet.drivers} drivers rated`} />
@@ -138,10 +141,11 @@ export default function DriverRatings({ onOpenBooking }: { onOpenBooking?: (id: 
           { id: "star", label: "NESAM Star", icon: "star" },
           { id: "money", label: "Extra money", icon: "triangle-alert" },
           { id: "popup", label: "Rating popup", icon: "message-square" },
+          { id: "penalty", label: "Rating penalty", count: penaltyWaiting || undefined, tone: penaltyWaiting ? "red" : undefined, icon: "triangle-alert" },
         ]}
       />
 
-      {tab === "star" ? <NesamStarBoard /> : tab === "money" ? <ExtraMoneyComplaints onOpenBooking={onOpenBooking} /> : tab === "popup" ? <RatingPopupSettings /> : (<>
+      {tab === "star" ? <NesamStarBoard /> : tab === "money" ? <ExtraMoneyComplaints onOpenBooking={onOpenBooking} /> : tab === "popup" ? <RatingPopupSettings /> : tab === "penalty" ? <RatingPenaltySettings ratings={list} onOpenBooking={onOpenBooking} /> : (<>
       <div className="ds-filterbar">
         <label className="ds-field" style={{ minWidth: 260 }}><span>Search</span><input className="ds-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "drivers" ? "Driver, phone or vehicle" : "Driver, customer, trip or feedback"} /></label>
         {tab === "drivers" ? (

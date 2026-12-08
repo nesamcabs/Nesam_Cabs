@@ -196,6 +196,7 @@ function ReviewApplication({ it, onClose, onDone, onEdited }: { it: Item; onClos
   const [privateData, setPrivateData] = useState<Record<string, unknown>>({});
   const [privateError, setPrivateError] = useState(false);
   const [vendorId, setVendorId] = useState("");
+  const [vendorPan, setVendorPan] = useState("");
 
   useEffect(() => {
     if (!driver) return;
@@ -204,7 +205,7 @@ function ReviewApplication({ it, onClose, onDone, onEdited }: { it: Item; onClos
   useEffect(() => {
     if (!vendor) return;
     let alive = true;
-    getVendorKyc(it.id).then((k) => alive && setVendorId(k?.identityNumber ?? ""), () => alive && setPrivateError(true));
+    getVendorKyc(it.id).then((k) => { if (alive) { setVendorId(k?.identityNumber ?? ""); setVendorPan(k?.panNumber ?? ""); } }, () => alive && setPrivateError(true));
     return () => { alive = false; };
   }, [vendor, it.id]);
 
@@ -222,12 +223,13 @@ function ReviewApplication({ it, onClose, onDone, onEdited }: { it: Item; onClos
   }
   const business = bag(raw.business);
   const bank = bag(raw.payoutSummary);
+  // Bank details are added by the partner after approval, so they do not hold it back.
   const vendorDocsRecord = bag(raw.documents);
   const approval = approvalOf(it.kind, raw);
   const approved = approval === "Approved";
   const needsName = driver && !str(raw.name);
 
-  const missingDetails = vendor ? [...(str(business.businessName) ? [] : ["business details"]), ...(str(bank.bankLast4) ? [] : ["bank details"])] : [];
+  const missingDetails = vendor && !str(business.businessName) ? ["business details"] : [];
   const keysMarked = (choice: DocMark) => new Set(docs.filter((d) => marks[markKey(d)] === choice).map((d) => d.key));
   const wrong = keysMarked("bad");
   const ready = readiness(docs, keysMarked("ok"), missingDetails, wrong);
@@ -297,6 +299,7 @@ function ReviewApplication({ it, onClose, onDone, onEdited }: { it: Item; onClos
           ["Mobile", str(raw.phone)],
           ["Operating city", str(business.operatingCity)],
           [`Owner ID${str(idProof.type) ? ` (${str(idProof.type)})` : ""}`, vendorId || str(idProof.maskedNumber)],
+          ...(str(idProof.panMaskedNumber) ? [["PAN no.", vendorPan || str(idProof.panMaskedNumber)]] as [string, string][] : []),
           ["Business proof", str(businessProof.number) ? `${str(businessProof.type)} · ${str(businessProof.number)}` : "Not provided (optional)"],
           ["Bank account", str(bank.bankLast4) ? `••••${str(bank.bankLast4)} · ${str(bank.ifsc)}` : ""],
         ]

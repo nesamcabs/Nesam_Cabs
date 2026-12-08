@@ -1,12 +1,13 @@
 // "Pay to confirm" a cash duty (functions/src/dutyPayments.ts). A duty taken with a low wallet, by the partner or one of
 // its drivers, is not confirmed until the missing amount is paid within the time shown; otherwise it goes back to Open
-// Duties. The server decides the amount and the time; this only shows them and opens Razorpay.
+// Duties. The server decides the amount and the time; this only shows them, as a popup, and opens Razorpay.
 import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Text } from './kit/Text';
 import { Sheet } from './ui';
-import { Btn, Feedback } from './kit/core';
+import { Feedback } from './kit/core';
+import { AlertPopup } from './AlertPopup';
 import { rupees } from './kit/format';
 import { CheckoutFrame, checkoutHtml } from './DuesPaymentSheet';
 import { useVendorData } from '../context/VendorData';
@@ -21,18 +22,28 @@ const left = (ms: number) => {
   return `${h ? `${h}:` : ''}${mm}:${String(s % 60).padStart(2, '0')}`;
 };
 
+const waitingPay = (b: VendorBooking) => b.payToConfirm?.status === 'pending' && b.status !== 'Cancelled' && b.status !== 'Completed';
+
+/** A cash duty waiting for its payment, as a popup (one at a time). × hides it until the page is opened again. */
 export function DutyPayBar() {
-  const { bookings } = useVendorData();
-  const waiting = (bookings ?? []).filter((b) => b.payToConfirm?.status === 'pending' && b.status !== 'Cancelled' && b.status !== 'Completed');
-  if (!waiting.length) return null;
-  return (
-    <View>
-      {waiting.map((b) => <DutyPayCard key={b.id} booking={b} />)}
-    </View>
-  );
+  const [closed, setClosed] = useState<string[]>([]);
+  const next = useDutyPayWaiting(closed);
+  if (!next) return null;
+  return <DutyPayCard key={next.id} booking={next} onClose={() => setClosed((ids) => [...ids, next.id])} />;
 }
 
-function DutyPayCard({ booking }: { booking: VendorBooking }) {
+/** The first cash duty waiting for its payment whose popup was not closed. */
+export function useDutyPayWaiting(closed: string[]): VendorBooking | null {
+  const { bookings } = useVendorData();
+  return (bookings ?? []).find((b) => waitingPay(b) && !closed.includes(b.id)) ?? null;
+}
+
+/** One cash duty's pay popup, for a page that shows its warnings one at a time (AccountAlerts). */
+export function DutyPayPopup({ booking, onClose }: { booking: VendorBooking; onClose: () => void }) {
+  return <DutyPayCard booking={booking} onClose={onClose} />;
+}
+
+function DutyPayCard({ booking, onClose }: { booking: VendorBooking; onClose: () => void }) {
   const hold = booking.payToConfirm!;
   const [now, setNow] = useState(() => Date.now());
   const [order, setOrder] = useState<RechargeOrder | null>(null);
@@ -68,18 +79,18 @@ function DutyPayCard({ booking }: { booking: VendorBooking }) {
   };
 
   return (
-    <View style={styles.card} accessibilityRole="alert">
-      <View style={styles.head}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.title} numberOfLines={2}>Pay {rupees(hold.amount)} to keep {booking.bookingId}</Text>
-          <Text style={styles.note}>
-            {over ? 'The time is over. The duty is going back.' : `Not paid in time: the duty goes to others${hold.penalty ? ` and ${rupees(hold.penalty)} penalty is taken` : ''}.`}
-          </Text>
-        </View>
-        {over ? null : <Text style={styles.timer} accessibilityLabel={`${left(remaining)} left`}>{left(remaining)}</Text>}
-      </View>
-      <Feedback tone={msg.ok ? 'ok' : 'error'} message={msg.text} />
-      {over ? null : <Btn title={`Pay ${rupees(hold.amount)} now`} icon="card-outline" busy={busy} full onPress={() => void pay()} />}
+    <AlertPopup
+      icon="car-outline"
+      title={`Pay to keep ${booking.bookingId}`}
+      amount={rupees(hold.amount)}
+      text={over ? 'The time is over. The duty is going back.' : `Cash duty: your wallet is short. Not paid in time, the duty goes to others${hold.penalty ? ` and ${rupees(hold.penalty)} penalty is taken` : ''}.`}
+      button={over ? undefined : `Pay ${rupees(hold.amount)} now`}
+      busy={busy}
+      onPress={() => void pay()}
+      onClose={onClose}
+    >
+      {over ? null : <Text style={styles.timer}>{`${left(remaining)} left`}</Text>}
+      {msg.text ? <View style={styles.msg}><Feedback tone={msg.ok ? 'ok' : 'error'} message={msg.text} /></View> : null}
       {order ? (
         <Sheet visible onClose={() => setOrder(null)} title={`Duty ${booking.bookingId}`}>
           <View style={styles.web}>
@@ -91,15 +102,12 @@ function DutyPayCard({ booking }: { booking: VendorBooking }) {
           </View>
         </Sheet>
       ) : null}
-    </View>
+    </AlertPopup>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.white, borderWidth: 1.5, borderColor: '#F3C4CD', borderRadius: 16, padding: 12, marginBottom: 12, gap: 8 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  title: { fontSize: 14, lineHeight: 19, fontWeight: '700', color: colors.ink },
-  note: { fontSize: 11.5, lineHeight: 16, color: colors.muted, marginTop: 2 },
-  timer: { fontSize: 18, lineHeight: 24, fontWeight: '700', color: colors.primary, fontVariant: ['tabular-nums'] },
+  timer: { fontSize: 15, lineHeight: 22, fontWeight: '700', color: colors.primary, fontVariant: ['tabular-nums'], marginTop: 8 },
+  msg: { alignSelf: 'stretch', marginTop: 10 },
   web: { height: 520, borderRadius: 12, overflow: 'hidden' },
 });

@@ -178,7 +178,7 @@ export const TA_SHELL: Record<string, string> = {
   "Every action is permission-checked and recorded": "ஒவ்வொரு செயலும் அனுமதி சரிபார்க்கப்பட்டு பதிவு செய்யப்படும்",
   "Admin sign-in": "நிர்வாகி உள்நுழைவு",
   "Sign in with your staff account.": "உங்கள் ஊழியர் கணக்கில் உள்நுழையவும்.",
-  "Official NESAM Tours & Travels admin portal": "அதிகாரப்பூர்வ நேசம் டூர்ஸ் & டிராவல்ஸ் நிர்வாகத் தளம்",
+  "Official Nesam Tours & Travels admin portal": "அதிகாரப்பூர்வ நேசம் டூர்ஸ் & டிராவல்ஸ் நிர்வாகத் தளம்",
   "Username or email address": "பயனர்பெயர் அல்லது மின்னஞ்சல் முகவரி",
   "Staff username or admin email": "ஊழியர் பயனர்பெயர் அல்லது நிர்வாக மின்னஞ்சல்",
   Password: "கடவுச்சொல்",

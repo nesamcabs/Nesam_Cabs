@@ -1,14 +1,15 @@
 // Vendor onboarding wizard — 4 steps:
-//   0 Business & account details  (owner name, business name, contact, city, fleet estimate, bank)
-//   1 Identity & documents        (Aadhaar/PAN/Passport; GST/registration/trade licence optional)
-//   2 Fleet documentation         (per-vehicle RC, insurance, FC, permit, photo)
-//   3 Review & Submit             (summary + T&C toggle)
+//   0 Business details            (owner name, business name, contact, city, fleet estimate)
+//   1 Identity & documents        (Aadhaar and PAN on one page, one is enough; GST/registration/trade licence optional)
+//   2 Fleet documentation         (per-vehicle RC, insurance, FC, permit, photo — scanned as in the fleet forms)
+//   3 Review & Submit             (the partner agreement; Submit opens once it is read to the end)
+// Bank details are not asked here: an approved partner adds them under Profile → Bank details.
 //
 // Progress is persisted to vendors/{uid} after every step so the application
 // can be resumed on any device; admin-flagged sections are highlighted in orange.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { Text } from '../../components/kit/Text';
+import { ActivityIndicator, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../../components/kit/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAvoid } from '../../components/KeyboardAvoid';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,13 +17,11 @@ import type {
   BusinessRegType,
   FleetVehicleDoc,
   IdentityProofType,
-  OnboardingSection,
-  PayoutDetails,
   StoredFile,
   VendorDocuments,
   VendorRecord,
 } from '../../types/vendor';
-import { ONBOARDING_STEPS, SECTION_LABELS, stepOfSection, BUSINESS_REG_TYPES, IDENTITY_PROOF_TYPES, INDIAN_STATES } from '../../config/onboarding';
+import { ONBOARDING_STEPS, SECTION_LABELS, stepOfSection, BUSINESS_REG_TYPES, INDIAN_STATES } from '../../config/onboarding';
 import {
   EDITABLE_STATUSES,
   getVendorKyc,
@@ -30,6 +29,8 @@ import {
   isBikeVehicle,
   vehicleDocsMissing,
   saveBusinessAccountStep,
+  registerVendor,
+  RoleConflictError,
   saveDocumentsStep,
   saveFleetStep,
   submitForReview,
@@ -41,36 +42,44 @@ import {
   groupAadhaar,
   hasErrors,
   normalizeSpaces,
-  validateAccountNumber,
   validateAadhaar,
   validateAltPhone,
   validateBusinessName,
   validateEmail,
   validateFleetSize,
-  validateIfsc,
   validatePan,
-  validatePassport,
   validatePersonName,
   validateRegistrationNumber,
-  validateUpi,
 } from '../../utils/validation';
 import { formatName } from '../../utils/names';
 import {
   buildFleetDetails,
   displayPlate,
   emptyVehicle,
+  isPlate,
   normalizePlate,
   validateVehicle,
   type VehicleErrors,
 } from '../../utils/fleet';
 import { describeDataError } from '../../utils/retry';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
-import { Badge, Button, FullScreenLoader, Notice, Row, Segmented, TextField } from '../../components/ui';
-import { PartnerBanner } from '../../components/shell/PartnerBanner';
+import { Badge, Button, FullScreenLoader, Notice, Segmented, TextField } from '../../components/ui';
+import { PartnerLockup } from '../../components/shell/PartnerLockup';
+import { SUPPORT } from '../../config/constants';
 import { FileUploadField } from '../../components/FileUploadField';
-import { displayDate } from '../../components/fields';
+import { AgreementBox } from './AgreementBox';
+import { callFunction } from '../../services/callables';
+import { displayDate, todayIso } from '../../components/fields';
 import { CalendarField } from '../../components/CalendarField';
+import { DocRow, ScanLock } from '../../components/fleet/FlowKit';
+import { FrontBackRow } from '../../components/fleet/FrontBackRow';
+import { canReadScans, readIdScan, readScan } from '../../services/docScan';
+import { deleteVendorFile, type LocalFile } from '../../services/storageService';
+import { keepScan, sidesOf, withSide } from './scanFiles';
 import { colors, radius, space, type } from '../../theme';
+
+/** The scan rows report through `save`, so there is nothing more to do on change. */
+const noop = () => undefined;
 
 
 interface WizardProps {
@@ -109,7 +118,6 @@ export function OnboardingWizard({ record, phone, notice, onSignOut }: WizardPro
     return () => { alive = false; };
   }, [hasRecord]);
 
-  const maxReachable = Math.max(record?.onboardingStep ?? 0, step);
   const next = useCallback(() => setStep((s) => Math.min(s + 1, ONBOARDING_STEPS.length - 1)), []);
   const back = useCallback(() => setStep((s) => Math.max(s - 1, 0)), []);
 
@@ -123,94 +131,82 @@ export function OnboardingWizard({ record, phone, notice, onSignOut }: WizardPro
   }, [step, back]);
 
   if (hasRecord && prefillLoading) return <FullScreenLoader label="Preparing your application…" />;
-  // If record is still null (the application was just created), wait.
-  if (!record) return <FullScreenLoader label="Setting up your application…" />;
 
   const correction = record && (record.status === 'CHANGES_REQUESTED' || record.status === 'REJECTED') ? record : null;
-  const current = ONBOARDING_STEPS[step]!;
   const flagged = correction?.review?.flaggedSections ?? [];
 
+  const offline = !online ? <Notice tone="warning" message="You're offline. Uploads and saves will fail until you reconnect." /> : null;
+  const asked = correction ? (
+    <Notice
+      tone="warning"
+      message={`${correction.status === 'REJECTED' ? 'Your application was not approved.' : 'The NESAM team requested changes.'}${
+        correction.review?.note ? `
+${correction.review.note}` : ''
+      }${flagged.length ? `
+Please update: ${flagged.map((s) => SECTION_LABELS[s]).join(', ')}. Then resubmit from the final step.` : ''}`}
+    />
+  ) : null;
+  const links = (
+    <View style={[styles.links, step === 3 && styles.linksFoot]}>
+      <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call partner support on ${SUPPORT.display}`} hitSlop={8} style={styles.link}>
+        <Ionicons name="call-outline" size={15} color={colors.primary} />
+        <Text style={[styles.linkText, { color: colors.primary }]}>{SUPPORT.display}</Text>
+      </Pressable>
+      <Pressable onPress={onSignOut} accessibilityRole="button" hitSlop={8} style={styles.link}>
+        <Ionicons name="log-out-outline" size={15} color={colors.muted} />
+        <Text style={[styles.linkText, { color: colors.muted }]}>Sign out</Text>
+      </Pressable>
+    </View>
+  );
+
+  // The last step is one open page: the agreement takes the room between the logo and the buttons.
+  if (record && step === 3) {
+    return (
+      <SafeAreaView style={styles.reading} edges={['top', 'bottom']}>
+        <ScrollView contentContainerStyle={styles.readingContent}>
+          <View style={styles.readingLogo}><PartnerLockup maxWidth={290} /></View>
+          <ReviewStep record={record} onBack={back} intro={asked} />
+          {links}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
   let body: React.ReactNode;
-  if (step === 0) body = <BusinessAccountStep record={record} kyc={kyc} onKycChange={setKyc} phone={phone} onNext={next} />;
+  // No record yet: a new partner. Saving Business details creates it.
+  if (!record || step === 0) body = <BusinessAccountStep record={record} phone={phone} onNext={next} />;
   else if (step === 1) body = <DocumentsStep record={record} kyc={kyc} onKycChange={setKyc} onNext={next} onBack={back} />;
-  else if (step === 2) body = <FleetStep record={record} onNext={next} onBack={back} />;
-  else body = <ReviewStep record={record} onEdit={(i) => i <= maxReachable && setStep(i)} onBack={back} />;
+  else body = <FleetStep record={record} onNext={next} onBack={back} />;
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
-      <View style={styles.topBar}>
-        <View style={{ flex: 1, gap: 3 }}>
-          <PartnerBanner height={22} />
-          <Text style={type.tiny}>{phone}</Text>
-        </View>
-        <Button small variant="ghost" title="Sign out" onPress={onSignOut} />
-      </View>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <KeyboardAvoid>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {!online ? <Notice tone="warning" message="You're offline. Uploads and saves will fail until you reconnect." /> : null}
+        {/* Laid out like "Become a Partner" before it: the logo in the middle on top, support and Sign out below. */}
+        {!record || step === 0 ? null : <View style={styles.logo}><PartnerLockup /></View>}
+        {offline}
         {notice && step === 0 ? <Notice tone="info" message={notice} /> : null}
-        {correction ? (
-          <Notice
-            tone="warning"
-            message={`${correction.status === 'REJECTED' ? 'Your application was not approved.' : 'The NESAM team requested changes.'}${
-              correction.review?.note ? `\n${correction.review.note}` : ''
-            }${flagged.length ? `\nPlease update: ${flagged.map((s) => SECTION_LABELS[s]).join(', ')}. Then resubmit from the final step.` : ''}`}
-          />
-        ) : null}
+        {asked}
 
-        <View style={styles.panel}>
-          {/* The step indicator is a stretch of road: one lane mark per step. */}
-          <View style={styles.road}>
-            <Text style={styles.roadStep}>
-              STEP {step + 1} OF {ONBOARDING_STEPS.length}
-            </Text>
-            <Text style={styles.roadTitle} accessibilityRole="header">{current.title}</Text>
-            <View style={styles.lanes}>
-              {ONBOARDING_STEPS.map((s, i) => {
-                const done = i < step || (record?.onboardingStep ?? 0) > i;
-                const active = i === step;
-                const isFlagged = flagged.some((f) => stepOfSection(f) === i);
-                return (
-                  <Pressable
-                    key={s.key}
-                    onPress={() => i <= maxReachable && setStep(i)}
-                    disabled={i > maxReachable}
-                    style={styles.laneItem}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Step ${i + 1}: ${s.title}`}
-                    accessibilityState={{ selected: active, disabled: i > maxReachable }}
-                  >
-                    <View style={[styles.lane, done && styles.laneDone, isFlagged && styles.laneFlagged, active && styles.laneActive]} />
-                    <Text style={[styles.laneLabel, (active || done) && { color: colors.white }]} numberOfLines={1}>
-                      {done && !active && !isFlagged ? '✓ ' : ''}{s.short}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-          <View style={styles.panelBody}>{body}</View>
-        </View>
-        <Text style={[type.tiny, { textAlign: 'center' }]}>Your progress is saved after each step.</Text>
+        <View style={styles.body}>{body}</View>
+
+        {links}
       </ScrollView>
       </KeyboardAvoid>
     </SafeAreaView>
   );
 }
 
-// ── Step 0: business & account details ──────────────────────────────────────
+// ── Step 0: business details ────────────────────────────────────────────────
 
 function BusinessAccountStep({
-  record, kyc, onKycChange, phone, onNext,
+  record, phone, onNext,
 }: {
-  record: VendorRecord;
-  kyc: VendorKyc | null;
-  onKycChange: (k: VendorKyc) => void;
+  record: VendorRecord | null;
   phone: string;
   onNext: () => void;
 }) {
-  const b = record.business as (typeof record.business & { operatingCity?: string; estimatedFleetSize?: number }) | null;
-  const saved = kyc?.payout;
+  const b = record?.business as (VendorRecord['business'] & { operatingCity?: string; estimatedFleetSize?: number }) | null | undefined;
   const [form, setForm] = useState({
     vendorName: b?.vendorName ?? '',
     businessName: b?.businessName ?? '',
@@ -218,32 +214,18 @@ function BusinessAccountStep({
     altPhone: b?.altPhone ?? '',
     operatingCity: b?.operatingCity ?? '',
     estimatedFleetSize: b?.estimatedFleetSize ? String(b.estimatedFleetSize) : '',
-    accountHolderName: saved?.accountHolderName ?? b?.vendorName ?? '',
-    accountNumber: saved?.accountNumber ?? '',
-    confirmAccountNumber: saved?.accountNumber ?? '',
-    ifsc: saved?.ifsc ?? '',
-    upiId: saved?.upiId ?? '',
   });
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
   const errors = useMemo(() => ({
-    vendorName: validatePersonName(form.vendorName, 'Owner name'),
+    vendorName: validatePersonName(form.vendorName, 'Name'),
     businessName: validateBusinessName(form.businessName),
     email: validateEmail(form.email),
     altPhone: validateAltPhone(form.altPhone, phone),
     operatingCity: form.operatingCity.trim().length < 2 ? 'Operating city is required.' : '',
     estimatedFleetSize: validateFleetSize(form.estimatedFleetSize),
-    accountHolderName: validatePersonName(form.accountHolderName, 'Account holder name'),
-    accountNumber: validateAccountNumber(form.accountNumber),
-    confirmAccountNumber: !form.confirmAccountNumber
-      ? 'Please re-enter the account number.'
-      : form.confirmAccountNumber !== form.accountNumber
-        ? 'Account numbers do not match.'
-        : '',
-    ifsc: validateIfsc(form.ifsc),
-    upiId: validateUpi(form.upiId),
   }), [form, phone]);
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
   const err = (key: keyof typeof errors) => (submitted ? errors[key] : '');
@@ -251,31 +233,27 @@ function BusinessAccountStep({
   const submit = async () => {
     setSubmitted(true);
     if (hasErrors(errors) || saving) return;
-    const payout: PayoutDetails = {
-      accountHolderName: normalizeSpaces(form.accountHolderName),
-      accountNumber: digitsOnly(form.accountNumber),
-      ifsc: form.ifsc.trim().toUpperCase(),
-      upiId: form.upiId.trim().toLowerCase(),
-    };
     setSaving(true);
     setSaveError('');
     try {
-      await saveBusinessAccountStep(
-        record,
-        {
-          vendorName: formatName(form.vendorName),
-          businessName: formatName(form.businessName),
-          email: form.email.trim().toLowerCase(),
-          altPhone: digitsOnly(form.altPhone),
-          operatingCity: normalizeSpaces(form.operatingCity),
-          estimatedFleetSize: Number(form.estimatedFleetSize),
-        },
-        payout,
-      );
-      onKycChange({ identityNumber: kyc?.identityNumber ?? '', payout });
-      onNext();
+      const values = {
+        vendorName: formatName(form.vendorName),
+        businessName: formatName(form.businessName),
+        email: form.email.trim().toLowerCase(),
+        altPhone: digitsOnly(form.altPhone),
+        operatingCity: normalizeSpaces(form.operatingCity),
+        estimatedFleetSize: Number(form.estimatedFleetSize),
+      };
+      if (record) {
+        await saveBusinessAccountStep(record, values);
+        onNext();
+      } else {
+        // The new record brings up the wizard at the next step by itself.
+        await registerVendor(phone, values);
+      }
     } catch (e) {
-      setSaveError(describeDataError(e));
+      const own = e instanceof RoleConflictError || (e as { code?: string }).code === 'failed-precondition';
+      setSaveError(own ? (e as Error).message : describeDataError(e));
     } finally {
       setSaving(false);
     }
@@ -283,53 +261,44 @@ function BusinessAccountStep({
 
   return (
     <View>
-      <Text style={[type.h3, { marginBottom: space.sm }]}>Business details</Text>
-      <TextField label="Owner / contact person name" required value={form.vendorName} onChangeText={set('vendorName')} onBlur={() => setForm((f) => ({ ...f, vendorName: formatName(f.vendorName) }))} error={err('vendorName')} placeholder="Suresh Kumar" autoComplete="name" autoCapitalize="words" />
-      <TextField label="Business / agency name" required value={form.businessName} onChangeText={set('businessName')} onBlur={() => setForm((f) => ({ ...f, businessName: formatName(f.businessName) }))} error={err('businessName')} placeholder="Sri Balaji Travels" autoCapitalize="words" />
-      <TextField label="Business email" required value={form.email} onChangeText={set('email')} error={err('email')} placeholder="office@sribalajitravels.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-      <TextField
-        label="Alternate mobile number"
-        value={form.altPhone}
-        onChangeText={(v) => set('altPhone')(digitsOnly(v).slice(0, 10))}
-        error={err('altPhone')}
-        keyboardType="number-pad"
-        placeholder="Optional — 10-digit mobile"
-        hint="Must differ from your login number"
-      />
-      <TextField label="Operating city / base" required value={form.operatingCity} onChangeText={set('operatingCity')} error={err('operatingCity')} placeholder="Chennai" hint="Primary city from which your fleet operates" />
-      <TextField
-        label="Approximate fleet size"
-        required
-        value={form.estimatedFleetSize}
-        onChangeText={(v) => set('estimatedFleetSize')(digitsOnly(v).slice(0, 4))}
-        error={err('estimatedFleetSize')}
-        keyboardType="number-pad"
-        placeholder="e.g. 5"
-        hint="Total vehicles you plan to register — you'll document each one in the Fleet step"
-      />
-
-      <Text style={[type.h3, { marginVertical: space.sm }]}>Bank account for settlements</Text>
-      <TextField label="Account holder name" required value={form.accountHolderName} onChangeText={set('accountHolderName')} error={err('accountHolderName')} hint="Exactly as printed on your passbook / cheque" />
-      <TextField label="Account number" required value={form.accountNumber} onChangeText={(v) => set('accountNumber')(digitsOnly(v).slice(0, 18))} error={err('accountNumber')} keyboardType="number-pad" autoComplete="off" />
-      <TextField
-        label="Confirm account number"
-        required
-        value={form.confirmAccountNumber}
-        onChangeText={(v) => set('confirmAccountNumber')(digitsOnly(v).slice(0, 18))}
-        error={err('confirmAccountNumber')}
-        keyboardType="number-pad"
-        contextMenuHidden
-        autoComplete="off"
-      />
-      <TextField label="IFSC code" required value={form.ifsc} onChangeText={(v) => set('ifsc')(v.toUpperCase().replace(/\s/g, '').slice(0, 11))} error={err('ifsc')} placeholder="SBIN0001234" autoCapitalize="characters" />
-      <TextField label="UPI ID" value={form.upiId} onChangeText={(v) => set('upiId')(v.replace(/\s/g, ''))} error={err('upiId')} placeholder="business@okhdfcbank" hint="Optional · used for instant settlements" autoCapitalize="none" />
-      <Text style={[type.tiny, { marginBottom: space.md }]}>
-        Account details are stored in a restricted record visible only to you and the NESAM finance team. After approval, changes require re-verification by support.
-      </Text>
+      <View style={styles.crown}>
+        <View style={styles.crownLogo}><PartnerLockup maxWidth={240} /></View>
+        <Text style={styles.crownTitle} accessibilityRole="header">Business details</Text>
+      </View>
+      <View style={styles.sheet}>
+        <SheetField label="Name" value={form.vendorName} onChangeText={set('vendorName')} onLeave={() => setForm((f) => ({ ...f, vendorName: formatName(f.vendorName) }))} error={err('vendorName')} placeholder="Your full name" autoComplete="name" autoCapitalize="words" />
+        <SheetField label="Business name" value={form.businessName} onChangeText={set('businessName')} onLeave={() => setForm((f) => ({ ...f, businessName: formatName(f.businessName) }))} error={err('businessName')} placeholder="Nesam Cabs" autoCapitalize="words" />
+        <SheetField label="Business email" value={form.email} onChangeText={set('email')} error={err('email')} placeholder="info@nesamcabs.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+        <SheetField label="Alternate mobile (optional)" value={form.altPhone} onChangeText={(v) => set('altPhone')(digitsOnly(v).slice(0, 10))} error={err('altPhone')} keyboardType="number-pad" placeholder="10-digit mobile" />
+        <View style={styles.beside}>
+          <SheetField half label="Operating city" value={form.operatingCity} onChangeText={set('operatingCity')} error={err('operatingCity')} placeholder="Chennai" />
+          <SheetField half label="Fleet size" value={form.estimatedFleetSize} onChangeText={(v) => set('estimatedFleetSize')(digitsOnly(v).slice(0, 4))} error={err('estimatedFleetSize')} keyboardType="number-pad" placeholder="e.g. 5" />
+        </View>
+      </View>
       {submitted && hasErrors(errors) ? <Notice message={fixMessage(errors)} /> : null}
       <Notice message={saveError} onRetry={saveError ? () => void submit() : undefined} />
       <Button title={saving ? 'Saving…' : 'Save & continue'} loading={saving} onPress={() => void submit()} />
     </View>
+  );
+}
+
+/** One line of the white sheet: the name over what is typed, both in the middle. */
+function SheetField({ label, error, half, onLeave, ...input }: React.ComponentProps<typeof TextInput> & {
+  label: string;
+  error?: string;
+  /** Shares the last row, which has no line under it. */
+  half?: boolean;
+  onLeave?: () => void;
+}) {
+  const box = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [on, setOn] = useState(false);
+  return (
+    <Pressable accessible={false} onPress={() => box.current?.focus()} style={[styles.entry, half && styles.entryHalf, on && styles.entryOn, !!error && styles.entryBad]}>
+      <Text style={[styles.entryName, on && { color: colors.primary }]} numberOfLines={1}>{label}</Text>
+      <TextInput ref={box} {...input} accessibilityLabel={label} placeholderTextColor={colors.faint} style={styles.entryInput}
+        onFocus={() => setOn(true)} onBlur={() => { setOn(false); onLeave?.(); }} />
+      {error ? <Text style={styles.entryError}>{error}</Text> : null}
+    </Pressable>
   );
 }
 
@@ -348,24 +317,59 @@ function DocumentsStep({
   const [bizType, setBizType] = useState<BusinessRegType>(saved?.businessRegistration.type ?? 'GST');
   const [bizNumber, setBizNumber] = useState(saved?.businessRegistration.number ?? '');
   const [bizFiles, setBizFiles] = useState<StoredFile[]>(saved?.businessRegistration.files ?? []);
-  const [idType, setIdType] = useState<IdentityProofType>(saved?.identityProof.type ?? 'AADHAAR');
-  const [idNumber, setIdNumber] = useState(kyc?.identityNumber ?? '');
-  const [idFiles, setIdFiles] = useState<StoredFile[]>(saved?.identityProof.files ?? []);
+  // Aadhaar and PAN are on one page; one of them is enough. Both are kept in the identity files, the PAN scan named "pan".
+  // A passport is no longer taken: such an application scans an Aadhaar or PAN instead.
+  const savedType = saved?.identityProof.type;
+  const savedFiles = savedType === 'PASSPORT' ? [] : saved?.identityProof.files ?? [];
+  const isPanScan = (f: StoredFile) => savedType === 'PAN' || /^pan\./.test(f.name);
+  const [aadhaarNumber, setAadhaarNumber] = useState(savedType === 'AADHAAR' ? kyc?.identityNumber ?? '' : '');
+  const [aadhaarFiles, setAadhaarFiles] = useState<StoredFile[]>(() => savedFiles.filter((f) => !isPanScan(f)));
+  const [panNumber, setPanNumber] = useState((savedType === 'PAN' ? kyc?.identityNumber : kyc?.panNumber) ?? '');
+  const [panFiles, setPanFiles] = useState<StoredFile[]>(() => savedFiles.filter(isPanScan));
   const [bizOpen, setBizOpen] = useState(() => !!(saved?.businessRegistration.number || saved?.businessRegistration.files.length));
   const [bizBusy, setBizBusy] = useState(false);
-  const [idBusy, setIdBusy] = useState(false);
+  const [uploads, setUploads] = useState(0);
+  const [reading, setReading] = useState(0);
+  const [scanNotes, setScanNotes] = useState({ aadhaar: '', pan: '' });
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
   const bizDef = BUSINESS_REG_TYPES.find((x) => x.value === bizType)!;
-  const idDef = IDENTITY_PROOF_TYPES.find((x) => x.value === idType)!;
+  const { front, back } = sidesOf(aadhaarFiles);
+  const onBusy = useCallback((b: boolean) => setUploads((n) => Math.max(0, n + (b ? 1 : -1))), []);
+  // Reading takes some seconds: a number typed meanwhile is not replaced.
+  const typed = useRef({ aadhaar: aadhaarNumber, pan: panNumber });
+  useEffect(() => { typed.current = { aadhaar: aadhaarNumber, pan: panNumber }; }, [aadhaarNumber, panNumber]);
 
-  const validateIdNumber = (val: string): string => {
-    if (idType === 'AADHAAR') return validateAadhaar(val);
-    if (idType === 'PAN') return validatePan(val);
-    return validatePassport(val);
+  /** A new scan in place of the old one; an upload that was never saved is cleared from storage. */
+  const replaceScans = (old: StoredFile[], next: StoredFile[], set: (files: StoredFile[]) => void) => {
+    const kept = new Set([...next, ...savedFiles].map((f) => f.path));
+    old.filter((f) => !kept.has(f.path)).forEach((f) => deleteVendorFile(f.path).catch(noop));
+    set(next);
   };
+
+  const readCard = (card: 'aadhaar' | 'pan', file: LocalFile) => {
+    const note = (text: string) => setScanNotes((n) => ({ ...n, [card]: text }));
+    if (!canReadScans) return note('Photo saved. Type the number below.');
+    // A number already there is never replaced, so there is nothing to read (reading is the slow part).
+    if (typed.current[card]) return note('Photo saved. Check the number below.');
+    note('Reading the scan…');
+    setReading((n) => n + 1);
+    return void readIdScan(card, file)
+      .then(({ number, problem }) => {
+        if (number && !typed.current[card]) {
+          (card === 'aadhaar' ? setAadhaarNumber : setPanNumber)(number);
+          note('Number filled. Please check.');
+        } else note(number || typed.current[card] ? 'Photo saved. Check the number below.' : `Photo saved. ${problem}`);
+      })
+      .catch(() => note('Photo saved. Type the number below.'))
+      .finally(() => setReading((n) => n - 1));
+  };
+
+  // One card is enough, but a card that is started needs both its scan and its number.
+  const aadhaarStarted = !!aadhaarNumber || aadhaarFiles.length > 0;
+  const panStarted = !!panNumber || panFiles.length > 0;
 
   // Business proof is optional, but once started it needs both the number and the document.
   const bizStarted = !!bizNumber.trim() || bizFiles.length > 0;
@@ -373,30 +377,39 @@ function DocumentsStep({
   const errors = useMemo(() => ({
     bizNumber: bizStarted ? validateRegistrationNumber(bizNumber) : '',
     bizFiles: bizStarted && bizFiles.length === 0 ? 'Upload the document, or clear the number to skip.' : '',
-    idNumber: validateIdNumber(idNumber),
-    idFiles: idFiles.length === 0 ? 'Upload at least one document.' : '',
+    identity: !aadhaarStarted && !panStarted ? 'Add your Aadhaar or PAN card.' : '',
+    aadhaarNumber: aadhaarStarted ? validateAadhaar(aadhaarNumber) : '',
+    idFront: aadhaarStarted && !front ? 'Scan the Aadhaar front.' : '',
+    idBack: aadhaarStarted && !back ? 'Scan the Aadhaar back.' : '',
+    panNumber: panStarted ? validatePan(panNumber) : '',
+    panFile: panStarted && panFiles.length === 0 ? 'Scan the PAN card.' : '',
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [bizStarted, bizNumber, bizFiles, idType, idNumber, idFiles]);
+  }), [bizStarted, bizNumber, bizFiles, aadhaarNumber, aadhaarFiles, panNumber, panFiles]);
   const err = (key: keyof typeof errors) => (submitted ? errors[key] : '');
 
-  const maskedIdNumber = (): string => {
-    const v = idNumber.replace(/\s/g, '');
+  const masked = (value: string): string => {
+    const v = value.replace(/\s/g, '');
     if (v.length <= 4) return v;
     return '•'.repeat(Math.min(v.length - 4, 8)) + v.slice(-4);
   };
 
   const submit = async () => {
     setSubmitted(true);
-    if (hasErrors(errors) || saving || bizBusy || idBusy) return;
+    if (hasErrors(errors) || saving || uploading) return;
+    // Aadhaar is the main identity when it is given; a PAN given with it is kept beside it.
+    const type: IdentityProofType = aadhaarStarted ? 'AADHAAR' : 'PAN';
+    const number = (aadhaarStarted ? aadhaarNumber : panNumber).trim();
+    const alsoPan = aadhaarStarted && panStarted ? panNumber.trim() : '';
     const documents: VendorDocuments = {
       businessRegistration: { type: bizType, number: bizNumber.trim().toUpperCase(), files: bizFiles },
-      identityProof: { type: idType, maskedNumber: maskedIdNumber(), files: idFiles },
+      // Written even when empty: the save merges, and an old PAN must not stay behind.
+      identityProof: { type, maskedNumber: masked(number), panMaskedNumber: masked(alsoPan), files: [...aadhaarFiles, ...panFiles] },
     };
     setSaving(true);
     setSaveError('');
     try {
-      await saveDocumentsStep(record, documents, idNumber.trim());
-      onKycChange({ identityNumber: idNumber.trim(), payout: kyc?.payout ?? null });
+      await saveDocumentsStep(record, documents, number, alsoPan);
+      onKycChange({ identityNumber: number, panNumber: alsoPan, payout: kyc?.payout ?? null });
       onNext();
     } catch (e) {
       setSaveError(describeDataError(e));
@@ -405,50 +418,52 @@ function DocumentsStep({
     }
   };
 
-  const uploading = bizBusy || idBusy;
+  const uploading = bizBusy || uploads > 0 || reading > 0;
 
   return (
+    <ScanLock.Provider value={uploads > 0 || reading > 0}>
     <View>
-      <SectionHead icon="person-outline" title="Owner identity" tag="Required" required />
-      <View style={styles.segmentWrap}>
-        <Segmented
-          options={IDENTITY_PROOF_TYPES.map((t) => ({ value: t.value, label: t.short }))}
-          value={idType}
-          onChange={(v) => { if (v !== idType) { setIdType(v); setIdNumber(''); } }}
+      <Heading title="Owner identity" />
+      <Text style={styles.oneIsEnough}>Aadhaar or PAN — one is enough</Text>
+      <Box>
+        <FrontBackRow icon="card-outline" title="Aadhaar card" vehicleId="" noView note={scanNotes.aadhaar} onBusyChange={onBusy}
+          sides={[
+            { label: 'Front', kind: 'aadhaar-front', value: front?.path ?? '', onChange: noop, onFile: (file) => readCard('aadhaar', file), save: keepScan('identity_proof', 'aadhaar-front', (f) => replaceScans(aadhaarFiles, withSide(aadhaarFiles, 'front', f), setAadhaarFiles)), error: err('idFront') },
+            { label: 'Back', kind: 'aadhaar-back', value: back?.path ?? '', onChange: noop, onFile: (file) => readCard('aadhaar', file), save: keepScan('identity_proof', 'aadhaar-back', (f) => replaceScans(aadhaarFiles, withSide(aadhaarFiles, 'back', f), setAadhaarFiles)), error: err('idBack') },
+          ]} />
+        <TextField
+          boxed
+          centeredLabel
+          label="Aadhaar number"
+          // Spaces are added only in the browser: rewriting the text while typing makes Android's input jump the cursor.
+          value={Platform.OS === 'web' ? groupAadhaar(aadhaarNumber) : aadhaarNumber}
+          keyboardType="number-pad"
+          onChangeText={(v) => setAadhaarNumber(digitsOnly(v).slice(0, 12))}
+          error={err('aadhaarNumber')}
+          placeholder="1234 5678 9012"
+          autoCorrect={false}
         />
-      </View>
-      <TextField
-        label={`${idDef.label} number`}
-        required
-        // Spaces are added only in the browser: rewriting the text while typing makes Android's input jump the cursor.
-        value={idType === 'AADHAAR' && Platform.OS === 'web' ? groupAadhaar(idNumber) : idNumber}
-        keyboardType={idType === 'AADHAAR' ? 'number-pad' : 'default'}
-        onChangeText={(v) => {
-          if (idType === 'AADHAAR') setIdNumber(digitsOnly(v).slice(0, 12));
-          else if (idType === 'PAN') setIdNumber(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10));
-          else setIdNumber(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8));
-        }}
-        error={err('idNumber')}
-        placeholder={idDef.placeholder}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        hint={idType === 'AADHAAR' ? 'Only the last 4 digits are shown after saving' : undefined}
-      />
-      <FileUploadField
-        label="Front & back copy"
-        required
-        category="identity_proof"
-        files={idFiles}
-        onChange={setIdFiles}
-        persistedPaths={new Set(idFiles.map((f) => f.path))}
-        onBusyChange={setIdBusy}
-        error={err('idFiles')}
-        max={2}
-      />
+      </Box>
+      <Box>
+        <View style={{ marginBottom: space.sm }}>
+          <DocRow plain pdf capture="scan" noView icon="card-outline" title="PAN card" vehicleId="" kind="pan" value={panFiles[0]?.path ?? ''}
+            onChange={noop} onFile={(file) => readCard('pan', file)} note={scanNotes.pan} save={keepScan('identity_proof', 'pan', (f) => replaceScans(panFiles, [f], setPanFiles))} onBusyChange={onBusy} error={err('panFile')} />
+        </View>
+        <TextField
+          boxed
+          centeredLabel
+          label="PAN number"
+          value={panNumber}
+          onChangeText={(v) => setPanNumber(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+          error={err('panNumber')}
+          placeholder="ABCDE1234F"
+          autoCapitalize="characters"
+          autoCorrect={false}
+        />
+      </Box>
 
-      <View style={styles.rule} />
       {bizOpen ? (
-        <View>
+        <Box>
           <SectionHead icon="business-outline" title="Business proof" tag="Optional" />
           <View style={styles.segmentWrap}>
             <Segmented options={BUSINESS_REG_TYPES.map((t) => ({ value: t.value, label: t.short }))} value={bizType} onChange={setBizType} />
@@ -475,7 +490,7 @@ function DocumentsStep({
           {!bizStarted && !bizBusy ? (
             <Text style={styles.skip} onPress={() => setBizOpen(false)} accessibilityRole="button">Skip business proof</Text>
           ) : null}
-        </View>
+        </Box>
       ) : (
         <Pressable style={styles.optional} onPress={() => setBizOpen(true)} accessibilityRole="button" accessibilityLabel="Add business proof (optional)">
           <View style={styles.sectionIcon}><Ionicons name="business-outline" size={17} color={colors.primary} /></View>
@@ -495,6 +510,7 @@ function DocumentsStep({
         <Button title={saving ? 'Saving…' : 'Save & continue'} loading={saving} disabled={uploading} onPress={() => void submit()} style={{ flex: 2 }} />
       </View>
     </View>
+    </ScanLock.Provider>
   );
 }
 
@@ -507,12 +523,17 @@ const VEHICLE_KINDS: { value: 'Car' | 'Auto' | 'Bike'; label: string }[] = [{ va
  *  insurance and its front and back photos. NESAM verifies them before approval. */
 function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: () => void; onBack: () => void }) {
   const saved = useMemo(() => record.fleet?.vehicles ?? [], [record.fleet]);
-  const [vehicles, setVehicles] = useState<FleetVehicleDoc[]>(saved);
-  const [draft, setDraft] = useState<FleetVehicleDoc>(emptyVehicle());
-  const [adding, setAdding] = useState(saved.length === 0);
+  // With one vehicle (or none) there is no list page: the form opens straight away, filled with what is
+  // already saved, and finishing it goes to the next step. Only an older application with several has the list.
+  const [lone] = useState(saved.length <= 1);
+  const [vehicles, setVehicles] = useState<FleetVehicleDoc[]>(lone ? [] : saved);
+  const [draft, setDraft] = useState<FleetVehicleDoc>(() => ({ ...emptyVehicle(), ...(lone ? saved[0] : null) }));
+  const [adding, setAdding] = useState(lone);
   const [editing, setEditing] = useState(''); // plate of a saved vehicle being completed
   const [errors, setErrors] = useState<VehicleErrors>({});
-  const [busy, setBusy] = useState<Record<string, boolean>>({});
+  const [uploads, setUploads] = useState(0);
+  const [reading, setReading] = useState(0);
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [stepError, setStepError] = useState('');
@@ -521,23 +542,58 @@ function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: (
     () => new Set(saved.flatMap((v) => [...v.rcFiles, ...v.insuranceFiles, ...v.fitnessFiles, ...v.permitFiles, ...v.frontPhotoFiles, ...(v.backPhotoFiles ?? [])].map((f) => f.path))),
     [saved],
   );
-  const busySetter = useCallback((k: string) => (v: boolean) => setBusy((b) => (b[k] === v ? b : { ...b, [k]: v })), []);
-  const onRc = useMemo(() => busySetter('rc'), [busySetter]);
-  const onIns = useMemo(() => busySetter('ins'), [busySetter]);
-  const onFc = useMemo(() => busySetter('fc'), [busySetter]);
-  const onPermit = useMemo(() => busySetter('permit'), [busySetter]);
-  const onFront = useMemo(() => busySetter('front'), [busySetter]);
-  const onBackPhoto = useMemo(() => busySetter('back'), [busySetter]);
-  const uploading = Object.values(busy).some(Boolean);
+  const onBusy = useCallback((b: boolean) => setUploads((n) => Math.max(0, n + (b ? 1 : -1))), []);
+  const uploading = uploads > 0 || reading > 0;
   const bike = isBikeVehicle(draft);
+  const rc = sidesOf(draft.rcFiles);
 
   const plate = normalizePlate(draft.registrationNumber);
 
-  const setFiles = (key: 'rcFiles' | 'insuranceFiles' | 'fitnessFiles' | 'permitFiles' | 'frontPhotoFiles' | 'backPhotoFiles') => (files: StoredFile[]) =>
+  /** A new scan in place of the old one; an upload that was never saved is cleared from storage. */
+  const setFiles = (key: 'rcFiles' | 'insuranceFiles' | 'fitnessFiles' | 'permitFiles' | 'frontPhotoFiles' | 'backPhotoFiles', files: StoredFile[]) => {
+    const still = new Set(files.map((f) => f.path));
+    (draft[key] ?? []).filter((f) => !still.has(f.path) && !persisted.has(f.path)).forEach((f) => deleteVendorFile(f.path).catch(noop));
     setDraft((d) => ({ ...d, [key]: files }));
+  };
+
+  // ── Reading a scan (web only), as in the fleet's vehicle form: only an empty box is filled ──
+  const latest = useRef(draft);
+  useEffect(() => { latest.current = draft; }, [draft]);
+  const note = (key: string, text: string) => setNotes((n) => ({ ...n, [key]: text }));
+  const readRc = (file: LocalFile) => {
+    if (!canReadScans || latest.current.registrationNumber.trim()) return;
+    setReading((n) => n + 1);
+    void readScan('rc', file, { vehicleNumber: '' }, todayIso())
+      .then((out) => {
+        const number = out.ok ? out.values.vehicleNumber : '';
+        if (number && !latest.current.registrationNumber.trim()) setDraft((d) => ({ ...d, registrationNumber: number.toUpperCase() }));
+      })
+      .catch(noop)
+      .finally(() => setReading((n) => n - 1));
+  };
+  const readDate = (type: 'insurance' | 'permit' | 'fitness', key: 'insuranceUpto' | 'permitUpto' | 'fitnessUpto', file: LocalFile) => {
+    if (!canReadScans) return;
+    const today = todayIso();
+    note(type, 'Reading the details…');
+    setReading((n) => n + 1);
+    const typedPlate = normalizePlate(latest.current.registrationNumber);
+    void readScan(type, file, { expiryDate: latest.current[key] }, today, isPlate(typedPlate) ? typedPlate : undefined)
+      .then((out) => {
+        if (!out.ok) return note(type, out.message);
+        const date = out.values.expiryDate;
+        if (date && date > today && !latest.current[key]) {
+          setDraft((d) => ({ ...d, [key]: date }));
+          return note(type, 'Filled: valid till date. Please check.');
+        }
+        return note(type, latest.current[key] ? '' : 'Date not filled. Choose it below.');
+      })
+      .catch(() => note(type, 'Date not filled. Choose it below.'))
+      .finally(() => setReading((n) => n - 1));
+  };
 
   const resetEditor = () => {
     setDraft(emptyVehicle());
+    setNotes({});
     setErrors({});
     setStepError('');
     setEditing('');
@@ -553,32 +609,37 @@ function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: (
     setAdding(true);
   };
 
-  const addVehicle = () => {
+  /** The vehicle in the form, ready to keep; null (with the reason on screen) while something is missing. */
+  const checkedVehicle = (): FleetVehicleDoc | null => {
+    setStepError('');
     const e = validateVehicle(draft, { others: vehicles.map((v) => normalizePlate(v.registrationNumber)) });
     setErrors(e);
-    if (Object.keys(e).length || uploading) return;
+    if (Object.keys(e).length) { setStepError(Object.values(e)[0] ?? ''); return null; }
+    if (uploading) return null;
     const missingDocs = vehicleDocsMissing(draft);
-    if (missingDocs.length) { setStepError(`Upload the vehicle's ${missingDocs.join(', ')} to continue.`); return; }
-    if (bike && !draft.insuranceUpto) { setStepError('Enter the insurance validity date.'); return; }
-    if (!bike && (!draft.insuranceUpto || !draft.fitnessUpto || !draft.permitUpto)) { setStepError('Enter the insurance, FC and permit validity dates.'); return; }
+    if (missingDocs.length) { setStepError(`Upload the vehicle's ${missingDocs.join(', ')} to continue.`); return null; }
+    if (!rc.front || !rc.back) { setStepError('Scan both sides of the RC.'); return null; }
+    if (bike && !draft.insuranceUpto) { setStepError('Enter the insurance validity date.'); return null; }
+    if (!bike && (!draft.insuranceUpto || !draft.fitnessUpto || !draft.permitUpto)) { setStepError('Enter the insurance, FC and permit validity dates.'); return null; }
     // Only the papers of the chosen kind are kept, in case the kind was changed after uploading.
     const kept = bike ? { ...draft, fitnessFiles: [], permitFiles: [], fitnessUpto: '', permitUpto: '' } : { ...draft, backPhotoFiles: [] };
-    setVehicles((list) => [...list, { ...kept, registrationNumber: plate, source: draft.source || 'manual' }]);
+    return { ...kept, registrationNumber: plate, source: draft.source || 'manual' };
+  };
+
+  const addVehicle = () => {
+    const vehicle = checkedVehicle();
+    if (!vehicle) return;
+    setVehicles((list) => [...list, vehicle]);
     resetEditor();
     setAdding(false);
   };
 
-  const submit = async () => {
-    setStepError('');
-    if (!vehicles.length) { setStepError('Add at least one vehicle.'); return; }
-    if (adding && draft.registrationNumber.trim()) { setStepError('Finish adding the vehicle you started, or clear it, before continuing.'); return; }
-    const incomplete = vehicles.find((v) => vehicleDocsMissing(v).length);
-    if (incomplete) { setStepError(`${displayPlate(incomplete.registrationNumber)} is missing ${vehicleDocsMissing(incomplete).join(', ')}. Tap "Upload documents" on the vehicle.`); return; }
+  const store = async (list: FleetVehicleDoc[]) => {
     if (uploading || saving) return;
     setSaving(true);
     setSaveError('');
     try {
-      await saveFleetStep(record, buildFleetDetails(vehicles));
+      await saveFleetStep(record, buildFleetDetails(list));
       onNext();
     } catch (e) {
       setSaveError(describeDataError(e));
@@ -587,86 +648,131 @@ function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: (
     }
   };
 
+  const submit = async () => {
+    if (lone) {
+      const vehicle = checkedVehicle();
+      if (vehicle) await store([vehicle]);
+      return;
+    }
+    setStepError('');
+    if (!vehicles.length) { setStepError('Add at least one vehicle.'); return; }
+    if (adding && draft.registrationNumber.trim()) { setStepError('Finish adding the vehicle you started, or clear it, before continuing.'); return; }
+    const incomplete = vehicles.find((v) => vehicleDocsMissing(v).length);
+    if (incomplete) { setStepError(`Upload documents for ${displayPlate(incomplete.registrationNumber)} to continue.`); return; }
+    await store(vehicles);
+  };
+
   return (
     <View>
-      {vehicles.map((v) => (
-        <View key={v.registrationNumber} style={styles.vehicle}>
-          <View style={{ flex: 1 }}>
-            <Text style={type.h3}>{displayPlate(v.registrationNumber)}</Text>
-            {[v.make, v.model].filter(Boolean).length ? <Text style={type.small}>{[v.make, v.model].filter(Boolean).join(' ')}</Text> : null}
-            {v.category ? <Text style={type.tiny}>{v.category === 'Premium SUV' ? 'Innova Crysta' : v.category}</Text> : null}
-          </View>
-          {vehicleDocsMissing(v).length ? (
-            <Text style={styles.remove} onPress={() => completeVehicle(v)} accessibilityRole="button" accessibilityLabel={`Upload documents for ${displayPlate(v.registrationNumber)}`}>
-              Upload documents
-            </Text>
-          ) : <Badge label="Documents added" tone="success" />}
-          <Text
-            style={styles.remove}
-            onPress={() => setVehicles((list) => list.filter((x) => x.registrationNumber !== v.registrationNumber))}
-            accessibilityRole="button"
-            accessibilityLabel={`Remove ${displayPlate(v.registrationNumber)}`}
-          >
-            Remove
-          </Text>
-        </View>
-      ))}
-
-      {adding ? (
-        <View style={styles.editor}>
-          <Text style={[type.h3, { marginBottom: space.sm }]}>{editing ? `Documents for ${displayPlate(editing)}` : vehicles.length ? 'Add another vehicle' : 'Add a vehicle'}</Text>
-          <Segmented options={VEHICLE_KINDS} value={draft.category === 'Auto' || draft.category === 'Bike' ? draft.category : 'Car'}
-            onChange={(kind) => { setStepError(''); setDraft((d) => ({ ...d, category: kind === 'Car' ? (d.category === 'Auto' || d.category === 'Bike' ? '' : d.category) : kind })); }} />
-          <Text style={[type.small, { marginTop: space.sm, marginBottom: space.md }]}>
-            {bike ? 'RC, insurance, and a front and a back photo with the number plate are required.' : 'RC, insurance, FC, permit and a front photo with the number plate are required.'} NESAM verifies them before approval.
-          </Text>
-          <TextField
-            label="Registration number"
-            required
-            value={draft.registrationNumber}
-            onChangeText={(t) => setDraft((d) => ({ ...d, registrationNumber: t.toUpperCase() }))}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            placeholder="TN 01 AB 1234"
-            error={errors.registrationNumber}
-            hint="As printed on the number plate. NESAM verifies the vehicle during review."
-          />
-
-          {(
-            <>
-              <FileUploadField label="RC (registration certificate)" category="vehicle_rc" files={draft.rcFiles} onChange={setFiles('rcFiles')} persistedPaths={persisted} onBusyChange={onRc} max={2} />
-              <FileUploadField label="Insurance" category="vehicle_insurance" files={draft.insuranceFiles} onChange={setFiles('insuranceFiles')} persistedPaths={persisted} onBusyChange={onIns} max={2} />
-              <CalendarField label="Insurance valid till" value={draft.insuranceUpto} onChange={(d) => setDraft((x) => ({ ...x, insuranceUpto: d }))} minimumDate={new Date()} />
-              {bike ? null : (
-                <>
-                  <FileUploadField label="FC (fitness certificate)" category="vehicle_fc" files={draft.fitnessFiles} onChange={setFiles('fitnessFiles')} persistedPaths={persisted} onBusyChange={onFc} max={2} />
-                  <CalendarField label="FC valid till" value={draft.fitnessUpto} onChange={(d) => setDraft((x) => ({ ...x, fitnessUpto: d }))} minimumDate={new Date()} />
-                  <FileUploadField label="Permit" category="vehicle_permit" files={draft.permitFiles} onChange={setFiles('permitFiles')} persistedPaths={persisted} onBusyChange={onPermit} max={2} />
-                  <CalendarField label="Permit valid till" value={draft.permitUpto} onChange={(d) => setDraft((x) => ({ ...x, permitUpto: d }))} minimumDate={new Date()} />
-                </>
-              )}
-              <FileUploadField label="Vehicle front (with plate)" hint="Clear photo showing the number plate · JPG/PNG/WEBP" category="vehicle_photos" files={draft.frontPhotoFiles} onChange={setFiles('frontPhotoFiles')} persistedPaths={persisted} onBusyChange={onFront} max={1} />
-              {bike ? (
-                <FileUploadField label="Vehicle back (with plate)" hint="Clear photo showing the number plate · JPG/PNG/WEBP" category="vehicle_photos" files={draft.backPhotoFiles ?? []} onChange={setFiles('backPhotoFiles')} persistedPaths={persisted} onBusyChange={onBackPhoto} max={2} />
-              ) : null}
-            </>
-          )}
-          <View style={styles.nav}>
-            {vehicles.length || editing ? (
-              <Button title="Cancel" variant="secondary" onPress={() => { if (editing) setVehicles((l) => [...l, draft]); setAdding(false); resetEditor(); }} style={{ flex: 1 }} />
+      {vehicles.length && !adding ? <Heading title="Your vehicles" /> : null}
+      {vehicles.map((v) => {
+        const pending = vehicleDocsMissing(v).length > 0;
+        const about = [[v.make, v.model].filter(Boolean).join(' '), v.category === 'Premium SUV' ? 'Innova Crysta' : v.category].filter(Boolean).join(' · ');
+        return (
+          <View key={v.registrationNumber} style={[styles.vehicle, pending && !!stepError && styles.vehicleDue]}>
+            <View style={styles.vehicleTop}>
+              <View style={styles.sectionIcon}><Ionicons name={isBikeVehicle(v) ? 'bicycle-outline' : 'car-outline'} size={18} color={colors.primary} /></View>
+              <View style={styles.vehicleName}>
+                <Text style={type.h3}>{displayPlate(v.registrationNumber)}</Text>
+                {about ? <Text style={type.tiny}>{about}</Text> : null}
+                <Text style={[styles.vehicleState, !pending && { color: colors.success }]}>{pending ? 'Documents pending' : 'Documents added'}</Text>
+              </View>
+              <Pressable
+                style={styles.vehicleRemove}
+                onPress={() => { setStepError(''); setVehicles((list) => list.filter((x) => x.registrationNumber !== v.registrationNumber)); }}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${displayPlate(v.registrationNumber)}`}
+                hitSlop={6}
+              >
+                <Ionicons name="trash-outline" size={18} color={colors.muted} />
+              </Pressable>
+            </View>
+            {pending ? (
+              <Pressable style={styles.vehicleUpload} onPress={() => completeVehicle(v)} accessibilityRole="button" accessibilityLabel={`Upload documents for ${displayPlate(v.registrationNumber)}`}>
+                <Ionicons name="cloud-upload-outline" size={17} color={colors.primary} />
+                <Text style={styles.vehicleUploadText}>Upload documents</Text>
+              </Pressable>
             ) : null}
-            <Button title={uploading ? 'Uploading…' : editing ? 'Save vehicle' : 'Add vehicle'} disabled={uploading} onPress={addVehicle} style={{ flex: 2 }} />
           </View>
+        );
+      })}
+
+      {/* With no vehicle left in the list the form opens by itself: there is no "add" button. */}
+      {adding || !vehicles.length ? (
+        <ScanLock.Provider value={uploading}>
+        <View style={{ marginBottom: space.md }}>
+          <Heading title={editing ? `Documents for ${displayPlate(editing)}` : 'Add a vehicle'} />
+          <Box>
+            <View style={styles.segmentWrap}>
+              <Segmented options={VEHICLE_KINDS} value={draft.category === 'Auto' || draft.category === 'Bike' ? draft.category : 'Car'}
+                onChange={(kind) => { setStepError(''); setDraft((d) => ({ ...d, category: kind === 'Car' ? (d.category === 'Auto' || d.category === 'Bike' ? '' : d.category) : kind })); }} />
+            </View>
+            {/* The RC comes first: scanning it fills an empty number. */}
+            <FrontBackRow icon="document-text-outline" title="Registration certificate (RC)" vehicleId="" noView onBusyChange={onBusy}
+              sides={[
+                { label: 'Front', kind: 'rc-front', value: rc.front?.path ?? '', onChange: noop, onFile: readRc, save: keepScan('vehicle_rc', 'rc-front', (f) => setFiles('rcFiles', withSide(draft.rcFiles, 'front', f))) },
+                { label: 'Back', kind: 'rc-back', value: rc.back?.path ?? '', onChange: noop, onFile: readRc, save: keepScan('vehicle_rc', 'rc-back', (f) => setFiles('rcFiles', withSide(draft.rcFiles, 'back', f))) },
+              ]} />
+            <TextField
+              boxed
+              centeredLabel
+              label="Registration number"
+              required
+              value={draft.registrationNumber}
+              onChangeText={(t) => setDraft((d) => ({ ...d, registrationNumber: t.toUpperCase() }))}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              placeholder="TN 01 AB 1234"
+              error={errors.registrationNumber}
+            />
+          </Box>
+          <Box list>
+            {bike ? null : (
+              <DocRow plain flat noView icon="camera-outline" title="Vehicle photo" vehicleId="" kind="photo" required value={draft.frontPhotoFiles[0]?.path ?? ''}
+                onChange={noop} save={keepScan('vehicle_photos', 'front-photo', (f) => setFiles('frontPhotoFiles', [f]))} onBusyChange={onBusy} />
+            )}
+            <DocRow plain flat pdf noView capture="scan" icon="shield-checkmark-outline" title="Insurance" vehicleId="" kind="insurance" required value={draft.insuranceFiles[0]?.path ?? ''}
+              onChange={noop} onFile={(file) => readDate('insurance', 'insuranceUpto', file)} note={notes.insurance} save={keepScan('vehicle_insurance', 'insurance', (f) => setFiles('insuranceFiles', [f]))} onBusyChange={onBusy}>
+              <CalendarField inline label="Valid till" value={draft.insuranceUpto} onChange={(d) => setDraft((x) => ({ ...x, insuranceUpto: d }))} minimumDate={new Date()} />
+            </DocRow>
+            {bike ? (
+              <>
+                <Text style={styles.photoNote}>Photos: the number plate must be clearly visible.</Text>
+                <DocRow plain flat noView icon="camera-outline" title="Front photo" vehicleId="" kind="photo" required value={draft.frontPhotoFiles[0]?.path ?? ''}
+                  onChange={noop} save={keepScan('vehicle_photos', 'front-photo', (f) => setFiles('frontPhotoFiles', [f]))} onBusyChange={onBusy} />
+                <DocRow plain flat noView icon="camera-outline" title="Back photo" vehicleId="" kind="back-photo" required value={draft.backPhotoFiles?.[0]?.path ?? ''}
+                  onChange={noop} save={keepScan('vehicle_photos', 'back-photo', (f) => setFiles('backPhotoFiles', [f]))} onBusyChange={onBusy} />
+              </>
+            ) : (
+              <>
+                <DocRow plain flat pdf noView capture="scan" icon="ribbon-outline" title="Permit" vehicleId="" kind="permit" required value={draft.permitFiles[0]?.path ?? ''}
+                  onChange={noop} onFile={(file) => readDate('permit', 'permitUpto', file)} note={notes.permit} save={keepScan('vehicle_permit', 'permit', (f) => setFiles('permitFiles', [f]))} onBusyChange={onBusy}>
+                  <CalendarField inline label="Valid till" value={draft.permitUpto} onChange={(d) => setDraft((x) => ({ ...x, permitUpto: d }))} minimumDate={new Date()} />
+                </DocRow>
+                <DocRow plain flat pdf noView capture="scan" icon="construct-outline" title="Fitness certificate (FC)" vehicleId="" kind="fitness" required value={draft.fitnessFiles[0]?.path ?? ''}
+                  onChange={noop} onFile={(file) => readDate('fitness', 'fitnessUpto', file)} note={notes.fitness} save={keepScan('vehicle_fc', 'fitness', (f) => setFiles('fitnessFiles', [f]))} onBusyChange={onBusy}>
+                  <CalendarField inline label="Valid till" value={draft.fitnessUpto} onChange={(d) => setDraft((x) => ({ ...x, fitnessUpto: d }))} minimumDate={new Date()} />
+                </DocRow>
+              </>
+            )}
+          </Box>
+          {lone ? null : (
+            <View style={styles.nav}>
+              {vehicles.length || editing ? (
+                <Button title="Cancel" variant="secondary" onPress={() => { if (editing) setVehicles((l) => [...l, draft]); setAdding(false); resetEditor(); }} style={{ flex: 1 }} />
+              ) : null}
+              <Button title={uploads > 0 ? 'Saving scans…' : reading > 0 ? 'Reading scan…' : editing ? 'Save vehicle' : 'Add vehicle'} disabled={uploading} onPress={addVehicle} style={{ flex: 2 }} />
+            </View>
+          )}
         </View>
-      ) : (
-        <Button title="+ Add another vehicle" variant="secondary" onPress={() => setAdding(true)} style={{ marginBottom: space.md }} />
-      )}
+        </ScanLock.Provider>
+      ) : null}
 
       {stepError ? <Notice message={stepError} /> : null}
       <Notice message={saveError} onRetry={saveError ? () => void submit() : undefined} />
       <View style={styles.nav}>
         <Button title="Back" variant="secondary" onPress={onBack} disabled={saving} style={{ flex: 1 }} />
-        <Button title={saving ? 'Saving…' : 'Save & continue'} loading={saving} disabled={uploading} onPress={() => void submit()} style={{ flex: 2 }} />
+        <Button title={saving ? 'Saving…' : lone && uploads > 0 ? 'Saving scans…' : lone && reading > 0 ? 'Reading scan…' : 'Save & continue'} loading={saving} disabled={uploading} onPress={() => void submit()} style={{ flex: 2 }} />
       </View>
     </View>
   );
@@ -674,18 +780,17 @@ function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: (
 
 // ── Step 3: review & submit ──────────────────────────────────────────────────
 
-function ReviewStep({ record, onEdit, onBack }: { record: VendorRecord; onEdit: (i: number) => void; onBack: () => void }) {
+function ReviewStep({ record, onBack, intro }: { record: VendorRecord; onBack: () => void; intro: React.ReactNode }) {
   const { online } = useNetworkStatus();
-  const [agreed, setAgreed] = useState(false);
+  const [read, setRead] = useState(false);
+  // Set only when the agreement shown is the published one, so its acceptance can be recorded.
+  const [termsVersion, setTermsVersion] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const missing = missingSections(record);
-  const { business: b, fleet: f, payoutSummary: p, documents: d } = record;
-  const isResubmission = record.status !== 'INCOMPLETE';
-  const flaggedNow = isResubmission ? (record.review?.flaggedSections ?? []) : [];
 
   const submit = async () => {
-    if (missing.length || !agreed || submitting) return;
+    if (missing.length || !read || submitting) return;
     if (!EDITABLE_STATUSES.includes(record.status)) {
       setError('This application has already been submitted.');
       return;
@@ -694,6 +799,14 @@ function ReviewStep({ record, onEdit, onBack }: { record: VendorRecord; onEdit: 
     setError('');
     try {
       await submitForReview(record);
+      // A record of what was agreed to. Should it fail, the app asks again after approval (LegalGate).
+      if (termsVersion) {
+        callFunction('acceptLegalDocuments', {
+          role: 'vendor', confirmed: true, source: 'vendor_signup', device: { platform: Platform.OS },
+          accept: [{ key: 'terms_vendor', version: termsVersion }],
+          checkboxText: 'Read the Partner Agreement to the end and tapped Accept.',
+        }).catch(noop);
+      }
       // The vendors/{uid} listener re-routes to AccountStatusScreen (PENDING_APPROVAL).
     } catch (e) {
       setError(describeDataError(e));
@@ -702,56 +815,47 @@ function ReviewStep({ record, onEdit, onBack }: { record: VendorRecord; onEdit: 
   };
 
   return (
-    <View>
-      <ReviewSection id="business" missing={missing} flagged={flaggedNow} onEdit={onEdit}>
-        <Row label="Owner name" value={b?.vendorName ?? ''} />
-        <Row label="Business name" value={b?.businessName ?? ''} />
-        <Row label="Email" value={b?.email ?? ''} />
-        {(b as any)?.altPhone ? <Row label="Alt phone" value={`+91 ${(b as any).altPhone}`} /> : null}
-        {(b as any)?.operatingCity ? <Row label="Operating city" value={(b as any).operatingCity} /> : null}
-        {(b as any)?.estimatedFleetSize ? <Row label="Est. fleet size" value={String((b as any).estimatedFleetSize)} /> : null}
-      </ReviewSection>
-      <ReviewSection id="payout" missing={missing} flagged={flaggedNow} onEdit={onEdit}>
-        <Row label="Account holder" value={p?.accountHolderName ?? ''} />
-        <Row label="Account" value={p ? `••••${p.bankLast4}` : ''} />
-        <Row label="IFSC" value={p?.ifsc ?? ''} />
-        <Row label="UPI" value={p?.upiId || '—'} />
-      </ReviewSection>
-      <ReviewSection id="documents" missing={missing} flagged={flaggedNow} onEdit={onEdit}>
-        <Row label="Business proof" value={d?.businessRegistration.files.length ? `${d.businessRegistration.type} — ${d.businessRegistration.number}` : 'Not provided (optional)'} />
-        <Row label="Identity proof" value={d ? `${d.identityProof.type} — ${d.identityProof.maskedNumber}` : ''} />
-        <Row label="Documents uploaded" value={d ? `${d.businessRegistration.files.length + d.identityProof.files.length} file(s)` : ''} />
-      </ReviewSection>
-      <ReviewSection id="fleet" missing={missing} flagged={flaggedNow} onEdit={onEdit}>
-        <Row label="Vehicles" value={f?.vehicles?.length ? `${f.vehicles.length}` : ''} />
-        {(f?.vehicles ?? []).map((v) => (
-          <Row
-            key={v.registrationNumber}
-            label={v.registrationNumber}
-            value={vehicleDocsMissing(v).length ? `Missing ${vehicleDocsMissing(v).join(', ')}` : isBikeVehicle(v) ? 'RC, insurance, front & back photos added' : 'RC, insurance, FC, permit & photo added'}
-          />
-        ))}
-      </ReviewSection>
-
-      <Pressable style={styles.agree} onPress={() => setAgreed((a) => !a)} accessibilityRole="checkbox" accessibilityState={{ checked: agreed }}>
-        <Switch value={agreed} onValueChange={setAgreed} trackColor={{ true: colors.primary, false: colors.border }} />
-        <Text style={[type.small, { flex: 1 }]}>
-          I confirm the details are accurate and agree to the NESAM Fleet Partner terms, commission policy and document verification.
-        </Text>
+    <>
+      <AgreementBox
+        read={read}
+        onRead={() => setRead(true)}
+        onVersion={setTermsVersion}
+        intro={intro}
+        submit={{
+          // Accepting the agreement is what sends the application.
+          title: submitting ? 'Submitting…' : 'Accept',
+          loading: submitting,
+          blocked: !!missing.length || !online,
+          onPress: () => void submit(),
+        }}
+      >
+        {missing.length ? <Notice message={`Complete: ${[...new Set(missing.map((m) => SECTION_LABELS[m]))].join(', ')}.`} /> : null}
+        {!online ? <Notice tone="warning" message="You're offline — reconnect to submit." /> : null}
+        <Notice message={error} />
+      </AgreementBox>
+      <Pressable style={styles.sendBack} onPress={onBack} disabled={submitting} accessibilityRole="button">
+        <Ionicons name="arrow-back" size={15} color={colors.muted} />
+        <Text style={styles.sendBackText}>Back</Text>
       </Pressable>
-      {missing.length ? <Notice message={`Complete: ${[...new Set(missing.map((m) => SECTION_LABELS[m]))].join(', ')}.`} /> : null}
-      {!online ? <Notice tone="warning" message="You're offline — reconnect to submit." /> : null}
-      <Notice message={error} />
-      <View style={styles.nav}>
-        <Button title="Back" variant="secondary" onPress={onBack} disabled={submitting} style={{ flex: 1 }} />
-        <Button
-          title={submitting ? 'Submitting…' : isResubmission ? 'Resubmit for review' : 'Submit for review'}
-          loading={submitting}
-          disabled={!!missing.length || !agreed || !online}
-          onPress={() => void submit()}
-          style={{ flex: 2 }}
-        />
-      </View>
+    </>
+  );
+}
+
+/** A heading in the middle over a short red bar, as on the fleet's forms. */
+function Heading({ title }: { title: string }) {
+  return (
+    <View style={styles.heading}>
+      <Text style={styles.headingText} accessibilityRole="header">{title}</Text>
+      <View style={styles.headingBar} />
+    </View>
+  );
+}
+
+/** One part of a step: a bordered card, as in the fleet's vehicle form. `list`: rows that bring their own spacing. */
+function Box({ list, children }: { list?: boolean; children: React.ReactNode }) {
+  return (
+    <View style={styles.card}>
+      <View style={[styles.cardBody, list && styles.cardList]}>{children}</View>
     </View>
   );
 }
@@ -766,58 +870,57 @@ function SectionHead({ icon, title, tag, required }: { icon: React.ComponentProp
   );
 }
 
-function ReviewSection({
-  id, missing, flagged, onEdit, children,
-}: {
-  id: OnboardingSection;
-  missing: OnboardingSection[];
-  flagged: OnboardingSection[];
-  onEdit: (i: number) => void;
-  children: React.ReactNode;
-}) {
-  const isMissing = missing.includes(id);
-  const isFlagged = flagged.includes(id);
-  return (
-    <View style={[styles.section, isMissing && { borderColor: colors.primaryBorder, backgroundColor: colors.primarySoft }, !isMissing && isFlagged && { borderColor: colors.warningBorder }]}>
-      <View style={styles.sectionHead}>
-        <Text style={type.h3}>{SECTION_LABELS[id]}</Text>
-        <Text style={styles.edit} onPress={() => onEdit(stepOfSection(id))} accessibilityRole="button">Edit</Text>
-      </View>
-      {isMissing ? <Text style={styles.err}>This section is incomplete.</Text> : children}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm, backgroundColor: colors.card, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  content: { padding: space.lg, paddingBottom: space.xxl, width: '100%', maxWidth: 640, alignSelf: 'center' },
-  panel: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', marginBottom: space.md },
-  road: { backgroundColor: '#121212', paddingHorizontal: space.lg, paddingTop: 14, paddingBottom: 8 },
-  roadStep: { fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: '#A9AEB8' },
-  roadTitle: { fontSize: 17, fontWeight: '700', letterSpacing: -0.3, color: colors.white, marginTop: 2 },
-  lanes: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  laneItem: { flex: 1, minWidth: 0, gap: 6, paddingVertical: 6 },
-  lane: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.18)' },
-  laneDone: { backgroundColor: colors.white },
-  laneFlagged: { backgroundColor: colors.warning },
-  laneActive: { backgroundColor: colors.primary },
-  laneLabel: { fontSize: 10.5, fontWeight: '600', color: '#8B919C' },
-  panelBody: { padding: space.lg },
+  // Centred on every screen height; a longer step simply scrolls.
+  content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.lg, paddingVertical: space.xl, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  logo: { alignItems: 'center', marginBottom: 28 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 28, marginTop: 16, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32 },
+  linkText: { fontSize: 13, fontWeight: '600' },
+  body: { marginBottom: space.md },
+  heading: { alignItems: 'center', gap: 4, marginBottom: space.md },
+  headingText: { fontSize: 17, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  headingBar: { width: 28, height: 3, borderRadius: 2, backgroundColor: colors.primary },
+  card: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, backgroundColor: colors.white, marginBottom: 12, overflow: 'hidden' },
+  cardBody: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 1 },
+  // Pulled up by one point, so the first row's divider does not double the card's top border.
+  cardList: { paddingTop: 0, paddingBottom: 0, marginTop: -1 },
+  photoNote: { fontSize: 11.5, lineHeight: 17, color: colors.muted, textAlign: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.divider },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: space.md },
   sectionIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
   sectionTitle: { fontSize: 14.5, fontWeight: '700', color: colors.ink },
   segmentWrap: { marginBottom: space.md },
-  rule: { height: 1, backgroundColor: colors.border, marginBottom: space.md },
+  // The red panel, rounded all round, with the white sheet laid over its lower part.
+  crown: { backgroundColor: colors.primary, borderRadius: 28, alignItems: 'center', paddingTop: 18, paddingHorizontal: 14, paddingBottom: 54 },
+  crownLogo: { alignSelf: 'center', width: '100%', maxWidth: 270, alignItems: 'center', backgroundColor: colors.white, borderRadius: 14, padding: 12 },
+  crownTitle: { fontSize: 18, fontWeight: '700', color: colors.white, textAlign: 'center', marginTop: 14 },
+  sheet: { marginTop: -40, marginHorizontal: 12, marginBottom: space.lg, paddingHorizontal: 16, paddingVertical: 4, borderRadius: 18, backgroundColor: colors.white, shadowColor: '#162033', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
+  entry: { alignItems: 'center', paddingTop: 9, paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: colors.border },
+  entryHalf: { flex: 1, minWidth: 0, borderBottomWidth: 0 },
+  entryOn: { borderBottomColor: colors.primary },
+  entryBad: { borderBottomColor: colors.primary, borderBottomWidth: 1 },
+  entryName: { fontSize: 11.5, fontWeight: '600', color: colors.muted, textAlign: 'center' },
+  entryInput: { alignSelf: 'stretch', textAlign: 'center', fontSize: 15, color: colors.ink, paddingVertical: 5, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) },
+  entryError: { fontSize: 11.5, color: colors.primaryDark, textAlign: 'center', paddingBottom: 3 },
+  beside: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  oneIsEnough: { fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: -6, marginBottom: 10 },
   optional: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: '#D8DFE9', borderRadius: radius.md, padding: space.md, marginBottom: space.md },
   skip: { color: colors.muted, fontWeight: '700', fontSize: 12, textAlign: 'center', paddingVertical: 6, marginBottom: space.sm },
-  err: { color: colors.primaryDark, fontSize: 12, marginBottom: space.sm },
-  section: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: space.md, marginBottom: space.md },
-  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  edit: { color: colors.primary, fontWeight: '800' },
-  agree: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.bg, borderRadius: radius.md, padding: space.md, marginBottom: space.md },
+  reading: { flex: 1, backgroundColor: colors.white },
+  readingContent: { flexGrow: 1, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  readingLogo: { alignItems: 'center', paddingHorizontal: space.lg, paddingTop: 22, paddingBottom: 14 },
+  linksFoot: { marginTop: 4, paddingBottom: 8 },
+  sendBack: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5, paddingHorizontal: 16, minHeight: 40, marginTop: 4 },
+  sendBackText: { fontSize: 13.5, fontWeight: '600', color: colors.muted },
   nav: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
-  vehicle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: space.md, marginBottom: space.sm, backgroundColor: colors.card },
-  remove: { color: colors.primary, fontWeight: '800', fontSize: 12 },
-  editor: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: space.md, marginBottom: space.md, backgroundColor: colors.bg },
+  vehicle: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: space.md, marginBottom: 12, gap: 12, backgroundColor: colors.white },
+  vehicleDue: { borderColor: colors.primaryBorder },
+  // Centred: icon, number and status one under another; the delete icon sits in the corner, out of the middle.
+  vehicleTop: { alignItems: 'center', gap: 6 },
+  vehicleName: { alignItems: 'center' },
+  vehicleState: { fontSize: 12, fontWeight: '600', color: colors.primary, marginTop: 1 },
+  vehicleRemove: { position: 'absolute', top: -4, right: -4, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  vehicleUpload: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 42, borderRadius: 21, borderWidth: 1.5, borderColor: colors.primary },
+  vehicleUploadText: { fontSize: 13.5, fontWeight: '700', color: colors.primary },
 });

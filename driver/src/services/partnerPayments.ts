@@ -110,7 +110,7 @@ export function partnerCheckoutHtml(o: PartnerOrder, description: string): strin
     amount: o.amount,
     currency: o.currency,
     order_id: o.orderId,
-    name: 'NESAM Tours & Travels',
+    name: 'Nesam Tours & Travels',
     description,
     prefill: { name: o.name || undefined, contact: o.phone || undefined },
     theme: { color: '#E31E24' },

@@ -83,7 +83,7 @@ export const sendNotification = onCall({ timeoutSeconds: 300 }, async (request) 
           : { ok: false, channel: 'whatsapp', status: 'not_configured', provider: 'whatsapp_cloud', error: 'No WhatsApp template is configured.' });
       }
       if (channels.has('sms') && toDigits(r.phone).length >= 10) await log(await sendSms(r.phone, { text: `${title}: ${message}`, variables: { message: `${title}: ${message}` } }));
-      if (channels.has('email') && r.email) await log(await sendEmail(r.email, { subject: title, text: `Hello ${r.name || ''},\n\n${message}\n\nNESAM Tours & Travels` }));
+      if (channels.has('email') && r.email) await log(await sendEmail(r.email, { subject: title, text: `Hello ${r.name || ''},\n\n${message}\n\nNesam Tours & Travels` }));
     }));
   }
   await audit({ action: 'notification_sent', entity: 'notification', entityId: String(input.target), performedBy: admin.uid, performedByName: admin.name, role: 'admin', meta: { recipients: recipients.length, channels: [...channels], category } });

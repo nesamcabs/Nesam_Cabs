@@ -46,7 +46,7 @@ export default function Signup({
 
   if (done) {
     return (
-      <AuthShell icon="circle-check" title="Request received" subtitle="Your account is pending approval." footer="Official NESAM Tours & Travels admin portal">
+      <AuthShell icon="circle-check" title="Request received" subtitle="Your account is pending approval." footer="Official Nesam Tours & Travels admin portal">
         <p className="text-[13px] text-muted" style={{ lineHeight: 1.7, marginBottom: 22 }}>
           Your request is pending approval. A super admin will assign a role to <strong className="text-ink">{email}</strong>. You can sign in once it is approved.
         </p>
@@ -58,7 +58,7 @@ export default function Signup({
   }
 
   return (
-    <AuthShell icon="user-plus" title="Request access" subtitle="Create a staff account. A super admin approves it and assigns your role." footer="Official NESAM Tours & Travels admin portal">
+    <AuthShell icon="user-plus" title="Request access" subtitle="Create a staff account. A super admin approves it and assigns your role." footer="Official Nesam Tours & Travels admin portal">
       <form onSubmit={handleSubmit} className="ds-auth-form" noValidate>
         {error && (
           <div id={ids.error} role="alert" className="ds-error" style={{ margin: 0 }}>

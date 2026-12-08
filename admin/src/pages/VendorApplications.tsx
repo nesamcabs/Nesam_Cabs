@@ -13,6 +13,7 @@ import {
   type VendorKycView,
 } from "../services/vendorReviewService";
 import { VehicleRegisterCheck } from "../components/VehicleRegisterCheck";
+import { addSignupVehicles, missingSignupVehicles } from "../services/signupVehicles";
 import { OTHER_REASON, accountReasons } from "../domain/accountReasons";
 import {
   normalizeVendorStatus,
@@ -84,7 +85,7 @@ interface VendorDoc {
   };
   documents?: {
     businessRegistration: { type: string; number: string; files: StoredFile[] };
-    identityProof: { type: string; maskedNumber: string; files: StoredFile[] };
+    identityProof: { type: string; maskedNumber: string; panMaskedNumber?: string; files: StoredFile[] };
   };
   fleet?: {
     vehicleTypes: string[];
@@ -400,6 +401,38 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
   const [busy, setBusy] = useState<ReviewAction | null>(null);
   const [error, setError] = useState("");
 
+  // An approved partner's sign-up vehicles that are not in the fleet list yet (approved before this was automatic, or refused).
+  const [unlisted, setUnlisted] = useState(0);
+  const [listing, setListing] = useState(false);
+  const signupCount = vendor.fleet?.vehicles?.length ?? 0;
+  useEffect(() => {
+    let alive = true;
+    setUnlisted(0);
+    if (vendor.status === "APPROVED" && signupCount && !listing) {
+      missingSignupVehicles(vendor.id, vendor.fleet?.vehicles ?? []).then(
+        (list) => { if (alive) setUnlisted(list.length); },
+        () => undefined,
+      );
+    }
+    return () => { alive = false; };
+    // The vehicles themselves do not change under an approved partner; their number does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vendor.id, vendor.status, signupCount, listing]);
+
+  const listVehicles = async () => {
+    setListing(true);
+    setError("");
+    try {
+      const name = vendor.business?.businessName || vendor.companyName || "";
+      const { failed } = await addSignupVehicles(vendor.id, name, vendor.fleet?.vehicles ?? []);
+      if (failed.length) setError(`Not added to the fleet — ${failed.join("; ")}`);
+    } catch (err) {
+      setError(describeAdminError(err));
+    } finally {
+      setListing(false);
+    }
+  };
+
   useEffect(() => {
     let alive = true;
     setKycState("loading");
@@ -433,7 +466,7 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
   const d = vendor.documents;
   const f = vendor.fleet;
   const p = vendor.payoutSummary;
-  // Approval is the verification: business details, bank details, identity proof, and the fleet's (business proof is optional)
+  // Approval is the verification: business details, identity proof, and the fleet's (business proof is optional). Bank details are added after approval.
   // RC, insurance, FC, permit and vehicle photo must all be on file (same test as firestore.rules vendorDocsComplete and
   // the duty functions, which refuse partners without them).
   // With nothing but bikes there is no FC or permit.
@@ -446,7 +479,7 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
     !bikesOnly && !f?.permitFiles?.length && "permit",
     !f?.vehiclePhotos?.length && "vehicle photo",
   ].filter(Boolean) as string[];
-  const incomplete = !b || !f || !p || !f.vehicles?.length || docGaps.length > 0;
+  const incomplete = !b || !f || !f.vehicles?.length || docGaps.length > 0;
 
   const act = async (action: ReviewAction) => {
     if ((action === "request_changes" || action === "reject" || action === "suspend") && note.trim().length < 5) {
@@ -458,13 +491,15 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
       return;
     }
     if (action === "approve" && incomplete) {
-      setError(`Cannot approve: ${docGaps.length ? `missing ${docGaps.join(", ")}` : "business, bank or vehicle details are missing"}. Use "Request changes" so the Nesam partner uploads them.`);
+      setError(`Cannot approve: ${docGaps.length ? `missing ${docGaps.join(", ")}` : "business or vehicle details are missing"}. Use "Request changes" so the Nesam partner uploads them.`);
       return;
     }
     setBusy(action);
     setError("");
     try {
       await reviewVendor(vendor.id, action, note, sections);
+      // Approving also puts the vehicles from the application into the fleet.
+      if (action === "approve") await listVehicles();
       setMode(null);
       setNote("");
       setSections([]);
@@ -551,9 +586,10 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
                 label={`${DOC_TYPE_LABEL[d.identityProof?.type ?? ""] ?? "Owner ID"} number`}
                 value={kycState === "ok" && kyc?.identityNumber ? kyc.identityNumber : d.identityProof?.maskedNumber}
               />
+              {d.identityProof?.panMaskedNumber ? <Row label="PAN number" value={kycState === "ok" && kyc?.panNumber ? kyc.panNumber : d.identityProof.panMaskedNumber} /> : null}
               <div className="grid gap-3 mt-3">
                 {d.businessRegistration?.files?.length ? <FileGroup label={DOC_TYPE_LABEL[d.businessRegistration.type] ?? "Business registration"} files={d.businessRegistration.files} /> : null}
-                <FileGroup label={DOC_TYPE_LABEL[d.identityProof?.type ?? ""] ?? "Identity proof"} files={d.identityProof?.files} />
+                <FileGroup label={d.identityProof?.panMaskedNumber ? "Aadhaar & PAN" : DOC_TYPE_LABEL[d.identityProof?.type ?? ""] ?? "Identity proof"} files={d.identityProof?.files} />
               </div>
             </Card>
           )}
@@ -619,7 +655,7 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
                           {revealBank ? "hide" : "show"}
                         </button>
                       </span>
-                    ) : p ? `••••${p.bankLast4}` : ""
+                    ) : p?.bankLast4 ? `••••${p.bankLast4}` : ""
                   }
                 />
                 <Row label="IFSC" value={kyc?.payout?.ifsc ?? p?.ifsc} />
@@ -635,7 +671,7 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
             <div className="space-y-2">
               {(mode === "request_changes" || mode === "reject") && (
                 <div className="flex flex-wrap gap-2">
-                  {(Object.keys(SECTION_LABELS) as OnboardingSection[]).map((sec) => {
+                  {(Object.keys(SECTION_LABELS) as OnboardingSection[]).filter((sec) => sec !== "payout").map((sec) => {
                     const on = sections.includes(sec);
                     return (
                       <button
@@ -700,6 +736,11 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
                 {s === "APPROVED" && docGaps.length > 0 && (
                   <span className="text-[12px] font-semibold text-orange-700 self-center">Documents missing ({docGaps.join(", ")}) — duties are locked until the Nesam partner uploads them and you approve again.</span>
                 )}
+                {s === "APPROVED" && (listing || unlisted > 0) && (
+                  <button onClick={() => void listVehicles()} disabled={listing} className="px-4 py-2 text-[12px] font-bold rounded-lg bg-brand text-white disabled:opacity-60">
+                    {listing ? "Adding vehicles…" : `Add ${unlisted} sign-up vehicle${unlisted > 1 ? "s" : ""} to fleet`}
+                  </button>
+                )}
                 {s === "APPROVED" && (
                   <button onClick={() => setMode("suspend")} className="px-4 py-2 text-[12px] font-bold border border-line text-body rounded-lg hover:bg-hover">
                     Suspend Nesam partner
@@ -760,7 +801,7 @@ function InviteVendorModal({ initial, onClose }: { initial: { phone10?: string; 
 
   const share = issued?.link || issued?.token || "";
   const message = issued
-    ? `NESAM Tours & Travels fleet partner invitation: ${issued.link || `open the Nesam Partner app and paste this code: ${issued.token}`}\nThis link works once, for ${issued.phone}, until ${new Date(issued.expiresAtMs).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`
+    ? `Nesam Tours & Travels fleet partner invitation: ${issued.link || `open the Nesam Partner app and paste this code: ${issued.token}`}\nThis link works once, for ${issued.phone}, until ${new Date(issued.expiresAtMs).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`
     : "";
 
   return (

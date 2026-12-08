@@ -266,7 +266,7 @@ export const saveStaffProfile = onCall({ timeoutSeconds: 60 }, async (request) =
   if (needsPassword || (result.status === 'Invited' && (!editing || input.resendInvite === true))) {
     try {
       const link = await auth.generatePasswordResetLink(email);
-      const res = await sendEmail(email, { subject: 'Your NESAM staff login', text: `Hello ${name},\n\nA NESAM office Staff ID (${result.staffCode}) has been created for you. Set your password with this link, then sign in to the admin panel with ${email}.${result.status === 'Invited' ? ' Your access starts once the Master account activates it.' : ''}\n\n${link}\n\nNESAM Tours & Travels` }).catch(() => ({ ok: false }));
+      const res = await sendEmail(email, { subject: 'Your NESAM staff login', text: `Hello ${name},\n\nA NESAM office Staff ID (${result.staffCode}) has been created for you. Set your password with this link, then sign in to the admin panel with ${email}.${result.status === 'Invited' ? ' Your access starts once the Master account activates it.' : ''}\n\n${link}\n\nNesam Tours & Travels` }).catch(() => ({ ok: false }));
       invite = res.ok ? { sent: true } : { sent: false, link };
     } catch {
       invite = { sent: false, error: 'The password-set link could not be generated. Use Resend invitation from the profile.' };

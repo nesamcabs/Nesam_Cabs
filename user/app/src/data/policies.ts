@@ -4,7 +4,7 @@ import { COMPANY_LEGAL_NAME, FREE_CANCEL_AFTER_ASSIGN_MS, INSTANT_CANCELLATION_F
 
 const BRAND = 'NESAM Cabs';
 const UPDATED = '7 November 2026';
-const ADDRESS = 'Theni, Tamil Nadu 625531, India';
+const ADDRESS = '77/B, Goundar Street, Koduvilarpatti, Theni, Tamil Nadu 625534, India';
 
 export type PolicyId =
   | 'terms'

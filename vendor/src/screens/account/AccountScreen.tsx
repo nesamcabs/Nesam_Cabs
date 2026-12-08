@@ -379,7 +379,7 @@ export function BankSheet({ onClose, pending, summary }: { onClose: () => void; 
           </View>
           <Feedback tone="error" message={error} />
           <ApprovalNote text="Bank changes take effect after office approval." />
-          <Btn title="Request bank change" icon="send-outline" full busy={busy} onPress={() => void submit()} />
+          <Btn title={summary?.bankLast4 ? 'Request bank change' : 'Submit bank details'} icon="send-outline" full busy={busy} onPress={() => void submit()} />
         </View>
       )}
     </Sheet>

@@ -288,7 +288,11 @@ export const REVIEW = {
 /** True while a scan is being saved or read: no scan, PDF or upload button of the form takes a tap until it is over. */
 export const ScanLock = createContext(false);
 
-export function DocRow({ icon, title, vehicleId, kind, folder, value, onChange, onBusyChange, required, error, children, plain, review, capture, onFile, note, flat, pdf }: {
+export function DocRow({ icon, title, vehicleId, kind, folder, value, onChange, onBusyChange, required, error, children, plain, review, capture, onFile, note, flat, pdf, save, noView }: {
+  /** See useDocUpload. */
+  save?: Parameters<typeof useDocUpload>[0]['save'];
+  /** The value is not a web address, so there is nothing to open. */
+  noView?: boolean;
   /** A scanned paper that often comes as a PDF: a PDF button stands beside Scan. */
   pdf?: boolean;
   /** One line of a list inside a card: no box of its own, only a line above it. */
@@ -314,7 +318,7 @@ export function DocRow({ icon, title, vehicleId, kind, folder, value, onChange, 
   error?: string;
   children?: React.ReactNode;
 }) {
-  const { progress, uploadError, pick } = useDocUpload({ label: title, vehicleId, kind, onChange, onBusyChange, folder, camera: !!capture, onFile });
+  const { progress, uploadError, pick } = useDocUpload({ label: title, vehicleId, kind, onChange, onBusyChange, folder, camera: !!capture, onFile, save });
   const uploading = progress != null;
   const locked = useContext(ScanLock);
   const shown = uploadError || error;
@@ -345,7 +349,7 @@ export function DocRow({ icon, title, vehicleId, kind, folder, value, onChange, 
             <Text style={k.docState}>{uploading ? `${capture ? 'Saving' : 'Uploading'} ${progress}%` : required ? 'Required' : 'Optional · if applicable'}</Text>
           )}
         </View>
-        {value && !uploading ? (
+        {value && !uploading && !noView ? (
           <Text style={k.docView} onPress={() => void Linking.openURL(value)} accessibilityRole="link" accessibilityLabel={`View ${title}`}>View</Text>
         ) : null}
         {done || uploading || !pdf ? null : (

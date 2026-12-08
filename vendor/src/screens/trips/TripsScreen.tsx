@@ -5,12 +5,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { useNavigation } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
-import { DutyPayBar } from '../../components/DutyPay';
-import { useInbox } from '../../context/Inbox';
+import { AccountAlerts } from '../../components/AccountAlerts';
 import { Page } from '../../components/shell/Page';
-import { Btn, Dropdown, Empty, Feedback, Notice, TextLink } from '../../components/kit/core';
-import { isoDay, marketType, rupees, weekdayText } from '../../components/kit/format';
-import { goSection, openWallet } from '../../navigation/navigationRef';
+import { Btn, Dropdown, Empty, Feedback, TextLink } from '../../components/kit/core';
+import { isoDay, marketType, weekdayText } from '../../components/kit/format';
+import { goSection } from '../../navigation/navigationRef';
 import { DutyDialogs, DutyRow, OPEN_BID, useNow, type DutyAction } from './parts';
 import { useLayout } from '../../theme/responsive';
 import { colors } from '../../theme';
@@ -23,7 +22,6 @@ export function TripsScreen() {
   const d = useVendorData();
   const [listWidth, setListWidth] = useState(0);
   const columns = listWidth >= 1260 ? 3 : listWidth >= 720 ? 2 : 1;
-  const { unacknowledged } = useInbox();
   const { wide } = useLayout();
   const [type, setType] = useState('All');
   const [date, setDate] = useState('All');
@@ -51,7 +49,6 @@ export function TripsScreen() {
   }, [open, type, date, now]);
 
   const openBids = d.bids.filter((b) => b.status === OPEN_BID);
-  const gate = unacknowledged[0] ?? null;
   const pendingAssign = d.awaitingDispatch.length;
   const docAlerts = d.vehicles.filter((v) => v.docStatus === 'Rejected').length + d.drivers.filter((x) => x.docStatus === 'Rejected' || x.approvalStatus === 'Rejected').length;
   const filtered = type !== 'All' || date !== 'All';
@@ -59,15 +56,8 @@ export function TripsScreen() {
 
   return (
     <Page controls={false}>
-      <DutyPayBar />
-      {gate ? (
-        <Notice tone="amber" icon="alert-circle-outline" title="New duty acceptance needs attention" text={`Acknowledge the ${rupees(gate.amount)} penalty notice before accepting a new duty.`} style={{ marginBottom: 12 }}
-          action={<Btn kind="secondary" small icon="checkmark-done" title="Acknowledge" onPress={() => navigation.navigate('Penalty', { id: gate.id })} />} />
-      ) : null}
-      {d.wallet.available < 0 ? (
-        <Notice tone="red" icon="wallet-outline" title="Outstanding balance" text={`Your working wallet is ${rupees(d.wallet.available)}. Upcoming earnings settle this first, or pay your dues now.`} style={{ marginBottom: 12 }}
-          action={<Btn kind="secondary" small icon="card-outline" title="Pay dues" onPress={() => openWallet()} />} />
-      ) : null}
+      {/* A cash duty to pay for and the outstanding balance come up as popups; a penalty notice has its own popup. */}
+      <AccountAlerts />
       {pendingAssign || docAlerts ? (
         <View style={styles.quick}>
           {pendingAssign ? <TextLink title={`${pendingAssign} assignment${pendingAssign === 1 ? '' : 's'} pending`} onPress={() => goSection('Bookings', { tab: 'Accepted' })} /> : null}
