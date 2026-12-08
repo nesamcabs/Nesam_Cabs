@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NESAM Agreement Seal and Sign Designs</title>
+<style>
+  :root{--red:#D5101A;--ink:#1d2129;--text:#3d4350;--muted:#7a808c;--line:#e6e8ec;--soft:#fdf2f3;--green:#16794a;--blue:#1d3fa8}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI","Nirmala UI",Arial,sans-serif;background:#eef0f3;color:var(--ink);padding:28px}
+  h1{font-size:22px;text-align:center}
+  .note{text-align:center;color:var(--muted);font-size:13px;margin-top:4px}
+  h2{font-size:16px;margin:34px 0 14px;text-align:center;color:var(--red)}
+  .row{display:flex;flex-wrap:wrap;gap:26px;justify-content:center;align-items:flex-start}
+  .opt>b{display:block;text-align:center;margin-bottom:8px;font-size:14px}
+
+  /* A4 page */
+  .page{width:430px;height:608px;background:#fff;box-shadow:0 8px 26px rgba(20,25,40,.12);padding:22px 24px;display:flex;flex-direction:column;position:relative;overflow:hidden;font-size:9px;color:var(--text)}
+  .head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding-bottom:10px;border-bottom:2px solid var(--red)}
+  .head img{width:130px}
+  .co{text-align:right;line-height:1.5;font-size:8px;color:var(--muted)}
+  .co b{display:block;font-size:10px;color:var(--ink)}
+  .title{font-size:13px;font-weight:700;color:var(--ink);margin:12px 0 2px;letter-spacing:.3px}
+  .meta{font-size:8px;color:var(--muted)}
+  .terms{margin-top:10px;line-height:1.65}
+  .terms p{margin-bottom:5px}
+  .terms b{color:var(--ink)}
+  .grow{flex:1}
+  .name{font-size:10px;font-weight:700;color:var(--ink)}
+  .small{font-size:8px;color:var(--muted);line-height:1.55}
+  .ok{color:var(--green);font-weight:700}
+  .selfie{width:44px;height:52px;border:1px solid var(--line);border-radius:4px;background:#f4f5f7;flex:none}
+  .foot{border-top:1px solid var(--line);padding-top:8px;display:flex;gap:10px;align-items:center}
+  .foot .small{flex:1}
+  .qr{width:46px;height:46px;flex:none}
+
+  /* A: two boxes */
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .box{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .box h4{background:var(--soft);color:var(--red);font-size:8.5px;padding:5px 9px;letter-spacing:.4px}
+  .box .in{padding:8px 9px}
+  .signarea{height:66px;display:flex;align-items:center;justify-content:center;gap:6px;border-bottom:1px dashed #c9cdd4;margin-bottom:6px;position:relative}
+
+  /* B: classic lines */
+  .classic{display:flex;justify-content:space-between;margin-bottom:12px}
+  .side{width:46%}
+  .side .signarea{border-bottom:1px solid #8a909b;height:78px;justify-content:flex-start;align-items:flex-end;padding-bottom:3px}
+  .for{font-size:8.5px;font-weight:700;color:var(--ink);margin-bottom:2px;min-height:24px}
+  .overseal{position:absolute;right:0;bottom:2px;opacity:.9}
+
+  /* C: certificate */
+  .cert{border:1.5px solid var(--red);border-radius:10px;margin-bottom:12px;overflow:hidden}
+  .cert h4{display:flex;justify-content:space-between;background:var(--soft);color:var(--red);padding:7px 10px;font-size:9px}
+  .step{display:flex;gap:9px;padding:8px 10px;border-top:1px solid var(--line);align-items:center}
+  .dot{width:16px;height:16px;border-radius:50%;background:var(--green);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;flex:none}
+  .step .who{flex:1}
+  .step .img{width:112px;display:flex;justify-content:flex-end;align-items:center;gap:4px}
+
+  /* phones */
+  .phone{width:270px;height:540px;background:#fff;border:7px solid #d9dce2;border-radius:34px;padding:18px 15px;display:flex;flex-direction:column;box-shadow:0 8px 26px rgba(20,25,40,.12)}
+  .phone h3{font-size:15px;text-align:center}
+  .phone .sub{font-size:11px;color:var(--muted);text-align:center;margin:3px 0 12px}
+  .pad{height:170px;border:1.5px dashed #c3c8d0;border-radius:14px;display:flex;align-items:center;justify-content:center;position:relative}
+  .pad span{position:absolute;bottom:6px;font-size:10px;color:var(--muted)}
+  .link{color:var(--red);font-size:11px;font-weight:700;text-align:right;margin-top:6px}
+  .btn{background:var(--red);color:#fff;border:0;border-radius:12px;height:44px;font:700 14px "Segoe UI",sans-serif;width:100%;display:flex;align-items:center;justify-content:center}
+  .btn.ghost{background:#fff;color:var(--red);border:1.5px solid var(--red)}
+  .tick{display:flex;gap:8px;font-size:11px;color:var(--text);margin-top:12px;line-height:1.5}
+  .tick i{width:15px;height:15px;border-radius:4px;background:var(--red);color:#fff;font-style:normal;font-size:11px;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
+  .otp{display:flex;gap:7px;justify-content:center;margin:14px 0}
+  .otp div{width:34px;height:42px;border:1.5px solid #cfd3da;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700}
+  .big{width:64px;height:64px;border-radius:50%;background:#e8f6ee;color:var(--green);font-size:32px;display:flex;align-items:center;justify-content:center;margin:56px auto 16px}
+  .doc{border:1px solid var(--line);border-radius:12px;padding:11px;font-size:11px;margin-top:20px;display:flex;justify-content:space-between;align-items:center}
+
+  /* admin popup */
+  .veil{background:rgba(40,45,60,.28);border-radius:14px;padding:30px;width:min(660px,100%);display:flex;justify-content:center}
+  .pop{background:#fff;border-radius:16px;width:560px;overflow:hidden;box-shadow:0 20px 50px rgba(20,25,40,.22)}
+  .pop header{display:flex;justify-content:space-between;padding:15px 20px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
+  .pop .body{padding:18px 20px;font-size:12px}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+  .card{border:1px solid var(--line);border-radius:10px;padding:11px;text-align:center}
+  .card .small{font-size:10.5px}
+  .card .signarea{height:84px;border:0}
+  .pop footer{display:flex;gap:10px;justify-content:flex-end;padding:13px 20px;border-top:1px solid var(--line)}
+  .pop footer .btn{width:auto;padding:0 18px;height:38px;font-size:13px;border-radius:9px}
+  .badge{display:inline-block;background:#e8f6ee;color:var(--green);font-weight:700;border-radius:20px;padding:3px 10px;font-size:11px}
+</style>
+</head>
+<body>
+<h1>Driver Agreement: Digital Seal &amp; Sign</h1>
+<p class="note">இதுல இருக்கிற seal, கையெழுத்து, பெயர், எண்கள் எல்லாம் <b>மாதிரி (SAMPLE)</b> மட்டும். எதுவும் இன்னும் app-ல சேர்க்கல.</p>
+
+<h2>1. PDF கடைசிப் பக்கம்: A, B, C-ல ஒன்னு சொல்லுங்க</h2>
+<div class="row">
+
+  <div class="opt"><b>A. இரண்டு பெட்டி</b>
+    <div class="page">
+      <div data-head></div>
+      <div data-terms></div>
+      <div class="grow"></div>
+      <div class="two">
+        <div class="box"><h4>DRIVER PARTNER</h4><div class="in">
+          <div class="signarea"><div class="selfie" data-selfie></div><div data-sign="d" data-w="104"></div></div>
+          <div class="name">Suresh Kumar</div>
+          <div class="small">+91 98xxx xxx21 <span class="ok">✓ OTP verified</span><br>08 Dec 2026, 06:42 PM</div>
+        </div></div>
+        <div class="box"><h4>FOR THE COMPANY</h4><div class="in">
+          <div class="signarea"><div data-seal="62"></div><div data-sign="c" data-w="94"></div></div>
+          <div class="name">Authorised Signatory</div>
+          <div class="small">Approved by office staff<br>09 Dec 2026, 10:15 AM</div>
+        </div></div>
+      </div>
+      <div data-foot></div>
+    </div>
+  </div>
+
+  <div class="opt"><b>B. பாரம்பரிய ஒப்பந்தம்</b>
+    <div class="page">
+      <div data-head></div>
+      <div data-terms></div>
+      <div class="grow"></div>
+      <div class="classic">
+        <div class="side">
+          <div class="for">Accepted and signed by<br>the Driver Partner</div>
+          <div class="signarea"><div data-sign="d" data-w="130"></div><div class="selfie" data-selfie style="position:absolute;right:0;bottom:4px"></div></div>
+          <div class="name" style="margin-top:5px">Suresh Kumar</div>
+          <div class="small">+91 98xxx xxx21 <span class="ok">✓ OTP</span><br>08 Dec 2026, 06:42 PM</div>
+        </div>
+        <div class="side">
+          <div class="for">For Nesam Tours &amp; Travels<br>Private Limited</div>
+          <div class="signarea"><div data-sign="c" data-w="120"></div><div class="overseal" data-seal="74"></div></div>
+          <div class="name" style="margin-top:5px">Authorised Signatory</div>
+          <div class="small">Digitally approved<br>09 Dec 2026, 10:15 AM</div>
+        </div>
+      </div>
+      <div data-foot></div>
+    </div>
+  </div>
+
+  <div class="opt"><b>C. Digital சான்றிதழ்</b>
+    <div class="page">
+      <div data-head></div>
+      <div data-terms></div>
+      <div class="grow"></div>
+      <div class="cert">
+        <h4><span>DIGITAL ACCEPTANCE RECORD</span><span>NSM-AGR-000124</span></h4>
+        <div class="step"><span class="dot">✓</span>
+          <div class="who"><div class="name">Signed by Suresh Kumar</div><div class="small">Driver Partner · 08 Dec 2026, 06:42 PM</div></div>
+          <div class="img"><div data-sign="d" data-w="88"></div></div></div>
+        <div class="step"><span class="dot">✓</span>
+          <div class="who"><div class="name">Mobile verified by OTP</div><div class="small">+91 98xxx xxx21 · Android</div></div>
+          <div class="img"><div class="selfie" data-selfie></div></div></div>
+        <div class="step"><span class="dot">✓</span>
+          <div class="who"><div class="name">Approved by the Company</div><div class="small">Authorised Signatory · 09 Dec 2026, 10:15 AM</div></div>
+          <div class="img"><div data-sign="c" data-w="60"></div><div data-seal="48"></div></div></div>
+      </div>
+      <div data-foot></div>
+    </div>
+  </div>
+</div>
+
+<h2>2. Driver app: கையெழுத்து → OTP → முடிந்தது</h2>
+<div class="row">
+  <div class="phone">
+    <h3>Sign the agreement</h3><div class="sub">கீழ இருக்கிற பெட்டியில விரலால sign பண்ணுங்க</div>
+    <div class="pad"><div data-sign="d" data-w="190"></div><span>Sign here</span></div>
+    <div class="link">Clear</div>
+    <div class="tick"><i>✓</i><div>I have read the Driver Agreement and I agree to it.</div></div>
+    <div class="grow"></div>
+    <div class="btn">Send OTP</div>
+  </div>
+  <div class="phone">
+    <h3>Enter OTP</h3><div class="sub">+91 98xxx xxx21 க்கு அனுப்பியிருக்கோம்</div>
+    <div class="otp"><div>4</div><div>8</div><div>2</div><div>7</div><div>1</div><div>9</div></div>
+    <div class="link" style="text-align:center">Resend in 0:24</div>
+    <div class="grow"></div>
+    <div class="btn">Verify and Submit</div>
+  </div>
+  <div class="phone">
+    <div class="big">✓</div>
+    <h3>Agreement signed</h3><div class="sub">Office approve பண்ணதும் seal போட்ட copy இங்க வரும்</div>
+    <div class="doc"><div><b>Driver Agreement</b><br><span style="color:var(--muted)">Waiting for approval</span></div><span style="color:var(--red);font-weight:700">View</span></div>
+    <div class="grow"></div>
+    <div class="btn">Done</div>
+  </div>
+</div>
+
+<h2>3. Admin: Approve பண்ணும்போது வரும் popup (நடுவுல)</h2>
+<div class="row">
+  <div class="veil">
+    <div class="pop">
+      <header><span>Approve &amp; Seal · Suresh Kumar</span><span style="color:var(--muted)">✕</span></header>
+      <div class="body">
+        <span class="badge">✓ Driver signed · OTP verified · 08 Dec, 06:42 PM</span>
+        <div class="pair">
+          <div class="card"><div class="signarea"><div class="selfie" data-selfie></div><div data-sign="d" data-w="130"></div></div><div class="small">Driver-ன் கையெழுத்து</div></div>
+          <div class="card"><div class="signarea"><div data-seal="76"></div><div data-sign="c" data-w="110"></div></div><div class="small">நம்ம seal + sign (ஒரு தடவை upload)</div></div>
+        </div>
+        <div style="color:var(--text)">Approve அழுத்தினா seal போட்ட PDF தானா தயாராகி driver app-க்கும் போகும்.</div>
+      </div>
+      <footer><div class="btn ghost">View full PDF</div><div class="btn">Approve &amp; Seal</div></footer>
+    </div>
+  </div>
+</div>
+
+<script>
+const head = `<div class="head"><img src="logo.png" alt="Nesam Cabs"><div class="co"><b>Nesam Tours &amp; Travels Private Limited</b>77/B, Goundar Street, Koduvilarpatti,<br>Theni, Tamil Nadu 625534<br>90250 33330 · support@nesamcabs.com</div></div>
+<div class="title">DRIVER PARTNER AGREEMENT</div><div class="meta">Agreement NSM-AGR-000124 · Version 1 · Page 4 of 4</div>`;
+const terms = `<div class="terms">
+<p><b>12. Termination.</b> Either party may end this agreement by giving notice. Dues on either side are settled before the account is closed.</p>
+<p><b>13. Disputes.</b> The parties will first try to settle any dispute by discussion. Courts at Theni have jurisdiction.</p>
+<p><b>14. Declaration.</b> I confirm that the details and documents I gave are true, that I have read this agreement fully, and that I accept it.</p></div>`;
+function qr(){let r='';let s=7;for(let y=0;y<17;y++)for(let x=0;x<17;x++){s=(s*73+41)%997;const f=(x<5&&y<5)||(x>11&&y<5)||(x<5&&y>11);if(!f&&s%2)r+=`<rect x="${x}" y="${y}" width="1" height="1"/>`;}
+  const e=(x,y)=>`<rect x="${x+.5}" y="${y+.5}" width="4" height="4" fill="none" stroke="#1d2129"/><rect x="${x+1.7}" y="${y+1.7}" width="1.6" height="1.6"/>`;
+  return `<svg class="qr" viewBox="0 0 17 17" fill="#1d2129">${r}${e(0,0)}${e(12,0)}${e(0,12)}</svg>`;}
+const foot = `<div class="foot"><div class="small">Digitally signed and approved. The record holds the time, mobile number, device and IP address of each step.<br>Scan the code to check that this copy is genuine. <b style="color:var(--red)">SAMPLE</b></div>${qr()}</div>`;
+const signs = {
+  d:`<path d="M8 40C20 8 30 6 26 28S14 52 30 34s18-16 16-4 10 6 16-4 6-10 8 2 12 2 20-8-2 18 10 10 20-16 22-4 16 2 26-6"/><path d="M22 52c34-8 84-10 120-6" stroke-width="1.4"/>`,
+  c:`<path d="M10 34c10-18 26-30 24-14S22 52 40 36c10-9 14-2 18 2s12-14 20-10-4 20 12 8 14-26 20-16-6 24 10 14 22-8 36-14"/>`
+};
+const sign=(k,w)=>`<svg width="${w}" viewBox="0 0 164 60" fill="none" stroke="#1d3fa8" stroke-width="2.2" stroke-linecap="round">${signs[k]}</svg>`;
+let n=0;
+function seal(size){const id='s'+(n++);return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" fill="none" stroke="#1d3fa8">
+<circle cx="60" cy="60" r="57" stroke-width="3"/><circle cx="60" cy="60" r="38" stroke-width="1.5"/>
+<path id="${id}a" d="M13 60a47 47 0 0 1 94 0" stroke="none"/><path id="${id}b" d="M8 60a52 52 0 0 0 104 0" stroke="none"/>
+<g fill="#1d3fa8" stroke="none" font-family="Arial" font-weight="700" font-size="9.5" text-anchor="middle">
+<text><textPath href="#${id}a" startOffset="50%">NESAM TOURS &amp; TRAVELS</textPath></text>
+<text><textPath href="#${id}b" startOffset="50%">★ PRIVATE LIMITED ★</textPath></text>
+<text x="60" y="58" font-size="15">THENI</text><text x="60" y="73" font-size="10">SAMPLE</text></g></svg>`;}
+const face=`<svg width="100%" height="100%" viewBox="0 0 44 52" fill="#c2c7d0"><circle cx="22" cy="20" r="10"/><path d="M4 52c1-14 9-19 18-19s17 5 18 19z"/></svg>`;
+const fill=(s,h)=>document.querySelectorAll(s).forEach(el=>el.innerHTML=h(el));
+fill('[data-head]',()=>head);fill('[data-terms]',()=>terms);fill('[data-foot]',()=>foot);
+fill('[data-sign]',el=>sign(el.dataset.sign,+el.dataset.w));
+fill('[data-seal]',el=>seal(+el.dataset.seal));fill('[data-selfie]',()=>face);
+</script>
+</body>
+</html>

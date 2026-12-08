@@ -1,19 +1,23 @@
-// One driving licence has one Driver ID and one registration number has one Car ID. The claim of a number is a
+// One driving licence has one Driver ID and one registration number has one Car ID; one Aadhaar and one PAN have one
+// Driver ID and one fleet partner account. The claim of a number is a
 // document (identity_claims, id = HMAC of the number) taken inside the same transaction that writes the record, so
 // two requests at once cannot both win and a failed registration leaves nothing behind. identity_owners/{record id}
 // holds digests of the numbers a record was claimed with, which firestore.rules check at approval. Browsers and apps
 // can neither read nor write either collection.
 import { FieldValue, Timestamp, type DocumentData, type Firestore, type Transaction } from 'firebase-admin/firestore';
-import { claimId, isIdentity, normalizeIdentity, storedDigest, storedSpellings, type IdentityKind } from './domain/identityKeys';
+import { claimId, isIdentity, isPersonal, normalizeIdentity, storedDigest, storedSpellings, type IdentityKind, type IdentitySide } from './domain/identityKeys';
 
 export const CLAIMS = 'identity_claims';
 export const OWNERS = 'identity_owners';
 
-export type OwnerType = 'driver' | 'invite' | 'vehicle';
+/** `vendor`: held by a fleet partner's application. */
+export type OwnerType = 'driver' | 'invite' | 'vehicle' | 'vendor';
 export interface Owner { type: OwnerType; id: string }
 
 export interface Want {
   kind: IdentityKind;
+  /** For Aadhaar and PAN only: as a driver (the default) or as a fleet partner. */
+  side?: IdentitySide;
   number: string;
   owner: Owner;
   /** `reserved`: held for someone who has not signed up yet. It lapses at `reservedUntil`. */
@@ -27,6 +31,7 @@ export interface Want {
 
 export interface Drop {
   kind: IdentityKind;
+  side?: IdentitySide;
   number: string;
   owner: Owner;
   /** `release`: a typing mistake, the number is free again. `lock`: a real earlier number, kept with this owner. */
@@ -36,17 +41,27 @@ export interface Drop {
 /** What identity_owners records for a record: the number exactly as the record stores it. */
 export interface Proof { recordId: string; kind: IdentityKind; stored: string }
 
+const TAKEN: Record<IdentityKind, string> = {
+  licence: 'This driving licence is already registered with NESAM. Sign in with the registered mobile number, or call the NESAM office. A second Driver ID cannot be created.',
+  plate: 'This registration number already has a NESAM Car ID. Use Swap vehicle, or call the NESAM office. A second Car ID cannot be created.',
+  aadhaar: 'This Aadhaar number is already registered with NESAM. Sign in with the registered mobile number, or call the NESAM office.',
+  pan: 'This PAN is already registered with NESAM. Sign in with the registered mobile number, or call the NESAM office.',
+};
+const INVALID: Record<IdentityKind, string> = {
+  licence: 'Enter a valid driving licence number.',
+  plate: 'Enter a valid registration number (e.g. TN 01 AB 1234).',
+  aadhaar: 'Enter a valid 12-digit Aadhaar number.',
+  pan: 'Enter a valid PAN (e.g. ABCDE1234F).',
+};
 export class IdentityTaken extends Error {
   constructor(public readonly kind: IdentityKind) {
-    super(kind === 'licence'
-      ? 'This driving licence is already registered with NESAM. Sign in with the registered mobile number, or call the NESAM office. A second Driver ID cannot be created.'
-      : 'This registration number already has a NESAM Car ID. Use Swap vehicle, or call the NESAM office. A second Car ID cannot be created.');
+    super(TAKEN[kind]);
     this.name = 'IdentityTaken';
   }
 }
 export class IdentityInvalid extends Error {
   constructor(public readonly kind: IdentityKind) {
-    super(kind === 'licence' ? 'Enter a valid driving licence number.' : 'Enter a valid registration number (e.g. TN 01 AB 1234).');
+    super(INVALID[kind]);
     this.name = 'IdentityInvalid';
   }
 }
@@ -67,12 +82,18 @@ const free = claimIsFree;
 /** Records written before claims existed. Read inside the transaction, like the claim itself. */
 async function heldByOldRecord(db: Firestore, tx: Transaction, want: Want): Promise<boolean> {
   const spellings = storedSpellings(want.kind, want.number);
-  const collection = want.kind === 'licence' ? 'drivers' : 'vehicles';
-  const field = want.kind === 'licence' ? 'licenseNumber' : 'vehicleNumber';
+  const vendorSide = want.side === 'vendor';
+  // Where records keep this number. A fleet owner who gave only a PAN has it as the identity number.
+  const places: [string, string][] = want.kind === 'licence' ? [['drivers', 'licenseNumber']]
+    : want.kind === 'plate' ? [['vehicles', 'vehicleNumber']]
+      : vendorSide ? [['vendor_kyc', 'identityProof.number'], ...(want.kind === 'pan' ? [['vendor_kyc', 'identityProof.panNumber'] as [string, string]] : [])]
+        : [['driver_private', want.kind === 'aadhaar' ? 'identity.aadhaarNumber' : 'identity.panNumber']];
   const own = new Set([want.owner.id, ...(want.ownRecords ?? []), ...(want.inherit ?? []).map((o) => o.id)]);
-  for (let i = 0; i < spellings.length; i += 30) {
-    const snap = await tx.get(db.collection(collection).where(field, 'in', spellings.slice(i, i + 30)).limit(5));
-    if (snap.docs.some((d) => !own.has(d.id))) return true;
+  for (const [collection, field] of places) {
+    for (let i = 0; i < spellings.length; i += 30) {
+      const snap = await tx.get(db.collection(collection).where(field, 'in', spellings.slice(i, i + 30)).limit(5));
+      if (snap.docs.some((d) => !own.has(d.id))) return true;
+    }
   }
   return false;
 }
@@ -92,9 +113,9 @@ export async function planIdentity(
   const wants = changes.claim ?? [];
   const drops = changes.drop ?? [];
   for (const w of wants) if (!isIdentity(w.kind, w.number)) throw new IdentityInvalid(w.kind);
-  const wanted = wants.map((w) => ({ want: w, ref: db.collection(CLAIMS).doc(claimId(w.kind, w.number, secret)) }));
+  const wanted = wants.map((w) => ({ want: w, ref: db.collection(CLAIMS).doc(claimId(w.kind, w.number, secret, w.side)) }));
   if (new Set(wanted.map((w) => w.ref.id)).size !== wanted.length) throw new Error('The same number was asked for twice.');
-  const dropped = drops.map((d) => ({ drop: d, ref: db.collection(CLAIMS).doc(claimId(d.kind, d.number, secret)) }))
+  const dropped = drops.map((d) => ({ drop: d, ref: db.collection(CLAIMS).doc(claimId(d.kind, d.number, secret, d.side)) }))
     // Re-writing the same number differently is not a change of number.
     .filter((d) => !wanted.some((w) => w.ref.id === d.ref.id));
 
@@ -131,7 +152,8 @@ export async function planIdentity(
       tx.set(ref, { state: drop.how === 'lock' ? 'locked' : 'released', reservedUntil: null, updatedAt: stamp }, { merge: true });
       tx.create(ref.collection('events').doc(), { action: drop.how === 'lock' ? 'locked' : 'released', ownerType: drop.owner.type, ownerId: drop.owner.id, at: stamp });
     });
-    for (const p of changes.proofs ?? []) {
+    // firestore.rules compare these digests at approval; they exist for licences and registration numbers only.
+    for (const p of (changes.proofs ?? []).filter((x) => !isPersonal(x.kind))) {
       tx.set(db.collection(OWNERS).doc(p.recordId), { [p.kind === 'licence' ? 'licenceDigest' : 'vehicleDigest']: storedDigest(p.stored), updatedAt: stamp }, { merge: true });
     }
   };

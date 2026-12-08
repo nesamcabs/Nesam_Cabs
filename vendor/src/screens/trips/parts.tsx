@@ -160,7 +160,7 @@ export function DutyRow({ trip: t, bid, onAction, list }: { trip: MarketTrip; bi
   const actions: TicketAction[] = [];
   if (bid) actions.push({ label: `My bid ${rupees(bid.vendorCounterRate)}`, icon: 'create-outline', tone: 'bid', onPress: () => onAction({ kind: 'bid-detail', bid }) });
   else if (bidOpen) actions.push({ label: 'Place bid', icon: 'trending-up', tone: 'bid', onPress: () => onAction({ kind: 'bid', trip: t }) });
-  if (t.priority) actions.push({ label: 'Decline', icon: 'close', tone: 'bid', onPress: decline });
+  if (t.priority) actions.push({ label: 'Decline', icon: 'close', tone: 'quiet', onPress: decline });
   if (accept) {
     const pair = actions.length > 0;
     actions.push({ label: pair ? 'Accept' : 'Accept duty', icon: 'checkmark-done', tone: 'accept', amount: pair ? payout : undefined, onPress: () => onAction({ kind: 'accept', trip: t }) });
@@ -171,6 +171,7 @@ export function DutyRow({ trip: t, bid, onAction, list }: { trip: MarketTrip; bi
     <DutyTicket
       from={marketFrom(t)}
       to={marketTo(t)}
+      bookingId={t.bookingId}
       region={stateRoute([t.pickup.address, t.pickup.city].filter(Boolean).join(', '), [t.drop.address, t.drop.city].filter(Boolean).join(', '))}
       eta={untilMs > 0 ? untilText(untilMs) : undefined}
       time={pickup ? timeText(pickup) : t.pickup.time || '—'}
@@ -182,7 +183,8 @@ export function DutyRow({ trip: t, bid, onAction, list }: { trip: MarketTrip; bi
       vehicle={t.carName || t.vehicleCategory || 'Any vehicle'}
       fuel={t.fuelType ? (t.fuelType === 'cng' ? 'CNG' : 'Diesel / Petrol') : undefined}
       point={placeParts(t.pickup.address).join(', ') || marketFrom(t)}
-      pointAction={{ label: 'Map', onPress: () => openPickup(t) }}
+      dropPoint={placeParts(t.drop.address).join(', ')}
+      pointAction={{ label: 'Map', accessibilityLabel: 'Open the pickup on the map', onPress: () => openPickup(t) }}
       away={away}
       onShowAway={hasPoint && here.canAsk ? () => askForPosition((message) => flash(message, 'error')) : undefined}
       included={tags.included}

@@ -235,22 +235,16 @@ input:not(:focus):not([aria-invalid="true"]):not([data-invalid="true"]):invalid 
   background: transparent; color: var(--color-subtle); cursor: pointer;
 }
 .ds-collapse:hover { background: var(--color-hover); color: var(--color-body); }
-.ds-nav { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -13px; padding: 0 13px; }
-/* Group headings: a red tag and a fading rule, so each block of the menu is easy to find. */
-.ds-nav-group { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: 1px; font-weight: 800; text-transform: uppercase; padding: 16px 2px 7px; }
-.ds-nav-group > span { flex: none; padding: 4px 10px; border-radius: 6px; line-height: 1.35; background: var(--color-brand); color: #fff; }
-.ds-nav-group::after { content: ""; flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--color-brand), transparent); opacity: .35; }
+.ds-nav { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -13px; padding: 0 13px; }
+/* Group headings: a small red tag in the middle with a fading rule on each side. Groups never fold. */
+.ds-nav-group { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 10px; letter-spacing: .8px; font-weight: 800; text-transform: uppercase; padding: 14px 2px 6px; }
+.ds-nav-group > span { flex: none; padding: 2px 9px; border-radius: 5px; line-height: 1.5; background: var(--color-brand); color: #fff; }
+.ds-nav-group::before, .ds-nav-group::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--color-brand), transparent); opacity: .35; }
+.ds-nav-group::before { transform: scaleX(-1); }
 div:first-child > .ds-nav-group { padding-top: 6px; }
-.ds-sidebar[data-collapsed='true'] .ds-nav-group { justify-content: center; padding-inline: 0; }
+.ds-sidebar[data-collapsed='true'] .ds-nav-group { padding-inline: 0; }
 .ds-sidebar[data-collapsed='true'] .ds-nav-group > span { padding: 0 8px; }
-.ds-sidebar[data-collapsed='true'] .ds-nav-group::after { display: none; }
-/* A heading you can press to fold or open its group (6 Dec). */
-button.ds-nav-group--fold { width: 100%; border: 0; background: transparent; cursor: pointer; font-family: inherit; text-align: left; color: var(--color-brand); }
-button.ds-nav-group--fold:hover > span:first-child { filter: brightness(.94); }
-button.ds-nav-group--fold:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: 6px; }
-.ds-nav-group--fold > .ds-nav-count { padding: 0 5px; margin-left: -2px; }
-.ds-nav-group--fold .ds-nav-group__chev { order: 3; flex: none; color: var(--color-brand); transition: transform 150ms ease; }
-.ds-nav-group--fold[aria-expanded='false'] .ds-nav-group__chev { transform: rotate(-90deg); }
+.ds-sidebar[data-collapsed='true'] .ds-nav-group::before, .ds-sidebar[data-collapsed='true'] .ds-nav-group::after { display: none; }
 .ds-nav-item {
   position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 9px; margin: 1px 0;
   border: 0; border-radius: 7px; background: transparent; text-align: left; cursor: pointer;

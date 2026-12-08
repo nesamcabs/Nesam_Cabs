@@ -242,7 +242,7 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
       <Screen>
         <Feedback tone="error" message={error} />
         <Btn title="Try again" full onPress={refresh} />
-        <Btn title="Sign out" kind="text" full onPress={signOut} />
+        <Btn title="Log out" kind="text" full onPress={signOut} />
       </Screen>
     );
   }
@@ -339,7 +339,7 @@ export function AgentHome({ onSignOut }: { onSignOut: () => void }) {
         ) : <View style={styles.empty}><Text style={styles.centred}>No credits yet. Your share of each booking appears here.</Text></View>}
 
         {blockedCard}
-        <Btn title="Sign out" kind="text" full onPress={signOut} />
+        <Btn title="Log out" kind="text" full onPress={signOut} />
         </>
         ) : (
         <>

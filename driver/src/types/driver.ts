@@ -220,6 +220,8 @@ export type BookingStatus = 'Pending' | 'Approved' | 'Confirmed' | 'Assigned' | 
 
 export interface TripLocation {
   address: string;
+  /** On an open duty: the place's district, which is all a partner reads before taking it. */
+  district?: string;
   lat?: number;
   lng?: number;
 }

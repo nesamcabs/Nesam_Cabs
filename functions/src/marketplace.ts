@@ -53,6 +53,8 @@ import {
   DRIVER_GROUPS, DriverGroup, autoTripTypeOf, driverGroupBlocker, driverGroupOf, bidStartOf } from './domain/publishing';
 import { DISPATCHING, afterPriorityPublish, bookingPriorityOf, endPriorityDispatch, marketPriorityOf, planPriorityDispatch, priorityStartOf, writePriorityPublish, type PriorityPlan, type PriorityStart } from './priorityDispatch';
 import { asOffered, driverReportText } from './domain/driverReporting';
+import { districtOf } from './domain/district';
+import { ensureBookingDistricts } from './bookingDistricts';
 
 /** Names of the places a tour passes through between pickup and drop (booking.stops), at most ten. */
 const viaNames = (b: Record<string, any>): string[] =>
@@ -244,8 +246,9 @@ function marketOfferBase(bookingId: string, b: DocumentData, category: ReturnTyp
   return {
     id: bookingId, bookingId: code(b, bookingId), route: `${from} → ${text(b.drop)}`,
     // Area only, approximate coordinates: the exact address is shared once the trip is theirs.
-    pickup: { address: from, city: from, time: text(b.time), ...(Number.isFinite(b.pickupLat) ? { lat: Math.round(b.pickupLat * 100) / 100, lng: Math.round(b.pickupLng * 100) / 100 } : {}) },
-    drop: { address: text(b.drop), city: text(b.drop), ...(Number.isFinite(b.dropLat) ? { lat: Math.round(b.dropLat * 100) / 100, lng: Math.round(b.dropLng * 100) / 100 } : {}) },
+    // Before a duty is theirs, partners read district to district (domain/district.ts).
+    pickup: { address: from, city: from, district: text(b.pickupDistrict) || districtOf(text(b.pickupAddress), text(b.pickup)), time: text(b.time), ...(Number.isFinite(b.pickupLat) ? { lat: Math.round(b.pickupLat * 100) / 100, lng: Math.round(b.pickupLng * 100) / 100 } : {}) },
+    drop: { address: text(b.drop), city: text(b.drop), district: text(b.dropDistrict) || districtOf(text(b.dropAddress), text(b.drop)), ...(Number.isFinite(b.dropLat) ? { lat: Math.round(b.dropLat * 100) / 100, lng: Math.round(b.dropLng * 100) / 100 } : {}) },
     travelDate: text(b.date), service: text(b.service), tripType: text(b.tripType),
     // Tells the driver app this is a local duty (it rings), whatever the admin called the service.
     ...(b.autoReleaseEligible === true ? { localDuty: true } : {}),
@@ -626,6 +629,8 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
   const ref = db.doc(`bookings/${bookingId}`);
   const market = db.doc(`marketplace_trips/${bookingId}`);
   const modeKey = mode === 'bid_review' ? 'bid' : 'fixed';
+  // The district comes from the map point, before the offer is written.
+  await ensureBookingDistricts(bookingId);
 
   // Priority Dispatch (Service & Fare Settings → Driver priority): a Fixed payout duty for Drivers only or All eligible
   // partners, for a service with priority on. The partners are ranked before the transaction; every accept re-checks its own.

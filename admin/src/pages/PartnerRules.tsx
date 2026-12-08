@@ -4,6 +4,7 @@ import { ActionError, callFunction } from "../services/callables";
 import { EDITABLE_RULES, FIXED_RULES, RULE_GROUPS, SET_ELSEWHERE, ruleProblem, rulesInForce, type EditableRule } from "../domain/partnerRules";
 import { useAccess, useCan, useCanDo } from "../components/AccessContext";
 import IdentityRecordsCard from "../components/IdentityRecordsCard";
+import DuplicateNumbersCard from "../components/DuplicateNumbersCard";
 import DutyVisibility from "../components/DutyVisibility";
 import HillStationRulesCard from "../components/HillStationRulesCard";
 import DispatchRulesCard from "../components/DispatchRulesCard";
@@ -187,6 +188,7 @@ export default function PartnerRules({ onNavigate, embedded, onDirtyChange }: { 
       </div>
 
       {isMaster ? <IdentityRecordsCard /> : null}
+      {isMaster ? <DuplicateNumbersCard /> : null}
 
       <section className={card} aria-label="Fixed rules">
         <h2 className={heading}>Fixed rules <span className="font-medium text-muted text-[12px]">· shown for reference, not changed here</span></h2>

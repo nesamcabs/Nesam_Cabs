@@ -27,6 +27,7 @@ import type {
 import { withRetry, withTimeout } from '../utils/retry';
 import { buildFleetDetails, emptyVehicle, fleetIsComplete } from '../utils/fleet';
 import { callFunction } from './callables';
+import { holdNumbers } from './identityNumbers';
 
 const VENDORS = 'vendors';
 
@@ -286,6 +287,9 @@ export async function saveBusinessAccountStep(
 /** Step 2 (identity & business documents). Saves vendor_kyc identity number + public document metadata. */
 export async function saveDocumentsStep(record: VendorRecord, documents: import('../types/vendor').VendorDocuments, identityNumber: string, panNumber = ''): Promise<void> {
   const uid = requireUid();
+  // One Aadhaar and one PAN, one partner account: the server takes them before anything is saved.
+  const type = documents.identityProof.type;
+  await holdNumbers('vendor', { aadhaar: type === 'AADHAAR' ? identityNumber : '', pan: type === 'PAN' ? identityNumber : panNumber });
   const batch = writeBatch(db);
   batch.set(doc(db, VENDOR_KYC_COLLECTION, uid), { identityProof: { type: documents.identityProof.type, number: identityNumber, panNumber }, updatedAt: serverTimestamp() }, { merge: true });
   batch.set(
@@ -303,6 +307,8 @@ export async function saveDocumentsStep(record: VendorRecord, documents: import(
 /** Step 3 (spec page 13: "fleet documentation"). */
 export async function saveFleetStep(record: VendorRecord, fleet: FleetDetails): Promise<void> {
   const uid = requireUid();
+  // One registration number, one Car ID: the application holds its vehicles until they get theirs.
+  await holdNumbers('vendor', { plates: fleet.plates });
   await withTimeout(
     updateDoc(doc(db, VENDORS, uid), {
       fleet,
@@ -435,8 +441,8 @@ async function existingRole(uid: string): Promise<'customer' | 'driver' | null> 
 
 const roleConflictMessage = (role: 'customer' | 'driver', phone: string) =>
   role === 'driver'
-    ? `${phone} is already registered as a NESAM driver. A fleet partner account needs a different mobile number — sign out and use your business number, or call the NESAM office to convert this account.`
-    : `${phone} is already used for a NESAM customer account (booking app). A fleet partner account needs a different mobile number — sign out and use your business number, or call the NESAM office.`;
+    ? `${phone} is already registered as a NESAM driver. A fleet partner account needs a different mobile number — log out and use your business number, or call the NESAM office to convert this account.`
+    : `${phone} is already used for a NESAM customer account (booking app). A fleet partner account needs a different mobile number — log out and use your business number, or call the NESAM office.`;
 
 /** The other kind of NESAM account this number already has, if any: sign-up cannot go on then. */
 export async function signupRoleConflict(): Promise<'customer' | 'driver' | null> {

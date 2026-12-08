@@ -215,7 +215,7 @@ export function ProfileScreen() {
         {fleet ? null : <ActionRow icon="shield" title="Cancellation policy" sub="Charges and waivers for duty cancellations" iconColor="#2F5BD3" onPress={() => setPolicyOpen(true)} />}
         <ActionRow icon="document" title="Email NESAM" sub={SUPPORT_EMAIL} iconColor="#2F5BD3" onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
         <ActionRow icon="trash" title={deleting ? 'Sending request…' : 'Delete my account'} sub="NESAM verifies and settles before deleting" iconColor={nx.redDark} onPress={() => setDeletionOpen(true)} />
-        <ActionRow icon="logout" title="Sign out" iconColor={nx.red} onPress={() => setSignOutOpen(true)} danger last />
+        <ActionRow icon="logout" title="Log out" iconColor={nx.red} onPress={() => setSignOutOpen(true)} danger last />
       </View>
     </View>
   );

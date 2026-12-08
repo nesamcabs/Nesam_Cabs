@@ -18,6 +18,7 @@ function filled(): RegistrationData {
   const d = emptyRegistration('+91 98765 43210');
   d.profile = { ...d.profile, photoUrl: 'https://x/selfie.jpg' };
   d.license = { number: 'TN01 20190012345', expiryDate: '2099-01-01', frontPhotoUrl: 'u', backPhotoUrl: 'u' };
+  d.identity = { ...d.identity, aadhaarNumber: '234123412346', aadhaarFrontUrl: 'u', aadhaarBackUrl: 'u' };
   d.vehicle = {
     ...d.vehicle,
     vehicleNumber: 'TN 01 AB 1234',
@@ -48,10 +49,12 @@ describe('onboarding validation (spec page 13)', () => {
 
   it('asks only for what the add forms ask', () => {
     const d = emptyRegistration('+91 98765 43210');
-    expect(Object.keys(validateStep(1, d, { today: TODAY, autoDetect: true })).sort()).toEqual(['dlBack', 'dlFront', 'licenseExpiry', 'licenseNumber', 'photoUrl']);
-    // No name, date of birth, address, Aadhaar, PAN, emergency contact or bank is ever required.
+    expect(Object.keys(validateStep(1, d, { today: TODAY, autoDetect: true })).sort()).toEqual(['aadhaarBack', 'aadhaarFront', 'aadhaarNumber', 'dlBack', 'dlFront', 'licenseExpiry', 'licenseNumber', 'photoUrl']);
+    // An approved driver refreshing papers is not held back for an Aadhaar.
+    expect(validateStep(1, d, { today: TODAY, update: true })).not.toHaveProperty('aadhaarNumber');
+    // No name, date of birth, address, PAN, emergency contact or bank is ever required.
     const all = { ...validateStep(1, d, { today: TODAY, autoDetect: true }), ...validateStep(2, d, { today: TODAY, autoDetect: true }) };
-    for (const k of ['dob', 'gender', 'address', 'city', 'pincode', 'emergencyContact', 'aadhaarNumber', 'panNumber', 'accountNumber', 'ifsc', 'color', 'insuranceNumber', 'statePermitNumber']) {
+    for (const k of ['dob', 'gender', 'address', 'city', 'pincode', 'emergencyContact', 'panNumber', 'accountNumber', 'ifsc', 'color', 'insuranceNumber', 'statePermitNumber']) {
       expect(all).not.toHaveProperty(k);
     }
   });

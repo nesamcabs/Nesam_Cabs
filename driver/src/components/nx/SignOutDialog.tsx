@@ -12,13 +12,13 @@ export function SignOutDialog({ visible, onClose, onSignOut }: { visible: boolea
     <NxDialog
       visible={visible}
       onClose={onClose}
-      title="Sign out?"
+      title="Log out?"
       hideHeader
       compact
       footer={
         <View style={styles.buttons}>
           <NxButton title="Stay" variant="secondary" compact onPress={onClose} style={styles.button} />
-          <NxButton title="Sign out" compact onPress={onSignOut} style={styles.button} />
+          <NxButton title="Log out" compact onPress={onSignOut} style={styles.button} />
         </View>
       }
     >
@@ -26,8 +26,8 @@ export function SignOutDialog({ visible, onClose, onSignOut }: { visible: boolea
         <View style={styles.mark}>
           <NxIcon name="logout" size={22} color={nx.red} />
         </View>
-        <Text style={styles.title} accessibilityRole="header">Sign out?</Text>
-        <Text style={styles.sub}>You will need an OTP to sign in again.</Text>
+        <Text style={styles.title} accessibilityRole="header">Log out?</Text>
+        <Text style={styles.sub}>You will need an OTP to log in again.</Text>
       </View>
     </NxDialog>
   );

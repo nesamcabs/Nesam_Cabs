@@ -162,13 +162,14 @@ const TOWN_KMPH = 24;
 const NO_RING = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as ViewStyle) : null;
 
 /** One end of the route: a round green mark for pickup, a square red one for the drop. */
-function Stop({ drop, label, address }: { drop?: boolean; label: string; address: string }) {
+function Stop({ drop, label, district, address }: { drop?: boolean; label: string; /** Read first, with the address small under it. */ district?: string; address: string }) {
   return (
     <View style={styles.stop}>
       <View style={[styles.mark, drop && styles.markDrop]}><View style={[styles.markCore, drop && styles.markCoreDrop]} /></View>
       <View style={styles.stopText}>
         <Text style={[styles.stopLabel, drop && { color: RED }]} numberOfLines={1}>{label}</Text>
-        <Text style={styles.address} numberOfLines={2}>{address || '—'}</Text>
+        {district ? <Text style={styles.district} numberOfLines={1}>{district}</Text> : null}
+        <Text style={district ? styles.addressSmall : styles.address} numberOfLines={2}>{address || '—'}</Text>
       </View>
     </View>
   );
@@ -219,6 +220,10 @@ function RequestSheet({ fleet, offer, mayBid, left, away, busy, refused, onDecli
         {refused ? null : <View style={[styles.trackFill, { width: `${share * 100}%` }, urgent && { backgroundColor: AMBER }]} />}
       </View>
 
+      {offer.bookingId ? (
+        <View style={styles.idTag}><Text style={styles.idText} numberOfLines={1}><Text style={styles.idName}>Booking ID: </Text>{offer.bookingId}</Text></View>
+      ) : null}
+
       <Pressable onPress={onDetails} accessibilityRole="button" accessibilityLabel="Open ride details" style={({ pressed }) => pressed && { opacity: 0.85 }}>
         <View style={styles.pay}>
           {fleet ? null : (
@@ -234,9 +239,9 @@ function RequestSheet({ fleet, offer, mayBid, left, away, busy, refused, onDecli
         </View>
         <View style={styles.route}>
           <View style={styles.stops}>
-            <Stop label={distance ? `PICKUP • ${distance.toUpperCase()} AWAY` : 'PICKUP'} address={offer.pickup.address} />
+            <Stop label={distance ? `PICKUP • ${distance.toUpperCase()} AWAY` : 'PICKUP'} district={offer.pickup.district} address={offer.pickup.address} />
             <View style={styles.link} />
-            <Stop drop label={rental ? 'RENTAL' : 'DROP'} address={rental ? 'Drive as the customer asks, within the package' : offer.drop.address} />
+            <Stop drop label={rental ? 'RENTAL' : 'DROP'} district={rental ? undefined : offer.drop.district} address={rental ? 'Drive as the customer asks, within the package' : offer.drop.address} />
           </View>
           {ride ? <DropTripCard time={ride.shown} km={tripKm} label={`Ride to drop ${ride.said}${tripKm ? `, ${tripKm}` : ''}`} /> : null}
         </View>
@@ -289,6 +294,11 @@ const styles = StyleSheet.create({
   markCoreDrop: { borderRadius: 2, backgroundColor: RED },
   stopLabel: { fontSize: 10.5, lineHeight: 15, fontWeight: '800', letterSpacing: 0.8, color: nx.green },
   address: { fontSize: 14, lineHeight: 19, fontWeight: '700', color: INK, marginTop: 1 },
+  district: { fontSize: 17, lineHeight: 22, fontWeight: '900', color: INK },
+  addressSmall: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: nx.muted },
+  idTag: { alignSelf: 'center', maxWidth: '100%', marginBottom: 10, paddingHorizontal: 12, paddingVertical: 3, borderRadius: 20, borderWidth: 1, borderColor: nx.fieldLine, backgroundColor: nx.white },
+  idText: { fontSize: 11.5, lineHeight: 16, fontWeight: '800', color: '#000000' },
+  idName: { fontWeight: '700' },
   link: { width: 2, height: 12, marginLeft: 9, marginVertical: 1, backgroundColor: nx.fieldLine },
   route: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   stops: { flex: 1, minWidth: 0 },

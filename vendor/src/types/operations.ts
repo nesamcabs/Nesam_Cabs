@@ -21,8 +21,9 @@ export interface MarketTrip {
   bookingId: string;
   route: string;
   /** Area-level places; lat / lng are approximate (about a kilometre) and only on duties that carry them. */
-  pickup: { address: string; city: string; time: string; lat?: number; lng?: number };
-  drop: { address: string; city: string; lat?: number; lng?: number };
+  /** `district` is what a partner reads before taking the duty; absent on duties published before it was sent. */
+  pickup: { address: string; city: string; district?: string; time: string; lat?: number; lng?: number };
+  drop: { address: string; city: string; district?: string; lat?: number; lng?: number };
   /** The expense terms the duty was published on (Publish duty); null for a duty published without them. */
   terms?: DutyTerms | null;
   /** A tour's places between pickup and drop, in order (Multicity / round trip). */

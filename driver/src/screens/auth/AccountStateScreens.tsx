@@ -16,7 +16,7 @@ function Actions({ onSignOut, children }: { onSignOut: () => void; children?: Re
     <View style={styles.actions}>
       {children}
       <NxButton title={`Call support · ${SUPPORT.display}`} icon="phone" variant="secondary" onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
-      <NxButton title="Sign out" icon="logout" variant="ghost" onPress={onSignOut} />
+      <NxButton title="Log out" icon="logout" variant="ghost" onPress={onSignOut} />
     </View>
   );
 }
@@ -162,7 +162,7 @@ function HeldView({ driver, onSignOut }: { driver: DriverAccount['driver']; onSi
           <Animated.View style={shake}><NxIcon name="phone" size={26} color={nx.white} strokeWidth={2} /></Animated.View>
         </Pressable>
         <Text style={held.number}>Call support · {SUPPORT.display}</Text>
-        <NxButton title="Sign out" icon="logout" variant="ghost" onPress={onSignOut} style={held.signOut} />
+        <NxButton title="Log out" icon="logout" variant="ghost" onPress={onSignOut} style={held.signOut} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -192,7 +192,7 @@ export function LoadErrorScreen({ message, onRetry, onSignOut }: { message: stri
         <NxInfo tone="red">{message}</NxInfo>
         <View style={styles.actions}>
           <NxButton title="Try again" icon="refresh" onPress={onRetry} />
-          <NxButton title="Sign out" icon="logout" variant="ghost" onPress={onSignOut} />
+          <NxButton title="Log out" icon="logout" variant="ghost" onPress={onSignOut} />
         </View>
       </AuthCard>
     </AuthFrame>

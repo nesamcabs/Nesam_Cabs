@@ -25,6 +25,8 @@ export { savePartnerRules } from './partnerRulesConfig';
 // One driving licence, one Driver ID; one registration number, one Car ID.
 export { submitDriverRegistration, createDriverInvite, revokeDriverInvite, officeCreateDriver, changeDriverLicence, changeDriverCab, registerVehicle, changeVehicleNumber, attachDriverVehicle, checkDriverLicence } from './identityRegistration';
 export { backfillIdentityClaims } from './identityBackfill';
+export { fillBookingDistricts } from './bookingDistricts';
+export { checkIdentityNumbers, holdIdentityNumbers, releaseIdentityNumber, listDuplicateNumbers } from './identityNumbers';
 export { saveNightAllowance } from './nightAllowanceConfig';
 export { saveNotificationSounds } from './notificationSounds';
 export { getVendorReliability } from './vendorReliability';

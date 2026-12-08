@@ -12,7 +12,7 @@ const CHECK_EVERY_MS = 2 * 60 * 1000;
 const KEY = 'nesam.deviceId';
 
 const MESSAGES = {
-  ended: 'You were signed out of this phone because your ID was signed in on another phone, or NESAM or your partner logged this phone out. Sign in again with OTP to use this phone.',
+  ended: 'You were logged out of this phone because your ID was signed in on another phone, or NESAM or your partner logged this phone out. Sign in again with OTP to use this phone.',
   blocked: 'NESAM office has blocked this phone for your ID. Please call the office.',
   busy: 'A trip is running on your other phone. Finish that trip, or call the NESAM office.',
 } as const;
@@ -63,7 +63,7 @@ export function useDeviceSession(uid: string | undefined, role: 'driver' | 'vend
         }, 30000);
         if (alive && result !== 'ok' && MESSAGES[result]) {
           alive = false;
-          Alert.alert('Signed out', MESSAGES[result]);
+          Alert.alert('Logged out', MESSAGES[result]);
           leave.current();
         }
       } catch {

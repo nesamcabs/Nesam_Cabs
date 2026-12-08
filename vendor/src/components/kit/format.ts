@@ -62,8 +62,8 @@ export function tripTypeLabel(raw: string): string {
 }
 
 export const marketType = (t: MarketTrip): string => tripTypeLabel(`${t.tripType} ${t.service}`);
-export const marketFrom = (t: MarketTrip): string => townOf(t.pickup.city || t.pickup.address);
-export const marketTo = (t: MarketTrip): string => townOf(t.drop.city || t.drop.address);
+export const marketFrom = (t: MarketTrip): string => t.pickup.district || townOf(t.pickup.city || t.pickup.address);
+export const marketTo = (t: MarketTrip): string => t.drop.district || townOf(t.drop.city || t.drop.address);
 
 // The states duties run through, for the route's state tag ("TN-KL": pickup state, then drop state).
 const STATES: [RegExp, string][] = [

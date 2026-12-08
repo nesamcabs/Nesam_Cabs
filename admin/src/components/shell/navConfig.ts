@@ -14,8 +14,6 @@ export interface NavGroup {
   /** Empty = no heading (the Dashboard stands alone at the top). */
   label: string;
   items: NavItem[];
-  /** Starts folded until the admin opens it (the choice is remembered per browser). */
-  startsClosed?: boolean;
 }
 
 /**

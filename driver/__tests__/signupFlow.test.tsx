@@ -15,6 +15,7 @@ jest.mock('../src/components/KeyboardAvoid', () => ({ KeyboardAvoid: ({ children
 jest.mock('../src/components/nx/Brand', () => ({ NxBrand: () => null, NxLogo: () => null }));
 jest.mock('../src/services/callables', () => ({ ActionError: class ActionError extends Error {}, callFunction: jest.fn(async () => ({ missing: [] })) }));
 jest.mock('../src/services/driverService', () => ({ registerDriver: jest.fn(), resubmitDriverDocuments: jest.fn() }));
+jest.mock('../src/services/backend', () => ({ callPublicBackend: jest.fn(async () => { throw new Error('not published'); }) }));
 jest.mock('../src/services/storageService', () => ({ pickImage: jest.fn(), uploadDriverImage: jest.fn(), describeUploadError: () => '', uriToBlob: jest.fn() }));
 
 import { RegistrationScreen } from '../src/screens/RegistrationScreen';
@@ -64,6 +65,7 @@ it('a bike is asked for no permit or FC; a cab is', async () => {
   const filled = blank();
   filled.profile = { ...filled.profile, name: 'Test Rider', photoUrl: 'u' };
   filled.license = { number: 'TN01 20190012345', expiryDate: '2099-01-01', frontPhotoUrl: 'u', backPhotoUrl: 'u' };
+  filled.identity = { ...filled.identity, aadhaarNumber: '234123412346', aadhaarFrontUrl: 'u', aadhaarBackUrl: 'u' };
   for (const [kind, asked] of [['Bike', false], ['Cab', true]] as const) {
     await open({ initial: filled });
     await press(kind);
@@ -71,7 +73,7 @@ it('a bike is asked for no permit or FC; a cab is', async () => {
     expect(words()).toContain('Register new vehicle');
     expect(words().includes('Fitness certificate (FC)')).toBe(asked);
     expect(words().includes('Permit valid till')).toBe(asked);
-    expect(words().includes('Back photo (number plate visible)')).toBe(!asked);
+    expect(words().includes('Back photo')).toBe(!asked);
     await act(async () => { tree.unmount(); });
     await require('@react-native-async-storage/async-storage').clear();
   }

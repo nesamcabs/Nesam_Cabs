@@ -5,7 +5,7 @@
 //
 //   vendors/{uid}/onboarding/{category}/{ts}_{rand}_{name}   onboarding documents
 //   vendors/{uid}/vehicles/{vehicleId}/{kind}-{ts}.{ext}       fleet vehicle documents
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
@@ -120,6 +120,20 @@ export async function pickUploadFile(chooseSource: () => Promise<UploadSource | 
 /** Scanning a paper or a vehicle: the camera only, with no file or gallery choice. Null when cancelled. */
 export function pickScanFile(): Promise<LocalFile | null> {
   return Platform.OS === 'web' ? pickFromBrowser(true) : pickPhoto('camera');
+}
+
+/** A paper or a vehicle photo: taken now, or one already in the gallery. Null when cancelled. */
+export async function pickScanOrGallery(title: string): Promise<LocalFile | null> {
+  // A phone browser's own chooser offers Camera and Gallery, and must open straight from the tap.
+  if (Platform.OS === 'web') return pickFromBrowser(false, 'image/*');
+  const source = await new Promise<'camera' | 'library' | null>((resolve) => {
+    Alert.alert(title, 'Take a new photo or choose one from your gallery.', [
+      { text: 'Camera', onPress: () => resolve('camera') },
+      { text: 'Gallery', onPress: () => resolve('library') },
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
+    ], { cancelable: true, onDismiss: () => resolve(null) });
+  });
+  return source ? pickPhoto(source) : null;
 }
 
 /** A paper that came as a PDF, such as an insurance policy or a fitness certificate. Null when cancelled. */

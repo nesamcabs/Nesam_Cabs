@@ -1,5 +1,5 @@
 // Driver onboarding validation. The same set as the vendor app's Add driver and Register vehicle forms:
-//   step 1  name, selfie, driving licence (front and back); Aadhaar and PAN optional
+//   step 1  name, selfie, driving licence and Aadhaar (front and back each); PAN optional
 //   step 2  vehicle: number, make, model, category, year, seats, RC front and back, insurance, permit, FC and the
 //           vehicle photo. A bike has no permit or FC and needs its back photo too.
 // Vendor employee drivers have step 1 only — their vehicle is assigned by the
@@ -110,11 +110,16 @@ export function validateStep(step: number, d: RegistrationData, opts: ValidateOp
     if (l.expiryDate && !isFutureDate(l.expiryDate, today)) e.licenseExpiry = 'Licence has expired';
     req('dlFront', l.frontPhotoUrl, 'Licence front photo is required');
     req('dlBack', l.backPhotoUrl, 'Licence back photo is required');
-    // Aadhaar and PAN are optional; a number that is entered must be valid.
+    // Aadhaar is compulsory (not asked again of an approved driver refreshing papers); PAN is optional. A number that is entered must be valid.
     const id = d.identity;
     const was = opts.originalIdentity;
     const aadhaar = normalizeAadhaar(id?.aadhaarNumber);
     const pan = normalizePan(id?.panNumber);
+    if (!opts.update) {
+      req('aadhaarNumber', aadhaar, 'Aadhaar number is required');
+      req('aadhaarFront', id?.aadhaarFrontUrl ?? '', 'Aadhaar front photo is required');
+      req('aadhaarBack', id?.aadhaarBackUrl ?? '', 'Aadhaar back photo is required');
+    }
     if (aadhaar && (!was || aadhaar !== normalizeAadhaar(was.aadhaarNumber)) && !isValidAadhaar(aadhaar)) e.aadhaarNumber = 'Enter a valid 12-digit Aadhaar number';
     if (pan && (!was || pan !== normalizePan(was.panNumber)) && !PAN_RE.test(pan)) e.panNumber = 'Enter a valid PAN (e.g. ABCDE1234F)';
   }

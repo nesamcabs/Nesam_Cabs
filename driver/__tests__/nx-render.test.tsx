@@ -244,7 +244,7 @@ describe('tab screens render', () => {
 
   it('Profile is a short menu; each option opens its own page', () => {
     const menu = textOf(mount(<ProfileScreen />));
-    for (const t of ['Personal details', 'Vehicle', 'Penalties', 'Sign out']) expect(menu).toContain(t);
+    for (const t of ['Personal details', 'Vehicle', 'Penalties', 'Log out']) expect(menu).toContain(t);
     // the long detail rows live on their own pages now
     expect(menu).not.toContain('Registration');
     expect(menu).not.toContain('Contact & payout account');

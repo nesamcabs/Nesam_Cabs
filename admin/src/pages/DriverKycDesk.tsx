@@ -17,6 +17,7 @@ import { OTHER_REASON, accountReasons } from "../domain/accountReasons";
 import { formatName } from "../domain/names";
 import { ActionError, callFunction } from "../services/callables";
 import { displayName } from "../utils/displayFormat";
+import "../styles/driverReview.css";
 
 // drivers/{uid} as written by the driver app's signup wizard.
 interface DriverDoc {
@@ -86,23 +87,23 @@ function Detail({ label, value }: { label: string; value?: ReactNode }) {
 
 function DocImage({ label, url, expiry }: { label: string; url?: string; expiry?: string }) {
   return (
-    <div className="border border-line rounded-xl p-2 bg-surface-2">
+    <figure className="dkr-doc">
       {url ? (
         <a href={url} target="_blank" rel="noreferrer" title="Open full size">
-          <img src={url} alt={label} className="h-28 w-full object-cover rounded-lg hover:opacity-90" />
+          <img src={url} alt={label} />
         </a>
       ) : (
-        <div className="h-28 w-full rounded-lg bg-line-soft flex items-center justify-center text-[11px] text-faint">Not uploaded</div>
+        <div className="dkr-doc-empty">Not uploaded</div>
       )}
-      <div className="flex items-center justify-between mt-1.5 gap-1">
-        <span className="text-[11px] font-semibold text-body truncate">{label}</span>
+      <figcaption>
+        <b>{label}</b>
         {expiry && (
-          <span className={`text-[10px] font-bold ${isExpired(expiry) ? "text-brand" : "text-green-700"}`}>
+          <span className={isExpired(expiry) ? "text-brand" : "text-green-700"}>
             {isExpired(expiry) ? "Expired" : `till ${expiry}`}
           </span>
         )}
-      </div>
-    </div>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -186,7 +187,7 @@ export default function DriverKycDesk() {
 
   const openReview = (d: DriverDoc) => {
     setSelected(d);
-    setNameDraft(d.name || "");
+    setNameDraft(formatName(d.name || ""));
     setReason(d.rejectionReason || "");
     setActionError("");
   };
@@ -320,6 +321,11 @@ export default function DriverKycDesk() {
   const li = d?.licenseInfo || {};
   const idn = d?.identity || {};
   const bank = d?.bank || {};
+  // A fleet driver without a vehicle of their own has no vehicle details or papers to check.
+  const fleetOnly = !!d?.vendorName && !(vi.vehicleNumber || d.vehicleNumber) &&
+    ![vi.rcDocUrl, vi.insuranceDocUrl, vi.fitnessDocUrl, vi.statePermitDocUrl, vi.frontPhotoUrl].some(Boolean);
+  // The name box matters only while there is something to approve.
+  const canApprove = !!d && d.status !== "Suspended" && (d.status !== "Approved" || d.docStatus !== "Approved");
 
   return (
     <div className="p-6 space-y-5">
@@ -453,117 +459,123 @@ export default function DriverKycDesk() {
       {/* Review modal */}
       {d && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-5xl w-full shadow-2xl max-h-[92vh] flex flex-col">
-            <div className="flex items-center justify-between border-b px-6 py-4">
-              <div className="flex items-center gap-3">
-                {d.photoUrl && (
-                  <a href={d.photoUrl} target="_blank" rel="noreferrer">
-                    <img src={d.photoUrl} alt="" className="w-12 h-12 rounded-xl object-cover" />
-                  </a>
-                )}
-                <div>
-                  <h3 className="text-base font-bold text-ink">{displayName(d.name) || "Name not recorded yet"}</h3>
-                  <p className="text-[11px] text-faint">
-                    {d.phone} • Submitted {fmtDate(d.submittedAt || d.createdAt)}
-                  </p>
-                </div>
-                <span className={`ml-2 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusPill[d.status || "Pending"]}`}>
+          <div className={`dkr ${fleetOnly ? "dkr--fleet" : ""}`} role="dialog" aria-modal="true" aria-label="Driver details">
+            <header className="dkr-head">
+              {d.photoUrl && (
+                <a href={d.photoUrl} target="_blank" rel="noreferrer" className="dkr-face">
+                  <img src={d.photoUrl} alt="" />
+                </a>
+              )}
+              <h3>{displayName(d.name) || "Name not recorded yet"}</h3>
+              <p>{d.phone} • Submitted {fmtDate(d.submittedAt || d.createdAt)}</p>
+              <div className="dkr-pills">
+                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusPill[d.status || "Pending"]}`}>
                   {d.status}
                 </span>
                 {d.status === "Approved" && d.docStatus === "Pending" && (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-yellow-50 text-yellow-700 border-yellow-200">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-yellow-50 text-yellow-700 border-yellow-200">
                     Documents updated
                   </span>
                 )}
               </div>
-              <button onClick={() => setSelected(null)} className="text-faint hover:text-ink text-lg font-bold">✕</button>
-            </div>
+              <button type="button" onClick={() => setSelected(null)} className="dkr-close" aria-label="Close">✕</button>
+            </header>
 
-            <div className="overflow-y-auto px-6 py-5 space-y-5">
-              <div className="grid md:grid-cols-3 gap-5">
-                <div>
-                  <p className="text-[12px] font-bold text-ink mb-1">Driver</p>
-                  <label className="text-[11px] text-faint block mt-1">Name as on licence {d.name ? "" : "(required to approve)"}</label>
-                  <input
-                    value={nameDraft}
-                    onChange={(e) => setNameDraft(e.target.value)}
-                    placeholder="Full name"
-                    className="w-full p-2 border border-line rounded-lg text-[12px] mb-1"
-                  />
+            <div className="dkr-body">
+              <div className="dkr-cards">
+                <section className="dkr-card">
+                  <h4>Driver</h4>
+                  {canApprove ? (
+                    <label className="dkr-name">
+                      Name as on licence {d.name ? "" : "(required to approve)"}
+                      <input value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} placeholder="Full name" />
+                    </label>
+                  ) : (
+                    <Detail label="Name" value={displayName(d.name)} />
+                  )}
                   <Detail label="Mobile" value={d.phone} />
-                  <Detail label="Nesam Partner" value={d.vendorName || "Nesam Driver (independent)"} />
+                  <Detail label="Nesam Partner" value={d.vendorName ? displayName(d.vendorName) : "Nesam Driver (independent)"} />
+                  {fleetOnly && <Detail label="Vehicle" value="Assigned by partner" />}
                   {d.email && <Detail label="Email" value={d.email} />}
                   {d.dob && <Detail label="DOB" value={d.dob} />}
                   {d.address && <Detail label="Address" value={[d.address, d.city, d.pincode].filter(Boolean).join(", ")} />}
                   {d.emergencyContact && <Detail label="Emergency" value={`${d.emergencyContactName} (${d.emergencyContact})`} />}
-                </div>
-                <div>
-                  <p className="text-[12px] font-bold text-ink mb-1">Driving licence</p>
+                </section>
+
+                <section className="dkr-card">
+                  <h4>Driving licence</h4>
                   <Detail label="Licence no." value={li.number || d.licenseNumber} />
                   <Detail label="Valid till" value={li.expiryDate || d.licenseExpiry} />
                   {(idn.aadhaarNumber || idn.panNumber) && (
                     <>
-                      <p className="text-[12px] font-bold text-ink mt-3 mb-1">Identity (earlier application)</p>
+                      <h4>Identity (earlier application)</h4>
                       <Detail label="Aadhaar" value={idn.aadhaarNumber} />
                       <Detail label="PAN" value={idn.panNumber} />
                     </>
                   )}
                   {bank.accountNumber && (
                     <>
-                      <p className="text-[12px] font-bold text-ink mt-3 mb-1">Payout account</p>
+                      <h4>Payout account</h4>
                       <Detail label="Holder" value={bank.accountHolder} />
                       <Detail label="Account" value={bank.accountNumber} />
                       <Detail label="IFSC" value={bank.ifsc} />
                       <Detail label="UPI" value={bank.upiId} />
                     </>
                   )}
-                </div>
-                <div>
-                  <p className="text-[12px] font-bold text-ink mb-1">Vehicle</p>
-                  {d.vendorName && !(vi.vehicleNumber || d.vehicleNumber) ? (
-                    <p className="text-[11px] text-faint">Fleet driver — the vehicle is assigned by {displayName(d.vendorName)}.</p>
-                  ) : (
-                    <>
-                      <Detail label="Registration" value={vi.vehicleNumber || d.vehicleNumber} />
-                      <Detail label="Category" value={vi.vehicleType === "Premium SUV" ? "Innova Crysta" : vi.vehicleType} />
-                      <Detail label="Vehicle" value={[vi.make, vi.model, vi.year && `(${vi.year})`].filter(Boolean).join(" ")} />
-                      <Detail label="Seats / fuel" value={vi.capacity ? <>{vi.capacity}+1 • <FuelText value={vi.fuelType} empty="" /></> : ""} />
-                      <Detail label="Insurance till" value={vi.insuranceExpiry} />
-                      <Detail label="FC till" value={vi.fitnessExpiry} />
-                      <Detail label="Permit till" value={vi.permitExpiry} />
-                      <div className="mt-2">
-                        <VehicleRegisterCheck
-                          declared={{ plate: vi.vehicleNumber || d.vehicleNumber || "", category: vi.vehicleType, insuranceUpto: vi.insuranceExpiry, fitnessUpto: vi.fitnessExpiry, permitUpto: vi.permitExpiry }}
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
+                </section>
+
+                {!fleetOnly && (
+                  <section className="dkr-card">
+                    <h4>Vehicle</h4>
+                    {d.vendorName && !(vi.vehicleNumber || d.vehicleNumber) ? (
+                      <p className="text-[12px] text-faint">Assigned by {displayName(d.vendorName)}</p>
+                    ) : (
+                      <>
+                        <Detail label="Registration" value={vi.vehicleNumber || d.vehicleNumber} />
+                        <Detail label="Category" value={vi.vehicleType === "Premium SUV" ? "Innova Crysta" : vi.vehicleType} />
+                        <Detail label="Vehicle" value={[vi.make, vi.model, vi.year && `(${vi.year})`].filter(Boolean).join(" ")} />
+                        <Detail label="Seats / fuel" value={vi.capacity ? <>{vi.capacity}+1 • <FuelText value={vi.fuelType} empty="" /></> : ""} />
+                        <Detail label="Insurance till" value={vi.insuranceExpiry} />
+                        <Detail label="FC till" value={vi.fitnessExpiry} />
+                        <Detail label="Permit till" value={vi.permitExpiry} />
+                        <div className="mt-2">
+                          <VehicleRegisterCheck
+                            declared={{ plate: vi.vehicleNumber || d.vehicleNumber || "", category: vi.vehicleType, insuranceUpto: vi.insuranceExpiry, fitnessUpto: vi.fitnessExpiry, permitUpto: vi.permitExpiry }}
+                          />
+                        </div>
+                      </>
+                    )}
+                  </section>
+                )}
               </div>
 
-              <div>
-                <p className="text-[12px] font-bold text-ink mb-2">Documents</p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <section>
+                <h4 className="dkr-title">Documents</h4>
+                <div className="dkr-docs">
                   <DocImage label="Selfie" url={d.photoUrl} />
                   <DocImage label="Licence front" url={li.frontPhotoUrl} expiry={li.expiryDate} />
                   <DocImage label="Licence back" url={li.backPhotoUrl} />
-                  <DocImage label="RC" url={vi.rcDocUrl} />
-                  <DocImage label="Insurance" url={vi.insuranceDocUrl} expiry={vi.insuranceExpiry} />
-                  <DocImage label="Fitness (FC)" url={vi.fitnessDocUrl} expiry={vi.fitnessExpiry} />
-                  <DocImage label="Permit" url={vi.statePermitDocUrl} expiry={vi.permitExpiry} />
-                  <DocImage label="Vehicle front" url={vi.frontPhotoUrl} />
+                  {!fleetOnly && (
+                    <>
+                      <DocImage label="RC" url={vi.rcDocUrl} />
+                      <DocImage label="Insurance" url={vi.insuranceDocUrl} expiry={vi.insuranceExpiry} />
+                      <DocImage label="Fitness (FC)" url={vi.fitnessDocUrl} expiry={vi.fitnessExpiry} />
+                      <DocImage label="Permit" url={vi.statePermitDocUrl} expiry={vi.permitExpiry} />
+                      <DocImage label="Vehicle front" url={vi.frontPhotoUrl} />
+                    </>
+                  )}
                   {idn.aadhaarFrontUrl && <DocImage label="Aadhaar front" url={idn.aadhaarFrontUrl} />}
                   {idn.aadhaarBackUrl && <DocImage label="Aadhaar back" url={idn.aadhaarBackUrl} />}
                   {idn.panPhotoUrl && <DocImage label="PAN" url={idn.panPhotoUrl} />}
                 </div>
-              </div>
+              </section>
 
-              <div>
-                <label className="text-[12px] font-bold text-ink block mb-1">
-                  Reason / note to driver <span className="font-normal text-faint">(required to reject or suspend)</span>
-                </label>
+              <section className="dkr-note">
+                <h4 className="dkr-title">
+                  Reason / note to driver <span>(required to reject or suspend)</span>
+                </h4>
                 {d.status === "Approved" && (
-                  <select className="ds-select mb-2" aria-label="Suspension reason" value="" onChange={(e) => setReason(e.target.value)}>
+                  <select className="ds-select" aria-label="Suspension reason" value="" onChange={(e) => setReason(e.target.value)}>
                     <option value="">Pick a suspension reason</option>
                     {accountReasons(d.vendorId ? "vendor-driver" : "driver", "Suspend ID").filter((r) => r !== OTHER_REASON).map((r) => <option key={r}>{r}</option>)}
                   </select>
@@ -572,42 +584,41 @@ export default function DriverKycDesk() {
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="e.g. Insurance photo is blurry — please re-upload a clear copy."
-                  className="w-full p-2.5 border border-line rounded-lg text-[12px] h-16"
                 />
-              </div>
-              {actionError && <p className="text-[12px] text-brand font-semibold">{actionError}</p>}
+              </section>
             </div>
 
-            <div className="flex flex-wrap justify-end gap-2 border-t px-6 py-4">
+            <footer className="dkr-foot">
+              {actionError && <p role="alert">{actionError}</p>}
               {d.status === "Suspended" ? (
-                <button disabled={busy} onClick={() => reactivate(d)} className="px-5 py-2 bg-emerald-600 text-white text-xs font-bold rounded-lg disabled:opacity-60">
+                <button disabled={busy} onClick={() => reactivate(d)} className="dkr-btn dkr-btn--ok">
                   Reactivate account
                 </button>
               ) : (
                 <>
                   {d.status === "Approved" && (
-                    <button disabled={busy} onClick={() => suspend(d)} className="px-4 py-2 border border-gray-300 text-gray-700 text-xs font-bold rounded-lg disabled:opacity-60">
+                    <button disabled={busy} onClick={() => suspend(d)} className="dkr-btn">
                       Suspend
                     </button>
                   )}
                   {d.status === "Approved" && !d.vendorId && !d.assignedVehicleId && (
-                    <button disabled={busy} onClick={() => addRegisteredVehicle(d)} className="px-4 py-2 border border-line bg-brand-soft text-brand text-xs font-bold rounded-lg disabled:opacity-60">
+                    <button disabled={busy} onClick={() => addRegisteredVehicle(d)} className="dkr-btn">
                       Add registered vehicle
                     </button>
                   )}
                   {(d.status !== "Rejected" || d.docStatus !== "Rejected") && (
-                    <button disabled={busy} onClick={() => reject(d)} className="px-4 py-2 border border-red-300 text-red-700 text-xs font-bold rounded-lg hover:bg-red-50 disabled:opacity-60">
+                    <button disabled={busy} onClick={() => reject(d)} className="dkr-btn dkr-btn--reject">
                       {d.status === "Approved" ? "Reject document update" : "Reject / request changes"}
                     </button>
                   )}
-                  {(d.status !== "Approved" || d.docStatus !== "Approved") && (
-                    <button disabled={busy} onClick={() => approve(d)} className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow disabled:opacity-60">
+                  {canApprove && (
+                    <button disabled={busy} onClick={() => approve(d)} className="dkr-btn dkr-btn--ok">
                       {busy ? "Saving..." : d.status === "Approved" ? "✓ Approve documents" : "✓ Approve driver"}
                     </button>
                   )}
                 </>
               )}
-            </div>
+            </footer>
           </div>
         </div>
       )}

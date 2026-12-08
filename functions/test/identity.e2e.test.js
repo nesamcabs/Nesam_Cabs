@@ -253,9 +253,15 @@ test('a fleet\'s optional Aadhaar and PAN stay private and follow the driver at 
   assert.equal((await db.doc(`driver_invite_private/${phone}`).get()).exists, false);
 
   const other = phoneNo();
-  await reg.createDriverInvite.run(as('vendorA', '', { phone: other, name: 'Taken Back', licenseNumber: lic(181), aadhaarNumber: '234567890123' }));
+  const again = (aadhaarNumber) => reg.createDriverInvite.run(as('vendorA', '', { phone: other, name: 'Taken Back', licenseNumber: lic(181), aadhaarNumber }));
+  // That Aadhaar now belongs to the driver who signed up: it cannot be put on another.
+  await refusedWith(again('234567890123'), 'aadhaar-registered');
+  await again('456745674567');
   await reg.revokeDriverInvite.run(as('vendorA', '', { phone: other }));
   assert.equal((await db.doc(`driver_invite_private/${other}`).get()).exists, false);
+  // Withdrawing the invitation frees what it held.
+  await again('456745674567');
+  await reg.revokeDriverInvite.run(as('vendorA', '', { phone: other }));
 });
 
 test('a licence already on NESAM is known before the form is sent, without saying who holds it', async () => {
@@ -299,7 +305,7 @@ test('approval and reactivation need the record\'s own claim; existing accounts 
 
 test('claims are invisible to every browser', async () => {
   const one = (await db.collection('identity_claims').limit(1).get()).docs[0];
-  assert.ok(/^(licence|plate)_[0-9a-f]{64}$/.test(one.id));
+  assert.ok(/^(licence|plate|aadhaar-(driver|vendor)|pan-(driver|vendor))_[0-9a-f]{64}$/.test(one.id));
   assert.ok(!JSON.stringify(one.data()).includes('TN0120190000001'), 'the full number is not stored in the claim');
   for (const who of ['vendorA', 'master', 'd1']) {
     await denied(write.read(who, `identity_claims/${one.id}`), `${who} reads a claim`);
@@ -482,4 +488,79 @@ test('without the server key nothing registers at all', async () => {
 test.after(async () => {
   await Promise.all(appSdk.getApps().map((a) => appSdk.deleteApp(a).catch(() => undefined)));
   await db.terminate();
+});
+
+// ── Aadhaar, PAN and fleet applications ──
+
+const numbers = require(path.join(lib, 'identityNumbers.js'));
+const withIds = (uid, phone, licence, identity) => reg.submitDriverRegistration.run(as(uid, phone, { profile: { name: 'Test Driver', licenseNumber: licence, licenseInfo: { number: licence, frontPhotoUrl: 'x' }, licenseExpiry: '2029-01-01' }, identity }));
+const hold = (uid, data) => numbers.holdIdentityNumbers.run(as(uid, '', data));
+const taken = async (uid, data) => (await numbers.checkIdentityNumbers.run(as(uid, '', data))).taken;
+const newVendor = (id) => db.doc(`vendors/${id}`).set({ status: 'INCOMPLETE', companyName: id });
+
+test('one Aadhaar and one PAN make one Driver ID', async () => {
+  await withIds('ida1', phoneNo(), lic(801), { aadhaarNumber: '234123412346', panNumber: 'ZZZZA1111A' });
+  await refusedWith(withIds('ida2', phoneNo(), lic(802), { aadhaarNumber: '2341 2341 2346' }), 'aadhaar-registered');
+  await refusedWith(withIds('ida3', phoneNo(), lic(803), { panNumber: 'zzzza1111a' }), 'pan-registered');
+  assert.equal((await db.doc('drivers/ida2').get()).exists, false);
+  assert.equal((await db.doc('drivers/ida3').get()).exists, false);
+});
+
+test('the same person may also be one fleet partner, but not two', async () => {
+  await newVendor('idv1');
+  await newVendor('idv2');
+  await hold('idv1', { side: 'vendor', aadhaar: '234123412346', pan: 'ZZZZA1111A' });
+  await refusedWith(hold('idv2', { side: 'vendor', aadhaar: '234123412346' }), 'aadhaar-registered');
+  assert.deepEqual(await taken('idv2', { side: 'vendor', aadhaar: '234123412346', pan: 'ZZZZA1111A' }), ['aadhaar', 'pan']);
+  // Their own are not reported against them, and saving again is not a refusal.
+  assert.deepEqual(await taken('idv1', { side: 'vendor', aadhaar: '234123412346' }), []);
+  await hold('idv1', { side: 'vendor', aadhaar: '234123412346', pan: 'ZZZZA1111A' });
+});
+
+test('numbers saved before claims existed are still refused', async () => {
+  await db.doc('driver_private/oldDriver').set({ identity: { aadhaarNumber: '345634563456' } });
+  await db.doc('vendor_kyc/oldVendor').set({ identityProof: { number: 'PQRSX1234Z', panNumber: '' } });
+  await newVendor('idv3');
+  await refusedWith(withIds('ida4', phoneNo(), lic(804), { aadhaarNumber: '345634563456' }), 'aadhaar-registered');
+  await refusedWith(hold('idv3', { side: 'vendor', pan: 'PQRSX1234Z' }), 'pan-registered');
+});
+
+test('a vehicle on a fleet application is held, then passes to its Car ID', async () => {
+  await newVendor('idv4');
+  await newVendor('idv5');
+  await hold('idv4', { side: 'vendor', plates: ['TN 19 ZZ 4321'] });
+  await refusedWith(hold('idv5', { side: 'vendor', plates: ['TN19ZZ4321'] }), 'vehicle-registered');
+  await refusedWith(withIds('ida5', phoneNo(), lic(805), undefined).then(() => reg.changeDriverCab.run(as('ida5', '', { vehicleNumber: 'TN19ZZ4321' }))), 'vehicle-registered');
+  await db.doc('vendors/idv4').set({ status: 'APPROVED' }, { merge: true });
+  await addCar('idv4', 'held-car', 'TN 19 ZZ 4321');
+  assert.equal((await db.doc('vehicles/held-car').get()).data().vendorId, 'idv4');
+});
+
+test('a letter O in the licence office code is the same licence', async () => {
+  await apply('ido1', phoneNo(), 'TN0120190009999');
+  await refusedWith(apply('ido2', phoneNo(), 'TNO120190009999'), 'licence-registered');
+});
+
+test('only the Master frees a held number', async () => {
+  await newVendor('idv6');
+  await assert.rejects(numbers.releaseIdentityNumber.run(as('viewer', '', { kind: 'aadhaar', side: 'vendor', number: '234123412346', reason: 'test' })));
+  await numbers.releaseIdentityNumber.run(as('master', '', { kind: 'aadhaar', side: 'vendor', number: '234123412346', reason: 'held in error' }));
+  await db.doc('vendor_kyc/idv1').delete();
+  await hold('idv6', { side: 'vendor', aadhaar: '234123412346' });
+});
+
+test('the Master sees numbers that are on two accounts, without the numbers themselves', async () => {
+  await db.doc('driver_private/dupA').set({ identity: { aadhaarNumber: '987698769876' } });
+  await db.doc('driver_private/dupB').set({ identity: { aadhaarNumber: '9876 9876 9876' } });
+  await db.doc('vendors/dupV1').set({ status: 'INCOMPLETE', fleet: { plates: ['TN55QQ1111'] } });
+  await db.doc('vendors/dupV2').set({ status: 'INCOMPLETE', fleet: { plates: ['TN55QQ1111'] } });
+  await db.doc('vehicles/dupOwn').set({ vendorId: 'dupV3', vehicleNumber: 'TN 55 QQ 2222' });
+  await db.doc('vendors/dupV3').set({ status: 'APPROVED', fleet: { plates: ['TN55QQ2222'] } });
+  await assert.rejects(numbers.listDuplicateNumbers.run(as('viewer', '', {})));
+  const report = await numbers.listDuplicateNumbers.run(as('master', '', {}));
+  const find = (kind, end) => report.duplicates.filter((d) => d.kind === kind && d.ending === end);
+  assert.equal(find('aadhaar', '9876')[0].records.length, 2);
+  assert.equal(find('plate', '1111')[0].records.length, 2);
+  assert.equal(find('plate', '2222').length, 0, 'a fleet and its own vehicle record are one holder');
+  assert.ok(!JSON.stringify(report).includes('987698769876'));
 });

@@ -4,7 +4,7 @@
 // Agreement, with no vehicle. Modes: 'signup', 'resubmit' (after rejection), 'update' (approved driver refreshing
 // documents); the last two end on a review instead of the agreement. The signup draft survives an app restart.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/nx/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,16 +12,18 @@ import * as Application from 'expo-application';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../config/firebase';
+import { SUPPORT } from '../config/constants';
 import { KeyboardAvoid } from '../components/KeyboardAvoid';
 import { Checkbox } from '../components/Checkbox';
-import { NxBrand } from '../components/nx/Brand';
+import { NxLogo } from '../components/nx/Brand';
 import { Button, Notice, Row } from '../components/ui';
 import { displayDate } from '../components/forms';
-import { BoxDate, BoxInput, DocRow, FrontBackRow, ScanLock, Section } from '../components/signup/kit';
+import { BoxDate, BoxInput, DocRow, FrontBackRow, InlineDate, ScanLock, Section } from '../components/signup/kit';
 import { PickerField } from '../components/signup/PickerField';
 import { FuelTypeBoxes } from '../components/signup/FuelTypeBoxes';
 import { KindIcon } from '../components/signup/KindIcon';
 import { ScanResult, type ScanLine } from '../components/signup/ScanResult';
+import { AgreementBox } from '../components/signup/AgreementBox';
 import { colors } from '../components/signup/look';
 import {
   ALL_CATEGORIES, GENERIC_SEATS, MAKES, OTHER_MAKE, OTHER_MODEL, categoryFor, defaultSeats, lockedSeats, matchMake, matchModel, modelsOf,
@@ -37,6 +39,7 @@ import type { DocumentType, FieldKey } from '../ocr';
 import { isPlate, localDateISO, maskAadhaar, normalizePlate, validateStep, type Errors } from '../validation/kyc';
 import { describeError } from '../utils/retry';
 import { isVehicleYear } from '../utils/vehicleYear';
+import { useTakenNumbers } from '../services/identityNumbers';
 
 export type RegistrationMode = 'signup' | 'resubmit' | 'update';
 export type VehicleKind = 'bike' | 'auto' | 'cab';
@@ -104,7 +107,6 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
   const [reading, setReading] = useState(0);
   const [terms, setTerms] = useState<Terms>({ state: 'loading', docs: [], bodies: {} });
   const [termsTry, setTermsTry] = useState(0);
-  const [openDoc, setOpenDoc] = useState('');
   const scrollRef = useRef<ScrollView>(null);
   const submittingRef = useRef(false);
   const choosing = signup && !fleetDriver && !kind;
@@ -152,7 +154,6 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
         const bodies = await Promise.all(s.missing.map(async (m) => [m.key, String((await getDoc(doc(db, 'legal_documents', m.key))).data()?.body ?? '')] as const));
         if (!alive) return;
         setTerms({ state: 'ready', docs: s.missing, bodies: Object.fromEntries(bodies) });
-        setOpenDoc(s.missing[0]?.key ?? '');
       } catch {
         if (alive) setTerms({ state: 'failed', docs: [], bodies: {} });
       }
@@ -239,6 +240,7 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
   };
 
   const readId = async (field: 'aadhaar' | 'pan', file: LocalFile) => {
+    if (file.mimeType === 'application/pdf') return;
     if (!canReadScans) return note(field, 'Photo saved. Type the number below.');
     note(field, 'Reading the scan…');
     const key = field === 'aadhaar' ? 'aadhaarNumber' : 'panNumber';
@@ -372,8 +374,30 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
     return validateStep(key === 'driver' ? 1 : 2, data, { fleetDriver, originalIdentity: savedIdentity, signup, update: mode === 'update' });
   };
 
+  useEffect(() => {
+    setErrors((shown) => {
+      const keys = Object.keys(shown);
+      if (!keys.length) return shown;
+      const still = validate(step);
+      const left = keys.filter((k) => still[k]);
+      return left.length === keys.length ? shown : Object.fromEntries(left.map((k) => [k, still[k]!]));
+    });
+    // Only what the driver has filled in changes the answer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  // Numbers someone else already holds are told as soon as they are in, and stop the step.
+  const taken = useTakenNumbers('driver', {
+    licence: data.license.number,
+    aadhaar: data.identity.aadhaarNumber,
+    pan: data.identity.panNumber,
+    plate: fleetDriver ? '' : data.vehicle.vehicleNumber,
+  });
+
   const goNext = () => {
     if (uploads > 0) return setSubmitError('Please wait for uploads to finish.');
+    const held = steps[step - 1] === 'driver' ? taken.licence || taken.aadhaar || taken.pan : steps[step - 1] === 'vehicle' ? taken.plate : '';
+    if (held) return setSubmitError(held);
     const errs = validate(step);
     setErrors(errs);
     setSubmitError('');
@@ -438,7 +462,7 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
       }
       onDone?.();
     } catch (err) {
-      setSubmitError(describeError(err, 'We could not save your application. Please sign out, sign in again and retry.'));
+      setSubmitError(describeError(err, 'We could not save your application. Please log out, sign in again and retry.'));
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -458,58 +482,122 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
   const busy = uploads > 0 || reading > 0;
   const nextName = steps[step] ? STEP_NAMES[steps[step]!] : '';
 
+  const links = (
+    <View style={styles.links}>
+      <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call driver support on ${SUPPORT.display}`} hitSlop={8} style={styles.link}>
+        <Ionicons name="call-outline" size={15} color={colors.primary} />
+        <Text style={[styles.linkText, { color: colors.primary }]}>{SUPPORT.display}</Text>
+      </Pressable>
+      {onSignOut ? (
+        <Pressable onPress={onSignOut} accessibilityRole="button" hitSlop={8} style={styles.link}>
+          <Ionicons name="log-out-outline" size={15} color={colors.muted} />
+          <Text style={[styles.linkText, { color: colors.muted }]}>Log out</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+
+  // The agreement is one open page, as NESAM Partner's: the text takes the room between the logo and the buttons, and
+  // accepting it sends the application.
+  if (!choosing && current === 'agreement') {
+    const others = terms.docs.filter((d) => d.key !== 'terms_driver');
+    return (
+      <SafeAreaView style={styles.reading} edges={['top', 'bottom']}>
+        <ScrollView contentContainerStyle={styles.readingContent}>
+          <View style={styles.readingLogo}><NxLogo maxWidth={290} /></View>
+          <AgreementBox
+            read={consent}
+            onRead={() => setConsent(true)}
+            intro={(
+              <>
+                {vendorName ? <Notice tone="info" message={`You were invited by ${vendorName}. Your account will be linked to this fleet and your vehicle will be assigned by them.`} /> : null}
+                {others.map((d) => (
+                  <View key={d.key}>
+                    <Text style={styles.docTitle}>{d.title}</Text>
+                    <Text style={styles.docBody}>{terms.bodies[d.key]}</Text>
+                  </View>
+                ))}
+              </>
+            )}
+            submit={{ title: submitting ? 'Submitting…' : 'Accept', loading: submitting, blocked: busy || terms.state !== 'ready', onPress: () => void submit() }}
+          >
+            {terms.state === 'failed' ? (
+              <>
+                <Notice tone="warning" message="The agreement could not be loaded. Check your internet and try again." />
+                <Button small variant="secondary" title="Try again" onPress={() => { setTerms({ state: 'loading', docs: [], bodies: {} }); setTermsTry((n) => n + 1); }} />
+              </>
+            ) : null}
+            <Notice message={submitError} />
+          </AgreementBox>
+          <Pressable style={styles.readingBack} onPress={() => void back()} disabled={submitting} accessibilityRole="button">
+            <Ionicons name="arrow-back" size={15} color={colors.muted} />
+            <Text style={[styles.linkText, { color: colors.muted }]}>Back</Text>
+          </Pressable>
+          {links}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <ScanLock.Provider value={busy}>
     <SafeAreaView style={styles.root} edges={mode === 'update' ? [] : choosing ? ['top', 'bottom'] : ['top']}>
       <KeyboardAvoid>
-      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, choosing && styles.fill, choosing && styles.edgeToEdge]} keyboardShouldPersistTaps="handled">
-        {mode !== 'update' ? (
-          // The first question has only the logo on top, in the middle; its Sign out is at the foot of the page.
-          <View style={[styles.headerTop, choosing && styles.headerMiddle]}>
-            <NxBrand size="small" />
-            {choosing ? null : (
-              <View style={styles.headerActions}>
-                {onCancel ? <Button small variant="secondary" title="Back" onPress={confirmLeave} /> : null}
-                {onSignOut ? <Button small variant="ghost" title="Sign out" onPress={onSignOut} /> : null}
-              </View>
-            )}
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, choosing && styles.centred]} keyboardShouldPersistTaps="handled">
+        {mode !== 'update' && !choosing ? (
+          <View style={styles.headerTop}>
+            <NxLogo maxWidth={230} />
+            {onCancel ? <Button small variant="secondary" title="Back" onPress={confirmLeave} style={styles.headerBack} /> : null}
           </View>
         ) : null}
 
-        <View style={choosing && styles.middle}>
-        <Text style={styles.title} accessibilityRole="header">{choosing ? 'What do you drive?' : TITLES[current]}</Text>
-        <View style={styles.titleBar} />
-        <Text style={styles.phone}>Verified mobile {data.profile.phone}</Text>
+        {choosing ? null : (
+          <>
+            <Text style={styles.title} accessibilityRole="header">{TITLES[current]}</Text>
+            <View style={styles.titleBar} />
+            <Text style={styles.phone}>Verified mobile {data.profile.phone}</Text>
+          </>
+        )}
 
         {vendorName && signup ? <Notice tone="info" message={`You were invited by ${vendorName}. Your account will be linked to this fleet and your vehicle will be assigned by them.`} /> : null}
         {mode === 'resubmit' && rejectionReason ? <Notice message={`Reason for rejection: ${rejectionReason}`} /> : null}
         {mode === 'update' ? <Notice tone="warning" message="Updated documents are re-verified by the NESAM team. You can keep taking trips meanwhile." /> : null}
 
         {choosing ? (
-          <View style={styles.choices}>
-            {KINDS.map((k) => (
-              <Pressable key={k.key} onPress={() => choose(k.key)} accessibilityRole="button" accessibilityLabel={k.title} style={({ pressed }) => [styles.choice, pressed && { opacity: 0.85 }]}>
-                <View style={styles.choiceIcon}><KindIcon kind={k.key} color={colors.primary} /></View>
-                <View style={styles.choiceText}>
-                  <Text style={styles.choiceTitle}>{k.title}</Text>
-                  <Text style={styles.choiceSub}>{k.sub}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={20} color={colors.faint} />
+          // The first question is laid out like NESAM Partner's "Business details": a red panel with the logo, the three
+          // choices on a white sheet over it, then support and Log out.
+          <View>
+            <View style={styles.crown}>
+              <View style={styles.crownLogo}><NxLogo maxWidth={240} /></View>
+              <Text style={styles.crownTitle} accessibilityRole="header">What do you drive?</Text>
+              <Text style={styles.crownPhone}>Verified mobile {data.profile.phone}</Text>
+            </View>
+            <View style={styles.sheet}>
+              {KINDS.map((k, i) => (
+                <Pressable key={k.key} onPress={() => choose(k.key)} accessibilityRole="button" accessibilityLabel={k.title} style={({ pressed }) => [styles.choice, i === KINDS.length - 1 && styles.choiceLast, pressed && { opacity: 0.7 }]}>
+                  <View style={styles.choiceIcon}><KindIcon kind={k.key} color={colors.primary} /></View>
+                  <View style={styles.choiceText}>
+                    <Text style={styles.choiceTitle}>{k.title}</Text>
+                    <Text style={styles.choiceSub}>{k.sub}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color={colors.faint} />
+                </Pressable>
+              ))}
+            </View>
+            <View style={styles.links}>
+              <Pressable onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} accessibilityRole="button" accessibilityLabel={`Call driver support on ${SUPPORT.display}`} hitSlop={8} style={styles.link}>
+                <Ionicons name="call-outline" size={15} color={colors.primary} />
+                <Text style={[styles.linkText, { color: colors.primary }]}>{SUPPORT.display}</Text>
               </Pressable>
-            ))}
+              {onSignOut ? (
+                <Pressable onPress={onSignOut} accessibilityRole="button" hitSlop={8} style={styles.link}>
+                  <Ionicons name="log-out-outline" size={15} color={colors.muted} />
+                  <Text style={[styles.linkText, { color: colors.muted }]}>Log out</Text>
+                </Pressable>
+              ) : null}
+            </View>
           </View>
-        ) : (
-          <View style={styles.progress}>
-            {steps.map((key, i) => (
-              <Pressable key={key} onPress={() => i + 1 < step && setStep(i + 1)} style={styles.progressHit} accessibilityRole="button" accessibilityLabel={`Step ${i + 1}: ${STEP_NAMES[key]}`}>
-                <View style={[styles.progressSeg, i + 1 < step && styles.progressSegDone, i + 1 === step && styles.progressSegOn]} />
-                <Text style={[styles.progressLabel, i + 1 === step && styles.progressLabelOn]} numberOfLines={1}>{STEP_NAMES[key]}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-        </View>
-        {choosing && onSignOut ? <Button small variant="ghost" title="Sign out" onPress={onSignOut} style={styles.footSignOut} /> : null}
+        ) : null}
 
         {!choosing && current === 'driver' ? (
           <>
@@ -527,22 +615,22 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
 
             <Section>
               {signup ? <BoxInput label="Name" required value={data.profile.name} onChangeText={(t) => setProfile({ name: t })} placeholder="As on the driving licence" autoCapitalize="words" error={errors.name} /> : null}
-              <BoxInput label="Driving licence number" required value={l.number} onChangeText={(t) => setLicense({ number: t.toUpperCase() })} autoCapitalize="characters" autoCorrect={false} placeholder="TN01 20110012345" error={errors.licenseNumber} />
+              <BoxInput label="Driving licence number" required value={l.number} onChangeText={(t) => setLicense({ number: t.toUpperCase() })} autoCapitalize="characters" autoCorrect={false} placeholder="TN01 20110012345" error={errors.licenseNumber || taken.licence} />
               <BoxDate label="Licence valid till" required value={l.expiryDate} onChange={(d) => setLicense({ expiryDate: d })} error={errors.licenseExpiry} />
             </Section>
 
             <Section>
               {signup ? null : <Text style={styles.hint}>A blank field keeps what is already saved.</Text>}
-              <FrontBackRow icon="finger-print-outline" title="Aadhaar card (optional)" folder="kyc" note={notes.aadhaar} onBusyChange={onBusy}
+              <FrontBackRow icon="finger-print-outline" title="Aadhaar card" folder="kyc" note={notes.aadhaar} onBusyChange={onBusy}
                 sides={[
-                  { label: 'Front', name: 'aadhaar-front', value: data.identity.aadhaarFrontUrl, onChange: (url) => setIdentity({ aadhaarFrontUrl: url }), onFile: (f) => void counted(readId('aadhaar', f).then(() => readAadhaarProfile(f))) },
+                  { label: 'Front', name: 'aadhaar-front', value: data.identity.aadhaarFrontUrl, onChange: (url) => setIdentity({ aadhaarFrontUrl: url }), onFile: (f) => void counted(readId('aadhaar', f).then(() => readAadhaarProfile(f))), error: errors.aadhaarFront },
                   // The back is read for the number only while it is still missing, and for the address.
-                  { label: 'Back', name: 'aadhaar-back', value: data.identity.aadhaarBackUrl, onChange: (url) => setIdentity({ aadhaarBackUrl: url }), onFile: (f) => void counted((latest.current.identity.aadhaarNumber ? Promise.resolve() : readId('aadhaar', f)).then(() => readAadhaarProfile(f))) },
+                  { label: 'Back', name: 'aadhaar-back', value: data.identity.aadhaarBackUrl, onChange: (url) => setIdentity({ aadhaarBackUrl: url }), onFile: (f) => void counted((latest.current.identity.aadhaarNumber ? Promise.resolve() : readId('aadhaar', f)).then(() => readAadhaarProfile(f))), error: errors.aadhaarBack },
                 ]} />
-              <BoxInput label="Aadhaar number" value={data.identity.aadhaarNumber} onChangeText={(t) => setIdentity({ aadhaarNumber: t.replace(/\D/g, '').slice(0, 12) })} keyboardType="number-pad" placeholder="1234 5678 9012" error={errors.aadhaarNumber} />
-              <DocRow icon="document-text-outline" title="PAN card" folder="kyc" name="pan" capture="camera" scan optional value={data.identity.panPhotoUrl}
+              <BoxInput label="Aadhaar number" required={mode !== 'update'} value={data.identity.aadhaarNumber} onChangeText={(t) => setIdentity({ aadhaarNumber: t.replace(/\D/g, '').slice(0, 12) })} keyboardType="number-pad" placeholder="1234 5678 9012" error={errors.aadhaarNumber || taken.aadhaar} />
+              <DocRow icon="document-text-outline" title="PAN card" folder="kyc" name="pan" capture="camera" scan pdf optional value={data.identity.panPhotoUrl}
                 onChange={(url) => setIdentity({ panPhotoUrl: url })} onFile={(f) => void counted(readId('pan', f))} note={notes.pan} onBusyChange={onBusy} />
-              <BoxInput label="PAN number" value={data.identity.panNumber} onChangeText={(t) => setIdentity({ panNumber: t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) })} autoCapitalize="characters" autoCorrect={false} placeholder="ABCDE1234F" error={errors.panNumber} />
+              <BoxInput label="PAN number" value={data.identity.panNumber} onChangeText={(t) => setIdentity({ panNumber: t.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) })} autoCapitalize="characters" autoCorrect={false} placeholder="ABCDE1234F" error={errors.panNumber || taken.pan} />
             </Section>
           </>
         ) : null}
@@ -555,7 +643,7 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
                   { label: 'Front', name: 'rc', value: v.rcDocUrl, onChange: (url) => setVehicle({ rcDocUrl: url }), onFile: (f) => void counted(readPaper('rc', f)), error: errors.rcDocUrl },
                   { label: 'Back', name: 'rc-back', value: v.rcBackDocUrl, onChange: (url) => setVehicle({ rcBackDocUrl: url }), onFile: (f) => void counted(readPaper('rc', f)), error: errors.rcBackDocUrl },
                 ]} />
-              <BoxInput label="Registration number" required value={v.vehicleNumber} onChangeText={(t) => setVehicle({ vehicleNumber: t.toUpperCase() })} autoCapitalize="characters" autoCorrect={false} placeholder="TN 01 AB 1234" error={errors.vehicleNumber} />
+              <BoxInput label="Registration number" required value={v.vehicleNumber} onChangeText={(t) => setVehicle({ vehicleNumber: t.toUpperCase() })} autoCapitalize="characters" autoCorrect={false} placeholder="TN 01 AB 1234" error={errors.vehicleNumber || taken.plate} />
             </Section>
 
             <Section>
@@ -589,65 +677,40 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
               </View>
             </Section>
 
-            <Section>
-              <DocRow icon="camera-outline" title={bike ? 'Front photo (number plate visible)' : 'Vehicle photo (number plate visible)'} folder="vehicle" name="front" capture="choose" value={v.frontPhotoUrl}
+            <Section list>
+              {bike ? <Text style={styles.photoNote}>Photos: the number plate must be clearly visible.</Text> : null}
+              <DocRow flat icon="camera-outline" title={bike ? 'Front photo' : 'Vehicle photo'} folder="vehicle" name="front" capture="choose" value={v.frontPhotoUrl}
                 onChange={(url) => setVehicle({ frontPhotoUrl: url })} onBusyChange={onBusy} error={errors.frontPhotoUrl} />
               {bike ? (
-                <DocRow icon="camera-outline" title="Back photo (number plate visible)" folder="vehicle" name="rear" capture="choose" value={v.rearPhotoUrl}
+                <DocRow flat icon="camera-outline" title="Back photo" folder="vehicle" name="rear" capture="choose" value={v.rearPhotoUrl}
                   onChange={(url) => setVehicle({ rearPhotoUrl: url })} onBusyChange={onBusy} error={errors.rearPhotoUrl} />
               ) : null}
-              <DocRow icon="shield-checkmark-outline" title="Insurance" folder="vehicle" name="insurance" capture="camera" scan value={v.insuranceDocUrl} note={notes.insurance}
-                onChange={(url) => setVehicle({ insuranceDocUrl: url })} onFile={(f) => void counted(readPaper('insurance', f))} onBusyChange={onBusy} error={errors.insuranceDocUrl} />
-              <BoxDate label="Insurance valid till" required value={v.insuranceExpiry} onChange={(d) => setVehicle({ insuranceExpiry: d })} error={errors.insuranceExpiry} />
+              <DocRow flat icon="shield-checkmark-outline" title="Insurance" folder="vehicle" name="insurance" capture="camera" scan pdf value={v.insuranceDocUrl} note={notes.insurance}
+                onChange={(url) => setVehicle({ insuranceDocUrl: url })} onFile={(f) => void counted(readPaper('insurance', f))} onBusyChange={onBusy} error={errors.insuranceDocUrl}>
+                <InlineDate label="Insurance valid till" value={v.insuranceExpiry} onChange={(d) => setVehicle({ insuranceExpiry: d })} error={errors.insuranceExpiry} />
+              </DocRow>
               {bike ? null : (
                 <>
-                  <DocRow icon="ribbon-outline" title="Permit" folder="vehicle" name="permit" capture="camera" scan value={v.statePermitDocUrl} note={notes.permit}
-                    onChange={(url) => setVehicle({ statePermitDocUrl: url })} onFile={(f) => void counted(readPaper('permit', f))} onBusyChange={onBusy} error={errors.statePermitDocUrl} />
-                  <BoxDate label="Permit valid till" required value={v.permitExpiry} onChange={(d) => setVehicle({ permitExpiry: d })} error={errors.permitExpiry} />
-                  <DocRow icon="construct-outline" title="Fitness certificate (FC)" folder="vehicle" name="fitness" capture="camera" scan value={v.fitnessDocUrl} note={notes.fitness}
-                    onChange={(url) => setVehicle({ fitnessDocUrl: url })} onFile={(f) => void counted(readPaper('fitness', f))} onBusyChange={onBusy} error={errors.fitnessDocUrl} />
-                  <BoxDate label="FC valid till" required value={v.fitnessExpiry} onChange={(d) => setVehicle({ fitnessExpiry: d })} error={errors.fitnessExpiry} />
+                  <DocRow flat icon="ribbon-outline" title="Permit" folder="vehicle" name="permit" capture="camera" scan pdf value={v.statePermitDocUrl} note={notes.permit}
+                    onChange={(url) => setVehicle({ statePermitDocUrl: url })} onFile={(f) => void counted(readPaper('permit', f))} onBusyChange={onBusy} error={errors.statePermitDocUrl}>
+                    <InlineDate label="Permit valid till" value={v.permitExpiry} onChange={(d) => setVehicle({ permitExpiry: d })} error={errors.permitExpiry} />
+                  </DocRow>
+                  <DocRow flat icon="construct-outline" title="Fitness certificate (FC)" folder="vehicle" name="fitness" capture="camera" scan pdf value={v.fitnessDocUrl} note={notes.fitness}
+                    onChange={(url) => setVehicle({ fitnessDocUrl: url })} onFile={(f) => void counted(readPaper('fitness', f))} onBusyChange={onBusy} error={errors.fitnessDocUrl}>
+                    <InlineDate label="FC valid till" value={v.fitnessExpiry} onChange={(d) => setVehicle({ fitnessExpiry: d })} error={errors.fitnessExpiry} />
+                  </DocRow>
                 </>
               )}
               {roofOffered ? (
-                <View style={{ marginBottom: 10 }}>
+                <View style={styles.roof}>
                   <Checkbox checked={roofOn} onChange={(on) => !roofRequired && setVehicle({ roofCarrier: on })} label={roofRequired ? 'Roof carrier (mandatory for CNG)' : 'Roof carrier available'} />
                   {roofOn ? (
-                    <DocRow icon="cube-outline" title="Roof carrier photo" folder="vehicle" name="roof-carrier" capture="choose" optional={!roofRequired} value={v.roofCarrierPhotoUrl}
+                    <DocRow flat icon="cube-outline" title="Roof carrier photo" folder="vehicle" name="roof-carrier" capture="choose" optional={!roofRequired} value={v.roofCarrierPhotoUrl}
                       onChange={(url) => setVehicle({ roofCarrierPhotoUrl: url })} onBusyChange={onBusy} error={errors.roofCarrierPhotoUrl} />
                   ) : null}
                 </View>
               ) : null}
             </Section>
-          </>
-        ) : null}
-
-        {!choosing && current === 'agreement' ? (
-          <>
-            {terms.state === 'loading' ? <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} /> : null}
-            {terms.state === 'failed' ? (
-              <>
-                <Notice tone="warning" message="The agreement could not be loaded. Check your internet and try again." />
-                <Button small variant="secondary" title="Try again" onPress={() => { setTerms({ state: 'loading', docs: [], bodies: {} }); setTermsTry((n) => n + 1); }} />
-              </>
-            ) : null}
-            {terms.docs.map((d) => (
-              <Section key={d.key}>
-                <Pressable onPress={() => setOpenDoc(openDoc === d.key ? '' : d.key)} accessibilityRole="button" accessibilityState={{ expanded: openDoc === d.key }} style={styles.docHead}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.docTitle}>{d.title}</Text>
-                    <Text style={styles.docSub}>{openDoc === d.key ? `Version ${d.version}` : 'Tap to read'}</Text>
-                  </View>
-                  <Ionicons name={openDoc === d.key ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
-                </Pressable>
-                {openDoc === d.key ? <Text style={styles.docBody}>{terms.bodies[d.key] || 'Loading…'}</Text> : null}
-              </Section>
-            ))}
-            {terms.state === 'ready' ? (
-              <View style={styles.consent}>
-                <Checkbox checked={consent} onChange={setConsent} label={DECLARATION} />
-              </View>
-            ) : null}
           </>
         ) : null}
 
@@ -678,6 +741,7 @@ export function RegistrationScreen({ uid, mode, initial, currentStatus, rejectio
         ) : null}
 
         <Notice message={submitError} />
+        {mode !== 'update' && !choosing ? links : null}
       </ScrollView>
       {choosing ? null : (
         <View style={styles.bar}>
@@ -716,30 +780,33 @@ function ReviewHead({ title, onEdit }: { title: string; onEdit: () => void }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { width: '100%', maxWidth: 700, alignSelf: 'center', padding: 14 },
-  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  title: { fontSize: 17, fontWeight: '700', color: colors.ink, textAlign: 'center' },
-  titleBar: { alignSelf: 'center', width: 28, height: 3, borderRadius: 2, backgroundColor: colors.primary, marginTop: 4 },
-  phone: { fontSize: 11.5, color: colors.muted, textAlign: 'center', marginTop: 6, marginBottom: 10 },
-  fill: { flexGrow: 1 },
-  // The first question: logo close to the top, Sign out close to the foot.
-  edgeToEdge: { paddingTop: 4, paddingBottom: 2 },
-  headerMiddle: { justifyContent: 'center', marginBottom: 0 },
-  middle: { flexGrow: 1, justifyContent: 'center', paddingVertical: 18 },
-  footSignOut: { alignSelf: 'center' },
-  choices: { gap: 12, marginTop: 10 },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 96, paddingHorizontal: 18, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
+  headerTop: { alignItems: 'center', justifyContent: 'center', minHeight: 34, marginTop: 4, marginBottom: 16 },
+  headerBack: { position: 'absolute', left: 0 },
+  reading: { flex: 1, backgroundColor: colors.white },
+  readingContent: { flexGrow: 1, width: '100%', maxWidth: 640, alignSelf: 'center', paddingTop: 16, paddingBottom: 12 },
+  readingLogo: { alignItems: 'center', paddingHorizontal: 16, marginBottom: 14 },
+  readingBack: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 5, minHeight: 36, paddingHorizontal: 16, marginTop: 4 },
+  title: { fontSize: 14, lineHeight: 19, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  titleBar: { alignSelf: 'center', width: 20, height: 2, borderRadius: 1, backgroundColor: colors.primary, marginTop: 2 },
+  phone: { fontSize: 10, lineHeight: 14, color: colors.muted, textAlign: 'center', marginTop: 3, marginBottom: 8 },
+  // The first question sits in the middle of the page.
+  centred: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
+  crown: { backgroundColor: colors.primary, borderRadius: 28, alignItems: 'center', paddingTop: 18, paddingHorizontal: 14, paddingBottom: 56 },
+  crownLogo: { alignSelf: 'center', width: '100%', maxWidth: 270, alignItems: 'center', backgroundColor: colors.white, borderRadius: 14, padding: 12 },
+  crownTitle: { fontSize: 18, fontWeight: '700', color: colors.white, textAlign: 'center', marginTop: 14 },
+  crownPhone: { fontSize: 11.5, color: colors.white, opacity: 0.85, textAlign: 'center', marginTop: 3 },
+  sheet: { marginTop: -40, marginHorizontal: 12, paddingHorizontal: 16, paddingVertical: 4, borderRadius: 18, backgroundColor: colors.white, shadowColor: '#162033', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, borderBottomWidth: 1, borderBottomColor: colors.border },
+  choiceLast: { borderBottomWidth: 0 },
   choiceIcon: { width: 52, alignItems: 'center' },
-  choiceText: { flex: 1, borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: 18 },
-  choiceTitle: { fontSize: 18, fontWeight: '700', color: colors.ink },
+  choiceText: { flex: 1 },
+  choiceTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
   choiceSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  progress: { flexDirection: 'row', gap: 6 },
-  progressHit: { flex: 1, gap: 5, alignItems: 'stretch' },
-  progressSeg: { height: 5, borderRadius: 3, backgroundColor: colors.border },
-  progressSegOn: { backgroundColor: colors.primary },
-  progressSegDone: { backgroundColor: colors.success },
-  progressLabel: { fontSize: 10.5, fontWeight: '600', color: colors.faint, textAlign: 'center' },
-  progressLabelOn: { color: colors.ink },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 28, marginTop: 24, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32 },
+  linkText: { fontSize: 13, fontWeight: '600' },
+  photoNote: { fontSize: 11, lineHeight: 16, color: colors.muted, textAlign: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border },
+  roof: { paddingTop: 8, paddingHorizontal: 10, paddingBottom: 4, borderTopWidth: 1, borderTopColor: colors.border },
   pair: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   half: { flex: 1, minWidth: 0 },
   fieldLabel: { fontSize: 12, fontWeight: '600', color: colors.ink, textAlign: 'center', marginBottom: 6 },

@@ -136,8 +136,8 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
   const isNew = valid && current?.status === 'new';
 
   const expiryError = !expiry ? 'Choose the licence valid till date' : expiry <= todayIso() ? 'This licence has expired' : '';
-  // Aadhaar and PAN may be left empty; what is typed must be right.
-  const aadhaarError = aadhaar ? validateAadhaar(aadhaar) : '';
+  // Aadhaar is compulsory; PAN may be left empty. What is typed must be right.
+  const aadhaarError = aadhaar ? validateAadhaar(aadhaar) : 'Aadhaar number is required';
   const panError = pan ? validatePan(pan) : '';
 
   // ── Is this licence number already on NESAM? ──
@@ -176,7 +176,7 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
 
   const invite = async () => {
     setSubmitted(true);
-    if (!name.trim() || !valid || !isLicence(licence) || expiryError || !licenceUrl || !licenceBackUrl || !selfieUrl || aadhaarError || panError) {
+    if (!name.trim() || !valid || !isLicence(licence) || expiryError || !licenceUrl || !licenceBackUrl || !selfieUrl || aadhaarError || !aadhaarUrl || !aadhaarBackUrl || panError) {
       setError('Please complete the fields marked in red.');
       return;
     }
@@ -302,13 +302,14 @@ export function DriverForm({ onClose }: { onClose: () => void }) {
                 folder="drivers"
                 onBusyChange={onBusyChange}
                 sides={[
-                  { label: 'Front', kind: 'aadhaar', value: aadhaarUrl, onChange: setAadhaarUrl, onFile: (file) => void read('aadhaar', file) },
-                  { label: 'Back', kind: 'aadhaar-back', value: aadhaarBackUrl, onChange: setAadhaarBackUrl, onFile: readAadhaarBack },
+                  { label: 'Front', kind: 'aadhaar', value: aadhaarUrl, onChange: setAadhaarUrl, onFile: (file) => void read('aadhaar', file), error: submitted && !aadhaarUrl ? 'Add the Aadhaar front' : '' },
+                  { label: 'Back', kind: 'aadhaar-back', value: aadhaarBackUrl, onChange: setAadhaarBackUrl, onFile: readAadhaarBack, error: submitted && !aadhaarBackUrl ? 'Add the Aadhaar back' : '' },
                 ]}
               />
               <TextField
                 boxed
                 label="Aadhaar number"
+                required
                 value={Platform.OS === 'web' ? groupAadhaar(aadhaar) : aadhaar}
                 editable={!busy}
                 onChangeText={(t) => { setAadhaar(digitsOnly(t).slice(0, 12)); setError(''); }}

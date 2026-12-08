@@ -14,7 +14,7 @@ import { partnerRulesOf } from './domain/partnerRules';
 import { formatName } from './domain/names';
 import { isoDateIST } from './domain/time';
 import { formatTemporaryId, isTemporaryId, temporaryValidityProblem } from './domain/temporaryVehicle';
-import { claimId, compact, isLicenceNumber, isVehicleNumber, normalizeLicenceNumber, normalizeVehicleNumber, storedSpellings } from './domain/identityKeys';
+import { claimId, compact, isAadhaarNumber, isLicenceNumber, isPanNumber, isVehicleNumber, normalizeLicenceNumber, normalizeVehicleNumber, storedSpellings } from './domain/identityKeys';
 
 const OPTS = { timeoutSeconds: 60 } as const;
 /** What only the office's review writes on a vehicle (firestore.rules vehicleReviewKeys). */
@@ -49,7 +49,7 @@ function secretOrRefuse(): string {
 /** Claim errors become answers an app can show. They never say who holds a number. */
 async function answering<T>(job: () => Promise<T>): Promise<T> {
   try { return await job(); } catch (e) {
-    if (e instanceof IdentityTaken) throw new HttpsError('already-exists', e.message, { code: e.kind === 'licence' ? 'licence-registered' : 'vehicle-registered' });
+    if (e instanceof IdentityTaken) throw new HttpsError('already-exists', e.message, { code: e.kind === 'plate' ? 'vehicle-registered' : `${e.kind}-registered` });
     if (e instanceof IdentityInvalid) throw bad(e.message);
     throw e;
   }
@@ -105,6 +105,16 @@ function inviteIdentity(sent: Record<string, unknown>): Record<string, string> {
   const link = (v: unknown) => (typeof v === 'string' && v.startsWith('https://') ? v.slice(0, 2000) : '');
   const all = { aadhaarNumber: aadhaar, aadhaarFrontUrl: link(sent.aadhaarFrontUrl), aadhaarBackUrl: link(sent.aadhaarBackUrl), panNumber: pan, panPhotoUrl: link(sent.panPhotoUrl) };
   return Object.fromEntries(Object.entries(all).filter(([, v]) => v));
+}
+
+/** The Aadhaar and PAN to hold for a driver. One that is not the shape of a number is left to the office's review. */
+function personalWants(ids: Record<string, unknown>, owner: Owner, extra: Partial<Want> = {}): Want[] {
+  const aadhaar = String(ids.aadhaarNumber ?? '');
+  const pan = String(ids.panNumber ?? '');
+  return [
+    ...(isAadhaarNumber(aadhaar) ? [{ kind: 'aadhaar' as const, number: aadhaar, owner, state: 'active' as const, ...extra }] : []),
+    ...(isPanNumber(pan) ? [{ kind: 'pan' as const, number: pan, owner, state: 'active' as const, ...extra }] : []),
+  ];
 }
 
 // ── A driver registers (own sign-up, or the account made from an invitation) ──
@@ -175,13 +185,14 @@ export const submitDriverRegistration = onCall(OPTS, async (request) => {
     const claim: Want[] = [{ kind: 'licence', number: licence, owner: { type: 'driver', id: uid }, state: 'active', inherit }];
     // An owner-driver's cab is held for them from sign-up; its vehicle record takes the claim over when the office adds it.
     if (ownCab) claim.push({ kind: 'plate', number: ownCab, owner: { type: 'driver', id: uid }, state: 'active' });
-    const write = await planIdentity(db, tx, { claim, proofs: [{ recordId: uid, kind: 'licence', stored: licence }] }, secret);
-    write();
-    tx.create(ref, record);
     // The fleet's Aadhaar / PAN follow the driver into that fleet only. What the driver enters themselves wins.
     const held = invitePrivate.data();
     const fromFleet = fleetId && held && held.vendorId === fleetId ? bag(held.identity) : {};
     const ids = { ...fromFleet, ...Object.fromEntries(Object.entries(bag(identity)).filter(([, v]) => v !== '')) };
+    claim.push(...personalWants(ids, { type: 'driver', id: uid }, { inherit }));
+    const write = await planIdentity(db, tx, { claim, proofs: [{ recordId: uid, kind: 'licence', stored: licence }] }, secret);
+    write();
+    tx.create(ref, record);
     const hasIds = Object.keys(ids).length > 0;
     if (bank || hasIds) tx.set(db.doc(`driver_private/${uid}`), { ...(bank ? { bank } : {}), ...(hasIds ? { identity: ids } : {}), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     if (invitePrivate.exists) tx.delete(invitePrivateRef);
@@ -233,6 +244,7 @@ export const createDriverInvite = onCall(OPTS, async (request) => {
   return answering(() => db.runTransaction(async (tx) => {
     const ref = db.doc(`driver_invites/${phone}`);
     const now = (await tx.get(ref)).data();
+    const heldIds = vendor ? bag((await tx.get(db.doc(`${INVITE_PRIVATE}/${phone}`))).data()?.identity) : {};
     if (vendor && now && text(now.vendorId, 128) !== vendor.id) throw new HttpsError('permission-denied', 'This number has already been invited by another fleet or by NESAM.', { code: 'taken' });
     // The office adds to an invitation: what a fleet entered on it (its name, the licence, the photos) is kept unless
     // the office sends something else. A fleet's own invitation is replaced by what it sends now.
@@ -260,9 +272,17 @@ export const createDriverInvite = onCall(OPTS, async (request) => {
     // An office decision belongs to the licence it was made on.
     if (changed) for (const key of ['approvalStatus', 'rejectionReason']) delete record[key];
     const owner: Owner = { type: 'invite', id: phone };
+    const until = Date.now() + holdDays * 86_400_000;
     const write = await planIdentity(db, tx, {
-      claim: effective && isLicenceNumber(effective) ? [{ kind: 'licence', number: effective, owner, state: 'reserved', reservedUntil: Date.now() + holdDays * 86_400_000 }] : [],
-      drop: changed ? [{ kind: 'licence', number: earlier, owner, how: 'release' }] : [],
+      claim: [
+        ...(effective && isLicenceNumber(effective) ? [{ kind: 'licence' as const, number: effective, owner, state: 'reserved' as const, reservedUntil: until }] : []),
+        // A fleet adding again a driver it already has: that driver's own numbers stay theirs.
+        ...personalWants(ids, owner, { state: 'reserved', reservedUntil: until }),
+      ],
+      drop: [
+        ...(changed ? [{ kind: 'licence' as const, number: earlier, owner, how: 'release' as const }] : []),
+        ...(vendor ? personalWants(heldIds, owner).map((w) => ({ kind: w.kind, number: w.number, owner, how: 'release' as const })) : []),
+      ],
     }, secret);
     write();
     tx.set(ref, record);
@@ -288,8 +308,15 @@ export const revokeDriverInvite = onCall(OPTS, async (request) => {
     if (staff) requireAction(staff, driverModule(snap.data()!.vendorId), 'edit');
     if (vendor && text(snap.data()!.vendorId, 128) !== vendor.id) throw new HttpsError('permission-denied', 'This invitation belongs to another fleet.');
     const licence = String(snap.data()!.licenseNumber ?? '');
+    const owner: Owner = { type: 'invite', id: phone };
+    const heldIds = bag((await tx.get(db.doc(`${INVITE_PRIVATE}/${phone}`))).data()?.identity);
     // Only a hold that is still the invitation's is let go: after sign-up the claim is the driver's.
-    const write = await planIdentity(db, tx, { drop: licence ? [{ kind: 'licence', number: licence, owner: { type: 'invite', id: phone }, how: 'release' }] : [] }, secret);
+    const write = await planIdentity(db, tx, {
+      drop: [
+        ...(licence ? [{ kind: 'licence' as const, number: licence, owner, how: 'release' as const }] : []),
+        ...personalWants(heldIds, owner).map((w) => ({ kind: w.kind, number: w.number, owner, how: 'release' as const })),
+      ],
+    }, secret);
     write();
     tx.delete(ref);
     tx.delete(db.doc(`${INVITE_PRIVATE}/${phone}`));
@@ -509,7 +536,7 @@ export const registerVehicle = onCall(OPTS, async (request) => {
       if (record.number !== undefined) record.number = number;
     }
     const write = await planIdentity(db, tx, {
-      claim: [{ kind: 'plate', number, owner: { type: 'vehicle', id: vehicleId }, state: 'active' }],
+      claim: [{ kind: 'plate', number, owner: { type: 'vehicle', id: vehicleId }, state: 'active', ...(text(record.vendorId, 128) ? { inherit: [{ type: 'vendor' as const, id: text(record.vendorId, 128) }] } : {}) }],
       proofs: [{ recordId: vehicleId, kind: 'plate', stored: number }],
     }, secret);
     write();

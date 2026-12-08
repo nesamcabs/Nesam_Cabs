@@ -77,6 +77,7 @@ import { emitWithPickupAreas } from './pickupAreas';
 import { mapLedgerEntry, mapWallet } from '../utils/ledger';
 import { categoryOf, ctaOf, severityOf, soundOf } from '../utils/notificationModel';
 import { pickupButtonsApply } from '../utils/noShow';
+import { holdNumbers } from './identityNumbers';
 
 export const BOOKINGS_COLLECTION = 'bookings';
 export const DRIVERS_COLLECTION = 'drivers';
@@ -452,6 +453,8 @@ export async function registerDriver(data: RegistrationData): Promise<void> {
  * review; an approved driver stays approved but docStatus drops to 'Pending'.
  */
 export async function resubmitDriverDocuments(uid: string, data: RegistrationData, currentStatus: ApprovalStatus, opts: { fleetDriver?: boolean; originalIdentity?: Partial<IdentityDetails> } = {}): Promise<void> {
+  // One Aadhaar and one PAN, one Driver ID: refused here before anything is saved.
+  await holdNumbers('driver', { aadhaar: data.identity.aadhaarNumber.replace(/s/g, ''), pan: data.identity.panNumber.trim() });
   const read = async () => (await withTimeout(getDoc(doc(db, DRIVERS_COLLECTION, uid)), WRITE_TIMEOUT_MS)).data() ?? {};
   let stored = await read();
   const fields: Record<string, unknown> = registrationFields(data, opts);
@@ -532,11 +535,13 @@ export function mapOffer(id: string, data: DocumentData): MarketplaceOffer & { c
     bookingId: str(data.bookingId) || id,
     pickup: {
       address: pickupLabel(str(pickup.address || pickup.city) || 'Pickup location'),
+      ...(str(pickup.district) ? { district: str(pickup.district) } : {}),
       lat: typeof pickup.lat === 'number' ? pickup.lat : undefined,
       lng: typeof pickup.lng === 'number' ? pickup.lng : undefined,
     },
     drop: {
       address: str(drop.address || drop.city) || 'Drop location',
+      ...(str(drop.district) ? { district: str(drop.district) } : {}),
       lat: typeof drop.lat === 'number' ? drop.lat : undefined,
       lng: typeof drop.lng === 'number' ? drop.lng : undefined,
     },

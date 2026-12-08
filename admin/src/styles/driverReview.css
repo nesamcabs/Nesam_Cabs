@@ -1,0 +1,49 @@
+/* Driver details popup (People & Fleet → Drivers → View / Review). */
+.dkr { display: flex; flex-direction: column; width: 100%; max-width: 62rem; max-height: 94vh; overflow: hidden; background: #fff; border-radius: 18px; box-shadow: 0 24px 60px rgb(0 0 0 / 0.3); text-align: center; }
+.dkr.dkr--fleet { max-width: 46rem; }
+
+.dkr-head { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 16px 56px 14px; border-top: 4px solid var(--color-brand, #d6162a); border-bottom: 1px solid #eceef2; }
+.dkr-face img { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 1px solid #e5e7eb; }
+.dkr-head h3 { margin-top: 4px; font-size: 18px; font-weight: 700; color: #1f2937; }
+.dkr-head p { font-size: 12px; color: #6b7280; }
+.dkr-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 3px; }
+.dkr-close { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border: 1px solid #e5e7eb; border-radius: 50%; background: #fff; color: #6b7280; font-size: 14px; cursor: pointer; }
+.dkr-close:hover { color: var(--color-brand, #d6162a); border-color: var(--color-brand, #d6162a); }
+
+.dkr-body { display: flex; flex-direction: column; gap: 18px; min-height: 0; overflow-y: auto; padding: 18px 22px 20px; }
+.dkr-cards { display: grid; gap: 12px; }
+@media (min-width: 640px) {
+  .dkr-cards { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+}
+.dkr-card { padding: 12px 16px 8px; border: 1px solid #e8eaee; border-radius: 12px; }
+.dkr-card h4, .dkr-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-brand, #d6162a); }
+.dkr-card h4 { margin-bottom: 4px; }
+.dkr-card h4 ~ h4 { margin-top: 14px; }
+.dkr-name { display: block; margin-bottom: 4px; font-size: 11px; color: #6b7280; }
+.dkr-name input { display: block; width: 100%; margin-top: 4px; padding: 8px; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 13px; color: #1f2937; }
+
+.dkr-title { margin-bottom: 8px; }
+.dkr-title span { font-weight: 400; letter-spacing: 0; text-transform: none; color: #6b7280; }
+
+.dkr-docs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.dkr-doc { width: calc(50% - 5px); margin: 0; overflow: hidden; border: 1px solid #e8eaee; border-radius: 12px; }
+@media (min-width: 640px) { .dkr-doc { width: calc(25% - 8px); } .dkr--fleet .dkr-doc { width: calc(33.333% - 7px); } }
+.dkr-doc a { display: block; }
+.dkr-doc img, .dkr-doc-empty { display: block; width: 100%; height: 104px; background: #f6f7f9; }
+.dkr-doc img { object-fit: contain; }
+.dkr-doc-empty { display: flex; align-items: center; justify-content: center; font-size: 11px; color: #9ca3af; }
+.dkr-doc figcaption { display: flex; flex-direction: column; padding: 6px 8px; border-top: 1px solid #e8eaee; font-size: 12px; color: #374151; }
+.dkr-doc figcaption b { font-weight: 600; }
+.dkr-doc figcaption span { font-size: 10px; font-weight: 700; }
+
+.dkr-note { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 34rem; margin: 0 auto; }
+.dkr-note .dkr-title { margin-bottom: 0; }
+.dkr-note select, .dkr-note textarea { width: 100%; }
+.dkr-note textarea { height: 62px; padding: 10px; border: 1px solid #e5e7eb; border-radius: 10px; font-family: inherit; font-size: 12px; text-align: center; resize: vertical; }
+
+.dkr-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 14px 22px; border-top: 1px solid #eceef2; }
+.dkr-foot p { flex-basis: 100%; font-size: 12px; font-weight: 600; color: var(--color-brand, #d6162a); }
+.dkr-btn { min-width: 150px; padding: 10px 18px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; color: #374151; font-size: 12px; font-weight: 700; cursor: pointer; }
+.dkr-btn:disabled { opacity: 0.6; cursor: default; }
+.dkr-btn--reject { border-color: var(--color-brand, #d6162a); color: var(--color-brand, #d6162a); }
+.dkr-btn--ok { border-color: #059669; background: #059669; color: #fff; }

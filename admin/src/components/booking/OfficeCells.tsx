@@ -13,6 +13,7 @@ import { autoPublishNotice, samePayout } from "../../domain/publishing";
 import { Badge, Button, Icon } from "../ui";
 import { BookingSourceBadge } from "./BookingBadges";
 import ReportingTime from "./ReportingTime";
+import { useBookingDistricts } from "../../hooks/useBookingDistricts";
 import { displayName } from "../../utils/displayFormat";
 import { bookingRef } from "../../utils/recordCode";
 import { bookingPartnerCode } from "../../utils/partnerCode";
@@ -35,11 +36,16 @@ export function RouteCell({ b }: { b: Booking }) {
   const to = placeParts(b.drop);
   const areas = [from.area, to.area].filter(Boolean).join(" → ");
   const tour = (b.itinerary?.length ?? 0) > 2;
+  useBookingDistricts(b);
+  // District to district, large; the places themselves in small letters under it.
+  const places = `${displayName(from.city) || displayName(b.pickup)} → ${displayName(to.city) || displayName(b.drop)}`;
+  const districts = b.pickupDistrict || b.dropDistrict ? `${b.pickupDistrict || displayName(from.city) || displayName(b.pickup)} → ${b.dropDistrict || displayName(to.city) || displayName(b.drop)}` : "";
   return (
     <div className="ds-route-cell">
       <strong title={routeLabel(b)}>
-        {tour ? routeLabel(b) : `${displayName(from.city) || displayName(b.pickup)} → ${displayName(to.city) || displayName(b.drop)}`}
+        {tour ? routeLabel(b) : districts || places}
       </strong>
+      {!tour && districts && districts !== places ? <small>{places}</small> : null}
       {tour && <small>{(b.itinerary?.length ?? 0) - 2} stop{(b.itinerary?.length ?? 0) - 2 === 1 ? "" : "s"} between pickup and drop</small>}
       {/* Secondary facts on one compact line; the rest is in Details and in search. */}
       <div className="ds-route-meta">

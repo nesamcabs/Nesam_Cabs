@@ -112,7 +112,7 @@ export function AccountStatusScreen({
         </Pressable>
         <Pressable onPress={onSignOut} accessibilityRole="button" hitSlop={8} style={wait.out}>
           <Ionicons name="log-out-outline" size={15} color={colors.muted} />
-          <Text style={wait.outText}>Sign out</Text>
+          <Text style={wait.outText}>Log out</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -217,7 +217,7 @@ function Footer({ onSignOut }: { onSignOut: () => void }) {
         variant="primary"
         onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)}
       />
-      <Button title="Sign out" variant="ghost" onPress={onSignOut} style={{ marginTop: space.sm }} />
+      <Button title="Log out" variant="ghost" onPress={onSignOut} style={{ marginTop: space.sm }} />
     </View>
   );
 }
@@ -237,7 +237,7 @@ export function LoadErrorScreen({
         <Text style={type.h2}>Couldn’t load your account</Text>
         <Notice message={message} style={{ marginTop: space.md }} />
         <Button title="Try again" onPress={onRetry} />
-        <Button title="Sign out" variant="secondary" onPress={onSignOut} style={{ marginTop: space.sm }} />
+        <Button title="Log out" variant="secondary" onPress={onSignOut} style={{ marginTop: space.sm }} />
       </Card>
     </Screen>
   );

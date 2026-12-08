@@ -89,8 +89,8 @@ export function mapMarketTrip(id: string, d: DocumentData): MarketTrip {
     bookingId: str(d.bookingId) || id,
     // A published route that starts at a bare map pin is written again from the places shown.
     route: (from !== PICKUP_PIN && str(d.route)) || `${fromCity || from} ➔ ${str(drop.city || drop.address)}`,
-    pickup: { address: from, city: fromCity, time: str(pickup.time), ...(typeof pickup.lat === 'number' && typeof pickup.lng === 'number' ? { lat: pickup.lat, lng: pickup.lng } : {}) },
-    drop: { address: str(drop.address) || 'Drop', city: str(drop.city), ...(typeof drop.lat === 'number' && typeof drop.lng === 'number' ? { lat: drop.lat, lng: drop.lng } : {}) },
+    pickup: { address: from, city: fromCity, ...(str(pickup.district) ? { district: str(pickup.district) } : {}), time: str(pickup.time), ...(typeof pickup.lat === 'number' && typeof pickup.lng === 'number' ? { lat: pickup.lat, lng: pickup.lng } : {}) },
+    drop: { address: str(drop.address) || 'Drop', city: str(drop.city), ...(str(drop.district) ? { district: str(drop.district) } : {}), ...(typeof drop.lat === 'number' && typeof drop.lng === 'number' ? { lat: drop.lat, lng: drop.lng } : {}) },
     localDuty: d.localDuty === true,
     ...(typeof d.rideNow === 'boolean' ? { rideNow: d.rideNow } : {}),
     via: viaOf(d),

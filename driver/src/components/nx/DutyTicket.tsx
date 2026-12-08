@@ -8,7 +8,7 @@
 //     [02:50 AM / date]  [Wagon R / or similar]  [Diesel]           never "/ Petrol" here
 //     ⌖ Pickup location ~130 km                         [➤ Map]
 //        [Driver Bata Included]  [Toll, Parking & State Tax Extra]
-//     [                      ✓ Accept duty                     ]     or [Place bid] [✓ Accept]
+//     [                        Accept duty                     ]     or [Place bid] [Accept]
 // Tapping the card opens the duty; the buttons in its foot act on it.
 import React from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -32,8 +32,11 @@ export interface TicketAction {
 }
 
 export interface DutyTicketProps {
+  /** The two ends, by district. */
   from: string;
   to: string;
+  /** The office's booking number, shown under the payout. */
+  bookingId?: string;
   /** "TN → KL", "TN", or '' when the addresses do not say. */
   region?: string;
   /** "in 1 hr 15 min". */
@@ -52,6 +55,8 @@ export interface DutyTicketProps {
   /** The pickup point, and its button (the map). */
   point: string;
   pointAction?: { label: string; accessibilityLabel: string; onPress: () => void };
+  /** The drop place; it and `point` are written small under their districts. */
+  dropPoint?: string;
   /** How far the driver is from the pickup ("~3 km"); left out while the phone's location is not available. */
   away?: { distance: string; accessibilityLabel: string };
   /** "Driver Bata Included" and "Toll, Parking & State Tax Extra". */
@@ -65,6 +70,10 @@ export interface DutyTicketProps {
   /** Short status lines (via, opening time, bidding closed). */
   children?: React.ReactNode;
 }
+
+/** A map's plus code ("XFCR+8R7"): not a name anyone knows a place by. */
+const PLUS_CODE = /\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b/gi;
+const readable = (place: string) => place.split(',').map((part) => part.replace(PLUS_CODE, '').trim()).filter(Boolean).join(', ');
 
 function Term({ text, tone }: { text: string; tone: 'green' | 'amber' }) {
   const t = tone === 'green' ? TERM.green : TERM.amber;
@@ -108,7 +117,7 @@ function FootButton({ a }: { a: TicketAction }) {
   return (
     <Pressable onPress={a.onPress} hitSlop={{ top: 4, bottom: 4 }} accessibilityRole="button" accessibilityLabel={a.amount ? `${a.label} ${a.amount}` : a.label}
       style={(s) => [k.btn, k[look.box], (s as Hover).hovered && k[look.hover], s.pressed && k.pressed]}>
-      {a.icon ? <Ionicons name={a.icon} size={13} color={look.fg} /> : null}
+      {a.icon && (a.tone ?? 'accept') !== 'accept' ? <Ionicons name={a.icon} size={13} color={look.fg} /> : null}
       <Text style={[k.btnText, { color: look.fg }]} numberOfLines={1}>{a.label}</Text>
     </Pressable>
   );
@@ -123,6 +132,10 @@ export function DutyTicket(p: DutyTicketProps) {
   const car = (p.vehicle || 'Any vehicle').match(/^(.*?)\s+(or similar)$/i);
   const cng = /cng/i.test(p.fuel ?? '');
   const under = [p.region, p.duration].filter(Boolean).join(' · ');
+  // The place under each district, without the district's own name again; nothing when that is all it says.
+  const placeUnder = (place: string, district: string) => readable(place).split(', ').filter((part) => part.toLowerCase() !== district.toLowerCase()).join(', ');
+  const pickupPlace = placeUnder(p.point, p.from);
+  const dropPlace = placeUnder(p.dropPoint ?? '', p.to);
   return (
     <View style={k.card}>
       <Pressable onPress={p.onPress} disabled={!p.onPress} accessibilityRole={p.onPress ? 'button' : undefined} accessibilityLabel={p.accessibilityLabel}>
@@ -131,7 +144,6 @@ export function DutyTicket(p: DutyTicketProps) {
             <View style={k.chip}><Text style={k.chipText} numberOfLines={1}>{p.service.toUpperCase()}</Text></View>
             {p.eta ? (
               <View style={k.chip}>
-                <Ionicons name="time-outline" size={11} color={nx.white} />
                 <Text style={k.chipText} numberOfLines={1}>{p.eta}</Text>
               </View>
             ) : null}
@@ -143,11 +155,15 @@ export function DutyTicket(p: DutyTicketProps) {
               <Text style={k.payText} numberOfLines={1} adjustsFontSizeToFit>{p.payout}</Text>
             </View>
           ) : null}
+          {p.bookingId ? (
+            <View style={k.idTag}><Text style={k.idText} numberOfLines={1}><Text style={k.idName}>Booking ID: </Text>{p.bookingId}</Text></View>
+          ) : null}
         </View>
 
         <View style={k.route}>
           <View style={k.end}>
             <Text style={[k.place, placeSize(p.from)]} numberOfLines={2}>{p.from}</Text>
+            {pickupPlace ? <Text style={k.endPlace} numberOfLines={3}>{pickupPlace}</Text> : null}
             <Text style={k.endCaption}>Pickup</Text>
           </View>
           <View style={k.mid}>
@@ -157,6 +173,7 @@ export function DutyTicket(p: DutyTicketProps) {
           </View>
           <View style={k.end}>
             <Text style={[k.place, placeSize(p.to)]} numberOfLines={2}>{p.to || '—'}</Text>
+            {dropPlace ? <Text style={k.endPlace} numberOfLines={3}>{dropPlace}</Text> : null}
             <Text style={k.endCaption}>Drop</Text>
           </View>
         </View>
@@ -215,8 +232,11 @@ const k = StyleSheet.create({
   // head
   hero: { backgroundColor: nx.red, paddingTop: 7, paddingHorizontal: 7, paddingBottom: OVERLAP + 5, gap: 0 },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 17, paddingHorizontal: 7, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', flexShrink: 1 },
-  chipText: { fontSize: 9, fontWeight: '700', color: nx.white, flexShrink: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 21, paddingHorizontal: 10, borderRadius: 20, backgroundColor: nx.white, flexShrink: 1 },
+  chipText: { fontSize: 11, fontWeight: '800', color: '#000000', flexShrink: 1 },
+  idTag: { alignSelf: 'center', marginTop: 3, maxWidth: '100%', paddingHorizontal: 11, paddingVertical: 2, borderRadius: 20, backgroundColor: nx.white },
+  idText: { fontSize: 10, lineHeight: 14, fontWeight: '800', color: '#000000' },
+  idName: { fontWeight: '700' },
   payLabel: { fontSize: 8.5, fontWeight: '700', letterSpacing: 2, color: 'rgba(255,255,255,0.88)', textAlign: 'center' },
   payText: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: nx.white, textAlign: 'center' },
   // route
@@ -224,6 +244,7 @@ const k = StyleSheet.create({
   end: { flex: 1, minWidth: 0, alignItems: 'center' },
   place: { fontSize: 11, lineHeight: 14, fontWeight: '700', color: nx.ink, textAlign: 'center', letterSpacing: -0.2 },
   placeLong: { fontSize: 10, lineHeight: 13, letterSpacing: -0.4 },
+  endPlace: { fontSize: 9, lineHeight: 12, fontWeight: '500', color: '#4B5565', textAlign: 'center' },
   endCaption: { fontSize: 8.5, fontWeight: '600', color: '#6F7785' },
   mid: { width: 60, alignItems: 'center', gap: 1 },
   midText: { fontSize: 9, fontWeight: '700', color: nx.red, textAlign: 'center' },

@@ -3,7 +3,7 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-n
 import { Text } from './kit/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { chooseFileSource } from './FileUploadField';
-import { PickerError, describePickerError, pickPdfFile, pickScanFile, pickUploadFile, uploadVehicleDocument, type LocalFile } from '../services/storageService';
+import { PickerError, describePickerError, pickPdfFile, pickScanOrGallery, pickUploadFile, uploadVehicleDocument, type LocalFile } from '../services/storageService';
 import { describeDataError } from '../utils/retry';
 import { colors, radius, space, type } from '../theme';
 
@@ -30,7 +30,7 @@ export function useDocUpload({ label, vehicleId, kind, onChange, onBusyChange, f
   onChange: (url: string) => void;
   onBusyChange?: (busy: boolean) => void;
   folder?: 'vehicles' | 'drivers';
-  /** Scan with the camera instead of choosing a file. */
+  /** A picture only (camera or gallery), not any file. */
   camera?: boolean;
   /** The picture just taken, to be read while it is saved. */
   onFile?: (file: LocalFile) => void;
@@ -45,7 +45,7 @@ export function useDocUpload({ label, vehicleId, kind, onChange, onBusyChange, f
     if (progress != null) return;
     setUploadError('');
     try {
-      const file = pdf ? await pickPdfFile() : camera ? await pickScanFile() : await pickUploadFile(() => chooseFileSource(label));
+      const file = pdf ? await pickPdfFile() : camera ? await pickScanOrGallery(label) : await pickUploadFile(() => chooseFileSource(label));
       if (!file) return;
       setProgress(0);
       onBusyChange?.(true);

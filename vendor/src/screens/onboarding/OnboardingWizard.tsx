@@ -68,6 +68,7 @@ import { PartnerLockup } from '../../components/shell/PartnerLockup';
 import { SUPPORT } from '../../config/constants';
 import { FileUploadField } from '../../components/FileUploadField';
 import { AgreementBox } from './AgreementBox';
+import { VehicleDetails, missingDetail } from './VehicleDetails';
 import { callFunction } from '../../services/callables';
 import { displayDate, todayIso } from '../../components/fields';
 import { CalendarField } from '../../components/CalendarField';
@@ -77,6 +78,7 @@ import { canReadScans, readIdScan, readScan } from '../../services/docScan';
 import { deleteVendorFile, type LocalFile } from '../../services/storageService';
 import { keepScan, sidesOf, withSide } from './scanFiles';
 import { colors, radius, space, type } from '../../theme';
+import { useTakenNumbers } from '../../services/identityNumbers';
 
 /** The scan rows report through `save`, so there is nothing more to do on change. */
 const noop = () => undefined;
@@ -154,7 +156,7 @@ Please update: ${flagged.map((s) => SECTION_LABELS[s]).join(', ')}. Then resubmi
       </Pressable>
       <Pressable onPress={onSignOut} accessibilityRole="button" hitSlop={8} style={styles.link}>
         <Ionicons name="log-out-outline" size={15} color={colors.muted} />
-        <Text style={[styles.linkText, { color: colors.muted }]}>Sign out</Text>
+        <Text style={[styles.linkText, { color: colors.muted }]}>Log out</Text>
       </Pressable>
     </View>
   );
@@ -393,9 +395,11 @@ function DocumentsStep({
     return '•'.repeat(Math.min(v.length - 4, 8)) + v.slice(-4);
   };
 
+  const taken = useTakenNumbers('vendor', { aadhaar: aadhaarNumber, pan: panNumber });
+
   const submit = async () => {
     setSubmitted(true);
-    if (hasErrors(errors) || saving || uploading) return;
+    if (hasErrors(errors) || saving || uploading || taken.aadhaar || taken.pan) return;
     // Aadhaar is the main identity when it is given; a PAN given with it is kept beside it.
     const type: IdentityProofType = aadhaarStarted ? 'AADHAAR' : 'PAN';
     const number = (aadhaarStarted ? aadhaarNumber : panNumber).trim();
@@ -439,7 +443,7 @@ function DocumentsStep({
           value={Platform.OS === 'web' ? groupAadhaar(aadhaarNumber) : aadhaarNumber}
           keyboardType="number-pad"
           onChangeText={(v) => setAadhaarNumber(digitsOnly(v).slice(0, 12))}
-          error={err('aadhaarNumber')}
+          error={err('aadhaarNumber') || taken.aadhaar}
           placeholder="1234 5678 9012"
           autoCorrect={false}
         />
@@ -455,7 +459,7 @@ function DocumentsStep({
           label="PAN number"
           value={panNumber}
           onChangeText={(v) => setPanNumber(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
-          error={err('panNumber')}
+          error={err('panNumber') || taken.pan}
           placeholder="ABCDE1234F"
           autoCapitalize="characters"
           autoCorrect={false}
@@ -610,12 +614,17 @@ function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: (
   };
 
   /** The vehicle in the form, ready to keep; null (with the reason on screen) while something is missing. */
+  const takenPlate = useTakenNumbers('vendor', { plate: draft.registrationNumber }).plate;
+
   const checkedVehicle = (): FleetVehicleDoc | null => {
     setStepError('');
     const e = validateVehicle(draft, { others: vehicles.map((v) => normalizePlate(v.registrationNumber)) });
     setErrors(e);
     if (Object.keys(e).length) { setStepError(Object.values(e)[0] ?? ''); return null; }
     if (uploading) return null;
+    if (takenPlate) { setStepError(takenPlate); return null; }
+    const detail = missingDetail(draft);
+    if (detail) { setStepError(detail); return null; }
     const missingDocs = vehicleDocsMissing(draft);
     if (missingDocs.length) { setStepError(`Upload the vehicle's ${missingDocs.join(', ')} to continue.`); return null; }
     if (!rc.front || !rc.back) { setStepError('Scan both sides of the RC.'); return null; }
@@ -705,7 +714,7 @@ function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: (
           <Box>
             <View style={styles.segmentWrap}>
               <Segmented options={VEHICLE_KINDS} value={draft.category === 'Auto' || draft.category === 'Bike' ? draft.category : 'Car'}
-                onChange={(kind) => { setStepError(''); setDraft((d) => ({ ...d, category: kind === 'Car' ? (d.category === 'Auto' || d.category === 'Bike' ? '' : d.category) : kind })); }} />
+                onChange={(kind) => { setStepError(''); setDraft((d) => ((d.category === 'Auto' || d.category === 'Bike' ? d.category : 'Car') === kind ? d : { ...d, category: kind === 'Car' ? '' : kind, make: '', model: '', passengerSeats: kind === 'Bike' ? 1 : 0, fuelType: '' })); }} />
             </View>
             {/* The RC comes first: scanning it fills an empty number. */}
             <FrontBackRow icon="document-text-outline" title="Registration certificate (RC)" vehicleId="" noView onBusyChange={onBusy}
@@ -723,7 +732,15 @@ function FleetStep({ record, onNext, onBack }: { record: VendorRecord; onNext: (
               autoCapitalize="characters"
               autoCorrect={false}
               placeholder="TN 01 AB 1234"
-              error={errors.registrationNumber}
+              error={errors.registrationNumber || takenPlate}
+            />
+          </Box>
+          <Box>
+            <VehicleDetails
+              key={`${editing}-${draft.category === 'Auto' || draft.category === 'Bike' ? draft.category : 'Car'}`}
+              draft={draft}
+              kind={draft.category === 'Auto' || draft.category === 'Bike' ? draft.category : 'Car'}
+              onChange={(patch) => { setStepError(''); setDraft((d) => ({ ...d, ...patch })); }}
             />
           </Box>
           <Box list>

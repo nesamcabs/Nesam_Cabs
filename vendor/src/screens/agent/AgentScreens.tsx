@@ -127,7 +127,7 @@ function Message({ eyebrow = 'NESAM Agent', title, text, icon = 'time-outline', 
         <View style={{ gap: 8, marginTop: 20 }}>
           {onRetry ? <Btn title="Try again" full onPress={onRetry} /> : null}
           <Btn title={`Call ${SUPPORT.display}`} icon="call-outline" kind="secondary" full onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
-          <Btn title="Sign out" kind="text" full onPress={onSignOut} />
+          <Btn title="Log out" kind="text" full onPress={onSignOut} />
         </View>
       </AuthCard>
     </AuthFrame>
@@ -255,7 +255,7 @@ function JoinForm({ onSignOut }: { onSignOut: () => void }) {
         ) : null}
         <Feedback tone="error" message={error} />
         <Btn title={busy ? 'Sending…' : 'Submit for approval'} busy={busy} full onPress={() => void submit()} style={{ marginTop: 14 }} />
-        <Btn title="Sign out" kind="text" full disabled={busy} onPress={onSignOut} />
+        <Btn title="Log out" kind="text" full disabled={busy} onPress={onSignOut} />
       </AuthCard>
     </AuthFrame>
   );

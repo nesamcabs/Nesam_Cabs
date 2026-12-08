@@ -97,6 +97,50 @@ export async function uploadDriverImage(
   );
 }
 
+export interface PdfFile { uri: string; name: string; size: number; mimeType: 'application/pdf' }
+
+/**
+ * A paper that came as a PDF. The browser's file chooser, which must open straight from the tap. The phone app has no
+ * file picker installed (expo-document-picker), so its PDF button is not shown. Null when cancelled.
+ */
+export function pickPdf(): Promise<PdfFile | null> {
+  return new Promise((resolve, reject) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/pdf';
+    input.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    const done = () => input.remove();
+    input.addEventListener('cancel', () => { done(); resolve(null); });
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      done();
+      if (!file) return resolve(null);
+      if (file.type !== 'application/pdf') return reject(new PickerError('Choose a PDF file. For a photo, use Scan.'));
+      if (file.size > MAX_UPLOAD_BYTES) return reject(new PickerError('That PDF is too large (max 8 MB).'));
+      return resolve({ uri: URL.createObjectURL(file), name: file.name, size: file.size, mimeType: 'application/pdf' });
+    });
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
+/** The PDF goes where the photo would, its name ending .pdf. Returns its download URL. */
+export async function uploadDriverPdf(file: PdfFile, folder: string, name: string, onProgress?: (pct: number) => void): Promise<string> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Your session has expired. Please sign in again.');
+  const cleanFolder = folder.split('/').map(safeName).join('/');
+  const fileRef = ref(storage, `drivers/${user.uid}/${cleanFolder}/${safeName(name)}-${Date.now()}.pdf`);
+  return withRetry(async () => {
+    const task = uploadBytesResumable(fileRef, await uriToBlob(file.uri), { contentType: file.mimeType });
+    task.on('state_changed', (s) => onProgress?.(Math.round((s.bytesTransferred / Math.max(1, s.totalBytes)) * 100)));
+    await withTimeout(task.then(() => undefined), 90000, 'Upload timed out.').catch((err: unknown) => {
+      task.cancel();
+      throw err;
+    });
+    return getDownloadURL(fileRef);
+  }, { retries: 2 });
+}
+
 export function describeUploadError(error: unknown): string {
   if (error instanceof PickerError) return error.message;
   const code = (error as { code?: string })?.code ?? '';

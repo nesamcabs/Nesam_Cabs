@@ -66,7 +66,7 @@ function Links({ onSignOut, short }: { onSignOut: () => void; short?: boolean })
       </Pressable>
       <Pressable onPress={onSignOut} accessibilityRole="button" hitSlop={8} style={styles.link}>
         <Ionicons name="log-out-outline" size={15} color={AUTH.muted} />
-        <Text style={[styles.linkText, { color: AUTH.muted }]}>Sign out</Text>
+        <Text style={[styles.linkText, { color: AUTH.muted }]}>Log out</Text>
       </Pressable>
     </View>
   );

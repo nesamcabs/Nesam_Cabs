@@ -207,6 +207,9 @@ export interface Booking {
   pickupAddress?: string;
   drop: string;
   dropAddress?: string;
+  /** Filled by the server from the map point: what the booking lists read. */
+  pickupDistrict?: string;
+  dropDistrict?: string;
   date: string;
   time: string;
   vehicle: string;

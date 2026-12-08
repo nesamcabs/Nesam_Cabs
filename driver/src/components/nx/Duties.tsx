@@ -117,8 +117,9 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
   const fleet = !!account.driver.vendorId;
   const pay = fleet ? '' : formatINR(offer.offeredPayout);
   const tags = dutyTags(offer);
-  const from = townOf(offer.pickup.address);
-  const to = townOf(offer.drop.address);
+  // District to district; a duty published before the district was sent keeps its town.
+  const from = offer.pickup.district || townOf(offer.pickup.address);
+  const to = offer.drop.district || townOf(offer.drop.address);
   const { lat, lng } = offer.pickup;
   // A duty's pickup position is rounded to about a kilometre, so the distance is a whole number.
   const away = here && lat != null && lng != null ? kmBetween(here, { lat, lng }) : null;
@@ -157,6 +158,7 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
       <DutyTicket
         from={from}
         to={to}
+        bookingId={offer.bookingId}
         region={stateRoute(offer.pickup.address, offer.drop.address)}
         // A duty can still be claimed for a while after its pickup time, so the tag stays and says so.
         eta={at ? (untilMs > 0 ? untilText(untilMs) : 'due now') : undefined}
@@ -168,6 +170,7 @@ export function DutyCard({ offer, onOpen, pending, requestOnly }: { offer: Marke
         vehicle={offer.carName || offer.vehicleCategory || vehicleType || 'Any vehicle'}
         fuel={offer.fuelType ? (offer.fuelType === 'cng' ? 'CNG' : 'Diesel / Petrol') : undefined}
         point={placeParts(offer.pickup.address).join(', ') || from}
+        dropPoint={placeParts(offer.drop.address).join(', ')}
         pointAction={{ label: 'Map', accessibilityLabel: 'Open the pickup on the map', onPress: openPickup }}
         away={awayText ? { distance: awayText, accessibilityLabel: away! < 1 ? 'Pickup is less than a kilometre away' : `Pickup is about ${Math.round(away!)} kilometres away` } : undefined}
         included={tags.included}
