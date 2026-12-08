@@ -1,0 +1,12 @@
+/*
+ * One calm surface across the panel: figure cards are plain white with a thin line and a short red mark — no tint
+ * gradients, no heavy top bars. Brand red stays for the chosen tab, the main button and the icons.
+ * Colour and line only; no size of any control changes. To undo, remove its one import in main.tsx.
+ */
+@media screen {
+  html body .ds-main :is(.ds-kpi, .cd-kpi, .tidy-kpis > *) { border: 1px solid var(--th-line); background: #fff; box-shadow: 0 8px 22px -20px rgb(15 23 42 / .45); }
+  html body .ds-main :is(.ds-kpi, .cd-kpi, .tidy-kpis > *)::before { inset: 0 auto auto 50%; width: 36px; height: 2px; transform: translateX(-50%); border-radius: 0 0 3px 3px; background: var(--th-red); }
+  html body .ds-main button.ds-kpi:hover { border-color: var(--th-red); }
+  /* A figure card that is chosen keeps its red outline. */
+  html body .ds-main :is(.ds-kpi, .cd-kpi)[aria-pressed='true'] { border-color: var(--th-red); }
+}

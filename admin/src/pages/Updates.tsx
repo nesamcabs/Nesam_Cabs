@@ -822,13 +822,15 @@ function InboxPage() {
   );
 }
 
-/** Switches tab: the small switch pages in one white sheet, one under another, with one Save at the bottom for every change. */
-const SWITCH_PAGES: readonly (readonly [string, () => ReactNode])[] = [
-  ["updates-tds", TdsPage], ["updates-deposit", DepositPage], ["updates-share", SharePage], ["updates-ledger", LedgerAppsPage], ["updates-pause", PausePage],
-  ["updates-sos", SosPage], ["updates-rating", RatingPage], ["updates-expiry", ExpiryPage], ["updates-phones", PhonesPage], ["updates-photos", PhotosPage], ["updates-pay", PayPage],
-];
+/** The small switch pages that can be shown together, by page id. */
+const SWITCH_PAGES: Record<string, () => ReactNode> = {
+  "updates-tds": TdsPage, "updates-deposit": DepositPage, "updates-share": SharePage, "updates-ledger": LedgerAppsPage, "updates-pause": PausePage,
+  "updates-sos": SosPage, "updates-rating": RatingPage, "updates-expiry": ExpiryPage, "updates-phones": PhonesPage, "updates-photos": PhotosPage, "updates-pay": PayPage,
+  "updates-support": SupportPage, "updates-area": AreaPage, "updates-commission": CommissionPage,
+};
 
-export function SwitchesPage() {
+/** The chosen switches in one white sheet, one under another, with one Save at the bottom for every change. */
+export function SwitchSheet({ ids }: { ids: string[] }) {
   const [parts, setParts] = useState<Map<string, Part>>(new Map());
   const [saving, setSaving] = useState(false);
   const set = useCallback((id: string, part: Part | null) => setParts((prev) => {
@@ -849,7 +851,7 @@ export function SwitchesPage() {
     <div className="up-page up-switches">
       <OneSheet.Provider value={ctx}>
         <div className="rb-sheet up-sheet up-one">
-          {SWITCH_PAGES.map(([id, Page]) => <div key={id} id={`hubpart-${id}`} className="up-section"><Page /></div>)}
+          {ids.map((id) => { const Page = SWITCH_PAGES[id]!; return <div key={id} id={`hubpart-${id}`} className="up-section"><Page /></div>; })}
           <div className="rb-foot up-foot up-all">
             {problem ? <p className="rb-error" role="alert">{problem}</p> : null}
             {canEdit
@@ -858,7 +860,7 @@ export function SwitchesPage() {
           </div>
         </div>
       </OneSheet.Provider>
-      <PayPayments />
+      {ids.includes("updates-pay") ? <PayPayments /> : null}
     </div>
   );
 }

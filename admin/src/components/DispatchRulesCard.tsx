@@ -52,8 +52,9 @@ const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
  * value here is a working default awaiting business sign-off (decisions D09, D11, D14); the server reads
  * them from settings/operations and falls back to the same defaults when a field is absent.
  */
-export default function DispatchRulesCard({ part = "rest", onDirtyChange }: { part?: "rest" | "release"; onDirtyChange?: (dirty: boolean) => void }) {
+export default function DispatchRulesCard({ part = "rest", onDirtyChange }: { part?: "rest" | "release" | "settlement"; onDirtyChange?: (dirty: boolean) => void }) {
   const release = part === "release";
+  const money = part === "settlement";
   const holdsSystem = useCan("system");
   const editsSettings = useCanDo("Settings", "edit");
   const canEdit = holdsSystem && editsSettings;
@@ -88,9 +89,9 @@ export default function DispatchRulesCard({ part = "rest", onDirtyChange }: { pa
     : !(num(form.buffer) >= 0 && num(form.buffer) <= 600) ? "The operating buffer must be 0 to 600 minutes."
     : !(num(form.speed) >= 10 && num(form.speed) <= 120) ? "Repositioning speed must be 10 to 120 km/h."
     : !(num(form.tripMin) >= 30 && num(form.tripMin) <= 2880) ? "Default trip length must be 30 to 2,880 minutes."
-    : !(num(form.settleSmall) >= 0) || !(num(form.settleHours) >= 0 && num(form.settleHours) <= 168) ? "Check the settlement values."
     : null;
-  const problem = release ? releaseProblem : restProblem;
+  const settleProblem = !(num(form.settleSmall) >= 0) || !(num(form.settleHours) >= 0 && num(form.settleHours) <= 168) ? "Check the settlement values." : null;
+  const problem = release ? releaseProblem : money ? settleProblem : restProblem;
 
   const save = async () => {
     if (problem || busy) return;
@@ -98,16 +99,16 @@ export default function DispatchRulesCard({ part = "rest", onDirtyChange }: { pa
     setMsg(null);
     try {
       await setDoc(doc(db, "settings", "operations"), {
-        ...(release ? { dutyRelease: { enabled: form.waves, ownersAllSeconds: num(form.ownersAll), vendorsSeconds: num(form.vendors), topRatedMin: num(form.topRated) } } : {
+        ...(release ? { dutyRelease: { enabled: form.waves, ownersAllSeconds: num(form.ownersAll), vendorsSeconds: num(form.vendors), topRatedMin: num(form.topRated) } }
+          : money ? { settlement: { smallAmount: num(form.settleSmall), belowThreshold: form.settleMode, payoutHours: num(form.settleHours) } } : {
         bookingMinLeadMinutes: num(form.minLead), bookingMaxAdvanceDays: num(form.maxDays),
         pickupRadiusKm: num(form.radius), locationMaxAgeSeconds: num(form.fixAge), locationMaxAccuracyMeters: num(form.fixAcc), tripStartWindowMinutes: num(form.startWindow),
         assignmentBufferMinutes: num(form.buffer), repositionSpeedKmh: num(form.speed), defaultTripMinutes: num(form.tripMin),
-        settlement: { smallAmount: num(form.settleSmall), belowThreshold: form.settleMode, payoutHours: num(form.settleHours) },
         }),
         updatedAt: serverTimestamp(),
       }, { merge: true });
       setDirty(false);
-      setMsg({ tone: "ok", text: release ? "Release waves saved." : "Dispatch rules saved." });
+      setMsg({ tone: "ok", text: release ? "Release waves saved." : money ? "Settlement saved." : "Dispatch rules saved." });
     } catch (e) {
       setMsg({ tone: "error", text: describeDataError(e) });
     } finally {
@@ -153,6 +154,27 @@ export default function DispatchRulesCard({ part = "rest", onDirtyChange }: { pa
     <Tile label={label} unit={unit} info={info(k)} value={String(form[k])} disabled={!canEdit} onChange={(v) => set(k, digits(v) as never)} />
   );
   const modes = [["payout", "Pay on the same schedule"], ["wallet", "Keep in the wallet for withdrawal"]] as const;
+  if (money) return (
+    <div className="rb-sheet">
+      <div className="rb-head"><h3>Partner settlement</h3></div>
+      <Lane icon="wallet" title="Partner settlement">
+        {tile("Payout due after completion", "hours", "settleHours")}
+        {tile("Small amount below", "₹", "settleSmall")}
+        <div className="rb-tile rb-choice">
+          <div className="rb-name"><label id="rb-small-amounts">Small amounts</label>{info("settleMode")}</div>
+          <div className="rb-seg" role="radiogroup" aria-labelledby="rb-small-amounts">
+            {modes.map(([value, label]) => (
+              <button key={value} type="button" role="radio" aria-checked={form.settleMode === value} disabled={!canEdit} onClick={() => { if (form.settleMode !== value) set("settleMode", value); }}>{label}</button>
+            ))}
+          </div>
+        </div>
+      </Lane>
+      {feedback}
+      <div className="rb-foot">
+        {canEdit ? <button type="button" onClick={save} disabled={!dirty || !!problem || busy}>{busy ? "Saving…" : "Save settlement"}</button> : <p>Changing these needs system access.</p>}
+      </div>
+    </div>
+  );
   return (
     <div className="rb-sheet">
       <div className="rb-head"><h3>Dispatch rules</h3><InfoTip {...OPS_HELP.defaults} /></div>
@@ -170,18 +192,6 @@ export default function DispatchRulesCard({ part = "rest", onDirtyChange }: { pa
         {tile("Operating buffer", "minutes", "buffer")}
         {tile("Repositioning speed", "km/h", "speed")}
         {tile("Trip length when unknown", "minutes", "tripMin")}
-      </Lane>
-      <Lane icon="wallet" title="Partner settlement">
-        {tile("Payout due after completion", "hours", "settleHours")}
-        {tile("Small amount below", "₹", "settleSmall")}
-        <div className="rb-tile rb-choice">
-          <div className="rb-name"><label id="rb-small-amounts">Small amounts</label>{info("settleMode")}</div>
-          <div className="rb-seg" role="radiogroup" aria-labelledby="rb-small-amounts">
-            {modes.map(([value, label]) => (
-              <button key={value} type="button" role="radio" aria-checked={form.settleMode === value} disabled={!canEdit} onClick={() => { if (form.settleMode !== value) set("settleMode", value); }}>{label}</button>
-            ))}
-          </div>
-        </div>
       </Lane>
 
       {feedback}

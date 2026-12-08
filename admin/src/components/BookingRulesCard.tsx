@@ -10,14 +10,15 @@ import AutoApprovePanel from "./booking/AutoApprovePanel";
 import type { IconName } from "./ui/Icon";
 import "../styles/bookingRules.css";
 import { saveBookingRules } from "../services/bookingOpsService";
-import { ActionError } from "../services/callables";
+import { ActionError, callFunction } from "../services/callables";
 import { useOperationsSettings, type OperationsSettings } from "../hooks/useOperationsSettings";
-import { subscribeVehicleCategories } from "../services/adminFirestoreService";
+import { subscribeToDocument, subscribeVehicleCategories } from "../services/adminFirestoreService";
 import type { VehicleCategory } from "../types";
+import { EDITABLE_RULES, ruleProblem } from "../domain/partnerRules";
 import { DEFAULT_REPORTING_MINUTES, LOCAL_CHARGE_KEYS, LOCAL_DEFAULT_AFTER_REACHED, type LocalChargeKey, MAX_GRACE_MINUTES, MAX_RULE_PENALTY, MAX_WAIT_MINUTES, MIN_REACHED_KM, MAX_REACHED_KM, assignByMs, gracePreview, reportingPreview, type DistanceUnit, type ReachedDistanceRow } from "../domain/bookingRules";
 import {
   AUTO_PUBLISH_TRIP_LABEL, AUTO_PUBLISH_TRIP_TYPES,
-  toggleTripType,type AutoPublishRule, type AutoPublishTripType, MAX_BID_START_BELOW_PERCENT,
+  toggleTripType,type AutoPublishRule, type AutoPublishTripType, MAX_BID_START_BELOW_PERCENT, MAX_BID_WAIT_MINUTES,
 } from "../domain/publishing";
 
 /** One distance box: what is typed, in km or in metres. Saved as km with the unit beside it. */
@@ -48,6 +49,8 @@ interface Form {
   vamSkip: AutoPublishTripType[]; dnsSkip: AutoPublishTripType[]; vcSkip: AutoPublishTripType[]; dcSkip: AutoPublishTripType[];
   autoPublish: AutoPublishRule;
   bidBelow: string;
+  bidAuto: boolean; bidWait: string; bidUrgent: boolean;
+  bidClose: string; bidStep: string; bidEvery: string;
   autoCancelUnclaimed: boolean;
   grace: string;
   republishOnFailure: boolean;
@@ -77,7 +80,7 @@ const str = (n: number | null | undefined) => (n === null || n === undefined ? "
 function formOf(s: OperationsSettings): Form {
   const r = s.rules, p = s.partnerCancellation;
   return {
-    autoApprove: r.autoApprove, autoApproveOff: [...r.autoApproveOff], autoPublish: { ...r.autoPublish, tripTypes: [...r.autoPublish.tripTypes] }, bidBelow: String(r.bidStartBelowPercent), autoCancelUnclaimed: r.autoCancelUnclaimed, grace: String(r.graceMinutes), republishOnFailure: r.republishOnFailure,
+    autoApprove: r.autoApprove, autoApproveOff: [...r.autoApproveOff], autoPublish: { ...r.autoPublish, tripTypes: [...r.autoPublish.tripTypes] }, bidBelow: String(r.bidStartBelowPercent), bidAuto: r.bidRule.autoAssign, bidWait: String(r.bidRule.waitMinutes), bidUrgent: r.bidRule.urgentFixed, bidClose: String(s.partnerRules.bidCloseMinutes), bidStep: String(s.partnerRules.bidStepPercent), bidEvery: String(s.partnerRules.bidStepMinutes), autoCancelUnclaimed: r.autoCancelUnclaimed, grace: String(r.graceMinutes), republishOnFailure: r.republishOnFailure,
     windowHours: r.vendorAssignment.configured || r.paused.assignment ? String(r.vendorAssignment.windowHours) : "", beforeHours: r.vendorAssignment.configured || r.paused.assignment ? String(r.vendorAssignment.beforePickupHours) : "",
     driverWait: str(r.driverNoShowWaitMinutes ?? r.paused.driverNoShow), customerWait: str(r.customerNoShowWaitMinutes ?? r.paused.customerNoShow),
     reportingOn: r.paused.reporting === null, assignOn: !r.paused.assignment, driverOn: r.driverNoShowWaitMinutes !== null, customerOn: r.customerNoShowWaitMinutes !== null,
@@ -112,6 +115,9 @@ const minutesOk = (v: string, min: number) => whole(v) && num(v) >= min && num(v
 
 const LOCAL_CHARGE_LABEL: Record<LocalChargeKey, string> = { before: "Before driver reaches", after: "After driver reached", noShow: "Customer no-show" };
 
+/** The three bidding terms are saved with the other driver and partner limits (savePartnerRules). */
+const bidTerms = (f: Form) => [["bidCloseMinutes", f.bidClose], ["bidStepPercent", f.bidStep], ["bidStepMinutes", f.bidEvery]] as const;
+
 function problemOf(f: Form): string | null {
   if (f.autoApprove && f.autoApproveOff.length === AUTO_PUBLISH_TRIP_TYPES.length) return "Auto Approve: choose at least one service.";
   if (f.autoPublish.enabled) {
@@ -119,6 +125,12 @@ function problemOf(f: Form): string | null {
     if (!on.length) return "Auto Publish: choose at least one trip type.";
   }
   if (!whole(f.bidBelow) || num(f.bidBelow) < 1 || num(f.bidBelow) > MAX_BID_START_BELOW_PERCENT) return `Bidding start: a whole percent from 1 to ${MAX_BID_START_BELOW_PERCENT}.`;
+  for (const [key, v] of bidTerms(f)) {
+    const rule = EDITABLE_RULES.find((x) => x.key === key)!;
+    const problem = ruleProblem(rule, v);
+    if (problem) return `${rule.label}: ${problem}.`;
+  }
+  if (!whole(f.bidWait) || num(f.bidWait) > MAX_BID_WAIT_MINUTES) return `Bid waiting time: whole minutes from 0 to ${MAX_BID_WAIT_MINUTES}.`;
   if (!whole(f.grace) || num(f.grace) > MAX_GRACE_MINUTES) return `Grace period: whole minutes from 0 to ${MAX_GRACE_MINUTES}.`;
   const anyHours = f.windowHours.trim() !== "" || f.beforeHours.trim() !== "";
   if (f.assignOn && anyHours && (!hoursOk(f.windowHours) || !hoursOk(f.beforeHours) || num(f.windowHours) <= 0)) return "Nesam Partner assignment deadline: enter both hour values (0–72; the window after accepting must be above 0).";
@@ -457,6 +469,10 @@ export default function BookingRulesCard() {
   const pricingAccess = useCan("pricing");
   const settingsEdit = useCanDo("Settings", "edit");
   const canEdit = pricingAccess && settingsEdit;
+  // The server asks for system access to save those limits.
+  const editsLimits = useCan("system") && settingsEdit;
+  const [limitsVersion, setLimitsVersion] = useState(0);
+  useEffect(() => subscribeToDocument<{ partnerRulesVersion?: number }>("settings/operations", (d) => setLimitsVersion(d?.partnerRulesVersion ?? 0), () => undefined), []);
   const [form, setForm] = useState<Form>(() => formOf(ops));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -490,7 +506,7 @@ export default function BookingRulesCard() {
     const amount = (v: string) => (v.trim() === "" ? null : num(v));
     try {
       await saveBookingRules({
-        autoApprove: form.autoApprove, autoApproveOff: form.autoApproveOff, autoPublish: form.autoPublish, bidStartBelowPercent: num(form.bidBelow), autoCancelUnclaimed: form.autoCancelUnclaimed, graceMinutes: num(form.grace), republishOnFailure: form.republishOnFailure,
+        autoApprove: form.autoApprove, autoApproveOff: form.autoApproveOff, autoPublish: form.autoPublish, bidStartBelowPercent: num(form.bidBelow), bidRule: { autoAssign: form.bidAuto, waitMinutes: num(form.bidWait), urgentFixed: form.bidUrgent }, autoCancelUnclaimed: form.autoCancelUnclaimed, graceMinutes: num(form.grace), republishOnFailure: form.republishOnFailure,
         // Hours that are not valid are left as saved (possible only while the deadline is off).
         vendorAssignment: hoursOk(form.windowHours) && hoursOk(form.beforeHours) && num(form.windowHours) > 0 ? { windowHours: num(form.windowHours), beforePickupHours: num(form.beforeHours) } : null,
         driverNoShowWaitMinutes: form.driverOn ? num(form.driverWait) : null, customerNoShowWaitMinutes: form.customerOn ? num(form.customerWait) : null,
@@ -531,6 +547,10 @@ export default function BookingRulesCard() {
         partnerCancellation: { lastMinuteHours: num(form.lastMinuteHours), lastMinuteCharge: num(form.lastMinuteCharge), graceHours: num(form.graceHours), afterGraceCharge: num(form.afterGraceCharge) },
         reason: form.reason.trim(), expectedVersion: ops.rules.version,
       });
+      const terms = bidTerms(form);
+      if (editsLimits && terms.some(([key, v]) => num(v) !== ops.partnerRules[key])) {
+        await callFunction("savePartnerRules", { rules: { ...ops.partnerRules, ...Object.fromEntries(terms.map(([key, v]) => [key, num(v)])) }, expectedVersion: limitsVersion });
+      }
       setDirty(false);
       setMsg({ tone: "ok", text: "Saved. New deadlines and new partner commitments use these rules now. Cutoffs already shown to partners, accepted duties and penalties already recorded keep their saved values." });
     } catch (e) {
@@ -548,8 +568,27 @@ export default function BookingRulesCard() {
       <Group title="Approval & publishing" about="What happens when a new booking arrives.">
         <AutoApprovePanel enabled={form.autoApprove} skipped={form.autoApproveOff} disabled={off} onEnabled={(autoApprove) => set({ autoApprove })} onSkipped={(autoApproveOff) => set({ autoApproveOff })} />
         <AutoPublishPanel rule={form.autoPublish} terms={ops.partnerRules} bidStartBelow={ops.rules.bidStartBelowPercent} disabled={off} onChange={(autoPublish) => set({ autoPublish })} />
+      </Group>
+
+      <Group title="Bidding" about="Every bidding rule, in one place.">
         <Row icon="badge-indian-rupee" title="Bidding start amount" about="For a duty published as Bidding: the maximum payout is the driver payout, and the offer starts this percent below it. Used on the Publish duty panel, where the office can still change both amounts, and by Auto Publish.">
           <NumberBox label="Bidding start percent below the driver payout" value={form.bidBelow} disabled={off} unit="% below driver payout" unitWidth="w-[170px]" onChange={(v) => set({ bidBelow: v })} />
+        </Row>
+        <Row icon="user-round-check" title="Assign the winning bid automatically" about="A bid is the bidder's payout. When the offer has reached a bid, the duty goes to the lowest one after the waiting time below; a bid above the offer is assigned when the offer rises to it. 0 minutes assigns at once. It is checked when a bid is placed, while the admin panel is open and by the server’s scheduled job. Off: the office chooses the bid."
+          below={<NumberBox label="Minutes to wait for lower bids" value={form.bidWait} disabled={off || !form.bidAuto} unit="minutes wait for lower bids" unitWidth="w-[190px]" onChange={(v) => set({ bidWait: v })} />}>
+          <RowSwitch label="Assign the winning bid automatically" checked={form.bidAuto} disabled={off} onChange={(v) => set({ bidAuto: v })} />
+        </Row>
+        <Row icon="alarm-clock" title="Close to pickup: no bidding" about="For Auto Publish set to Bidding. When bidding would already be closed (Bidding closes, minutes before pickup), the duty is published as Fixed payout at the full driver payout, so it can be accepted at once. Off: it waits in To publish for the office.">
+          <RowSwitch label="Close to pickup: publish as Fixed payout" checked={form.bidUrgent} disabled={off} onChange={(v) => set({ bidUrgent: v })} />
+        </Row>
+        <Row icon="clock" title="Bidding closes" about="Used when a duty is published automatically. When you publish by hand you set this on the publish form.">
+          <NumberBox label="Bidding closes, minutes before pickup" value={form.bidClose} disabled={off || !editsLimits} unit="minutes before pickup" unitWidth="w-[170px]" onChange={(v) => set({ bidClose: v })} />
+        </Row>
+        <Row icon="badge-indian-rupee" title="Payout rises by" about="Each step while bidding is open.">
+          <NumberBox label="Percent the payout rises each step" value={form.bidStep} disabled={off || !editsLimits} unit="percent" unitWidth="w-[170px]" onChange={(v) => set({ bidStep: v })} />
+        </Row>
+        <Row icon="hourglass" title="A step every" about="The time between two rises.">
+          <NumberBox label="Minutes between two rises" value={form.bidEvery} disabled={off || !editsLimits} unit="minutes" unitWidth="w-[170px]" onChange={(v) => set({ bidEvery: v })} />
         </Row>
       </Group>
 

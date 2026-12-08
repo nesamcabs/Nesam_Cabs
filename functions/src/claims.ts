@@ -30,6 +30,7 @@ import { cashShareOf, payToConfirmApplies, payToConfirmOf } from './domain/payTo
 import { assertDutyWallet, assertPenaltiesAcknowledged, assignByFor } from './partnerOps';
 import { assertDepositPriority } from './partnerMoneyRules';
 import { scheduledOffer } from './domain/offerSchedule';
+import { runBidAllot } from './bidAllot';
 import { bookingRulesOf, cutoffBlocker } from './domain/bookingRules';
 import { commitmentFields } from './bookingLifecycle';
 import { vendorDocsComplete } from './domain/vendorDocs';
@@ -267,7 +268,7 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
   const market = db.doc(`marketplace_trips/${tripId}`);
   const bookingRef = db.doc(`bookings/${tripId}`);
   const bidRef = market.collection('bids').doc(`${party.kind}_${party.uid}`);
-  return db.runTransaction(async (tx) => {
+  const placed = await db.runTransaction(async (tx) => {
     const [m, bs, existing, settings, officeDuties, visibility] = await Promise.all([tx.get(market), tx.get(bookingRef), tx.get(bidRef), tx.get(db.doc('settings/operations')), tx.get(db.doc(VENDOR_DRIVER_DUTIES_PATH)), tx.get(db.doc(DUTY_VISIBILITY_PATH))]);
     if (!m.exists || !bs.exists || !['Open', 'Bidding'].includes(String(m.data()!.status)) || !awaitingFulfilment(bs.data()!)) {
       throw new HttpsError('failed-precondition', 'Bidding has closed on this trip.', { code: 'closed' });
@@ -342,6 +343,9 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
     tx.update(market, { status: 'Bidding', ...(existing.exists ? {} : { bidCount: FieldValue.increment(1) }), lastCounterRate: FieldValue.delete(), lastBidAt: stamp, updatedAt: stamp });
     return { ok: true, bidId: bidRef.id };
   });
+  // With no waiting minutes (or the wait already over) the duty is given out at once; the bid itself is saved either way.
+  await runBidAllot(Date.now(), tripId).catch((err) => console.warn('bid auto assign failed', tripId, err));
+  return placed;
 });
 
 export const withdrawMarketplaceBid = onCall(async (request) => {

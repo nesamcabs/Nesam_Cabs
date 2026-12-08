@@ -61,7 +61,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "connections", label: "Connections", icon: "link", hidden: true },
       { id: "support", label: "Support", icon: "headset" },
       { id: "reviews", label: "Reviews", icon: "star" },
-      { id: "updates-support", label: "Support Numbers", icon: "headset" },
+      // 9 Dec: now on the Company tab of Master Settings; the menu row is hidden.
+      { id: "updates-support", label: "Support Numbers", icon: "headset", hidden: true },
       // 7 Dec: now a tab of Nesam Cabs (config/hubs.ts); the menu row is hidden.
       { id: "updates-inbox", label: "Inbox Settings", icon: "inbox", hidden: true },
     ],

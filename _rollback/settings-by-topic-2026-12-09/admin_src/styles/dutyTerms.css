@@ -1,0 +1,46 @@
+/* "Included / Extra terms" on the Publish duty panel (components/booking/DutyTerms.tsx). */
+.dtx { margin-top: 16px; border: 1px solid #f0d3d6; border-radius: 18px; background: #fff; text-align: center; box-shadow: 0 10px 22px -20px rgb(138 21 35 / .6); }
+.dtx > summary { display: block; cursor: pointer; list-style: none; border-radius: 17px; }
+.dtx > summary::-webkit-details-marker { display: none; }
+.dtx > summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
+.dtx > summary { position: relative; padding: 11px 38px; }
+.dtx-title { display: block; font-size: 12.5px; font-weight: 800; }
+.dtx-sum { display: block; margin-top: 2px; font-size: 11px; line-height: 1.5; }
+.dtx-chevron { position: absolute; top: 50%; right: 12px; margin-top: -8px; color: var(--color-brand); transition: transform .18s; }
+.dtx[open] .dtx-chevron { transform: rotate(180deg); }
+
+/* The torn line, with a punched notch at each end. */
+.dtx-body { position: relative; padding: 6px 14px 12px; border-top: 2px dashed #efc3c7; }
+.dtx-body::before, .dtx-body::after { content: ""; position: absolute; top: -10px; width: 9px; height: 18px; border: 1px solid #f0d3d6; background: #fbfcfe; }
+.dtx-body::before { left: -1px; border-left: 0; border-radius: 0 18px 18px 0; }
+.dtx-body::after { right: -1px; border-right: 0; border-radius: 18px 0 0 18px; }
+
+.dtx-row { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 11px 0; border-bottom: 1px solid #f1f3f7; }
+.dtx-item { display: inline-flex; align-items: center; gap: 8px; color: var(--color-ink); font-size: 12px; font-weight: 700; }
+.dtx-item > svg { box-sizing: border-box; width: 28px; height: 28px; padding: 6px; border-radius: 9px; background: var(--color-brand-soft); color: var(--color-brand); }
+
+/* Three choices side by side; the one in use is filled. */
+.dtx-switch { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 3px; width: min(340px, 100%); padding: 3px; border-radius: 999px; background: #f3f5f9; }
+.dtx-switch > label { position: relative; display: block; cursor: pointer; }
+.dtx-switch > label > span { display: block; padding: 6px 4px; border: 1px solid transparent; border-radius: 999px; color: #64748b; font-size: 11px; font-weight: 700; text-align: center; white-space: nowrap; transition: background-color .15s, color .15s; }
+.dtx-switch > label:hover > span { background: #fff; color: var(--color-ink); }
+.dtx-switch > label[data-tone='in'] > input:checked + span { background: var(--color-brand); color: #fff; box-shadow: 0 6px 12px -8px var(--color-brand); }
+.dtx-switch > label[data-tone='extra'] > input:checked + span { border-color: var(--color-brand); background: #fff; color: #8a1523; box-shadow: 0 4px 10px -8px var(--color-brand); }
+.dtx-switch > label[data-tone='off'] > input:checked + span { background: #8b95a7; color: #fff; }
+.dtx-switch > label > input:focus-visible + span { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+
+/* Receipt: an on / off switch (it is a checkbox). */
+.dtx-receipt { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 10px; padding: 10px 12px; border: 1px solid #f0d3d6; border-radius: 12px; background: var(--color-brand-soft); color: #8a1523; font-size: 12px; font-weight: 700; cursor: pointer; }
+.dtx-receipt > input { position: relative; flex: none; width: 40px; height: 22px; margin: 0; border: 0; border-radius: 999px; background: #c3cbd8; appearance: none; -webkit-appearance: none; cursor: pointer; transition: background-color .15s; }
+.dtx-receipt > input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / .3); transition: transform .15s; }
+.dtx-receipt > input:checked { background: var(--color-brand); }
+.dtx-receipt > input:checked::before { transform: translateX(18px); }
+.dtx-receipt > input:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
+.dtx-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 0; color: var(--color-faint, #8b95a7); font-size: 11px; text-align: center; }
+.dtx-note > svg { flex: none; }
+
+@media (max-width: 480px) {
+  .dtx-switch > label > span { white-space: normal; }
+}

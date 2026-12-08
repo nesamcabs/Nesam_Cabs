@@ -204,6 +204,7 @@ export interface BookingRulesInput {
   };
   /** Bidding: the offer starts this percent below the driver payout. */
   bidStartBelowPercent?: number;
+  bidRule?: { autoAssign: boolean; waitMinutes: number; urgentFixed: boolean };
   autoCancelUnclaimed: boolean;
   graceMinutes: number;
   republishOnFailure: boolean;

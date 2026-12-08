@@ -1,0 +1,23 @@
+/*
+ * Fares → Platform fee: one centred column. Heading, the sample fare, a boxed table with small number boxes,
+ * Save, then one short note. Look only.
+ */
+html body .ds-page-body.fare-reference .pf-card { padding: 0 20px 20px; text-align: center; }
+
+html body .ds-page-body.fare-reference .pf-card .pf-head { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 -20px 16px; padding: 14px 20px; border-bottom: 1px solid #eef0f4; }
+html body .ds-page-body.fare-reference .pf-card .pf-head h2 { margin: 0; text-align: center; }
+
+html body .ds-page-body.fare-reference .pf-card .pf-sample { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; width: fit-content; max-width: 100%; margin: 0 auto; padding: 6px 8px 6px 18px; border: 1px solid #ececf0; border-radius: 999px; background: #fafafb; }
+html body .ds-page-body.fare-reference .pf-card .pf-sample input { width: 110px; border-radius: 999px; text-align: center; }
+
+html body .ds-page-body.fare-reference .pf-card .pf-table { max-width: 920px; margin: 16px auto 0; overflow-x: auto; border: 1px solid #e3e7ee; border-radius: 14px; }
+html body .ds-page-body.fare-reference .pf-card .pf-table table { width: 100%; min-width: 640px; border-collapse: collapse; }
+html body .ds-page-body.fare-reference .pf-card .pf-table :is(th, td) { padding: 8px 10px; text-align: center; vertical-align: middle; }
+html body .ds-page-body.fare-reference .pf-card .pf-table thead th { background: #fafafb; border-bottom: 1px solid #e3e7ee; }
+html body .ds-page-body.fare-reference .pf-card .pf-table :is(th, td):first-child { padding-left: 18px; text-align: left; }
+html body .ds-page-body.fare-reference .pf-card .pf-table td:first-child > div { text-align: left; }
+html body .ds-page-body.fare-reference .pf-card .pf-table td input { width: 112px; margin: 0 auto; text-align: center; }
+html body .ds-page-body.fare-reference .pf-card .pf-table :is(th, td):last-child { width: 24%; }
+
+html body .ds-page-body.fare-reference .pf-card .pf-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 16px; }
+html body .ds-page-body.fare-reference .pf-card .pf-note { max-width: 640px; margin: 10px auto 0; text-align: center; line-height: 1.6; }

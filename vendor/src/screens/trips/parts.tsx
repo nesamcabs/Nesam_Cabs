@@ -542,7 +542,7 @@ const styles = StyleSheet.create({
   amount: { alignItems: 'flex-start', backgroundColor: colors.primary, borderRadius: 8, paddingVertical: 5, paddingHorizontal: 10 },
   amountLabel: { fontFamily, fontSize: 9.5, fontWeight: '600', color: 'rgba(255,255,255,0.82)', letterSpacing: 0.8 },
   amountValue: { fontFamily, fontSize: 15, fontWeight: '700', color: colors.white, letterSpacing: -0.2, marginTop: 1 },
-  status: { fontFamily, fontSize: 11.5, fontWeight: '600', color: '#5B6472', flexShrink: 1 },
+  status: { fontFamily, fontSize: 11.5, fontWeight: '600', color: '#5B6472', flexShrink: 1, textAlign: 'center' },
   lines: { gap: 3, paddingHorizontal: 4 },
   actionsRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 15, paddingBottom: 15 },
   actionsRowList: { paddingHorizontal: 0, paddingBottom: 0 },

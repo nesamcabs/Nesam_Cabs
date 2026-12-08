@@ -86,7 +86,7 @@ function DevicesSheet({ role, accountId, name, code, onClose }: { role: Role; ac
                 <option value="off">No limit</option>
               </select>
             </label>
-            {!data.rulesOn && <p className="text-[11.5px] text-muted">The phone limit is switched off in Rules &amp; Limits, so no phone is logged out automatically.</p>}
+            {!data.rulesOn && <p className="text-[11.5px] text-muted">The phone limit is switched off in Master Settings → Verification, so no phone is logged out automatically.</p>}
             {data.history.length > 0 && (
               <div>
                 <p className="text-[12px] font-bold mb-1">Recent log outs</p>

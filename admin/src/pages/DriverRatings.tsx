@@ -6,6 +6,7 @@ import { useCanDo } from "../components/AccessContext";
 import { ErrorBanner, Modal, Toast, useToast } from "../components/Feedback";
 import RatingPopupSettings from "../components/RatingPopupSettings";
 import RatingPenaltySettings from "../components/RatingPenaltySettings";
+import { SwitchSheet } from "./Updates";
 import { ExtraMoneyComplaints } from "../components/priority/ExtraMoneyComplaints";
 import { NesamStarBoard } from "../components/priority/NesamStarBoard";
 import { Badge, Button, DataTable, EmptyState, Icon, KpiCard, KpiGrid, PageHeader, Tabs } from "../components/ui";
@@ -145,7 +146,7 @@ export default function DriverRatings({ onOpenBooking }: { onOpenBooking?: (id: 
         ]}
       />
 
-      {tab === "star" ? <NesamStarBoard /> : tab === "money" ? <ExtraMoneyComplaints onOpenBooking={onOpenBooking} /> : tab === "popup" ? <RatingPopupSettings /> : tab === "penalty" ? <RatingPenaltySettings ratings={list} onOpenBooking={onOpenBooking} /> : (<>
+      {tab === "star" ? <NesamStarBoard /> : tab === "money" ? <ExtraMoneyComplaints onOpenBooking={onOpenBooking} /> : tab === "popup" ? <RatingPopupSettings /> : tab === "penalty" ? <div className="flex flex-col gap-4"><RatingPenaltySettings ratings={list} onOpenBooking={onOpenBooking} /><SwitchSheet ids={["updates-rating"]} /></div> : (<>
       <div className="ds-filterbar">
         <label className="ds-field" style={{ minWidth: 260 }}><span>Search</span><input className="ds-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "drivers" ? "Driver, phone or vehicle" : "Driver, customer, trip or feedback"} /></label>
         {tab === "drivers" ? (

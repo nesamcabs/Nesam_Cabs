@@ -8,7 +8,9 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
 import { PAYOUT_NOT_SET } from './domain/finance';
-import { millisOf } from './domain/bookingRules';
+import { bookingRulesOf, millisOf } from './domain/bookingRules';
+import { partnerRulesOf } from './domain/partnerRules';
+import { pickupInstant } from './domain/time';
 import { DRIVER_GROUPS, OFFER_AUDIENCES } from './domain/publishing';
 import { publishDuty, sendAutoPublishNotice } from './marketplace';
 import { notify } from './notify';
@@ -65,13 +67,22 @@ async function recordFailure(bookingId: string, reason: string, detail: string, 
   return result(out.state, reason);
 }
 
+/** The office's rule: a bidding duty whose bidding would already be closed goes out as Fixed payout, at the full driver payout. */
+async function tooCloseToBid(bookingId: string): Promise<boolean> {
+  const [booking, ops] = await Promise.all([db.doc(`bookings/${bookingId}`).get(), db.doc('settings/operations').get()]);
+  const pickup = pickupInstant(booking.data() ?? {});
+  if (!pickup || !bookingRulesOf(ops.data()).bidRule.urgentFixed) return false;
+  return pickup.getTime() - partnerRulesOf(ops.data()).bidCloseMinutes * 60000 <= Date.now();
+}
+
 /** Publishes one queued booking. Never throws. */
 export async function runAutoPublish(bookingId: string): Promise<AutoPublishResult> {
   try {
     const queued = (await db.doc(`bookings/${bookingId}`).get()).data()?.autoPublish;
     if (queued?.state !== 'queued') return result('skipped');
     if (!OFFER_AUDIENCES.includes(queued.audience) || !DRIVER_GROUPS.includes(queued.driverGroup ?? '')) return await recordFailure(bookingId, 'Audience review required', 'The saved audience is not supported. Publish it yourself.', false);
-    const out = await publishDuty(bookingId, { kind: 'auto' }, { mode: queued.mode === 'bid' ? 'bid_review' : 'accept_offer', audience: queued.audience, driverGroup: queued.driverGroup ?? '' });
+    const mode = queued.mode === 'bid' && !(await tooCloseToBid(bookingId)) ? 'bid_review' as const : 'accept_offer' as const;
+    const out = await publishDuty(bookingId, { kind: 'auto' }, { mode, audience: queued.audience, driverGroup: queued.driverGroup ?? '' });
     return out.published ? result('published', '', out.partnersNotified) : result('skipped', out.skipped);
   } catch (err) {
     console.warn('auto publish failed', bookingId, err);

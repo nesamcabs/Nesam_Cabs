@@ -1,0 +1,15 @@
+/* The "Notification delivery log" popup. Shares the sheet, bar and pills of dutyMail.css; only its columns differ. Look only. */
+.dm-sheet--log .dm-row { grid-template-columns: minmax(0, 1fr) 150px 70px 150px 112px 64px; }
+.dm-sheet--log .dm-main { display: grid; grid-template-columns: minmax(0, 1fr); }
+.dm-sheet--log .dm-main > * { min-width: 0; text-align: left; }
+.dm-sheet--log .dm-event { display: block; }
+.dm-note { overflow: hidden; color: #98a2b3; font-size: 11px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .dm-sheet--log .dm-row--head { display: none; }
+  .dm-sheet--log .dm-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding-block: 10px; }
+  .dm-sheet--log .dm-main { grid-column: 1 / -1; }
+  .dm-sheet--log .dm-event, .dm-sheet--log .dm-note { white-space: normal; }
+  .dm-sheet--log .dm-state { justify-self: end; }
+  .dm-sheet--log .dm-acts { grid-column: 1 / -1; }
+}

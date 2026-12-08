@@ -162,7 +162,7 @@ function RulesSheet({ role, raw, name, minPayout, holdHours, onClose, onDone }: 
       <label className="ds-field"><span>Minimum payout (₹) · empty = the common rule</span><input className="ds-input" inputMode="numeric" value={min} maxLength={6} onChange={(e) => setMin(whole(e.target.value))} /></label>
       <label className="ds-field"><span>Hours a trip&apos;s money waits (0 to 720) · empty = the common rule</span><input className="ds-input" inputMode="numeric" value={hours} maxLength={3} onChange={(e) => setHours(whole(e.target.value))} /></label>
       <label className="ds-field"><span>Reason</span><input className="ds-input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
-      <div className="ds-note">These two numbers replace the Rules &amp; Limits ones for this partner only. Clear a box to go back to the common rule. A payout already requested is not changed.</div>
+      <div className="ds-note">These two numbers replace the Master Settings → Partner money ones for this partner only. Clear a box to go back to the common rule. A payout already requested is not changed.</div>
     </Frame>
   );
 }

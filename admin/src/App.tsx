@@ -46,7 +46,8 @@ import DriverEarnings from "./pages/DriverEarnings";
 import VendorFinance from "./pages/VendorFinance";
 import SecurityDeposit from "./pages/SecurityDeposit";
 import PartnerRules from "./pages/PartnerRules";
-import Updates, { SwitchesPage } from "./pages/Updates";
+import Updates from "./pages/Updates";
+import { AreaTopic, CompanyTopic, DepositTopic, DispatchTopic, MoneyTopic, VerificationTopic } from "./pages/TopicPages";
 import OwnFleetPage from "./pages/OwnFleet";
 import BlockedList from "./pages/BlockedList";
 import BulkWallet from "./components/BulkWallet";
@@ -520,8 +521,18 @@ function AdminShell({ session }: { session: AdminSession }) {
         return <Updates key="expiry" section="expiry" />;
       case "updates-pause":
         return <Updates key="pause" section="pause" />;
-      case "switches":
-        return <SwitchesPage />;
+      case "topic-company":
+        return <CompanyTopic />;
+      case "topic-dispatch":
+        return <DispatchTopic />;
+      case "topic-money":
+        return <MoneyTopic />;
+      case "topic-deposit":
+        return <DepositTopic />;
+      case "topic-verify":
+        return <VerificationTopic />;
+      case "topic-area":
+        return <AreaTopic />;
       case "updates-ledger":
         return <Updates key="ledger" section="ledger" />;
       case "updates-inbox":

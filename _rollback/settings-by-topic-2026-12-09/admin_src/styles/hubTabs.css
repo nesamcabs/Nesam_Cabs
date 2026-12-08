@@ -1,0 +1,55 @@
+/* Hub pages (Nesam Cabs and the switch pages): the tabs are icon cards in even rows, like the Rules & Limits views.
+   The open card has a red border and a red icon square. On desktop the rows stay under the top bar however far the page
+   is scrolled, as the Fare Settings menu does. Red + white only. */
+html body .hubbar { position: relative; z-index: 20; }
+/* Several pages on one tab: one under another; a page jumped to stops below the pinned rows. */
+html body .hubparts { display: flex; flex-direction: column; gap: 16px; }
+html body .hubparts > section { scroll-margin-top: calc(var(--hub-head, var(--size-header)) + var(--hub-bar, 0px) + 8px); }
+html body .hubbar .ds-tabs.ds-tabs-hub { display: grid; grid-template-columns: repeat(var(--hub-cols, 4), minmax(0, 1fr)); gap: 10px; width: 100%; max-width: none; margin: 0; padding: 10px; overflow: visible; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; box-shadow: 0 8px 16px -12px rgb(15 23 42 / .28); }
+html body .hubbar .ds-tabs-hub > .ds-tab { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; min-height: 52px; margin: 0; padding: 8px 12px; border: 1.5px solid #e4e7ec; border-radius: 12px; background: #fff; color: #111827; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: left; white-space: normal; }
+html body .hubbar .ds-tabs-hub > .ds-tab:hover { border-color: #f3b4bb; background: #fff; color: #111827; }
+html body .hubbar .ds-tabs-hub > .ds-tab[aria-selected="true"] { border-color: #d6162a; background: #fff; color: #111827; box-shadow: 0 8px 18px -12px rgb(214 22 42 / .8); }
+html body .hubbar .ds-tabs-hub > .ds-tab:focus-visible { outline: 2px solid #d6162a; outline-offset: 2px; }
+html body .hubbar .ds-tabs-hub > .ds-tab .ds-tab-icon { box-sizing: border-box; flex: none; width: 34px; height: 34px; padding: 8px; border-radius: 10px; background: #fff0f1; color: #d6162a; opacity: 1; }
+html body .hubbar .ds-tabs-hub > .ds-tab[aria-selected="true"] .ds-tab-icon { background: #d6162a; color: #fff; }
+html body .hubbar .ds-tabs-hub > .ds-tab[aria-selected="true"] .ds-tab-label { color: #111827; }
+html body .hubbar .ds-tabs-hub > .ds-tab:not(:has(.ds-tab-icon)) { justify-content: center; text-align: center; }
+@media (max-width: 1023px) { html body .hubbar .ds-tabs.ds-tabs-hub { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 700px) { html body .hubbar .ds-tabs.ds-tabs-hub { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) and (min-height: 560px) {
+  /* The page colour behind the rows hides what scrolls under them. */
+  html body .hubbar { position: sticky; top: var(--hub-head, var(--size-header)); margin-block: -8px; padding-block: 8px; background: var(--color-page); }
+}
+/* A hub with many tabs (Nesam Cabs), design F2 (7 Dec): the company name in a red-edged button, the tabs that fit on one
+   line beside it, and all the cards while the button is open. The red is the NESAM CABS logo red.
+   The line stays under the top bar however far the page is scrolled. The cards drop down from it, over the page,
+   in as many even-width rows as fit, and scroll inside themselves on a short screen. */
+html body .hubbar-many { --hub-red: #e60000; z-index: 26; /* above a page's own pinned menu (25), below the top bar (30) */ }
+html body .hubline { display: flex; align-items: stretch; gap: 8px; }
+html body .hubfold { display: flex; flex: none; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 13px; border: 1.5px solid var(--hub-red); border-radius: 11px; background: #fff; cursor: pointer; }
+html body .hubfold:hover { background: #fff0f0; }
+html body .hubfold:focus-visible { outline: 2px solid var(--hub-red); outline-offset: 2px; }
+html body .hubfold-name { color: #0d0d0d; font-size: 12.5px; font-weight: 800; letter-spacing: .1px; white-space: nowrap; }
+html body .hubfold-name b { color: var(--hub-red); font-weight: 800; }
+html body .hubfold-arrow { flex: none; width: 16px; height: 16px; color: var(--hub-red); }
+html body .hubbar.is-open .hubfold-arrow { transform: rotate(180deg); }
+/* One line only: what wraps is clipped (and hidden by SettingsHub), so there is no scrollbar and no half word. */
+html body .hubquick { flex: 1; min-width: 0; height: 44px; padding: 0 6px; overflow: hidden; border: 1px solid #e4e7ec; border-radius: 11px; background: #fff; box-shadow: 0 8px 16px -12px rgb(15 23 42 / .28); }
+html body .hubbar .hubquick .ds-tabs.ds-tabs-quick { display: flex; flex-wrap: wrap; justify-content: flex-start; align-content: flex-start; column-gap: 4px; row-gap: 24px; width: 100%; max-width: none; margin: 0; padding: 5px 0; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+html body .hubbar .ds-tabs-quick > .ds-tab { display: flex; flex: none; align-items: center; gap: 6px; height: 32px; min-height: 32px; margin: 0; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: #0d0d0d; font-size: 13px; font-weight: 700; white-space: nowrap; }
+html body .hubbar .ds-tabs-quick > .ds-tab::after { content: none; }
+html body .hubbar .ds-tabs-quick > .ds-tab:hover { background: #fff0f0; color: #0d0d0d; }
+html body .hubbar .ds-tabs-quick > .ds-tab[aria-selected="true"] { background: var(--hub-red); color: #fff; }
+html body .hubbar .ds-tabs-quick > .ds-tab:focus-visible { outline: 2px solid var(--hub-red); outline-offset: 2px; }
+html body .hubbar .ds-tabs-quick > .ds-tab .ds-tab-icon { flex: none; width: 16px; height: 16px; color: var(--hub-red); opacity: 1; }
+html body .hubbar .ds-tabs-quick > .ds-tab[aria-selected="true"] .ds-tab-icon, html body .hubbar .ds-tabs-quick > .ds-tab[aria-selected="true"] .ds-tab-label { color: #fff; }
+@media (max-width: 700px) { html body .hubline { flex-direction: column; } html body .hubquick { flex: none; } html body .hubfold-name { white-space: normal; } }
+html body .hubbar.hubbar-many .ds-tabs-hub > .ds-tab:hover { border-color: #ffb3b3; }
+html body .hubbar.hubbar-many .ds-tabs-hub > .ds-tab[aria-selected="true"] { border-color: var(--hub-red); box-shadow: 0 8px 18px -12px rgb(230 0 0 / .8); }
+html body .hubbar.hubbar-many .ds-tabs-hub > .ds-tab .ds-tab-icon { background: #fff0f0; color: var(--hub-red); }
+html body .hubbar.hubbar-many .ds-tabs-hub > .ds-tab[aria-selected="true"] .ds-tab-icon { background: var(--hub-red); color: #fff; }
+html body .hubbar-many .ds-tabs.ds-tabs-hub { position: absolute; top: calc(100% - 4px); right: 0; left: 0; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; max-height: calc(100dvh - var(--hub-head, var(--size-header)) - 96px); margin: 0; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 22px 40px -18px rgb(15 23 42 / .35); }
+html body .hubbar-many .ds-tabs-hub > .ds-tab { min-height: 46px; padding: 6px 10px; gap: 8px; white-space: nowrap; }
+html body .hubbar-many .ds-tabs-hub > .ds-tab .ds-tab-icon { width: 30px; height: 30px; padding: 7px; }
+/* One slim line, so it is pinned on shorter and narrower screens too; only a phone lets it scroll away. */
+@media (min-width: 701px) { html body .hubbar.hubbar-many { position: sticky; top: var(--hub-head, var(--size-header)); margin-block: -8px; padding-block: 8px; background: var(--color-page); } }

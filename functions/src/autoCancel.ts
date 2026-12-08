@@ -21,6 +21,7 @@ import { reconcileBooking } from './reconcile';
 import { requirePermission, text } from './shared';
 import { endPriorityDispatch, runPriorityDispatchSweep } from './priorityDispatch';
 import { runQueuedAutoPublishes } from './autoPublish';
+import { runBidding } from './bidAllot';
 
 const PAGE = 300;
 const code = (b: DocumentData, id: string) => text(b.bookingId) || id;
@@ -131,5 +132,6 @@ export const runBookingAutoCancel = onCall({ timeoutSeconds: 60 }, async (reques
   if (Date.now() - lastAsked < ASK_EVERY_MS) return { ok: true, ran: false };
   lastAsked = Date.now();
   const autoPublish = await runQueuedAutoPublishes().catch((err) => ({ error: String((err as Error)?.message ?? err).slice(0, 200) }));
-  return { ok: true, ran: true, ...(await runAutoCancel()), autoPublish };
+  const bidding = await runBidding().catch((err) => ({ error: String((err as Error)?.message ?? err).slice(0, 200) }));
+  return { ok: true, ran: true, ...(await runAutoCancel()), autoPublish, bidding };
 });

@@ -2,7 +2,7 @@
 // every action; this copy makes the Bookings tabs, Dashboard cards and Needs Attention list agree with what the server will do.
 // Keep the two files the same below this header.
 import { tripSubStatusOf } from './bookingFlow';
-import { AUTO_PUBLISH_TRIP_TYPES, AutoPublishTripType, autoPublishRuleOf, autoTripTypeOf, type AutoPublishRule, DEFAULT_BID_START_BELOW_PERCENT, MAX_BID_START_BELOW_PERCENT } from './publishing';
+import { AUTO_PUBLISH_TRIP_TYPES, AutoPublishTripType, autoPublishRuleOf, autoTripTypeOf, type AutoPublishRule, DEFAULT_BID_START_BELOW_PERCENT, MAX_BID_START_BELOW_PERCENT, type BidRule, bidRuleOf } from './publishing';
 
 export const DEFAULT_GRACE_MINUTES = 30;
 export const MAX_GRACE_MINUTES = 720;
@@ -102,6 +102,7 @@ export interface BookingRules {
   autoPublish: AutoPublishRule;
   /** Bidding: the offer starts this percent below the driver payout, which is the most it can reach. */
   bidStartBelowPercent: number;
+  bidRule: BidRule;
   autoCancelUnclaimed: boolean;
   graceMinutes: number;
   republishOnFailure: boolean;
@@ -415,6 +416,7 @@ export function bookingRulesOf(ops: Doc | null | undefined): BookingRules {
     startAlertOff: autoApproveOffOf(r.startAlertOff),
     autoPublish: autoPublishRuleOf(r.autoPublish),
     bidStartBelowPercent: wholeMinutes(r.bidStartBelowPercent, 1, MAX_BID_START_BELOW_PERCENT) ?? DEFAULT_BID_START_BELOW_PERCENT,
+    bidRule: bidRuleOf(r.bidRule),
     autoCancelUnclaimed: bool(r.autoCancelUnclaimed, true),
     graceMinutes: wholeMinutes(r.graceMinutes, 0, MAX_GRACE_MINUTES) ?? DEFAULT_GRACE_MINUTES,
     republishOnFailure: bool(r.republishOnFailure, true),

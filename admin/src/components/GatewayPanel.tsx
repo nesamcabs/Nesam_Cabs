@@ -1,18 +1,16 @@
-// The Payments page's on/off switches, side by side: customer online payment (Razorpay), recording trip cash by itself at
-// Trip End (settings/trip_payments), and partner withdrawals (the withdrawOn rule, also on Rules & Limits). Under them,
-// whether the Razorpay keys and webhook are set (never the keys themselves) and test or live mode.
+// Fare Settings → Payment options: customer online payment (Razorpay) and recording trip cash by itself at Trip End
+// (settings/trip_payments), side by side. Under them, whether the Razorpay keys and webhook are set (never the keys
+// themselves) and test or live mode. Partner withdrawals are with the other money rules (Master Settings → Partner money).
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { getPaymentGatewayStatus, setAutoRecordCash, setOnlinePayments, type GatewayStatus } from "../services/bookingOpsService";
 import { subscribeToDocument } from "../services/adminFirestoreService";
 import { apiBaseUrl } from "../services/backend";
-import { ActionError, callFunction } from "../services/callables";
-import { EDITABLE_RULES, rulesInForce } from "../domain/partnerRules";
-import { useCan, useCanDo } from "./AccessContext";
+import { ActionError } from "../services/callables";
 import { formatDateTime12 } from "../utils/time";
 import InfoTip from "./ui/InfoTip";
+import "../styles/payments.css";
 
 interface CashSwitch { autoRecordCash?: boolean; updatedByName?: string }
-interface Operations { partnerRules?: Record<string, unknown>; partnerRulesVersion?: number }
 
 function Tile({ title, how, on, note, disabled, busy, why, onToggle }: {
   title: string; how: ReactNode;
@@ -38,14 +36,9 @@ export default function GatewayPanel({ onToast }: { onToast?: (text: string) => 
   const [s, setS] = useState<GatewayStatus | null>(null);
   // undefined until the first answer; null when the document does not exist yet.
   const [cash, setCash] = useState<CashSwitch | null | undefined>(undefined);
-  const [ops, setOps] = useState<Operations | null | undefined>(undefined);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [help, setHelp] = useState(false);
-  // The same two rights the server asks for to save a rule (savePartnerRules).
-  const hasSystem = useCan("system");
-  const editsSettings = useCanDo("Settings", "edit");
-  const editsRules = hasSystem && editsSettings;
 
   const load = useCallback(async () => {
     try {
@@ -58,10 +51,8 @@ export default function GatewayPanel({ onToast }: { onToast?: (text: string) => 
     void load();
   }, [load]);
   useEffect(() => subscribeToDocument<CashSwitch>("settings/trip_payments", setCash, setError), []);
-  useEffect(() => subscribeToDocument<Operations>("settings/operations", setOps, setError), []);
 
   const cashOn = cash === undefined ? undefined : cash?.autoRecordCash !== false;
-  const withdrawOn = ops === undefined ? undefined : rulesInForce(ops).withdrawOn === 1;
 
   const change = async (key: string, offQuestion: string, turningOff: boolean, done: string, save: () => Promise<unknown>) => {
     if (busy || (turningOff && !window.confirm(offQuestion))) return;
@@ -89,16 +80,6 @@ export default function GatewayPanel({ onToast }: { onToast?: (text: string) => 
     void change("cash", "Switch auto record off? Finished cash trips will wait here until you record each payment.", off,
       off ? "Auto record switched off." : "Auto record switched on.", () => setAutoRecordCash(!off));
   };
-  const toggleWithdraw = () => {
-    const off = withdrawOn === true;
-    const now = rulesInForce(ops);
-    // The server saves the whole set of rules: everything else goes back as it is in force.
-    const rules = Object.fromEntries(EDITABLE_RULES.map((r) => [r.key, r.key === "withdrawOn" ? (off ? 0 : 1) : now[r.key]]));
-    void change("withdraw", "Switch partner withdrawals off? Drivers and Nesam partners cannot ask for a new payout.", off,
-      off ? "Withdrawals switched off." : "Withdrawals switched on.",
-      () => callFunction("savePartnerRules", { rules, expectedVersion: ops?.partnerRulesVersion ?? 0 }));
-  };
-
   const webhook = apiBaseUrl ? `${apiBaseUrl}/api/razorpay-webhook` : "Firebase function: razorpayWebhook (us-central1)";
 
   return (
@@ -121,16 +102,6 @@ export default function GatewayPanel({ onToast }: { onToast?: (text: string) => 
           note={cashOn ? "Recorded when the trip ends" : "Record each payment by hand"}
           busy={busy === "cash"}
           onToggle={toggleCash}
-        />
-        <Tile
-          title="Partner withdrawals"
-          how={<>Whether drivers and Nesam partners may ask for a payout. Requests already made are not affected. The same switch is on Rules &amp; Limits, with the smallest payout.</>}
-          on={withdrawOn}
-          note={withdrawOn ? "Drivers and partners can ask" : "No new payout requests"}
-          disabled={!editsRules}
-          why={editsRules ? undefined : "Needs the Settings permission"}
-          busy={busy === "withdraw"}
-          onToggle={toggleWithdraw}
         />
       </div>
 

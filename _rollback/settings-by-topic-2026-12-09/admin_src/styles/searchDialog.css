@@ -1,0 +1,62 @@
+/*
+ * The look of the header's "Search all records" popup (SearchDialog in components/shell/HeaderDialogs.tsx). Look only.
+ * Every rule is under the dialog that holds the search form, so no other popup changes. The long prefix also keeps this
+ * look when the popup is opened over a page that styles popups of its own (Bookings).
+ */
+
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) { width: 100%; max-width: 780px !important; border-radius: 20px; box-shadow: 0 34px 70px -28px rgb(15 23 42 / .55); }
+
+/* ── Heading: bright red, name in the centre ──────────────────────────── */
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-dialog-head { position: relative; justify-content: center; padding: 18px 64px 16px; border: 0; background: linear-gradient(135deg, #e11d2e, #c81225); text-align: center; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-dialog-head h2 { color: #fff; font-size: 18px; font-weight: 700; letter-spacing: 0; line-height: 1.35; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-dialog-head p { margin-top: 3px; color: rgb(255 255 255 / .92); font-size: 12px; font-weight: 500; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-dialog-head > .ds-btn { position: absolute; top: 50%; right: 16px; transform: translateY(-50%); width: 34px; height: 34px; min-height: 34px; border: 1px solid rgb(255 255 255 / .38); border-radius: 50%; background: rgb(255 255 255 / .14); color: #fff; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-dialog-head > .ds-btn:hover:not(:disabled) { background: #fff; color: #c81225; }
+
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-dialog-body { padding: 18px 22px 20px; background: #fff; text-align: center; }
+
+/* ── Search box and button ────────────────────────────────────────────── */
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form { align-items: center; gap: 8px; padding: 5px; border: 1.5px solid #dde2ea; border-radius: 999px; background: #fff; box-shadow: 0 10px 22px -18px rgb(15 23 42 / .5); transition: border-color .15s, box-shadow .15s; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form:focus-within { border-color: #e11d2e; box-shadow: 0 0 0 4px rgb(225 29 46 / .12); }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form .ds-search svg { box-sizing: border-box; left: 2px; width: 34px; height: 34px; padding: 9px; border-radius: 50%; background: #ffeef0; color: #d6162a; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-dialog-body .ds-gsearch-form .ds-input { height: 40px; min-height: 40px; padding-left: 46px; border: 0; border-radius: 999px; background: transparent; color: #111827; font-size: 13px; font-weight: 500; text-align: left; box-shadow: none; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form .ds-input::placeholder { color: #6b7686; font-weight: 400; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form .ds-btn { flex: none; height: 40px; min-height: 40px; padding: 0 22px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form .ds-btn:disabled { border-color: #ffd9dd; background: #ffeef0; color: #c4606a; opacity: 1; box-shadow: none; }
+
+/* ── Hints as small tags ──────────────────────────────────────────────── */
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-hint { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 14px; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-hint > span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1px solid #e6eaf0; border-radius: 999px; background: #f8f9fc; color: #4b5563; font-size: 11px; font-weight: 500; line-height: 18px; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-hint kbd { padding: 0 6px; border: 1px solid #cfd6e0; border-bottom-width: 2px; border-radius: 5px; background: #fff; color: #111827; font: 700 10px/15px var(--font-sans); }
+
+/* ── Scopes: one centred pill bar ─────────────────────────────────────── */
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-scopes { justify-content: center; gap: 8px; padding-bottom: 16px; margin-bottom: 14px; border-bottom: 1px solid #edf0f5; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-scope { gap: 7px; height: 34px; padding: 0 15px; border: 1px solid #dde2ea; border-radius: 999px; background: #fff; color: #1f2937; font-size: 12px; font-weight: 600; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-scope svg { color: #d6162a; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-scope:hover { border-color: #e11d2e; background: #fff6f7; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-scope[aria-checked='true'] { border-color: #d6162a; background: #d6162a; color: #fff; box-shadow: 0 8px 16px -10px #d6162a; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-scope[aria-checked='true'] svg { color: #fff; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-scope__count { background: #eef1f5; color: #374151; font-weight: 700; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-scope[aria-checked='true'] .ds-gsearch-scope__count { background: #fff; color: #c81225; }
+
+/* ── Empty, loading and no-match messages ─────────────────────────────── */
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-results .ds-empty { gap: 8px; padding: 26px 12px 18px; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-results .ds-empty > svg { box-sizing: border-box; width: 56px; height: 56px; padding: 16px; border-radius: 18px; background: #ffeef0; color: #d6162a; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-results .ds-empty > strong { color: #111827; font-size: 14px; font-weight: 700; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-results .ds-empty > span:not(.ds-spinner) { max-width: 420px; color: #5f6b7a; font-size: 12px; line-height: 1.6; }
+
+/* ── Results ──────────────────────────────────────────────────────────── */
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-meta { margin-bottom: 10px; color: #4b5563; font-size: 11.5px; font-weight: 600; text-align: center; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-list { gap: 8px; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-row { border: 1px solid #e3e7ee; border-left: 3px solid #d6162a; border-radius: 14px; text-align: left; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-row:hover { border-color: #f4b6bd; border-left-color: #d6162a; background: #fffafb; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-row__icon { width: 34px; height: 34px; border-radius: 11px; background: #ffeef0; color: #d6162a; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-row__main strong { color: #111827; font-size: 13px; font-weight: 700; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-row__sub { color: #5f6b7a; font-size: 11.5px; }
+body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-row__actions .ds-btn { border-radius: 999px; }
+
+@media (max-width: 640px) {
+  body .ds-overlay .ds-dialog:has(.ds-gsearch-form) { border-radius: 18px 18px 0 0; }
+  body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-dialog-body { padding-inline: 14px; }
+  body .ds-overlay .ds-dialog:has(.ds-gsearch-form) .ds-gsearch-form .ds-btn { padding: 0 14px; }
+}

@@ -27,7 +27,8 @@ const phoneForm = (sec: Sec | null | undefined) => ({
  * Operations & security settings (settings/operations, settings/security).
  * Both are read by the server functions, not just by this screen.
  */
-export default function OperationsSettingsCard({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
+export default function OperationsSettingsCard({ part, onDirtyChange }: { /** Unassigned booking alerts (Dispatch), or the driver phone and device checks (Verification). */ part: "alerts" | "security"; onDirtyChange?: (dirty: boolean) => void }) {
+  const alerts = part === "alerts";
   const holdsSystem = useCan("system");
   const editsSettings = useCanDo("Settings", "edit");
   const canEdit = holdsSystem && editsSettings;
@@ -70,19 +71,18 @@ export default function OperationsSettingsCard({ onDirtyChange }: { onDirtyChang
     devAction: sec?.developerOptionsAction === "logout" ? "Log out" : "Block screen",
   };
   const info = (k: keyof typeof now) => <InfoTip {...OPS_HELP[k]} current={ops === undefined || sec === undefined ? undefined : now[k]} />;
-  const problem =
-    !(warn > 0 && warn <= 72) ? "The warning window must be between 1 and 72 hours."
-    : !(crit > 0 && crit <= warn) ? "The urgent window must be more than 0 and no longer than the warning window."
-    : !(ttl > 0 && ttl <= 72) ? "Device re-check must be between 1 and 72 hours."
-    : null;
+  const problem = alerts
+    ? !(warn > 0 && warn <= 72) ? "The warning window must be between 1 and 72 hours."
+      : !(crit > 0 && crit <= warn) ? "The urgent window must be more than 0 and no longer than the warning window." : null
+    : !(ttl > 0 && ttl <= 72) ? "Device re-check must be between 1 and 72 hours." : null;
 
   const save = async () => {
     if (problem || busy) return;
     setBusy(true);
     setMsg(null);
     try {
-      await setDoc(doc(db, "settings", "operations"), { unassignedAlertHours: warn, unassignedCriticalHours: crit, updatedAt: serverTimestamp() }, { merge: true });
-      await setDoc(doc(db, "settings", "security"), { enforceIntegrity: form.enforce, allowWebDriverTrips: form.allowWeb, integrityTtlHours: ttl, requireLocation: form.needGps, locationCheck: form.gpsWhen, blockDeveloperOptions: form.noDev, developerOptionsAction: form.devAction, updatedAt: serverTimestamp() }, { merge: true });
+      if (alerts) await setDoc(doc(db, "settings", "operations"), { unassignedAlertHours: warn, unassignedCriticalHours: crit, updatedAt: serverTimestamp() }, { merge: true });
+      else await setDoc(doc(db, "settings", "security"), { enforceIntegrity: form.enforce, allowWebDriverTrips: form.allowWeb, integrityTtlHours: ttl, requireLocation: form.needGps, locationCheck: form.gpsWhen, blockDeveloperOptions: form.noDev, developerOptionsAction: form.devAction, updatedAt: serverTimestamp() }, { merge: true });
       setDirty(false);
       setMsg({ tone: "ok", text: "Settings saved." });
     } catch (e) {
@@ -113,12 +113,12 @@ export default function OperationsSettingsCard({ onDirtyChange }: { onDirtyChang
 
   return (
     <div className="rb-sheet rb-ops">
-      <div className="rb-head"><h3>Operations & Security</h3></div>
+      <div className="rb-head"><h3>{alerts ? "Unassigned booking alerts" : "Driver phone security"}</h3></div>
       {loadError && <div className="rb-note"><Notice tone="error">{loadError}</Notice></div>}
-      <Lane icon="bell-ring" title="Unassigned booking alerts">
+      {alerts ? <Lane icon="bell-ring" title="Unassigned booking alerts">
         <Tile label="Warning before pickup" unit="hours" info={info("warn")} value={form.warn} disabled={!canEdit} onChange={(v) => set("warn", v.replace(/[^\d.]/g, ""))} />
         <Tile label="Urgent before pickup" unit="hours" info={info("crit")} value={form.crit} disabled={!canEdit} onChange={(v) => set("crit", v.replace(/[^\d.]/g, ""))} />
-      </Lane>
+      </Lane> : <>
       <Lane icon="smartphone" title="Driver phone checks" fieldsClass="rb-security">
         {toggle("needGps", "Location (GPS) must be on")}
         {choice("gpsWhen", "When location is needed", [["always", "Whole app"], ["duty", "Only on duty"]])}
@@ -132,6 +132,7 @@ export default function OperationsSettingsCard({ onDirtyChange }: { onDirtyChang
         </div>
         <Tile label="Re-check device every" unit="hours" info={info("ttl")} value={form.ttl} disabled={!canEdit} inputMode="numeric" onChange={(v) => set("ttl", v.replace(/\D/g, ""))} />
       </Lane>
+      </>}
 
       {problem && dirty && <p className="rb-error" role="alert">{problem}</p>}
       {msg && <div className="rb-note"><Notice tone={msg.tone === "ok" ? "ok" : "error"}>{msg.text}</Notice></div>}

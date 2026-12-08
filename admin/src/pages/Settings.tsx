@@ -133,7 +133,7 @@ export default function Settings() {
     setSaving(true);
     // Gateway secrets are never stored in Firestore.
     // The booking window (furthest pickup, minimum notice) is saved by Dispatch rules (Rules & Limits) only, so it is not written again from here.
-    const { rzpKey: _k, rzpSecret: _s, updatedAt: _u, advanceBookingLimit: _a, minBookingNotice: _m, ...safeData } = formData;
+    const { rzpKey: _k, rzpSecret: _s, updatedAt: _u, advanceBookingLimit: _a, minBookingNotice: _m, upi: _p, ...safeData } = formData;
     const ok = await saveSettings({ ...safeData, gst, address: tidyAddress(safeData.address) });
     setSaving(false);
     if (ok) resetLetterheadLogo();
@@ -201,13 +201,6 @@ export default function Settings() {
           </section>
 
           <div>
-            <section>
-              {heading("Payment settings", MORE_HELP.payment)}
-              <div className="set-body set-grid">
-                {field("UPI ID (for manual payments)", "upi", { wide: true, placeholder: "e.g. company@bank" })}
-              </div>
-            </section>
-
             <section>
               {heading("Notification channels", MORE_HELP.channels)}
               <div className="set-checks">

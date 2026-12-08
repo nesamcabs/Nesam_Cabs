@@ -2,7 +2,7 @@
 .ds-main .pay-sheet { overflow: hidden; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; }
 
 /* Three switches side by side, then the Razorpay facts and setup steps. */
-.ds-main .pay-sw { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px; border: 1px solid #eaecf0; border-radius: 12px; }
+.ds-main .pay-sw { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; border: 1px solid #eaecf0; border-radius: 12px; }
 .ds-main .pay-sw__tile { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 13px 10px 11px; text-align: center; }
 .ds-main .pay-sw__tile + .pay-sw__tile { border-left: 1px solid #eaecf0; }
 .ds-main .pay-sw__tile h2 { margin: 0; color: #101828; font-size: 14px; font-weight: 700; }

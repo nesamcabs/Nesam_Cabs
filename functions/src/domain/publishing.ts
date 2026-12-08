@@ -133,6 +133,19 @@ export const autoPublishApplies = (rule: AutoPublishRule, b: Doc): boolean => ru
 export const DEFAULT_BID_START_BELOW_PERCENT = 10;
 export const MAX_BID_START_BELOW_PERCENT = 50;
 export const bidStartOf = (payout: number, belowPercent: number): number => Math.round((payout * (100 - belowPercent)) / 100);
+export const DEFAULT_BID_WAIT_MINUTES = 10;
+export const MAX_BID_WAIT_MINUTES = 180;
+/** Bidding, both off until the office switches them on: assign the winning bid by itself, and send a duty close to pickup as Fixed payout. */
+export interface BidRule { autoAssign: boolean; waitMinutes: number; urgentFixed: boolean }
+export function bidRuleOf(v: unknown): BidRule {
+  const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const wait = r.waitMinutes;
+  return {
+    autoAssign: r.autoAssign === true,
+    waitMinutes: typeof wait === 'number' && Number.isInteger(wait) && wait >= 0 && wait <= MAX_BID_WAIT_MINUTES ? wait : DEFAULT_BID_WAIT_MINUTES,
+    urgentFixed: r.urgentFixed === true,
+  };
+}
 export const BID_CLOSE_BEFORE_PICKUP_MINUTES = 120;
 export const BID_STEP_PERCENT = 5;
 export const BID_INTERVAL_MINUTES = 60;

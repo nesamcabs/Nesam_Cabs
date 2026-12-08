@@ -11,6 +11,7 @@ import { audit, auditInTx } from './audit';
 import { postWalletEntry, walletRef } from './customerWallet';
 import { AWAITING_APPROVAL } from './bookingBuild';
 import { sendCustomerMessage } from './customerComms';
+import { pendingBidOf } from './bidAllot';
 import { UNPUBLISHED, agreedPayoutOf, assignableVehicle, docId, money, resolvePayout } from './marketplace';
 import { loadCommissionPolicy } from './commission';
 import { assertDriverEligible, assertScheduleFree, bookingDutyClass, loadHeldDuties, loadScheduleConfig } from './eligibility';
@@ -533,8 +534,10 @@ export const assignDriver = onCall({ timeoutSeconds: 60 }, async (request) => {
     assertScheduleFree(vehicleHeld, vehicle?.number ? `Vehicle ${vehicle.number}` : 'This vehicle', b, bookingId, scheduleCfg, force);
 
     // Payout: an existing agreement (vendor bid, earlier assignment) → the published offer → the tariff's partner payout.
-    let agreed = agreedPayoutOf(b) || (m.exists ? money(m.data()!.offeredPayout) : 0);
-    let payoutSource: string = text(b.payoutSource) || 'offered';
+    // A first assignment of someone who bid for this duty (the driver, or their Nesam Partner) pays what they bid.
+    const bidAmount = !agreedPayoutOf(b) && m.exists ? await pendingBidOf(tx, market, m.data(), [`driver_${newDriverId}`, ...(vendorId ? [`vendor_${vendorId}`] : [])], money(b.fare)) : 0;
+    let agreed = agreedPayoutOf(b) || bidAmount || (m.exists ? money(m.data()!.offeredPayout) : 0);
+    let payoutSource: string = bidAmount ? 'bid' : text(b.payoutSource) || 'offered';
     let commission: DocumentData | null = null;
     if (!(agreed > 0)) {
       const p = resolvePayout(withPrivatePricing(b, privatePricing), policy, null, admin);

@@ -1,0 +1,38 @@
+/* Fare Settings → Rules & Limits → Hill stations: one white sheet, a switch for every place. */
+html body .hs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-bottom: 1px solid #eaecf0; }
+html body .hs-count { color: #8f0e1c; font-size: 12.5px; }
+html body .rb-seg.hs-per { width: 320px; max-width: 100%; min-height: 40px; }
+html body .hs-all { display: inline-flex; gap: 8px; }
+html body .hs-all button { height: 32px; padding: 0 14px; border: 1px solid #f3c5ca; border-radius: 8px; background: #fff; color: #b30f20; font-size: 12px; font-weight: 600; cursor: pointer; }
+html body .hs-all button:hover:not(:disabled) { background: #fff6f6; }
+html body .hs-all button:disabled { opacity: .45; cursor: default; }
+
+html body .hs-state { padding: 12px 18px 14px; }
+html body .hs-state + .hs-state { border-top: 1px solid #eaecf0; }
+html body .hs-state h4 { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; color: #101828; font-size: 12.5px; font-weight: 700; }
+html body .hs-state h4 span { padding: 1px 8px; border-radius: 999px; background: #fff6f6; color: #8f0e1c; font-size: 11px; }
+/* As many switches in a row as the screen holds, so the sheet never ends in blank space. */
+html body .hs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+html body .hs-grid .rb-switch.is-on { border-color: #f3c5ca; background: #fff6f6; }
+html body .hs-grid .rb-switch label small { display: block; color: #667085; font-size: 11px; font-weight: 500; }
+html body .hs-grid .rb-switch label em { display: block; color: #b54708; font-size: 10.5px; font-style: normal; font-weight: 600; }
+
+/* Adding a place of the office's own, and taking it out again. */
+html body .hs-add { padding: 12px 18px 14px; border-bottom: 1px solid #eaecf0; background: #fffafa; }
+html body .hs-add h4 { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 10px; color: #101828; font-size: 12.5px; font-weight: 700; }
+html body .hs-add .rb-error { margin-top: 10px; border: 0; border-radius: 8px; padding: 8px 12px; }
+html body .hs-shared { margin: 8px 0 0; color: #b54708; font-size: 11.5px; font-weight: 600; text-align: center; }
+/* Name on the left (Tamil, or Remove for an added place, under it) and the switch on the right, inside the card. */
+html body .hs-grid .rb-switch { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; column-gap: 10px; row-gap: 0; min-width: 0; }
+html body .hs-grid .rb-switch label { grid-column: 1; min-width: 0; overflow-wrap: anywhere; }
+html body .hs-grid .rb-switch input { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+html body .hs-grid button.hs-remove { grid-column: 1; justify-self: start; height: auto; min-height: 0; padding: 0; border: 0; background: transparent; color: #b30f20; font-size: 11px; font-weight: 600; line-height: 1.5; cursor: pointer; }
+html body .hs-grid button.hs-remove:hover:not(:disabled) { text-decoration: underline; }
+/* Built-in stations taken off the list, with the way back. */
+html body .hs-gone { border-top: 1px solid #eaecf0; }
+html body .hs-back { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+html body .hs-back button { height: auto; min-height: 32px; padding: 4px 12px; border: 1px dashed #f3c5ca; border-radius: 999px; background: #fff; color: #475467; font-size: 12px; font-weight: 600; cursor: pointer; }
+html body .hs-back button b { margin-left: 6px; color: #b30f20; }
+html body .hs-back button:hover:not(:disabled) { background: #fff6f6; }
+html body .hs-back button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 460px) { html body .hs-grid { grid-template-columns: minmax(0, 1fr); } }

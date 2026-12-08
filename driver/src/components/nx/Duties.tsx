@@ -521,6 +521,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
               <>
                 <Text style={styles.amountLabel}>{driver.vendorId ? 'Your bid amount (₹)' : 'Your counter amount (₹)'}</Text>
                 <TextInput style={styles.amountInput} accessibilityLabel={driver.vendorId ? 'Your bid amount' : 'Your counter amount'} value={rate} onChangeText={(t) => { setRate(t.replace(/[^\d.]/g, '').slice(0, 9)); setError(''); }} keyboardType="decimal-pad" />
+                <Text style={styles.bidHint}>Your bid can be accepted while the duty is open. The duty is then yours at this amount.</Text>
                 <NxFormError message={error} />
               </>
             ) : null}
@@ -559,7 +560,7 @@ export function DutyDialog({ offer, onClose, onAccepted, scheduled, requestOnly,
 
 const styles = StyleSheet.create({
   lines: { gap: 3, paddingHorizontal: 4 },
-  line: { fontSize: 11.5, fontWeight: '600', color: '#5B6472' },
+  line: { fontSize: 11.5, fontWeight: '600', color: '#5B6472', textAlign: 'center' },
   option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: nx.line },
   optionText: { fontSize: 13.5, fontWeight: '600', color: nx.ink },
   bid: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: nx.line },
@@ -594,7 +595,8 @@ const styles = StyleSheet.create({
   centreDetail: { fontSize: 11, lineHeight: 15, color: nx.muted, textAlign: 'center' },
   centreArrow: { fontSize: 13, lineHeight: 18, color: nx.red },
   amountLabel: { fontSize: 12, fontWeight: '600', color: nx.ink, textAlign: 'center', marginTop: 2 },
-  amountInput: { height: 42, marginTop: 6, marginBottom: 10, borderWidth: 1, borderColor: nx.fieldLine, borderRadius: 10, backgroundColor: nx.white, fontSize: 16, color: nx.ink, textAlign: 'center' },
+  bidHint: { fontSize: 11.5, color: nx.muted, textAlign: 'center', marginBottom: 10 },
+  amountInput: { height: 42, marginTop: 6, marginBottom: 6, borderWidth: 1, borderColor: nx.fieldLine, borderRadius: 10, backgroundColor: nx.white, fontSize: 16, color: nx.ink, textAlign: 'center' },
   payoutBoxLabel: { fontSize: 12, color: '#A6515A', fontWeight: '600', textAlign: 'center' },
   payoutBoxNote: { fontSize: 11, color: '#A6515A', marginTop: 1, opacity: 0.85, textAlign: 'center' },
   payoutBoxValue: { fontSize: 23, fontWeight: '700', letterSpacing: -0.7, color: nx.red },

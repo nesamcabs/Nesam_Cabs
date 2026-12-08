@@ -6,8 +6,6 @@ import PaymentOptionsCard from '../components/PaymentOptionsCard';
 import BookingRulesCard from '../components/BookingRulesCard';
 import FuelRuleCard from '../components/FuelRuleCard';
 import UnallocationReasonsCard from '../components/UnallocationReasonsCard';
-import PriorityDispatchSettings from '../components/priority/PriorityDispatchSettings';
-import DriverSelfieSettings from '../components/DriverSelfieSettings';
 import NightAllowanceCard from '../components/NightAllowanceCard';
 import ExtraChargesPage, { type ExtraKey } from '../components/extraCharges/ExtraChargesPage';
 import { BrandLogo } from '../components/booking/BrandLogo';
@@ -25,8 +23,10 @@ import LocalFares from "../components/LocalFares";
 import LocalPricingManager, { type LocalMode } from "../components/localFares/LocalPricingManager";
 import "./pricingReference.css";
 import Services from "./Services";
-import DispatchRulesCard from "../components/DispatchRulesCard";
 import VehicleCategoriesPage from "./VehicleCategories";
+import GatewayPanel from "../components/GatewayPanel";
+import UpiCard from "../components/UpiCard";
+import { SwitchSheet } from "./Updates";
 import PartnerRules from "./PartnerRules";
 import { localOnlyClassOf } from "../domain/localPricing";
 import FareMatrix from "../components/FareMatrix";
@@ -49,7 +49,7 @@ import TimeBasedRoundTripCard from "../components/TimeBasedRoundTripCard";
 import { refDateTime } from "../domain/officeStage";
 import { displayName } from "../utils/displayFormat";
 
-type Tab = "Brand & service fares" | "Booking availability" | "Cab types" | "Pricing rules" | "GST calculation" | "Platform fee" | "Payment options" | "Rules & penalties" | "Driver priority" | "Driver verification" | "Rules & Limits";
+type Tab = "Brand & service fares" | "Booking availability" | "Cab types" | "Pricing rules" | "GST calculation" | "Platform fee" | "Payment options" | "Rules & penalties" | "Rules & Limits";
 type Sel = { state: string; city: string; area: string };
 const locationKey = (value: string) => value.trim().toLocaleLowerCase();
 const stateKey = (value: string) => {
@@ -307,9 +307,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       { key: "platformFee", label: "Platform fee", hint: "A common fee on bookings, by service", icon: "wallet", on: !inlineKind && tab === "Platform fee", go: () => changeTab("Platform fee") },
       { key: "paymentOptions", label: "Payment options", hint: "Pay later, pay part now, pay in full: show, hide, dates and districts", icon: "indian-rupee", on: !inlineKind && tab === "Payment options", go: () => changeTab("Payment options") },
       { key: "bookingLifecycle", label: "Rules & penalties", hint: "Auto approve, 30-minute auto-cancel, republish, deadlines, no-show waits and partner penalties", icon: "alarm-clock", on: !inlineKind && tab === "Rules & penalties", go: () => changeTab("Rules & penalties") },
-      { key: "driverPriority", label: "Driver priority", hint: "Who gets a duty first: first group, seconds, score weights, preview ranking and release waves", icon: "user-round-check", on: !inlineKind && tab === "Driver priority", go: () => changeTab("Driver priority") },
-      { key: "driverVerification", label: "Driver verification", hint: "Live driver selfie for each service: on or off, every duty or once a day", icon: "shield-check", on: !inlineKind && tab === "Driver verification", go: () => changeTab("Driver verification") },
-      ...(canSeeRules ? [{ key: "limits", label: "Rules & Limits", hint: "Who sees which duty, and the driver and Nesam partner limits", icon: "list-checks" as IconName, on: !inlineKind && tab === "Rules & Limits", go: () => changeTab("Rules & Limits") }] : []),
+      ...(canSeeRules ? [{ key: "limits", label: "Rules & Limits", hint: "Driver and Nesam partner limits", icon: "list-checks" as IconName, on: !inlineKind && tab === "Rules & Limits", go: () => changeTab("Rules & Limits") }] : []),
     ] },
     { title: "Vehicles", items: [
       { key: "categories", label: "Vehicle categories", hint: "Names, seats, photos and CNG", icon: "car", on: !inlineKind && tab === "Cab types" && cabSection === "Vehicle categories", go: () => { setCabSection("Vehicle categories"); changeTab("Cab types"); } },
@@ -371,7 +369,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
 
   // The platform fee and payment options are not set per brand or service, so the brand / service picker is not shown for them.
   // Extra charges has no Brand / Service bar: the two settings that depend on the brand have their own buttons inside.
-  const showScope = !(extrasOpen && tab === "Brand & service fares" && !inlineKind) && inlineKind !== "history" && !(tab === "Cab types" && cabSection === "Vehicle categories" && !inlineKind) && !((tab === "Platform fee" || tab === "Payment options" || tab === "Rules & penalties" || tab === "Driver priority" || tab === "Driver verification" || tab === "Rules & Limits") && !inlineKind);
+  const showScope = !(extrasOpen && tab === "Brand & service fares" && !inlineKind) && inlineKind !== "history" && !(tab === "Cab types" && cabSection === "Vehicle categories" && !inlineKind) && !((tab === "Platform fee" || tab === "Payment options" || tab === "Rules & penalties" || tab === "Rules & Limits") && !inlineKind);
   const pickBrand = (value: string) => {
     const b = BRANDS.find((x) => x.id === value);
     if (!b) return changeScope({ brand: "common", service: WORKSPACE_SERVICES.includes(fareScope.service) ? fareScope.service : WORKSPACE_SERVICES[0] });
@@ -508,10 +506,12 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
         </>}
       </div>}
       {tab === "Platform fee" && <PlatformFeeCard />}
-      {tab === "Payment options" && <PaymentOptionsCard />}
-      {tab === "Rules & penalties" && <><BookingRulesCard /><FuelRuleCard /><UnallocationReasonsCard /></>}
-      {tab === "Driver priority" && <><PriorityDispatchSettings /><DispatchRulesCard part="release" /></>}
-      {tab === "Driver verification" && <DriverSelfieSettings />}
+      {tab === "Payment options" && <div className="flex flex-col gap-4">
+        <div className="rounded-xl border border-line bg-white overflow-hidden"><GatewayPanel onToast={(t) => show(t)} /></div>
+        <UpiCard />
+        <PaymentOptionsCard />
+      </div>}
+      {tab === "Rules & penalties" && <><BookingRulesCard /><SwitchSheet ids={["updates-share"]} /><FuelRuleCard /><UnallocationReasonsCard /></>}
       {tab === "Rules & Limits" && canSeeRules && <PartnerRules embedded onDirtyChange={dirty => { workspaceDirty.current = dirty; }}
         onNavigate={(page, next) => { if (page === "pricing" && next) changeTab(next as Tab); else onNavigate(page); }} />}
       {tab === "GST calculation" && <div>

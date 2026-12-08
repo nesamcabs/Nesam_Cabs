@@ -111,7 +111,7 @@ const FUEL = {
 
 const FOOT = {
   accept: { box: 'accept', hover: 'acceptHover', fg: colors.white },
-  bid: { box: 'bid', hover: 'bidHover', fg: colors.white },
+  bid: { box: 'bid', hover: 'bidHover', fg: BLUE },
   quiet: { box: 'quiet', hover: 'quietHover', fg: colors.ink },
 } as const;
 
@@ -134,7 +134,6 @@ export function DutyTicket(p: DutyTicketProps) {
   const bidding = p.actions.some((a) => a.tone === 'bid');
   const car = (p.vehicle || 'Any vehicle').match(/^(.*?)\s+(or similar)$/i);
   const cng = /cng/i.test(p.fuel ?? '');
-  const under = [p.region, p.duration].filter(Boolean).join(' · ');
   // The place under each district, without the district's own name again; nothing when that is all it says.
   const placeUnder = (place: string, district: string) => readable(place).split(', ').filter((part) => part.toLowerCase() !== district.toLowerCase()).join(', ');
   const pickupPlace = placeUnder(p.point, p.from);
@@ -144,7 +143,16 @@ export function DutyTicket(p: DutyTicketProps) {
       <Pressable onPress={p.onPress} disabled={!p.onPress} accessibilityRole={p.onPress ? 'button' : undefined} accessibilityLabel={p.accessibilityLabel}>
         <View style={k.hero}>
           <View style={k.heroTop}>
-            <View style={k.chip}><Text style={k.chipText} numberOfLines={1}>{p.service.toUpperCase()}</Text></View>
+            <View style={k.service}>
+              <View style={k.chip}><Text style={k.chipText} numberOfLines={1}>{p.service.toUpperCase()}</Text></View>
+              {/* The booked length hangs under the trip type, without making the head taller. */}
+              {p.duration ? (
+                <View style={k.hang}>
+                  <View style={k.hangLine} />
+                  <View style={k.hangTag}><Text style={k.hangText} numberOfLines={1}>{p.duration}</Text></View>
+                </View>
+              ) : null}
+            </View>
             {p.eta ? (
               <View style={k.chip}>
                 <Text style={k.chipText} numberOfLines={1}>{p.eta}</Text>
@@ -158,6 +166,8 @@ export function DutyTicket(p: DutyTicketProps) {
               <Text style={k.payText} numberOfLines={1} adjustsFontSizeToFit>{p.payout}</Text>
             </View>
           ) : null}
+          {/* Without the payout the booking ID would run into the hanging tag. */}
+          {p.duration && !p.payout ? <View style={k.hangRoom} /> : null}
           {p.bookingId ? (
             <View style={k.idTag}><Text style={k.idText} numberOfLines={1}><Text style={k.idName}>Booking ID: </Text>{p.bookingId}</Text></View>
           ) : null}
@@ -172,7 +182,7 @@ export function DutyTicket(p: DutyTicketProps) {
           <View style={k.mid}>
             {p.distance ? <Text style={k.midText} numberOfLines={1}>{p.distance}</Text> : null}
             <View style={k.dashes}>{Array.from({ length: 7 }, (_, i) => <View key={i} style={k.dash} />)}</View>
-            {under ? <Text style={k.midText} numberOfLines={2}>{under}</Text> : null}
+            {p.region ? <Text style={k.midText} numberOfLines={2}>{p.region}</Text> : null}
           </View>
           <View style={k.end}>
             <Text style={[k.place, placeSize(p.to)]} numberOfLines={2}>{p.to || '—'}</Text>
@@ -214,7 +224,7 @@ export function DutyTicket(p: DutyTicketProps) {
         </View>
       </Pressable>
 
-      <View style={k.foot}>
+      <View style={[k.foot, p.actions.length === 1 && k.footOne]}>
         {p.actions.map((a) => <FootButton key={a.label} a={a} />)}
       </View>
     </View>
@@ -224,8 +234,8 @@ export function DutyTicket(p: DutyTicketProps) {
 const shadow = Platform.select({ web: { boxShadow: '0 8px 24px rgba(22,32,51,0.09)' } as object, default: { shadowColor: '#162033', shadowOpacity: 0.09, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 2 } });
 const floatShadow = Platform.select({ web: { boxShadow: '0 5px 16px rgba(22,32,51,0.13)' } as object, default: { shadowColor: '#162033', shadowOpacity: 0.13, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 3 } });
 
-/** The card stays this narrow, centred in a wider column. */
-const CARD_MAX_WIDTH = 290;
+/** The card fills a phone's width; on a tablet or wide window it stops here, centred. */
+const CARD_MAX_WIDTH = 480;
 /** How far the route card rides up over the red head. */
 const OVERLAP = 12;
 /** The space between the card's border and its contents. */
@@ -238,6 +248,12 @@ const k = StyleSheet.create({
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 21, paddingHorizontal: 10, borderRadius: 20, backgroundColor: colors.white, flexShrink: 1 },
   chipText: { fontSize: 11, fontWeight: '800', color: '#000000', flexShrink: 1 },
+  service: { flexShrink: 1 },
+  hang: { position: 'absolute', top: '100%', left: -12, right: -12, alignItems: 'center' },
+  hangLine: { width: 1.5, height: 7, backgroundColor: colors.white },
+  hangTag: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 8, backgroundColor: colors.white },
+  hangText: { fontSize: 11, lineHeight: 15, fontWeight: '800', color: '#000000' },
+  hangRoom: { height: 26 },
   idTag: { alignSelf: 'center', marginTop: 3, maxWidth: '100%', paddingHorizontal: 11, paddingVertical: 2, borderRadius: 20, backgroundColor: colors.white },
   idText: { fontSize: 10, lineHeight: 14, fontWeight: '800', color: '#000000' },
   idName: { fontWeight: '700' },
@@ -271,11 +287,13 @@ const k = StyleSheet.create({
   termText: { fontSize: 9, fontWeight: '600', textAlign: 'center' },
   // foot
   foot: { flexDirection: 'row', gap: 6, paddingHorizontal: EDGE, paddingTop: 6, paddingBottom: EDGE },
+  // A lone button is inset from both sides; a pair keeps the full width for its words.
+  footOne: { paddingHorizontal: 40 },
   btn: { flex: 1, minWidth: 0, height: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 6, borderRadius: 10, borderWidth: 1.5 },
   accept: { backgroundColor: '#0E8540', borderColor: '#0E8540' },
   acceptHover: { backgroundColor: '#0B6E35', borderColor: '#0B6E35' },
-  bid: { backgroundColor: colors.primary, borderColor: colors.primary },
-  bidHover: { backgroundColor: colors.primaryDark, borderColor: colors.primaryDark },
+  bid: { backgroundColor: '#EFF5FF', borderColor: '#C6D6FA' },
+  bidHover: { backgroundColor: '#E3EDFF' },
   quiet: { backgroundColor: colors.white, borderColor: '#D8DFE9' },
   quietHover: { backgroundColor: '#F6F7F9' },
   pressed: { opacity: 0.92, transform: [{ scale: 0.985 }] },

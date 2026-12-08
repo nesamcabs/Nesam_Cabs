@@ -11,11 +11,28 @@ export const HUBS: HubDef[] = [
     // 7 Dec: App Update, Staff & Access and Security & Audit moved in from their own menu rows; each tab has its own icon.
     // Ledger in Apps, Commission, Bulk Wallet and Weekly Incentive moved in from Money Switches.
     tabs: [
-      { id: "settings", label: "Company", icon: "building-2" },
+      // 9 Dec: one tab per topic (pages/TopicPages.tsx): the settings that were spread over several pages sit together.
+      { id: "topic-company", label: "Company", icon: "building-2", parts: [{ id: "settings", label: "Company" }, { id: "updates-support", label: "Support Numbers" }, { id: "updates-sos", label: "SOS" }] },
       // 7 Dec: Fare Settings (with all its own tabs) moved in from its own menu row.
       { id: "pricing", label: "Fare Settings", icon: "sliders-horizontal" },
       // 7 Dec: Security Deposit moved in from the Finance menu.
-      { id: "security-deposit", label: "Security Deposit", icon: "shield-check" },
+      {
+        id: "topic-dispatch", label: "Dispatch", icon: "route",
+        parts: [{ id: "dispatch-visibility", label: "Who sees which duty" }, { id: "dispatch-priority", label: "Driver priority" }, { id: "dispatch-rules", label: "Dispatch rules" }],
+      },
+      {
+        id: "topic-money", label: "Partner money", icon: "wallet-cards",
+        parts: [{ id: "money-rules", label: "Money rules" }, { id: "updates-tds", label: "TDS" }, { id: "updates-ledger", label: "Ledger in Apps" }, { id: "updates-commission", label: "Commission" }, { id: "updates-pay", label: "Pay to Confirm" }, { id: "updates-bulk", label: "Bulk Wallet" }],
+      },
+      { id: "topic-deposit", label: "Security Deposit", icon: "shield-check", parts: [{ id: "security-deposit", label: "Security Deposit" }, { id: "updates-deposit", label: "Deposit Rule" }] },
+      {
+        id: "topic-verify", label: "Verification", icon: "file-check-2",
+        parts: [{ id: "verify-selfie", label: "Driver selfie" }, { id: "verify-phone", label: "Phone security" }, { id: "updates-expiry", label: "Expired Papers" }, { id: "updates-phones", label: "Shared Phones" }, { id: "updates-photos", label: "Old Photos" }],
+      },
+      {
+        id: "topic-area", label: "Service area", icon: "map-pinned",
+        parts: [{ id: "updates-area", label: "Area" }, { id: "updates-pause", label: "Pause New Work" }, { id: "area-hills", label: "Hill stations" }, { id: "locations", label: "Places" }],
+      },
       // 7 Dec: Inbox Settings moved in from its own menu row.
       { id: "updates-inbox", label: "Inbox Settings", icon: "inbox" },
       // 7 Dec: Connections, and the tabs of Operation Switches and Partner Switches (those two menu rows are gone), moved in.
@@ -23,34 +40,13 @@ export const HUBS: HubDef[] = [
       // 7 Dec: Offers and Packages (was Catalogue) and TDS, Deposit Rule, No-show Share, Pay to Confirm (was Money Switches) moved in.
       { id: "offers", label: "Offers", icon: "ticket-percent" },
       { id: "packages", label: "Packages", icon: "luggage" },
-      // 7 Dec: the small switch pages are one tab, all open on one page. Pay to Confirm is last: its payments list grows.
-      {
-        id: "switches", label: "Switches", icon: "list-checks",
-        parts: [
-          { id: "updates-tds", label: "TDS" },
-          { id: "updates-deposit", label: "Deposit Rule" },
-          { id: "updates-share", label: "No-show Share" },
-          { id: "updates-ledger", label: "Ledger in Apps" },
-          { id: "updates-pause", label: "Pause New Work" },
-          { id: "updates-sos", label: "SOS" },
-          { id: "updates-rating", label: "Low Rating Action" },
-          { id: "updates-expiry", label: "Expired Papers" },
-          { id: "updates-phones", label: "Shared Phones" },
-          { id: "updates-photos", label: "Old Photos" },
-          { id: "updates-pay", label: "Pay to Confirm" },
-        ],
-      },
       { id: "updates-agent", label: "Agent Booking", icon: "user-round-check" },
       { id: "staff-letters", label: "Letters", icon: "file-text" },
       // 7 Dec: the look of the Quick Fare quotation is chosen here.
       { id: "quotation-design", label: "Quotation", icon: "file-check" },
       { id: "staff", label: "Access", icon: "shield-user" },
       { id: "security", label: "Audit", icon: "history" },
-      { id: "locations", label: "Places", icon: "map-pin" },
-      { id: "updates-area", label: "Area", icon: "map-pinned" },
       { id: "updates-app", label: "App", icon: "smartphone" },
-      { id: "updates-commission", label: "Commission", icon: "percent" },
-      { id: "updates-bulk", label: "Bulk Wallet", icon: "wallet-cards" },
       { id: "updates-incentive", label: "Incentives", icon: "gift" },
       { id: "legal", label: "Legal", icon: "lock-keyhole" },
     ],

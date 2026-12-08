@@ -1,7 +1,6 @@
 import { BookingLink } from "../components/peek/BookingLink";
 import { useEffect, useMemo, useState } from "react";
 import SettlementQueue from "../components/SettlementQueue";
-import GatewayPanel from "../components/GatewayPanel";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import type { Booking, PaymentTransaction } from "../types";
 import { subscribeBookings, subscribePayments, subscribeToCollection } from "../services/adminFirestoreService";
@@ -175,8 +174,6 @@ export default function Payments({ onSelectBooking }: { onSelectBooking?: (id: s
       </div>
 
       <div className="pay-sheet">
-        <GatewayPanel onToast={(t) => show(t)} />
-
         {/* KPIs */}
         <div className="pay-figures">
           {[

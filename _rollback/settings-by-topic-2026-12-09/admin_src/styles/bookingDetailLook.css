@@ -1,0 +1,164 @@
+/*
+ * Booking details, corporate look: one head sheet (with the trip controls as its foot), a full-width tab bar, and white
+ * sheets whose heading sits on a ruled line at the left with its action at the right. Facts are ruled rows (name, then
+ * value), the timeline runs across the page, and money panels use the same rows. Page only (.bkx.bkd); popups keep their
+ * own look. Look only.
+ * Selectors start html body:has(.bkd) .ds-workspace so they outweigh centerText.css, bookingsLook.css and operationsLook.css.
+ */
+html body:has(.bkd) .ds-workspace .ds-main .bkx.bkd {
+  --bd-ink: #101828; --bd-muted: #667085; --bd-line: #e4e7ec; --bd-soft: #f0f1f4; --bd-tint: #f9fafb; --bd-red: #c81225;
+  max-width: 1180px; margin-inline: auto; text-align: left;
+
+  /* ── Sheets ─────────────────────────────────────────────────────── */
+  & :is(section.ds-panel, section.bg-white, .bkd-payments > div) { min-width: 0; margin: 0; padding: 16px 20px 18px; border: 1px solid var(--bd-line); border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgb(16 24 40 / .04); text-align: left; }
+  & .grid.gap-5 { gap: 12px; }
+  & section.ds-panel { container-type: inline-size; display: flex; flex-direction: column; }
+
+  /* Headings: name at the left, action at the right, a line underneath. */
+  & .bkx-head { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 4px; padding: 0 0 10px; border-bottom: 1px solid var(--bd-line); text-align: left; }
+  & .bkx-head h2, & :is(section.bg-white, .bkd-payments > div) h3:first-child, & section.bg-white > div:first-child > h3 { margin: 0; color: var(--bd-ink); font-size: 14.5px; font-weight: 700; line-height: 1.35; text-align: left; }
+  & .bkx-head h2 { display: flex; align-items: center; gap: 6px; }
+  & .bkx-head h2::after, & section.bg-white > h3::after { content: none; }
+  & .bkx-head p { margin: 2px 0 0; color: var(--bd-muted); font-size: 11.5px; text-align: left; }
+  & :is(section.bg-white, .bkd-payments > div) > :is(div:first-child:has(> h3), h3:first-child) { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; padding: 0 0 10px; border-bottom: 1px solid var(--bd-line); }
+  & section.ds-panel > :is(p, h3) { text-align: left; }
+  & section.ds-panel > h3 { padding-bottom: 6px; border-bottom: 1px solid var(--bd-line); }
+  & section.ds-panel > .bkx-head + p { padding-top: 8px; }
+
+  /* Buttons under a sheet sit together at its foot. */
+  & section.ds-panel > div.flex.flex-wrap { justify-content: flex-start; padding-top: 12px; }
+  & section.ds-panel > div.flex.flex-wrap.mt-4 { margin-top: auto; padding-top: 14px; }
+  & section.ds-panel > .bkx-head + div.flex.flex-wrap + h3 { margin-top: 18px; }
+  & section.ds-panel > div.flex.flex-wrap:empty { display: none; }
+
+  /* ── Head sheet ─────────────────────────────────────────────────── */
+  & .bkd-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px 12px; margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; text-align: center; }
+  & .bkd-head > .ds-btn:first-child { justify-self: start; }
+  & .bkd-head > .ds-btn:nth-of-type(2) { justify-self: end; }
+  & .bkd-head__id { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+  & .bkd-head__id h1 { margin: 0; color: var(--bd-ink); font-size: 17px; font-weight: 700; }
+  & .bkd-head > p { grid-column: 1 / -1; margin: 0; color: var(--bd-muted); font-size: 12px; text-align: center; }
+  & .bkd-head > p strong { color: var(--bd-ink); }
+  & .bkd-controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--bd-soft); }
+
+  /* ── Tabs: one bar across the page ──────────────────────────────── */
+  & > .ds-tabs { display: flex; flex-wrap: wrap; justify-content: stretch; gap: 2px; width: 100%; margin: 0 0 12px; padding: 4px; border: 1px solid var(--bd-line); border-radius: 12px; background: #fff; }
+  & > .ds-tabs .ds-tab { flex: 1 1 auto; justify-content: center; margin: 0; padding: 9px 10px; border: 0; border-radius: 8px; box-shadow: none; }
+  & > .ds-tabs .ds-tab[aria-selected='true'] { background: #fdf0f1; color: var(--bd-red); box-shadow: inset 0 -2px 0 var(--bd-red); }
+  & > .ds-tabs .ds-tab[aria-selected='true'] .ds-tab-label { color: var(--bd-red); }
+
+  /* ── Facts: ruled rows, the names on one straight edge ──────────── */
+  & .ds-facts { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 32px; row-gap: 0; margin: 0; }
+  & .ds-facts > div { display: grid; grid-template-columns: minmax(104px, 34%) minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 9px 2px; border: 0; border-bottom: 1px solid var(--bd-soft); border-radius: 0; background: transparent; text-align: left; }
+  & .ds-facts[data-cols='1'] > div:last-child { border-bottom: 0; }
+  & .ds-facts dt { margin: 0; color: var(--bd-muted); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; text-align: left; }
+  & .ds-facts dd { margin: 0; color: var(--bd-ink); font-size: 13px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+  & .ds-facts dd .flex { justify-content: flex-start; }
+  @container (min-width: 780px) {
+    & .ds-facts:not([data-cols='1']) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  /* The glance strip at the top of Overview: name over value, split by lines. */
+  & section.ds-panel.bkd-glance { padding: 0; }
+  & .bkd-glance .ds-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 0; }
+  & .bkd-glance .ds-facts > div { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; padding: 12px 10px; border-bottom: 0; text-align: center; }
+  & .bkd-glance .ds-facts > div + div { border-left: 1px solid var(--bd-line); }
+  & .bkd-glance .ds-facts :is(dt, dd) { text-align: center; }
+  & .bkd-glance .ds-facts dd { font-size: 14px; }
+  & .bkd-glance .ds-facts dd .flex { justify-content: center; }
+
+  /* ── Timeline: down the sheet when narrow, across it when wide ──── */
+  & .ds-timeline { width: 100%; min-width: 0; margin: 12px 0 0; text-align: left; }
+  @container (min-width: 820px) {
+    & .bkd-timeline .ds-timeline { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+    & .bkd-timeline .ds-timeline > li { flex-direction: column; align-items: center; gap: 8px; padding: 0 4px; text-align: center; }
+    & .bkd-timeline .ds-timeline > li:not(:last-child)::before { left: calc(50% + 14px); right: calc(-50% + 14px); top: 11px; bottom: auto; width: auto; height: 2px; }
+    & .bkd-timeline .ds-timeline strong { font-size: 12px; line-height: 1.35; }
+  }
+
+  /* ── Route: pickup to drop ──────────────────────────────────────── */
+  & .bkd-route { display: grid; margin: 12px 0 0; padding: 0; list-style: none; }
+  & .bkd-route li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 0 0 16px 26px; }
+  & .bkd-route li:last-child { padding-bottom: 0; }
+  & .bkd-route li::before { content: ""; position: absolute; left: 3px; top: 4px; width: 11px; height: 11px; border: 3px solid #15803d; border-radius: 50%; background: #fff; box-sizing: border-box; }
+  & .bkd-route li:last-child::before { border-color: var(--bd-red); }
+  & .bkd-route li:not(:last-child)::after { content: ""; position: absolute; left: 8px; top: 18px; bottom: 2px; border-left: 2px dashed #d0d5dd; }
+  & .bkd-route small { grid-column: 1; color: var(--bd-muted); font-size: 11.5px; font-weight: 600; }
+  & .bkd-route strong { grid-column: 1; color: var(--bd-ink); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+  & .bkd-route a { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 12px; }
+
+  /* ── Activity and history lists ─────────────────────────────────── */
+  & .ds-activity { text-align: left; }
+  & .ds-activity > li { padding: 10px 2px; text-align: left; }
+  & .ds-activity > li:last-child { border-bottom: 0; padding-bottom: 0; }
+  & section.ds-panel ul.space-y-2 { margin: 12px 0 0; }
+  & section.ds-panel ul.space-y-2 > li { text-align: left; }
+
+  /* Tables */
+  & table :is(th, td) { text-align: left; }
+  & table td .flex:not(.flex-col) { justify-content: flex-start; }
+
+  /* ── Vehicle photos: thumbnails, not a half-page picture ────────── */
+  & section.ds-panel > .space-y-3 { margin-top: 12px; }
+  & section.ds-panel > .space-y-3 > .grid { grid-template-columns: repeat(auto-fill, minmax(200px, 240px)); text-align: left; }
+  & section.ds-panel > .space-y-3 > .grid div { text-align: left; }
+  & section.ds-panel > .space-y-3 > p { text-align: left; }
+
+  /* ── Duty communication: words at the left, buttons at the right ── */
+  & > section.ds-panel.mt-5 { flex-direction: row; margin-top: 12px; padding-block: 14px; }
+  & > section.ds-panel.mt-5 > div { text-align: left; }
+  & > section.ds-panel.mt-5 p { margin: 2px 0 0; }
+
+  /* ── Fare & payments ────────────────────────────────────────────── */
+  & .bkd-money > .bkd-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  & .bkd-money > .bkd-side > section:last-child { flex: 1; }
+  & .bkd-money > .bkd-side:empty, & .bkd-money > .bkd-extra:empty { display: none; }
+  & .bkd-money > .bkd-breakup:has(+ .bkd-side:empty) { grid-column: 1 / -1; }
+  & .inf-line { justify-content: flex-start; }
+
+  /* Fare breakup: a plain ruled bill. */
+  & .bkd-breakup > div:not(.bkx-head) { margin-top: 12px; overflow: hidden; border: 1px solid var(--bd-line); border-radius: 10px; }
+  & .bkd-breakup :is(li > div:first-child, p) { text-align: left; }
+  & .bkd-breakup li > div:last-child { text-align: right; }
+  & .bkd-breakup > div:not(.bkx-head) > div.uppercase { padding-block: 9px; background: var(--bd-tint); border-bottom: 1px solid var(--bd-soft); color: var(--bd-muted); font-size: 11px; text-align: left; }
+
+  /* Pricing record, settlement, extra usage, payments: the same name / value rows. */
+  & :is(section.bg-white, .bkd-payments > div) > dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0; }
+  & :is(section.bg-white, .bkd-payments > div) > dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--bd-soft); }
+  & :is(section.bg-white, .bkd-payments > div) > dl dt { color: var(--bd-muted); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; text-align: left; }
+  & :is(section.bg-white, .bkd-payments > div) > dl dd { margin: 0; font-size: 13px; text-align: right; }
+  & section.bg-white .bg-surface-2 { text-align: left; }
+  & section.bg-white .bg-surface-2 strong { text-align: right; }
+  & :is(section.bg-white, .bkd-payments > div) > p { text-align: left; }
+  & section.bg-white > div.flex.flex-wrap, & .bkd-payments > div > div.flex.flex-wrap { justify-content: flex-start; }
+  & section.bg-white > div.space-y-2 > div.flex { justify-content: flex-start; }
+
+  & section.bg-white > dl, & .bkd-payments > div > dl, & .bkd-payments > div > ul { margin-top: 12px; }
+  & section.bg-white > .bg-surface-2, & section.bg-white > div.space-y-2:last-child { margin-top: 12px; }
+
+  /* Payments: four figures in one line, then the entries. */
+  & .bkd-payments > div > dl { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border: 1px solid var(--bd-line); border-radius: 10px; overflow: hidden; }
+  & .bkd-payments > div > dl > div { flex-direction: column; align-items: center; gap: 3px; padding: 10px; border: 0; box-shadow: 1px 0 0 var(--bd-line), 0 1px 0 var(--bd-line); }
+  & .bkd-payments > div > dl :is(dt, dd) { text-align: center; }
+  & .bkd-payments li { text-align: left; }
+  & .bkd-payments li > div { text-align: left; }
+  & .bkd-payments > div > div:not(:first-child):not(.flex) { text-align: left; }
+
+  /* Extra usage form: fields side by side across the page. */
+  & .bkd-extra .grid.max-w-\[560px\] { max-width: none; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; margin-top: 12px; }
+  & .bkd-extra .grid.max-w-\[560px\] > .grid.grid-cols-2 { grid-column: span 2; }
+  & .bkd-extra .grid.max-w-\[560px\] > div:last-child { grid-column: 1 / -1; }
+  & .bkd-extra :is(label, label > span, p, .grid > div) { text-align: left; }
+  & .bkd-extra :is(input, select) { text-align: left; text-align-last: left; }
+
+  @media (max-width: 760px) {
+    & .bkd-head { grid-template-columns: 1fr 1fr; }
+    & .bkd-head__id { grid-column: 1 / -1; grid-row: 1; }
+    & .bkd-glance .ds-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    & .bkd-glance .ds-facts > div:nth-child(3) { border-left: 0; }
+    & .bkd-glance .ds-facts > div:nth-child(n + 3) { border-top: 1px solid var(--bd-line); }
+    & > .ds-tabs .ds-tab { flex: 1 1 30%; }
+    & .bkd-extra .grid.max-w-\[560px\] { grid-template-columns: minmax(0, 1fr); }
+    & .bkd-extra .grid.max-w-\[560px\] > .grid.grid-cols-2 { grid-column: auto; }
+  }
+}

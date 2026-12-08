@@ -1,0 +1,66 @@
+/*
+ * The whole admin panel reads from the centre: every page, the cards and tables in it, and the popups opened from it.
+ * Alignment only: no colours, sizes or behaviour. To undo, remove its one import in main.tsx.
+ *
+ * Left alone on purpose:
+ *   - the sidebar menu and the top header (icon and name rows);
+ *   - dropdown and suggestion lists (icon and name rows);
+ *   - the printable invoice and everything on paper (all rules are for the screen only);
+ *   - long typing boxes (textarea), so typed paragraphs read normally.
+ */
+@media screen {
+  .ds-main, .ds-overlay .ds-dialog, .cd-layer, .ds-auth { text-align: center; }
+
+  /* Left / right utility classes inside pages and popups. */
+  :is(.ds-main, .ds-overlay, .cd-layer) :is(.text-left, .text-right):not(:where(#printable-invoice *, [role='listbox'] *, [role='menu'] *)) { text-align: center; }
+
+  /* ── Tables ─────────────────────────────────────────────────────────── */
+  :is(.ds-main, .ds-overlay, .cd-layer) table:not(:where(#printable-invoice *)) :is(th, td) { text-align: center; }
+  :is(.ds-main, .ds-overlay, .cd-layer) table.ds-table :is(th.ds-num, td.ds-num), :is(.ds-main, .ds-overlay) .ds-money-cell { text-align: center; }
+  :is(.ds-main, .ds-overlay, .cd-layer) table:not(:where(#printable-invoice *)) td .flex:not(.flex-col) { justify-content: center; }
+  :is(.ds-main, .ds-overlay, .cd-layer) table:not(:where(#printable-invoice *)) td .flex.flex-col { align-items: center; }
+  :is(.ds-main, .ds-overlay) table.ds-table td.ds-actions > div { justify-content: center; }
+
+  /* ── Shared page pieces that were set to the left or the right ───────── */
+  .ds-main :is(.ds-kpi, .ds-queue, .ds-alert, .ds-estimate-head, .ds-estimate-price, .ds-tool) { text-align: center; }
+  .ds-main :is(.ds-kpi, .ds-estimate-head) { align-items: center; }
+  .ds-main .ds-kpi-label, .ds-main .ds-alert, .ds-overlay .ds-alert, .ds-overlay .ds-error, .ds-main .ds-error { justify-content: center; }
+  .ds-main .fm-table :is(.fm-corner, .fm-field), .ds-main .fm-table .fm-group th, .ds-main .fm-rules :is(th, td), .ds-main .fm-rules .fm-num, .ds-main .fm-rules__actions { text-align: center; }
+  .ds-main .fm-field__row { flex-wrap: wrap; justify-content: center; }
+  .ds-main :is(.fm-form, .fm-sharedcell) { text-align: center; }
+  .ds-main .fm-input, .ds-main .fm-shared .fm-input--text, .ds-main .qf-wait .ds-input, .ds-main .ds-spread__row small:last-child { text-align: center; }
+
+  /* ── Headings and toolbars ──────────────────────────────────────────── */
+  .ds-main .ds-section-head { flex-direction: column; justify-content: center; text-align: center; }
+  .ds-main :is(.ds-section-actions, .ds-title-actions, .ds-title--actions, .ds-filterbar, .ds-chip-row, .ds-card-actions) { justify-content: center; }
+  .ds-main .ds-toolbar-count { flex-wrap: wrap; justify-content: center; }
+  .ds-main .ds-table-foot { flex-wrap: wrap; justify-content: center; }
+  /* A card heading with a button or tag beside it: the name goes to the middle, the button under it. */
+  .ds-main :is(div, header).flex.justify-between:not(:where(#printable-invoice *, .flex-col)):has(> h2, > h3, > h4, > div > h2, > div > h3, > div > h4) { flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+  .ds-main :is(div, header).flex.justify-between:not(:where(#printable-invoice *)):has(> h2, > h3, > h4, > div > h2, > div > h3, > div > h4) > div { justify-content: center; }
+
+  /* Short paragraphs with a width limit sit in the middle too. */
+  :is(.ds-main, .ds-overlay, .cd-layer) p[class*='max-w-']:not(:where(#printable-invoice *)) { margin-inline: auto; }
+
+  /* Bulleted lists and the trip timeline are read top to bottom: the whole list is centred, its lines stay level. */
+  :is(.ds-main, .ds-overlay, .cd-layer) :is(ul.list-disc, ol.list-decimal):not(:where(#printable-invoice *)) { width: fit-content; max-width: 100%; margin-inline: auto; text-align: left; }
+  :is(.ds-main, .ds-overlay) .ds-timeline { width: fit-content; max-width: 100%; margin-inline: auto; text-align: left; }
+
+  /* ── Boxes you type or choose in ────────────────────────────────────── */
+  :is(.ds-main, .ds-overlay, .cd-layer, .ds-auth) input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']):not(:where(.ds-gsearch-form *)) { text-align: center; }
+  :is(.ds-main, .ds-overlay, .cd-layer, .ds-auth) select { text-align: center; text-align-last: center; }
+  :is(.ds-main, .ds-overlay) .ds-search:not(:where(.ds-gsearch-form *)) > .ds-input { padding-right: 36px; }
+  :is(.ds-main, .ds-overlay, .cd-layer) textarea { text-align: left; }
+
+  /* ── Popups ─────────────────────────────────────────────────────────── */
+  .ds-overlay .ds-dialog .ds-dialog-head { position: relative; justify-content: center; padding-inline: 58px; text-align: center; }
+  .ds-overlay .ds-dialog .ds-dialog-head > .ds-btn { position: absolute; top: 14px; right: 14px; }
+  .ds-overlay .ds-dialog .ds-dialog-foot { flex-wrap: wrap; justify-content: center; }
+  .ds-overlay .ds-dialog .ds-dialog-footnote { flex-basis: 100%; margin-right: 0; text-align: center; }
+  .ds-overlay .ds-dialog .ds-check, .cd-layer .ds-check { justify-content: center; }
+
+  /* ── Lists of choices keep the icon on the left and the words beside it. ── */
+  :is(.ds-main, .ds-overlay, .cd-layer) :is([role='listbox'], [role='menu']) { text-align: left; }
+  /* The printable invoice keeps its own layout. */
+  #printable-invoice { text-align: left; }
+}

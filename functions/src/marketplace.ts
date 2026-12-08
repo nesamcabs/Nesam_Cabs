@@ -36,6 +36,7 @@ import { AdminAccess } from './permissions';
 import { loadPrivatePricing, withPrivatePricing } from './pricingPrivate';
 import { approved, requirePermission, text, requireDuty, requireAction } from './shared';
 import { rankPendingBids } from './domain/offerSchedule';
+import { pendingBidOf } from './bidAllot';
 import { assignByFor } from './partnerOps';
 import { assertAgentCashCover } from './agentMoney';
 import { payNotice, planPayToConfirmInTx } from './dutyPayments';
@@ -99,7 +100,7 @@ export async function backfillOfferAudience(): Promise<{ checked: number; update
 
 export interface Payout {
   amount: number;
-  source: 'offered' | 'manual' | 'tariff';
+  source: 'offered' | 'manual' | 'tariff' | 'bid';
   commission: DocumentData | null;
 }
 
@@ -695,7 +696,7 @@ export async function publishDuty(bookingId: string, actor: PublishActor, req: P
     const kind = dutyKindOf(bookingDutyFacts(b), b, rideNowOf(b, dueAt, bookingWindowFrom(ops.data()).minLeadMinutes), Date.now(), dueAt, Date.now());
     if (audience === 'vendors' && !panelShows((await tx.get(db.doc(DUTY_VISIBILITY_PATH))).data(), 'partner', kind)) {
       const immediate = kind === 'local_now' || kind === 'rental_now';
-      const why = immediate ? IMMEDIATE_IS_FOR_DRIVERS : `Nesam Partners are switched off for ${DUTY_KIND_LABEL[kind!]} duties (Rules & Limits).`;
+      const why = immediate ? IMMEDIATE_IS_FOR_DRIVERS : `Nesam Partners are switched off for ${DUTY_KIND_LABEL[kind!]} duties (Master Settings → Dispatch).`;
       if (auto) throw held('Audience review required', why);
       throw new HttpsError('failed-precondition', `${why} Publish it to Drivers or to All eligible partners.`, { code: immediate ? 'drivers-only-now' : 'duty-type-off' });
     }
@@ -870,7 +871,9 @@ export const assignVendor = onCall({ timeoutSeconds: 60 }, async (request) => {
     const vendor = v.data();
     if (!v.exists || !vendor || !approved(vendor.status)) throw new HttpsError('failed-precondition', 'Choose an approved vendor.');
     const vendorName = text(vendor.companyName || vendor.name);
-    const payout = resolvePayout(withPrivatePricing(b, privatePricing), policy, manual, admin);
+    // A partner who bid for this duty is paid what they bid, unless the office types another payout.
+    const asked = manual == null && m.exists ? await pendingBidOf(tx, market, m.data(), [`vendor_${vendorId}`], money(b.fare)) : 0;
+    const payout: Payout = asked ? { amount: asked, source: 'bid', commission: null } : resolvePayout(withPrivatePricing(b, privatePricing), policy, manual, admin);
     await assertAgentCashCover(tx, b, payout.amount, 'vendor', vendorId, 'office');
     const stamp = FieldValue.serverTimestamp();
     tx.update(ref, {
@@ -932,7 +935,7 @@ export const awardMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (request
 });
 
 /** Gives a bidding duty to one bid. The caller has checked who may choose: the office, or the agent whose booking it is. */
-export async function awardBid(tripId: string, bidId: string, by: { uid: string; name: string; role: 'admin' | 'system' }, requireLowest = false): Promise<{ ok: true }> {
+export async function awardBid(tripId: string, bidId: string, by: { uid: string; name: string; role: 'admin' | 'system' }, requireLowest = false, auto = false): Promise<{ ok: true }> {
   const market = db.doc(`marketplace_trips/${tripId}`);
   const booking = db.doc(`bookings/${tripId}`);
   const pushes: { id: string; input: NotifyInput }[] = [];
@@ -954,6 +957,8 @@ export async function awardBid(tripId: string, bidId: string, by: { uid: string;
     assertAudience(m.data(), bid.bidderType === 'driver' ? 'driver' : 'vendor', !!fleetVendorId);
     const bk = b.data()!;
     const payout = Number(bid.vendorCounterRate);
+    // Assigned by itself only while the offer still reaches the bid (the office may have re-published it lower).
+    if (auto && payout > money(m.data()!.offeredPayout)) throw new HttpsError('failed-precondition', 'The offer no longer reaches this bid.');
     if (!Number.isFinite(payout) || payout <= 0 || payout > money(bk.fare)) throw new HttpsError('failed-precondition', 'The counter payout must be positive and within the customer fare. Reprice the booking first if needed.');
     const holder = bid.bidderType === 'driver' && !fleetVendorId ? 'driver' : 'vendor';
     const holderId = String(bid.bidderType === 'driver' ? fleetVendorId || bid.driverId : bid.vendorId);
@@ -1073,7 +1078,9 @@ export const assignIndependentDriver = onCall(async (request) => {
       throw new HttpsError('failed-precondition', 'Choose an available approved independent driver.');
     }
     assertAudience(m.data(), 'driver', false);
-    const payout = Number(m.data()!.offeredPayout);
+    // A driver who bid for this duty is paid what they bid.
+    const asked = await pendingBidOf(tx, market, m.data(), [`driver_${driverId}`], money(b.data()!.fare));
+    const payout = asked || Number(m.data()!.offeredPayout);
     if (!Number.isFinite(payout) || payout <= 0) throw new HttpsError('failed-precondition', 'This trip has no valid offer. Re-post it first.');
     await assertAgentCashCover(tx, b.data()!, payout, 'driver', driverId, 'office');
     // The driver's registered vehicle record, when there is one.
@@ -1087,7 +1094,7 @@ export const assignIndependentDriver = onCall(async (request) => {
     tx.update(booking, {
       status: 'Assigned', tripStage: 'Assigned', assignedDriverId: driverId, assignedDriverName: text(driver.name), driver: text(driver.name),
       driverPhone: text(driver.phone), assignedVehicleId: vehicle?.id ?? '', assignedVehicleNumber: vehicle?.number ?? text(driver.assignedVehicleNumber || driver.vehicleNumber, 20),
-      driverPayout: payout, payoutSource: 'offered', fulfilmentRoute: 'marketplace', assignedAt: stamp, updatedAt: stamp,
+      driverPayout: payout, payoutSource: asked ? 'bid' : 'offered', fulfilmentRoute: 'marketplace', assignedAt: stamp, updatedAt: stamp,
       ...commitmentFields(ops.data(), 'driver', driverId, text(driver.name), 'office', b.data()!),
     });
     tx.update(market, { status: 'Assigned', assignedDriverId: driverId, assignedDriverName: text(driver.name), updatedAt: stamp });

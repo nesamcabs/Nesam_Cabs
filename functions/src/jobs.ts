@@ -17,6 +17,7 @@ import { reconcileBooking, reconcilePayout } from './reconcile';
 import { clearResolvedFlags, runUnassignedAlerts } from './scheduler';
 import { runStartAlerts } from './startAlerts';
 import { runOfferEscalation } from './claims';
+import { runBidAllot } from './bidAllot';
 import { runSettlementOverdue } from './settlement';
 import { formatDate, pickupInstant } from './domain/time';
 import { expiryMs } from './domain/eligibility';
@@ -272,6 +273,7 @@ export async function runPeriodicJobs(): Promise<Record<string, unknown>> {
   await step('startAlerts', () => runStartAlerts());
   await step('unassigned', async () => { const r = await runUnassignedAlerts(); await clearResolvedFlags(); return r; });
   await step('escalation', () => runOfferEscalation());
+  await step('bidAllot', () => runBidAllot());
   await step('cutoff', () => expireMarketplaceOffers());
   await step('waves', () => runReleaseWaves());
   await step('depositWaves', () => runDepositWaves());
