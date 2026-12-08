@@ -640,12 +640,15 @@ export function subscribeToOfficeDuties(callback: (settings: unknown) => void): 
   );
 }
 
-/** Whether a fleet driver's own partner has switched driver bidding on (vendors/{id}.fleetBidding); false when it cannot be read. */
-export function subscribeToFleetBidding(vendorId: string, callback: (on: boolean) => void): () => void {
+/**
+ * A fleet driver's own partner's switches: bidding (vendors/{id}.fleetBidding, off until switched on) and duties
+ * (vendors/{id}.fleetDuties, on until switched off). Unread: no bidding; duties stay, and the server still decides.
+ */
+export function subscribeToFleetSwitches(vendorId: string, callback: (on: { bidding: boolean; duties: boolean }) => void): () => void {
   return onSnapshot(
     doc(db, 'vendors', vendorId),
-    (snap) => callback(snap.exists() && snap.data()?.fleetBidding === true),
-    () => callback(false),
+    (snap) => callback({ bidding: snap.exists() && snap.data()?.fleetBidding === true, duties: snap.data()?.fleetDuties !== false }),
+    () => callback({ bidding: false, duties: true }),
   );
 }
 

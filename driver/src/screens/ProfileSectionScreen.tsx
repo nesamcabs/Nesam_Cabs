@@ -12,6 +12,7 @@ import { NxDialog } from '../components/nx/Dialog';
 import { PenaltiesPanel } from '../components/nx/Penalties';
 import { DocumentsPanel } from '../components/nx/Documents';
 import { NesamScorePage } from '../components/nx/NesamScore';
+import { AgreementsPanel } from '../components/nx/Agreements';
 import { WalletSections } from './EarningsScreen';
 import { shownDriverId } from '../components/nx/DriverBadge';
 import { NxButton, NxField, NxFormError, NxIconTile, NxInfo, NxSheet, NxTextButton } from '../components/nx/primitives';
@@ -31,6 +32,7 @@ export const PROFILE_SECTION_TITLES: Record<ProfileSection, string> = {
   penalties: 'Penalties',
   score: 'NESAM Score',
   wallet: 'Wallet',
+  agreements: 'Agreements',
 };
 
 /** "TN19BA4793" reads as "TN 19 BA 4793"; any other shape is shown as stored. */
@@ -219,6 +221,8 @@ export function ProfileSectionScreen({ route }: Props) {
     );
   } else if (section === 'penalties') {
     body = <PenaltiesPanel penalties={penalties} />;
+  } else if (section === 'agreements') {
+    body = <AgreementsPanel driverId={driver.id} />;
   } else if (section === 'score') {
     body = <NesamScorePage />;
   } else if (section === 'wallet') {

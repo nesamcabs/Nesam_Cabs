@@ -8,6 +8,7 @@
 // vehicleNumber, status: 'Pending' | 'Approved' | 'Rejected' | 'Cancelled', requestedAt, decidedAt?,
 // decidedBy?, reason? } + /events (audit-style trail, mirrors partnerLinks.ts).
 import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
+import { FLEET_DUTIES_OFF, fleetDutiesOn } from './fleetDuties';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { DocumentData, FieldValue } from 'firebase-admin/firestore';
 import { db } from './admin';
@@ -63,6 +64,7 @@ export const requestRoundTripDuty = onCall({ timeoutSeconds: 60 }, async (reques
     // The request goes to the driver's vendor, so a Drivers-only duty is closed to it; a Vendors-only one is the vendor's
     // alone, who assigns it without being asked.
     assertAudience(offer, 'vendor');
+    if (!fleetDutiesOn((await tx.get(db.doc(`vendors/${vendorId}`))).data())) throw new HttpsError('failed-precondition', FLEET_DUTIES_OFF, { code: 'fleet-duties-off' });
     const switchedOff = dutyTypeBlocker(officeDuties.data(), uid, driver, b);
     if (switchedOff) throw new HttpsError('failed-precondition', switchedOff, { code: 'duty-type-off' });
     const hidden = visibilityBlocker(visibility.data(), 'fleet', dutyKindOf(offerDutyFacts(offer), b, offer.rideNow, offer.publishedAt?.toMillis?.() ?? null, pickupInstant(b)?.getTime() ?? null, Date.now()));

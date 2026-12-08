@@ -16,7 +16,7 @@ export type TabParamList = {
 export type TabName = keyof TabParamList;
 
 /** The pages opened from the My Profile menu. */
-export type ProfileSection = 'details' | 'vehicle' | 'penalties' | 'score' | 'wallet';
+export type ProfileSection = 'details' | 'vehicle' | 'penalties' | 'score' | 'wallet' | 'agreements';
 
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;

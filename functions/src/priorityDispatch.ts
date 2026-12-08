@@ -28,6 +28,7 @@
 import { DriverGroup, driverGroupBlocker, driverGroupOf } from './domain/publishing';
 import { partnerRulesOf } from './domain/partnerRules';
 import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
+import { fleetDutiesOn } from './fleetDuties';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onTaskDispatched } from 'firebase-functions/v2/tasks';
 import { DocumentData, DocumentSnapshot, FieldValue, QueryDocumentSnapshot, Timestamp, Transaction } from 'firebase-admin/firestore';
@@ -233,6 +234,7 @@ export async function rankForBooking(bookingId: string, b: DocumentData, offer: 
     if (dutyTypeBlocker(officeDuties.data(), snap.id, d, b) || !panelShows(visibility.data(), panelOfDriver(d), kind)) { out('The office has switched this duty type off for this driver'); continue; }
     if (vendorId && !approved(vendorById.get(vendorId)?.status)) { out('Their vendor is not approved'); continue; }
     if (vendorId && !vendorDocsComplete(vendorById.get(vendorId)!)) { out('Their vendor’s documents are not verified'); continue; }
+    if (vendorId && !fleetDutiesOn(vendorById.get(vendorId))) { out('Their vendor has switched duties off for drivers'); continue; }
     if (d.docStatus === 'Rejected') { out('Driver documents rejected'); continue; }
     if (excludedPartners.has(snap.id) || (vendorId && excludedPartners.has(vendorId))) { out('Released from this duty after a missed commitment'); continue; }
     if (penalised.has(snap.id)) { out('Penalty notice not acknowledged'); continue; }

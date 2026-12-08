@@ -44,7 +44,7 @@ export function DriverBiddingCard({ enabled }: { enabled: boolean }) {
         accessibilityLabel="Driver bidding"
       >
         <View style={[styles.icon, enabled && styles.iconOn]}>
-          <Ionicons name="trending-up" size={18} color={enabled ? colors.white : colors.primary} />
+          <Ionicons name="trending-up" size={15} color={enabled ? colors.white : colors.primary} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.title}>Driver bidding</Text>
@@ -71,17 +71,17 @@ export function DriverBiddingCard({ enabled }: { enabled: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: colors.white, borderRadius: 16, borderWidth: 1, borderColor: '#E4E7EC', overflow: 'hidden' },
+export const styles = StyleSheet.create({
+  card: { backgroundColor: colors.white, borderRadius: 12, borderWidth: 1, borderColor: '#E4E7EC', overflow: 'hidden' },
   cardOn: { borderColor: colors.primary },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 11, paddingHorizontal: 13 },
-  icon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF1F3' },
-  iconOn: { backgroundColor: colors.primary },
-  title: { fontSize: 14, fontWeight: '700', color: '#171C25' },
-  sub: { fontSize: 11.5, color: '#64748B', marginTop: 1 },
-  track: { width: 44, height: 24, borderRadius: 12, padding: 3, backgroundColor: '#CBD2DC', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 7, paddingHorizontal: 10 },
+  icon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderWidth: 1, borderColor: '#E4E7EC' },
+  iconOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  title: { fontSize: 12.5, fontWeight: '700', color: '#171C25' },
+  sub: { fontSize: 10.5, color: '#64748B', marginTop: 0 },
+  track: { width: 36, height: 20, borderRadius: 10, padding: 3, backgroundColor: '#CBD2DC', justifyContent: 'center' },
   trackOn: { backgroundColor: '#188557' },
-  thumb: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.white },
+  thumb: { width: 14, height: 14, borderRadius: 7, backgroundColor: colors.white },
   thumbOn: { alignSelf: 'flex-end' },
   terms: { borderTopWidth: 1, borderTopColor: '#EEF0F3', padding: 13, gap: 8 },
   termsTitle: { fontSize: 12.5, fontWeight: '700', color: colors.primary },

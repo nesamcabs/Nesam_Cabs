@@ -1,32 +1,34 @@
-// The wallet, shown on the Profile page in two parts: the working balance with a separate refundable deposit (reference
-// qWalletView), and the activity. Every number is the server's (wallets/vendor_{uid}, wallet_ledger); the app never
+// The wallet's own page, opened from Profile, in two parts: the security deposit and the wallet balance side by side (the same
+// look as the NESAM Driver app), and the activity. Every number is the server's (wallets/vendor_{uid}, wallet_ledger); the app never
 // computes a balance. Activity tabs: All · Trips · Payments · Penalties · Payouts.
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useVendorData } from '../../context/VendorData';
 import { useInbox } from '../../context/Inbox';
 import { Segmented, Sheet, TextField } from '../../components/ui';
 import { DuesPaymentSheet } from '../../components/DuesPaymentSheet';
 import { DepositSheet } from '../../components/DepositSheet';
+import { WalletRechargeSheet } from '../../components/WalletRechargeSheet';
+import { DepositRing } from '../../components/kit/DepositRing';
 import { LedgerDownload } from '../../components/LedgerDownload';
-import { Badge, Btn, Empty, Eyebrow, Feedback, Grid, Notice, Panel, Small, Tabs, TextLink, type IconName, type Tone } from '../../components/kit/core';
+import { Badge, Btn, Empty, Eyebrow, Feedback, Grid, Notice, Panel, Small, Tabs, type IconName, type Tone } from '../../components/kit/core';
 import { dayTime, rupees } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
 import { minPayout, requestVendorPayout, validateVendorPayout, VendorActionError, withdrawOn } from '../../services/vendorService';
-import { requestDepositRefund, subscribeToDepositPayments, type DepositPaymentRecord } from '../../services/partnerOps';
+import { subscribeToDepositPayments, type DepositPaymentRecord } from '../../services/partnerOps';
 import { auth } from '../../config/firebase';
 import { describeDataError } from '../../utils/retry';
 import type { LedgerRecord } from '../../types/operations';
 import { heldTripMoney } from '../../utils/wallet';
 import { partnerRules } from '../../utils/partnerRules';
-import type { WalletTab } from '../../navigation/types';
+import type { RootStackParamList, WalletTab } from '../../navigation/types';
+import { Page } from '../../components/shell/Page';
 import { penaltyTone } from './PenaltyScreen';
 import { NesamStrip } from '../../components/kit/NesamStrip';
 import { colors, fontFamily } from '../../theme';
-import { useLayout } from '../../theme/responsive';
 import { TdsNote } from '../../components/TdsNote';
 
 const ENTRY: Record<string, { label: string; tab: WalletTab; icon: IconName }> = {
@@ -74,11 +76,51 @@ function WalletActionTile({ icon, label, onPress, primary, disabled }: { icon: I
   );
 }
 
-/** Balance, Withdraw / Pay dues, Recharge and the security deposit. */
+/** The Wallet page: money on top, then everything that moved it. */
+export function WalletScreen() {
+  const asked = useRoute<RouteProp<RootStackParamList, 'Wallet'>>().params?.tab;
+  return (
+    <Page title="Wallet">
+      <View style={styles.page}>
+        <WalletOverview />
+        <WalletActivity asked={asked} />
+      </View>
+    </Page>
+  );
+}
+
+/** What is still to be paid of the security deposit; nothing once the office alone can change it. */
+export function depositDue(dep: { status: string; amount: number } | null, policy: { required: boolean; amount: number }): number {
+  if (!policy.required || (dep && ['Refund requested', 'Refunded', 'Adjusted'].includes(dep.status))) return 0;
+  return Math.max(0, policy.amount - (dep?.status === 'Active' ? dep.amount : 0));
+}
+
+/** One of the two equal cards on top of the wallet: a heading, a ring, the amount and one line under it. */
+function WalletHalf({ title, ring, value, valueColor, state, stateColor, children }: {
+  title: string;
+  ring: React.ComponentProps<typeof DepositRing>;
+  value: string;
+  valueColor?: string;
+  state: string;
+  stateColor: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <View style={styles.half}>
+      <View style={styles.halfStrip} pointerEvents="none"><NesamStrip height={3} /></View>
+      <Text style={styles.halfTitle} numberOfLines={1}>{title}</Text>
+      <DepositRing {...ring} />
+      <Text style={[styles.halfValue, valueColor ? { color: valueColor } : null]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={[styles.halfState, { color: stateColor }]} numberOfLines={1} adjustsFontSizeToFit>{state}</Text>
+      {children}
+    </View>
+  );
+}
+
+/** Withdraw / Pay dues and Recharge, then the security deposit and the wallet balance. */
 export function WalletOverview() {
   const d = useVendorData();
-  const { wide } = useLayout();
-  const [sheet, setSheet] = useState<'' | 'payout' | 'dues' | 'deposit' | 'history'>('');
+  const [sheet, setSheet] = useState<'' | 'payout' | 'dues' | 'recharge' | 'deposit' | 'history'>('');
   const w = d.wallet;
   // A recent trip's money waits before it can be withdrawn (the server refuses it too). Looked at again once a minute.
   const [now, setNow] = useState(() => Date.now());
@@ -98,17 +140,15 @@ export function WalletOverview() {
   const policy = d.depositPolicy;
   const requiredDeposit = policy.required ? policy.amount : 0;
   const heldDeposit = dep && ['Active', 'Refund requested'].includes(dep.status) ? dep.amount : 0;
-  const remainingDeposit = depositClosed ? 0 : Math.max(0, requiredDeposit - heldDeposit);
+  const remainingDeposit = depositDue(dep, policy);
   const depositPct = requiredDeposit > 0 ? Math.min(100, Math.max(0, Math.round((heldDeposit / requiredDeposit) * 100))) : 0;
   const processing = d.dues.filter((x) => ['Due', 'Processing', 'On Hold'].includes(x.status)).length;
-  // One red button at a time: pay what is owed, else complete the recharge, else withdraw.
-  const rechargeDue = !negative && remainingDeposit > 0;
   const canWithdraw = withdrawOn() && withdrawable >= minPayout();
-
-  const askRefund = () => Alert.alert('Request recharge refund?', 'The recharge is refunded at Full & Final settlement, after account closure, completed duties and clearance of outstanding accounts.', [
-    { text: 'Not now', style: 'cancel' },
-    { text: 'Request refund', onPress: () => { requestDepositRefund().then(() => flash('Refund request sent. The office settles it at full & final settlement.'), (e: Error) => flash(e.message, 'error')); } },
-  ]);
+  // One red button on top: Withdraw when there is money to take, else Recharge (or Pay dues). The deposit has its own.
+  const rechargeFirst = !canWithdraw && !negative;
+  const depositTone = depositClosed ? 'amber' : requiredDeposit ? (remainingDeposit > 0 ? 'red' : 'green') : dep?.status === 'Active' ? 'green' : 'neutral';
+  const depositColor = { green: colors.success, red: colors.primary, amber: colors.warning, neutral: colors.muted }[depositTone];
+  const depositState = depositClosed ? (dep?.status ?? '') : requiredDeposit ? (remainingDeposit > 0 ? `${rupees(remainingDeposit)} due` : 'Paid') : (dep?.status ?? 'Not recorded');
 
   return (
     <View>
@@ -116,74 +156,85 @@ export function WalletOverview() {
       <View style={styles.actionRow}>
         {negative
           ? <WalletActionTile primary icon="card-outline" label="Pay dues" onPress={() => setSheet('dues')} />
-          : <WalletActionTile primary={canWithdraw && !rechargeDue} icon="arrow-up" label="Withdraw" disabled={!canWithdraw} onPress={() => setSheet('payout')} />}
-        <WalletActionTile primary={rechargeDue} icon="add" label="Recharge" disabled={depositClosed} onPress={() => setSheet('deposit')} />
+          : <WalletActionTile primary={canWithdraw} icon="arrow-up" label="Withdraw" disabled={!canWithdraw} onPress={() => setSheet('payout')} />}
+        <WalletActionTile primary={rechargeFirst} icon="add" label="Recharge" onPress={() => setSheet('recharge')} />
       </View>
-      <Grid columns={wide ? 2 : 1} gap={12}>
-        <View style={[styles.balance, { flexGrow: 1 }]}>
-          <View style={styles.balanceStrip} pointerEvents="none"><NesamStrip height={3} /></View>
-          <View>
-            <Text style={[styles.balanceValue, negative && { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>{rupees(w.available)}</Text>
-            <Small style={styles.balanceHint}>{negative ? 'Outstanding amount. Upcoming earnings are adjusted first, or you can pay now.' : withdrawOn() ? `Available balance · Minimum withdrawal ${rupees(minPayout())}` : 'Available balance · Withdrawals are turned off by NESAM right now'}</Small>
-            {waiting.held > 0 && w.available > 0 ? (
-              <View style={styles.heldBanner}>
-                <Ionicons name="time-outline" size={13} color={colors.warning} />
-                <Text style={styles.heldText}>{rupees(Math.min(waiting.held, w.available))} can be withdrawn after {new Date(waiting.releaseAtMs).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true })}</Text>
-              </View>
-            ) : null}
-            {forDuties > 0 && w.available > 0 ? (
-              <View style={styles.heldBanner}>
-                <Ionicons name="time-outline" size={13} color={colors.warning} />
-                <Text style={styles.heldText}>{rupees(Math.min(forDuties, w.available))} is kept for your cash duties until they are over</Text>
-              </View>
-            ) : null}
-            {w.reserved ? (
-              <View style={styles.heldBanner}>
-                <Ionicons name="time-outline" size={13} color={colors.warning} />
-                <Text style={styles.heldText}>{rupees(w.reserved)} on hold for a pending bank payout</Text>
-              </View>
-            ) : null}
-          </View>
-          <View style={styles.balanceRow}>
-            <Mini label="Pending" value={rupees(w.pending)} dotColor={colors.warning} />
-            <View style={styles.statDivider} />
-            <Mini label="Total paid out" value={rupees(w.paidOut)} dotColor={colors.success} />
-          </View>
+      {/* Two cards side by side: the security deposit on the left, the wallet balance on the right. */}
+      <View style={styles.pair}>
+        <WalletHalf
+          title="SECURITY DEPOSIT"
+          ring={{
+            share: requiredDeposit ? depositPct / 100 : heldDeposit > 0 ? 1 : 0,
+            color: depositColor,
+            celebrate: !depositClosed && requiredDeposit > 0 && remainingDeposit === 0,
+            label: requiredDeposit ? `Security deposit ${depositPct}% funded` : 'Security deposit',
+          }}
+          value={rupees(heldDeposit)}
+          state={depositState}
+          stateColor={depositColor}
+        >
+          {/* Gone once the deposit is paid in full: only the card stays. */}
+          {remainingDeposit > 0 ? <Btn title={`Pay ${rupees(remainingDeposit)}`} label={`Pay deposit ${rupees(remainingDeposit)}`} small full onPress={() => setSheet('deposit')} style={styles.depositPay} /> : null}
+          {!requiredDeposit && !depositClosed && !heldDeposit ? <Text style={styles.halfHint}>NESAM has not set the deposit amount yet.</Text> : null}
+          {dep?.status === 'Refund requested' ? <Text style={styles.halfHint}>The refund is processed after open duties and outstanding accounts are cleared.</Text> : null}
+        </WalletHalf>
+        <WalletHalf
+          title="WALLET BALANCE"
+          ring={{ share: 1, color: negative ? colors.danger : colors.info, celebrate: false, still: true, icon: 'wallet-outline', label: 'Wallet balance' }}
+          value={negative ? `-${rupees(-w.available)}` : rupees(w.available)}
+          valueColor={negative ? colors.danger : undefined}
+          state={negative ? 'Amount due' : withdrawOn() ? `Min. withdraw ${rupees(minPayout())}` : 'Withdrawals off'}
+          stateColor={negative ? colors.danger : colors.info}
+        />
+      </View>
+      {/* Its own line under the two cards, cut like a ticket: a stub, a row of perforations, then the words. */}
+      <Pressable accessibilityRole="button" accessibilityLabel="Deposit history" onPress={() => setSheet('history')} style={({ pressed }) => [styles.ticket, pressed && { opacity: 0.8 }]}>
+        <View style={styles.ticketStub}>
+          <Ionicons name="time-outline" size={17} color={colors.primary} />
         </View>
-
-        <View style={[styles.balance, { flexGrow: 1 }]}>
-          <View style={styles.balanceStrip} pointerEvents="none"><NesamStrip height={3} /></View>
-          <View>
-            <View style={styles.cardHeader}>
-              <View style={[styles.cardTag, styles.cardTagBlue]}>
-                <View style={[styles.cardTagDot, { backgroundColor: colors.info }]} />
-                <Text style={[styles.cardTagText, { color: colors.info }]}>SECURITY DEPOSIT</Text>
-              </View>
-              <Badge
-                label={depositClosed ? (dep?.status ?? '') : requiredDeposit ? (remainingDeposit > 0 ? `${rupees(remainingDeposit)} due` : 'Paid') : (dep?.status ?? 'Not recorded')}
-                tone={depositClosed ? 'amber' : requiredDeposit ? (remainingDeposit > 0 ? 'red' : 'green') : dep?.status === 'Active' ? 'green' : 'neutral'} />
-            </View>
-            <View style={styles.depositTop}>
-              <Text style={styles.depositValue} numberOfLines={1}>{rupees(heldDeposit)}{requiredDeposit ? <Text style={styles.depositOf}> of {rupees(requiredDeposit)}</Text> : null}</Text>
-              {requiredDeposit ? <Text style={[styles.depositPct, remainingDeposit === 0 && { color: colors.success }]}>{depositPct}%</Text> : null}
-            </View>
-            {requiredDeposit ? (
-              <View style={styles.progressTrack} accessibilityLabel={`Security deposit ${depositPct}% funded`}>
-                <View style={[styles.progressFill, { width: `${depositPct}%`, backgroundColor: remainingDeposit > 0 ? colors.primary : colors.success }]} />
-              </View>
-            ) : null}
-            {dep?.status === 'Refund requested' ? <Small style={styles.refundNote}>The refund is processed after open duties and outstanding accounts are cleared.</Small> : null}
-          </View>
-          <View style={styles.depositFooter}>
-            <TextLink title="Recharge history" onPress={() => setSheet('history')} />
-            {dep?.status === 'Active' && dep.amount > 0 ? <TextLink title="Request recharge refund" onPress={askRefund} /> : null}
-          </View>
+        <View style={styles.ticketTear} pointerEvents="none">
+          <View style={[styles.ticketNotch, styles.ticketNotchTop]} />
+          {[0, 1, 2, 3, 4].map((k) => <View key={k} style={styles.ticketDash} />)}
+          <View style={[styles.ticketNotch, styles.ticketNotchBottom]} />
         </View>
-      </Grid>
+        <Text style={styles.ticketText} numberOfLines={1}>Deposit history</Text>
+        <View style={styles.ticketGo}>
+          <Ionicons name="chevron-forward" size={13} color={colors.white} />
+        </View>
+      </Pressable>
+      {/* Longer explanations sit under the pair, across the full width. */}
+      {negative ? (
+        <View style={styles.owed} accessibilityRole="alert">
+          <View style={styles.owedHead}>
+            <View style={styles.owedIcon}><Ionicons name="alert" size={12} color={colors.white} /></View>
+            <Text style={styles.owedTitle} numberOfLines={1}>Outstanding amount</Text>
+          </View>
+          <Text style={styles.owedText}>Cleared from your next earnings, or pay now.</Text>
+        </View>
+      ) : null}
+      {waiting.held > 0 && w.available > 0 ? (
+        <View style={styles.heldBanner}>
+          <Ionicons name="time-outline" size={13} color={colors.warning} />
+          <Text style={styles.heldText}>{rupees(Math.min(waiting.held, w.available))} can be withdrawn after {new Date(waiting.releaseAtMs).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true })}</Text>
+        </View>
+      ) : null}
+      {forDuties > 0 && w.available > 0 ? (
+        <View style={styles.heldBanner}>
+          <Ionicons name="time-outline" size={13} color={colors.warning} />
+          <Text style={styles.heldText}>{rupees(Math.min(forDuties, w.available))} is kept for your cash duties until they are over</Text>
+        </View>
+      ) : null}
+      {w.reserved ? (
+        <View style={styles.heldBanner}>
+          <Ionicons name="time-outline" size={13} color={colors.warning} />
+          <Text style={styles.heldText}>{rupees(w.reserved)} on hold for a pending bank payout</Text>
+        </View>
+      ) : null}
 
       {processing ? <Notice tone="neutral" icon="time-outline" title="Adjustment pending" text={`${processing} completed ${processing === 1 ? 'duty needs' : 'duties need'} final bill closure or collection verification.`} style={{ marginTop: 12 }} /> : null}
 
       {sheet === 'payout' ? <PayoutSheet withdrawable={withdrawable} onClose={() => setSheet('')} /> : null}
+      {sheet === 'recharge' ? <WalletRechargeSheet onClose={() => setSheet('')} onDone={(m) => { setSheet(''); flash(m); }} /> : null}
       {sheet === 'deposit' ? <DepositSheet current={heldDeposit} required={requiredDeposit} onClose={() => setSheet('')} onDone={(m) => { setSheet(''); flash(m); }} /> : null}
       {sheet === 'history' ? <DepositHistorySheet onClose={() => setSheet('')} /> : null}
       {sheet === 'dues' ? <DuesPaymentSheet onClose={() => setSheet('')} onDone={(m) => { setSheet(''); flash(m); }} /> : null}
@@ -259,18 +310,6 @@ export function WalletActivity({ asked }: { asked?: WalletTab }) {
   );
 }
 
-function Mini({ label, value, dotColor }: { label: string; value: string; dotColor?: string }) {
-  return (
-    <View style={styles.miniItem}>
-      <View style={styles.miniHead}>
-        {dotColor ? <View style={[styles.miniDot, { backgroundColor: dotColor }]} /> : null}
-        <Text style={styles.miniLabel} numberOfLines={1}>{label}</Text>
-      </View>
-      <Text style={styles.miniValue} numberOfLines={1}>{value}</Text>
-    </View>
-  );
-}
-
 function LedgerRow({ e, last }: { e: LedgerRecord; last: boolean }) {
   const meta = ENTRY[e.type] ?? { label: e.type.replace(/_/g, ' '), tab: 'Trips' as WalletTab, icon: 'swap-horizontal' as IconName };
   const credit = e.direction === 'credit';
@@ -299,10 +338,10 @@ function DepositHistorySheet({ onClose }: { onClose: () => void }) {
     return subscribeToDepositPayments(uid, setList, () => setFailed(true));
   }, []);
   return (
-    <Sheet visible onClose={onClose} title="Recharge history">
+    <Sheet visible onClose={onClose} title="Deposit history">
       {failed ? <Feedback tone="error" message="The history could not be loaded. Please try again." /> : null}
       {!failed && list === null ? <Small>Loading…</Small> : null}
-      {list && !list.length ? <Empty icon="receipt-outline" title="No recharges yet" text="Your security deposit payments will appear here." /> : null}
+      {list && !list.length ? <Empty icon="receipt-outline" title="No payments yet" text="Your security deposit payments will appear here." /> : null}
       {list?.length ? (
         <Panel style={{ paddingVertical: 4, paddingHorizontal: 6 }}>
           {list.map((p, i) => (
@@ -311,7 +350,7 @@ function DepositHistorySheet({ onClose }: { onClose: () => void }) {
                 <Ionicons name={p.status === 'Added' ? 'add-circle-outline' : 'time-outline'} size={17} color={p.status === 'Added' ? '#3D7D5E' : '#9A6A2D'} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.ledgerTitle} numberOfLines={1}>Security deposit recharge</Text>
+                <Text style={styles.ledgerTitle} numberOfLines={1}>Security deposit</Text>
                 <Small lines={1}>{[p.at ? dayTime(p.at) : '', p.status === 'Added' ? 'Added to your deposit' : 'Held for NESAM review'].filter(Boolean).join(' · ')}</Small>
               </View>
               <Text style={[styles.ledgerAmount, { color: p.status === 'Added' ? colors.success : colors.text }]}>{p.status === 'Added' ? '+' : ''}{rupees(p.amount)}</Text>
@@ -410,40 +449,45 @@ const styles = StyleSheet.create({
   walletActionIconPrimary: { backgroundColor: 'rgba(255, 255, 255, 0.20)' },
   walletActionIconDisabled: { backgroundColor: '#E4E8F0' },
   walletActionText: { fontFamily, fontSize: 12.5, lineHeight: 16,fontWeight: '700', color: colors.ink, flexShrink: 1 },
-  balance: {
+  page: { width: '100%', maxWidth: 760, alignSelf: 'center', gap: 16 },
+  pair: { flexDirection: 'row', alignItems: 'stretch', gap: 10, marginBottom: 10 },
+  half: {
+    flex: 1,
+    minWidth: 0,
     overflow: 'hidden',
-    justifyContent: 'space-between',
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: '#E4E7EC',
-    borderRadius: 16,
-    paddingHorizontal: 15,
-    paddingTop: 15,
-    paddingBottom: 14,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
     shadowColor: '#162033',
     shadowOpacity: 0.06,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 5 },
     elevation: 1,
   },
-  balanceStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
-  cardTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 999,
-    backgroundColor: '#FFF1F3',
-    borderWidth: 1,
-    borderColor: '#FAD0D7',
-  },
-  cardTagBlue: { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder },
-  cardTagDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.primary },
-  cardTagText: { fontFamily, fontSize: 10, lineHeight: 13, fontWeight: '700', letterSpacing: 0.8, color: '#C81E33' },
-  balanceValue: { fontFamily, fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.9, color: colors.ink, textAlign: 'center', marginTop: 2 },
-  balanceHint: { fontSize: 11.5, lineHeight: 17, color: colors.muted, textAlign: 'center', marginTop: 3 },
+  halfStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
+  halfTitle: { fontFamily, fontSize: 10, lineHeight: 13, fontWeight: '800', letterSpacing: 1, color: colors.muted, textAlign: 'center' },
+  halfValue: { fontFamily, fontSize: 18, lineHeight: 23, fontWeight: '700', letterSpacing: -0.4, color: colors.ink, textAlign: 'center' },
+  halfState: { fontFamily, fontSize: 11.5, lineHeight: 15, fontWeight: '800', textAlign: 'center' },
+  halfHint: { fontFamily, fontSize: 11, lineHeight: 16, color: colors.muted, textAlign: 'center', marginTop: 8 },
+  depositPay: { marginTop: 8 },
+  ticket: { flexDirection: 'row', alignItems: 'center', height: 50, borderRadius: 14, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.card, overflow: 'hidden', paddingRight: 12 },
+  ticketStub: { width: 52, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
+  ticketTear: { width: 12, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 3 },
+  ticketDash: { width: 1.5, height: 4, borderRadius: 1, backgroundColor: '#D5D9E0' },
+  // Half circles bitten out of the top and bottom edge, in the colour of the page behind.
+  ticketNotch: { position: 'absolute', left: 0, width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.bg },
+  ticketNotchTop: { top: -7 },
+  ticketNotchBottom: { bottom: -7 },
+  ticketText: { fontFamily, flex: 1, minWidth: 0, marginLeft: 6, fontSize: 13, fontWeight: '800', color: colors.ink },
+  ticketGo: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  owed: { alignItems: 'center', gap: 3, marginTop: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.card },
+  owedHead: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  owedIcon: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  owedTitle: { fontFamily, fontSize: 12.5, lineHeight: 17, fontWeight: '700', color: colors.ink },
+  owedText: { fontFamily, fontSize: 11, lineHeight: 15, color: colors.muted, textAlign: 'center' },
   heldBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -457,47 +501,6 @@ const styles = StyleSheet.create({
     borderColor: colors.warningBorder,
   },
   heldText: { flex: 1, fontFamily, fontSize: 11, lineHeight: 15, fontWeight: '600', color: colors.warning },
-  balanceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: '#E9ECF1',
-    borderRadius: 12,
-    marginTop: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  statDivider: { width: 1, height: 28, backgroundColor: '#E2E6EE', marginHorizontal: 10 },
-  miniItem: { flex: 1, minWidth: 0, gap: 2 },
-  miniHead: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  miniDot: { width: 6, height: 6, borderRadius: 3 },
-  miniLabel: { fontFamily, fontSize: 10.5, lineHeight: 14, fontWeight: '500', color: colors.muted },
-  miniValue: { fontFamily, fontSize: 14, lineHeight: 19, fontWeight: '700', color: colors.ink },
-  depositTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginTop: 12 },
-  depositOf: { fontSize: 12.5, fontWeight: '500', color: colors.muted },
-  depositValue: { fontFamily, fontSize: 22, lineHeight: 27, fontWeight: '700', color: colors.ink, letterSpacing: -0.5 },
-  depositPct: { fontFamily, fontSize: 12, lineHeight: 16, fontWeight: '700', color: '#C81E33' },
-  progressTrack: {
-    height: 8,
-    borderRadius: 999,
-    backgroundColor: '#EEF1F6',
-    overflow: 'hidden',
-    marginTop: 10,
-  },
-  progressFill: { height: '100%', borderRadius: 999 },
-  refundNote: { marginTop: 10, fontSize: 11, lineHeight: 16, color: colors.warning },
-  depositFooter: {
-    marginTop: 14,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   penalty: { flexGrow: 1, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 9 },
   penaltyAmount: { fontFamily, fontSize: 16, lineHeight: 21, fontWeight: '700', color: '#C8171D' },

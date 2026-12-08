@@ -44,7 +44,7 @@ export function Page({
   return (
     <KeyboardAvoid>
       <ScrollView
-        style={styles.scroll}
+        style={[styles.scroll, route.name === 'Account' && { backgroundColor: colors.white }]}
         contentContainerStyle={{ paddingBottom: 36 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} colors={[colors.primary]} tintColor={colors.primary} /> : undefined}

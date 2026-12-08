@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { CommonActions, createNavigationContainerRef } from '@react-navigation/native';
-import type { RootStackParamList, RouteName, Section } from './types';
+import type { RootStackParamList, RouteName, Section, WalletTab } from './types';
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
@@ -29,7 +29,7 @@ export function sectionOf(route: string | undefined): Section | '' {
     case 'Bookings': case 'Booking': case 'Assign': return 'Bookings';
     case 'Fleet': case 'FleetAdd': case 'Vehicle': case 'Driver': case 'Documents': return 'Fleet';
     case 'Earnings': return 'Earnings';
-    case 'Account': case 'Penalty': case 'Business': case 'Agreements': case 'Alerts': return 'Account';
+    case 'Account': case 'Wallet': case 'Score': case 'Penalty': case 'Business': case 'Agreements': case 'Alerts': return 'Account';
     default: return '';
   }
 }
@@ -41,6 +41,12 @@ export function goSection<T extends Section>(name: T, params?: RootStackParamLis
   if (!navigationRef.isReady()) return;
   const routes = name === HOME ? [{ name: HOME }] : [{ name: HOME }, { name, params }];
   navigationRef.dispatch(CommonActions.reset({ index: routes.length - 1, routes }));
+}
+
+/** The wallet page, with Account behind it: history becomes [HOME, Account, Wallet]. */
+export function openWallet(tab?: WalletTab): void {
+  if (!navigationRef.isReady()) return;
+  navigationRef.dispatch(CommonActions.reset({ index: 2, routes: [{ name: HOME }, { name: 'Account' }, { name: 'Wallet', params: tab ? { tab } : undefined }] }));
 }
 
 export function goHome(): void {

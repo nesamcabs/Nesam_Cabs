@@ -143,8 +143,8 @@ function Home({ defaultService }: { defaultService?: ServiceId }) {
       update((d) => ({ multicity: false, stops: [], tripType: wanted, tripEndAt: wanted === 'Round Trip' ? d.tripEndAt : null, timePackage: '', tripDays: 1, daysAuto: false }));
       return;
     }
-    // Stops belong to the Outstation form only: none ride along unseen to Pickup & Drop, Rental or Airport.
-    if (service !== 'outstation' && draft.stops.length) update({ stops: [] });
+    // Stops belong to the Round Trip form only: none ride along unseen to One Way, Pickup & Drop, Rental or Airport.
+    if ((service !== 'outstation' || outstationTrip === 'One Way') && draft.stops.length) update({ stops: [] });
     if (wanted === draft.tripType) return;
     update((d) => ({
       tripType: wanted,

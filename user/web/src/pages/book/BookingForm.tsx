@@ -271,11 +271,12 @@ export function BookingForm({
   };
 
   // ── Stops ───────────────────────────────────────────────────────────────
-  // The office sets how many a day for One Way and Round Trip; a longer Round Trip gets that many for each day.
+  // Round Trip only: this site takes no stops on a One Way. The office sets how many a day; a longer trip gets that many for each day.
   const stopRules = useStopRules();
-  const maxStops = service !== 'outstation' ? 0 : outstationTrip === 'Round Trip' ? stopLimit(stopRules.roundTrip, days) : stopLimit(stopRules.oneWay);
+  const stopTrip = service === 'outstation' && outstationTrip === 'Round Trip';
+  const maxStops = stopTrip ? stopLimit(stopRules.roundTrip, days) : 0;
   // Stops already chosen stay listed (to be removed) even when this trip takes fewer.
-  const showStops = service === 'outstation' && (maxStops > 0 || draft.stops.length > 0);
+  const showStops = stopTrip && (maxStops > 0 || draft.stops.length > 0);
 
   // ── Validation ──────────────────────────────────────────────────────────
   const validate = (): Errors => {

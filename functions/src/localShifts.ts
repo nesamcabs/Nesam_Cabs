@@ -20,6 +20,7 @@
 //   releaseLocalOrder  driver     hand an order back to the fleet before reaching the pickup
 import { partnerRulesOf } from './domain/partnerRules';
 import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
+import { FLEET_DUTIES_OFF, fleetDutiesOn } from './fleetDuties';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { assertNotPaused } from './maintenance';
 import { DocumentData, FieldValue, Timestamp, Transaction } from 'firebase-admin/firestore';
@@ -401,6 +402,7 @@ export const localShiftBoard = onCall({ timeoutSeconds: 30 }, async (request) =>
     db.doc(VENDOR_DRIVER_DUTIES_PATH).get(),
     db.doc(DUTY_VISIBILITY_PATH).get(),
   ]);
+  if (s.vendorId && !fleetDutiesOn(vendorSnap?.data())) return closed(FLEET_DUTIES_OFF);
   const panel = panelOfDriver(driver.data);
   const chosen = (b: DocumentData) => (b.pickupChoice === 'now' ? true : b.pickupChoice === 'scheduled' ? false : undefined);
   const orders: BoardOrder[] = [];
@@ -630,6 +632,7 @@ export const takeLocalOrder = onCall({ timeoutSeconds: 60 }, async (request) => 
     const owner = !vendorId;
     if (driver.data.presenceStatus === 'Offline') throw refused('Go online to take orders.', { code: 'offline' });
     const fleetOrder = !owner && b.assignedVendorId === vendorId && b.status === 'Confirmed' && !b.assignedDriverId && tripSubStatusOf(b) === 'Not Started';
+    if (!owner && !fleetDutiesOn((await tx.get(db.doc(`vendors/${vendorId}`))).data())) throw refused(FLEET_DUTIES_OFF, { code: 'fleet-duties-off' });
     if (fleetOrder && !fleetDriverMayTake(b.publishAudience)) throw refused(VENDORS_ONLY_FOR_FLEET_DRIVER.message, { code: VENDORS_ONLY_FOR_FLEET_DRIVER.code });
     const vendorKept = fleetOrder ? driverGroupBlocker({ audience: b.publishAudience, driverGroup: b.publishDriverGroup }, true) : null;
     if (vendorKept) throw refused(vendorKept.message, { code: vendorKept.code });

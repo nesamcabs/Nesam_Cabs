@@ -49,6 +49,7 @@
     "android": "expo run:android",
     "preweb": "node scripts/copy-ocr.mjs",
     "web": "expo start --web --port 8081",
+    "dev": "npm run web",
     "prebuild:web": "node scripts/copy-ocr.mjs",
     "build:web": "expo export --platform web --output-dir dist",
     "typecheck": "tsc --noEmit",

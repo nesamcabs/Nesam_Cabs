@@ -59,7 +59,8 @@ export function AppShell({ children, lock = null }: { children: React.ReactNode;
       <View ref={frame} style={styles.frame} pointerEvents={locked ? 'none' : 'auto'}
         accessibilityElementsHidden={locked} importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
         {layout.wide ? <Sidebar current={current} width={layout.sidebarWidth} rail={layout.rail} /> : null}
-        <View style={[styles.workspace, { paddingTop: insets.top }]}>
+        {/* Profile is pure white from the status bar down. */}
+        <View style={[styles.workspace, { paddingTop: insets.top }, route === 'Account' && { backgroundColor: colors.white }]}>
           <View style={styles.main}>
             {children}
             <FlashHost />

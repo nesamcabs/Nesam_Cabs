@@ -321,7 +321,6 @@ export const requestBankChange = (b: BankChangeInput) =>
     upiId: (b.upiId ?? '').trim(),
   });
 
-export const requestDepositRefund = () => callFunction('requestDepositRefund', {});
 
 /** When (and where) a fleet vehicle is free for new duties. */
 

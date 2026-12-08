@@ -18,6 +18,7 @@ import { PolicyDialog } from '../components/nx/Cancellation';
 import { DeleteAccountDialog } from '../components/nx/DeleteAccountDialog';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
 import { NxStrip } from '../components/nx/NxStrip';
+import { GoldBell } from '../components/nx/GoldBell';
 import { NesamScoreStrip } from '../components/nx/NesamScore';
 import { isHovered } from '../components/nx/primitives';
 import { requestAccountDeletion } from '../services/partnerRequests';
@@ -26,12 +27,11 @@ import { SUPPORT_EMAIL, SUPPORT } from '../config/constants';
 import { nx } from '../theme/nx';
 import { goTab } from '../navigation/navItems';
 
-/** One line of a grouped menu card: tinted icon tile, title/sub, chevron pill, and indented hairline divider. */
+/** One line of a grouped menu card: white icon tile, title/sub, chevron pill, and indented hairline divider. */
 function ActionRow({
   icon,
   title,
   sub,
-  iconBg = '#FFF1F3',
   iconColor = nx.red,
   onPress,
   danger,
@@ -40,7 +40,6 @@ function ActionRow({
   icon: NxIconName;
   title: string;
   sub?: string;
-  iconBg?: string;
   iconColor?: string;
   onPress: () => void;
   danger?: boolean;
@@ -54,7 +53,7 @@ function ActionRow({
         accessibilityRole="button"
         accessibilityLabel={title}
       >
-        <View style={[styles.actionIcon, { backgroundColor: iconBg }]}>
+        <View style={styles.actionIcon}>
           <NxIcon name={icon} size={16} color={iconColor} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -79,7 +78,7 @@ function WalletRow({ onPress }: { onPress: () => void }) {
   const sub = negative
     ? `Dues pending ${formatINR(-wallet.available)}`
     : `Balance ${formatINR(wallet.available)}${due > 0 ? ` · Deposit ${formatINR(due)} due` : ''}`;
-  return <ActionRow icon="wallet" title="Wallet" sub={sub} iconBg={alert ? '#FFF1F3' : '#EEF3FF'} iconColor={alert ? nx.red : '#2F5BD3'} onPress={onPress} />;
+  return <ActionRow icon="wallet" title="Wallet" sub={sub} iconColor={alert ? nx.red : '#2F5BD3'} onPress={onPress} />;
 }
 
 /** Runs 0 to 1 over and over while `on`. It is null when off, and for people who have turned off animations. */
@@ -104,7 +103,7 @@ function useRingBeat(on?: boolean) {
 }
 
 /** A sleek NESAM-themed action pill inside the identity card; `ringing` adds subtle pulsing rings around the icon badge. */
-function HeaderButton({ icon, label, count, ringing, accent, onPress }: { icon: NxIconName; label: string; count?: number; ringing?: boolean; accent?: boolean; onPress: () => void }) {
+function HeaderButton({ icon, art, label, count, ringing, accent, onPress }: { icon?: NxIconName; art?: React.ReactNode; label: string; count?: number; ringing?: boolean; accent?: boolean; onPress: () => void }) {
   const beat = useRingBeat(ringing);
   // The icon shakes like a ringing phone and then rests, while a soft ring spreads out and fades.
   const shake = beat && {
@@ -129,11 +128,13 @@ function HeaderButton({ icon, label, count, ringing, accent, onPress }: { icon: 
       <View style={[styles.heroIconWrap, count ? styles.heroIconWrapBadged : null]} pointerEvents="none">
         {ringing ? <View style={styles.heroIconHalo} /> : null}
         {wave ? <Animated.View style={[styles.heroIconHalo, wave]} /> : null}
+        {art ?? (
         <View style={[styles.heroIconBadge, accent && styles.heroIconBadgeAccent]}>
           <Animated.View style={shake}>
-            <NxIcon name={icon} size={13} color={nx.white} strokeWidth={2.2} />
+            {icon ? <NxIcon name={icon} size={13} color={nx.white} strokeWidth={2.2} /> : null}
           </Animated.View>
         </View>
+        )}
         {count ? (
           <View style={styles.headerCount}>
             <Text style={styles.headerCountText} maxFontSizeMultiplier={1}>
@@ -184,7 +185,7 @@ export function ProfileScreen() {
   const detailsAlert = driver.docStatus === 'Rejected' && (rejected.profile || !rejected.vehicle);
   const inReview = driver.docStatus !== 'Approved' && driver.docStatus !== 'Rejected';
   const detailsSub = detailsAlert ? 'Action needed: upload again' : inReview ? 'Documents under review by NESAM' : 'Name, contact and documents';
-  const penaltyTone = owed > 0 ? { bg: '#FFF1F3', fg: nx.red } : { bg: nx.greenSoft, fg: nx.green };
+  const penaltyColor = owed > 0 ? nx.red : nx.green;
 
   const left = (
     <>
@@ -194,7 +195,7 @@ export function ProfileScreen() {
           <DriverBadge driverId={driver.id} name={driver.name} status={driver.approvalStatus} rating={driver.rating} ratingCount={driver.ratingCount} role={fleet ? `Fleet Driver · ${driver.vendorName || 'Fleet operator'}` : 'DCO'} />
           <NesamScoreStrip onPress={() => open('score')} />
           <View style={styles.quick}>
-            <HeaderButton icon="bell" label="Notifications" count={unreadCount || undefined} onPress={() => navigation.navigate('Notifications')} />
+            <HeaderButton art={<GoldBell ringing={unreadCount > 0} />} label="Notifications" count={unreadCount || undefined} onPress={() => navigation.navigate('Notifications')} />
             <HeaderButton icon="phone" label="Support" ringing accent onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
           </View>
         </View>
@@ -204,44 +205,27 @@ export function ProfileScreen() {
 
   const right = (
     <View style={{ gap: 16 }}>
-      <View style={styles.menuGroup}>
-        <View style={styles.sectionHeader}>
-          <View style={styles.sectionMark}>
-            <View style={styles.sectionMarkTop} />
-            <View style={styles.sectionMarkEnd} />
-          </View>
-          <Text style={styles.sectionLabel}>MY PROFILE</Text>
-        </View>
-        <View style={styles.menuCard}>
-          {/* An auto or bike has no My Trips button in the bar: the page is opened from here. */}
-          {autoOrBike ? <ActionRow icon="routePins" title="My Trips" sub={upcomingTrips.length ? `${upcomingTrips.length} upcoming · and your completed rides` : 'Your upcoming and completed rides'} iconBg="#EEF3FF" iconColor="#2F5BD3" onPress={() => goTab('Trip')} /> : null}
-          <ActionRow icon="user" title="Personal details" sub={detailsSub} iconBg={inReview ? nx.amberSoft : '#FFF1F3'} iconColor={inReview ? nx.amber : nx.red} onPress={() => open('details')} />
-          <ActionRow icon="car" title="Vehicle" sub={rejected.vehicle ? 'Action needed: upload again' : fleet ? 'Model, registration, seats, fuel' : 'Car details and documents'} iconBg={rejected.vehicle ? '#FFF1F3' : '#EEF3FF'} iconColor={rejected.vehicle ? nx.red : '#2F5BD3'} onPress={() => open('vehicle')} />
-          {fleet ? null : <WalletRow onPress={() => open('wallet')} />}
-          <ActionRow icon="alert" title="Penalties" sub={owed > 0 ? `${formatINR(owed)} open` : fleetCharges ? `${fleetCharges} charged to your fleet operator` : 'You have no open penalties'} iconBg={penaltyTone.bg} iconColor={penaltyTone.fg} onPress={() => open('penalties')} last />
-        </View>
+      <View style={styles.menuCard}>
+        {/* An auto or bike has no My Trips button in the bar: the page is opened from here. */}
+        {autoOrBike ? <ActionRow icon="routePins" title="My Trips" sub={upcomingTrips.length ? `${upcomingTrips.length} upcoming · and your completed rides` : 'Your upcoming and completed rides'} iconColor="#2F5BD3" onPress={() => goTab('Trip')} /> : null}
+        <ActionRow icon="user" title="Personal details" sub={detailsSub} iconColor={inReview ? nx.amber : nx.red} onPress={() => open('details')} />
+        <ActionRow icon="car" title="Vehicle" sub={rejected.vehicle ? 'Action needed: upload again' : fleet ? 'Model, registration, seats, fuel' : 'Car details and documents'} iconColor={rejected.vehicle ? nx.red : '#2F5BD3'} onPress={() => open('vehicle')} />
+        {fleet ? null : <WalletRow onPress={() => open('wallet')} />}
+        <ActionRow icon="alert" title="Penalties" sub={owed > 0 ? `${formatINR(owed)} open` : fleetCharges ? `${fleetCharges} charged to your fleet operator` : 'You have no open penalties'} iconColor={penaltyColor} onPress={() => open('penalties')} />
+        <ActionRow icon="document" title="Agreements" sub="Terms you have accepted" iconColor="#2F5BD3" onPress={() => open('agreements')} last />
       </View>
 
-      <View style={styles.menuGroup}>
-        <View style={styles.sectionHeader}>
-          <View style={styles.sectionMark}>
-            <View style={styles.sectionMarkTop} />
-            <View style={styles.sectionMarkEnd} />
-          </View>
-          <Text style={styles.sectionLabel}>HELP & ACCOUNT</Text>
-        </View>
-        <View style={styles.menuCard}>
-          {fleet ? null : <ActionRow icon="shield" title="Cancellation policy" sub="Charges and waivers for duty cancellations" iconBg="#EEF3FF" iconColor="#2F5BD3" onPress={() => setPolicyOpen(true)} />}
-          <ActionRow icon="document" title="Email NESAM" sub={SUPPORT_EMAIL} iconBg="#EEF3FF" iconColor="#2F5BD3" onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
-          <ActionRow icon="trash" title={deleting ? 'Sending request…' : 'Delete my account'} sub="NESAM verifies and settles before deleting" iconBg="#FFF1F3" iconColor={nx.redDark} onPress={() => setDeletionOpen(true)} />
-          <ActionRow icon="logout" title="Sign out" iconBg={nx.redSoft} iconColor={nx.red} onPress={confirmSignOut} danger last />
-        </View>
+      <View style={styles.menuCard}>
+        {fleet ? null : <ActionRow icon="shield" title="Cancellation policy" sub="Charges and waivers for duty cancellations" iconColor="#2F5BD3" onPress={() => setPolicyOpen(true)} />}
+        <ActionRow icon="document" title="Email NESAM" sub={SUPPORT_EMAIL} iconColor="#2F5BD3" onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
+        <ActionRow icon="trash" title={deleting ? 'Sending request…' : 'Delete my account'} sub="NESAM verifies and settles before deleting" iconColor={nx.redDark} onPress={() => setDeletionOpen(true)} />
+        <ActionRow icon="logout" title="Sign out" iconColor={nx.red} onPress={confirmSignOut} danger last />
       </View>
     </View>
   );
 
   return (
-    <NxScreen footerNote={`NESAM Driver v${Constants.expoConfig?.version ?? '1.0.0'} · © ${new Date().getFullYear()}`}>
+    <NxScreen white footerNote={`NESAM Driver v${Constants.expoConfig?.version ?? '1.0.0'} · © ${new Date().getFullYear()}`}>
       {/* Stacked on a phone, the cards' own bottom margins already space the two halves. */}
       <NxTwoPane left={left} right={right} leftFlex={0.8} rightFlex={1.2} gap={wide ? 24 : 0} when={wide} />
       <PolicyDialog visible={policyOpen} onClose={() => setPolicyOpen(false)} policy={cancelPolicy} />
@@ -279,11 +263,11 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     borderWidth: 1,
     borderColor: '#F2DCE0',
-    backgroundColor: '#FFF9FA',
+    backgroundColor: nx.white,
   },
   headerButtonOn: { backgroundColor: nx.redSoft, borderColor: '#F7CDD3' },
-  headerButtonAccent: { backgroundColor: nx.redSoft, borderColor: '#F7CDD3' },
-  headerButtonAccentOn: { backgroundColor: '#FFE4E8', borderColor: '#F2B8C1' },
+  headerButtonAccent: { backgroundColor: nx.white, borderColor: '#C4E6D3' },
+  headerButtonAccentOn: { backgroundColor: '#DDF3E7', borderColor: '#A9D9BF' },
   heroIconWrap: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
   heroIconWrapBadged: { marginRight: 4 },
   heroIconHalo: {
@@ -292,7 +276,7 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 13,
     borderWidth: 1.5,
-    borderColor: '#EE9AA5',
+    borderColor: '#8FD0AE',
   },
   heroIconBadge: {
     width: 26,
@@ -302,9 +286,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heroIconBadgeAccent: { borderRadius: 13, backgroundColor: nx.red },
+  heroIconBadgeAccent: { borderRadius: 13, backgroundColor: nx.green },
   headerButtonText: { flexShrink: 1, fontSize: 11.5, lineHeight: 15, fontWeight: '700', color: nx.ink },
-  headerButtonTextAccent: { color: nx.redDark },
+  headerButtonTextAccent: { color: nx.ink, fontWeight: '800' },
   headerCount: {
     position: 'absolute',
     top: -5,
@@ -320,12 +304,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerCountText: { fontSize: 9, lineHeight: 11, fontWeight: '700', color: nx.white },
-  menuGroup: { gap: 8 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 4 },
-  sectionMark: { width: 4, height: 14, borderRadius: 2, overflow: 'hidden' },
-  sectionMarkTop: { flex: 1, backgroundColor: nx.red },
-  sectionMarkEnd: { flex: 1, backgroundColor: '#2F5BD3' },
-  sectionLabel: { fontSize: 11, lineHeight: 15, fontWeight: '700', letterSpacing: 1, color: nx.muted },
   menuCard: {
     backgroundColor: nx.white,
     borderRadius: 16,
@@ -350,10 +328,10 @@ const styles = StyleSheet.create({
   },
   actionOn: { backgroundColor: '#FFF9FA' },
   actionDangerOn: { backgroundColor: nx.redSoft },
-  actionIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  actionIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: nx.white, borderWidth: 1, borderColor: '#E4E7EC' },
   actionTitle: { fontSize: 13.5, lineHeight: 18, fontWeight: '600', color: nx.ink },
   actionSub: { fontSize: 11.5, lineHeight: 16, color: nx.muted, marginTop: 1 },
-  actionChevron: { width: 26, height: 26, borderRadius: 8, backgroundColor: '#F6F7F9', alignItems: 'center', justifyContent: 'center' },
-  actionChevronDanger: { backgroundColor: nx.redSoft },
+  actionChevron: { width: 26, height: 26, borderRadius: 8, backgroundColor: nx.white, alignItems: 'center', justifyContent: 'center' },
+  actionChevronDanger: { backgroundColor: nx.white },
   actionDivider: { height: 1, backgroundColor: nx.lineSoft, marginLeft: 56, marginRight: 8 },
 });

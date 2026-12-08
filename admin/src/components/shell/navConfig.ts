@@ -129,7 +129,8 @@ export const NAV_GROUPS: NavGroup[] = [
       // 3 Dec: now a tab of Fare Settings; the menu row stays only for an admin without that page.
       { id: "partner-rules", label: "Rules & Limits", icon: "shield-check", unlessAccess: "pricing" },
       // 7 Dec: App Update, Staff & Access and Security & Audit are now tabs of Nesam Cabs.
-      { id: "hub-nesam-cabs", label: "Nesam Cabs", icon: "building-2" },
+      // 8 Dec: the menu name is Master Settings (was Nesam Cabs); the id stays, so saved addresses still open it.
+      { id: "hub-nesam-cabs", label: "Master Settings", icon: "building-2" },
     ],
   },
 ];

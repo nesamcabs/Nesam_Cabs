@@ -1,4 +1,4 @@
-// "Add to security deposit". The partner picks a whole-rupee amount and pays through Razorpay Checkout (a WebView on phones,
+// "Pay security deposit". The partner picks a whole-rupee amount and pays through Razorpay Checkout (a WebView on phones,
 // an iframe on the web — the same checkout as the dues payment). The deposit changes only after the server verifies the captured
 // payment (functions/src/partnerOps.ts: createDepositPayment / verifyDepositPayment); the app never edits the deposit itself.
 import React, { useState } from 'react';
@@ -46,20 +46,20 @@ export function DepositSheet({ current, required = 0, onClose, onDone }: { curre
     setBusy(true);
     try {
       const v = await verifyDepositPayment(m.orderId, m.paymentId, m.signature);
-      if (v.status === 'credited') onDone(`${formatINR(v.amount ?? value)} added to your security recharge.`);
-      else if (v.status === 'held') onDone(`Your payment of ${formatINR(v.amount ?? value)} was received, but your recharge is being refunded or settled, so NESAM is holding it for review.`);
-      else onDone(v.message || 'Your payment is being confirmed. The recharge updates shortly.');
+      if (v.status === 'credited') onDone(`${formatINR(v.amount ?? value)} added to your security deposit.`);
+      else if (v.status === 'held') onDone(`Your payment of ${formatINR(v.amount ?? value)} was received, but your deposit is being refunded or settled, so NESAM is holding it for review.`);
+      else onDone(v.message || 'Your payment is being confirmed. The deposit updates shortly.');
     } catch (e) { setError(friendly((e as Error).message)); } finally { setBusy(false); }
   };
 
   return (
-    <Sheet visible centeredTitle onClose={onClose} title="Add to security recharge" dismissible={!busy && !order}>
+    <Sheet visible centeredTitle onClose={onClose} title="Pay security deposit" dismissible={!busy && !order}>
       {order ? (
         <View style={styles.web}>
           {Platform.OS === 'web' ? (
-            <CheckoutFrame order={order} onMessage={(raw) => void onMessage(raw)} />
+            <CheckoutFrame order={order} description="Security deposit" onMessage={(raw) => void onMessage(raw)} />
           ) : (
-            <WebView originWhitelist={['*']} source={{ html: checkoutHtml(order, 'Security recharge') }} onMessage={(e) => void onMessage(e.nativeEvent.data)} javaScriptEnabled />
+            <WebView originWhitelist={['*']} source={{ html: checkoutHtml(order, 'Security deposit') }} onMessage={(e) => void onMessage(e.nativeEvent.data)} javaScriptEnabled />
           )}
         </View>
       ) : (
@@ -73,7 +73,7 @@ export function DepositSheet({ current, required = 0, onClose, onDone }: { curre
                   {value < remaining ? <Text style={styles.fixedNote}>{formatINR(remaining - value)} more will remain after this payment.</Text> : null}
                 </View>
               ) : (
-                <Text style={styles.done}>Your security recharge is complete. Nothing more to pay.</Text>
+                <Text style={styles.done}>Your security deposit is complete. Nothing more to pay.</Text>
               )}
               <Text style={styles.facts}>Mandatory · Refundable · Separate from wallet</Text>
             </View>

@@ -24,10 +24,10 @@ rz.open();</script></body></html>`;
 
 // react-native-webview has no browser implementation ("does not support this platform"), so on the web the same checkout page
 // runs in an iframe; a shim forwards its ReactNativeWebView.postMessage calls to the parent window.
-export function CheckoutFrame({ order, onMessage }: { order: RechargeOrder; onMessage: (raw: string) => void }) {
+export function CheckoutFrame({ order, onMessage, description }: { order: RechargeOrder; onMessage: (raw: string) => void; description?: string }) {
   const html = React.useMemo(
-    () => checkoutHtml(order).replace('<head>', '<head><script>window.ReactNativeWebView={postMessage:function(m){parent.postMessage(m,"*")}}</script>'),
-    [order],
+    () => checkoutHtml(order, description).replace('<head>', '<head><script>window.ReactNativeWebView={postMessage:function(m){parent.postMessage(m,"*")}}</script>'),
+    [order, description],
   );
   const frame = React.useRef<HTMLIFrameElement | null>(null);
   useEffect(() => {

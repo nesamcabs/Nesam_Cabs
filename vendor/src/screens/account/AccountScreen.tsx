@@ -1,9 +1,9 @@
-// Profile — everything about the partner on one page: who is signed in with Notifications and Call support, the wallet, the
-// account menu (business, bank, documents, agreements), support and sign out, then the wallet's transaction history.
+// Profile — who is signed in with Notifications and Call support, the switches, the account menu (wallet, business, bank,
+// documents, agreements), then support and sign out. The wallet and its history have a page of their own.
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Alert, Animated, Easing, Image, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useVendorData } from '../../context/VendorData';
 import { useInbox } from '../../context/Inbox';
@@ -12,12 +12,15 @@ import { Page } from '../../components/shell/Page';
 import { Sheet, TextField } from '../../components/ui';
 import { Btn, Feedback, Small } from '../../components/kit/core';
 import { NesamStrip } from '../../components/kit/NesamStrip';
+import { GoldBell } from '../../components/kit/GoldBell';
 import { ApprovalNote, CurrentAccount, LiveCheque } from './BankCheque';
 import { DriverBiddingCard } from './DriverBiddingCard';
-import { NesamStarCard } from './NesamStarCard';
+import { DriverDutiesCard } from './DriverDutiesCard';
+import { NesamScoreStrip } from './NesamScore';
+import { DeleteAccountDialog } from './DeleteAccountDialog';
 import { LoginDevicesSheet } from '../../components/LoginDevicesSheet';
-import { WalletActivity, WalletOverview } from '../money/WalletScreen';
-import type { RootStackParamList } from '../../navigation/types';
+import { depositDue } from '../money/WalletScreen';
+import { rupees } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
 import { requestAccountDeletion, requestBankChange } from '../../services/partnerOps';
 import { SUPPORT_EMAIL, SUPPORT } from '../../config/constants';
@@ -48,13 +51,15 @@ function useRingBeat(on?: boolean) {
 /** A sleek NESAM-themed action pill inside the identity card; `ringing` adds subtle pulsing rings around the icon badge. */
 function HeaderButton({
   icon,
+  art,
   label,
   count,
   ringing,
   accent,
   onPress,
 }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
+  art?: React.ReactNode;
   label: string;
   count?: number;
   ringing?: boolean;
@@ -85,11 +90,13 @@ function HeaderButton({
       <View style={[styles.heroIconWrap, count ? styles.heroIconWrapBadged : null]} pointerEvents="none">
         {ringing ? <View style={styles.heroIconHalo} /> : null}
         {wave ? <Animated.View style={[styles.heroIconHalo, wave]} /> : null}
+        {art ?? (
         <View style={[styles.heroIconBadge, accent && styles.heroIconBadgeAccent]}>
           <Animated.View style={shake}>
-            <Ionicons name={icon} size={14} color={colors.white} />
+            {icon ? <Ionicons name={icon} size={14} color={colors.white} /> : null}
           </Animated.View>
         </View>
+        )}
         {count ? (
           <View style={styles.headerCount}>
             <Text style={styles.headerCountText} maxFontSizeMultiplier={1}>
@@ -127,7 +134,6 @@ function ProfileMenuRow({
   icon,
   title,
   sub,
-  iconBg,
   iconColor,
   onPress,
   danger,
@@ -136,7 +142,6 @@ function ProfileMenuRow({
   icon: React.ComponentProps<typeof Ionicons>['name'];
   title: string;
   sub?: string;
-  iconBg: string;
   iconColor: string;
   onPress: () => void;
   danger?: boolean;
@@ -153,7 +158,7 @@ function ProfileMenuRow({
           (pressed || hovered) && (danger ? styles.menuRowDangerOn : styles.menuRowOn),
         ]}
       >
-        <View style={[styles.menuTile, { backgroundColor: iconBg }]}>
+        <View style={styles.menuTile}>
           <Ionicons name={icon} size={17} color={iconColor} />
         </View>
         <View style={styles.menuBody}>
@@ -177,52 +182,46 @@ function ProfileMenuRow({
 
 export function AccountScreen() {
   const navigation = useNavigation();
-  const asked = useRoute<RouteProp<RootStackParamList, 'Account'>>().params?.tab;
   const signOut = useSignOut();
-  const { profile, record, requests } = useVendorData();
+  const { profile, record, requests, wallet, deposit, depositPolicy } = useVendorData();
   const { unreadCount, unacknowledged } = useInbox();
   const { sideBySide } = useLayout();
   const [bank, setBank] = useState(false);
   const [phones, setPhones] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deletionOpen, setDeletionOpen] = useState(false);
   const alerts = Math.max(unreadCount, unacknowledged.length);
   const name = profile.companyName || 'Fleet partner';
   const vendorId = `NSM-VN-${profile.id.slice(0, 6).toUpperCase()}`;
   const bankPending = requests.find((r) => r.type === 'bank_change' && r.status === 'Pending');
 
+  // The line under "Wallet" says the balance, or what is owed.
+  const owes = wallet.available < 0;
+  const toDeposit = depositDue(deposit, depositPolicy);
+  const walletSub = owes ? `Dues pending ${rupees(-wallet.available)}` : `Balance ${rupees(wallet.available)}`;
+
   const confirmSignOut = () => Alert.alert('Log out?', 'You will need to verify your phone number again to log back in.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Log out', style: 'destructive', onPress: signOut },
   ]);
-  const confirmDeletion = () => Alert.alert('Delete your account?', 'NESAM will verify the request, settle anything still open (duties, dues, wallet and recharge) and then delete your account and personal data. Records required by law, such as invoices and settlements, are retained.', [
-    { text: 'Keep my account', style: 'cancel' },
-    {
-      text: 'Request deletion', style: 'destructive', onPress: () => {
-        if (deleting) return;
-        setDeleting(true);
-        requestAccountDeletion('vendor')
-          .then((r) => flash(`${r.alreadyOpen ? 'Your request is already with the office.' : 'Request received.'} Reference ${r.reference}. NESAM will confirm by phone or email.`))
-          .catch((e: unknown) => flash(e instanceof Error ? e.message : 'The request was not sent. Please try again.', 'error'))
-          .finally(() => setDeleting(false));
-      },
-    },
-  ]);
+  const requestDeletion = () => {
+    setDeletionOpen(false);
+    if (deleting) return;
+    setDeleting(true);
+    requestAccountDeletion('vendor')
+      .then((r) => flash(`${r.alreadyOpen ? 'Your request is already with the office.' : 'Request received.'} Reference ${r.reference}. NESAM will confirm by phone or email.`))
+      .catch((e: unknown) => flash(e instanceof Error ? e.message : 'The request was not sent. Please try again.', 'error'))
+      .finally(() => setDeleting(false));
+  };
 
   // NESAM Cabs Identity Card: signature red-to-blue strip, logo seal, rating, verified ID and quick actions.
   const identity = (
     <View style={styles.heroCard}>
       <NesamStrip height={3} />
-      <View style={styles.heroGlowRed} pointerEvents="none" />
-      <View style={styles.heroGlowBlue} pointerEvents="none" />
       <View style={styles.heroInner}>
         <View style={styles.head}>
           <View style={styles.sealOuter}>
-            <View style={styles.seal}>
-              <Image source={require('../../../assets/brand/nesam-n-logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="NESAM" accessibilityIgnoresInvertColors />
-            </View>
-            <View style={styles.sealTick}>
-              <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-            </View>
+            <Image source={require('../../../assets/brand/nesam-n-logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="NESAM" accessibilityIgnoresInvertColors />
           </View>
           <View style={styles.details}>
             <Text style={styles.name} numberOfLines={2}>{name}</Text>
@@ -238,120 +237,103 @@ export function AccountScreen() {
             </View>
           </View>
         </View>
+        <NesamScoreStrip onPress={() => navigation.navigate('Score')} />
         <View style={styles.quick}>
-          <HeaderButton icon="notifications" label="Notifications" count={alerts || undefined} onPress={() => navigation.navigate('Alerts')} />
-          <HeaderButton icon="call" label="Call support" ringing accent onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
+          <HeaderButton art={<GoldBell ringing={alerts > 0} />} label="Notifications" count={alerts || undefined} onPress={() => navigation.navigate('Alerts')} />
+          <HeaderButton icon="call" label="Support" ringing accent onPress={() => void Linking.openURL(`tel:${SUPPORT.phone}`)} />
         </View>
       </View>
+    </View>
+  );
+
+  const switches = (
+    <View style={{ gap: 16 }}>
+      {/* Right under the Profile card: whether this partner's drivers see duties, and whether they may bid. */}
+      <DriverDutiesCard enabled={record.fleetDuties !== false} />
+      <DriverBiddingCard enabled={record.fleetBidding === true} />
     </View>
   );
 
   const menu = (
     <View style={{ gap: 16 }}>
-      {/* Right under the Profile card: whether this partner's drivers may bid. */}
-      <DriverBiddingCard enabled={record.fleetBidding === true} />
-      <NesamStarCard />
-      <View style={styles.menuGroup}>
-        <View style={styles.sectionHeader}>
-          <View style={styles.sectionMark}>
-            <View style={styles.sectionMarkTop} />
-            <View style={styles.sectionMarkEnd} />
-          </View>
-          <Text style={styles.sectionLabel}>ACCOUNT</Text>
-        </View>
-        <View style={styles.menuCard}>
-          <ProfileMenuRow
-            icon="business-outline"
-            title="Business details"
-            iconBg="#FFF1F3"
-            iconColor={colors.primary}
-            onPress={() => navigation.navigate('Business')}
-          />
-          <ProfileMenuRow
-            icon="card-outline"
-            title="Bank details"
-            sub={record.payoutSummary?.bankLast4 ? `Account ending ${record.payoutSummary.bankLast4}${bankPending ? ' · Change under review' : ''}` : 'Not added'}
-            iconBg={bankPending ? colors.warningSoft : record.payoutSummary?.bankLast4 ? colors.successSoft : '#FFF1F3'}
-            iconColor={bankPending ? colors.warning : record.payoutSummary?.bankLast4 ? colors.success : colors.primary}
-            onPress={() => setBank(true)}
-          />
-          <ProfileMenuRow
-            icon="shield-checkmark-outline"
-            title="Documents & verification"
-            iconBg="#FFF1F3"
-            iconColor={colors.primary}
-            onPress={() => navigation.navigate('Documents')}
-          />
-          <ProfileMenuRow
-            icon="document-text-outline"
-            title="Agreements"
-            iconBg="#EEF3FF"
-            iconColor={colors.info}
-            onPress={() => navigation.navigate('Agreements')}
-            last
-          />
-        </View>
+      <View style={styles.menuCard}>
+        <ProfileMenuRow
+          icon="wallet-outline"
+          title="Wallet"
+          sub={toDeposit > 0 ? `${walletSub} · Deposit ${rupees(toDeposit)} due` : walletSub}
+          iconColor={owes || toDeposit > 0 ? colors.primary : colors.info}
+          onPress={() => navigation.navigate('Wallet')}
+        />
+        <ProfileMenuRow
+          icon="business-outline"
+          title="Business details"
+          iconColor={colors.primary}
+          onPress={() => navigation.navigate('Business')}
+        />
+        <ProfileMenuRow
+          icon="card-outline"
+          title="Bank details"
+          sub={record.payoutSummary?.bankLast4 ? `Account ending ${record.payoutSummary.bankLast4}${bankPending ? ' · Change under review' : ''}` : 'Not added'}
+          iconColor={bankPending ? colors.warning : record.payoutSummary?.bankLast4 ? colors.success : colors.primary}
+          onPress={() => setBank(true)}
+        />
+        <ProfileMenuRow
+          icon="shield-checkmark-outline"
+          title="Documents & verification"
+          iconColor={colors.primary}
+          onPress={() => navigation.navigate('Documents')}
+        />
+        <ProfileMenuRow
+          icon="document-text-outline"
+          title="Agreements"
+          iconColor={colors.info}
+          onPress={() => navigation.navigate('Agreements')}
+          last
+        />
       </View>
 
-      <View style={styles.menuGroup}>
-        <View style={styles.sectionHeader}>
-          <View style={styles.sectionMark}>
-            <View style={styles.sectionMarkTop} />
-            <View style={styles.sectionMarkEnd} />
-          </View>
-          <Text style={styles.sectionLabel}>SUPPORT & SECURITY</Text>
-        </View>
-        <View style={styles.menuCard}>
-          <ProfileMenuRow
-            icon="mail-outline"
-            title="Email support"
-            sub={SUPPORT_EMAIL}
-            iconBg="#EEF3FF"
-            iconColor={colors.info}
-            onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}
-          />
-          <ProfileMenuRow
-            icon="phone-portrait-outline"
-            title="Login devices"
-            iconBg="#EEF3FF"
-            iconColor={colors.info}
-            onPress={() => setPhones(true)}
-          />
-          <ProfileMenuRow
-            icon="trash-outline"
-            title={deleting ? 'Sending request…' : 'Delete account'}
-            iconBg="#FFF1F3"
-            iconColor={colors.primaryDark}
-            onPress={confirmDeletion}
-          />
-          <ProfileMenuRow
-            icon="log-out-outline"
-            title="Log out"
-            iconBg={colors.primarySoft}
-            iconColor={colors.primary}
-            danger
-            last
-            onPress={confirmSignOut}
-          />
-        </View>
+      <View style={styles.menuCard}>
+        <ProfileMenuRow
+          icon="mail-outline"
+          title="Email support"
+          sub={SUPPORT_EMAIL}
+          iconColor={colors.info}
+          onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}
+        />
+        <ProfileMenuRow
+          icon="phone-portrait-outline"
+          title="Login devices"
+          iconColor={colors.info}
+          onPress={() => setPhones(true)}
+        />
+        <ProfileMenuRow
+          icon="trash-outline"
+          title={deleting ? 'Sending request…' : 'Delete account'}
+          iconColor={colors.primaryDark}
+          onPress={() => setDeletionOpen(true)}
+        />
+        <ProfileMenuRow
+          icon="log-out-outline"
+          title="Log out"
+          iconColor={colors.primary}
+          danger
+          last
+          onPress={confirmSignOut}
+        />
       </View>
     </View>
   );
-
-  // A link or notification that asks for a wallet tab shows the activity straight under the balance.
-  const activity = <WalletActivity asked={asked} />;
-  const money = <><WalletOverview />{asked ? activity : null}</>;
-  const account = <>{menu}{asked ? null : activity}</>;
 
   return (
     <Page title="Profile">
       {sideBySide ? (
         <View style={{ flexDirection: 'row', gap: 22, alignItems: 'flex-start' }}>
-          <View style={styles.column}>{identity}{money}</View>
-          <View style={styles.column}>{account}</View>
+          <View style={styles.column}>{identity}{switches}</View>
+          <View style={styles.column}>{menu}</View>
         </View>
-      ) : <View style={{ gap: 16 }}>{identity}{money}{account}</View>}
+      ) : <View style={{ gap: 16 }}>{identity}{switches}{menu}</View>}
       {phones ? <LoginDevicesSheet role="vendor" accountId={profile.id} onClose={() => setPhones(false)} /> : null}
+      <DeleteAccountDialog visible={deletionOpen} onClose={() => setDeletionOpen(false)} onRequest={requestDeletion} />
       {bank ? <BankSheet onClose={() => setBank(false)} pending={bankPending?.accountLast4 ?? ''} summary={record.payoutSummary} /> : null}
     </Page>
   );
@@ -417,61 +399,18 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 5 },
     elevation: 2,
   },
-  heroGlowRed: {
-    position: 'absolute',
-    top: -54,
-    right: -38,
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: 'rgba(216, 32, 53, 0.055)',
-  },
-  heroGlowBlue: {
-    position: 'absolute',
-    bottom: -64,
-    left: -34,
-    width: 136,
-    height: 136,
-    borderRadius: 68,
-    backgroundColor: 'rgba(47, 91, 211, 0.045)',
-  },
   heroInner: { paddingTop: 15, paddingBottom: 13, paddingHorizontal: 14 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   sealOuter: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#FFF5F6',
-    borderWidth: 1,
-    borderColor: '#FAD0D7',
+    width: 60,
+    height: 60,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  seal: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sealTick: {
-    position: 'absolute',
-    right: -2,
-    bottom: -1,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: '#DDEFE4',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logo: { width: 46, height: 46 },
-  details: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 4 },
+  logo: { width: 56, height: 56 },
+  details: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4 },
   name: {
-    textAlign: 'left',
+    textAlign: 'center',
     fontFamily,
     fontSize: 16.5,
     lineHeight: 21,
@@ -480,16 +419,16 @@ const styles = StyleSheet.create({
     color: colors.ink,
     textTransform: 'capitalize',
   },
-  rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 5, rowGap: 2, maxWidth: '100%' },
+  rating: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 5, rowGap: 2, maxWidth: '100%' },
   stars: { flexDirection: 'row', gap: 2 },
   ratingValue: { fontFamily, fontSize: 12, lineHeight: 16, fontWeight: '700', color: colors.ink },
   ratingCount: { fontFamily, fontSize: 11, lineHeight: 15, fontWeight: '500', color: colors.muted },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2, maxWidth: '100%' },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 2, maxWidth: '100%' },
   idPill: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 7,
-    backgroundColor: '#F6F7F9',
+    backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: '#E4E7EC',
   },
@@ -501,7 +440,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 7,
-    backgroundColor: colors.successSoft,
+    backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: '#BFE9D0',
   },
@@ -528,16 +467,16 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     borderWidth: 1,
     borderColor: '#F2DCE0',
-    backgroundColor: '#FFF9FA',
+    backgroundColor: colors.white,
   },
   headerButtonOn: { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
   headerButtonAccent: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primaryBorder,
+    backgroundColor: colors.white,
+    borderColor: '#C4E6D3',
   },
   headerButtonAccentOn: {
-    backgroundColor: '#FFE4E8',
-    borderColor: '#F2B8C1',
+    backgroundColor: '#DDF3E7',
+    borderColor: '#A9D9BF',
   },
   heroIconWrap: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
   heroIconWrapBadged: { marginRight: 4 },
@@ -547,7 +486,7 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 13,
     borderWidth: 1.5,
-    borderColor: '#EE9AA5',
+    borderColor: '#8FD0AE',
   },
   heroIconBadge: {
     width: 26,
@@ -559,10 +498,10 @@ const styles = StyleSheet.create({
   },
   heroIconBadgeAccent: {
     borderRadius: 13,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.success,
   },
   headerButtonText: { flexShrink: 1, fontFamily, fontSize: 11.5, lineHeight: 15, fontWeight: '700', color: colors.ink },
-  headerButtonTextAccent: { color: colors.primaryDark },
+  headerButtonTextAccent: { color: colors.ink, fontWeight: '800' },
   headerCount: {
     position: 'absolute',
     top: -5,
@@ -579,12 +518,6 @@ const styles = StyleSheet.create({
   },
   headerCountText: { fontFamily, fontSize: 9, lineHeight: 11, fontWeight: '700', color: colors.white },
   column: { flex: 1, minWidth: 0, gap: 16 },
-  menuGroup: { gap: 8 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
-  sectionMark: { width: 4, height: 14, borderRadius: 2, overflow: 'hidden' },
-  sectionMarkTop: { flex: 1, backgroundColor: colors.primary },
-  sectionMarkEnd: { flex: 1, backgroundColor: colors.info },
-  sectionLabel: { fontFamily, fontSize: 11, lineHeight: 15, fontWeight: '700', letterSpacing: 1, color: colors.muted },
   menuCard: {
     backgroundColor: colors.card,
     borderRadius: 16,
@@ -609,12 +542,12 @@ const styles = StyleSheet.create({
   },
   menuRowOn: { backgroundColor: '#FFF9FA' },
   menuRowDangerOn: { backgroundColor: colors.primarySoft },
-  menuTile: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  menuTile: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderWidth: 1, borderColor: '#E4E7EC' },
   menuBody: { flex: 1, minWidth: 0 },
   menuTitle: { fontFamily, fontSize: 13.5, lineHeight: 18, fontWeight: '600', color: colors.ink },
   menuSub: { fontFamily, fontSize: 11.5, lineHeight: 16, color: colors.muted, marginTop: 1 },
-  menuChevron: { width: 26, height: 26, borderRadius: 8, backgroundColor: '#F6F7F9', alignItems: 'center', justifyContent: 'center' },
-  menuChevronDanger: { backgroundColor: colors.primarySoft },
+  menuChevron: { width: 26, height: 26, borderRadius: 8, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  menuChevronDanger: { backgroundColor: colors.white },
   menuDivider: { height: 1, backgroundColor: colors.divider, marginLeft: 56, marginRight: 8 },
   pair: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
   half: { flex: 1, minWidth: 0 },

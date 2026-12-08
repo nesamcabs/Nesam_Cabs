@@ -1,6 +1,6 @@
 // Every NESAM Partner page. The five sections (Fleet · My Trips · Bookings · Earnings · Account) sit in the sidebar on wide
 // screens and the bottom bar on phones. My Trips is the route "Bookings" and Bookings (open duties) the route "Trips".
-// Account also holds the wallet, notifications and the office call.
+// Account also leads to the wallet, notifications and the office call.
 export type FleetTab = 'Vehicles' | 'Drivers';
 export type BookingTab = 'Accepted' | 'Upcoming' | 'On Trip' | 'Completed' | 'Cancelled';
 export type WalletTab = 'All' | 'Trips' | 'Payments' | 'Penalties' | 'Payouts';
@@ -25,8 +25,11 @@ export type RootStackParamList = {
   Documents: undefined;
 
   Penalty: { id: string };
-  /** `tab` opens the wallet's activity on that tab, directly under the balance. */
-  Account: { tab?: WalletTab } | undefined;
+  Account: undefined;
+  /** The wallet's own page, opened from Account. `tab` opens its activity on that tab. */
+  Wallet: { tab?: WalletTab } | undefined;
+  /** The NESAM Score page, opened from the strip on Profile. */
+  Score: undefined;
   Business: undefined;
   Agreements: undefined;
   Alerts: undefined;

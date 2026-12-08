@@ -28,9 +28,11 @@ import { FleetAddScreen } from '../screens/fleet/FleetAddScreen';
 import { DocumentsScreen } from '../screens/fleet/LinkingAndDocs';
 import { EarningsScreen } from '../screens/money/EarningsScreen';
 import { PenaltyScreen } from '../screens/money/PenaltyScreen';
+import { WalletScreen } from '../screens/money/WalletScreen';
 import { AccountScreen } from '../screens/account/AccountScreen';
 import { AgreementsScreen, BusinessScreen } from '../screens/account/InfoScreens';
 import { AlertsScreen } from '../screens/account/AlertsScreen';
+import { ScoreScreen } from '../screens/account/NesamScore';
 
 export { useSignOut } from './signOut';
 
@@ -39,7 +41,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const TITLES: Record<keyof RootStackParamList, string> = {
   Trips: 'Bookings', Bookings: 'My Trips', Fleet: 'Fleet', Earnings: 'Earnings', MyBids: 'My bids', Duty: 'Duty details',
   Booking: 'Booking details', Assign: 'Assign driver', DriverTripRequests: 'Round Trip requests', FleetAdd: 'Add to fleet', Vehicle: 'Vehicle details', Driver: 'Driver details',
-  Documents: 'Documents & verification', Penalty: 'Penalty notice', Account: 'Profile',
+  Documents: 'Documents & verification', Penalty: 'Penalty notice', Account: 'Profile', Wallet: 'Wallet', Score: 'NESAM Score',
   Business: 'Business & contact', Agreements: 'Agreements', Alerts: 'Notifications',
 };
 
@@ -89,6 +91,8 @@ export function MainNavigator({ onSignOut, locked = null }: { onSignOut: () => v
           <Stack.Screen name="Documents" component={DocumentsScreen} />
           <Stack.Screen name="Penalty" component={PenaltyScreen} />
           <Stack.Screen name="Account" component={AccountScreen} />
+          <Stack.Screen name="Wallet" component={WalletScreen} />
+          <Stack.Screen name="Score" component={ScoreScreen} />
           <Stack.Screen name="Business" component={BusinessScreen} />
           <Stack.Screen name="Agreements" component={AgreementsScreen} />
           <Stack.Screen name="Alerts" component={AlertsScreen} />

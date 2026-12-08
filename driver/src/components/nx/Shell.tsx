@@ -134,11 +134,11 @@ function HelpChoice({ icon, title, sub, onPress, danger, last }: { icon: 'alert'
  * The page's title on wide screens. Phones have no header at all: Notifications, Help and the profile are on the Profile
  * page, and the duty switch is on the Drive page's map.
  */
-export function NxTopbar({ title, subtitle, gutter }: { title: string; subtitle: string; gutter: number }) {
+export function NxTopbar({ title, subtitle, gutter, white }: { title: string; subtitle: string; gutter: number; white?: boolean }) {
   const { phone } = useLayout();
   if (phone) return null;
   return (
-    <View style={[styles.wideBar, { paddingHorizontal: gutter }]}>
+    <View style={[styles.wideBar, { paddingHorizontal: gutter }, white && { backgroundColor: nx.white }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.pageTitle} accessibilityRole="header" numberOfLines={1}>
           {title}
@@ -164,8 +164,11 @@ export function NxScreen({
   maxWidth = 1180,
   footerNote,
   fit,
+  white,
 }: {
   children: React.ReactNode;
+  /** Pure white from the status bar down (Profile). */
+  white?: boolean;
   /** A page meant to be seen without scrolling: tight edges, and a child may stretch to fill the screen. */
   fit?: boolean;
   /** A small second line under the company name in the page footer. */
@@ -187,8 +190,8 @@ export function NxScreen({
   const heading = title ?? routeTitle;
   const caption = subtitle ?? routeSubtitle;
   return (
-    <SafeAreaView style={styles.root} edges={frame.sideNav ? ['top', 'right'] : ['top', 'left', 'right']}>
-      <NxTopbar title={heading} subtitle={caption} gutter={frame.gutter} />
+    <SafeAreaView style={[styles.root, white && { backgroundColor: nx.white }]} edges={frame.sideNav ? ['top', 'right'] : ['top', 'left', 'right']}>
+      <NxTopbar title={heading} subtitle={caption} gutter={frame.gutter} white={white} />
       <KeyboardAvoid>
         <ScrollView
           style={{ flex: 1 }}

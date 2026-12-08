@@ -12,7 +12,7 @@ import { Btn, Empty, Small, type Tone } from '../../components/kit/core';
 import { Text } from '../../components/kit/Text';
 import { dayText, dayTime, firstPart, rupees } from '../../components/kit/format';
 import { flash } from '../../components/kit/flash';
-import { goBack, goSection } from '../../navigation/navigationRef';
+import { goBack, openWallet } from '../../navigation/navigationRef';
 import { SUPPORT } from '../../config/constants';
 import type { RootStackParamList } from '../../navigation/types';
 import type { PenaltyStatus } from '../../types/notifications';
@@ -40,7 +40,7 @@ export function PenaltyScreen() {
   const [open, setOpen] = useState(false);
   const p = penalties.find((x) => x.id === params.id);
   if (!p) {
-    return <Page title="Penalty notice"><Empty icon="warning-outline" title="Notice unavailable" text="Open a notice from Account → Penalties." action={<Btn kind="secondary" icon="arrow-back" title="Account" onPress={() => goSection('Account', { tab: 'Penalties' })} />} /></Page>;
+    return <Page title="Penalty notice"><Empty icon="warning-outline" title="Notice unavailable" text="Open a notice from Account → Wallet → Penalties." action={<Btn kind="secondary" icon="arrow-back" title="Wallet" onPress={() => openWallet('Penalties')} />} /></Page>;
   }
   const b = bookings.find((x) => x.id === p.bookingId);
   const needsAck = p.status === 'Pending' && !p.acknowledged;

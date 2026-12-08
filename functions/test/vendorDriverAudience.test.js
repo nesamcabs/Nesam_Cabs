@@ -487,3 +487,57 @@ test('SEND TO a fleet driver’s bid is not awarded after they leave that vendor
   await assert.rejects(award('driver_dF'), /no longer an approved/);
   nothingAssigned(db);
 });
+
+// The vendor's "Driver duties" switch (vendors/{id}.fleetDuties): on unless switched off.
+const dutiesSwitch = (db, on) => db.store.set('vendors/v1', { ...db.get('vendors/v1'), fleetDuties: on });
+
+test('DUTIES OFF an open duty: the fleet driver is not told and cannot accept; owner drivers are untouched', async (t) => {
+  const db = world(t);
+  dutiesSwitch(db, false);
+  await publish();
+  assert.deepEqual(told(db, 'driver_notifications'), [...OWNERS].sort());
+  await assert.rejects(claim('dF'), fails('fleet-duties-off'));
+  nothingAssigned(db);
+  dutiesSwitch(db, true);
+  assert.equal((await claim('dF')).ok, true);
+});
+
+test('DUTIES OFF Local Duty: the board is empty and the order cannot be taken', async (t) => {
+  const db = world(t, NOW_RENTAL);
+  await publish();
+  assert.deepEqual(await ids('dF'), ['bk1']);
+  dutiesSwitch(db, false);
+  assert.deepEqual(await ids('dF'), []);
+  await assert.rejects(take('dF'), fails('fleet-duties-off'));
+  nothingAssigned(db);
+  assert.deepEqual(await ids('dA'), ['bk1']);
+});
+
+test('DUTIES OFF bids: none is placed, and one placed before is not awarded', async (t) => {
+  const db = world(t);
+  await bidding();
+  db.store.set('vendors/v1', { ...db.get('vendors/v1'), fleetBidding: true });
+  await bid('dF');
+  dutiesSwitch(db, false);
+  await assert.rejects(bid('dF', 2100), fails('fleet-duties-off'));
+  await assert.rejects(award('driver_dF'), fails('fleet-duties-off'));
+  nothingAssigned(db);
+});
+
+test('DUTIES OFF priority dispatch leaves the fleet driver out', async (t) => {
+  const db = world(t, { priority: true });
+  dutiesSwitch(db, false);
+  await publish();
+  const d = db.get('priority_dispatches/bk1') ?? db.get('dispatch/bk1');
+  assert.ok(!db.list('dispatch_offers').some((o) => o.driverId === 'dF'), 'no offer for the fleet driver');
+  if (d) assert.ok(!d.ranking.some((r) => r.driverId === 'dF'));
+});
+
+test('DUTIES OFF the vendor still assigns the driver themselves', async (t) => {
+  const db = world(t, { trip: 'rental' });
+  dutiesSwitch(db, false);
+  await publish({ audience: 'vendors' });
+  await claim('v1');
+  await assign();
+  assert.equal(db.get('bookings/bk1').assignedDriverId, 'dF');
+});

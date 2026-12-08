@@ -10,7 +10,7 @@ import { useInbox } from '../../context/Inbox';
 import { Page } from '../../components/shell/Page';
 import { Btn, Dropdown, Empty, Feedback, Notice, TextLink } from '../../components/kit/core';
 import { isoDay, marketType, rupees, weekdayText } from '../../components/kit/format';
-import { goSection } from '../../navigation/navigationRef';
+import { goSection, openWallet } from '../../navigation/navigationRef';
 import { DutyDialogs, DutyRow, OPEN_BID, useNow, type DutyAction } from './parts';
 import { useLayout } from '../../theme/responsive';
 import { colors } from '../../theme';
@@ -66,7 +66,7 @@ export function TripsScreen() {
       ) : null}
       {d.wallet.available < 0 ? (
         <Notice tone="red" icon="wallet-outline" title="Outstanding balance" text={`Your working wallet is ${rupees(d.wallet.available)}. Upcoming earnings settle this first, or pay your dues now.`} style={{ marginBottom: 12 }}
-          action={<Btn kind="secondary" small icon="card-outline" title="Pay dues" onPress={() => goSection('Account')} />} />
+          action={<Btn kind="secondary" small icon="card-outline" title="Pay dues" onPress={() => openWallet()} />} />
       ) : null}
       {pendingAssign || docAlerts ? (
         <View style={styles.quick}>

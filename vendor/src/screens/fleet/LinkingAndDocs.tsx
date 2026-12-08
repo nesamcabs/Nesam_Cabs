@@ -100,14 +100,14 @@ export function DocumentsScreen() {
   const navigation = useNavigation();
   const { record, vehicles, drivers } = useVendorData();
   const rows = useMemo(() => {
-    const out: { key: string; title: string; sub: string; date: string; days: number | null; onPress: () => void; pending: boolean; rejected: boolean }[] = [];
+    const out: { key: string; owner: string; title: string; sub: string; date: string; days: number | null; onPress: () => void; pending: boolean; rejected: boolean }[] = [];
     for (const v of vehicles) {
       for (const doc of vehicleDocsFor(v)) {
-        out.push({ key: `${v.id}-${doc.key}`, title: plate(v.vehicleNumber), sub: doc.label, date: v[doc.key], days: daysUntil(v[doc.key]), onPress: () => navigation.navigate('Vehicle', { id: v.id }), pending: v.docStatus === 'Pending', rejected: v.docStatus === 'Rejected' });
+        out.push({ key: `${v.id}-${doc.key}`, owner: v.id, title: plate(v.vehicleNumber), sub: doc.label, date: v[doc.key], days: daysUntil(v[doc.key]), onPress: () => navigation.navigate('Vehicle', { id: v.id }), pending: v.docStatus === 'Pending', rejected: v.docStatus === 'Rejected' });
       }
     }
     for (const x of drivers) {
-      out.push({ key: `${x.id}-dl`, title: x.name, sub: 'Driving licence', date: x.licenseExpiry, days: daysUntil(x.licenseExpiry), onPress: () => navigation.navigate('Driver', { id: x.id }), pending: x.approvalStatus !== 'Approved' && x.approvalStatus !== 'Rejected', rejected: x.approvalStatus === 'Rejected' || x.docStatus === 'Rejected' });
+      out.push({ key: `${x.id}-dl`, owner: x.id, title: x.name, sub: 'Driving licence', date: x.licenseExpiry, days: daysUntil(x.licenseExpiry), onPress: () => navigation.navigate('Driver', { id: x.id }), pending: x.approvalStatus !== 'Approved' && x.approvalStatus !== 'Rejected', rejected: x.approvalStatus === 'Rejected' || x.docStatus === 'Rejected' });
     }
     return out.sort((a, b) => Number(b.rejected) - Number(a.rejected) || (a.days ?? 99999) - (b.days ?? 99999));
   }, [vehicles, drivers, navigation]);
@@ -124,60 +124,100 @@ export function DocumentsScreen() {
     ['Vehicle photos (onboarding)', f?.vehiclePhotos],
   ];
 
+  // One card for each vehicle or driver, in the order of its most urgent paper.
+  const owners: { id: string; title: string; onPress: () => void; docs: typeof rows }[] = [];
+  for (const r of rows) {
+    const found = owners.find((o) => o.id === r.owner);
+    if (found) found.docs.push(r);
+    else owners.push({ id: r.owner, title: r.title, onPress: r.onPress, docs: [r] });
+  }
+  const soon = partnerRules().expiryWarningDays;
+  const stateOf = (r: (typeof rows)[number]): [string, keyof typeof STATE] =>
+    r.rejected ? ['Rejected', 'red'] : r.pending ? ['Under review', 'amber'] : r.days === null ? ['Not recorded', 'neutral'] : r.days < 0 ? ['Expired', 'red'] : r.days <= soon ? ['Expiring soon', 'amber'] : ['Valid', 'green'];
+
   return (
     <Page title="Documents & verification" subtitle="A hold applies only to the affected Driver ID or Car ID.">
-      <SectionLine title="Fleet compliance" meta={`${rows.length} documents`} />
-      {rows.length === 0 ? <Empty icon="document-text-outline" title="No fleet documents yet" text="Add vehicles and drivers in Fleet; their document validity appears here." /> : (
-        <Panel style={{ paddingVertical: 6 }}>
-          {rows.map((r, i) => {
-            const tone = r.rejected ? 'red' : r.pending ? 'amber' : r.days === null ? 'neutral' : r.days < 0 ? 'red' : r.days <= partnerRules().expiryWarningDays ? 'amber' : 'green';
-            const label = r.rejected ? 'Rejected' : r.pending ? 'Under review' : r.days === null ? 'Not recorded' : r.days < 0 ? 'Expired' : r.days <= partnerRules().expiryWarningDays ? 'Expiring soon' : 'Valid';
-            return (
-              <Pressable key={r.key} onPress={r.onPress} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.docRow, i === rows.length - 1 && { borderBottomWidth: 0 }, hovered && { backgroundColor: '#FAFAFB' }]}>
-                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                  <View style={styles.docTop}>
-                    <Text style={styles.docTitle} numberOfLines={1}>{r.title}</Text>
-                    <Badge label={label} tone={tone} />
-                  </View>
-                  <View style={styles.docTop}>
-                    <Text style={styles.docSub} numberOfLines={1}>{r.sub}</Text>
-                    <Text style={styles.docDate}>{r.date ? displayDate(r.date) : 'Awaiting verification'}</Text>
-                  </View>
+      <View style={styles.column}>
+        <Heading title="Fleet compliance" meta={`${rows.length} ${rows.length === 1 ? 'document' : 'documents'}`} />
+        {rows.length === 0 ? <Empty icon="document-text-outline" title="No fleet documents yet" text="Add vehicles and drivers in Fleet; their document validity appears here." /> : (
+          <View style={{ gap: 10 }}>
+            {owners.map((o) => (
+              <Pressable key={o.id} onPress={o.onPress} accessibilityRole="button" accessibilityLabel={`${o.title}: ${o.docs.map((r) => `${r.sub} ${stateOf(r)[0]}`).join(', ')}`} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.card, (pressed || hovered) && styles.cardOn]}>
+                <Text style={styles.owner} numberOfLines={1}>{o.title}</Text>
+                <View style={styles.tiles}>
+                  {o.docs.map((r) => {
+                    const [label, tone] = stateOf(r);
+                    return (
+                      <View key={r.key} style={[styles.tile, { backgroundColor: STATE[tone].bg }]}>
+                        <Text style={styles.tileName} numberOfLines={1} adjustsFontSizeToFit>{r.sub}</Text>
+                        <Text style={styles.tileDate} numberOfLines={1} adjustsFontSizeToFit>{r.date ? displayDate(r.date) : 'No date'}</Text>
+                        <Text style={[styles.tileState, { color: STATE[tone].fg }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
+                      </View>
+                    );
+                  })}
                 </View>
-                <Ionicons name="chevron-forward" size={15} color="#A9AEB8" />
               </Pressable>
-            );
-          })}
-        </Panel>
-      )}
-      <View style={{ height: 24 }} />
-      <SectionLine title="Business documents" />
-      <Notice tone="neutral" icon="lock-closed-outline" title="Locked after approval" text="To replace a business document, contact NESAM partner support. Vehicle documents are renewed from each vehicle." style={{ marginBottom: 16 }} />
-      <Panel style={{ paddingVertical: 6 }}>
-        {groups.map(([title, files, sub], i) => (
-          <View key={title} style={[styles.group, i === groups.length - 1 && { borderBottomWidth: 0 }]}>
-            <View style={styles.docTop}>
-              <Text style={styles.docTitle}>{title}</Text>
-              {files?.length ? null : <Text style={styles.docDate}>No files</Text>}
-            </View>
-            {sub ? <Small>{sub}</Small> : null}
-            {files?.length ? <View style={{ marginTop: 6 }}>{files.map((file) => <FileRow key={file.path} file={file} />)}</View> : null}
+            ))}
           </View>
-        ))}
-      </Panel>
+        )}
+        <View style={{ height: 22 }} />
+        <Heading title="Business documents" />
+        <View style={styles.locked}>
+          <Ionicons name="lock-closed-outline" size={14} color={colors.muted} />
+          <Text style={styles.lockedText}>Locked after approval. To replace one, contact NESAM partner support. Vehicle documents are renewed from each vehicle.</Text>
+        </View>
+        <Panel style={{ paddingVertical: 6 }}>
+          {groups.map(([title, files, sub], i) => (
+            <View key={title} style={[styles.group, i === groups.length - 1 && { borderBottomWidth: 0 }]}>
+              <Text style={styles.docTitle}>{title}</Text>
+              {sub ? <Text style={styles.docSub}>{sub}</Text> : null}
+              {files?.length ? <View style={{ marginTop: 6, alignSelf: 'stretch' }}>{files.map((file) => <FileRow key={file.path} file={file} />)}</View> : <Text style={styles.docSub}>No files</Text>}
+            </View>
+          ))}
+        </Panel>
+      </View>
     </Page>
+  );
+}
+
+const STATE = {
+  red: { bg: '#FFF1F1', fg: '#C8171D' },
+  amber: { bg: '#FFF7E8', fg: '#946000' },
+  green: { bg: '#EDF7F1', fg: '#167A50' },
+  neutral: { bg: '#F6F7F9', fg: '#6F7785' },
+};
+
+/** A centred section name with its count beside it. */
+function Heading({ title, meta }: { title: string; meta?: string }) {
+  return (
+    <View style={styles.heading}>
+      <Text style={styles.headingText} accessibilityRole="header">{title}</Text>
+      {meta ? <View style={styles.headingTag}><Text style={styles.headingMeta}>{meta}</Text></View> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  file: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
-  fileName: { flex: 1, fontFamily, fontSize: 13, color: colors.ink },
+  column: { width: '100%', maxWidth: 560, alignSelf: 'center' },
+  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 12 },
+  headingText: { fontFamily, fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.ink },
+  headingTag: { paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.white },
+  headingMeta: { fontFamily, fontSize: 11, lineHeight: 15, fontWeight: '600', color: '#475569' },
+  card: { alignItems: 'center', gap: 9, padding: 11, borderRadius: 16, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.white },
+  cardOn: { borderColor: '#F7CDD3', backgroundColor: '#FFFBFB' },
+  owner: { fontFamily, fontSize: 14, lineHeight: 19, fontWeight: '700', letterSpacing: 0.3, color: colors.ink, textAlign: 'center' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'stretch', gap: 6 },
+  tile: { flexGrow: 1, flexBasis: '30%', minWidth: 0, alignItems: 'center', paddingVertical: 7, paddingHorizontal: 4, borderRadius: 10 },
+  tileName: { fontFamily, fontSize: 10.5, lineHeight: 14, color: colors.muted, textAlign: 'center' },
+  tileDate: { fontFamily, fontSize: 11.5, lineHeight: 16, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  tileState: { fontFamily, fontSize: 10.5, lineHeight: 14, fontWeight: '700', textAlign: 'center' },
+  locked: { alignItems: 'center', gap: 4, paddingHorizontal: 14, marginBottom: 12 },
+  lockedText: { fontFamily, fontSize: 11.5, lineHeight: 17, color: colors.muted, textAlign: 'center' },
+  file: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 11, borderTopWidth: 1, borderTopColor: '#F1F2F5' },
+  fileName: { flexShrink: 1, fontFamily, fontSize: 13, color: colors.ink },
   open: { fontFamily, fontSize: 12.5, color: colors.primary, fontWeight: '600' },
-  docRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F2F5' },
-  docTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  docTitle: { flexShrink: 1, fontFamily, fontSize: 13.5, fontWeight: '600', color: colors.ink },
-  docSub: { flexShrink: 1, fontFamily, fontSize: 12, color: colors.muted },
-  docDate: { fontFamily, fontSize: 12, color: colors.muted },
-  group: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F2F5' },
+  docTitle: { fontFamily, fontSize: 13.5, fontWeight: '600', color: colors.ink, textAlign: 'center' },
+  docSub: { fontFamily, fontSize: 12, color: colors.muted, textAlign: 'center' },
+  group: { alignItems: 'center', gap: 2, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F2F5' },
 });

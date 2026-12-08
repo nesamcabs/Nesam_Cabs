@@ -34,6 +34,7 @@ export { saveServiceRule, setServiceRuleStatus } from './serviceRules';
 export { issuePenalty, transitionPenalty, acknowledgePenalty, disputePenalty } from './penalties';
 export { requestDutyCancellation, submitPartnerRequest, decidePartnerRequest, acknowledgeAssignment, setVehicleAvailability, createWalletRecharge, verifyWalletRecharge, getDuesSummary, createDuesPayment, verifyDuesPayment, setSecurityDeposit, requestDepositRefund, createDepositPayment, verifyDepositPayment } from './partnerOps';
 export { setFleetBidding } from './fleetBidding';
+export { setFleetDuties } from './fleetDuties';
 export { advanceTrip, verifyBoarding, overrideReachedPickup, officeCloseTrip, recordTripTrack, previewTripEnd } from './trips';
 export { saveTariffConfig, quoteBooking } from './quote';
 export { saveTariffSection } from './tariffSections';

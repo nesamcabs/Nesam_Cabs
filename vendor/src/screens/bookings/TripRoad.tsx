@@ -1,5 +1,5 @@
-// The "Trip Road" top and empty list of My Trips: the five stages as stops on one dashed road, a pickup-to-drop picture when a
-// list is empty, and shortcuts to the past trips so an empty page still leads somewhere.
+// The "Trip Road" top and empty list of My Trips: the five stages as stops on one dashed road, and a pickup-to-drop picture when
+// a list is empty.
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -75,33 +75,6 @@ export function EmptyRoad({ title, text, action }: { title: string; text: string
   );
 }
 
-const PAST: { id: Stage; label: string; icon: IconName; fg: string; bg: string }[] = [
-  { id: 'Completed', label: 'Completed trips', icon: 'checkmark-done', fg: colors.success, bg: colors.successSoft },
-  { id: 'Cancelled', label: 'Cancelled trips', icon: 'close', fg: colors.primary, bg: colors.primarySoft },
-];
-
-/** One-tap rows to the finished and cancelled trips; a stage with none is left out. */
-export function PastTrips({ counts, onChange }: { counts: Record<Stage, number>; onChange: (s: Stage) => void }) {
-  const rows = PAST.filter((r) => counts[r.id] > 0);
-  if (!rows.length) return null;
-  return (
-    <View style={{ marginTop: 18 }}>
-      <Text style={s.pastTitle} accessibilityRole="header">Your past trips</Text>
-      <View style={s.pastList}>
-        {rows.map((r, i) => (
-          <Pressable key={r.id} onPress={() => onChange(r.id)} accessibilityRole="button" accessibilityLabel={`${r.label}, ${counts[r.id]}`}
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.pastRow, i > 0 && s.pastSplit, (pressed || hovered) && { backgroundColor: colors.bg }]}>
-            <View style={[s.pastTile, { backgroundColor: r.bg }]}><Ionicons name={r.icon} size={17} color={r.fg} /></View>
-            <Text style={s.pastLabel} numberOfLines={1}>{r.label}</Text>
-            <Text style={s.pastCount}>{counts[r.id]}</Text>
-            <Ionicons name="chevron-forward" size={15} color={colors.faint} />
-          </Pressable>
-        ))}
-      </View>
-    </View>
-  );
-}
-
 const s = StyleSheet.create({
   road: { flexDirection: 'row', paddingTop: 10, paddingBottom: 9, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, marginBottom: 16 },
   roadLine: { position: 'absolute', left: '10%', right: '10%' },
@@ -126,11 +99,4 @@ const s = StyleSheet.create({
   emptyText: { fontSize: 11.5, color: colors.muted, textAlign: 'center', lineHeight: 16, marginTop: 3 },
   // The button keeps its own width, in the middle.
   emptyAction: { alignItems: 'center', marginTop: 10 },
-  pastTitle: { fontSize: 12, fontWeight: '600', color: colors.muted, marginBottom: 8 },
-  pastList: { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, overflow: 'hidden' },
-  pastRow: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 54, paddingHorizontal: 12, paddingVertical: 10 },
-  pastSplit: { borderTopWidth: 1, borderTopColor: colors.divider },
-  pastTile: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  pastLabel: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: '600', color: colors.ink },
-  pastCount: { fontSize: 15, fontWeight: '700', color: colors.ink },
 });

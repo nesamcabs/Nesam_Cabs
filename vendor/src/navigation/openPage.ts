@@ -1,6 +1,6 @@
 // Where a notification's call-to-action (in-app popup, Alerts list or push tap) leads. Page names come from the server
 // (functions notifications `cta.page`) and utils/notificationModel ctaOf.
-import { goSection, navigationRef } from './navigationRef';
+import { goSection, navigationRef, openWallet } from './navigationRef';
 
 export function openPage(page: string, bookingId?: string): void {
   if (!navigationRef.isReady()) return;
@@ -24,7 +24,7 @@ export function openPage(page: string, bookingId?: string): void {
       return navigationRef.navigate('DriverTripRequests');
     case 'wallet':
     case 'payouts':
-      return goSection('Account');
+      return openWallet();
     case 'earnings':
     case 'statements':
       return goSection('Earnings');
@@ -46,7 +46,7 @@ export function openPage(page: string, bookingId?: string): void {
     case 'account':
       return goSection('Account');
     case 'penalties':
-      return goSection('Account', { tab: 'Penalties' });
+      return openWallet('Penalties');
     default:
       return navigationRef.navigate('Alerts');
   }

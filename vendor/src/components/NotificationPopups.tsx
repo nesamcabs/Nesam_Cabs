@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NotificationCategory, PartnerNotification } from '../types/notifications';
 import { CATEGORY_LABEL, TONE_COLORS, toneOf } from '../utils/notificationModel';
 import { parseDutyNotice, type DutyNotice } from '../utils/dutyNotice';
+import { noticeRow } from '../utils/noticeRow';
 import { pickupLabel, townOf } from './kit/format';
 import { NesamStrip } from './kit/NesamStrip';
 import { playTone } from '../services/notificationService';
@@ -22,9 +23,9 @@ const ICONS: Record<NotificationCategory, React.ComponentProps<typeof Ionicons>[
 };
 
 /**
- * Colour-coded popups for important new events, with a tone per type: new trip,
- * approval/confirmation, general. Quiet inbox entries and everything that was
- * already there when the app opened never pop up. Critical alerts stay until dismissed.
+ * A colour-coded popup for every new notification, with a tone per type: new trip,
+ * approval/confirmation, general. Quiet inbox entries pop up too, as in the driver app;
+ * what was already there when the app opened does not. Critical alerts stay until dismissed.
  */
 export function NotificationPopups({ notifications, onOpen, onRead }: { notifications: PartnerNotification[]; onOpen: (n: PartnerNotification) => void; onRead: (n: PartnerNotification) => void }) {
   const seen = useRef<Set<string> | null>(null);
@@ -38,7 +39,7 @@ export function NotificationPopups({ notifications, onOpen, onRead }: { notifica
     const fresh = notifications.filter((n) => !seen.current!.has(n.id));
     fresh.forEach((n) => seen.current!.add(n.id));
     const now = Date.now();
-    const show = fresh.filter((n) => !n.read && n.popup && !n.popupStyle && !n.popupOff && now - (n.createdAtMs || now) < FRESH_MS);
+    const show = fresh.filter((n) => !n.read && !n.popupStyle && !n.popupOff && now - (n.createdAtMs || now) < FRESH_MS);
     if (!show.length) return;
     setPopups((cur) => [...cur, ...show.map((n) => ({ key: `${n.id}-${now}`, n }))].slice(-8));
     const lead = show.find((n) => n.severity === 'critical') ?? show[0]!;
@@ -132,6 +133,28 @@ function PopupCard({ n, onClose, onAct }: { n: PartnerNotification; onClose: () 
     const t = setTimeout(onClose, n.severity === 'warning' ? 12000 : 8000);
     return () => clearTimeout(t);
   }, [n.severity, onClose]);
+  // Anything but a duty is one small row, as in the driver app: tap it or the button to go there.
+  if (!duty) {
+    const row = noticeRow(n);
+    const route = row.route ? `${row.route.from} → ${row.route.to} · ` : '';
+    return (
+      <View style={[styles.card, styles.row, critical && { borderColor: tone.border }]} accessibilityRole={critical ? 'alert' : undefined}>
+        <View style={[styles.rowIcon, { backgroundColor: tone.bg }]}>
+          <Ionicons name={critical ? 'alert-circle-outline' : ICONS[n.category]} size={15} color={tone.bar} />
+        </View>
+        <Pressable onPress={onAct} style={styles.heading} accessible={false}>
+          <Text style={styles.title} numberOfLines={1}>{row.amount ? `${row.title} · ${row.amount}` : row.title}</Text>
+          <Text style={styles.rowDetail} numberOfLines={1}>{route}{shortMessage(row.detail, code)}</Text>
+        </Pressable>
+        <Pressable onPress={onAct} hitSlop={5} style={({ pressed }) => [styles.rowCta, { backgroundColor: tone.bar }, pressed && styles.pressed]} accessibilityRole="button">
+          <Text style={styles.ctaText} numberOfLines={1}>{n.ctaLabel}</Text>
+        </Pressable>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Dismiss notification" hitSlop={8} style={styles.rowClose}>
+          <Ionicons name="close" size={12} color="#6F7785" />
+        </Pressable>
+      </View>
+    );
+  }
   return (
     <View style={[styles.card, critical && { borderColor: tone.border, borderWidth: 1.5 }]} accessibilityRole={critical ? 'alert' : undefined}>
       <NesamStrip />
@@ -152,7 +175,7 @@ function PopupCard({ n, onClose, onAct }: { n: PartnerNotification; onClose: () 
           </Pressable>
         </View>
 
-        {duty ? <DutyBody d={duty} /> : <Text style={styles.message}>{shortMessage(n.message, code)}</Text>}
+        <DutyBody d={duty} />
 
         <View style={styles.foot}>
           <View style={styles.refBox}>
@@ -182,7 +205,11 @@ const styles = StyleSheet.create({
   meta: { fontSize: 9.5, lineHeight: 13, color: '#7A8494' },
   kind: { fontSize: 9.5, fontWeight: '700', letterSpacing: 0.7 },
   close: { width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F4F5F7', alignSelf: 'flex-start' },
-  message: { fontSize: 11.5, lineHeight: 16, color: '#334155' },
+  row: { maxWidth: 330, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 14 },
+  rowIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  rowDetail: { fontSize: 10.5, lineHeight: 14, color: '#6F7785' },
+  rowCta: { alignItems: 'center', justifyContent: 'center', minHeight: 26, paddingHorizontal: 10, borderRadius: 13 },
+  rowClose: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F4F5F7' },
   duty: { gap: 5, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: '#FBFCFD' },
   dutyTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   route: { flex: 1, minWidth: 0, gap: 1 },

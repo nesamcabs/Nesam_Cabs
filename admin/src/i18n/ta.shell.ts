@@ -49,6 +49,7 @@ export const TA_SHELL: Record<string, string> = {
   "Reports & GST": "அறிக்கைகள் & GST",
   "Reports & Analytics": "அறிக்கைகள் & பகுப்பாய்வு",
   "Fare Settings": "கட்டண அமைப்புகள்",
+  "Master Settings": "முதன்மை அமைப்புகள்",
   "Pricing & Fare Management": "விலை & கட்டண நிர்வாகம்",
   "Pricing & Fare": "விலை & கட்டணம்",
   "Offers & Coupons": "சலுகைகள் & கூப்பன்கள்",

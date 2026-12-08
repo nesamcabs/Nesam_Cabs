@@ -17,7 +17,7 @@ import { useNow } from '../trips/parts';
 import { BookingTicket, ReleasedCard, type Status } from './BookingTicket';
 import { OpenBookingCard } from './OpenBookingCard';
 import { liveLabel } from './TripTimeline';
-import { EmptyRoad, PastTrips, StageRoad } from './TripRoad';
+import { EmptyRoad, StageRoad } from './TripRoad';
 import { payoutOf, STAGE_BADGE, stageOf, type Stage } from './logic';
 import { colors } from '../../theme';
 import { useWindowWidth } from '../../theme/responsive';
@@ -86,15 +86,12 @@ export function BookingsScreen() {
           ]}
         </Grid>
       ) : (
-        <>
-          <EmptyRoad
-            title={service === 'All' ? SECTION[tab].empty : `No ${service} bookings here`}
-            text={service === 'All' ? SECTION[tab].hint : 'Choose All services to see every booking in this list.'}
-            action={service !== 'All' ? <Btn kind="secondary" title="Show all services" onPress={() => setService('All')} small />
-              : tab === 'Accepted' ? <Btn icon="search" title="Find a duty" onPress={() => goSection('Trips')} small /> : undefined}
-          />
-          {tab === 'Completed' || tab === 'Cancelled' ? null : <PastTrips counts={counts} onChange={setTab} />}
-        </>
+        <EmptyRoad
+          title={service === 'All' ? SECTION[tab].empty : `No ${service} bookings here`}
+          text={service === 'All' ? SECTION[tab].hint : 'Choose All services to see every booking in this list.'}
+          action={service !== 'All' ? <Btn kind="secondary" title="Show all services" onPress={() => setService('All')} small />
+            : tab === 'Accepted' ? <Btn icon="search" title="Find a duty" onPress={() => goSection('Trips')} small /> : undefined}
+        />
       )}
     </Page>
   );

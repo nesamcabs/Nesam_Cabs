@@ -96,3 +96,73 @@ html body .up-one .up-all .rb-error { margin: 0 12px 0 0; }
 html body .up-one .up-extra button { height: 34px; min-width: 150px; padding: 0 18px; border: 1px solid #f3c5ca; border-radius: 9px; background: #fff; color: #b30f20; font-size: 12px; font-weight: 600; cursor: pointer; }
 html body .up-one .up-extra button:hover:not(:disabled) { background: #fff6f6; }
 html body .up-one .up-extra button:disabled { opacity: .5; cursor: default; }
+
+/* ── The desk (8/12, same look as Inbox settings): controls at the left, live preview at the right. Only inside .up-desk. ── */
+html body .up-desk { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+html body .up-desk .up-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; min-width: 0; background: #eaecf0; }
+html body .up-desk .up-main.cols-one { grid-template-columns: minmax(0, 1fr); }
+html body .up-desk .up-main.cols-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html body .up-desk .up-main > * { grid-column: 1 / -1; min-width: 0; margin: 0; background: #fff; }
+html body .up-desk .up-main > .rb-lane { grid-column: auto; }
+html body .up-desk .up-main > .rb-lane:has(> .up-wide), html body .up-desk .up-main > .rb-lane:only-child, html body .up-desk .up-main.cols-two > .rb-lane:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* A group: small icon and name over a thin red line, then one row for each setting. */
+html body .up-desk .up-main .rb-lane { display: flex; flex-direction: column; padding: 14px 20px 14px; border-top: 0; }
+html body .up-desk .up-main .rb-tag { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding: 0 0 8px; border: 0; border-bottom: 2px solid #fdecee; background: transparent; text-align: left; }
+html body .up-desk .up-main .rb-tag::before { content: none; }
+html body .up-desk .up-main .rb-ico { width: auto; height: auto; border: 0; border-radius: 0; background: transparent; color: #d6162a; }
+html body .up-desk .up-main .rb-ico svg { width: 15px; height: 15px; }
+html body .up-desk .up-main .rb-tag h4 { margin: 0; color: #101828; font-size: 13px; font-weight: 700; }
+html body .up-desk .up-main .rb-fields { display: flex; flex-direction: column; align-items: stretch; gap: 0; min-width: 0; padding: 0; }
+/* A group that has the whole width puts its rows side by side. */
+html body .up-desk .up-main > .rb-lane:is(:only-child, :has(> .up-wide)) > .rb-fields:is(.up-two, .up-three),
+html body .up-desk .up-main.cols-two > .rb-lane:last-child:nth-child(odd) > .rb-fields:is(.up-two, .up-three) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 28px; }
+html body .up-desk .up-main > .rb-lane:is(:only-child, :has(> .up-wide)) > .rb-fields.up-three,
+html body .up-desk .up-main.cols-two > .rb-lane:last-child:nth-child(odd) > .rb-fields.up-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html body .up-desk .up-main .rb-fields.up-app-row { display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1fr) minmax(0, 1.7fr); align-items: start; column-gap: 28px; }
+
+html body .up-desk .up-main .rb-fields > :is(.rb-switch, .rb-tile) { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; min-height: 46px; padding: 0; border: 0; border-bottom: 1px solid #f2f4f7; border-radius: 0; background: transparent; }
+html body .up-desk .up-main .rb-fields > .rb-switch label { min-height: 44px; color: #344054; font-size: 12.5px; font-weight: 500; text-align: left; }
+html body .up-desk .up-main .rb-fields > .rb-tile > .rb-name { justify-content: flex-start; text-align: left; }
+html body .up-desk .up-main .rb-fields > .rb-tile > .rb-name :is(label, .up-name) { color: #344054; font-size: 12.5px; font-weight: 500; text-align: left; }
+html body .up-desk .up-main .rb-fields > .rb-tile > .rb-box { flex: none; width: 150px; height: 32px; border-radius: 8px; }
+html body .up-desk .up-main .rb-fields > .rb-tile > .rb-box input { font-size: 14px; }
+html body .up-desk .up-main .rb-fields > .rb-tile > .rb-box.up-text { flex: 0 1 62%; width: 62%; }
+html body .up-desk .up-main .rb-fields > .rb-tile > .rb-box.up-text input { font-size: 13px; }
+html body .up-desk .up-main .rb-fields > .rb-tile > .rb-seg { flex: 0 1 250px; min-height: 34px; padding: 3px; }
+html body .up-desk .up-main.cols-three .rb-fields > .rb-tile:has(> .rb-seg) { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; }
+html body .up-desk .up-main.cols-three .rb-fields > .rb-tile > .rb-seg { flex: none; }
+html body .up-desk .up-main.cols-three .rb-fields > .rb-tile > .rb-box { width: 96px; }
+html body .up-desk .up-main .rb-fields > .rb-tile > .rb-switch.up-state { width: auto; height: auto; min-height: 0; padding: 0; border: 0; background: transparent; }
+html body .up-desk .up-main .rb-fields > .rb-tile > .rb-switch.up-state label { gap: 8px; min-height: 44px; font-size: 11.5px; }
+html body .up-desk .up-main .rb-fields > .rb-tile.up-contacts { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; padding-top: 10px; border-bottom: 0; }
+html body .up-desk .up-main .rb-fields > .rb-tile.up-contacts > .rb-box.up-text { flex: none; width: 100%; height: 38px; }
+html body .up-desk .up-main .up-contacts .up-add { align-self: flex-start; }
+
+/* Incentive plans: their switches are rows too. */
+html body .up-desk .up-main .ip-plan .rb-switch { min-height: 46px; padding: 0; border: 0; border-bottom: 1px solid #f2f4f7; border-radius: 0; background: transparent; }
+html body .up-desk .up-main .ip-plan .rb-switch label { color: #344054; font-size: 12.5px; font-weight: 500; text-align: left; }
+html body .up-desk .up-main .ip-plan { padding-top: 4px; }
+
+/* Live preview */
+html body .up-now { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px 16px; border-left: 1px solid #eaecf0; background: #fffafa; }
+html body .up-now h4 { display: flex; align-items: center; gap: 8px; margin: 0; color: #101828; font-size: 13px; font-weight: 700; }
+html body .up-now h4 svg { color: #d6162a; }
+html body .up-now ul { display: flex; flex: 1; flex-direction: column; margin: 0; padding: 4px 14px; list-style: none; border: 1px solid #f3c5ca; border-radius: 14px; background: #fff; box-shadow: 0 10px 24px -18px rgba(143, 14, 28, .45); }
+html body .up-now li { position: relative; padding: 9px 0 9px 16px; color: #98a2b3; font-size: 12px; line-height: 1.5; text-align: left; }
+html body .up-now li + li { border-top: 1px dashed #f2e3e5; }
+html body .up-now li::before { content: ""; position: absolute; top: 15px; left: 0; width: 7px; height: 7px; border-radius: 50%; background: #d0d5dd; }
+html body .up-now li.is-on { color: #101828; font-weight: 500; }
+html body .up-now li.is-on::before { background: #d6162a; }
+html body .up-now q { display: block; margin-top: 6px; padding: 7px 11px; border-radius: 4px 12px 12px 12px; background: #f2f4f7; color: #344054; font-weight: 400; quotes: none; }
+
+@media (max-width: 1200px) {
+  html body .up-desk { grid-template-columns: minmax(0, 1fr); }
+  html body .up-now { border-left: 0; border-top: 1px solid #eaecf0; }
+  html body .up-desk .up-main.cols-three { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  html body .up-desk .up-main.cols-two { grid-template-columns: minmax(0, 1fr); }
+  html body .up-desk .up-main > .rb-lane { grid-column: 1 / -1; }
+  html body .up-desk .up-main > .rb-lane > .rb-fields:is(.up-two, .up-three, .up-app-row) { grid-template-columns: minmax(0, 1fr) !important; }
+}

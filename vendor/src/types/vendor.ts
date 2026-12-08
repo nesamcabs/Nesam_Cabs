@@ -293,6 +293,8 @@ export interface VendorRecord {
   uid: string;
   /** The partner's switch: their drivers may bid (written by the server). */
   fleetBidding?: boolean;
+  /** The partner's switch: false = their drivers are shown no duties (written by the server). */
+  fleetDuties?: boolean;
   phone: string;
   status: VendorStatus;
   onboardingStep: number;

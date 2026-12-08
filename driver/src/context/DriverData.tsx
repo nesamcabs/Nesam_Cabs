@@ -27,7 +27,7 @@ import {
   subscribeToOfficeDuties,
   subscribeToPartnerRules,
   subscribeToOpenMarketplace,
-  subscribeToFleetBidding,
+  subscribeToFleetSwitches,
   subscribeToCategoryNames,
   subscribeToLinkedVehicle,
   type CategoryNames,
@@ -306,9 +306,11 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
   useEffect(() => watchDepositPolicy(setDepositPolicy), []);
   useEffect(() => (fleetVendor ? undefined : watchDeposit(driverId, setMyDeposit)), [driverId, fleetVendor]);
   const unpaid = !fleetVendor && !!myDeposit && depositDue(depositPolicy, myDeposit) > 0;
-  const [fleetBidding, setFleetBidding] = useState(false);
-  useEffect(() => (fleetVendor ? subscribeToFleetBidding(fleetVendor, setFleetBidding) : undefined), [fleetVendor]);
-  const canBid = !fleetVendor || fleetBidding;
+  const [fleetSwitches, setFleetSwitches] = useState({ bidding: false, duties: true });
+  useEffect(() => (fleetVendor ? subscribeToFleetSwitches(fleetVendor, setFleetSwitches) : undefined), [fleetVendor]);
+  const canBid = !fleetVendor || fleetSwitches.bidding;
+  // The partner's "Driver duties" switch: off, a fleet driver is shown no new duty.
+  const dutiesOff = !!fleetVendor && !fleetSwitches.duties;
   const [officeDuties, setOfficeDuties] = useState<unknown>(null);
   useEffect(() => subscribeToOfficeDuties(setOfficeDuties), []);
   // Rules & Limits → who sees which duty, and which lower cab categories a driver gets (both kinds of driver).
@@ -391,7 +393,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       const access = driverDutyAccess(account.driver, myVehicle, o, visibility);
       return access === 'none' ? [] : [access === 'view' ? { ...o, viewOnly: true } : o];
     });
-    const wanted: MarketplaceOffer[] = [
+    const wanted: MarketplaceOffer[] = dutiesOff ? forMyVehicle.filter((o) => requested.has(o.bookingId)) : [
       ...livePriority.map(({ updatedMs: _u, ...o }) => named(o)).filter(shown),
       ...forMyVehicle.filter((o) => requested.has(o.bookingId) || (!officeOff.includes(officeTypeName(o)) && (!!fleetVendor || !drivePrefs.off.includes(tripName(o))) && onWay(o))),
     ];
@@ -442,7 +444,7 @@ export function DriverDataProvider({ account, children }: { account: DriverAccou
       rulesVersion,
       autoOrBike: !!myVehicle && ['auto', 'bike'].includes(String(vehicleTierOf(myVehicle))),
     };
-  }, [visibility, operations, rulesVersion, account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, officeOff, drivePrefs.off, heading, here, offersError, dispatchOffersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id, reportingMinutes, canBid, unpaid, depositPolicy]);
+  }, [visibility, operations, rulesVersion, account, clock, dutySince, requestsPaused, bookings, bookingsLoaded, bookingsError, activeTrip, canBrowse, rawOffers, priorityOffers, categoryNames, typesOff, officeOff, drivePrefs.off, heading, here, offersError, dispatchOffersError, myTripRequests, payouts, notifications, penalties, deviceWarning, wallet, ledger, walletError, rules, cancellations, cancelPolicy, shifts, shiftsLoaded, refreshShifts, myVehicle, fleetVendor, pairedId, linked.id, reportingMinutes, canBid, dutiesOff, unpaid, depositPolicy]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

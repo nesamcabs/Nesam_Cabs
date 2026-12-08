@@ -1,0 +1,16 @@
+/* Updates → Inbox: the template list and the notes. Red + white like the rest of Updates; every rule starts with .ibs or .up-page. */
+.up-page .rb-fields.ibs-one { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.up-page .ibs-help { margin: 0; color: #667085; font-size: 12.5px; line-height: 1.5; text-align: left; }
+.up-page .ibs-help b { color: #101828; }
+.up-page .ibs-help code { margin: 0 4px; padding: 1px 7px; border-radius: 6px; background: #fde8ea; color: #d6162a; font-size: 12px; }
+.up-page .ibs-tpl { display: grid; grid-template-columns: 110px 190px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px; border: 1px solid #f0d4d7; border-radius: 12px; background: #fff; }
+.up-page .ibs-tpl.is-off { opacity: 0.6; background: #fafafa; }
+.up-page .ibs-tpl .rb-switch { margin: 0; }
+.up-page .ibs-tpl :is(input.ibs-name, textarea) { width: 100%; padding: 8px 10px; border: 1px solid #e4e7ec; border-radius: 8px; background: #fff; color: #101828; font: inherit; font-size: 13px; text-align: left; }
+.up-page .ibs-tpl textarea { resize: vertical; }
+.up-page .ibs-tpl :is(input.ibs-name, textarea):focus-visible { border-color: #d6162a; outline: 0; }
+.up-page .ibs-tools { display: flex; gap: 6px; }
+.up-page .ibs-tools button, .up-page .ibs-add { padding: 6px 12px; border: 1px solid #f0d4d7; border-radius: 8px; background: #fff; color: #d6162a; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.up-page .ibs-tools button:disabled, .up-page .ibs-add:disabled { opacity: 0.45; cursor: not-allowed; }
+.up-page .ibs-add { align-self: flex-start; border-style: dashed; }
+@media (max-width: 900px) { .up-page .ibs-tpl { grid-template-columns: 1fr; } }

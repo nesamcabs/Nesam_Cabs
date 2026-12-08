@@ -246,8 +246,8 @@ export function ChooseStep() {
               <aside className="hillnote" role="status">
                 <span className="hillnote__icon" aria-hidden="true"><Icon name="mountain" size={20} /></span>
                 <div className="hillnote__text">
-                  <strong>{t('Hill station')} · {q.hillStations.map((h) => h.name).join(', ')}</strong>
-                  <span>{q.breakup?.lines.some((l) => l.key === 'hillStation') ? t('A hill station charge is added to your fare.') : t('A hill station charge is added to your fare and confirmed by our team.')}</span>
+                  <strong><span className="hillnote__label">{t('Hill station')} · </span>{q.hillStations.map((h) => h.name).join(', ')}</strong>
+                  <span>{q.breakup?.lines.some((l) => l.key === 'hillStation') ? t('Hill charge added to fare.') : t('Hill charge added, team will confirm.')}</span>
                   {tripType === 'Round Trip' ? <span>{t('5-hour and 8-hour packages do not apply.')}</span> : null}
                 </div>
               </aside>

@@ -39,6 +39,7 @@ import { DUTY_VISIBILITY_PATH, dutyKindOf, panelOfDriver, visibilityBlocker } fr
 import { localDutyForAccept, refreshShiftSummary } from './localShifts';
 import { openVendorAssignment } from './vendorReliability';
 import { FLEET_BIDDING_OFF, fleetBiddingOn } from './fleetBidding';
+import { FLEET_DUTIES_OFF, fleetDutiesOn } from './fleetDuties';
 
 export const POSTING_MODES = ['accept_offer', 'bid_review'] as const;
 export type PostingMode = (typeof POSTING_MODES)[number];
@@ -165,6 +166,7 @@ export const claimMarketplaceDuty = onCall({ timeoutSeconds: 60 }, async (reques
         const fleet = (await tx.get(db.doc(`vendors/${fleetVendorId}`))).data();
         if (!fleet || !approved(fleet.status)) throw new HttpsError('failed-precondition', 'Your fleet partner account is not active.', { code: 'vendor-inactive' });
         if (!vendorDocsComplete(fleet)) throw new HttpsError('failed-precondition', 'Your fleet partner’s documents are not verified yet, so NESAM duties cannot be taken.', { code: 'documents-required' });
+        if (!fleetDutiesOn(fleet)) throw new HttpsError('failed-precondition', FLEET_DUTIES_OFF, { code: 'fleet-duties-off' });
         vendorName = text(fleet.companyName || fleet.name);
       }
       responsibleName = fleetVendorId ? vendorName : text(party.data.name);
@@ -299,6 +301,7 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
       if (!fleet || !approved(fleet.status)) throw new HttpsError('failed-precondition', 'Your fleet partner account is not active.', { code: 'vendor-inactive' });
       if (!vendorDocsComplete(fleet)) throw new HttpsError('failed-precondition', 'Your fleet partner’s documents are not verified yet, so NESAM duties cannot be taken.', { code: 'documents-required' });
       fleetVendorName = text(fleet.companyName || fleet.name);
+      if (!fleetDutiesOn(fleet)) throw new HttpsError('failed-precondition', FLEET_DUTIES_OFF, { code: 'fleet-duties-off' });
       // Their own partner decides whether drivers bid at all.
       if (!fleetBiddingOn(fleet)) throw new HttpsError('failed-precondition', FLEET_BIDDING_OFF, { code: 'fleet-bidding-off' });
       if (!text(party.data.assignedVehicleId)) throw new HttpsError('failed-precondition', 'Attach an approved vehicle to your profile before taking duties.', { code: 'no-vehicle' });

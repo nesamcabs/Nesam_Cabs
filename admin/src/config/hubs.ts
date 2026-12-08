@@ -7,7 +7,7 @@ export interface HubDef { id: string; label: string; /** Written on the drop-dow
 
 export const HUBS: HubDef[] = [
   {
-    id: "hub-nesam-cabs", label: "Nesam Cabs", barTitle: "NESAM TOURS & TRAVELS PVT LTD", icon: "building-2", section: "Administration",
+    id: "hub-nesam-cabs", label: "Master Settings", barTitle: "NESAM TOURS & TRAVELS PVT LTD", icon: "building-2", section: "Administration",
     // 7 Dec: App Update, Staff & Access and Security & Audit moved in from their own menu rows; each tab has its own icon.
     // Ledger in Apps, Commission, Bulk Wallet and Weekly Incentive moved in from Money Switches.
     tabs: [

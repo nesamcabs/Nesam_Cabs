@@ -1,5 +1,6 @@
 import { DEFAULT_GST_RATE } from './domain/gst';
 import { fleetBiddingOn } from './fleetBidding';
+import { fleetDutiesOn } from './fleetDuties';
 import { partnerRulesOf } from './domain/partnerRules';
 import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
 import { bookingAddOnsOf } from './domain/bookingAddOns';
@@ -504,12 +505,15 @@ async function announce(bookingId: string, b: DocumentData, offer: DocumentData,
   };
   // Rules & Limits → who sees which duty: a panel switched off for this kind is not told.
   const kind = dutyKindOf(offerDutyFacts(offer), b, offer.rideNow, millisOf(offer.publishedAt) ?? nowMs, pickupMs, nowMs);
+  // A partner who has switched duties off for their drivers: those drivers are not told.
+  const dutiesOff = new Set(vendors.docs.filter((v) => !fleetDutiesOn(v.data())).map((v) => v.id));
   // A partner released from this duty after a failed commitment cannot take it, so is not told about it either.
   const excluded = new Set<string>(Array.isArray(offer.excludedPartners) ? offer.excludedPartners : []);
   const targets: { id: string; type: 'driver' | 'vendor' }[] = [
     ...(audience === 'vendors' || !audienceAllows(offer, 'driver') ? [] : drivers.docs
       .filter((d) => d.data().fleetStatus !== 'Suspended' && !excluded.has(d.id) && !(d.data().vendorId && excluded.has(String(d.data().vendorId))))
       .filter((d) => (!onDuty || onDuty.has(d.id)) && mayTake(d.id, d.data()) && !driverGroupBlocker(offer, !!d.data().vendorId))
+      .filter((d) => !dutiesOff.has(String(d.data().vendorId ?? '')))
       // A vendor driver is not told about a duty type the office has switched off for them.
       .filter((d) => !dutyTypeBlocker(officeDuties.data(), d.id, d.data(), b))
       .filter((d) => panelShows(visibility.data(), panelOfDriver(d.data()), kind))
@@ -963,6 +967,7 @@ export async function awardBid(tripId: string, bidId: string, by: { uid: string;
         const fleet = (await tx.get(db.doc(`vendors/${fleetVendorId}`))).data();
         if (!fleet || !approved(fleet.status)) throw new HttpsError('failed-precondition', 'The driver’s Nesam partner is not active.');
         // Switched off since the bid was placed: the partner no longer takes it on.
+        if (!fleetDutiesOn(fleet)) throw new HttpsError('failed-precondition', 'The driver’s Nesam partner has switched off duties for their drivers, so this bid cannot be accepted.', { code: 'fleet-duties-off' });
         if (!fleetBiddingOn(fleet)) throw new HttpsError('failed-precondition', 'The driver’s Nesam partner has switched off driver bidding, so this bid cannot be accepted.', { code: 'fleet-bidding-off' });
         vendorName = text(fleet.companyName || fleet.name);
       }
