@@ -192,6 +192,7 @@ function WalletOverview() {
           stateColor={negative ? nx.red : WALLET_BLUE}
         />
       </View>
+      {recharge.below}
       {recharge.historyRow}
       {/* Longer explanations sit under the pair, across the full width. */}
       {negative ? <NxInfo tone="red" style={styles.walletNote}>Cash fares you collected exceed your earnings. Upcoming earnings settle this first, or you can pay below.</NxInfo> : null}

@@ -273,12 +273,16 @@ export function useSecurityRecharge() {
       value={formatINR(held)}
       state={badge.label}
       stateColor={toneColor}
-    >
-      {/* Gone once the deposit is paid in full: only the card stays. */}
-      {canRecharge ? <NxButton compact title={`Pay ${formatINR(remaining)}`} accessibilityLabel={`Pay deposit ${formatINR(remaining)}`} onPress={ask} style={styles.rechargePay} /> : null}
+    />
+  );
+
+  // Under the two cards, so both stay the same: the pay button (gone once paid in full) and any note about the deposit.
+  const below = (
+    <>
+      {canRecharge ? <NxButton title={`Pay security deposit ${formatINR(remaining)}`} accessibilityLabel={`Pay deposit ${formatINR(remaining)}`} onPress={ask} style={styles.rechargePay} /> : null}
       {!required && !closed && !held ? <Text style={styles.rechargeHint}>NESAM has not set the deposit amount yet.</Text> : null}
       {deposit?.status === 'Refund requested' ? <Text style={styles.rechargeHint}>The refund is processed after open duties and outstanding accounts are cleared.</Text> : null}
-    </WalletHalf>
+    </>
   );
 
   // Its own line under the two cards, cut like a ticket: a stub, a row of perforations, then the words.
@@ -335,7 +339,7 @@ export function useSecurityRecharge() {
   );
 
   // `due` stays 0 until the driver's own record has loaded.
-  return { card, historyRow, dialogs, ask, canRecharge, due: deposit ? remaining : 0, message: msg };
+  return { card, below, historyRow, dialogs, ask, canRecharge, due: deposit ? remaining : 0, message: msg };
 }
 
 const QUICK_AMOUNTS = [200, 500, 1000, 2000];
@@ -462,7 +466,7 @@ const styles = StyleSheet.create({
   halfTitle: { fontSize: 10, lineHeight: 13, fontWeight: '800', letterSpacing: 1, color: nx.muted, textAlign: 'center' },
   halfValue: { fontSize: 18, lineHeight: 23, fontWeight: '700', letterSpacing: -0.4, color: nx.ink, textAlign: 'center' },
   halfState: { fontSize: 11.5, lineHeight: 15, fontWeight: '800', textAlign: 'center' },
-  rechargePay: { alignSelf: 'stretch', marginTop: 8 },
+  rechargePay: { alignSelf: 'stretch', marginBottom: 10 },
   rechargeHint: { fontSize: 11, lineHeight: 16, color: nx.muted, textAlign: 'center', marginTop: 8 },
   rechargeNote: { fontSize: 11, lineHeight: 16, color: nx.muted, marginTop: 10 },
   ticket: { flexDirection: 'row', alignItems: 'center', height: 50, marginBottom: 12, borderRadius: 14, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: nx.white, overflow: 'hidden', paddingRight: 12 },

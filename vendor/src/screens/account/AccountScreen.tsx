@@ -1,7 +1,7 @@
 // Profile — who is signed in with Notifications and Call support, the switches, the account menu (wallet, business, bank,
 // documents, agreements), then support and sign out. The wallet and its history have a page of their own.
 import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Alert, Animated, Easing, Image, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated,Easing, Image, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +18,7 @@ import { DriverBiddingCard } from './DriverBiddingCard';
 import { DriverDutiesCard } from './DriverDutiesCard';
 import { NesamScoreStrip } from './NesamScore';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
+import { SignOutDialog } from './SignOutDialog';
 import { LoginDevicesSheet } from '../../components/LoginDevicesSheet';
 import { depositDue } from '../money/WalletScreen';
 import { rupees } from '../../components/kit/format';
@@ -190,6 +191,7 @@ export function AccountScreen() {
   const [phones, setPhones] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deletionOpen, setDeletionOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
   const alerts = Math.max(unreadCount, unacknowledged.length);
   const name = profile.companyName || 'Fleet partner';
   const vendorId = `NSM-VN-${profile.id.slice(0, 6).toUpperCase()}`;
@@ -200,10 +202,6 @@ export function AccountScreen() {
   const toDeposit = depositDue(deposit, depositPolicy);
   const walletSub = owes ? `Dues pending ${rupees(-wallet.available)}` : `Balance ${rupees(wallet.available)}`;
 
-  const confirmSignOut = () => Alert.alert('Log out?', 'You will need to verify your phone number again to log back in.', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Log out', style: 'destructive', onPress: signOut },
-  ]);
   const requestDeletion = () => {
     setDeletionOpen(false);
     if (deleting) return;
@@ -318,7 +316,7 @@ export function AccountScreen() {
           iconColor={colors.primary}
           danger
           last
-          onPress={confirmSignOut}
+          onPress={() => setSignOutOpen(true)}
         />
       </View>
     </View>
@@ -334,6 +332,7 @@ export function AccountScreen() {
       ) : <View style={{ gap: 16 }}>{identity}{switches}{menu}</View>}
       {phones ? <LoginDevicesSheet role="vendor" accountId={profile.id} onClose={() => setPhones(false)} /> : null}
       <DeleteAccountDialog visible={deletionOpen} onClose={() => setDeletionOpen(false)} onRequest={requestDeletion} />
+      <SignOutDialog visible={signOutOpen} onClose={() => setSignOutOpen(false)} onSignOut={() => { setSignOutOpen(false); signOut(); }} />
       {bank ? <BankSheet onClose={() => setBank(false)} pending={bankPending?.accountLast4 ?? ''} summary={record.payoutSummary} /> : null}
     </Page>
   );

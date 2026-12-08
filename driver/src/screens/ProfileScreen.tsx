@@ -16,6 +16,7 @@ import { NxTwoPane, useLayout } from '../components/nx/layout';
 import { DriverBadge } from '../components/nx/DriverBadge';
 import { PolicyDialog } from '../components/nx/Cancellation';
 import { DeleteAccountDialog } from '../components/nx/DeleteAccountDialog';
+import { SignOutDialog } from '../components/nx/SignOutDialog';
 import { NxIcon, type NxIconName } from '../components/nx/Icon';
 import { NxStrip } from '../components/nx/NxStrip';
 import { GoldBell } from '../components/nx/GoldBell';
@@ -160,13 +161,8 @@ export function ProfileScreen() {
   const [policyOpen, setPolicyOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deletionOpen, setDeletionOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
   const open = (section: ProfileSection) => navigation.navigate('ProfileSection', { section });
-
-  const confirmSignOut = () =>
-    Alert.alert('Sign out?', 'You’ll need to verify your phone number again to sign back in.', [
-      { text: 'Stay', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: signOut },
-    ]);
 
   const requestDeletion = () => {
     setDeletionOpen(false);
@@ -219,7 +215,7 @@ export function ProfileScreen() {
         {fleet ? null : <ActionRow icon="shield" title="Cancellation policy" sub="Charges and waivers for duty cancellations" iconColor="#2F5BD3" onPress={() => setPolicyOpen(true)} />}
         <ActionRow icon="document" title="Email NESAM" sub={SUPPORT_EMAIL} iconColor="#2F5BD3" onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
         <ActionRow icon="trash" title={deleting ? 'Sending request…' : 'Delete my account'} sub="NESAM verifies and settles before deleting" iconColor={nx.redDark} onPress={() => setDeletionOpen(true)} />
-        <ActionRow icon="logout" title="Sign out" iconColor={nx.red} onPress={confirmSignOut} danger last />
+        <ActionRow icon="logout" title="Sign out" iconColor={nx.red} onPress={() => setSignOutOpen(true)} danger last />
       </View>
     </View>
   );
@@ -230,6 +226,7 @@ export function ProfileScreen() {
       <NxTwoPane left={left} right={right} leftFlex={0.8} rightFlex={1.2} gap={wide ? 24 : 0} when={wide} />
       <PolicyDialog visible={policyOpen} onClose={() => setPolicyOpen(false)} policy={cancelPolicy} />
       <DeleteAccountDialog visible={deletionOpen} onClose={() => setDeletionOpen(false)} onRequest={requestDeletion} />
+      <SignOutDialog visible={signOutOpen} onClose={() => setSignOutOpen(false)} onSignOut={() => { setSignOutOpen(false); signOut(); }} />
     </NxScreen>
   );
 }

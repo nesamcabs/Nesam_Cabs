@@ -89,12 +89,11 @@ function DocLine({ title, sub, files, verdicts, approved, last }: { title: strin
     : bad ? ['Rejected', 'red']
     : approved || list.every((f) => verdicts[f.path]?.ok) ? ['Verified', 'green']
     : ['Under review', 'amber'];
-  const count = list.length ? `${list.length} ${list.length === 1 ? 'file' : 'files'}` : '';
   return (
     <View style={[styles.docLine, last && { borderBottomWidth: 0 }]} accessible accessibilityLabel={`${title}: ${label}`}>
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <Text style={styles.docTitle} numberOfLines={1}>{title}</Text>
-        {sub || count ? <Text style={styles.docSub} numberOfLines={1}>{[sub, count].filter(Boolean).join(' · ')}</Text> : null}
+        {sub ? <Text style={styles.docSub} numberOfLines={1}>{sub}</Text> : null}
         {bad?.why ? <Text style={styles.docWhy}>{bad.why}</Text> : null}
       </View>
       <View style={[styles.pill, { backgroundColor: STATE[tone].bg }]}>

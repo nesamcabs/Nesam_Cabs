@@ -1,7 +1,7 @@
 // Fleet — "Drivers and vehicles. One permanent ID each." (reference vVehicles): Vehicles / Drivers tabs with counts,
 // search + status filter, linking and document shortcuts, and a card per vehicle or driver. Pending invitations show under Drivers.
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { Text } from '../../components/kit/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -33,6 +33,14 @@ const DOC_COLORS: Record<Tone, [string, string]> = {
   amber: ['#FFF5DE', '#946000'],
   red: ['#FFF1F1', '#C8171D'],
   blue: ['#EEF3FF', '#2F5BD3'],
+};
+
+/** Our own red line icons for the four top buttons, each on a white tile. */
+const TOP_ICONS = {
+  vehicles: require('../../../assets/fleet/vehicles-red.png'),
+  drivers: require('../../../assets/fleet/drivers-red.png'),
+  add: { vehicle: require('../../../assets/fleet/add-vehicle-red.png'), driver: require('../../../assets/fleet/add-driver-red.png') },
+  swap: require('../../../assets/fleet/swap.png'),
 };
 
 export function FleetScreen() {
@@ -67,15 +75,12 @@ export function FleetScreen() {
   const invites = !vehicles && filter === 'All' && !search ? pending : [];
   const shown = vehicles ? vList.length : dList.length + invites.length;
   const switchTab = (t: FleetTab) => { setTab(t); setFilter('All'); setSwapOpen(false); };
-  const tabItems = [{ id: 'Vehicles' as const, label: 'Vehicles', count: d.vehicles.length }, { id: 'Drivers' as const, label: 'Drivers', count: d.drivers.length + pending.length }];
+  const tabItems = [
+    { id: 'Vehicles' as const, count: d.vehicles.length, icon: TOP_ICONS.vehicles },
+    { id: 'Drivers' as const, count: d.drivers.length + pending.length, icon: TOP_ICONS.drivers },
+  ];
   const noun = vehicles ? 'vehicle' : 'driver';
-  // Add and Swap: two small pills side by side; on desktop they sit at the right end of the tab row.
-  const actions = (
-    <View style={[styles.actionRow, wide && { flex: 1, marginTop: 0, marginBottom: 0 }]}>
-      <FleetAction icon="add" label={`Add ${noun}`} onPress={() => navigation.navigate('FleetAdd', { kind: vehicles ? 'vehicle' : 'driver' })} />
-      <FleetAction icon="swap-horizontal" label={`Swap ${noun}`} count={d.actionLinks.filter((l) => l.kind === noun).length} open={swapOpen} onPress={() => setSwapOpen((o) => !o)} />
-    </View>
-  );
+  const waiting = d.actionLinks.filter((l) => l.kind === noun).length;
 
   // Status filter: a slim button to the right of the search box, the same height as it.
   const statusFilter = (
@@ -89,9 +94,19 @@ export function FleetScreen() {
 
   return (
     <Page>
-      <View style={wide ? styles.topWide : undefined}>
-        <FleetSwitch value={tab} onChange={switchTab} items={tabItems} style={wide ? { flex: 1 } : undefined} />
-        {actions}
+      {/* One card, four buttons: the two tabs with their counts, a divider, then Add and Swap for the open tab. */}
+      <View style={[styles.topCard, wide && styles.topCardWide]}>
+        <View style={styles.topTabs} accessibilityRole="tablist">
+          {tabItems.map((t) => (
+            <FleetTile key={t.id} role="tab" label={t.id} a11y={`${t.id}, ${t.count}`} icon={t.icon}
+              filled={t.id === tab} active={t.id === tab} badge={t.count} onPress={() => switchTab(t.id)} />
+          ))}
+        </View>
+        <View style={styles.topDivider} />
+        <FleetTile role="button" label="Add" a11y={`Add ${noun}`} icon={TOP_ICONS.add[noun]}
+          onPress={() => navigation.navigate('FleetAdd', { kind: noun })} />
+        <FleetTile role="button" label="Swap" a11y={waiting ? `Swap ${noun}, ${waiting} awaiting action` : `Swap ${noun}`} icon={TOP_ICONS.swap}
+          open={swapOpen} active={swapOpen} badge={waiting ? (waiting > 9 ? '9+' : waiting) : undefined} alert onPress={() => setSwapOpen((o) => !o)} />
       </View>
       {/* While Swap is open it has the page to itself; closing it brings the fleet's own list back. */}
       {swapOpen ? <SwapPanel kind={vehicles ? 'vehicle' : 'driver'} onClose={() => setSwapOpen(false)} /> : (<>
@@ -120,44 +135,22 @@ export function FleetScreen() {
   );
 }
 
-/**
- * The one shape all four top buttons share, so they line up exactly: a round slot at the left, the name in the true middle,
- * and an equal slot at the right (empty unless there is something waiting). `filled` is the open tab; `open` marks Swap
- * while its panel shows.
- */
-function FleetPill({ label, lead, tail, filled, open, onPress, role, a11y }: {
-  label: string; lead: React.ReactNode; tail?: React.ReactNode; filled?: boolean; open?: boolean; onPress: () => void; role: 'tab' | 'button'; a11y: string;
+/** One of the four top buttons: an icon tile with its name under it. `badge` is a tab's count, or (with `alert`) what waits in Swap. */
+function FleetTile({ label, a11y, icon, filled, active, open, badge, alert, onPress, role }: {
+  label: string; a11y: string; icon: ImageSourcePropType; filled?: boolean; active?: boolean; open?: boolean;
+  badge?: number | string; alert?: boolean; onPress: () => void; role: 'tab' | 'button';
 }) {
-  // On the narrowest phones an empty right slot gives its room to the name, so "Swap vehicle" stays whole.
-  const tight = useLayout().width < 340 && !tail;
   return (
-    <Pressable onPress={onPress} hitSlop={{ top: 4, bottom: 4 }} accessibilityRole={role} accessibilityState={role === 'tab' ? { selected: filled } : { expanded: open }} accessibilityLabel={a11y}
-      style={({ pressed }) => [styles.pill, open && styles.pillOpen, filled && styles.pillFilled, pressed && { opacity: 0.8 }]}>
-      <View style={[styles.pillLead, filled && { backgroundColor: colors.white }]}>{lead}</View>
-      <Text style={[styles.pillText, filled && { color: colors.white }]} numberOfLines={1}>{label}</Text>
-      <View style={[styles.pillTail, tight && { width: 2 }]}>{tail}</View>
+    <Pressable onPress={onPress} accessibilityRole={role} accessibilityState={role === 'tab' ? { selected: filled } : { expanded: open }} accessibilityLabel={a11y}
+      style={({ pressed }) => [styles.tile, pressed && { opacity: 0.8 }]}>
+      <View style={[styles.tileBox, filled && styles.tileFilled, open && styles.tileOpen]}>
+        <Image source={icon} style={styles.tileIcon} accessibilityIgnoresInvertColors />
+        {badge !== undefined ? (
+          <View style={[styles.tileBadge, alert && styles.tileBadgeAlert]}><Text style={[styles.tileBadgeText, alert && { color: colors.white }]}>{badge}</Text></View>
+        ) : null}
+      </View>
+      <Text style={[styles.tileText, active && { color: colors.primary }]} numberOfLines={1}>{label}</Text>
     </Pressable>
-  );
-}
-
-/** The Vehicles / Drivers tabs: each count sits in the round slot. */
-function FleetSwitch({ items, value, onChange, style }: { items: { id: FleetTab; label: string; count: number }[]; value: FleetTab; onChange: (t: FleetTab) => void; style?: object }) {
-  return (
-    <View style={[styles.pillRow, style]} accessibilityRole="tablist">
-      {items.map((t) => (
-        <FleetPill key={t.id} role="tab" label={t.label} a11y={`${t.label}, ${t.count}`} filled={t.id === value} onPress={() => onChange(t.id)}
-          lead={<Text style={styles.pillLeadText}>{t.count}</Text>} />
-      ))}
-    </View>
-  );
-}
-
-/** Add and Swap: the icon sits in the round slot, a waiting count in the right one. */
-function FleetAction({ icon, label, onPress, count, open }: { icon: 'add' | 'swap-horizontal'; label: string; onPress: () => void; count?: number; open?: boolean }) {
-  return (
-    <FleetPill role="button" label={label} a11y={count ? `${label}, ${count} awaiting action` : label} open={open} onPress={onPress}
-      lead={<Ionicons name={icon} size={14} color={colors.primary} />}
-      tail={count ? <View style={styles.pillCount}><Text style={styles.pillCountText}>{count > 9 ? '9+' : count}</Text></View> : null} />
   );
 }
 
@@ -328,22 +321,23 @@ function InviteCard({ i, onRemove }: { i: DriverInviteRecord; onRemove: () => vo
 }
 
 const styles = StyleSheet.create({
-  // The same 8 px gap across and down; on desktop the two pairs share one row, so all four stay equal.
-  topWide: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
-  pillRow: { flexDirection: 'row', gap: 8 },
+  // The card of four buttons. On desktop it stays a compact card in the middle.
+  topCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 4, marginBottom: 10, borderRadius: 18, borderWidth: 1, borderColor: '#E9ECF1', backgroundColor: colors.white },
+  topCardWide: { alignSelf: 'center', width: '100%', maxWidth: 560, marginBottom: 16 },
+  topTabs: { flex: 2, flexDirection: 'row' },
+  topDivider: { width: 1, height: 48, backgroundColor: '#E9ECF1' },
   findRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   // As wide as its text, but a long status never squeezes the search box away.
   findFilter: { flexShrink: 0, maxWidth: '50%' },
-  actionRow: { flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 10 },
-  pill: { flex: 1, minWidth: 0, height: 36, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4, borderRadius: 999, borderWidth: 1, borderColor: colors.primaryBorder, backgroundColor: colors.white },
-  pillOpen: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  pillFilled: { backgroundColor: colors.primary, borderColor: colors.primary },
-  pillLead: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
-  pillLeadText: { fontFamily, fontSize: 11.5, lineHeight: 15, fontWeight: '700', color: colors.primary },
-  pillText: { flex: 1, minWidth: 0, fontFamily, fontSize: 12, fontWeight: '700', color: colors.ink, textAlign: 'center' },
-  pillTail: { width: 26, alignItems: 'center', justifyContent: 'center' },
-  pillCount: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
-  pillCountText: { fontFamily, fontSize: 9.5, lineHeight: 12, fontWeight: '700', color: colors.white },
+  tile: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6 },
+  tileBox: { width: 52, height: 52, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.primaryBorder, backgroundColor: colors.white },
+  tileFilled: { borderWidth: 2, borderColor: colors.primary },
+  tileOpen: { borderWidth: 1.5, borderColor: colors.primary },
+  tileIcon: { width: 34, height: 34 },
+  tileText: { fontFamily, fontSize: 12, lineHeight: 16, fontWeight: '700', color: colors.ink },
+  tileBadge: { position: 'absolute', top: -5, right: -6, minWidth: 19, height: 19, borderRadius: 10, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.white },
+  tileBadgeAlert: { backgroundColor: colors.primary },
+  tileBadgeText: { fontFamily, fontSize: 10.5, lineHeight: 13, fontWeight: '700', color: colors.primary },
   driverName: { fontFamily, fontSize: 13, lineHeight: 17, fontWeight: '700', color: colors.ink },
   driverSub: { fontFamily, fontSize: 10.5, lineHeight: 14, color: colors.muted },
   footAction: { fontFamily, fontSize: 11.5, fontWeight: '700', color: colors.primary },

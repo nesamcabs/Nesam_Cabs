@@ -172,12 +172,7 @@ export function WalletOverview() {
           value={rupees(heldDeposit)}
           state={depositState}
           stateColor={depositColor}
-        >
-          {/* Gone once the deposit is paid in full: only the card stays. */}
-          {remainingDeposit > 0 ? <Btn title={`Pay ${rupees(remainingDeposit)}`} label={`Pay deposit ${rupees(remainingDeposit)}`} small full onPress={() => setSheet('deposit')} style={styles.depositPay} /> : null}
-          {!requiredDeposit && !depositClosed && !heldDeposit ? <Text style={styles.halfHint}>NESAM has not set the deposit amount yet.</Text> : null}
-          {dep?.status === 'Refund requested' ? <Text style={styles.halfHint}>The refund is processed after open duties and outstanding accounts are cleared.</Text> : null}
-        </WalletHalf>
+        />
         <WalletHalf
           title="WALLET BALANCE"
           ring={{ share: 1, color: negative ? colors.danger : colors.info, celebrate: false, still: true, icon: 'wallet-outline', label: 'Wallet balance' }}
@@ -187,6 +182,10 @@ export function WalletOverview() {
           stateColor={negative ? colors.danger : colors.info}
         />
       </View>
+      {/* Under the two cards, so both stay the same: the pay button (gone once paid in full) and any note about the deposit. */}
+      {remainingDeposit > 0 ? <Btn title={`Pay security deposit ${rupees(remainingDeposit)}`} label={`Pay deposit ${rupees(remainingDeposit)}`} full onPress={() => setSheet('deposit')} style={styles.depositPay} /> : null}
+      {!requiredDeposit && !depositClosed && !heldDeposit ? <Text style={styles.halfHint}>NESAM has not set the deposit amount yet.</Text> : null}
+      {dep?.status === 'Refund requested' ? <Text style={styles.halfHint}>The refund is processed after open duties and outstanding accounts are cleared.</Text> : null}
       {/* Its own line under the two cards, cut like a ticket: a stub, a row of perforations, then the words. */}
       <Pressable accessibilityRole="button" accessibilityLabel="Deposit history" onPress={() => setSheet('history')} style={({ pressed }) => [styles.ticket, pressed && { opacity: 0.8 }]}>
         <View style={styles.ticketStub}>
@@ -472,7 +471,7 @@ const styles = StyleSheet.create({
   halfValue: { fontFamily, fontSize: 18, lineHeight: 23, fontWeight: '700', letterSpacing: -0.4, color: colors.ink, textAlign: 'center' },
   halfState: { fontFamily, fontSize: 11.5, lineHeight: 15, fontWeight: '800', textAlign: 'center' },
   halfHint: { fontFamily, fontSize: 11, lineHeight: 16, color: colors.muted, textAlign: 'center', marginTop: 8 },
-  depositPay: { marginTop: 8 },
+  depositPay: { marginBottom: 10 },
   ticket: { flexDirection: 'row', alignItems: 'center', height: 50, borderRadius: 14, borderWidth: 1, borderColor: '#E4E7EC', backgroundColor: colors.card, overflow: 'hidden', paddingRight: 12 },
   ticketStub: { width: 52, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
   ticketTear: { width: 12, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 3 },
