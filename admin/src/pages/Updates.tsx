@@ -24,6 +24,8 @@ import IncentivePlans from "../components/IncentivePlans";
 import { INCENTIVE_KINDS, INCENTIVE_NAMES, incentiveProblem, incentiveSettingsOf, incentiveToSave, type IncentiveSettings } from "../domain/incentives";
 import { GST_STATES } from "../domain/gstStates";
 import InboxDesk from "../components/InboxDesk";
+import StateServices from "../components/StateServices";
+import { SERVICE_LABELS } from "../domain/serviceAvailability";
 import UpdatesNow, { type NowLine } from "../components/UpdatesNow";
 import { inboxProblem, inboxSettingsOf, type InboxSettings } from "../domain/inboxSettings";
 import "../styles/ruleBoard.css";
@@ -623,7 +625,8 @@ function ExpiryPage() {
 
 function AreaPage() {
   const { saved, loadError, save, canEdit } = useUpdates();
-  const form = useForm<ServiceArea>(saved === undefined ? undefined : serviceAreaOf(saved), (serviceArea) => save({ serviceArea }));
+  // Every state is written, an empty list for one with nothing switched off, so a service switched back on really leaves the saved record.
+  const form = useForm<ServiceArea>(saved === undefined ? undefined : serviceAreaOf(saved), (serviceArea) => save({ serviceArea: { ...serviceArea, closed: Object.fromEntries(GST_STATES.map(([code]) => [code, serviceArea.closed[code] ?? []])) } }));
   const v = form.value;
   const locked = !canEdit || !v || form.busy;
   const problem = v && v.on && v.states.length === 0 ? "Choose at least one state, or switch it off." : "";
@@ -633,14 +636,15 @@ function AreaPage() {
       now={v ? (v.on && v.states.length ? [
         { on: true, text: `Pickup only from: ${GST_STATES.filter(([code]) => v.states.includes(code)).map(([, name]) => name).join(", ")}` },
         { on: true, text: "Anywhere else, customers see:", quote: v.message || SERVICE_AREA_DEFAULT_MESSAGE },
+        ...GST_STATES.filter(([code]) => v.states.includes(code) && (v.closed[code]?.length ?? 0) > 0).map(([code, name]) => ({ on: true, text: `${name}: no ${v.closed[code]!.map((k) => SERVICE_LABELS[k]).join(", ")}` })),
       ] : [{ on: false, text: "Pickup from every place is allowed" }]) : []}
       help={<InfoTip title="Service area" what="Customers can start a booking only from a pickup place inside the states you tick." how="The server checks the pickup state when the booking is made and shows your words. A place whose state cannot be found is never refused. Office staff can book from anywhere." caution="Bookings already made are not touched. Switched off, or with no state ticked, every place is allowed." />}>
       <Lane icon="map" title="Pickup states" fieldsClass="up-wide up-two">
         <OnOff label="Only serve the states ticked below" checked={v?.on === true} disabled={locked} onChange={(on) => v && form.change({ ...v, on })} />
         <Field label="Words shown to customers" value={v?.message ?? ""} disabled={locked} placeholder={SERVICE_AREA_DEFAULT_MESSAGE} onChange={(message) => v && form.change({ ...v, message: message.slice(0, 160) })} />
       </Lane>
-      <Lane icon="route" title="States" fieldsClass="up-wide up-three">
-        {GST_STATES.map(([code, name]) => <OnOff key={code} label={name} checked={v?.states.includes(code) === true} disabled={locked || !v?.on} onChange={(on) => toggle(code, on)} />)}
+      <Lane icon="route" title="States and their services" fieldsClass="up-wide up-three">
+        <StateServices value={v} disabled={locked || !v?.on} onToggleState={toggle} onChange={form.change} />
       </Lane>
     </Sheet>
   );

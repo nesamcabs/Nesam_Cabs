@@ -1,0 +1,22 @@
+/* Updates → Service Area → States: a row for each state, with a Services button and a centred popup. Red and white. */
+.ss-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 36px; }
+.ss-row { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 0; border-bottom: 1px solid #eef0f3; }
+.ss-name { flex: 1; min-width: 0; font-size: 13px; color: #2b3340; }
+.ss-count { font-size: 11px; font-weight: 700; color: #15803d; background: #effbf3; border: 1px solid #bfe9d0; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.ss-count.is-part { color: #d6162a; background: #fff1f3; border-color: #fad0d7; }
+.ss-btn { font: inherit; font-size: 11.5px; font-weight: 700; color: #d6162a; background: #fff; border: 1px solid #fad0d7; border-radius: 8px; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
+.ss-btn:hover:not(:disabled) { background: #fff1f3; }
+.ss-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.ss-back { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(23, 27, 36, 0.38); }
+.ss-pop { width: min(380px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: #fff; border-radius: 16px; border: 1px solid #e4e7ec; box-shadow: 0 24px 60px rgba(26, 35, 58, 0.28); padding: 16px 18px 14px; }
+.ss-pop h4 { margin: 0; text-align: center; font-size: 15px; color: #171b24; }
+.ss-pop > p { margin: 4px 0 8px; text-align: center; font-size: 12px; color: #6f7785; }
+.ss-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 2px; border-top: 1px solid #eef0f3; }
+.ss-line span { display: flex; flex-direction: column; min-width: 0; }
+.ss-line strong { font-size: 13px; color: #171b24; }
+.ss-line small { font-size: 11px; color: #6f7785; }
+.ss-done { margin-top: 10px; display: flex; justify-content: center; }
+.ss-done button { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: #d6162a; border: 0; border-radius: 10px; padding: 9px 26px; cursor: pointer; }
+.ss-hint { display: block; margin-top: 8px; text-align: center; font-size: 11px; color: #8a93a1; }
+@media (max-width: 1100px) { .ss-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .ss-grid { grid-template-columns: 1fr; } }

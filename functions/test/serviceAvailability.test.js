@@ -40,3 +40,17 @@ test('the customer reads the office message, or a plain standard line', () => {
   assert.equal(d.closedMessage(cfg, 'local'), 'Local trips are paused today.');
   assert.match(d.closedMessage(cfg, 'rental'), /^Rental bookings are not available right now/);
 });
+
+test('a service switched off for a state refuses only a pickup in that open state', () => {
+  const u = require('../lib/domain/updates');
+  const rule = u.serviceAreaOf({ serviceArea: { on: true, states: ['33', '32'], closed: { '32': ['local', 'rental', 'bogus'], '29': ['local'] } } });
+  assert.deepEqual(rule.closed, { '32': ['local', 'rental'], '29': ['local'] });
+  assert.equal(u.serviceClosedInState(rule, '32', 'local'), true);
+  assert.equal(u.serviceClosedInState(rule, '32', 'oneway'), false);
+  assert.equal(u.serviceClosedInState(rule, '33', 'local'), false);
+  // 29 is not an open state, so its entry does nothing; an unknown state is never refused.
+  assert.equal(u.serviceClosedInState(rule, '29', 'local'), false);
+  assert.equal(u.serviceClosedInState(rule, '', 'local'), false);
+  // With the service area switched off nothing is refused.
+  assert.equal(u.serviceClosedInState(u.serviceAreaOf({ serviceArea: { on: false, states: ['32'], closed: { '32': ['local'] } } }), '32', 'local'), false);
+});

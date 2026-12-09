@@ -2,6 +2,7 @@
 // Pure. The admin copy is admin/src/domain/updates.ts; the apps read only the parts they apply themselves.
 import { depositDueOf } from './securityDeposit';
 import { AUTO_PUBLISH_TRIP_TYPES, type AutoPublishTripType } from './publishing';
+import { SERVICE_KEYS, type ServiceKey } from './serviceAvailability';
 
 export interface SosRule {
   /** A customer's SOS is sent to the office contacts at once. */
@@ -182,13 +183,25 @@ export function expiryOfflineOn(settings: unknown): boolean {
 
 // ── Service area: the states customers may book a pickup from (Updates → Service Area). Copy in admin/src/domain/updates.ts ──
 
-export interface ServiceArea { on: boolean; states: string[]; message: string }
+/** `closed`: for a state that is open, the services switched OFF for a pickup there (state code → services). */
+export interface ServiceArea { on: boolean; states: string[]; message: string; closed: Record<string, ServiceKey[]> }
 export const SERVICE_AREA_DEFAULT_MESSAGE = 'We do not serve this pickup place yet. Please choose a pickup inside our service area.';
 export function serviceAreaOf(settings: unknown): ServiceArea {
   const r = obj(obj(settings).serviceArea);
   const states = Array.isArray(r.states) ? [...new Set(r.states.filter((s): s is string => typeof s === 'string' && /^\d{2}$/.test(s)))] : [];
   const message = typeof r.message === 'string' ? r.message.trim().slice(0, PAUSE_MESSAGE_MAX) : '';
-  return { on: r.on === true, states, message: message || SERVICE_AREA_DEFAULT_MESSAGE };
+  const closed: Record<string, ServiceKey[]> = {};
+  for (const [code, list] of Object.entries(obj(r.closed))) {
+    if (!/^\d{2}$/.test(code) || !Array.isArray(list)) continue;
+    const keys = SERVICE_KEYS.filter((k) => list.includes(k));
+    if (keys.length) closed[code] = keys;
+  }
+  return { on: r.on === true, states, message: message || SERVICE_AREA_DEFAULT_MESSAGE, closed };
+}
+/** Whether a pickup in state `stateCode` has `key` switched off (only while the service area is on and the state is open). Unknown state: never. */
+export function serviceClosedInState(rule: ServiceArea, stateCode: string, key: ServiceKey): boolean {
+  if (!rule.on || !/^\d{2}$/.test(stateCode) || !rule.states.includes(stateCode)) return false;
+  return rule.closed[stateCode]?.includes(key) === true;
 }
 /** Whether a pickup in GST state `stateCode` may be booked. A pickup whose state is unknown is never refused. */
 export function pickupAllowed(rule: ServiceArea, stateCode: string): boolean {

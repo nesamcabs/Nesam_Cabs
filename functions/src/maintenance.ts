@@ -2,7 +2,9 @@
 // Running trips, wallets and every office function are untouched. Read from settings/updates (cached for half a minute).
 import { HttpsError } from 'firebase-functions/v2/https';
 import { db } from './admin';
-import { PAUSED_CALLABLES, pauseRuleOf, pickupAllowed, serviceAreaOf } from './domain/updates';
+import { PAUSED_CALLABLES, pauseRuleOf, pickupAllowed, serviceAreaOf, serviceClosedInState } from './domain/updates';
+import { SERVICE_LABELS, type ServiceKey } from './domain/serviceAvailability';
+import { GST_STATES } from './domain/gst';
 
 let cache: { at: number; settings: unknown } | null = null;
 const CACHE_MS = 30_000;
@@ -41,6 +43,16 @@ export async function assertPickupInArea(stateCode: string, uid: string): Promis
   if (pickupAllowed(rule, stateCode)) return;
   if ((await db.doc(`admins/${uid}`).get().catch(() => null))?.exists) return;
   throw new HttpsError('failed-precondition', rule.message, { code: 'outside-service-area' });
+}
+
+/** Updates → Service Area → Services in a state: refuses a service the office has switched off for a pickup in that state. Staff are exempt. */
+export async function assertServiceInState(stateCode: string, key: ServiceKey, uid: string | undefined): Promise<void> {
+  let rule;
+  try { rule = serviceAreaOf(await updatesSettings()); } catch { return; }
+  if (!serviceClosedInState(rule, stateCode, key)) return;
+  if (uid && (await db.doc(`admins/${uid}`).get().catch(() => null))?.exists) return;
+  const state = GST_STATES.find(([code]) => code === stateCode)?.[1] ?? 'this state';
+  throw new HttpsError('failed-precondition', `${SERVICE_LABELS[key]} bookings from ${state} are not available right now. Please choose another service or call us.`, { code: 'service-closed-in-state', service: key });
 }
 
 export function resetPauseCache(): void { cache = null; }

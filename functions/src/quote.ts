@@ -41,6 +41,7 @@ import { assertCatalogAvailable, matchAuthoritativeService, ServiceMasterDoc } f
 import { loadCommissionPolicy } from './commission';
 import { assertServiceSupported, resolveAndValidateBrand } from './brandContext';
 import { assertServiceOpen } from './serviceAvailability';
+import { assertServiceInState } from './maintenance';
 import { serviceKeyOf } from './domain/serviceAvailability';
 
 export const TARIFF_DOC = 'business_config/tariff_v2';
@@ -901,6 +902,8 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
   const history = customerId ? historyRead : null;
   const supplier = supplierInput(await supplierRead, brand, multicity ? 'Multicity' : fareServiceKey(tripType));
   const boardingState = await fareBoardingState(pickup, input.pickup?.id);
+  // A service the office has switched off for a pickup in this state takes no quote (the booking refuses it too).
+  await assertServiceInState(boardingState, serviceKeyOf({ tripType, multicity, name: serviceName(pickup, drop, route.distanceKm, tripType) }), uid);
   const recipient = recipientInput(customer?.data());
   // Display only: the % shown as a higher struck-out price above each fare. The fare itself is never changed by it.
   const fareService = multicity ? 'Multicity' : fareServiceKey(tripType);

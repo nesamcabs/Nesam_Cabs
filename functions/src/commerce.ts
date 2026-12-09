@@ -5,7 +5,7 @@ import { gstSignature } from './domain/gst';
 import { fareServiceKey } from './fareScope';
 import { chargeServiceOf } from './domain/chargeScope';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { assertNotPaused, assertPickupInArea } from './maintenance';
+import { assertNotPaused, assertPickupInArea, assertServiceInState } from './maintenance';
 import { assertCatalogAvailable, matchAuthoritativeService, ServiceMasterDoc } from './onlineCatalog';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { randomInt } from 'crypto';
@@ -150,6 +150,7 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
   // The pickup's state is looked up (master location or Google) before the transaction: no network call runs inside it.
   const boardingState = await fareBoardingState(pickup, input.pickup?.id);
   await assertPickupInArea(boardingState, uid);
+  await assertServiceInState(boardingState, serviceKeyOf({ tripType, multicity, name: serviceName(pickup, drop, route.distanceKm, tripType) }), uid);
   const pushes: { id: string; input: NotifyInput }[] = [];
   const serviceRules = await serviceRulesRead;
   // The coupon list and the customer's earlier bookings are only needed to check a coupon.
