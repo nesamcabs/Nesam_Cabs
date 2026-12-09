@@ -10,6 +10,8 @@ import { reconcileBacklog, runPeriodicJobs } from '../jobs';
 import { handleRazorpayEvent, razorpayWebhookValid } from '../payments';
 import { ApiRequest, ApiResponse, apiHeaders, applyCors, cronAuthorized, header, safeEqual, sendError, sendJson } from './util';
 
+export { metaCallback } from '../metaConnect';
+
 export async function health(req: ApiRequest, res: ApiResponse): Promise<void> {
   apiHeaders(res);
   // Readable from the apps' own pages, and says whether THIS page's address is allowed to call the API (null: not a browser).

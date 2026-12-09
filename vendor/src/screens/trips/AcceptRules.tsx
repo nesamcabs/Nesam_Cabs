@@ -28,14 +28,14 @@ export function penaltyLines(all: OperationsConfig, trip: MarketTrip, pickup: Da
     title: 'Driver & vehicle not assigned',
     when: `Not assigned by ${timeText(assignBy)}, ${dayText(assignBy)}`,
     amount: missed > 0 ? rupees(missed) : 'No charge',
-    note: missed > 0 ? (ops.missedPenaltyAutomatic ? 'Automatic' : 'After office review') : undefined,
+    note: missed > 0 ? (ops.missedPenaltyAutomatic ? undefined : 'After office review') : undefined,
     free: !(missed > 0),
   });
   if (ops.noShowPenalty > 0) {
     // A "Ride now" taken after its booked time gets the full wait from the moment it is taken.
     const from = pickup ? (trip.rideNow ? Math.max(pickup.getTime(), now) : pickup.getTime()) : 0;
     const at = pickup ? ` (${clock(new Date(from + ops.noShowWaitMinutes * 60000), pickup)})` : '';
-    lines.push({ title: 'Driver no-show', when: `“Reached pickup” not marked ${ops.noShowWaitMinutes} min after pickup${at}`, amount: rupees(ops.noShowPenalty), note: 'Automatic' });
+    lines.push({ title: 'Driver no-show', when: `“Reached pickup” not marked ${ops.noShowWaitMinutes} min after pickup${at}`, amount: rupees(ops.noShowPenalty) });
   }
   // A service with its reporting time switched off reports at the pickup time and has no Late Arrival.
   const minutes = ops.reportingOff?.includes(serviceKindOf(trip.tripType, trip.service)) ? 0 : ops.reportingMinutes;
@@ -45,7 +45,6 @@ export function penaltyLines(all: OperationsConfig, trip: MarketTrip, pickup: Da
       title: 'Late arrival at pickup',
       when: pickup ? `Driver reaches after ${clock(reportingBy(pickup, minutes, now), pickup)}` : 'Driver reaches after the reporting time',
       amount: rupees(late.amount),
-      note: 'Automatic',
     });
   }
   return lines;
@@ -86,12 +85,13 @@ export function dutyRules(all: OperationsConfig, trip: MarketTrip, pickup: Date 
   return rules;
 }
 
-function Head({ icon, title, tone }: { icon: IconName; title: string; tone: 'red' | 'blue' }) {
+function Head({ icon, title, tone }: { icon: IconName; title: string; tone: 'red' | 'grey' }) {
   const red = tone === 'red';
+  const ink = red ? '#B4232F' : '#4B5565';
   return (
-    <View style={[s.head, red ? s.headRed : s.headBlue]}>
-      <Ionicons name={icon} size={14} color={red ? '#B4232F' : '#2F5BD3'} />
-      <Text style={[s.headText, { color: red ? '#B4232F' : '#2F5BD3' }]} accessibilityRole="header">{title}</Text>
+    <View style={[s.head, red ? s.headRed : s.headGrey]}>
+      <Ionicons name={icon} size={14} color={ink} />
+      <Text style={[s.headText, { color: ink }]} accessibilityRole="header">{title}</Text>
     </View>
   );
 }
@@ -120,7 +120,10 @@ export function AcceptRules({ ops, trip, pickup, assignBy, tags, now }: { ops: O
             <Text style={s.title}>If you cancel this duty</Text>
             {tiers.map((t) => (
               <View key={t.when} style={[s.tier, t.now && s.tierNow]}>
-                <Text style={[s.tierWhen, t.now && s.tierStrong]}>{t.when}{t.now ? <Text style={s.tierTag}>{'  · applies now'}</Text> : null}</Text>
+                <View style={s.tierLeft}>
+                  <Text style={[s.tierWhen, t.now && s.tierStrong]}>{t.when}</Text>
+                  {t.now ? <View style={s.nowPill}><Text style={s.nowPillText}>Applies now</Text></View> : null}
+                </View>
                 <Text style={[s.tierAmount, t.amount === 'Free' && s.tierFree]}>{t.amount}</Text>
               </View>
             ))}
@@ -133,10 +136,10 @@ export function AcceptRules({ ops, trip, pickup, assignBy, tags, now }: { ops: O
       </View>
 
       <View style={s.card}>
-        <Head icon="shield-checkmark-outline" title="DUTY RULES" tone="blue" />
+        <Head icon="shield-checkmark-outline" title="DUTY RULES" tone="grey" />
         {dutyRules(ops, trip, pickup, tags, now).map((r, i) => (
           <View key={r.text} style={[s.rule, i > 0 && s.line]}>
-            <Ionicons name={r.icon} size={15} color="#5B6472" style={s.ruleIcon} />
+            <View style={s.ruleIcon}><Ionicons name={r.icon} size={13} color="#5B6472" /></View>
             <Text style={s.ruleText}>{r.text}</Text>
           </View>
         ))}
@@ -150,7 +153,7 @@ const s = StyleSheet.create({
   cardRed: { borderColor: '#FAD0D7' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7 },
   headRed: { backgroundColor: '#FFF1F3' },
-  headBlue: { backgroundColor: '#F2F6FF' },
+  headGrey: { backgroundColor: '#F4F6F8' },
   headText: { fontFamily, fontSize: 10.5, fontWeight: '700', letterSpacing: 1 },
   line: { borderTopWidth: 1, borderTopColor: '#EEF1F5' },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
@@ -161,17 +164,19 @@ const s = StyleSheet.create({
   amount: { fontFamily, fontSize: 14, fontWeight: '700', color: '#B4232F', lineHeight: 18 },
   amountFree: { fontSize: 11.5, color: '#5B6472' },
   note: { fontFamily, marginTop: 1, fontSize: 9.5, fontWeight: '600', color: '#7A8494' },
-  cancel: { paddingHorizontal: 12, paddingVertical: 8, gap: 3 },
-  tier: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  tierNow: { backgroundColor: '#FFF1F3' },
-  tierWhen: { fontFamily, flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: 17, color: '#4B5565' },
+  cancel: { paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
+  tier: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 3 },
+  tierNow: {},
+  tierLeft: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 7, rowGap: 2 },
+  tierWhen: { fontFamily, fontSize: 11.5, lineHeight: 17, color: '#4B5565' },
   tierStrong: { fontWeight: '700', color: '#0F172A' },
-  tierTag: { fontWeight: '700', color: '#B4232F' },
-  tierAmount: { fontFamily, fontSize: 12, fontWeight: '700', color: '#B4232F', flexShrink: 0 },
+  nowPill: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: '#FFF1F3', borderWidth: 1, borderColor: '#FAD0D7' },
+  nowPillText: { fontFamily, fontSize: 9.5, fontWeight: '700', color: '#B4232F' },
+  tierAmount: { fontFamily, fontSize: 14, fontWeight: '700', color: '#B4232F', lineHeight: 18, flexShrink: 0 },
   tierFree: { color: '#15803D' },
   foot: { paddingHorizontal: 12, paddingVertical: 7, borderTopWidth: 1, borderTopColor: '#FAD0D7', backgroundColor: '#FFFAFB' },
   footText: { fontFamily, fontSize: 10.5, lineHeight: 15.5, color: '#5B6472' },
   rule: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, paddingHorizontal: 12, paddingVertical: 7 },
-  ruleIcon: { marginTop: 1 },
+  ruleIcon: { width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F4F6F8' },
   ruleText: { fontFamily, flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: 17, color: '#333B49' },
 });

@@ -6,6 +6,7 @@ export { createBooking } from './commerce';
 export { onPublicReviewWritten,onPublicServiceWritten,onPublicPackageWritten,onPublicLocationWritten,refreshPublicContent } from './publicContent';
 export { createRazorpayOrder, verifyRazorpayPayment, createBookingPaymentLink } from './payments';
 export { razorpayWebhook } from './paymentWebhook';
+export { startMetaConnect, disconnectMeta } from './metaConnect';
 export { getCustomerWallet, createCustomerWalletTopup, verifyCustomerWalletTopup, payBookingFromWallet } from './customerWallet';
 export { setDepositRequirement, moveWalletToDeposit } from './depositOffice';
 export { reconcile } from './reconcile';
@@ -87,6 +88,7 @@ export { createDutyPayment, retryDutyRefund, onBookingDutyPayment } from './duty
 export { partnerLedgerReport } from './ledgerReport';
 export { getCustomerContact, updateBookingContact, migrateBookingContacts } from './contacts';
 export { getCustomerDirectory, getCustomerSavedPlaces, findCustomerByMobile, revealCustomerNumber, revealEnquiryNumber, getCustomerNumberViews, exportCustomerNumbers, saveCustomerProfile } from './customerDirectory';
+export { onCustomerCreated, backfillCustomerCodes } from './customerCodes';
 export { onBookingRated, rateDriver, reviewDriverRating } from './ratings';
 export { submitMulticityEnquiry, acceptEnquiryQuote, getCustomerEnquiries, priceMulticityEnquiry } from './enquiries';
 export { convertMulticityEnquiry } from './multicityConversion';

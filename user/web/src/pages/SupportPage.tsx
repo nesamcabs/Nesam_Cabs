@@ -188,7 +188,7 @@ export function SupportPage() {
                   }
                   value={bookingId}
                   onChange={(e) => setBookingId(e.target.value)}
-                  placeholder="e.g. NTT-2026-000062"
+                  placeholder="e.g. NSM-500062"
                   autoComplete="off"
                 />
               ) : null}

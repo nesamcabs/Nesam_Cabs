@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { arrayRemove, arrayUnion, doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { describeDataError, subscribeToDocument } from "../services/adminFirestoreService";
+import { ActionError, callFunction } from "../services/callables";
 import { useCan, useCanDo } from "../components/AccessContext";
 import { Notice } from "../components/FormKit";
 import InfoTip from "../components/ui/InfoTip";
@@ -47,6 +48,25 @@ export default function Connections() {
     }
   };
 
+  /** Facebook and Instagram sign in through Meta (one sign-in connects both); the browser comes back to this page. */
+  const viaMeta = platform?.key === "facebook" || platform?.key === "instagram";
+  const connect = async () => {
+    if (!canEdit || busy) return;
+    setBusy("connect"); setError(null);
+    try {
+      const back = `${window.location.origin}${window.location.pathname}#/hub-nesam-cabs?tab=connections`;
+      const r = await callFunction<{ returnTo: string }, { url: string }>("startMetaConnect", { returnTo: back });
+      window.location.assign(r.url);
+    } catch (e) {
+      setError(e instanceof ActionError ? e.message : describeDataError(e));
+      setBusy(null);
+    }
+  };
+  const disconnect = async () => {
+    if (!canEdit || busy || !window.confirm("Disconnect Facebook and Instagram? Posting and messages stop until you connect again.")) return;
+    setBusy("disconnect"); setError(null);
+    try { await callFunction("disconnectMeta", {}); } catch (e) { setError(e instanceof ActionError ? e.message : describeDataError(e)); } finally { setBusy(null); }
+  };
   const toggle = (key: string, on: boolean) => platform && write({ [platform.key]: { features: { [key]: on } } }, key);
   const addPlatform = (key: string) => write({ added: arrayUnion(key) }, "add", () => { setActive(key); setGuide(false); setAdding(false); });
   const removePlatform = (key: string) => write({ added: arrayRemove(key) }, "remove", () => setActive("facebook"));
@@ -117,17 +137,26 @@ export default function Connections() {
                       {cur.connected && cur.lastSync ? <small className="cn-sync">Last sync {cur.lastSync.toLocaleString()}</small> : null}
                     </div>
                     {cur.connected ? (
-                      <button className="cn-btn o" disabled title="Disconnect works once the sign-in is built on the server">Disconnect</button>
+                      viaMeta
+                        ? <button className="cn-btn o" disabled={!canEdit || busy !== null} onClick={() => void disconnect()}>Disconnect</button>
+                        : <button className="cn-btn o" disabled title="Disconnect works once the sign-in is built on the server">Disconnect</button>
+                    ) : viaMeta ? (
+                      <div className="cn-acts">
+                        <button className="cn-btn o" onClick={() => setGuide((g) => !g)}>{guide ? "Hide steps" : "What is needed"}</button>
+                        <button className="cn-btn" disabled={!canEdit || busy !== null} onClick={() => void connect()}>{busy === "connect" ? "Opening Meta…" : "Connect with Meta"}</button>
+                      </div>
                     ) : (
                       <button className="cn-btn" onClick={() => setGuide((g) => !g)}>{guide ? "Hide steps" : "Connect"}</button>
                     )}
                   </div>
 
+                  {cur.error && !cur.connected ? <div className="cn-note"><Notice tone="error">{cur.error}</Notice></div> : null}
+
                   {guide && !cur.connected ? (
                     <div className="cn-guide">
                       <b>Before {platform.name} can be connected</b>
                       <ol>{platform.needs.map((n) => <li key={n}>{n}</li>)}</ol>
-                      <p>The sign-in button is not switched on yet. When these are ready, tell us and we will finish the connection. Never share passwords; keys are kept on the server.</p>
+                      <p>{viaMeta ? "Press Connect with Meta and sign in with the Facebook account that manages the Page. One sign-in connects the Page and its Instagram account. Never share passwords; the keys are kept on the server." : "The sign-in button is not switched on yet. When these are ready, tell us and we will finish the connection. Never share passwords; keys are kept on the server."}</p>
                     </div>
                   ) : null}
 

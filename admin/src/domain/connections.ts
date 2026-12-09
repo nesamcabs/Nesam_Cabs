@@ -1,5 +1,5 @@
 // Admin → Connections: Facebook, Instagram, Google, plus platforms and links the office adds. Saved in settings/updates.connections (system access).
-// "connected" and "account" are written only by the server once the sign-in with each platform is built; this page never marks
+// "connected", "account" and "error" are written only by the server once the sign-in with each platform is done (Facebook and Instagram: Meta sign-in, 9 Dec); this page never marks
 // a platform as connected by itself. The feature switches are the office's choice and are kept even while disconnected.
 
 export type PlatformKey = string;
@@ -108,6 +108,8 @@ export interface PlatformState {
   connected: boolean;
   account: string;
   lastSync: Date | null;
+  /** Why the last sign-in did not finish (written by the server). */
+  error: string;
   features: Record<string, boolean>;
 }
 export type ConnectionsState = Record<PlatformKey, PlatformState>;
@@ -135,6 +137,7 @@ export function connectionsOf(settings: unknown): Connections {
       connected: r.connected === true,
       account: typeof r.account === "string" ? r.account.slice(0, 120) : "",
       lastSync: date,
+      error: typeof r.error === "string" ? r.error.slice(0, 240) : "",
       features: Object.fromEntries(p.features.map((x) => [x.key, f[x.key] === true])),
     };
   }

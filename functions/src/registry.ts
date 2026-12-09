@@ -95,6 +95,7 @@ export const CALLABLES: Readonly<Record<string, CallableLike>> = Object.freeze({
   migrateBookingContacts: fns.migrateBookingContacts,
   advanceTrip: fns.advanceTrip,
   setFleetBidding: fns.setFleetBidding,
+  startMetaConnect: fns.startMetaConnect, disconnectMeta: fns.disconnectMeta,
   recordTripTrack: fns.recordTripTrack,
   previewTripEnd: fns.previewTripEnd,
   overrideReachedPickup: fns.overrideReachedPickup,

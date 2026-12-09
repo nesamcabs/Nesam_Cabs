@@ -276,7 +276,7 @@ export function AcceptDialog({ trip, onClose, onDone }: { trip: MarketTrip; onCl
         <View style={ad.facts}>
           {facts.map((f) => (
             <View key={f.icon} style={ad.fact}>
-              <Ionicons name={f.icon} size={11} color="#2F5BD3" />
+              <Ionicons name={f.icon} size={11} color="#7A8494" />
               <Text style={ad.factText}>{f.text}</Text>
             </View>
           ))}

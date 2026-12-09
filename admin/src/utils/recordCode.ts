@@ -15,7 +15,16 @@ export const shortCode = (v?: string | null) => (isRecordId(v) ? shortRef(v) : v
 /** The Booking ID of a booking that is already loaded. */
 export const bookingRef = (b: { id: string; bookingId?: string }) => shortCode(b.bookingId || b.id);
 
-export const customerRef = (id?: string | null) => (id ? `NSM-CU-${id.slice(0, 6).toUpperCase()}` : "");
+/**
+ * A customer's ID is the running number the server gave them (NSM-123456), kept on their record. Screens that only hold the
+ * customer's record id (a booking, a review) look it up here; the customer list fills this in whenever it loads. A customer the
+ * server has not numbered yet shows the older NSM-CU-XXXXXX look.
+ */
+const customerCodes = new Map<string, string>();
+export function rememberCustomerCodes(rows: { id: string; customerCode?: string }[]): void {
+  for (const r of rows) if (r.customerCode) customerCodes.set(r.id, r.customerCode);
+}
+export const customerRef = (id?: string | null) => (id ? customerCodes.get(id) || `NSM-CU-${id.slice(0, 6).toUpperCase()}` : "");
 export const vendorRef = (id?: string | null) => (id ? `NSM-VN-${id.slice(0, 6).toUpperCase()}` : "");
 
 /** Whoever a record points at, from the kind of account and its id. */

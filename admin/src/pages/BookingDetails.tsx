@@ -45,14 +45,14 @@ import {
   agreedPayoutOf, assignmentDeadline, bookingSourceLabel, customerGroups, fareOf, officeStageOf, officeStatusLabel, refDate, refDateTime, refTime, rupee,
   serviceFamilyOf, suggestedPayoutOf, tripTypeOf,
 } from "../domain/officeStage";
-import { useOfficeData } from "../hooks/useOfficeData";
+import { useCustomers, useOfficeData } from "../hooks/useOfficeData";
 import { useNow } from "../hooks/useNow";
 import { useOperationsSettings } from "../hooks/useOperationsSettings";
 import { bookingPickupDate, formatDateTime12, toDate } from "../utils/time";
 import { subscribeBookingById } from "../services/bookingSubscription";
 import { displayName } from "../utils/displayFormat";
 import InfoTip from "../components/ui/InfoTip";
-import { bookingRef } from "../utils/recordCode";
+import { bookingRef, customerRef } from "../utils/recordCode";
 
 const stamp = (v: unknown) => {
   const d = toDate(v as never);
@@ -119,6 +119,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
   const now = useNow(30000);
   const ops = useOperationsSettings();
   const data = useOfficeData();
+  useCustomers(); // fills in each customer's ID (NSM-123456) for the card below
 
   useEffect(() => {
     setBooking(undefined);
@@ -304,7 +305,7 @@ export default function BookingDetails({ bookingId, onBack, onNavigate }: { book
           </section>
           <div className="grid gap-5 lg:grid-cols-2">
             {booking.itinerary && booking.itinerary.length > 2 && <Card title={booking.service === "Multicity" ? "Multicity itinerary" : "Round Trip itinerary"}><ol className="list-decimal list-inside grid gap-2">{booking.itinerary.map((point, index) => <li key={index}><strong>{index === 0 ? "Pickup: " : index === booking.itinerary!.length - 1 ? "Destination: " : `Stop ${index}: `}{displayName(point.name)}</strong><small className="block text-muted">{point.address}</small></li>)}</ol></Card>}
-            <Card title="Customer & passenger" sub={`${booking.customerId ? `NSM-CU-${booking.customerId.slice(0, 6).toUpperCase()}` : "Office booking"} · ${canFinance || canOps ? "Master access" : "Limited access"} · Views logged`} right={<Button size="sm" variant="ghost" icon="shield-check" onClick={() => setSheet("access")}>Access history</Button>}>
+            <Card title="Customer & passenger" sub={`${booking.customerId ? customerRef(booking.customerId) : "Office booking"} · ${canFinance || canOps ? "Master access" : "Limited access"} · Views logged`} right={<Button size="sm" variant="ghost" icon="shield-check" onClick={() => setSheet("access")}>Access history</Button>}>
               <Facts items={[
                 ["Full name", booking.customer || booking.customerName || "Not supplied"],
                 ["Mobile", contactProtected ? booking.phoneMasked || "Protected" : booking.phone || booking.customerPhone || "Not supplied"],

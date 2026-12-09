@@ -19,7 +19,7 @@ import { subscribeCoupons, subscribeVehicleCategories } from "../services/adminF
 import { auth } from "../services/firebase";
 import { buildCustomerLedger, EMPTY_STATS } from "../services/customerStats";
 import {
-  copyText, exportCustomerNumbers, findCustomersByEmail, findCustomersByMobile, revealCustomerNumber, saveCustomerProfile,
+  copyText, exportCustomerNumbers, findCustomersByEmail, findCustomersByMobile, numberCustomers, revealCustomerNumber, saveCustomerProfile,
 } from "../services/customerDirectoryService";
 import {
   BRANDS, brandLabel, checkOfferCoupon, computeKpis, countSegments, filterRows, groupOf, isBlockedStatus, isFullEmail,
@@ -235,12 +235,27 @@ export default function Customers({ onNavigate, onBookCustomer }: {
   const loading = customers === null && !dir.error;
   const bigError = dir.error && customers === null;
 
+  // Master only: customers that joined before the NSM-123456 numbers existed are numbered once, oldest first.
+  const unnumbered = access.isSuper ? (customers ?? []).filter((c) => !/^NSM-\d{6}$/.test(c.customerCode ?? "")).length : 0;
+  const [numbering, setNumbering] = useState(false);
+  const runNumbering = async () => {
+    setNumbering(true);
+    try {
+      const r = await numberCustomers();
+      say(`${r.numbered} customer${r.numbered === 1 ? "" : "s"} numbered.`);
+      await dir.refresh();
+    } catch (e) {
+      say(e instanceof Error ? e.message : "The customers could not be numbered.", "error");
+    } finally { setNumbering(false); }
+  };
+
   return (
     <div className="cd-root cdx @container space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="cd-title text-xl leading-8 font-bold text-slate-900">Customers</h1>
         {(canExport || canCreate) && (
           <div className="flex items-center gap-2.5">
+            {unnumbered > 0 && <button type="button" onClick={() => void runNumbering()} disabled={numbering} className={BTN_SECONDARY}><span>{numbering ? "Numbering…" : `Number ${unnumbered} customer${unnumbered === 1 ? "" : "s"}`}</span></button>}
             {canExport && <button type="button" onClick={() => openExport("xlsx")} className={BTN_SECONDARY}><Icon name="download" size={16} className="text-slate-500" /><span>Export</span></button>}
             {canCreate && <button type="button" onClick={() => setEditing("new")} className={`${BTN_ACTION} ${BTN_PRIMARY}`}><Icon name="user-plus" size={16} /><span>Add customer</span></button>}
           </div>

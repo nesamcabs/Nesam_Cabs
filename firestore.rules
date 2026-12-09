@@ -381,7 +381,9 @@ service cloud.firestore {
                        && request.resource.data.status == 'Approved'
                        && request.resource.data.get('walletBalance', 0) == 0
                        // Tax identity is recorded and verified by the office only (it decides the place of supply).
-                       && !request.resource.data.keys().hasAny(['gstin', 'gstNumber', 'gst', 'gstinVerification', 'billingState', 'state']);
+                       && !request.resource.data.keys().hasAny(['gstin', 'gstNumber', 'gst', 'gstinVerification', 'billingState', 'state'])
+                       // The Customer ID (NSM-123456) is numbered by the server when the record is created.
+                       && !request.resource.data.keys().hasAny(['customerCode']);
       allow read: if isOwner(id) || isSuperAdmin() || (isAdmin() && isLegacyStaff());
       // Customers edit their own contact details only — never status, role
       // or wallet balance.

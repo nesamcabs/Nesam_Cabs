@@ -28,6 +28,7 @@ import { money as rupee } from "../utils/displayFormat";
 import { displayName } from "../utils/displayFormat";
 import InfoTip from "../components/ui/InfoTip";
 import { bookingPartnerCode } from "../utils/partnerCode";
+import { customerRef } from "../utils/recordCode";
 
 const TABS = ["Overview", "Collections", "Partner payouts", "Wallet & deposit", "Expenses & bills", "Bank & cash", "Tax payments", "Statements", "Reconciliation", "Refunds", "Daily closing"] as const;
 type Tab = (typeof TABS)[number];
@@ -219,7 +220,7 @@ export default function Accounts({ onNavigate, initialTab }: { onNavigate: (p: s
         </section>
       )}
 
-      {tab === "Statements" && <StatementPicker initial={rest.join(":")} customers={customers.map((c) => ({ type: "customer" as const, id: c.id, name: c.name, code: `NSM-CU-${c.id.slice(0, 6).toUpperCase()}`, phone: c.phone }))} business={business.map((b) => ({ type: "business" as const, id: b.id, name: b.name, code: b.code, phone: b.phone }))} vendors={data.vendors.map((v) => ({ type: "vendor" as const, id: v.id, name: v.companyName || v.name, code: `NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, phone: v.phone }))} drivers={data.drivers.map((d) => ({ type: "driver" as const, id: d.id, name: d.name, code: d.licenseNumber || d.id.slice(0, 10), fleet: !!d.vendorId, phone: d.phone }))} />}
+      {tab === "Statements" && <StatementPicker initial={rest.join(":")} customers={customers.map((c) => ({ type: "customer" as const, id: c.id, name: c.name, code: c.customerCode || customerRef(c.id), phone: c.phone }))} business={business.map((b) => ({ type: "business" as const, id: b.id, name: b.name, code: b.code, phone: b.phone }))} vendors={data.vendors.map((v) => ({ type: "vendor" as const, id: v.id, name: v.companyName || v.name, code: `NSM-VN-${v.id.slice(0, 6).toUpperCase()}`, phone: v.phone }))} drivers={data.drivers.map((d) => ({ type: "driver" as const, id: d.id, name: d.name, code: d.licenseNumber || d.id.slice(0, 10), fleet: !!d.vendorId, phone: d.phone }))} />}
 
       {tab === "Reconciliation" && <Reconciliation entries={register.filter((r) => r.kind === "recon")} payments={payments} canFinance={canFinance} onNew={() => setSheet("recon")} onToast={show} />}
 

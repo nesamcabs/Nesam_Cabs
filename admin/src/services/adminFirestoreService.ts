@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { callBackend, usesHttpApi } from "./backend";
+import { rememberCustomerCodes } from "../utils/recordCode";
 async function publishChangedContent(kind:string,id:string) {
   if(usesHttpApi&&['reviews','services','tour_packages','locations'].includes(kind))await callBackend('refreshPublicContent',{kind,id});
 }
@@ -230,7 +231,9 @@ let redactedCustomers = false;
 export function setRedactedCustomerReads(on: boolean): void {
   redactedCustomers = on;
 }
-export const subscribeCustomers = (cb: (data: Customer[]) => void, onError?: (message: string) => void) => {
+export const subscribeCustomers = (deliver: (data: Customer[]) => void, onError?: (message: string) => void) => {
+  // Every list of customers also teaches the screens that only hold a customer's record id what that customer's ID is.
+  const cb = (rows: Customer[]) => { rememberCustomerCodes(rows); deliver(rows); };
   if (!redactedCustomers) return subscribeToCollection<Customer>(COLLECTIONS.CUSTOMERS, cb, onError);
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;

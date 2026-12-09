@@ -21,6 +21,7 @@
 .cn-dh { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .cn-dh b { font-size: 17px; margin-right: 10px; color: #111827; }
 .cn-sync { margin-left: 10px; color: #6b7280; }
+.cn-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .cn-pill { font-size: 12px; font-weight: 700; border-radius: 20px; padding: 3px 10px; }
 .cn-pill.ok { background: #dcfce7; color: #15803d; }
 .cn-pill.off { background: #fde8ea; color: #d6162a; }

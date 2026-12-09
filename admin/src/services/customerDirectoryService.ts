@@ -19,7 +19,9 @@ export const REVEAL_CATEGORIES = [
 export const NOTE_MIN = 10;
 
 export const fetchDirectory = () => callFunction<{ directory: true }, DirectoryResult>("getCustomerDirectory", { directory: true });
-export const fetchSavedPlaces = (customerId: string) => callFunction<{ customerId: string }, { places: { id: string; name: string; address: string }[] }>("getCustomerSavedPlaces", { customerId });
+/** Master only: gives every customer that has no NSM-123456 number the next one, oldest first. */
+export const numberCustomers = () => callFunction<Record<string, never>, { numbered: number; total: number }>("backfillCustomerCodes", {});
+export const fetchSavedPlaces =(customerId: string) => callFunction<{ customerId: string }, { places: { id: string; name: string; address: string }[] }>("getCustomerSavedPlaces", { customerId });
 export const findCustomersByMobile = (phone: string) => callFunction<{ phone: string }, { ids: string[] }>("findCustomerByMobile", { phone });
 export const findCustomersByEmail = (email: string) => callFunction<{ email: string }, { ids: string[] }>("findCustomerByMobile", { email });
 export const revealCustomerNumber = (customerId: string, category: string, note: string) =>

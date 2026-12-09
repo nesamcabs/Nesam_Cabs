@@ -259,8 +259,11 @@ export const getLeadDetail = onCall({ timeoutSeconds: 30 }, async (request) => {
       .map((b: any) => ({ id: b.id, code: String(b.bookingId ?? b.id), status: String(b.status ?? ''), pickup: String(b.pickup ?? ''), drop: String(b.drop ?? ''), awaitingPayment: b.awaitingOnlinePayment === true }));
   }
   const facts = contactFacts(lead, dnc);
+  // The customer's own number (NSM-123456); a customer not numbered yet keeps the older look.
+  const stored = lead.customerId ? (await db.doc(`customers/${lead.customerId}`).get()).data()?.customerCode : '';
+  const customerCode = lead.customerId ? (typeof stored === 'string' && stored ? stored : `NSM-CU-${lead.customerId.slice(0, 6).toUpperCase()}`) : '';
   return {
-    lead: { ...leadRow(leadId, { ...lead, dnc }, now, s), customerCode: lead.customerId ? `NSM-CU-${lead.customerId.slice(0, 6).toUpperCase()}` : '',
+    lead: { ...leadRow(leadId, { ...lead, dnc }, now, s), customerCode,
       callbackNote: lead.callbackNote ?? '', consentAtMs: lead.consent?.atMs ?? null, consentText: lead.consent?.text ?? '', closedReason: lead.closedReason ?? '', errorCount: lead.errorCount ?? 0, reached: lead.reached ?? {} },
     activities: history.docs.map((d) => { const a = d.data(); return { id: d.id, type: String(a.type), text: String(a.text), byName: String(a.byName ?? ''), atMs: Number(a.atMs) || 0 }; }),
     events: (session?.events ?? []).map((e: any) => ({ t: String(e.t), at: Number(e.at) })),

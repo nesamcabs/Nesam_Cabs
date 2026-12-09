@@ -646,7 +646,7 @@ function DeliveryLogSheet({ onClose, onDone }: { onClose: () => void; onDone: (t
 
 /** "Booking NTT-2026-000254 cancelled" → the booking number and what happened, each for its own column. */
 function dutyMailParts(title = "") {
-  const ref = title.match(/NTT-\d{4}-\d+/)?.[0] ?? "";
+  const ref = title.match(/NTT-\d{4}-\d+|NSM-\d{6}/)?.[0] ?? "";
   const rest = title.replace(ref, "").replace(/^\s*booking\b/i, "").replace(/^[\s—–:-]+|[\s—–:-]+$/g, "");
   return { ref: ref || "Booking", event: displayName(rest || title || "Duty email") };
 }
