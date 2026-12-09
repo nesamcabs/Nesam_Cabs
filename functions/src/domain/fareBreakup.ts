@@ -219,7 +219,7 @@ function districtBreakup(base: FareBreakup, fare: FareBreakdown, pricing: Pricin
       ...(fare.nightCharge > 0 ? [line('night', 'Night allowance', fare.nightCharge, `${local.nightPercent}% for a pickup between 10:00 PM and 5:00 AM`)] : []),
     ]
     : [line('package', `${pricing.rentalHours ?? ''}-hour rental package`.trim(), fare.baseFare, `${pricing.includedKm} KM included; ${num2(pricing.extraHourRatePaise ?? 0)} per extra hour`)];
-  if ((fare.peakCharge ?? 0) > 0) head.push(line('peak', 'Peak-hour charge', fare.peakCharge!, local.peakLabel ?? 'Scheduled pickup in a peak window'));
+  if ((fare.peakCharge ?? 0) > 0) head.push(line('peak', local.demandPaise && local.demandPaise >= local.peakPaise ? 'High demand charge' : 'Peak-hour charge', fare.peakCharge!, local.peakLabel ?? 'Scheduled pickup in a peak window'));
   const actuals = (l: FareLine, billed: boolean, prepaid: string): FareLine =>
     billed ? { ...l, detail: prepaid || l.detail } : { ...l, treatment: 'included', detail: 'Included in the fare' };
   const rest = base.lines.filter((l) => !['base', 'distance', 'time', 'night', 'driverAllowance', 'minimum'].includes(l.key)).map((l) => {

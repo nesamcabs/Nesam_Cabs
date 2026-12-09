@@ -23,6 +23,8 @@ import FixedRouteFares from "../components/FixedRouteFares";
 import LocalFares from "../components/LocalFares";
 import LocalPricingManager, { type LocalMode } from "../components/localFares/LocalPricingManager";
 import "./pricingReference.css";
+import TripDemandCard from "../components/localFares/TripDemandCard";
+import { isTripDemandService } from "../domain/localPricing";
 import Services from "./Services";
 import VehicleCategoriesPage from "./VehicleCategories";
 import GatewayPanel from "../components/GatewayPanel";
@@ -505,6 +507,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
             onDirtyChange={dirty => { workspaceDirty.current = dirty; }} onBusyChange={busy => { workspaceBusy.current = busy; }} />
           {/* Charges on top of these rates are on the Extra charges page (the tile beside Fares). */}
           {fareScope.service === "Round Trip" ? <TimeBasedRoundTripCard vehicles={vehicles} fuel={fareFuel} /> : null}
+          {isTripDemandService(fareScope.service) ? <TripDemandCard key={`${fareScope.brand}|${fareScope.service}`} brand={fareScope.brand} service={fareScope.service} /> : null}
         </>}
       </div>}
       {tab === "Platform fee" && <PlatformFeeCard />}

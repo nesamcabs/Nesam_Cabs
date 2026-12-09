@@ -24,6 +24,9 @@ export interface LocalSnapshot {
   hours?: number;
   peakPaise: number;
   peakLabel?: string;
+  /** The part of peakPaise that is the automatic high demand charge, and its percent. */
+  demandPaise?: number;
+  demandPercent?: number;
   nightPaise: number;
   nightPercent: number;
   /** This fare's own night percentage decides the night charge: the common night allowance is not added. */

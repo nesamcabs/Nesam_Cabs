@@ -1,0 +1,17 @@
+/* Local Pickup & Drop uses the shared fare table (components/RateTable); here only its box. */
+.lfx .lf-ridecard { overflow: hidden; }
+
+/* Hourly Rental table. */
+.lfx table.lf-table.lf-rent { table-layout: fixed; min-width: 860px; }
+.lfx table.lf-table.lf-rent th,
+.lfx table.lf-table.lf-rent td,
+.lfx table.lf-table.lf-rent th:first-child,
+.lfx table.lf-table.lf-rent td:first-child { text-align: center; vertical-align: middle; }
+.lfx table.lf-table.lf-rent th { font-size: 11px; white-space: nowrap; width: 14%; }
+.lfx table.lf-table.lf-rent th:last-child { width: 16%; }
+.lfx table.lf-table.lf-rent td { height: 56px; }
+.lfx table.lf-table.lf-rent input.lf-num { width: 76px; text-align: center; font-size: 13px; font-weight: 700; }
+.lfx table.lf-table.lf-rent .lfx-hours { min-width: 92px; padding: 7px 12px; font-size: 12px; }
+.lfx table.lf-table.lf-rent td:last-child > span { align-items: center; }
+/* A grey heading; it stays solid because the heading is sticky. */
+.lfx table.lf-table.lf-rent thead th { background: var(--fs-surface-soft, #f8fafc); }

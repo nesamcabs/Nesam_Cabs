@@ -60,9 +60,16 @@ export interface RentalRow {
   includedKm: number;
   extraKmRate: number;
   extraHourRate: number;
+  /** The partner's own km and extra rates. Left out = the partner gets the same share of the extras as of the package. */
+  partnerIncludedKm?: number;
+  partnerExtraKmRate?: number;
+  partnerExtraHourRate?: number;
 }
 export type RentalRowField = keyof RentalRow;
+/** The boxes every package needs. */
 export const ROW_FIELDS: readonly RentalRowField[] = ['customerFare', 'partnerPayout', 'includedKm', 'extraKmRate', 'extraHourRate'];
+export const PARTNER_ROW_FIELDS = ['partnerIncludedKm', 'partnerExtraKmRate', 'partnerExtraHourRate'] as const;
+export const ALL_ROW_FIELDS: readonly RentalRowField[] = [...ROW_FIELDS, ...PARTNER_ROW_FIELDS];
 
 export type RuleMap = Partial<Record<LocalClass, LocalRule>>;
 /** Vehicle → hours ("1" … "15") → package. */
@@ -89,13 +96,60 @@ export interface PeakRule {
   chargeMode: PeakChargeMode;
   /** Percent of the ride fare, or rupees. */
   value: number;
+  /** What the partner gets for this window, in the same unit (percent of the partner's own fare, or rupees). Left out = nothing. */
+  partnerValue?: number;
   /** The extra charge is never above this many rupees. */
   maxCap: number;
   active: boolean;
 }
+/** One step of the high demand charge: this many bookings from one PIN code add this percent, and the driver gets part of it. */
+export interface DemandStep { bookings: number; percent: number; /** Of the percent the customer pays extra, how much goes to the driver. */ driverPercent: number }
+/** An automatic extra while many bookings come from the pickup's PIN code. It goes away by itself as those bookings get old. */
+export interface DemandSettings {
+  localEnabled: boolean;
+  rentalEnabled: boolean;
+  /** Bookings of the last this-many minutes are counted. */
+  windowMins: number;
+  steps: DemandStep[];
+  /** The extra is never above this many rupees. */
+  maxCap: number;
+}
+/** The same for One Way, Round Trip, Multicity and Airport Taxi: each service has its own. */
+export const TRIP_DEMAND_SERVICES = ['One Way', 'Round Trip', 'Multicity', 'Airport Taxi'] as const;
+export type TripDemandService = (typeof TRIP_DEMAND_SERVICES)[number];
+export const isTripDemandService = (v: unknown): v is TripDemandService => (TRIP_DEMAND_SERVICES as readonly unknown[]).includes(v);
+export interface TripDemandRule {
+  /** Last-minute: the bookings made in the last windowMins from the pickup's PIN code. */
+  enabled: boolean;
+  windowMins: number;
+  /** Last-minute: only a pickup within this many hours pays the extra. */
+  withinHours: number;
+  steps: DemandStep[];
+  /** Advance: the bookings already made for the same travel date, from the pickup's whole district. */
+  date: { enabled: boolean; steps: DemandStep[]; /** A trip booked more than this many days ahead pays no extra. */ withinDays: number };
+  /** When both apply, only the higher extra is charged; neither goes above this. */
+  maxCap: number;
+}
+/** Brand ("common" = all brands) → service → rule. */
+export type TripDemandRules = Record<string, Partial<Record<TripDemandService, TripDemandRule>>>;
+export const TRIP_DEMAND_DOC = 'business_config/demand_pricing';
+export const MAX_DEMAND_STEPS = 3;
+export const MAX_DEMAND_PERCENT = 50;
+export const MAX_DEMAND_HOURS = 168;
+export const MAX_DEMAND_DAYS = 365;
+/** Local and Rental: only a trip wanted this soon pays the extra: one booked for later keeps the normal fare. */
+export const DEMAND_PICKUP_WITHIN_MINS = 60;
+export const defaultDemand = (): DemandSettings => ({ localEnabled: false, rentalEnabled: false, windowMins: 30, steps: [{ bookings: 5, percent: 10, driverPercent: 10 }, { bookings: 10, percent: 20, driverPercent: 20 }], maxCap: 100 });
+export const defaultTripDemand = (): TripDemandRule => ({
+  enabled: false, windowMins: 30, withinHours: 24, steps: [{ bookings: 5, percent: 5, driverPercent: 5 }, { bookings: 10, percent: 10, driverPercent: 10 }],
+  date: { enabled: false, withinDays: 7, steps: [{ bookings: 10, percent: 10, driverPercent: 10 }, { bookings: 20, percent: 20, driverPercent: 20 }] },
+  maxCap: 500,
+});
+
 export interface TollCorridor { id: string; fromPin: string; toPin: string; name: string; amount: number }
 export interface LocalSettings {
   peak: { localEnabled: boolean; rentalEnabled: boolean; weekdays: Weekday[]; rules: PeakRule[] };
+  demand: DemandSettings;
   additional: {
     autoToll: boolean;
     tollSource: TollSource;
@@ -109,7 +163,7 @@ export interface LocalSettings {
     parkingAtActuals: boolean;
   };
   /** Pickup & Drop night allowance as a percent of the ride fare. 0 = this page adds none. */
-  night: { percent: number };
+  night: { percent: number; /** Percent of the partner's own fare added to the partner's pay when the percent above applies. */ partnerPercent?: number };
   gst: { percent: number; mode: GstMode };
 }
 
@@ -126,6 +180,7 @@ export function defaultSettings(): LocalSettings {
         { id: 'evening_rush', label: 'Evening Peak', startHour: 17, endHour: 20, chargeMode: 'percentage', value: 0, maxCap: 0, active: false },
       ],
     },
+    demand: defaultDemand(),
     additional: { autoToll: false, tollSource: 'mapped_rate', tollAmount: 0, corridors: [], airportEnabled: false, airportFee: 0, tollsAtActuals: true, parkingAtActuals: true },
     night: { percent: 0 },
     gst: { percent: 5, mode: 'excluded' },
@@ -145,12 +200,12 @@ export function ruleProblem(r: LocalRule): string {
   if (!Number.isInteger(r.freeWaitMins) || r.freeWaitMins > MAX_FREE_WAIT_MINUTES) return `free waiting must be whole minutes up to ${MAX_FREE_WAIT_MINUTES}`;
   return '';
 }
-export const rowIsEmpty = (r: RentalRow): boolean => ROW_FIELDS.every((f) => !(r[f] > 0));
-export const rowIsSet = (r: RentalRow | undefined | null): r is RentalRow => !!r && ROW_FIELDS.every((f) => r[f] > 0);
-const ROW_LABEL: Record<RentalRowField, string> = { customerFare: 'customer fare', partnerPayout: 'partner payout', includedKm: 'included km', extraKmRate: 'extra km rate', extraHourRate: 'extra hour rate' };
+export const rowIsEmpty = (r: RentalRow): boolean => ALL_ROW_FIELDS.every((f) => !((r[f] ?? 0) > 0));
+export const rowIsSet = (r: RentalRow | undefined | null): r is RentalRow => !!r && ROW_FIELDS.every((f) => (r[f] ?? 0) > 0);
+const ROW_LABEL: Record<RentalRowField, string> = { customerFare: 'customer fare', partnerPayout: 'partner payout', includedKm: 'included km', extraKmRate: 'extra km rate', extraHourRate: 'extra hour rate', partnerIncludedKm: 'partner included km', partnerExtraKmRate: 'partner extra km pay', partnerExtraHourRate: 'partner extra hour pay' };
 export function rowProblem(r: RentalRow): string {
   if (rowIsEmpty(r)) return '';
-  const missing = ROW_FIELDS.filter((f) => !(r[f] > 0));
+  const missing = ROW_FIELDS.filter((f) => !((r[f] ?? 0) > 0));
   return missing.length ? `enter the ${missing.map((f) => ROW_LABEL[f]).join(', ')}` : '';
 }
 
@@ -189,7 +244,9 @@ export function parseRule(v: unknown): LocalRule {
 }
 export function parseRow(v: unknown): RentalRow {
   const o = obj(v);
-  return { customerFare: money(o.customerFare), partnerPayout: money(o.partnerPayout), includedKm: money(o.includedKm), extraKmRate: money(o.extraKmRate), extraHourRate: money(o.extraHourRate) };
+  const row: RentalRow = { customerFare: money(o.customerFare), partnerPayout: money(o.partnerPayout), includedKm: money(o.includedKm), extraKmRate: money(o.extraKmRate), extraHourRate: money(o.extraHourRate) };
+  for (const f of PARTNER_ROW_FIELDS) if (money(o[f]) > 0) row[f] = money(o[f]);
+  return row;
 }
 export function parseLevel(v: unknown): LevelRates {
   const o = obj(v);
@@ -258,6 +315,83 @@ export function parseGeo(v: unknown): DistrictGeo {
   return { zones, tamil };
 }
 
+function parseSteps(v: unknown, fallback: DemandStep[]): DemandStep[] {
+  if (!Array.isArray(v)) return fallback;
+  return v.slice(0, MAX_DEMAND_STEPS).map((raw) => {
+    const o = obj(raw), percent = money(o.percent);
+    // Until a driver's part is entered, the driver gets all of the extra.
+    return { bookings: Math.round(money(o.bookings)), percent, driverPercent: o.driverPercent === undefined ? percent : money(o.driverPercent) };
+  });
+}
+const wholeOr = (x: unknown, fallback: number) => (x === undefined ? fallback : Math.round(money(x)));
+
+export function parseDemand(v: unknown): DemandSettings {
+  const o = obj(v), d = defaultDemand();
+  return {
+    localEnabled: o.localEnabled === true, rentalEnabled: o.rentalEnabled === true,
+    windowMins: wholeOr(o.windowMins, d.windowMins),
+    steps: parseSteps(o.steps, d.steps),
+    maxCap: o.maxCap === undefined ? d.maxCap : money(o.maxCap),
+  };
+}
+
+export function parseTripDemandRule(v: unknown): TripDemandRule {
+  const o = obj(v), d = defaultTripDemand(), date = obj(o.date);
+  return {
+    enabled: o.enabled === true, windowMins: wholeOr(o.windowMins, d.windowMins), withinHours: wholeOr(o.withinHours, d.withinHours),
+    steps: parseSteps(o.steps, d.steps),
+    date: { enabled: date.enabled === true, withinDays: wholeOr(date.withinDays, d.date.withinDays), steps: parseSteps(date.steps, d.date.steps) },
+    maxCap: o.maxCap === undefined ? d.maxCap : money(o.maxCap),
+  };
+}
+/** The saved document: { rules: { brand: { service: rule } } }. */
+export function parseTripDemand(v: unknown): TripDemandRules {
+  const out: TripDemandRules = {};
+  for (const [brand, services] of Object.entries(obj(obj(v).rules))) {
+    for (const [service, rule] of Object.entries(obj(services))) {
+      if (isTripDemandService(service)) out[brand] = { ...out[brand], [service]: parseTripDemandRule(rule) };
+    }
+  }
+  return out;
+}
+/** A brand's own rule for a service, else the all brands one, else off. */
+export const tripDemandRuleOf = (rules: TripDemandRules, brand: string, service: TripDemandService): TripDemandRule =>
+  rules[brand]?.[service] ?? rules.common?.[service] ?? defaultTripDemand();
+
+const WINDOW_PROBLEM = 'High demand: count bookings over 10 to 180 minutes.';
+const CAP_PROBLEM = 'High demand: enter the most extra one trip can be charged.';
+function stepsProblem(steps: DemandStep[]): string {
+  if (!steps.length) return 'High demand: add at least one step.';
+  for (const [i, step] of steps.entries()) {
+    if (!(step.bookings >= 2)) return 'High demand: a step needs at least 2 bookings.';
+    if (!(step.percent > 0 && step.percent <= MAX_DEMAND_PERCENT)) return `High demand: the extra must be from 1 to ${MAX_DEMAND_PERCENT}%.`;
+    if (!(step.driverPercent >= 0 && step.driverPercent <= step.percent)) return 'High demand: the driver cannot get more than the customer pays extra.';
+    const before = steps[i - 1];
+    if (before && !(step.bookings > before.bookings && step.percent > before.percent)) return 'High demand: each step needs more bookings and a higher % than the one above it.';
+  }
+  return '';
+}
+const windowProblem = (mins: number): string => (mins >= 10 && mins <= 180 ? '' : WINDOW_PROBLEM);
+/** Why the high demand charge cannot be saved ('' = fine). Nothing is checked while it is off. */
+export function demandProblem(d: DemandSettings): string {
+  if (!d.localEnabled && !d.rentalEnabled) return '';
+  return windowProblem(d.windowMins) || stepsProblem(d.steps) || (d.maxCap > 0 ? '' : CAP_PROBLEM);
+}
+export function tripDemandProblem(r: TripDemandRule): string {
+  if (!r.enabled && !r.date.enabled) return '';
+  if (r.enabled) {
+    if (!(r.withinHours >= 1 && r.withinHours <= MAX_DEMAND_HOURS)) return `High demand: choose a pickup within 1 to ${MAX_DEMAND_HOURS} hours.`;
+    const problem = windowProblem(r.windowMins) || stepsProblem(r.steps);
+    if (problem) return problem;
+  }
+  if (r.date.enabled) {
+    if (!(r.date.withinDays >= 1 && r.date.withinDays <= MAX_DEMAND_DAYS)) return `High demand: choose 1 to ${MAX_DEMAND_DAYS} days ahead.`;
+    const problem = stepsProblem(r.date.steps);
+    if (problem) return problem;
+  }
+  return r.maxCap > 0 ? '' : CAP_PROBLEM;
+}
+
 export function parseSettings(v: unknown): LocalSettings {
   const o = obj(v), d = defaultSettings();
   const peak = obj(o.peak), add = obj(o.additional), night = obj(o.night), gst = obj(o.gst);
@@ -269,6 +403,7 @@ export function parseSettings(v: unknown): LocalSettings {
         id: isLocalId(r.id) ? (r.id as string) : `peak_${i + 1}`, label: str(r.label, 60) || `Peak ${i + 1}`,
         startHour: hour(r.startHour, 0), endHour: hour(r.endHour, 0), chargeMode: r.chargeMode === 'fixed' ? 'fixed' : 'percentage',
         value: money(r.value), maxCap: money(r.maxCap), active: r.active === true,
+        ...(money(r.partnerValue) > 0 ? { partnerValue: money(r.partnerValue) } : {}),
       };
     })
     : d.peak.rules;
@@ -283,12 +418,13 @@ export function parseSettings(v: unknown): LocalSettings {
       weekdays: Array.isArray(peak.weekdays) ? WEEKDAYS.filter((w) => (peak.weekdays as unknown[]).includes(w)) : d.peak.weekdays,
       rules,
     },
+    demand: parseDemand(o.demand),
     additional: {
       autoToll: add.autoToll === true, tollSource: source, tollAmount: money(add.tollAmount), corridors,
       airportEnabled: add.airportEnabled === true, airportFee: money(add.airportFee),
       tollsAtActuals: add.tollsAtActuals !== false, parkingAtActuals: add.parkingAtActuals !== false,
     },
-    night: { percent: Math.min(100, money(night.percent)) },
+    night: { percent: Math.min(100, money(night.percent)), ...(money(night.partnerPercent) > 0 ? { partnerPercent: Math.min(100, money(night.partnerPercent)) } : {}) },
     gst: { percent: typeof gst.percent === 'number' && gst.percent >= 0 && gst.percent <= 40 ? Math.round(gst.percent * 100) / 100 : d.gst.percent, mode: gst.mode === 'included' ? 'included' : 'excluded' },
   };
 }
@@ -299,7 +435,7 @@ export function settingsProblem(s: LocalSettings): string {
   for (const r of s.peak.rules) nums.push([r.value, `${r.label}: the charge`], [r.maxCap, `${r.label}: the max cap`]);
   for (const c of s.additional.corridors) nums.push([c.amount, 'A mapped toll amount']);
   for (const [n, label] of nums) if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > MAX_AMOUNT) return `${label} must be zero or more.`;
-  if (s.night.percent > 100) return 'The night allowance cannot be above 100%.';
+  if (s.night.percent > 100 || (s.night.partnerPercent ?? 0) > 100) return 'The night allowance cannot be above 100%.';
   if (s.gst.percent > 40) return 'GST cannot be above 40%.';
   if (s.peak.rules.length > MAX_PEAK_RULES) return `Use at most ${MAX_PEAK_RULES} peak windows.`;
   const active = s.peak.rules.filter((r) => r.active);
@@ -307,13 +443,15 @@ export function settingsProblem(s: LocalSettings): string {
     if (!Number.isInteger(r.startHour) || !Number.isInteger(r.endHour) || r.startHour < 0 || r.endHour > 24 || r.startHour >= r.endHour) return `${r.label}: the end time must be after the start time.`;
     if (!r.active) continue;
     if (!(r.value > 0)) return `${r.label}: enter the extra charge, or untick the window.`;
-    if (r.chargeMode === 'percentage' && r.value > 100) return `${r.label}: the percentage cannot be above 100.`;
+    if (r.chargeMode === 'percentage' && (r.value > 100 || (r.partnerValue ?? 0) > 100)) return `${r.label}: the percentage cannot be above 100.`;
     if (!(r.maxCap > 0)) return `${r.label}: enter the max cap (the most extra a trip can be charged).`;
   }
   for (let a = 0; a < active.length; a++) for (let b = a + 1; b < active.length; b++) {
     if (active[a]!.startHour < active[b]!.endHour && active[b]!.startHour < active[a]!.endHour) return `${active[a]!.label} and ${active[b]!.label} overlap. A trip can have only one peak window.`;
   }
   if ((s.peak.localEnabled || s.peak.rentalEnabled) && !s.peak.weekdays.length) return 'Choose at least one weekday for peak pricing.';
+  const busy = demandProblem(s.demand);
+  if (busy) return busy;
   const add = s.additional;
   if (add.corridors.length > MAX_CORRIDORS) return `Use at most ${MAX_CORRIDORS} mapped toll routes.`;
   if (add.corridors.some((c) => !isPin(c.fromPin) || !isPin(c.toPin))) return 'Choose both areas of every mapped toll route, or remove it.';
@@ -414,6 +552,43 @@ export function peakAmount(rule: PeakRule | null, rideFare: number): number {
   return Math.max(0, Math.min(rule.maxCap, raw));
 }
 
+/** How busy the pickup's PIN code is: the bookings counted, and when they were counted. */
+export interface AreaDemand { bookings: number; at: number }
+/** The highest step that this many bookings reaches. */
+export function demandStep(steps: DemandStep[], bookings: number): DemandStep | null {
+  return steps.filter((x) => x.percent > 0 && x.bookings > 0 && bookings >= x.bookings).sort((a, b) => b.percent - a.percent)[0] ?? null;
+}
+export interface DemandCharge { amount: number; partner: number; percent: number }
+const NO_CHARGE: DemandCharge = { amount: 0, partner: 0, percent: 0 };
+/** The extra on a fare: whole rupees, never above the cap, with the driver's part of it (kept in the same proportion). */
+export function demandCharge(steps: DemandStep[], maxCap: number, bookings: number, fare: number): DemandCharge {
+  const step = demandStep(steps, bookings);
+  if (!step) return NO_CHARGE;
+  const percent = Math.min(MAX_DEMAND_PERCENT, step.percent);
+  const amount = Math.max(0, Math.min(maxCap, Math.round((p(fare) * percent) / 10000)));
+  const partner = Math.round((amount * Math.max(0, Math.min(percent, step.driverPercent))) / percent);
+  return amount > 0 ? { amount, partner, percent } : NO_CHARGE;
+}
+/** Local and Rental: the high demand extra of a trip. */
+export function demandExtra(s: LocalSettings, service: 'local' | 'rental', demand: AreaDemand | undefined, pickupMs: number, fare: number): DemandCharge {
+  const d = s.demand;
+  if (!demand || !(service === 'local' ? d.localEnabled : d.rentalEnabled)) return NO_CHARGE;
+  if (pickupMs - demand.at > DEMAND_PICKUP_WITHIN_MINS * 60000) return NO_CHARGE;
+  return demandCharge(d.steps, d.maxCap, demand.bookings, fare);
+}
+
+/** Calendar days in India from one instant to another (today = 0, tomorrow = 1). */
+export const daysAhead = (fromMs: number, toMs: number): number => Math.floor((toMs + 19_800_000) / 86_400_000) - Math.floor((fromMs + 19_800_000) / 86_400_000);
+/**
+ * One Way, Round Trip, Multicity, Airport: the last-minute extra and the travel date extra are worked out separately and only the
+ * higher one is charged.
+ */
+export function tripDemandCharge(r: TripDemandRule, seen: { bookings: number; dateBookings?: number; at: number }, pickupMs: number, fare: number): DemandCharge & { byDate: boolean } {
+  const recent = r.enabled && pickupMs - seen.at <= r.withinHours * 3_600_000 ? demandCharge(r.steps, r.maxCap, seen.bookings, fare) : NO_CHARGE;
+  const date = r.date.enabled && daysAhead(seen.at, pickupMs) <= r.date.withinDays ? demandCharge(r.date.steps, r.maxCap, seen.dateBookings ?? 0, fare) : NO_CHARGE;
+  return date.amount > recent.amount ? { ...date, byDate: true } : { ...recent, byDate: false };
+}
+
 /** What a live routing service said about a route's tolls; null = it could not be asked. */
 export type LiveToll = { hasToll: boolean; price: number | null } | null;
 /** The toll added to the fare automatically for a route between two areas. */
@@ -476,6 +651,13 @@ export function quoteLocalRide(i: { rule: LocalRule; settings: LocalSettings; km
   return {
     ...parts, peakRule, peak: peakAmount(peakRule, parts.rideFare), night,
     toll: Math.max(0, i.toll), airport: i.settings.additional.airportEnabled && i.airportTrip ? i.settings.additional.airportFee : 0,
+  };
+}
+/** What the partner gets on top for a night or peak pickup, rupees: only when the customer is charged it. */
+export function partnerExtras(s: LocalSettings, charged: { peakRule: PeakRule | null; peak: number; night?: number }, partnerFare: number): { night: number; peak: number } {
+  return {
+    night: (charged.night ?? 0) > 0 ? Math.round((p(partnerFare) * (s.night.partnerPercent ?? 0)) / 10000) : 0,
+    peak: charged.peakRule && charged.peak > 0 ? peakAmount({ ...charged.peakRule, value: charged.peakRule.partnerValue ?? 0 }, partnerFare) : 0,
   };
 }
 export function quoteRentalRow(i: { row: RentalRow; settings: LocalSettings; pickupMs: number }): { peakRule: PeakRule | null; peak: number } {

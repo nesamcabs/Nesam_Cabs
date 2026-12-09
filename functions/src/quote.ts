@@ -33,8 +33,10 @@ import {
 } from './domain/tariff';
 import { gstComponents, type GstSnapshot } from './domain/gst';
 import { loadLocalContext, type LocalFareContext } from './localFares';
+import { loadTripDemand, type TripDemand } from './areaDemand';
+import { withDemandCharge } from './domain/demandCharge';
 import { withLocalPassThrough, localWaitingCharges, type LocalSnapshot } from './domain/localCharges';
-import { localOnlyClassOf, quoteLocalRide, quoteRentalRow, rentalHoursFor, resolveCoverage, resolveRow, resolveRule, type LocalClass, type LocalRule, type RentalRow, type Resolved } from './domain/localPricing';
+import { localOnlyClassOf, demandExtra, partnerExtras, tripDemandCharge, rideFare, quoteLocalRide, quoteRentalRow, rentalHoursFor, resolveCoverage, resolveRow, resolveRule, type LocalClass, type LocalRule, type RentalRow, type Resolved } from './domain/localPricing';
 import { multicityBookingAmounts } from './domain/multicitySnapshot';
 import { FareBreakdown, GeoPlace, RideCategory, RouteInfo, TripType } from './domain/types';
 import { requirePermission, text, requireAction } from './shared';
@@ -300,6 +302,8 @@ export interface PriceInput {
   localZoneId?: string | null;
   /** District local fares of the pickup (see loadLocalContext). Where a district rate exists it prices Hourly Rental and Pickup & Drop. */
   localFare?: LocalFareContext | null;
+  /** One Way, Round Trip, Multicity, Airport: the high demand rule and how busy the pickup is now. */
+  tripDemand?: TripDemand | null;
   /** Local Rental only: the package the customer chose, in hours. */
   rentalHours?: number | null;
   /** Enabled fixed route fares and the booked service. Only places with canonical location ids (never a map pin) can match one. */
@@ -380,11 +384,20 @@ export function priceBooking(i: PriceInput): PriceResult {
   const slab = i.multicity ? 'multicity' : i.tripType === 'Round Trip' ? 'roundTrip' : 'oneWay';
   const charge = !matches.length ? null
     : hillChargeForRates(i.tariff?.hillStation, scopedHillRates(i.tariff, i.brand || 'nesam', i.multicity ? 'Multicity' : i.tripType, tariffClassOf(i.category), i.category.id), matches, slab);
-  const priced = withHillCharge(night, charge);
+  const priced = withTripDemand(i, withHillCharge(night, charge));
   const add = addOnRatesOf(i);
   const withAddOns = withBookingAddOns(priced, i.addOns, { carrierCharge: add.carrier }, add.pet, add.partnerPet);
   const result = balanceQuote(withPlatformFee(withAddOns, i.platformFee, i.multicity));
   return matches.length ? { ...result, hill: { stations: distinctHillStations(matches), matches, charged: !!charge } } : result;
+}
+
+/** The high demand charge of a One Way, Round Trip, Multicity or Airport trip. Agreed fares (a business contract, a fixed route) never move. */
+function withTripDemand(i: PriceInput, result: PriceResult): PriceResult {
+  const d = i.tripDemand;
+  if (!d || i.businessContract || result.pricing.model === 'fixed_route' || result.pricing.localFare) return result;
+  // The percent is of what the customer sees: the total when GST is inside the fare, else the fare before GST.
+  const base = result.fare.gstDetails?.mode === 'included' ? result.fare.total : result.fare.subtotal;
+  return withDemandCharge(result, tripDemandCharge(d.rule, d, i.pickupAt.getTime(), base));
 }
 
 // ── District local fares ────────────────────────────────────────────────────
@@ -448,6 +461,15 @@ function withDiscounts(i: PriceInput, quoteAt: (discount: number) => QuoteResult
   return q;
 }
 
+/** The peak part of a district fare: the peak window and the high demand extra are charged together, each named. */
+function peakFields(rule: { label: string } | null, peak: number, demand: { amount: number; percent: number }) {
+  const labels = [rule && peak > 0 ? rule.label : '', demand.amount > 0 ? 'Many bookings from your area right now' : ''].filter(Boolean);
+  return {
+    peakPaise: paise(peak + demand.amount), ...(labels.length ? { peakLabel: labels.join(' + ') } : {}),
+    ...(demand.amount > 0 ? { demandPaise: paise(demand.amount), demandPercent: demand.percent } : {}),
+  };
+}
+
 function priceDistrictTrip(i: PriceInput, plan: DistrictPlan): PriceResult {
   const ctx = i.localFare!, s = ctx.settings;
   // A saved GST rule applies to district price lists like to every other price list. Until one is saved for the service, the
@@ -474,15 +496,20 @@ function priceDistrictTrip(i: PriceInput, plan: DistrictPlan): PriceResult {
       rule: plan.rule.value, settings: s, km: i.route.distanceKm, pickupMs: common.pickupMs,
       airportTrip: i.pickup.type === 'airport' || i.drop.type === 'airport', toll: ctx.toll,
     });
+    const demand = demandExtra(s, 'local', ctx.demand, common.pickupMs, ride.rideFare);
     const local: LocalSnapshot = {
-      ...snapshot, rule: plan.rule.value, peakPaise: paise(ride.peak), ...(ride.peakRule && ride.peak > 0 ? { peakLabel: ride.peakRule.label } : {}),
+      ...snapshot, rule: plan.rule.value, ...peakFields(ride.peakRule, ride.peak, demand),
       nightPaise: paise(ride.night), nightPercent: s.night.percent, ownNight: s.night.percent > 0, tollPaise: paise(ride.toll), airportPaise: paise(ride.airport),
     };
-    q = withDiscounts(input, (discount) => quoteDistrictRide({ ...common, discount, durationMin: i.route.durationMin, local, rule: plan.rule.value, partnerRule: plan.partner.value, ride }));
+    const own = partnerExtras(s, ride, rideFare(plan.partner.value, ride.distanceKm));
+    const charged = { ...ride, peak: ride.peak + demand.amount };
+    q = withDiscounts(input, (discount) => quoteDistrictRide({ ...common, discount, durationMin: i.route.durationMin, local, rule: plan.rule.value, partnerRule: plan.partner.value, ride: charged, partnerExtra: own.night + own.peak + demand.partner }));
   } else {
     const { peakRule, peak } = quoteRentalRow({ row: plan.row.value, settings: s, pickupMs: common.pickupMs });
-    const local: LocalSnapshot = { ...snapshot, hours: plan.hours, peakPaise: paise(peak), ...(peakRule && peak > 0 ? { peakLabel: peakRule.label } : {}) };
-    q = withDiscounts(input, (discount) => quoteDistrictRental({ ...common, discount, durationMin: plan.hours * 60, local, row: plan.row.value, hours: plan.hours, peak }));
+    const demand = demandExtra(s, 'rental', ctx.demand, common.pickupMs, plan.row.value.customerFare);
+    const local: LocalSnapshot = { ...snapshot, hours: plan.hours, ...peakFields(peakRule, peak, demand) };
+    const partnerPeak = partnerExtras(s, { peakRule, peak }, plan.row.value.partnerPayout).peak + demand.partner;
+    q = withDiscounts(input, (discount) => quoteDistrictRental({ ...common, discount, durationMin: plan.hours * 60, local, row: plan.row.value, hours: plan.hours, peak: peak + demand.amount, partnerPeak }));
   }
   const brandScoped = rate.brand !== 'common';
   const raw: PriceResult = {
@@ -805,7 +832,7 @@ export async function trustedCustomerPlace(place: GeoPlace, requestedId: unknown
 }
 
 /** Fixed route fares, the shared City and the district local fares a customer trip may use (the same inputs the office booking passes). */
-export async function customerFareContext(tripType: TripType, pickup: GeoPlace, drop: GeoPlace, distanceKm: number, brand?: string): Promise<{ fixedRoutes: FixedRouteFare[]; localCityId: string | null; localZoneId: string | null; localFare: LocalFareContext | null }> {
+export async function customerFareContext(tripType: TripType, pickup: GeoPlace, drop: GeoPlace, distanceKm: number, brand?: string, multicity?: boolean, pickupAt?: Date): Promise<{ fixedRoutes: FixedRouteFare[]; localCityId: string | null; localZoneId: string | null; localFare: LocalFareContext | null; tripDemand: TripDemand | null }> {
   const masters = pickup.id !== 'pin' && drop.id !== 'pin';
   const [fixedRoutes, localCityId, localFare] = await Promise.all([
     tripType === 'One Way' && masters ? loadFixedRoutes() : Promise.resolve([]),
@@ -814,7 +841,8 @@ export async function customerFareContext(tripType: TripType, pickup: GeoPlace, 
     tripType === 'Airport Taxi' ? Promise.resolve(null) : loadLocalContext({ brand, tripType, pickup, drop, distanceKm }),
   ]);
   const localZoneId = localCityId ? await zoneIdOf(pickup, localCityId) : null;
-  return { fixedRoutes, localCityId, localZoneId, localFare };
+  const tripDemand = pickupAt ? await loadTripDemand(brand ?? '', chargeServiceOf({ tripType, multicity, distanceKm, sameDistrict: localFare?.sameDistrict }), pickup, pickupAt) : null;
+  return { fixedRoutes, localCityId, localZoneId, localFare, tripDemand };
 }
 
 /**
@@ -900,7 +928,7 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
   }
   // A Multicity tour is billed on the whole itinerary, even when it ends where it began.
   const pricingRoute = multicity ? route : await roundTripPricingRoute(route, tripType, pickup, drop, stops.length);
-  const [{ fixedRoutes, localCityId, localZoneId, localFare }, customer] = await Promise.all([customerFareContext(tripType, pickup, drop, route.distanceKm, brand), customerRead]);
+  const [{ fixedRoutes, localCityId, localZoneId, localFare, tripDemand }, customer] = await Promise.all([customerFareContext(tripType, pickup, drop, route.distanceKm, brand, multicity, when), customerRead]);
   if (customer?.exists && !approved(customer.data()!.status)) throw new HttpsError('permission-denied', 'Your account is not active.');
   // A coupon is only checked for an existing customer account.
   const customerId = customer?.exists ? uid : null;
@@ -939,7 +967,7 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
       // The fare is shown as exactly this % off the struck-out price (the % the office set is the % the customer sees).
       const struck = (total: number) => { const strikeTotal = strikeTotalOf(total, strikePercent); return strikeTotal ? { strikeTotal } : {}; };
       const matched = matchAuthoritativeService(onlineMasters, { tripType, categoryId: c.id, distanceKm: route.distanceKm, pickupType: pickup.type, dropType: drop.type, context: 'customer' });
-      const base = { addOns: bookingAddOnsOf(input.addOns), boardingState, ...supplier, ...recipient, category, route: pricingRoute, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, rentalHours: tripType === 'Local Rental' ? rentalHoursOf(input.rentalHours) : null, brand, fixedRoutes, localCityId, localZoneId, localFare, serviceId: matched?.id ?? '', multicity, platformFee, nightAllowance, tripDays, customerChannel: true, stops, timePackage: typeof input.timePackage === 'string' ? input.timePackage : undefined };
+      const base = { addOns: bookingAddOnsOf(input.addOns), boardingState, ...supplier, ...recipient, category, route: pricingRoute, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, rentalHours: tripType === 'Local Rental' ? rentalHoursOf(input.rentalHours) : null, brand, fixedRoutes, localCityId, localZoneId, localFare, tripDemand, serviceId: matched?.id ?? '', multicity, platformFee, nightAllowance, tripDays, customerChannel: true, stops, timePackage: typeof input.timePackage === 'string' ? input.timePackage : undefined };
       try {
         assertCatalogAvailable(onlineMasters,tripType,category.id);
         assertBookable(rules, category.name);
@@ -956,7 +984,7 @@ export const quoteBooking = onCall({ timeoutSeconds: 60, cors: PUBLIC_CALLABLE_O
               customerUses: prior.filter((bk) => normalizeCode(bk.couponCode || '') === code).length,
               pickupAt: when, completedTrips: prior.filter((bk) => bk.status === 'Completed').length,
               pickupText: `${pickup.name} ${pickup.address ?? ''}`, dropText: `${drop.name} ${drop.address ?? ''}`,
-              fixedRoute: before.pricing.model === 'city_drop_package' || before.pricing.model === 'fixed_route', peakAdjusted: b.adjustment?.direction === 'increase' || (before.pricing.localFare?.peakPaise ?? 0) > 0,
+              fixedRoute: before.pricing.model === 'city_drop_package' || before.pricing.model === 'fixed_route', peakAdjusted: b.adjustment?.direction === 'increase' || (before.pricing.localFare?.peakPaise ?? 0) > 0 || !!before.pricing.demand,
             });
             if (r.ok) { discount = r.coupon.discount; couponMessage = r.coupon.message; } else couponMessage = r.message;
           } else if (code) couponMessage = 'Sign in to apply this code.';

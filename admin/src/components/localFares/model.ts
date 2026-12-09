@@ -1,7 +1,7 @@
 // How the page reads and edits district rates: which saved level each tab writes to, what a cell shows when several zones or
 // areas are selected, and what is cleared or refused on save. Pure functions (tested in scripts/admin-local-fares.test.mjs).
 import {
-  LOCAL_CLASSES, LOCAL_HOURS, RULE_FIELDS, ROW_FIELDS, emptyRow, emptyRule, emptyFares, levelIsEmpty, resolveRow, resolveRule, rowIsEmpty,
+  ALL_ROW_FIELDS, LOCAL_CLASSES, LOCAL_HOURS, RULE_FIELDS, emptyRow, emptyRule, emptyFares, levelIsEmpty, resolveRow, resolveRule, rowIsEmpty,
   rowIsSet, rowProblem, ruleIsEmpty, ruleIsSet, ruleProblem, zoneOfPin, areaSlug, pinOfArea, slugOfArea,
   type BrandFares, type DistrictGeo, type FaresByBrand, type LevelRates, type LocalClass, type LocalRule, type Party, type RentalRow, type Scope, type ServiceZone, type Target,
 } from "../../domain/localPricing";
@@ -77,7 +77,7 @@ const ruleKind = (c: EditContext, party: Party, cls: LocalClass): Kind<LocalRule
   write: (l, v) => clean({ ...l, [party]: withEntry(l[party], cls, v) }),
 });
 const rowKind = (c: EditContext, cls: LocalClass, hours: number): Kind<RentalRow> => ({
-  fields: ROW_FIELDS, empty: emptyRow, isSet: rowIsSet, isEmpty: rowIsEmpty,
+  fields: ALL_ROW_FIELDS, empty: emptyRow, isSet: rowIsSet, isEmpty: rowIsEmpty,
   own: (l) => l?.rental?.[cls]?.[String(hours)],
   resolve: (t) => resolveRow(c.all, c.brand, cls, hours, t),
   write: (l, v) => clean({ ...l, rental: withEntry(l.rental, cls, withEntry(l.rental?.[cls], String(hours), v)) }),

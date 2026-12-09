@@ -2,17 +2,18 @@ import { useState } from "react";
 import { Moon, Plus, Sliders, Tag, Trash2, Zap } from "lucide-react";
 import { MAX_CORRIDORS, MAX_PEAK_RULES, WEEKDAYS, type LocalSettings, type PeakChargeMode, type PeakRule, type TollCorridor, type TollSource } from "../../domain/localPricing";
 import { Accordion, NumberBox } from "./parts";
+import DemandSection from "./DemandSection";
 import { TimeField } from "../DateTimePicker";
 import "./peakWindows.css";
 import "./moreCharges.css";
 import InfoTip from "../ui/InfoTip";
 
 export interface AreaOption { pin: string; label: string }
-type Open = "peak" | "more" | null;
+type Open = "demand" | "peak" | "more" | null;
 
 const check = "rounded border-slate-300 lf-check";
 
-/** Peak hours, additional charges, night allowance and GST: one setting for every district of the brand. */
+/** High demand, peak hours, additional charges, night allowance and GST: one setting for every district of the brand. */
 export default function SharedSections({ settings, canEdit, areas, onChange, onUseShared, strike }: {
   settings: LocalSettings; canEdit: boolean;
   /** PIN codes offered for mapped toll routes (the open district's, plus any already mapped). */
@@ -40,6 +41,8 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
           <button type="button" disabled={!canEdit} onClick={onUseShared} className="text-[11px] font-bold text-[var(--lfx-accent-dark,#d6162a)] hover:underline">Use the all brands settings</button>
         </div>
       )}
+
+      <DemandSection open={open === "demand"} onToggle={() => toggle("demand")} demand={settings.demand} canEdit={canEdit} onChange={(demand) => onChange({ ...settings, demand })} />
 
       <Accordion open={open === "peak"} onToggle={() => toggle("peak")} icon={<Zap className="w-4 h-4 text-amber-600" />} title="Scheduled peak-hour pricing (IST)"
         badge={`Local: ${peak.localEnabled ? "ON" : "OFF"} • Rental: ${peak.rentalEnabled ? "ON" : "OFF"}`}>
@@ -70,7 +73,8 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
               <span>Window</span>
               <span>Time (IST)</span>
               <span>Charge type</span>
-              <span>Extra</span>
+              <span>Customer pays</span>
+              <span>Partner gets</span>
               <span>Max cap ₹</span>
               <span />
             </div>
@@ -88,8 +92,15 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
                   <option value="fixed">Fixed extra (₹)</option>
                 </select>
                 <div className="lfx-peak__num">
+                  <span className="lfx-peak__tag">Customer</span>
                   <span className="lfx-peak__unit">+</span>
                   <NumberBox label={`${r.label} extra charge`} className="w-16 text-center" max={r.chargeMode === "percentage" ? 100 : undefined} value={r.value} onChange={(n) => setRule(r.id, { value: n })} />
+                  <span className="lfx-peak__unit">{r.chargeMode === "percentage" ? "%" : "₹"}</span>
+                </div>
+                <div className="lfx-peak__num">
+                  <span className="lfx-peak__tag">Partner</span>
+                  <span className="lfx-peak__unit">+</span>
+                  <NumberBox label={`${r.label} partner extra`} className="w-16 text-center lf-green" max={r.chargeMode === "percentage" ? 100 : undefined} value={r.partnerValue ?? 0} onChange={(n) => setRule(r.id, { partnerValue: n })} />
                   <span className="lfx-peak__unit">{r.chargeMode === "percentage" ? "%" : "₹"}</span>
                 </div>
                 <div className="lfx-peak__num">
@@ -158,13 +169,21 @@ export default function SharedSections({ settings, canEdit, areas, onChange, onU
               <div className="lfx-more__stack">
                 <section className="lfx-more__panel" aria-label="Night allowance">
                   <h4><Moon aria-hidden="true" /> Night allowance</h4>
-                  <label className="lfx-more__row" title="Local only. At 0%, the common ₹ night allowance applies; rentals always use the common one.">
-                    <span>Local, 10:00 PM – 05:00 AM</span>
+                  <label className="lfx-more__row">
+                    <span>Customer pays</span>
                     <span className="lfx-more__value">
-                      <NumberBox label="Night allowance percent" className="w-16" max={100} value={night.percent} onChange={(n) => onChange({ ...settings, night: { percent: n } })} />
+                      <NumberBox label="Night allowance percent" className="w-16" max={100} value={night.percent} onChange={(n) => onChange({ ...settings, night: { ...night, percent: n } })} />
                       % extra
                     </span>
                   </label>
+                  <label className="lfx-more__row">
+                    <span>Partner gets</span>
+                    <span className="lfx-more__value">
+                      <NumberBox label="Partner night percent" className="w-16 lf-green" max={100} disabled={!night.percent} value={night.partnerPercent ?? 0} onChange={(n) => onChange({ ...settings, night: { ...night, partnerPercent: n } })} />
+                      % extra
+                    </span>
+                  </label>
+                  <p className="lfx-more__note">Local only, 10 PM – 5 AM. At 0%, the ₹ amounts in Extra charges → Night allowance apply instead.</p>
                 </section>
 
                 <section className="lfx-more__panel" aria-label="Price display and GST">

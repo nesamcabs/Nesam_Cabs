@@ -65,6 +65,13 @@ export function stateCodesOfPin(pin: string): ReadonlySet<string> {
   return pinStates.get(pin) ?? new Set<string>();
 }
 
+/** Every pincode of the district a pincode is in: the largest list that holds it (a town's list is inside its district's). null when unknown. */
+export function districtPinsOf(pin: string): ReadonlySet<string> | null {
+  let best: Set<string> | null = null;
+  for (const byState of load().values()) for (const pins of byState.values()) if (pins.has(pin) && pins.size > (best?.size ?? 0)) best = pins;
+  return best;
+}
+
 export interface PinCity { id: string; /** name and city as saved, any case */ names: string[]; state: string; /** pincodes saved on the record itself */ pincodes?: string[] }
 export interface PinZone { id: string; parentId: string; pincodes: string[] }
 

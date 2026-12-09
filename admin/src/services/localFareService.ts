@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { subscribeToDocument } from "./adminFirestoreService";
 import { callFunction } from "./callables";
-import type { BrandFares, DistrictGeo, LocalBrand, LocalSettings } from "../domain/localPricing";
+import type { BrandFares, DistrictGeo, LocalBrand, TripDemandRule, TripDemandService, LocalSettings } from "../domain/localPricing";
 
 export interface SavedDoc<T> {
   loaded: boolean;
@@ -38,3 +38,7 @@ export interface SaveLocalFaresInput {
 }
 export const saveLocalFares = (input: SaveLocalFaresInput) =>
   callFunction<SaveLocalFaresInput, { faresVersion?: number; geoVersion?: number; settingsVersion?: number }>("saveLocalFares", input);
+
+/** One brand's high demand rule for One Way, Round Trip, Multicity or Airport Taxi. */
+export const saveDemandPricing = (input: { brand: LocalBrand; service: TripDemandService; rule: TripDemandRule; expectedVersion: number; reason: string }) =>
+  callFunction<typeof input, { version: number }>("saveDemandPricing", input);

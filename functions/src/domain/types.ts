@@ -76,6 +76,8 @@ export interface FareBreakdown {
   nightCharge: number;
   /** District local fares: the scheduled peak-hour charge, and the pass-through route toll / airport entry (before GST); absent when there is none. */
   peakCharge?: number;
+  /** The part of peakCharge that is a high demand charge (One Way, Round Trip, Multicity, Airport). */
+  demandCharge?: number;
   routeToll?: number;
   airportEntry?: number;
   /** Platform fee included in the taxable amount (before GST); absent when there is none. */

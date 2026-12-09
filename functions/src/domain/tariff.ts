@@ -6,6 +6,7 @@ import { withPlatformFeeFare, type PlatformFeeCharge } from './platformFee';
 import { withLocalPassThroughFare, type LocalSnapshot } from './localCharges';
 import { rideFare, rideParts, type LocalRule, type RentalRow, type RideQuote } from './localPricing';
 import { withHillChargeFare } from './hillCharge';
+import { withDemandChargeFare } from './demandCharge';
 import { HillStationConfig, parseHillStationConfig } from './hillStations';
 import { gstComponents, withFareGst, validGstRule, type FareGstPolicies, type GstSnapshot, balanceGst, DEFAULT_GST_RATE } from './gst';
 // Confirmed customer tariffs and normal partner rates (Tariff & Operations v2.0, 09 Oct 2026).
@@ -753,6 +754,8 @@ export interface PartnerNormalRate {
   basePaise: number;
   /** Hill station payout already inside basePaise (kept apart so the final fare does not add it twice). */
   hillPaise?: number;
+  /** High demand payout already inside basePaise, kept apart the same way. */
+  demandPaise?: number;
   /** Night allowance and pet travel payouts already inside basePaise (kept apart so a time-based final fare adds them back once). */
   nightPaise?: number;
   petPaise?: number;
@@ -760,6 +763,10 @@ export interface PartnerNormalRate {
   localRule?: LocalRule;
   /** Route toll and airport entry the partner is paid back, already inside basePaise. */
   passThroughPaise?: number;
+  /** District Hourly Rental: the partner's peak amount already inside basePaise (not part of the share of extras). */
+  peakPaise?: number;
+  /** District Hourly Rental: the partner's own km and extra rates (0 = not entered, the share of the package applies). */
+  rentalRates?: { includedKm: number; extraKmPaise: number; extraHourPaise: number };
 }
 
 export interface PricingSnapshot {
@@ -772,6 +779,8 @@ export interface PricingSnapshot {
   platformFee?: PlatformFeeCharge;
   /** Hill Station Allowance / Charge billed on this booking as its own line (see domain/hillCharge.ts). */
   hillStation?: import('./hillCharge').HillChargeSnapshot;
+  /** High demand charge billed on this booking (One Way, Round Trip, Multicity, Airport; see domain/demandCharge.ts). */
+  demand?: import('./demandCharge').DemandChargeSnapshot;
   gst?: GstSnapshot;
   /** True when the configured fare already contained GST (GST was extracted from it, not added on top). */
   gstInFare?: boolean;
@@ -1488,7 +1497,7 @@ const districtPricing = (i: DistrictQuoteInput, discount: number) => ({
  * District Pickup & Drop: base fare + extra km, never below the minimum fare, plus the peak and night charges (both worked on
  * that ride fare). Waiting is billed after the trip; the route toll and airport entry are added separately (localCharges.ts).
  */
-export function quoteDistrictRide(i: DistrictQuoteInput & { rule: LocalRule; partnerRule: LocalRule; ride: RideQuote }): QuoteResult {
+export function quoteDistrictRide(i: DistrictQuoteInput & { rule: LocalRule; partnerRule: LocalRule; ride: RideQuote; /** Night and peak pay for the partner, rupees. */ partnerExtra?: number }): QuoteResult {
   const q = i.ride;
   const packagePaise = paise(q.rideFare) + paise(q.peak) + paise(q.night);
   const base = toBreakdown({
@@ -1503,14 +1512,14 @@ export function quoteDistrictRide(i: DistrictQuoteInput & { rule: LocalRule; par
       ...districtPricing(i, fare.discount), model: 'local_pickup_drop',
       quotedKm: q.distanceKm, includedKm: Math.max(q.distanceKm, i.rule.includedKm), extraKmRatePaise: paise(i.rule.extraPerKm),
       waitingPerHourPaise: paise(i.rule.waitPerMin * 60), packagePaise,
-      partner: { mode: 'NORMAL_RATE', ratePaise: paise(i.partnerRule.extraPerKm), bataPaise: 0, minKm: i.partnerRule.includedKm, days: 1, basePaise: paise(rideFare(i.partnerRule, q.distanceKm)), localRule: i.partnerRule },
+      partner: { mode: 'NORMAL_RATE', ratePaise: paise(i.partnerRule.extraPerKm), bataPaise: 0, minKm: i.partnerRule.includedKm, days: 1, basePaise: paise(rideFare(i.partnerRule, q.distanceKm)) + paise(i.partnerExtra ?? 0), localRule: i.partnerRule },
       gates: [],
     },
   };
 }
 
 /** District Hourly Rental: the package fare plus any peak charge; extra km at trip end, extra hours billed at actuals. */
-export function quoteDistrictRental(i: DistrictQuoteInput & { row: RentalRow; hours: number; peak: number }): QuoteResult {
+export function quoteDistrictRental(i: DistrictQuoteInput & { row: RentalRow; hours: number; peak: number; partnerPeak?: number }): QuoteResult {
   const packagePaise = paise(i.row.customerFare) + paise(i.peak);
   const base = toBreakdown({
     packagePaise, distancePaise: packagePaise, bataPaise: 0, floorPaise: 0, discount: i.discount ?? 0, adminAdjustment: 0,
@@ -1524,7 +1533,13 @@ export function quoteDistrictRental(i: DistrictQuoteInput & { row: RentalRow; ho
       ...districtPricing(i, fare.discount), model: 'rental_package',
       quotedKm: i.row.includedKm, includedKm: i.row.includedKm, extraKmRatePaise: paise(i.row.extraKmRate), rentalHours: i.hours,
       extraHourRatePaise: paise(i.row.extraHourRate), packagePaise,
-      partner: { mode: 'NORMAL_RATE', ratePaise: 0, bataPaise: 0, minKm: i.row.includedKm, days: 1, basePaise: paise(i.row.partnerPayout) },
+      partner: {
+        mode: 'NORMAL_RATE', ratePaise: 0, bataPaise: 0, minKm: i.row.includedKm, days: 1, basePaise: paise(i.row.partnerPayout) + paise(i.partnerPeak ?? 0),
+        ...(i.partnerPeak ? { peakPaise: paise(i.partnerPeak) } : {}),
+        ...(i.row.partnerIncludedKm || i.row.partnerExtraKmRate || i.row.partnerExtraHourRate
+          ? { rentalRates: { includedKm: i.row.partnerIncludedKm ?? 0, extraKmPaise: paise(i.row.partnerExtraKmRate ?? 0), extraHourPaise: paise(i.row.partnerExtraHourRate ?? 0) } }
+          : {}),
+      },
       gates: ['Extra hours are recorded on the quote and billed at actuals; they are not added to the final fare automatically'],
     },
   };
@@ -1691,12 +1706,12 @@ export function finalizeFare(i: FinalInput): FinalResult {
   // The hill charge booked with the trip stays as booked. The partner's hill payout is already inside every payout that starts from
   // the quoted base; a time-based package is paid from its own amounts, so it is added there.
   // The night allowance and pet travel payouts work the same way as the hill payout.
-  const hillPartner = (i.pricing.partner?.hillPaise ?? 0) + (i.pricing.partner?.nightPaise ?? 0) + (i.pricing.partner?.petPaise ?? 0);
+  const hillPartner = (i.pricing.partner?.hillPaise ?? 0) + (i.pricing.partner?.nightPaise ?? 0) + (i.pricing.partner?.petPaise ?? 0) + (i.pricing.partner?.demandPaise ?? 0);
   const partnerPaise = result.partnerPaise !== null && result.timeBased && hillPartner > 0 ? result.partnerPaise + hillPartner : result.partnerPaise;
   const base = withLocalPassThroughFare(result.fare, i.pricing.localFare);
   // Bookings priced by the central GST engine keep CGST equal to SGST / UTGST; earlier bookings are billed as quoted.
   const even = <T extends Parameters<typeof balanceGst>[0]>(fare: T): T => (i.pricing.gst?.source ? balanceGst(fare) : fare);
-  return { ...result, partnerPaise, fare: even(withPlatformFeeFare(withNightAllowanceFare(withHillChargeFare(withBookedAddOnFare(base, i.pricing.bookingAddOns), i.pricing.hillStation), i.pricing.nightAllowance), i.pricing.platformFee)) };
+  return { ...result, partnerPaise, fare: even(withPlatformFeeFare(withDemandChargeFare(withNightAllowanceFare(withHillChargeFare(withBookedAddOnFare(base, i.pricing.bookingAddOns), i.pricing.hillStation), i.pricing.nightAllowance), i.pricing.demand), i.pricing.platformFee)) };
 }
 
 function finalizeFareWithoutAddOns(i: FinalInput): FinalResult {
@@ -1778,11 +1793,19 @@ function finalizeFareWithoutAddOns(i: FinalInput): FinalResult {
     const scale = own.extraPerKm > 0 ? p.partner.ratePaise / paise(own.extraPerKm) : 1;
     partnerPaise = p.partner.basePaise + Math.round(extra * scale);
   } else if (p.partner && p.model === 'rental_package') {
-    // The agreed payout, plus the partner's share of the extra km and extra hours: the same share of them as the partner
-    // has of the package itself (the rental table fixes no separate partner rates for extras).
+    // The agreed payout, plus the extra km and hours at the partner's own rates. Where none is entered, the partner gets
+    // the same share of the customer's extras as of the package itself.
     const packageOnly = packagePaise - (local?.peakPaise ?? 0);
-    const share = packageOnly > 0 ? Math.min(1, p.partner.basePaise / packageOnly) : 0;
-    partnerPaise = p.partner.basePaise + Math.round((extraKmPaise + extraTimePaise) * share);
+    const share = packageOnly > 0 ? Math.min(1, (p.partner.basePaise - (p.partner.peakPaise ?? 0)) / packageOnly) : 0;
+    const own = p.partner.rentalRates;
+    if (!own) {
+      partnerPaise = p.partner.basePaise + Math.round((extraKmPaise + extraTimePaise) * share);
+    } else {
+      const ownExtraKm = Math.max(0, Math.round((totalKm - (own.includedKm || includedKm)) * 10) / 10);
+      const kmPay = kmAmountPaise(ownExtraKm, own.extraKmPaise || Math.round(p.extraKmRatePaise * share));
+      const hourPay = own.extraHourPaise && extraTimePaise > 0 ? i.extraHours! * own.extraHourPaise : Math.round(extraTimePaise * share);
+      partnerPaise = p.partner.basePaise + kmPay + hourPay;
+    }
   } else if (p.partner && p.model === 'fixed_route') {
     // A fixed route fare pays the partner its agreed payout.
     partnerPaise = p.partner.basePaise;

@@ -7,8 +7,8 @@
 .lfx .lfx-peak__days button { min-width: 38px; padding: 5px 0; border-radius: 999px; border: 1px solid var(--lfx-field); background: #fff; font-size: 11px; font-weight: 700; color: var(--lfx-muted); }
 .lfx .lfx-peak__days button[aria-pressed="true"] { border-color: var(--lfx-accent); background: var(--lfx-accent); color: #fff; }
 
-/* Tick, name, time, charge type, extra, max cap, remove: the heading line and every window share these widths. */
-.lfx .lfx-peak__cols { display: grid; grid-template-columns: 16px 128px 240px 152px 90px 76px 28px; align-items: center; column-gap: 12px; padding: 0 12px; border: 1px solid transparent; }
+/* Tick, name, time, charge type, customer extra, partner extra, max cap, remove: the heading line and every window share these widths. */
+.lfx .lfx-peak__cols { display: grid; grid-template-columns: 16px 128px 240px 152px 100px 100px 76px 28px; align-items: center; column-gap: 12px; padding: 0 12px; border: 1px solid transparent; }
 .lfx .lfx-peak__head { font-size: 10px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--lfx-muted); }
 .lfx .lfx-peak__head > :nth-child(n + 3) { text-align: center; }
 .lfx .lfx-peak__row { padding-top: 8px; padding-bottom: 8px; border-color: var(--lfx-line); border-radius: 12px; background: #fff; }
@@ -19,13 +19,13 @@
 .lfx.lf-root .lfx-peak__row select.lf-select { width: 100%; }
 .lfx .lfx-peak__unit { width: 10px; font-weight: 700; color: var(--lfx-muted); }
 .lfx .lfx-peak__tag { display: none; font-size: 11px; color: var(--lfx-muted); }
-.lfx .lfx-peak__remove { grid-column: 7; justify-self: center; padding: 6px; border-radius: 8px; color: #94a3b8; }
+.lfx .lfx-peak__remove { grid-column: 8; justify-self: center; padding: 6px; border-radius: 8px; color: #94a3b8; }
 .lfx .lfx-peak__remove:hover:not(:disabled) { color: var(--lfx-accent-dark); background: var(--lfx-accent-tint); }
 .lfx .lfx-peak__add { align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; border: 1px dashed var(--lfx-accent-line); font-size: 11px; font-weight: 700; color: var(--lfx-accent-dark); }
 .lfx .lfx-peak__add:hover:not(:disabled) { border-color: var(--lfx-accent); background: var(--lfx-accent-soft); }
 
 /* Narrow page: the columns no longer fit, so a window wraps and names its own boxes. */
-@container (max-width: 880px) {
+@container (max-width: 1000px) {
   .lfx .lfx-peak { width: 100%; }
   .lfx .lfx-peak__bar { justify-content: center; }
   .lfx .lfx-peak__head { display: none; }

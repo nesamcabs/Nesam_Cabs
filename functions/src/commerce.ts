@@ -25,10 +25,11 @@ import { loadNightAllowance } from './nightAllowanceConfig';
 import { adjustPartner, assertBookable, assertWithinLimits, availabilityFields, evaluateRules, loadServiceRules, partnerPayoutRupees, ruleServiceText } from './serviceRules';
 import { createContactInTx, maskPhone } from './contacts';
 import { withTripPincodes } from './placePincode';
-import { validPincode } from './domain/hillStations';
+import { placePincode, validPincode } from './domain/hillStations';
 import { customerFareContext, loadTariffConfig, priceBooking, rentalHoursOf, tariffClassOf, timePackageFields, trustedCustomerPlace, tripDaysOf, chargeClassOf } from './quote';
 import { assertLegalAccepted } from './legal';
 import { nextBookingCode } from './bookingSequence';
+import { demandFields } from './areaDemand';
 import { splitPricing } from './domain/pricingPrivacy';
 import { sendCustomerMessage } from './customerComms';
 import { mailOfficeNewBooking } from './officeMail';
@@ -129,7 +130,7 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
   // A service the office has switched off for this brand takes no new customer bookings (the office's own screens do not come through here).
   await assertServiceOpen(bookingBrand, serviceKeyOf({ tripType, multicity, name: serviceName(pickup, drop, route.distanceKm, tripType) }));
   // Fixed route and Local Pickup & Drop fares, matched on master-location ids exactly as the quote was.
-  const { fixedRoutes, localCityId, localZoneId, localFare } = await customerFareContext(tripType, pickup, drop, route.distanceKm, bookingBrand);
+  const { fixedRoutes, localCityId, localZoneId, localFare, tripDemand } = await customerFareContext(tripType, pickup, drop, route.distanceKm, bookingBrand, multicity, when);
   // A round trip is billed by Indian calendar date, so the customer states when it ends.
   // Time-based round trip: the customer states the trip DAYS and picks a package; the return time follows from them (see domain/timeBased.ts).
   const tripDays = tripType === 'Round Trip' && !multicity ? tripDaysOf(input.tripDays) : null;
@@ -210,7 +211,7 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
     // `fuel` picks the rate card (only CNG has its own); what is saved is the choice the request states, if it states one.
     const bookedFuel = bookedFuelOf(input.fuelType, category.name);
     if (fuel && category.cngEnabled !== true) throw new HttpsError('failed-precondition', 'CNG is not offered on this vehicle.');
-    const priceInput = { addOns: bookingAddOnsOf(input.addOns ?? input.tripExtras), fuel, boardingState, ...supplierInput(supplierProfile, bookingBrand, multicity ? 'Multicity' : fareServiceKey(tripType)), ...recipient, category, route: pricingRoute, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, rentalHours: tripType === 'Local Rental' ? rentalHoursOf(input.rentalHours) : null, brand: bookingBrand, fixedRoutes, localCityId, localZoneId, localFare, serviceId, multicity, platformFee, nightAllowance, tripDays, customerChannel: true, stops, timePackage: typeof input.timePackage === 'string' ? input.timePackage : undefined };
+    const priceInput = { addOns: bookingAddOnsOf(input.addOns ?? input.tripExtras), fuel, boardingState, ...supplierInput(supplierProfile, bookingBrand, multicity ? 'Multicity' : fareServiceKey(tripType)), ...recipient, category, route: pricingRoute, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, rentalHours: tripType === 'Local Rental' ? rentalHoursOf(input.rentalHours) : null, brand: bookingBrand, fixedRoutes, localCityId, localZoneId, localFare, tripDemand, serviceId, multicity, platformFee, nightAllowance, tripDays, customerChannel: true, stops, timePackage: typeof input.timePackage === 'string' ? input.timePackage : undefined };
     let beforeDiscount = priceBooking(priceInput);
     // A Round Trip price change may be limited to some time-based packages: once the package is known, price it with exactly its rules.
     if (serviceRules.some((r) => r.packages?.length) && beforeDiscount.pricing.timeBased) {
@@ -235,7 +236,7 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
         isFirstBooking: prior.length === 0, customerUses: prior.filter(b => normalizeCode(b.couponCode || '') === couponCode).length,
         pickupAt: when, completedTrips: prior.filter(b => b.status === 'Completed').length,
         pickupText: `${pickup.name} ${pickup.address ?? ''}`, dropText: `${drop.name} ${drop.address ?? ''}`,
-        fixedRoute: beforeDiscount.pricing.model === 'city_drop_package' || beforeDiscount.pricing.model === 'fixed_route', peakAdjusted: adjustment?.direction === 'increase' || (beforeDiscount.pricing.localFare?.peakPaise ?? 0) > 0,
+        fixedRoute: beforeDiscount.pricing.model === 'city_drop_package' || beforeDiscount.pricing.model === 'fixed_route', peakAdjusted: adjustment?.direction === 'increase' || (beforeDiscount.pricing.localFare?.peakPaise ?? 0) > 0 || !!beforeDiscount.pricing.demand,
       });
       if (!result.ok) throw new HttpsError('failed-precondition', result.message);
       discount = result.coupon.discount;
@@ -314,6 +315,8 @@ export const createBooking = onCall({ timeoutSeconds: 60, ...WARM }, async (requ
       date, time, status: 'Pending', tripSubStatus: 'Not Started', source: bookingSource, bookingSource, brand: bookingSource, ...availabilityFields(rules), createdAt: stamp, updatedAt: stamp,
       // Local Pickup & Drop / Hourly Rental: released to partners automatically (marketplace.ts releaseLocalBooking).
       ...(localDuty ? { autoReleaseEligible: true } : {}),
+      // Counted to tell how busy this PIN code is (areaDemand.ts).
+      ...demandFields(pickup.address, localFare, tripDemand?.pin ?? placePincode(pickup)),
     });
     // Raw contact details live in booking_contacts (staff + the customer); partners get the masked number only.
     createContactInTx(tx, requestId, { customerId: uid, name: text(c.name), phone, whatsapp, email });

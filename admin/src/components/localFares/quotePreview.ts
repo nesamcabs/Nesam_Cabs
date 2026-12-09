@@ -9,7 +9,7 @@ import {
 
 export interface FeeRule { enabled: boolean; percent: number; min: number; cap: number }
 export interface PlatformRules { local: FeeRule; rental: FeeRule }
-export interface CommonNight { enabled: boolean; amount: number; classes: Record<string, number>; offServices?: string[]; offClasses?: string[]; offByClass?: Record<string, string[]> }
+export interface CommonNight { enabled: boolean; amount: number; classes: Record<string, number>; partnerClasses?: Record<string, number>; offServices?: string[]; offClasses?: string[]; offByClass?: Record<string, string[]> }
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const num = (v: unknown, fallback: number): number => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100000 ? v : fallback);
@@ -26,9 +26,10 @@ export function parsePlatformRules(raw: unknown): PlatformRules {
 /** business_config/night_allowance. */
 export function parseCommonNight(raw: unknown): CommonNight {
   const d = obj(raw);
-  const classes = Object.fromEntries(Object.entries(obj(d.classes)).filter(([, v]) => typeof v === "number" && v >= 0)) as Record<string, number>;
+  const rates = (v: unknown) => Object.fromEntries(Object.entries(obj(v)).filter(([, x]) => typeof x === "number" && x >= 0)) as Record<string, number>;
+  const classes = rates(d.classes);
   const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-  return { enabled: d.enabled === true, amount: num(d.amount, 0), classes, offServices: list(d.offServices), offClasses: list(d.offClasses), offByClass: Object.fromEntries(Object.entries(obj(d.offByClass)).map(([k, v]) => [k, list(v)])) };
+  return { enabled: d.enabled === true, amount: num(d.amount, 0), classes, partnerClasses: rates(d.partnerClasses), offServices: list(d.offServices), offClasses: list(d.offClasses), offByClass: Object.fromEntries(Object.entries(obj(d.offByClass)).map(([k, v]) => [k, list(v)])) };
 }
 
 /** Longer one-way trips are Outstation, whatever district they end in (the server's own limit). */

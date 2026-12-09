@@ -33,6 +33,9 @@ export const MAP_CSS = `
 .nxmap .nx-pin.drop{width:30px;height:30px;background:#171B24;color:#fff}
 .nxmap .nx-pin.next{width:28px;height:28px;background:#946000;color:#fff}
 .nxmap .nx-pin.approx{border-style:dashed}
+.nxmap .nx-heat{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;padding:5px 11px;border-radius:999px;background:#fff;color:#171B24;font-size:12px;font-weight:700;border:1.5px solid #fff;box-shadow:0 2px 8px rgba(22,32,51,.22)}
+.nxmap .nx-heat.very{border-color:#E31E24}
+.nxmap .nx-heat.sel{background:#E31E24;border-color:#E31E24;color:#fff}
 .nxmap .nx-me{width:16px;height:16px;border-radius:50%;background:#2563EB;border:3px solid #fff;box-shadow:0 0 0 7px rgba(37,99,235,.18),0 1px 4px rgba(0,0,0,.3)}
 .nxmap .nx-car{position:relative;width:64px;height:64px;display:flex;align-items:center;justify-content:center}
 .nxmap .nx-halo{position:absolute;top:2px;right:2px;bottom:2px;left:2px;border-radius:50%;background:rgba(227,30,36,.13);border:1px solid rgba(227,30,36,.2);animation:nx-pulse 2.4s ease-out infinite}
@@ -105,6 +108,7 @@ window.__nesamMapEngine = function (L, host, config, send) {
     var list = [];
     if (data.me) list.push([data.me.lat, data.me.lng]);
     data.markers.forEach(function (m) { list.push([m.lat, m.lng]); });
+    (data.heat || []).forEach(function (h) { list.push([h.lat, h.lng]); });
     // A road may bend outside the box of its two ends.
     (data.lines || []).forEach(function (l) { if (l.path) list = list.concat(l.path); });
     return list;
@@ -140,6 +144,15 @@ window.__nesamMapEngine = function (L, host, config, send) {
         from = l.path[l.path.length - 1];
       }
       L.polyline([from, [l.to.lat, l.to.lng]], { color: color, weight: 3, opacity: 0.7, dashArray: '7 7', interactive: false }).addTo(pins);
+    });
+    (data.heat || []).forEach(function (h) {
+      var color = h.very ? '#E31E24' : '#F79009';
+      // Three rings, each stronger than the one outside it, fade out like heat.
+      [[1100, 0.12], [750, 0.16], [420, 0.22]].forEach(function (ring) {
+        L.circle([h.lat, h.lng], { radius: ring[0] * (h.very ? 1 : 0.75), stroke: false, fillColor: color, fillOpacity: ring[1], interactive: false }).addTo(pins);
+      });
+      var tag = L.divIcon({ className: '', html: '<div class="nx-heat' + (h.very ? ' very' : '') + (h.selected ? ' sel' : '') + '">' + esc(h.label) + '</div>', iconSize: [0, 0] });
+      L.marker([h.lat, h.lng], { icon: tag, zIndexOffset: h.selected ? 900 : 400, keyboard: false }).addTo(pins).on('click', function () { send({ type: 'select', id: h.id }); });
     });
     data.markers.forEach(function (m) {
       var s = size(m);
@@ -195,7 +208,7 @@ window.__nesamMapEngine = function (L, host, config, send) {
     host.className = 'nxmap' + (next.plain ? ' plain' : '');
     host.style.setProperty('--nx-top', inset().top + 'px');
     host.style.setProperty('--nx-bottom', inset().bottom + 'px');
-    var key = JSON.stringify([next.markers, next.lines, next.area]);
+    var key = JSON.stringify([next.markers, next.lines, next.area, next.heat]);
     if (key !== lastPins) { lastPins = key; drawPins(); }
     drawMe();
     if (next.fitKey !== lastFit) { lastFit = next.fitKey; setFollowing(!!next.follow); fit(); }

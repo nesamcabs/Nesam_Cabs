@@ -29,7 +29,7 @@ export function finalBillOf(breakdown: unknown, finalFare: number, extra: { km: 
   add('time', 'Extra time', num(f.timeFare));
   add('driverAllowance', 'Driver allowance', num(f.driverAllowance));
   add('night', 'Night allowance', num(f.nightCharge));
-  add('peak', 'Peak-hour charge', num(f.peakCharge));
+  add('peak', num(f.demandCharge) > 0 ? 'High demand charge' : 'Peak-hour charge', num(f.peakCharge));
   add('hill', 'Hill station charge', num(f.hillCharge));
   add('routeToll', 'Route toll', num(f.routeToll));
   add('airportEntry', 'Airport entry', num(f.airportEntry));

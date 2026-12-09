@@ -188,12 +188,17 @@ export function availabilityFields(o: RuleOutcome): Record<string, unknown> {
 }
 
 /** A partner payout rule scales the fixed partner rate the booking was priced with. */
-export function adjustPartner<T extends { partner: { ratePaise: number; bataPaise: number; basePaise: number; passThroughPaise?: number } | null }>(pricing: T, o: RuleOutcome): T {
+export function adjustPartner<T extends { partner: { ratePaise: number; bataPaise: number; basePaise: number; passThroughPaise?: number; peakPaise?: number; rentalRates?: { includedKm: number; extraKmPaise: number; extraHourPaise: number } } | null }>(pricing: T, o: RuleOutcome): T {
   if (!o.partner || !pricing.partner) return pricing;
   const f = o.partner.direction === 'increase' ? 1 + o.partner.percent / 100 : 1 - o.partner.percent / 100;
   // A toll or airport entry the partner is paid back is money spent, not a rate: it is never scaled.
   const back = pricing.partner.passThroughPaise ?? 0;
-  return { ...pricing, partner: { ...pricing.partner, ratePaise: Math.round(pricing.partner.ratePaise * f), basePaise: Math.round((pricing.partner.basePaise - back) * f) + back } } as T;
+  const rental = pricing.partner.rentalRates;
+  return { ...pricing, partner: {
+    ...pricing.partner, ratePaise: Math.round(pricing.partner.ratePaise * f), basePaise: Math.round((pricing.partner.basePaise - back) * f) + back,
+    ...(pricing.partner.peakPaise ? { peakPaise: Math.round(pricing.partner.peakPaise * f) } : {}),
+    ...(rental ? { rentalRates: { ...rental, extraKmPaise: Math.round(rental.extraKmPaise * f), extraHourPaise: Math.round(rental.extraHourPaise * f) } } : {}),
+  } } as T;
 }
 
 /** Partner payout in rupees from a pricing snapshot, or null when the snapshot carries no fixed partner rate. */

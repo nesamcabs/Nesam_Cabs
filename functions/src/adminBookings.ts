@@ -33,6 +33,8 @@ import { createContactInTx, maskPhone } from './contacts';
 import { withTripPincodes } from './placePincode';
 import { addOnRatesOf, loadFixedRoutes, loadTariffConfig, priceBooking, rentalHoursOf, sharedCityId, tariffClassOf, timePackageFields, tripDaysOf, zoneIdOf, chargeClassOf } from './quote';
 import { loadLocalContext } from './localFares';
+import { demandFields, loadTripDemand } from './areaDemand';
+import { placePincode as pickupPinOf } from './domain/hillStations';
 import { notifyInTx, pushAfterCommit, NotifyInput, inr } from './notify';
 import { nextBookingCode } from './bookingSequence';
 import { businessContract, availableBusinessCredit } from './domain/business';
@@ -294,6 +296,7 @@ export async function bookTrip(request: Parameters<typeof resolveAndValidateBran
 
     // District local fares of the pickup, exactly as a customer booking reads them.
     const localFare = tripType === 'Airport Taxi' ? null : await loadLocalContext({ brand: bookingChannel, tripType, pickup, drop, distanceKm: route.distanceKm });
+    const tripDemand = await loadTripDemand(bookingChannel, chargeServiceOf({ tripType, multicity, distanceKm: route.distanceKm, sameDistrict: localFare?.sameDistrict }), pickup, when);
     let rules = evalRules();
     assertBookable(rules, category.name);
     let adjustment = rules.customer ?? effectiveAdjustment(adjustmentDoc, now, chargeServiceOf({ tripType, multicity, distanceKm: route.distanceKm, sameDistrict: localFare?.sameDistrict }), chargeClassOf(category));
@@ -305,7 +308,7 @@ export async function bookTrip(request: Parameters<typeof resolveAndValidateBran
     const supplierProfile = await loadSupplierProfile(tx);
     // Who receives the service: the company when it pays, otherwise the passenger.
     const billedTo = (input.businessBilledTo !== 'Passenger pays' ? business?.data() : undefined) ?? customer?.data();
-    const priceInput = { addOns: bookingAddOnsOf(input.addOns ?? input.tripExtras), fuel, boardingState, ...supplierInput(supplierProfile, bookingChannel, multicity ? 'Multicity' : fareServiceKey(tripType)), ...recipientInput(billedTo), category, route, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, adminDiscount: discountIn, localCityId, localZoneId, localFare, rentalHours, fixedRoutes, serviceId, businessContract:contract, brand: bookingChannel, platformFee, nightAllowance, tripDays, timePackage, stops, multicity };
+    const priceInput = { addOns: bookingAddOnsOf(input.addOns ?? input.tripExtras), fuel, boardingState, ...supplierInput(supplierProfile, bookingChannel, multicity ? 'Multicity' : fareServiceKey(tripType)), ...recipientInput(billedTo), category, route, tripType, pickup, drop, pickupAt: when, tripEndAt, tariff, adjustment, adminDiscount: discountIn, localCityId, localZoneId, localFare, tripDemand, rentalHours, fixedRoutes, serviceId, businessContract:contract, brand: bookingChannel, platformFee, nightAllowance, tripDays, timePackage, stops, multicity };
     // Coupon: the same server checks as customer checkout (validity, usage limits, minimum fare,
     // category / service, audience) against the fare before discount; then the booking is priced with it.
     let couponDiscount = 0;
@@ -324,7 +327,7 @@ export async function bookTrip(request: Parameters<typeof resolveAndValidateBran
         isFirstBooking: prior.length === 0, customerUses: prior.filter((b) => normalizeCode(b.couponCode || '') === couponCode).length,
         pickupAt: when, completedTrips: prior.filter((b) => b.status === 'Completed').length,
         pickupText: `${pickup.name} ${pickup.address ?? ''}`, dropText: `${drop.name} ${drop.address ?? ''}`,
-        fixedRoute: before.pricing.model === 'city_drop_package' || before.pricing.model === 'fixed_route', peakAdjusted: adjustment?.direction === 'increase' || (before.pricing.localFare?.peakPaise ?? 0) > 0,
+        fixedRoute: before.pricing.model === 'city_drop_package' || before.pricing.model === 'fixed_route', peakAdjusted: adjustment?.direction === 'increase' || (before.pricing.localFare?.peakPaise ?? 0) > 0 || !!before.pricing.demand,
       });
       if (!checked.ok) throw new HttpsError('failed-precondition', checked.message);
       couponDiscount = checked.coupon.discount;
@@ -410,6 +413,7 @@ export async function bookTrip(request: Parameters<typeof resolveAndValidateBran
       ...(bookedFuelOf(input.fuelType, category.name) ? { fuelType: bookedFuelOf(input.fuelType, category.name) } : {}),
       rideTiming: 'scheduled', bookingType: 'advance', scheduledAt: Timestamp.fromDate(when), pickupAt: Timestamp.fromDate(when),
       date, time, status: 'Pending', tripSubStatus: 'Not Started', source: bookingChannel === 'nesam' ? 'admin' : bookingChannel, bookingSource: bookingChannel, brand: bookingChannel, ...availabilityFields(rules), createdBy: admin.uid, createdByName: admin.name, createdAt: stamp, updatedAt: stamp,
+      ...demandFields(pickup.address, localFare, tripDemand?.pin ?? pickupPinOf(pickup)),
       ...extra?.fields,
     });
     extra?.inTx(tx, { id: requestId, bookingCode, fare, calculated });

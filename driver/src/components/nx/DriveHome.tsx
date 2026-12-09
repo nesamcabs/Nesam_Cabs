@@ -18,6 +18,7 @@ import { TripTypesDialog } from './TripTypesDialog';
 import { GoToDialog } from './GoToDialog';
 import { GoToLapFace } from './GoToLapFace';
 import { GoToHeadingCard } from './GoToHeadingCard';
+import { BusyAreas } from './BusyAreas';
 import { goToPlace, updateDrivePrefs, useDrivePrefs } from '../../services/drivePrefs';
 import { haversineKm, ROAD_FACTOR } from '../../utils/geo';
 import { TRIP_NAMES } from '../../utils/tripName';
@@ -276,6 +277,8 @@ export function DriveHome() {
           <Text style={[styles.noteText, { color: status.color }]}>{status.text}</Text>
         </View>
       ) : null}
+      {/* Where the bookings are coming from now. A fleet driver's trips come from the fleet, so it is not for them. */}
+      <BusyAreas active={focused && presence.online && !activeTrip && !fleet && !bothLocalPaused} here={fix} />
       {doc ? (
         <View style={[styles.card, styles.note, { backgroundColor: nx.redSoft }]}>
           <NxIcon name="alert" size={13} color={nx.red} />

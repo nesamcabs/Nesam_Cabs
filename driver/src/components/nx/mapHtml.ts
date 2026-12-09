@@ -31,6 +31,14 @@ export interface MapLine {
   path?: [number, number][];
 }
 
+/** A busy area: a soft red (very busy) or orange circle with its name on it. Tapping it sends { type: 'select', id }. */
+export interface MapHeat extends LatLng {
+  id: string;
+  label: string;
+  very?: boolean;
+  selected?: boolean;
+}
+
 /** The driver's own position, with what the phone knows about it. */
 export interface MapPosition extends LatLng {
   /** Metres; a ring is drawn when the reading is rough. */
@@ -49,6 +57,7 @@ export interface MapData {
   me: MapPosition | null;
   markers: MapMarker[];
   lines: MapLine[];
+  heat?: MapHeat[];
   area: { centre: LatLng; radiusKm: number } | null;
   /** The map re-frames itself only when this changes (so a driver's own pan / zoom is kept between refreshes). */
   fitKey: string;

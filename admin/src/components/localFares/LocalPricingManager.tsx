@@ -4,16 +4,15 @@ import { DISTRICTS_BY_STATE } from "../../domain/pincodeDistricts";
 import { areasOf, pincodesOf, type AreaEntry, type PincodeList, type StateAreas } from "../../domain/pincodes";
 import {
   defaultSettings, districtKey, faresDoc, geoDoc, isAreaKey, parseFares, parseGeo, parseSettings, pinOfArea, resolveCoverage, settingsDoc, settingsProblem, zoneOfPin,
-  type BrandFares, type DistrictGeo, type FaresByBrand, type LocalBrand, type LocalClass, type LocalSettings, type Party, type Scope, type ServiceZone,
+  type BrandFares, type DistrictGeo, type FaresByBrand, type LocalBrand, type LocalClass, type LocalSettings, type Scope, type ServiceZone,
 } from "../../domain/localPricing";
 import { saveLocalFares, useSavedDoc } from "../../services/localFareService";
 import { ActionError } from "../../services/callables";
 import { useCan, useCanDo } from "../AccessContext";
 import { editedLevels, faresProblem, sameData, suggestedZones, tamilNameOf, type EditContext } from "./model";
-import { RentalTable, RideTable, tidyName, type LocalVehicle } from "./RateTables";
+import { RentalTable, RideTable, type LocalVehicle } from "./RateTables";
 import "./localFaresPage.css";
 import LocationBar, { type PinOption } from "./LocationBar";
-import { VehicleGlyph } from "./parts";
 import ZoneManager from "./ZoneManager";
 import SharedSections, { type AreaOption } from "./SharedSections";
 import TestQuote from "./TestQuote";
@@ -55,12 +54,10 @@ export default function LocalPricingManager({ brand, mode, vehicles, onDirtyChan
   const [areaKey, setAreaKey] = useState("");
   const [pinFilter, setPinFilter] = useState("");
   const [tab, setTab] = useState<Scope>("district");
-  const [party, setParty] = useState<Party>("customer");
   const [picked, setPicked] = useState<LocalClass>("sedan");
   const [hours, setHours] = useState(4);
   const [testArea, setTestArea] = useState("");
   const cls: LocalClass = vehicles.some((v) => v.cls === picked) ? picked : vehicles[0]?.cls ?? "sedan";
-  const vehicle = vehicles.find((v) => v.cls === cls) ?? { cls, name: "Sedan", subtitle: "" };
 
   // ── Places: every village / post office of the state, and the district's PIN codes ──
   const [places, setPlaces] = useState<{ state: string; data: StateAreas } | null>(null);
@@ -306,29 +303,15 @@ export default function LocalPricingManager({ brand, mode, vehicles, onDirtyChan
                   <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
                 ))}
               </div>
-              {ride && (
-                <div className="lfx-party" role="group" aria-label="Fare side">
-                  {([["customer", "Customer fare"], ["partner", "Partner payout"]] as const).map(([id, label]) => (
-                    <button key={id} type="button" data-party={id} aria-pressed={party === id} onClick={() => setParty(id)}>{label}</button>
-                  ))}
-                </div>
-              )}
               {/* Test quote: a small button in the middle of this bar; it opens underneath. */}
               <TestQuote service={ride ? "ride" : "rental"} district={district} fares={all} brand={brand} geo={geo} settings={settings} areas={areas} areaLabel={areaLabel} vehicles={vehicles}
                 cls={cls} areaKey={testArea} hours={hours} platform={platform.value} night={night.value} unsaved={dirty} onCls={setPicked} onArea={setTestArea} onHours={setHours} />
             </div>
 
             <div className="p-5 space-y-4">
-              {(!ride || editing || (!loaded && !loadError && !placesError)) && (
+              {(editing || (!loaded && !loadError && !placesError)) && (
                 <div className="lfx-bar flex gap-3">
                   <h3 className="text-sm font-bold text-slate-900" aria-live="polite">{!loaded && !loadError && !placesError ? <span className="text-slate-400 font-semibold">Loading saved fares…</span> : editing}</h3>
-                  {!ride && (
-                    <div className="lfx-fleet" role="group" aria-label="Vehicle">
-                      {vehicles.map((v) => (
-                        <button key={v.cls} type="button" aria-pressed={cls === v.cls} onClick={() => setPicked(v.cls)}><VehicleGlyph cls={v.cls} />{tidyName(v.name)}</button>
-                      ))}
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -345,9 +328,9 @@ export default function LocalPricingManager({ brand, mode, vehicles, onDirtyChan
               {!levels.length ? (
                 <p className="py-6 text-center text-xs text-slate-500">{tab === "zone" ? "Add a zone to give it its own rates." : "Choose an Area / Village or a PIN code above."}</p>
               ) : ride ? (
-                <RideTable context={context} vehicles={vehicles} levels={levels} party={party} tab={tab} canEdit={canEdit} selected={cls} onSelect={setPicked} onChange={setMine} />
+                <RideTable context={context} vehicles={vehicles} levels={levels} tab={tab} canEdit={canEdit} night={night.value} ownNightPercent={settings.night.percent} ownPartnerNightPercent={settings.night.partnerPercent ?? 0} onSelect={setPicked} onChange={setMine} />
               ) : (
-                <RentalTable context={context} vehicle={vehicle} levels={levels} tab={tab} canEdit={canEdit} selectedHours={hours} onSelectHours={setHours} onChange={setMine} />
+                <RentalTable context={context} vehicles={vehicles} levels={levels} tab={tab} canEdit={canEdit} night={night.value} selectedHours={hours} onSelectHours={setHours} onSelect={setPicked} onChange={setMine} />
               )}
             </div>
           </section>

@@ -4,21 +4,22 @@
 //   local_fare_index                     which districts have rates, for which brands
 //   local_geo_{state~district}           the district's service zones and Tamil area names
 //   local_fares_{state~district}_{brand} one brand's rates and coverage switches
-//   local_settings_{brand}               peak hours, toll / airport charges, night allowance, GST
+//   local_settings_{brand}               peak hours, high demand, toll / airport charges, night allowance, GST
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
 import { requirePermission, requireAction, googleRouteRequest, text } from './shared';
 import { withPincode } from './placePincode';
+import { areaBookings } from './areaDemand';
 import { pinsOfCity, stateCodeOf } from './domain/pincodeLookup';
 import { isOutstation } from './domain/pricing';
 import type { GeoPlace } from './domain/types';
 import {
-  LOCAL_BRANDS, LOCAL_CLASSES, LOCAL_HOURS, LOCAL_INDEX_DOC, MAX_AMOUNT, MAX_CORRIDORS, MAX_PEAK_RULES, MAX_ZONES, ROW_FIELDS, RULE_FIELDS,
+  LOCAL_BRANDS, LOCAL_CLASSES, LOCAL_HOURS, LOCAL_INDEX_DOC, MAX_AMOUNT, MAX_CORRIDORS, MAX_PEAK_RULES, MAX_ZONES, PARTNER_ROW_FIELDS, ROW_FIELDS, RULE_FIELDS,
   areaNamesOf, autoTollAmount, defaultSettings, districtKey, faresAreUsed, faresDoc, geoDoc, isAreaKey, isLocalId, isPin, pinOfArea, parseFares, parseGeo, parseIndex, parseRow,
   parseRule, parseSettings, rowProblem, ruleProblem, settingsDoc, settingsProblem, zoneOfPin,
-  type FaresByBrand, type LiveToll, type LocalSettings,
+  type AreaDemand, type FaresByBrand, type LiveToll, type LocalSettings,
 } from './domain/localPricing';
 
 /** Everything the pricing engine needs about one trip's pickup district. */
@@ -39,6 +40,8 @@ export interface LocalFareContext {
   sameDistrict: boolean;
   /** The toll the route adds to a Pickup & Drop fare automatically, rupees. */
   toll: number;
+  /** Recent bookings from the pickup's PIN code, counted only while the high demand charge is on for this kind of trip. */
+  demand?: AreaDemand;
 }
 
 // ── Live route tolls (Google Routes) ────────────────────────────────────────
@@ -118,7 +121,9 @@ export async function loadLocalContext(i: { brand?: string; tripType: string; pi
   }
   const zoneId = zoneOfPin(geo, pin)?.id;
   const areaNames = areaNamesOf([pickup.name, pickup.address], entry.district);
-  return { key, district: entry.district, pin, ...(zoneId ? { zoneId } : {}), areaNames, brand, fares, settings, version, sameDistrict, toll };
+  const busy = sameDistrict && (i.tripType === 'Local Rental' ? settings.demand.rentalEnabled : settings.demand.localEnabled);
+  const demand = busy ? { bookings: await areaBookings(pin, settings.demand.windowMins), at: Date.now() } : undefined;
+  return { key, district: entry.district, pin, ...(zoneId ? { zoneId } : {}), areaNames, brand, fares, settings, version, sameDistrict, toll, ...(demand ? { demand } : {}) };
 }
 
 // ── Saving ──────────────────────────────────────────────────────────────────
@@ -154,6 +159,7 @@ function checkLevel(raw: unknown, where: string): void {
       if (!(LOCAL_HOURS as readonly number[]).includes(Number(hours))) throw bad(`${label}: packages are 1 to 15 hours.`);
       const r = obj(row, label);
       for (const f of ROW_FIELDS) checkNumber(r[f], `${label} (${f})`);
+      for (const f of PARTNER_ROW_FIELDS) if (r[f] !== undefined) checkNumber(r[f], `${label} (${f})`);
       const problem = rowProblem(parseRow(r));
       if (problem) throw bad(`${label}: ${problem}.`);
     }
@@ -188,6 +194,7 @@ function checkSettings(raw: unknown) {
   const s = obj(raw, 'The settings');
   const peak = obj(s.peak, 'Peak pricing'), add = obj(s.additional, 'Additional charges'), night = obj(s.night, 'Night allowance'), gst = obj(s.gst, 'GST');
   checkNumber(night.percent, 'The night allowance percentage', 100);
+  if (night.partnerPercent !== undefined) checkNumber(night.partnerPercent, 'The partner night percentage', 100);
   checkNumber(gst.percent, 'GST', 40);
   if (gst.mode !== 'included' && gst.mode !== 'excluded') throw bad('Choose whether GST is added on top or included in the fare.');
   checkNumber(add.tollAmount, 'The toll amount');
@@ -199,6 +206,7 @@ function checkSettings(raw: unknown) {
     const r = obj(value, 'A peak window');
     checkNumber(r.value, 'A peak charge');
     checkNumber(r.maxCap, 'A peak max cap');
+    if (r.partnerValue !== undefined) checkNumber(r.partnerValue, 'A partner peak amount');
     for (const k of ['startHour', 'endHour'] as const) if (!Number.isInteger(r[k]) || (r[k] as number) < 0 || (r[k] as number) > 24) throw bad('Choose valid peak window times.');
   }
   const corridors = Array.isArray(add.corridors) ? add.corridors : [];
@@ -207,6 +215,14 @@ function checkSettings(raw: unknown) {
     const c = obj(value, 'A mapped toll route');
     if (!isPin(c.fromPin) || !isPin(c.toPin)) throw bad('Choose both areas of every mapped toll route.');
     checkNumber(c.amount, 'A mapped toll amount');
+  }
+  const demand = optional(s.demand, 'High demand');
+  for (const k of ['windowMins', 'maxCap'] as const) if (demand[k] !== undefined) checkNumber(demand[k], 'A high demand number');
+  if (demand.partnerShare !== undefined) checkNumber(demand.partnerShare, "The partner's share", 100);
+  for (const value of Array.isArray(demand.steps) ? demand.steps : []) {
+    const step = obj(value, 'A high demand step');
+    checkNumber(step.bookings, 'A number of bookings', 1000);
+    checkNumber(step.percent, 'A high demand percentage', 100);
   }
   const parsed = parseSettings(s);
   const problem = settingsProblem(parsed);

@@ -44,6 +44,7 @@ export { advanceTrip, verifyBoarding, overrideReachedPickup, officeCloseTrip, re
 export { saveTariffConfig, quoteBooking } from './quote';
 export { saveTariffSection } from './tariffSections';
 export { saveLocalFares } from './localFares';
+export { busyAreas, saveDemandPricing } from './areaDemand';
 export { saveFixedRouteFare } from './fixedRoutes';
 export { createCaptureSession, getSlotChallenge, submitCapturePhoto, finalizeVehicleVerification, customerDriverPhotos } from './vehicleVerification';
 export { reviewTripPhotos, decidePhotoMismatch } from './photoReview';
