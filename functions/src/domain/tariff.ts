@@ -1,5 +1,6 @@
 import { withBookedAddOnFare } from './bookingAddOns';
 import { withNightAllowanceFare, type NightAllowanceCharge } from './nightAllowance';
+import type { BaseFareConfig, BaseFareRate } from './baseFare';
 import { isSwitchedOff, parseOffScope } from './chargeScope';
 import { withPlatformFeeFare, type PlatformFeeCharge } from './platformFee';
 import { withLocalPassThroughFare, type LocalSnapshot } from './localCharges';
@@ -66,6 +67,16 @@ export function gstOn(taxable: number, rate: number): number {
 export function kmAmountPaise(km: number, ratePaise: number): number {
   const tenths = Math.round(km * 10);
   return Math.floor((tenths * ratePaise) / 10 + 0.5);
+}
+
+/** A fare for `billedKm` where a base amount covers the first `coveredKm`: the base, plus each km beyond it at the per-km rate (paise). */
+export function baseFarePaise(basePaise: number, coveredKm: number, billedKm: number, ratePaise: number): number {
+  return basePaise + kmAmountPaise(Math.max(0, Math.round((billedKm - coveredKm) * 10) / 10), ratePaise);
+}
+
+/** Shows the base fare as its own line: it is taken out of the distance line, so the lines still add up to the package. */
+function withBaseFareLine(fare: FareBreakdown, basePaise: number): FareBreakdown {
+  return { ...fare, baseFare: r2(basePaise / 100), distanceFare: r2(fare.distanceFare - basePaise / 100) };
 }
 
 // ── Configuration ───────────────────────────────────────────────────────────
@@ -204,6 +215,8 @@ export interface TariffConfig {
   oneWayExtras?: Partial<Record<TariffClass, OutstationExtra>>;
   roundTripExtras?: Partial<Record<TariffClass, OutstationExtra>>;
   airport?: AirportRates;
+  /** Base fare switches and amounts (business_config/base_fare). Read with the tariff by loadTariffConfig; never part of the tariff document. */
+  baseFare?: BaseFareConfig;
   /** Derived by scopedTariffForBrand from the Common / brand Airport Taxi settings; never stored. */
   airportClasses?: Partial<Record<TariffClass, AirportClassRates>>;
   localPickupDrop?: Record<string, LocalCityFares>;
@@ -778,6 +791,8 @@ export interface PricingSnapshot {
   customerBataPaise: number;
   days: number;
   minKmPerDay: number;
+  /** Set when a base fare priced the trip (as entered: rupees and the km it covers). The package already contains it. */
+  baseFare?: BaseFareRate;
   /** Customer package before discount and GST, paise. */
   packagePaise: number;
   /** Fixed discount carried into the final fare (coupon, admin), rupees. */
@@ -838,6 +853,8 @@ export interface QuoteInput {
   timePackage?: string;
   /** A hill station is on the trip (pickup, stop or drop): the 5-hour / 8-hour packages and the mini fare are not offered. */
   hill?: boolean;
+  /** Base fare of this vehicle in this service (domain/baseFare.ts): the amount covers the first `km`, kilometres beyond it use the per-km rate. */
+  baseFare?: BaseFareRate | null;
 }
 
 export interface QuoteResult {
@@ -961,15 +978,20 @@ export function quoteOneWay(i: QuoteInput): QuoteResult {
   const ratePaise = paise(r.customerRate), bataPaise = paise(r.customerBata);
   const standardExtra = extraUsage(i.config, i.tariffClass, ratePaise, 'One Way');
   const extra = i.fuel === 'cng' ? { ...standardExtra, extraKmRatePaise: paise(r.cng?.extraKmRate ?? r.customerRate) } : standardExtra;
-  const distancePaise = kmAmountPaise(included, ratePaise);
-  const floorPaise = kmAmountPaise(Math.max(0, included - i.routeKm), ratePaise);
+  // With a base fare the first km are covered by it; without one the fare is km × rate exactly as before.
+  const bf = i.baseFare ?? null;
+  const distancePaise = bf ? baseFarePaise(paise(bf.customer), bf.km, included, ratePaise) : kmAmountPaise(included, ratePaise);
+  const floorPaise = bf ? distancePaise - baseFarePaise(paise(bf.customer), bf.km, Math.min(included, i.routeKm), ratePaise) : kmAmountPaise(Math.max(0, included - i.routeKm), ratePaise);
   const packagePaise = distancePaise + bataPaise;
   const partnerKm = included;
-  const fare = toBreakdown({
+  const partnerRatePaise = paise(r.partnerRate);
+  const partnerDistancePaise = bf ? baseFarePaise(paise(bf.partner), bf.km, partnerKm, partnerRatePaise) : kmAmountPaise(partnerKm, partnerRatePaise);
+  const toFare = toBreakdown({
     packagePaise, distancePaise: distancePaise - floorPaise, bataPaise, floorPaise, discount: i.discount ?? 0, adminAdjustment: 0,
     adjustmentPercent: i.adjustmentPercent ?? 0, adjustmentDirection: i.adjustmentDirection ?? 'increase', gstRate: i.config.gstRate,
     km: included, durationMin: i.durationMin, ratePaise,
   });
+  const fare = bf ? withBaseFareLine(toFare, paise(bf.customer)) : toFare;
   return {
     fare,
     pricing: {
@@ -977,7 +999,8 @@ export function quoteOneWay(i: QuoteInput): QuoteResult {
       quotedKm: included, includedKm: included, extraKmRatePaise: extra.extraKmRatePaise, customerRatePaise: ratePaise, customerBataPaise: bataPaise,
       ...(i.fuel === 'cng' ? { fuelType: 'cng' as const } : {}), ...extra.waiting, days: 1, minKmPerDay: i.config.oneWay.minKm, packagePaise, discount: fare.discount, adminAdjustment: 0,
       adjustmentPercent: i.adjustmentPercent ?? 0, adjustmentDirection: i.adjustmentDirection ?? 'increase',
-      partner: { mode: 'NORMAL_RATE', ratePaise: paise(r.partnerRate), bataPaise: paise(r.partnerBata), minKm: i.config.oneWay.minKm, days: 1, basePaise: kmAmountPaise(partnerKm, paise(r.partnerRate)) + paise(r.partnerBata) },
+      ...(bf ? { baseFare: bf } : {}),
+      partner: { mode: 'NORMAL_RATE', ratePaise: partnerRatePaise, bataPaise: paise(r.partnerBata), minKm: i.config.oneWay.minKm, days: 1, basePaise: partnerDistancePaise + paise(r.partnerBata) },
       pickupDate: istDate(i.pickupMs), endDate: null, gates: [...GATES_ONE_WAY],
     },
   };
@@ -998,15 +1021,18 @@ export function quoteRoundTrip(i: QuoteInput): QuoteResult {
   const ratePaise = paise(r.customerRate), bataPaise = paise(r.customerBata) * days;
   const standardExtra = extraUsage(i.config, i.tariffClass, ratePaise, 'Round Trip');
   const extra = i.fuel === 'cng' ? { ...standardExtra, extraKmRatePaise: paise(r.cng?.extraKmRate ?? r.customerRate) } : standardExtra;
-  const distancePaise = kmAmountPaise(billable, ratePaise);
-  const floorPaise = kmAmountPaise(Math.max(0, billable - actualKm), ratePaise);
+  const bf = i.baseFare ?? null;
+  const distancePaise = bf ? baseFarePaise(paise(bf.customer), bf.km, billable, ratePaise) : kmAmountPaise(billable, ratePaise);
+  const floorPaise = bf ? distancePaise - baseFarePaise(paise(bf.customer), bf.km, Math.min(billable, actualKm), ratePaise) : kmAmountPaise(Math.max(0, billable - actualKm), ratePaise);
   const packagePaise = distancePaise + bataPaise;
   const partnerRate = paise(r.partnerRate);
-  const fare = toBreakdown({
+  const partnerDistancePaise = bf ? baseFarePaise(paise(bf.partner), bf.km, billable, partnerRate) : kmAmountPaise(billable, partnerRate);
+  const toFare = toBreakdown({
     packagePaise, distancePaise: distancePaise - floorPaise, bataPaise, floorPaise, discount: i.discount ?? 0, adminAdjustment: 0,
     adjustmentPercent: i.adjustmentPercent ?? 0, adjustmentDirection: i.adjustmentDirection ?? 'increase', gstRate: i.config.gstRate,
     km: billable, durationMin: i.durationMin * 2, ratePaise,
   });
+  const fare = bf ? withBaseFareLine(toFare, paise(bf.customer)) : toFare;
   return {
     fare,
     pricing: {
@@ -1014,7 +1040,8 @@ export function quoteRoundTrip(i: QuoteInput): QuoteResult {
       quotedKm: actualKm, includedKm: billable, extraKmRatePaise: extra.extraKmRatePaise, customerRatePaise: ratePaise, customerBataPaise: paise(r.customerBata),
       ...(i.fuel === 'cng' ? { fuelType: 'cng' as const } : {}), ...extra.waiting, days, minKmPerDay: r.minKmPerDay, packagePaise, discount: fare.discount, adminAdjustment: 0,
       adjustmentPercent: i.adjustmentPercent ?? 0, adjustmentDirection: i.adjustmentDirection ?? 'increase',
-      partner: { mode: 'NORMAL_RATE', ratePaise: partnerRate, bataPaise: paise(r.partnerBata), minKm: r.minKmPerDay, days, basePaise: kmAmountPaise(billable, partnerRate) + paise(r.partnerBata) * days },
+      ...(bf ? { baseFare: bf } : {}),
+      partner: { mode: 'NORMAL_RATE', ratePaise: partnerRate, bataPaise: paise(r.partnerBata), minKm: r.minKmPerDay, days, basePaise: partnerDistancePaise + paise(r.partnerBata) * days },
       pickupDate: istDate(i.pickupMs), endDate: istDate(i.endMs), gates: [...GATES_ROUND_TRIP],
     },
   };
@@ -1344,7 +1371,8 @@ export function quoteLocalPickupDrop(i: QuoteInput & { cityId: string }): QuoteR
  * the quoted route are billed at trip end at the same rates; waiting is billed at actuals.
  */
 export function quoteAirport(i: QuoteInput & { rates: NonNullable<ReturnType<typeof completeAirportRates>> }): QuoteResult {
-  const r = i.rates;
+  // A base fare replaces the airport base amounts and the km they cover; the extra-km rate stays the airport's own.
+  const r = i.baseFare ? { ...i.rates, customerBase: i.baseFare.customer, partnerBase: i.baseFare.partner, includedKm: i.baseFare.km } : i.rates;
   const km = Math.round(i.routeKm * 10) / 10;
   const extraKm = Math.max(0, Math.round((km - r.includedKm) * 10) / 10);
   const basePaise = paise(r.customerBase), extraRatePaise = paise(r.extraKmRate), partnerExtraPaise = paise(r.partnerExtraKmRate);
@@ -1366,6 +1394,7 @@ export function quoteAirport(i: QuoteInput & { rates: NonNullable<ReturnType<typ
       ...(r.waitingPerHour !== undefined ? { waitingPerHourPaise: paise(r.waitingPerHour) } : {}),
       days: 1, minKmPerDay: r.includedKm, packagePaise, discount: fare.discount, adminAdjustment: 0,
       adjustmentPercent: i.adjustmentPercent ?? 0, adjustmentDirection: i.adjustmentDirection ?? 'increase',
+      ...(i.baseFare ? { baseFare: i.baseFare } : {}),
       partner: { mode: 'NORMAL_RATE', ratePaise: partnerExtraPaise, bataPaise: 0, minKm: r.includedKm, days: 1, basePaise: paise(r.partnerBase) + kmAmountPaise(extraKm, partnerExtraPaise) },
       pickupDate: istDate(i.pickupMs), endDate: null, gates: [...GATES_LOCAL],
     },
@@ -1862,6 +1891,8 @@ export interface MulticityQuote {
   distancePaise: number; bataPaise: number; packagePaise: number;
   taxablePaise: number; gstPaise: number; totalPaise: number; gstRate: number; gstIncluded: boolean;
   partnerPaise: number; rates: MulticityRates;
+  /** Set when a base fare priced the tour (see domain/baseFare.ts). */
+  baseFare?: BaseFareRate;
 }
 
 /**
@@ -1869,11 +1900,12 @@ export interface MulticityQuote {
  * extracted from the fare when the GST policy says the fare already includes it. The partner is paid the same way at the
  * partner rates.
  */
-export function quoteMulticity(i: { rates: MulticityRates; totalKm: number; days: number; gstRate: number; gstIncluded: boolean }): MulticityQuote {
+export function quoteMulticity(i: { rates: MulticityRates; totalKm: number; days: number; gstRate: number; gstIncluded: boolean; baseFare?: BaseFareRate | null }): MulticityQuote {
   const r = i.rates;
   const totalKm = Math.round(i.totalKm * 10) / 10;
   const billableKm = Math.max(totalKm, r.minKmPerDay * i.days);
-  const distancePaise = kmAmountPaise(billableKm, paise(r.customerRate));
+  const bf = i.baseFare ?? null;
+  const distancePaise = bf ? baseFarePaise(paise(bf.customer), bf.km, billableKm, paise(r.customerRate)) : kmAmountPaise(billableKm, paise(r.customerRate));
   const bataPaise = paise(r.customerBata) * i.days;
   const packagePaise = distancePaise + bataPaise;
   const taxablePaise = i.gstIncluded ? taxableFromInclusivePaise(packagePaise, i.gstRate) : packagePaise;
@@ -1881,6 +1913,7 @@ export function quoteMulticity(i: { rates: MulticityRates; totalKm: number; days
   return {
     totalKm, billableKm, days: i.days, distancePaise, bataPaise, packagePaise, taxablePaise, gstPaise, totalPaise: taxablePaise + gstPaise,
     gstRate: i.gstRate, gstIncluded: i.gstIncluded, rates: r,
-    partnerPaise: kmAmountPaise(billableKm, paise(r.partnerRate)) + paise(r.partnerBata) * i.days,
+    partnerPaise: (bf ? baseFarePaise(paise(bf.partner), bf.km, billableKm, paise(r.partnerRate)) : kmAmountPaise(billableKm, paise(r.partnerRate))) + paise(r.partnerBata) * i.days,
+    ...(bf ? { baseFare: bf } : {}),
   };
 }

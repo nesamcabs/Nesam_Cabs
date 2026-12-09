@@ -264,6 +264,8 @@ export interface FleetDetails {
   plates?: string[];
   /** Per-vehicle documentation; absent on applications made before page-13 onboarding. */
   vehicles?: FleetVehicleDoc[];
+  /** Signed up without a vehicle (the office switched "Ask for vehicle details at sign-up" off): no vehicle papers are due. */
+  vehicleSkipped?: boolean;
 }
 
 /** Private payout details — vendor_kyc/{uid}, readable by owner + admin only. */

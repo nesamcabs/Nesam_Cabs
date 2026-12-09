@@ -147,7 +147,9 @@ function vendorDocs(r: Raw): VerifyDoc[] {
   files(out, "Owner & business", "id", "Owner ID", bag(d.identityProof).files, true);
   files(out, "Owner & business", "business", "Business proof", bag(d.businessRegistration).files, false);
 
-  const vehicles = Array.isArray(f.vehicles) ? f.vehicles.map(bag) : [];
+  const vehicles = Array.isArray(f.vehicles) ? f.vehicles.map(bag).filter((v) => str(v.registrationNumber)) : [];
+  // Signed up without a vehicle (the vehicle step was switched off): no vehicle papers are due.
+  if (f.vehicleSkipped === true && !vehicles.length) return out;
   if (vehicles.length) {
     for (const v of vehicles) {
       const group = str(v.registrationNumber) || "Vehicle";

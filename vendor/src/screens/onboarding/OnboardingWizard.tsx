@@ -21,6 +21,8 @@ import type {
   VendorDocuments,
   VendorRecord,
 } from '../../types/vendor';
+import { subscribeToSignupSettings } from '../../services/vendorService';
+import { asksVehicleAtSignup } from '../../utils/vendorSignup';
 import { ONBOARDING_STEPS, SECTION_LABELS, stepOfSection, BUSINESS_REG_TYPES, INDIAN_STATES } from '../../config/onboarding';
 import {
   EDITABLE_STATUSES,
@@ -105,6 +107,10 @@ export function OnboardingWizard({ record, phone, notice, onSignOut }: WizardPro
   const [kyc, setKyc] = useState<VendorKyc | null>(null);
   const [prefillLoading, setPrefillLoading] = useState(!!record);
   const hasRecord = !!record;
+  // The office can switch the vehicle step off: Documents then leads straight to the Agreement.
+  const [askVehicle, setAskVehicle] = useState(true);
+  useEffect(() => subscribeToSignupSettings((s) => setAskVehicle(asksVehicleAtSignup(s))), []);
+  useEffect(() => { if (!askVehicle && step === 2) setStep(3); }, [askVehicle, step]);
 
   // Load private KYC details for resuming vendors (so bank fields pre-fill).
   useEffect(() => {
@@ -120,8 +126,8 @@ export function OnboardingWizard({ record, phone, notice, onSignOut }: WizardPro
     return () => { alive = false; };
   }, [hasRecord]);
 
-  const next = useCallback(() => setStep((s) => Math.min(s + 1, ONBOARDING_STEPS.length - 1)), []);
-  const back = useCallback(() => setStep((s) => Math.max(s - 1, 0)), []);
+  const next = useCallback(() => setStep((s) => Math.min(s + 1 + (!askVehicle && s === 1 ? 1 : 0), ONBOARDING_STEPS.length - 1)), [askVehicle]);
+  const back = useCallback(() => setStep((s) => Math.max(s - 1 - (!askVehicle && s === 3 ? 1 : 0), 0)), [askVehicle]);
 
   // Android back steps backwards through the wizard.
   useEffect(() => {
@@ -177,7 +183,7 @@ Please update: ${flagged.map((s) => SECTION_LABELS[s]).join(', ')}. Then resubmi
   let body: React.ReactNode;
   // No record yet: a new partner. Saving Business details creates it.
   if (!record || step === 0) body = <BusinessAccountStep record={record} phone={phone} onNext={next} />;
-  else if (step === 1) body = <DocumentsStep record={record} kyc={kyc} onKycChange={setKyc} onNext={next} onBack={back} />;
+  else if (step === 1) body = <DocumentsStep record={record} kyc={kyc} onKycChange={setKyc} onNext={next} onBack={back} skipVehicle={!askVehicle} />;
   else body = <FleetStep record={record} onNext={next} onBack={back} />;
 
   return (
@@ -307,13 +313,15 @@ function SheetField({ label, error, half, onLeave, ...input }: React.ComponentPr
 // ── Step 1: identity & business documents ────────────────────────────────────
 
 function DocumentsStep({
-  record, kyc, onKycChange, onNext, onBack,
+  record, kyc, onKycChange, onNext, onBack, skipVehicle,
 }: {
   record: VendorRecord;
   kyc: VendorKyc | null;
   onKycChange: (k: VendorKyc) => void;
   onNext: () => void;
   onBack: () => void;
+  /** The office does not ask for a vehicle at sign-up: saving here also marks the application so, and the Agreement is next. */
+  skipVehicle: boolean;
 }) {
   const saved = record.documents;
   const [bizType, setBizType] = useState<BusinessRegType>(saved?.businessRegistration.type ?? 'GST');
@@ -412,7 +420,7 @@ function DocumentsStep({
     setSaving(true);
     setSaveError('');
     try {
-      await saveDocumentsStep(record, documents, number, alsoPan);
+      await saveDocumentsStep(record, documents, number, alsoPan, skipVehicle);
       onKycChange({ identityNumber: number, panNumber: alsoPan, payout: kyc?.payout ?? null });
       onNext();
     } catch (e) {

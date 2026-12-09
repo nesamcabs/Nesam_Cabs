@@ -15,6 +15,22 @@ import { OtpInput, OTP_LENGTH } from '@/components/OtpInput';
 import { msg, richText, useT } from '@/i18n';
 
 const RESEND_SECONDS = 30;
+const INTRO_SRC = '/nesam/logo-intro.png';
+/** How long the white logo screen stays before the sign-in box opens (the CSS animation is timed to match: lights up, holds, fades). */
+const INTRO_MS = 2300;
+
+/** A white screen with the big NESAM Cabs logo, lit left to right like a headlight, shown just before the sign-in box. Tap to skip. */
+function LoginIntro({ onDone }: { onDone: () => void }) {
+  return (
+    <div className="lg-intro" role="img" aria-label="NESAM Cabs" onClick={onDone}>
+      <span className="lg-intro__logo">
+        <img className="lg-intro__ghost" src={INTRO_SRC} alt="" width={1000} height={249} />
+        <img className="lg-intro__lit" src={INTRO_SRC} alt="" width={1000} height={249} />
+        <i className="lg-intro__beam" aria-hidden="true" />
+      </span>
+    </div>
+  );
+}
 
 /** "By continuing you agree to …", with the two policies as links (translated whole: Tamil puts the verb last). */
 export function Agreement({ className = 'login-modal__agree' }: { className?: string }) {
@@ -44,10 +60,6 @@ function SignInBrand() {
   return (
     <span className="lg-brand" aria-hidden="true">
       <img src="/nesam/logo-line.png" alt="" width={124} height={30} />
-      <span className="lg-brand__road">
-        <i><Icon name="car" size={12} /></i>
-        <b />
-      </span>
     </span>
   );
 }
@@ -66,6 +78,8 @@ export function LoginModal() {
   const [verifying, setVerifying] = useState(false);
   const [confirmation, setConfirmation] = useState<ConfirmationResult | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  // The logo screen comes first each time the sign-in opens; the box itself shows once it is done (or tapped).
+  const [introDone, setIntroDone] = useState(false);
 
   // Profile setup fields when newly registered
   const [name, setName] = useState('');
@@ -96,7 +110,24 @@ export function LoginModal() {
     return () => window.clearTimeout(t);
   }, [cooldown]);
 
+  // Load the big logo ahead of time so the logo screen never opens empty.
+  useEffect(() => {
+    const img = new Image();
+    img.src = INTRO_SRC;
+  }, []);
+
+  useEffect(() => {
+    if (!isLoginModalOpen) {
+      setIntroDone(false);
+      return undefined;
+    }
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const id = window.setTimeout(() => setIntroDone(true), still ? 900 : INTRO_MS);
+    return () => window.clearTimeout(id);
+  }, [isLoginModalOpen]);
+
   if (!isLoginModalOpen) return null;
+  if (!introDone) return <LoginIntro onDone={() => setIntroDone(true)} />;
 
   const sendOtp = async () => {
     if (sending) return;
@@ -219,18 +250,28 @@ export function LoginModal() {
   }
 
   const dialogTitle = t(loginModalOptions?.title || (step === 'phone' ? msg('Sign in to book') : msg('Enter the code')));
+  // "Sign in to NESAM Cabs" is one line: the logo stands in for the brand name (the words around it come from the translation).
+  const brandAt = dialogTitle.indexOf('NESAM Cabs');
+  const titleNode = brandAt < 0 ? dialogTitle : (
+    <span className="lg-title">
+      {dialogTitle.slice(0, brandAt)}
+      <img src="/nesam/logo-line.png" alt="NESAM Cabs" width={124} height={30} />
+      {dialogTitle.slice(brandAt + 'NESAM Cabs'.length)}
+    </span>
+  );
 
   return (
-    <Dialog className="dlg-signin" title={dialogTitle} onClose={closeLoginModal}>
+    <Dialog className={`dlg-signin${brandAt < 0 ? '' : ' dlg-signin--brand-in-title'}`} title={titleNode} onClose={closeLoginModal}>
       <div className="login-modal">
         {step === 'phone' ? (
           <>
-            <div className="login-modal__head">
-              <SignInBrand />
-              <p className="login-modal__sub">
-                {t(loginModalOptions?.subtitle || msg('Enter your mobile number to sign in or create your NESAM Cabs account.'))}
-              </p>
-            </div>
+            {/* The logo is in the title when it says NESAM Cabs; the sentence under it is only for a caller that gives its own. */}
+            {brandAt < 0 || loginModalOptions?.subtitle ? (
+              <div className="login-modal__head">
+                {brandAt < 0 ? <SignInBrand /> : null}
+                {loginModalOptions?.subtitle ? <p className="login-modal__sub">{t(loginModalOptions.subtitle)}</p> : null}
+              </div>
+            ) : null}
             <form
               className="login-modal__form"
               onSubmit={(e) => {
@@ -238,11 +279,18 @@ export function LoginModal() {
                 void sendOtp();
               }}
             >
+              <div className="lg-perks">
+                <span className="lg-perks__cab" aria-hidden="true" />
+                <ul>
+                  <li><span className="lg-perks__n"><Icon name="tag" size={17} /></span>{t('Fixed, no-surprise fares')}</li>
+                  <li><span className="lg-perks__n"><Icon name="shield" size={17} /></span>{t('Verified drivers, 24×7')}</li>
+                  <li><span className="lg-perks__n"><Icon name="route" size={17} /></span>{t('One Way · Round Trip · Local')}</li>
+                </ul>
+              </div>
               <div className="phone-entry">
                 <CountryCodeSelect id="modal-country-code" value={countryCode} onChange={(code) => { setCountryCode(code); setError(''); }} />
                 <TextField label={t('Mobile number')} value={mobile} onChange={(e) => { setMobile(e.target.value.replace(/\D/g, '').slice(0, 14)); setError(''); }} inputMode="numeric" autoComplete="tel-national" placeholder={t('Mobile number')} />
               </div>
-              <p className="phone-entry__hint">{t('We’ll text you a one-time verification code.')}</p>
               {error ? <Notice tone="error">{t(error)}</Notice> : null}
               <Button type="submit" size="lg" block loading={sending} disabled={mobile.length < 6}>
                 {sending ? t('Sending code…') : t('Continue')}
@@ -253,7 +301,7 @@ export function LoginModal() {
         ) : (
           <>
             <div className="login-modal__head">
-              <SignInBrand />
+              {brandAt < 0 ? <SignInBrand /> : null}
               <p className="login-modal__sub">
                 {t('We sent a 6-digit code to {phone}.', { phone: `${countryCode} ${mobile}` })}
               </p>

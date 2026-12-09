@@ -36,6 +36,7 @@ import PartnerOfficeControls from "./PartnerOfficeControls";
 import DeleteDriverId from "./DeleteDriverId";
 import LoginDevices from "./LoginDevices";
 import { VendorDriverDutiesButton, VendorDriverDutiesControl } from "./VendorDriverDuties";
+import { VendorCardControl } from "../VendorCardSwitches";
 import WalletAdjustments from "./WalletAdjustments";
 import { InviteReviewDialog, inviteState, last10, useVendorInvites, type VendorInvite } from "./VendorAddedDrivers";
 import { useAccess, useAccountControl } from "../AccessContext";
@@ -507,6 +508,7 @@ function PartnerProfile({ row, onClose, onOpenBooking, onNavigate, onReview, onT
       {row.kind !== "vehicle" && !row.raw.__invite && <PartnerOfficeControls kind={row.kind} raw={row.raw} name={row.name} onDone={onToast} />}
       </div>
       {(row.kind === "vendor-driver" || row.kind === "driver") && !row.raw.__invite && <VendorDriverDutiesControl driverId={String(row.raw.id)} name={row.name} fleet={row.kind === "vendor-driver"} onDone={onToast} />}
+      {row.kind === "vendor" && !row.raw.__invite && <VendorCardControl vendorId={String(row.raw.id)} onDone={onToast} />}
       <p className="text-[11px] text-faint mt-2">Partner panel opens in read-only mode.</p>
       {approvalLine}
     </>

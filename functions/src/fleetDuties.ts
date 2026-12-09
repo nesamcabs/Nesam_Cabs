@@ -7,6 +7,9 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
 import { approved, text } from './shared';
+import { cardShown } from './domain/vendorCardVisibility';
+
+export const CARD_HIDDEN = 'The office has not opened this switch for your account.';
 
 export const FLEET_DUTIES_OFF = 'Your Nesam partner has switched off duties for their drivers.';
 
@@ -20,7 +23,9 @@ export const setFleetDuties = onCall(async (request) => {
   const ref = db.doc(`vendors/${uid}`);
   return db.runTransaction(async (tx) => {
     const vendor = (await tx.get(ref)).data();
+    const shown = (await tx.get(db.doc('settings/vendor_card_visibility'))).data();
     if (!vendor || !approved(vendor.status)) throw new HttpsError('permission-denied', 'Only an approved Nesam partner can change this.');
+    if (!cardShown(shown, uid, 'duties')) throw new HttpsError('permission-denied', CARD_HIDDEN, { code: 'card-hidden' });
     const before = fleetDutiesOn(vendor);
     if (before === enabled) return { ok: true, enabled };
     const stamp = FieldValue.serverTimestamp();

@@ -16,6 +16,7 @@ import { GoldBell } from '../../components/kit/GoldBell';
 import { ApprovalNote, CurrentAccount, LiveCheque } from './BankCheque';
 import { DriverBiddingCard } from './DriverBiddingCard';
 import { DriverDutiesCard } from './DriverDutiesCard';
+import { cardShown, type VendorCardSettings } from '../../utils/vendorCardVisibility';
 import { NesamScoreStrip } from './NesamScore';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
 import { SignOutDialog } from './SignOutDialog';
@@ -184,7 +185,7 @@ function ProfileMenuRow({
 export function AccountScreen() {
   const navigation = useNavigation();
   const signOut = useSignOut();
-  const { profile, record, requests, wallet, deposit, depositPolicy } = useVendorData();
+  const { profile, record, requests, wallet, deposit, depositPolicy, cardVisibility } = useVendorData();
   const { unreadCount, unacknowledged } = useInbox();
   const { sideBySide } = useLayout();
   const [bank, setBank] = useState(false);
@@ -244,13 +245,16 @@ export function AccountScreen() {
     </View>
   );
 
-  const switches = (
+  // The office may hide either switch for every partner or for this one (admin Master Settings → Dispatch, or the partner's profile).
+  const showDuties = cardShown(cardVisibility as VendorCardSettings | null, profile.id, 'duties');
+  const showBidding = cardShown(cardVisibility as VendorCardSettings | null, profile.id, 'bidding');
+  const switches = showDuties || showBidding ? (
     <View style={{ gap: 16 }}>
       {/* Right under the Profile card: whether this partner's drivers see duties, and whether they may bid. */}
-      <DriverDutiesCard enabled={record.fleetDuties !== false} />
-      <DriverBiddingCard enabled={record.fleetBidding === true} />
+      {showDuties ? <DriverDutiesCard enabled={record.fleetDuties !== false} /> : null}
+      {showBidding ? <DriverBiddingCard enabled={record.fleetBidding === true} /> : null}
     </View>
-  );
+  ) : null;
 
   const menu = (
     <View style={{ gap: 16 }}>

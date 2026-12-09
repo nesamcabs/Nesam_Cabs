@@ -322,6 +322,15 @@ export const MORE_HELP = {
     affects: t("Customers booking from now on.", "இனி புக் செய்யும் வாடிக்கையாளர்கள்."),
     caution: t("Existing bookings keep the fee they were booked with.", "ஏற்கனவே உள்ள புக்கிங்குகளின் கட்டணம் மாறாது."),
   },
+  baseFare: {
+    title: t("Base fare", "அடிப்படை கட்டணம்"),
+    what: t("A fixed starting amount for a vehicle that covers its first km. Switch it on for One Way, Round Trip, Multicity or Airport Taxi separately. Switched off, or left blank for a vehicle, the fare is worked out exactly as before.", "வாகனத்தின் முதல் சில km-ஐ உள்ளடக்கும் நிலையான தொடக்கத் தொகை. One Way, Round Trip, Multicity, Airport Taxi ஒவ்வொன்றுக்கும் தனியாக On செய்யலாம். Off ஆக இருந்தால், அல்லது வாகனத்தை காலியாக விட்டால், கட்டணம் முன்பு போலவே கணக்கிடப்படும்."),
+    how: t("Enter what the customer pays, what the partner gets, and the km it covers. Each km beyond that is charged at the vehicle's usual per-km rate. Driver allowance, night allowance, GST and the other charges work as before.", "வாடிக்கையாளர் செலுத்துவது, பார்ட்னர் பெறுவது, அது உள்ளடக்கும் km ஆகியவற்றை உள்ளிடவும். அதற்கு மேல் ஓடும் ஒவ்வொரு km-க்கும் வாகனத்தின் வழக்கமான per-km கட்டணம். டிரைவர் அலவன்ஸ், இரவு அலவன்ஸ், GST மற்றும் பிற கட்டணங்கள் முன்பு போலவே."),
+    allowed: t("Amounts ₹1 – ₹10,00,000; km up to 5,000", "தொகை ₹1 – ₹10,00,000; km 5,000 வரை"),
+    example: t("₹2,000 for the first 100 km at ₹15 per km: a 300 km trip is ₹2,000 + 200 × ₹15 = ₹5,000, plus driver allowance.", "முதல் 100 km-க்கு ₹2,000, per-km ₹15: 300 km பயணம் = ₹2,000 + 200 × ₹15 = ₹5,000, மற்றும் டிரைவர் அலவன்ஸ்."),
+    affects: t("New quotes and bookings of the service. Round Trip: only the per-km package; the same-day, overnight and time-based packages keep their own fare.", "அந்தச் சேவையின் புதிய கட்டண மதிப்பீடுகள், புக்கிங்குகள். Round Trip: per-km package மட்டும்; same-day, overnight, time-based packages தங்கள் சொந்தக் கட்டணத்தையே வைத்திருக்கும்."),
+    caution: t("Existing bookings keep the fare they were booked at.", "ஏற்கனவே உள்ள புக்கிங்குகளின் கட்டணம் மாறாது."),
+  },
   nightAllowance: {
     title: t("Night allowance", "இரவு அலவன்ஸ்"),
     what: t("A fixed amount for each vehicle, added automatically when the pickup is between 11:00 PM and 6:00 AM (India time), on every brand. Set in Fares → Extra charges, where each vehicle, and each service of a vehicle, can be switched off.", "Pickup இரவு 11:00 முதல் காலை 6:00 வரை (இந்திய நேரம்) இருந்தால், ஒவ்வொரு வாகனத்திற்கும் நிலையான தொகை தானாகச் சேரும் — அனைத்துச் சேவை, பிராண்டுகளிலும்."),

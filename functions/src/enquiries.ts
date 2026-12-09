@@ -7,6 +7,7 @@ import { db } from './admin';
 import { approved, inIndia, requireAction, requirePermission, routeFor, text } from './shared';
 import { loadTariffConfig, tariffClassOf, trustedCustomerPlace } from './quote';
 import { calendarDays, finalizeFare, multicityRatesFor, quoteMulticity } from './domain/tariff';
+import { baseFareFor } from './domain/baseFare';
 import { adjustPartner, assertBookable, assertWithinLimits, evaluateRules, loadServiceRules } from './serviceRules';
 import { effectiveAdjustment, loadFareAdjustment } from './fareConfig';
 import { bookingWindowFrom, parsePickupInstant, pickupWindowProblem } from './domain/advanceBooking';
@@ -409,7 +410,7 @@ export const priceMulticityEnquiry = onCall({ timeoutSeconds: 60 }, async (reque
   const boardingState = await fareBoardingState(verifiedPickup);
   const customer = e.customerId ? (await db.doc(`customers/${e.customerId}`).get()).data() : undefined;
   const tax = fareGstForScope({ tariff, brand, service: 'Multicity', boardingState, ...supplier, ...recipientInput(customer) });
-  const q = quoteMulticity({ rates, totalKm, days, gstRate: tax ? tax.rate : tariff.gstRate, gstIncluded: tax?.mode === 'included' });
+  const q = quoteMulticity({ rates, totalKm, days, gstRate: tax ? tax.rate : tariff.gstRate, gstIncluded: tax?.mode === 'included', baseFare: baseFareFor(tariff.baseFare, 'Multicity', cls) });
   const durationMin = legs.reduce((sum, leg) => sum + leg.durationMin, 0);
   const amounts = multicityBookingAmounts(q, { tariffVersion: tariff.version, tariffClass: cls, brand, pickupMs, endMs, durationMin, gst: tax });
   const adjustment = rules.customer ?? effectiveAdjustment(globalAdjustment, new Date(), 'Multicity', cls);

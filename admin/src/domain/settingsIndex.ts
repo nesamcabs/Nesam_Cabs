@@ -28,7 +28,7 @@ const PRICING = "Pricing & Catalogue";
 
 const ELSE: SettingEntry[] = [
   // ── Fare Settings (the tabs) ──
-  { title: "Fares", path: [ADMIN, FARES, "Brand & service fares"], what: "Fare tables for every brand and service, with the Extra charges tile: night allowance, strike out price and trip add-ons.", words: "price rate km per km night bata allowance strike out add-on extra charges", page: "pricing", pricingTab: "Brand & service fares" },
+  { title: "Fares", path: [ADMIN, FARES, "Brand & service fares"], what: "Fare tables for every brand and service, with the Extra charges tile: night allowance, base fare, strike out price and trip add-ons.", words: "price rate km per km night bata allowance base fare starting fare strike out add-on extra charges", page: "pricing", pricingTab: "Brand & service fares" },
   { title: "Booking availability", path: [ADMIN, FARES, "Booking availability"], what: "Switch services on or off, choose the places and cabs that can be booked.", words: "service on off places cabs stop booking", page: "pricing", pricingTab: "Booking availability" },
   { title: "Cab types and vehicle categories", path: [ADMIN, FARES, "Cab types"], what: "Names, seats, photos and CNG of each cab category, and which cab customers see.", words: "vehicle category sedan suv seats photo cng", page: "pricing", pricingTab: "Cab types" },
   { title: "Pricing rules", path: [ADMIN, FARES, "Pricing rules"], what: "Price changes and the global adjustment on all fares.", words: "adjust increase percent surge", page: "pricing", pricingTab: "Pricing rules" },

@@ -7,6 +7,7 @@ import BookingRulesCard from '../components/BookingRulesCard';
 import FuelRuleCard from '../components/FuelRuleCard';
 import UnallocationReasonsCard from '../components/UnallocationReasonsCard';
 import NightAllowanceCard from '../components/NightAllowanceCard';
+import BaseFareCard from '../components/BaseFareCard';
 import ExtraChargesPage, { type ExtraKey } from '../components/extraCharges/ExtraChargesPage';
 import { BrandLogo } from '../components/booking/BrandLogo';
 import { ServicePick } from '../components/extraCharges/ScopeToggles';
@@ -288,7 +289,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
     // These four follow the Brand / Service choice above them, so they sit right under it.
     { title: "For this brand & service", items: [
       { key: "base", label: "Fares", hint: "Customer price, partner pay and CNG", icon: "calculator", on: !inlineKind && tab === "Brand & service fares" && !extrasOpen, go: () => { if (extrasOpen) toggleExtras(false); changeTab("Brand & service fares"); } },
-      { key: "extras", label: "Extra charges", hint: "Night allowance, strike out price and trip add-ons", icon: "indian-rupee", extra: true, on: !inlineKind && tab === "Brand & service fares" && extrasOpen, go: openExtras },
+      { key: "extras", label: "Extra charges", hint: "Night allowance, base fare, strike out price and trip add-ons", icon: "indian-rupee", extra: true, on: !inlineKind && tab === "Brand & service fares" && extrasOpen, go: openExtras },
       { key: "tax", label: "GST & tax", hint: "How GST is worked out and shown", icon: "files", on: !inlineKind && tab === "GST calculation", go: () => changeTab("GST calculation") },
       // The fares behind the district rates: city-wise for Pickup & Drop, one default card for rentals. A district rate wins; these price the rest.
       ...(onLocalPage ? [{ key: "older", label: pickupDrop ? "City fares" : "Default fares", hint: pickupDrop ? "City-wise fares, used where there is no district rate" : "Rental fares for every place without a district rate", icon: "history" as IconName, on: inlineKind === "older", go: () => {
@@ -479,6 +480,7 @@ export default function Pricing({ onNavigate, restore, onRestored }: {
       {!inlineKind && <>
       {tab === "Brand & service fares" && extrasOpen && <ExtraChargesPage status={extraStatus}>{{
         night: <NightAllowanceCard names={classNames} onStatus={noteExtra("night")} />,
+        base: <BaseFareCard names={classNames} onStatus={noteExtra("base")} />,
         strike: <DisplayMarkupCard brandPicker={brandChips} scope={fareScope} names={classNames} onStatus={noteExtra("strike")} />,
         other: <section className="xc-card" aria-label="Trip add-ons">
           {/* Brand and Service share one line at the top of the card. */}

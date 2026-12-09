@@ -174,6 +174,15 @@ export interface PlatformFeeInput {
 export interface NightAllowanceInput { enabled: boolean; amount: number; /** Rupees per booking for each vehicle class (0 = none for that vehicle). */ classes?: Record<string, number>; /** Rupees per booking the partner gets for each vehicle class. */ partnerClasses?: Record<string, number>; offServices?: string[]; offClasses?: string[]; /** Services switched off for one vehicle class only. */ offByClass?: Record<string, string[]>; expectedVersion?: number }
 export const saveNightAllowance = (i: NightAllowanceInput) => callFunction<NightAllowanceInput, { version: number; scoped?: boolean; perVehicle?: boolean }>("saveNightAllowance", i);
 
+export type BaseFareService = "One Way" | "Round Trip" | "Multicity" | "Airport Taxi";
+/** Base fare: an on / off switch per service and, per car and service, what the customer pays, what the partner gets and the km it covers. */
+export interface BaseFareInput {
+  enabled: Record<BaseFareService, boolean>;
+  rates: Record<string, Partial<Record<BaseFareService, { customer: number; partner: number; km: number } | null>>>;
+  expectedVersion?: number;
+}
+export const saveBaseFare = (i: BaseFareInput) => callFunction<BaseFareInput, { version: number }>("saveBaseFare", i);
+
 export const savePlatformFee = (i: PlatformFeeInput) => callFunction<PlatformFeeInput, { version: number }>("savePlatformFee", i);
 
 /** Booking Rules & Penalties (Fare Settings). The server validates, audits and versions it (functions/src/bookingRulesConfig.ts). */

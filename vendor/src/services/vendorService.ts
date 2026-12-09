@@ -164,6 +164,24 @@ export function subscribeToDutyVisibility(cb: (settings: unknown) => void): () =
   );
 }
 
+/** Whether sign-up asks for a vehicle (settings/vendor_signup, utils/vendorSignup.ts); null when nothing is saved or it cannot be read. */
+export function subscribeToSignupSettings(cb: (settings: unknown) => void): () => void {
+  return onSnapshot(
+    doc(db, 'settings', 'vendor_signup'),
+    (snap) => cb(snap.exists() ? snap.data() : null),
+    () => cb(null),
+  );
+}
+
+/** Which Profile switches the office shows partners (utils/vendorCardVisibility.ts); null when none are saved or they cannot be read. */
+export function subscribeToCardVisibility(cb: (settings: unknown) => void): () => void {
+  return onSnapshot(
+    doc(db, 'settings', 'vendor_card_visibility'),
+    (snap) => cb(snap.exists() ? snap.data() : null),
+    () => cb(null),
+  );
+}
+
 export function subscribeToMarketplace(cb: (trips: MarketTrip[]) => void, onError?: (e: unknown) => void): () => void {
   // The newest list wins: an area found for an older one is not published over it.
   let turn = 0;

@@ -120,9 +120,9 @@ export function VehicleCards({ names, off, onChange, disabled, children, oneLine
   );
 }
 
-/** A labelled amount inside a vehicle card, with its ₹ or % sign. */
+/** A labelled amount inside a vehicle card, with its ₹, % or km sign. */
 export function Amount({ label, sign, value, onChange, disabled, placeholder, bad, aria }: {
-  label: string; sign: "₹" | "%"; value: string; onChange: (v: string) => void; disabled?: boolean; placeholder?: string; bad?: boolean; aria: string;
+  label: string; sign: "₹" | "%" | "km"; value: string; onChange: (v: string) => void; disabled?: boolean; placeholder?: string; bad?: boolean; aria: string;
 }) {
   return (
     <label className="xc-amount">

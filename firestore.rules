@@ -522,16 +522,18 @@ service cloud.firestore {
     // Identity proof, and the fleet's RC, insurance and vehicle photo, with FC and permit unless every vehicle is a bike
     // (vehicleTypes is the list of the vehicles' categories); business proof is optional (the same test
     // as the Partner app's vendorDocsComplete and functions/src/claims.ts). Approval by NESAM is the verification.
+    // A partner who signed up without a vehicle (fleet.vehicleSkipped, when the office switched the vehicle step off) owes only the identity proof.
     function vendorDocsComplete(d) {
       return d.get('documents', null) is map
              && d.documents.get('identityProof', {}).get('files', []).size() > 0
              && d.get('fleet', null) is map
-             && d.fleet.get('rcFiles', []).size() > 0
-             && d.fleet.get('insuranceFiles', []).size() > 0
-             && (d.fleet.get('vehicleTypes', []) == ['Bike']
-                 || (d.fleet.get('fcFiles', []).size() > 0
-                     && d.fleet.get('permitFiles', []).size() > 0))
-             && d.fleet.get('vehiclePhotos', []).size() > 0;
+             && (d.fleet.get('vehicleSkipped', false) == true
+                 || (d.fleet.get('rcFiles', []).size() > 0
+                     && d.fleet.get('insuranceFiles', []).size() > 0
+                     && (d.fleet.get('vehicleTypes', []) == ['Bike']
+                         || (d.fleet.get('fcFiles', []).size() > 0
+                             && d.fleet.get('permitFiles', []).size() > 0))
+                     && d.fleet.get('vehiclePhotos', []).size() > 0));
     }
     // Approved / submitted without documents: the owner may only reopen the application to upload them.
     function vendorReopenForDocumentsOk() {

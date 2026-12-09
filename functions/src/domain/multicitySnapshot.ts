@@ -20,9 +20,10 @@ export function multicityBookingAmounts(q: MulticityQuote, meta: {
   const extraKmRatePaise = paise(q.rates.extraKmRate);
   const customerRatePaise = paise(q.rates.customerRate);
   const customerBataPaise = paise(q.rates.customerBata);
-  const distanceFare = net(q.distancePaise) / 100;
+  const baseLine = q.baseFare ? net(Math.round(q.baseFare.customer * 100)) / 100 : 0;
+  const distanceFare = q.baseFare ? Math.round(net(q.distancePaise) - baseLine * 100) / 100 : net(q.distancePaise) / 100;
   const fare: FareBreakdown = {
-    baseFare: 0, distanceFare, timeFare: 0, nightCharge: 0,
+    baseFare: baseLine, distanceFare, timeFare: 0, nightCharge: 0,
     driverAllowance: Math.round(q.taxablePaise - net(q.distancePaise)) / 100, minimumFareAdjustment: 0,
     subtotal: q.taxablePaise / 100, discount: 0, taxableAmount: q.taxablePaise / 100, gstRate: q.gstRate,
     gst: q.gstPaise / 100, total: q.totalPaise / 100, distanceKm: q.totalKm, durationMin: meta.durationMin,
@@ -47,6 +48,7 @@ export function multicityBookingAmounts(q: MulticityQuote, meta: {
     } : {}),
     ...(meta.gst ? { gst: meta.gst } : {}),
     ...(meta.fuel === 'cng' ? { fuelType: 'cng' as const } : {}),
+    ...(q.baseFare ? { baseFare: q.baseFare } : {}),
     quotedKm: q.totalKm, includedKm: q.billableKm, extraKmRatePaise: net(extraKmRatePaise),
     customerRatePaise: net(customerRatePaise), customerBataPaise: net(customerBataPaise),
     days: q.days, minKmPerDay: q.rates.minKmPerDay, packagePaise: q.taxablePaise,

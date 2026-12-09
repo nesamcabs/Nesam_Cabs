@@ -29,6 +29,7 @@ export { backfillIdentityClaims } from './identityBackfill';
 export { fillBookingDistricts } from './bookingDistricts';
 export { checkIdentityNumbers, holdIdentityNumbers, releaseIdentityNumber, listDuplicateNumbers } from './identityNumbers';
 export { saveNightAllowance } from './nightAllowanceConfig';
+export { saveBaseFare } from './baseFareConfig';
 export { saveNotificationSounds } from './notificationSounds';
 export { getVendorReliability } from './vendorReliability';
 export { getNesamStar, getNesamStarBoard, getNesamStarSettings, saveNesamStarSettings } from './nesamStar';

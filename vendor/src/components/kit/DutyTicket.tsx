@@ -199,7 +199,7 @@ export function DutyTicket(p: DutyTicketProps) {
           </View>
 
           <View style={k.pickRow}>
-            <Ionicons name="location-outline" size={13} color={colors.ink} />
+            <Ionicons name="location-outline" size={12} color={colors.ink} />
             <View style={k.pickWords} accessible accessibilityLabel={p.away?.accessibilityLabel}>
               <Text style={k.pickText}>Pickup location</Text>
               {p.away ? <Text style={[k.pickText, k.pickKm]}>{p.away.distance}</Text>
@@ -208,7 +208,7 @@ export function DutyTicket(p: DutyTicketProps) {
             {p.pointAction ? (
               <Pressable onPress={p.pointAction.onPress} accessibilityRole="link" accessibilityLabel={`${p.pointAction.accessibilityLabel}: ${p.point}`} hitSlop={8}
                 style={(s) => [k.mapBtn, (s as Hover).hovered && { backgroundColor: '#EEF3FF' }]}>
-                <Ionicons name="navigate" size={11} color={BLUE} />
+                <Ionicons name="navigate" size={10} color={BLUE} />
                 <Text style={k.mapText}>{p.pointAction.label}</Text>
               </Pressable>
             ) : null}
@@ -235,61 +235,61 @@ const shadow = Platform.select({ web: { boxShadow: '0 8px 24px rgba(22,32,51,0.0
 const floatShadow = Platform.select({ web: { boxShadow: '0 5px 16px rgba(22,32,51,0.13)' } as object, default: { shadowColor: '#162033', shadowOpacity: 0.13, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 3 } });
 
 /** The card fills a phone's width; on a tablet or wide window it stops here, centred. */
-const CARD_MAX_WIDTH = 480;
+const CARD_MAX_WIDTH = 440;
 /** How far the route card rides up over the red head. */
-const OVERLAP = 12;
+const OVERLAP = 10;
 /** The space between the card's border and its contents. */
 const EDGE = 8;
 
 const k = StyleSheet.create({
   card: { width: '100%', maxWidth: CARD_MAX_WIDTH, alignSelf: 'center', backgroundColor: colors.white, borderRadius: 14, borderWidth: 1, borderColor: '#E6E8EE', overflow: 'hidden', ...shadow },
   // head
-  hero: { backgroundColor: colors.primary, paddingTop: 7, paddingHorizontal: 7, paddingBottom: OVERLAP + 5, gap: 0 },
+  hero: { backgroundColor: colors.primary, paddingTop: 5, paddingHorizontal: 6, paddingBottom: OVERLAP + 3, gap: 0 },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 21, paddingHorizontal: 10, borderRadius: 20, backgroundColor: colors.white, flexShrink: 1 },
-  chipText: { fontSize: 11, fontWeight: '800', color: '#000000', flexShrink: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 3, minHeight: 18, paddingHorizontal: 8, borderRadius: 20, backgroundColor: colors.white, flexShrink: 1 },
+  chipText: { fontSize: 10, fontWeight: '800', color: '#000000', flexShrink: 1 },
   service: { flexShrink: 1 },
   hang: { position: 'absolute', top: '100%', left: -12, right: -12, alignItems: 'center' },
-  hangLine: { width: 1.5, height: 7, backgroundColor: colors.white },
-  hangTag: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 8, backgroundColor: colors.white },
-  hangText: { fontSize: 11, lineHeight: 15, fontWeight: '800', color: '#000000' },
-  hangRoom: { height: 26 },
-  idTag: { alignSelf: 'center', marginTop: 3, maxWidth: '100%', paddingHorizontal: 11, paddingVertical: 2, borderRadius: 20, backgroundColor: colors.white },
-  idText: { fontSize: 10, lineHeight: 14, fontWeight: '800', color: '#000000' },
+  hangLine: { width: 1.5, height: 5, backgroundColor: colors.white },
+  hangTag: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 8, backgroundColor: colors.white },
+  hangText: { fontSize: 10, lineHeight: 13, fontWeight: '800', color: '#000000' },
+  hangRoom: { height: 22 },
+  idTag: { alignSelf: 'center', marginTop: 2, maxWidth: '100%', paddingHorizontal: 9, paddingVertical: 1, borderRadius: 20, backgroundColor: colors.white },
+  idText: { fontSize: 9, lineHeight: 12, fontWeight: '800', color: '#000000' },
   idName: { fontWeight: '700' },
-  payLabel: { fontSize: 8.5, fontWeight: '700', letterSpacing: 2, color: 'rgba(255,255,255,0.88)', textAlign: 'center' },
-  payText: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: colors.white, textAlign: 'center' },
+  payLabel: { fontSize: 7.5, fontWeight: '700', letterSpacing: 1.8, color: 'rgba(255,255,255,0.88)', textAlign: 'center' },
+  payText: { fontSize: 17, lineHeight: 22, fontWeight: '800', color: colors.white, textAlign: 'center' },
   // route
-  route: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: -OVERLAP, marginHorizontal: EDGE, paddingVertical: 5, paddingHorizontal: 7, borderRadius: 11, backgroundColor: colors.white, ...floatShadow },
+  route: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: -OVERLAP, marginHorizontal: EDGE, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 10, backgroundColor: colors.white, ...floatShadow },
   end: { flex: 1, minWidth: 0, alignItems: 'center' },
-  place: { fontSize: 11, lineHeight: 14, fontWeight: '700', color: colors.ink, textAlign: 'center', letterSpacing: -0.2 },
-  placeLong: { fontSize: 10, lineHeight: 13, letterSpacing: -0.4 },
-  endPlace: { fontSize: 9, lineHeight: 12, fontWeight: '500', color: '#4B5565', textAlign: 'center' },
-  endCaption: { fontSize: 8.5, fontWeight: '600', color: '#6F7785' },
-  mid: { width: 60, alignItems: 'center', gap: 1 },
-  midText: { fontSize: 9, fontWeight: '700', color: colors.primary, textAlign: 'center' },
+  place: { fontSize: 10, lineHeight: 13, fontWeight: '700', color: colors.ink, textAlign: 'center', letterSpacing: -0.2 },
+  placeLong: { fontSize: 9, lineHeight: 12, letterSpacing: -0.4 },
+  endPlace: { fontSize: 8, lineHeight: 11, fontWeight: '500', color: '#4B5565', textAlign: 'center' },
+  endCaption: { fontSize: 7.5, fontWeight: '600', color: '#6F7785' },
+  mid: { width: 52, alignItems: 'center', gap: 1 },
+  midText: { fontSize: 8.5, fontWeight: '700', color: colors.primary, textAlign: 'center' },
   dashes: { flexDirection: 'row', gap: 3 },
-  dash: { width: 6, height: 2, borderRadius: 1, backgroundColor: '#F2A9AC' },
+  dash: { width: 5, height: 2, borderRadius: 1, backgroundColor: '#F2A9AC' },
   // body
-  body: { paddingHorizontal: EDGE, paddingTop: 6, gap: 5 },
-  boxes: { flexDirection: 'row', alignItems: 'stretch', gap: 6 },
-  box: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 3, paddingHorizontal: 3, borderRadius: 8, backgroundColor: '#F7F8FA' },
-  boxValue: { fontSize: 9.5, lineHeight: 13, fontWeight: '700', color: colors.ink, textAlign: 'center' },
-  boxCaption: { fontSize: 8, fontWeight: '600', color: '#6F7785', textAlign: 'center' },
-  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 20, paddingHorizontal: 7 },
+  body: { paddingHorizontal: EDGE, paddingTop: 5, gap: 4 },
+  boxes: { flexDirection: 'row', alignItems: 'stretch', gap: 5 },
+  box: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 2, paddingHorizontal: 3, borderRadius: 7, backgroundColor: '#F7F8FA' },
+  boxValue: { fontSize: 9, lineHeight: 12, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  boxCaption: { fontSize: 7.5, fontWeight: '600', color: '#6F7785', textAlign: 'center' },
+  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 17, paddingHorizontal: 6 },
   pickWords: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
-  pickText: { fontSize: 9.5, fontWeight: '700', color: colors.ink },
+  pickText: { fontSize: 9, fontWeight: '700', color: colors.ink },
   pickKm: { color: colors.primaryDark },
-  mapBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 20, paddingHorizontal: 8, borderRadius: 20, borderWidth: 1, borderColor: '#BFD1F8', backgroundColor: colors.white, flexShrink: 0 },
-  mapText: { fontSize: 9.5, fontWeight: '700', color: BLUE },
+  mapBtn: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 18, paddingHorizontal: 7, borderRadius: 20, borderWidth: 1, borderColor: '#BFD1F8', backgroundColor: colors.white, flexShrink: 0 },
+  mapText: { fontSize: 9, fontWeight: '700', color: BLUE },
   terms: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 5 },
   term: { paddingVertical: 1, paddingHorizontal: 8, borderRadius: 20, borderWidth: 1, maxWidth: '100%' },
-  termText: { fontSize: 9, fontWeight: '600', textAlign: 'center' },
+  termText: { fontSize: 8.5, fontWeight: '600', textAlign: 'center' },
   // foot
-  foot: { flexDirection: 'row', gap: 6, paddingHorizontal: EDGE, paddingTop: 6, paddingBottom: EDGE },
+  foot: { flexDirection: 'row', gap: 6, paddingHorizontal: EDGE, paddingTop: 5, paddingBottom: EDGE },
   // A lone button is inset from both sides; a pair keeps the full width for its words.
-  footOne: { paddingHorizontal: 40 },
-  btn: { flex: 1, minWidth: 0, height: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 6, borderRadius: 10, borderWidth: 1.5 },
+  footOne: { paddingHorizontal: 48 },
+  btn: { flex: 1, minWidth: 0, height: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 6, borderRadius: 10, borderWidth: 1.5 },
   accept: { backgroundColor: '#0E8540', borderColor: '#0E8540' },
   acceptHover: { backgroundColor: '#0B6E35', borderColor: '#0B6E35' },
   bid: { backgroundColor: '#EFF5FF', borderColor: '#C6D6FA' },
@@ -297,5 +297,5 @@ const k = StyleSheet.create({
   quiet: { backgroundColor: colors.white, borderColor: '#D8DFE9' },
   quietHover: { backgroundColor: '#F6F7F9' },
   pressed: { opacity: 0.92, transform: [{ scale: 0.985 }] },
-  btnText: { fontSize: 11, fontWeight: '700', flexShrink: 1 },
+  btnText: { fontSize: 10, fontWeight: '700', flexShrink: 1 },
 });

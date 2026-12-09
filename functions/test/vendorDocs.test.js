@@ -33,3 +33,12 @@ test('a bike vendor still needs identity, RC, insurance and a photo', () => {
     assert.equal(vendorDocsComplete(vendor({ ...base, [missing]: [], vehicles: [bike] })), false, missing);
   }
 });
+
+test('a partner who signed up without a vehicle owes only the identity proof', () => {
+  const blank = { registrationNumber: '', category: '' };
+  assert.equal(vendorDocsComplete(vendor({ vehicles: [blank], vehicleSkipped: true })), true);
+  assert.equal(vendorDocsComplete({ documents: { identityProof: { files: [] } }, fleet: { vehicles: [blank], vehicleSkipped: true } }), false);
+  // Without the mark the blank vehicle still needs its papers, and a real vehicle always does.
+  assert.equal(vendorDocsComplete(vendor({ vehicles: [blank] })), false);
+  assert.equal(vendorDocsComplete(vendor({ vehicles: [{ registrationNumber: 'TN01AB1234' }], vehicleSkipped: true })), false);
+});

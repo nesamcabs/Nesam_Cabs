@@ -40,7 +40,9 @@ function spaced(plate: string): string {
 }
 
 /** The sign-up vehicles that have no record under this partner yet. */
-export async function missingSignupVehicles(vendorId: string, list: SignupVehicle[]): Promise<SignupVehicle[]> {
+export async function missingSignupVehicles(vendorId: string, all: SignupVehicle[]): Promise<SignupVehicle[]> {
+  // A sign-up starts with one blank vehicle (the rules want a list); a partner who was not asked for a vehicle keeps it blank.
+  const list = all.filter((v) => (v.registrationNumber ?? "").trim());
   if (!list.length) return [];
   const snap = await getDocs(query(collection(db, "vehicles"), where("vendorId", "==", vendorId)));
   const have = new Set(snap.docs.map((d) => normalizeVehicleNumber(d.data().vehicleNumber || d.data().number)));

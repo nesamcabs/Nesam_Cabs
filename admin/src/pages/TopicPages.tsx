@@ -9,6 +9,8 @@ import DeviceRulesCard from "../components/DeviceRulesCard";
 import DispatchRulesCard from "../components/DispatchRulesCard";
 import DriverSelfieSettings from "../components/DriverSelfieSettings";
 import DutyVisibility from "../components/DutyVisibility";
+import VendorCardSwitches from "../components/VendorCardSwitches";
+import VendorSignupSwitch from "../components/VendorSignupSwitch";
 import HillStationRulesCard from "../components/HillStationRulesCard";
 import ServiceAvailabilityCard from "../components/ServiceAvailabilityCard";
 import OperationsSettingsCard from "../components/OperationsSettingsCard";
@@ -64,7 +66,7 @@ export function DepositTopic() {
 export function DispatchTopic() {
   return (
     <div className={TOPIC}><Topic parts={[
-      { id: "dispatch-visibility", node: <DutyVisibility /> },
+      { id: "dispatch-visibility", node: <><DutyVisibility /><VendorCardSwitches /><VendorSignupSwitch /></> },
       { id: "dispatch-priority", node: <><PriorityDispatchSettings /><DispatchRulesCard part="release" /></> },
       { id: "dispatch-rules", node: <><DispatchRulesCard /><OperationsSettingsCard part="alerts" /><RuleGroupsCard titles={["Local duty and ringing"]} /></> },
     ]} /></div>

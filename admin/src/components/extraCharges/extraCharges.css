@@ -13,7 +13,7 @@
 
 /* The page: four equal tiles in one row, the chosen setting full width underneath (same width as the bar above). */
 .xc-page { display: grid; gap: 12px; width: 100%; }
-.xc-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.xc-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .xc-tab { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; overflow: hidden; border: 1px solid #e7e8ee; border-radius: 14px; background: #fff; text-align: left; cursor: pointer; }
 .xc-tab:hover { border-color: #f3b4bb; }
 .xc-tab.is-open { border-color: #d6162a; background: #fff5f6; box-shadow: 0 8px 18px -14px rgb(214 22 42 / .7); }
@@ -209,3 +209,30 @@ html body .ds-page-body.fare-reference .xc-cars.xc-cars--line .xc-car .xc-car__h
 
 /* The page-wide card style was making the slim strike-out cab headers tall again. */
 html body .ds-page-body.fare-reference .xc-card--strike .xc-car.xc-car .xc-car__head { min-height: 50px; align-items: center; }
+
+/* Base fare: the six cars, three to a row; a car has no switch of its own (a blank card keeps the usual fare). */
+.xc-cars.xc-cars--base { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.xc-car__head--static { cursor: default; }
+.xc-base-note { margin: 0; padding: 10px 16px 0; color: #4b5563; font-size: 12px; line-height: 1.5; text-align: center; }
+.xc-base-note strong { color: #111827; }
+@media (max-width: 960px) { .xc-cars.xc-cars--base { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .xc-cars.xc-cars--base { grid-template-columns: minmax(0, 1fr); } }
+
+/* Base fare: one tile with its own On / Off switch for each service. */
+.xc-svcs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 12px 16px; border-bottom: 1px solid #f1f1f4; }
+.xc-svc { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 8px 12px; border: 1px solid #e3e5ea; border-radius: 12px; background: #f8f9fb; }
+.xc-svc.is-on { border-color: #f0bcc2; background: #fff; }
+.xc-svc.is-open { border-color: #d6162a; box-shadow: 0 0 0 2px rgb(214 22 42 / .12); }
+.xc-svc__pick { display: grid; flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.xc-svc__pick strong { overflow: hidden; color: #111827; font-size: 13px; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
+.xc-svc__pick small { color: #6b7280; font-size: 11.5px; font-weight: 700; }
+.xc-svc.is-on .xc-svc__pick small { color: #067647; }
+.xc-svc__sw { position: relative; flex: none; width: 38px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: #c6cad2; cursor: pointer; transition: background-color .2s ease; }
+.xc-svc__sw i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .2s ease; }
+.xc-svc.is-on .xc-svc__sw { background: #d6162a; }
+.xc-svc.is-on .xc-svc__sw i { left: 19px; }
+.xc-svc__sw:disabled { cursor: default; opacity: .6; }
+.xc-svc__pick:focus-visible, .xc-svc__sw:focus-visible { outline: 2px solid #d6162a; outline-offset: 2px; }
+@media (max-width: 960px) { .xc-svcs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .xc-svcs { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .xc-svc__sw, .xc-svc__sw i { transition: none; } }

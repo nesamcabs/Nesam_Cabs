@@ -7,10 +7,16 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
 import { approved, text } from './shared';
+import { cardShown, type VendorCardSettings } from './domain/vendorCardVisibility';
+import { CARD_HIDDEN } from './fleetDuties';
 
 export const FLEET_BIDDING_OFF = 'Your Nesam partner has not switched on driver bidding. You can still accept a duty at its payout.';
 
 export const fleetBiddingOn = (vendor: { fleetBidding?: unknown } | null | undefined): boolean => vendor?.fleetBidding === true;
+
+/** On for this partner's drivers: they switched it on and the office has not hidden the switch from them (settings/vendor_card_visibility). */
+export const fleetBiddingAllowed = (vendor: { fleetBidding?: unknown } | null | undefined, shown: VendorCardSettings | null | undefined, vendorId: string): boolean =>
+  fleetBiddingOn(vendor) && cardShown(shown, vendorId, 'bidding');
 
 export const setFleetBidding = onCall(async (request) => {
   const uid = request.auth?.uid;
@@ -21,7 +27,9 @@ export const setFleetBidding = onCall(async (request) => {
   const ref = db.doc(`vendors/${uid}`);
   return db.runTransaction(async (tx) => {
     const vendor = (await tx.get(ref)).data();
+    const shown = (await tx.get(db.doc('settings/vendor_card_visibility'))).data();
     if (!vendor || !approved(vendor.status)) throw new HttpsError('permission-denied', 'Only an approved Nesam partner can change this.');
+    if (!cardShown(shown, uid, 'bidding')) throw new HttpsError('permission-denied', CARD_HIDDEN, { code: 'card-hidden' });
     const before = fleetBiddingOn(vendor);
     if (before === enabled) return { ok: true, enabled };
     const stamp = FieldValue.serverTimestamp();

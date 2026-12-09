@@ -1,5 +1,5 @@
 import { DEFAULT_GST_RATE } from './domain/gst';
-import { fleetBiddingOn } from './fleetBidding';
+import { fleetBiddingAllowed } from './fleetBidding';
 import { fleetDutiesOn } from './fleetDuties';
 import { partnerRulesOf } from './domain/partnerRules';
 import { VENDOR_DRIVER_DUTIES_PATH, dutyTypeBlocker } from './domain/vendorDriverDuties';
@@ -978,7 +978,7 @@ export async function awardBid(tripId: string, bidId: string, by: { uid: string;
         if (!fleet || !approved(fleet.status)) throw new HttpsError('failed-precondition', 'The driver’s Nesam partner is not active.');
         // Switched off since the bid was placed: the partner no longer takes it on.
         if (!fleetDutiesOn(fleet)) throw new HttpsError('failed-precondition', 'The driver’s Nesam partner has switched off duties for their drivers, so this bid cannot be accepted.', { code: 'fleet-duties-off' });
-        if (!fleetBiddingOn(fleet)) throw new HttpsError('failed-precondition', 'The driver’s Nesam partner has switched off driver bidding, so this bid cannot be accepted.', { code: 'fleet-bidding-off' });
+        if (!fleetBiddingAllowed(fleet, (await tx.get(db.doc('settings/vendor_card_visibility'))).data(), fleetVendorId)) throw new HttpsError('failed-precondition', 'The driver’s Nesam partner has switched off driver bidding, so this bid cannot be accepted.', { code: 'fleet-bidding-off' });
         vendorName = text(fleet.companyName || fleet.name);
       }
       const cfg = await loadScheduleConfig(tx);

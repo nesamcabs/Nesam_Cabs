@@ -78,6 +78,7 @@ import { mapLedgerEntry, mapWallet } from '../utils/ledger';
 import { categoryOf, ctaOf, severityOf, soundOf } from '../utils/notificationModel';
 import { pickupButtonsApply } from '../utils/noShow';
 import { holdNumbers } from './identityNumbers';
+import { cardShown, type VendorCardSettings } from '../utils/vendorCardVisibility';
 
 export const BOOKINGS_COLLECTION = 'bookings';
 export const DRIVERS_COLLECTION = 'drivers';
@@ -647,14 +648,19 @@ export function subscribeToOfficeDuties(callback: (settings: unknown) => void): 
 
 /**
  * A fleet driver's own partner's switches: bidding (vendors/{id}.fleetBidding, off until switched on) and duties
- * (vendors/{id}.fleetDuties, on until switched off). Unread: no bidding; duties stay, and the server still decides.
+ * (vendors/{id}.fleetDuties, on until switched off). Bidding is also off while the office hides the partner's "Driver bidding"
+ * switch (settings/vendor_card_visibility). Unread: no bidding; duties stay, and the server still decides.
  */
 export function subscribeToFleetSwitches(vendorId: string, callback: (on: { bidding: boolean; duties: boolean }) => void): () => void {
-  return onSnapshot(
-    doc(db, 'vendors', vendorId),
-    (snap) => callback({ bidding: snap.exists() && snap.data()?.fleetBidding === true, duties: snap.data()?.fleetDuties !== false }),
-    () => callback({ bidding: false, duties: true }),
-  );
+  let vendor: Record<string, unknown> | null = null;
+  let shown: unknown = null;
+  const emit = () => callback({
+    bidding: vendor?.fleetBidding === true && cardShown(shown as VendorCardSettings | null, vendorId, 'bidding'),
+    duties: vendor?.fleetDuties !== false,
+  });
+  const stopVendor = onSnapshot(doc(db, 'vendors', vendorId), (snap) => { vendor = snap.exists() ? snap.data() : null; emit(); }, () => { vendor = null; emit(); });
+  const stopShown = onSnapshot(doc(db, 'settings', 'vendor_card_visibility'), (snap) => { shown = snap.exists() ? snap.data() : null; emit(); }, () => { shown = null; emit(); });
+  return () => { stopVendor(); stopShown(); };
 }
 
 /** The office's "who sees which duty" switches (utils/dutyVisibility.ts); null when none are saved or they cannot be read. */

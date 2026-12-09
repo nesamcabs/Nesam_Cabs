@@ -137,7 +137,7 @@ export function WalletPage() {
                   <input className="num" inputMode="numeric" autoComplete="off" aria-label={t('Amount to add')} aria-invalid={!!wrongText} value={typed} onChange={(e) => { setTyped(e.target.value.replace(/\D/g, '').slice(0, 6)); setNote(null); }} />
                 </label>
                 {wrongText ? <p className="wallet-wrong" role="alert">{wrongText}</p> : null}
-                <Button type="submit" variant="primary" block loading={busy} disabled={!typed || !!wrong}>
+                <Button type="submit" variant="primary" block className="wallet-add" loading={busy} disabled={!typed || !!wrong}>
                   {typed && !wrong ? t('Add {amount}', { amount: formatINR(amount) }) : t('Add money')}
                 </Button>
                 <p className="wallet-fine">

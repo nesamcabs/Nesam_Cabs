@@ -184,3 +184,22 @@ describe('"Expiring soon" follows the office (Rules & Limits: expiryWarningDays)
     expect(driverDocState(licence(20))).toBe('Verified');
   });
 });
+
+describe('sign-up without a vehicle (office switch off)', () => {
+  const business = { vendorName: 'Suresh', businessName: 'Balaji', email: 'a@b.com', altPhone: '', operatingCity: 'Theni', estimatedFleetSize: 1 };
+  const base = buildVendorSignupRecord('uid1', '+919876543210', business) as unknown as VendorRecord;
+  const file = [{ path: 'p', name: 'n', size: 1, contentType: 'image/jpeg' }];
+  const withId = (fleet: VendorRecord['fleet']) => ({ ...base, documents: { businessRegistration: { type: 'GST', number: '', files: [] }, identityProof: { type: 'AADHAAR', maskedNumber: '', files: file } }, fleet }) as unknown as VendorRecord;
+  const skipped = { ...buildFleetDetails([emptyVehicle()]), fleetSize: 0, vehicleSkipped: true };
+
+  it('is complete with the identity proof alone, and has no fleet section to finish', () => {
+    expect(vendorDocsComplete(withId(skipped))).toBe(true);
+    expect(missingSections(withId(skipped))).toEqual([]);
+  });
+
+  it('without the mark the blank vehicle is still missing, and a real vehicle always needs its papers', () => {
+    expect(missingSections(withId(buildFleetDetails([emptyVehicle()])))).toEqual(['fleet']);
+    expect(vendorDocsComplete(withId({ ...skipped, vehicles: [vehicle()] }))).toBe(false);
+    expect(missingSections(withId({ ...skipped, vehicles: [vehicle()] }))).toEqual(['fleet']);
+  });
+});

@@ -46,3 +46,6 @@ a.wallet-row:hover { background: var(--brand-soft, var(--brand-soft)); text-deco
 .wallet-row strong { color: var(--ink, var(--ink)); font-size: .86rem; font-weight: 900; line-height: 1.35; }
 .wallet-row small { color: var(--muted, var(--muted)); font-size: .7rem; font-weight: 700; line-height: 1.35; }
 .wallet-row strong.wallet-row__amount--credit { color: #12803f; }
+
+/* The Add button is not full width: a shorter one in the middle. */
+.wallet-box .wallet-add { width: min(100%, 220px); justify-self: center; }

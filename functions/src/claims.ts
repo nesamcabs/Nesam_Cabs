@@ -39,7 +39,7 @@ import { IMMEDIATE_IS_FOR_DRIVERS, immediateLocalModeOf, offerDutyFacts } from '
 import { DUTY_VISIBILITY_PATH, dutyKindOf, panelOfDriver, visibilityBlocker } from './domain/dutyVisibility';
 import { localDutyForAccept, refreshShiftSummary } from './localShifts';
 import { openVendorAssignment } from './vendorReliability';
-import { FLEET_BIDDING_OFF, fleetBiddingOn } from './fleetBidding';
+import { FLEET_BIDDING_OFF, fleetBiddingAllowed } from './fleetBidding';
 import { FLEET_DUTIES_OFF, fleetDutiesOn } from './fleetDuties';
 
 export const POSTING_MODES = ['accept_offer', 'bid_review'] as const;
@@ -304,7 +304,7 @@ export const submitMarketplaceBid = onCall({ timeoutSeconds: 60 }, async (reques
       fleetVendorName = text(fleet.companyName || fleet.name);
       if (!fleetDutiesOn(fleet)) throw new HttpsError('failed-precondition', FLEET_DUTIES_OFF, { code: 'fleet-duties-off' });
       // Their own partner decides whether drivers bid at all.
-      if (!fleetBiddingOn(fleet)) throw new HttpsError('failed-precondition', FLEET_BIDDING_OFF, { code: 'fleet-bidding-off' });
+      if (!fleetBiddingAllowed(fleet, (await tx.get(db.doc('settings/vendor_card_visibility'))).data(), fleetVendorId)) throw new HttpsError('failed-precondition', FLEET_BIDDING_OFF, { code: 'fleet-bidding-off' });
       if (!text(party.data.assignedVehicleId)) throw new HttpsError('failed-precondition', 'Attach an approved vehicle to your profile before taking duties.', { code: 'no-vehicle' });
     }
     // A cash duty on "pay to confirm" is paid for after the bid wins, so neither wallet check stops the bid.

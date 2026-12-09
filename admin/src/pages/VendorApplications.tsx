@@ -96,6 +96,8 @@ interface VendorDoc {
     fcFiles?: StoredFile[];
     permitFiles?: StoredFile[];
     vehicles?: FleetVehicleDoc[];
+    /** Signed up without a vehicle (Master Settings → "Ask for vehicle details at sign-up" was off): no vehicle papers are due. */
+    vehicleSkipped?: boolean;
   };
   payoutSummary?: { accountHolderName: string; bankLast4: string; ifsc: string; upiId: string };
   review?: { action?: string; note?: string; flaggedSections?: OnboardingSection[]; reviewedAt?: any; reviewedByEmail?: string };
@@ -274,7 +276,7 @@ export default function VendorApplications() {
                     </td>
                     <td className="px-4 py-3 text-[12px] text-muted">{shownName(v.business?.address.city) || shownName(v.city) || "—"}</td>
                     <td className="px-4 py-3">
-                      <div className="text-[12px] font-semibold text-ink">{v.fleet ? `${v.fleet.fleetSize} vehicles` : "—"}</div>
+                      <div className="text-[12px] font-semibold text-ink">{v.fleet ? (v.fleet.vehicleSkipped && !v.fleet.fleetSize ? "No vehicle yet" : `${v.fleet.fleetSize} vehicles`) : "—"}</div>
                       <div className="text-[10px] text-faint truncate max-w-[180px]">{v.fleet?.vehicleTypes.join(", ")}</div>
                     </td>
                     <td className="px-4 py-3 text-[11px] text-muted whitespace-nowrap">{v.submittedAt ? fmtDate(v.submittedAt) : "Not submitted"}</td>
@@ -404,7 +406,7 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
   // An approved partner's sign-up vehicles that are not in the fleet list yet (approved before this was automatic, or refused).
   const [unlisted, setUnlisted] = useState(0);
   const [listing, setListing] = useState(false);
-  const signupCount = vendor.fleet?.vehicles?.length ?? 0;
+  const signupCount = vendor.fleet?.vehicles?.filter((v) => v.registrationNumber?.trim()).length ?? 0;
   useEffect(() => {
     let alive = true;
     setUnlisted(0);
@@ -471,13 +473,15 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
   // the duty functions, which refuse partners without them).
   // With nothing but bikes there is no FC or permit.
   const bikesOnly = !!f?.vehicles?.length && f.vehicles.every((v) => v.category === "Bike");
+  // Signed up without a vehicle (the vehicle step was switched off): only the identity proof is due; the partner adds vehicles later.
+  const noVehicle = !!f?.vehicleSkipped && !f.vehicles?.some((v) => v.registrationNumber?.trim());
   const docGaps = [
     !d?.identityProof?.files?.length && "identity proof",
-    !f?.rcFiles?.length && "vehicle RC",
-    !f?.insuranceFiles?.length && "insurance",
-    !bikesOnly && !f?.fcFiles?.length && "fitness certificate",
-    !bikesOnly && !f?.permitFiles?.length && "permit",
-    !f?.vehiclePhotos?.length && "vehicle photo",
+    !noVehicle && !f?.rcFiles?.length && "vehicle RC",
+    !noVehicle && !f?.insuranceFiles?.length && "insurance",
+    !noVehicle && !bikesOnly && !f?.fcFiles?.length && "fitness certificate",
+    !noVehicle && !bikesOnly && !f?.permitFiles?.length && "permit",
+    !noVehicle && !f?.vehiclePhotos?.length && "vehicle photo",
   ].filter(Boolean) as string[];
   const incomplete = !b || !f || !f.vehicles?.length || docGaps.length > 0;
 
@@ -595,8 +599,8 @@ function VendorReviewDrawer({ vendor, onClose }: { vendor: VendorDoc; onClose: (
           )}
 
           <Card title="Fleet documentation" section="fleet" flagged={vendor.review?.flaggedSections}>
-            <Row label="Vehicles" value={f ? `${f.vehicles?.length ?? f.fleetSize}` : ""} />
-            {f?.vehicles?.length ? (
+            <Row label="Vehicles" value={f ? (noVehicle ? "None — not asked at sign-up; added later in Fleet" : `${f.vehicles?.length ?? f.fleetSize}`) : ""} />
+            {f?.vehicles?.length && !noVehicle ? (
               <div className="space-y-3 mt-3">
                 {f.vehicles.map((v) => (
                   <div key={v.registrationNumber} className="rounded-lg border border-line bg-white p-3 space-y-2" data-testid="fleet-vehicle">

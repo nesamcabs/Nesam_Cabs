@@ -24,6 +24,7 @@ import {
   type TakenPriorityOffer,
   subscribeToCategoryNames,
   subscribeToDutyVisibility,
+  subscribeToCardVisibility,
   subscribeToMyBids,
   subscribeToVendorBookings,
   subscribeToVendorLedger,
@@ -53,6 +54,8 @@ interface VendorDataValue {
   marketTrips: MarketTrip[];
   /** The office's "who sees which duty" switches (utils/dutyVisibility.ts). */
   dutyVisibility?: unknown;
+  /** Which Profile switches the office shows this partner (utils/vendorCardVisibility.ts). */
+  cardVisibility?: unknown;
   /** Priority duties offered to this vendor that another partner took in the last 10 minutes ("Duty already taken"). */
   takenPriority: TakenPriorityOffer[];
   bids: VendorBid[];
@@ -181,6 +184,8 @@ export function VendorDataProvider({ profile, record, children }: { profile: Ven
   useEffect(() => subscribeToOperations(setOps), []);
   const [dutyVisibility, setDutyVisibility] = useState<unknown>(null);
   useEffect(() => subscribeToDutyVisibility(setDutyVisibility), []);
+  const [cardVisibility, setCardVisibility] = useState<unknown>(null);
+  useEffect(() => subscribeToCardVisibility(setCardVisibility), []);
   useEffect(
     () =>
       subscribeToMyLinks(
@@ -247,10 +252,11 @@ export function VendorDataProvider({ profile, record, children }: { profile: Ven
       dues,
       ops,
       dutyVisibility,
+      cardVisibility,
       tripRequests,
       openTripRequests: tripRequests.filter(requestIsOpen),
     };
-  }, [profile, record, vehicles, drivers, bookings, marketTrips, priority, categoryNames, bids, invites, links, vendorId, payouts, wallet, ledger, errors, requests, deposit, depositPolicy, clock, dues, ops, dutyVisibility, tripRequests]);
+  }, [profile, record, vehicles, drivers, bookings, marketTrips, priority, categoryNames, bids, invites, links, vendorId, payouts, wallet, ledger, errors, requests, deposit, depositPolicy, clock, dues, ops, dutyVisibility, cardVisibility, tripRequests]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

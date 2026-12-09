@@ -21,6 +21,8 @@ import { FieldValue, Timestamp, Transaction } from 'firebase-admin/firestore';
 import { db } from './admin';
 import { auditInTx } from './audit';
 import { DutyClass, dutyClassOf } from './domain/eligibility';
+import { BASE_FARE_DOC } from './baseFareConfig';
+import { baseFareFor, parseBaseFare } from './domain/baseFare';
 import { buildTariffFareBreakup, FareBreakup, withExtraChargeLines } from './domain/fareBreakup';
 import { hillRatesConfigured, scopedAddOnRates, scopedExtraChargesSnapshot, scopedHillRates } from './domain/scopedExtraCharges';
 import { AdminDiscountInput, CATEGORY_GST_RATE, FareAdjustmentInput, isOutstation, serviceName } from './domain/pricing';
@@ -49,7 +51,12 @@ export const TARIFF_DOC = 'business_config/tariff_v2';
 export async function loadTariffConfig(tx?: Transaction): Promise<TariffConfig | null> {
   const ref = db.doc(TARIFF_DOC);
   const snap = tx ? await tx.get(ref) : await ref.get();
-  return snap.exists ? parseTariffConfig(snap.data()) : null;
+  const cfg = snap.exists ? parseTariffConfig(snap.data()) : null;
+  if (!cfg) return null;
+  // The base fare switches and amounts are kept in their own record and travel with the tariff, so every pricing path sees them.
+  const baseRef = db.doc(BASE_FARE_DOC);
+  const baseSnap = tx ? await tx.get(baseRef) : await baseRef.get();
+  return baseSnap.exists ? { ...cfg, baseFare: parseBaseFare(baseSnap.data()) } : cfg;
 }
 
 /** Every enabled, valid fixed route fare (see parseFixedRouteFare); older route rules are not included. */
@@ -543,7 +550,7 @@ function priceMulticityTour(i: PriceInput): PriceResult {
   const days = calendarDays(pickupMs, endMs);
   if (days === null) throw new HttpsError('failed-precondition', 'The tour end must be on or after pickup and within the supported tour duration.');
   const tax = fareGstForScope({ ...i, tariff, brand, service: 'Multicity' });
-  const q = quoteMulticity({ rates, totalKm: i.route.distanceKm, days, gstRate: tax ? tax.rate : tariff.gstRate, gstIncluded: tax?.mode === 'included' });
+  const q = quoteMulticity({ rates, totalKm: i.route.distanceKm, days, gstRate: tax ? tax.rate : tariff.gstRate, gstIncluded: tax?.mode === 'included', baseFare: baseFareFor(tariff.baseFare, 'Multicity', cls) });
   const amounts = multicityBookingAmounts(q, { tariffVersion: tariff.version, tariffClass: cls, brand, pickupMs, endMs, durationMin: Math.round(i.route.durationMin), gst: tax, fuel: i.fuel });
   // Multicity discounts come off the taxable value; a "final price" basis is converted to it.
   const discount = tax?.discountBasis === 'final_price' ? r2(Math.max(0, i.discount ?? 0) / (1 + tax.rate)) : Math.max(0, i.discount ?? 0);
@@ -631,7 +638,7 @@ function priceBookingCore(i: PriceInput): PriceResult {
   if (cfg && klass && airportRates) {
     const rates = i.fuel === 'cng' ? completeAirportCngRates(cfg, klass) : airportRates;
     if (!rates) throw new HttpsError('failed-precondition', 'CNG is not available for this vehicle.', { code: 'cng-unavailable' });
-    const q = withDiscounts(i, (discount) => quoteAirport({ config: cfg, tariffClass: klass, tripType: 'One Way', rates, discount, fuel: i.fuel, ...timing, ...adjust }));
+    const q = withDiscounts(i, (discount) => quoteAirport({ config: cfg, tariffClass: klass, tripType: 'One Way', rates, discount, fuel: i.fuel, baseFare: baseFareFor(i.tariff?.baseFare, 'Airport Taxi', klass), ...timing, ...adjust }));
     return { fare: q.fare, pricing: { ...q.pricing, brand: i.brand, brandScoped: !!(i.brand && i.tariff?.brandOverrides?.[i.brand]) }, service, outstation, breakup: buildTariffFareBreakup(q.fare, false, q.pricing), usesCommissionPolicy: false };
   }
 
@@ -681,12 +688,15 @@ function priceBookingCore(i: PriceInput): PriceResult {
             config: cfg, tariffClass: klass, tripType: 'One Way', routeKm: i.route.distanceKm, durationMin: i.route.durationMin,
             pickupMs: i.pickupAt.getTime(), endMs: null, discount,
             adjustmentPercent: i.adjustment?.percent ?? 0, adjustmentDirection: i.adjustment?.direction, fuel: i.fuel,
+            baseFare: baseFareFor(i.tariff?.baseFare, 'One Way', klass),
           });
         }
         const roundTripInput = {
           config: cfg, tariffClass: klass, tripType: 'Round Trip' as const, routeKm: i.route.distanceKm, durationMin: i.route.durationMin,
           pickupMs: i.pickupAt.getTime(), endMs: i.tripEndAt ? i.tripEndAt.getTime() : null, discount,
           adjustmentPercent: i.adjustment?.percent ?? 0, adjustmentDirection: i.adjustment?.direction, fuel: i.fuel,
+          // Only the per-km round trip uses a base fare; the same-day, overnight and time-based packages keep their own flat fares.
+          baseFare: baseFareFor(i.tariff?.baseFare, 'Round Trip', klass),
         };
         // Time-based round trip (Customer UX v7): customers choose days, never a return time; an office booking uses it when a package is named.
         if (klass && timeBasedContext(cfg, klass) && (i.customerChannel || i.timePackage)) {

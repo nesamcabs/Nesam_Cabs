@@ -285,7 +285,7 @@ export async function saveBusinessAccountStep(
 }
 
 /** Step 2 (identity & business documents). Saves vendor_kyc identity number + public document metadata. */
-export async function saveDocumentsStep(record: VendorRecord, documents: import('../types/vendor').VendorDocuments, identityNumber: string, panNumber = ''): Promise<void> {
+export async function saveDocumentsStep(record: VendorRecord, documents: import('../types/vendor').VendorDocuments, identityNumber: string, panNumber = '', skipVehicle = false): Promise<void> {
   const uid = requireUid();
   // One Aadhaar and one PAN, one partner account: the server takes them before anything is saved.
   const type = documents.identityProof.type;
@@ -296,7 +296,9 @@ export async function saveDocumentsStep(record: VendorRecord, documents: import(
     doc(db, VENDORS, uid),
     {
       documents,
-      onboardingStep: nextStep(record, 1),
+      // No vehicle asked: the application is marked, so no vehicle papers are due (it keeps its one blank vehicle, which the rules want).
+      ...(skipVehicle && !hasRealVehicle(record.fleet) ? { fleet: { ...(record.fleet ?? buildFleetDetails([emptyVehicle()])), fleetSize: 0, vehicleSkipped: true }, fleetSize: 0, totalFleetSize: 0 } : {}),
+      onboardingStep: nextStep(record, skipVehicle ? 2 : 1),
       updatedAt: serverTimestamp(),
     },
     { merge: true },
@@ -338,6 +340,9 @@ const BIKE_DOC_LABELS: [keyof Pick<FleetVehicleDoc, 'rcFiles' | 'insuranceFiles'
   ['backPhotoFiles', 'Back photo'],
 ];
 
+/** The application lists a vehicle with a registration number (the blank one every sign-up starts with does not count). */
+const hasRealVehicle = (fleet: FleetDetails | null | undefined) => !!fleet?.vehicles?.some((v) => v.registrationNumber.trim());
+
 export const isBikeVehicle = (v: Pick<FleetVehicleDoc, 'category'>) => v.category === 'Bike';
 
 /** Labels of the documents a vehicle is still missing (empty = complete). */
@@ -355,6 +360,8 @@ export function vendorDocsComplete(record: Pick<VendorRecord, 'documents' | 'fle
   const f = record.fleet;
   // With nothing but bikes there is no FC or permit to upload.
   const bikesOnly = !!f?.vehicles?.length && f.vehicles.every(isBikeVehicle);
+  // Signed up without a vehicle: only the identity proof is due; vehicles are added later under Fleet.
+  if (f?.vehicleSkipped && !hasRealVehicle(f)) return !!d?.identityProof?.files?.length;
   return !!d?.identityProof?.files?.length
     && !!f?.rcFiles?.length && !!f?.insuranceFiles?.length && !!f?.vehiclePhotos?.length
     && (bikesOnly || (!!f.fcFiles?.length && !!f.permitFiles?.length));
@@ -367,7 +374,8 @@ export function missingSections(record: VendorRecord): OnboardingSection[] {
   const missing: OnboardingSection[] = [];
   if (!record.business?.businessName || !record.business?.vendorName) missing.push('business');
   if (!record.documents?.identityProof?.files?.length) missing.push('documents');
-  if (!fleetIsComplete(record.fleet) || (record.fleet?.vehicles ?? []).some((v) => vehicleDocsMissing(v).length > 0)) missing.push('fleet');
+  const noVehicle = !!record.fleet?.vehicleSkipped && !hasRealVehicle(record.fleet);
+  if (!noVehicle && (!fleetIsComplete(record.fleet) || (record.fleet?.vehicles ?? []).some((v) => vehicleDocsMissing(v).length > 0))) missing.push('fleet');
   return missing;
 }
 
